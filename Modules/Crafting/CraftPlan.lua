@@ -389,8 +389,7 @@ local function build()
     ns.db.prof = ns.db.prof or {}
     local p = ns.db.prof.planPoint
     if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
-        if key == "point" then ns.db.prof.planPoint = v end end }), true)
+    ns:MakeMovable(f, ns.PointIn(function() return ns.db.prof end, "planPoint"), true)
     tinsert(UISpecialFrames, "FlowCraftingPlan")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)

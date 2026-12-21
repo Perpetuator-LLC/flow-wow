@@ -977,8 +977,7 @@ local function build()
     -- Ctrl-drag moves it, like Flow's other windows; where you put it is kept.
     local p = ns.db.banker.point
     if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
-        if key == "point" then ns.db.banker.point = v end end }), true)
+    ns:MakeMovable(f, ns.PointIn(function() return ns.db.banker end, "point"), true)
     tinsert(UISpecialFrames, "FlowBanker")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)

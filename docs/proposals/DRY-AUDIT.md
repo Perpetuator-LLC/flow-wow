@@ -58,7 +58,8 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
    `ns:MakeMovable` a write-only proxy (`setmetatable({}, { __newindex = ... })`) and restore their point by hand.
    The proxy has no `__index`, so the restore inside `MakeMovable` (`Core.lua:531`, through `ns.Placed`) always
    reads nil (checked in the code: `save.point` on that proxy is always nil). Professions, which passes `ns.db.prof`
-   itself, is put back. (See M17.) Not seen in game.
+   itself, is put back. (See M17.) Not seen in game. **Fixed in 26.51.43**: `ns.PointIn(where, key)` reads and
+   writes; it was eleven (the advice list too); a save that can't read back is noted on the problems list.
 9. **The reminder card and the advisor disagree on a profession's next tier.** `P.TierReady`
    (`Modules/Professions.lua:443`) uses `SP.Tier` only once the trainer has been read; before that it has its own
    rule (`rank >= max-25` and a level table byte-identical to `SP.TIER_LEVEL`), which knows nothing of book and

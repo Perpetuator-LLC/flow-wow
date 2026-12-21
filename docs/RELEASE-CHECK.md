@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.42; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.43; unchecked)
 
+- [ ] (26.51.43) Ctrl-drag Flow Deaths (`/flow deaths`) and Flow Quest Log somewhere off the middle, then change the game's
+  window size or UI scale (or `/reload` after one). **See:** both come back where you put them. `/reload`, then
+  "--- problems" has no "can't be put back after a screen change" line.
 - [ ] (26.51.42) In a fight, use an item on the easy key or its small icons (a potion, a bandage). **See:** its cooldown
   sweep shows (with the game's own countdown numbers if Flow can't read it), and `/reload` then "--- problems" has no
   Lua error in `Display.lua`.

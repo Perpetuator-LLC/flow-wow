@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.51.43
+
+- **Eleven Flow windows are put back after the screen changes size, as the others already were** (found by the
+  duplication audit; not seen in game): Flow Crafting Plan, Flow Deaths, Flow Auctions, Flow Banker, Flow Prices,
+  Flow Meters, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log and the advice list. Each kept
+  the place you dragged it to, but the put-back after a change of window size or UI scale couldn't read it, so they
+  stayed wherever the change left them. A window that can't be put back now goes on Flow's problems list by itself.
+
 ## 26.51.42
 
 - **Three places no longer test a value the game hides** (found by the duplication audit; not seen in game). In a

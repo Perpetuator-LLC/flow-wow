@@ -533,7 +533,44 @@ end
 -- aren't clickable only take the mouse while Ctrl is held, so they never
 -- block clicks in a fight.
 local passive = {}
+
+-- (26.51.43) A save table for a window that keeps its place under a name of its own (ns.db.deaths.point,
+-- ns.db.prof.planPoint ...): -> a table whose .point reads and writes `where()[key]`. `where` is a
+-- function (the saved table may be made later, or swapped at a reload) or a table. Ten windows passed
+-- MakeMovable a proxy that could only be written to: the put-back after a screen change read nil from it,
+-- so they stayed wherever the change left them.
+function ns.PointIn(where, key)
+    local function tbl() if type(where) == "function" then return where() end return where end
+    return setmetatable({}, {
+        __index = function(_, k)
+            if k ~= "point" then return nil end
+            local t = tbl()
+            return t and t[key]
+        end,
+        __newindex = function(_, k, v)
+            if k ~= "point" then return end
+            local t = tbl()
+            if t then t[key] = v end
+        end,
+    })
+end
+-- Can a save table give back the point written to it? -> true, or false and why. A table with a
+-- __newindex and no __index (the old proxy) can't. Pure: the problems list is told by MakeMovable.
+function ns.ReadsBack(save)
+    if type(save) ~= "table" then return false, "no save table" end
+    local mt = getmetatable(save)
+    if mt and mt.__newindex and not mt.__index then return false, "its save table can only be written" end
+    return true
+end
+local function noteCantPutBack(frame, why)
+    if not (ns.problems and ns.problems.Note) then return end
+    local name = frame and frame.GetName and frame:GetName() or "a Flow window"
+    pcall(ns.problems.Note, "screen", name, "can't be put back after a screen change: " .. tostring(why))
+end
+
 function ns:MakeMovable(frame, save, clickable)
+    local reads, why = ns.ReadsBack(save)
+    if not reads then noteCantPutBack(frame, why) end
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
     frame:RegisterForDrag("LeftButton")
@@ -544,6 +581,7 @@ function ns:MakeMovable(frame, save, clickable)
         self:StopMovingOrSizing()
         local a, _, b, x, y = self:GetPoint()
         save.point = { a, b, x, y }
+        if save.point == nil then noteCantPutBack(self, "its place was saved but reads back empty") end
         if ns.screenChange then ns.screenChange.AfterDrag(self) end   -- (0.35.547: the game keeps no copy of its own)
     end)
     -- (0.35.547: put back after login and when the screen changes: ScreenChange.lua.)

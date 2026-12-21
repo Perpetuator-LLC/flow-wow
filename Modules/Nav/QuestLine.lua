@@ -230,8 +230,7 @@ local function build()
     ns.db.questLine = ns.db.questLine or {}
     local p = ns.db.questLine.point
     if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
-        if key == "point" then ns.db.questLine.point = v end end }), true)
+    ns:MakeMovable(f, ns.PointIn(function() return ns.db.questLine end, "point"), true)
     tinsert(UISpecialFrames, "FlowQuestLine")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)

@@ -317,8 +317,7 @@ local function build()
     ns.db.nav = ns.db.nav or {}
     local p = ns.db.nav.dungeonMapPoint
     if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, setmetatable({}, { __newindex = function(_, key, v)
-        if key == "point" then ns.db.nav.dungeonMapPoint = v end end }), true)
+    ns:MakeMovable(f, ns.PointIn(function() return ns.db.nav end, "dungeonMapPoint"), true)
     tinsert(UISpecialFrames, "FlowDungeonMap")
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
