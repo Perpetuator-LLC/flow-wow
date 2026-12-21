@@ -29,6 +29,12 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 00. Landed last (0.35.1041 to 26.51.26; unchecked)
 
+- [ ] (26.51.29 and after: fewer hitches) `/flow perf reset`, then play for half an hour as you normally do: walk,
+  open the world map with "Paths you've walked" ticked (a zone, then the whole continent), take a flight, let the
+  route change a few times, open a profession window. `/reload`, then read the diagnostics. **See:** in "--- perf",
+  "arrow + minimap (2/s)" has no worst over 50 ms and its part "the way: the rest" stays under 10 ms; in
+  "--- problems", no new "perf" line for the arrow, "world map (walked paths)", "route: order steps" or
+  "gather: skillplan" on this version. The arrow, the map's paths and the route look as they did.
 - [ ] (26.51.28) With Get my XP bonuses ticked, a Well Fed recipe you know and its material only in your bank (a Raw
   Brilliant Smallfish), stand in a city with a bank and a cooking fire. **See:** "Bank: take out 1 Raw Brilliant
   Smallfish (for Brilliant Smallfish)" comes before "Cook 1 Brilliant Smallfish"; the cook's details start "You can

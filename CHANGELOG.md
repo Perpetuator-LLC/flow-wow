@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.51.29
+
+- **Fewer hitches: no 50 ms stall from the arrow after a reload.** The first time Flow looked at your walked trails
+  after each reload or login, it went through all of a continent's points (some 5,700 on Kalimdor) to thin out
+  straight runs, in one frame, and took out one point or none. Flow's own timing caught it as the arrow's
+  "the way: the rest" part, 52 to 60 ms, and the arrow had a hitch like it in 55 sessions. Now only the tidy
+  thins the trails: it runs after login when you've walked since the last one, and spreads itself over frames as
+  it always has. The look itself also makes no text any more (5,700 bits of it at each reload). The arrow leads the
+  same way as before.
+
 ## 26.51.28
 
 - **A craft whose materials are in your bank takes you to the bank first** (not checked in game yet). The route's first

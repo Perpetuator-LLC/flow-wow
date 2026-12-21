@@ -161,10 +161,18 @@ end
 -------------------------------------------------------------------------------
 
 local grids = {}  -- runtime spatial index per continent (not saved)
--- (0.35.801) The point count each continent was last thinned at: a network rebuilt with the same
--- points isn't thinned again (it was, at every tidy: 6000 points, up to 77 ms, every few seconds).
-local thinnedAt = {}
+-- (26.51.29) A grid square's key: a number, not "x:y" (5,700 strings were made at the first look after
+-- every reload). Unique while |cy| < N.CELL_ROW: a continent is some 800 squares across.
+N.CELL_ROW = 100000
+local function gridKey(cx, cy) return cx * N.CELL_ROW + cy end
+N.GridKey = gridKey   -- (tests)
 
+-- (26.51.29) The network is no longer thinned here. The tidy thins as it joins (N.Converge), and it
+-- runs a slice a frame (N.ScheduleTidy) after login when you've walked since the last one, after
+-- N.TIDY_EVERY new points, and on a full network. Here it ran in one frame at the first look at a
+-- continent after every reload, because its "thinned at this count" mark wasn't saved: 5,700 points
+-- of Kalimdor, 50 to 60 ms, in the arrow's "the way: the rest" part (x55 sessions) and the long
+-- frames after login. It took out one point or none ("5677 -> 5676"): the tidy had thinned it already.
 local function graph(cont)
     local all = ns.db.nav.graphs
     local g = all[cont]
@@ -173,32 +181,29 @@ local function graph(cont)
         all[cont] = g
     end
     if not grids[cont] then
-        -- Nearly full: straight runs are thinned first (N.Thin), so there's room to learn more.
-        if #g.x > MAX_NODES * N.THIN_AT and thinnedAt[cont] ~= #g.x then
-            local ok, removed = pcall(N.ThinInPlace, g)
-            if ok and removed and removed > 0 then
-                ns:Log("nav", string.format("trails: thinned %d point(s) on straight runs (continent %s, %d left)", removed, tostring(cont), #g.x))
-            end
-            thinnedAt[cont] = #g.x
-        end
-        local grid = {}
-        for i = 1, #g.x do
-            local k = floor(g.x[i] / CELL) .. ":" .. floor(g.y[i] / CELL)
-            grid[k] = grid[k] or {}
-            table.insert(grid[k], i)
+        local grid, gx, gy = {}, g.x, g.y
+        for i = 1, #gx do
+            local k = gridKey(floor(gx[i] / CELL), floor(gy[i] / CELL))
+            local cell = grid[k]
+            if not cell then cell = {}; grid[k] = cell end
+            cell[#cell + 1] = i
         end
         grids[cont] = grid
     end
     return g, grids[cont]
 end
+N._graph = graph   -- (tests)
+-- (tests) The grid is made again at the next look, as after a reload.
+function N._ForgetGrid(cont) grids[cont] = nil end
 
+local NO_CELL = {}
 local function nearestNode(cont, x, y, radius)
     local g, grid = graph(cont)
     local cx, cy, r = floor(x / CELL), floor(y / CELL), math.ceil(radius / CELL)
     local best, bestD
     for i = cx - r, cx + r do
         for j = cy - r, cy + r do
-            for _, n in ipairs(grid[i .. ":" .. j] or {}) do
+            for _, n in ipairs(grid[gridKey(i, j)] or NO_CELL) do
                 local d = dist(x, y, g.x[n], g.y[n])
                 if d <= radius and (not bestD or d < bestD) then best, bestD = n, d end
             end
@@ -246,7 +251,7 @@ local function addNode(cont, x, y)
     if #g.x >= MAX_NODES then N.NoteFull(cont, #g.x) return nil end
     local n = #g.x + 1
     g.x[n], g.y[n] = floor(x * 10) / 10, floor(y * 10) / 10
-    local k = floor(x / CELL) .. ":" .. floor(y / CELL)
+    local k = gridKey(floor(x / CELL), floor(y / CELL))
     grid[k] = grid[k] or {}
     table.insert(grid[k], n)
     return n
@@ -277,7 +282,7 @@ end
 N.RUN = 7                 -- yards a second on foot: an untimed stretch counts as this
 N.SLOWEST, N.FASTEST = 2, 40   -- yards a second: outside this a time isn't travel
 N.COST_MIN, N.COST_MAX = 0.5, 4   -- a timed stretch counts as this share of its length, at least and at most
-N.THIN_AT = 0.8           -- thin when a continent is this full
+N.THIN_AT = 0.8           -- (no longer read: the tidy thins, 26.51.29) a continent this full was thinned at a look
 N.THIN_GAP, N.THIN_OFF = 45, 2.5   -- a join after thinning is at most this long; a point this near the line is "on" it
 
 -- Pure: the seconds worth keeping for a stretch of d yards walked in `sec`,
@@ -699,7 +704,6 @@ function N.ConvergeInPlace(cont, radius)
     g.x, g.y, g.adj, g.indoor, g.t, g.w = out.x, out.y, out.adj, out.indoor, out.t, out.w
     if not g.stuck then N.fullTold[cont] = nil end   -- (room again: a full network is told again)
     grids[cont] = nil                      -- (the points' numbers changed)
-    thinnedAt[cont] = #g.x                 -- (N.Converge thinned it already)
     if lastCont == cont then lastNode, lastNodeAt = nil, nil end
     N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
     return st
