@@ -52,6 +52,10 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **The ^ in Flow Router puts a step first and keeps your route** (26.51.8, not checked in game yet): click it and
   that step goes first, then your route carries on as it was (Most XP, Shortest or your custom route); once it's
   done, nothing is left over. Ctrl+click clears the route down to that step, as a click used to.
+- **Caravans and other walking quest givers: when and where, from what you saw** (26.51.26, not checked in game yet):
+  Flow notes each time you see a giver who walks a road, and which way they're heading. Their step says where they
+  offer the quest ("offers it at 66.6, 37.4, heading south"), when they were last seen, and how long they took to come
+  back by last time. A failed escort says why, when Flow can tell, and where to take it again.
 - **Caravans and other walking quest givers: the right end, said plainly** (26.51.7, not checked in game yet): each
   quest's step names which end of the path it's offered at. If you find the group at the other end, the step says so
   and what's offered there. Once Flow has seen them go round, it says when they're next at your end. Two escorts on

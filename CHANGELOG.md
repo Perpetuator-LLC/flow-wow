@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.51.26
+
+- **Caravans and other quest givers who walk a road: Flow says only what it saw** (not checked in game yet). "I was
+  waiting at the same spawn point ... they did not respawn at the start point ... they came back by going the other
+  way, and then I could accept the quest." The step used to say the giver offers it "once they've walked back there
+  and reset (they disappear and come back)": a guess, and wrong for the Desolace caravan. That's gone. Now Flow keeps
+  every time you point at, target, see the nameplate of, talk to or take a quest from a giver who walks a road: when,
+  where, moving or standing, and which way they were heading. From that the step says, for example:
+  - "Cork Gizelton offers it at 66.6, 37.4, heading south: seen once, last at 21:00."
+  - "Heading west they had nothing on offer (20:48): wait for them to come back heading south."
+  - "Last seen passing there at 22:05 heading west; they came back the other way 14 min later last time: look for
+    them about 22:19."
+  When little is known: "Cork Gizelton walks a road; wait where they offered it before (66.6, 37.4)." Seen several
+  times, it gives the quickest time and how many it's from. That time and the way they offer it are shared with
+  `/flow places share` (the clock times aren't).
+- **A failed escort says why, when Flow can tell**: one of the people you escorted died (in sight), its time ran
+  out, you had died, or none of them was in sight; else that the game didn't say. With what attacked it, and where
+  its giver offers it again when they next come by (the step goes there).
+- The caravan's "lap" (Flow's guess of how long it takes to come round to one end) is now the quickest seen, not the
+  last: seeing it at 17:12 and again at 20:45 made "a lap of 213 min" of an evening you were elsewhere. Once Flow has
+  seen how long they take to come back by, the step says that instead.
+
 ## 26.51.25
 
 - **A walk to another zone goes through the ways between maps you've crossed, however many maps lie between** (not

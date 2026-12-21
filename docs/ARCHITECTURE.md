@@ -326,7 +326,15 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    group's lowest NPC id; a new GUID for the same NPC is a reset): two at one end make a lap, one at each end half
    of one, and `GE.Next` says when they're next at the step's end; the laps are shared as `W` lines. An escort
    one level past the Quest levels limit on the same path as one on the route joins it (`GE.CycleMates`), and
-   `GE.OneTrip` tells both steps to go in one trip.   `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
+   `GE.OneTrip` tells both steps to go in one trip.
+   What was seen of a walking giver (`Modules/Quests/WalkerLog.lua`, 26.51.26): every contact (a sighting, a talk, a
+   quest taken from them) into `quests.walkLog` (per character; by walking group, `WL.KEEP` contacts, `WL.GROUPS` groups),
+   with the game's speed for the unit and, merged within `WL.MERGE_SECS`, its first and last spot. `WL.Way` (heading),
+   `WL.OfferSpot`, `WL.Passes`/`WL.Times` (back the other way, round the same way: the quickest seen) and `WL.OneWay`
+   feed `WL.Say`, the step's lines (`WG.Decorate`); once a time is seen `GE.Next`'s guess is left off. Escorts in your log
+   are watched (`quests.escortRun`); a failure is kept with why (`quests.escortFail`, `WL.FailWhy`) and its step says
+   where it's offered again (`WL.DecorateFailed`, from Goals.lua). The time back and the way are shared on the `W` line.
+   `Modules/Nav/Areas.lua` then sorts the log's objective steps into groups by place (`goal.areaGroup`);
    after the search `P.Together` pulls each group's steps together where every dep still holds.
    What's shown folds further (0.35.861): a group's kill and collect steps (`AR.Foldable`) are one
    row of the Flow Tracker, the Flow Router and the map's labels (`AR.FoldOf(plan)`: rows, `leadOf`,

@@ -448,7 +448,9 @@ end
 --                                     none of it on offer (said 0) (WhoGives.lua, 0.35.867)
 --   "A|questID|level|name"           the strongest enemy that attacked an escort (EscortFoes.lua, 0.35.869)
 --   "W|npcID|lap|half"               how long a walking group (known by its lowest NPC id) takes to come round to an end,
---                                     and from one end to the other, in seconds, 0 = not known (GiverEnds.lua, 26.51.7)
+--                                     and from one end to the other, in seconds, 0 = not known (GiverEnds.lua, 26.51.7);
+--                                     "W|npcID|lap|half|back|way" when Flow saw them come back by the other way (back,
+--                                     seconds) or the way they offered their quest heading (WalkerLog.lua, 26.51.26)
 --   "D|areaID|wing|lo|hi"            a dungeon's levels as the game's group finder listed them (the wing may be
 --                                     empty, hi 0 when the game gave no top) (Nav/DungeonLevels.lua, 0.35.957)
 function F.ShareLines(facts, spots)

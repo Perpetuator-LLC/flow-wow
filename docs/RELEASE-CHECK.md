@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.25; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.26; unchecked)
 
+- [ ] (26.51.26) With Bodyguard for Hire (or any quest from a giver who walks a road) on the route, wait where it's
+  offered and target the giver each time they come by (and talk to them once while they head the way that had nothing).
+  Take the quest. **See:** the step's card says where they offer it and which way they were heading ("offers it at
+  66.6, 37.4, heading south: seen once"), when they were last seen and which way, and how long until they came back
+  the other way; nothing about a reset or a despawn. `/reload`, then `tools\read-diag.ps1`, "escorts and givers":
+  a "walking giver group" line with each contact (time, spot, moving or standing, heading) and a "quest 5821's walking
+  giver" line with the offer spot and the time back.
+- [ ] (26.51.26) Let an escort fail (walk away from it, or let it die). **See:** the "Failed: abandon ... and take it
+  again" step says why ("Why it failed (21:05): none of them was in sight ..." or who died), what attacked it, and
+  "... offers it again at 66.6, 37.4 when they next come by"; the diagnostics' "escort 5821 failed: ..." says the same.
 - [ ] (26.51.25) In Desolace (or any zone a few maps from a step, with mountains between), with a step in Thunder
   Bluff or Mulgore first, `/flow transit`. **See:** "on foot: via Stonetalon Mountains, The Barrens into Mulgore" with
   its yards (several thousand, not the straight line), and the quickest other way taken: the hearthstone, a flight or

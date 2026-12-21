@@ -26,13 +26,13 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Caravans and other walking quest givers, from what you saw:** each quest's step names its end of the path, where the giver offers it and which way they were heading, when you last saw them and how long they took to come back by; a failed escort says why, when Flow can tell, and where to take it again (not checked in game yet).
 - **Picked zones done for now:** the Flow Tracker names the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"); a picked zone with nothing left at your level is marked done in the Zones list, keeps its tick and comes back by itself (not checked in game yet).
 - **Click-cast macros that always cast your best rank:** Flow makes an "F Thorns" macro for each heal, cure, buff for others and resurrection, keeps them up to date by itself, and you drag each onto its click in Click Casting once (not checked in game yet).
 - **"Add to my custom route" everywhere, Ctrl to start over:** every place that adds to your custom route says so and adds beside what's there; hold Ctrl and it reads "Set as my custom route (clears it first)". And "Later: hide for 2 levels" puts a step away until you've grown into it (not checked in game yet).
 - **Flow Look sets up its own macro and key:** `/flow look` picks the mob (by its whole name, learned when Flow sees it), the spell and the key, then makes the macro and binds the key in two steps; spam it and it targets and tags the rare the moment it's in reach. A Look item on Flow Top Bar
 - **Waylaid Crates, weighed in numbers:** sold empty unless a quest wants them or you'd spend the Merchant's Favor on recipes for your professions; then the cheapest are filled first, and the reason says what each costs (not checked in game yet).
 - **Kept things worth selling:** Flow Improvements names food and other things Flow keeps that the auction house pays well for, such as Deviate Fish; Flow never sells them for you (not checked in game yet).
-- **Caravans and other walking quest givers:** each quest's step names its end of the path, says when you've found the group at the other end and what's offered there, and when they're next back once Flow has seen them go round (not checked in game yet).
 - **Flow Top Bar items with options of their own:** right-click any item; bag slots to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet bag reminder on your route (not checked in game yet).

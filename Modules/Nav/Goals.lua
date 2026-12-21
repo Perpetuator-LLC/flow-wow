@@ -183,7 +183,7 @@ local function questGoals(db, q, goals, opts)
         local key = prefix .. q.id .. ":failed"
         if not skip(key) then
             local pts = pointsFrom(startSpawns)
-            goals[#goals + 1] = {
+            local g = {
                 key = key, points = pts, npcs = starter and { starter } or nil, title = title, level = quest.level,
                 kind = "use", failed = true,
                 text = ns.quests.FailedText(title),
@@ -191,6 +191,14 @@ local function questGoals(db, q, goals, opts)
                 blockedBy = #pts == 0 and ("Flow doesn't know where " .. (starter or "its giver") .. " stands. Abandon it in your quest log and take it again.") or nil,
                 blockedShort = #pts == 0 and ns.nav.NO_SPOT or nil,
             }
+            -- (26.51.26) An escort's: why it failed, when Flow could tell, and where its giver who walks a road offers
+            -- it again when they next come by (Quests/WalkerLog.lua).
+            if ns.walkerLog then
+                pcall(ns.walkerLog.DecorateFailed, g, q.id, type(starts.NPC) == "table" and starts.NPC[1] or nil, starter,
+                    ns.quests.IsEscortQuest and ns.quests.IsEscortQuest(quest) or false)
+                if g.blockedBy and #(g.points or {}) > 0 then g.blockedBy, g.blockedShort = nil, nil end
+            end
+            goals[#goals + 1] = g
         end
         return
     end

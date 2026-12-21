@@ -25,9 +25,13 @@ local function keepQuests(fn)
     local WG = ns.whoGives
     local watch, interest, offerAt = WG.watch, WG.interest, WG.offerAt
     WG.watch, WG.interest, WG.offerAt = {}, {}, {}
+    local WL = ns.walkerLog   -- (26.51.26: what a step's giver was seen doing, for the diagnostics)
+    local wlLast = WL.last
+    WL.last = {}
     local ok, err = pcall(fn)
     for k, v in pairs(was) do q[k] = v end
     WG.watch, WG.interest, WG.offerAt = watch, interest, offerAt
+    WL.last = wlLast
     if not ok then error(err, 0) end
 end
 

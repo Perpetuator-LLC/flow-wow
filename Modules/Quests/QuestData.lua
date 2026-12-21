@@ -600,6 +600,16 @@ local function checkOffers(event)
         if okS then starts = pts end
     end
     local walks = WG and WG.PathSpawns(npc.waypoints) ~= nil
+    -- (26.51.26) A talk with a giver who walks a road is a contact: where, when, how many quests it showed; and the
+    -- quest taken next is noted as theirs, where they offer it (WalkerLog.lua).
+    if ns.walkerLog and pos and (event == "GOSSIP_SHOW" or event == "QUEST_GREETING" or event == "QUEST_DETAIL") then
+        local n, named = 0, 0   -- (as WG.NoteTalk: quests by number, else by name)
+        for k in pairs(type(offered) == "table" and offered or {}) do
+            if type(k) == "number" then n = n + 1 elseif type(k) == "string" then named = named + 1 end
+        end
+        if n == 0 then n = named end
+        pcall(ns.walkerLog.Talked, npcId, npc.name, n, pos, time(), walks)
+    end
     if not offered then return end   -- none of their quests on screen: nothing to conclude
     local now, changed = time(), false
     for _, id in ipairs(npc.questStarts) do

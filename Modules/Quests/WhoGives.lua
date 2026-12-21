@@ -239,9 +239,11 @@ function WG.MovesLine(who, seen, now)
 end
 
 -- (0.35.867) Pure: the step's line for a giver who walks a path, seen to offer the quest
--- at the step's spots (yours or another Flow player's).
-function WG.SeenLine(who)
-    return string.format("%s walks a path, and has offered this quest here before: wait for them here.", who or "The giver")
+-- at the step's spots (yours or another Flow player's). (26.51.26: with the spot, when little else is
+-- known; WalkerLog.lua says more once it has seen them come by.)
+function WG.SeenLine(who, spot)
+    local at = type(spot) == "table" and spot.x and string.format(" (%.1f, %.1f)", spot.x * 100, spot.y * 100) or ""
+    return string.format("%s walks a road; wait where they offered it before%s.", who or "The giver", at)
 end
 
 -- (0.35.867) Pure: the step's line for a giver who walks a path, whose step is where it starts.
@@ -250,8 +252,11 @@ end
 function WG.StartLine(who, start, talk, away, escort)
     who = who or "The giver"
     local where = type(start) == "table" and start.x and string.format(" (%.1f, %.1f)", start.x * 100, start.y * 100) or ""
-    local wait = escort and string.format("%s gives it where the escort's path starts%s, once they've walked back there and reset "
-        .. "(they disappear and come back): wait for them there.", who, where)
+    -- (26.51.26) 0.35.868 said an escort's giver offers it "once they've walked back there and reset (they disappear
+    -- and come back)": never seen, and a player waited for a despawn that didn't come (the caravan came back by,
+    -- heading the other way, and offered it then). Only what the quest data says, and that Flow is watching.
+    local wait = escort and string.format("%s walks a road; the quest data starts them here%s. Wait for them here: Flow notes when they "
+        .. "come by, which way they're heading, and where they offer it.", who, where)
         or string.format("They give it where their path starts%s: wait for them there.", where)
     if type(talk) == "table" and talk.t and away then
         return string.format("When you talked to %s at %s, out on their path %d yd from where it starts, the game showed no quests on offer. ",
@@ -302,17 +307,29 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
     local starts = points and st.spawns and points({ st.spawns }) or nil
     local ctx = { why = opts.why }
     local said, quiet, tag
+    local learned
     if path then
         local yes, no = WG.OfferSpots(q.id, opts.own, opts.shared)
         local kind, spots, away = WG.OfferPlace(starts, yes, no, talk, opts.toWorld, escort)
         g.details = g.details or {}
+        -- (26.51.26) What Flow saw of them coming by: where they offer it, which way they were heading, how long
+        -- until they came back (WalkerLog.lua). Only what was seen; nothing when nothing was.
+        local wl = {}
+        if ns.walkerLog and st.id then
+            local okW, l, k = pcall(ns.walkerLog.StepLines, st.id, st.name, q.id, yes, now,
+                { toWorld = opts.toWorld, store = opts.walkLog, shared = opts.walkShared, facts = opts.walkFacts })
+            if okW and type(l) == "table" then wl, learned = l, k end
+        end
+        local function addLearned(at)
+            for i = #wl, 1, -1 do table.insert(g.details, at, wl[i]) end
+        end
         if kind == "seen" then
             g.points = spots
             g.offerAt = "seen"
             WG.offerAt[q.id] = "seen"
             quiet = true   -- an empty greeting out on the road says nothing more: they give it here
             g.text = WG.Tag(g.text, "where they offer it")
-            table.insert(g.details, 1, WG.SeenLine(st.name))
+            if #wl > 0 then addLearned(1) else table.insert(g.details, 1, WG.SeenLine(st.name, spots and spots[#spots])) end
         elseif kind == "start" then
             g.points = spots
             g.offerAt = "start"
@@ -321,8 +338,9 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
             -- Talked to at the start since, and still nothing: the reason is elsewhere (the talk line says it).
             local here = type(talk) == "table" and (talk.n or 0) == 0 and talk.map and WG.AwayYards(talk, spots, opts.toWorld)
             if not (here and here <= WG.START_YARDS) then said = WG.StartLine(st.name, spots[1], away and talk or nil, away, escort) end
-            local moved = WG.LastSeenLine(seen, now)
+            local moved = #wl == 0 and WG.LastSeenLine(seen, now) or nil
             if moved then table.insert(g.details, 1, moved) end
+            addLearned(1)   -- (after the line why the step is here: `said`, put first below)
             -- (0.35.873) The path itself, in its order, for the arrow to lead along (WG.LeadFor).
             local okP, lp = pcall(ns.quests.SpreadPoints, { path }, WG.LEAD_POINTS, {})
             if okP and type(lp) == "table" and #lp >= 2 then g.leadPath = lp end
@@ -332,6 +350,7 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
             if pts and #pts > 0 then g.points = pts end
             g.text = WG.Tag(g.text, "walks a path")
             table.insert(g.details, 1, WG.MovesLine(st.name, seen, now))
+            addLearned(2)
         end
         -- (0.35.870) Others who walk the same path and give other quests, named, so the right one is talked to.
         local other = WG.CompanionLine(st, q.id, opts.companions, function(sp)
@@ -352,8 +371,10 @@ function WG.Decorate(g, q, points, seen, talk, now, opts)
     -- (GiverEnds.lua): first on its card. "If I need to run up there, it'd be great to know that now."
     local side
     if path and (g.offerAt == "start" or g.offerAt == "seen") and ns.giverEnds then
+        -- (26.51.26) Once Flow has seen how long they take to come back by, that's said (WalkerLog.lua), not a guess from the ends.
+        local timed = type(learned) == "table" and (learned.back or learned.lap or learned.again) ~= nil
         local okE, s = pcall(ns.giverEnds.Decorate, g, q, points, path, { companions = opts.companions, toWorld = opts.toWorld,
-            here = opts.here, now = now, store = opts.walkers, shared = opts.sharedWalk,
+            here = opts.here, now = now, store = opts.walkers, shared = opts.sharedWalk, quietNext = timed,
             seenOf = opts.seenOf or function(id) if id == st.id and type(seen) == "table" then return seen end return WG.Seen(id) end,
             talkOf = opts.talkOf or function(id) if id == st.id and type(talk) == "table" then return talk end return WG.Talk(id) end })
         if okE then side = s end
@@ -370,7 +391,8 @@ end
 -- if they're not there, have them go to the spawn point." When a walking giver's path is on your way to
 -- where it starts (no more than WG.LEAD_DETOUR of the straight line), the arrow joins it and leads along
 -- it, WG.LEAD_AHEAD yards at a time, then on to the start. An escort's giver met on the road doesn't offer
--- it there (they reset at the start first), but you see where they are; another giver may.
+-- it there as far as Flow has seen, but you see where they are; another giver may. (26.51.26: this said "they
+-- reset at the start first", a guess; WalkerLog.lua learns where and when they do offer it.)
 WG.LEAD_POINTS = 80     -- at most this many of the path's points kept, in order
 WG.LEAD_NEAR = 80       -- yards: within this of the path you're on it; farther, the arrow joins it first
 WG.LEAD_AHEAD = 60      -- yards ahead along the path the arrow points
@@ -423,7 +445,8 @@ function WG.LeadFor(g, p, pt, toWorld)
     if not lead then return nil end
     local who = g.giver or "the giver"
     local words = (how == "join" and "To their path, then along it" or "Along their path") .. " toward where it starts: you may meet " .. who .. " on it."
-    if g.escortQuest then words = words .. " (They give the quest only once back at the start.)" end
+    -- (26.51.26: it said "they give the quest only once back at the start", never seen.)
+    if g.escortQuest then words = words .. " (Out on the road they may have nothing on offer: Flow notes where they offer it.)" end
     return lead, words
 end
 
@@ -456,10 +479,13 @@ function WG.Seen(id) return id and ns.db and ns.db.quests and ns.db.quests.giver
 -- Pointed at or targeted: a giver Flow watches is where you are.
 local function sighting(unit)
     local id = npcIdOf(unit)
-    if not (id and WG.watch[id]) then return end
+    -- (26.51.26) A giver Flow keeps contacts of stays watched while their quest is in your log (an escort under way).
+    if not (id and (WG.watch[id] or (ns.walkerLog and ns.walkerLog.Knows(id)))) then return end
     local pos = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
     local sub = GetSubZoneText and ns.api.Safe(GetSubZoneText()) or nil
     if pos then WG.NoteSeen(id, pos, sub, time()) end
+    -- (26.51.26) Kept with when, where, moving or not: which way they head and when they come back by (WalkerLog.lua).
+    if pos and ns.walkerLog then pcall(ns.walkerLog.Seen, id, unit, pos, time()) end
     -- (26.51.7) Which end of their path the group is at, and a new spawn of them (GiverEnds.lua).
     if pos and ns.giverEnds then ns.giverEnds.Sighted(id, pos, sub, UnitGUID and ns.api.Safe(UnitGUID(unit)) or nil, time()) end
     -- (0.35.872) A giver you waited for and moved on from is back: their step comes back now.
@@ -667,9 +693,10 @@ end
 -- escort: the quest is one you go along with them on.
 -- (0.35.868) The same druid, at the caravan road's south end: "the caravan had to walk to 45.4, 75.3,
 -- then it disappeared and reappeared, and then had the quest. Sitting at that point is the secret."
--- An escort's path is the escort itself: its giver offers it where the path starts, once they've
--- walked back there and been reset. A giver who wanders and isn't an escort's (no reset) still has
--- the step along their path until the game shows otherwise.
+-- An escort's path is the escort itself: its giver's step is where the path starts until Flow has seen
+-- where they offer it. (26.51.26: "once they've walked back there and been reset" was a guess, and wrong
+-- for the Desolace caravan: it came back by heading the other way and offered it then, no despawn.)
+-- A giver who wanders and isn't an escort's still has the step along their path until the game shows otherwise.
 function WG.OfferPlace(starts, yes, no, talk, toWorld, escort)
     if type(yes) == "table" and #yes > 0 then return "seen", yes end
     if type(starts) ~= "table" or #starts == 0 then return nil end

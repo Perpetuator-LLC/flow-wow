@@ -428,6 +428,11 @@ function ES.Lines()
         local okG, lines = pcall(ns.giverEnds.Lines)
         for _, l in ipairs(okG and lines or { "  walking groups' ends: " .. tostring(lines) }) do out[#out + 1] = l end
     end
+    -- (26.51.26) Each walking giver's contacts, where they offer their quest, their time back, an escort's failure (WalkerLog.lua).
+    if ns.walkerLog then
+        local okW, lines = pcall(ns.walkerLog.Lines)
+        for _, l in ipairs(okW and lines or { "  walking givers' contacts: " .. tostring(lines) }) do out[#out + 1] = l end
+    end
     -- (0.35.869) What attacked each escort, and the level it's planned from (EscortFoes.lua).
     if ns.escortFoes then
         local okF, lines = pcall(ns.escortFoes.Lines)

@@ -33,11 +33,13 @@ end
 
 local function keep(fn)
     local GE, WG = ns.giverEnds, ns.whoGives
-    local was = { GE.groups, GE.shown, GE.last, WG.watch, WG.interest, WG.offerAt }
+    local WL = ns.walkerLog   -- (26.51.26)
+    local was = { GE.groups, GE.shown, GE.last, WG.watch, WG.interest, WG.offerAt, WL.last }
     GE.groups, GE.shown, GE.last = {}, {}, {}
-    WG.watch, WG.interest, WG.offerAt = {}, {}, {}
+    WG.watch, WG.interest, WG.offerAt, WL.last = {}, {}, {}, {}
     local ok, err = pcall(fn)
     GE.groups, GE.shown, GE.last, WG.watch, WG.interest, WG.offerAt = was[1], was[2], was[3], was[4], was[5], was[6]
+    WL.last = was[7]
     if not ok then error(err, 0) end
 end
 

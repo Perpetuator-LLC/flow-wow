@@ -31,10 +31,14 @@ local function keep(fn)
     local GE = ns.giverEnds   -- (26.51.7: the ends of the path a step is told about)
     local groups, shown, last = GE.groups, GE.shown, GE.last
     GE.groups, GE.shown, GE.last = {}, {}, {}
+    local WL = ns.walkerLog   -- (26.51.26: what a step's giver was seen doing, for the diagnostics)
+    local wlLast = WL.last
+    WL.last = {}
     local ok, err = pcall(fn)
     q.giverTalk, q.giverSeen, q.notOffered, f.givers = was.talk, was.seen, was.no, was.givers
     WG.watch, WG.interest, WG.offerAt = watch, interest, offerAt
     GE.groups, GE.shown, GE.last = groups, shown, last
+    WL.last = wlLast
     if not ok then error(err, 0) end
 end
 
@@ -110,8 +114,9 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
         t:eq(g.offerAt, "start", "marked so (diagnostics)")
         t:eq(g.text, "Accept: Test Bodyguard (escort, at the north end of their path)", "its words say so, and which end (26.51.7)")
         local why = any(g.details, "out on their path 487 yd from where it starts")
-        t:ok(why and why:find("Cork Tester gives it where the escort's path starts (66.5, 37.5), once they've walked back there and reset", 1, true),
+        t:ok(why and why:find("Cork Tester walks a road; the quest data starts them here (66.5, 37.5). Wait for them here", 1, true),
             "its card says why: " .. tostring(why))
+        t:ok(not any(g.details, "reset") and not any(g.details, "disappear"), "and claims no despawn or reset nobody saw (26.51.26)")
         t:ok(g.details[1]:find('"Test Bodyguard" is offered only at the north end of their path (66.5, 37.5)', 1, true) ~= nil,
             "and first, that the talk was at the other end (26.51.7): " .. tostring(g.details[1]))
         t:eq(g.escortQuest, 987654834, "the escort is marked for the planner")
@@ -121,14 +126,14 @@ ns:Register("test", "givers: a giver who walks a path and had nothing out on it 
         local s = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
         WG.Decorate(s, q, points, nil, talk, 5060, { toWorld = toWorld, own = own, shared = {} })
         t:ok(#s.points == 1 and s.points[1].x == 0.6 and s.offerAt == "seen", "where they were seen to offer it")
-        t:ok(any(s.details, "has offered this quest here before") ~= nil, "and says so")
+        t:ok(any(s.details, "Cork Tester walks a road; wait where they offered it before (60.0, 40.0).") ~= nil, "and says so, with the spot (26.51.26)")
         -- (0.35.868) Nothing known yet: an escort's giver still has it where the path starts ("the caravan walked
         -- to 45.4, 75.3, disappeared and reappeared, and then had the quest"), with where they were last seen.
         local p = { key = "pickup:987654834", title = "Test Bodyguard", text = "Accept: Test Bodyguard", details = {} }
         WG.Decorate(p, q, points, { sub = "Kolkar Village", t = 5000 }, nil, 5060, { toWorld = toWorld, own = {}, shared = {} })
         t:ok(p.offerAt == "start" and not p.patrol and #p.points == 1 and p.points[1] == START, "nothing known yet: where the escort's path starts")
-        t:ok(p.details[1]:find("once they've walked back there and reset (they disappear and come back): wait for them there", 1, true) ~= nil,
-            "its card says to wait there: " .. tostring(p.details[1]))
+        t:ok(p.details[1]:find("Wait for them here: Flow notes when they come by, which way they're heading, and where they offer it", 1, true) ~= nil,
+            "its card says to wait there, and no reset (26.51.26): " .. tostring(p.details[1]))
         t:ok(p.details[2]:find("Last seen near Kolkar Village, 60 s ago", 1, true) ~= nil, "and where they were last seen: " .. tostring(p.details[2]))
         t:ok((WG.OfferPlace({ START }, {}, {}, nil, toWorld, true)) == "start", "an escort: where the path starts, nothing else known")
         -- A giver who wanders and isn't an escort's: along the path while nothing is known, the start after an empty talk out on it.
@@ -335,6 +340,7 @@ ns:Register("test", "givers: the arrow leads along a walking giver's path toward
     local g = { giver = "Cork Tester", escortQuest = 1, leadPath = { { map = 1, x = 0, y = 0 }, { map = 1, x = 0, y = 0.5 }, { map = 1, x = 0, y = 1 } } }
     local lead, words = WG.LeadFor(g, { cont = 1, wx = 0, wy = 20 }, start, function(_, x, y) return 1, x * 1000, y * 1000 end)
     t:ok(lead and words:find("Along their path toward where it starts: you may meet Cork Tester on it", 1, true)
-        and words:find("only once back at the start", 1, true), "its words: " .. tostring(words))
+        and words:find("Out on the road they may have nothing on offer", 1, true) and not words:find("back at the start", 1, true),
+        "its words, no unseen claim (26.51.26): " .. tostring(words))
     t:eq(WG.LeadFor({ giver = "X" }, { cont = 1, wx = 0, wy = 0 }, start), nil, "a step with no path: nothing")
 end)

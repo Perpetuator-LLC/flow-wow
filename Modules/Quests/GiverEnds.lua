@@ -225,7 +225,9 @@ function GE.NoteVisit(store, gid, endKey, e, sub, npc, guid, now, offered)
     else
         if v.at then
             local lap = now - v.at
-            if lap >= GE.MIN_LAP and lap <= GE.MAX_LAP then r.period = lap end
+            -- (26.51.26) The quickest seen: a longer gap may hold laps nobody saw (17:12 and 20:45 at one end made "a lap of
+            -- 213 min" of an evening the player was elsewhere; the caravan came back by in 14).
+            if lap >= GE.MIN_LAP and lap <= GE.MAX_LAP and (not r.period or lap < r.period) then r.period = lap end
         end
         local other
         for k, o in pairs(r.ends) do
@@ -361,7 +363,8 @@ function GE.Decorate(g, q, points, path, opts)
     local secs = GE.Next(rec, shared, m.key, now)
     local lap = type(rec) == "table" and rec.period or (type(shared) == "table" and shared.period) or nil
     local half = type(rec) == "table" and rec.half or (type(shared) == "table" and shared.half) or nil
-    local nl = secs and secs > 0 and GE.NextLine(m.side, secs, lap, half) or nil
+    -- (26.51.26) Not when Flow has seen them come back by itself (WalkerLog.lua says that, from what was seen).
+    local nl = not opts.quietNext and secs and secs > 0 and GE.NextLine(m.side, secs, lap, half) or nil
     if nl then lines[#lines + 1] = nl end
     for i = #lines, 1, -1 do table.insert(g.details, 1, lines[i]) end
     return m.side
@@ -471,11 +474,18 @@ end
 -------------------------------------------------------------------------------
 
 -- Pure: "W|npcID|lap|half" lines (seconds; 0 when not known), one a group with something known.
+-- (26.51.26) "W|npcID|lap|half|back|way" when Flow saw them come back by the other way (back, seconds) or the way they
+-- were heading when they offered their quest (north, south, east, west): WalkerLog.lua. The four-field line otherwise.
+local WAYS = { north = true, south = true, east = true, west = true }
 function GE.ShareLines(walkers)
     local lines = {}
     for gid, r in pairs(type(walkers) == "table" and walkers or {}) do
-        if type(gid) == "number" and type(r) == "table" and (tonumber(r.period) or tonumber(r.half)) then
-            lines[#lines + 1] = string.format("W|%d|%d|%d", gid, math.floor(tonumber(r.period) or 0), math.floor(tonumber(r.half) or 0))
+        local back = type(r) == "table" and tonumber(r.back) or nil
+        local way = type(r) == "table" and WAYS[r.way] and r.way or nil
+        if type(gid) == "number" and type(r) == "table" and (tonumber(r.period) or tonumber(r.half) or back or way) then
+            local l = string.format("W|%d|%d|%d", gid, math.floor(tonumber(r.period) or 0), math.floor(tonumber(r.half) or 0))
+            if back or way then l = l .. string.format("|%d|%s", math.floor(back or 0), way or "") end
+            lines[#lines + 1] = l
         end
     end
     table.sort(lines)
@@ -487,8 +497,9 @@ function GE.SharedInto(into, data)
     into.walkers = into.walkers or {}
     for gid, r in pairs(type(data) == "table" and type(data.walkers) == "table" and data.walkers or {}) do
         if type(gid) == "number" and type(r) == "table" then
-            local p, h = tonumber(r.period), tonumber(r.half)
-            into.walkers[gid] = { period = p and p > 0 and p or nil, half = h and h > 0 and h or nil }
+            local p, h, b = tonumber(r.period), tonumber(r.half), tonumber(r.back)
+            into.walkers[gid] = { period = p and p > 0 and p or nil, half = h and h > 0 and h or nil, back = b and b > 0 and b or nil,
+                way = WAYS[r.way] and r.way or nil }
         end
     end
     return into

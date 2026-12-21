@@ -201,9 +201,13 @@ function S.FactRecords(lines)
             end
         elseif t == "W" then
             -- (26.51.7) How long a walking group takes to come round, and from one end to the other (GiverEnds.lua).
+            -- (26.51.26) Two more when known: how long until they came back by the other way, and the way they offer it.
             local npc, lap, half = l:match("^W|([^|]*)|([^|]*)|([^|]*)$")
+            local back, way
+            if not npc then npc, lap, half, back, way = l:match("^W|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$") end
             if npc then
-                out[#out + 1] = line("fact", { { "type", "walkerlap" }, { "npc", tonumber(npc) }, { "lap", tonumber(lap) }, { "half", tonumber(half) } })
+                out[#out + 1] = line("fact", { { "type", "walkerlap" }, { "npc", tonumber(npc) }, { "lap", tonumber(lap) }, { "half", tonumber(half) },
+                    { "back", tonumber(back) }, { "way", (way and way ~= "") and way or nil } })
             end
         elseif t == "D" then
             -- (0.35.957) A dungeon's levels as the game listed them (Nav/DungeonLevels.lua).
