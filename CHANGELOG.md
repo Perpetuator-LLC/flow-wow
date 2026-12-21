@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.14
+
+- Self-test: Flow Meters keeps each row's name as Flow wrote it, and the "Taking part" test reads that instead of the
+  row's text, which the game hands back hidden once a real player's name has been on it.
+
 ## 26.51.13
 
 - **Waylaid Crates: a Merchant's Favor recipe two steps away is no longer counted in the Favor you want.** With your

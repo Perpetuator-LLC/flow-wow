@@ -614,11 +614,15 @@ local function fill(l, entries, rows, empty)
             if not okB then r.bar:SetMinMaxValues(0, 1); r.bar:SetValue(1) end
             r.bar:Show()
             if not pcall(r.name.SetText, r.name, e.name) then r.name:SetText("?") end
+            -- (What the row says, kept as Flow wrote it: a font string that once held a hidden name hands back a
+            -- hidden value from then on, even for a name of Flow's own, so reading it back tells nothing.)
+            r.said = ns.api.Safe(e.name)
             if not pcall(r.value.SetText, r.value, M.Text(e, decimals)) then r.value:SetText("") end
             if e.low then r.value:SetTextColor(1, 0.35, 0.3) else r.value:SetTextColor(1, 1, 1) end   -- (in few of the run's fights)
             r.low = e.low and true or false
             r:Show()
         elseif r then
+            r.said = nil
             if i == 1 and empty then
                 r.bar:Hide()
                 r.name:SetText("|cff888888" .. empty .. "|r")
