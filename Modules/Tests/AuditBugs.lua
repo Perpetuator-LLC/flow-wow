@@ -316,3 +316,49 @@ ns:Register("test", "professions: the craft key lights only for what Flow Batch 
     local whole = { ["Charred Wolf Meat"] = { reagents = { [2672] = 1 } } }
     t:ok(X.CanMakeWith(whole, n) and B.CanMake(whole["Charred Wolf Meat"], n) == 3, "read whole: both say yes")
 end)
+
+-------------------------------------------------------------------------------
+-- 26.51.46: escorts, new ranks on your bars, where you stand (bugs 5, 6, 7, 14)
+-------------------------------------------------------------------------------
+
+ns:Register("test", "escorts: a caravan's attackers are kept, the escorts read by either rule from the shared log", function(t)
+    local EF = ns.escortFoes
+    local raws = {
+        [101] = { triggerEnd = { "Travel with the caravan to Ratchet" } },   -- a caravan: the quest data's words
+        [102] = { triggerEnd = { "Kill things" } },
+    }
+    local log = {
+        { id = 101, objectives = { { text = "Caravan safely delivered", finished = false } } },
+        { id = 102, objectives = { { text = "Escort Gilthares Firebough back to Ratchet", finished = false } } },
+        { id = 103, objectives = { { text = "Caravan Raider slain: 0/8", finished = false } } },
+        { id = 104, complete = true, objectives = { { text = "Escort someone", finished = true } } },
+        { id = 105, failed = true, objectives = { { text = "Escort someone", finished = false } } },
+    }
+    local ids = EF.EscortsIn(log, function(id) return raws[id] end)
+    local set = {}
+    for _, id in ipairs(ids) do set[id] = true end
+    t:ok(set[101], "the caravan (its quest data says so): kept now (the objective's words alone missed it)")
+    t:ok(set[102], "an escort by its objective's words, as before")
+    t:ok(not set[103], "a kill quest about caravan raiders isn't one")
+    t:ok(not set[104] and not set[105], "a done or failed one isn't to do")
+    t:eq(#EF.EscortsIn(nil, nil), 0, "no log: none")
+    t:ok(pcall(EF.ActiveEscorts), "the escorts in your log are read through the shared reader")
+end)
+
+ns:Register("test", "spells: a new rank on your bars is the best one in your spellbook, not the one the name gives", function(t)
+    local NS = ns.newSpell
+    local book = { Regrowth = { id = 8941, n = 4 } }
+    t:eq(NS.TopId("Regrowth", 8938, book), 8941, "the name gave Rank 2 (8938): the bar gets Rank 4 (8941)")
+    t:eq(NS.TopId("Attack", 6603, book), 6603, "a spell with no ranks: the name's own")
+    t:eq(NS.TopId("Regrowth", 8938, nil), 8938, "no spellbook read: the name's own, as before")
+end)
+
+ns:Register("test", "api: the shape of the player's map position is said in the diagnostics", function(t)
+    local A = ns.api
+    t:eq(A.PosShape(nil), "nothing", "none")
+    t:eq(A.PosShape({ GetXY = function() return 0.5, 0.5 end, x = 0.5, y = 0.5 }), "a vector (GetXY)", "a vector")
+    t:eq(A.PosShape({ x = 0.5, y = 0.4 }), "a plain table (no GetXY)", "a plain table")
+    t:eq(A.PosShape(5), "something else", "anything else")
+    t:ok(pcall(A.PlayerMapPos), "the game can be asked")
+    t:ok(pcall(A.PosShape, A.PlayerMapPos()), "and its answer named: " .. tostring(A.PosShape(A.PlayerMapPos())))
+end)

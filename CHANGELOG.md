@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.51.46
+
+- **An escort with a caravan learns what attacks it, as other escorts do** (found by the duplication audit; not
+  checked in game). Flow keeps what attacked an escort, so it can wait until you're strong enough, but it found your
+  escorts by the objective's first word, and a caravan's ("Caravan safely delivered") has none. It now asks the
+  quest's own data too, as the record of walking quest givers already did, and reads your log with the same reader as
+  the rest of Flow (which also knows the older quest log).
+- **A new rank on your action bars is your best one.** When you learn a rank, the bar slots with an older one get the
+  new spell; on Forever a spell's name can stand for a lower rank, and that is the one they got. It now takes the
+  best rank in your spellbook.
+- **The diagnostics say what shape the game gives your map position in** (the "api" section). Parts of Flow read it two
+  ways; this tells which is right before anything is changed, and a shape that would break the route goes on the
+  problems list by itself.
+
 ## 26.51.45
 
 - **The profession reminder card and Flow Improvements agree on your next tier** (found by the duplication audit; not

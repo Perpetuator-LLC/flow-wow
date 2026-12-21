@@ -18,6 +18,25 @@ function A.Safe(v)
     return v
 end
 
+-- (26.51.46) Pure: what shape a map position the game handed back is in (the diagnostics' "api" says it):
+-- "a vector (GetXY)", "a plain table (no GetXY)", "nothing" or "something else".
+function A.PosShape(p)
+    if p == nil then return "nothing" end
+    if type(p) ~= "table" then return "something else" end
+    if type(p.GetXY) == "function" then return "a vector (GetXY)" end
+    if A.Safe(p.x) ~= nil and A.Safe(p.y) ~= nil then return "a plain table (no GetXY)" end
+    return "something else"
+end
+-- The player's map position as the game gives it, for that line (nil: none here).
+function A.PlayerMapPos()
+    local CM = C_Map
+    if not (CM and CM.GetBestMapForUnit and CM.GetPlayerMapPosition) then return nil end
+    local okM, map = pcall(CM.GetBestMapForUnit, "player")
+    if not (okM and map) then return nil end
+    local ok, pos = pcall(CM.GetPlayerMapPosition, map, "player")
+    return ok and pos or nil
+end
+
 -- Pure: the straight line between two world spots, in yards (26.51.34: one for
 -- the 16 files that each had their own `dist`). A file takes it as a local
 -- (`local dist = ns.api.Dist`), so a hot loop pays no more than before.

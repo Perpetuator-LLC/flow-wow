@@ -86,20 +86,30 @@ end
 EF.fighting = nil   -- quest ids of the escorts in your log during this fight (set as it starts)
 
 -- The escorts in your log, still to do: { quest id, ... }.
-function EF.ActiveEscorts()
-    local out = {}
-    if not (C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo and C_QuestLog.GetQuestObjectives) then return out end
-    for i = 1, C_QuestLog.GetNumQuestLogEntries() or 0 do
-        local info = C_QuestLog.GetInfo(i)
-        if info and not info.isHeader and info.questID and info.questID > 0 then
-            local objs = {}
-            for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-                objs[#objs + 1] = { text = o.text, finished = o.finished }
+-- (26.51.46) Pure: the escorts still to do in a quest log (ns.quests.LogEntries' shape), by either rule Flow has:
+-- the quest data's event words (Q.IsEscortQuest, which knows "caravan", as the walker log's watched runs go by) or
+-- an objective's first word (ns.quests.IsEscort: escort, protect, accompany). This used the second alone, so a
+-- caravan's attackers were never kept. rawOf(id) -> the quest data's record (nil: not known).
+function EF.EscortsIn(log, rawOf)
+    local out, Q = {}, ns.quests
+    for _, q in ipairs(type(log) == "table" and log or {}) do
+        if type(q) == "table" and q.id and q.id > 0 and not q.complete and not q.failed then
+            local raw = rawOf and rawOf(q.id) or nil
+            if (raw and Q.IsEscortQuest and Q.IsEscortQuest(raw)) or (Q.IsEscort and Q.IsEscort(q.objectives)) then
+                out[#out + 1] = q.id
             end
-            if ns.quests.IsEscort and ns.quests.IsEscort(objs) then out[#out + 1] = info.questID end
         end
     end
     return out
+end
+-- The escorts in your log, still to do: { quest id, ... }. (26.51.46: read with the shared quest-log reader,
+-- ns.quests.LogEntries, which also knows the older quest-log calls; this asked only C_QuestLog.)
+function EF.ActiveEscorts()
+    local Q = ns.quests
+    if not (Q and Q.LogEntries) then return {} end
+    local ok, log = pcall(Q.LogEntries)
+    if not ok then return {} end
+    return EF.EscortsIn(log, function(id) return Q.QuestieGet and Q:QuestieGet("GetQuest", id) or nil end)
 end
 
 -- An enemy unit in the fight: kept for every escort in your log when it's fighting you.

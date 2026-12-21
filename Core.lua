@@ -653,6 +653,16 @@ local function apiReport(arg)
         .. ", auto attack on: " .. tostring(ns.api and ns.api.Swinging and ns.api.Swinging()))
     print("  C_Spell: " .. has(C_Spell) .. ", C_SpellBook: " .. has(C_SpellBook) .. ", C_Container: " .. has(C_Container)
         .. ", falling (IsFalling, for drops): " .. has(IsFalling))
+    -- (26.51.46) What shape the player's map position comes in: the route's reader (Nav.lua N:PlayerPos) calls
+    -- its GetXY, while the dungeon map, gathering spots, sharing and the top bar read .x and .y. Both work on a
+    -- vector; a plain table would break the first. Said here so it's known, not guessed (DRY audit, bug 14).
+    if ns.api and ns.api.PosShape then
+        local shape = ns.api.PosShape(ns.api.PlayerMapPos and ns.api.PlayerMapPos() or nil)
+        print("  player map position: " .. shape)
+        if shape == "a plain table (no GetXY)" and ns.problems and ns.problems.Note then
+            pcall(ns.problems.Note, "api", "player position", "the game gives the player's map position as a plain table: Nav.lua's GetXY would fail")
+        end
+    end
     -- Anything this client says about height (is the next step above or below
     -- you?): the names in the game's map and navigation tables that sound like it.
     do

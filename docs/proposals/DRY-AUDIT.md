@@ -48,12 +48,14 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
    `V.RoomTotals` and `R.Fate` take the cut, `D.Cut` when none is given.
 5. **A caravan escort's attackers are never recorded.** `Q.IsEscortQuest(raw)` (`Modules/Quests/QuestNeeds.lua:45`)
    counts "caravan"; `ns.quests.IsEscort(objectives)` (`Modules/Nav/Goals.lua:1552`) doesn't. WalkerLog's
-   watched runs use the first, `EF.ActiveEscorts` (`Modules/Quests/EscortFoes.lua:89`) the second.
+   watched runs use the first, `EF.ActiveEscorts` (`Modules/Quests/EscortFoes.lua:89`) the second. **Fixed in 26.51.46**:
+   `EF.EscortsIn` asks both.
 6. **New spells may name a lower rank as the one you know.** `Modules/NewSpell.lua:482,505,517` take the id a
    spell's name looks up as "the rank you know"; `Modules/Rotation/Ranks.lua` exists because on Forever the
-   name can stand for a lower rank. `upgradeBars` should prefer `ns.ranks.book[name].id`. Not checked in game.
+   name can stand for a lower rank. `upgradeBars` should prefer `ns.ranks.book[name].id`. Not checked in game. **Fixed in 26.51.46** (`NS.TopId`, from the
+   spellbook's best rank).
 7. **`EF.ActiveEscorts` has no old-API fallback** (`Modules/Quests/EscortFoes.lua:89-103`), unlike the shared
-   quest-log reader `ns.quests.LogEntries`.
+   quest-log reader `ns.quests.LogEntries`. **Fixed in 26.51.46**: it reads through it.
 8. **Ten windows aren't put back after a screen change.** CraftPlan:392, Deaths:245, AuctionHub:151, Banker:980,
    PriceChart:271, Meters:650, DungeonMap:322, DungeonWindow:369, QuestLine:233 and QuestReview:864 pass
    `ns:MakeMovable` a write-only proxy (`setmetatable({}, { __newindex = ... })`) and restore their point by hand.
@@ -85,7 +87,9 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
     (`Nav/Follow.lua:78`) call `pos:GetXY()`; `DM.XY` (`Nav/DungeonMap.lua:94`), `Crafting/GatherSpots.lua:75`,
     `Share.lua:299` and `InfoBar.lua:545` also read a plain table (CLAUDE.md: "vectors that are plain tables"). The route
     works in game, so `C_Map.GetPlayerMapPosition` may give a vector here; worth one line in the diagnostics before
-    deciding.
+    deciding. **26.51.46** adds that line (the "api" section's "player map position", `ns.api.PosShape`); a
+    plain table goes on the problems list by itself. Both kinds of reader work on a vector (it has .x and .y too), so
+    nothing else changes until the line says otherwise.
 
 Also fixed with them, found by the auction-buy lane (26.51.41):
 

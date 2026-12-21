@@ -497,19 +497,35 @@ function NS.OldRankSlots(actions, name, newId, nameOf)
     return out
 end
 
-local function idsOf(names)
+-- (26.51.46) Pure: the spell ID of the rank you know: the best rank in your spellbook (Rotation/Ranks.lua's
+-- book) over the one the name looks up, which on Forever can stand for a lower rank (0.35.727). Bars were
+-- "upgraded" to the rank the name gave. book: R.BookFrom's ({ [name] = { id } }); lookedUp: the name's ID.
+function NS.TopId(name, lookedUp, book)
+    local b = type(book) == "table" and book[name]
+    return (b and b.id) or lookedUp
+end
+-- Your spellbook's best ranks now (nil: Ranks.lua can't read it).
+local function bookNow()
+    local R = ns.ranks
+    if not (R and R.BookFrom and R.Entries) then return nil end
+    local ok, book = pcall(function() return R.BookFrom(R.Entries()) end)
+    return ok and book or nil
+end
+local function idsOf(names, book)
     local ids = {}
     for name in pairs(names) do
         local _, _, _, id = ns.api.SpellInfo(name)
+        id = NS.TopId(name, id, book)
         if id then ids[name] = id end
     end
     return ids
 end
 
-local function upgradeBars(name)
+local function upgradeBars(name, book)
     if ns.db.spellbar.upgradeRanks == false then return end
     if InCombatLockdown() then upgradeWaiting[name] = true return end
     local _, _, _, newId = ns.api.SpellInfo(name)
+    newId = NS.TopId(name, newId, book or bookNow())
     if not newId then return end
     local actions = {}
     for slot = 1, 120 do
@@ -544,7 +560,8 @@ end
 local function checkNew()
     checkPending = false
     local now = ns.api.KnownSpells and ns.api.KnownSpells() or {}
-    local nowIds = idsOf(now)
+    local book = bookNow()
+    local nowIds = idsOf(now, book)
     local seen = seenNames()
     if not knownNames then   -- the first look: what you know already
         for name in pairs(now) do seen[name] = true end
@@ -555,7 +572,7 @@ local function checkNew()
         pcall(offerNew, name, seen)
         seen[name] = true
     end
-    for _, name in ipairs(NS.RankUps(knownIds or {}, nowIds)) do pcall(upgradeBars, name) end
+    for _, name in ipairs(NS.RankUps(knownIds or {}, nowIds)) do pcall(upgradeBars, name, book) end
     knownNames, knownIds = now, nowIds
 end
 -- (A second after a change: the game may put the spell on a bar by itself first.)

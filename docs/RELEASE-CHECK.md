@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.45; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.46; unchecked)
 
+- [ ] (26.51.46) Learn a new rank of a spell on your bars (at your class trainer). **See:** every bar slot with the old
+  rank shows the new one (its tooltip says the new rank), not a lower one. `/reload`, then the diagnostics' "api"
+  section has a "player map position:" line (expected: "a vector (GetXY)").
 - [ ] (26.51.45) With a profession near a tier (Cooking 200 of 225, or 55 of 75 at level 10+), level up or `/reload`.
   **See:** the profession reminder card and Flow Improvements say the same thing (at Cooking 200 neither asks to train;
   at 225 both say it's a quest), and a trainer's tier shows its price on the card.
