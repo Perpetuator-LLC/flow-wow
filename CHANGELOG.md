@@ -1,5 +1,42 @@
 # Changelog
 
+## 26.51.11
+
+- **Flow Look: its key now targets a mob by its whole name, and `/flow look` opens a set-up window that makes the
+  macro and puts your key on it** (not checked in game yet). "It would not target and cast automatically ... I had to
+  go and target, and then as soon as I clicked target, hitting that F12 button ... automatically then did cast."
+  The diagnostics showed why. "shadowstalker" was typed, the mob is "Hatefury Shadowstalker", and the game's
+  `/target shadowstalker` targeted nothing in 21 presses with one in view. Flow Look matches part of a name, but the
+  game's /target didn't find the mob from that part.
+  - **Flow writes the whole name into the macro.** The first time Flow sees a mob whose name holds what you typed
+    (on its nameplate, the minimap's rare mark or your target), it remembers the whole name for this character. Out
+    of a fight, the macro then gets `/targetexact Hatefury Shadowstalker`. This works whether or not you use the new
+    window.
+  - **The Flow Look window** (`/flow look`, "Set up its macro and key" in its button's right-click menu, or Flow Top
+    Bar's Look item) has:
+    - **the mob:** type it, or click Pick... for your step's mob, your target, the whole names Flow has seen, or a
+      name you looked for before. A line says which names go into the macro, and which are still only part of a name.
+    - **the spell:** Flow picks (your quick tag spell for the form you're in), or one you choose.
+    - **the key:** type it or press it.
+    - **two steps, each with a tick or a cross:** 1. the macro "Flow Look" (this character's) has these lines: Make it,
+      Update, or Overwrite when a macro of that name holds other lines. 2. your key runs the macro: Bind puts it there
+      in the game's own key bindings and saves them, and says what the key did before.
+  - **The macro the player asked for:** `#showtooltip`, `/cleartarget [dead][help]`, one `/targetexact` for each mob
+    (the first choice wins when both are in reach), then `/cast [harm,nodead] <spell>`. Its lines are the same
+    whatever you have targeted, so spamming the key works the same in a fight. Flow changes them only between fights,
+    and only when the mob or the spell changes (a new step's mob, for one). A spell whose name ends in brackets
+    gets `()` so the game casts it. It stays under 255 characters, leaving out the last choices if it must.
+  - **Your key is no longer put over a macro of yours.** Once it's set up, Flow binds the key for real instead of
+    laying its own binding over it ("if I had a macro, it wouldn't take that").
+  - **Someone else's mob:** a macro can't tell a mob another player tagged, and the window says so. When your target
+    is one Flow Look looks for and it's already tagged, a line on screen and a short sound say so, once per mob.
+  - **Flow Top Bar: a Look item** (right-click the bar to add it). It shows an eye that's shut when Flow Look looks for
+    nothing, and while it looks, who it looks for and the key ("Hatefury Shadowstalker · F12"). A click opens the
+    Flow Look window; its right-click has "Set up Flow Look...", "Stop looking" and "The mob your step names".
+  - The diagnostics now say: whether this client has `/targetexact`, the set-up (macro there, whose, the key and
+    what it runs), the whole names learned, and on each press whether the macro was up to date and whether
+    `/targetexact` swapped to another mob of the same name.
+
 ## 26.51.10
 
 - **Waylaid Crates: sell them empty, unless you'd use what a hand-in pays, and the reason in numbers** (not checked in

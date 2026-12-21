@@ -359,6 +359,8 @@ function L.SeePlate(unit, where)
     if hit then
         L.seen.plates = L.seen.plates + 1
         if unit:find("^nameplate") then L.plates[unit] = name end
+        -- (26.51.11) A part of a name ("shadowstalker"): the whole name seen goes into the macro (LookSetup.lua).
+        if L.Learn then pcall(L.Learn, hit, name) end
         alert(name, where or "its nameplate", nil, nil, nil, fromStep)
         if not InCombatLockdown() then L.SafeApply() end
     end
@@ -395,6 +397,7 @@ local function vignettes()
         local hit = L.Match(name, names, exact)
         if hit then
             L.seen.vignettes = L.seen.vignettes + 1
+            if L.Learn then pcall(L.Learn, hit, name) end
             local x, y
             if map and C_VignetteInfo.GetVignettePosition then
                 local okP, pos = pcall(C_VignetteInfo.GetVignettePosition, guid, map)
@@ -517,6 +520,14 @@ function L.StartPress(b)
     L.current = { at = date("%H:%M:%S"), t = GetTime(), combat = InCombatLockdown() and true or false,
                   type = attr("type"), unit = attr("unit"), spell = attr("spell"), before = okT and A.Safe(tname) or nil,
                   pick = L.lastPick and L.PickLine(L.lastPick) or nil }
+    -- (26.51.11) Whether the macro the key ran had the lines Flow wants, and which mob your target was (its
+    -- GUID): tells whether /targetexact with one of that name already targeted keeps it or goes to another.
+    local okG, g = pcall(UnitGUID, "target")
+    L.current.bguid = okG and A.Safe(g) or nil
+    if L.MacroWord then
+        local okW, w = pcall(L.MacroWord)
+        L.current.macro = okW and w or nil
+    end
 end
 function L.FinishPress()
     local c = L.current
@@ -529,6 +540,9 @@ function L.FinishPress()
     local okD, dead = pcall(UnitIsDead, "target")
     local okP, tapped = pcall(UnitIsTapDenied, "target")
     c.afterState = L.AfterState(c.after ~= nil, okD and A.Safe(dead) == true, okP and A.Safe(tapped) == true)
+    local okG, g = pcall(UnitGUID, "target")
+    g = okG and A.Safe(g) or nil
+    c.another = (c.bguid ~= nil and g ~= nil and c.bguid ~= g and c.before == c.after) or nil
     L.presses[#L.presses + 1] = c
     while #L.presses > L.KEEP_PRESSES do table.remove(L.presses, 1) end
 end
@@ -546,6 +560,8 @@ function L.PressLine(c)
         c.combat and "in a fight" or "out of a fight", tostring(c.before or "none"), tostring(c.after or "none"),
         tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing") .. (c.pick and ("; picked " .. c.pick) or "")
         .. (c.afterState and ("; your target after: " .. c.afterState) or "")
+        .. (c.another and "; another one of that name" or "")
+        .. (c.macro and ("; macro " .. tostring(c.macro)) or "")
 end
 ns:On("UI_ERROR_MESSAGE", function(_, message)
     local c = L.current
@@ -698,7 +714,15 @@ end
 function L.EnsureMacro(body)
     if InCombatLockdown() then return L.macroOk == true end
     if not (CreateMacro and EditMacro and GetMacroIndexByName) then L.macroOk, L.macroError = false, "this client can't make macros"; return false end
-    if body == L.macroBody and L.macroOk then return true end
+    -- (26.51.11) Kept only while the macro still has those lines: one you edited or deleted is written again.
+    if body == L.macroBody and L.macroOk then
+        local same = true
+        if L.MacroNow then
+            local okN, _, have = pcall(L.MacroNow)
+            same = not okN or (have ~= nil and (L.SameBody(have, body) or L.macroOdd == body))
+        end
+        if same then return true end
+    end
     local okI, idx = pcall(GetMacroIndexByName, L.MACRO)
     idx = okI and tonumber(idx) or 0
     local ok, err
@@ -710,6 +734,15 @@ function L.EnsureMacro(body)
     L.macroOk = ok and true or false
     L.macroError = (not ok) and tostring(err) or nil
     if ok then L.macroBody = body end
+    -- (26.51.11) Read back: if the game keeps the lines a little differently, it isn't written again at every
+    -- change of target (the diagnostics show what it kept).
+    if ok and L.MacroNow then
+        local okB, _, back = pcall(L.MacroNow)
+        if okB and back and not L.SameBody(back, body) then
+            L.macroOdd, L.macroBack = body, back
+            ns:Log("look", "the game kept the macro's lines differently: " .. tostring(back):gsub("\n", " | "))
+        end
+    end
     if not ok then ns:Log("look", "the Flow Look macro: " .. tostring(L.macroError)) end
     return L.macroOk
 end
@@ -730,7 +763,13 @@ local function setKeys(host, hasNames, macroOk)
     if InCombatLockdown() or not btn then return end
     local d = db()
     local J, X = ns.buttons, ns.extraButtons
-    local plan, sig = L.KeyPlan(d and d.key, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk and SetOverrideBindingMacro ~= nil)
+    -- (26.51.11) Set up in the Flow Look window: its key is bound to the macro for real (the game's own key
+    -- bindings, LookSetup.lua), so Flow puts nothing over it. "If I had a macro, it wouldn't take that": Flow's
+    -- override came before a macro of yours on the same key.
+    local setup = L.SetupOn and L.SetupOn() or false
+    local plan, sig = L.KeyPlan((not setup) and d and d.key or nil, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk and SetOverrideBindingMacro ~= nil)
+    sig = (sig or "") .. (setup and ":setup" or "")
+    if sig == "" then sig = nil end
     -- (An idle key is kept on the host button's own frame, once it's built; until then on this one.)
     local hostName = host and X and X.FrameName and X.FrameName(host) or nil
     if sig then sig = sig .. (host and ("@" .. tostring(hostName or host)) or "") end
@@ -792,7 +831,18 @@ function L.Apply()
     local tag = L.TagSpell() or pullSpell()
     local pick = L.PlateOff(L.PickMob(L.Candidates(names, exact, tag)), L.PlatesOn())
     L.lastPick = pick
-    local body = L.PickBody(pick, names, exact, tag)
+    -- (26.51.11) "shadowstalker" typed, "Hatefury Shadowstalker" in sight: the game's /target found nothing in
+    -- 21 presses with it in view. The macro gets the whole names Flow has seen (L.Resolved, LookSetup.lua).
+    -- Set up in the Flow Look window: the set-up's lines (L.SetupBodyNow), the same in any state, with the
+    -- spell you picked: rewritten only when what you look for or the spell changes.
+    local body
+    if L.SetupOn and L.SetupOn() and L.SetupBodyNow then
+        body = L.SetupBodyNow(names, exact, fromStep, tag)
+    else
+        local mnames, mexact = names, exact
+        if L.Resolved then mnames, mexact = L.Resolved(names, exact, fromStep) end
+        body = L.PickBody(pick, mnames, mexact, tag)
+    end
     local macroOk = L.EnsureMacro(body)
     local mode = (pick.how == "keep" and tag) and "tag" or pick.how
     local sig = mode .. ":" .. tostring(tag) .. ":" .. names[1] .. ":" .. (fromStep and "step:" or "") .. tostring(pick.unit)
@@ -938,6 +988,7 @@ function L.MenuItems(d)
     items[#items + 1] = { text = "The mob your step names" .. (host and string.format(" (on: button %d has Flow Look's key)", host) or ""),
         checked = d.step == true or host ~= nil, func = function() L.SetStep(not L.StepOn()) end }
     items[#items + 1] = { text = "Key: " .. ((d.key and d.key ~= "") and L.KeyText(d.key) or "none") .. " (set it...)", func = function() L.OpenAsk(true) end }
+    items[#items + 1] = { text = "Set up its macro and key (Flow Look)...", func = function() L.OpenAsk() end }
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
     if ns.settings and ns.settings.OpenRow then items[#items + 1] = ns.settings.OpenRow("look") end
@@ -994,103 +1045,8 @@ function L.History(list, from, at, dir)
     end
 end
 
-local ask
-local function buildAsk()
-    if ask then return ask end
-    local f = CreateFrame("Frame", "FlowLookAsk", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    f:SetSize(300, 150)
-    f:SetPoint("CENTER", 0, 120)
-    f:SetFrameStrata("DIALOG")
-    f:SetMovable(true); f:EnableMouse(true); f:SetClampedToScreen(true)
-    if f.SetBackdrop then
-        f:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                        tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-        f:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
-    end
-    if ns.theme and ns.theme.TitleBar then ns.theme:TitleBar(f, "Flow Look", "Interface\\Icons\\Ability_Hunter_SniperShot") end
-    local label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("TOPLEFT", 12, -34)
-    label:SetText("A name, or part of one (commas for more):")
-    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    box:SetSize(270, 20)
-    box:SetPoint("TOPLEFT", 16, -50)
-    box:SetAutoFocus(true)
-    f.box = box
-    local exact = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    exact:SetSize(22, 22)
-    exact:SetPoint("TOPLEFT", 10, -74)
-    local exactText = exact:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    exactText:SetPoint("LEFT", exact, "RIGHT", 2, 0)
-    exactText:SetText("Exact name only")
-    f.exact = exact
-    -- (0.35.748) The key: "Press a key ... I hit F12 and nothing happens." A box now: type it ("F12",
-    -- "ctrl-f"), or press it while the box has the cursor (F12, Shift + F...); Backspace clears it.
-    local keyLabelText = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    keyLabelText:SetPoint("TOPLEFT", 160, -78)
-    keyLabelText:SetText("Key:")
-    local keyBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    keyBox:SetSize(95, 20)
-    keyBox:SetPoint("LEFT", keyLabelText, "RIGHT", 8, 0)
-    keyBox:SetAutoFocus(false)
-    f.keyBox = keyBox
-    keyBox:SetScript("OnKeyDown", function(self, key)
-        local bind = L.PressedKey(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
-        if bind == "" then self:SetText(""); self.bound = nil
-        elseif bind then self:SetText(bind); self.bound = bind end
-    end)
-    -- (A Shift + letter still types its letter after the key was taken: put the key back.)
-    keyBox:SetScript("OnChar", function(self) if self.bound then self:SetText(self.bound) end end)
-    keyBox:SetScript("OnTextChanged", function(self, user) if user and self.bound and self:GetText() ~= self.bound then self.bound = nil end end)
-    -- (0.35.748) "Type the substring and then you hit Alt up": Up (or Alt + Up) brings back the latest
-    -- names you looked for that hold what you've typed; Down goes the other way.
-    box:SetScript("OnKeyDown", function(self, key)
-        if key ~= "UP" and key ~= "DOWN" then return end
-        local d = db() or {}
-        if f.histFrom == nil then f.histFrom, f.histAt = self:GetText(), nil end
-        local text, at = L.History(d.history, f.histFrom, f.histAt, key == "UP" and -1 or 1)
-        if text then f.histAt = at; self:SetText(text); self:SetCursorPosition(#text) end
-    end)
-    box:SetScript("OnTextChanged", function(_, user) if user then f.histFrom, f.histAt = nil, nil end end)
-    local function save()
-        local d = db()
-        if not d then return end
-        d.names = L.Parse(box:GetText())
-        d.exact = f.exact:GetChecked() and true or nil
-        local k = L.TypedKey(keyBox:GetText())
-        d.key = (k and k ~= "") and k or nil
-        d.shown = true
-        if #d.names > 0 then d.history = L.AddHistory(d.history, table.concat(d.names, ", ")) end
-        f:Hide()
-        if #d.names > 0 then
-            ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. d.key .. " presses it") or "") .. ".")
-            pcall(vignettes); pcall(L.ScanPlates)
-        end
-        L.SafeApply()
-    end
-    box:SetScript("OnEnterPressed", save)
-    box:SetScript("OnEscapePressed", function() f:Hide() end)
-    local ok = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    ok:SetSize(90, 22); ok:SetPoint("BOTTOMRIGHT", -12, 10); ok:SetText("Look")
-    ok:SetScript("OnClick", save)
-    local cancel = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    cancel:SetSize(90, 22); cancel:SetPoint("RIGHT", ok, "LEFT", -6, 0); cancel:SetText("Cancel")
-    cancel:SetScript("OnClick", function() f:Hide() end)
-    f:SetScript("OnHide", function(self) self.histFrom, self.histAt = nil, nil end)
-    f:Hide()
-    ask = f
-    return f
-end
--- Opens the Flow Look window, filled with what it looks for now. keyFirst: the cursor in the key box.
-function L.OpenAsk(keyFirst)
-    local f = buildAsk()
-    local d = db() or {}
-    f.box:SetText(table.concat(d.names or {}, ", "))
-    f.exact:SetChecked(d.exact == true)
-    f.keyBox:SetText(d.key or ""); f.keyBox.bound = nil
-    f:Show()
-    if keyFirst then f.keyBox:SetFocus() else f.box:SetFocus() end
-    return f
-end
+-- (26.51.11) The Flow Look window (L.OpenAsk) is in Nav/LookSetup.lua: the mob, the spell, the key, and its
+-- macro and key set up in steps, each shown done or not.
 
 -- Pure: what a press came to. tries: presses since the last find; found: the name, if your target
 -- is one. -> the button's line, and the screen's line (the first try and every L.SAY_EVERY; nil otherwise)
@@ -1151,6 +1107,7 @@ ns:On("PLAYER_TARGET_CHANGED", function()
     tname = okT and A.Safe(tname) or nil
     if L.Match(tname, names, exact) then
         alert(tname, "your target", nil, nil, nil, fromStep)   -- (0.35.753: targeting it yourself says so too, once in 30 s)
+        if L.Learn then pcall(L.Learn, L.Match(tname, names, exact), tname) end   -- (26.51.11: the whole name, for the macro)
         if L.pressedAt and GetTime() - L.pressedAt < 1 then L.seen.targeted = L.seen.targeted + 1 end
         -- (0.35.743) No skull from Flow: on Forever a raid mark set from add-on code is blocked ("has been
         -- blocked from an action only available to the Blizzard UI": the player's own /run SetRaidTarget
@@ -1195,10 +1152,10 @@ ns.commands.look = function(arg)
         ns:Print("Flow Look: looking for " .. table.concat(v, ", ") .. ". A sound when one shows; its button targets it" .. (d.key and (", or press " .. d.key) or "") .. ".")
         pcall(vignettes); pcall(L.ScanPlates)
     else
-        -- (0.35.746) "/flow look" on its own opens it: the button, and the window to type a name in when it looks for none.
+        -- (0.35.746) "/flow look" on its own opens it: the button, and the Flow Look window.
+        -- (26.51.11) "/flow look opens a set-up window": always, whatever it looks for (Nav/LookSetup.lua).
         d.shown = true
-        if #(d.names or {}) == 0 then pcall(L.OpenAsk)
-        else ns:Print("Flow Look: looking for " .. table.concat(d.names, ", ") .. ". Right-click it to change; /flow look off puts it away.") end
+        pcall(L.OpenAsk)
     end
     if InCombatLockdown() then ns:Print("Flow Look: its button changes after this fight.") end
     build()
@@ -1220,12 +1177,17 @@ function L.Lines()
     if L.applyError then out[#out + 1] = "  setting its button failed: " .. L.applyError end
     out[#out + 1] = string.format("  its macro (\"%s\", the key runs it): %s%s", L.MACRO, L.macroOk and "made" or "not made", L.macroError and (" (" .. L.macroError .. ")") or "")
     if L.macroBody then out[#out + 1] = "  its lines: " .. (L.macroBody:gsub("\n", " | ")) end
+    if L.SetupLines then
+        local okS, more = pcall(L.SetupLines)
+        if okS and type(more) == "table" then for _, l in ipairs(more) do out[#out + 1] = l end end
+    end
     for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     return out
 end
 
 ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)", lines = {
-    "/flow look: opens it. Right-click it: look for a name (a part is enough, or tick Exact name only; Up brings back names you looked for), its key (type it or press it), stop.",
+    "/flow look: opens the Flow Look window: the mob (a part of its name is enough, or Pick: your step's, your target, ones seen), the spell, the key, and two steps: make its macro, put the key on it.",
+    "Right-click its button: look for a name (Exact name only; Up brings back names you looked for), its key, the set-up, stop.",
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
     "Spam its button: it targets the name, then casts your pull spell on it. Ctrl + drag moves it. /flow look off puts it away.",
 } })

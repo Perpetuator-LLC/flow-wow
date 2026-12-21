@@ -18,7 +18,7 @@ Menu.WINDOW_TIPS = {
     Banker = "Flow Banker: what goes in and out of your bank, and what to sell. It opens at the bank by itself.",
     Buttons = "Flow Buttons: your buttons' keys; every button shows with its jobs, right-click one to change it.",
     SellerOverrides = "What you told Flow to sell or to keep, and what you bought back (Flow never sells that again): click a line to flip it, right-click to let Flow decide. Flow Banker's Withdraw, Overrides.",
-    Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and its button tags it from range.",
+    Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and one key targets and tags it from range (its macro and key set up in the window).",
 }
 
 local ROW_H, PAD, W = 18, 6, 230

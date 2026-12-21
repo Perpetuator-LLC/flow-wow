@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Look sets up its own macro and key:** `/flow look` picks the mob (by its whole name, learned when Flow sees it), the spell and the key, then makes the macro and binds the key in two steps; spam it and it targets and tags the rare the moment it's in reach. A Look item on Flow Top Bar
 - **Waylaid Crates, weighed in numbers:** sold empty unless a quest wants them or you'd spend the Merchant's Favor on recipes for your professions; then the cheapest are filled first, and the reason says what each costs (not checked in game yet).
 - **Kept things worth selling:** Flow Improvements names food and other things Flow keeps that the auction house pays well for, such as Deviate Fish; Flow never sells them for you (not checked in game yet).
 - **Caravans and other walking quest givers:** each quest's step names its end of the path, says when you've found the group at the other end and what's offered there, and when they're next back once Flow has seen them go round (not checked in game yet).

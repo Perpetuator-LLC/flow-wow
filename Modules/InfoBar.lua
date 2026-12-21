@@ -210,7 +210,13 @@ function IB.Tiles(ids, values, sides, ctx)
         local def = item(id)
         if def then
             local s = IB.Text(id, values[id], ctx)
-            out[#out + 1] = { id = id, icon = def.icon, label = def.short or nameOf(id), available = s ~= nil,
+            -- (26.51.11) An item may pick its picture from its value (`iconOf`: Flow Look's eye, shut when it looks for nothing).
+            local icon = def.icon
+            if type(def.iconOf) == "function" then
+                local okI, pic = pcall(def.iconOf, values[id], ctx)
+                if okI and pic ~= nil then icon = pic end
+            end
+            out[#out + 1] = { id = id, icon = icon, label = def.short or nameOf(id), available = s ~= nil,
                 text = s or IB.NOT_AVAILABLE, side = IB.Side(id, sides) }
         end
     end

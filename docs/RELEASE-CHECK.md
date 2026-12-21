@@ -27,8 +27,23 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.10; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.11; unchecked)
 
+- [ ] (26.51.11) Flow Look, set up. `/flow look`. **See:** the Flow Look window: Mob, Pick..., Exact name only, Spell,
+  Key, and steps 1 and 2 with a cross. Type part of a rare's name (or Pick... your target), Key F12, then step 1's
+  button (Make it, or Overwrite if you had a "Flow Look" macro of your own). **See:** step 1 ticked; `/m` shows the
+  macro "Flow Look" under this character's macros with `#showtooltip`, `/cleartarget [dead][help]`, `/targetexact <the
+  whole name>` and `/cast [harm,nodead] <spell>`. Step 2's button (Bind F12). **See:** ticked; the game's Key Bindings
+  show F12 on that macro. Clear your target and spam F12 walking up to one. **See:** the moment it's in reach it's
+  targeted and the spell cast in the same press, no click needed. Target one someone else tagged. **See:** "Flow
+  Look: this <name> is someone else's" on screen and a short sound, once. `/reload`, then `tools\read-diag.ps1`,
+  Flow Look's lines. **See:** "/targetexact on this client: yes", "whole names seen for a part typed: <part> = <the
+  whole name>", the press lines say "macro up to date", and whether any says "another one of that name".
+- [ ] (26.51.11) Type only part of a name (no set-up): `/flow look shadowstalker` near Hatefury Shadowstalkers. Once
+  one's nameplate showed, out of a fight, spam its key. **See:** it targets one (before, nothing in 21 presses).
+- [ ] (26.51.11) Right-click Flow Top Bar, tick Look. **See:** a shut eye and "Off" while Flow Look looks for nothing;
+  once it looks, an eye and "<who> · F12". Click it. **See:** the Flow Look window. Right-click it. **See:** "Set up
+  Flow Look...", "The mob your step names" and the bar's own rows.
 - [ ] (26.51.10) With a Waylaid Crate in your bags and "You're Hired!" in the log, `/reload` twice, then hold Ctrl over
   the crate. **See:** the Flow Seller block reads "Fill it for You're Hired!: one of your cheapest crates for it. It
   sells for about ... empty ...; filling it with 10 Bruiseweed (...)", with a price for each part. Hand in the quest's

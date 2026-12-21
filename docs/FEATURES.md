@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.51.11** Flow Look's key targets a mob by its whole name (Flow learns it the first time it sees one), and `/flow look` opens the Flow Look window: the mob (Pick: your step's, your target, ones seen), the spell, the key, and two steps that make its macro and put the key on it in the game's own key bindings; a line and a sound when your target is someone else's (not checked in game yet). *`/flow look`; Flow Look's right-click, "Set up its macro and key"*
 - **0.35.1047** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*
 - **0.35.1044** Buttons 2 to 4 change with your form in a fight, as button 1 does; and a swing timer along the top of every press. *Flow Settings, Your easy key: "Change the key with your form in a fight", "Swing timer on every press"* (not checked in game).
 - **0.35.1037** Flow Edit Mode also stands up Flow Top Bar (when free and unlocked) and Flow Look. *Flow Edit Mode.*
@@ -351,6 +352,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.51.11** Flow Top Bar: a Look item, a shut eye when Flow Look looks for nothing, else who it looks for and the key; a click opens the Flow Look window. *Right-click the bar, Look*
 - **26.51.6** A window's cog (beside its title) opens Options > AddOns > Flow > On their windows at that window's own settings, scrolled to them and glowing for a moment; Flow Router's opens Flow Router's (not checked in game). *The cog on a Flow window's title bar, or "All ... settings" in its right-click menu*
 
 - **26.51.5** Flow Top Bar: right-click any item for its own options; bag slots to drag bags on and off and "Hide the game's bag bar"; click the hearthstone's icon to use it; durability lists each item and a repair estimate, and sets when to warn; click Friends online for the friends list. *Right-click an item; click the hearthstone's icon*
