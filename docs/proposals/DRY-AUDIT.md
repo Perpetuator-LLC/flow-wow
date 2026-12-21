@@ -34,12 +34,13 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
 1. **A hidden value handed back.** `safe(x)` is written as `ns.api.Safe(x) or x` in
    `Modules/Items/CrateValue.lua:305` and `Modules/Quests/Projection.lua:187`. `Safe` returns nil for a value
    the game hides, so the `or x` gives the hidden value straight back to code that then tests it (CLAUDE.md:
-   "testing a secret errors").
+   "testing a secret errors"). **Fixed in 26.51.42** (`CV.Safe`, `PJ.Safe`).
 2. **`yes(v)` tests a hidden value.** `Modules/Rotation/ButtonPlan.lua:570` is
    `E.Yes and E.Yes(v, false) or (v and true or false)`. When `E.Yes` says false, the `or` falls through and
-   tests `v`. The four other `yes` copies are correct; all five should be `ns.rotation.Yes(v, false)`.
+   tests `v`. The four other `yes` copies are correct; all five should be `ns.rotation.Yes(v, false)`. **Fixed in 26.51.42** (`BP.Yes`).
 3. **Item cooldowns not unwrapped.** `Modules/Rotation/Display.lua:424-433` and `:602-605` read an item's
-   cooldown in a pcall but do arithmetic on the start and duration without `Safe`. In a fight that can error.
+   cooldown in a pcall but do arithmetic on the start and duration without `Safe`. In a fight that can error. **Fixed in
+   26.51.42** (`ns.ItemCooldown`; the second place already went through `ns.CooldownText`, which unwraps).
 4. **Flow Seller assumes a 5% auction cut.** `V.AH_CUT = 0.05` (`Modules/Items/Vendor.lua:53`, used at
    `:57,76,84`) never reads the cut your sale letters show (15% on 13 of 14 sales, 0.35.524), unlike the rest
    of Flow. `V.TightSell` and the "make room" totals run on it. `Modules/Gear/RollHint.lua:67` passes no cut

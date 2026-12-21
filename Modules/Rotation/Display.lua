@@ -419,17 +419,21 @@ end
 
 -- Cooldown of what the button does: a spell, or an item (a lure, a recipe).
 -- (BuffButton.lua draws its own sweep the same way: ns.SetCooldownFrame, set below.)
+-- (26.51.42) An item's cooldown, as a spell's: -> start, duration (0 when the game hides them), then the
+-- game's own two values as they came (for the cooldown frame, which can still draw hidden ones). The sweep
+-- and the icons' timers did arithmetic on the game's values straight from the pcall, which errors in a
+-- fight once Forever hides them. `get` is the game's reader (passed in by tests).
+function ns.ItemCooldown(id, get)
+    get = get or (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    if not (id and get) then return 0, 0 end
+    local ok, start, dur = pcall(get, id)
+    if not ok then return 0, 0 end
+    return A.Safe(start) or 0, A.Safe(dur) or 0, start, dur
+end
 local function cooldownOf(s)
     if s.spell then return A.CooldownRaw(s.spell) end
     local id = s.item and tonumber(tostring(s.item):match("(%d+)"))
-    if id then
-        local get = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
-        if get then
-            local ok, start, dur = pcall(get, id)
-            if ok then return start, dur end
-        end
-    end
-    return 0, 0
+    return ns.ItemCooldown(id)
 end
 
 -- The cooldown sweep on the icon. WoW: Forever hides spell cooldowns from
@@ -440,8 +444,13 @@ end
 -- go on (Flow can't count down a hidden time). Returns how it drew it, for
 -- the diagnostics: "readable", "duration", "hidden" or "none".
 local function setCooldown(cd, s)
-    local start, dur = cooldownOf(s)
+    local start, dur, rawStart, rawDur = cooldownOf(s)
     local readable = (start or 0) > 0 and (dur or 0) > 0
+    if s.item and not s.spell and not readable and rawStart ~= nil and A.Safe(rawStart) == nil
+        and pcall(cd.SetCooldown, cd, rawStart, rawDur) then
+        if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(false) end
+        return "hidden", 0, 0
+    end
     if s.spell and not readable then
         local CS = C_Spell
         if CS and CS.GetSpellCooldownDuration and cd.SetCooldownFromDurationObject then
@@ -600,10 +609,9 @@ function ns.StepStatus(s, now)
         txt = ns.CooldownText(start, dur, now)
     elseif s.item then
         local id = tonumber(tostring(s.item):match("(%d+)"))
-        local get = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
-        if id and get then
-            local ok, start, dur = pcall(get, id)
-            if ok then txt = ns.CooldownText(start, dur, now) end
+        if id then
+            local start, dur = ns.ItemCooldown(id)
+            txt = ns.CooldownText(start, dur, now)
         end
         -- (None left in your bags: it can't be used.)
         if id and A.Count and A.Count(id) == 0 then return txt, TINT.grey end

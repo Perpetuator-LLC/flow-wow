@@ -567,7 +567,10 @@ BP.PASSING = { rest = true, camp = true, buffitem = true, route = true }
 -- (0.35.995) And a cure while someone has that kind of thing on them, bringing back the dead while someone is.
 BP.KEY_WHEN_DUE = { buff = true, friend = true, groupbuff = true, cure = true, rez = true }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
-local function yes(v) return E.Yes and E.Yes(v, false) or (v and true or false) end
+-- (26.51.42) A yes/no the game may hide: E.Yes, "no" when it's hidden. The old copy fell through to
+-- `v and true` whenever E.Yes said no, so it tested the hidden value itself (an error on Forever).
+local function yes(v) return E.Yes(v, false) end
+BP.Yes = yes
 -- (0.35.845) Would a step drop the shapeshift you're in now? -> fn(spell, kind) -> true / false; nil when
 -- you're in none (a stance or an aura isn't left by casting: nothing to ask). FormSpells.lua's rule
 -- (FS.DropsOf: Flow's record of what each spell did in each form, the form's own abilities, else what

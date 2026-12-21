@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.26; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.42; unchecked)
 
+- [ ] (26.51.42) In a fight, use an item on the easy key or its small icons (a potion, a bandage). **See:** its cooldown
+  sweep shows (with the game's own countdown numbers if Flow can't read it), and `/reload` then "--- problems" has no
+  Lua error in `Display.lua`.
 - [ ] (26.51.41) With a quest that asks for something the auction house sells (a "Buy 2 ... at the auction house" step), open
   the auction house in the first minute (while Flow looks up your bags) and press Buy for my route. **See:** no "Flow is
   still reading prices"; the button goes Looking up..., Buy 2, Getting price..., Pay ..., Paying...; each greyed step says

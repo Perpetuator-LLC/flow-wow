@@ -184,7 +184,13 @@ end
 -- The game's side
 -------------------------------------------------------------------------------
 
-local function safe(v) return ns.api and ns.api.Safe and ns.api.Safe(v) or v end
+-- (26.51.42) A value the game may hide, or nil when it does (not `Safe(v) or v`, which gave it back).
+local function safe(v)
+    local S = ns.api and ns.api.Safe
+    if S then return S(v) end
+    return v
+end
+PJ.Safe = safe
 
 function PJ.On() return ns.db and ns.db.nav and ns.db.nav.questsAhead == true or false end
 function PJ.Set(on)

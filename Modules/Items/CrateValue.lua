@@ -302,7 +302,14 @@ end
 -- The game
 -------------------------------------------------------------------------------
 
-local function safe(x) return ns.api and ns.api.Safe and ns.api.Safe(x) or x end
+-- (26.51.42) A value the game may hide, or nil when it does. Not `Safe(x) or x`: that handed the hidden
+-- value straight back, and the next test of it errors on Forever.
+local function safe(x)
+    local S = ns.api and ns.api.Safe
+    if S then return S(x) end
+    return x
+end
+CV.Safe = safe
 
 -- The Favor you hold. -> amount, where it came from; or nil, why not
 function CV.FavorHeld()

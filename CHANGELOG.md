@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.51.42
+
+- **Three places no longer test a value the game hides** (found by the duplication audit; not seen in game). In a
+  fight Forever can hide some values from add-ons, and testing one is an error:
+  - the Favor a Waylaid Crate's worth is read from, and the quests-ahead reckoning of your XP, handed a hidden value
+    straight back to the code that then tested it;
+  - the easy key's buttons read "is your target dead, is it a friend" as yes whenever the game hid the answer;
+  - an item's cooldown (a potion, a lure, a bandage) was summed as the game gave it, so its sweep and timer could
+    error in a fight. A hidden item cooldown is now drawn by the game's own sweep, as a spell's already was.
+
 ## 26.51.41
 
 - **Buying at the auction house: one press does the next step, and nothing is bought twice** (not checked in game
