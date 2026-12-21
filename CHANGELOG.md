@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.51.28
+
+- **A craft whose materials are in your bank takes you to the bank first** (not checked in game yet). The route's first
+  step was "Cook 1 Brilliant Smallfish (Well Fed ...)", and the fish was in the bank: Flow counted it as yours but
+  nothing took it out, so you'd have reached the fire empty-handed. Now any craft step on the route whose materials
+  lie partly or wholly in your bank (the XP-bonus cook, and any other craft that doesn't already plan its own bank
+  visit) gets a step before it: "Bank: take out 1 Raw Brilliant Smallfish (for Brilliant Smallfish)". The craft waits
+  for it, Flow Banker's Take out does it in one click, and "Not here: use another" works on it as on any bank step.
+  With no bank known, both are locked and say why.
+- **"Can make" says where the materials are**: "You can make 1 (the Raw Brilliant Smallfish is in your bank): take it
+  out at the bank first, the step before this one." A step never says you can make it while the bank comes first.
+- **Well Fed food only when the trip is worth it**: one dish of +5% XP for 15 minutes is worth about 45 seconds of
+  XP, so the cook (or buy) step may now take you at most about 315 yards out of your way a dish (the bank visit for it
+  included). It's on your route when a fire (and the bank) is on your way, or a campfire where you stand; otherwise
+  it waits, listed under "Skipped as too far out of the way", instead of sending you across the map first.
+- Going to the bank before a craft you were heading for doesn't count as the route turning away from it.
+
 ## 26.51.27
 
 - **One cheap listing no longer sends a material to a vendor** (not checked in game yet). "Flow just sold Wild Steel

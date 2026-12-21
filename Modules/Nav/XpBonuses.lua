@@ -143,17 +143,63 @@ function XB.Foods()
     return out
 end
 
--- Your Cooking recipes: { { name, item, can, fed, reagents } }.
+-- Your Cooking recipes: { { name, item, can, fed, reagents, where } }. where (26.51.28): what of the materials
+-- for `can` is in your bank, in words ("the Raw Brilliant Smallfish is in your bank"; nil: all in your bags).
 function XB.Recipes()
     local known = ns.recipes and ns.recipes:Known("Cooking")
+    local CB = ns.craftBank
     local out = {}
     for name, r in pairs(known or {}) do
         if type(r) == "table" and r.item then
             local can = ns.heldMats and ns.heldMats.Can and (ns.heldMats.Can(r, have)) or 0
-            out[#out + 1] = { name = name, item = r.item, can = can or 0, fed = XB.Feeds(r.item), reagents = r.reagents }
+            local e = { name = name, item = r.item, can = can or 0, fed = XB.Feeds(r.item), reagents = r.reagents }
+            if CB and e.can > 0 and type(r.reagents) == "table" then
+                local okW, rows = pcall(CB.Takes, { reagents = r.reagents, makeCount = e.can }, CB.Stock(CB.BagsOf, CB.BankOf))
+                e.rows = okW and rows or nil
+                e.where = okW and CB.Where(rows, CB.ItemName) or nil
+            end
+            out[#out + 1] = e
         end
     end
     return out
+end
+
+-- (26.51.28) Is the trip worth the buff? The XP-bonus food went first on the route from a long way off: one
+-- Brilliant Smallfish, about 45 seconds' worth of XP, ahead of a trip of minutes. The rule: a step for the
+-- XP-bonus food may take you out of your way at most as long as the XP it gives is worth.
+--   Each dish: its buff's minutes x its percent ("about +5% XP from kills for 15 min" = 45 seconds of XP),
+--   counted as if you killed all through it (the most it can give: a fair upper bound).
+--   Out of your way: what the step (and the bank visit for its materials) adds to the route, in running yards
+--   (N.RUN_SPEED, 7 yd a second: a flight or the hearthstone counts as the running it saves). The planner
+--   weighs that: the step is optional with goal.detour = these yards (Planner.lua prune), so it's on the route
+--   when a fire (and a bank) is on your way, or a campfire where you stand, and off it otherwise.
+XB.RUN = 7   -- yards a second (Nav.lua N.RUN_SPEED)
+-- Pure: seconds of XP `count` dishes are worth. effect: BN.Effect's ({ pct, secs }).
+function XB.WorthSecs(count, effect)
+    local pct = type(effect) == "table" and tonumber(effect.pct) or nil
+    local secs = type(effect) == "table" and tonumber(effect.secs) or nil
+    if not (pct and secs) or pct <= 0 or secs <= 0 then return 0 end
+    return math.max(0, tonumber(count) or 0) * secs * pct / 100
+end
+-- Pure: how many yards out of your way they're worth. speed: yards a second (XB.RUN).
+function XB.WorthYards(count, effect, speed)
+    return math.floor(XB.WorthSecs(count, effect) * (speed or XB.RUN) + 0.5)
+end
+-- Pure: the step's line about it.
+function XB.WorthLine(count, effect)
+    local secs = XB.WorthSecs(count, effect)
+    return string.format("Only on your route when it's on your way: %d dish%s worth about %s of XP, so Flow lets it take you at most about %d yd out of your way (a bank visit for it included).",
+        count or 0, (count or 0) == 1 and " is" or "es are", secs >= 90 and string.format("%d minutes", math.floor(secs / 60 + 0.5)) or string.format("%d seconds", math.floor(secs + 0.5)),
+        XB.WorthYards(count, effect))
+end
+-- Pure: a food step made worth its trip (changed in place).
+function XB.Worth(g, count, effect)
+    if type(g) ~= "table" then return g end
+    g.optional = true
+    g.detour = XB.WorthYards(count, effect)
+    g.details = g.details or {}
+    g.details[#g.details + 1] = XB.WorthLine(count, effect)
+    return g
 end
 
 -- (0.35.1036) Well Fed food to buy: every food Flow has seen at a merchant (ns.db.prices, the price you saw)
@@ -238,12 +284,12 @@ function XB.BuyGoal(choice, effect, points, names)
     if not points or #points == 0 then
         blocked = ah and "Flow doesn't know where an auctioneer is yet" or "Flow doesn't know who sells it (no quest data for it)"
     end
-    return {
+    return XB.Worth({
         key = "xpbonus:buy:" .. tostring(b.id), kind = ah and "merchant" or "buy", weight = 0.6,
         points = points or {}, npcs = names and #names > 0 and names or nil, cost = choice.cost, item = b.id,
         title = "Well Fed", text = string.format("Buy %d %s (Well Fed: %s)", choice.count, name, BN.EffectText(effect)),
         details = details, blockedBy = blocked,
-    }
+    }, choice.count, effect)
 end
 
 -- Where to cook: a campfire where you stand when you can make one, else every fire Flow has seen work.
@@ -263,20 +309,20 @@ function XB.CookGoal(choice, effect, points, campfire)
     local r = choice.recipe
     local details = {
         string.format("Well Fed: %s%s.", BN.EffectText(effect), effect and effect.read and "" or " (guides say; not read in the game yet)"),
-        string.format("You have %d Well Fed dish%s in your bags; you hold the materials for %d %s.", choice.have or 0,
-            (choice.have or 0) == 1 and "" or "es", r.can or 0, tostring(r.name)),
+        string.format("You have %d Well Fed dish%s in your bags; you hold the materials for %d %s%s.", choice.have or 0,
+            (choice.have or 0) == 1 and "" or "es", r.can or 0, tostring(r.name), r.where and (" (" .. r.where .. ")") or ""),
         "Eat one before you pull: the Flow key offers it when you're about to fight and not Well Fed.",
     }
     if campfire then details[#details + 1] = "No fire needed: Flow's key can make a campfire where you stand." end
     local blocked
     if not points or #points == 0 then blocked = "needs a cooking fire (none known yet; a campfire needs Simple Wood and Flint and Tinder)" end
-    return {
+    return XB.Worth({
         key = "xpbonus:cook:" .. tostring(r.name), kind = "craft", weight = 0.5,
         points = points or {}, anywhere = campfire or nil,
         prof = "Cooking", recipe = r.name, makeCount = choice.count, planned = choice.count, station = "fire", reagents = r.reagents,
         title = "Well Fed", text = string.format("Cook %d %s (Well Fed: %s)", choice.count, tostring(r.name), BN.EffectText(effect)),
         details = details, blockedBy = blocked,
-    }
+    }, choice.count, effect)
 end
 
 ns:Register("navGoal", "xpbonus", {
@@ -403,7 +449,9 @@ function XB.Lines()
         out[#out + 1] = "    Well Fed food in your bags: " .. (#foods > 0 and table.concat(foods, ", ") or "none")
         local recipes = {}
         for _, r in ipairs(XB.Recipes()) do
-            if r.fed ~= false then recipes[#recipes + 1] = string.format("%s (%s, can make %d)", r.name, r.fed == nil and "tooltip not read yet" or "Well Fed", r.can) end
+            -- (26.51.28: and where its materials are: "can make 1 (the Raw Brilliant Smallfish is in your bank)")
+            if r.fed ~= false then recipes[#recipes + 1] = string.format("%s (%s, can make %d%s)", r.name, r.fed == nil and "tooltip not read yet" or "Well Fed", r.can,
+                r.where and (": " .. r.where) or "") end
         end
         table.sort(recipes)
         out[#out + 1] = "    Cooking recipes whose dish makes you Well Fed: " .. (#recipes > 0 and table.concat(recipes, "; ") or "none known")
@@ -418,8 +466,19 @@ function XB.Lines()
         local def = ns:Get("navGoal", "xpbonus")
         local okG, goals = pcall(def.collect)
         local g = okG and type(goals) == "table" and goals[1] or nil
-        out[#out + 1] = "    its step on the route: " .. (g and string.format("%s (kind %s, %d place(s)%s)", tostring(g.text), tostring(g.kind), #(g.points or {}),
+        out[#out + 1] = "    its step on the route: " .. (g and string.format("%s (kind %s, %d place(s)%s%s)", tostring(g.text), tostring(g.kind), #(g.points or {}),
+            g.detour and string.format("; worth at most %d yd out of your way", g.detour) or "",
             g.blockedBy and ("; waits: " .. g.blockedBy) or "") or "none")
+        -- (26.51.28) Where it went in the last plan: on the route, or dropped as not worth the way.
+        local N = ns.nav
+        local where = "not planned yet"
+        if g and N then
+            for i, e in ipairs(N.plan or {}) do if e.goal and e.goal.key == g.key then where = "step " .. i .. " of the route" break end end
+            if where == "not planned yet" then
+                for _, d in ipairs((N.plan and N.plan.dropped) or {}) do if d == g.text then where = "dropped: more out of your way than it's worth" break end end
+            end
+        end
+        if g then out[#out + 1] = "    in the last plan: " .. where end
     else
         out[#out + 1] = "    food choice failed: " .. tostring(choice)
     end

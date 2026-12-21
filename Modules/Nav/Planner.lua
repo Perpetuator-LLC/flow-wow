@@ -692,9 +692,26 @@ function P.OptionalLimit(base, kept)
     return base * (kept and P.OPTIONAL_KEEP or P.OPTIONAL_JOIN)
 end
 -- (A plan with nothing to go by, the first or a preview: the limit as it always was.)
-local function limitFor(key)
-    if not OPT.kept then return OPTIONAL_DETOUR end
-    return P.OptionalLimit(OPTIONAL_DETOUR, OPT.kept[key] == true)
+-- (26.51.28) A step may carry its own limit, goal.detour (yards): what it's worth going out of your way
+-- for (the XP-bonus food: XpBonuses.lua XB.WorthYards).
+function P.DetourOf(goal)
+    local d = type(goal) == "table" and tonumber(goal.detour) or nil
+    return (d and d >= 0) and d or OPTIONAL_DETOUR
+end
+local function limitFor(s)
+    local base = P.DetourOf(s.goal)
+    if not OPT.kept then return base end
+    return P.OptionalLimit(base, OPT.kept[s.key] == true)
+end
+
+-- (26.51.28) A step there only for another (goal.helps = that step's key: the bank visit that takes a
+-- craft's materials out, CraftBank.lua) is weighed with it, never alone: both stay or both go. One whose
+-- step isn't in the order at all has nothing to help.
+local function helped(order, s)
+    local h = s.goal.helps
+    if not h then return nil end
+    for _, o in ipairs(order) do if o.key == h then return true end end
+    return false
 end
 
 -- Drop optional steps that add more than their limit (limitFor: OPTIONAL_DETOUR as it stood).
@@ -703,17 +720,28 @@ local function prune(p, order)
     local i = 1
     while i <= #order do
         local s = order[i]
-        if s.goal.optional and not forced(s.key) then
+        local h = helped(order, s)
+        if s.goal.optional and not forced(s.key) and h ~= true then
             local o = copy(order)
             table.remove(o, i)
+            -- (and the optional steps there only for it, wherever they stand)
+            local earlier = 0
+            for j = #o, 1, -1 do
+                local x = o[j]
+                if x.goal.helps == s.key and x.goal.optional and not forced(x.key) then
+                    table.remove(o, j)
+                    if j < i then earlier = earlier + 1 end
+                end
+            end
             local _, withLegs = walk(p, order)
             local _, withoutLegs = walk(p, o)
             local with, without = 0, 0
             for _, l in ipairs(withLegs) do with = with + l end
             for _, l in ipairs(withoutLegs) do without = without + l end
-            if with - without > limitFor(s.key) and valid(o) then
+            if (h == false or with - without > limitFor(s)) and valid(o) then
                 dropped[#dropped + 1] = s.goal.text or s.goal.title or s.key
                 order = o
+                i = i - earlier
             else
                 i = i + 1
             end

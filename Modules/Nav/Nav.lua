@@ -979,6 +979,12 @@ function N:Collect(gathered)
         local okC, errC = pcall(ns.crateSteps.Apply, list)
         if not okC then ns:Log("nav", "crate steps: " .. tostring(errC)) end
     end
+    -- (26.51.28) A craft step whose materials lie in your bank (CraftBank.lua): a step at a banker to take
+    -- them out comes before it, and the craft waits for it.
+    if ns.craftBank and ns.craftBank.Apply then
+        local okB, errB = pcall(ns.craftBank.Apply, list)
+        if not okB then ns:Log("nav", "craft bank: " .. tostring(errB)) end
+    end
     -- (0.35.844) Rival quests (Rivals.lua): only one side of a pair whose work undoes the other's
     -- standing is planned; the other's steps are held with the reason.
     if ns.rivals and ns.rivals.Apply then

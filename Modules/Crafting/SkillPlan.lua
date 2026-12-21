@@ -1574,7 +1574,9 @@ local function planProfession(prof, t, out)
     local rank, max, unsure = A.Skill(prof)
     local label = why(t, prof, rank or 0)
     local weight = t.optional and 1.5 or 1.0
-    local base = { title = t.quest or prof, optional = t.optional, weight = weight }
+    -- (26.51.28: stocked: this plan set your bags and bank against its steps and made its own bank step, so
+    -- CraftBank.lua leaves them be.)
+    local base = { title = t.quest or prof, optional = t.optional, weight = weight, stocked = true }
     local function add(goal)
         for k, v in pairs(base) do if goal[k] == nil then goal[k] = v end end
         goal.details = goal.details or {}

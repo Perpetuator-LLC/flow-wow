@@ -29,6 +29,15 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 00. Landed last (0.35.1041 to 26.51.26; unchecked)
 
+- [ ] (26.51.28) With Get my XP bonuses ticked, a Well Fed recipe you know and its material only in your bank (a Raw
+  Brilliant Smallfish), stand in a city with a bank and a cooking fire. **See:** "Bank: take out 1 Raw Brilliant
+  Smallfish (for Brilliant Smallfish)" comes before "Cook 1 Brilliant Smallfish"; the cook's details start "You can
+  make 1 (the Raw Brilliant Smallfish is in your bank): take it out at the bank first". At the bank, Flow Banker's Take
+  out brings the fish (and doesn't ask to put it back); the bank step leaves and the arrow goes to the fire. Right-click
+  the bank step: "Not here: use another" is there. "--- broken promises" has nothing new from it.
+- [ ] (26.51.28) The same far from any fire (another zone). **See:** the cook step isn't first: Flow Router says
+  "Skipped as too far out of the way: Cook 1 ..."; `/flow diag` "--- xp bonuses" says "worth at most 315 yd out of
+  your way" and "in the last plan: dropped". Come back by a fire: it's back.
 - [ ] (26.51.27) Away from the auction house, with a material in your bags that you've sold at the auction house for more
   than a vendor pays (Wild Steelbloom, Heavy Leather), hover it, then `/flow inventory`. **See:** if its cheapest
   listing is under a vendor's price, it's still marked for the auction house: "... but you sold N for X each after the

@@ -100,6 +100,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.51.28** A craft step whose materials lie in your bank gets "Bank: take out ..." before it (Flow Banker's Take out, "Not here: use another"), and says where they are; Well Fed food (Get my XP bonuses) is on the route only when the trip is worth the buff, about 315 yd a dish (not checked in game yet). *The route; Flow Router; `/flow diag` "--- craft bank"*
 - **26.51.21** A picked zone with nothing left at your level is "done for now": it leaves the Flow Tracker's "Finishing ... first" line (the zones you're working, by name, at most three) and is marked in the Zones list; its tick stays and it comes back by itself; all done: the next suggested zone (not checked in game). *Flow Router, Route, Zones; `/flow zones`; the Flow Tracker's zone line*
 - **26.51.19** Every "Add to my custom route" says so, and with Ctrl held reads "Set as my custom route (clears it first)": a click adds beside what's there, Ctrl+click clears your custom route first (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker); the step card; Flow Improvements' links; a dungeon's menu; Flow Quest Line; Ctrl+click a Flow Router ^*
 - **26.51.19** Later: hide a step for 2 levels; it comes back by itself when you reach the level (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
