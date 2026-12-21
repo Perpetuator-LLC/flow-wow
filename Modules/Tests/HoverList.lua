@@ -4,13 +4,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- A row as the lists make them, without a frame: a top anchor, a height, insets.
 local function fakeRow(y, h, parent)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.33
+
+- No change you'll see: the self-tests share one helper for standing a value in while a test runs (it had been
+  copied into 60 test files), about 350 lines less.
+
 ## 26.51.32
 
 - **Fewer hitches: the route's look at your professions is spread out.** Each time the route gathers its steps (a

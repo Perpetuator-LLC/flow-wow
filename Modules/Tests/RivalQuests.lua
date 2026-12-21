@@ -6,13 +6,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- Made-up numbers in the shape of the quest data's two Desolace quests, and two reputation quests
 -- that have nothing to do with each other.

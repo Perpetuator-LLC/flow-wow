@@ -4,13 +4,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- The route's ticks as they were, put back after (your usual ones and a custom route's).
 local function keepTicks(fn)

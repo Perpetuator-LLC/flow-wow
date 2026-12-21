@@ -5,13 +5,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function has(lines, text)
     for _, l in ipairs(lines or {}) do
         if type(l) == "string" and l:find(text, 1, true) then return true end

@@ -8,13 +8,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- A stand-in button: GetAttribute from a table; any SetAttribute is counted (none may come).
 local function fakeButton(attrs, sets)

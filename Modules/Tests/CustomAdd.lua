@@ -9,13 +9,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function goal(key, text) return { key = key, text = text or key, points = { { cont = 0, wx = 100, wy = 0 } } } end
 
 -- Runs fn(ctrl) with the route's choices as given (order, custom route lines, a step put first), Ctrl held as

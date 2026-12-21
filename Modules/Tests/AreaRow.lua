@@ -7,13 +7,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function at(x, y) return { cont = 1, wx = x, wy = y, map = 1443, x = 0.5, y = 0.5 } end
 
 local BEFOULED, HATEFURY, OTHER = 987654601, 987654602, 987654603

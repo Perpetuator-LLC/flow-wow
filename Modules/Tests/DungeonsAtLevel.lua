@@ -7,13 +7,7 @@ local _, ns = ...
 
 local function menuShown() return _G.FlowMenu and _G.FlowMenu:IsShown() end
 local function closeMenu() if ns.menu then ns.menu:Close() end end
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 ns:Register("test", "dungeons: a dungeon or wing with no quest for you is kept, not dropped", function(t)
     local D = ns.dungeons

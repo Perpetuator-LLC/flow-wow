@@ -8,13 +8,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local HERB = { key = "skill:Herbalism:190", provider = "skillplan", text = "Pick Liferoot: Herbalism 190 -> 225" }
 local TRAIN = { key = "train:Herbalism", provider = "errands", text = "Train Artisan Herbalism" }

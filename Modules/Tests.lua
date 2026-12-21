@@ -280,13 +280,18 @@ end)
 -- Tests
 -------------------------------------------------------------------------------
 
-local function with(tbl, key, value, fn)
+-- Stands a value in for tbl[key] while fn runs, and puts the old one back even
+-- when fn fails (the failure is raised again after). Every test file takes this
+-- one (`local with = ns.tests.With`); 26.51.33: it had been copied into 60 files.
+-- Never for the game's own tables or functions: lint refuses a test that swaps a game global.
+function ns.tests.With(tbl, key, value, fn)
     local old = tbl[key]
     tbl[key] = value
     local ok, err = pcall(fn)
     tbl[key] = old
     if not ok then error(err, 0) end
 end
+local with = ns.tests.With
 
 -- Heal and recovery tests go through checks that step when you're dead (a
 -- ghost needs no heal), and a test may not stand in for the game's own
@@ -299,6 +304,16 @@ local function deadSkip(t)
     end
     return false
 end
+
+ns:Register("test", "tests: with stands a value in and puts it back, even after a failure", function(t)
+    local box = { v = 1 }
+    with(box, "v", 2, function() t:eq(box.v, 2, "stood in while fn runs") end)
+    t:eq(box.v, 1, "put back after")
+    local ok, err = pcall(with, box, "v", 3, function() error("boom", 0) end)
+    t:ok(not ok and err == "boom", "the failure is raised again, as it was")
+    t:eq(box.v, 1, "put back after a failure")
+    t:ok(ns.tests.With == with, "one helper, shared by every test file")
+end)
 
 ns:Register("test", "core: each character has its own data", function(t)
     -- Old shared data, as saved before the split: a druid's trainer, fights

@@ -9,13 +9,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function goal(key, x, text) return { key = key, text = text or key, points = { { cont = 0, wx = x, wy = 0 } } } end
 
 -- Runs fn with the route's choices as given (order, custom route lines), Ctrl held or not (Flow's own

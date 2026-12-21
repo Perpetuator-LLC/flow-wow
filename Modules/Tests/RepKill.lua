@@ -11,13 +11,7 @@ local _, ns = ...
 local SCOUT, RUNNER, MAULER = 987654610, 987654611, 987654612
 local GELKIS, MAGRAM = "Gelkis Clan Centaur", "Magram Clan Centaur"
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function kill(guidN, npcId, name) return { guid = "Creature-0-1-1-1-" .. npcId .. "-" .. guidN, npcId = npcId, name = name } end
 -- Patterns as a client without the globals has them (the fallbacks), and with the game's own.
 local fallback = function() return nil end

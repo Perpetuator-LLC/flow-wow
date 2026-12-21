@@ -9,13 +9,7 @@
 local _, ns = ...
 
 -- Stand in for one of Flow's own functions for the length of fn (never a game global).
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 ns:Register("test", "rest: with no rotation in use the engine still works out healing up, out of a fight only", function(t)
     local E = ns.rotation

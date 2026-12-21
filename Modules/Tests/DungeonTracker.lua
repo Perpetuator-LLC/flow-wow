@@ -5,13 +5,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- A quest log as ns.quests.Log gives it: inside Razorfen Kraul, one to do (filed under the dungeon by Flow's
 -- data), one finished, one Flow's data doesn't know but the log files under the dungeon, one elsewhere.

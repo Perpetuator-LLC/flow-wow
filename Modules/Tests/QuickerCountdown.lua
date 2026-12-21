@@ -7,13 +7,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local function plan(a, b, total)
     return { { goal = { key = a, text = "Step " .. a }, cum = total / 2 }, { goal = { key = b, text = "Step " .. b }, cum = total } }

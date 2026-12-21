@@ -80,13 +80,7 @@ ns:Register("test", "feedback: the block says what it is, and nothing typed make
     t:ok(#table.concat(lines, "\n") <= FB.MAX_BYTES + 8, "within the size limit")
 end)
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- (0.35.898, review of pull request 61) A Mac or Linux path goes too; a slash command stays.
 ns:Register("test", "feedback: a Mac or Linux path is taken out, a slash command stays", function(t)

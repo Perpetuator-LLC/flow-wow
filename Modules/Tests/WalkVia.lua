@@ -4,13 +4,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- The game's map numbers for the maps in the player's report, and the ways between them their Flow had
 -- learned (the diagnostics' "--- gates", 20 Dec 21:11), on Kalimdor.

@@ -8,13 +8,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- (Three of Flow's own functions, one calling the next: the last does arithmetic on a nil, as Nav.lua:32 did.)
 -- (No "return f(x)": Lua drops a function that ends so from the stack, and it's the stack that is read.)

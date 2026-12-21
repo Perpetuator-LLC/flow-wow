@@ -8,13 +8,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 ns:Register("test", "hitches: \"can you fly there\" is kept until something is learned, and the old ones are redone a few a frame (0.35.949)", function(t)
     local FN = ns.flightNet

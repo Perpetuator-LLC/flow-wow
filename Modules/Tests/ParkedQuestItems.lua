@@ -8,13 +8,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local QID, IID, NPC = 987654310, 987654311, 987654312   -- (made up: the player's own saved data is never touched)
 local NAME, TITLE = "Stormheart's Still-beating Heart", "Thundering Hearts"

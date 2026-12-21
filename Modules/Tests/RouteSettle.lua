@@ -8,13 +8,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local function steps()
     local far = { key = "test:tb", text = "Turn in at Thunder Bluff", points = { { cont = 0, wx = 3000, wy = 0 } } }

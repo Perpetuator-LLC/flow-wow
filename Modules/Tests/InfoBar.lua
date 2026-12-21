@@ -5,13 +5,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- fn(d, calls) runs on empty saved choices (d), with the push stood in for (calls.push counts it)
 -- and Flow's chat lines kept (calls.said). After: the player's own choices and bar, as they were.

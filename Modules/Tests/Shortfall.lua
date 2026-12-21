@@ -64,13 +64,7 @@ ns:Register("test", "shortfall: a material's tooltip says the recipes that use i
     t:eq(#S.TipLines(12345, crafting, function() return 0 end), 0, "a material no recipe uses: nothing")
 end)
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local BAR, ORE, FLUX = 987654711, 987654712, 987654713
 local smith = {

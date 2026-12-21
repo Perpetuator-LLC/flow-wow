@@ -9,13 +9,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local PROF = "Flow Test Aid"   -- (a profession no character has: nothing saved of yours is touched)
 local FIN, LEATHER, SAC, THREAD = 1468, 4304, 1288, 4291

@@ -64,13 +64,7 @@ ns:Register("test", "boss fight panel: the boss is found by its encounter number
     t:ok(DB.UpText ~= nil, "it reads the dungeon map's own upgrade words")
 end)
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- (0.35.898, review of pull request 60) The setting is filed under Loot and selling and starts off; the panel is a
 -- Flow window named Flow Boss Drops, with the theme's title bar, and goes away when the fight ends.

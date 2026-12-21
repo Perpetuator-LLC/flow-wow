@@ -9,13 +9,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 ns:Register("test", "cooldowns: a face goes when its spell is ready (a cast's mark never outlives the cooldown)", function(t)
     local CD = ns.cooldowns

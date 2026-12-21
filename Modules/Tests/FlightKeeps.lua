@@ -5,13 +5,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 ns:Register("test", "route: a flight taken at a flight map begins once, and holds the step it was for", function(t)
     local N, FS = ns.nav, ns.flightStep

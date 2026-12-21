@@ -3,13 +3,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- (0.35.843) "Very simple, very easy, very intuitive": each button's jobs, ticked on its right-click.
 ns:Register("test", "buttons: the jobs, Flow's own set-up for every count and role, and an old map brought over", function(t)

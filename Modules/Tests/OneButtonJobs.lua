@@ -7,13 +7,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function find(items, pattern)
     for _, it in ipairs(items or {}) do
         if type(it.text) == "string" and it.text:find(pattern) then return it end

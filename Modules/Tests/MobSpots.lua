@@ -2,13 +2,7 @@
 -- Pure apart from the click test: nothing here depends on the character playing.
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 local function at(x, y) return { cont = 1, wx = x, wy = y } end
 
 ns:Register("test", "mob spots: the step's spots become pins, the lead first, been-there dimmed", function(t)

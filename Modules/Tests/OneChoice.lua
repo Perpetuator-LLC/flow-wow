@@ -4,13 +4,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 local bank = { id = 1, name = "I would like to check my deposit box.", icon = 132050 }
 local trainer = { id = 2, name = "I seek training.", type = "trainer" }

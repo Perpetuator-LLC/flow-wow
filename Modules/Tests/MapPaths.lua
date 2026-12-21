@@ -3,13 +3,7 @@
 
 local _, ns = ...
 
-local function with(tbl, key, value, fn)
-    local old = tbl[key]
-    tbl[key] = value
-    local ok, err = pcall(fn)
-    tbl[key] = old
-    if not ok then error(err, 0) end
-end
+local with = ns.tests.With
 
 -- "I'm really struggling to see the pathing working ... show the paths on the map.
 -- Make it a toggle ... I want to see it all converging."
