@@ -242,6 +242,7 @@ function D:Snapshot(reason, spread)
         { "leftovers", function() if c.leftovers then c.leftovers("") end end },
         { "auctions", function() if c.auctions then c.auctions("") end end },
         { "auction visit", function() if ns.auction and ns.auction.VisitLines then for _, l in ipairs(ns.auction.VisitLines()) do print(l) end end end },   -- (0.35.1053: each search of the last visits and what came of it, Auction.lua AH.Note)
+        { "auction house actions", function() if ns.buyLog then for _, l in ipairs(ns.buyLog.Lines()) do print(l) end end end },   -- (26.51.41: each buy press, search, quote and payment with its time, the scans' times, the game's errors: BuyLog.lua)
         { "money mode", function() if ns.moneyMode then for _, l in ipairs(ns.moneyMode.Lines()) do print(l) end end end },   -- (0.35.657: MoneyMode.lua)
         { "clean map", function() if ns.cleanMap then for _, l in ipairs(ns.cleanMap.Lines()) do print(l) end end end },   -- (0.35.682: CleanMap.lua)
         { "health fade", function() if c.healthfade then c.healthfade("") end end },

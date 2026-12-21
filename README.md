@@ -24,6 +24,11 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Buying for your route at the auction house, without the loop** (26.51.41, not checked in game yet): what you bought
+  comes off the list at once (it counts while it's on its way by mail), a step never buys past what it needs ("You
+  already have 2 of 2"), your press goes first in line even while Flow reads prices, and the button names the next
+  step (Buy, Buy 2, Pay), greyed with its reason when it can't. Flow keeps a log of what it did there
+  (`/flow buylog`, the diagnostics), and a loop or a stale row goes on its problems list by itself.
 - **Picked zones that are done for now drop off the Tracker's line** (26.51.21, not checked in game yet): with
   "Finish the selected zones first" on, the Flow Tracker names the zones you're working ("Finishing Desolace, Thousand
   Needles, The Barrens and 1 more first"). A picked zone with nothing left at your level is marked "done for now" in
@@ -1094,6 +1099,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the one you last cast on yourself for your role, else your role's own. Your role is the one you
   chose under Your role, else your talents, else your class. A seal you cast in a fight counts for
   that fight.
+- **Buying what your route needs** (26.51.41): each press of Buy for my route (or a Buy row) does the next step and
+  says it: Buy (looks the item up, first in line even while Flow reads prices), Buy 2 (asks the game the price), Pay.
+  What can't be done now is greyed, and pointing at it says why. What you bought counts at once, while it's on its way
+  by mail, so the row and the route's step go straight away, and a step never buys past what it needs ("You already
+  have 2 of 2 Bloodbelly Fish"). `/flow buylog` shows what Flow did there, with its times.
 - **Flow Trader**: when Flow reads the auction house's listings it looks for deals: listed under what
   a vendor pays (a certain gain), or at half an item's usual price or less (buy and post again: a
   guess). Flow Auctions' Buy view lists them as a table: the item (its link: point at it for the
@@ -1307,7 +1317,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
 - **Professions:** `/flow professions` (`/flow prof`; `plan`, `remind`), `/flow craftplan`,
   `/flow batch`, `/flow gather`, `/flow held`.
 - **Auctions and gold:** `/flow auctions`, `/flow trader`, `/flow price <item>`, `/flow ah`,
-  `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`,
+  `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`, `/flow buylog`,
   `/flow exp`, `/flow money`, `/flow materials`.
 - **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow combo`,
   `/flow speed`, `/flow fights`, `/flow log`, `/flow party`, `/flow invites`.

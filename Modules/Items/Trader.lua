@@ -372,29 +372,56 @@ T.ROUTE_OVER = 3   -- a step's item is bought at up to this many times the price
 -- Pure: goals: the route's steps. A buy step has kind "buy", its item in the
 -- key ("need:2592") or g.item, "Buy 8 Dig Rat ..." as its words, and what it
 -- should cost (g.cost, copper; nil: unknown).
---   -> { { id, name, kind = "route", qty, cost, limit, text } }
-function T.RouteNeeds(goals)
-    local out, seen = {}, {}
+--   -> { { id, name, kind = "route", qty, cost, limit, text, need, held, parts } }, and the steps whose
+--      need is met by what you hold: { { id, name, need, held, parts } }
+-- (26.51.41) extraOf(id, name, quest) -> what you hold of it that the step's count doesn't know of, and
+-- its parts ({ bags, bank, mail, coming }). "After I buy things on the buy window, it doesn't update, and
+-- so it just keeps showing them. So I don't know if I'm like overbuying stuff": what you buy comes by
+-- mail, and a quest counts only your bags, so the step said "Buy 2 Bloodbelly Fish" until you took the
+-- letter, and each click bought 2 more. Now a quest's step (g.questLeft: what the quest still lacks, your
+-- bags counted) takes off your bank, your mailbox and what's on its way (BuyLog.lua); any other buy step
+-- takes off your mailbox and what's on its way. Nothing left to buy: off the list, at once.
+function T.RouteNeeds(goals, extraOf)
+    local out, seen, met = {}, {}, {}
     for _, g in ipairs(goals or {}) do
         if g.kind == "buy" and type(g.key) == "string" then
             local id = tonumber(g.key:match("^need:(%d+)$")) or tonumber(g.item)
             local qty, name = tostring(g.text or ""):match("^Buy (%d+) (.-) at the auction house")
-            qty = tonumber(qty)
+            qty = tonumber(g.questLeft) or tonumber(qty)
             if id and qty and qty > 0 and not seen[id] then
                 seen[id] = true
-                local each = (g.cost and g.cost > 0) and (g.cost / qty) or nil
-                out[#out + 1] = { id = id, name = name or ("item " .. id), kind = "route", qty = qty, cost = g.cost,
-                                  limit = each and each * T.ROUTE_OVER or math.huge, text = g.text, max = qty }
+                name = name or ("item " .. id)
+                local held, parts = 0, nil
+                if extraOf then held, parts = extraOf(id, name, g.questLeft ~= nil) end
+                held = math.max(0, tonumber(held) or 0)
+                local buy = qty - held
+                local each = (g.cost and g.cost > 0) and (g.cost / (tonumber(g.qty) or qty)) or nil
+                if buy > 0 then
+                    out[#out + 1] = { id = id, name = name, kind = "route", qty = buy, cost = each and math.ceil(each * buy) or g.cost,
+                                      limit = each and each * T.ROUTE_OVER or math.huge, text = g.text, max = buy, need = qty, held = held, parts = parts }
+                else
+                    met[#met + 1] = { id = id, name = name, need = qty, held = held, parts = parts }
+                end
             end
         end
     end
-    return out
+    return out, met
+end
+-- What you hold of an item that a buy step's count doesn't know of (BuyLog.lua BL.Held). quest: the step
+-- is a quest's (its count is your bags): the bank too.
+function T.ExtraOf(id, name, quest)
+    local BL = ns.buyLog
+    if not (BL and BL.Held) then return 0, nil end
+    local parts = BL.Held(id, name)
+    local n = (parts.mail or 0) + (parts.coming or 0) + (quest and (parts.bank or 0) or 0)
+    return n, parts
 end
 function T.Needs()
     local N = ns.nav
-    if not (N and N.Goals) then return {} end
-    local ok, rows = pcall(T.RouteNeeds, N:Goals() or {})
-    return ok and rows or {}
+    if not (N and N.Goals) then return {}, {} end
+    local ok, rows, met = pcall(T.RouteNeeds, N:Goals() or {}, T.ExtraOf)
+    if not ok then return {}, {} end
+    return rows, met
 end
 -- The window's lines: what your route needs, then the deals.
 local nameOf   -- (below: an item's name)
@@ -482,16 +509,46 @@ function T.Cells(d, name, coin)
     return item, pay, after, gain
 end
 
--- Pure: the button of a job at its stage, and whether it can be clicked.
-function T.Button(job, id, has)
-    if not job or job.id ~= id then return "Buy", has.search end
-    if job.stage == "search" or job.stage == "quoting" then return "...", false end
-    if job.stage == "ready" then
-        if job.commodity then return "Confirm", has.commodity end
-        return string.format("Buy %d of %d", (job.done or 0) + 1, #job.auctions), has.item
+-- Pure: the button of a row at the job's stage: its words (what a press does next), whether it can be
+-- pressed, and why not. has: T.Has's calls, with slot = false while the game's message slot is busy;
+-- open: the auction house is (false: shut; nil: not said).
+-- (26.51.41) "It says quoting, and then it comes back ... sometimes it yells at me and says it can't do
+-- this while it's scanning." A press while Flow read prices was refused with a line in chat; the button
+-- never said so. Now a press is never refused for that (the look-up goes first in line, Auction.lua),
+-- and what can't be done now is greyed with its reason.
+T.PURCHASE = { quoting = true, quoted = true, paying = true }
+-- dear: this row's item was found listed over Flow's limit a moment ago (T.DearOf): greyed, with the price,
+-- instead of a press that looks it up, finds it too dear, and leaves the row for the next press, again.
+function T.Button(job, id, has, open, dear)
+    has = has or {}
+    if open == false then return "Buy", false, "Open the auction house first." end
+    if not job or job.id ~= id then
+        if job and T.PURCHASE[job.stage] then return "Buy", false, string.format("Finishing %s first.", tostring(job.name)) end
+        if dear then
+            return "Too dear", false, string.format("Listed at %s each now; Flow pays at most %s for your route (%d times what it last saw). It asks again in %d min.",
+                money(math.floor(dear.unit or 0)), money(math.floor(dear.limit or 0)), T.ROUTE_OVER, math.ceil(T.DEAR_SECS / 60))
+        end
+        if not has.search then return "Buy", false, "This game has no auction search Flow can use." end
+        return "Buy", true, nil
     end
-    if job.stage == "quoted" then return "Pay " .. money(job.total or 0), has.commodity end
-    return "Buy", has.search
+    if job.stage == "search" then return "Looking up...", false, "Flow is looking it up: the button comes back with what's listed." end
+    if job.stage == "quoting" then return "Getting price...", false, "The game is working out the price." end
+    if job.stage == "paying" then return "Paying...", false, "The game is taking the payment." end
+    local busy = has.slot == false and "The game is busy with another message: the button comes back in a moment." or nil
+    if job.stage == "ready" then
+        if job.commodity then
+            if not has.commodity then return "Buy " .. (job.qty or 0), false, "This game can't buy stackable things through Flow." end
+            return "Buy " .. (job.qty or 0), not busy, busy
+        end
+        local label = string.format("Buy %d of %d", (job.done or 0) + 1, #(job.auctions or {}))
+        if not has.item then return label, false, "This game can't buy auctions through Flow." end
+        return label, not busy, busy
+    end
+    if job.stage == "quoted" then
+        if not has.commodity then return "Pay " .. money(job.total or 0), false, "This game can't buy stackable things through Flow." end
+        return "Pay " .. money(job.total or 0), not busy, busy
+    end
+    return "Buy", has.search and true or false, nil
 end
 
 -- Pure: copper to spend on one trade.
@@ -618,9 +675,24 @@ end
 
 -------------------------------------------------------------------------------
 -- Buying: a click a step
--------------------------------------------------------------------------------
 T.job = nil
 local ahOpen = false
+-- Is the auction house open? (Flow's own function: the self-tests stand in for it.)
+function T.IsOpen() return ahOpen end
+
+-- (26.51.41) How long each step may take before Flow says so (and the buy log notes it).
+T.SEARCH_WAIT = 20   -- seconds: a purchase's look-up, waiting in line behind one search in flight, the slot, one retry
+T.QUOTE_WAIT = 8     -- seconds: the game's price for a quote
+T.PAY_WAIT = 10      -- seconds: the game's word on a payment
+T.READY_HOLD = 90    -- seconds a found listing holds Flow's other look-ups back, waiting for your press
+T.DEAR_SECS = 300    -- (26.51.41) seconds a route item found over its limit stays greyed as "Too dear"
+T.dear = {}
+-- A route item found listed over its limit a moment ago: { unit, limit, at }, or nil.
+function T.DearOf(id)
+    local d = id and T.dear[id]
+    if d and GetTime() - (d.at or 0) < T.DEAR_SECS then return d end
+    return nil
+end
 
 -- The calls this client has.
 function T.Has()
@@ -630,102 +702,266 @@ function T.Has()
         item = CA ~= nil and CA.PlaceBid ~= nil,
     }
 end
+-- The game's calls, as Flow's own functions (the self-tests stand in for these, never for the game's).
+function T.Quote(id, qty) return pcall(CA.StartCommoditiesPurchase, id, qty) end
+function T.Pay(id, qty) return pcall(CA.ConfirmCommoditiesPurchase, id, qty) end
+function T.Bid(auction, buyout) return pcall(CA.PlaceBid, auction, buyout) end
+function T.CancelQuote() if CA and CA.CancelCommoditiesPurchase then pcall(CA.CancelCommoditiesPurchase) end end
+function T.SlotReady()
+    local AH = ns.auction
+    if not (AH and AH.Ready) then return true end
+    local ok, ready = pcall(AH.Ready)
+    return not ok or ready ~= false
+end
+-- A purchase's look-up: first in line of Flow's one chain of searches (Auction.lua AH.LookNow, kind "buy"),
+-- so it never meets another of Flow's searches and waits for the game's slot like them. (26.51.41: it was
+-- sent beside the chain, and refused outright while the chain ran: "Flow is still reading prices; try
+-- again in a moment", at every press for the minutes your bags and the whole list took.)
+-- -> ok, how ("queued", "sent", or why not)
+function T.Search(id, name)
+    local AH = ns.auction
+    if AH and AH.CanLook and AH.LookNow and AH.CanLook() then
+        return AH.LookNow(id, name, "buy") and true or false, "first in line"
+    end
+    local okK, key = pcall(CA.MakeItemKey, id)
+    if not (okK and key) then return false, "the game made no item key" end
+    local ok, err = pcall(CA.SendSearchQuery, key, {}, false)
+    return ok, ok and "sent" or tostring(err)
+end
+-- Pure: does a job hold Flow's other searches back? A quote or payment under way does, and a listing found
+-- and waiting for your press (for T.READY_HOLD seconds): another search then could lose the quote.
+function T.Holds(job, now)
+    if not job then return false end
+    if T.PURCHASE[job.stage] then return true end
+    return job.stage == "ready" and (now or 0) - (job.readyAt or 0) < T.READY_HOLD
+end
+do
+    local AH = ns.auction
+    if AH and AH.holds then AH.holds.trader = function() return T.Holds(T.job, GetTime()) end end
+end
 
+local function log(kind, text, id) local BL = ns.buyLog if BL and BL.Add then BL.Add(kind, text, id) end end
 local function drop(why)
-    if T.job and T.job.stage == "quoted" and CA and CA.CancelCommoditiesPurchase then pcall(CA.CancelCommoditiesPurchase) end
-    if why then ns:Print("Flow Trader: " .. why) end
+    if T.job and T.job.stage == "quoted" then T.CancelQuote() end
+    if why then
+        ns:Print("Flow Trader: " .. why)
+        log("dropped", tostring(T.job and T.job.name) .. ": " .. why, T.job and T.job.id)
+    end
     T.job = nil
     if T.frame and T.frame:IsShown() then T:Fill() end
 end
+T._drop = drop
 
 local function budget() return T.Budget(GetMoney and GetMoney() or 0, ns.db.trader and ns.db.trader.share) end
 
--- The button of a deal was clicked.
+-- (26.51.41) What a route row still needs, counted now: your bags, bank, mailbox and what's on its way.
+-- -> left (nil: not a route row: a deal has no need), need, held parts
+function T.LeftOf(row)
+    if not (row and row.kind == "route") then return nil end
+    local rows, met = T.Needs()
+    for _, r in ipairs(rows or {}) do if r.id == row.id then return r.qty, r.need, r.parts end end
+    for _, r in ipairs(met or {}) do if r.id == row.id then return 0, r.need, r.parts end end
+    return 0, row.need or row.qty, nil   -- (no step needs it any more)
+end
+-- Pure: the words when a route row's need is met. left/need/parts: T.LeftOf's.
+function T.EnoughWords(name, left, need, parts)
+    local BL = ns.buyLog
+    if parts and need and BL and BL.EnoughWords then return BL.EnoughWords(name, need - math.max(0, left or 0), need, parts) end
+    return string.format("No step on your route needs %s now: not buying it.", tostring(name))
+end
+-- How many route rows there are now (for the log: the list before and after).
+local function listCount() local rows = T.Needs() return #(rows or {}) end
+
+-- The button of a row was pressed: the next step of buying it. -> ok, why not
 function T:Click(row)
-    if not (row and ahOpen) then return false end
+    if not row then return false, "nothing to buy" end
+    local function refuse(why)
+        log("refused", string.format("%s: %s", tostring(row.name), why), row.id)
+        return false, why
+    end
+    if not T.IsOpen() then return refuse("Open the auction house first.") end
     local has = T.Has()
+    has.slot = T.SlotReady()
     local job = T.job
+    local label, can, why = T.Button(job, row.id, has, true, row.kind == "route" and T.DearOf(row.id) or nil)
+    local BL = ns.buyLog
+    if BL and BL.Clicked then BL.Clicked(string.format("%s on %s (%s)", label, tostring(row.name), (job and job.id == row.id) and job.stage or "new"), row.id) end
+    if not can then return refuse(why or "not now") end
+    -- (26.51.41) Never past what a step needs: counted again at every press.
+    local left, need, parts = T.LeftOf(row)
+    if left and left <= 0 then
+        local words = T.EnoughWords(row.name, left, need, parts)
+        if job and job.id == row.id then drop(nil) end
+        if not (ns.tests and ns.tests.running) then ns:Print("Flow Trader: " .. words) end
+        if T.frame and T.frame:IsShown() then T:Fill() end
+        return refuse(words)
+    end
     if not job or job.id ~= row.id then
         -- Buy: look it up now.
-        if not has.search then return false end
-        if ns.auction and ns.auction.Busy and ns.auction.Busy() then
-            ns:Print("Flow Trader: Flow is still reading prices; try again in a moment.")
-            return false
-        end
         if job then drop(nil) end
-        local okK, key = pcall(CA.MakeItemKey, row.id)
-        if not (okK and key) then return false end
-        T.job = { id = row.id, name = row.name, kind = row.kind, limit = row.limit, max = row.max, stage = "search", key = key, at = GetTime(),
+        local okK, key = pcall(function() return CA.MakeItemKey(row.id) end)
+        if not (okK and key) then return refuse("the game made no item key") end
+        T.job = { id = row.id, name = row.name, kind = row.kind, limit = row.limit, max = left or row.max, need = need, stage = "search", key = key, at = GetTime(),
+                  listBefore = listCount(),
                   resale = row.kind == "resell" and row.resale or nil }   -- (0.35.529: the price it was bought to be resold at, Ledger.lua)
-        local ok, err = pcall(CA.SendSearchQuery, key, {}, false)
-        ns:Log("trader", string.format("search %s [%d]: %s", tostring(row.name), row.id, ok and "sent" or tostring(err)))
-        if not ok then drop("the game refused the search.") return false end
+        local ok, how = T.Search(row.id, row.name)
+        log("search", string.format("%s [%d]%s: %s", tostring(row.name), row.id, left and string.format(", %d still needed of %d", left, need or left) or "",
+            ok and how or ("not sent: " .. tostring(how))), row.id)
+        if not ok then drop("the game refused the search.") return false, "the game refused the search" end
         local mine = T.job
-        C_Timer.After(6, function() if T.job == mine and mine.stage == "search" then drop("no answer from the auction house for " .. tostring(mine.name) .. ".") end end)
+        C_Timer.After(T.SEARCH_WAIT, function()
+            if T.job == mine and mine.stage == "search" then
+                drop(string.format("no answer from the auction house for %s in %d s. Press Buy again.", tostring(mine.name), T.SEARCH_WAIT))
+                if BL and BL.Problem then BL.Problem("buy search", string.format("no answer in %d s", T.SEARCH_WAIT)) end
+            end
+        end)
         T:Fill()
         return true
     end
     if job.stage == "ready" and job.commodity then
-        if not has.commodity then return false end
-        local ok, err = pcall(CA.StartCommoditiesPurchase, job.id, job.qty)
-        ns:Log("trader", string.format("quote for %d x %s: %s", job.qty, tostring(job.name), ok and "asked" or tostring(err)))
-        if not ok then drop("the game refused to quote a price.") return false end
-        job.stage = "quoting"
-        C_Timer.After(6, function() if T.job == job and job.stage == "quoting" then drop("the game gave no price for " .. tostring(job.name) .. ".") end end)
+        local qty = left and math.min(job.qty, left) or job.qty
+        if qty < job.qty then
+            log("capped", string.format("%s: %d found, %d still needed: asking for %d", tostring(job.name), job.qty, qty, qty), job.id)
+            job.cost, job.qty = math.floor((job.cost or 0) * qty / job.qty + 0.5), qty
+        end
+        local ok, err = T.Quote(job.id, qty)
+        log("quote", string.format("asked the price of %d x %s (Flow's pick %s, at most %s each): %s", qty, tostring(job.name), money(job.cost or 0),
+            job.limit == math.huge and "no limit" or money(math.floor(job.limit or 0)), ok and "asked" or tostring(err)), job.id)
+        if not ok then drop("the game refused to quote a price.") return false, "the game refused to quote a price" end
+        job.stage, job.quoteAt = "quoting", GetTime()
+        C_Timer.After(T.QUOTE_WAIT, function()
+            if T.job == job and job.stage == "quoting" then
+                drop(string.format("the game gave no price for %s in %d s. Press Buy again.", tostring(job.name), T.QUOTE_WAIT))
+                if BL and BL.Problem then BL.Problem("buy quote", string.format("no price in %d s", T.QUOTE_WAIT)) end
+            end
+        end)
         T:Fill()
         return true
     elseif job.stage == "quoted" then
-        local ok, err = pcall(CA.ConfirmCommoditiesPurchase, job.id, job.qty)
-        ns:Log("trader", string.format("pay %s for %d x %s: %s", money(job.total or 0), job.qty, tostring(job.name), ok and "sent" or tostring(err)))
-        if not ok then drop("the game refused the purchase.") return false end
-        job.stage = "paying"
+        if left and job.qty > left then
+            drop(string.format("the price was for %d, and %d are still needed. Press Buy again.", job.qty, left))
+            return false, "more than still needed"
+        end
+        local ok, err = T.Pay(job.id, job.qty)
+        log("pay", string.format("paid %s for %d x %s: %s", money(job.total or 0), job.qty, tostring(job.name), ok and "sent" or tostring(err)), job.id)
+        if not ok then drop("the game refused the purchase.") return false, "the game refused the purchase" end
+        job.stage, job.payAt = "paying", GetTime()
+        -- Counted as on its way now, so nothing more is bought while the game answers (taken off if it fails).
+        if BL and BL.AddComing then BL.AddComing(job.id, job.qty, job.name) end
+        C_Timer.After(T.PAY_WAIT, function()
+            if T.job == job and job.stage == "paying" then
+                log("pay", string.format("no word from the game on %d x %s in %d s: counted as bought; your mail will say", job.qty, tostring(job.name), T.PAY_WAIT), job.id)
+                if BL and BL.Problem then BL.Problem("buy payment", string.format("no word from the game in %d s", T.PAY_WAIT)) end
+                T.job = nil
+                T:Fill()
+            end
+        end)
         T:Fill()
         return true
     elseif job.stage == "ready" then
-        if not has.item then return false end
         local a = job.auctions[(job.done or 0) + 1]
-        if not a then drop(nil) return false end
-        local ok, err = pcall(CA.PlaceBid, a.id, a.buyout)
-        ns:Log("trader", string.format("buyout %s for %s (%s in it): %s", money(a.buyout), tostring(job.name), tostring(a.qty or "?"), ok and "sent" or tostring(err)))
-        if not ok then drop("the game refused the buyout.") return false end
+        if not a then drop(nil) return false, "nothing left of it" end
+        local ok, err = T.Bid(a.id, a.buyout)
+        log("pay", string.format("bought out %s for %s (%s in it): %s", tostring(job.name), money(a.buyout), tostring(a.qty or "?"), ok and "sent" or tostring(err)), job.id)
+        if not ok then drop("the game refused the buyout.") return false, "the game refused the buyout" end
         job.done = (job.done or 0) + 1
         job.spent = (job.spent or 0) + a.buyout
-        if job.done >= #job.auctions then
+        job.got = (job.got or 0) + (a.qty or 1)
+        if BL and BL.AddComing then BL.AddComing(job.id, a.qty or 1, job.name) end
+        -- (left counted this auction's units as still to buy: what's left after it is that less them.)
+        if job.done >= #job.auctions or (left and left - (a.qty or 1) <= 0) then
             ns:Print(string.format("Flow Trader: bought %s for %s. It comes by mail.", tostring(job.name), money(job.spent)))
             -- (0.35.506: kept, so /flow trades can say whether it paid: Ledger.lua.)
-            if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty or job.done, job.spent, job.resale) end
-            T:Bought(job.id)
-            T.job = nil
+            if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.got or job.done, job.spent, job.resale) end
+            T.Done(job)
         end
         T:Fill()
         return true
     end
-    return false
+    return false, "not now"
 end
 
 -- A deal that's been taken leaves the list.
 function T:Bought(id)
     for i, r in ipairs(T.deals) do if r.id == id then table.remove(T.deals, i) break end end
 end
+-- (26.51.41) A purchase done: off the list at once, the route told, the list before and after logged, and a
+-- look a moment later that nothing still shows it.
+function T.Done(job)
+    T:Bought(job.id)
+    T.job = nil
+    local after = listCount()
+    log("bought", string.format("%d x %s for %s; the route's buy list %d -> %d", job.got or job.qty or 0, tostring(job.name), money(job.total or job.spent or 0),
+        job.listBefore or after, after), job.id)
+    local N = ns.nav
+    if N and N.Poke then pcall(N.Poke) end
+    if T.frame and T.frame:IsShown() then T:Fill() end
+    if C_Timer and C_Timer.After then C_Timer.After(1.5, function() pcall(T.CheckStale) end) end
+end
+-- Pure: the route rows a page shows whose need is met now. shown: the rows on the page; fresh: T.Needs().
+function T.Stale(shown, fresh)
+    local still = {}
+    for _, r in ipairs(fresh or {}) do still[r.id] = r.qty end
+    local BL = ns.buyLog
+    if not (BL and BL.StillShown) then return {} end
+    return BL.StillShown(shown, function(r) if r.kind == "route" then return still[r.id] or 0 end end)
+end
+-- A route row still shown after its need is met: a problem (the list didn't follow).
+function T.CheckStale()
+    local shown = {}
+    local f = T.frame
+    if f and f:IsShown() then for _, r in ipairs(f.rows) do if r:IsShown() and r.deal then shown[#shown + 1] = r.deal end end end
+    local H = ns.auctionHub
+    if H and H.IsOpen and H.IsOpen() and H.NextRow then
+        local ok, r = pcall(H.NextRow, "route")
+        if ok and r then shown[#shown + 1] = r end
+    end
+    for _, r in ipairs(T.Stale(shown, (T.Needs()))) do
+        log("stale", string.format("%s [%d] still shown after its need was met", tostring(r.name), r.id), r.id)
+        local BL = ns.buyLog
+        if BL and BL.Problem then BL.Problem("buy list", string.format("item %d still shown after its need was met", r.id)) end
+    end
+end
 
+-- Pure: a search's answer in words: how many listings, the cheapest, what Flow picked.
+function T.AnswerWords(listings, pick, limit, secs)
+    local first = listings and listings[1]
+    local n = 0
+    for _, l in ipairs(listings or {}) do n = n + (l.qty or 0) end
+    return string.format("%d listing(s), %d listed, cheapest %s each; picked %d for %s (at most %s each), %.1f s after the press",
+        #(listings or {}), n, first and money(math.floor(first.unit)) or "none", pick.qty or 0, money(math.floor(pick.cost or 0)),
+        limit == math.huge and "no limit" or money(math.floor(limit or 0)), secs or 0)
+end
 -- The search answered: what's still at or under the limit?
 local function results(listings, commodity)
     local job = T.job
     if not (job and job.stage == "search") then return end
     -- (A step on your route may take all your gold: it's what you came for.)
     local pick = T.Pick(listings, job.limit, job.kind == "route" and (GetMoney and GetMoney() or 0) or budget(), job.max)
+    log("answer", tostring(job.name) .. ": " .. T.AnswerWords(listings, pick, job.limit, GetTime() - (job.at or GetTime())), job.id)
     if pick.qty <= 0 then
         local first = listings[1]
-        drop(first and string.format("%s is at %s each now, over your limit of %s: gone.", tostring(job.name), money(first.unit), money(job.limit))
-            or (tostring(job.name) .. " isn't listed any more."))
-        T:Bought(job.id)
+        local why
+        if not first then
+            why = tostring(job.name) .. " isn't listed any more."
+        elseif first.unit > (job.limit or math.huge) then
+            why = string.format("%s is at %s each now, over your limit of %s: not bought.", tostring(job.name), money(math.floor(first.unit)), money(math.floor(job.limit)))
+            -- (26.51.41) A route row stays (the step still needs it), greyed "Too dear" a while, not looked up again at every press.
+            if job.kind == "route" then T.dear[job.id] = { unit = first.unit, limit = job.limit, at = GetTime() } end
+        else
+            why = string.format("%s is at %s each: more than you can pay now.", tostring(job.name), money(math.floor(first.unit)))
+        end
+        local id, kind = job.id, job.kind
+        drop(why)
+        if kind ~= "route" then T:Bought(id) end
         if T.frame and T.frame:IsShown() then T:Fill() end
         return
     end
-    job.stage, job.commodity, job.qty, job.cost, job.auctions = "ready", commodity, pick.qty, pick.cost, pick.auctions
+    job.stage, job.commodity, job.qty, job.cost, job.auctions, job.readyAt = "ready", commodity, pick.qty, pick.cost, pick.auctions, GetTime()
     ns:Log("trader", string.format("%s: %d at or under %s for %s (%s)", tostring(job.name), pick.qty, money(job.limit), money(pick.cost), commodity and "stackable" or "single"))
     if T.frame and T.frame:IsShown() then T:Fill() end
 end
+T._Results = results   -- (the self-tests: an answer as the game would give it)
 ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
     local job = T.job
     if not (job and job.stage == "search" and CA and CA.GetNumCommoditySearchResults) then return end
@@ -738,9 +974,10 @@ ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
     end
     results(list, true)
 end)
-ns:On("ITEM_SEARCH_RESULTS_UPDATED", function()
+ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
     local job = T.job
     if not (job and job.stage == "search" and CA and CA.GetNumItemSearchResults) then return end
+    if type(itemKey) == "table" and itemKey.itemID and itemKey.itemID ~= job.id then return end
     local okN, n = pcall(CA.GetNumItemSearchResults, job.key)
     local list = {}
     for i = 1, math.min(okN and n or 0, 40) do
@@ -760,41 +997,72 @@ ns:On("ITEM_SEARCH_RESULTS_UPDATED", function()
     table.sort(list, function(a, b) return a.unit < b.unit end)
     results(list, false)
 end)
-ns:On("COMMODITY_PRICE_UPDATED", function(_, total)
+-- The game's price for a quote (unit, total: copper). Flow's own function, so the self-tests can give one.
+function T.Priced(unit, total)
     local job = T.job
     if not (job and job.stage == "quoting") then return end
     total = tonumber(total) or 0
+    log("quoted", string.format("%s for %d x %s (%s each), %.1f s after asking", money(total), job.qty or 0, tostring(job.name), money(tonumber(unit) or 0),
+        GetTime() - (job.quoteAt or GetTime())), job.id)
     if total <= 0 or total > job.limit * job.qty + 1 then
         drop(string.format("the price of %s moved: %s for %d is over your limit. Not bought.", tostring(job.name), money(total), job.qty))
         return
     end
     job.stage, job.total = "quoted", total
     if T.frame and T.frame:IsShown() then T:Fill() end
-end)
+end
+ns:On("COMMODITY_PRICE_UPDATED", function(unit, total) T.Priced(unit, total) end)
 ns:On("COMMODITY_PURCHASE_SUCCEEDED", function()
     local job = T.job
-    if not (job and job.stage == "paying") then return end
+    if not (job and job.stage == "paying") then
+        log("game", "a purchase went through (not one Flow was paying for)")
+        return
+    end
     ns:Print(string.format("Flow Trader: bought %d x %s for %s. It comes by mail.", job.qty, tostring(job.name), money(job.total or 0)))
     if ns.ledger then pcall(ns.ledger.Bought, job.id, job.name, job.qty, job.total or 0, job.resale) end
-    T:Bought(job.id)
-    T.job = nil
-    if T.frame and T.frame:IsShown() then T:Fill() end
+    job.got = job.qty
+    T.Done(job)
 end)
 ns:On("COMMODITY_PURCHASE_FAILED", function()
-    if T.job and (T.job.stage == "paying" or T.job.stage == "quoting") then drop("the purchase of " .. tostring(T.job.name) .. " failed (someone was quicker, or the price changed).") end
+    local job = T.job
+    log("game", "the purchase failed" .. (job and (" (" .. tostring(job.name) .. ", " .. tostring(job.stage) .. ")") or ""), job and job.id)
+    if job and (job.stage == "paying" or job.stage == "quoting") then
+        local BL = ns.buyLog
+        if job.stage == "paying" and BL and BL.AddComing then BL.AddComing(job.id, -(job.qty or 0), job.name) end
+        drop("the purchase of " .. tostring(job.name) .. " failed (someone was quicker, or the price changed).")
+    end
 end)
+-- (26.51.41) The buttons follow the game: a stage that answers, the game's slot coming free. A look twice a
+-- second while the auction house is open; the page is drawn again only when something changed.
+local tickSig
+function T.Tick()
+    local f, H = T.frame, ns.auctionHub
+    if not ((f and f:IsShown()) or (H and H.IsOpen and H.IsOpen())) then return end
+    local job = T.job
+    local sig = string.format("%s:%s:%s", job and job.id or "-", job and job.stage or "-", tostring(T.SlotReady()))
+    if sig == tickSig then return end
+    tickSig = sig
+    if f then pcall(T.Fill, T) elseif H and H.PaintButtons then pcall(H.PaintButtons) end
+end
 ns:On("AUCTION_HOUSE_SHOW", function()
     ahOpen = true
+    if C_Timer and C_Timer.NewTicker and ns.perf and ns.perf.NewTicker and not T.ticker then T.ticker = ns.perf.NewTicker(0.5, function() pcall(T.Tick) end) end
     -- Your route sent you here to buy something: the window opens on it.
     C_Timer.After(0.8, function()
-        if ahOpen and T.On() and ns.db.trader and not ns.db.trader.quiet and #T.Needs() > 0 then
+        if ahOpen and T.On() and ns.db.trader and not ns.db.trader.quiet and #(T.Needs()) > 0 then
             -- (0.35.470: on the Buy view of the one Flow Auctions window.)
             if ns.auctionHub then ns.auctionHub:Show("buy") else T:Show() end
         end
+        local rows = T.Needs()
+        local words = {}
+        for _, r in ipairs(rows or {}) do words[#words + 1] = string.format("%d %s", r.qty, tostring(r.name)) end
+        log("list", string.format("the route's buy list: %d (%s)", #(rows or {}), #words > 0 and table.concat(words, ", ") or "nothing"))
     end)
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
     ahOpen = false
+    if T.ticker then T.ticker:Cancel(); T.ticker = nil end
+    tickSig = nil
     if T.job then drop(nil) end
     if T.frame then T.frame:Hide() end
 end)
@@ -879,6 +1147,7 @@ local function build(parent)
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine("Flow Trader", 1, 0.82, 0)
             for _, l in ipairs(T.Tip(d, T.job)) do GameTooltip:AddLine(l, 0.85, 0.85, 0.85, true) end
+            if self == r.btn and r.btn.flowWhy then GameTooltip:AddLine(r.btn.flowWhy, 1, 0.5, 0.5, true) end
             GameTooltip:Show()
         end
         r.hit:SetScript("OnEnter", tip)
@@ -908,6 +1177,12 @@ function T.Tip(d, job)
         out[#out + 1] = "A step on your route: " .. tostring(d.text or "buy it at the auction house") .. "."
         out[#out + 1] = d.cost and string.format("Flow buys the %d cheapest, at up to %d times the price it last saw (%s each at most).", d.qty, T.ROUTE_OVER, money(d.limit))
             or string.format("Flow buys the %d cheapest. It has seen no price for this, so look at the sum before you pay.", d.qty)
+        -- (26.51.41) What it counts as yours: never more than still needed.
+        if d.need and (d.held or 0) > 0 then
+            local BL = ns.buyLog
+            out[#out + 1] = string.format("Needed: %d; you have %d of them (%s), so %d to buy.", d.need, d.held, BL and BL.HeldWords(d.parts) or "", d.qty)
+        end
+        out[#out + 1] = "Never more than the step still needs: what you bought counts at once, on its way by mail."
         if job and job.id == d.id and job.stage == "ready" then out[#out + 1] = string.format("Now: %d for %s.", job.qty or 0, money(job.cost or 0)) end
         return out
     end
@@ -939,12 +1214,13 @@ function T:Fill()
     local f = T.frame
     if not f then return end
     local has = T.Has()
+    has.slot = T.SlotReady()
     local rows = T.Rows()
     local n = #rows
     local route = 0
     for _, r in ipairs(rows) do if r.kind == "route" then route = route + 1 end end
     if route > 0 then
-        f.note:SetText(string.format("Your route has you buy %d thing(s) here: Buy looks it up, then you confirm and pay.%s", route,
+        f.note:SetText(string.format("Your route has you buy %d thing(s) here: each press of its button does the next step: look it up, ask the price, pay.%s", route,
             n > route and string.format(" Below: %d deal(s) from Flow's last read.", n - route) or ""))
     elseif not T.readAt then
         f.note:SetText("No full read of the auction house yet this session. Flow reads every listing when you open it (at most every 15 minutes); /flow ah scan asks now.")
@@ -973,9 +1249,10 @@ function T:Fill()
             if not link then waiting = true end
             local item, pay, after, gain = T.Cells(d, link or d.name)
             r.cells.item:SetText(item); r.cells.pay:SetText(pay); r.cells.after:SetText(after); r.cells.gain:SetText(gain)
-            local label, can = T.Button(T.job, d.id, has)
+            local label, can, why = T.Button(T.job, d.id, has, ahOpen, d.kind == "route" and T.DearOf(d.id) or nil)
             r.btn:SetText(label)
-            r.btn:SetEnabled(can and ahOpen and true or false)
+            r.btn:SetEnabled(can and true or false)
+            r.btn.flowWhy = (not can) and why or nil
             r:Show()
         else
             r:Hide()

@@ -1,5 +1,35 @@
 # Changelog
 
+## 26.51.41
+
+- **Buying at the auction house: one press does the next step, and nothing is bought twice** (not checked in game
+  yet). "It keeps saying that there's 5 things to buy ... I click it again, it says quoting, and then it comes back
+  and doesn't really have anything figured out ... sometimes it yells at me and says it can't do this while it's
+  scanning ... after I buy things on the buy window, it doesn't update ... I don't know if I'm overbuying."
+  - **What you bought comes off the list at once.** It comes by mail, and a quest counts only your bags, so "Buy 2
+    Bloodbelly Fish" stayed after you'd bought them, and the next press could buy 2 more. Now a buy step counts what
+    you bought and is on its way by mail, what's in your mailbox and (for a quest) your bank. The step and the Buy row
+    go as soon as you have enough; a step that needs 2 when you hold 1 asks for 1.
+  - **It can't buy past what a step needs.** Every press counts again; if you have enough by then, it says "You
+    already have 2 of 2 Bloodbelly Fish (2 bought, on its way by mail): not buying more." and pays nothing.
+  - **A press is never refused because Flow is reading prices.** Your press's look-up goes first in line, ahead of the
+    look-ups of your bags and the whole list, instead of "Flow is still reading prices; try again in a moment". While a
+    purchase is under way (a price asked, a price to pay), Flow's other look-ups wait for it, so they can't spoil the
+    game's price.
+  - **The button says what the next press does**: Buy (look it up), Buy 2 (ask the game the price of 2), Pay 7s 12c,
+    and "Looking up...", "Getting price...", "Paying..." while the game works. What can't be done now is greyed, and
+    pointing at it says why (the auction house is shut, the game is busy, another purchase is being finished). An item
+    found listed over Flow's limit shows "Too dear" with the price for a few minutes, instead of being looked up again at
+    every press.
+- **Flow keeps a log of what it did at the auction house to buy something**, so a report like this one can be read
+  from the diagnostics without you having to tell it: each press and what it did (or why it was refused), each
+  look-up with how many were listed, the cheapest and how long the answer took, each price asked and paid, what the
+  game said, the route's buy list before and after, and how long the look-ups of your bags and the whole list took.
+  The last three sessions, per character: `/flow buylog`, and "--- auction house actions" in the diagnostics.
+- **Odd patterns go on Flow's problems list by themselves**: the same item looked up three times in five minutes with
+  nothing bought, a buy row still shown after its need is met, the look-ups of your bags taking over 90 seconds or the
+  whole list over 150, a look-up or a price with no answer, and an error from the game right after a buy press.
+
 ## 26.51.40
 
 - No change you'll see: the class rotations build their priority lists with one shared helper (each class file had a copy).

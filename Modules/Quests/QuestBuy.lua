@@ -28,19 +28,26 @@ function QB.On() return not (ns.db and ns.db.nav and ns.db.nav.questBuy == false
 --   quests: { { id, title, level, objectives = { { i, itemId, name, left } } } }
 --   priceOf(itemId) -> copper each, or nil; points: where an auctioneer stands
 --   text(n, name, cost) -> the step's words; coin(copper) -> "12s 40c"
-function QB.Steps(quests, priceOf, points, text, coin)
+--   extraOf(itemId, name) -> what you hold that the quest doesn't count yet (26.51.41: your bank, your
+--   mailbox, what you bought and is on its way by mail; BuyLog.lua). "After I buy things on the buy
+--   window, it doesn't update ... I don't know if I'm overbuying": a quest counts only your bags, and what
+--   you buy comes by mail, so "Buy 2 Bloodbelly Fish" stayed after you bought them. Now the step asks for
+--   what's still missing (g.qty) and goes once nothing is; g.questLeft keeps what the quest itself lacks.
+function QB.Steps(quests, priceOf, points, text, coin, extraOf)
     local out = {}
     if not points or #points == 0 then return out end
     for _, q in ipairs(quests or {}) do
         for _, o in ipairs(q.objectives or {}) do
             local price = o.itemId and priceOf(o.itemId)
-            local left = o.left or 0
+            local questLeft = o.left or 0
+            local left = questLeft - math.max(0, (extraOf and o.itemId and tonumber(extraOf(o.itemId, o.name))) or 0)
             if type(price) == "number" and price > 0 and left > 0 then
                 local cost = math.ceil(left * price)
                 local name = o.name or "what it asks for"
                 out[#out + 1] = {
                     key = "qbuy:" .. q.id .. ":" .. o.i, kind = "buy", optional = true, weight = 1.5,
                     points = points, cost = cost, title = q.title, level = q.level, item = o.itemId,
+                    qty = left, questLeft = questLeft,
                     text = text(left, name, cost) .. (q.title and (": " .. q.title) or ""),
                     details = {
                         "Quest: " .. (q.title or "?"),
@@ -143,8 +150,10 @@ ns:Register("navGoal", "questbuy", {
         local okP, points = pcall(SP.AuctionPoints)
         if not okP or type(points) ~= "table" or #points == 0 then return nil end
         local money = AH.Money or ns.Money
+        local T = ns.trader
         return QB.Steps(QB.Log(), function(id) return (AH:Price(id)) end, points,
-            function(n, name, cost) return SP.AuctionText(n, name, cost, money) end, money)
+            function(n, name, cost) return SP.AuctionText(n, name, cost, money) end, money,
+            T and T.ExtraOf and function(id, name) return (T.ExtraOf(id, name, true)) end or nil)
     end,
 })
 

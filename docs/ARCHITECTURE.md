@@ -793,6 +793,21 @@ answer came after it was made). `AH.Answer(id, row)` takes an answer for the sea
 queued. Each visit keeps its own lines (`AH.Note`, `ns.db.ah.visits`, the last `AH.VISITS`): every search with its kind,
 each answer, wait, retry and hold, each post with the age of its price; the diagnostics' "auction visit" section.
 
+Buying (26.51.41, `Modules/Items/Trader.lua` and `Modules/Items/BuyLog.lua`): a press of a buy button is `T:Click(row)`,
+one step a press, said by `T.Button(job, id, has, open, dear)` (words, can, why). The look-up goes through the same chain as
+kind "buy" (`T.Search` -> `AH.LookNow(id, name, "buy")`, first in line by `AH.FrontAt`), never beside it; while a purchase
+is under way the chain sends nothing else (`AH.holds`, `AH.Held`; Trader's hold is `T.Holds`: a quote asked or paid, a
+listing found for `T.READY_HOLD` s), and neither the whole list nor `AH.WhenIdle` work starts. What a route row still
+needs is counted at every press (`T.LeftOf`): `T.RouteNeeds(goals, T.ExtraOf)` takes off what you hold that the step's
+count doesn't know of (a quest's step, `g.questLeft`, made by `QB.Steps` with the same count: bank, mailbox and what's on
+its way; any other: mailbox and on its way). On its way is `ns.db.buyLog.coming` (per character), added when a payment is
+sent (`BL.AddComing`, taken off on `COMMODITY_PURCHASE_FAILED`) and crossed off when the mailbox shows it (`BL.MailRead`,
+`BL.Arrived`). The game's calls are Flow functions the self-tests stand in for: `T.IsOpen`, `T.Search`, `T.Quote`,
+`T.Pay`, `T.Bid`, `T.CancelQuote`, `T.SlotReady`; `T.Priced` and `T._Results` take the game's answers. Each action is a
+line of `BL.Add(kind, text, id)` (`ns.db.buyLog.sessions`, the last `BL.SESSIONS`, `/flow buylog`, the diagnostics'
+"auction house actions"); `BL.Problem` puts a buy loop (`BL.Loop`), a stale row (`T.CheckStale`), a slow scan
+(`AH.SlowWords`), a look-up, price or payment with no answer, and a game error right after a press on the problems list.
+
 Whether a thing is worth posting is one rule (26.51.2, `Modules/Items/Posting.lua`): `P.Pays(each, vendor, cut, hours)`,
 what one sold leaves after the house's cut (`P.Net`) less the deposit (`P.DEPOSIT_DAY` of the vendor price a day, for
 `P.Hours()`), against `P.PaysNeed(vendor)` (a tenth more than a vendor, and a copper). Flow Auctions' Sell list reads it

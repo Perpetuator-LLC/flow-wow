@@ -29,6 +29,16 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 00. Landed last (0.35.1041 to 26.51.26; unchecked)
 
+- [ ] (26.51.41) With a quest that asks for something the auction house sells (a "Buy 2 ... at the auction house" step), open
+  the auction house in the first minute (while Flow looks up your bags) and press Buy for my route. **See:** no "Flow is
+  still reading prices"; the button goes Looking up..., Buy 2, Getting price..., Pay ..., Paying...; each greyed step says
+  why when you point at it. After paying, the row and the route step go at once (before you open the mailbox), and the
+  Summary's "For your route" count drops by one. `/reload`, then the diagnostics: "--- auction house actions" lists each
+  press, the look-up (listings, cheapest, seconds), the price and the payment, and "the route's buy list N -> N-1";
+  "--- problems" has no "auction" line.
+- [ ] (26.51.41) Buy one of two needed, then press Buy for my route on the same row again. **See:** it asks for 1, not 2.
+  Get the second another way and press once more: "You already have 2 of 2 ... not buying more." Open the mailbox:
+  `/flow buylog`'s first line no longer lists it as on its way.
 - [ ] (26.51.29 and after: fewer hitches) `/flow perf reset`, then play for half an hour as you normally do: walk,
   open the world map with "Paths you've walked" ticked (a zone, then the whole continent), take a flight, let the
   route change a few times, open a profession window. `/reload`, then read the diagnostics. **See:** in "--- perf",

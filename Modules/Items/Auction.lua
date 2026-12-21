@@ -555,7 +555,9 @@ end
 -- diagnostics say what worked.
 -------------------------------------------------------------------------------
 local CA = C_AuctionHouse
-AH.STEP, AH.TIMEOUT, AH.CHUNK, AH.FULL_EVERY = 0.7, 4, 400, 900
+AH.STEP, AH.TIMEOUT, AH.CHUNK, AH.FULL_EVERY = 0.3, 4, 400, 900
+-- (26.51.41: STEP 0.7 -> 0.3 s. The visit of 20 Dec 22:09: 30 searches answered in 0.1-0.8 s with 0.0 s waited for the
+-- game's search slot, and 26 s in all, nearly all of it this pause. AH.Ready still gates every search on the slot.)
 
 -- Pure: the price of one, from a search result row (a commodity's
 -- { unitPrice }, or an item's { buyoutAmount, quantity }); nil: no buyout.
@@ -655,6 +657,14 @@ local function readFull()
     ns.db.ah.lastFull = time()
     ns:Debug(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
     AH.Note(string.format("full scan: %d listings, %d items, at the %s house", full.n, kept, AH.House()))
+    do   -- (26.51.41) how long the whole list took, asked to read (a problem past BuyLog.lua BL.SLOW_FULL)
+        local secs = full.askedAt and (GetTime() - full.askedAt) or nil
+        AH.Buy("scan", string.format("the whole list read: %d listings, %d items%s", full.n, kept, secs and string.format(", %.0f s after asking", secs) or ""))
+        local BL = ns.buyLog
+        local slow = BL and AH.SlowWords("the whole list", secs, BL.SLOW_FULL)
+        if slow and BL.Problem then BL.Problem("scan", slow) end
+        full.askedAt = nil
+    end
     if ns.trader then pcall(ns.trader.ReadDone) end
     for _, r in ns:Each("auctionRead") do
         if r.done then pcall(r.done, time()) end
@@ -671,6 +681,7 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     full.busy, full.i, full.n, full.best, full.qty, full.auctions = true, 0, n, {}, {}, {}   -- (0.35.667: how many, and in how many listings)
     full.saidAt = GetTime()
     AH.Note(string.format("the whole list came: %d listings, reading them", n))
+    AH.Buy("scan", string.format("the whole list came: %d listings%s", n, full.askedAt and string.format(", %.1f s after asking", GetTime() - full.askedAt) or ""))
     if ns.trader then pcall(ns.trader.ReadStart) end
     for _, r in ns:Each("auctionRead") do
         if r.start then pcall(r.start) end
@@ -686,7 +697,7 @@ end)
 -- them. So each visit keeps its own lines (ns.db.ah.visits, the last AH.VISITS visits), read by the
 -- diagnostics' "auction visit" section; the lines worth seeing beside everything else go to the log too.
 -------------------------------------------------------------------------------
-AH.VISITS, AH.VISIT_LINES = 2, 300
+AH.VISITS, AH.VISIT_LINES = 4, 300   -- (26.51.41: 2 -> 4: three visits in six minutes on 20 Dec pushed out the one that mattered)
 AH.visit = nil
 function AH.Note(line, quiet)
     if not quiet then ns:Log("ah", line) end
@@ -694,6 +705,27 @@ function AH.Note(line, quiet)
     if not v then return end
     v.lines[#v.lines + 1] = date("%H:%M:%S") .. " " .. tostring(line)
     if #v.lines > AH.VISIT_LINES then table.remove(v.lines, 1); v.cut = (v.cut or 0) + 1 end
+end
+-- (26.51.41) A line for the buy log too (BuyLog.lua): the scans' starts and ends, with their times.
+function AH.Buy(kind, text, id)
+    local BL = ns.buyLog
+    if BL and BL.Add then pcall(BL.Add, kind, text, id) end
+end
+-- Pure: a look-up phase over its time limit (secs over limit). -> the problem's words, or nil
+function AH.SlowWords(what, secs, limit)
+    if not (secs and limit) or secs <= limit then return nil end
+    return string.format("%s took over %d s", what, limit)
+end
+-- Your bags' look-ups are done (the queue ran dry): how long they took, a problem when too long.
+function AH.ScanEnded(now)
+    if not AH.scanFrom then return nil end
+    local secs = now - AH.scanFrom
+    AH.Buy("scan", string.format("your bags' look-ups done: %d item(s) in %.0f s", AH.scanItems or 0, secs))
+    local BL = ns.buyLog
+    local slow = BL and AH.SlowWords("your bags' look-ups", secs, BL.SLOW_SCAN)
+    if slow and BL.Problem then BL.Problem("scan", slow) end
+    AH.scanFrom = nil
+    return secs
 end
 -- Counts of this visit's searches, said when it ends.
 AH.stats = nil
@@ -803,10 +835,30 @@ AH.looked = {}
 AH.FRESH = 900   -- seconds: a price younger than this is used as it is
 -- A search that brought nothing (no answer, or not sent): asked once more, then it counts as looked at with
 -- nothing listed (0.35.919), so a Post isn't held for ever. A Post's look-up goes back to the front.
+-- (26.51.41) What holds the searches back: a purchase under way (Trader.lua: a quote asked, a price to pay,
+-- a listing found and waiting for your press). Another search then could lose the game's quote. Each hold
+-- is a function -> true while it holds; a purchase's own look-up ("buy") still goes.
+AH.holds = {}
+function AH.Held()
+    for _, fn in pairs(AH.holds) do
+        local ok, on = pcall(fn)
+        if ok and on then return true end
+    end
+    return false
+end
+-- Pure (26.51.41): where a look-up goes in the queue. A purchase's ("buy") first of all; a Post's or the
+-- Market view's after the purchases already waiting. (The Market view's round put its 15 look-ups in front
+-- of a purchase's every 5 minutes.)
+function AH.FrontAt(q, kind)
+    if kind == "buy" then return 1 end
+    local i = 1
+    while q[i] and q[i].kind == "buy" do i = i + 1 end
+    return i
+end
 local function retryOrDrop(item, why)
     item.tries = (item.tries or 0) + 1
     if item.tries <= AH.RETRIES then
-        if item.kind == "post" then table.insert(queue, 1, item) else queue[#queue + 1] = item end
+        if item.kind == "post" or item.kind == "buy" then table.insert(queue, AH.FrontAt(queue, item.kind), item) else queue[#queue + 1] = item end
         count("retried")
         AH.Note(string.format("%s: %s (%s), asked again", why, label(item), item.kind or "?"))
         return
@@ -820,6 +872,13 @@ nextSearch = function(g)
     if g ~= one.gen then return end   -- a later step took over
     one.id, one.item = nil, nil
     if not AH.IsOpen() then one.state = nil return end
+    -- (26.51.41) A purchase under way: nothing else is asked of the game until it's done (its own look-up goes).
+    if AH.Held() and not (queue[1] and queue[1].kind == "buy") then
+        if not one.saidHeld then one.saidHeld = true; AH.Note("held: a purchase is under way; Flow's other look-ups wait for it", true) end
+        later(0.5)
+        return
+    end
+    one.saidHeld = nil
     if #queue == 0 then
         one.state = nil
         if AH.searched and AH.searched > 0 then
@@ -827,6 +886,7 @@ nextSearch = function(g)
             AH.Note(string.format("searches: %d asked, %d priced", AH.searched, AH.priced or 0))
             AH.searched = nil
         end
+        AH.ScanEnded(GetTime())
         idle()
         return
     end
@@ -857,9 +917,13 @@ nextSearch = function(g)
     -- (A step made before this search can't touch it: the chain's number moves on with it.)
     one.gen = one.gen + 1
     one.id, one.at, one.key, one.item, one.state = item.id, GetTime(), key, item, "asked"
-    if item.kind ~= "post" and item.kind ~= "market" then AH.searched = (AH.searched or 0) + 1 end
+    if item.kind ~= "post" and item.kind ~= "market" and item.kind ~= "buy" then AH.searched = (AH.searched or 0) + 1 end
     count("sent")
-    AH.Note(string.format("search sent: %s (%s)%s", label(item), item.kind or "?", #queue > 0 and string.format(", %d waiting", #queue) or ""), item.kind ~= "post")
+    AH.Note(string.format("search sent: %s (%s)%s", label(item), item.kind or "?", #queue > 0 and string.format(", %d waiting", #queue) or ""), item.kind ~= "post" and item.kind ~= "buy")
+    if item.kind == "buy" and ns.buyLog then
+        ns.buyLog.Add("sent", string.format("%s: sent to the game, %.1f s after it was asked for%s", label(item), GetTime() - (item.askedAt or GetTime()),
+            (item.tries or 0) > 0 and " (asked again)" or ""), item.id)
+    end
     -- (No answer: asked once more, then on to the next: retryOrDrop.)
     local asked, gen = one.at, one.gen
     if C_Timer and C_Timer.After then
@@ -915,11 +979,28 @@ function AH.LookedAt(id) return id and AH.looked[id] or nil end
 function AH.CanLook() return AH.IsOpen() and CA ~= nil and CA.SendSearchQuery ~= nil and not classic() end
 -- Look it up now, ahead of the rest. kind: who asked ("post": a Post click, the default; "market": the
 -- Market view's round). -> true when a search is under way (or already queued).
+-- (26.51.41) kind "buy": a purchase's look-up (Trader.lua), first in line, ahead of the scan of your bags
+-- and even of one already queued for the same item further back.
 function AH.LookNow(id, name, kind)
     if not (id and AH.CanLook()) then return false end
-    if AH.Pending(id) then return true end
-    table.insert(queue, 1, { id = id, name = name, kind = kind or "post" })
-    if kind ~= "market" then AH.Note(string.format("look-up asked: %s (%s), first of %d", label(queue[1]), kind or "post", #queue)) end
+    kind = kind or "post"
+    if one.id == id then return true end
+    for i, q in ipairs(queue) do
+        if q.id == id then
+            if kind == "buy" and q.kind ~= "buy" then
+                table.remove(queue, i)
+                q.kind, q.askedAt = "buy", GetTime()
+                table.insert(queue, 1, q)
+                AH.Note(string.format("look-up asked: %s (buy), moved to the front of %d", label(q), #queue))
+                startChain()
+            end
+            return true
+        end
+    end
+    local at = AH.FrontAt(queue, kind)
+    local item = { id = id, name = name, kind = kind, askedAt = GetTime() }
+    table.insert(queue, at, item)
+    if kind ~= "market" then AH.Note(string.format("look-up asked: %s (%s), %d of %d", label(item), kind, at, #queue)) end
     startChain()
     return true
 end
@@ -928,10 +1009,11 @@ end
 AH.idleJobs = {}
 function AH.WhenIdle(name, fn)
     if not (AH.IsOpen() and fn) then return false end
-    if not one.state and #queue == 0 then pcall(fn) return true end
+    if not one.state and #queue == 0 and not AH.Held() then pcall(fn) return true end
     for _, j in ipairs(AH.idleJobs) do if j.name == name then return false end end
     AH.idleJobs[#AH.idleJobs + 1] = { name = name, fn = fn }
     AH.Note(string.format("%s: after the searches (%d waiting)", tostring(name), #queue + (one.id and 1 or 0)), true)
+    startChain()   -- (26.51.41: held by a purchase, the chain waits it out, then runs these)
     return false
 end
 
@@ -1037,6 +1119,8 @@ function AH:ScanNew()
     full.due = (CA.ReplicateItems and CA.GetReplicateItemInfo and time() - (ns.db.ah.lastFull or 0) > AH.FULL_EVERY) and true or false
     AH.Note(string.format("scan: %d item(s) to look up, the %d you'd post first; then %s", added, posting,
         full.due and "the whole list" or string.format("no whole read (the last %s)", ns.db.ah.lastFull and AH.Ago(time() - ns.db.ah.lastFull) or "never")))
+    AH.scanFrom, AH.scanItems = GetTime(), added
+    AH.Buy("scan", string.format("looking up %d item(s) from your bags first (%d you'd post)%s", added, posting, full.due and ", then the whole list" or ""))
     if #queue > 0 then
         ns:Debug(string.format("auction house: looking up prices for %d item(s) from your bags first (the %d you'd post before the rest)%s...", #queue, posting,
             full.due and "; every listing after that" or ""))
@@ -1077,6 +1161,8 @@ local function askFull()
     full.due = false
     local ok, err = pcall(CA.ReplicateItems)
     AH.Note("asked for the whole list: " .. (ok and "sent" or tostring(err)))
+    full.askedAt = GetTime()
+    AH.Buy("scan", "asked for the whole list: " .. (ok and "sent" or tostring(err)))
     full.asked = ok and true or false
     if ok then ns:Debug("auction house: reading every listing for prices (about half a minute; the bar above the auction house shows how far). Walk away whenever you like: Flow keeps what it has read and reads the rest next time.") end
 end
@@ -1089,12 +1175,20 @@ idle = function()
         AH.Note(string.format("%s: now%s", tostring(j.name), ok and "" or (" (failed: " .. tostring(err) .. ")")), true)
     end
     if full.due and C_Timer and C_Timer.After then
-        C_Timer.After(AH.FULL_AFTER, function() if not one.state and #queue == 0 then askFull() end end)
+        -- (26.51.41: not while a purchase is under way: tried again each second until it's done.)
+        local function tryFull()
+            if not AH.IsOpen() or one.state or #queue > 0 then return end
+            if AH.Held() then C_Timer.After(1, tryFull) return end
+            askFull()
+        end
+        C_Timer.After(AH.FULL_AFTER, tryFull)
     end
 end
 -- (0.35.1053) Everything about the searches put back: the window closed, or a self-test done with them.
 function AH.Reset()
     one.gen = one.gen + 1
+    if AH.scanFrom then AH.Buy("scan", string.format("your bags' look-ups left with %d of %d to go", #queue, AH.scanItems or 0)) end
+    AH.scanFrom = nil
     one.id, one.item, one.key, one.state, one.waitFrom, one.saidLong = nil, nil, nil, nil, nil, nil
     wipe(queue); pending = nil
     AH.idleJobs = {}
@@ -1169,6 +1263,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
         for _ in pairs(full.best) do n = n + 1 end
         pcall(keep, full.best)
         AH.Note(string.format("full scan left at %d of %d listings: kept %d item price(s) read so far", full.i or 0, full.n or 0, n))
+        AH.Buy("scan", string.format("the whole list left at %d of %d listings (the window closed)", full.i or 0, full.n or 0))
     end
     full.busy = false
     open = false

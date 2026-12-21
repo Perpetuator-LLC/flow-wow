@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Buying for your route without the loop:** what you bought comes off the list at once, a step never buys past what it needs ("You already have 2 of 2"), your press goes first even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game yet).
 - **Caravans and other walking quest givers, from what you saw:** each quest's step names its end of the path, where the giver offers it and which way they were heading, when you last saw them and how long they took to come back by; a failed escort says why, when Flow can tell, and where to take it again (not checked in game yet).
 - **Picked zones done for now:** the Flow Tracker names the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"); a picked zone with nothing left at your level is marked done in the Zones list, keeps its tick and comes back by itself (not checked in game yet).
 - **Click-cast macros that always cast your best rank:** Flow makes an "F Thorns" macro for each heal, cure, buff for others and resurrection, keeps them up to date by itself, and you drag each onto its click in Click Casting once (not checked in game yet).

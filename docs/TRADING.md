@@ -125,7 +125,7 @@ between sessions. (Started 2026-12-02.)
 - **What the saved data showed**: nothing of the visit. The save read was 15:41 on 0.35.1049, before it (every bag item's
   price "seen 6 days ago", the route's next step the auction house). The log keeps 400 lines and a reload's self-tests fill
   most of them, so a visit's `[ah]` lines can be gone by the next save anyway. Each visit now keeps its own lines
-  (`ns.db.ah.visits`, the last two; the diagnostics' **"--- auction visit"**): every search with its kind (`sell`: a bag
+  (`ns.db.ah.visits`, the last two, four since 26.51.41; the diagnostics' **"--- auction visit"**): every search with its kind (`sell`: a bag
   item Flow would post; `bag`, `watch`, `post`: a Post click's look-up, `market`), each answer with the price and seconds,
   each wait for the game's search slot (2 s and more), each search asked again or counted as nothing listed, each Post held
   (with the price's age) or posted (with whose price and its age), your own auctions' read, the whole list asked and read,
@@ -169,6 +169,50 @@ just saying the vendor and it's showing the auction house icon. Same as going wi
 - What this costs: Raptor Hide-like items (within ~10% of the vendor) now go to a vendor. The deposit share is from one
   measurement (Bristlebark Boots, 24 h); a commodity's deposit on Forever isn't measured. Read `P.Deposit`'s answers in
   the post log (each post keeps its deposit) to check it.
+
+## Buying for the route: every press bought, the row never changed (20 Dec 2026, 26.51.41)
+
+"It's trying to buy the blood belly fish, and it keeps saying that there's 5 things to buy ... I click it again, it says
+quoting, and then it comes back and doesn't really have anything figured out ... sometimes it yells at me and says it
+can't do this while it's scanning ... after I buy things on the buy window, it doesn't update ... I don't know if I'm
+overbuying stuff right now."
+- **What the save showed** (22:11, 26.51.28; the ledger's own times, since the 400-line log only reached back to 22:08):
+  five quest buy steps at the Thunder Bluff house (Bloodbelly Fish 2, Shellfish 1, Greater Mystic Essence 3, White
+  Bandit Mask 1, Barbaric Harness 1). Bloodbelly Fish was bought **four times, 2 each** (22:06:51, :58, 22:07:02,
+  22:08:11): 8 held for a need of 2. Shellfish twice for a need of 1; Greater Mystic Essence twice, 3 each, 17 s apart
+  (22:10:20, 22:10:37): 6 for a need of 3. About **1.05g paid for things the quests don't need** (6 fish ~20.8s,
+  3 essences 84s, a Shellfish 47c). Each cycle took 3 seconds (search, quote, pay, the success event): the buying worked.
+- **Why it looked like a loop.** What you buy comes by mail; a quest counts only your bags; the route's step and the Buy
+  row are made from the quest's count. So after paying, the row was still "Buy 2 Bloodbelly Fish" and the button was
+  back at "Buy": nothing had visibly happened, and the next press bought 2 more. Flow Trader's `T:Bought` took a bought
+  item off the *deals* list only, never the route's.
+- **"Can't do this while it's scanning"**: Flow Trader refused any press while `AH.Busy()` (your bags' look-ups, the
+  whole list, the Market view's round): "Flow is still reading prices; try again in a moment", and Flow Auctions' line
+  said "not now (the auction house must be open, and Flow not reading prices)" for every refusal. The button stayed
+  enabled. On this visit the bag look-ups were 30 items in 26 s; the visit before also read the whole list.
+- **Why look-ups are slow**: each answer came in 0.1-0.8 s with 0.0 s waited for the game's slot; nearly all of the 26 s
+  was Flow's own pause between searches (`AH.STEP` 0.7 s, now 0.3 s).
+- **Now** (`Modules/Items/Trader.lua`, `Modules/Items/BuyLog.lua`):
+  1. what you bought counts as yours while it's on its way by mail (`ns.db.buyLog.coming`, per character; counted when the
+     payment is sent, taken off if the game says it failed, crossed off when the mailbox shows it). A quest's buy step
+     (`QB.Steps`, `g.questLeft`) and its Buy row (`T.RouteNeeds`) take off what's on its way, in your mailbox and in your
+     bank; any other buy step what's on its way and in the mailbox. The row and the step go as soon as you have enough;
+  2. each press counts again (`T.LeftOf`): never a quote for more than still needed, and nothing paid once it's met
+     ("You already have 2 of 2 Bloodbelly Fish (2 bought, on its way by mail): not buying more.");
+  3. a press's look-up goes through Flow's one chain of searches, first in line (kind `buy`, `AH.FrontAt`), never refused
+     for a scan; while a purchase is under way (a listing found, a quote asked, a payment) the chain sends nothing else
+     (`AH.holds`): whether another search spoils a pending quote on Forever isn't known, and holding costs a few seconds;
+  4. the button names the next press (Buy, Buy 2, Pay 7s 12c) and greys what can't be done now with its reason; an item
+     found over its limit is "Too dear" for 5 minutes instead of being looked up at every press;
+  5. **the buy log** ("--- auction house actions", `/flow buylog`): each press, look-up (listings, the cheapest, seconds),
+     quote, payment, the game's events and errors, the route's buy list before and after, and the scans' times; three
+     sessions per character. Problems noted by themselves (kind "auction"): the same item looked up 3 times in 5 minutes
+     with nothing bought, a row still shown 1.5 s after its need was met, bag look-ups over 90 s or the whole list over
+     150 s, a look-up, quote or payment with no answer, and a game error within 3 s of a press.
+- **Not known yet**: which game event (if any) fires for a single auction's buyout on Forever (the log now writes
+  `AUCTION_HOUSE_PURCHASE_COMPLETED` and the "You won an auction" line when they come); whether a search during a
+  pending quote cancels it. Bags still keep every Bloodbelly Fish "for your quest" (8, not the 2 it needs): the bag rule
+  keeps all of a quest's item, a separate question.
 
 ## One dumped listing sent Heavy Leather and Wild Steelbloom to a vendor (20 Dec 2026, 26.51.27)
 

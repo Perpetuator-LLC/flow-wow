@@ -309,6 +309,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.51.41** Buying for your route at the auction house: what you bought comes off the list at once (counted on its way by mail, in your mailbox and, for a quest, your bank), never past what a step needs ("You already have 2 of 2"), a press goes first in line even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game). *Flow Auctions, Buy for my route; Buy*
 - **26.51.10** Flow Improvements names things Flow keeps (food, potions, things vendors won't buy) that the auction house pays well for, such as Deviate Fish. It never sells them for you (not checked in game). *Flow Improvements, Gold*
 - **26.51.10** A crate's row in Flow Auctions' Sell list says why it's listed (not checked in game). *Flow Auctions, Sell, point at a row*
 - **26.51.2** Flow Auctions' Sell list scrolls with the mouse wheel ("Rows 1-10 of 18") (not checked in game). *Flow Auctions, Sell*
@@ -422,6 +423,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
 - **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 
 - **0.35.1035** Flow Look's presses in the diagnostics: your target after, and "range not known" where the game hides it. *`tools\read-diag.ps1`*

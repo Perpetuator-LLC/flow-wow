@@ -194,6 +194,7 @@ local function build()
             local row = H.NextRow(self.flowKind)
             GameTooltip:AddLine(H.NextWords(self.flowKind, row, ns.auction and ns.auction.Money or nil), 0.4, 1, 0.4)
             GameTooltip:AddLine(tipText, 1, 1, 1, true)
+            if self.flowWhy then GameTooltip:AddLine(self.flowWhy, 1, 0.5, 0.5, true) end   -- (26.51.41: why it is greyed)
             GameTooltip:Show()
             H.Light(row and row.id or nil)
         end)
@@ -414,6 +415,26 @@ function H.BuyWords(row, label, ok, first)
     if label == "Buy" then return first, ok and true or false end
     return label, ok and true or false
 end
+-- Pure (26.51.41): the row a buy button names, with the price that goes with its words: what Flow found
+-- once it's looked (job.cost), none beside "Pay 7s" (the sum is in the words already).
+function H.LabelRow(row, job, label)
+    if not row then return nil end
+    local out = { id = row.id, name = row.name, count = row.count, cost = row.cost, price = row.price, each = row.each }
+    if type(label) == "string" and label:find("^Pay ") then out.cost, out.price, out.each = nil, nil, nil
+    elseif job and job.id == row.id and job.cost then out.cost = job.cost end
+    return out
+end
+-- Pure (26.51.41): where a purchase stands, after a press, in words.
+function H.StageWords(job)
+    if not job then return "bought: it comes by mail" end
+    local s = job.stage
+    if s == "search" then return "looking it up (first in line)" end
+    if s == "ready" then return job.commodity and string.format("%d found: press again to ask the price", job.qty or 0) or "found: press again to buy the next" end
+    if s == "quoting" then return "asking the game its price" end
+    if s == "quoted" then return "press Pay to pay" end
+    if s == "paying" then return "paying" end
+    return tostring(s)
+end
 -- An item's link in its quality's colour (nil while the game loads it: then its name).
 function H.LinkOf(id)
     local T = ns.trader
@@ -452,14 +473,17 @@ function H.PaintButtons()
     f.postBar:SetText(first and H.ItemLabel("post", "Post", first, H.LinkOf(first.id)) or "Post next")
     local has = (T and T.Has) and select(2, pcall(T.Has)) or {}
     if type(has) ~= "table" then has = {} end
+    if T and T.SlotReady then has.slot = T.SlotReady() end
     local function paint(btn, list, idle)
         local row = H.BuyRow(T and T.job, list)
-        local label, ok = "Buy", has.search
-        if row and T and T.Button then label, ok = T.Button(T.job, row.id, has) end
+        local label, ok, why = "Buy", has.search, nil
+        if row and T and T.Button then label, ok, why = T.Button(T.job, row.id, has, atHouse, row.kind == "route" and T.DearOf and T.DearOf(row.id) or nil) end
         local words, can = H.BuyWords(row, label, ok, idle)
-        if row then words = H.ItemLabel("buy", label == "Buy" and "Buy" or label, row, H.LinkOf(row.id)) end
+        if row then words = H.ItemLabel("buy", label == "Buy" and "Buy" or label, H.LabelRow(row, T and T.job, label), H.LinkOf(row.id)) end
         btn:SetText(words)
         btn:SetEnabled(atHouse and can)
+        -- (26.51.41) Greyed: the reason, in its tooltip.
+        btn.flowWhy = not (atHouse and can) and row and (why or (not atHouse and "Open the auction house first.") or nil) or nil
     end
     paint(f.buyBar, T and T.deals or {}, "Buy next")
     local okN, needs = pcall(function() return T and T.Needs and T.Needs() or {} end)
@@ -473,10 +497,12 @@ function H:BuyNext(kind)
     local list = kind == "route" and (T.Needs and T.Needs() or {}) or (T.deals or {})
     local row = H.BuyRow(T.job, list)
     if not row then return false end
-    local ok = T:Click(row)
+    local ok, why = T:Click(row)
     if frame then
-        frame.status:SetText(ok and string.format("|cff66ff66%s: %s|r", tostring(row.name), T.job and (T.job.stage or "") or "done")
-            or ("|cffff7070" .. tostring(row.name) .. ": not now (the auction house must be open, and Flow not reading prices)|r"))
+        -- (26.51.41: what happens now, or the press's own reason: "not now (... Flow not reading prices)" was
+        -- said for every refusal, whatever it was.)
+        frame.status:SetText(ok and string.format("|cff66ff66%s: %s|r", tostring(row.name), H.StageWords(T.job))
+            or ("|cffff7070" .. tostring(row.name) .. ": " .. tostring(why or "not now") .. "|r"))
     end
     if C_Timer then C_Timer.After(0.6, function() if frame and frame:IsShown() then pcall(H.PaintButtons) end end) end
     return ok
