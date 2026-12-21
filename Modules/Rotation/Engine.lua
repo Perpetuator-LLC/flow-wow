@@ -18,6 +18,16 @@ ns.rotation = E
 -- it on E: never on the game's own IsResting (that taints it).
 function E.Resting() return IsResting and IsResting() and true or false end
 
+-- Pure: one rule list from several, in order (a rotation's priority from its parts). 26.51.40: one for the
+-- Druid, Paladin and other classes' rotations, which each had a copy.
+function E.JoinRules(...)
+    local out = {}
+    for _, list in ipairs({ ... }) do
+        for _, rule in ipairs(list) do out[#out + 1] = rule end
+    end
+    return out
+end
+
 local known = {}
 local GCD = 1.5
 local REACTION = 1.0  -- seconds we allow you to notice and press the key

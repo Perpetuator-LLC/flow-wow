@@ -380,6 +380,14 @@ ns:Register("test", "auctions: one reader of the auction house's cut, and one it
     t:eq(ns.bagIcons.IdOf(nil), nil, "no link")
 end)
 
+ns:Register("test", "rotation: one rule list from several, in order", function(t)
+    local a, b, c = { name = "a" }, { name = "b" }, { name = "c" }
+    local out = ns.rotation.JoinRules({ a, b }, {}, { c })
+    t:eq(#out, 3, "every rule once")
+    t:ok(out[1] == a and out[2] == b and out[3] == c, "in the order given, the same rules")
+    t:eq(#ns.rotation.JoinRules(), 0, "nothing given: an empty list")
+end)
+
 ns:Register("test", "dungeons: one name to compare by", function(t)
     local P = ns.dungeons.Plain
     t:eq(P("The Deadmines"), "deadmines", "no leading the")

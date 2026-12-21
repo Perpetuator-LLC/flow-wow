@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.51.40
+
+- No change you'll see: the class rotations build their priority lists with one shared helper (each class file had a copy).
+
 ## 26.51.39
 
 - No change you'll see: Flow Auctions, Flow Trader and the bag verdicts read the auction house's cut through one

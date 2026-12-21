@@ -282,13 +282,7 @@ local casterDamage = {
       when = function(c) return c.hostile and caster() and outOfMana() and not A.IsCurrent("Auto Attack") end },
 }
 
-local function join(...)
-    local out = {}
-    for _, list in ipairs({ ... }) do
-        for _, rule in ipairs(list) do out[#out + 1] = rule end
-    end
-    return out
-end
+local join = ns.rotation.JoinRules
 
 -- Plain-language rotation for /flow rot guide, using only spells you know.
 local function guide(e)
