@@ -99,9 +99,23 @@ P.ASK_WARN = 4000   -- (0.35.836) distances one plan may ask before it's noted a
 P.askedMost = { far = 0, air = 0, legs = 0 }
 local asked = P.asked
 
+-- (26.51.31) The time the distances take, by kind, a plan at a time: said under "route: order steps" in
+-- /flow perf beside the parts ("the distances: ..."; they are inside "the cut" and "ordering the steps", not
+-- more). A plan of 1,700 distances took 66 ms and the parts couldn't say whether the asking or the ordering
+-- was the cost, nor which kind of asking.
+P.farMs = { all = 0, legs = 0, walk = 0, air = 0 }
+local farMs = P.farMs
+local farClock = debugprofilestop or function() return 0 end
 -- How far it is from spot a to spot b in running yards: the straight line,
 -- or by flight when that's quicker.
+local farInner
 local function far(a, b)
+    local t0 = farClock()
+    local d = farInner(a, b)   -- (each answer it asks for is in a pcall of its own)
+    farMs.all = farMs.all + farClock() - t0
+    return d
+end
+function farInner(a, b)
     asked.far = asked.far + 1
     local d = dist(a.wx, a.wy, b.wx, b.wy)
     -- A trip you've made (0.35.350): what it took you is the answer, flight,
@@ -110,7 +124,9 @@ local function far(a, b)
     -- flight and the travel spell below still get their say).
     if OPT.legs then
         asked.legs = asked.legs + 1
+        local t0 = farClock()
         local ok, yards, how = pcall(OPT.legs, a, b, d)
+        farMs.legs = farMs.legs + farClock() - t0
         if ok and type(yards) == "number" then
             if how == "exact" then return yards end
             if yards > d then d = yards end
@@ -130,15 +146,29 @@ local function far(a, b)
     -- On different maps (one up on Thunder Bluff, one at its foot; the next
     -- zone): the walk goes by a gate, not through the cliff (Gates.lua).
     if OPT.walk and a.map ~= b.map then
+        local t0 = farClock()
         local ok, w = pcall(OPT.walk, a, b)
+        farMs.walk = farMs.walk + farClock() - t0
         if ok and type(w) == "number" and w > d then d = w end
     end
     if OPT.air and d > AIR_MIN then
         asked.air = asked.air + 1
+        local t0 = farClock()
         local ok, t = pcall(OPT.air, a, b)
+        farMs.air = farMs.air + farClock() - t0
         if ok and type(t) == "number" and t < d then return t end
     end
     return d
+end
+-- (26.51.31) The distances' time for one plan, as parts of its row. Pure but for P.AddPart (passed in).
+--   ms: { all, legs, walk, air }; add(row, part, ms)
+P.FAR_PARTS = { all = "the distances, in all", walk = "the distances: the walk by the ways between maps",
+                air = "the distances: flights, casts and rides", legs = "the distances: your own trips" }
+function P.FarParts(ms, add, row)
+    for _, k in ipairs({ "all", "walk", "air", "legs" }) do
+        if (ms[k] or 0) > 0 then add(row, P.FAR_PARTS[k], ms[k]) end
+        ms[k] = 0
+    end
 end
 -- (for the tests)
 function P._Far(a, b, opts)
@@ -1157,6 +1187,7 @@ end
 function P:Plan(p, goals, opts)
     planT0 = debugprofilestop and debugprofilestop() or nil
     asked.far, asked.air, asked.legs = 0, 0, 0
+    for k in pairs(farMs) do farMs[k] = 0 end   -- (26.51.31: this plan's own)
     planMark()
     P.firstRefused = nil   -- (this plan's own, below)
     P.keepWhy = nil        -- (the same)
@@ -1204,6 +1235,7 @@ function P:Plan(p, goals, opts)
     if OPT.after and not (OPT.first and P.AfterReady(OPT.after, OPT.first, stops)) then OPT.after = nil end
     local order = build(p, stops)
     planMark("ordering the steps")
+    if ns.perf and ns.perf.AddPart then P.FarParts(farMs, ns.perf.AddPart, P.PERF) end
     -- (0.35.852) A travel step Flow asked first holds the step it leads to next. It's let go only when the
     -- route without it is clearly quicker (the costly margin) and that has settled (OPT.challenger), and
     -- never when it was your own pick or you're at it (OPT.release unset). A step near you that it put off
@@ -1360,7 +1392,13 @@ function P:Plan(p, goals, opts)
     if asked.far > P.ASK_WARN and ns.problems and ns.problems.Note then
         pcall(ns.problems.Note, "perf", P.PERF, "one plan asked over " .. P.ASK_WARN .. " distances")
     end
-    if ns.perf.PartsLabel then ns.perf.PartsLabel(P.PERF, P.AskedWords(asked, most), 7) end
+    -- (26.51.31) And how many walks between maps came from the ones kept between plans (G.PlanWalk); 11 parts:
+    -- the plan's own and the distances' four.
+    local ws = ns.gates and ns.gates.walkStats
+    if ns.perf.PartsLabel then
+        ns.perf.PartsLabel(P.PERF, P.AskedWords(asked, most) .. (ws and string.format("; walks between maps since the reload: %d asked, %d worked out",
+            ws.asked, ws.worked) or ""), 11)
+    end
     -- (0.35.949) A slow plan says what it was: "one run took 50 ms or more" x21 named no plan.
     local took = planT0 and debugprofilestop and (debugprofilestop() - planT0) or 0
     if took >= P.SLOW_MS then pcall(P.NoteSlow, took, #stops, #plan, asked, OPT, plan[1] and plan[1].goal and plan[1].goal.key) end

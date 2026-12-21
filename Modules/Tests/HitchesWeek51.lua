@@ -130,3 +130,49 @@ ns:Register("test", "hitches: the map's walked joins sort as numbers to the same
     repeat local d = P.DrawSlice(bigger, pool, make, math.huge, clock) until d
     t:eq(calls.ends - before, drawn, "another size: every line placed again")
 end)
+
+ns:Register("test", "hitches: the planner's walks between maps are kept between plans until a way is learned, with the same answers (26.51.31)", function(t)
+    local G, PL = ns.gates, ns.planner
+    t:ok(G and G.PlanWalk and G._WalkYards and G.WalkKeptGood and PL and PL.FarParts, "the parts are there")
+    if not (G and G.PlanWalk and G._WalkYards and G.WalkKeptGood and PL and PL.FarParts) then return end
+    -- Stand-in ways (as the gates tests do): region = map; one way between maps 1 and 2 at 100, 0.
+    local gate = { cont = 1, wx = 100, wy = 0, a = 1, b = 2 }
+    local function touching(r) return (r == 1 or r == 2) and { gate } or {} end
+    local function between(a, b) return ((a == 1 and b == 2) or (a == 2 and b == 1)) and { gate } or nil end
+    local here = { cont = 1, wx = 0, wy = 300, map = 1 }
+    local there = { cont = 1, wx = 200, wy = 300, map = 2 }
+    local oldR, oldT, oldB = G.Region, G.Touching, G.Between
+    local ok, err = pcall(function()
+        G.Region, G.Touching, G.Between = function(m) return m end, touching, between
+        local fresh = G._WalkYards(here, there)
+        t:ok(type(fresh) == "number" and fresh > 200, "the walk goes by the way between maps: " .. tostring(fresh))
+        local st = G.walkStats
+        local worked = st.worked
+        t:near(G.PlanWalk()(here, there) or 0, fresh, 0.01, "the planner's answer is the same")
+        t:eq(st.worked, worked + 1, "worked out once")
+        t:near(G.PlanWalk()(here, there) or 0, fresh, 0.01, "asked again by the next plan")
+        t:eq(st.worked, worked + 1, "kept: not worked out again")
+        -- A spot that moved: worked out again.
+        there.wx = 260
+        t:near(G.PlanWalk()(here, there) or 0, G._WalkYards(here, there), 0.01, "a spot that moved: its own walk")
+        t:eq(st.worked, worked + 2, "worked out again")
+        -- A way learned or forgotten (G.Forget): worked out again.
+        G.Forget()
+        G.PlanWalk()(here, there)
+        t:eq(st.worked, worked + 3, "after G.Forget: worked out again")
+        -- Other ways read through another function (a test's stand-in): its own answer.
+        G.Touching, G.Between = function() return {} end, function() return nil end
+        t:eq(G.PlanWalk()(here, there), G._WalkYards(here, there) or nil, "other ways: the answer they give")
+        t:eq(st.worked, worked + 4, "not the one kept for the old ways")
+    end)
+    G.Region, G.Touching, G.Between = oldR, oldT, oldB
+    G.Forget()
+    if not ok then error(err, 0) end
+    -- The distances' time, as parts of the planner's row, each plan's own.
+    local got = {}
+    local ms = { all = 5, walk = 2, air = 1, legs = 0 }
+    PL.FarParts(ms, function(row, part, v) got[#got + 1] = { row = row, part = part, ms = v } end, "row")
+    t:eq(#got, 3, "the parts with time in them: in all, the walk, the flights")
+    t:eq(got[1] and got[1].part, PL.FAR_PARTS.all, "in all first")
+    t:eq(ms.all + ms.walk + ms.air, 0, "and counted from nothing again for the next plan")
+end)

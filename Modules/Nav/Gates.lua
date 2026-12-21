@@ -349,6 +349,7 @@ function G.Count()
 end
 function G.Forget()   -- (after a change to the list)
     index = nil
+    G.walkGen = (G.walkGen or 0) + 1   -- (26.51.31: the planner's kept walks, G.PlanWalk)
     for k in pairs(graphs) do graphs[k] = nil end
 end
 
@@ -488,21 +489,47 @@ G.UNKNOWN_TIMES, G.UNKNOWN_ADD = 3, 1500
 function G.UnknownWalk(straight)
     return (straight or 0) * G.UNKNOWN_TIMES + G.UNKNOWN_ADD
 end
+-- (26.51.31) Kept from one plan to the next, not only within one: "route: order steps" asked 400 to 1,700
+-- distances a plan (41 to 66 ms, four plans a minute), and the walk between the same two spots by the same
+-- ways came out the same each time. An answer is kept for those two spot tables while each is where it was
+-- (its place and map), no way has been learned or forgotten since (G.Forget bumps G.walkGen), and the ways
+-- are read through the same functions (G.Region, G.Touching, G.Between, N.SpotMap: a test's stand-ins are
+-- other ways). Two spots with no map are placed by the map you're on (G.Via): worked out each time, as before.
+G.walkGen = 0
+local walkKept = setmetatable({}, { __mode = "k" })
+G.walkStats = { asked = 0, worked = 0 }
+local function walkYards(a, b)
+    -- (26.51.25: by G.Measure, as the arrow and the walk-or-fly choice count it)
+    local via = G.Via(a, b)
+    return via and G.Measure(via, between2(a, b)) or false
+end
+-- Pure: are a spot's kept walks still good? row: what they were worked out with.
+function G.WalkKeptGood(row, a, gen, region, touching, between, spotMap)
+    return row ~= nil and row.gen == gen and row.wx == a.wx and row.wy == a.wy and row.map == a.map
+        and row.r == region and row.t == touching and row.b == between and row.s == spotMap
+end
 function G.PlanWalk()
-    local memo = {}
     return function(a, b)
-        local row = memo[a]
-        if not row then row = {}; memo[a] = row end
-        local yards = row[b]
-        if yards == nil then
-            -- (26.51.25: by G.Measure, as the arrow and the walk-or-fly choice count it)
-            local via = G.Via(a, b)
-            yards = via and G.Measure(via, between2(a, b)) or false
-            row[b] = yards
+        local st = G.walkStats
+        st.asked = st.asked + 1
+        if not (a.map or b.map) then st.worked = st.worked + 1 return walkYards(a, b) or nil end
+        local row = walkKept[a]
+        local spotMap = ns.nav and ns.nav.SpotMap
+        if not G.WalkKeptGood(row, a, G.walkGen, G.Region, G.Touching, G.Between, spotMap) then
+            row = { gen = G.walkGen, wx = a.wx, wy = a.wy, map = a.map, r = G.Region, t = G.Touching, b = G.Between, s = spotMap,
+                    to = setmetatable({}, { __mode = "k" }) }
+            walkKept[a] = row
         end
-        return yards or nil
+        local e = row.to[b]
+        if not (e and e.wx == b.wx and e.wy == b.wy and e.map == b.map) then
+            st.worked = st.worked + 1
+            e = { wx = b.wx, wy = b.wy, map = b.map, yards = walkYards(a, b) }
+            row.to[b] = e
+        end
+        return e.yards or nil
     end
 end
+G._WalkYards = walkYards   -- (tests: the answer worked out each time)
 
 -------------------------------------------------------------------------------
 -- Learning them as you walk

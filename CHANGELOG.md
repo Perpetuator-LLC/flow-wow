@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.51.31
+
+- **Fewer hitches: the route works out less each time it's put in order.** Ordering your steps asks how far it is
+  between pairs of steps, 400 to 1,700 times a plan, and a plan came every few seconds while you moved about
+  (41 to 66 ms each, 50 ms and more in 25 sessions). For two steps on different maps that meant working out the
+  walk through the ways between them every time, though the answer hadn't changed. Now each such walk is kept
+  until one of its two steps moves or Flow learns a new way between maps. The order is the same.
+- `/flow perf` now says what the distances cost a plan, under "route: order steps": in all, the walks between
+  maps, the flights, casts and rides, and your own trips; and how many walks between maps were kept rather than
+  worked out again. If the route still stutters, the next diagnostics say which kind of distance it is.
+
 ## 26.51.30
 
 - **Fewer hitches: the world map's walked paths no longer stall the game when they're drawn.** With "Paths you've
