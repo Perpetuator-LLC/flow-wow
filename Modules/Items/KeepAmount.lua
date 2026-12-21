@@ -140,6 +140,19 @@ function K.BankOver(keep, bank) return math.max(0, (bank or 0) - (keep or 0)) en
 -- Pure: which of an item's bag slots are over the amount. counts: each slot's
 -- count, in bag order; keep: how many stay in your bags. Whole slots only: the
 -- slot that crosses the amount stays. -> { [index] = true }
+-- (26.51.44) And how many of each slot are spare, the slot that crosses the amount too: -> { [index] = n }.
+-- "All 8 Bloodbelly Fish are kept where the quest needs 2": the 8 were one stack, so no whole slot was over.
+function K.SpareInSlots(counts, keep)
+    local out, kept = {}, 0
+    keep = keep or 0
+    for i, c in ipairs(counts or {}) do
+        c = c or 1
+        local stays = math.max(0, math.min(c, keep - kept))
+        kept = kept + stays
+        if c - stays > 0 then out[i] = c - stays end
+    end
+    return out
+end
 function K.SurplusSlots(counts, keep)
     local out, kept = {}, 0
     for i, c in ipairs(counts or {}) do

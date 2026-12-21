@@ -109,7 +109,12 @@ between sessions. (Started 2026-12-02.)
   once it came back unsold until the deposits ate the gain (`P.GaveUp`). Watch: the four greens of 11 Dec sat at
   1.0-1.6x, so many will still be vendored, and the ones listed will show whether 1.8x sells.
 - **Crowded markets don't move.** Thousands of Hi-Explosive Bombs listed: no room to play.
-- **The house's cut is 5%** (from your sale letters); the deposit comes back when an item sells.
+- **The house's cut is about 15%**, not the 5% first assumed: 13 of 14 sale letters said so (0.35.524). Every rule
+  reads it from your letters (`D.Cut`); Flow Seller and the loot roll's "then the auction house" still assumed 5% until
+  26.51.44. The deposit comes back when an item sells.
+- **The post log before 26.51.44 holds test pairs**: from 13 Dec each reload's self-tests added "Linen Cloth x20 at 15c"
+  (Flow) and "Bent Spoon x1 at 2g" (the game's window) to the real log. 26.51.44 takes those pairs out once
+  (`PL.DropTestPairs`); a reading of older diagnostics should leave them out by hand.
 - **Limited stock means limited stock.** Sewa Mistrunner had no Strong Fishing Pole on
   2026-12-02 (sold out; it restocks on a timer nobody's measured).
 - **Merchant's Favor and Craftsman's Writs** (Forever's own): Waylaid Crates pay Favor

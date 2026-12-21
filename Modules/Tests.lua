@@ -293,6 +293,21 @@ function ns.tests.With(tbl, key, value, fn)
 end
 local with = ns.tests.With
 
+-- (26.51.44) Stands in the ledger (ns.db.ledger = ledger) and everything that follows it (the "ledgerEntry"
+-- registry: Flow's post log and price ladders) while fn runs, and puts them back. A test that stood in only
+-- the ledger still had each post it made copied into your real post log at every reload (Linen Cloth x20
+-- at 15c, Bent Spoon at 2g, since 13 Dec).
+ns.tests.LEDGER_FOLLOWERS = { "postLog", "ladders" }
+function ns.tests.WithLedger(ledger, fn)
+    local keys = { "ledger" }
+    for _, k in ipairs(ns.tests.LEDGER_FOLLOWERS) do keys[#keys + 1] = k end
+    local function nest(i)
+        if i > #keys then return fn() end
+        with(ns.db, keys[i], i == 1 and ledger or {}, function() nest(i + 1) end)
+    end
+    nest(1)
+end
+
 -- Heal and recovery tests go through checks that step when you're dead (a
 -- ghost needs no heal), and a test may not stand in for the game's own
 -- functions. Reloading as a ghost failed three of them (0.35.156); they now
@@ -26092,7 +26107,7 @@ ns:Register("test", "trades: what Flow Trader bought is set against what sold", 
     t:ok(text[2]:find("behind 1000c", 1, true) ~= nil and text[2]:find("10 of 25 still unsold", 1, true) ~= nil, "said in words")
     t:ok(L.Text({}, tot, nil, 0, 0)[1]:find("nothing bought", 1, true) ~= nil, "nothing on record: it says so")
     -- Kept per character; a purchase is added, the mailbox read doesn't fail when shut.
-    with(ns.db, "ledger", {}, function()
+    ns.tests.WithLedger({}, function()
         with(ns, "Log", function() end, function()
             t:ok(L.Bought(2589, "Linen Cloth", 20, 440), "a purchase is kept")
         end)
@@ -26853,7 +26868,7 @@ ns:Register("test", "auctions: nothing is posted that a vendor would pay more fo
     t:ok(type(P.Lines()[1]) == "string" and P.Lines()[1]:find("cut Flow reckons with", 1, true) ~= nil, "the diagnostics say the cut")
     -- A post goes into the ledger for good; the lines build.
     local L = ns.ledger
-    with(ns.db, "ledger", {}, function()
+    ns.tests.WithLedger({}, function()
         t:ok(L.Posted(2589, "Linen Cloth", 20, 15, 120, 13), "a post is kept")
         local e = ns.db.ledger.entries[1]
         t:ok(e and e.kind == "post" and e.deposit == 120 and e.vendor == 13 and e.each == 15, "with its deposit and what a vendor pays")
@@ -27468,7 +27483,7 @@ ns:Register("test", "auctions: a resale buy is never posted under what it was bo
     })
     local h = L.HoldingOf(rows, "Rusted Chain Boots")
     t:ok(h and h.left == 3 and h.each == 1111 and h.resale == 1600, "held: 3, at 11s 11c each, bought to fetch 16s")
-    with(ns.db, "ledger", {}, function()
+    ns.tests.WithLedger({}, function()
         with(ns, "Log", function() end, function()
             t:ok(L.Bought(2389, "Rusted Chain Boots", 3, 3333, 1600), "a buy is kept")
         end)
@@ -27583,7 +27598,7 @@ ns:Register("test", "click: Flow Prices draws your marks", function(t)
     local PC = ns.priceChart
     local was = PC._Frame() and PC._Frame():IsShown()
     local item = PC.item
-    with(ns.db, "ledger", { entries = { { kind = "buy", id = 2589, name = "Linen Cloth", qty = 20, money = -400, t = time() - 3600 } } }, function()
+    ns.tests.WithLedger({ entries = { { kind = "buy", id = 2589, name = "Linen Cloth", qty = 20, money = -400, t = time() - 3600 } } }, function()
         local ok = pcall(PC.Show, PC, 2589)
         local f = PC._Frame()
         t:ok(ok and f and f:IsShown(), "the chart opens")
@@ -27675,7 +27690,7 @@ ns:Register("test", "experiments: posts kept with their experiment, anchors and 
         t:ok(X.Command("add anchor test Bent Spoon"):find("test item of anchor", 1, true) ~= nil, "add an item by name")
         t:ok(X.Command("add nope test Bent Spoon"):find("start the experiment first", 1, true) ~= nil, "not an experiment: says how")
         with(ns, "Log", function() end, function()
-            with(ns.db, "ledger", {}, function()
+            ns.tests.WithLedger({}, function()
                 X.NotePost(5370, "Bent Spoon", 1, 20000)
             end)
         end)

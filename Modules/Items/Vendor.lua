@@ -45,16 +45,20 @@ end
 -- (0.35.751) "It sold Sharp Claw, Wool Cloth, Kingsblood, Heavy Hide, Wild Steelbloom, Medium Hide ...
 -- I'm pretty sure we can get a lot more on the auction house." It did: a whole stack worth under 25s
 -- there went to the vendor, so two Kingsblood (about 2.29s each there, 30c at a vendor) were sold for
--- 60c. Now only what the auction house barely pays more for, after its 5% cut, or a stack worth less
+-- 60c. Now only what the auction house barely pays more for, after its cut, or a stack worth less
 -- than a listing is worth (2s) goes to the vendor; the rest waits for the auction house (or your bank).
+-- (26.51.44) The cut is the one your sale letters show (D.Cut: 15% on 13 of 14 sales, 0.35.524), as the rest
+-- of Flow reads it; it was fixed at 5% here, so the Seller thought the auction house paid more than it does.
+-- cut: the auction house's share (nil: D.Cut).
 V.TIGHT = 4            -- free slots or fewer
 V.SMALL_AH = 200       -- copper a stack at the auction house: less is not worth listing
 V.AH_TIMES = 1.25      -- or the auction house, after its cut, pays no more than this many times the vendor
-V.AH_CUT = 0.05
-function V.TightSell(free, vendor, ah)
+local function cutOf(cut) return tonumber(cut) or (D.Cut and D.Cut()) or D.AH_CUT end
+V.CutOf = cutOf
+function V.TightSell(free, vendor, ah, cut)
     if not (free and free <= V.TIGHT) or not vendor or vendor <= 0 then return false end
     if not ah or ah <= 0 then return true end
-    return ah <= V.SMALL_AH or ah * (1 - V.AH_CUT) <= vendor * V.AH_TIMES
+    return ah <= V.SMALL_AH or ah * (1 - cutOf(cut)) <= vendor * V.AH_TIMES
 end
 
 -- (0.35.752) A button's text small and staying small: its own fonts set (normal white, yellow while
@@ -70,18 +74,18 @@ end
 
 -- (0.35.752) Pure: the words for a "make room" item: its vendor price, the auction house's, and what
 -- you'd give up. vendor, ah: copper for the stack (ah nil: no price seen).
-function V.RoomLine(name, count, vendor, ah)
+function V.RoomLine(name, count, vendor, ah, cut)
     local head = string.format("%s%s: a vendor %s", tostring(name), (count or 1) > 1 and (" x" .. count) or "", money(vendor or 0))
     if not ah then return head .. ", no auction house price seen" end
-    local lose = math.max(0, ah * (1 - V.AH_CUT) - (vendor or 0))
+    local lose = math.max(0, ah * (1 - cutOf(cut)) - (vendor or 0))
     return string.format("%s, the auction house about %s (you'd give up about %s)", head, money(ah), money(lose))
 end
 -- Pure: the "make room" list's totals. -> vendor, ah (only those with a price), given up.
-function V.RoomTotals(room)
-    local vendor, ah, lose = 0, 0, 0
+function V.RoomTotals(room, cut)
+    local vendor, ah, lose, keep = 0, 0, 0, 1 - cutOf(cut)
     for _, e in ipairs(room or {}) do
         vendor = vendor + (e.price or 0)
-        if e.ah then ah = ah + e.ah; lose = lose + math.max(0, e.ah * (1 - V.AH_CUT) - (e.price or 0)) end
+        if e.ah then ah = ah + e.ah; lose = lose + math.max(0, e.ah * keep - (e.price or 0)) end
     end
     return vendor, ah, lose
 end
@@ -94,14 +98,16 @@ end
 function V:Candidates()
     local junk, proposed, ah, de, room = {}, {}, 0, 0, {}
     local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
+    local cut = cutOf()   -- (26.51.44: once, the cut your sale letters show)
     D:EachBagItem(function(bag, slot, link)
         local v = D:Decide(bag, slot, link)
         if not v then return end
         if v.action == "ah" and v.item.sellPrice > 0 and free and free <= V.TIGHT then
             local count, locked = stackCount(bag, slot)
+            count = v.spare or count   -- (26.51.44: only what's over what a quest or a profession keeps)
             local each = D.AuctionPrice and D:AuctionPrice(link) or nil
-            if not locked and V.TightSell(free, v.item.sellPrice * count, each and each * count) then
-                room[#room + 1] = { bag = bag, slot = slot, link = link, id = v.item.id, count = count,
+            if not locked and V.TightSell(free, v.item.sellPrice * count, each and each * count, cut) then
+                room[#room + 1] = { bag = bag, slot = slot, link = link, id = v.item.id, count = count, split = v.spare,
                     name = link and link:match("%[(.-)%]") or tostring(v.item.id), price = v.item.sellPrice * count, ah = each and each * count or nil,
                     reason = "you chose to sell it to make room (the auction house pays more)" }
             end
@@ -109,8 +115,9 @@ function V:Candidates()
         if v.action == "ah" then ah = ah + 1 elseif v.action == "de" then de = de + 1 end
         if v.action == "sell" and v.item.sellPrice > 0 then
             local count, locked = stackCount(bag, slot)
+            count = v.spare or count
             if not locked then
-                local e = { bag = bag, slot = slot, link = link, id = v.item.id,
+                local e = { bag = bag, slot = slot, link = link, id = v.item.id, split = v.spare,
                             price = v.item.sellPrice * count, reason = v.reason, facts = v.price,
                             diffs = v.item.gear and v.item.gear.canUse and v.item.gear.diffs or nil }
                 if v.item.quality == 0 then junk[#junk + 1] = e else proposed[#proposed + 1] = e end
@@ -149,6 +156,13 @@ local function canSell() return merchantOpen end
 
 V.WAIT = 1.5    -- seconds an item may take to leave your bags before Flow goes on without it
 V.PACE = 0.05   -- seconds between looks
+V.SPLIT_SETTLE = 0.6   -- (26.51.44) seconds a part split off a stack gets to settle before it's sold
+-- Part of a stack into an empty bag slot (Flow Banker's, which the bank's take-out uses): -> ok, bag, slot.
+function V.SplitOff(bag, slot, n)
+    local B = ns.banker
+    if not (B and B.SplitOut) then return false end
+    return B.SplitOut(bag, slot, n)
+end
 
 -- Pure: what to sell, in order: every grey item first (when junkOn), then
 -- up to `batch` of the others (best value first, as Candidates sorts them).
@@ -167,7 +181,9 @@ end
 -- -> "sold" (the item sent last has left your bags; it's added to q.sold),
 -- "sent", "waiting", "gave up" (it didn't go within V.WAIT), "skipped" (it
 -- had moved or gone already) or "done", and the item.
-function V.Step(q, now, linkAt, use)
+-- (26.51.44) "split" too: part of a stack was split off to be sold next. split(bag, slot, n): -> ok, bag, slot
+-- of the part (nil: V.SplitOff).
+function V.Step(q, now, linkAt, use, split)
     local e = q.waiting
     if e then
         if linkAt(e.bag, e.slot) ~= e.link then
@@ -183,7 +199,22 @@ function V.Step(q, now, linkAt, use)
     e = q.items[q.i]
     if not e then return "done" end
     q.i = q.i + 1
-    if linkAt(e.bag, e.slot) ~= e.link then return "skipped", e end
+    -- (26.51.44) Part of a stack (e.split: what's over what a quest or a profession keeps): split off into an
+    -- empty slot first, then sold from there once the game has set it down (V.SPLIT_SETTLE).
+    if e.splitAt and now - e.splitAt < V.SPLIT_SETTLE then q.i = q.i - 1; return "waiting", e end
+    if linkAt(e.bag, e.slot) ~= e.link then
+        if e.splitAt and now - e.splitAt < V.WAIT then q.i = q.i - 1; return "waiting", e end
+        return "skipped", e
+    end
+    if e.split then
+        local n = e.split
+        e.split = nil
+        local ok, toBag, toSlot = (split or V.SplitOff)(e.bag, e.slot, n)
+        if not (ok and toBag and toSlot) then return "skipped", e end
+        e.bag, e.slot, e.splitAt = toBag, toSlot, now
+        q.i = q.i - 1
+        return "split", e
+    end
     use(e.bag, e.slot)
     q.waiting, q.since = e, now
     return "sent", e
@@ -426,8 +457,9 @@ local function build()
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Also sell crafting items to make room", 1, 0.82, 0)
         GameTooltip:AddLine("Your bags are nearly full. These would fetch more at the auction house; sold here they make room now.", 1, 1, 1, true)
-        for _, e in ipairs(self.room or {}) do GameTooltip:AddLine(V.RoomLine(e.name, e.count, e.price, e.ah), 0.85, 0.85, 0.85, true) end
-        local vendor, ah, lose = V.RoomTotals(self.room)
+        local cut = cutOf()
+        for _, e in ipairs(self.room or {}) do GameTooltip:AddLine(V.RoomLine(e.name, e.count, e.price, e.ah, cut), 0.85, 0.85, 0.85, true) end
+        local vendor, ah, lose = V.RoomTotals(self.room, cut)
         GameTooltip:AddLine(string.format("A vendor pays %s in all; the auction house about %s. You'd give up about %s.", money(vendor), money(ah), money(lose)), 1, 0.6, 0.3, true)
         GameTooltip:AddLine("Nothing is sold unless you click. Bought back here, Flow won't sell it again.", 0.6, 0.6, 0.6, true)
         GameTooltip:Show()

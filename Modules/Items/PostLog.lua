@@ -31,10 +31,59 @@ ns:OnLoad(function(saved)
     saved.postLog = saved.postLog or {}
 end)
 ns:PerCharacter("postLog")
+-- (26.51.44) Two self-tests posted into the ledger with the post log still following it, so each reload
+-- since 13 Dec added a pair to your real log: "Linen Cloth x20 at 15c" (as Flow Auctions) and, a second
+-- later, "Bent Spoon x1 at 2g" (as the game's window). The tests stand the log in now (ns.tests.WithLedger);
+-- the pairs already saved go once, matched narrowly: both records exactly as the tests made them, unsold,
+-- and within PL.TEST_SLACK seconds of each other. A real post of either, alone, stays.
+PL.TEST_POSTS = {
+    { id = 2589, name = "Linen Cloth", qty = 20, each = 15, src = "flow", dep = 120 },
+    { id = 5370, name = "Bent Spoon", qty = 1, each = 20000, src = "game" },
+}
+PL.TEST_SLACK = 5
+local function isTestPost(p, m)
+    return type(p) == "table" and p.id == m.id and p.name == m.name and p.qty == m.qty and p.each == m.each
+        and p.src == m.src and (m.dep == nil or p.dep == m.dep) and (p.sold or 0) == 0
+end
+-- Pure: the test pairs in a list. -> { [index] = true }
+function PL.TestPairs(list)
+    local drop, A, B = {}, PL.TEST_POSTS[1], PL.TEST_POSTS[2]
+    list = list or {}
+    for i, p in ipairs(list) do
+        if not drop[i] and isTestPost(p, A) then
+            for j = math.max(1, i - 3), math.min(#list, i + 3) do
+                local q = list[j]
+                if j ~= i and not drop[j] and isTestPost(q, B) and math.abs((q.t or 0) - (p.t or 0)) <= PL.TEST_SLACK then
+                    drop[i], drop[j] = true, true
+                    break
+                end
+            end
+        end
+    end
+    return drop
+end
+-- Pure: takes them out of the list, in place. -> how many went
+function PL.DropTestPairs(list)
+    local drop, keep, n = PL.TestPairs(list), {}, 0
+    for i, p in ipairs(list or {}) do
+        if drop[i] then n = n + 1 else keep[#keep + 1] = p end
+    end
+    if n > 0 then
+        for i = #list, 1, -1 do list[i] = nil end
+        for i, p in ipairs(keep) do list[i] = p end
+    end
+    return n
+end
+
 local function store()
     ns.db.postLog = ns.db.postLog or {}
     local s = ns.db.postLog
     s.list, s.n = s.list or {}, s.n or 0
+    if not s.testPairsGone then
+        s.testPairsGone = true
+        local n = PL.DropTestPairs(s.list)
+        if n > 0 then ns:Log("ah", string.format("post log: took out %d entries the self-tests had made (26.51.44)", n)) end
+    end
     return s
 end
 

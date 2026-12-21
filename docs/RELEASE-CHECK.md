@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.43; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.44; unchecked)
 
+- [ ] (26.51.44) With a quest in your log that asks for 2 of something you carry more of (a stack of 8), point at it in your
+  bags. **See:** the tooltip says "more than your quests need (2 kept, for your quest: ...)". At a vendor with it marked
+  for the vendor, Flow Seller's Sell: 2 stay, the rest is split off and sold (an empty bag slot is needed). If it's marked
+  for the auction house, Flow Auctions' Sell row counts only the spare ones.
+- [ ] (26.51.44) `/reload` twice, then `/flow posts`. **See:** no "Linen Cloth x20 @15c" / "Bent Spoon x1 @2g" pairs, old or new.
 - [ ] (26.51.43) Ctrl-drag Flow Deaths (`/flow deaths`) and Flow Quest Log somewhere off the middle, then change the game's
   window size or UI scale (or `/reload` after one). **See:** both come back where you put them. `/reload`, then
   "--- problems" has no "can't be put back after a screen change" line.

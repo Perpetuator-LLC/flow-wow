@@ -900,7 +900,7 @@ function B.SplitOut(bag, slot, n)
     pcall(pick, toBag, toSlot)
     -- (Never leave a thing on the pointer: back where it came from.)
     if CursorHasItem and CursorHasItem() and ClearCursor then pcall(ClearCursor) return false, "it couldn't be set down" end
-    return true
+    return true, toBag, toSlot   -- (26.51.44: where it went: Flow Seller sells a part from there)
 end
 
 function B:Withdraw(noClean)

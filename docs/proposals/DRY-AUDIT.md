@@ -44,7 +44,8 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
 4. **Flow Seller assumes a 5% auction cut.** `V.AH_CUT = 0.05` (`Modules/Items/Vendor.lua:53`, used at
    `:57,76,84`) never reads the cut your sale letters show (15% on 13 of 14 sales, 0.35.524), unlike the rest
    of Flow. `V.TightSell` and the "make room" totals run on it. `Modules/Gear/RollHint.lua:67` passes no cut
-   to `D.AuctionOrVendor` either, so it also gets 5%.
+   to `D.AuctionOrVendor` either, so it also gets 5%. **Fixed in 26.51.44**: `V.TightSell`, `V.RoomLine`,
+   `V.RoomTotals` and `R.Fate` take the cut, `D.Cut` when none is given.
 5. **A caravan escort's attackers are never recorded.** `Q.IsEscortQuest(raw)` (`Modules/Quests/QuestNeeds.lua:45`)
    counts "caravan"; `ns.quests.IsEscort(objectives)` (`Modules/Nav/Goals.lua:1552`) doesn't. WalkerLog's
    watched runs use the first, `EF.ActiveEscorts` (`Modules/Quests/EscortFoes.lua:89`) the second.
@@ -80,6 +81,14 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
     `Share.lua:299` and `InfoBar.lua:545` also read a plain table (CLAUDE.md: "vectors that are plain tables"). The route
     works in game, so `C_Map.GetPlayerMapPosition` may give a vector here; worth one line in the diagnostics before
     deciding.
+
+Also fixed with them, found by the auction-buy lane (26.51.41):
+
+- **A quest's item kept whole.** The bag rule kept every one of an item an open quest asks for (8 Bloodbelly Fish for a
+  need of 2). **Fixed in 26.51.44**: the quest's number is kept (`Q.CountAsked`, `D.KeepTotal`), with planned crafts';
+  the rest goes by the usual rules, part of a stack too (`K.SpareInSlots`, Flow Seller splits it off).
+- **Self-tests wrote into the post log** (Linen Cloth, Bent Spoon at every reload). **Fixed in 26.51.44**:
+  `ns.tests.WithLedger` stands in the ledger and its followers; the saved pairs go once (`PL.DropTestPairs`).
 
 ---
 

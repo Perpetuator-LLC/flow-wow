@@ -1324,7 +1324,12 @@ local function addItems(map, quest, id, inLog)
         if od.Type == "item" and od.Id then
             local cur = map[od.Id]
             if not cur or (inLog and not cur.inLog) then
-                map[od.Id] = { quest = quest.name, level = quest.level, inLog = inLog, questID = id }
+                -- (26.51.44) later: a quest coming up asks for it too, so a quest you're on doesn't
+                -- keep only the number it asks for (Disposition.lua's questNeeds).
+                map[od.Id] = { quest = quest.name, level = quest.level, inLog = inLog, questID = id,
+                    later = (cur and not cur.inLog) or nil }
+            elseif cur.inLog and not inLog then
+                cur.later = true
             end
         end
     end
@@ -1389,4 +1394,37 @@ end
 
 for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }) do
     ns:On(ev, function() qiDirty = true end)
+end
+
+-- (26.51.44) Pure: how many of an item the quests in your log ask for, all of them together (you hold them
+-- until you hand the quest in, so the number asked, not the number left). quests: { { data = Questie's
+-- ObjectiveData, objs = the game's objectives, in the same order } }. -> the number; nil when none asks for
+-- it, or one doesn't say how many (then all of it is kept, as before). "All 8 Bloodbelly Fish are kept,
+-- where the quest needs 2."
+function Q.CountAsked(itemId, quests)
+    local total, found = 0, false
+    for _, q in ipairs(quests or {}) do
+        for i, od in ipairs(type(q.data) == "table" and q.data or {}) do
+            if od.Type == "item" and od.Id == itemId then
+                local o = type(q.objs) == "table" and q.objs[i]
+                local need = type(o) == "table" and tonumber(ns.api.Safe(o.numRequired))
+                if not need then return nil end
+                total, found = total + need, true
+            end
+        end
+    end
+    return found and total or nil
+end
+-- The same, read from your log now.
+function Q:CountInLog(itemId)
+    if not (itemId and C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
+    local quests = {}
+    for id in pairs(inLog) do
+        local raw = Q:QuestieGet("GetQuest", id)
+        if raw and raw.ObjectiveData then
+            local ok, objs = pcall(C_QuestLog.GetQuestObjectives, id)
+            quests[#quests + 1] = { data = raw.ObjectiveData, objs = ok and objs or nil }
+        end
+    end
+    return Q.CountAsked(itemId, quests)
 end

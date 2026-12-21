@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.51.44
+
+- **A quest you're on keeps the number it asks for, not every one you carry** (not checked in game yet). "All 8
+  Bloodbelly Fish are kept where the quest needs 2, and 6 Greater Mystic Essence where 3 are needed." Your bags now
+  keep what the quests in your log ask for (all of them together) plus what your planned crafts need, and the rest
+  goes by the usual rules: the auction house or a vendor, with the reason "more than your quests need (2 kept, for
+  your quest: ...)". It works on part of a stack too: Flow Seller splits the spare ones off into an empty slot and
+  sells those, and Flow Auctions posts only the spare ones. A quest coming up that wants it as well, or one that
+  doesn't say how many, still keeps all of it.
+- **Flow Seller weighs the auction house with the cut your sale letters show** (about 15%), as the rest of Flow has
+  since 0.35.524. It assumed 5%, so with nearly full bags it kept things for the auction house that pay a vendor
+  nearly as well, and its "make room" offer said you'd give up more than you would. A loot roll's "then the auction
+  house" goes by the same cut. (Found by the duplication audit.)
+- **Flow's self-tests no longer write into your post log.** Since 13 Dec each reload added "Linen Cloth x20 at 15c"
+  and "Bent Spoon x1 at 2g" to `/flow posts`. The pairs already saved are taken out once (only pairs exactly as the
+  tests made them, a few seconds apart and unsold); a real post of either stays.
+
 ## 26.51.43
 
 - **Eleven Flow windows are put back after the screen changes size, as the others already were** (found by the

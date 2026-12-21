@@ -57,14 +57,15 @@ function R.For(link) return (R.Judge(link)) end
 -- binds when picked up, so no auction; or the vendor pays as well), or
 -- "ah" (the auction house, by the same rule as your bags: D.AuctionOrVendor).
 --   bop: binds on pickup; canDE: the roll lets you disenchant it;
---   ahPrice, vendorPrice: copper (nil: not known); vendorUnpriced: the setting
-function R.Fate(v, bop, canDE, ahPrice, vendorPrice, vendorUnpriced)
+--   ahPrice, vendorPrice: copper (nil: not known); vendorUnpriced: the setting; cut: the auction house's
+--   share (26.51.44: the one your sale letters show, D.Cut; nil: D.AuctionOrVendor's fallback, 5%)
+function R.Fate(v, bop, canDE, ahPrice, vendorPrice, vendorUnpriced, cut)
     if not v then return nil end
     if v.roll == "need" then return "need" end
     if canDE then return "de" end
     if bop then return "sell" end
     local D = ns.disposition
-    local d = D and D.AuctionOrVendor and D.AuctionOrVendor(ahPrice, vendorPrice, "loot", vendorUnpriced, tostring)
+    local d = D and D.AuctionOrVendor and D.AuctionOrVendor(ahPrice, vendorPrice, "loot", vendorUnpriced, tostring, cut)
     return d and d.action or "sell"
 end
 R.FATE_WORDS = { sell = "then vendor it", ah = "then the auction house", de = "then disenchant it" }
@@ -190,7 +191,7 @@ local function onRoll(rollID)
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local vendor = link and get and select(11, get(link)) or nil
     local fate = R.Fate(v, bop, canDE, D and D.AuctionPrice and D:AuctionPrice(link) or nil, vendor,
-        D and D.VendorUnpriced and D.VendorUnpriced())
+        D and D.VendorUnpriced and D.VendorUnpriced(), D and D.Cut and D.Cut())
     local frames = framesFor(rollID)
     for _, f in ipairs(frames) do pcall(mark, f, v, fate, cmp) end
     local o = frames[1] and frames[1].FlowRollMarks

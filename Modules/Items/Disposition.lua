@@ -216,7 +216,8 @@ local function verdictFor(item, key, mark)
             -- (0.35.1028) Every keep reason with the rule that gave it and its own icon (v.whys): the bag's
             -- top-right corner picks one of them by KeepCorner.lua's order, and the tooltip's Flow Seller
             -- block lists them all, in the rules' own words.
-            v.whys = { { rule = e.key, action = v.action, reason = v.reason, icon = v.icon, icons = v.icons, role = v.role } }
+            v.whys = { { rule = e.key, action = v.action, reason = v.reason, icon = v.icon, icons = v.icons, role = v.role,
+                keepCount = v.keepCount, inBags = v.inBags } }
             if v.action == "keep" and v.reason and not GENERIC[e.key] then
                 local reasons, seen = { v.reason }, { [v.reason] = true }
                 for j = idx + 1, #list do
@@ -227,7 +228,8 @@ local function verdictFor(item, key, mark)
                         if ok2 and w and w.action == "keep" and w.reason and not seen[w.reason] then
                             reasons[#reasons + 1] = w.reason
                             seen[w.reason] = true
-                            v.whys[#v.whys + 1] = { rule = e2.key, action = "keep", reason = w.reason, icon = w.icon, icons = w.icons, role = w.role }
+                            v.whys[#v.whys + 1] = { rule = e2.key, action = "keep", reason = w.reason, icon = w.icon, icons = w.icons, role = w.role,
+                                keepCount = w.keepCount, inBags = w.inBags }
                             v.icon = v.icon or w.icon
                         end
                     end
@@ -267,11 +269,16 @@ decideNew = function(self, bag, slot, link, key)
     local v = verdictFor(item, key, decideMark)
     -- A material kept for a profession, and for nothing else, has an amount
     -- (0.35.457): the slots over it go to the auction house.
-    if v.rule == "professionMaterial" and type(v.keepCount) == "number" and #(v.reasons or {}) <= 1 and D.OverSlots then
+    -- (26.51.44) So does a quest you're on (the number it asks for), and an item kept for both is kept for
+    -- the two amounts together (D.KeepTotal). What's over them goes by the usual rules, part of a stack too
+    -- (w.spare): "all 8 Bloodbelly Fish are kept where the quest needs 2".
+    local keep, inBags, words = D.KeepTotal(v)
+    if keep and D.OverSlots then
         -- (A goal's copies are on top of the professions' amount: /flow goal, Goals.lua.)
         local goal = ns.itemGoals and ns.itemGoals.Want and ns.itemGoals.Want(item.id) or 0
-        local ok, over = pcall(D.OverSlots, item.id, v.keepCount + goal)
-        if ok and over[bag .. ":" .. slot] then
+        local ok, over = pcall(D.OverSlots, item.id, keep + goal, inBags)
+        local spare = ok and over[bag .. ":" .. slot]
+        if spare then
             local unsold
             local P = ns.posting
             if P and P.GaveUp then
@@ -279,8 +286,9 @@ decideNew = function(self, bag, slot, link, key)
                 if gave then unsold = why end
             end
             local ah, ahAt = self:AuctionQuote(link)
-            local w = D.SurplusVerdict(v.keepCount, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice, item.name, ahAt))
+            local w = D.SurplusVerdict(keep + inBags, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice, item.name, ahAt), words)
             w.item = item
+            if type(spare) == "table" and spare.n and spare.of and spare.n < spare.of then w.spare = spare.n end
             cache[key] = w
             return w
         end
@@ -668,8 +676,17 @@ end)
 reg("questNeeds", 6, function(i)
     local need = ns.quests and ns.quests.QuestItems and ns.quests:QuestItems()[i.id]
     if need then
-        return questMarks(i, need.inLog and ("for your quest: " .. (need.quest or "?"))
+        local v = questMarks(i, need.inLog and ("for your quest: " .. (need.quest or "?"))
                 or string.format("for an upcoming quest: %s (level %d)", need.quest or "?", need.level or 0))
+        -- (26.51.44) A quest you're on keeps the number it asks for, in your bags; the rest goes by the usual
+        -- rules (decideNew, D.KeepTotal). One coming up (or one on and one coming up), or one that doesn't say
+        -- how many: all of it.
+        local Q = ns.quests
+        if need.inLog and not need.later and Q and Q.CountInLog then
+            local ok, n = pcall(Q.CountInLog, Q, i.id)
+            if ok and type(n) == "number" then v.keepCount, v.inBags = n, true end
+        end
+        return v
     end
 end)
 
@@ -919,10 +936,32 @@ function D.IsMaterial(id)
     return guideMats[id] == true
 end
 
+-- (26.51.44) Pure: how many a "keep" verdict keeps, when every reason it keeps for has an amount: a profession's
+-- (v.keepCount, D.KeepAmount: your bank counts) and a quest you're on (the number it asks for, kept in your bags:
+-- a quest counts only your bags). -> keep (bank counts), inBags, the words for what's over them; nil when any
+-- reason keeps it all (a class quest, a quest coming up, a tool, a quest item the game won't let you sell).
+function D.KeepTotal(v)
+    if type(v) ~= "table" or v.action ~= "keep" then return nil end
+    local keep, inBags, quest, prof, any = 0, 0, false, false, false
+    for _, w in ipairs(v.whys or {}) do
+        if w.action == "keep" then
+            if type(w.keepCount) ~= "number" then return nil end
+            if w.inBags then inBags = inBags + w.keepCount else keep = keep + w.keepCount end
+            if w.rule == "questNeeds" then quest = true else prof = true end
+            any = true
+        end
+    end
+    if not any then return nil end
+    local words = (quest and prof) and "more than your quests and professions need"
+        or quest and "more than your quests need" or nil
+    return keep, inBags, words
+end
+
 -- Pure: the verdict for what's over the amount your professions need.
 function D.NoCopper() return ns.db ~= nil and ns.db.ah ~= nil and ns.db.ah.copper == false end
-function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money, noCopper, check)
-    local v = D.MaterialVerdict(string.format("more than your professions need (%d kept, %s)", keepCount or 0, tostring(keepReason or "")),
+-- (26.51.44) words: what it's more than ("more than your quest needs"; nil: your professions, as before).
+function D.SurplusVerdict(keepCount, keepReason, ahPrice, unsold, money, noCopper, check, words)
+    local v = D.MaterialVerdict(string.format("%s (%d kept, %s)", words or "more than your professions need", keepCount or 0, tostring(keepReason or "")),
         ahPrice, unsold, money, noCopper, check)
     v.rule = "surplusMaterial"
     return v
@@ -1697,10 +1736,12 @@ local function stackOf(bag, slot)
     return count or 1
 end
 
--- The bag slots of an item that are over the amount kept: { ["bag:slot"] =
--- true }. Your bank holds the kept ones first (materials for later live
--- there); your bags the rest, the first slots in bag order.
-function D.OverSlots(id, keep)
+-- The bag slots of an item that are over the amount kept: { ["bag:slot"] = { n = how many of that slot
+-- are spare, of = its stack } }. Your bank holds the kept ones first (materials for later live there); your bags the rest, the
+-- first slots in bag order. (26.51.44) inBags: how many must stay in your bags whatever the bank holds
+-- (a quest counts only your bags); and part of the slot that crosses the amount is spare too: it was whole
+-- slots only, so one stack of 8 Bloodbelly Fish was all kept for a quest that needs 2.
+function D.OverSlots(id, keep, inBags)
     local m = overMemo[id]
     if m then return m end
     m = {}
@@ -1717,7 +1758,9 @@ function D.OverSlots(id, keep)
             keys[#keys + 1] = bag .. ":" .. slot
         end
     end)
-    for idx in pairs(KA.SurplusSlots(counts, KA.KeptInBags(keep, bank))) do m[keys[idx]] = true end
+    for idx, n in pairs(KA.SpareInSlots(counts, (inBags or 0) + KA.KeptInBags(keep, bank))) do
+        m[keys[idx]] = { n = n, of = counts[idx] }
+    end
     overMemo[id] = m
     return m
 end
@@ -1737,7 +1780,7 @@ function D:Inventory()
             if ok and itemType then kind = (subType and subType ~= "" and subType ~= itemType) and (itemType .. ": " .. subType) or itemType end
         end
         slots[#slots + 1] = {
-            id = tonumber(link:match("item:(%d+)")), name = link:match("%[(.-)%]"), count = stackOf(bag, slot),
+            id = tonumber(link:match("item:(%d+)")), name = link:match("%[(.-)%]"), count = (v and v.spare) or stackOf(bag, slot),
             action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
             sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
             link = link,   -- (0.35.1005: Flow Auctions' Sell rows show the item as the game does)
