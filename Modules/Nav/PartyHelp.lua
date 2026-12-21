@@ -551,12 +551,7 @@ end
 -- UI: the question, the line under the arrow, the route menu
 -------------------------------------------------------------------------------
 
-local function button(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 22)
-    b:SetText(text)
-    return b
-end
+local button = ns.theme.PanelButton
 
 -- The question. joined: they're on the party route already ("join them?").
 function H:ShowPrompt(name, todo, joined)

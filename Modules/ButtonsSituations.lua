@@ -177,20 +177,8 @@ end
 -------------------------------------------------------------------------------
 -- The strip and the list
 -------------------------------------------------------------------------------
-local function small(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 20)
-    b:SetText(text)
-    return b
-end
-local function tip(region, lines)
-    region:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_TOP")
-        for i, l in ipairs(type(lines) == "function" and lines() or lines) do GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
-        GameTooltip:Show()
-    end)
-    region:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
+local function small(parent, text, w) return ns.theme.PanelButton(parent, text, w, 20) end
+local tip = ns.TipOnHover
 local function iconOf(step) return V.IconOf and V.IconOf(step) or nil end
 
 local function buildStrip(f)

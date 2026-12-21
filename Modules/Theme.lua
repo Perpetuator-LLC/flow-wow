@@ -178,6 +178,15 @@ end
 -- Under the modern skin the bar is the baked title sheet and the accent
 -- strip hides (see paintBar). frameType "Button" when the bar is clickable.
 -- Returns the bar with .bg, .accent, .icon and .text (the title).
+-- A plain game-style button with words, `h` tall (22 unless given). 26.51.38: one for the panels that each made
+-- their own (Party, PartyHelp, NewSpell, Setup, AskClaude: 22; ButtonsSituations, EditPanes: 20).
+function ns.theme.PanelButton(parent, text, w, h)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w, h or 22)
+    b:SetText(text)
+    return b
+end
+
 ns.theme.TITLE_H = 24
 function ns.theme:TitleBar(parent, title, icon, frameType)
     local h = CreateFrame(frameType or "Frame", nil, parent)

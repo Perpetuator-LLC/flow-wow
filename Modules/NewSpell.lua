@@ -99,12 +99,7 @@ end
 local ROWS, ROW_H = 12, 30
 local list = {}   -- { id, name, slot, key, skipped }
 
-local function button(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 22)
-    b:SetText(text)
-    return b
-end
+local button = ns.theme.PanelButton
 
 -- The spells still wanting a bar slot: not on a bar, no key, not skipped.
 function NS.Placeable(entries)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.38
+
+- No change you'll see: one maker for the plain buttons in seven panels, and one hover tip for Flow Buttons and its
+  situations page.
+
 ## 26.51.37
 
 - No change you'll see: the profession colour tables (a skill-up's chance, crafts left, colour words), the crafting

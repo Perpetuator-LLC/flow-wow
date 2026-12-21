@@ -364,12 +364,7 @@ ns:Register("navGoal", "party", {
 -- UI: join prompt and the party/mine toggle under the arrow
 -------------------------------------------------------------------------------
 
-local function button(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 22)
-    b:SetText(text)
-    return b
-end
+local button = ns.theme.PanelButton
 
 function P:ShowPrompt(sender, n)
     if not self.prompt then

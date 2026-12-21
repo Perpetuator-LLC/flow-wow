@@ -298,11 +298,7 @@ function AC.History(inbox, chat, max)
     return lines
 end
 
-local function button(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 22); b:SetText(text)
-    return b
-end
+local button = ns.theme.PanelButton
 
 local box
 local function buildBox()

@@ -350,6 +350,23 @@ ns:Register("test", "professions: the colour tables are one table each, with the
     t:eq(ns.api.ProfessionTarget(70), 300, "300 past 60")
 end)
 
+ns:Register("test", "click: one panel button maker, and one hover tip, as the panels' own were", function(t)
+    local holder = CreateFrame("Frame", nil, UIParent)
+    holder:Hide()
+    local b = ns.theme.PanelButton(holder, "Follow party route", 140)
+    t:eq(b:GetText(), "Follow party route", "its words")
+    t:eq(math.floor(b:GetWidth() + 0.5) * 100 + math.floor(b:GetHeight() + 0.5), 14022, "140 wide, 22 tall")
+    local small = ns.theme.PanelButton(holder, "All", 44, 20)
+    t:eq(math.floor(small:GetHeight() + 0.5), 20, "20 tall when asked")
+    ns.TipOnHover(b, { "Title", "Body" })
+    t:ok(b:GetScript("OnEnter") ~= nil and b:GetScript("OnLeave") ~= nil, "a hover tip is set")
+    local ok = pcall(b:GetScript("OnEnter"), b)
+    local first = GameTooltipTextLeft1 and GameTooltipTextLeft1:GetText()
+    pcall(b:GetScript("OnLeave"), b)
+    t:ok(ok and first == "Title", "pointing at it fills the tip, its first line first")
+    t:ok(not GameTooltip:IsShown(), "leaving hides it")
+end)
+
 ns:Register("test", "dungeons: one name to compare by", function(t)
     local P = ns.dungeons.Plain
     t:eq(P("The Deadmines"), "deadmines", "no leading the")

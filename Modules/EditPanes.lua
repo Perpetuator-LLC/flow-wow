@@ -78,12 +78,7 @@ end
 
 local function window() return ns.buttonsView and ns.buttonsView._Frame and ns.buttonsView._Frame() or nil end
 
-local function small(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 20)
-    b:SetText(text)
-    return b
-end
+local function small(parent, text, w) return ns.theme.PanelButton(parent, text, w, 20) end
 
 -- The switcher on the window's title bar, and the pane that lies over the buttons' own controls.
 function P.Attach()

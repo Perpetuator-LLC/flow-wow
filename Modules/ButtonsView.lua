@@ -135,14 +135,7 @@ local function small(parent, text, w)
     b:SetText(text)
     return b
 end
-local function tip(region, lines)
-    region:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_TOP")
-        for i, l in ipairs(type(lines) == "function" and lines() or lines) do GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
-        GameTooltip:Show()
-    end)
-    region:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
+local tip = ns.TipOnHover
 
 local function build()
     local f = CreateFrame("Frame", "FlowButtons", UIParent)

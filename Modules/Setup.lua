@@ -256,12 +256,7 @@ end
 
 local function val(v) if type(v) == "function" then return v() end return v end
 
-local function button(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, 22)
-    b:SetText(text)
-    return b
-end
+local button = ns.theme.PanelButton
 
 local function each(fn)
     for _, row in ipairs(frame.rows) do if row.check then fn(row) end end

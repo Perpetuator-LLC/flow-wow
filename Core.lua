@@ -436,6 +436,17 @@ function ns.TipUnit(tt)
     return type(unit) == "string" and unit or nil
 end
 
+-- Hovering `region` shows `lines` (a list, or a function giving one) above it: the first gold, the rest white,
+-- each wrapped. 26.51.38: one for Flow Buttons and its situations page, which each had a copy.
+function ns.TipOnHover(region, lines)
+    region:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        for i, l in ipairs(type(lines) == "function" and lines() or lines) do GameTooltip:AddLine(l, 1, i == 1 and 0.82 or 1, i == 1 and 0 or 1, true) end
+        GameTooltip:Show()
+    end)
+    region:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 function ns.Tip(owner, anchor, tooltip)
     tooltip = tooltip or GameTooltip
     pcall(ns.WidenTip, tooltip)
