@@ -9,12 +9,9 @@ local _, ns = ...
 
 local FORMATS = { long = "%H:%M:%S ", short = "%H:%M " }
 
+-- (26.51.47) A setting of the game's: in a fight it is set as the fight ends (AfterCombat.lua), not refused.
 local function set(fmt)
-    if InCombatLockdown and InCombatLockdown() then
-        ns:Print("can't change chat settings in combat; try after the fight")
-        return false
-    end
-    SetCVar("showTimestamps", fmt or "none")
+    ns.AfterCombat("chat:stamps", function() SetCVar("showTimestamps", fmt or "none") end)
     return true
 end
 

@@ -213,6 +213,10 @@ same material-to-recipe map from it. Reagents also keeps partly read recipes and
 
 ### M1. "Do it after the fight": about 20 hand-rolled queues
 
+**26.51.47:** the shared home exists: `ns.AfterCombat(key, fn)` and `ns.afterCombat.Held(key, fn)` (`Modules/AfterCombat.lua`).
+The windows-in-a-fight change uses it for every new wait (buttons' set-up, keys, Flow Edit Mode's buttons, game settings);
+the copies listed here are still to move onto it.
+
 `if InCombatLockdown() then pending = ...; return end` plus a `PLAYER_REGEN_ENABLED` handler, in: `AutoPush.lua:240/258`,
 `ButtonsView.lua:792/876`, `ClickCheck.lua:442/565`, `Fade.lua:50/84`, `GameButtons.lua:497/528`, `RollWindow.lua:201/297`,
 `Nav/CleanMap.lua:92/106`, `Nav/QuestItems.lua:261/273`, `Nav/RouteTracker.lua:120,145/152`, `NewSpell.lua:516/536` and

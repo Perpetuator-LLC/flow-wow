@@ -118,34 +118,44 @@ ns:Register("test", "edit mode: everything on, pick what stays, Done keeps it an
     end)
 end)
 
-ns:Register("test", "edit mode: not in a fight; a fight starting closes it and puts things back after", function(t)
-    local E = ns.editMode
+ns:Register("test", "edit mode: opens in a fight (26.51.47); Flow's buttons turn as the fight ends, the rest at once", function(t)
+    local E, AC = ns.editMode, ns.afterCombat
     local fight = { on = true }
-    local state = { a = true, b = false, c = false }
+    local state = { a = true, b = false, c = false, btn = false }
+    local function list()
+        local l = fakes(state)
+        l[#l + 1] = { id = "Test: btn", label = "btn", place = "Flow buttons",
+            get = function() return state.btn end, set = function(on) state.btn = on end }
+        return l
+    end
     sandbox(fight, function()
-        with(E, "Build", function() return fakes(state) end, function()
-            t:eq(E.Begin(), false, "in a fight it doesn't open")
-            t:ok(not state.b, "and nothing changes")
+        with(E, "Build", list, function()
+            t:ok(E.Secure(list()[4]) and not E.Secure(list()[1]), "a Flow buttons feature is secure; a plain one isn't")
+            t:ok(E.Begin() and E.active, "in a fight it opens")
+            t:ok(state.b and state.c, "the plain features are on at once")
+            t:ok(not state.btn and AC.Waiting("editMode:Test: btn"), "Flow's buttons wait for the fight's end")
+            local ok2, later = E.Choose(list()[2], false)
+            t:ok(ok2 and later == nil and not state.b, "Hide on a plain one works in the fight")
             fight.on = false
-            E.Begin()
-            t:ok(state.b and state.c, "out of the fight: everything on")
-            E.OnCombat()       -- PLAYER_REGEN_DISABLED
+            AC.RunOne("editMode:Test: btn")   -- (PLAYER_REGEN_ENABLED)
+            t:ok(state.btn, "the fight over: the buttons are on too")
             fight.on = true
-            t:ok(not E.active, "a fight closes it")
-            t:ok(state.b and state.c, "nothing is touched in the fight (Flow's buttons are locked then)")
-            E.OnPeace()        -- still locked: waits
-            t:ok(state.b, "still in the fight: still waiting")
+            E.PutBack()
+            t:ok(not E.active, "Put back closes it, in a fight too")
+            t:ok(state.a and not state.b and not state.c, "the plain ones are back at once")
+            t:ok(state.btn and AC.Waiting("editMode:Test: btn"), "the buttons go back as the fight ends")
             fight.on = false
-            E.OnPeace()        -- PLAYER_REGEN_ENABLED
-            t:ok(state.a and not state.b and not state.c, "the fight over: everything back as it was")
+            AC.RunOne("editMode:Test: btn")
+            t:ok(not state.btn, "and then they are")
             t:eq(ns.db.editMode.undo, nil, "nothing left to undo")
             -- A /reload in edit mode: the saved list puts things back.
             E.Begin()
             E.active = false   -- (as after a reload)
-            t:eq(E.Restore(), 2, "after a reload, the two it turned on go back")
-            t:ok(not state.b and not state.c, "as they were")
+            t:eq(E.Restore(), 3, "after a reload, the three it turned on go back")
+            t:ok(not state.b and not state.c and not state.btn, "as they were")
         end)
     end)
+    AC.Drop("editMode:Test: btn")
 end)
 
 -- "We can attach this to the arrow for when you right click it ... The visibility options should show up in the

@@ -1026,7 +1026,7 @@ local function build()
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
     btn:HookScript("OnClick", function(_, mouse, down)
-        if mouse == "RightButton" and not down and not InCombatLockdown() and ns.buttons then ns.buttons.OpenMenu(nil, 2) end
+        if mouse == "RightButton" and not down and ns.buttons then ns.buttons.OpenMenu(nil, 2) end   -- (26.51.47: in a fight too)
     end)
     local bg = btn:CreateTexture(nil, "BACKGROUND")
     local e = ns.ICON_EDGE or 3   -- (the same edge as round Flow's icon)

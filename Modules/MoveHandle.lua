@@ -57,6 +57,12 @@ end
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
 end
+-- (26.51.47) Pure: is a handle held back for a fight? Only a secure frame's (the game won't move one in a fight),
+-- and any outside Flow Edit Mode (in a fight Ctrl is a casting key: no handle comes up over a button for it).
+-- In Flow Edit Mode the cooldowns, buffs, meters, tracker and the rest move in a fight too.
+function ns.HandleLocked(inCombat, protected, editing)
+    return (inCombat and (protected or not editing)) and true or false
+end
 -- Pure: has the mouse gone far enough (screen units) for a press to be a drag, not a click?
 ns.PULL_START = 4
 function ns.PulledFar(dx, dy)
@@ -158,6 +164,10 @@ ns.moveStats = stats
 function ns:MoveHandle(target, opts)
     local h = CreateFrame("Frame", nil, UIParent)
     h.target, h.opts = target, opts
+    local function locked()
+        if not InCombatLockdown() then return false end
+        return ns.HandleLocked(true, target.IsProtected and target:IsProtected() and true or false, ns.ButtonsEditing())
+    end
     h:SetFrameStrata("DIALOG")
     h:EnableMouse(true)
     h:EnableMouseWheel(true)
@@ -222,7 +232,7 @@ function ns:MoveHandle(target, opts)
     end
     -- Show while Ctrl is held (out of combat, button on screen).
     function h:Refresh()
-        local want = ns.HandleWanted(ns.MoveKeyFor(opts), InCombatLockdown(), target:IsShown(), opts.off and opts.off())
+        local want = ns.HandleWanted(ns.MoveKeyFor(opts), locked(), target:IsShown(), opts.off and opts.off())
         if want then
             self:ClearAllPoints()
             self:SetAllPoints(target)
@@ -260,7 +270,7 @@ function ns:MoveHandle(target, opts)
     -- fight (still allowed then); a release during the fight does nothing.
     -- (0.35.716) atFight: finished because a fight began: no drop-to-turn-off then (the player didn't let go).
     function h:Finish(atFight)
-        if not self.moving or InCombatLockdown() then return end
+        if not self.moving or locked() then return end
         self.moving = false; self:Notes()
         stats.dragging = nil; paintLit()
         target:StopMovingOrSizing()
@@ -282,7 +292,7 @@ function ns:MoveHandle(target, opts)
     end
     -- A drag begins (Ctrl held, out of combat). true when it did.
     function h:BeginDrag()
-        if InCombatLockdown() or not ns.MoveKeyFor(opts) then return false end
+        if locked() or not ns.MoveKeyFor(opts) then return false end
         target:StartMoving()
         self.moving = true; self:Notes()
         stats.dragging = true; paintLit()
@@ -298,7 +308,7 @@ function ns:MoveHandle(target, opts)
     end
     -- Resize keeping the centre still on the screen.
     function h:ScaleBy(delta)
-        if InCombatLockdown() then return end
+        if locked() then return end
         if opts.wheel and opts.wheel(delta) then self:Label() return end
         local old = target:GetScale()
         local new = ns.ClampScale(old + (delta > 0 and ns.SCALE_STEP or -ns.SCALE_STEP))
@@ -348,7 +358,7 @@ function ns:MoveHandle(target, opts)
     -- undocks it at once, under the mouse, and moves it alone; let go without moving and it's docked again.
     function h:Pull()
         local pair = opts.pair
-        if not pair or InCombatLockdown() or not ns.MoveKeyFor(opts) then return false end
+        if not pair or locked() or not ns.MoveKeyFor(opts) then return false end
         local wasDocked = pair.docked() and true or false
         local x, y = target:GetCenter()
         local e = target:GetEffectiveScale() or 1
@@ -369,7 +379,7 @@ function ns:MoveHandle(target, opts)
     -- The right button up: moved, it stays where you let go (undocked); not moved, it's docked again.
     function h:PullDone()
         local p = self.pull
-        if InCombatLockdown() then self.pull = nil return end   -- (0.35.716)
+        if locked() then self.pull = nil return end   -- (0.35.716)
         if not p then return end
         self.pull = nil
         local cx, cy = GetCursorPosition()
@@ -396,7 +406,7 @@ function ns:MoveHandle(target, opts)
     end
     -- (0.35.858) opts.menu: the button's own right-click menu, for a right-click on its handle in edit mode.
     function h:OpenMenu()
-        if not opts.menu or InCombatLockdown() then return false end
+        if not opts.menu or locked() then return false end
         local ok = pcall(opts.menu)
         return ok
     end
@@ -405,7 +415,7 @@ function ns:MoveHandle(target, opts)
     -- self button is turned on, under the mouse, and this drag moves it. Let go first: nothing happens.
     function h:SpawnWatch(_, _)
         local p = self.spawnPress
-        if not p or InCombatLockdown() or not ns.MouseHeld("RightButton") then
+        if not p or locked() or not ns.MouseHeld("RightButton") then
             self.spawnPress = nil
             ns.perf.SetOnUpdate(self, nil)
             return
@@ -423,7 +433,7 @@ function ns:MoveHandle(target, opts)
         if button == "LeftButton" and opts.pane and ns.FlowEditing() and ns.editPanes then pcall(ns.editPanes.Select, opts.pane) end
         if button == "RightButton" and opts.pair then self:Pull() return end
         if button == "RightButton" and opts.spawn and opts.spawn.ready() then
-            if InCombatLockdown() or not ns.MoveKeyFor(opts) then return end
+            if locked() or not ns.MoveKeyFor(opts) then return end
             local cx, cy = ns.CursorAt()
             self.spawnPress = { x = cx, y = cy }
             self.menuPress = opts.menu ~= nil or nil   -- (0.35.858: let go before it's a drag: the menu)

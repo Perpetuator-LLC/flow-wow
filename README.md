@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow windows open and work in a fight** (26.51.47, not checked in game yet): Flow Settings, Flow Buttons, Flow Edit
+  Mode, every right-click menu and every Flow window open, move and take your changes while you're being hit; what the
+  game locks in a fight (a key, a button's set-up, a game setting) is applied when it ends, and the window says so.
 - **Buying for your route at the auction house, without the loop** (26.51.41, not checked in game yet): what you bought
   comes off the list at once (it counts while it's on its way by mail), a step never buys past what it needs ("You
   already have 2 of 2"), your press goes first in line even while Flow reads prices, and the button names the next

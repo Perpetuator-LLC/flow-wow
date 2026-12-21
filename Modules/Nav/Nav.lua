@@ -7479,7 +7479,7 @@ function N.EchoMenuItems()
     return out
 end
 function N.OpenProfMenu()
-    if InCombatLockdown() or not (ns.menu and ns.menu.Open) then return false end
+    if not (ns.menu and ns.menu.Open) then return false end   -- (26.51.47: in a fight too, as every Flow menu: Menu.InFightOn)
     ns.menu:Open(N.ProfMenuItems())
     return true
 end

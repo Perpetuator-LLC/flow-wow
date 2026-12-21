@@ -279,7 +279,7 @@ function H.PageDrag(f)
     f.flowHubDrag = true
     if f.RegisterForDrag then f:RegisterForDrag("LeftButton") end
     f:SetScript("OnDragStart", function()
-        if frame and ns.MoveKeyDown() and not InCombatLockdown() then frame:StartMoving() end
+        if frame and ns.MoveKeyDown() and ns.MovableNow(frame) then frame:StartMoving() end   -- (26.51.47: in a fight too)
     end)
     f:SetScript("OnDragStop", function()
         if not frame then return end

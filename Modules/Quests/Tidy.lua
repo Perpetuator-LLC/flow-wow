@@ -318,7 +318,7 @@ end
 ns.commands = ns.commands or {}
 ns.commands.tidy = function()
     for i, l in ipairs(T.Lines()) do if i == 1 then ns:Print("tidy: " .. l) else print(l) end end
-    if not InCombatLockdown() then pcall(T.Open) end
+    pcall(T.Open)   -- (26.51.47: Flow Quest Log opens in a fight too)
 end
 ns:Register("help", "tidy", { order = 9.5, title = "Tidy up your quests", lines = {
     "/flow tidy - what to do about a full quest log: the quests ready to hand in and who takes them, the ones Flow can't place, the ones you could drop and what that frees, and every quest thing you hold (bags and bank) with the quest it waits for. Opens Flow Quest Log on them; its Tidy up button does the same.",

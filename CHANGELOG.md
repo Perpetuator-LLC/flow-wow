@@ -1,5 +1,31 @@
 # Changelog
 
+## 26.51.47
+
+- **Flow windows open and work in a fight** (not checked in game yet). "I'm ... trying to open these different flow
+  windows while I'm just running, but I'm being attacked and I can't open them because I'm in combat." Flow's windows
+  are plain frames, which the game lets open, move and change in a fight; only its secure side (what a button casts,
+  a key binding, a macro, a button moved, shown or hidden, some of the game's own settings) is locked then.
+  - **Flow Settings, Flow Buttons and Flow Edit Mode open in a fight**, and so do their rows in the Flow menu's Windows
+    (no longer greyed); Flow Setup's and Flow Settings Import's Apply and `/flow tidy` work in one too. Every tick,
+    pick and choice is saved at once.
+  - **What the game locks waits for the end of the fight, and the window says so** in one line ("Saved. Key and button
+    changes apply after this fight."), instead of refusing: a new key for a button, how many buttons and where they go,
+    a button's jobs and spells, the self button turned on, a game setting from Flow's suggestions or Flow Setup,
+    nameplates (`/flow quest plates`), chat timestamps, advanced combat logging, a new spell put on your bar or given a key.
+  - **Every right-click menu opens in a fight**, the buttons' too ("Flow's menus open in a fight" is on at first now;
+    untick it in Flow Settings, On your screen, for no menus in a fight).
+  - **Flow Buttons and Flow Edit Mode stay open when a fight starts** (they closed before): your buttons stop being
+    draggable for the fight and come back up for editing when it ends. In Flow Edit Mode the cooldowns, buffs, meters,
+    tracker and Flow's other plain frames move in a fight too.
+  - **Windows move in a fight**: Ctrl-drag any Flow window, the Flow Tracker, the advice button, the map button and
+    Flow Auctions, fight or not.
+  - **Still not in a fight, because the game or your keyboard says so:** dragging Flow's buttons (secure), the arrow and
+    the frames that take the mouse only while Ctrl is held (Ctrl casts in a fight; they'd catch clicks meant for the
+    world), hover-to-bind (`/flow bind`: it holds every key you press), the game's own windows opened from Flow Top Bar,
+    talents, gear sets, bag swaps, crafting, and windows Flow opens by itself (they wait, so nothing pops up mid-fight).
+  - A dropped quest (Flow Quest Log's review) can be dropped in a fight. `/flow screen fix` puts Flow's plain frames back
+    at once in a fight; only its buttons wait.
 ## 26.51.46
 
 - **An escort with a caravan learns what attacks it, as other escorts do** (found by the duplication audit; not

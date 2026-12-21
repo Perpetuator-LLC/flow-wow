@@ -352,15 +352,20 @@ local function build()
     local apply = button(f, "Apply", 90)
     apply:SetPoint("BOTTOMRIGHT", -12, 12)
     apply:SetScript("OnClick", function()
-        if InCombatLockdown() then ns:Print("can't change settings in combat") return end
-        local n = 0
-        each(function(r)
-            local want = r.check:GetChecked() and true or false
-            if want ~= (r.item.isOn() and true or false) then pcall(r.item.set, want); n = n + 1 end
-        end)
-        ns.db.setup.done = true
-        ns:Print(n .. " setting(s) changed.")
-        S:Refresh()
+        -- (26.51.47) The game's own settings: some it locks in a fight, so in one the ticks you chose are
+        -- set as it ends (what you ticked is read now).
+        local wants = {}
+        each(function(r) wants[#wants + 1] = { item = r.item, on = r.check:GetChecked() and true or false } end)
+        local function applyAll()
+            local n = 0
+            for _, w in ipairs(wants) do
+                if w.on ~= (w.item.isOn() and true or false) then pcall(w.item.set, w.on); n = n + 1 end
+            end
+            ns.db.setup.done = true
+            ns:Print(n .. " setting(s) changed.")
+            S:Refresh()
+        end
+        if ns.AfterCombat("setup:apply", applyAll) then ns:Print("Flow Setup: the game's settings change after this fight.") end
     end)
     f:Hide()
     return f

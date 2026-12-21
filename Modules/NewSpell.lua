@@ -142,7 +142,10 @@ end
 
 -- Puts e in the first empty slot (of its form's bar, when it needs a form). Returns true, or false and why.
 local function place(e)
-    if InCombatLockdown() then return false, "Not in combat: try again after the fight." end
+    -- (26.51.47) The game locks the action bars in a fight: asked for in one, it goes on as the fight ends.
+    if ns.afterCombat.Held("newSpell:place:" .. tostring(e.id), function() place(e) end) then
+        return false, e.name .. " goes on your bar after this fight."
+    end
     local AP = ns.autopush
     local okF, needs = pcall(function() return AP and AP.SpellForms and AP.SpellForms(e.id) end)
     local now = AP and AP.CurrentForm and AP.CurrentForm() or nil
@@ -215,13 +218,12 @@ local function build()
             setStatus(r.e.name .. ": not on your bars. Flow won't ask again (it's in your spellbook, P).")
             refresh()
         end)
-        r.key:SetScript("OnClick", function()
-            if InCombatLockdown() then setStatus("Key bindings can't change in combat.") return end
+        r.key:SetScript("OnClick", function()   -- (26.51.47: in a fight too; the key is bound as it ends)
             f.target = r.e
             setMode("capture")
             setStatus("Press the key you want for " .. r.e.name .. " (with Shift, Ctrl or Alt if you like). Esc cancels.")
             f:EnableKeyboard(true)
-            if f.SetPropagateKeyboardInput then f:SetPropagateKeyboardInput(false) end
+            if f.SetPropagateKeyboardInput and not InCombatLockdown() then f:SetPropagateKeyboardInput(false) end   -- (refused in a fight; a frame keeps the keys it takes already)
         end)
         f.rows[i] = r
     end
@@ -270,14 +272,16 @@ local function build()
             or "\n(that key isn't used yet)"))
     end)
     f.yes:SetScript("OnClick", function()
-        if InCombatLockdown() then setStatus("Key bindings can't change in combat.") return end
         local key, e = f.pending, f.target
         f.pending = nil
         if key and e and SetBindingSpell then
-            SetBindingSpell(key, e.name)
-            if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+            -- (26.51.47) A key binding can't change in a fight: in one it is bound as the fight ends.
+            local later = ns.AfterCombat("newSpell:key:" .. tostring(e.name), function()
+                SetBindingSpell(key, e.name)
+                if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+            end)
             e.key = key
-            setStatus(string.format("%s now casts %s.", key, e.name))
+            setStatus(string.format(later and "%s casts %s after this fight." or "%s now casts %s.", key, e.name))
         end
         setMode("choose")
     end)
@@ -339,6 +343,10 @@ end
 -- Every spell in the list that isn't on a bar or a key yet: the first empty
 -- slots, main bar first.
 function NS:PlaceAll()
+    if ns.afterCombat.Held("newSpell:placeAll", function() NS:PlaceAll() end) then
+        setStatus("They go on your bars after this fight.")
+        return
+    end
     local placed, why = 0, nil
     for _, e in ipairs(NS.Placeable(list)) do
         local ok, msg = place(e)

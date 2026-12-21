@@ -2167,7 +2167,7 @@ function IB.BarRows()
     end
     parts[#parts + 1] = function() return { title = true, text = "More" } end
     parts[#parts + 1] = function()
-        return { kind = "settings", text = "Settings (Flow Settings, at this bar's)", disabled = InCombatLockdown() or nil,
+        return { kind = "settings", text = "Settings (Flow Settings, at this bar's)",   -- (26.51.47: in a fight too)
             func = function() ns.settings:OpenFor("infobar") end }
     end
     parts[#parts + 1] = function()

@@ -396,8 +396,7 @@ function QR.GameAbandon(id)
     end
     return false
 end
-function QR.Abandon(id, title)
-    if InCombatLockdown() then ns:Print("Not in a fight: drop it after.") return false end
+function QR.Abandon(id, title)   -- (26.51.47: in a fight too; the game lets a quest be dropped then)
     local ok, done = pcall(QR.GameAbandon, id)
     if ok and done then
         ns:Print("Dropped " .. tostring(title or id) .. ".")

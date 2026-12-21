@@ -221,26 +221,32 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     if was then BE.Enter() end
 end)
 
-ns:Register("test", "edit mode: refused in a fight, saying why; a fight starting leaves it and finishes any drag", function(t)
+ns:Register("test", "click: Flow Buttons opens in a fight (26.51.47); its buttons come up after it; a fight starting keeps it open", function(t)
     if InCombatLockdown() then return end
-    local BE, V = ns.buttonEdit, ns.buttonsView
+    local BE, V, AC = ns.buttonEdit, ns.buttonsView, ns.afterCombat
     local was = BE.active
     if was then BE.Leave() end
-    local refused = BE.refused or 0
-    with(BE, "InFight", function() return true end, function()
-        t:ok(BE.Enter() == false and not BE.active, "in a fight: it won't open")
-        t:ok(V:Open() == nil, "nor Flow Buttons")
+    local shown = 0
+    with(BE, "ShowButtons", function() shown = shown + 1 return true end, function()
+        t:ok(BE.Enter(true) and BE.active, "in a fight: edit mode opens")
+        local f = V._Frame()
+        t:ok(f and f:IsShown(), "and Flow Buttons with it")
+        t:eq(shown, 0, "the buttons themselves (secure) aren't shown in the fight")
+        t:ok(AC.Waiting("buttonEdit:show"), "they wait for the fight's end")
+        t:ok(f.status:GetText() == BE.FIGHT_NOTE, "the window says so in one line, not an error")
+        BE.Leave()
+        t:ok(not BE.active and not AC.Waiting("buttonEdit:show"), "closed in the fight: nothing is left to show after it")
     end)
-    t:eq(BE.refused, refused + 1 + 1, "each refusal counted (the words are printed outside the self-tests)")
-    t:ok(BE.FIGHT_WORDS:find("in a fight", 1, true) ~= nil and BE.FIGHT_WORDS:find("move", 1, true) ~= nil, "the words say why: the buttons can't move in a fight")
     t:ok(BE.Enter() and BE.active, "out of a fight: it opens")
     local finished
     with(ns, "FinishMoves", function(atFight, editOnly) finished = { atFight, editOnly } end, function()
-        t:ok(BE.OnFight(), "a fight starting (PLAYER_REGEN_DISABLED): it closes")
+        t:ok(BE.OnFight(), "a fight starting (PLAYER_REGEN_DISABLED): it's told")
     end)
     local f = V._Frame()
-    t:ok(not BE.active and not (f and f:IsShown()), "edit mode is off and the window gone")
+    t:ok(BE.active and f and f:IsShown(), "edit mode stays on and the window open (it closed before 26.51.47)")
     t:ok(finished and finished[1] == true and finished[2] == true, "every button's drag finished first, as at a fight's start")
+    t:ok(AC.Waiting("buttonEdit:show"), "the buttons come back up for editing when the fight ends")
+    BE.Leave()
     t:ok(not BE.OnFight(), "out of edit mode a fight changes nothing here")
     if was then BE.Enter() end
 end)
@@ -1242,9 +1248,10 @@ ns:Register("test", "professions' small arrow: a move always ends; its right-cli
     f.stackSig = nil
 end)
 
--- 0.35.608: no menu opens in a fight; Ctrl alone draws no move boxes; the advice icon clear of the Ctrl word.
-ns:Register("test", "fights: no Flow menu opens in one; move handles drawn only with the mouse over a button", function(t)
-    t:ok(ns.menu.CanOpen(false) and not ns.menu.CanOpen(true), "a menu opens out of a fight only")
+-- 0.35.608: Ctrl alone draws no move boxes; the advice icon clear of the Ctrl word. (26.51.47: menus open in a fight
+-- while "Flow's menus open in a fight" is on, as it is at first.)
+ns:Register("test", "fights: a Flow menu opens in one only as the setting says; move handles drawn only with the mouse over a button", function(t)
+    t:ok(ns.menu.CanOpen(false) and ns.menu.CanOpen(true, true) and not ns.menu.CanOpen(true, false), "a menu opens out of a fight, and in one when the setting lets it")
     t:eq(type(ns.MoveLit()), "boolean", "whether the move handles are drawn")
     local f = CreateFrame("Frame", nil, UIParent)
     f:SetSize(30, 30); f:SetPoint("CENTER")

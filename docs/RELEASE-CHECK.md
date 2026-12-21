@@ -29,6 +29,17 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 00. Landed last (0.35.1041 to 26.51.46; unchecked)
 
+- [ ] (26.51.47) Get a mob on you and, while it hits you, open each Flow window from the Flow menu's Windows (Settings,
+  Buttons, Unit Frames and the rest), Flow Edit Mode, and a right-click menu on the arrow, the Flow Tracker and each
+  of your buttons. Ctrl-drag a Flow window and the Flow Tracker. **See:** every one opens and moves; no "can't open in
+  combat"; no red "Flow has been blocked from an action" (the game's Options too: Flow Settings opens them). In Flow
+  Buttons give a button a new key and change how many buttons: the window says "Key and button changes apply after
+  this fight", and when the fight ends the key works and the buttons change. Tick a box in Flow Settings in the fight:
+  it stays ticked. `/reload`, then the diagnostics: "Blocked actions" is empty; "after this fight: 0 waiting"; the
+  "--- settings cog" line says "in a fight" if you opened Flow Settings from a cog in one.
+- [ ] (26.51.47) Open Flow Buttons (or Flow Edit Mode), then pull a mob. **See:** the window stays open with "In a fight:
+  changes here are saved now; your buttons show and move after it."; the buttons can't be dragged in the fight; when it
+  ends they're up and draggable again.
 - [ ] (26.51.46) Learn a new rank of a spell on your bars (at your class trainer). **See:** every bar slot with the old
   rank shows the new one (its tooltip says the new rank), not a lower one. `/reload`, then the diagnostics' "api"
   section has a "player map position:" line (expected: "a vector (GetXY)").

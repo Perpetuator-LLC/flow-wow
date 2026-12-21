@@ -7,7 +7,8 @@
 --       label = "Deaths", tip = "Flow Deaths: ...", order = 60,
 --       title = "Flow Deaths",          -- its title bar's words (the coverage self-test reads them)
 --       open = function() ns.deaths:Show() end,   -- a window: opened by a click
---       noCombat = true,                -- greyed in a fight (the game locks what it opens)
+--       noCombat = true,                -- greyed in a fight: only for a row the game itself refuses then
+--                                       -- (none since 26.51.47: a secure part waits, AfterCombat.lua)
 --   })
 --   ns:Register("menuWindow", "buffs", {
 --       label = "Buffs", kind = "bar", order = 30,

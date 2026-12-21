@@ -437,7 +437,7 @@ local function build(cfg)
     btn:SetScript("OnDragStop", function() C:EndMove() end)
     -- Right-click: the Flow key's options (recovery order, bandages, camp).
     btn:HookScript("OnClick", function(_, button, down)
-        if button == "RightButton" and not down and not InCombatLockdown() and ns.buffItems then
+        if button == "RightButton" and not down and ns.buffItems then   -- (26.51.47: in a fight too; Menu.InFightOn)
             ns.buffItems:OpenMenu()
         end
     end)

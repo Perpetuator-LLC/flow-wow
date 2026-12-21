@@ -87,7 +87,7 @@ ns:Register("test", "settings share: your own export read back would change noth
     t:eq(plan.same, n, "all the same")
 end)
 
-ns:Register("test", "click: Flow Settings Import's Apply sets what the preview listed, not before a preview, not in a fight", function(t)
+ns:Register("test", "click: Flow Settings Import's Apply sets what the preview listed, not before a preview; in a fight too (26.51.47)", function(t)
     local SS = ns.settingsShare
     local rows, v = standIn()
     local line = SS.Encode({ { label = "Test tick A", value = true }, { label = "Test tick B", value = true }, { label = "Nobody", value = true } })
@@ -111,11 +111,11 @@ ns:Register("test", "click: Flow Settings Import's Apply sets what the preview l
         t:ok(f.apply:IsEnabled(), "now Apply can be pressed")
         with(SS, "InFight", function() return true end, function()
             t:ok(pcall(click, f.apply), "a press in a fight doesn't error")
-            t:eq(v.A, false, "and sets nothing")
-            t:ok((f.status:GetText() or ""):find("combat", 1, true) ~= nil, "it says why")
         end)
-        t:ok(pcall(click, f.apply), "the press out of a fight doesn't error")
-        t:eq(v.A, true, "the listed change is set, through the row's own set")
+        t:eq(v.A, true, "in a fight the listed change is set at once, through the row's own set")
+        t:ok(ns.afterCombat.Waiting("settingsImport"), "and once more as the fight ends (for what the game took only then)")
+        v.A = false
+        t:ok(ns.afterCombat.RunOne("settingsImport") and v.A == true, "which sets it again")
         t:eq(v.B, true, "what was the same stays")
         t:ok(not f:IsShown(), "and the window closes")
         -- A line that changes nothing leaves Apply off.

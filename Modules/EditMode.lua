@@ -8,13 +8,12 @@
 -- show or hide"; "The visibility options should show up in the right click menu from the arrow".
 --
 -- How it works (the game's own Edit Mode and the bar mods do the same):
---   * Out of a fight only. Entering remembers each feature as it was, then turns every one on.
+--   * In a fight too (26.51.47; Flow's buttons, secure frames, turn as it ends). Entering remembers each feature as it was, then turns every one on.
 --   * A box over each Flow window or button that's on screen, with its name and a Show / Hide button
 --     (blue: it stays, grey: it goes); a panel lists every feature, the ones not on screen now too.
 --   * Done keeps what you picked. Put back returns everything to how it was before.
---   * Anything else that ends it -- a fight starting, a /reload, logging out -- puts things back, like
---     the game's Edit Mode drops changes you didn't save. In a fight that waits for the fight to end:
---     Flow's buttons are secure frames and can't be shown or hidden then.
+--   * A /reload or logging out before Done puts things back, like the game's Edit Mode drops changes
+--     you didn't save. In a fight Flow's buttons (secure frames) go back as it ends.
 -- The features are the ticks Flow already has (nothing new is saved per feature):
 --   * Flow's windows (registry "window": the arrow, the tracker, the target button)
 --   * every tick added with ns.settings:AddCheck that opts in: `frame = "<global name>"` or a
@@ -185,7 +184,6 @@ function E.Later(sec, fn) C_Timer.After(sec, fn) end
 
 E.active = false
 local entries = {}
-local waiting = false   -- a put-back waiting for the fight to end
 
 -- (0.35.716, review of pull request 46) What edit mode puts back is per character: some of it is (the
 -- game pin, the buttons), and a logout in edit mode then a login on another character put one's back on the other.
@@ -203,32 +201,54 @@ local function undraw()
     if E.overlay then pcall(E.overlay.Hide, E.overlay) end
 end
 
--- Turn a feature on or off (out of a fight).
-function E.Choose(e, on)
-    if E.InFight() then return false end
+-- (26.51.47) Does turning this feature show or hide a secure frame (Flow's buttons)? Those the game won't
+-- show or hide in a fight: in one they're turned as it ends. Everything else turns at once.
+function E.Secure(e)
+    if not e then return false end
+    if e.place == "Flow buttons" or e.frame == "FlowCastButton" then return true end
+    local f = e.frame
+    if type(f) == "function" then local ok, got = pcall(f); f = ok and got or nil end
+    if type(f) == "string" then f = _G[f] end
+    if type(f) == "table" and f.IsProtected then
+        local ok, p = pcall(f.IsProtected, f)
+        return ok and p and true or false
+    end
+    return false
+end
+
+-- Turn a feature on or off. In a fight a secure one waits for the end of it (-> true, "later").
+-- fight: stands in for the game's lockdown (tests).
+function E.Choose(e, on, fight)
+    if fight == nil then fight = E.InFight() end
+    if fight and E.Secure(e) then
+        ns.afterCombat.Held("editMode:" .. tostring(e.id), function() E.Choose(e, on, false) end, true)
+        return true, "later"
+    end
     local ok = pcall(e.set, on == true)
     draw()
     return ok
 end
 
--- Enter: remember each feature, turn them all on, show the boxes and the panel.
-function E.Begin()
+-- Enter: remember each feature, turn them all on, show the boxes and the panel. In a fight too (26.51.47):
+-- Flow's buttons come up as it ends.
+function E.Begin(fight)
     if E.active then return true end
-    if E.InFight() then
-        ns:Print("edit mode can't open in a fight (Flow's buttons can't change then). Try again after it.")
-        return false
-    end
+    if fight == nil then fight = E.InFight() end
     -- (0.35.716) A put-back still waiting from the last session (closed before Done): first, so this
     -- edit mode's own list doesn't write over it.
-    if saved().undo and E.Restore then pcall(E.Restore) end
+    if saved().undo and E.Restore then pcall(E.Restore, fight) end
     entries = E.Build()
     local undo = {}
     for _, e in ipairs(entries) do undo[e.id] = E.IsOn(e) end
     -- Saved first: if the game closes before Done, the next login puts these back.
     saved().undo = undo
     E.active = true
+    local later = 0
     for _, e in ipairs(entries) do
-        if not undo[e.id] then pcall(e.set, true) end
+        if not undo[e.id] and select(2, E.Choose(e, true, fight)) == "later" then later = later + 1 end
+    end
+    if later > 0 and not (ns.tests and ns.tests.running) then
+        ns:Print("edit mode: Flow's buttons come up when this fight ends; the rest is on now.")
     end
     draw()
     -- Some features show a moment after they're turned on (the profession arrow waits for its
@@ -237,21 +257,18 @@ function E.Begin()
     return true
 end
 
--- Put everything back as it was before edit mode (now, or when the fight ends).
-function E.Restore()
+-- Put everything back as it was before edit mode. In a fight what isn't secure goes back now, and Flow's
+-- buttons as the fight ends. -> how many were put back (or wait to be).
+function E.Restore(fight)
     local undo = saved().undo
     if not undo then return 0 end
-    if E.InFight() then
-        waiting = true
-        return 0
-    end
+    if fight == nil then fight = E.InFight() end
     local list = E.Build()
     local now = {}
     for _, e in ipairs(list) do now[e.id] = E.IsOn(e) end
     local back = E.ToPutBack(list, undo, now)
-    for _, b in ipairs(back) do pcall(b.entry.set, b.on) end
+    for _, b in ipairs(back) do E.Choose(b.entry, b.on, fight) end
     saved().undo = nil
-    waiting = false
     return #back
 end
 
@@ -266,9 +283,10 @@ function E.Done()
 end
 
 -- (0.35.858) The buttons' own edit mode (ButtonsView.lua, ns.buttonEdit): this one ends (Done) first.
+-- In a fight it opens too (its buttons come up as the fight ends).
 function E.EditButtons()
     local BE = ns.buttonEdit
-    if not BE or E.InFight() then return false end
+    if not BE then return false end
     E.Done()
     return BE.Enter()
 end
@@ -282,21 +300,8 @@ function E.PutBack()
     ns:Print("edit mode: everything is back as it was.")
 end
 
--- A fight starting closes it (the last safe moment: lockdown starts after this event). What was
--- turned on is put back once the fight ends.
-function E.OnCombat()
-    if not E.active then return end
-    E.active = false
-    E.HideSamples(entries)   -- (Flow's own plain frames: they can go in a fight)
-    undraw()
-    waiting = true
-    ns:Print("a fight started: edit mode closed. What it turned on goes back when the fight ends.")
-end
-function E.OnPeace()
-    if waiting then E.Restore() end
-end
-ns:On("PLAYER_REGEN_DISABLED", function() E.OnCombat() end)
-ns:On("PLAYER_REGEN_ENABLED", function() E.OnPeace() end)
+-- (26.51.47) A fight starting no longer closes edit mode (it did from 0.35.716): its boxes and panel are
+-- Flow's own plain frames, and a secure feature turned in the fight waits for the end of it (E.Choose).
 -- Closed by a /reload or a logout before Done: put back (after the rest of Flow is up).
 ns:On("PLAYER_LOGIN", function()
     if not (ns.db and ns.db.editMode and ns.db.editMode.undo) then return end
@@ -312,14 +317,14 @@ function E.MenuItems(skip)
     local items = { { title = true, text = "What Flow shows" } }
     items[#items + 1] = { text = "Edit mode: show everything, pick what stays",
         tip = "Turns on everything Flow can show, with a box over each window and button: click Hide on what you "
-            .. "don't want. Done keeps it; Put back returns everything to how it was. Not in a fight. Also /flow edit.",
+            .. "don't want. Done keeps it; Put back returns everything to how it was. In a fight too: Flow's buttons come up as it ends. Also /flow edit.",
         func = function() E.Begin() end }
     for _, e in ipairs(E.Build()) do
         if e.place ~= skip then
             items[#items + 1] = { text = e.label, tip = e.tip, stay = true, setting = "editmode",
                 checked = E.IsOn(e),
                 refresh = function(it) it.checked = E.IsOn(e) end,
-                func = function() pcall(e.set, not E.IsOn(e)) end }
+                func = function() E.Choose(e, not E.IsOn(e)) end }
         end
     end
     return items

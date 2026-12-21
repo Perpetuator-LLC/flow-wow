@@ -181,15 +181,11 @@ ns:Register("test", "click: Flow Edit Mode's Roll window entry shows the sample;
                     local okD = pcall(p.done:GetScript("OnClick"), p.done)
                     t:ok(okD and not E.active and not s:IsShown(), "Done: edit mode closes and the sample goes")
                 end
-                -- Put back, and a fight starting, hide it too.
+                -- Put back hides it too. (26.51.47: a fight starting no longer closes edit mode.)
                 E.Begin()
                 t:ok(s:IsShown(), "shown again in edit mode")
                 E.PutBack()
                 t:ok(not s:IsShown(), "Put back: the sample goes")
-                E.Begin()
-                E.OnCombat()
-                t:ok(not s:IsShown(), "a fight starting: the sample goes at once")
-                E.OnPeace()   -- (the fight "ends": edit mode's own put-back is done with)
                 -- /flow roll window, and the sample's own Done.
                 local okC = pcall(ns.commands.roll, "window")
                 t:ok(okC and s:IsShown(), "/flow roll window shows the sample")

@@ -91,7 +91,7 @@ function MB.DungeonMinimap()
     b:SetMovable(true)
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnDragStart", function(self)
-        if ns.MoveKeyDown and ns.MoveKeyDown() and not InCombatLockdown() then self:StartMoving(); self.moving = true end
+        if ns.MoveKeyDown and ns.MoveKeyDown() and ns.MovableNow(self) then self:StartMoving(); self.moving = true end   -- (26.51.47: in a fight too)
     end)
     -- Only a real move is kept: a drag without the move key never moved it, and its point is still the
     -- minimap's, which read back against UIParent would put it somewhere else at the next login.

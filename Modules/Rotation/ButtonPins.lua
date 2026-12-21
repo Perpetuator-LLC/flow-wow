@@ -217,9 +217,9 @@ function P.Of(b, slot, cond)
     return P.IsPin(p) and p or nil
 end
 -- Gives the press a spell or item for a situation (nil: the one you're in; pin nil: Flow's default again).
--- Out of a fight only: what the buttons cast can't change in one. -> true when it changed
+-- In a fight too (26.51.47): it is saved now; the buttons cast it once the game lets them change (P.Changed). -> true when it changed
 function P.Set(b, slot, pin, cond)
-    if InCombatLockdown() or not P.Pinnable(b, slot) then return false end
+    if not P.Pinnable(b, slot) then return false end
     cond = cond or nowKey()
     if ns.situations and not ns.situations.IsKey(cond) then return false end   -- (one situation, never a wider condition)
     local s = store()
@@ -272,7 +272,6 @@ function P.Choose(b, slot, pin, cond)
     local S = ns.situations
     cond = cond or nowKey()
     if not (S and pin) then return P.Set(b, slot, pin, cond), 1 end
-    if InCombatLockdown() then return false, 0 end
     local okT, tab = pcall(S.Table, cond)
     local sets = S.Swap(okT and tab or nil, b, slot, pin)
     local any = false
@@ -307,7 +306,6 @@ function P.KeyStep(fight)
 end
 -- This press back to Flow's choice in every condition.
 function P.ClearPress(b, slot)
-    if InCombatLockdown() then return false end
     local s = store()
     local row = s[b]
     if type(row) ~= "table" or row[slot] == nil then return false end
@@ -318,7 +316,7 @@ function P.ClearPress(b, slot)
 end
 -- Every press back to Flow's choice.
 function P.Clear()
-    if InCombatLockdown() or not ns.db then return false end
+    if not ns.db then return false end
     ns.db.buttonPins = {}
     BP.Invalidate()
     return true
@@ -594,22 +592,21 @@ function P.MenuItems(b, slot, now, cond)
     -- (26.51.17) Yours here, or held from another situation of the form (from: where you chose it).
     local pin, from = P.Held(b, slot, cond)
     if from == cond then from = nil end
-    local fight = InCombatLockdown()
     local byDefault = P.PickByDefault(b, slot)
     local PICK_TIP = "This press casts whatever Flow would have you press next: your rotation's spell, your route's thing to use, resting after a kill. "
         .. "Button 1's key does unless you give it a spell; any other press can too. In a fight it's the spell the fight was started with."
     if byDefault then
-        items[#items + 1] = { text = "Follow Flow's pick" .. ((not pin and now and cond == here) and (" (now " .. P.Name(now) .. ")") or ""), radio = true, checked = pin == nil, disabled = fight,
+        items[#items + 1] = { text = "Follow Flow's pick" .. ((not pin and now and cond == here) and (" (now " .. P.Name(now) .. ")") or ""), radio = true, checked = pin == nil,
             tip = PICK_TIP, func = function() P.Set(b, slot, nil, cond); P.Changed() end }
     else
-    items[#items + 1] = { text = "Flow's default" .. ((not pin and now and cond == here) and (": " .. P.Name(now)) or ""), radio = true, checked = pin == nil, disabled = fight,
+    items[#items + 1] = { text = "Flow's default" .. ((not pin and now and cond == here) and (": " .. P.Name(now)) or ""), radio = true, checked = pin == nil,
         tip = "What Flow gives this press in this situation: your fight spells by what they're for, else the next of the button's jobs, each spell keeping its press.",
         func = function() P.Set(b, slot, nil, cond); P.Changed() end }
-    items[#items + 1] = { text = "Follow Flow's pick", radio = true, checked = pin ~= nil and pin.pick == true, disabled = fight,
+    items[#items + 1] = { text = "Follow Flow's pick", radio = true, checked = pin ~= nil and pin.pick == true,
         tip = PICK_TIP, func = function() P.Set(b, slot, { pick = true }, cond); P.Changed() end }
     end
     if pin and not pin.pick then
-        items[#items + 1] = { text = "Yours: " .. P.Name(pin) .. (from and (" (from " .. P.CondName(from) .. ")") or ""), radio = true, checked = true, disabled = fight,
+        items[#items + 1] = { text = "Yours: " .. P.Name(pin) .. (from and (" (from " .. P.CondName(from) .. ")") or ""), radio = true, checked = true,
             tip = (from and ("You gave this press it for " .. P.CondName(from) .. "; a press you give a spell holds in every situation of that form "
                 .. "unless you choose otherwise here. ") or ("You gave this press it for " .. P.CondName(cond) .. ". "))
                 .. "If it can't be cast there (a spell you forgot, an item you ran out of), Flow's default stands in." }
@@ -628,7 +625,7 @@ function P.MenuItems(b, slot, now, cond)
                 local id = BP.Id(c)
                 local grey = nYes ~= nil and i > nYes
                 items[#items + 1] = { text = grey and ("|cff808080" .. tostring(c.spell or c.name) .. "|r") or (c.spell or c.name), radio = true,
-                    tip = grey and ("Not castable in " .. P.CondName(cond) .. " (another form's, or not in a fight). You can still choose it; Flow's default stands in while it can't be cast.") or nil, checked = pin ~= nil and BP.Id(pin) == id, disabled = fight,
+                    tip = grey and ("Not castable in " .. P.CondName(cond) .. " (another form's, or not in a fight). You can still choose it; Flow's default stands in while it can't be cast.") or nil, checked = pin ~= nil and BP.Id(pin) == id,
                     -- (0.35.996: a swap. What this press had goes to where the chosen spell was.)
                     func = function() P.Choose(b, slot, c, cond); P.Changed() end }
             end
@@ -689,9 +686,9 @@ end
 -- After a change: Flow Buttons, the buttons themselves and the form handler show it.
 function P.Changed()
     if ns.buttonsView and ns.buttonsView.Fill then pcall(ns.buttonsView.Fill, ns.buttonsView) end
-    if ns.extraButtons and ns.extraButtons.Refresh then pcall(ns.extraButtons.Refresh) end
+    if ns.extraButtons and ns.extraButtons.Refresh then ns.AfterCombat("buttons:extra", ns.extraButtons.Refresh) end
     if ns.rotation and ns.rotation.Poke then pcall(ns.rotation.Poke) end
-    if not InCombatLockdown() and ns.cast and ns.cast.SetFormKeys then pcall(ns.cast.SetFormKeys) end
+    if ns.cast and ns.cast.SetFormKeys then ns.AfterCombat("buttons:formKeys", ns.cast.SetFormKeys) end
 end
 
 -- /flow buttons pins and the diagnostics: every press's pins, by condition ("Always" ones as before).

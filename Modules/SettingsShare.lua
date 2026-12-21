@@ -263,16 +263,18 @@ function SS.Preview(f, text)
     return f.plan
 end
 
--- The Apply button. Nothing is set in a fight, without a preview, or when the box no
--- longer holds the text the preview was for.
+-- The Apply button. Nothing is set without a preview, or when the box no longer holds the text the preview
+-- was for. In a fight too (26.51.47): set now, and once more as it ends, for anything about Flow's buttons
+-- or keys the game took only then.
 function SS.ApplyClick(f)
-    if SS.InFight() then f.status:SetText("Settings can't change in combat; nothing was imported.") return false end
     if not f.plan or f.edit:GetText() ~= f.seen then
         SS.Preview(f, f.edit:GetText())
         f.status:SetText("The text changed: look at what it would do, then press Apply.")
         return false
     end
-    local set, refused = SS.Apply(f.plan)
+    local plan = f.plan
+    local set, refused = SS.Apply(plan)
+    ns.afterCombat.Held("settingsImport", function() SS.Apply(plan) end, SS.InFight())
     ns:Print(string.format("settings import: %d set%s.", set, refused > 0 and (", " .. refused .. " refused") or ""))
     f.plan, f.seen = nil, nil
     f:Hide()

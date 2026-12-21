@@ -482,7 +482,7 @@ local function build(b)
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
     btn:HookScript("OnClick", function(_, mouse, down)
-        if mouse == "RightButton" and not down and not InCombatLockdown() then J().OpenMenu(nil, b) end
+        if mouse == "RightButton" and not down then J().OpenMenu(nil, b) end   -- (26.51.47: in a fight too)
     end)
     local e = ns.ICON_EDGE or 3
     btn.edge = btn:CreateTexture(nil, "BACKGROUND")

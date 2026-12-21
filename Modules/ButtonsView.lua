@@ -63,18 +63,20 @@ function V.Title(b)
     return name:sub(1, 1):upper() .. name:sub(2)
 end
 
-local function say(text) if frame then frame.status:SetText(text or "") end end
-V.Say = say   -- (0.35.1023: ButtonPins.lua says what a swap moved)
-local function busy()
-    if InCombatLockdown() then say("|cffff7070Buttons can't change in a fight: after it.|r") return true end
-    return false
+-- (26.51.47) In a fight every change is saved at once; what the game locks (a key, a button moved or shown)
+-- waits for the end of it (AfterCombat.lua), and the line says so.
+function V.SayText(text, fight)
+    text = text or ""
+    if fight and text ~= "" then text = text .. "  |cffffd200" .. ns.afterCombat.NOTE .. "|r" end
+    return text
 end
+local function say(text) if frame then frame.status:SetText(V.SayText(text, ns.afterCombat.Locked())) end end
+V.Say = say   -- (0.35.1023: ButtonPins.lua says what a swap moved)
 
 -------------------------------------------------------------------------------
 -- Pressing a key for a button
 -------------------------------------------------------------------------------
 local function startCapture(b, n)
-    if busy() then return end
     frame.capB, frame.capN = b, n
     frame.cap.text:SetText(string.format("Press a key for the %s%s (Escape cancels)", J().ButtonName(b), n == 2 and "'s second key" or ""))
     frame.cap:Show()
@@ -94,7 +96,7 @@ end
 function V.Choose(key)
     local b, n = frame.capB, frame.capN
     stopCapture()
-    if not (b and key) or busy() then return end
+    if not (b and key) then return end
     local ob, on = J().KeyOwner(key)
     if ob == b and on == n then ob, on = nil, nil end
     local what, action
@@ -112,7 +114,7 @@ function V.Save()
     local p = frame and frame.pending
     frame.save:Hide(); frame.cancel:Hide()
     frame.pending = nil
-    if not p or busy() then return end
+    if not p then return end
     if p.ob then J().SetKey(p.ob, p.on, nil) end
     J().SetKey(p.b, p.n, p.key)
     say(string.format("|cff66ff66%s now presses the %s.|r", keyText(p.key), J().ButtonName(p.b)))
@@ -231,7 +233,6 @@ local function build()
             k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
             k:SetScript("OnClick", function(_, mb)
                 if mb == "RightButton" then
-                    if busy() then return end
                     J().SetKey(b, n, nil)
                     say(string.format("The %s's %s cleared; that key does what it did before.", J().ButtonName(b), n == 2 and "second key" or "key"))
                     V:Fill()
@@ -329,7 +330,8 @@ local function build()
     cap.text = cap:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     cap.text:SetPoint("CENTER")
     cap:EnableKeyboard(true)
-    if cap.SetPropagateKeyboardInput then cap:SetPropagateKeyboardInput(false) end
+    -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the window may be built now.)
+    if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
     cap:SetScript("OnKeyDown", function(_, key)
         local S = ns.settings
         if key == "ESCAPE" then stopCapture("Cancelled."); if V.guiding then V.GuideNext() end return end
@@ -552,7 +554,7 @@ end
 -- 0.35.990: it was a menu of every condition first). A right-click: that situation's back to Flow's default.
 function V.CellClick(b, slot, mb)
     local P = ns.buttonPins
-    if not P or busy() then return false end
+    if not P then return false end
     if mb == "RightButton" then
         local pin, key
         if P.Now then pin, key = P.Now(b, slot, InCombatLockdown()) end
@@ -579,16 +581,25 @@ end
 -- (0.35.858) Edit mode: the one switch. On: this window open, every button shown and draggable. Off: the
 -- window closed (Done, its X, Escape, a fight), the empty buttons gone.
 -------------------------------------------------------------------------------
-BE.FIGHT_WORDS = "Flow's buttons can't be edited in a fight: the game doesn't let them move, show or hide then. Try again after it."
+-- (26.51.47) "let's just allow all flow windows to be open in combat. Editing everything in combat." In a
+-- fight Flow Buttons opens and every change in it is saved; only showing and dragging the buttons themselves
+-- (secure frames: the game won't move, show or hide them in a fight) waits for the end of it.
+BE.FIGHT_NOTE = "In a fight: changes here are saved now; your buttons show and move after it."
 -- In a fight? (Its own function, so a self-test can stand in for the game's.)
 function BE.InFight() return InCombatLockdown() end
--- -> true when edit mode is on.
-function BE.Enter()
-    if BE.InFight() then
-        if not (ns.tests and ns.tests.running) then ns:Print(BE.FIGHT_WORDS) end
-        BE.refused = (BE.refused or 0) + 1
-        return false
-    end
+-- The buttons' part of edit mode: every button up with its words and handles (out of a fight only).
+function BE.ShowButtons()
+    if not BE.active then return false end
+    local PV = ns.buttonPreview
+    if PV and PV.ShowAll then pcall(PV.ShowAll, true) end
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+    if ns.PaintMoveLit then pcall(ns.PaintMoveLit) end
+    if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
+    return true
+end
+-- -> true when edit mode is on. fight: stands in for the game's lockdown (tests).
+function BE.Enter(fight)
+    if fight == nil then fight = BE.InFight() end
     frame = frame or build()
     if ns.editFrames then pcall(ns.editFrames.Ensure) end   -- (0.35.1018: the tracker, arrow and meters stand up too)
     BE.active = true
@@ -596,11 +607,12 @@ function BE.Enter()
     if ns.editPanes then pcall(ns.editPanes.OnEnter) end   -- (0.35.1020: the switcher; Buttons first)
     say("")
     V:Fill()
-    local PV = ns.buttonPreview
-    if PV and PV.ShowAll then pcall(PV.ShowAll, true) end
-    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
-    if ns.PaintMoveLit then pcall(ns.PaintMoveLit) end
-    if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
+    if ns.afterCombat.Held("buttonEdit:show", BE.ShowButtons, fight) then
+        BE.waited = (BE.waited or 0) + 1
+        frame.status:SetText(BE.FIGHT_NOTE)
+    else
+        BE.ShowButtons()
+    end
     return true
 end
 -- Close the window; edit mode ends with it (BE.Off, from its OnHide).
@@ -611,6 +623,7 @@ end
 function BE.Off(atFight)
     if not BE.active then return end
     BE.active = false
+    ns.afterCombat.Drop("buttonEdit:show")
     if ns.cast and ns.cast.EndMove then pcall(ns.cast.EndMove, ns.cast) end   -- (a drag of button 1 itself)
     if ns.FinishMoves then pcall(ns.FinishMoves, atFight and true or false, true) end   -- (a drag going: finished where it is)
     local PV = ns.buttonPreview
@@ -618,13 +631,18 @@ function BE.Off(atFight)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     if ns.cooldowns and ns.cooldowns.Refresh then pcall(ns.cooldowns.Refresh) end
 end
--- A fight starting: the last moment a secure button may still move. Every drag is finished and edit mode
--- ends (as ns.cast:EndMove does for a drag of button 1 itself).
+-- A fight starting: the last moment a secure button may still move or hide. Every drag is finished and the
+-- empty buttons go, as ns.cast:EndMove does for a drag of button 1 itself; the window stays open and working,
+-- and the buttons come back up for editing when the fight ends (26.51.47; it closed before).
 function BE.OnFight()
     if not BE.active then return false end
-    BE.Off(true)
-    if frame and frame:IsShown() then frame:Hide() end
-    if not (ns.tests and ns.tests.running) then ns:Print("Edit mode closed: a fight started. Your buttons stay where they were.") end
+    if ns.cast and ns.cast.EndMove then pcall(ns.cast.EndMove, ns.cast) end
+    if ns.FinishMoves then pcall(ns.FinishMoves, true, true) end
+    local PV = ns.buttonPreview
+    if PV and PV.ShowAll then pcall(PV.ShowAll, false) end
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+    ns.afterCombat.Held("buttonEdit:show", BE.ShowButtons, true)
+    if frame then frame.status:SetText(BE.FIGHT_NOTE) end
     return true
 end
 ns:On("PLAYER_REGEN_DISABLED", function() BE.OnFight() end)
@@ -637,26 +655,22 @@ local function after()
     if BE.active and PV and PV.ShowAll then pcall(PV.ShowAll, true) end   -- (a new button shows, its words are written)
 end
 function V.SetCount(n)
-    if busy() then return false end
     J().SetCount(n)
     say(string.format("%d button%s.", J().Count(), J().Count() == 1 and "" or "s"))
     after()
     return true
 end
 function V.SetLayout(key)
-    if busy() then return false end
     J().SetLayout(key)
     after()
     return true
 end
 function V.SetShowDeck(on)
-    if busy() then return false end
     J().SetShowDeck(on)
     after()
     return true
 end
 function V.SetBigMod(on)
-    if busy() then return false end
     ns.heldRing.SetBig(on)
     after()
     return true
@@ -682,7 +696,7 @@ function V.SwapPick(which)
 end
 function V.DoSwap()
     local f = frame
-    if not f or busy() then return false end
+    if not f then return false end
     local sp = f.swapPick
     sp.a, sp.b = V.SwapFix(sp.a, sp.b, J().Count())
     J().Swap(sp.a, sp.b)
@@ -692,7 +706,7 @@ function V.DoSwap()
 end
 function V.Default()
     local f = frame
-    if not f or busy() then return false end
+    if not f then return false end
     if not (f.defaultArmed and GetTime() - f.defaultArmed < V.ARM_SECS) then
         f.defaultArmed = GetTime()
         f.default:SetText("Sure? Click again")
@@ -794,7 +808,6 @@ function V:Guide()
 end
 -- A count picked: then each button's key, one after another.
 function V.GuidePick(n)
-    if busy() then return end
     J().SetCount(n)
     if frame.guide then frame.guide:Hide() end
     V:Fill()
@@ -869,5 +882,5 @@ end
 ns:On("PLAYER_REGEN_ENABLED", function() if V.guideWaits then C_Timer.After(1, function() pcall(V.Guide, V) end) end end)
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
-ns:Register("menuWindow", "buttons", { label = "Buttons", title = "Flow Buttons", order = 60, noCombat = true,
+ns:Register("menuWindow", "buttons", { label = "Buttons", title = "Flow Buttons", order = 60,   -- (26.51.47: opens in a fight too)
     tip = ns.menu.WINDOW_TIPS.Buttons, open = function() V:Open() end })

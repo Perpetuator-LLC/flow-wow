@@ -436,10 +436,19 @@ function J.Mirror()
     ns.db.actions.fishOnSelf = f.fishOnSelf
     ns.db.rotation.groupBuffs = f.groupBuffs
     -- (The self button turned on or off: its key is set or let go, out of a fight.)
-    if was ~= f.enabled and ns.buffButton and ns.buffButton.Set and not InCombatLockdown() then pcall(ns.buffButton.Set, f.enabled) end
+    -- (26.51.47: asked for in a fight, it waits for the fight to end: AfterCombat.lua)
+    if was ~= f.enabled and ns.buffButton and ns.buffButton.Set then
+        local on = f.enabled
+        ns.AfterCombat("buttons:self", function()
+            local was2 = mirroring
+            mirroring = true   -- (as here: the self button's own news isn't a change of the map)
+            pcall(ns.buffButton.Set, on)
+            mirroring = was2
+        end)
+    end
     mirroring = nil
     -- (Buttons 3 and 4 shown, hidden, placed and keyed for the map: ExtraButton.lua.)
-    if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
+    if ns.extraButtons and ns.extraButtons.Refresh then ns.AfterCombat("buttons:extra", ns.extraButtons.Refresh) end
     if ns.buttonPreview and ns.buttonPreview.Relabel then pcall(ns.buttonPreview.Relabel) end
 end
 -- Saves a set-up. A job kept to one button (the tick "A job is on one button only", or a job that can only
@@ -456,9 +465,9 @@ function J.Save(map)
     J.Mirror()
 end
 -- The tick "A job is on one button only": on, the set-up you have is tidied now (and each later one as it's
--- saved); off, nothing is changed. Out of a fight (the buttons can't change in one).
+-- saved); off, nothing is changed. In a fight it is saved and the buttons take it after (J.Mirror).
 function J.SetOneButton(on)
-    if not ns.db or InCombatLockdown() then return false end
+    if not ns.db then return false end
     ns.db.buttonsOneJob = on and true or nil
     if on then J.Save(J.Map()) end
     return true
@@ -521,7 +530,7 @@ if ns.settings and ns.settings.AddCheck then
         label = "A job is on one button only (ticking it on another moves it)",
         tip = "Not ticked (as it comes): a job can be on several buttons, and its spells are dealt across them, press by press. "
             .. "Ticked: Heal yourself, Cures, Buffs, Rest and Out in the world are each on one button; ticking one on another button moves it there, "
-            .. "and a set-up that has one on several is moved to the last of them (Flow says which). Fight and Heal your group can always be on several. Not changed in a fight.",
+            .. "and a set-up that has one on several is moved to the last of them (Flow says which). Fight and Heal your group can always be on several. In a fight it's saved at once; the buttons take it after.",
         get = function() return J.OneButton() end,
         set = function(on) J.SetOneButton(on) end }
 end
@@ -544,9 +553,9 @@ function J.KeyOf(b, n)
     end
     return nil
 end
--- -> true when set (not in a fight)
+-- -> true when set, or (in a fight: a key binding can't change in one) kept to set as the fight ends.
 function J.SetKey(b, n, key)
-    if InCombatLockdown() then return false end
+    if ns.afterCombat.Held("buttons:key:" .. tostring(b) .. ":" .. tostring(n), function() J.SetKey(b, n, key) end) then return true end
     if b == 1 and ns.cast and ns.cast.SetKey then ns.cast:SetKey(key, n == 2 and 2 or 1) return true end
     if b == 2 and ns.buffButton and ns.buffButton.SetKey then return ns.buffButton.SetKey(key, n == 2 and 2 or 1) ~= false end
     if b >= J.FIRST_EXTRA then
@@ -622,8 +631,9 @@ end
 ns.commands.jobs = function(arg)
     arg = (arg or ""):lower():match("^%s*(.-)%s*$")
     local n = tonumber(arg)
+    -- (26.51.47: in a fight the set-up is saved now; the buttons take it as the fight ends.)
     local function busy()
-        if InCombatLockdown() then ns:Print("after the fight: buttons can't change in one.") return true end
+        if ns.afterCombat.Locked() then ns:Print(ns.afterCombat.NOTE) end
         return false
     end
     -- (0.35.843: with nothing after it, every button shows, ready to set up: right-click one. 0.35.858: edit mode.)
@@ -681,7 +691,7 @@ function ns.ShowDeck() return not (ns.db and ns.db.buttonsDeck == false) end
 function ns.HeldTagShown() return ns.ShowDeck() end
 function J.SetShowDeck(on)
     ns.db.buttonsDeck = on and true or false
-    if ns.extraButtons and ns.extraButtons.Refresh and not InCombatLockdown() then pcall(ns.extraButtons.Refresh) end
+    if ns.extraButtons and ns.extraButtons.Refresh then ns.AfterCombat("buttons:extra", ns.extraButtons.Refresh) end
 end
 function J.Layout()
     local l = J.Map().layout
@@ -693,9 +703,12 @@ function J.SetLayout(key)
     m.layout = key
     J.Save(m)
     -- (0.35.564: the self button docks or not with the layout: Free frees it too.)
-    local BB = ns.buffButton
-    if BB and BB.SetDock and BB.Docked and BB.Docked() ~= J.DockFor(key) then pcall(BB.SetDock, J.DockFor(key)) end
-    if ns.extraButtons and ns.extraButtons.PlaceAll then pcall(ns.extraButtons.PlaceAll) end
+    -- (26.51.47: secure buttons move only out of a fight: asked for in one, they move as it ends.)
+    ns.AfterCombat("buttons:place", function()
+        local BB = ns.buffButton
+        if BB and BB.SetDock and BB.Docked and BB.Docked() ~= J.DockFor(J.Layout()) then pcall(BB.SetDock, J.DockFor(J.Layout())) end
+        if ns.extraButtons and ns.extraButtons.PlaceAll then pcall(ns.extraButtons.PlaceAll) end
+    end)
 end
 -- Does button b cast on whoever your mouse is over? (On unless turned off: the
 -- way to heal a party member in a fight, when a button can't change its target.)
@@ -754,15 +767,17 @@ function J.MenuItems(b)
     -- (0.35.858) "Let's just do it like WoW does": Edit buttons, first under the button's name. Every button
     -- shows, can be dragged, and Flow Buttons opens with how many, where they go and the rest; closing it ends edit mode.
     local BE = ns.buttonEdit
-    local items = { { title = true, text = J.Title(b) }, { text = (BE and BE.active) and "Leave Flow Edit Mode" or "Flow Edit Mode", disabled = fight,
+    local items = { { title = true, text = J.Title(b) }, { text = (BE and BE.active) and "Leave Flow Edit Mode" or "Flow Edit Mode",
         tip = "Edit mode: every button shows, even an empty one, with its key and jobs; drag any of them, or the cooldown row, "
-            .. "and the mouse wheel over one sizes it. Flow Buttons opens with how many, where they go, their keys and the rest. Close it (Done, its X or Escape) to finish. Not in a fight.",
+            .. "and the mouse wheel over one sizes it. Flow Buttons opens with how many, where they go, their keys and the rest. Close it (Done, its X or Escape) to finish. In a fight it opens too; the buttons move after it.",
         func = function()
             local E = ns.buttonEdit
             if not E then return end
             if E.active then E.Leave() else E.Enter() end
         end },
         { title = true, text = "Its jobs" } }
+    -- (26.51.47) In a fight the menu opens and every choice is saved; what the game locks waits for the end of it.
+    if fight then table.insert(items, 2, { text = "|cff999999In a fight: saved now, the buttons take it after.|r", disabled = true }) end
     for _, j in ipairs(J.Jobs()) do
         local noTake = not J.CanTake(b, j.key)
         local locked = (b == 1 and j.key == "fight") or count == 1 or noTake
@@ -779,9 +794,9 @@ function J.MenuItems(b)
             if okN and type(note) == "string" and note ~= "" then why = why .. " " .. note end
         end
         items[#items + 1] = { text = j.def.name, tip = (j.def.tip or "") .. why, checked = J.Has(b, j.key), stay = true,
-            disabled = fight or locked,
+            disabled = locked,
             refresh = function(it) it.checked = J.Has(b, j.key) end,
-            func = function() if not InCombatLockdown() and not locked then J.SetJobOn(b, j.key, not J.Has(b, j.key)) end end }
+            func = function() if not locked then J.SetJobOn(b, j.key, not J.Has(b, j.key)) end end }
     end
     -- (0.35.864) A line under the jobs: above it each tick adds spells to the button; below it, how the
     -- button behaves ("so it's clear you're no longer adding things to the button"). A rule, not a
@@ -794,21 +809,21 @@ function J.MenuItems(b)
         local okL, row = pcall(function() return ns.look and ns.look.HostMenuItem and ns.look.HostMenuItem() end)
         if okL and type(row) == "table" then items[#items + 1] = row end
     end
-    items[#items + 1] = { text = "Only these jobs", checked = J.Only(b), stay = true, disabled = fight,
+    items[#items + 1] = { text = "Only these jobs", checked = J.Only(b), stay = true,
         tip = "Ticked: this button casts its own jobs and nothing else; a press they don't fill stays empty. "
             .. "Not ticked: an empty press takes the next most useful spell of another job (never a fight spell, unless the button fights).",
         refresh = function(it) it.checked = J.Only(b) end,
-        func = function() if not InCombatLockdown() then J.SetOnly(b, not J.Only(b)) end end }
-    items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true, disabled = fight,
+        func = function() J.SetOnly(b, not J.Only(b)) end }
+    items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true,
         tip = "Ticked: this button's heals go on the player your mouse is over (a party frame, or the player). Not ticked: on a friendly player you target, else you.",
         refresh = function(it) it.checked = J.Hover(b) end,
-        func = function() if not InCombatLockdown() then J.SetHover(b, not J.Hover(b)) end end }
+        func = function() J.SetHover(b, not J.Hover(b)) end }
     -- (0.35.948) Buttons 2 to 4: go away with nothing to do (as they come), or stay for good, showing what
     -- the key casts (ButtonsStay.lua). Button 1 is the Flow key: it has its own rules.
     local BS = ns.buttonsStay
     if b >= 2 and BS then
         for _, c in ipairs(BS.CHOICES) do
-            items[#items + 1] = { text = c.text, tip = c.tip, radio = true, checked = BS.Always(b) == c.always, stay = true, disabled = fight,
+            items[#items + 1] = { text = c.text, tip = c.tip, radio = true, checked = BS.Always(b) == c.always, stay = true,
                 refresh = function(it) it.checked = BS.Always(b) == c.always end,
                 func = function() BS.SetAlways(b, c.always) end }
         end
@@ -817,7 +832,7 @@ function J.MenuItems(b)
         local k = J.KeyOf(b, n)
         local C = ns.cast
         local word = k and ((C and C.ShortKey and C.ShortKey(k)) or k) or "none"
-        items[#items + 1] = { text = string.format("%s: %s (change)", n == 1 and "Key" or "Second key", word), disabled = fight,
+        items[#items + 1] = { text = string.format("%s: %s (change)", n == 1 and "Key" or "Second key", word),
             tip = "Press a new key for it: Flow says what it does now before saving (Escape cancels).",
             func = function() if ns.buttonsView and ns.buttonsView.CaptureKey then ns.buttonsView.CaptureKey(b, n) end end }
     end
@@ -826,44 +841,44 @@ function J.MenuItems(b)
         items[#items + 1] = { title = true, text = "Swap with" }
         for o = 1, count do
             if o ~= b then
-                items[#items + 1] = { text = string.format("%s: %s", J.Title(o), J.JobWords(o)), disabled = fight,
+                items[#items + 1] = { text = string.format("%s: %s", J.Title(o), J.JobWords(o)),
                     tip = string.format("Button %d and button %d swap what they do: their jobs, Only these jobs and hover. Their keys and places stay.%s", b, o,
                         (b == 1 or o == 1) and " Button 1 keeps Fight: it's the Flow key." or ""),
-                    func = function() if not InCombatLockdown() then J.Swap(b, o) end end }
+                    func = function() J.Swap(b, o) end }
             end
         end
     end
     items[#items + 1] = { title = true, text = "How many buttons" }
     for n = 1, J.MAX do
         items[#items + 1] = { text = n == 1 and "One button (it does every job)" or string.format("%d buttons", n), radio = true,
-            checked = count == n, disabled = fight, stay = true,
+            checked = count == n, stay = true,
             tip = "Each number keeps its own set-up; the first time, Flow's own.",
             refresh = function(it) it.checked = J.Count() == n end,
-            func = function() if not InCombatLockdown() then J.SetCount(n) end end }
+            func = function() J.SetCount(n) end }
     end
     if count >= 2 then
         items[#items + 1] = { title = true, text = "Where they go" }
         local layout = J.Layout()
         for _, l in ipairs(J.LAYOUTS) do
-            items[#items + 1] = { text = l.name, tip = l.tip, radio = true, checked = layout == l.key, disabled = fight, stay = true,
+            items[#items + 1] = { text = l.name, tip = l.tip, radio = true, checked = layout == l.key, stay = true,
                 refresh = function(it) it.checked = J.Layout() == l.key end,
-                func = function() if not InCombatLockdown() then J.SetLayout(l.key) end end }
+                func = function() J.SetLayout(l.key) end }
         end
     end
     items[#items + 1] = { title = true, text = "All the buttons" }
-    items[#items + 1] = { text = "Show what Shift, Ctrl, Alt do beside each button", checked = ns.ShowDeck(), stay = true, disabled = fight,
+    items[#items + 1] = { text = "Show what Shift, Ctrl, Alt do beside each button", checked = ns.ShowDeck(), stay = true,
         tip = "The small icons beside every button: what Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too; point at a button for them.",
         refresh = function(it) it.checked = ns.ShowDeck() end,
-        func = function() if not InCombatLockdown() then J.SetShowDeck(not ns.ShowDeck()) end end }
-    items[#items + 1] = { text = "The same buttons on every character", checked = J.Shared(), stay = true, disabled = fight,
+        func = function() J.SetShowDeck(not ns.ShowDeck()) end }
+    items[#items + 1] = { text = "The same buttons on every character", checked = J.Shared(), stay = true,
         tip = "Off: each character keeps its own (a healer can have three, a rogue one). On: this character's become everyone's.",
         refresh = function(it) it.checked = J.Shared() end,
-        func = function() if not InCombatLockdown() then J.SetShared(not J.Shared()) end end }
+        func = function() J.SetShared(not J.Shared()) end }
     -- Back to Flow's own: its own pop-out, so it's never one stray click.
     items[#items + 1] = { title = true, text = "Back to the default set-up" }
-    items[#items + 1] = { text = "Put Flow's set-up back: " .. J.DefaultWords(count, J.Role(), J.KeyWord), disabled = fight,
+    items[#items + 1] = { text = "Put Flow's set-up back: " .. J.DefaultWords(count, J.Role(), J.KeyWord),
         tip = "Every button's jobs as Flow sets them for your class and role (Only these jobs and hover off). Keys, places and how many stay.",
-        func = function() if not InCombatLockdown() then J.BackToDefault() end end }
+        func = function() J.BackToDefault() end }
     -- (0.35.609) Every Flow setting about the buttons, a section of its own.
     if ns.settings and ns.settings.WindowItems then
         local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "buttons", "More for the buttons")
@@ -873,7 +888,7 @@ function J.MenuItems(b)
 end
 -- Button b's menu; own: that button's own options (button 1's after-a-fight order), as a section after.
 function J.OpenMenu(own, b)
-    if InCombatLockdown() or not ns.menu then return false end
+    if not ns.menu then return false end
     local items = {}
     local ok, mine = pcall(J.MenuItems, b)
     for _, it in ipairs(ok and mine or {}) do items[#items + 1] = it end

@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow windows in a fight:** every Flow window and right-click menu opens, moves and takes your changes while you're being hit; what the game locks then (a key, a button's set-up) is applied when the fight ends (not checked in game yet).
 - **Buying for your route without the loop:** what you bought comes off the list at once, a step never buys past what it needs ("You already have 2 of 2"), your press goes first even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game yet).
 - **Caravans and other walking quest givers, from what you saw:** each quest's step names its end of the path, where the giver offers it and which way they were heading, when you last saw them and how long they took to come back by; a failed escort says why, when Flow can tell, and where to take it again (not checked in game yet).
 - **Picked zones done for now:** the Flow Tracker names the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"); a picked zone with nothing left at your level is marked done in the Zones list, keeps its tick and comes back by itself (not checked in game yet).

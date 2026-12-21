@@ -437,7 +437,10 @@ function S.SetLogs(on, start)
         .. (S.Advanced() and "" or " Advanced combat logging is off: it adds health, power and positions. /flow share logs advanced turns it on.")
 end
 function S.SetAdvanced()
-    if InCombatLockdown() then return "After the fight: the game's settings can't change in one." end
+    -- (26.51.47) A setting of the game's: in a fight it is set as the fight ends.
+    if ns.afterCombat.Held("share:advanced", function() ns:Print(S.SetAdvanced()) end) then
+        return "Advanced combat logging turns on after this fight (the game's own setting)."
+    end
     local ok
     if C_CVar and C_CVar.SetCVar then ok = pcall(C_CVar.SetCVar, "advancedCombatLogging", "1")
     elseif SetCVar then ok = pcall(SetCVar, "advancedCombatLogging", "1") end

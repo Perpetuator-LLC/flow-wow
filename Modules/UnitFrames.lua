@@ -957,9 +957,10 @@ function UF.SetEnabled(on)
     db().unitFrames = on and true or false
     UF.Apply()
 end
--- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). Greyed in a fight: the frames are secure.
+-- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). In a fight too (26.51.47): the tick is saved
+-- at once and the frames, secure, follow as the fight ends (UF.Apply waits).
 ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow Unit Frames", kind = "bar", order = 60,
-    noCombat = true, tip = "Flow Unit Frames: your own frames for you, your target, its target, your pet and your party. Not checked in game yet.",
+    tip = "Flow Unit Frames: your own frames for you, your target, its target, your pet and your party. Not checked in game yet.",
     get = function() return UF.Enabled() end, set = function(on) UF.SetEnabled(on) end })
 -- The second tick: saved (false only when unticked: on at first), then the game's frames follow (after a fight).
 function UF.SetStockHidden(on)

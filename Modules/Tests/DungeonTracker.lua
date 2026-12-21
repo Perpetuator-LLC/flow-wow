@@ -161,9 +161,9 @@ ns:Register("test", "click: in a fight, the Flow Tracker's dungeon group opens F
     t:ok(ok, "no error: " .. tostring(err))
 end)
 
-ns:Register("test", "click: in a fight a window's menu waits unless ticked, a button's always, and it says why once", function(t)
+ns:Register("test", "click: in a fight every Flow menu opens (26.51.47), unless unticked; then it says why once", function(t)
     local M = ns.menu
-    t:ok(M.CanOpen(false) and not M.CanOpen(true), "no menu in a fight by default (0.35.608)")
+    t:ok(M.CanOpen(false) and not M.CanOpen(true), "pure: a fight with nothing allowing it waits")
     t:ok(M.CanOpen(true, true), "allowed: it opens in a fight")
     t:ok(M.FightNote(true, false) ~= nil and M.FightNote(true, true) == nil and M.FightNote(false, false) == nil, "the tooltip's note only when it waits")
     local def
@@ -184,17 +184,21 @@ ns:Register("test", "click: in a fight a window's menu waits unless ticked, a bu
             with(ns, "Print", function() said = said + 1 end, function()
                 ns.db.settings.menusInFight = nil
                 M.toldThisFight = nil
+                t:ok(M.InFightOn() and def and def.get(), "on at first")
                 local items = { { title = true, text = "Test" }, { text = "Nothing", func = function() end } }
-                t:eq(M:Open(items, { fightOK = true }), false, "a window's menu waits in a fight")
-                t:eq(said, 1, "and says why")
-                M:Open(items, { fightOK = true })
-                t:eq(said, 1, "once a fight")
-                t:eq(M:Open(items), false, "a button's menu waits")
-                t:eq(said, 1, "without a word (a stray right-click mid-fight)")
-                if def then def.set(true) end
-                t:ok(M:Open(items, { fightOK = true }) ~= false, "ticked: a window's menu opens in a fight")
+                t:ok(M:Open(items, { fightOK = true }) ~= false, "a window's menu opens in a fight")
                 M:Close()
-                t:eq(M:Open(items), false, "ticked: a button's menu still waits")
+                t:ok(M:Open(items) ~= false, "a button's menu too")
+                M:Close()
+                t:eq(said, 0, "without a word")
+                if def then def.set(false) end
+                t:eq(ns.db.settings.menusInFight, false, "unticked: saved as off")
+                t:eq(M:Open(items, { fightOK = true }), false, "unticked: a window's menu waits in a fight")
+                t:eq(said, 1, "and says why")
+                t:eq(M:Open(items), false, "a button's menu waits too")
+                t:eq(said, 1, "once a fight")
+                if def then def.set(true) end
+                t:eq(ns.db.settings.menusInFight, nil, "ticked again: back to the usual (nothing saved)")
             end)
         end)
     end)

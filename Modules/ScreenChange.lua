@@ -86,23 +86,29 @@ end
 -- After a drag: the game mustn't keep its own copy (StartMoving makes it user placed).
 function SC.AfterDrag(frame) SC.NotUserPlaced(frame) end
 
--- Puts every frame back. -> how many, or nil (in a fight: done after it)
+-- Puts every frame back. -> how many, and how many wait for the end of a fight. (26.51.47: in a fight Flow's
+-- plain frames go back at once; only a secure one, which the game won't move then, waits. fight: stands in
+-- for the game's lockdown, for the tests.)
 local waiting
-function SC.PutBack(why)
-    if InCombatLockdown() then waiting = why or waiting or "after the fight"; return nil end
-    waiting = nil
-    local n = 0
+function SC.PutBack(why, fight)
+    if fight == nil then fight = InCombatLockdown() and true or false end
+    local n, held = 0, 0
     for _, frame in ipairs(order) do
-        SC.NotUserPlaced(frame)
-        local restore = placed[frame]
-        if restore and pcall(restore) then n = n + 1 end
+        if not ns.MovableNow(frame, fight) then
+            held = held + 1
+        else
+            SC.NotUserPlaced(frame)
+            local restore = placed[frame]
+            if restore and pcall(restore) then n = n + 1 end
+        end
     end
+    waiting = held > 0 and (why or waiting or "after the fight") or nil
     -- (The arrow's lines and the button's side are worked out again from the new place.)
     local arrow = _G.FlowNavArrow
     if arrow then arrow.stackSig = nil end
     ns:Log("screen", string.format("put %d Flow frame(s) back (%s); %s", n, tostring(why or "?"), SC.Size()))
     pcall(SC.Check)
-    return n
+    return n, held
 end
 
 -------------------------------------------------------------------------------
@@ -224,8 +230,9 @@ end)
 
 ns.commands.screen = function(arg)
     if (arg or ""):lower():match("^%s*fix") then
-        local n = SC.PutBack("you asked (/flow screen fix)")
-        ns:Print(n and string.format("put %d Flow frame(s) back where Flow keeps them.", n) or "after the fight: Flow puts its frames back then.")
+        local n, held = SC.PutBack("you asked (/flow screen fix)")
+        ns:Print(string.format("put %d Flow frame(s) back where Flow keeps them.", n or 0)
+            .. ((held or 0) > 0 and string.format(" %d of Flow's buttons go back after this fight.", held) or ""))
         return
     end
     for i, l in ipairs(SC.Lines()) do if i == 1 then ns:Print(l) else print(l) end end

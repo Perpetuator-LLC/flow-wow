@@ -178,7 +178,7 @@ function BS.Always(b)
 end
 -- Out of a fight only (the buttons can't be shown or hidden in one; their next look applies it).
 function BS.SetAlways(b, on)
-    if not (ns.db and b and b >= 2) or InCombatLockdown() then return false end
+    if not (ns.db and b and b >= 2) then return false end   -- (26.51.47: saved in a fight too; the button shows or goes as the game lets it)
     on = on and true or false
     if b == 2 then
         ns.db.buffButton = ns.db.buffButton or {}
@@ -234,7 +234,7 @@ if ns.settings and ns.settings.AddCheck then
             label = string.format("Button %d always shows", b),
             note = "(off: it hides when there's nothing to do)",
             tip = "Off (as it comes): the button is on screen while something of its jobs is due, for a few seconds after you press it, and after a fight. "
-                .. "On: it stays on screen out of a fight too, showing what its key casts. Also on the button's right-click menu. Not changed in a fight.",
+                .. "On: it stays on screen out of a fight too, showing what its key casts. Also on the button's right-click menu. In a fight it's saved at once; the button shows or goes as the game lets it.",
             get = function() return BS.Always(b) end,
             set = function(on) BS.SetAlways(b, on) end }
     end

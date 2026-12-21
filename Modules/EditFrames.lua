@@ -52,7 +52,7 @@ end
 
 -- A handle for each built frame that hasn't one yet. -> how many handles there are.
 function EF.Ensure()
-    if InCombatLockdown() or not ns.MoveHandle then return 0 end
+    if not ns.MoveHandle then return 0 end   -- (26.51.47: in a fight too: a handle is a plain frame, and stands only where it may move)
     local n = 0
     for key, def in ns:Each("editFrame") do
         local f = EF.FrameOf(def)
@@ -78,11 +78,12 @@ end
 
 -- The size you gave a frame here, put back after login.
 function EF.ApplySizes()
-    if InCombatLockdown() then return end
     for key, def in ns:Each("editFrame") do
         local s = ns.db.editScale and ns.db.editScale[key]
         local f = EF.FrameOf(def)
-        if f and s and s.scale and f.SetScale and not def.own and not def.noSize then pcall(f.SetScale, f, ns.ClampScale(s.scale)) end
+        if f and s and s.scale and f.SetScale and not def.own and not def.noSize and ns.MovableNow(f) then   -- (26.51.47: a secure one not in a fight)
+            pcall(f.SetScale, f, ns.ClampScale(s.scale))
+        end
     end
 end
 ns:On("PLAYER_LOGIN", function() C_Timer.After(3, function() EF.ApplySizes() end) end)

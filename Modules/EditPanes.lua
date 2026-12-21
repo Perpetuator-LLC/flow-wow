@@ -229,9 +229,8 @@ function P.SetGrow(dir)
 end
 
 function P.ResetSize()
-    if InCombatLockdown() then return false end
     local h = ns.editFrames and ns.editFrames.handles[P.selected]
-    if not h then return false end
+    if not (h and ns.MovableNow(h.target)) then return false end   -- (26.51.47: in a fight too, but a secure frame)
     -- (A tenth a step, as the wheel: at most a dozen steps, stopping within one of 100%.)
     for _ = 1, 20 do
         local s = h.target:GetScale()

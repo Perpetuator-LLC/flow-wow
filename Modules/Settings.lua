@@ -629,8 +629,8 @@ local function refresh()
     end
     if frame.buttonCount then
         frame.buttonCount:SetText(string.format("Buttons: %d of %d", count, J and J.MAX or 4))
-        frame.addButton:SetEnabled(J ~= nil and count < J.MAX and not InCombatLockdown())
-        frame.removeButton:SetEnabled(J ~= nil and count > 1 and not InCombatLockdown())
+        frame.addButton:SetEnabled(J ~= nil and count < J.MAX)
+        frame.removeButton:SetEnabled(J ~= nil and count > 1)
     end
     for _, c in ipairs(frame.checks or {}) do
         local ok, on = pcall(c.get)
@@ -858,13 +858,14 @@ local function check(f, y, text, note, tip, get, set)
     c.label:SetText(text .. (note and ("  |cff888888" .. note .. "|r") or ""))
     c.get = get
     c:SetScript("OnClick", function(self)
-        if InCombatLockdown() then
-            refresh()
-            frame.status:SetText("Settings can't change in combat.")
-            return
-        end
-        local ok, err = pcall(set, self:GetChecked() and true or false)
+        local on = self:GetChecked() and true or false
+        local ok, err = pcall(set, on)
         if not ok then ns:Log("settings", text .. ": " .. tostring(err)) end
+        -- (26.51.47) In a fight too. What a setting changes on Flow's buttons or keys the game takes only
+        -- after it: the setting is set again then, so nothing it skipped in the fight is lost.
+        if ns.afterCombat.Held("setting:" .. text, function() pcall(set, on) end) then
+            frame.status:SetText(ns.afterCombat.NOTE)
+        end
         refresh()
     end)
     if tip then
@@ -1334,9 +1335,11 @@ local function build(parent, filing, only)
             { { "Alt", "ALT", 46 }, { "Ctrl", "CTRL", 46 }, { "Shift", "SHIFT", 50 }, { "None", "NONE", 50 } },
             function() return GetModifiedClick and GetModifiedClick("SELFCAST") or "ALT" end,
             function(v)
-                if InCombatLockdown() then ns:Print("can't change that in combat") return end
-                if SetModifiedClick then SetModifiedClick("SELFCAST", v) end
-                if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+                -- (26.51.47: a binding of the game's: in a fight it is set as the fight ends.)
+                ns.AfterCombat("settings:selfcast", function()
+                    if SetModifiedClick then SetModifiedClick("SELFCAST", v) end
+                    if SaveBindings and GetCurrentBindingSet then SaveBindings(GetCurrentBindingSet()) end
+                end)
             end)
         _, y = check(f, y, "Shift + easy key heals you", "(works in fights too)",
             "The target button's key can't change what it casts during a fight (WoW's rule), so a heal Flow shows mid-fight can't be cast with it. Shift + your key always casts your fastest heal on you, fights included.",
@@ -1741,8 +1744,7 @@ local function build(parent, filing, only)
     end
     local all = button(f, "Use Flow's suggestions", 190)
     all:SetPoint("TOPLEFT", 16, y - 6)
-    all:SetScript("OnClick", function()
-        if InCombatLockdown() then f.status:SetText("Settings can't change in combat.") return end
+    local function useAll()
         local n = 0
         for _, item in ipairs(suggestions) do
             local want = item.suggested and true or false
@@ -1751,6 +1753,11 @@ local function build(parent, filing, only)
         ns.db.setup.done = true
         ns:Print(n .. " setting(s) changed to Flow's suggestions.")
         refresh()
+    end
+    all:SetScript("OnClick", function()
+        -- (26.51.47) The game's own settings: some it locks in a fight, so in one they change as it ends.
+        if ns.afterCombat.Held("settings:suggestions", useAll) then f.status:SetText("The game's settings change after this fight.") return end
+        useAll()
     end)
     f.suggestAll = all
     -- What that button would change, said beside it before you click.
@@ -1882,7 +1889,8 @@ local function build(parent, filing, only)
     cap.text:SetPoint("CENTER")
     cap.text:SetText("Press a key for Flow (Escape cancels)")
     cap:EnableKeyboard(true)
-    if cap.SetPropagateKeyboardInput then cap:SetPropagateKeyboardInput(false) end
+    -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the page may be built now.)
+    if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
     cap:SetScript("OnKeyDown", function(_, key)
         if key == "ESCAPE" then stopCapture("Cancelled.") return end
         if MODIFIER_KEYS[key] then return end
@@ -1897,8 +1905,8 @@ local function build(parent, filing, only)
     f.onParent[#f.onParent + 1] = cap
 
     -- (f.slot: which key is being set, 1 or 2.)
+    -- (26.51.47: in a fight too; the key is bound as the fight ends, ns.buttons.SetKey.)
     local function startCapture(slot)
-        if InCombatLockdown() then f.status:SetText("Key bindings can't change in combat.") return end
         f.slot = slot
         f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
         f.status:SetText("")
@@ -1915,14 +1923,14 @@ local function build(parent, filing, only)
     end
     f.addButton:SetScript("OnClick", function()
         local J = ns.buttons
-        if not J or InCombatLockdown() then return end
+        if not J then return end
         J.SetCount(J.Count() + 1)
         f.status:SetText(string.format("Button %d added: set its key here; right-click it for its jobs.", J.Count()))
         refresh()
     end)
     f.removeButton:SetScript("OnClick", function()
         local J = ns.buttons
-        if not J or InCombatLockdown() or J.Count() <= 1 then return end
+        if not J or J.Count() <= 1 then return end
         local gone = J.Count()
         J.SetCount(gone - 1)
         f.status:SetText(string.format("Button %d removed (its set-up is kept for when it comes back).", gone))
@@ -1962,7 +1970,15 @@ local function build(parent, filing, only)
     -- Takes the key and removes the game's own binding from it, for good
     -- ("allow me to clear the conflict too").
     f.unbind:SetScript("OnClick", function()
-        if InCombatLockdown() then f.status:SetText("Key bindings can't change in combat.") return end
+        -- (26.51.47: a binding of the game's: in a fight it is taken off as the fight ends.)
+        local key, slot = f.pendingKey, f.slot
+        if ns.afterCombat.Held("settings:unbind", function() S.Unbind(key) end) then
+            setSlotKey(key, slot)
+            f.status:SetText(doneText(key, slot) .. "  |cffffd200" .. ns.afterCombat.NOTE .. "|r")
+            f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
+            refresh()
+            return
+        end
         local was = S.Unbind(f.pendingKey)
         setSlotKey(f.pendingKey, f.slot)
         f.noticeKind = "done"
@@ -1988,13 +2004,12 @@ S._build = build
 local canvas, category
 local subCanvas, subCategory = {}, {}   -- (S.SUBPAGES, by id)
 
--- Shows a sub-page (built the first time), by its id. Out of a fight only.
+-- Shows a sub-page (built the first time), by its id. In a fight too (26.51.47: plain frames).
 -- -> the page, or nil.
 function S.ShowSub(id)
     local sub = subCanvas[id]
     if not sub then return nil end
     if not subPages[id] then
-        if InCombatLockdown() then return frame end
         for _, def in ipairs(S.SUBPAGES) do
             if def.id == id then build(sub, "subject", def) end
         end
@@ -2009,12 +2024,11 @@ function S._BuildSub(id)
 end
 
 -- Shows the page filed by `filing` (built the first time), and hides the
--- other. Out of a fight only: it makes frames. -> the page, or nil.
+-- other. In a fight too (26.51.47: it makes plain frames, which the game allows). -> the page, or nil.
 function S.ShowPage(filing)
     filing = filing == "subject" and "subject" or "use"
     if not canvas then return nil end
     if not pages[filing] then
-        if InCombatLockdown() then return frame end
         build(canvas, filing)
     end
     for k, p in pairs(pages) do
@@ -2033,7 +2047,6 @@ end
 -- Files the page by use or by subject (S.FILINGS), and shows it so.
 function S.SetFiling(v)
     if v ~= "subject" and v ~= "use" then return end
-    if InCombatLockdown() then if frame then frame.status:SetText("Settings can't change in combat.") end return end
     ns.db.settings = ns.db.settings or {}
     ns.db.settings.filing = (v == "subject") and "subject" or nil
     if canvas and frame then S.ShowPage(v); refresh() end
@@ -2081,10 +2094,18 @@ local function register()
     end
 end
 
+-- The game's own call that opens its Options at a page (its own function, so a self-test can stand in for it,
+-- never for the game's). -> true when it ran.
+function S.GameOpen(id) return pcall(Settings.OpenToCategory, id) and true or false end
+
 -- Opens Flow's page in the game's Options. `section` "suggest" scrolls to
 -- the suggested WoW settings. Returns false if this client has no page.
-function S:Open(section)
-    if InCombatLockdown() then ns:Print("Options can't open in combat.") return true end
+-- (26.51.47) In a fight too: "let's just allow all flow windows to be open in combat". The game's Options
+-- open in a fight from its own menu; whether they open from Flow then without a blocked action isn't known
+-- yet: S.lastOpen.fight says it was in one, and the problems list (Problems.lua) would show such a block.
+-- fight: stands in for the game's lockdown (the self-tests).
+function S:Open(section, fight)
+    if fight == nil then fight = InCombatLockdown() and true or false end
     local opened = false
     local target = section and subCategory[section] or nil   -- (a sub-page: "suggest", or a topic's key)
     local how, id = "none", nil
@@ -2092,14 +2113,14 @@ function S:Open(section)
         local at = target or category
         id = (at.GetID and at:GetID()) or at
         how = "Settings.OpenToCategory"
-        opened = pcall(Settings.OpenToCategory, id)
+        opened = S.GameOpen(id)
     elseif canvas and InterfaceOptionsFrame_OpenToCategory then
         how = "InterfaceOptionsFrame_OpenToCategory"
         opened = pcall(InterfaceOptionsFrame_OpenToCategory, canvas)
         pcall(InterfaceOptionsFrame_OpenToCategory, canvas)  -- (older clients need it twice)
     end
     -- (26.51.6) What was asked of the game, for the diagnostics' "settings cog" lines (S.CogLines).
-    S.lastOpen = { section = section, sub = target ~= nil, how = how, id = id, ok = opened and true or false }
+    S.lastOpen = { section = section, sub = target ~= nil, how = how, id = id, ok = opened and true or false, fight = fight or nil }
     if not opened then return false end
     if target then S.ShowSub(section) elseif canvas then S.ShowPage(S.Filing()) end
     refresh()
@@ -2195,11 +2216,7 @@ function S:OpenFor(window)
     local rec = { window = window, title = h and h.title or tostring(window), at = time() }
     ns.db.settings = ns.db.settings or {}
     ns.db.settings.cogLast = rec
-    if InCombatLockdown() then
-        rec.shown = "nothing: in a fight"
-        ns:Print("Options can't open in combat.")
-        return false
-    end
+    rec.fight = InCombatLockdown() and true or nil   -- (26.51.47: opened in a fight too; said in the diagnostics)
     S.lastOpen = nil
     if not self:Open(S.COG_PAGE) then
         rec.shown = "nothing: this client has no add-on options page"
@@ -2233,7 +2250,7 @@ function S.CogLines()
     end
     out[#out + 1] = string.format("last: %s (%s) at %s: asked %s (as a sub-page %s, by %s, id %s, opened %s); shown: %s",
         tostring(r.title), tostring(r.window), r.at and date("%Y-%m-%d %H:%M", r.at) or "?", tostring(r.asked),
-        r.sub and "yes" or "no", tostring(r.how), tostring(r.id), r.ok and "yes" or "no", tostring(r.shown))
+        r.sub and "yes" or "no", tostring(r.how), tostring(r.id), r.ok and "yes" or "no", tostring(r.shown)) .. (r.fight and "; in a fight" or "")
     if r.top then
         out[#out + 1] = string.format("  its part at y %d: scroll wanted %d, got %d of range %d after %d tries; glow %s",
             r.top, r.want or -1, r.scrolled or -1, r.range or -1, r.tries or 0, r.glow and "on" or "off")
@@ -2283,5 +2300,5 @@ ns:Register("help", "settings", { order = 5, title = "Settings", lines = {
 } })
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
-ns:Register("menuWindow", "settings", { label = "Settings", title = "Flow Settings", order = 10, noCombat = true,
+ns:Register("menuWindow", "settings", { label = "Settings", title = "Flow Settings", order = 10,   -- (26.51.47: opens in a fight too)
     tip = ns.menu.WINDOW_TIPS.Settings, open = function() ns.commands.settings() end })
