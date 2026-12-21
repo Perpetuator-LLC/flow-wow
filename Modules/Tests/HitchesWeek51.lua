@@ -65,3 +65,68 @@ ns:Register("test", "hitches: the trail network isn't thinned at the first look 
     N._ForgetGrid(TEST_CONT)
     if not ok then error(err, 0) end
 end)
+
+ns:Register("test", "hitches: the map's walked joins sort as numbers to the same list, and a draw goes a slice a frame (26.51.30)", function(t)
+    local P = ns.mapPaths
+    t:ok(P and P.Joins and P._JoinsSlow and P.DrawSlice, "the parts are there")
+    if not (P and P.Joins and P._JoinsSlow and P.DrawSlice) then return end
+    -- A network of 600 points, each joined to the next and (every 7th) to one further on, walked unevenly.
+    local g = { x = {}, y = {}, adj = {}, w = {} }
+    local n = 600
+    for i = 1, n do
+        g.x[i], g.y[i], g.adj[i] = i, 0, {}
+        g.w[i] = (i * 37) % 11 + 1
+    end
+    local function join(a, b) table.insert(g.adj[a], b); table.insert(g.adj[b], a) end
+    for i = 1, n - 1 do join(i, i + 1) end
+    for i = 7, n - 20, 7 do join(i, i + 13) end
+    local function same(a, b)
+        if #a ~= #b then return false end
+        for i = 1, #a do
+            if a[i][1] ~= b[i][1] or a[i][2] ~= b[i][2] or a[i][3] ~= b[i][3] then return false end
+        end
+        return true
+    end
+    t:ok(same(P.Joins(g), P._JoinsSlow(g)), "the same joins in the same order as the comparison sort")
+    t:ok(same(P.Joins(g, 50), P._JoinsSlow(g, 50)), "and the same first 50")
+    t:eq(#P.Joins(g, 50), 50, "at most so many")
+    g.w[3] = 2.5
+    t:ok(same(P.Joins(g), P._JoinsSlow(g)), "a walk that isn't a whole number: the comparison sort, the same answer")
+    g.w = nil
+    t:ok(same(P.Joins(g), P._JoinsSlow(g)), "no walks kept: each counts once")
+    -- The draw, on stand-in lines and a clock that moves 0.1 ms each look: a slice stops at its budget.
+    local calls = { ends = 0, made = 0 }
+    local function make()
+        calls.made = calls.made + 1
+        return { SetThickness = function() end, SetColorTexture = function() end, Show = function() end,
+                 SetStartPoint = function() calls.ends = calls.ends + 1 end, SetEndPoint = function() end }
+    end
+    local now = 0
+    local function clock() now = now + 0.1 return now end
+    local pr = { x = {}, y = {} }
+    for i = 1, n do pr.x[i], pr.y[i] = i / n, 0.5 end
+    pr.x[n] = 5   -- (one point off the map: a join with both ends off isn't drawn; this one has one end on)
+    local joins = P.Joins({ x = g.x, y = g.y, adj = g.adj })
+    local function newJob() return { joins = joins, i = 1, n = 0, pr = pr, c = "canvas", w = 1000, h = 800, scale = 1, col = { 1, 1, 1 } } end
+    local pool, job, slices, done, drawn = {}, newJob(), 0, false, 0
+    while not done and slices < 1000 do
+        slices = slices + 1
+        done, drawn = P.DrawSlice(job, pool, make, 0.5, clock)
+    end
+    t:ok(slices > 1, "spread over " .. slices .. " slices")
+    t:eq(drawn, #joins, "every join drawn in the end")
+    t:eq(calls.made, #joins, "a line made for each")
+    local all, allDone = P.DrawSlice(newJob(), {}, make, math.huge, clock)
+    t:ok(all, "one long slice draws them all")
+    t:eq(allDone, drawn, "as many lines as the slices drew")
+    -- Drawn again over the same lines, nothing moved: no line is told its ends again.
+    local before = calls.ends
+    local again = newJob()
+    repeat local d = P.DrawSlice(again, pool, make, math.huge, clock) until d
+    t:eq(calls.ends - before, 0, "a redraw with nothing moved sets no line's ends")
+    -- The canvas grew: every line is placed again.
+    local bigger = newJob()
+    bigger.w = 1200
+    repeat local d = P.DrawSlice(bigger, pool, make, math.huge, clock) until d
+    t:eq(calls.ends - before, drawn, "another size: every line placed again")
+end)

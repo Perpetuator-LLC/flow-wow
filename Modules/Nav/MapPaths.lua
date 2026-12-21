@@ -40,7 +40,19 @@ end
 
 -- Pure: the joins of a network, each once ({ a, b, w }), the most walked first,
 -- at most `max`.
-function P.Joins(g, max)
+-- (26.51.30) Sorted as plain numbers when it can be (whole walks, points numbered under P.KEY_N): one number a
+-- join, most walked first, then by its ends, the same order as the comparison below. A sort that calls a Lua
+-- function for each of 90,000 comparisons was most of a redraw of Kalimdor's 6,800 joins, at each map opening
+-- after walking (a walk changes how bold a path is, and the order with it).
+P.KEY_N = 8192           -- points numbered under this (a network holds at most 6000)
+P.KEY_W = 2 ^ 26         -- walks under this (whole numbers): the key stays an exact number
+local function byLook(x, y)
+    if x[3] ~= y[3] then return x[3] > y[3] end
+    if x[1] ~= y[1] then return x[1] < y[1] end
+    return x[2] < y[2]
+end
+-- The comparison sort: when a walk isn't a whole number, or a point is numbered past P.KEY_N.
+local function joinsSlow(g, max)
     local out = {}
     for a, list in pairs(g.adj or {}) do
         for _, b in ipairs(list) do
@@ -50,12 +62,33 @@ function P.Joins(g, max)
             end
         end
     end
-    table.sort(out, function(x, y)
-        if x[3] ~= y[3] then return x[3] > y[3] end
-        if x[1] ~= y[1] then return x[1] < y[1] end
-        return x[2] < y[2]
-    end)
+    table.sort(out, byLook)
     if max and #out > max then for i = #out, max + 1, -1 do out[i] = nil end end
+    return out
+end
+P._JoinsSlow = joinsSlow   -- (tests: the number sort gives the same list)
+function P.Joins(g, max)
+    local w, N, W = g.w, P.KEY_N, P.KEY_W
+    local keys = {}
+    for a, list in pairs(g.adj or {}) do
+        for _, b in ipairs(list) do
+            if a < b then
+                local wa, wb = (w and w[a]) or 1, (w and w[b]) or 1
+                local m = wa < wb and wa or wb
+                if m ~= math.floor(m) or m < 1 or m >= W or b >= N then return joinsSlow(g, max) end
+                keys[#keys + 1] = (W - m) * N * N + a * N + b
+            end
+        end
+    end
+    table.sort(keys)
+    local n = #keys
+    if max and n > max then n = max end
+    local out, NN = {}, N * N
+    for i = 1, n do
+        local k = keys[i]
+        local rest = k % NN
+        out[i] = { math.floor(rest / N), rest % N, W - math.floor(k / NN) }
+    end
     return out
 end
 
@@ -97,9 +130,13 @@ function P.UnderPins(c)
     return base + 2, "the map's own level (the game gave no pin levels)"
 end
 local proj = { base = nil, n = nil, k = nil, x = {}, y = {} }   -- each point on the map shown (kept until the map or the trails change)
+-- (26.51.30) A draw of the walked paths in progress: a slice a frame (P.DrawSlice). While it runs, nLines
+-- counts every line that may be on screen (the new ones, and the last draw's not yet redrawn).
+local job
 local function hideAll()
     for i = 1, nLines do lines[i]:Hide() end
     nLines = 0
+    job = nil
 end
 P._HideAll = hideAll
 
@@ -202,6 +239,7 @@ local function line()
     local l = lines[nLines]
     if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
     l.fThick, l.fAlpha, l.fCol = nil, nil, nil   -- (the clean paths set their own look: the walked draw sets it again)
+    l.fsx = nil                                   -- (and their own ends: P.DrawSlice places it again)
     return l
 end
 local function drawClean(clean, cont, mapID, c, M)
@@ -241,6 +279,68 @@ local function drawClean(clean, cont, mapID, c, M)
     end
 end
 
+-- (26.51.30) The lines of a draw, a slice at a time: "world map (walked paths)" was 200 ms and more five times
+-- in one evening on 26.51.24 (100 ms and more 11 times): opening the whole of Kalimdor sets the ends of up to
+-- 6,000 lines, and the first draw of a session makes them too. Now a draw stops after P.SLICE_MS and goes on
+-- in the next frame (the map's own driver, below), so the paths come up over a few frames instead of in one
+-- long one. And a line whose ends, thickness and colour are as they were isn't told them again: a redraw after
+-- walking (every P.GROW_EVERY seconds with the map open) mostly finds them where they were.
+P.SLICE_MS = 6
+P.CHECK_EVERY = 32   -- joins between looks at the clock
+-- Pure (the lines and the clock passed in): draws job's joins from job.i on, into pool[job.n + 1 ...] (make()
+-- makes a line), until `budget` ms have gone by clock(), or all are drawn, or P.MAX_LINES.
+--   job: { joins, i, n, pr = { x, y }, c, w, h, scale, col }  -> done, lines drawn so far
+function P.DrawSlice(job, pool, make, budget, clock)
+    local t0 = clock()
+    local joins, pr, c = job.joins, job.pr, job.c
+    local w, h, scale, col = job.w, job.h, job.scale, job.col
+    local px, py = pr.x, pr.y
+    local i, n, last = job.i, job.n, #joins
+    while i <= last do
+        local j = joins[i]
+        i = i + 1
+        local ax, ay, bx, by = px[j[1]], py[j[1]], px[j[2]], py[j[2]]
+        if ax and bx and (inside(ax, ay) or inside(bx, by)) then
+            n = n + 1
+            local l = pool[n]
+            if not l then l = make(); pool[n] = l end
+            local thick, alpha = P.Look(j[3])
+            -- (only what changed: most lines keep their look, and their place, from one draw to the next)
+            thick = thick / scale
+            if l.fThick ~= thick then l.fThick = thick; l:SetThickness(thick) end
+            if l.fAlpha ~= alpha or l.fCol ~= col then l.fAlpha, l.fCol = alpha, col; l:SetColorTexture(col[1], col[2], col[3], alpha) end
+            local sx, sy, ex, ey = ax * w, -ay * h, bx * w, -by * h
+            if l.fsx ~= sx or l.fsy ~= sy or l.fex ~= ex or l.fey ~= ey or l.fc ~= c then
+                l.fsx, l.fsy, l.fex, l.fey, l.fc = sx, sy, ex, ey, c
+                l:SetStartPoint("TOPLEFT", c, sx, sy)
+                l:SetEndPoint("TOPLEFT", c, ex, ey)
+            end
+            l:Show()
+            if n >= P.MAX_LINES then i = last + 1 break end
+        end
+        if i % P.CHECK_EVERY == 0 and clock() - t0 >= budget then break end
+    end
+    job.i, job.n = i, n
+    return i > last, n
+end
+local sliceClock = debugprofilestop or function() return 0 end
+local function newLine() return host:CreateLine(nil, "ARTWORK") end
+-- The next slice of the draw in progress (the first comes from P.Draw, the rest a frame each). -> lines so far
+function P.Continue()
+    if not job then return nil end
+    local done, n = P.DrawSlice(job, lines, newLine, P.SLICE_MS, sliceClock)
+    if not done then
+        nLines = math.max(n, job.old)
+        return n
+    end
+    for i = n + 1, job.old do lines[i]:Hide() end
+    nLines = n
+    P.shown = { lines = n, points = job.points, cont = job.cont, map = job.map }
+    job = nil
+    return n
+end
+function P.Drawing() return job ~= nil end
+
 -- (0.35.805) By part in /flow perf (a draw at the map's opening took 192 ms).
 local drawMark = ns.perf.Marker("world map (walked paths)")
 -- Draws the walked paths of the map shown. -> how many lines, or nil (off, or no map)
@@ -267,7 +367,7 @@ function P.Draw()
     local clean = P.CleanOn() and ns.pathClean and ns.pathClean.Of(cont)
     if clean and clean.e and #clean.e > 0 then
         local old = nLines
-        nLines = 0
+        nLines, job = 0, nil
         drawClean(clean, cont, mapID, c, M)
         for i = nLines + 1, old do lines[i]:Hide() end
         P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID, clean = true }
@@ -278,33 +378,18 @@ function P.Draw()
     drawMark("placing points")
     local w, h, scale = c:GetWidth(), c:GetHeight(), M.CanvasScale()
     local col = ns.theme.walked or { 1, 0.95, 0.8 }
-    local old = nLines
-    nLines = 0
     -- (0.35.649: back to how it was before 0.35.634, "go back to the original pathing data and how you
     -- were drawing it": each join a line, bold where walked often.)
     local joins = P.JoinsOf(g, ns.nav.graphVersion and ns.nav.graphVersion[cont])
     drawMark("joins")
-    for _, j in ipairs(joins) do
-        local ax, ay, bx, by = pr.x[j[1]], pr.y[j[1]], pr.x[j[2]], pr.y[j[2]]
-        if ax and bx and (inside(ax, ay) or inside(bx, by)) then
-            nLines = nLines + 1
-            local l = lines[nLines]
-            if not l then l = host:CreateLine(nil, "ARTWORK"); lines[nLines] = l end
-            local thick, alpha = P.Look(j[3])
-            -- (only what changed: most lines keep their look from one draw to the next)
-            thick = thick / scale
-            if l.fThick ~= thick then l.fThick = thick; l:SetThickness(thick) end
-            if l.fAlpha ~= alpha or l.fCol ~= col then l.fAlpha, l.fCol = alpha, col; l:SetColorTexture(col[1], col[2], col[3], alpha) end
-            l:SetStartPoint("TOPLEFT", c, ax * w, -ay * h)
-            l:SetEndPoint("TOPLEFT", c, bx * w, -by * h)
-            l:Show()
-            if nLines >= P.MAX_LINES then break end
-        end
-    end
+    -- (26.51.30) Drawn a slice a frame (P.Continue): the lines on screen from before stay until each is drawn
+    -- again or the draw ends. P.shown says this map from the start, so another map chosen meanwhile stops it.
+    job = { joins = joins, i = 1, n = 0, pr = pr, c = c, w = w, h = h, scale = scale, col = col,
+            old = nLines, points = #g.x, cont = cont, map = mapID }
+    P.shown = { lines = 0, points = #g.x, cont = cont, map = mapID, drawing = true }
+    local n = P.Continue()
     drawMark("lines")
-    for i = nLines + 1, old do lines[i]:Hide() end
-    P.shown = { lines = nLines, points = #g.x, cont = cont, map = mapID }
-    return nLines
+    return n
 end
 
 -------------------------------------------------------------------------------
@@ -352,6 +437,8 @@ function P.Due(lastBase, base, drawnAt, now)
     return now - drawnAt >= P.GROW_EVERY
 end
 P.Tick = ns.perf and ns.perf.Wrap and ns.perf.Wrap("world map (walked paths)", P.Tick) or P.Tick
+-- (26.51.30: the slices after the first, on the same row)
+P.ContinueTimed = ns.perf and ns.perf.Wrap and ns.perf.Wrap("world map (walked paths)", P.Continue) or P.Continue
 
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
@@ -366,6 +453,12 @@ ns:OnLoad(function(saved)
             P.shown, P.last = nil, nil
             acc = math.huge
             return
+        end
+        -- (26.51.30) A draw in progress: its next slice, every frame. The map shut (or the paths turned off)
+        -- meanwhile: it stops, and is drawn whole again when the map opens.
+        if job then
+            if WorldMapFrame and WorldMapFrame:IsShown() and P.Showing() then pcall(P.ContinueTimed)
+            else job, P.last = nil, nil end
         end
         acc = acc + dt
         if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s

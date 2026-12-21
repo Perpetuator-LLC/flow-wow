@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.51.30
+
+- **Fewer hitches: the world map's walked paths no longer stall the game when they're drawn.** With "Paths you've
+  walked" ticked, opening the map (most of all the whole of Kalimdor or the Eastern Kingdoms) took 200 ms and more
+  five times in one evening, and 100 ms and more eleven times. Two things made it slow:
+  - putting the paths in order of how often you walked them, which happens after every walk. It's now a plain
+    sort of numbers, in the same order, several times quicker;
+  - placing up to 6,000 lines in one frame. The paths now come up over a few frames, at most 6 ms in each, and a
+    redraw while you walk with the map open leaves alone every line that hasn't moved.
+
+  What's drawn is the same.
+
 ## 26.51.29
 
 - **Fewer hitches: no 50 ms stall from the arrow after a reload.** The first time Flow looked at your walked trails
