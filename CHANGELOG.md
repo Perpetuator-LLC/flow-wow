@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.51.23
+
+- The two self-tests that failed on 26.51.21 are fixed; the game was never affected.
+  - "Keep click-cast macros up to date" now says why it stays in Flow Settings: it works on the game's own macros
+    and Click Casting, not on one Flow window.
+  - The rest test failed because the character was dead when the tests ran. A dead character rightly gets no drink;
+    the test now stands in for Flow's own "dead or a ghost" check, so it no longer depends on the character's state.
+
 ## 26.51.22
 
 - **The click-casting card lists the mouse buttons as they sit on the mouse**: left, middle, right, then the side

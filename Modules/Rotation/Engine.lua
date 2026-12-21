@@ -578,6 +578,9 @@ function E.RecoverBusy(ctx)
     return UnitIsDeadOrGhost("player") or eating() or ctx.casting or (UnitChannelInfo and UnitChannelInfo("player")) or false
 end
 function E.Mounted() return (IsMounted and IsMounted()) and true or false end
+-- (26.51.23) Dead or a ghost: Flow's own check, so a self-test can stand in for it (the rest test failed while
+-- the character lay dead, 26.51.21: the drink step rightly gives nothing then).
+function E.Dead() return UnitIsDeadOrGhost("player") and true or false end
 
 -- Fights ahead (a kill step, or just after a fight) and not Well Fed: food
 -- that makes you Well Fed comes first when you eat (one meal does both).
@@ -673,7 +676,7 @@ end
 function E:DrinkStep(ctx)
     local r = ns.db.rotation
     if ctx.inCombat or ctx.hostile or ctx.casting or r.recoverDrink == false then return nil end
-    if UnitIsDeadOrGhost("player") or E.Mounted() or E.Drinking() then return nil end
+    if E.Dead() or E.Mounted() or E.Drinking() then return nil end
     -- Low on mana; or you're eating and have cast a few spells: one sit does both.
     local low = E.ManaLowNow(self:Definition())
     local withFood = r.recoverSmart ~= false and E.EatingNow() and E.DrinkWithFood(E.spent)

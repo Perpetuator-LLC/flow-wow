@@ -2268,7 +2268,7 @@ ns:Register("test", "rest: mana the game hides counted by casts; low mana rests 
     t:eq(table.concat(E.SmartRecover({ "heal", "food", "bandage" }, false, false, false), ","), "heal,food,bandage",
         "mana plentiful: your order, the heal first")
     local r = ns.db.rotation
-    local keep = { busy = E.RecoverBusy, mounted = E.Mounted, hd = E.HealDecision, lh = E.LowHealthHeal, eh = E.EarlyHeal,
+    local keep = { busy = E.RecoverBusy, mounted = E.Mounted, dead = E.Dead, hd = E.HealDecision, lh = E.LowHealthHeal, eh = E.EarlyHeal,
                    band = BI.BandageStep, food = BI.FoodStep, hurt = E.hurt, can = E.CannibalizeStep, now = E.RecoverNow,
                    order = r.recoverOrder, smart = r.recoverSmart, b = r.recoverBandage, f = r.recoverFood, h = r.recoverHeal,
                    eat = E.EatingNow, drinking = E.Drinking, share = E.ManaShare, cant = E.CantAfford, spent = E.spent,
@@ -2276,6 +2276,7 @@ ns:Register("test", "rest: mana the game hides counted by casts; low mana rests 
     local ok, err = pcall(function()
         E.RecoverBusy = function() return false end
         E.Mounted = function() return false end
+        E.Dead = function() return false end   -- (26.51.23: the tests ran once while the character lay dead)
         E.HealDecision, E.LowHealthHeal = function() end, function() end
         E.EarlyHeal = function() return { spell = "Heal", kind = "heal", label = "Heal" } end
         E.CannibalizeStep = function() end
@@ -2302,11 +2303,15 @@ ns:Register("test", "rest: mana the game hides counted by casts; low mana rests 
         E.spent = E.SPENT.low
         local s = E:DrinkStep(ctx)
         t:eq(s and s.label, "Drink: Sweet Nectar", "mana hidden, heals castable, enough casts spent: drink")
+        E.Dead = function() return true end
+        t:eq(E:DrinkStep(ctx), nil, "dead or a ghost: no drink")
+        E.Dead = function() return false end
         E.spent = 1
         t:eq(E:DrinkStep(ctx), nil, "hardly any cast: no drink")
     end)
     t:ok(ok, "no error: " .. tostring(err))
     E.RecoverBusy, E.Mounted, E.HealDecision, E.LowHealthHeal, E.EarlyHeal = keep.busy, keep.mounted, keep.hd, keep.lh, keep.eh
+    E.Dead = keep.dead
     BI.BandageStep, BI.FoodStep, E.hurt, E.CannibalizeStep, E.RecoverNow = keep.band, keep.food, keep.hurt, keep.can, keep.now
     r.recoverOrder, r.recoverSmart, r.recoverBandage, r.recoverFood, r.recoverHeal = keep.order, keep.smart, keep.b, keep.f, keep.h
     E.EatingNow, E.Drinking, E.ManaShare, E.CantAfford, E.spent = keep.eat, keep.drinking, keep.share, keep.cant, keep.spent
