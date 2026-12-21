@@ -200,6 +200,45 @@ function IB.ItemTip(id, v, ctx)
     return lines
 end
 
+-- (26.51.15) An item's picture: "the experience section on the top bar does not have an icon, even though it
+-- has space for it". Its star (INV_Misc_Star_01) is no picture this client has, and the slot stayed empty.
+-- An item's `icon` is one path or a list of them, best first: the first the game has (GetFileIDFromPath),
+-- else the first it couldn't tell about, else the question mark. Never an empty slot.
+IB.NO_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+-- Pure: has(path) -> true (the game has it), false (it hasn't), nil (can't tell).
+function IB.PickIcon(icon, has)
+    local list = type(icon) == "table" and icon or { icon }
+    local unsure
+    for _, path in ipairs(list) do
+        if type(path) == "number" then return path end
+        if type(path) == "string" and path ~= "" then
+            local known
+            if has then known = has(path) end
+            if known == true then return path end
+            if known == nil and unsure == nil then unsure = path end
+        end
+    end
+    return unsure or IB.NO_ICON
+end
+local iconHas = {}
+-- Does the game have this picture? nil where it can't say: no GetFileIDFromPath, or one that doesn't know
+-- even the question mark (then its "no" would blank every item, so it isn't asked).
+function IB.GameHasIcon(path)
+    if type(path) ~= "string" or not GetFileIDFromPath then return nil end
+    if iconHas[IB.NO_ICON] == nil then
+        local ok, id = pcall(GetFileIDFromPath, IB.NO_ICON)
+        iconHas[IB.NO_ICON] = ok and type(id) == "number" and id > 0
+    end
+    if not iconHas[IB.NO_ICON] then return nil end
+    if iconHas[path] == nil then
+        local ok, id = pcall(GetFileIDFromPath, path)
+        if not ok then return nil end
+        iconHas[path] = type(id) == "number" and id > 0
+    end
+    return iconHas[path]
+end
+function IB.IconOf(icon) return IB.PickIcon(icon, IB.GameHasIcon) end
+
 -- One tile per chosen item, in order: { id, icon, label, text, available, side }.
 -- One that can't be read keeps its tile and says "n/a", so nothing goes missing silently;
 -- a word that is no item (one that failed to register) is left out.
@@ -211,7 +250,7 @@ function IB.Tiles(ids, values, sides, ctx)
         if def then
             local s = IB.Text(id, values[id], ctx)
             -- (26.51.11) An item may pick its picture from its value (`iconOf`: Flow Look's eye, shut when it looks for nothing).
-            local icon = def.icon
+            local icon = IB.IconOf(def.icon)
             if type(def.iconOf) == "function" then
                 local okI, pic = pcall(def.iconOf, values[id], ctx)
                 if okI and pic ~= nil then icon = pic end
@@ -389,7 +428,10 @@ local function xp(v)
     local rested = num(tbl(v).rested) or 0
     return cur, max, math.max(0, rested)
 end
-reg("xp", { name = "Experience", short = "XP", icon = "Interface\\Icons\\INV_Misc_Star_01", order = 40, alias = { "experience" },
+-- (26.51.15) The Holy Bolt's golden glow (a picture Flow already shows for the paladin's Holy), else the tome
+-- on Flow Spells and Flow Talents: the star it had isn't in this client's files.
+IB.XP_ICONS = { "Interface\\Icons\\Spell_Holy_HolyBolt", "Interface\\Icons\\INV_Misc_Book_09" }
+reg("xp", { name = "Experience", short = "XP", icon = IB.XP_ICONS, order = 40, alias = { "experience" },
     events = { "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP" },
     read = function()
         local cur, max = ns.projection.XP()
@@ -1489,8 +1531,14 @@ function IB.Buttons() return items end
 -- the experience and reputation bar? I'm now using the flow bar at the top with those": the tick is in
 -- the XP and reputation items' own menus too, and either item on the bar is enough to fade them.
 -- The strips carry evenly spaced marks, as the game's bar has: 20 on XP (5% each), 10 on reputation.
+-- 26.51.15: "They could be a little bigger ... Maybe 2 pixels, and then it'd be nice to see the same kind of
+-- separation on the reputation bar": 5 px, not 3; each strip lies on a dim track of its own colour, so its
+-- marks read all along it. (Until then the marks past the fill were faint white on the dark bar: the XP
+-- strip's showed over its rested stretch, the reputation strip's hardly at all.) Hovering either strip
+-- shows both, each under its own gold heading.
 -------------------------------------------------------------------------------
-IB.STRIP = 3
+IB.STRIP = 5
+IB.TRACK_ALPHA, IB.MARK_ALPHA = 0.25, 0.6
 -- Classic's bars, then the newer client's: Forever has StatusTrackingBarManager (diagnostics 26.51.11,
 -- "xp bars:"), whose bars sit in the two containers on newer clients, not under the manager itself.
 -- Each name is looked up when faded (ns.fade); one this client lacks is skipped.
@@ -1555,55 +1603,82 @@ function IB.SetFold(on)
     applyFade()
 end
 
+-- Pure: the strips' tooltip, one section a strip, its gold heading first: { { heading, lines... }, ... }.
+-- Experience, then the watched faction; one with nothing to show (top level, none watched) is left out.
+-- (26.51.15: "It would just be nice if both the experience and the reputation were in that kind of yellow
+-- heading"; only the first line was gold, and the reputation's lines ran on under the experience's.)
+function IB.ProgressSections(xv, rv)
+    local out = {}
+    local cur, max = xp(xv)
+    if cur then
+        local s = { "Experience", string.format("%d / %d (%d%%)", cur, max, math.floor(cur / max * 100)) }
+        local def = item("xp")
+        if def and type(def.extra) == "function" then
+            local ok, more = pcall(def.extra, xv, ctx)
+            if ok and type(more) == "table" then
+                for _, l in ipairs(more) do if type(l) == "string" then s[#s + 1] = l end end
+            end
+        end
+        s[#s + 1] = string.format("Each mark: %d%% of a level", 100 / IB.XP_SEGMENTS)
+        out[#out + 1] = s
+    end
+    local name, have, width, pct = rep(rv)
+    if name then
+        local line = string.format("%d / %d (%d%%)", have, width, pct)
+        if str(rv.label) then line = rv.label .. ", " .. line end
+        out[#out + 1] = { "Reputation: " .. name, line, string.format("Each mark: %d%% of a standing", 100 / IB.REP_SEGMENTS) }
+    end
+    return out
+end
+-- Fills a tooltip with the sections, a blank line between: each heading in gold the way every Flow tip's
+-- is (ns.TipLines). -> how many sections
+function IB.ProgressTip(tt, xv, rv)
+    local sections = IB.ProgressSections(xv, rv)
+    for i, s in ipairs(sections) do
+        if i > 1 then ns.TipLine(tt, " ") end
+        ns.TipLines(tt, s)
+    end
+    return #sections
+end
 local progVals = {}
 local function progTip(self)
     local tt = ns.Tip(self, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
-    local lines = {}
-    for _, id in ipairs({ "xp", "rep" }) do
-        local d = IB.Detail(id, progVals[id], ctx)
-        if d then lines[#lines + 1] = d end
-        local def = item(id)
-        if def and def.extra then
-            local ok, more = pcall(def.extra, progVals[id], ctx)
-            if ok and type(more) == "table" then for _, l in ipairs(more) do lines[#lines + 1] = l end end
-        end
-    end
-    lines[#lines + 1] = string.format("Each mark: %d%% of a level, %d%% of a standing", 100 / IB.XP_SEGMENTS, 100 / IB.REP_SEGMENTS)
-    ns.TipLines(tt, lines)
+    IB.ProgressTip(tt, progVals.xp, progVals.rep)
     tt:Show()
 end
-local function strip(parent, c, alpha)
+-- A strip; with `track`, a dim stretch of that colour under it all along, for its marks to read on.
+local function strip(parent, c, alpha, track)
     local s = CreateFrame("StatusBar", nil, parent)
     s:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     s:SetStatusBarColor(c[1], c[2], c[3], alpha or 1)
     s:SetMinMaxValues(0, 1)
     s:SetHeight(IB.STRIP)
+    if track then
+        s.track = s:CreateTexture(nil, "BACKGROUND")
+        s.track:SetAllPoints(s)
+        s.track:SetColorTexture(track[1], track[2], track[3], IB.TRACK_ALPHA)
+    end
     return s
 end
--- A strip's marks: dark over its fill (on the strip, above the fill), faint and light over the empty rest
--- (on the strips' frame, under the strip), so they read on either side of where you are.
-local function marks(s, p, n)
+-- A strip's marks: dark lines on the strip, above its fill and its track.
+local function marks(s, n)
     local m = { strip = s }
     for _, at in ipairs(IB.SegmentMarks(n)) do
-        local dark = s:CreateTexture(nil, "OVERLAY")
-        dark:SetColorTexture(0, 0, 0, 0.55)
-        local light = p:CreateTexture(nil, "ARTWORK")
-        light:SetColorTexture(1, 1, 1, 0.18)
-        m[#m + 1] = { at = at, dark, light }
+        local t = s:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(0, 0, 0, IB.MARK_ALPHA)
+        m[#m + 1] = { at = at, t }
     end
     return m
 end
 local function placeMarks(m, w, on)
     for _, mk in ipairs(m) do
         local x = math.floor(w * mk.at + 0.5)
-        for i = 1, 2 do
-            local t = mk[i]
-            t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", m.strip, "TOPLEFT", x, 0)
-            t:SetPoint("BOTTOMLEFT", m.strip, "BOTTOMLEFT", x, 0)
-            t:SetWidth(1)
-            if on and w > 0 then t:Show() else t:Hide() end
-        end
+        local t = mk[1]
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", m.strip, "TOPLEFT", x, 0)
+        t:SetPoint("BOTTOMLEFT", m.strip, "BOTTOMLEFT", x, 0)
+        t:SetWidth(1)
+        if on and w > 0 then t:Show() else t:Hide() end
     end
 end
 local function placeAllMarks(p)
@@ -1618,12 +1693,13 @@ local function buildProgress()
     p.bg = p:CreateTexture(nil, "BACKGROUND")
     p.bg:SetAllPoints(p)
     local xc = (ns.theme.modes and ns.theme.modes.xp) or ns.theme.arrow
-    p.rested = strip(p, ns.theme.user, 0.45)
+    -- (XP's track lies under the rested stretch, which lies under the XP fill; its marks on top of all three.)
+    p.rested = strip(p, ns.theme.user, 0.45, xc)
     p.xp = strip(p, xc)
     p.xp:SetFrameLevel(p.rested:GetFrameLevel() + 1)
-    p.rep = strip(p, ns.theme.good)
-    p.xpMarks = marks(p.xp, p, IB.XP_SEGMENTS)
-    p.repMarks = marks(p.rep, p, IB.REP_SEGMENTS)
+    p.rep = strip(p, ns.theme.good, nil, ns.theme.good)
+    p.xpMarks = marks(p.xp, IB.XP_SEGMENTS)
+    p.repMarks = marks(p.rep, IB.REP_SEGMENTS)
     p:SetScript("OnSizeChanged", function(self) pcall(placeAllMarks, self) end)
     p:EnableMouse(true)
     p:SetScript("OnEnter", function(self) pcall(progTip, self) end)
@@ -1941,6 +2017,13 @@ function IB.Lines()
         tostring(shownText.clock or "no text"):gsub("|", "!"))
     local frame = function(n) return type(_G[n]) == "table" end
     out[#out + 1] = "xp bars: " .. IB.Presence(IB.GAME_BARS, frame)
+    -- (26.51.15) Which of the XP item's pictures the game has ("the experience section ... does not have an icon").
+    local pics = {}
+    for _, path in ipairs(IB.XP_ICONS) do
+        local h = IB.GameHasIcon(path)
+        pics[#pics + 1] = tostring(path):match("([^\\]+)$") .. " " .. (h == true and "yes" or h == false and "no" or "can't tell")
+    end
+    out[#out + 1] = "xp icon: " .. table.concat(pics, ", ") .. "; shown " .. tostring(IB.IconOf(IB.XP_ICONS)):match("([^\\]+)$")
     out[#out + 1] = "bag buttons: " .. IB.Presence(IB.BAG_BUTTONS, frame)
     out[#out + 1] = "minimap: " .. IB.Presence(IB.POP_NAMES, frame)
     out[#out + 1] = "functions: " .. IB.Presence(IB.GAME_FUNCS, function(n) return type(_G[n]) == "function" end)

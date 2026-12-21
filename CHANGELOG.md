@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.51.15
+
+- **Flow Top Bar: the XP item has a picture.** Its star wasn't one of the game's pictures, so the slot stood
+  empty; it shows a golden glow now (a book where that's missing too), and any item whose picture the game lacks
+  shows a question mark instead of nothing.
+- **The XP and reputation strips are 2 pixels taller, and the reputation strip's marks show as plainly as the
+  XP strip's.** Each strip lies on a dim track of its own colour, so its marks (every 5% on XP, every 10% on
+  reputation) read all along it, not only over the filled part.
+- **Hovering the strips: Experience and your faction each under their own gold heading.** One tooltip, the XP
+  numbers under "Experience", a blank line, then the standing under "Reputation: <faction>"; with no faction
+  watched, only the first.
+
 ## 26.51.14
 
 - Self-test: Flow Meters keeps each row's name as Flow wrote it, and the "Taking part" test reads that instead of the

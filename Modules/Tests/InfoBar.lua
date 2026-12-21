@@ -536,9 +536,104 @@ ns:Register("test", "click: the XP and reputation items' Hide the game's XP and 
         t:ok(p and p.xpMarks and #p.xpMarks == IB.XP_SEGMENTS - 1 and p.repMarks and #p.repMarks == IB.REP_SEGMENTS - 1,
             "a mark every 5% on XP, every 10% on reputation")
         if p and p.xp:IsShown() and (p:GetWidth() or 0) > 0 then
-            t:ok(p.xpMarks[1][1]:IsShown() and p.xpMarks[1][2]:IsShown(), "the XP marks show, dark and light")
+            t:ok(p.xpMarks[1][1]:IsShown(), "the XP marks show")
         end
         t:ok(p and pcall(p:GetScript("OnEnter"), p) and pcall(p:GetScript("OnLeave"), p), "the strips' tooltip, with the marks' line")
+    end)
+end)
+
+-- 26.51.15: "The experience section on the top bar does not have an icon, even though it has space for it."
+ns:Register("test", "info bar: every item has a picture, the XP item's one the game has", function(t)
+    local IB = ns.infoBar
+    local has = function(known) return function(p) return known[p] end end
+    t:eq(IB.PickIcon({ "A", "B" }, has({ A = false, B = true })), "B", "the first the game has")
+    t:eq(IB.PickIcon({ "A", "B" }, has({ A = false })), "B", "else the first it can't tell about")
+    t:eq(IB.PickIcon({ "A", "B" }, nil), "A", "a game that can't tell: the first")
+    t:eq(IB.PickIcon({ "A", "B" }, has({ A = false, B = false })), IB.NO_ICON, "none it has: the question mark, not an empty slot")
+    t:eq(IB.PickIcon(nil, nil), IB.NO_ICON, "no path: the question mark")
+    t:eq(IB.PickIcon("", nil), IB.NO_ICON, "an empty path: the question mark")
+    t:eq(IB.PickIcon(12345, has({})), 12345, "a file number is taken as it is")
+    local bare = 0
+    for id, def in ns:Each("infoBarItem") do
+        local pic = IB.IconOf(def.icon)
+        local okPic = (type(pic) == "string" and pic ~= "") or type(pic) == "number"
+        if not okPic then bare = bare + 1; t:ok(false, "no picture: " .. tostring(id)) end
+        if type(pic) == "string" then
+            t:ok(not pic:find("^Interface[^\\]") and not pic:find("Icons[^\\]"), "a doubled backslash in " .. tostring(id) .. "'s path")
+        end
+    end
+    t:eq(bare, 0, "every item has a picture")
+    local tiles = IB.Tiles({ "xp" }, {}, nil, {})
+    t:ok(tiles[1] and type(tiles[1].icon) == "string" and tiles[1].icon ~= "", "the XP tile has a picture")
+    t:ok(not tostring(tiles[1] and tiles[1].icon):find("Star_01"), "not the star this client hasn't")
+    if IB.GameHasIcon(IB.NO_ICON) then   -- (a game that can say which pictures it has)
+        t:ok(IB.GameHasIcon(tiles[1] and tiles[1].icon) == true, "the game has the XP tile's picture: " .. tostring(tiles[1] and tiles[1].icon))
+    end
+end)
+
+-- 26.51.15: "They could be a little bigger ... Maybe 2 pixels, and then it'd be nice to see the same kind of
+-- separation on the reputation bar. ... It would just be nice if both the experience and the reputation were
+-- in that kind of yellow heading."
+ns:Register("test", "info bar: the strips' tooltip: Experience and the faction, each under its own heading", function(t)
+    local IB = ns.infoBar
+    t:eq(IB.STRIP, 5, "the strips are 5 px (3 until 26.51.15)")
+    local xv = { cur = 250, max = 1000, rested = 0 }
+    local rv = { name = "Stormwind", label = "Friendly", min = 3000, max = 9000, value = 6000 }
+    local s = IB.ProgressSections(xv, rv)
+    t:eq(#s, 2, "both strips: two sections")
+    t:eq(s[1] and s[1][1], "Experience", "XP's heading first")
+    t:eq(s[1] and s[1][2], "250 / 1000 (25%)", "then its numbers")
+    t:eq(s[2] and s[2][1], "Reputation: Stormwind", "the faction's heading")
+    t:eq(s[2] and s[2][2], "Friendly, 3000 / 6000 (50%)", "its standing and numbers")
+    t:ok(s[1] and s[1][#s[1]]:find("5%%") and s[2] and s[2][#s[2]]:find("10%%"), "each says what one of its marks is worth")
+    s = IB.ProgressSections(xv, false)
+    t:ok(#s == 1 and s[1][1] == "Experience", "no faction watched: XP alone")
+    s = IB.ProgressSections(nil, rv)
+    t:ok(#s == 1 and s[1][1] == "Reputation: Stormwind", "top level: the faction alone")
+    t:eq(#IB.ProgressSections(nil, nil), 0, "nothing known: nothing")
+end)
+
+ns:Register("test", "click: hovering the strips: one tooltip, two gold headings; 5 px strips, marks on both", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    sandbox(function(d)
+        d.infoBar, d.infoBarMetrics = true, "gold clock"
+        t:ok(pcall(IB.Refresh) and pcall(IB.SetProgress, true), "the bar and its strips on")
+        local f = IB.Frame()
+        local p = f and f.prog
+        t:ok(p ~= nil, "the strips are built")
+        if not p then return end
+        t:ok(p.rep.track ~= nil and p.rested.track ~= nil, "a track under each strip, for its marks to read on")
+        t:ok(p.repMarks[1] and p.repMarks[1][1] and p.repMarks[1][1]:GetParent() == p.rep, "the reputation marks are on its strip")
+        for _, sp in ipairs({ { p.xp, p.xpMarks, "XP" }, { p.rep, p.repMarks, "reputation" } }) do
+            if sp[1]:IsShown() then
+                t:near(sp[1]:GetHeight(), IB.STRIP, 0.01, sp[3] .. ": 5 px")
+                if (p:GetWidth() or 0) > 0 then t:ok(sp[2][1][1]:IsShown(), sp[3] .. ": its marks show") end
+            end
+        end
+        -- The hover itself, as the game calls it.
+        t:ok(pcall(p:GetScript("OnEnter"), p), "hovering the strips is no error")
+        pcall(p:GetScript("OnLeave"), p)
+        -- And with both known, read back from the tooltip.
+        local function golds(xv, rv)
+            local tt = ns.Tip(p, "ANCHOR_BOTTOM")
+            local n = IB.ProgressTip(tt, xv, rv)
+            tt:Show()
+            local heads = {}
+            for _, l in ipairs(ns.TipReadLines(tt)) do
+                if l.g and math.abs(l.r - 1) < 0.02 and math.abs(l.g - 0.82) < 0.02 and math.abs(l.b - 0.25) < 0.02 then
+                    heads[#heads + 1] = l.left
+                end
+            end
+            tt:Hide()
+            return n, heads
+        end
+        local n, heads = golds({ cur = 250, max = 1000, rested = 100 }, { name = "Stormwind", min = 0, max = 3000, value = 1500 })
+        t:eq(n, 2, "two sections")
+        t:eq(#heads, 2, "two gold headings")
+        t:ok(heads[1] == "Experience" and heads[2] == "Reputation: Stormwind", "Experience, then the faction: " .. table.concat(heads, " / "))
+        n, heads = golds({ cur = 250, max = 1000 }, false)
+        t:ok(n == 1 and #heads == 1 and heads[1] == "Experience", "no faction watched: one heading")
     end)
 end)
 
