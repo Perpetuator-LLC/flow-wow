@@ -115,7 +115,8 @@ between sessions. (Started 2026-12-02.)
 - **Merchant's Favor and Craftsman's Writs** (Forever's own): Waylaid Crates pay Favor
   (Apprentice 5/10, Journeyman 10/20 white/green, sometimes doubled); writs pay reputation, not
   Favor. Favor buys recipes (30-45), bags, later a mount; it isn't tradeable. Blizzard said on
-  2026-11-19 they're looking at changing it.
+  2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
+  quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
 
 ## How a visit looks prices up, and the "6 days ago" Post (20 Dec 2026, 0.35.1053)
 
@@ -391,6 +392,211 @@ On Fast (0.35.1027) the path aims at the cap (`SP.Pace` returns `SP.FAST_TARGET`
 is shopped for and a recipe sold as an item too (`CP.Shopping`'s `whole`), up to `CP.FAST_SHARE` of your gold.
 `PC.FastPlanOf` adds it up: each material at the cheaper of a vendor and the auction house, recipes at the
 trainer's price read from its list (`RS.Row`) or the recipe item's price; no price seen is counted, never guessed.
+
+## Research: gold on Forever (2026-12)
+
+"How are people making money in Forever? ... We have these waylaid crates that keep coming in. It seems like we're
+selling all the items that can go into those. Should we be turning those in? Are there ... opportunities ... we're
+missing ... because we just don't know certain pieces of information?" Researched on 20 Dec 2026: the web (guides,
+Wowhead and its comments, the Blizzard forum; Reddit's search wasn't reachable), and the player's own saved data
+(the save of 20 Dec 16:37 on 26.51.5: a level 35 Horde druid, Herbalism 195, Skinning 225, Cooking 140, First Aid
+194, Fishing 82; 23.6g; the Horde house's whole read of 20 Dec). **Research only: nothing below is built.**
+
+How to read it: **[game]** is read from the player's saved data or Flow's own price reads (this realm, Horde house);
+**[web]** is a guide or comment, with its date; **[Classic]** is how Classic or Season of Discovery work, not
+confirmed on Forever. A price is the cheapest listing at the last whole read unless it says otherwise: one cheap
+listing can make it low, so treat a single number as a hint and the ledger's sales as the evidence.
+
+### What Forever is, for gold
+
+- A Classic-era world (level cap 60, patch 1.60.1 on 9 Dec) with its own systems: an account-wide **Legacy** tree
+  (points from 65 challenges, 16 a character; perks for gathering, vendors and Favor), **Scarce** gathering materials,
+  Durotar Supply and Logistics / Azeroth Commerce Authority (**crates, Merchant's Favor, Craftsman's Writs**), library
+  books, a new levelling zone for the 30s-40s, and quest gold from level 48 (hotfix of 10 Nov). [web: warcraftmaps.com/gold
+  and /legacy, updated 26 Nov-16 Dec; Wowhead's Durotar guide, 9 Dec]
+- The auction house is the **newer, commodity kind** (`C_AuctionHouse`): a buyer of herbs or leather takes the cheapest
+  units first, whoever posted them. [game: this file, "Where we price, against what sold"] One guide says it is
+  "identical to Classic" (48 h listings); that's wrong for this client. [web: world-of-warcraft-forever.wiki, 14 Sep]
+- There's a **neutral auctioneer at the Durotar Supply camp** outside the Crossroads, which takes turns with a banker
+  every three days. [web: Wowhead Durotar guide and a comment, Dec] Flow keeps neutral prices apart since 0.35.919.
+- The goal in front of this character: **Apprentice Riding at 40 costs 100g** (90g at Honored with the trainer's
+  faction). [web: warcraftmaps.com/gold, citing Method, 20 Nov] The character has 23.6g at 35. [game]
+- Most "gold guides" are written by sites that sell gold or boosts (misti.services says so in its FAQ; overgear,
+  mmonster and others sell it); their numbers have no source and often contradict each other. Two sites were useful:
+  warcraftmaps.com (farms, Legacy, crate ranking; its gold-an-hour figures are worked out from Classic drop rates, and
+  its Stranglethorn herb loop "has not been played in Forever") and Wowhead's Forever guides.
+
+### Waylaid Crates: what they are and what a turn-in pays
+
+- **Drops**: from creatures level 10 and up and from chests, anywhere, including dungeons; no rate is published ("one
+  to three" by level 20 is one writer's guess). [web: zockify 18 Dec, method.gg 3 Nov, games.gg 21 Nov] Reading the
+  label turns it into a crate of one kind; **an unfilled crate is tradeable** (the player sold two: Journeyman
+  Textiles 20.9s, Journeyman Parts 51.3s, no deposit taken) [game]; a **filled** crate is a soulbound Sealed crate
+  [web: games.gg].
+- **Thirty kinds**, each filled with *one* bundle from its list: herbs, ore, textiles (cloth and leather) and
+  curiosities (enchanting dust) are "gathered"; fabrics, ingots and parts are "crafted". The herb ones:
+  Apprentice 20 Peacebloom / 20 Silverleaf / 10 Earthroot / 10 Mageroyal / 10 Briarthorn; **Journeyman** 10 Stranglekelp /
+  10 Bruiseweed / 10 Wild Steelbloom / 10 Grave Moss / 10 Kingsblood; **Earthly Expert** 20 Liferoot / 10 Fadeleaf /
+  10 Goldthorn / 10 Khadgar's Whisker; **Flowering Expert** 10 Wintersbite / 10 Firebloom / 20 Purple Lotus / 10 Arthas'
+  Tears; Earthly Artisan and Flowering Artisan (Sansam, Sungrass, Blindweed, Ghost Mushroom, Gromsblood; Dreamfoil,
+  Silversage, Plaguebloom, Icecap). Leather: Apprentice Textiles 20 Light Leather (or 40 Linen); Journeyman 20 Medium
+  Leather (or 20 Wool, 40 Silk); Expert 20 Heavy Leather (or 40 Mageweave); Artisan 20 Thick or 20 Rugged Leather.
+  [web: zockify, method.gg and talentsforever.com agree on every count; the player's two crates read the same, game]
+- **A turn-in at Dokimi** (Crossroads, 50.1, 29.3) pays **Merchant's Favor and a little silver, no XP, no
+  reputation**: Apprentice 5 Favor (white) / 10 (green), Journeyman 10 / 20, Expert 15 / 30, Artisan 20 / 40
+  (unconfirmed); about 2.5s / 5s / 7.5s of silver. [web: Wowhead 9 Dec (Apprentice, Journeyman only), zockify, warcraftmaps;
+  silver from games.gg and timesaver.gg] The player's own Sealed Crate turn-in recorded 0 XP. [game: quest journal]
+  The doubling is said to be for green crates (zockify, Wowhead) or for crafted ones (talentsforever): not settled.
+- **One-time quests**: Shipping Label (after the first crate) 2,000 reputation, 50 Favor, about 660 XP (the player got
+  656 at level 33) [game, web]; **You're Hired!** (3 more crates) 3,000 reputation, 25 Favor, a Sealed Journeyman Writ;
+  **Special Deliveries** (3 writs) 4,000 reputation, 30 Favor, a Sealed writ of your choice. [web: Wowhead 9 Dec] The
+  player has done the label and 1 of 3 for You're Hired!. [game: crates section]
+- **Reputation** comes from writs (175 / 225 / 300 since 8 Dec; one-time per writ per character now, they were daily),
+  the two quests, and from Friendly a Forged Delivery Receipt (15 Favor) stuck on any empty crate: 50 reputation.
+  [web: Wowhead 9 Dec; forum 16 Nov] One player's route to Honored cost 40-60g. [web: Wowhead comment, 17 Nov]
+- **What Favor buys**: recipes for Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, Leatherworking, Tailoring
+  (30-240 Favor, many need Friendly or Honored), certifications at skill 300 (1,000), a toy (1,200, Honored), a pet
+  (1,500, Revered), the Pack Kodo (6,000, Exalted), a tabard (200, Exalted). **Favor isn't tradeable and the recipes
+  bind on pickup**, so Favor never turns back into gold. [web: Wowhead, talentsforever; the recipe tooltips say
+  "Binds when picked up", Wowhead's item data]
+- **For this character the only Favor buys are the Cooking smoothies**, and they are worth having: each is a mana
+  drink that makes you well fed **with 5% more experience from kills** for 15 minutes. Venomous Smoothie (Cooking 25),
+  Slimy Smoothie (100), Mrrggl Smrrthle (125): 30 Favor each; Calcified Smoothie (180, Friendly) 60; Spicy (200) 60;
+  Wicked (250) 90. Their materials are cheap things this character carries or sells (Sweet Nectar, Hot Spices, a
+  Large Fang; Spider Ichor; a Murloc Fin). [web: Wowhead item data and Durotar guide, read 20 Dec] Flow already lists
+  them as "not learned; not on the trainer's list". [game: held materials] Its other professions are gathering ones.
+
+### The crate verdict: sell, except for the Favor you'll spend
+
+What the crates and their fills fetch here (Horde house, whole read of 20 Dec; [game]):
+
+| Crate (empty) | Price | Cheapest fill here | Fill cost | Turn-in pays |
+|---|---|---|---|---|
+| Journeyman Herbs (in bags) | 36.0s | 10 Bruiseweed (28c) | 2.8s | 10 Favor, ~5s |
+| Earthly Expert Herbs | 39.0s | 10 Khadgar's Whisker (1.79s) | 17.9s | 15 Favor, ~7.5s |
+| Flowering Expert Herbs (in bags) | 1c | 20 Purple Lotus (3.33s) | 66.6s | 15 Favor, ~7.5s |
+| Apprentice Herbs | 25.9s | 20 Silverleaf (10c) | 2s | 5 Favor, ~2.5s |
+| Journeyman Textiles | 19.3s | 20 Medium Leather (1s) | 20s | 10 Favor, ~5s |
+| Expert Textiles | 10.5s | 20 Heavy Leather (50c) | 10s | 15 Favor, ~7.5s |
+| Journeyman Parts | 40.1s | (crafted parts) | - | 20 Favor |
+| Fabrics (Apprentice / Journeyman / Expert / Artisan) | 2.69g / 69s / 1.09g / 1.68g | (cured hides, bolts) | - | crafted: said to pay double |
+
+- **The pattern**: an empty crate sells for about what its Favor would cost someone to get another way, so **a crate
+  with a cheap fill is worth a lot empty, and one with a dear fill is worth nothing** (Flowering Expert Herbs: 1c here,
+  1,916 listed on one EU house [web: timesaver.gg, 20 Dec]). Other sites see the same: Journeyman Herbs 42-50s, Earthly
+  Expert Herbs 41-50s, Expert Textiles 3-5s. [web: outof.games (US Alliance), timesaver.gg (EU Horde), 20 Dec]
+- **Journeyman Herbs, the one in the bags**: sold empty it brings **34.2s** after the cut (no deposit on crates).
+  Filled with 10 Bruiseweed and turned in it brings 5s and 10 Favor, and costs the 34.2s it would have sold for and
+  2.8s of Bruiseweed: **about 32s for 10 Favor, 3.2s a Favor**. The herbs themselves are a small part of it.
+- **Flowering Expert Herbs, the other one**: worth nothing empty; filling it costs at least 66.6s (20 Purple Lotus, which
+  this character can gather from Herbalism 210 [Classic]) for 7.5s and 15 Favor: **about 3.9s a Favor**. Don't fill
+  it for Favor; it's a throwaway crate for a Forged Delivery Receipt (50 reputation, from Friendly) or the cheapest
+  way to count one of You're Hired!'s crates if its fill is gathered anyway.
+- **The herbs Flow sold that a Journeyman crate takes** (ledger, since 30 Nov): Kingsblood 106 for 1.71g (1.6s each),
+  Bruiseweed 83 for 62s (75c), Stranglekelp 18 for 36.7s (2.0s), Wild Steelbloom 25 for 17.3s (69c); a crate's bundle
+  of 10 is 6.9s-20s at those prices against the turn-in's 5s. Selling them was right for gold: each bundle put in a
+  crate would have bought 10 Favor for 2-15s, and Flow had no use for Favor. [game]
+- **Verdict**: **sell**: the empty crates whose price is over a few silver, and the herbs, leather and cloth. **Turn in**
+  only for Favor that will be spent: here the smoothie recipes (90 Favor for the three this character can learn now, 150
+  with Calcified, 300 for all six) and You're Hired! (2 more crates: 3,000 reputation, which makes Friendly, the
+  Calcified Smoothie's requirement, plus 25 Favor and a Sealed Journeyman Writ). The player should already hold about
+  60 Favor (50 from the label, 10 from the one crate) [inferred, not read: Flow doesn't read currencies], which buys two
+  of the three smoothies now. Fill with the crate that gives Favor cheapest: a crate worth little empty with a cheap
+  fill (Expert Textiles, 10.5s, with 20 Heavy Leather: 0.9s a Favor at today's cheapest 50c, 3.1s at the 2.2s Flow sold
+  it for), never the Journeyman Herbs crate that sells for 36s. Gold given up for all 300: about 10g at 3.2s a Favor, a third of that for the 90.
+- What would change it: a crafting profession (Favor recipes for it, many at Friendly/Honored), a Legacy rank in
+  Performance Bonus (a 5-15% chance of double Favor per turn-in), or a change to Favor (Blizzard said on 19 Nov they're
+  looking at it).
+
+### Other opportunities, ranked
+
+Gold an hour is a guess unless it says measured; Flow's farming log holds only 0.4 hours (1.04g an hour, Desolace).
+
+1. **Sell every empty crate worth more than its Favor to you** (see above). 20s-2.7g a crate when one drops, no extra
+   time; the player's two sales made 72s. Confidence: high for price (own sales, three sites agree on the pattern),
+   unknown for how often they drop. Flow needs: a crate verdict with the numbers (below); today Flow Auctions keeps the
+   Journeyman Herbs crate in the bags as "use it" ([game]: `unsellable`).
+2. **Scarce materials: Frilled Lichen.** The best-paid thing this character gathers: 5 sold for 1.98g (39.6s each),
+   cheapest now 36.8s, about 320 gone an hour on the house [game: ledger, market]. Pristine Leather, the skinning one,
+   sold 6 for 9.82s (1.6s) [game]. Both are "Scarce" items (Wowhead item data). The Legacy perk Bountiful Harvest raises
+   the chance of Scarce materials from Herbalism, Mining and Skinning by 20% a rank, up to double [web: warcraftmaps
+   /legacy, 26 Nov]. Not known: which herbs give Lichen and how often, and the player's Legacy ranks. Flow needs: the
+   farming log to count Scarce drops per node kind and skill; a diagnostics line with the Legacy perks taken.
+3. **A herbing loop in Travel Form** at Herbalism 195-225: Fadeleaf 3.4s, Goldthorn 3.15s, Khadgar's Whisker 1.79s,
+   Liferoot 1.35s, Kingsblood 0.5-1.6s, Purple Lotus 3.33s (210) [game: prices]; Fadeleaf about 4,400 gone an hour,
+   Liferoot 1,400 (from 0.2 hours of looks: a hint) [game: market]. warcraftmaps' northern Stranglethorn loop (Grom'gol to sell) [web, 26 Nov; Classic node
+   data, not played on Forever]. Guess: 2-4g an hour with skinning on the way, plus Lichen; low confidence until the
+   farming log has an hour of it. This is the only listed way to the 76g still needed for riding at 40.
+4. **The smoothies (experience, not gold)**: 5% more kill XP while well fed, for 30-90 Favor each (above). Confidence:
+   high that the buff exists (item data); its worth depends on how much of the XP comes from kills (Flow's XP bonuses
+   section measures that).
+5. **Things Flow keeps that sell**: 12 Deviate Fish kept as food (3.34s each at the house, 4c at a vendor: about 38s),
+   7 Carved Centaur Totems kept because vendors won't buy them (7.7s each: about 51s) [game: inventory]. The totem is "a
+   universal currency among the centaur of Desolace" [Wowhead item data]: what it buys isn't known, so look before
+   selling. Confidence: high on price, low on volume (small markets).
+6. **Vendor recipe flips** (see "The experiments"): paid +12.5s and +33s, then got crowded within two days. The formula
+   is at 23 listed for 10.4s now [game: watch]: dead. Rotate, one at a time, as written in "The routine".
+7. **Cross-faction prices at the camp's neutral house.** Flow's early neutral reads were 1.5x apart from the Horde
+   house's (median) [game, 11 Dec]; one site shows a 95g vs 451g gap on a weapon [web: warcraftmaps, a one-hour
+   snapshot]. Unknown whether it pays after travel and the neutral house's cut. Flow needs: a compare of the two houses'
+   books for what you hold, from the reads it already keeps.
+
+Not worth it at this stage: crafting to sell (measured above), Craftsman's Writs to sell (the Tranquil Mechanical
+Yeti writ came back unsold 28 times; a writ's quest wants a costly item) [game], Forged Delivery Receipts (reputation
+this character has no use for), and quest gold (from level 48). Stop: the posts that keep coming back (254 auctions
+back unsold, 2.15g of deposits lost, 1.05g of it on Hi-Explosive Bombs) [game: trades].
+
+### What Flow could verify in game before acting
+
+- **Merchant's Favor held, and Durotar Supply standing**: read the currency (`C_CurrencyInfo`) and the faction at each
+  diagnostics snapshot. Settles the 60 Favor guess and when Friendly comes.
+- **What a turn-in really pays**: the quest journal already records each Sealed Crate turn-in; add the money and the
+  Favor gained (the currency before and after), per crate kind and quality. Settles green-doubles vs crafted-doubles.
+- **A crate's depth on the house**: the book for each crate kind in the bags (how many listed, the 25% price), so one
+  odd listing (2.69g, 1c) isn't taken as its price.
+- **Scarce drops**: per node kind and skill in the farming log; Legacy perks in the diagnostics.
+- **What the Centaur Totems buy**: the vendor that takes them (Flow notes every vendor's list it sees).
+
+### Proposal (not built; for the maintainer to pick from)
+
+1. **A crate verdict with numbers** (`Crates.lua`, read by `Disposition.lua` and Flow Auctions): for each crate, sell
+   empty (its price after the cut) against fill and turn in (the cheapest bundle, valued at what its materials fetch,
+   less the turn-in's silver), as a cost per Favor. Fill the cheapest crates until the Favor you still want is reached;
+   sell the rest empty, with the reason in numbers ("Sells for 34s empty; filling it costs 32s for 10 Favor, which you
+   don't need"). A crate a quest wants (You're Hired!) still counts, but the cheapest one goes, not the first.
+2. **"Favor you want"**, worked out, never asked: the Favor recipes for your professions you can learn now or within
+   the next tier (here the smoothies), and the one-time quests' crates. Zero when there's nothing to buy: then every
+   crate is for sale. A setting can keep the old behaviour (fill when spare) for players who collect.
+3. **Read Favor and the supply faction** into the diagnostics and the crates section (above).
+4. **Route steps** only when they pay: "Turn in 2 crates at Dokimi (You're Hired!: Friendly, 25 Favor)" when the crates
+   are cheap ones, and "Buy Recipe: Slimy Smoothie from Aza'bek (30 Favor)" through Flow's XP bonuses list once the
+   Favor is there.
+5. **Count Scarce materials** in the farming log, and the Legacy perks in the diagnostics; then rank herbing zones by
+   gold an hour including Lichen.
+6. **Kept things worth selling**: food or "vendors won't buy it" items whose auction price is many times their use
+   (Deviate Fish) get a line in Flow Improvements, not an automatic sale.
+7. **Two experiments, small**: (a) one hour of the herbing loop with the farming log on, against an hour of questing;
+   (b) post the Journeyman Herbs crate at the house's price and see that it sells within a day (a crate sale is one
+   unit: the post log will say).
+
+### Sources (read 20 Dec 2026; the date each page gives)
+
+- Wowhead, Durotar Supply and Logistics guide (9 Dec, with comments from 7-20 Nov):
+  https://www.wowhead.com/forever/guide/durotar-supply-and-logistics-reputation-professions (the body needs a browser);
+  item data from Wowhead's tooltips (the smoothie recipes, Frilled Lichen, Pristine Leather, Carved Centaur Totem).
+- Crates and their bundles: https://www.zockify.com/forever/waylaid-crates/ (18 Dec),
+  https://talentsforever.com/waylaid-crates (14 Dec), https://www.method.gg/wow-forever/how-to-get-waylaid-crates-and-merchants-favor-in-wow-forever (3 Nov),
+  https://games.gg/world-of-warcraft/guides/wow-forever-waylaid-crates-turn-in-fills-and-merchants-favor/ (21 Nov: payouts, "not worth it if you buy the fills").
+- Crate prices on other houses: https://outof.games/realms/forever/auctions/waylaid-crates/ (US Alliance, hourly),
+  https://timesaver.gg/tools/wow-forever/merchants-favor/waylaid-crates (EU PvP Horde, 20 Dec).
+- Crate ranking, Legacy, farms: https://warcraftmaps.com/factions/durotar-supply-and-logistics (4-16 Dec),
+  https://warcraftmaps.com/legacy (26 Nov), https://warcraftmaps.com/gold (11-20 Dec),
+  https://warcraftmaps.com/gold/farms/stranglethorn-druid-travel-form-herbs (26 Nov).
+- Players: https://us.forums.blizzard.com/en/wow/t/waylaid-crateswrits-not-worth-it/2418453 (16 Nov: reputation is per
+  character; buy crates and writs at the house; recipes argued both ways).
+- Read and not useful (no sources, or selling gold): world-of-warcraft-forever.wiki's gold guide (14 Sep),
+  misti.services (sells gold), rankedboost's crafting page (skill-300 methods). Not readable: overgear, gamsgo,
+  mobalytics, icy-veins (403), Reddit.
 
 ## Next
 
