@@ -335,7 +335,7 @@ function BN.Lines()
         end
         if b.item then
             local bags = A.Count and A.Count(b.item) or 0
-            local bank = ns.db.bank and ns.db.bank.items and ns.db.bank.items[b.item] or 0
+            local bank = (ns.skillPlan and ns.skillPlan.BankCount and ns.skillPlan.BankCount(b.item)) or 0   -- (26.51.45: the one reader)
             local line = string.format("    item %d: %d in your bags, %d in your bank", b.item, bags, bank)
             if bags > 0 then
                 local lines = itemLines(b.item)

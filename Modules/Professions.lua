@@ -435,36 +435,52 @@ ns:Register("setupItem", "professions", {
 -------------------------------------------------------------------------------
 
 local SHOW = 8
--- The level each next tier needs (by the skill cap you're at now).
-local TIER_LEVEL = { [75] = 10, [150] = 20, [225] = 35 }
-
--- Can the next tier be learned now? The classic rule (25 below the cap, and
--- the level the tier needs), unless the trainer said otherwise (seenOf).
+-- Can the next tier be learned now? (26.51.44) The one rule the advisor and the route use, SP.Tier: the
+-- trainer's own words when it has been read (seenOf: SP.TierSeen, Trainer.lua's TR.ReadTier), else the
+-- classic numbers, and a book or a quest where the tier comes from one. The card had a rule of its own
+-- (25 below the cap and a level), so it said "Train the next Cooking tier" at 200, where Artisan Cooking
+-- comes from a quest at 225 and Flow Improvements said nothing. -> ready, the tier (nil: no next tier)
 function P.TierReady(name, rank, max, level, seenOf)
-    local seen = seenOf and seenOf(name, max) or nil
     local SP = ns.skillPlan
-    if seen and SP and SP.Tier then
-        local tier = SP.Tier(name, rank, max, level, seen)
-        return tier ~= nil and tier.ready == true
+    if not (SP and SP.Tier) then return false, nil end
+    local seen = seenOf and seenOf(name, max) or nil
+    local tier = SP.Tier(name, rank, max, level, seen)
+    return tier ~= nil and tier.ready == true, tier
+end
+
+-- Pure: the card's line for a tier you can learn now: how, and what the trainer charges.
+--   cost: copper (nil: not known); money(copper) -> text
+function P.TierText(name, rank, max, tier, cost, money)
+    local at = string.format("%d/%d", rank or 0, max or 0)
+    if tier and tier.how == "book" then
+        return string.format("Learn %s %s from its book (%s)", tostring(tier.name), name, at)
+    elseif tier and tier.how == "quest" then
+        return string.format("Learn %s %s from its quest (%s)", tostring(tier.name), name, at)
     end
-    return rank >= max - 25 and (level or 0) >= (TIER_LEVEL[max] or 0)
+    local price = (cost and cost > 0 and money) and (", " .. money(cost)) or ""
+    return string.format("Train the next %s tier (%s%s)", name, at, price)
 end
 
 -- What to do next for the professions in a plan, primaries first, optional
 -- ones last. skill(name) -> rank, max (nil: not learned).
 --   seenOf(name, max) (optional): what that profession's trainer said the
 --   next tier asks for (SkillPlan SP.TierSeen), which beats the classic rule.
+--   costOf(name, max) (optional): what the trainer charges (SP.TierCost), for the line.
 --   -> { { name, kind = "learn" | "train", optional, text } }
-function P.NextSteps(plan, skill, level, seenOf)
+function P.NextSteps(plan, skill, level, seenOf, costOf, money)
     local steps = {}
     for i, p in ipairs(plan or {}) do
         local rank, max = skill(p.name)
         local step
         if not rank then
             step = { name = p.name, kind = "learn", text = "Learn " .. p.name }
-        elseif max and max > 0 and max < 300 and P.TierReady(p.name, rank, max, level, seenOf) then
-            -- The trainer teaches the next tier from 25 below the cap (or from what it told you itself).
-            step = { name = p.name, kind = "train", text = string.format("Train the next %s tier (%d/%d)", p.name, rank, max) }
+        elseif max and max > 0 and max < 300 then
+            local ready, tier = P.TierReady(p.name, rank, max, level, seenOf)
+            if ready then
+                local cost = tier.how == "trainer" and (tier.cost or (costOf and costOf(p.name, max))) or nil
+                step = { name = p.name, kind = "train", how = tier.how, cost = cost,
+                    text = P.TierText(p.name, rank, max, tier, cost, money or ns.Money) }
+            end
         end
         if step then
             step.optional, step.order = p.optional, (p.optional and 200 or IS_PRIMARY[p.name] and 0 or 100) + i
@@ -473,6 +489,12 @@ function P.NextSteps(plan, skill, level, seenOf)
     end
     table.sort(steps, function(a, b) return a.order < b.order end)
     return steps
+end
+-- What a trainer charges for the tier after this cap (SP.TierCost: what it said, else any trainer for that tier).
+function P.CostOf(name, max)
+    local SP = ns.skillPlan
+    if not (SP and SP.TierCost) then return nil end
+    return SP.TierCost(name, max, ns.db and ns.db.prof and ns.db.prof.tierSeen)
 end
 
 -- What the reminder is about, to notice when it changes ("" = nothing to do).
@@ -607,7 +629,7 @@ local function buildCard()
 end
 
 function P:ShowReminder(steps)
-    steps = steps or P.NextSteps(ns:ProfessionPlan(), ns.api.Skill, UnitLevel("player"), ns.skillPlan and ns.skillPlan.TierSeen)
+    steps = steps or P.NextSteps(ns:ProfessionPlan(), ns.api.Skill, UnitLevel("player"), ns.skillPlan and ns.skillPlan.TierSeen, P.CostOf)
     if #steps == 0 then return false end
     remindCard = remindCard or buildCard()
     local f = remindCard
@@ -685,7 +707,7 @@ local remindedOnce, townsSeen, waiting = false, {}, nil
 
 local function remind(why)
     local level = UnitLevel("player")
-    local steps = P.NextSteps(ns:ProfessionPlan(), ns.api.Skill, level, ns.skillPlan and ns.skillPlan.TierSeen)
+    local steps = P.NextSteps(ns:ProfessionPlan(), ns.api.Skill, level, ns.skillPlan and ns.skillPlan.TierSeen, P.CostOf)
     local key = P.StepsKey(steps)
     local d = ns.db.prof
     if why == "change" and key == (d.lastKey or "") then return end

@@ -626,13 +626,13 @@ end
 
 -- Could you make anything? A recipe Flow saw in that profession's window
 -- ({ [name] = { reagents = { [itemID] = n } } }) with every reagent in your bags.
+-- (26.51.45) Flow Batch's count (B.CanMake), so the two agree: a recipe read only in part (r.partial) is
+-- one Flow can't tell, and the key no longer opens a station for it while Flow Batch says you can make 0.
 function X.CanMakeWith(recipes, countFn)
+    local B = ns.craftBatch
+    if not (B and B.CanMake) then return false end
     for _, r in pairs(recipes or {}) do
-        local ok = r.reagents ~= nil and next(r.reagents) ~= nil
-        for id, n in pairs(r.reagents or {}) do
-            if (countFn(id) or 0) < n then ok = false; break end
-        end
-        if ok then return true end
+        if B.CanMake(r, countFn) > 0 then return true end
     end
     return false
 end

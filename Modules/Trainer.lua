@@ -239,8 +239,14 @@ function TR.ReadTier()
         local name, category, sub = serviceInfo(i)
         local skill = 0
         if GetTrainerServiceSkillReq then
-            local ok, _, need = pcall(GetTrainerServiceSkillReq, i)
-            if ok and type(need) == "number" then skill = need end
+            -- (26.51.45) Either shape the call answers in: (the skill's name, the rank) or the rank alone, read by
+            -- the one reader of a service (RecipeSources.lua RS.Service). This took only the second answer, so
+            -- a trainer that gave the rank alone read as asking for nothing.
+            local ok, a, b = pcall(GetTrainerServiceSkillReq, i)
+            local RS = ns.recipeSources
+            if ok and RS and RS.Service then
+                skill = RS.Service(nil, nil, nil, ns.api.Safe(a), ns.api.Safe(b)).skill or 0
+            end
         end
         list[#list + 1] = { name = name, sub = sub, category = category, skill = skill,
                             level = GetTrainerServiceLevelReq and GetTrainerServiceLevelReq(i) or 0,

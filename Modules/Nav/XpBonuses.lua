@@ -114,8 +114,18 @@ end
 -- Well Fed food
 -------------------------------------------------------------------------------
 
-local function bankCount(id) return ns.db.bank and ns.db.bank.items and ns.db.bank.items[id] or 0 end
+-- (26.51.45) The bank as Flow reads it everywhere (SkillPlan.lua SP.BankCount: Flow Banker's record, and what the
+-- game says the bank holds when it knows more), not the record alone.
+local function bankCount(id)
+    local SP = ns.skillPlan
+    if SP and SP.BankCount then
+        local ok, n = pcall(SP.BankCount, id)
+        if ok and type(n) == "number" then return n end
+    end
+    return ns.db.bank and ns.db.bank.items and ns.db.bank.items[id] or 0
+end
 local function have(id) return (A.Count and A.Count(id) or 0) + bankCount(id) end
+XB.BankCount = bankCount
 
 local fedMemo = {}
 -- Does an item make you Well Fed? Its tooltip says (nil until the game has the tooltip).

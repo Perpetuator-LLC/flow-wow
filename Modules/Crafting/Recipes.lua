@@ -127,13 +127,7 @@ R._schematicReagents = schematicReagents  -- (tests)
 local function readModern()
     local T = C_TradeSkillUI
     if not (T and T.GetAllRecipeIDs and T.GetRecipeInfo) then return end
-    local prof, rank
-    if T.GetTradeSkillLine then prof, rank = T.GetTradeSkillLine() end
-    prof = profName(prof)
-    if (not prof) and T.GetBaseProfessionInfo then
-        local info = T.GetBaseProfessionInfo()
-        prof, rank = profName(info and info.professionName), info and info.skillLevel
-    end
+    local prof, rank = R.OpenOf(GetTradeSkillLine, T.GetTradeSkillLine, T.GetBaseProfessionInfo)   -- (26.51.45: the one rule)
     if not prof then return end
     local recipes, reader, all = {}, "none", {}
     for _, id in ipairs(T.GetAllRecipeIDs() or {}) do
@@ -339,17 +333,34 @@ R.lastWindow = nil
 
 -- The profession whose window is open, by the name the readers above file
 -- recipes under (nil: none, or the game doesn't say). For Reagents.lua.
-function R.OpenName()
-    if GetTradeSkillLine then
-        local ok, prof = pcall(GetTradeSkillLine)
-        if ok and type(prof) == "string" and prof ~= "" and prof ~= "UNKNOWN" then return prof end
+-- (26.51.45) One rule for every reader of the open profession (this one, the window readers above, Flow's
+-- craft panel and Flow Batch, the material memory in Reagents.lua), which each asked in an order of their
+-- own. Pure: line, tsLine, base are the game's GetTradeSkillLine, C_TradeSkillUI.GetTradeSkillLine and
+-- C_TradeSkillUI.GetBaseProfessionInfo (nil: the client hasn't it). The base profession only when neither
+-- line reader exists: with one there and First Aid's window open it answered "Cooking" (0.35.475), and the
+-- craft panel took that. -> name, rank (nil: can't tell)
+function R.OpenOf(line, tsLine, base)
+    local function try(f)
+        if not f then return nil end
+        local ok, prof, rank = pcall(f)
+        if ok and profName(prof) then return prof, tonumber(ns.api.Safe(rank)) end
+        return nil
     end
-    local T = C_TradeSkillUI
-    if T and T.GetTradeSkillLine then
-        local ok, prof = pcall(T.GetTradeSkillLine)
-        if ok and type(prof) == "string" and prof ~= "" and prof ~= "UNKNOWN" then return prof end
+    local prof, rank = try(line)
+    if prof then return prof, rank end
+    prof, rank = try(tsLine)
+    if prof then return prof, rank end
+    if base and not line and not tsLine then
+        local ok, info = pcall(base)
+        if ok and type(info) == "table" and profName(info.professionName) then
+            return info.professionName, tonumber(ns.api.Safe(info.skillLevel))
+        end
     end
     return nil
+end
+function R.OpenName()
+    local T = C_TradeSkillUI
+    return (R.OpenOf(GetTradeSkillLine, T and T.GetTradeSkillLine, T and T.GetBaseProfessionInfo))
 end
 
 -- read: a reader in place of the window (tests).

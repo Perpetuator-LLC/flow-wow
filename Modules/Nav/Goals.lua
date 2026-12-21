@@ -584,7 +584,7 @@ local function questGoals(db, q, goals, opts)
             -- Angry Scytheclaws uses a Sunscale Feather at each of three nests: with
             -- one in your bags and nine in the bank, Flow asked for none, or for one.)
             local carried = ns.api.Count and ns.api.Count(itemId) or 0
-            local banked = ns.db.bank and ns.db.bank.items and ns.db.bank.items[itemId] or 0
+            local banked = (ns.skillPlan and ns.skillPlan.BankCount and ns.skillPlan.BankCount(itemId)) or 0   -- (26.51.45: the one reader)
             local take = ns.quests.SourceFromBank(ns.quests.Unfinished(q.objectives), carried, banked)
             local listed = false   -- (already there as what an objective asks for)
             for _, b in ipairs(inBank) do listed = listed or b.id == itemId end

@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.44; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.45; unchecked)
 
+- [ ] (26.51.45) With a profession near a tier (Cooking 200 of 225, or 55 of 75 at level 10+), level up or `/reload`.
+  **See:** the profession reminder card and Flow Improvements say the same thing (at Cooking 200 neither asks to train;
+  at 225 both say it's a quest), and a trainer's tier shows its price on the card.
+- [ ] (26.51.45) Open First Aid's window, then Cooking's. **See:** Flow's panel under each window names the right
+  profession and its own recipes, and Flow Batch lists First Aid's bandages with First Aid open.
 - [ ] (26.51.44) With a quest in your log that asks for 2 of something you carry more of (a stack of 8), point at it in your
   bags. **See:** the tooltip says "more than your quests need (2 kept, for your quest: ...)". At a vendor with it marked
   for the vendor, Flow Seller's Sell: 2 stay, the rest is split off and sold (an empty bag slot is needed). If it's marked

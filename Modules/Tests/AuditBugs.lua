@@ -234,3 +234,85 @@ ns:Register("test", "auctions: the self-tests leave your post log alone, and the
     t:ok(list[4].sold == 20, "one that sold stays (it was real)")
     t:eq(PL.DropTestPairs({}), 0, "an empty log: nothing")
 end)
+
+-------------------------------------------------------------------------------
+-- 26.51.45: professions read one way (bugs 9 to 13)
+-------------------------------------------------------------------------------
+
+ns:Register("test", "professions: the reminder card and Flow Improvements agree on the next tier", function(t)
+    local P, SP = ns.professions, ns.skillPlan
+    local money = function(c) return c .. "c" end
+    local function skillOf(ranks) return function(n) local r = ranks[n]; if r then return r[1], r[2] end end end
+    -- Cooking 200 of 225 at level 40: Artisan Cooking comes from a quest at 225, so not yet (the card said "train" here).
+    local cook = { { name = "Cooking" } }
+    local steps = P.NextSteps(cook, skillOf({ Cooking = { 200, 225 } }), 40, nil, nil, money)
+    t:eq(#steps, 0, "Cooking 200 of 225: no card (the quest asks for 225)")
+    local tier = SP.Tier("Cooking", 200, 225, 40)
+    t:ok(tier and not tier.ready, "and Flow Improvements' rule says the same")
+    steps = P.NextSteps(cook, skillOf({ Cooking = { 225, 225 } }), 40, nil, nil, money)
+    t:ok(#steps == 1 and steps[1].text:find("from its quest", 1, true) ~= nil, "at 225: learn it from its quest: " .. tostring(steps[1] and steps[1].text))
+    -- Expert Cooking is a book.
+    steps = P.NextSteps(cook, skillOf({ Cooking = { 130, 150 } }), 25, nil, nil, money)
+    t:ok(#steps == 1 and steps[1].text:find("Learn Expert Cooking from its book", 1, true) ~= nil, "Expert Cooking: its book: " .. tostring(steps[1] and steps[1].text))
+    -- A trainer's tier carries its price: what the trainer said, else what's known for that tier.
+    local seen = { cap = 75, level = 0, skill = 50, cost = 500 }
+    steps = P.NextSteps({ { name = "Skinning" } }, skillOf({ Skinning = { 58, 75 } }), 12, function() return seen end, nil, money)
+    t:ok(#steps == 1 and steps[1].text == "Train the next Skinning tier (58/75, 500c)" and steps[1].cost == 500,
+        "the trainer's word and its price: " .. tostring(steps[1] and steps[1].text))
+    steps = P.NextSteps({ { name = "Mining" } }, skillOf({ Mining = { 60, 75 } }), 12, nil, function() return 500 end, money)
+    t:ok(#steps == 1 and steps[1].text:find("500c", 1, true) ~= nil, "not read yet: the price known for that tier")
+    -- The two answer alike, profession by profession.
+    for _, c in ipairs({ { "Cooking", 200, 225, 40 }, { "Skinning", 58, 75, 12 }, { "Fishing", 125, 150, 20 }, { "Mining", 130, 150, 15 } }) do
+        local ready = P.TierReady(c[1], c[2], c[3], c[4], nil)
+        local tr = SP.Tier(c[1], c[2], c[3], c[4], nil)
+        t:eq(ready, tr ~= nil and tr.ready == true, c[1] .. " " .. c[2] .. "/" .. c[3] .. ": one answer")
+    end
+end)
+
+ns:Register("test", "professions: one reader of the open window, never the base profession beside a line reader", function(t)
+    local R = ns.recipes
+    local function line(name, rank) return function() return name, rank end end
+    local function base(name) return function() return { professionName = name, skillLevel = 90 } end end
+    t:eq((R.OpenOf(line("First Aid", 120), nil, base("Cooking"))), "First Aid", "the window's own line")
+    t:eq((R.OpenOf(nil, line("First Aid"), base("Cooking"))), "First Aid", "the trade skill UI's line")
+    t:eq((R.OpenOf(line("UNKNOWN"), nil, base("Cooking"))), nil, "a line reader that says nothing: not the base profession (it said Cooking with First Aid open)")
+    t:eq((R.OpenOf(nil, line(""), base("Cooking"))), nil, "the same for the trade skill UI's")
+    local name, rank = R.OpenOf(nil, nil, base("Cooking"))
+    t:ok(name == "Cooking" and rank == 90, "no line reader at all: the base profession")
+    t:eq((R.OpenOf(function() error("closed") end, nil, nil)), nil, "a reader that fails: nothing")
+    t:eq((R.OpenOf(nil, nil, nil)), nil, "nothing to ask: nothing")
+    t:ok(pcall(R.OpenName), "the game's own readers can be asked")
+    t:ok(pcall(ns.craftHint.OpenProfession), "and the craft panel's goes through it")
+end)
+
+ns:Register("test", "professions: a trainer's skill asked for, in either shape the game answers", function(t)
+    local RS = ns.recipeSources
+    t:eq(RS.Service(nil, nil, nil, "Skinning", 50).skill, 50, "(the skill's name, the rank)")
+    t:eq(RS.Service(nil, nil, nil, 50, nil).skill, 50, "the rank alone (it read as asking for nothing)")
+    t:eq(RS.Service(nil, nil, nil, nil, nil).skill, nil, "nothing: nothing")
+    t:ok(pcall(ns.trainer and ns.trainer.ReadTier or function() end), "reading a trainer that isn't open does nothing")
+end)
+
+ns:Register("test", "bank: every reader counts the bank the one way (what Flow saw, or what the game says)", function(t)
+    local SP, XB = ns.skillPlan, ns.xpBonus
+    local ID = 987650501
+    with(ns.db, "bank", { items = { [ID] = 2 } }, function()
+        with(ns.api, "ItemCount", function(_, withBank) return withBank and 9 or 3 end, function()
+            with(ns.api, "Count", function() return 3 end, function()
+                t:eq(SP.BankCount(ID), 6, "the game counts 9 with the bank, 3 in your bags: 6 banked (Flow saw 2)")
+                t:eq(XB.BankCount(ID), 6, "Well Fed food counts the same")
+            end)
+        end)
+    end)
+end)
+
+ns:Register("test", "professions: the craft key lights only for what Flow Batch can make", function(t)
+    local X, B = ns.actions, ns.craftBatch
+    local bags = { [2672] = 3 }
+    local n = function(id) return bags[id] or 0 end
+    local partial = { ["Charred Wolf Meat"] = { reagents = { [2672] = 1 }, partial = true } }
+    t:eq(B.CanMake(partial["Charred Wolf Meat"], n), 0, "Flow Batch: a recipe read in part counts 0")
+    t:ok(not X.CanMakeWith(partial, n), "so the key doesn't open Cooking for it")
+    local whole = { ["Charred Wolf Meat"] = { reagents = { [2672] = 1 } } }
+    t:ok(X.CanMakeWith(whole, n) and B.CanMake(whole["Charred Wolf Meat"], n) == 3, "read whole: both say yes")
+end)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.51.45
+
+- **The profession reminder card and Flow Improvements agree on your next tier** (found by the duplication audit; not
+  checked in game). The card had a rule of its own, so it said "Train the next Cooking tier" at Cooking 200, where
+  Artisan Cooking comes from a quest at 225. It now asks the same rule as Flow Improvements and the route: what the
+  trainer told Flow when you last stood there, else the usual numbers, and a book or a quest where the tier comes from
+  one ("Learn Expert Cooking from its book"). A trainer's tier says its price: "Train the next Skinning tier (58/75, 5s)".
+- **First Aid's window is no longer read as Cooking.** Flow's craft panel under the window and Flow Batch asked the game
+  for the "base profession" when the window's own name was slow to come, and that answered Cooking with First Aid open.
+  Every part of Flow now reads which profession is open the one way.
+- **A trainer that gives only a number for the skill a tier needs** is read right (it read as asking for nothing).
+- **Your bank is counted the one way everywhere**: Well Fed food, the boons' notes in the diagnostics and a quest's
+  item fetched from the bank now count what the game says the bank holds, as the rest of Flow does, not only what
+  Flow Banker last saw there.
+- **The key no longer opens a cooking fire or forge for a recipe Flow only half read**, which Flow Batch counted as
+  nothing to make.
+
 ## 26.51.44
 
 - **A quest you're on keeps the number it asks for, not every one you carry** (not checked in game yet). "All 8

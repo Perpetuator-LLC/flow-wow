@@ -55,11 +55,8 @@ local function scanModern()
     -- reader asks (Recipes.lua R.OpenName), which has always filed recipes
     -- rightly. "The base profession" was the wrong question on this game: it
     -- answered Cooking, or nothing, with First Aid's window open.)
+    -- (26.51.45: no second guess from the base profession; R.OpenName asks it only where nothing else can answer.)
     local profession = ns.recipes and ns.recipes.OpenName and ns.recipes.OpenName() or nil
-    if not profession then
-        local line = T.GetBaseProfessionInfo and T.GetBaseProfessionInfo()
-        profession = line and line.professionName
-    end
     if not profession or profession == "" then return false end
     for _, recipeID in ipairs(T.GetAllRecipeIDs() or {}) do
         local ok, s = pcall(T.GetRecipeSchematic, recipeID, false)

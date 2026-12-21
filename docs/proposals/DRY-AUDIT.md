@@ -65,17 +65,22 @@ These are copies that are wrong, not just repeated. Each fix changes behaviour, 
    (`Modules/Professions.lua:443`) uses `SP.Tier` only once the trainer has been read; before that it has its own
    rule (`rank >= max-25` and a level table byte-identical to `SP.TIER_LEVEL`), which knows nothing of book and
    quest tiers. So it says "Train the next Cooking tier" at 200 (Artisan Cooking, First Aid and Fishing come from a
-   quest at 225), while `Advisor/Builtins.lua:417` asks `SP.Tier` and says otherwise.
+   quest at 225), while `Advisor/Builtins.lua:417` asks `SP.Tier` and says otherwise. **Fixed in 26.51.45**: `P.TierReady` asks
+   `SP.Tier` only; the card says how (trainer, book, quest) and the price (`P.TierText`, `P.CostOf`).
 10. **First Aid's window read as Cooking.** `Crafting/CraftHint.lua:28` (`openProfession`, which `Crafting/Batch.lua:105`
     uses) falls back to `C_TradeSkillUI.GetBaseProfessionInfo`, which `Items/Reagents.lua:53` notes answered "Cooking"
     with First Aid open. Three other readers of the open profession (`Recipes.lua:342` `R.OpenName`, `Recipes.lua:88,131`,
-    `Reagents.lua:37,56`) each try the calls in their own order (see M20).
+    `Reagents.lua:37,56`) each try the calls in their own order (see M20). **Fixed in 26.51.45**: one rule, `R.OpenOf` /
+    `R.OpenName`, for all four; the base profession only where no line reader exists.
 11. **A trainer that gives only a number for the skill needed.** `TR.ReadTier` (`Modules/Trainer.lua:242`) takes only
-    the second return of `GetTrainerServiceSkillReq`; `RS.Service` (`Crafting/RecipeSources.lua:99`) reads both shapes.
+    the second return of `GetTrainerServiceSkillReq`; `RS.Service` (`Crafting/RecipeSources.lua:99`) reads both shapes. **Fixed in 26.51.45**: `TR.ReadTier` reads it
+    through `RS.Service`.
 12. **Three readers skip the bank check.** `Nav/XpBonuses.lua:117`, `Boons.lua:338` and `Nav/Goals.lua:587` read
-    `ns.db.bank.items` directly instead of `SP.BankCount`, which also asks `ItemCount(id, true)` (see M21).
+    `ns.db.bank.items` directly instead of `SP.BankCount`, which also asks `ItemCount(id, true)` (see M21). **Fixed in 26.51.45** (`XB.BankCount`, and the two others call
+    `SP.BankCount`).
 13. **The craft button can light for a recipe Batch counts as 0.** `X.CanMakeWith` (`Rotation/Actions.lua:629`) doesn't
-    leave out partly read recipes; `B.CanMake` (`Crafting/Batch.lua:33`) does.
+    leave out partly read recipes; `B.CanMake` (`Crafting/Batch.lua:33`) does. **Fixed in 26.51.45**: `X.CanMakeWith`
+    counts with `B.CanMake`.
 14. **To check: the player's position as a plain table.** `N:PlayerPos` (`Nav/Nav.lua:40`) and `liveFrom`
     (`Nav/Follow.lua:78`) call `pos:GetXY()`; `DM.XY` (`Nav/DungeonMap.lua:94`), `Crafting/GatherSpots.lua:75`,
     `Share.lua:299` and `InfoBar.lua:545` also read a plain table (CLAUDE.md: "vectors that are plain tables"). The route

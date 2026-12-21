@@ -29,15 +29,8 @@ local function openProfession()
     local frame = (ProfessionsFrame and ProfessionsFrame:IsShown() and ProfessionsFrame)
         or (TradeSkillFrame and TradeSkillFrame:IsShown() and TradeSkillFrame)
     if not frame then return nil end
-    local prof
-    if GetTradeSkillLine then
-        local ok, name = pcall(GetTradeSkillLine)
-        if ok and name and name ~= "UNKNOWN" then prof = name end
-    end
-    if not prof and C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo then
-        local ok, info = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
-        prof = ok and info and info.professionName or nil
-    end
+    -- (26.51.45) Recipes.lua's one reader: the base profession it fell back to read First Aid's window as Cooking.
+    local prof = ns.recipes and ns.recipes.OpenName and ns.recipes.OpenName() or nil
     return prof, frame
 end
 H.OpenProfession = openProfession   -- (Flow Batch)
