@@ -75,10 +75,17 @@ local function hearthSaving(key, pt, yards)
     if saves.key == key and now - saves.at < 3 then return saves.saving, saves.bind end
     saves.key, saves.at, saves.saving, saves.bind = key, now, nil, nil
     local H = ns.hearth
-    if H and H.Saves and pt and pt.map and pt.x then
+    -- (26.51.25) A step Flow has only world yards for (a cooking fire found before fires kept their map)
+    -- is placed on its zone's map, so the hearthstone is weighed for it too.
+    local map, x, y = pt and pt.map, pt and pt.x, pt and pt.y
+    if pt and not map and pt.wx and N.SpotMap then
+        local here = N:PlayerPos()
+        if here then map, x, y = N.SpotMap(pt.cont, pt.wx, pt.wy, here.map) end
+    end
+    if H and H.Saves and map and x then
         local okW, walk = pcall(N.WalkYards, pt, yards)
         saves.walk = okW and walk or yards
-        local ok, saving, bind = pcall(H.Saves, H, pt.map, pt.x, pt.y, saves.walk)
+        local ok, saving, bind = pcall(H.Saves, H, map, x, y, saves.walk)
         if ok then saves.saving, saves.bind = saving, bind end
     end
     return saves.saving, saves.bind
@@ -88,12 +95,21 @@ end
 -- hearth there, and I'm wondering why Flow's not telling me." The straight line to Freewind (562 yd)
 -- made the hearthstone only 1 min 18 s quicker, under the 2 minutes it must save; the way up to the
 -- Post winds round the mesa.
+-- (26.51.25) And by the ways between maps (Gates.lua G.Walk), as the arrow and the walk-or-fly choice
+-- count it: from Desolace to Thunder Bluff that's by Stonetalon and the Barrens, not over the mountains.
 function N.WalkYards(pt, yards)
     local here = N.PlayerPos and N:PlayerPos()
-    local cont, wx, wy
-    if N.ToWorld then cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y) end
-    local path = (here and cont and wx and N.PathYards) and N.PathYards(here, { cont = cont, wx = wx, wy = wy }) or nil
-    return N.LongerWalk(yards, path)
+    local spot
+    if pt.wx and pt.cont then spot = { cont = pt.cont, wx = pt.wx, wy = pt.wy, map = pt.map }
+    elseif N.ToWorld then
+        local cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y)
+        if wx then spot = { cont = cont, wx = wx, wy = wy, map = pt.map } end
+    end
+    if not (here and spot) then return yards end
+    local path = N.PathYards and N.PathYards(here, spot) or nil
+    local G = ns.gates
+    local gate = G and G.Walk and G.Walk(here, spot) or nil
+    return N.LongerWalk(N.LongerWalk(yards, path), gate)
 end
 -- Pure: the walk to use: the path's length when it's known and longer than the straight line.
 function N.LongerWalk(straight, path)

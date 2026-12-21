@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.21; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.25; unchecked)
 
+- [ ] (26.51.25) In Desolace (or any zone a few maps from a step, with mountains between), with a step in Thunder
+  Bluff or Mulgore first, `/flow transit`. **See:** "on foot: via Stonetalon Mountains, The Barrens into Mulgore" with
+  its yards (several thousand, not the straight line), and the quickest other way taken: the hearthstone, a flight or
+  the druids' ride, never "the arrow: straight to the step". With the hearthstone on cooldown and no flight that
+  saves enough, walk: **See:** the arrow points at the way into Stonetalon, not over the mountains; "--- broken
+  promises" has no new record.
 - [ ] (26.51.21) With "Finish the selected zones first" on and a few zones picked, one of them with nothing at your
   level (a zone far above you, or a city), look at the Flow Tracker's zone line, then `/flow zones`. **See:** the line
   names only the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"), never

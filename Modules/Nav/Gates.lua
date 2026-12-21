@@ -27,6 +27,13 @@
 --   the planner (opts.walk)     the walk between two spots goes by the gate,
 --                               so steps on the bluff are done together
 --   the world map (N.LegVia)    the dotted path bends through the gate
+--   walk or fly (Transit.lua),  (26.51.25) every walk is counted by one measure,
+--   the hearthstone (Hearth),   G.Measure: through as many maps as lie between
+--   the flight step             (G.Route, the shortest chain of ways), or the
+--                               long way round when no chain joins them
+--
+-- Toward one travel graph (flights, rides, casts and the gates together): the
+-- gates are already one here, G.Graph, a node per way crossed in one direction.
 --
 -- /flow gates lists what's known (also in the diagnostics).
 
@@ -38,7 +45,7 @@ G.SAME = 60       -- a crossing this close to a known gate of the same two regio
 G.MAX_STEP = 60   -- yards between two looks at where you are: more is a teleport, not a walk
 G.MAX = 300       -- gates kept
 
-local floor, sqrt = math.floor, math.sqrt
+local floor, sqrt, huge = math.floor, math.sqrt, math.huge
 local function dist(ax, ay, bx, by)
     local dx, dy = ax - bx, ay - by
     return sqrt(dx * dx + dy * dy)
@@ -144,33 +151,132 @@ function G.IsNew(list, cont, wx, wy, a, b)
 end
 
 -- The gates to pass from spot a (in region ra) to spot b (in rb), as
--- { points = { gate, ... }, yards }: through one gate, else through two (one
--- region in between). nil: none known.
---   between(r1, r2) -> gates between two regions; touching(r) -> gates of one
-function G.Route(a, b, ra, rb, between, touching)
-    local best, bestD
-    for _, g in ipairs(between(ra, rb) or {}) do
-        if g.cont == a.cont then
-            local d = between2(a, g) + between2(g, b)
-            if not bestD or d < bestD then best, bestD = { g }, d end
+-- { points = { gate, ... }, yards, through = { region, ... } }: the shortest
+-- chain of ways between maps Flow knows, however many maps lie between
+-- (through: the ones passed on the way, in order). nil: none known.
+--   between(r1, r2) -> gates between two regions (no longer needed: kept so
+--   callers and tests stay as they were); touching(r) -> gates of one
+-- (26.51.25) It went through at most one map in between. "It's telling me to go cook one Brilliant
+-- Smallfish at Thunder Bluff ... it's showing me a route like I should run, through the mountains":
+-- from Desolace, Mulgore is three maps away on foot (Stonetalon Mountains, the Barrens), so no way was
+-- found and the walk counted as the straight line, 1,208 yd over the mountains, where the way Flow had
+-- learned is about 8,000. Now the ways form a graph and the walk is its shortest path.
+--
+-- Pure. The crossings of one continent as a graph: each way crossed in one direction is a node
+-- ("through this gate into that map"); from it you can walk, in a straight line inside the map you're
+-- in, to any other gate of that map. All the shortest walks between nodes are worked out at once.
+--   list: gates { cont, wx, wy, a, b } -> { nodes = { { g, into, from } }, D = { [i][j] = yards }, nx = { [i][j] = next } }
+function G.Graph(list)
+    local nodes = {}
+    for _, g in ipairs(list or {}) do
+        if g.a and g.b and g.a ~= g.b and g.wx then
+            nodes[#nodes + 1] = { g = g, into = g.b, from = g.a }
+            nodes[#nodes + 1] = { g = g, into = g.a, from = g.b }
         end
     end
-    if best then return { points = best, yards = bestD } end
-    for _, g1 in ipairs(touching(ra) or {}) do
-        if g1.cont == a.cont then
-            local mid = (g1.a == ra) and g1.b or g1.a
-            if mid ~= rb and mid ~= ra then
-                for _, g2 in ipairs(between(mid, rb) or {}) do
-                    if g2.cont == a.cont then
-                        local d = between2(a, g1) + between2(g1, g2) + between2(g2, b)
-                        if not bestD or d < bestD then best, bestD = { g1, g2 }, d end
+    local n, D, nx = #nodes, {}, {}
+    for i = 1, n do
+        local row, nrow, s = {}, {}, nodes[i]
+        for j = 1, n do
+            local t = nodes[j]
+            if i == j then row[j], nrow[j] = 0, j
+            elseif t.g ~= s.g and t.from == s.into then row[j], nrow[j] = between2(s.g, t.g), j
+            else row[j] = huge end
+        end
+        D[i], nx[i] = row, nrow
+    end
+    for k = 1, n do
+        local Dk = D[k]
+        for i = 1, n do
+            local Di = D[i]
+            local ik = Di[k]
+            if ik < huge then
+                local nxi = nx[i]
+                for j = 1, n do
+                    local d = ik + Dk[j]
+                    if d < Di[j] then Di[j], nxi[j] = d, nxi[k] end
+                end
+            end
+        end
+    end
+    return { nodes = nodes, D = D, nx = nx }
+end
+
+-- Pure: the shortest way through a graph (G.Graph) from spot a in region ra to spot b in rb.
+-- -> { points, yards, through } or nil
+function G.Chain(graph, a, b, ra, rb)
+    if not (graph and a and b and a.wx and b.wx) or ra == rb then return nil end
+    local nodes, D = graph.nodes, graph.D
+    local starts, ends = {}, {}
+    for i, s in ipairs(nodes) do
+        if s.from == ra and s.g.cont == a.cont then starts[#starts + 1] = i end
+        if s.into == rb then ends[#ends + 1] = i end
+    end
+    local bestD, bs, bt
+    for _, i in ipairs(starts) do
+        local toS, row = between2(a, nodes[i].g), D[i]
+        for _, j in ipairs(ends) do
+            if row[j] < huge then
+                local d = toS + row[j] + between2(nodes[j].g, b)
+                if not bestD or d < bestD then bestD, bs, bt = d, i, j end
+            end
+        end
+    end
+    if not bs then return nil end
+    local points, through, i = {}, {}, bs
+    for _ = 1, #nodes do
+        points[#points + 1] = nodes[i].g
+        if i == bt then break end
+        through[#through + 1] = nodes[i].into
+        i = graph.nx[i][bt]
+    end
+    return { points = points, yards = bestD, through = through }
+end
+
+-- The gates of the maps joined to ra by the ways Flow knows, on one continent (touching(r) -> gates),
+-- and a key for that set (its smallest region and its size). Pure.
+function G.Component(ra, cont, touching)
+    local seen, list, queue, inList, low = { [ra] = true }, {}, { ra }, {}, ra
+    local qi = 1
+    while queue[qi] do
+        local r = queue[qi]
+        qi = qi + 1
+        for _, g in ipairs(touching(r) or {}) do
+            if g.cont == cont and not inList[g] then
+                inList[g] = true
+                list[#list + 1] = g
+                for _, o in ipairs({ g.a, g.b }) do
+                    if o and not seen[o] then
+                        seen[o] = true
+                        queue[#queue + 1] = o
+                        if o < low then low = o end
                     end
                 end
             end
         end
     end
-    if best then return { points = best, yards = bestD } end
-    return nil
+    return list, string.format("%s:%s:%d", tostring(cont), tostring(low), #list)
+end
+
+-- Each set of ways is made a graph once (G.Forget starts again; a stand-in touching, as the tests pass,
+-- has its own).
+local graphs = setmetatable({}, { __mode = "k" })
+function G.Route(a, b, ra, rb, _, touching)
+    if not (a and b and a.wx and b.wx and ra and rb) or ra == rb then return nil end
+    local mine = graphs[touching]
+    if not mine then mine = { comp = {} }; graphs[touching] = mine end
+    -- (Which gates join ra is kept too: the arrow and the walk-or-fly choice ask several times a second.)
+    local ck = tostring(a.cont) .. ":" .. tostring(ra)
+    local comp = mine.comp[ck]
+    if not comp then
+        local list, key = G.Component(ra, a.cont, touching)
+        comp = { list = list, key = key }
+        mine.comp[ck] = comp
+    end
+    if #comp.list == 0 then return nil end
+    local graph = mine[comp.key]
+    if not graph then graph = G.Graph(comp.list); mine[comp.key] = graph end
+    return G.Chain(graph, a, b, ra, rb)
 end
 
 -- A walled place with no whole way known: at least its own nearest gate
@@ -241,31 +347,131 @@ function G.Count()
     if not index then build() end
     return index.n
 end
-function G.Forget() index = nil end   -- (after a change to the list)
+function G.Forget()   -- (after a change to the list)
+    index = nil
+    for k in pairs(graphs) do graphs[k] = nil end
+end
+
+-- Pure: has region r a way on foot into another open map (not a walled city) on this continent?
+-- touching(r) -> gates. Flow has seen you leave it, so it knows something of its ways out.
+function G.HasExit(r, cont, touching)
+    for _, g in ipairs(touching(r) or {}) do
+        local o = (g.a == r) and g.b or g.a
+        if g.cont == cont and o and o ~= r and not G.Walled(o) then return true end
+    end
+    return false
+end
+
+-- The map of a spot that has only world yards (a cooking fire found before fires kept their map):
+-- the zone under it, worked out from a map near it (Nav.lua N.SpotMap). nil: can't tell.
+function G.MapOf(spot, near)
+    if spot.map then return spot.map end
+    local N = ns.nav
+    if not (N and N.SpotMap and near and spot.cont and spot.wx) then return nil end
+    local ok, map = pcall(N.SpotMap, spot.cont, spot.wx, spot.wy, near)
+    return ok and map or nil
+end
 
 -- From spot a to spot b ({ cont, wx, wy, map }): the gates on the way.
 --   nil                        a straight line: the same region, or two open
---                              zones with no gate known between them
---   { points, yards }          through these gates, in order
+--                              zones Flow can't say anything about (it has never
+--                              seen you walk out of one of them)
+--   { points, yards, through } through these gates, in order (through: the maps passed on the way)
 --   { points, yards, partial } a walled place: its nearest gate, then straight
---   { points = {}, unknown }   a walled place Flow knows no way into (or out of) yet
+--   { points = {}, unknown }   no way known: a walled place Flow knows no way into (or out of) yet,
+--                              or (26.51.25, open = true) two open zones Flow knows ways out of, none of
+--                              them joined: Desolace and Mulgore touch along a mountain range with no pass
+--   { points, yards, unknown } a walled place with no way in known: the way to the zone it stands in
+-- (26.51.25) A spot with no map of its own is placed by its world yards (G.MapOf).
 function G.Via(a, b)
-    if not (a and b and a.wx and b.wx and a.cont == b.cont and a.map and b.map) then return nil end
-    local ra, rb = G.Region(a.map), G.Region(b.map)
+    if not (a and b and a.wx and b.wx and a.cont == b.cont) then return nil end
+    local am, bm = a.map, b.map
+    if not (am or bm) then am, bm = G.MapOf(a, G.hereMap), G.MapOf(b, G.hereMap)
+    elseif not am then am = G.MapOf(a, bm) elseif not bm then bm = G.MapOf(b, am) end
+    if not (am and bm) then return nil end
+    local ra, rb = G.Region(am), G.Region(bm)
     if not ra or not rb or ra == rb then return nil end
     local r = G.Route(a, b, ra, rb, G.Between, G.Touching)
     local wa, wb = G.Walled(ra), G.Walled(rb)
     if not r and (wa or wb) then
         r = (wa and G.Partial(a, b, ra, G.Touching)) or (wb and G.Partial(a, b, rb, G.Touching))
-            or { points = {}, unknown = true }
+        if not r then
+            -- No way into (or out of) the city yet: at least the way to (or from) the zone it stands in,
+            -- so the walk counts the maps between, not only the mesa.
+            r = { points = {}, unknown = true }
+            local zb, za = wb and G.ZoneOf(rb), wa and G.ZoneOf(ra)
+            local into = zb and zb ~= ra and G.Route(a, b, ra, zb, G.Between, G.Touching) or nil
+            local out = not into and za and za ~= rb and G.Route(a, b, za, rb, G.Between, G.Touching) or nil
+            local leg = into or out
+            if leg then
+                r.points, r.yards, r.through = leg.points, leg.yards, leg.through
+                if into then r.through[#r.through + 1] = zb else table.insert(r.through, 1, za) end
+            end
+        end
+    elseif not r and G.HasExit(ra, a.cont, G.Touching) and G.HasExit(rb, a.cont, G.Touching) then
+        r = { points = {}, unknown = true, open = true }
     end
     if r then r.from, r.to = ra, rb end
     return r
 end
 
+-- Pure (26.51.25): THE walk, in yards, from the straight line and G.Via's answer. The arrow, the
+-- choice between walking and a flight (Transit.lua), the hearthstone (Hearth.lua) and the route's
+-- order (G.PlanWalk) all count a walk by this, so they agree.
+--   no way through (nil): the straight line;
+--   through gates: their yards (never less than the straight line);
+--   no way known: the long way round (G.UnknownWalk), or the way to the city's zone when that's longer.
+function G.Measure(via, straight)
+    if type(straight) ~= "number" then return straight end
+    if via and via.unknown then return math.max(G.UnknownWalk(straight), tonumber(via.yards) or 0) end
+    local yards = via and tonumber(via.yards)
+    if yards and yards > straight then return yards end
+    return straight
+end
+
+-- The walk from spot a to spot b: yards (G.Measure), the way (G.Via), the straight line. nil: not on one continent.
+function G.Walk(a, b)
+    if not (a and b and a.wx and b.wx and a.cont == b.cont) then return nil end
+    local straight = between2(a, b)
+    local via = G.Via(a, b)
+    return G.Measure(via, straight), via, straight
+end
+
+-- A leg between two open zones (the walk to a flight master, on from where you land; Transit.lua):
+-- by the ways between them. A leg in or out of a walled city keeps d (Transit prices those itself).
+function G.OpenWalk(a, b, d)
+    if not d then return d end
+    local via = G.Via(a, b)
+    if not via or G.Walled(via.from) or G.Walled(via.to) then return d end
+    return G.Measure(via, d)
+end
+
+-- Pure: the way on foot in words, for the diagnostics. name(region) -> its name.
+--   "via Stonetalon Mountains, The Barrens into Mulgore", "no known way on foot from Desolace to Mulgore"
+function G.ViaWords(via, name)
+    if not via then return nil end
+    name = name or tostring
+    local names = {}
+    for _, r in ipairs(via.through or {}) do names[#names + 1] = name(r) end
+    local into = via.to and name(via.to) or "there"
+    if via.unknown and not (via.points and via.points[1]) then
+        return string.format("no known way on foot from %s to %s", via.from and name(via.from) or "here", into)
+    end
+    if via.unknown and G.Walled(via.from) then
+        return string.format("no known way out of %s yet, then via %s", name(via.from), table.concat(names, ", "))
+    end
+    if via.unknown then
+        return string.format("via %s, then no known way into %s", table.concat(names, ", "), into)
+    end
+    if via.partial then
+        return string.format("by the nearest way %s, then straight", G.Walled(via.from) and ("out of " .. name(via.from)) or ("into " .. into))
+    end
+    if #names == 0 then return "by the way into " .. into end
+    return string.format("via %s into %s", table.concat(names, ", "), into)
+end
+
 -- The planner's answer for one plan: the walk between two spots when it goes
--- by a gate (longer than the straight line), else nil. nil when no gate is
--- known at all (then the planner needn't ask).
+-- by a gate or no way is known (G.Measure), else nil (the straight line).
 -- The planner asks about the same pairs of spots over and over in one plan:
 -- each pair is worked out once.
 -- (0.35.514) A walled place with no way known on foot (you've only ever
@@ -289,10 +495,9 @@ function G.PlanWalk()
         if not row then row = {}; memo[a] = row end
         local yards = row[b]
         if yards == nil then
+            -- (26.51.25: by G.Measure, as the arrow and the walk-or-fly choice count it)
             local via = G.Via(a, b)
-            if via and via.points[1] then yards = via.yards
-            elseif via and via.unknown then yards = G.UnknownWalk(between2(a, b))
-            else yards = false end
+            yards = via and G.Measure(via, between2(a, b)) or false
             row[b] = yards
         end
         return yards or nil
@@ -365,6 +570,7 @@ function G.Track(p, carried, now)
             G.Learn(last.map, p.map, p, G.Rode(now, still.since, still.lastSpan, still.endedAt))
         end
     end
+    G.hereMap = p.map   -- (26.51.25: for placing two spots that have no map, G.Via)
     last = last or {}
     last.cont, last.wx, last.wy, last.map, last.t = p.cont, p.wx, p.wy, p.map, now
 end

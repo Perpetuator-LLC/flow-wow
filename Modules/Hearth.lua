@@ -300,6 +300,22 @@ function H:CooldownLeft()
     return math.max(0, start + duration - GetTime())
 end
 
+-- (26.51.25) Both walks by the ways between maps (Gates.lua G.Walk), as the arrow and the walk-or-fly
+-- choice count them: yours to the spot (never less than directYd) and the one on from the inn. From
+-- Desolace to Thunder Bluff the straight line runs over the mountains (1,208 yd); the way on foot Flow
+-- knows goes by Stonetalon and the Barrens. -> directYd, the walk from the inn
+local function weighWalks(nav, bindMap, c1, ax, ay, map, c2, bx, by, directYd)
+    local bindYd = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
+    local G = ns.gates
+    if not (G and G.Walk) then return directYd, bindYd end
+    local spot = { cont = c2, wx = bx, wy = by, map = map }
+    bindYd = G.Walk({ cont = c1, wx = ax, wy = ay, map = bindMap }, spot) or bindYd
+    local here = nav.PlayerPos and nav:PlayerPos()
+    local mine = here and G.Walk(here, spot)
+    if mine and (not directYd or mine > directYd) then directYd = mine end
+    return directYd, bindYd
+end
+
 -- The estimate line for a place directYd away, or nil.
 function H:Advice(map, x, y, directYd)
     local ok, text = pcall(function()
@@ -309,8 +325,8 @@ function H:Advice(map, x, y, directYd)
         local c1, ax, ay = nav:ToWorld(p.map, p.x, p.y)
         local c2, bx, by = nav:ToWorld(map, x, y)
         if not (c1 and c2 and c1 == c2 and ax and bx) then return nil end
-        local bindYd = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2)
-        return H.AdviceText(H.Compare(directYd, bindYd, H:CooldownLeft(), H.Speed(nav)), bind)
+        local walk, bindYd = weighWalks(nav, p.map, c1, ax, ay, map, c2, bx, by, directYd)
+        return H.AdviceText(H.Compare(walk, bindYd, H:CooldownLeft(), H.Speed(nav)), bind)
     end)
     return ok and text or nil
 end
@@ -335,7 +351,8 @@ function H:Saves(map, x, y, directYd)
         local c1, ax, ay = nav:ToWorld(p.map, p.x, p.y)
         local c2, bx, by = nav:ToWorld(map, x, y)
         if not (c1 and c2 and c1 == c2 and ax and bx) then return nil end
-        local c = H.Compare(directYd, math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2), H:CooldownLeft(), H.Speed(nav))
+        local walk, bindYd = weighWalks(nav, p.map, c1, ax, ay, map, c2, bx, by, directYd)
+        local c = H.Compare(walk, bindYd, H:CooldownLeft(), H.Speed(nav))
         if c and c.better then return c.saving, where end
         return nil
     end)

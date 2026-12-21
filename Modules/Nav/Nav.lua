@@ -4761,6 +4761,34 @@ local function zoneAtWorld(cont, contMap, wx, wy)
     return info and N.ZoneOf(info.mapID)
 end
 
+-- (26.51.25) The zone under a spot Flow has only world yards for (a cooking fire found before fires kept
+-- their map), and the spot on that zone's map: zone, x, y; nil when it can't tell. near: a map on the
+-- same continent (yours, or the other end of a walk), for the continent's map. Kept per 5 yards: the
+-- walk is weighed several times a second.
+local spotMaps, spotMapsN = {}, 0
+N.SPOT_MAPS = 500
+function N.SpotMap(cont, wx, wy, near)
+    if not (cont and wx and wy and near and CreateVector2D and C_Map and C_Map.GetMapPosFromWorldPos) then return nil end
+    local key = string.format("%s:%d:%d", tostring(cont), math.floor(wx / 5), math.floor(wy / 5))
+    local hit = spotMaps[key]
+    if hit == nil then
+        hit = false
+        local contMap = continentMap(near)
+        local zone = contMap and zoneAtWorld(cont, contMap, wx, wy)
+        if zone then
+            local ok, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, CreateVector2D(wx, wy), zone)
+            if ok and pos then
+                local x, y = pos:GetXY()
+                hit = { zone, x, y }
+            end
+        end
+        if spotMapsN >= N.SPOT_MAPS then spotMaps, spotMapsN = {}, 0 end
+        spotMaps[key], spotMapsN = hit, spotMapsN + 1
+    end
+    if hit then return hit[1], hit[2], hit[3] end
+    return nil
+end
+
 -- Yards to the next zone on the way to a step in another zone, and its
 -- name. Worked out again only after you've moved a bit, one answer kept per
 -- step (a single shared one missed every time with two steps in other
@@ -6121,10 +6149,9 @@ end
 -- flew in and out of Thunder Bluff) counts the long way round, Gates.UnknownWalk, as the planner does.
 -- It was the straight line: from the top of Thunder Bluff to Desolace, 1,840 yd "on foot" over the mesa
 -- and the mountains beat the flight to Shadowprey (141% of that walk), and the arrow pointed at the cliff.
+-- (26.51.25) Now one measure for every part of Flow that weighs a walk: Gates.lua G.Measure.
 function N.GateWalk(direct, via)
-    if via and via.unknown and direct and ns.gates and ns.gates.UnknownWalk then return ns.gates.UnknownWalk(direct) end
-    local yards = via and not via.unknown and tonumber(via.yards) or nil
-    if yards and direct and yards > direct then return yards end
+    if ns.gates and ns.gates.Measure then return ns.gates.Measure(via, direct) end
     return direct
 end
 
@@ -6439,7 +6466,9 @@ function N.GateText(via, yards)
         return string.format(" (to the flight master: fly %s to %s, %d yd)", via.air.from, via.air.to, yards or via.yards or 0)
     end
     local G = ns.gates
-    local into = (G and via.to and G.Name(via.to)) or nil
+    -- (26.51.25) A way through several maps names the next one: "(by the way into Stonetalon Mountains, 8274 yd)".
+    local nextMap = via.through and via.through[1] or via.to
+    local into = (G and nextMap and G.Name(nextMap)) or nil
     return string.format(" (by the way %s, %d yd)", into and ("into " .. into) or "through", yards or via.yards or 0)
 end
 
@@ -6464,6 +6493,12 @@ function N.HowText(how, via, ride, fly)
                 via.air.from, via.air.to)
         end
         return "It's in another part of the map you can't walk straight into: the arrow takes you to the way in you've used before (a lift, a gate, a pass)."
+    end
+    if via and via.unknown and via.open then
+        -- (26.51.25) Two open zones Flow knows ways out of, none joined: Desolace and Mulgore.
+        local G = ns.gates
+        return string.format("Straight line: Flow knows no way on foot from %s to %s yet (they may not join here). It learns one the first time you cross on foot.",
+            G and via.from and G.Name(via.from) or "here", G and via.to and G.Name(via.to) or "there")
     end
     if via and via.unknown then
         local G = ns.gates

@@ -162,7 +162,14 @@ function R.Way(a, b, class, faction, spotOf, landOf, onward)
         if ok and type(yd) == "number" and yd < on then on, onFrom, onTo = yd, from, to end
     end
     local cost = R.Cost(toNpc, dist(npc, land), on)
-    if cost >= dist(a, b) then return nil end   -- (a step next door: walk)
+    -- (26.51.25) The walk it's weighed against goes through the ways between maps (Gates.lua G.Walk), as
+    -- the arrow walks it. (Not with the tests' stand-ins: their spots aren't yours.)
+    local walk = dist(a, b)
+    if not spotOf and ns.gates and ns.gates.Walk then
+        local okW, w = pcall(ns.gates.Walk, a, b)
+        if okW and type(w) == "number" and w > walk then walk = w end
+    end
+    if cost >= walk then return nil end   -- (a step next door: walk)
     return { name = r.name, how = r.how, say = r.say, toName = r.toName, point = npc, toNpc = toNpc, yards = cost,
              onward = on, onFrom = onFrom, onTo = onTo }
 end

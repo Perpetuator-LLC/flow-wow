@@ -1,5 +1,26 @@
 # Changelog
 
+## 26.51.25
+
+- **A walk to another zone goes through the ways between maps you've crossed, however many maps lie between** (not
+  checked in game yet). "It's telling me to go cook one Brilliant Smallfish at Thunder Bluff ... it's showing me a
+  route like I should run, through the mountains. I can't do that." From Desolace, Mulgore is three maps away on foot
+  (Stonetalon Mountains, then the Barrens), but Flow only looked one map in between, found no way, and counted the
+  walk as the straight line over the mountains: 1,208 yd, about two minutes, so walking beat the hearthstone and a
+  flight. Now the ways you've crossed form one network and the walk is its shortest way through it, about 8,300 yd
+  here, so Flow tells you to use your hearthstone to Freewind Post and fly to Thunder Bluff.
+  - One measure for every part of Flow that weighs a walk: the arrow, walking against a flight, ride or cast, the
+    hearthstone, the druids' flight out of Moonglade, the route's order, and, when Flow weighs a flight for your
+    next step, the walk to the flight master and on from where you land.
+  - When you do walk, the arrow points at the next way between maps (into Stonetalon), not over the mountains.
+  - Two zones Flow has seen you walk out of, but never joined by any way you've crossed, count as the long way
+    round, never the straight line; the arrow's panel says Flow knows no way on foot between them yet. A zone you've
+    never walked out of still counts the straight line, as before.
+  - A step saved with only its world spot (cooking fires found before fires kept their map) is placed on its zone's
+    map by that spot, so its walk is weighed too.
+  - The diagnostics' "--- transit" says which way on foot: "on foot: via Stonetalon Mountains, The Barrens into
+    Mulgore, 8274 yd", or "no known way on foot from Desolace to Mulgore".
+
 ## 26.51.24
 
 - Self-test: the Flow Top Bar location test no longer reads your own bar (with the Coordinates item on it, the

@@ -462,12 +462,21 @@ end
 -- neighbourhoods) took, when that's longer than the straight line (Legs.lua, which the route's order
 -- already used). The arrow's "walk or fly" priced every walk as the straight line: from Sun Rock
 -- Retreat that's over the mountains into Ashenvale, and a flight saved too little to be offered.
+-- (26.51.25) And by the ways between maps, for a leg between two open zones (Gates.lua G.OpenWalk): the walk
+-- to a flight master in the next zone, or on from where you land, as the arrow counts a walk.
 function T.OnFoot(a, b, d)
+    if not d then return d end
+    local out = d
+    local G = ns.gates
+    if G and G.OpenWalk then
+        local okG, g = pcall(G.OpenWalk, a, b, d)
+        if okG and type(g) == "number" and g > out then out = g end
+    end
     local L = ns.legs
-    if not (L and L.Yards and L.On and L.On() and d) then return d end
+    if not (L and L.Yards and L.On and L.On()) then return out end
     local ok, yards = pcall(L.Yards, a, b, d)
-    if ok and type(yards) == "number" and yards > d then return yards end
-    return d
+    if ok and type(yards) == "number" and yards > out then return yards end
+    return out
 end
 
 -- Pure: the log line of one walk-or-fly choice. best: T.lastBest (nil: no other way); fmt(seconds) -> text.
@@ -762,8 +771,17 @@ function T.Lines()
     -- "walk: you -> the step" while the arrow's walk went 9,935 yd round by the Barrens.
     local via = ns.gates and ns.gates.Via and ns.gates.Via(p, cur.point) or nil
     local walkYd = T.OnFoot(p, cur.point, N.GateWalk and N.GateWalk(cur.d, via) or cur.d) or cur.d or 0
-    out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and not via.unknown and via.yards) and "by the ways between zones"
-        or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
+    out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and via.unknown) and "no known way on foot: the long way round"
+        or (via and via.yards) and "by the ways between zones" or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
+    -- (26.51.25) Which way on foot: "via Stonetalon Mountains, The Barrens into Mulgore, 8274 yd" (Gates.lua G.ViaWords).
+    local G = ns.gates
+    local words = via and G and G.ViaWords and G.ViaWords(via, G.Name)
+    if words then
+        out[#out + 1] = string.format("  on foot: %s%s", words, (via.yards and not (via.unknown and not via.points[1])) and string.format(", %d yd", via.yards) or "")
+    else
+        out[#out + 1] = string.format("  on foot: no way between maps to pass (the same map, or one Flow has never seen you walk out of)%s",
+            cur.point.map and "" or "; the step has no map of its own, so Flow places it by its world yards")
+    end
     local total, path = T.ShortestNotOnFoot(T.Edges(p, cur.point, places, speed, N.FlightSeconds, walkYd, extra, T.OnFoot))
     if not total then out[#out + 1] = "  no other way than walking (no flight, ride or cast reaches it)" else
         out[#out + 1] = "  the quickest other way:"

@@ -359,7 +359,15 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    places solved once a plan, each step's nearest `T.NEAR` places tried), without the hearthstone:
    it's one use an hour and the planner prices each trip on its own. Boats and zeppelins are steps
    of their own (`Crossings.lua`); the rides out of Moonglade are `Rides.lua`, and since 0.35.960 a way of the arrow's graph too (`T.Carries`, `T.CarryWays`, kind `carry`: "cast, talk to Bunthen Plainswind, then fly"), not yet of the planner's (`T.Hubs`), which prices them through `C.Onward` and `R.Way`. `/flow transit`
-   prints the leg. A flight's seconds (`N.FlightSeconds`) are what it took last time, else its
+   prints the leg. **The walk** (26.51.25) is one measure everywhere, `ns.gates.Measure(via, straight)`
+   (`Modules/Nav/Gates.lua`): through the ways between maps you've crossed, as many maps as lie between
+   (`G.Graph`: a node per way crossed in one direction, all shortest walks worked out once a set of ways;
+   `G.Chain`, `G.Route`, `G.Via` -> `{ points, yards, through }`), the long way round (`G.UnknownWalk`) when
+   two zones you've walked out of are joined by no way you've crossed, else the straight line. `G.Walk(a, b)`
+   gives it for two spots; the arrow (`N.GateWalk`), walk or fly (`T.OnFoot` for the legs, `G.OpenWalk`), the
+   hearthstone (`H:Saves`, `N.WalkYards`), the Moonglade ride (`R.Way`) and the planner (`G.PlanWalk`) all use
+   it. A spot with only world yards is placed on its zone by `N.SpotMap`. Still straight: the planner's walks
+   to and from flight masters (`T.PlanCost`). A flight's seconds (`N.FlightSeconds`) are what it took last time, else its
    yards along the stops the game flies (`Modules/Nav/FlightNet.lua`, 0.35.625: read from each
    flight map you open, `ns.db.flightRoutes` per character and `ns.db.flightHops` for the account),
    at the speed your flights have gone. The world map draws the same routes (`MapFlights.lua`).

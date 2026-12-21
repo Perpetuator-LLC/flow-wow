@@ -9475,8 +9475,11 @@ ns:Register("test", "pathing: between regions the way goes by a gate (Thunder Bl
         local via = G.Via(below, top)
         t:ok(via and via.points[1] == lift1 and via.to == 1456, "the arrow's way up Thunder Bluff: by the lift")
         t:eq(G.Via(below, { cont = 1, wx = 300, wy = 300, map = 1412 }), nil, "the same region: a straight line")
-        t:eq(G.Via(below, { cont = 1, wx = 300, wy = 300 }), nil, "a spot with no map: a straight line")
-        t:eq(G.Via(below, { cont = 1, wx = 1, wy = 1, map = 1999 }), nil, "two open zones with no gate known: a straight line, as before")
+        -- (26.51.25: a spot with no map is placed by its world yards, N.SpotMap; here it can't be.)
+        with(ns.nav, "SpotMap", function() return nil end, function()
+            t:eq(G.Via(below, { cont = 1, wx = 300, wy = 300 }), nil, "a spot with no map Flow can't place: a straight line")
+        end)
+        t:eq(G.Via(below, { cont = 1, wx = 1, wy = 1, map = 1999 }), nil, "an open zone Flow has never seen you walk out of: a straight line, as before")
         local city = G.Via(below, { cont = 1, wx = 3000, wy = 3000, map = 1454 })
         t:ok(city and city.unknown and #city.points == 0, "a walled city Flow has never walked into: it says it doesn't know the way")
         -- The planner: steps on the bluff cost the lift ride, so they're done together.
