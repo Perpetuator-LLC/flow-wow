@@ -1042,7 +1042,7 @@ function N:Collect(gathered)
     -- kept in N.hiddenGoals so the map panel can list and unhide them.
     -- (0.35.871) A step hidden for a while (Later: N:HideFor) comes back on its own when its time is up.
     local hidden = ns.db.nav.hidden or {}
-    N.ExpireHidden(hidden, time())
+    N.ExpireHidden(hidden, time(), N.LevelNow())   -- (26.51.18: and one hidden for 2 levels at its level)
     local shown, hiddenGoals = {}, {}
     for _, g in ipairs(list) do
         if hidden[g.key] then hiddenGoals[#hiddenGoals + 1] = g else shown[#shown + 1] = g end
@@ -2242,18 +2242,36 @@ end
 -- (0.35.871) "Instead of just hide, hide the step for 30 minutes": a step you can't do yet (a giver who
 -- walks a caravan's road and isn't back, a mob that's been killed) comes back by itself.
 N.LATER_SECS = 30 * 60
--- Pure: drops the timed hides whose time is up (a plain hide is `true` and stays). -> how many came back.
-function N.ExpireHidden(hidden, now)
+-- (26.51.18) "Just like we have the hide for 30 minutes, we should add the hide for 2 levels": a quest a
+-- little above you, or one that's better done stronger, comes back when you've grown into it. Saved as
+-- { level = the level it's back at } beside the timed hides (a number: the time it's back) and the plain
+-- ones (true), so a hide saved before reads as it did.
+N.LATER_LEVELS = 2
+-- Pure: is this saved hide one that waits for a level? -> that level, or nil.
+function N.HiddenLevel(v)
+    return type(v) == "table" and tonumber(v.level) or nil
+end
+-- Pure: drops the timed hides whose time is up and the level ones whose level you've reached (a plain hide
+-- is `true` and stays). level: your level now (nil: level hides stay). -> how many came back.
+function N.ExpireHidden(hidden, now, level)
     local n = 0
     for key, v in pairs(type(hidden) == "table" and hidden or {}) do
-        if type(v) == "number" and now and v <= now then hidden[key] = nil; n = n + 1 end
+        local at = N.HiddenLevel(v)
+        if (type(v) == "number" and now and v <= now) or (at and level and level >= at) then hidden[key] = nil; n = n + 1 end
     end
     return n
 end
--- Pure: the words for a timed hide's return, or nil for a plain hide.
+-- Pure: the words for a timed or level hide's return, or nil for a plain hide.
 function N.HiddenUntilText(v)
+    local at = N.HiddenLevel(v)
+    if at then return "back at level " .. at end
     if type(v) ~= "number" then return nil end
     return "back at " .. date("%H:%M", v)
+end
+-- Your level now: the game's, or the level a level-up just said if the game hasn't caught up yet.
+function N.LevelNow()
+    local lv = tonumber(UnitLevel("player")) or 0
+    return math.max(lv, N.levelSeen or 0)
 end
 function N:HideFor(key, secs)
     if not key then return end
@@ -2266,10 +2284,48 @@ function N:HideFor(key, secs)
     C_Timer.After(secs + 1, function() N.planDirty = true; pcall(N.Collect, N) end)
     self:Collect()
 end
+-- (26.51.18) Hidden until you're N.LATER_LEVELS levels higher. -> the level it's back at, or nil.
+function N:HideLevels(key, levels)
+    if not key then return nil end
+    levels = levels or N.LATER_LEVELS
+    ns.db.nav.hidden = ns.db.nav.hidden or {}
+    if ns.db.nav.hidden[key] == true then return nil end   -- (hidden for good already: that stays)
+    local at = N.LevelNow() + levels
+    ns.db.nav.hidden[key] = { level = at }
+    ns:Print(string.format("hidden for %d levels: it's back on the route at level %d (or unhide it in the Flow Router)", levels, at))
+    self:Collect()
+    return at
+end
 -- The menu entry next to "Hide this step".
 function N.LaterItem(g)
     return { text = "Later: hide for 30 minutes", func = function() N:HideFor(g and g.key) end }
 end
+-- (26.51.18) The one beside it: every menu with "Later: hide for 30 minutes" has it under it.
+N.LATER_LEVELS_TEXT = "Later: hide for 2 levels"
+function N.LaterLevelsItem(g)
+    return { text = N.LATER_LEVELS_TEXT,
+        tip = "It comes back on the route by itself when you reach level " .. (N.LevelNow() + N.LATER_LEVELS) .. ".",
+        func = function() N:HideLevels(g and g.key) end }
+end
+-- Pure but for the clock's words: /flow nav hidden's lines, each step with when it's back ("back at level
+-- 37", "back at 21:40"; nothing for one hidden for good).
+function N.HiddenLines(goals, hidden)
+    local out = {}
+    for _, g in ipairs(goals or {}) do
+        local until_ = N.HiddenUntilText(hidden and hidden[g.key])
+        out[#out + 1] = "  " .. tostring(g.text or g.title or g.key) .. (until_ and (" (" .. until_ .. ")") or "")
+    end
+    return out
+end
+-- A level-hide comes back when the level is reached.
+ns:On("PLAYER_LEVEL_UP", function(level)
+    N.levelSeen = tonumber(level) or N.levelSeen
+    local hidden = ns.db and ns.db.nav and ns.db.nav.hidden
+    if hidden and N.ExpireHidden(hidden, time(), N.LevelNow()) > 0 then
+        N.planDirty = true
+        if N.RequestCollect then pcall(N.RequestCollect, "a step hidden for 2 levels is back") end
+    end
+end)
 
 function N:Unhide(key)
     if ns.db.nav.hidden then ns.db.nav.hidden[key] = nil end
@@ -4738,7 +4794,8 @@ end
 -- Choosing the route. N.selection = { first = goal key, tour = { [key] = true } }
 --   first : the next step you picked (its ^ in the Flow Router). A plain click
 --           (N:PutFirst, 26.51.8) puts it first and leaves the order as it was;
---           Ctrl+click or "Add to custom route" (N:Select) makes it a Custom route
+--           "Add to my custom route" (N:Select through N.CustomAdd; its Ctrl+click and the
+--           ^'s clear the custom route first, 26.51.18) makes it a Custom route
 --           (orange): this step first, with the (o), the rest planned after it,
 --           Custom until you pick Most XP or Shortest again (or click the (o)).
 --   tour  : steps that must all come before anything else (picking one of the
@@ -4867,14 +4924,19 @@ function N:ClearSelection() self:Select(nil) end
 --                 only: the order isn't changed, nothing is added to a custom route, and once the step is
 --                 done (N.PickDone) the route is as it was. Kept first like any pick ("you picked it": a
 --                 pick, never a broken promise, RouteWatch.lua).
---   Ctrl+click    as before: N:Select, your custom route becomes this step's quest line.
+--   Ctrl+click    "Set as my custom route (clears it first)" (26.51.18, N.CustomAdd): your custom route is
+--                 cleared, then this step's quest line is all of it, this step first.
 -- Every place that sends a step to the top calls this. -> "first" or "custom" (what it did), nil: no step.
 function N.CtrlHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
 function N:PutFirst(key, clear, text)
     if type(key) ~= "string" then return nil end
     -- (On a shared party route the pick edits the shared route: N:Select does that either way.)
-    if clear or (ns.party and ns.party.Following and ns.party:Following()) then
+    if ns.party and ns.party.Following and ns.party:Following() then
         self:Select(key)
+        return "custom"
+    end
+    if clear then
+        N.CustomAdd(true, function() self:Select(key) end, "the Flow Router's ^ with Ctrl")
         return "custom"
     end
     local tour
@@ -4889,8 +4951,96 @@ function N:PutFirst(key, clear, text)
     if text then ns:Print(string.format("%s first, then %s as it was.", tostring(text), N.OrderWords())) end
     return "first"
 end
+-------------------------------------------------------------------------------
+-- "Add to my custom route", one way everywhere (26.51.18)
+--
+-- "Every where we have the 'add to my custom route' we should make say that by default and if the user
+-- holds ctrl then it switches to 'set as custom route' or something that communicates to users 'clear'
+-- then 'add'." Every entry that adds to your custom route (a step's menu on the map, in the Flow Router
+-- and the Flow Tracker, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, the
+-- Ctrl+click on the Flow Router's ^) reads its words from N.CustomAddLabel and does its click through
+-- N.CustomAdd, so the words and what they do can't drift apart:
+--   a click       "Add to my custom route": it joins your custom route beside what's on it (with no custom
+--                 route yet, it starts one).
+--   Ctrl held     "Set as my custom route (clears it first)": your custom route (its lines, and a step you
+--                 put first) is cleared, then this is added: it's all of your custom route.
+-- The words change as Ctrl goes down and up (a menu's entries through their refresh, Menu.lua; a button
+-- through N.OnCtrl), and every tooltip names both.
+-------------------------------------------------------------------------------
+N.CUSTOM_ADD = "Add to my custom route"
+N.CUSTOM_SET = "Set as my custom route (clears it first)"
+-- Pure: an entry's words. ctrl: Ctrl is held; what: what it adds when that isn't the step itself ("this
+-- dungeon"); note: words after a plain add's ("(not as next)").
+function N.CustomAddLabel(ctrl, what, note)
+    if ctrl then
+        return what and ("Set " .. tostring(what) .. " as my custom route (clears it first)") or N.CUSTOM_SET
+    end
+    local s = what and ("Add " .. tostring(what) .. " to my custom route") or N.CUSTOM_ADD
+    return note and (s .. " " .. tostring(note)) or s
+end
+-- Pure: the tooltip's words for both clicks, after what the entry adds (a sentence, or nil).
+function N.CustomAddTip(says)
+    return (says and (tostring(says) .. " ") or "")
+        .. "Click: added beside what's on your custom route (with none yet, it starts one). "
+        .. "Ctrl+click: your custom route is cleared first, then this is all of it."
+end
+-- Clears your custom route: its lines, and a step you put first. -> true when there was something to clear.
+function N.CustomClear(why)
+    local F, any = ns.focus, false
+    if F and F.Clear then any = F.Clear(why or "set as my custom route") and true or false end
+    if N.selection or (ns.db.nav and ns.db.nav.selectedKey) then N:ClearSelection(); any = true end
+    return any
+end
+-- The click of every "Add to my custom route" entry. clear: Ctrl was held (clear it first); add: a
+-- function that adds this (and says so in chat); why: for the custom route's log. -> what add returned.
+function N.CustomAdd(clear, add, why)
+    local following = ns.party and ns.party.Following and ns.party:Following()
+    if clear and not following then   -- (a shared party route isn't your custom route: nothing to clear)
+        if N.CustomClear("set as my custom route: " .. tostring(why or "a step")) then
+            ns:Print("Custom route cleared first.")
+        end
+    end
+    if type(add) == "function" then return add() end
+    return nil
+end
+-- A step added the way its entry always did: its quest line joins your custom route and it goes first
+-- (N:Select, Focus.lua); a step across the sea leads with its zeppelin or boat (Crossings.lua).
+function N.CustomStep(g)
+    if not (g and g.key) then return nil end
+    if ns.crossings and ns.crossings.CanLead and ns.crossings.CanLead(g) then return ns.crossings.Lead(g) end
+    return N:Select(g.key)
+end
+-- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), disabled, why.
+-- Its words follow Ctrl while the menu is open (refresh; Menu.lua redraws on MODIFIER_STATE_CHANGED).
+function N.CustomAddItem(opts)
+    opts = opts or {}
+    local it = { disabled = opts.disabled, customAdd = true, tip = N.CustomAddTip(opts.says) }
+    it.refresh = function(row) row.text = N.CustomAddLabel(N.CtrlHeld(), opts.what, opts.note) end
+    it.refresh(it)
+    it.func = function() return N.CustomAdd(N.CtrlHeld(), opts.add, opts.why) end
+    return it
+end
+-- The step menus' entry (the map's pins and areas, the Flow Router's and the Flow Tracker's rows).
+function N.CustomStepItem(g, disabled)
+    return N.CustomAddItem({ disabled = disabled, why = g and (g.text or g.title or g.key) or nil,
+        says = "Its quest line joins your custom route, and this step goes first.",
+        add = function() return N.CustomStep(g) end })
+end
+-- Buttons whose words follow Ctrl (the step card's link, Flow Quest Line's button, Flow Improvements'
+-- tooltip): fn(ctrl) runs whenever Ctrl goes down or up. A failing one is left out.
+N.ctrlWatch = N.ctrlWatch or {}
+function N.OnCtrl(fn) if type(fn) == "function" then N.ctrlWatch[#N.ctrlWatch + 1] = fn end end
+function N.CtrlChanged(ctrl)
+    if ctrl == nil then ctrl = N.CtrlHeld() end
+    for _, fn in ipairs(N.ctrlWatch) do pcall(fn, ctrl) end
+end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if type(key) == "string" and key:find("CTRL") then N.CtrlChanged() end
+end)
+
 -- The same as a right-click menu entry (the Flow Router's and the Flow Tracker's step menus), beside
--- "Add to custom route", which is the Ctrl+click. blocked: the step is held back (nothing to put first).
+-- "Add to my custom route" (N.CustomStepItem), whose Ctrl+click is the ^'s. blocked: the step is held back
+-- (nothing to put first).
 function N.FirstItem(g, blocked)
     return { text = "Do this first (then your route as it was)", disabled = blocked and true or nil,
         tip = "This step goes to the top; the route you're on carries on after it, and is as it was once it's done.",
@@ -6492,7 +6642,7 @@ end
 N._uiLink = uiLink   -- (tests)
 
 
-N.PICK_LABEL = "Add to custom route"
+N.PICK_LABEL = N.CUSTOM_ADD   -- (the step card's link: its words follow Ctrl, N.CustomAddLabel)
 N.QUEST_LINK = "Open in Flow Quest Log"
 -- The step card's quest link: Flow Quest Log on the step's quest. -> "flow" | "game" (the older way: the
 -- game's quest log, selected) | nil (not a quest's step).
@@ -6555,12 +6705,28 @@ local function buildCard()
         end),
         -- (0.35.390: "instead of saying Go here next, it should just say Add to
         -- custom route": that's what it does, and it goes there next.)
+        -- (26.51.18) "Add to my custom route", or with Ctrl held "Set as my custom route (clears it first)".
         first = uiLink(f, N.PICK_LABEL, function()
             -- (Across the sea: its zeppelin or boat is the next step, Crossings.lua.)
-            if ns.crossings and ns.crossings.CanLead(f.goal) then ns.crossings.Lead(f.goal) else N:Select(f.goal.key) end
+            local g = f.goal
+            N.CustomAdd(N.CtrlHeld(), function() return N.CustomStep(g) end, g and (g.text or g.title) or nil)
             f:Hide()
         end),
     }
+    -- Its words follow Ctrl while the card is open, and pointing at it names both clicks.
+    function f.links.first.Words(ctrl)
+        local l = f.links.first
+        l.text:SetText(N.CustomAddLabel(ctrl))
+        l:SetWidth(l.text:GetStringWidth() + 2)
+    end
+    N.OnCtrl(function(ctrl) if f:IsShown() then f.links.first.Words(ctrl) end end)
+    f.links.first:HookScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(N.CustomAddLabel(N.CtrlHeld()), 1, 1, 1)
+        GameTooltip:AddLine(N.CustomAddTip("Its quest line joins your custom route, and this step goes first."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    f.links.first:HookScript("OnLeave", function() GameTooltip:Hide() end)
     f:HookScript("OnHide", function() if ns.mapOpen then ns.mapOpen.Disarm() end end)
     return f
 end
@@ -6586,6 +6752,7 @@ function N:ShowStop(goal, anchor)
     -- Links under the text.
     local id = tonumber(goal.key:match("^(%d+):"))
     local inLog = id and questLogIndex(id)
+    card.links.first.Words(N.CtrlHeld())   -- (26.51.18: Ctrl held as it opens: "Set as my custom route")
     local x = 12
     for _, name in ipairs({ "quest", "map", "first" }) do
         local l = card.links[name]
@@ -6739,6 +6906,7 @@ local function buildArrow()
                 items[#items + 1] = { title = true, text = g.text or g.title or "This step" }
                 items[#items + 1] = { text = "Open it", func = function() N:OpenStop(g) end }
                 items[#items + 1] = N.LaterItem(g)
+                items[#items + 1] = N.LaterLevelsItem(g)   -- (26.51.18)
                 items[#items + 1] = { text = "Hide this step", func = function() N:Hide(g.key) end }
                 if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 items[#items + 1] = { sep = true }
@@ -8120,7 +8288,7 @@ ns.commands.nav = function(arg)
         for _ in pairs(cfg.hidden or {}) do n = n + 1 end
         if arg == "hidden" then
             ns:Print(n .. " hidden stop(s):")
-            for _, g in ipairs(N.hiddenGoals or {}) do ns:Print("  " .. (g.text or g.title or g.key)) end
+            for _, l in ipairs(N.HiddenLines(N.hiddenGoals, cfg.hidden)) do ns:Print(l) end
             ns:Print("/flow nav unhide brings them all back")
         else
             cfg.hidden = {}

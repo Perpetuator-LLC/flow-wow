@@ -100,6 +100,8 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.51.19** Every "Add to my custom route" says so, and with Ctrl held reads "Set as my custom route (clears it first)": a click adds beside what's there, Ctrl+click clears your custom route first (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker); the step card; Flow Improvements' links; a dungeon's menu; Flow Quest Line; Ctrl+click a Flow Router ^*
+- **26.51.19** Later: hide a step for 2 levels; it comes back by itself when you reach the level (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **26.51.8** The ^ on a step puts it first and your route (Most XP, Shortest, your custom route) carries on as it was, nothing left over once it's done; Ctrl+click clears the route down to that step (a Custom route of its quest line). *Flow Router: a step's ^; right-click a step in Flow Router or Flow Tracker: Do this first*
 - **0.35.1049** A profession trainer whose window lists nothing clears "see what you can learn" at once, until your skill rises 25 points or your cap goes up; the step names the recipes it means (not checked in game). *Just happens, at the trainer*
 - **0.35.1043** A spell your class trainer shows red until you take its talent (Insect Swarm, Lacerate) stays out of Flow Improvements and the class trainer step until you take the talent (not checked in game). *Just happens; Flow Talents says it on the talent*

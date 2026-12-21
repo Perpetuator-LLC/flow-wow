@@ -19548,9 +19548,11 @@ end)
 ns:Register("test", "advice: a line's link says what the click does first, then explains", function(t)
     local Adv = ns.advisor
     local tip = Adv.LinkTip("goal", "the step on your route: Turn in: Curing the Sick", "Turn in: Curing the Sick", "add")
-    t:eq(tip[1], "Add to custom route", "the heading is what the click does")
+    t:eq(tip[1], ns.nav.CUSTOM_ADD, "the heading is what the click does (26.51.18: Add to my custom route)")
     t:eq(tip[2], "Turn in: Curing the Sick", "then the step, on a line of its own")
-    t:ok(tip[3]:find("quest line becomes your route", 1, true), "then the explanation")
+    t:ok(tip[3]:find("quest line goes on your custom route", 1, true) and tip[3]:find("Ctrl+click", 1, true), "then the explanation, both clicks")
+    t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "add", true)[1], ns.nav.CUSTOM_SET, "Ctrl held: Set as my custom route")
+    t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on", true)[1], ns.nav.CUSTOM_SET, "one on it already, Ctrl held: it can still be set")
     tip = Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on")
     t:eq(tip[1], "On your custom route", "a step that's on it already says so")
     tip = Adv.LinkTip("goal", "x", "Learn Expert First Aid", "open")
@@ -20566,9 +20568,9 @@ end)
 -- wrapped text.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "click: a step's card is tall enough for a long last line, and its button says Add to custom route", function(t)
+ns:Register("test", "click: a step's card is tall enough for a long last line, and its button says Add to my custom route", function(t)
     local N = ns.nav
-    t:eq(N.PICK_LABEL, "Add to custom route", "the button's words")
+    t:eq(N.PICK_LABEL, "Add to my custom route", "the button's words (26.51.18)")
     t:eq(N.TextWidth(340), 316, "the text is as wide as the card, less its margins")
     t:eq(N.TextWidth(0), 50, "never narrower than a word")
     if InCombatLockdown() then return end
@@ -20584,7 +20586,7 @@ ns:Register("test", "click: a step's card is tall enough for a long last line, a
         t:ok(textH > 30, "the long line wraps over several lines (" .. math.floor(textH) .. " high)")
         t:ok(card:GetHeight() >= card.hero:GetHeight() + textH + 40, "and the card's background reaches under all of it")
         local link = card.links and card.links.first
-        t:ok(link and link.text and link.text:GetText() == "Add to custom route", "the button reads Add to custom route")
+        t:ok(link and link.text and link.text:GetText() == N.CustomAddLabel(N.CtrlHeld()), "the button reads Add to my custom route (Set as, with Ctrl held)")
         t:eq(type(link and link:GetScript("OnClick")), "function", "and has its click")
         card:Hide()
     end

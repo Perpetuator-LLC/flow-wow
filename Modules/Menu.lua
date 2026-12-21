@@ -514,6 +514,21 @@ function Menu:Redraw()
     local open = Menu.openSection
     if open and fly and fly:IsShown() then layout(fly, flyRows, open.sub) end
 end
+-- (26.51.18) Entries whose words follow Ctrl ("Add to my custom route", with Ctrl "Set as my custom route
+-- (clears it first)": Nav.lua N.CustomAddItem, marked customAdd): the menu on screen is drawn again as Ctrl
+-- goes down or up, each entry's refresh giving it the words for now.
+function Menu.HasCtrlWords(items)
+    for _, it in ipairs(items or {}) do if type(it) == "table" and it.customAdd then return true end end
+    return false
+end
+function Menu.CtrlChanged()
+    if not (frame and frame:IsShown() and Menu.HasCtrlWords(Menu.items)) then return false end
+    Menu:Redraw()
+    return true
+end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if type(key) == "string" and key:find("CTRL") then pcall(Menu.CtrlChanged) end
+end)
 
 -- (0.35.608) "I also don't really think we should be allowing context menu opening during combat ... We
 -- never want something to open accidentally in combat." No Flow menu opens in a fight (a right-click

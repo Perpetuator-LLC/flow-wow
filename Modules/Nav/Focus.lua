@@ -26,9 +26,11 @@
 -- step to pick up as soon as it can be, even where Flow wouldn't have offered
 -- it. A line leaves by itself when its quests are done.
 --
--- Picking: "Go here next" on any step (and Ctrl+click on its ^ in the Flow Router;
--- a plain click only puts the step first, 26.51.8, Nav.lua N:PutFirst), or the
--- link button of a line in Flow Improvements. Each pick adds a line.
+-- Picking: "Add to my custom route" on any step, or the link button of a line in
+-- Flow Improvements. Each pick adds a line. (26.51.18) With Ctrl held every such
+-- entry reads "Set as my custom route (clears it first)": the lines are cleared,
+-- then this one added (Nav.lua N.CustomAdd); Ctrl+click on a step's ^ in the Flow
+-- Router does the same (a plain click only puts the step first, 26.51.8).
 -- Removing: right-click a step: "Remove this step and what follows it"
 -- (the line now ends before that quest) or "Remove its whole quest line".
 -- Clearing: the bar under the Flow Tracker ("Custom route: ... x"), "Clear
@@ -491,15 +493,21 @@ function F.LineIn(key)
     local quests = F.Sets()
     return quests[qid] == true
 end
--- The menu entry (the Flow Router's and the Flow Tracker's right-click menus).
+-- The menu entry (the Flow Router's and the Flow Tracker's right-click menus). (26.51.18) "Add its quest line
+-- to my custom route (not as next)"; with Ctrl held "Set its quest line as my custom route (clears it first)":
+-- Nav.lua N.CustomAddItem, the words and the click of every such entry.
+F.LINE_WHAT, F.LINE_NOTE = "its quest line", "(not as next)"
 function F.AddLineItem(goal)
     if not (goal and F.CanAddLine(goal.key, F.LineIn(goal.key))) then return nil end
-    return { text = "Add its quest line to your custom route (not as next)",
-        tip = "Every quest left in this step's quest line joins your custom route, beside what's there; your next step stays as it is.",
-        func = function()
-            local title = F.AddLine(goal.key, goal.text or goal.title)
-            if title then ns:Print("Custom route: " .. tostring(title) .. " added.") end
-        end }
+    local N = ns.nav
+    local add = function()
+        local title = F.AddLine(goal.key, goal.text or goal.title)
+        if title then ns:Print("Custom route: " .. tostring(title) .. " added.") end
+        return title
+    end
+    if not (N and N.CustomAddItem) then return { text = "Add its quest line to my custom route (not as next)", func = add } end
+    return N.CustomAddItem({ what = F.LINE_WHAT, note = F.LINE_NOTE, add = add, why = goal.text or goal.title or goal.key,
+        says = "Every quest left in this step's quest line joins your custom route; your next step stays as it is." })
 end
 
 -- The line a step is in (its index), or nil.

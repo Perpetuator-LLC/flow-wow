@@ -422,12 +422,10 @@ local function build()
                     { text = "Point the arrow here (your waypoint)", func = function() if ns.mapOverlay then ns.mapOverlay.PointHere(g) end end },
                     ns.nav.FirstItem(g, self.blocked ~= nil),   -- (26.51.8: as a plain click on the Flow Router's ^)
                     -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
-                    { text = "Add to custom route (its quest line; go here next)",
-                      disabled = self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g)),
-                      func = function()
-                          if ns.crossings and ns.crossings.CanLead(g) then ns.crossings.Lead(g) else ns.nav:Select(g.key) end
-                      end },
+                    -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
+                    ns.nav.CustomStepItem(g, self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g))),
                     ns.nav.LaterItem(g),
+                    ns.nav.LaterLevelsItem(g),   -- (26.51.18)
                     { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
                 }
                 if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)

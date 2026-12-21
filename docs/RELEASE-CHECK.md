@@ -27,8 +27,20 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.18; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.19; unchecked)
 
+- [ ] (26.51.19) Have a custom route of one step (right-click a step in the Flow Router: "Add to my custom route").
+  Right-click another step. **See:** "Add to my custom route"; hold Ctrl with the menu open: it reads "Set as my custom
+  route (clears it first)", and back when you let go. Click it without Ctrl. **See:** the bar under the Flow Tracker
+  names both steps. Right-click a third step and Ctrl+click the entry. **See:** "Custom route cleared first." in chat
+  and only the third step on the bar.
+- [ ] (26.51.19) The same, held and not, once each on: a step's card (click a step; its blue link at the bottom), a
+  link in Flow Improvements (its tooltip's heading changes with Ctrl), a dungeon's menu ("Add this dungeon to my
+  custom route"), Flow Quest Line's button ("Add what's left ...") and the Flow Router's ^ with Ctrl. **See:** the words
+  change as Ctrl goes down and up, a click adds beside what's there, a Ctrl+click leaves only what you clicked.
+- [ ] (26.51.19) Right-click a step: "Later: hide for 2 levels" under "Later: hide for 30 minutes". Click it. **See:**
+  chat says the level it's back at; with "Show hidden steps" in the Flow Router it reads "(back at level N)";
+  `/flow nav hidden` says the same. Level up twice. **See:** the step is back on the route at the level, no `/reload`.
 - [ ] (26.51.18) As a cat, press button 2's key (Ferocious Bite) with no combo points, then at once button 1's key.
   **See:** `/flow audit` keeps no new "button 2 ... cast Claw" line, and Flow Problems gets no new "press" entry.
 - [ ] (26.51.18) Cast Thorns from button 4's Alt, then `/reload`. **See:** if a lower rank went off, Flow Problems'

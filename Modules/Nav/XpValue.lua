@@ -139,8 +139,8 @@ ns:Register("routeObjective", "distance", {
 
 -- Route states (map list, arrow right-click, /flow nav xp|distance|custom|sort):
 --   any routeObjective key ("distance" by default, "xp", ...): optimised
---   "custom"  Custom route: you made a step your route (Ctrl+click its ^ in the
---             Flow Router, or "Add to custom route"; a plain click on the ^ only
+--   "custom"  Custom route: you made a step your route ("Add to my custom route"; Ctrl+click its ^ in the
+--             Flow Router sets it, 26.51.18; a plain click on the ^ only
 --             puts the step first, 26.51.8). The route goes there first, then carries on
 --             planned with your last objective ("base"), and stays Custom
 --             (orange) until you pick an objective again. ("selected" is its
@@ -171,7 +171,7 @@ function X:SetMode(m)
     if m == "custom" or m == "selected" then
         -- Custom route starts by picking a step; the radio alone can't.
         if not self:IsCustom() then
-            ns:Print("Custom route: Ctrl+click a step's ^ in the Flow Router (or right-click a step: Add to custom route).")
+            ns:Print("Custom route: right-click a step: Add to my custom route (or Ctrl+click its ^ in the Flow Router: Set as my custom route).")
         end
         return
     end

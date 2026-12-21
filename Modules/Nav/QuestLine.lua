@@ -265,15 +265,27 @@ local function build()
     f.add = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.add:SetSize(230, 22)
     f.add:SetPoint("BOTTOMLEFT", 10, 10)
-    f.add:SetText("Add what's left to my custom route")
+    -- (26.51.18) "Add what's left to my custom route"; Ctrl held: "Set what's left as my custom route (clears it
+    -- first)" (Nav.lua N.CustomAddLabel / N.CustomAdd, the words and the click of every such entry).
+    function f.add.Words(ctrl)
+        f.add:SetText(QL.AddLabel(ctrl))
+        local fs = f.add:GetFontString()
+        f.add:SetWidth(math.min(360, math.max(230, (fs and fs:GetStringWidth() or 0) + 24)))
+    end
+    f.add.Words(false)
     f.add:SetScript("OnClick", function() QL.AddClick() end)
     f.add:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Add what's left to my custom route", 1, 1, 1)
-        GameTooltip:AddLine("Every quest of this line you haven't done joins your custom route, beside what's there. Your next step stays as it is.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine(QL.AddLabel(ns.nav.CtrlHeld()), 1, 1, 1)
+        GameTooltip:AddLine(ns.nav.CustomAddTip("Every quest of this line you haven't done goes on your custom route. Your next step stays as it is."), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     f.add:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ns.nav.OnCtrl(function(ctrl)
+        if not f:IsShown() then return end
+        f.add.Words(ctrl)
+        if GameTooltip:GetOwner() == f.add then f.add:GetScript("OnEnter")(f.add) end
+    end)
     f:Hide()
     return f
 end
@@ -318,14 +330,20 @@ function QL:Show(qid, key)
     frame.view = { quest = qid, key = key, ids = ids, at = at, rows = QL.Rows(ids) }
     QL.offset = math.max(0, at - math.floor(QL.ROWS / 2))
     paint()
+    frame.add.Words(ns.nav.CtrlHeld())
     frame:Show()
     return frame
 end
 function QL:Hide() if frame then frame:Hide() end end
-function QL.AddClick()
+-- Pure: the button's words (Ctrl held or not).
+QL.ADD_WHAT = "what's left"
+function QL.AddLabel(ctrl) return ns.nav.CustomAddLabel(ctrl, QL.ADD_WHAT) end
+-- ctrl: Ctrl was held (nil: read it now): your custom route is cleared first.
+function QL.AddClick(ctrl)
     local v = frame and frame.view
     if not (v and ns.focus and ns.focus.AddLine) then return nil end
-    local title = ns.focus.AddLine(v.key or ("pickup:" .. v.quest))
+    if ctrl == nil then ctrl = ns.nav.CtrlHeld() end
+    local title = ns.nav.CustomAdd(ctrl, function() return ns.focus.AddLine(v.key or ("pickup:" .. v.quest)) end, "Flow Quest Line")
     ns:Print(title and ("Custom route: " .. tostring(title) .. " added.") or "That quest line is on your custom route already.")
     return title
 end

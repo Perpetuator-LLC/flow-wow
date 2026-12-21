@@ -24,6 +24,12 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **"Add to my custom route" everywhere, and Ctrl to start over** (26.51.19, not checked in game yet): every place
+  that adds to your custom route (a step's right-click menu, the step card, Flow Improvements, a dungeon's menu, Flow
+  Quest Line) says "Add to my custom route" and adds beside what's there. Hold Ctrl and it reads "Set as my custom
+  route (clears it first)": your custom route is cleared, then that's all of it. The same with Ctrl+click on a Flow
+  Router ^. And a step can be hidden for 2 levels ("Later: hide for 2 levels"): it's back on the route by itself at
+  that level.
 - **Flow Look targets the rare by its whole name, and sets up its own macro and key** (26.51.11, not checked in game
   yet): type part of a name ("shadowstalker") and Flow puts the whole one ("Hatefury Shadowstalker") into the macro
   the first time it sees one. `/flow look` opens the Flow Look window: pick the mob, the spell and the key, then two
@@ -443,8 +449,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   away waits until you've set your home. `/flow hearth on|off`.
 - **The route's colour tells you its state** (arrow, route and waypoints): **Shortest path**
   (rare blue, the default) and **Most XP first** (epic purple) are optimised; **Custom route**
-  (legendary orange) means you made a step your route: Ctrl+click its ^ in the Flow Router (or
-  "Add to custom route"). It goes there first and stays orange until you choose Most XP or Shortest
+  (legendary orange) means you made a step your route: right-click it, "Add to my custom route" (with Ctrl held,
+  "Set as my custom route": cleared first), or Ctrl+click its ^ in the Flow Router. It goes there first and stays orange until you choose Most XP or Shortest
   again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
 - **Trade ledger**: Flow keeps what Flow Trader buys and what Flow Auctions posts, and reads the
@@ -691,8 +697,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow Improvements say to drop the other, or that it can't be finished once one side is handed in. Worked
   out from the quest data and what the game says when you kill, not from a list.
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
-  one step, nothing else on the route or the map. Add more with Ctrl+click on a ^, or right-click a step for "Add
-  its quest line to your custom route", which adds what's left of its line without making it next.
+  one step, nothing else on the route or the map. Add more with a right-click on a step: "Add to my custom route", or "Add
+  its quest line to my custom route", which adds what's left of its line without making it next.
 - **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click
   opens the dungeon's quests), or 2/10 for where it stands in its chain (a click opens Flow Quest
   Line: the chain in order, what each quest is for you, who gives it, and a button that adds what's

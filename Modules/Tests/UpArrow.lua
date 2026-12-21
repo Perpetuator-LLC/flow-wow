@@ -124,7 +124,7 @@ ns:Register("test", "up arrow: its tooltip says both clicks; a pick isn't a brok
     local M, N, RW, P = ns.mapOverlay, ns.nav, ns.routeWatch, ns.planner
     local lines = M.UpTipLines("your route (Most XP)")
     t:ok(lines[2]:find("Click: do this first, then carry on with your route (Most XP)", 1, true) ~= nil, "a click: " .. lines[2])
-    t:ok(lines[3]:find("Ctrl+click: clear the route and do only this", 1, true) ~= nil, "Ctrl+click: " .. lines[3])
+    t:ok(lines[3]:find("Ctrl+click: " .. N.CUSTOM_SET, 1, true) ~= nil, "Ctrl+click (26.51.18: the words of every Set as my custom route): " .. lines[3])
     t:eq(N.OrderWords("xp", false), "your route (Most XP)", "the route in words: Most XP")
     t:eq(N.OrderWords("custom", true), "your custom route", "a custom route")
     -- The tooltip as the mouse makes it.

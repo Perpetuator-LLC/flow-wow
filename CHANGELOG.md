@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.51.19
+
+- **"Add to my custom route" everywhere, and hold Ctrl to start over** (not checked in game yet). "Every where we
+  have the 'add to my custom route' we should make say that by default and if the user holds ctrl then it switches
+  to 'set as custom route'."
+  - Every place that adds to your custom route now says "Add to my custom route" and does the same thing: it adds
+    beside what's on your custom route, or starts one if you have none. That's a step's right-click menu (on the map,
+    in the Flow Router and in the Flow Tracker), the link at the bottom of a step's card, a link in Flow Improvements,
+    "Add this dungeon to my custom route" in a dungeon's menu, "Add its quest line to my custom route (not as next)"
+    and Flow Quest Line's "Add what's left to my custom route".
+  - Hold Ctrl and each one reads "Set as my custom route (clears it first)" while you hold it, in an open menu too:
+    your custom route (and a step you put first) is cleared, then what you clicked is all of it. Each tooltip says
+    both.
+  - Ctrl+click on a step's ^ in the Flow Router does the same. Before, it added the step's quest line beside your
+    custom route's other lines, so on a custom route it didn't clear anything. A plain click on the ^ still only puts
+    the step first.
+- **Later: hide for 2 levels** (not checked in game yet). Beside "Later: hide for 30 minutes" in every step menu: the
+  step leaves the route and comes back by itself when you reach that level, with no `/reload`. "Show hidden steps"
+  in the Flow Router and `/flow nav hidden` say "back at level 37". Steps you hid before are kept as they were.
+
 ## 26.51.18
 
 - **The press audit no longer gives one button's cast to another's press** (not checked in game yet). "button 2:

@@ -2555,7 +2555,11 @@ D.MODES = {
       tip = "Clears your custom route and makes it just this dungeon's quest chains (the order then says Custom route): every quest you can get for it, the chains of other quests that open them (up to 6 quests each), then the entrance. Errands on the way stay: training, selling, repairs, your bank (not profession steps or repeatable hand-ins). Other dungeons stay ticked: they're back on your route when you go back to Shortest or Most XP." },
 }
 D.ONLY_TEXT = D.MODES[3].text
-D.ADD_TEXT = "Add this dungeon to custom route"
+-- (26.51.18) The add entry's words come from Nav.lua N.CustomAddLabel: "Add this dungeon to my custom
+-- route", with Ctrl held "Set this dungeon as my custom route (clears it first)".
+D.ADD_WHAT = "this dungeon"
+D.ADD_TEXT = "Add this dungeon to my custom route"
+D.IN_TEXT = "In your custom route (click: take it out)"
 -- Pure: are a run's steps on the route now? On a custom route that has
 -- dungeon lines, only the runs that are lines (0.35.496: two dungeons were
 -- ticked, "Only this dungeon" was picked for one, and the route had both).
@@ -2614,7 +2618,7 @@ end
 --   the dungeon's name in gold: point at it for the run's notes;
 --   the level of its quests, how many are done, what the run is worth;
 --   Off my route / With my questing / Clear custom route, add this dungeon: one choice, stays open;
---   Straight to the entrance; Add this dungeon to custom route; your group's entries;
+--   Straight to the entrance; Add this dungeon to my custom route (Ctrl: set as it); your group's entries;
 --   Quests: every quest Flow knows for the dungeon, one row each, with an
 --     icon for what it is for you, and on hover what it asks and the next
 --     thing to do to get it, or why you can't (DungeonQuests.lua);
@@ -2650,17 +2654,31 @@ function D.RunItems(run)
         tip = "Sets your waypoint on the dungeon's entrance: the arrow goes there now, and back to your route when you arrive.",
         func = function() D:GoToEntrance(run.key) end }
     if F and F.AddDungeon then
-        local inCustom = F.HasDungeon(run.key)
-        items[#items + 1] = { text = inCustom and "In your custom route (click: take it out)" or D.ADD_TEXT, custom = true,
-            tip = "Your custom route is the quest lines you picked, and nothing else (the bar under the Flow Tracker). This adds the dungeon's quest chains and its entrance to it, beside whatever else you've added (nothing is cleared), "
-                .. "and turns the run on. Clear the custom route from that bar or the top of the Flow menu.",
-            func = function()
-                if F.HasDungeon(run.key) then F.RemoveDungeon(run.key)
-                else
-                    local title = F.AddDungeon(run)
-                    if title then ns:Print("Custom route: " .. tostring(title) .. " (the dungeon run) added.") end
-                end
-            end }
+        -- (26.51.18) "Add this dungeon to my custom route"; Ctrl held: "Set this dungeon as my custom route
+        -- (clears it first)" (Nav.lua N.CustomAddItem, the words and the click of every such entry). One
+        -- that's in already: a click takes it out, Ctrl+click still sets it as all of your custom route.
+        local N = ns.nav
+        local it = N.CustomAddItem({ what = D.ADD_WHAT, why = run.name,
+            says = "Your custom route is the quest lines you picked, and nothing else (the bar under the Flow Tracker). "
+                .. "This adds the dungeon's quest chains and its entrance to it, and turns the run on.",
+            add = function()
+                local title = F.AddDungeon(run)
+                if title then ns:Print("Custom route: " .. tostring(title) .. " (the dungeon run) added.") end
+                return title
+            end })
+        it.custom = true
+        local words = it.refresh
+        it.refresh = function(row)
+            words(row)
+            if F.HasDungeon(run.key) and not N.CtrlHeld() then row.text = D.IN_TEXT end
+        end
+        it.refresh(it)
+        local add = it.func
+        it.func = function()
+            if F.HasDungeon(run.key) and not N.CtrlHeld() then return F.RemoveDungeon(run.key) end
+            return add()
+        end
+        items[#items + 1] = it
     end
     items[#items + 1] = { text = "Ask my group who has its quests",
         tip = "Says in party (or raid) chat which of this run's quests you're missing, so someone who has them can share.",
