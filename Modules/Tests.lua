@@ -367,6 +367,19 @@ ns:Register("test", "click: one panel button maker, and one hover tip, as the pa
     t:ok(not GameTooltip:IsShown(), "leaving hides it")
 end)
 
+ns:Register("test", "auctions: one reader of the auction house's cut, and one item number from a link", function(t)
+    local D, P, T, L = ns.disposition, ns.posting, ns.trader, ns.ledger
+    t:ok(P.Cut == D.Cut and T.Cut == D.Cut, "Flow Auctions, Flow Trader and the bag verdicts ask the same one")
+    t:ok(P.CUT == D.AH_CUT and T.CUT == D.AH_CUT, "and fall back to the same 5%")
+    -- What your sale letters say: the cut is the ledger's.
+    with(L, "Cut", function() return 0.15 end, function() t:eq(D.Cut(), 0.15, "the letters' 15%") end)
+    with(L, "Cut", function() error("no letters") end, function() t:eq(D.Cut(), D.AH_CUT, "the ledger failing: 5%") end)
+    with(L, "Cut", function() return "x" end, function() t:eq(D.Cut(), D.AH_CUT, "not a number: 5%") end)
+    local link = "|cff1eff00|Hitem:2589::::::::20:::::::|h[Linen Cloth]|h|r"
+    t:eq(ns.bagIcons.IdOf(link), 2589, "an item's number from its link")
+    t:eq(ns.bagIcons.IdOf(nil), nil, "no link")
+end)
+
 ns:Register("test", "dungeons: one name to compare by", function(t)
     local P = ns.dungeons.Plain
     t:eq(P("The Deadmines"), "deadmines", "no leading the")

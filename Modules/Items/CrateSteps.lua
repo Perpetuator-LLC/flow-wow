@@ -193,7 +193,7 @@ end
 -- The game
 -------------------------------------------------------------------------------
 
-local function idOfLink(link) return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil end
+local idOfLink = ns.bagIcons.IdOf
 
 -- bags, bank, itemID of a material, by name.
 function CS.Stock(name)

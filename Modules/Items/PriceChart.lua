@@ -183,7 +183,7 @@ function PC.Stamp(at, span)
     return date("%d %b", at)
 end
 
-local function money(c) return ns.Money(c) end
+local money = ns.Money
 local function nameOf(id)
     local name = (ns.api and ns.api.ItemInfo or GetItemInfo)(id)
     return name or ("item " .. tostring(id))

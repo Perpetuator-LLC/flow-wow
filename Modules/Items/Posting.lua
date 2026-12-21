@@ -30,12 +30,9 @@ ns.posting = P
 P.UNDERCUT = 100            -- one silver under the cheapest seen
 P.MIN = 100                 -- the game takes whole silver: nothing under one
 P.CUT = 0.05                -- the house's cut of a sale, until your sale letters say (P.Cut)
--- The cut your sale letters show (Ledger.lua, 0.35.524: 15% on 13 of 14).
-function P.Cut()
-    local L = ns.ledger
-    local ok, c = pcall(L and L.Cut or function() return P.CUT end)
-    return ok and tonumber(c) or P.CUT
-end
+-- The cut your sale letters show (Ledger.lua, 0.35.524: 15% on 13 of 14). 26.51.39: the one reader,
+-- Disposition's (its fallback, D.AH_CUT, is P.CUT's 5%).
+P.Cut = ns.disposition.Cut
 -- Pure: what posting `count` at `each` earns over selling them to a vendor,
 -- after the house's cut. A deposit comes back with a sale; it's lost only
 -- when the auction comes back unsold (P.Verdict counts those).
@@ -688,7 +685,7 @@ ns:On("CHAT_MSG_SYSTEM", function(msg) P.OnSaleLine(msg) end)
 -- The window
 -------------------------------------------------------------------------------
 local frame
-local function money(c) return ns.Money(c) end
+local money = ns.Money
 
 -- (0.35.920) The Sell page of Flow Auctions, made inside its window (parent: AuctionHub.lua's frame).
 -- It was a window of its own docked under the bar, raised apart from it: "the Summary, Sell, Buy, and

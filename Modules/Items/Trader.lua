@@ -43,12 +43,9 @@ ns.trader = T
 
 T.DEAL = 0.5          -- "resell": at this share of the usual price, or less
 T.CUT = 0.05          -- the auction house's share of a sale, until your sale letters say (T.Cut)
--- (0.35.524) The share your sale letters show (Ledger.lua): a resale's gain is reckoned with it.
-function T.Cut()
-    local L = ns.ledger
-    local ok, c = pcall(L and L.Cut or function() return T.CUT end)
-    return ok and tonumber(c) or T.CUT
-end
+-- (0.35.524) The share your sale letters show (Ledger.lua): a resale's gain is reckoned with it (26.51.39:
+-- Disposition's reader, the one all three use).
+T.Cut = ns.disposition.Cut
 -- (0.35.525) The price Flow Auctions will ask for a thing seen at `price`
 -- (Posting.lua's P.Price: a silver under, whole silver), or nil when it
 -- wouldn't post it at all.

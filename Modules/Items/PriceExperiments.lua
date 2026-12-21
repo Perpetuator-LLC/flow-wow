@@ -25,7 +25,7 @@ ns.priceExperiments = PX
 PX.W, PX.H = 640, 480
 PX.POSTS = 15
 
-local function money(c) return ns.Money(c) end
+local money = ns.Money
 
 -- Pure: the answer to "are experiments running?". s: { exps, active, expPosts, posts, heard, raised }
 function PX.Answer(s)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.39
+
+- No change you'll see: Flow Auctions, Flow Trader and the bag verdicts read the auction house's cut through one
+  reader (each had a copy), and a few auction files share the money text and item number helpers.
+
 ## 26.51.38
 
 - No change you'll see: one maker for the plain buttons in seven panels, and one hover tip for Flow Buttons and its
