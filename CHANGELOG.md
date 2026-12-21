@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.51.12
+
+- **Flow Top Bar: hide the game's XP and reputation bars from the XP and reputation items, and marks on the strips
+  to judge how far along you are** (not checked in game yet). "Just like we have the ability to hide the bag bar,
+  can we also hide the experience and reputation bar? ... It would be nice if it showed the segments."
+  - **Click the XP or the reputation item** (or right-click it): "Hide the game's XP and reputation bars" is now in
+    its own menu, as "Hide the game's bag bar" is in the bags item's. While the XP or reputation item is on the bar,
+    the game's own bars down below go see-through and can't be clicked; you no longer need the thin strips on for
+    it. Untick it, or take both items and the strips off the bar, and they come back as they were.
+  - Flow now also hides the newer game's XP bar holders, where your client may keep the bars (the diagnostics'
+    "xp bars:" line says which this game has).
+  - **The XP strip has a mark every 5%, like the game's bar; the reputation strip one every 10%.** The marks are
+    dark over the filled part and faint over the rest. Hover the strips: "Each mark: 5% of a level". The XP item's
+    tooltip still gives the exact percentage.
+
 ## 26.51.11
 
 - **Flow Look: its key now targets a mob by its whole name, and `/flow look` opens a set-up window that makes the

@@ -1483,13 +1483,23 @@ function IB.Buttons() return items end
 -- edge facing the screen: experience (rested shown as a paler stretch ahead of it), then the watched
 -- faction's standing. Hover them for the numbers. On while the bar is (right-click: "XP and
 -- reputation strips"); a strip with nothing to show (top level, no faction watched) is left out.
--- A second tick, off at first, fades the game's own XP and reputation bars while the strips stand
--- in for them (ns.fade: see-through and not clickable, out of a fight, put back as they were).
+-- A second tick, off at first, fades the game's own XP and reputation bars while the strips or the
+-- XP or reputation item stand in for them (ns.fade: see-through and not clickable, out of a fight,
+-- put back as they were). 26.51.12: "Just like we have the ability to hide the bag bar, can we also hide
+-- the experience and reputation bar? I'm now using the flow bar at the top with those": the tick is in
+-- the XP and reputation items' own menus too, and either item on the bar is enough to fade them.
+-- The strips carry evenly spaced marks, as the game's bar has: 20 on XP (5% each), 10 on reputation.
 -------------------------------------------------------------------------------
 IB.STRIP = 3
-IB.GAME_BARS = { "MainMenuExpBar", "ReputationWatchBar", "MainMenuBarMaxLevelBar", "StatusTrackingBarManager" }
+-- Classic's bars, then the newer client's: Forever has StatusTrackingBarManager (diagnostics 26.51.11,
+-- "xp bars:"), whose bars sit in the two containers on newer clients, not under the manager itself.
+-- Each name is looked up when faded (ns.fade); one this client lacks is skipped.
+IB.GAME_BARS = { "MainMenuExpBar", "ReputationWatchBar", "MainMenuBarMaxLevelBar", "StatusTrackingBarManager",
+    "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer" }
+IB.XP_SEGMENTS, IB.REP_SEGMENTS = 20, 10
 IB.PROGRESS_LABEL = "XP and reputation strips"
 IB.HIDE_BARS_LABEL = "Hide the game's XP and reputation bars"
+IB.HIDE_BARS_TIP = "While the XP or reputation item, or the strips, are on this bar, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one). Off: back as they were."
 
 -- Pure: the strips' fills from the xp and rep items' read values. -> { xp, rested, rep } (each 0..1 or nil)
 function IB.ProgressParts(xv, rv)
@@ -1505,15 +1515,30 @@ function IB.ProgressParts(xv, rv)
 end
 function IB.ProgressOn() return saved().infoBarProgress ~= false end
 function IB.HideBarsOn() return saved().infoBarHideBars == true end
--- Pure: fade the game's bars? Only while the strips are there to stand in for them.
-function IB.FadeWanted(tick, shown, progress) return tick == true and shown == true and progress == true end
+-- Pure: fade the game's bars? Only while ticked, the bar is up and something on it stands in for them
+-- (any of the rest: the strips, the XP item, the reputation item; for the bag buttons, the bag item).
+function IB.FadeWanted(tick, shown, ...)
+    if tick ~= true or shown ~= true then return false end
+    for i = 1, select("#", ...) do if select(i, ...) == true then return true end end
+    return false
+end
+-- What stands in for the game's XP and reputation bars: the strips, or either item on the bar.
+function IB.BarsStandIn() return IB.ProgressOn(), IB.IsChosen("xp"), IB.IsChosen("rep") end
+-- Pure: where the marks fall along a strip cut into n even parts, as shares of its width (n - 1 of them,
+-- between the parts; none for fewer than 2). 20 parts: a mark every 5%.
+function IB.SegmentMarks(n)
+    n = math.floor(tonumber(n) or 0)
+    local out = {}
+    for i = 1, n - 1 do out[#out + 1] = i / n end
+    return out
+end
 -- Everything that fades the game's bars goes through this one name (the tests stand in for it).
 function IB.FadeGame(on) if ns.fade then return ns.fade.Set("infoBarXP", IB.GAME_BARS, on) end end
 -- The bag buttons fold only while the bag item is on the bar to stand in for them.
 function IB.FoldOn() return saved().infoBarFoldBags == true end
 function IB.FoldGame(on) if ns.fade then return ns.fade.Set("infoBarBags", IB.BAG_BUTTONS, on) end end
 local function applyFade()
-    IB.FadeGame(IB.FadeWanted(IB.HideBarsOn(), IB.Shown(), IB.ProgressOn()))
+    IB.FadeGame(IB.FadeWanted(IB.HideBarsOn(), IB.Shown(), IB.BarsStandIn()))
     IB.FoldGame(IB.FadeWanted(IB.FoldOn(), IB.Shown(), IB.IsChosen("bags")))
     if IB.HideAddonButtonsOn() then IB.FadeAddonButtons(IB.Shown()) end
     IB.ApplyPop()
@@ -1543,6 +1568,7 @@ local function progTip(self)
             if ok and type(more) == "table" then for _, l in ipairs(more) do lines[#lines + 1] = l end end
         end
     end
+    lines[#lines + 1] = string.format("Each mark: %d%% of a level, %d%% of a standing", 100 / IB.XP_SEGMENTS, 100 / IB.REP_SEGMENTS)
     ns.TipLines(tt, lines)
     tt:Show()
 end
@@ -1553,6 +1579,37 @@ local function strip(parent, c, alpha)
     s:SetMinMaxValues(0, 1)
     s:SetHeight(IB.STRIP)
     return s
+end
+-- A strip's marks: dark over its fill (on the strip, above the fill), faint and light over the empty rest
+-- (on the strips' frame, under the strip), so they read on either side of where you are.
+local function marks(s, p, n)
+    local m = { strip = s }
+    for _, at in ipairs(IB.SegmentMarks(n)) do
+        local dark = s:CreateTexture(nil, "OVERLAY")
+        dark:SetColorTexture(0, 0, 0, 0.55)
+        local light = p:CreateTexture(nil, "ARTWORK")
+        light:SetColorTexture(1, 1, 1, 0.18)
+        m[#m + 1] = { at = at, dark, light }
+    end
+    return m
+end
+local function placeMarks(m, w, on)
+    for _, mk in ipairs(m) do
+        local x = math.floor(w * mk.at + 0.5)
+        for i = 1, 2 do
+            local t = mk[i]
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", m.strip, "TOPLEFT", x, 0)
+            t:SetPoint("BOTTOMLEFT", m.strip, "BOTTOMLEFT", x, 0)
+            t:SetWidth(1)
+            if on and w > 0 then t:Show() else t:Hide() end
+        end
+    end
+end
+local function placeAllMarks(p)
+    local w = p:GetWidth() or 0
+    placeMarks(p.xpMarks, w, p.xp:IsShown())
+    placeMarks(p.repMarks, w, p.rep:IsShown())
 end
 local function buildProgress()
     if bar.prog then return bar.prog end
@@ -1565,6 +1622,9 @@ local function buildProgress()
     p.xp = strip(p, xc)
     p.xp:SetFrameLevel(p.rested:GetFrameLevel() + 1)
     p.rep = strip(p, ns.theme.good)
+    p.xpMarks = marks(p.xp, p, IB.XP_SEGMENTS)
+    p.repMarks = marks(p.rep, p, IB.REP_SEGMENTS)
+    p:SetScript("OnSizeChanged", function(self) pcall(placeAllMarks, self) end)
     p:EnableMouse(true)
     p:SetScript("OnEnter", function(self) pcall(progTip, self) end)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1632,6 +1692,7 @@ function IB.DrawProgress()
         end
     end
     p:Show()
+    pcall(placeAllMarks, p)
     return true
 end
 function IB.SetProgress(on)
@@ -1991,7 +2052,7 @@ function IB.BarRows()
     end
     parts[#parts + 1] = function()
         return tick("hidebars", IB.HIDE_BARS_LABEL, IB.HideBarsOn, IB.SetHideBars,
-            { minor = true, tip = "While the strips are on, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one); off: back as they were. " .. IB.NOT_CHECKED })
+            { minor = true, tip = IB.HIDE_BARS_TIP .. " " .. IB.NOT_CHECKED })
     end
     parts[#parts + 1] = function()
         return tick("fold", IB.FOLD_LABEL, IB.FoldOn, IB.SetFold,
@@ -2409,6 +2470,13 @@ addMenu("bags", {
             { tip = "The game's backpack, bag and keyring buttons go see-through and not clickable while this item is on the bar (after a fight, if you're in one); this item and its bag slots stand in. Off: back as they were. " .. IB.NOT_CHECKED })
     end,
 })
+-- The XP and reputation items: the game's own bars hidden while they stand in (26.51.12), as the bags item
+-- hides the bag bar.
+local function hideBarsRow()
+    return tick("hidebars", IB.HIDE_BARS_LABEL, IB.HideBarsOn, IB.SetHideBars, { tip = IB.HIDE_BARS_TIP .. " " .. IB.NOT_CHECKED })
+end
+addMenu("xp", { hideBarsRow })
+addMenu("rep", { hideBarsRow })
 -- The hearth item: which to use when you have more than one.
 local hearthMenu = {
     function()
@@ -2479,7 +2547,7 @@ if ns.settings and ns.settings.AddCheck then
     })
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.HIDE_BARS_LABEL, note = IB.NOT_CHECKED,
-        tip = "While " .. IB.NAME .. " shows its XP and reputation strips, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one). Off: back as they were.",
+        tip = "While " .. IB.NAME .. " shows its XP or reputation item, or its strips, the game's own XP and reputation bars are see-through and not clickable (after a fight, if you're in one). Off: back as they were.",
         synonyms = { "xp", "experience", "reputation", "rep", "bar", "hide" },
         get = function() return IB.HideBarsOn() end,
         set = function(on) IB.SetHideBars(on) end,

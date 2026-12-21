@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.11; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.12; unchecked)
 
+- [ ] (26.51.12) Flow Top Bar with the XP item on, the strips off (right-click the bar, untick "XP and reputation
+  strips"). Click the XP item, tick "Hide the game's XP and reputation bars". **See:** the game's XP bar at the
+  bottom goes see-through and can't be clicked; the reputation item's menu shows the tick on too. Untick it there.
+  **See:** the game's bars back. Then `/reload` and read the diagnostics' "xp bars:" line: which names say yes.
+- [ ] (26.51.12) Tick the strips back on. **See:** thin marks across the XP strip every 5% (dark over the filled
+  part, faint over the rest) and every 10% on the reputation strip; hover them for "Each mark: 5% of a level,
+  10% of a standing".
 - [ ] (26.51.11) Flow Look, set up. `/flow look`. **See:** the Flow Look window: Mob, Pick..., Exact name only, Spell,
   Key, and steps 1 and 2 with a cross. Type part of a rare's name (or Pick... your target), Key F12, then step 1's
   button (Make it, or Overwrite if you had a "Flow Look" macro of your own). **See:** step 1 ticked; `/m` shows the

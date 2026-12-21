@@ -352,6 +352,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.51.12** Flow Top Bar: "Hide the game's XP and reputation bars" in the XP and reputation items' own menus, working with either item on the bar (strips not needed); the XP strip marked every 5%, reputation every 10% (not checked in game). *Click the XP or reputation item*
 - **26.51.11** Flow Top Bar: a Look item, a shut eye when Flow Look looks for nothing, else who it looks for and the key; a click opens the Flow Look window. *Right-click the bar, Look*
 - **26.51.6** A window's cog (beside its title) opens Options > AddOns > Flow > On their windows at that window's own settings, scrolled to them and glowing for a moment; Flow Router's opens Flow Router's (not checked in game). *The cog on a Flow window's title bar, or "All ... settings" in its right-click menu*
 

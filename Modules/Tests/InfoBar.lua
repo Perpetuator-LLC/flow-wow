@@ -470,6 +470,67 @@ ns:Register("test", "info bar: XP and reputation strips read the xp and rep item
     t:ok(IB.FadeWanted(true, true, true), "fade: tick, bar and strips")
     t:ok(not IB.FadeWanted(true, false, true) and not IB.FadeWanted(true, true, false) and not IB.FadeWanted(nil, true, true),
         "never while the bar or its strips are off, nor unticked")
+    -- 26.51.12: the XP or reputation item on the bar stands in as well as the strips.
+    t:ok(IB.FadeWanted(true, true, false, true, false), "strips off, the XP item on: faded")
+    t:ok(IB.FadeWanted(true, true, false, false, true), "strips off, the reputation item on: faded")
+    t:ok(not IB.FadeWanted(true, true, false, false, false), "nothing standing in: left alone")
+    t:ok(not IB.FadeWanted(true, false, false, true, true) and not IB.FadeWanted(false, true, true, true, true),
+        "items on but the bar off, or unticked: left alone")
+end)
+
+ns:Register("test", "info bar: the strips' marks: 20 on XP (every 5%), 10 on reputation", function(t)
+    local IB = ns.infoBar
+    local m = IB.SegmentMarks(IB.XP_SEGMENTS)
+    t:eq(#m, 19, "XP: 19 marks between 20 parts")
+    t:near(m[1], 0.05, 0.0001, "the first at 5%")
+    t:near(m[10], 0.5, 0.0001, "the tenth half way")
+    t:near(m[19], 0.95, 0.0001, "the last at 95%")
+    local r = IB.SegmentMarks(IB.REP_SEGMENTS)
+    t:eq(#r, 9, "reputation: 9 marks between 10 parts")
+    t:near(r[3], 0.3, 0.0001, "every 10%")
+    t:eq(#IB.SegmentMarks(1), 0, "one part: no marks")
+    t:eq(#IB.SegmentMarks(nil), 0, "nothing asked: no marks")
+end)
+
+ns:Register("test", "click: the XP and reputation items' Hide the game's XP and reputation bars, the strips off; the marks drawn", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    sandbox(function(d, calls)
+        d.infoBar, d.infoBarMetrics, d.infoBarProgress = true, "xp rep clock", false
+        t:ok(pcall(IB.Refresh), "the bar with the XP and reputation items, the strips off")
+        t:ok(calls.fade[#calls.fade] == false, "unticked: the game's bars left alone")
+        local function own(id)
+            local rows = IB.ItemRows(id)
+            -- (its own rows come first, right under its name; the bar's general tick follows further down)
+            for i = 2, #rows do
+                if rows[i].kind == "hidebars" then return rows[i], i end
+                if rows[i].kind == "label" then return nil end
+            end
+        end
+        local x, rr = own("xp"), own("rep")
+        t:ok(x ~= nil and x.text == IB.HIDE_BARS_LABEL, "the XP item's own menu has the tick")
+        t:ok(rr ~= nil and rr.text == IB.HIDE_BARS_LABEL, "and the reputation item's")
+        if not (x and rr) then return end
+        t:ok(not x.checked and pcall(x.func) and IB.HideBarsOn() and calls.fade[#calls.fade] == true,
+            "ticked from the XP item: faded with the strips off")
+        rr = own("rep")
+        t:ok(rr.checked, "the reputation item's tick reads it on")
+        t:ok(pcall(IB.SetItem, "xp", false) and calls.fade[#calls.fade] == true, "the XP item taken off: the reputation item still stands in")
+        t:ok(pcall(IB.SetItem, "rep", false) and calls.fade[#calls.fade] == false, "both off, the strips off: the game's bars come back")
+        t:ok(pcall(IB.SetItem, "rep", true) and calls.fade[#calls.fade] == true, "the reputation item back: faded again")
+        rr = own("rep")
+        t:ok(pcall(rr.func) and not IB.HideBarsOn() and calls.fade[#calls.fade] == false, "unticked from the reputation item: back")
+        -- The marks: drawn with the strips, one set a strip.
+        t:ok(pcall(IB.SetProgress, true), "the strips on")
+        local f = IB.Frame()
+        local p = f and f.prog
+        t:ok(p and p.xpMarks and #p.xpMarks == IB.XP_SEGMENTS - 1 and p.repMarks and #p.repMarks == IB.REP_SEGMENTS - 1,
+            "a mark every 5% on XP, every 10% on reputation")
+        if p and p.xp:IsShown() and (p:GetWidth() or 0) > 0 then
+            t:ok(p.xpMarks[1][1]:IsShown() and p.xpMarks[1][2]:IsShown(), "the XP marks show, dark and light")
+        end
+        t:ok(p and pcall(p:GetScript("OnEnter"), p) and pcall(p:GetScript("OnLeave"), p), "the strips' tooltip, with the marks' line")
+    end)
 end)
 
 ns:Register("test", "click: Flow Top Bar's XP strips and Hide the game's XP and reputation bars", function(t)
@@ -480,6 +541,7 @@ ns:Register("test", "click: Flow Top Bar's XP strips and Hide the game's XP and 
     if not def then return end
     sandbox(function(d, calls)
         t:ok(not def.get(), "off at first")
+        d.infoBarMetrics = "gold clock"   -- (no XP or reputation item: the strips alone stand in here)
         t:ok(pcall(IB.SetShown, true), "the bar on")
         local f = IB.Frame()
         t:ok(IB.ProgressOn(), "the strips are on with the bar")
