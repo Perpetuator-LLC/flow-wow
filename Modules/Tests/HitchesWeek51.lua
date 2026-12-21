@@ -176,3 +176,62 @@ ns:Register("test", "hitches: the planner's walks between maps are kept between 
     t:eq(got[1] and got[1].part, PL.FAR_PARTS.all, "in all first")
     t:eq(ms.all + ms.walk + ms.air, 0, "and counted from nothing again for the next plan")
 end)
+
+ns:Register("test", "hitches: the skill plan gathers a profession a frame, to the same steps; the XP-bonus food is asked of the game once an item (26.51.32)", function(t)
+    local SP, N, XB = ns.skillPlan, ns.nav, ns.xpBonus
+    t:ok(SP and SP.Slices and N and N.SliceStep and N.AddFound, "the parts are there")
+    if not (SP and SP.Slices and N and N.SliceStep and N.AddFound) then return end
+    -- Pure: the start in a frame of its own, then a profession a frame, the end with the last one.
+    local did = {}
+    local function begin() did[#did + 1] = "begin" return {}, { { prof = "A", t = 1 }, { prof = "B", t = 2 } } end
+    local function one(prof, _, out) did[#did + 1] = prof; out[#out + 1] = { key = prof } end
+    local function finish(out) did[#did + 1] = "end" return out end
+    local step = SP.Slices(begin, one, finish)
+    t:eq(step(), false, "the start: not done")
+    t:eq(step(), false, "the first profession: not done")
+    local done, steps = step()
+    t:eq(done, true, "the last profession, and the end: done")
+    t:eq(table.concat(did, ","), "begin,A,B,end", "each piece once, in order")
+    t:eq(steps and #steps, 2, "every profession's steps")
+    local none = SP.Slices(function() return {}, {} end, one, finish)
+    local d0, s0 = none()
+    t:ok(d0 == true and type(s0) == "table" and #s0 == 0, "nothing to raise: done at once")
+    -- The real skill plan: its steps a piece at a time are the steps of the whole gathering.
+    local def = ns:Get("navGoal", "skillplan")
+    t:ok(def and type(def.slices) == "function", "the skill plan gathers in pieces")
+    if def and def.collect and def.slices then
+        local whole = def.collect() or {}
+        local st, n, okAll, found = def.slices(), 0, true, nil
+        local fin = false
+        while not fin and n < 50 do
+            n = n + 1
+            local ok, d, f = pcall(st)
+            if not ok then okAll = false break end
+            fin, found = d, f
+        end
+        t:ok(okAll and fin, "the pieces run to the end (" .. n .. " frames)")
+        local a, b = {}, {}
+        for _, g in ipairs(whole) do a[#a + 1] = tostring(g.key) end
+        for _, g in ipairs(found or {}) do b[#b + 1] = tostring(g.key) end
+        table.sort(a); table.sort(b)
+        t:eq(table.concat(b, "|"), table.concat(a, "|"), "the same steps as gathered whole")
+    end
+    -- The route's side: a piece timed on the source's row; the steps added with their source.
+    local list = {}
+    local ok, d, f = N.SliceStep("test: hitches51", function() return true, { { key = "s1", text = "a" } } end)
+    t:ok(ok and d == true and f and #f == 1, "a piece runs and says done")
+    N.AddFound("test: hitches51", ok, f, list)
+    t:ok(#list == 1 and list[1].provider == "test: hitches51", "its steps added, tagged with the source")
+    local bad = N.SliceStep("test: hitches51", function() error("boom") end)
+    t:eq(bad, false, "a piece that fails says so (the route ends that source)")
+    ns.perf.stats["gather: test: hitches51"] = nil
+    -- The XP-bonus food: the game asked once an item.
+    if XB and XB._IsFood then
+        local a0 = XB.foodAsked
+        XB._IsFood(4536)   -- (Shiny Red Apple)
+        local a1 = XB.foodAsked
+        t:ok(a1 - a0 <= 1, "asked at most once")
+        XB._IsFood(4536)
+        t:eq(XB.foodAsked, a1, "asked again: the kept answer")
+    end
+end)

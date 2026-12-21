@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.51.32
+
+- **Fewer hitches: the route's look at your professions is spread out.** Each time the route gathers its steps (a
+  minute after the last, or after a change: a skill point, a bag change), the plan for raising your professions
+  was worked out in one frame: 55 ms at worst with Cooking and First Aid together. It now takes a frame for each
+  profession. `/flow perf` also says which lookups a profession spent its time on (the places of the NPCs that
+  drop its materials, the sellers, the gathering nodes, the crafts worked out), so if one profession is still slow,
+  the next diagnostics say why.
+- **Fewer hitches: "Get my XP bonuses" no longer goes through every price Flow knows each minute.** To find Well
+  Fed food to buy, it asked the game whether each of some 7,800 items with a price was food, once a minute
+  (55 ms at worst). An item's kind never changes, so each item is now asked about once a session.
+
 ## 26.51.31
 
 - **Fewer hitches: the route works out less each time it's put in order.** Ordering your steps asks how far it is

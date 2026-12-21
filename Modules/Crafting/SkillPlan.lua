@@ -2297,43 +2297,97 @@ local function planProfession(prof, t, out)
     end
 end
 
+-- (26.51.32) Within a profession, the lookups that take time, each its own part of "gather: skillplan"
+-- ("First Aid: NPCs' places"): First Aid took 35 ms and Cooking 31 at worst and nothing said whether that was
+-- the mobs that drop their materials, the sellers, the nodes or the working out of the crafts.
+SP.LOOKS = { npc = "NPCs' places", vendor = "sellers' places", object = "objects' places", simulate = "the crafts worked out" }
+local lookMs = {}
+local lookClock = debugprofilestop
+local function timedLook(kind, fn)
+    return function(...)
+        if not lookClock then return fn(...) end
+        local t0 = lookClock()
+        local a, b, c, d = fn(...)
+        lookMs[kind] = (lookMs[kind] or 0) + lookClock() - t0
+        return a, b, c, d
+    end
+end
+npcPoints = timedLook("npc", npcPoints)
+vendorPoints = timedLook("vendor", vendorPoints)
+objectPoints = timedLook("object", objectPoints)
+simulate = timedLook("simulate", simulate)
+
+-- (26.51.32) The gathering in three kinds of piece: the start (what to raise), one profession, the end (one
+-- step for what two professions want). "gather: skillplan" took 55 ms in one frame (Cooking and First Aid
+-- together): the route's spread-out gathering now gives it a frame a profession (provider.slices, Nav.lua).
+local function gatherBegin()
+    wipe(handled)
+    wipe(watched)
+    SP.lastTargets = SP:Targets()   -- (fishing feeds cooking: SP.PlannedCatch)
+    SP.lastFromFish = 0
+    SP.lastUpgrades = {}
+    SP.lastWaiting = {}
+    SP.buyLater = {}      -- (vendor materials left for when their craft is ready: SP.BuyNow)
+    SP.ForgetFarmable()   -- (you may have moved zone since the last gather)
+    local profs = {}
+    for prof, t in pairs(SP.lastTargets) do profs[#profs + 1] = { prof = prof, t = t } end
+    return {}, profs
+end
+-- (Each profession's time is listed under "gather: skillplan" in /flow perf, so a slow gather says which
+-- profession costs; and its lookups, SP.LOOKS.)
+local function gatherOne(prof, t, out)
+    local clock, addPart = debugprofilestop, ns.perf and ns.perf.AddPart
+    wipe(lookMs)
+    local t0 = clock and addPart and clock()
+    local ok, err = pcall(planProfession, prof, t, out)
+    if not ok then ns:Log("skillplan", prof .. ": " .. tostring(err)) end
+    if t0 then
+        addPart("gather: skillplan", prof, clock() - t0)
+        for kind, ms in pairs(lookMs) do addPart("gather: skillplan", prof .. ": " .. (SP.LOOKS[kind] or kind), ms) end
+    end
+end
+local function gatherEnd(out)
+    -- Drop steps with no place at all, unless blocked (those are listed, not routed).
+    local kept, seen = {}, {}
+    for _, g in ipairs(out) do
+        g.points = g.points or {}
+        if seen[g.key] then
+            -- Two professions want the same step (e.g. Copper Veins): one step, both reasons.
+            for _, d in ipairs(g.details or {}) do table.insert(seen[g.key].details, d) end
+        elseif #g.points > 0 or g.blockedBy then
+            kept[#kept + 1] = g; seen[g.key] = g
+        end
+    end
+    SP.lastStops = kept
+    -- The profession window's panel shows this plan: bring it up to date
+    -- (the upgrade you just made is in your bags, so it's off the plan).
+    if ns.craftHint and ns.craftHint.PlanChanged then ns.craftHint.PlanChanged() end
+    return kept
+end
+-- Pure but for the three above: a gathering a piece at a time. -> step() -> done, the steps (when done)
+function SP.Slices(begin, one, finish)
+    local out, profs, k
+    return function()
+        if not out then
+            out, profs, k = begin()
+            k = 0
+            if #profs > 0 then return false end
+        end
+        k = k + 1
+        local e = profs[k]
+        if e then one(e.prof, e.t, out) end
+        if k < #profs then return false end
+        return true, finish(out)
+    end
+end
+
 ns:Register("navGoal", "skillplan", {
     collect = function()
-        wipe(handled)
-        wipe(watched)
-        local out = {}
-        SP.lastTargets = SP:Targets()   -- (fishing feeds cooking: SP.PlannedCatch)
-        SP.lastFromFish = 0
-        SP.lastUpgrades = {}
-        SP.lastWaiting = {}
-        SP.buyLater = {}      -- (vendor materials left for when their craft is ready: SP.BuyNow)
-        SP.ForgetFarmable()   -- (you may have moved zone since the last gather)
-        -- (Each profession's time is listed under "gather: skillplan" in
-        -- /flow perf, so a slow gather says which profession costs.)
-        local clock, addPart = debugprofilestop, ns.perf and ns.perf.AddPart
-        for prof, t in pairs(SP.lastTargets) do
-            local t0 = clock and addPart and clock()
-            local ok, err = pcall(planProfession, prof, t, out)
-            if not ok then ns:Log("skillplan", prof .. ": " .. tostring(err)) end
-            if t0 then addPart("gather: skillplan", prof, clock() - t0) end
-        end
-        -- Drop steps with no place at all, unless blocked (those are listed, not routed).
-        local kept, seen = {}, {}
-        for _, g in ipairs(out) do
-            g.points = g.points or {}
-            if seen[g.key] then
-                -- Two professions want the same step (e.g. Copper Veins): one step, both reasons.
-                for _, d in ipairs(g.details or {}) do table.insert(seen[g.key].details, d) end
-            elseif #g.points > 0 or g.blockedBy then
-                kept[#kept + 1] = g; seen[g.key] = g
-            end
-        end
-        SP.lastStops = kept
-        -- The profession window's panel shows this plan: bring it up to date
-        -- (the upgrade you just made is in your bags, so it's off the plan).
-        if ns.craftHint and ns.craftHint.PlanChanged then ns.craftHint.PlanChanged() end
-        return kept
+        local out, profs = gatherBegin()
+        for _, e in ipairs(profs) do gatherOne(e.prof, e.t, out) end
+        return gatherEnd(out)
     end,
+    slices = function() return SP.Slices(gatherBegin, gatherOne, gatherEnd) end,
 })
 
 -- Re-plan when an item the plan counts changes (ore mined, bar smelted...).

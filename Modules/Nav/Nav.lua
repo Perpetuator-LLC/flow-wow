@@ -912,6 +912,10 @@ local function gatherFrom(key, provider, list)
         timedProviders[key] = t
     end
     local ok, found = pcall(t.timed)
+    N.AddFound(key, ok, found, list)
+end
+-- One step source's answer, added to `list` (or, when it failed, said with debug on).
+function N.AddFound(key, ok, found, list)
     if ok then
         local name = ns.quests and ns.quests.NameGiver
         for _, goal in ipairs(found or {}) do
@@ -926,6 +930,17 @@ local function gatherFrom(key, provider, list)
     end
 end
 N._gatherFrom = gatherFrom  -- (tests)
+-- (26.51.32) A source may gather a piece a frame: provider.slices() -> step(), called once a frame until it
+-- says done (-> true, its steps). Timed on the source's own row, a piece a call (the hitch is one frame's).
+local timedSlices = {}
+function N.SliceStep(key, step)
+    local t = timedSlices[key]
+    if not t then
+        t = ns.perf.Wrap("gather: " .. key, function(fn) return fn() end)
+        timedSlices[key] = t
+    end
+    return pcall(t, step)
+end
 
 -- Every source in one go, then planned: what commands use. The routine
 -- refresh (collectSoon below) gathers one source per frame instead and
@@ -8221,11 +8236,33 @@ local function collectSpread()
     local sources = {}
     for key, provider in ns:Each("navGoal") do sources[#sources + 1] = { key = key, provider = provider } end
     local list, i = {}, 0
+    local slicing   -- (26.51.32) { key, step } while a source gathers a piece a frame
     local function step()
         local t0 = clock and clock()
+        if slicing then
+            local ok, done, found = N.SliceStep(slicing.key, slicing.step)
+            if not ok or done then
+                -- (an error ends the source, as a failing collect does: nothing of it is added; `done` is the error)
+                local res = found
+                if not ok then res = done end
+                pcall(N.AddFound, slicing.key, ok, res, list)
+                slicing = nil
+            end
+            if t0 then spent = spent + clock() - t0 end
+            C_Timer.After(0, step)
+            return
+        end
         i = i + 1
         local s = sources[i]
         if s then
+            local okS, sliced = false, nil
+            if type(s.provider.slices) == "function" then okS, sliced = pcall(s.provider.slices) end
+            if okS and type(sliced) == "function" then
+                slicing = { key = s.key, step = sliced }
+                if t0 then spent = spent + clock() - t0 end
+                step()   -- (its first piece in this frame, as a whole source was)
+                return
+            end
             -- gatherFrom pcalls the source; this catches the rest, so a bad
             -- step can't leave the refresh stuck (no route updates ever again).
             local ok, err = pcall(gatherFrom, s.key, s.provider, list)

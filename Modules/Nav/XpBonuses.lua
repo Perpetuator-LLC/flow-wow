@@ -206,11 +206,22 @@ end
 -- or at the auction house (its latest price), whose own tooltip says Well Fed. Only food and drink (class 0,
 -- sub 5) is looked at, and each item's tooltip once (fedMemo), so a long auction list stays cheap.
 local FOOD_SUB = 5
+-- (26.51.32) Each item's answer kept for the session (an item's class never changes): "gather: xpbonus" took
+-- 55 ms at worst, the game asked about every one of some 7,800 priced items each minute (XB.Buys' list is kept
+-- 60 s) to find the few that are food. Now the game is asked once an item; an answer it couldn't give is asked again.
+local foodMemo = {}
+XB.foodAsked = 0   -- (tests: how often the game was asked)
 local function isFood(id)
+    local v = foodMemo[id]
+    if v ~= nil then return v end
     if not (C_Item and C_Item.GetItemInfoInstant) then return false end
-    local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
-    return ok and class == 0 and sub == FOOD_SUB
+    XB.foodAsked = XB.foodAsked + 1
+    local ok, itemID, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
+    v = ok and class == 0 and sub == FOOD_SUB or false
+    if ok and itemID then foodMemo[id] = v end
+    return v
 end
+XB._IsFood = isFood   -- (tests)
 local function needLevel(id)
     if not A.ItemInfo then return nil end
     local ok, _, _, _, _, req = pcall(A.ItemInfo, id)

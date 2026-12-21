@@ -428,6 +428,9 @@ ahead" section prints the last decision.
 A refresh reads one `navGoal` source per frame, then plans in the next (`collectSpread` in
 `Modules/Nav/Nav.lua`), so no frame does all of it. The new steps replace the old in one step at
 the end. A change that arrives while it gathers, or a direct `N:Collect()`, makes it go once more.
+A source too slow for one frame also gives `slices = fn() -> step`, where `step()` -> done, its goals: the refresh
+calls it once a frame until done (26.51.32; the skill plan does a profession a frame, `SP.Slices`). `collect` stays
+for the gathering in one go (`N:Collect()`, commands, tests) and must give the same goals.
 
 ### Dungeon runs
 
