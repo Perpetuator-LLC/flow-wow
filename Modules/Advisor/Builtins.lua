@@ -398,18 +398,8 @@ ns:Register("advisor", "professions", {
     check = function()
         local out = {}
         local level = UnitLevel("player")
-        -- Targets from the levelling guide: 75 by 10, 125 by 20, 175 by 30,
-        -- 200 by 35, 225 by 40, 275 by 50, 300 by 60 (straight line in between).
-        local marks = { { 1, 1 }, { 10, 75 }, { 20, 125 }, { 30, 175 }, { 35, 200 },
-                        { 40, 225 }, { 50, 275 }, { 60, 300 } }
-        local target = 300
-        for i = 2, #marks do
-            local a, b = marks[i - 1], marks[i]
-            if level <= b[1] then
-                target = math.floor(a[2] + (b[2] - a[2]) * (level - a[1]) / (b[1] - a[1]))
-                break
-            end
-        end
+        -- Where the levelling guide has a profession at your level (26.51.37: Compat.lua's, not a copy).
+        local target = ns.api.ProfessionTarget(level)
         local primaries = 0
         local skills, collapsed = professionSkills()
         for _, p in ipairs(skills) do

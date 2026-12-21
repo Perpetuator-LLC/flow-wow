@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.51.37
+
+- No change you'll see: the profession colour tables (a skill-up's chance, crafts left, colour words), the crafting
+  partners of each gathering profession and the advice's "where your profession should be" curve are each kept once.
+
 ## 26.51.36
 
 - No change you'll see: the walking quest giver files share their time of day, NPC number and "which quest was

@@ -379,7 +379,9 @@ end
 
 -- Chance of a skill point per craft at `rank`. The colour your profession
 -- window showed wins when Flow saw it at this same skill.
-local CHANCE = { optimal = 1, medium = 0.6, easy = 0.2, trivial = 0 }
+-- (26.51.37: one table for SkillPlan and HeldMats, H.CHANCE.)
+SP.CHANCE = { optimal = 1, medium = 0.6, easy = 0.2, trivial = 0 }
+local CHANCE = SP.CHANCE
 local function chance(prof, step, rank)
     local known, seenRank = ns.recipes:Known(prof)
     local r = known and known[step.recipe]

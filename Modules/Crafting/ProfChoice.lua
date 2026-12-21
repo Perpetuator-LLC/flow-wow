@@ -38,8 +38,8 @@ PC.TIP = {
     notnow = "Nothing is kept for it: the Flow Seller sells or lists its materials. No steps for it on the route, and its skill plan waits until you choose again.",
 }
 PC.GATHER = { Mining = true, Herbalism = true, Skinning = true, Fishing = true }
--- Crafting partners of each gathering profession (Professions.lua's CRAFTS_FOR, and back).
-PC.CRAFTS_FOR = { Mining = { "Blacksmithing", "Engineering" }, Herbalism = { "Alchemy" }, Skinning = { "Leatherworking" } }
+-- Crafting partners of each gathering profession (Professions.lua's CRAFTS_FOR itself, 26.51.37), and back.
+PC.CRAFTS_FOR = ns.professions.CRAFTS_FOR
 PC.GATHER_FOR = {}
 for g, list in pairs(PC.CRAFTS_FOR) do
     for _, c in ipairs(list) do

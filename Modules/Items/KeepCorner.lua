@@ -120,7 +120,7 @@ ns:Register("bagMark", "spec", { group = "kind", order = 12, x = 2, y = 2,
 
 KC.DOING = { sell = "sell at a vendor", ah = "list at the auction house", keep = "keep", de = "disenchant", equip = "put it on" }
 KC.DONE = { sell = "Sold", ah = "Listed", keep = "Kept", de = "Disenchanted", equip = "Worn" }
-KC.DIFF = { optimal = "orange", medium = "yellow", easy = "green", trivial = "grey" }
+KC.DIFF = ns.heldMats.COLOUR   -- the colour words (26.51.37: one table, HeldMats')
 
 -- Pure: the profession recipe of yours that makes this item: prof, recipe name, its colour ("trivial"...).
 --   crafting: ns.db.crafting ({ [prof] = { recipes = { [name] = { item, diff } } } })

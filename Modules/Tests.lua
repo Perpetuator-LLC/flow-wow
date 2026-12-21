@@ -334,6 +334,22 @@ ns:Register("test", "tooltips: one reader of the unit a tooltip is about", funct
     t:eq(ns.TipUnit(tip(function() return "Kobold", 12 end)), nil, "not a unit name")
 end)
 
+ns:Register("test", "professions: the colour tables are one table each, with the numbers they had", function(t)
+    local SP, H, K, KC = ns.skillPlan, ns.heldMats, ns.keepAmount, ns.keepCorner
+    t:ok(H.CHANCE == SP.CHANCE and H.CAP == K.CRAFTS_LEFT, "HeldMats reads SkillPlan's and KeepAmount's")
+    t:ok(KC == nil or KC.DIFF == H.COLOUR, "Flow's bag corner reads HeldMats' colour words")
+    t:ok(ns.profChoice.CRAFTS_FOR == ns.professions.CRAFTS_FOR, "one list of crafting partners")
+    t:eq(string.format("%g %g %g %g", SP.CHANCE.optimal, SP.CHANCE.medium, SP.CHANCE.easy, SP.CHANCE.trivial), "1 0.6 0.2 0", "chances 1, 0.6, 0.2, 0")
+    t:eq(K.CRAFTS_LEFT.optimal * 100 + K.CRAFTS_LEFT.medium * 10 + K.CRAFTS_LEFT.easy, 2158, "crafts left 20, 15, 8")
+    t:eq(H.COLOUR.optimal .. H.COLOUR.medium .. H.COLOUR.easy .. H.COLOUR.trivial, "orangeyellowgreengrey", "the colour words")
+    local P = ns.professions.CRAFTS_FOR
+    t:eq(table.concat(P.Mining, ",") .. ";" .. P.Herbalism[1] .. ";" .. P.Skinning[1],
+        "Blacksmithing,Engineering;Alchemy;Leatherworking", "the partners")
+    t:eq(ns.api.ProfessionTarget(1), 1, "the advice's curve: 1 at level 1")
+    t:eq(ns.api.ProfessionTarget(25), 150, "150 at 25 (between 125 by 20 and 175 by 30)")
+    t:eq(ns.api.ProfessionTarget(70), 300, "300 past 60")
+end)
+
 ns:Register("test", "dungeons: one name to compare by", function(t)
     local P = ns.dungeons.Plain
     t:eq(P("The Deadmines"), "deadmines", "no leading the")

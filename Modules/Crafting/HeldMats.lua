@@ -44,8 +44,9 @@ ns.heldMats = H
 
 H.SOON = 25            -- a trainer's recipe this many points above your skill is still worth keeping materials for
 H.LEARN_CRAFTS = 20    -- how many crafts' worth is kept for a recipe you can learn (an orange recipe's stretch, KeepAmount.lua)
-H.CHANCE = { optimal = 1, medium = 0.6, easy = 0.2, trivial = 0 }
-H.CAP = { optimal = 20, medium = 15, easy = 8 }   -- crafts a colour still has in it, roughly (KeepAmount.lua K.CRAFTS_LEFT)
+-- (26.51.37) Shared, not copied: SkillPlan's chance a craft gives a point, and KeepAmount's crafts a colour still has in it.
+H.CHANCE = ns.skillPlan.CHANCE
+H.CAP = ns.keepAmount.CRAFTS_LEFT
 H.COLOUR = { optimal = "orange", medium = "yellow", easy = "green", trivial = "grey" }
 
 -- Which verdict is shown first for a material with several recipes.
