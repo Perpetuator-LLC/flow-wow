@@ -15928,7 +15928,8 @@ ns:Register("test", "zones: finish the selected zones first", function(t)
     local names = { "The Barrens", "Stonetalon Mountains", "Ashenvale" }
     local nameOf = function(z) return names[z] end
     t:eq(N.PickedNote(picked, nameOf), "Finishing Stonetalon Mountains and The Barrens first", "the Flow Tracker's line, two zones")
-    t:eq(N.PickedNote({ [1] = true, [2] = true, [3] = true }, nameOf), "Finishing your 3 zones first", "more: how many")
+    t:eq(N.PickedNote({ [1] = true, [2] = true, [3] = true }, nameOf), "Finishing Ashenvale, Stonetalon Mountains and The Barrens first",
+        "three: each by name (26.51.21; it said \"your 3 zones\")")
     t:eq(N.PickedNote({}, nameOf), nil, "none ticked: nothing")
     -- The split by a set of zones: steps in a ticked zone hold you; the rest wait.
     local zoneOf = function(map) return map end
@@ -15945,6 +15946,106 @@ ns:Register("test", "zones: finish the selected zones first", function(t)
         t:eq(N.ZonesFirstOn(), false, "off")
     end)
     ns.db.nav.zonesFirst = was
+    N.planDirty = true
+end)
+
+-- 26.51.21: "flow keeps saying finishing your 9 zones first, then the next zone.... can we have it clear
+-- these as we clear the zones?" A picked zone is done for now when nothing there is at your level.
+ns:Register("test", "zones: a picked zone is done for now when nothing there is at your level", function(t)
+    local N = ns.nav
+    local names = { "Desolace", "Thousand Needles", "The Barrens", "Ashenvale", "Orgrimmar", "Stonetalon Mountains" }
+    local nameOf = function(z) return names[z] end
+    local isCity = function(z) return z == 5 end
+    local function g(key, zone, extra)
+        local x = { key = key, provider = "questie", zone = zone, points = { { map = zone } } }
+        for k, v in pairs(extra or {}) do x[k] = v end
+        return x
+    end
+    local zoneOf = function(x) return x.zone end
+    local function goals(ashenvaleAbove)
+        return { g("10:1", 1), g("11:1", 1), g("13:1", 1),
+                 g("12:1", 3, { deps = { "13:1" } }),            -- (a hand-in in the Barrens waiting on Desolace)
+                 g("20:1", 4, { levelsAbove = ashenvaleAbove }),  -- (Ashenvale: above you)
+                 g("30:1", 6, { optional = true }), g("pickup:40", 6, { provider = "pickups" }) }
+    end
+    local sum = N.ZoneFilter(goals(5), {}, zoneOf, nameOf)
+    local byName = {}
+    for _, z in ipairs(sum) do byName[z.name] = z end
+    t:eq(byName["Desolace"].now, 3, "the steps at your level there")
+    t:eq(byName["The Barrens"].now, 0, "one waiting for a step in another zone doesn't count")
+    t:eq(byName["Ashenvale"].now, 0, "nor one above your level")
+    t:eq(byName["Stonetalon Mountains"].now, 1, "a quest to pick up does; an optional step doesn't")
+    local picked = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true }
+    local where = { [2] = { quests = 6, name = "Thousand Needles" }, [5] = { quests = 4, name = "Orgrimmar" } }
+    local work, working = N.ZoneWork(picked, sum, where, nil, nameOf, isCity)
+    t:ok(not work[1].done and not work[2].done and not work[6].done, "zones with something to do are worked")
+    t:ok(work[2].pickup == 6, "Thousand Needles: no steps yet, 6 quests to pick up: worked")
+    t:ok(work[4].done, "a zone with only quests above your level is done for now")
+    t:ok(work[3].done, "and one whose only step waits on another zone")
+    t:ok(work[5].done, "a city with no step of yours is done from the start (its quests to pick up don't count)")
+    t:eq(working[1] and working[1].name, "Thousand Needles", "worked zones: most to do first")
+    t:ok(not N.ZoneWork(picked, sum, nil, nil, nameOf, isCity)[4].done, "quests to pick up not looked up yet: nothing drops out early")
+    t:ok(N.ZoneWork(picked, sum, nil, nil, nameOf, isCity)[5].done, "but a city is done all the same")
+    t:ok(not N.ZoneWork(picked, sum, where, 4, nameOf, isCity)[4].done, "the zone of the step you're heading to is never done (its promise)")
+    -- It comes back by itself: two levels on, Ashenvale's quest is at your level.
+    local sum2 = N.ZoneFilter(goals(1), {}, zoneOf, nameOf)
+    t:ok(not N.ZoneWork(picked, sum2, where, nil, nameOf, isCity)[4].done, "levelled into its quests: Ashenvale is worked again")
+    t:eq(picked[4], true, "the tick stays all along")
+    local focus = N.FocusZones(picked, work)
+    t:ok(focus[1] and focus[2] and focus[6] and not focus[3] and not focus[4] and not focus[5], "the focus: the zones still worked")
+    t:ok(N.DoneZones(work)[4] and not N.DoneZones(work)[1], "the done ones, for the diagnostics")
+    -- The Flow Tracker's line: 1, 3 or 5 zones, and none.
+    t:eq(N.PickedNote({ [1] = true }, nameOf), "Finishing Desolace first", "one zone")
+    t:eq(N.PickedNote(focus, nameOf, working), "Finishing Thousand Needles, Desolace and Stonetalon Mountains first", "three, most to do first")
+    t:eq(N.PickedNote({ [1] = true, [2] = true, [3] = true, [4] = true, [6] = true }, nameOf),
+        "Finishing Ashenvale, Desolace, Stonetalon Mountains and 2 more first", "five: three named, then how many more")
+    t:eq(N.PickedNote(N.FocusZones({ [5] = true }, work), nameOf), nil, "none being worked: no Finishing line")
+    t:eq(N.DoneNote("Feralas"), "Your picked zones are done: next, Feralas", "all done: the next suggested zone")
+    t:eq(N.DoneNote(nil), nil, "and nothing suggested: nothing said")
+    with(N, "IsCity", function() return false end, function()
+        t:eq(N.NextSuggested({ [7] = { suggested = true, name = "Feralas", xp = 10 }, [8] = { suggested = true, name = "Dustwallow Marsh", xp = 20 },
+                               [9] = { name = "Tanaris", xp = 99 }, [1] = { suggested = true, name = "Desolace", xp = 99 } }, { [1] = true }),
+            "Dustwallow Marsh", "the next: a suggested zone you haven't picked, most XP first")
+    end)
+    -- The zones list's words.
+    t:eq(N.ZoneChoiceText({ name = "Ashenvale", on = true, done = true, every = { quests = 12, min = 38, max = 60 }, level = 35, range = { 18, 30 } }),
+        "Ashenvale 18-30: done for now, 12 above your level", "a done zone, its quests above you")
+    t:eq(N.ZoneChoiceText({ name = "Ashenvale", on = true, done = true, every = { quests = 12, min = 20, max = 60 }, level = 35, range = { 18, 30 } }),
+        "Ashenvale 18-30: done for now, 12 left, none at your level now", "some below you too: said so")
+    t:eq(N.ZoneChoiceText({ name = "The Barrens", on = true, done = true, route = { steps = 1 }, range = { 10, 33 } }),
+        "The Barrens 10-33: done for now, 1 step for later", "steps that wait")
+    t:eq(N.ZoneChoiceText({ name = "Desolace", on = true, route = { steps = 10 }, where = { quests = 22 }, range = { 30, 40 } }),
+        "Desolace 30-40: 10 steps, 22 to pick up", "a worked zone reads as before")
+    local tip = table.concat(N.ZoneChoiceTip({ name = "Ashenvale", on = true, done = true, every = { quests = 12, min = 38, max = 60 } }), "\n")
+    t:ok(tip:find("Done for now", 1, true) ~= nil and tip:find("stays picked", 1, true) ~= nil, "its tooltip says the tick stays")
+    local rows = N.ZoneChoices(sum, { [7] = { name = "Feralas", quests = 30, suggested = true } }, picked, nil, nil, work)
+    local order = {}
+    for _, c in ipairs(rows) do order[#order + 1] = c.name .. (c.done and "*" or "") end
+    t:eq(order[1], "Desolace", "the list: worked zones first")
+    t:ok(order[#order] == "Feralas", "the suggested after your zones, as before: " .. table.concat(order, ", "))
+    local firstDone
+    for i, c in ipairs(rows) do if c.done then firstDone = firstDone or i end end
+    t:ok(firstDone and rows[firstDone - 1] and not rows[firstDone - 1].done, "done zones after the worked ones")
+    -- click: the Zones menu marks a done zone and its tick still works.
+    local was = ns.db.nav.zonesOn
+    local W = ns.whereNext
+    with(ns, "Print", function() end, function()
+    with(N, "RequestCollect", function() end, function()
+    with(N, "IsCity", function() return false end, function()
+    with(W, "ByZone", function() return {} end, function()
+    with(W, "EveryByZone", function() return { [4] = { zone = 4, name = "Ashenvale", quests = 12, min = 38, max = 60 } } end, function()
+    with(N, "zoneSummary", { { zone = 1, name = "Desolace", steps = 10, accept = 0, log = 10, now = 10 } }, function()
+    with(N, "zoneWork", { [1] = { zone = 1, done = false }, [4] = { zone = 4, done = true } }, function()
+        ns.db.nav.zonesOn = { [1] = true, [4] = true }
+        local item
+        for _, it in ipairs(N.ZoneMenuItems()) do if it.text and it.text:find("^Ashenvale") then item = it end end
+        t:ok(item and item.text:find("done for now", 1, true) ~= nil, "the menu's row says done for now")
+        t:ok(item and item.checked == true, "and stays ticked")
+        local okL, lines = pcall(N.ZoneLines)
+        t:ok(okL and table.concat(lines, "\n"):find("done for now", 1, true) ~= nil, "/flow zones says it too")
+        t:ok(item and pcall(item.func) and not ns.db.nav.zonesOn[4], "click: its tick still leaves it out")
+    end) end) end) end) end) end) end)
+    ns.db.nav.zonesOn = was
     N.planDirty = true
 end)
 

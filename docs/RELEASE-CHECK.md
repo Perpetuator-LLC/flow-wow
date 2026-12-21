@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.20; unchecked)
+## 00. Landed last (0.35.1041 to 26.51.21; unchecked)
 
+- [ ] (26.51.21) With "Finish the selected zones first" on and a few zones picked, one of them with nothing at your
+  level (a zone far above you, or a city), look at the Flow Tracker's zone line, then `/flow zones`. **See:** the line
+  names only the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"), never
+  "your 9 zones"; `/flow zones` shows the done one as "[x] Ashenvale ...: done for now, 12 above your level", still
+  ticked; the route's first step didn't change when you looked; "--- broken promises" has no new "zone" record.
 - [ ] (26.51.20) Out of a fight, `/reload`, wait 10 seconds. **See:** one chat line "Flow made 'F Regrowth', ... drag each
   onto its click in Key Bindings > Click Casting"; `/macro`, character tab: an "F ..." macro per heal, cure and buff for
   others (a druid: Regrowth, Healing Touch, Rejuvenation, Remove Curse, the poison cures, Mark of the Wild, Thorns),

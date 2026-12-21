@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Picked zones that are done for now drop off the Tracker's line** (26.51.21, not checked in game yet): with
+  "Finish the selected zones first" on, the Flow Tracker names the zones you're working ("Finishing Desolace, Thousand
+  Needles, The Barrens and 1 more first"). A picked zone with nothing left at your level is marked "done for now" in
+  the Zones list and keeps its tick; it comes back by itself when there's a quest there for your level again.
 - **Click-cast macros kept up to date** (26.51.20, not checked in game yet): Flow makes one character macro per heal,
   cure, buff you give others and resurrection ("F Thorns"), cast by name so it always casts your best rank, and keeps
   them right by itself out of a fight. Drag each onto its click in Key Bindings > Click Casting once; Flow tells you

@@ -1071,6 +1071,16 @@ function N:Collect(gathered)
         end
         if okZ then
             N.zoneSummary = summary
+            -- (26.51.21) Which picked zones are being worked, which are done for now (N.ZoneWork). The quests to
+            -- pick up are WhereNext's last look (no new scan from here); none yet: no zone is done for lack of them.
+            if sel then
+                local W = ns.whereNext
+                local okW, work, working = pcall(N.ZoneWork, sel, summary, W and W.forLevel and W.byUi or nil,
+                    N.HeadingZone(shown), N.ZoneNameOf, N.IsCity)
+                if okW then N.zoneWork, N.zoneWorking = work, working else N.zoneWork, N.zoneWorking = nil, nil end
+            else
+                N.zoneWork, N.zoneWorking = nil, nil
+            end
             -- "Finish the selected zones first" (0.35.311): the zones you
             -- didn't tick stay on the route, after the ones you did (N:Options).
             if N.ZonesFirstOn() then
@@ -1329,20 +1339,41 @@ function N.DropNewInOff(goals, off)
     end
     return kept, dropped
 end
+-- (26.51.21) now: the steps there you can do at your level now (N.StepAtLevel), none of them waiting for a
+-- step in another zone: what keeps a picked zone "working" rather than done for now (N.ZoneWork).
 function N.ZoneFilter(goals, off, zoneOf, nameOf)
     local isOff = type(off) == "function" and off or function(zone) return (off or {})[zone] == true end
     local byZone, order, kept, left = {}, {}, {}, 0
+    local byKey, zoneOfKey = {}, {}
+    for _, g in ipairs(goals or {}) do if type(g) == "table" and g.key then byKey[g.key] = g end end
+    local function depZone(key)
+        if zoneOfKey[key] == nil then
+            local dg = byKey[key]
+            local okZ, dz = false, nil
+            if dg then okZ, dz = pcall(zoneOf, dg) end
+            zoneOfKey[key] = (okZ and dz) or false
+        end
+        return zoneOfKey[key]
+    end
     for _, g in ipairs(goals or {}) do
         local zone = N.ZONE_PROVIDERS[g.provider or ""] and zoneOf(g) or nil
         local z
         if zone then
             z = byZone[zone]
             if not z then
-                z = { zone = zone, name = nameOf(zone), steps = 0, accept = 0, log = 0, off = isOff(zone) and true or false }
+                z = { zone = zone, name = nameOf(zone), steps = 0, accept = 0, log = 0, now = 0, off = isOff(zone) and true or false }
                 byZone[zone] = z
                 order[#order + 1] = z
             end
             z.steps = z.steps + 1
+            if N.StepAtLevel(g) then
+                local elsewhere = false
+                for _, dep in ipairs(g.deps or {}) do
+                    local dz = depZone(dep)
+                    if dz and dz ~= zone then elsewhere = true break end
+                end
+                if not elsewhere then z.now = z.now + 1 end
+            end
             if g.kind == "accept" then z.accept = z.accept + 1 end
             if g.provider ~= "pickups" then z.log = z.log + 1 end
             if g.classQuest then
@@ -1610,14 +1641,112 @@ function N.SelectedZones(summary)
     for _, z in ipairs(summary or N.zoneSummary or {}) do out[z.zone] = true end
     return out
 end
--- Pure: the Flow Tracker's line for it. nameOf(zone) -> name.
-function N.PickedNote(picked, nameOf)
-    local names = {}
-    for z in pairs(picked or {}) do names[#names + 1] = nameOf(z) end
-    table.sort(names)
+-------------------------------------------------------------------------------
+-- A picked zone done for now (26.51.21)
+--
+-- "flow keeps saying finishing your 9 zones first, then the next zone.... can we have it clear these as we
+-- clear the zones? ... it would be nice if it was more current, like working 3 zones... we kind of do this
+-- with dungeons, and have this concept of when done." Nine ticks: four cities with no steps, Ashenvale with
+-- nothing at level 35, and the four zones really being worked. As a dungeon run whose quests you've all
+-- done is "all done" (Dungeons.lua), a picked zone is done for now when the route has nothing there you
+-- can do at your level: no step at your level (N.StepAtLevel) that isn't waiting for a step in another
+-- zone, and no quest to pick up there at your level (WhereNext.lua). Your tick stays: a done zone only
+-- leaves the focus the Flow Tracker names ("Finishing Desolace, Thousand Needles and The Barrens first")
+-- and is marked in the Zones list, and comes back by itself when a step at your level appears there (you
+-- level into its quests, or a quest leads you back). The route's split still reads every picked zone
+-- (N:Options says why), so a zone turning done moves no step; and the zone of the step you're heading to
+-- is never done (its promise: RouteWatch.lua).
+-------------------------------------------------------------------------------
+-- Pure. picked: { [zone] = true }; summary: N.ZoneFilter's rows ({ zone, name, now, steps });
+-- where: { [zone] = W tally ({ quests, name }) }: quests to pick up at your level, nil when not looked
+-- up yet (then a zone is never done for lack of them: nothing you picked drops out early);
+-- keep: a zone that stays (the step you're heading to is there); nameOf(zone) -> name; isCity(zone) -> bool:
+-- a city's quests to pick up don't count (they stay off your route but for riders, N.CityRiders), so a city
+-- with no step of yours is done from the start, looked up or not.
+-- -> { [zone] = { zone, name, now, pickup, steps, work, done } }, and the working rows, most to do first.
+function N.ZoneWork(picked, summary, where, keep, nameOf, isCity)
+    local byZone = {}
+    for _, z in ipairs(summary or {}) do byZone[z.zone] = z end
+    local out, working = {}, {}
+    for zone in pairs(picked or {}) do
+        local s, w = byZone[zone], where and where[zone]
+        local city = isCity and isCity(zone) or false
+        local now = s and (s.now or 0) or 0
+        local pickup = (not city) and w and (w.quests or 0) or 0
+        local row = { zone = zone, name = (s and s.name) or (w and w.name) or (nameOf and nameOf(zone)) or tostring(zone),
+                      now = now, pickup = pickup, steps = s and s.steps or 0, work = now + pickup, city = city or nil }
+        row.done = row.work == 0 and zone ~= keep and (where ~= nil or city)
+        out[zone] = row
+        if not row.done then working[#working + 1] = row end
+    end
+    table.sort(working, function(a, b)
+        if a.work ~= b.work then return a.work > b.work end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return out, working
+end
+-- Pure: the picked zones still being worked ({ [zone] = true }): picked less the done ones (work: N.ZoneWork's;
+-- nil: none known done yet, all of them).
+function N.FocusZones(picked, work)
+    local out = {}
+    for zone in pairs(picked or {}) do
+        if not (work and work[zone] and work[zone].done) then out[zone] = true end
+    end
+    return out
+end
+-- Pure: the done ones ({ [zone] = true }) of N.ZoneWork's.
+function N.DoneZones(work)
+    local out = {}
+    for zone, row in pairs(work or {}) do if row.done then out[zone] = true end end
+    return out
+end
+N.FOCUS_NAMES = 3   -- zones named on the Flow Tracker's line; the rest "and N more"
+-- Pure: the Flow Tracker's line for it. picked: { [zone] = true } (the zones being worked); nameOf(zone) -> name;
+-- order: N.ZoneWork's working rows (most to do first; nil: by name).
+-- "Finishing Desolace, Thousand Needles and The Barrens first"; past three, "... and 2 more first".
+function N.PickedNote(picked, nameOf, order)
+    local names, seen = {}, {}
+    for _, r in ipairs(order or {}) do
+        if picked and picked[r.zone] and not seen[r.zone] then seen[r.zone] = true; names[#names + 1] = tostring(r.name or nameOf(r.zone)) end
+    end
+    local rest = {}
+    for z in pairs(picked or {}) do if not seen[z] then rest[#rest + 1] = tostring(nameOf(z)) end end
+    table.sort(rest)
+    for _, n in ipairs(rest) do names[#names + 1] = n end
     if #names == 0 then return nil end
-    if #names <= 2 then return "Finishing " .. table.concat(names, " and ") .. " first" end
-    return string.format("Finishing your %d zones first", #names)
+    local shown, more = {}, #names - N.FOCUS_NAMES
+    for i = 1, math.min(#names, N.FOCUS_NAMES) do shown[i] = names[i] end
+    if more > 0 then
+        return string.format("Finishing %s and %d more first", table.concat(shown, ", "), more)
+    end
+    if #shown == 1 then return "Finishing " .. shown[1] .. " first" end
+    return "Finishing " .. table.concat(shown, ", ", 1, #shown - 1) .. " and " .. shown[#shown] .. " first"
+end
+-- Pure: the line when every picked zone is done for now: the next suggested zone (nil: say nothing).
+function N.DoneNote(suggested)
+    if not suggested then return nil end
+    return "Your picked zones are done: next, " .. tostring(suggested)
+end
+-- Pure: the suggested zone to name next: one marked suggested (WhereNext.lua) that you haven't picked, the
+-- most XP first. where: { [zone] = tally }; picked: { [zone] = true }. -> its name, or nil
+function N.NextSuggested(where, picked)
+    local best
+    for zone, w in pairs(where or {}) do
+        if w.suggested and not (picked and picked[zone]) and not N.IsCity(zone) then
+            if not best or (w.xp or 0) > (best.xp or 0) or ((w.xp or 0) == (best.xp or 0) and tostring(w.name) < tostring(best.name)) then best = w end
+        end
+    end
+    return best and best.name or nil
+end
+-- The zone of the step you're heading to (RouteWatch's trip), among goals; nil if none.
+function N.HeadingZone(goals)
+    local RW = ns.routeWatch
+    local key = RW and RW.trip0 and RW.trip0.key
+    if not key then return nil end
+    for _, g in ipairs(goals or {}) do
+        if type(g) == "table" and g.key == key then return N.GoalZone(g) end
+    end
+    return nil
 end
 -- Pure: the zones a quick choice picks. how: "all" (every zone listed),
 -- "none", or "here" (only `here`, the zone you're in). -> { [zone] = true }
@@ -1643,7 +1772,9 @@ end
 -- every: { [zone] = W.FinishEvery's row } (0.35.523): a zone you picked is
 -- always listed, even with nothing at your level yet (Desolace at 27), with
 -- its levels from there.
-function N.ZoneChoices(summary, where, selected, here, every)
+-- work: N.ZoneWork's (26.51.21): a picked zone done for now is marked (c.done) and listed after the
+-- picked zones still being worked, before the suggested.
+function N.ZoneChoices(summary, where, selected, here, every, work)
     local byZone, out = {}, {}
     local function row(zone, name)
         local c = byZone[zone]
@@ -1667,7 +1798,11 @@ function N.ZoneChoices(summary, where, selected, here, every)
             c.every = e
         end
     end
-    local function rank(c) return (c.on and 1) or ((c.where and c.where.suggested) and 2) or 3 end
+    for _, c in ipairs(out) do
+        local wk = c.on and work and work[c.zone]
+        c.done = (wk and wk.done) and true or nil
+    end
+    local function rank(c) return (c.on and (c.done and 2 or 1)) or ((c.where and c.where.suggested) and 3) or 4 end
     table.sort(out, function(a, b)
         local ra, rb = rank(a), rank(b)
         if ra ~= rb then return ra < rb end
@@ -1701,11 +1836,13 @@ function N.ZoneChoicesNow()
     local W = ns.whereNext
     local where = W and W.ByZone and W.ByZone() or {}
     local every = W and W.EveryByZone and W.EveryByZone() or {}
-    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every), N.IsCity)
+    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every, N.zoneWork), N.IsCity)
     -- (0.35.744) Each row's own level range (the map's, MapZoneLevels.lua) and its continent.
     local ZL = ns.mapZoneLevels
     local mine = here and N.ContinentName(here)
+    local level = UnitLevel and UnitLevel("player") or nil   -- (26.51.21: "12 above your level")
     for _, c in ipairs(list) do
+        c.level = level
         -- (0.35.959: the game's own range when it gives one, ZL.Levels.)
         local lo, hi = nil, nil
         if ZL and ZL.Levels then lo, hi = ZL.Levels(c.zone) end
@@ -1744,9 +1881,19 @@ function N.ZoneChoiceText(c)
         hi = math.max(w and w.max or 0, r and r.max or 0, e and e.max or 0)
     end
     local parts = {}
-    if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s", r.steps, r.steps == 1 and "" or "s") end
-    if w and w.quests > 0 then parts[#parts + 1] = string.format("%d to pick up", w.quests) end
-    if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d left, none at your level now", e.quests) end
+    if c.done then
+        -- (26.51.21) A picked zone done for now (N.ZoneWork): "Ashenvale 18-30: done for now, 12 above your level".
+        parts[#parts + 1] = "done for now"
+        if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s for later", r.steps, r.steps == 1 and "" or "s") end
+        if e and (e.quests or 0) > 0 then
+            parts[#parts + 1] = (e.min and c.level and e.min > c.level) and string.format("%d above your level", e.quests)
+                or string.format("%d left, none at your level now", e.quests)
+        end
+    else
+        if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s", r.steps, r.steps == 1 and "" or "s") end
+        if w and w.quests > 0 then parts[#parts + 1] = string.format("%d to pick up", w.quests) end
+        if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d left, none at your level now", e.quests) end
+    end
     local text = tostring(c.name) .. ((lo and hi and lo <= hi) and (" " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))) or "")
     if #parts > 0 then text = text .. ": " .. table.concat(parts, ", ") end
     if c.here then text = text .. " · here" end
@@ -1762,6 +1909,9 @@ function N.ZoneChoiceTip(c)
     local w, r = c.where, c.route
     if c.range then lines[#lines + 1] = string.format("The zone: levels %d-%d", c.range[1], c.range[2]) end
     if w and w.suggested then lines[#lines + 1] = "|cffffd100Suggested: " .. tostring(w.why) .. "|r" end
+    if c.done then
+        lines[#lines + 1] = "Done for now: nothing here at your level. It stays picked, and comes back by itself when there's a quest here for your level."
+    end
     -- (0.35.744) What "left" means: quests you haven't done there, at any level, none you can pick up now
     -- (too low or high, or waiting on another quest first).
     local e = (not (w or r)) and c.every or nil
@@ -1850,6 +2000,8 @@ function N.ZoneLines()
     if #choices == 0 then return { "zones: none with quests for you yet" } end
     local out = { string.format("your questing zones, [x] picked (%d quest steps left out of the route now%s):", N.zoneLeftOut or 0,
         N.ZonesFirstOn() and "; finishing the picked zones first" or "") }
+    -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
+    if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
     for _, c in ipairs(choices) do out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c) end
     out[#out + 1] = "  /flow zones on <zone> picks a zone; /flow zones off <zone> leaves it out; /flow zones all | none | here; /flow zones first (on or off)"
     return out
@@ -4687,6 +4839,15 @@ end
 local function isQuestStop(key)
     return key:find("^%d+:") ~= nil or key:find("^pickup:") ~= nil or key:find("^help:") ~= nil
 end
+-- Pure: a quest step you can do at your level now: not 3 or more levels above you, not one worth little
+-- (far below you), not optional. What holds you in your zones (N.AreaSplit), and what keeps a picked zone
+-- working rather than done for now (N.ZoneFilter's now, N.ZoneWork: 26.51.21).
+function N.StepAtLevel(g)
+    if type(g) ~= "table" or type(g.key) ~= "string" or not isQuestStop(g.key) then return false end
+    local tooHigh = (g.levelsAbove or 0) >= 3
+    local tooLow = g.share ~= nil and g.share < 1
+    return not (tooHigh or tooLow or g.optional)
+end
 
 -- Pure: a step that never waits for "this zone first" or "your zones first":
 -- a profession's next tier (its trainer, or the book: "train:First Aid").
@@ -4766,9 +4927,7 @@ function N.AreaSplit(list, zone, p, zoneOf, current)
         if inZone and not thisSide then inZone = false end
         local pickup = type(g.key) == "string" and g.key:find("^pickup:") ~= nil
         if inZone or (inCurrent and isQuestStop(g.key) and not pickup) then
-            local tooHigh = (g.levelsAbove or 0) >= 3
-            local tooLow = g.share ~= nil and g.share < 1
-            if isQuestStop(g.key) and not (tooHigh or tooLow or g.optional) then here[g.key] = true end
+            if N.StepAtLevel(g) then here[g.key] = true end
         elseif g.points and #g.points > 0 then
             -- (A dungeon run you put on your route: its steps are planned with the
             -- rest wherever they are, never left behind your zones unseen.)
@@ -5398,9 +5557,15 @@ function N:Options(sel)
     local here, away
     local p = self:PlayerPos()
     local zone = p and N.ZoneOf(p.map)
-    local picked = N.ZonesFirstOn() and N.SelectedZones() or nil
-    if picked and next(picked) then
-        here, away = N.AreaSplit(goals, picked, p, N.ZoneOf, zone)   -- (0.35.774: the zone you're in counts for your own quests)
+    -- (26.51.21) The focus is the picked zones still being worked: one done for now (nothing there at your
+    -- level, N.ZoneWork) keeps its tick but leaves the Tracker's line, and comes back by itself when there's
+    -- something to do. The split itself still reads every picked zone: a done zone has no step at your level
+    -- to hold you there anyway, and its errands (a trainer, the bank, a vendor in a city you ticked) stay as
+    -- they were, not sent behind your zones. So a zone turning done never moves a step: no broken promise.
+    local chosen = N.ZonesFirstOn() and N.SelectedZones() or nil
+    local picked = chosen and N.FocusZones(chosen, N.zoneWork) or nil
+    if chosen and next(chosen) then
+        here, away = N.AreaSplit(goals, chosen, p, N.ZoneOf, zone)   -- (0.35.774: the zone you're in counts for your own quests)
         N.awayWords = "after your zones"
     elseif zone and ns.db.nav.zoneFirst ~= false then
         here, away = N.AreaSplit(goals, zone, p, N.ZoneOf)
@@ -5414,10 +5579,18 @@ function N:Options(sel)
         end
         g.awayZone = awayZone
     end
-    if here and away then
-        N.zoneNote = picked and N.PickedNote(picked, zoneName) or ("Finishing " .. zoneName(zone) .. " first")
-    else
-        N.zoneNote = nil
+    N.zoneNote, N.zoneNoteDone = nil, nil
+    if chosen and next(chosen) then
+        if next(picked) then
+            if here and away then N.zoneNote = N.PickedNote(picked, zoneName, N.zoneWorking) end
+        else
+            -- (26.51.21) Every picked zone done for now: the next suggested one, said once (no "then the next zone").
+            local W = ns.whereNext
+            N.zoneNote = N.DoneNote(N.NextSuggested(W and W.byUi, chosen))
+            N.zoneNoteDone = N.zoneNote ~= nil or nil
+        end
+    elseif here and away then
+        N.zoneNote = "Finishing " .. zoneName(zone) .. " first"
     end
     -- Set your home before a spell casts you far from it: a step that's a
     -- travel spell away waits for the "Set hearthstone" step here (Hearth.lua).

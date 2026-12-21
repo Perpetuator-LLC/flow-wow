@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.51.21
+
+- **Your picked zones say when they're done for now** (not checked in game yet). "flow keeps saying finishing your 9
+  zones first, then the next zone.... can we have it clear these as we clear the zones?" With "Finish the selected
+  zones first" on, the Flow Tracker now names the zones you're really working, the busiest first: "Finishing
+  Desolace, Thousand Needles, The Barrens and 1 more first". A picked zone with nothing at your level left (no step
+  you can do now, no quest to pick up there for your level) is **done for now**: it drops off that line, and a city
+  with no step of yours is done from the start. Your tick stays: the zone comes back by itself when there's a quest
+  there for your level again (you level into its quests, or a quest sends you back).
+- The Zones list (Flow Router, Route, Zones; `/flow zones`) marks each done one, "Ashenvale 18-30: done for now, 12
+  above your level", after the zones you're working; `/flow zones` also says which zones the route is finishing.
+- When every zone you picked is done, the Tracker says so and names the next suggested zone: "Your picked zones are
+  done: next, Feralas".
+- Nothing on the route moves when a zone turns done (a done zone had no step at your level holding you there), so
+  the step you're heading to stays first; the zone of that step is never counted done.
+
 ## 26.51.20
 
 - **Flow keeps your click-cast macros up to date by itself** (not checked in game yet). "Can we have Flow keep my

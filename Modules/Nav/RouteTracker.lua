@@ -806,7 +806,7 @@ function RT:Refresh()
     local extra = line and (17 + (top > 0 and RT.NEARBY_PAD or 0)) or 0   -- (0.35.649: the room above it too)
     local note = open and not group and ns.nav and ns.nav.zoneNote
     if note then
-        frame.zone:SetText(note .. ", then the next zone")
+        frame.zone:SetText(note .. (ns.nav.zoneNoteDone and "" or ", then the next zone"))   -- (26.51.21: not after "done: next, X")
         frame.zone:ClearAllPoints()
         frame.zone:SetPoint("TOPLEFT", 8, -4 - shown * 17 - extra)   -- (above or under: the same height in all)
         frame.zone:SetPoint("TOPRIGHT", -6, -4 - shown * 17 - extra)
