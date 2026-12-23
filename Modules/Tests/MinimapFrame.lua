@@ -167,3 +167,44 @@ ns:Register("test", "click: the minimap frame's marker ticks and /flow nav marke
     for _, kind in ipairs(M.KINDS) do nav[M.TICK[kind]] = saved[kind] end
     t:ok(ok, "the clicks ran" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+ns:Register("test", "click: the thin ring and the minimap menu: both off until ticked", function(t)
+    local M, nav = ns.minimapFrame, ns.db.nav
+    local saved = { style = nav.minimapFrameStyle, menu = nav.minimapMenu, frame = nav.minimapFrame }
+    for _, kind in ipairs(M.KINDS) do saved[kind] = nav[M.TICK[kind]] end
+    t:eq(M.FrameStyle({}), "full", "the full frame unless chosen")
+    t:eq(M.FrameStyle({ minimapFrameStyle = "ring" }), "ring", "the ring when chosen")
+    local gx, gy = M.GroovePoint(10, 0, 140, false, "ring")
+    t:ok(math.abs(gx - (140 + M.RING_OUTSET) / 2 * M.RING_SHARE) < 0.01 and gy == 0, "a marker on the ring's line")
+    local rows = M.MenuRows({})
+    t:ok(rows[1].title and #rows == #M.KINDS + 5, "the markers, a heading, the frame and its two styles")
+
+    local function tick(label)
+        for _, d in ipairs(ns.settings.extraChecks) do if d.label == label then return d end end
+    end
+    -- (Flow's own redraws stood in for: the player's minimap is left alone.)
+    local ok, err = pcall(with, M, "Refresh", function() end, function()
+        with(M, "MarkersChanged", function() end, function()
+            local ring, menu = tick(M.RING_LABEL), tick(M.MENU_LABEL)
+            t:ok(ring and menu, "both ticks are in Flow Settings")
+            if not (ring and menu) then return end
+            nav.minimapFrameStyle, nav.minimapMenu = nil, nil
+            t:ok(ring.get() == false and menu.get() == false, "off as they come")
+            t:ok(pcall(ring.set, true) and M.FrameStyle(nav) == "ring", "a click: thin ring")
+            t:ok(pcall(ring.set, false) and M.FrameStyle(nav) == "full", "a click back: full")
+            t:ok(pcall(menu.set, true) and menu.get() == true, "a click: the menu is on")
+            t:ok(pcall(menu.set, false) and menu.get() == false, "a click back: off")
+            for _, row in ipairs(M.MenuRows(nav)) do
+                if row.func then t:ok(pcall(row.func), "the menu row: " .. row.text) end
+                if row.text == "Thin ring" then t:ok(M.FrameStyle(nav) == "ring", "Thin ring picks the ring") end
+            end
+            with(ns, "Print", function() end, function()
+                t:ok(pcall(ns.commands.nav, "frame full") and M.FrameStyle(nav) == "full", "/flow nav frame full")
+                t:ok(pcall(ns.commands.nav, "frame ring") and M.FrameStyle(nav) == "ring", "/flow nav frame ring")
+            end)
+        end)
+    end)
+    nav.minimapFrameStyle, nav.minimapMenu, nav.minimapFrame = saved.style, saved.menu, saved.frame
+    for _, kind in ipairs(M.KINDS) do nav[M.TICK[kind]] = saved[kind] end
+    t:ok(ok, "the clicks ran" .. (ok and "" or (": " .. tostring(err))))
+end)

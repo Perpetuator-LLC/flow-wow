@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Weapon stones, oils and poisons in your buff list.** A new tick under "List my buffs and their time left" (off; not checked in game yet).
+- **Thin ring minimap frame.** A tick, or `/flow nav frame full` and `ring`; the letters and marker arrows ride the line (needs the minimap frame; not checked in game yet).
+- **Shift+right-click the minimap** for a small Flow menu of the marker, frame and style choices. A new tick, off (not checked in game yet).
+- **Boss drops: only your class's gear.** A new tick: your spec's drops first, other specs' faded, what your class can't use left out. Off; not tested in game.
+- **Boss drops also show when you target the boss** in a fight, in case the game sends no encounter event for it (with the boss drops panel on).
+
 ## 26.51.47
 
 - **Flow windows open and work in a fight** (not checked in game yet). "I'm ... trying to open these different flow

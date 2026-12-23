@@ -9,6 +9,10 @@
 --
 -- Not tested in game. The previews in the PR are generator composites from
 -- the real .tga files; the letters there are absent on purpose.
+--
+-- Two styles (ns.db.nav.minimapFrameStyle): "full" (the metal frame above) and
+-- "ring" (one thin line just outside the map; the letters and the markers
+-- ride it). With its tick on, Shift+right-click on the minimap: an options menu (end of file).
 
 local _, ns = ...
 local M = {}
@@ -16,6 +20,8 @@ ns.minimapFrame = M
 
 local TEX_ROUND = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\MinimapFrame"
 local TEX_SQUARE = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\MinimapFrameSquare"
+local TEX_RING = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\MinimapRing"
+local TEX_RING_SQUARE = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\MinimapRingSquare"
 
 -- The stock frame pieces this replaces. Each is hidden only when present,
 -- and only the ones that were shown are put back on disable.
@@ -31,6 +37,20 @@ local STOCK = {
 -- geometry: band centre 219 of 256). The frame box is the minimap + 28.
 M.LETTER_SHARE = 219 / 256
 M.OUTSET = 28
+-- The thin ring: one line, drawn at 238 of the art's 256 half, in a box 20
+-- wider than the minimap. Letters and markers are centred on that line.
+M.RING_SHARE = 238 / 256
+M.RING_OUTSET = 20
+
+-- Pure: "ring" or "full", for saved settings `nav` (anything else: full).
+function M.FrameStyle(nav)
+    return (type(nav) == "table" and nav.minimapFrameStyle == "ring") and "ring" or "full"
+end
+
+-- Pure: the frame box's half, for a style and a minimap `width` wide.
+function M.Half(style, width)
+    return (width + (style == "ring" and M.RING_OUTSET or M.OUTSET)) / 2
+end
 -- Artifact gold #e6cc80.
 M.GOLD = { 230 / 255, 204 / 255, 128 / 255 }
 
@@ -49,6 +69,7 @@ local letters = {}
 local hiddenStock = {}
 local applied = false
 local squareNow = false
+local styleNow = "full"   -- the frame style drawn now ("full" or "ring")
 local dotFrame    -- the groove markers' host (made with the first marker)
 local dots = {}   -- kind (M.KINDS) -> the marker's frame
 
@@ -70,6 +91,9 @@ local function isSquare()
 end
 
 local function texturePath()
+    if styleNow == "ring" then
+        return squareNow and TEX_RING_SQUARE or TEX_RING
+    end
     if squareNow then
         return TEX_SQUARE
     end
@@ -132,16 +156,28 @@ function M:PlaceLetters(force)
             facing = f
         end
     end
-    local half = (Minimap:GetWidth() + M.OUTSET) / 2
-    local key = string.format("%.3f:%.1f", facing, half)
+    local half = M.Half(styleNow, Minimap:GetWidth())
+    local key = string.format("%.3f:%.1f:%s:%s", facing, half, styleNow, tostring(squareNow))
     if key == placedAt and not force then return end
     placedAt = key
-    local r = half * M.LETTER_SHARE
+    local ring = styleNow == "ring"
+    local r = half * (ring and M.RING_SHARE or M.LETTER_SHARE)
     for i, card in ipairs(CARDINALS) do
         local b = card.bearing - facing
         local fs = letters[i]
+        local ux, uy = math.sin(b), math.cos(b)
+        -- On the thin ring, a square minimap's letters ride the square line.
+        if ring and squareNow then
+            local m = math.max(math.abs(ux), math.abs(uy))
+            ux, uy = ux / m, uy / m
+        end
+        if (fs.flowRing or false) ~= ring and fs.SetFontObject then
+            fs.flowRing = ring
+            fs:SetFontObject(ring and "GameFontNormalSmall" or "GameFontNormal")
+            fs:SetTextColor(M.GOLD[1], M.GOLD[2], M.GOLD[3], 1)
+        end
         fs:ClearAllPoints()
-        fs:SetPoint("CENTER", letterFrame, "CENTER", math.sin(b) * r, math.cos(b) * r)
+        fs:SetPoint("CENTER", letterFrame, "CENTER", ux * r, uy * r)
     end
 end
 
@@ -191,8 +227,9 @@ function M:Refresh()
         return
     end
     squareNow = isSquare()
+    styleNow = M.FrameStyle(ns.db and ns.db.nav)
     frame.tex:SetTexture(texturePath())
-    local size = Minimap:GetWidth() + M.OUTSET
+    local size = M.Half(styleNow, Minimap:GetWidth()) * 2
     frame:SetSize(size, size)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", Minimap, "CENTER", 0, 0)
@@ -238,6 +275,7 @@ end)
 M.TRACK = 197 / 256
 M.DOT = 10
 M.ARROW = 16   -- a small arrow's size ("small arrows, not dots")
+M.ARROW_RING = 12   -- ... on the thin ring
 M.ARROW_TEXTURE = "Interface\\Minimap\\MinimapArrow"
 M.MOVE = 0.25  -- pixels: a marker moved less than this stays where it is
 
@@ -293,8 +331,9 @@ function M.On(kind) return M.Shows(applied, kind, ns.db and ns.db.nav) end
 -- its marker, for a minimap `width` wide. Round: on the groove's circle.
 -- square (the frame is drawn square): on the square of the same half, so a
 -- marker toward a corner sits in the corner's groove, not inside the map.
+-- style "ring": on the thin ring's line instead of the groove.
 -- -> gx, gy, or nil when the spot is right under you (no way to point).
-function M.GroovePoint(x, y, width, square)
+function M.GroovePoint(x, y, width, square, style)
     if type(x) ~= "number" or type(y) ~= "number" or type(width) ~= "number" then
         return nil
     end
@@ -302,7 +341,7 @@ function M.GroovePoint(x, y, width, square)
     if d < 0.001 or width <= 0 then
         return nil
     end
-    local r = (width + M.OUTSET) / 2 * M.TRACK
+    local r = M.Half(style, width) * (style == "ring" and M.RING_SHARE or M.TRACK)
     if square then
         local m = math.max(math.abs(x), math.abs(y))
         return x / m * r, y / m * r
@@ -380,7 +419,7 @@ function M:SetDot(kind, x, y, c)
         M:HideDot(kind)
         return
     end
-    local gx, gy = M.GroovePoint(x, y, Minimap:GetWidth(), squareNow)
+    local gx, gy = M.GroovePoint(x, y, Minimap:GetWidth(), squareNow, styleNow)
     if not gx then
         M:HideDot(kind)
         return
@@ -396,6 +435,8 @@ function M:SetDot(kind, x, y, c)
         f.dot:SetShown(not arrows)
         f.arrow:SetShown(arrows)
     end
+    local size = styleNow == "ring" and M.ARROW_RING or M.ARROW
+    f.arrow:SetSize(size, size)
     f.dot:SetVertexColor(c[1], c[2], c[3], 1)
     f.arrow:SetVertexColor(c[1], c[2], c[3], 1)
     if arrows and f.arrow.SetRotation then f.arrow:SetRotation(M.ArrowTurn(gx, gy)) end
@@ -617,6 +658,92 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) M.SetStyle(on) end }
 end
 
+-------------------------------------------------------------------------------
+-- Flow minimap options: Shift+right-click on the minimap, once ticked. A plain
+-- right-click is the game's own tracking menu and is left alone. Flow's own menu
+-- (ns.menu); nothing protected is called. Off: the minimap is not hooked at all.
+-------------------------------------------------------------------------------
+
+function M.SetFrameOn(on)
+    ns.db.nav.minimapFrame = on and true or false
+    M:Refresh()
+end
+
+-- style: "full" or "ring" (anything else: full).
+function M.SetFrameStyle(style)
+    ns.db.nav.minimapFrameStyle = style == "ring" and "ring" or "full"
+    placedAt = nil
+    M:Refresh()
+    M:MarkersChanged()
+end
+
+local KIND_LABEL = {
+    step = "Step arrow",
+    prof = "Profession arrow",
+    party = "Group leader",
+    dungeon = "Dungeon entrance",
+}
+
+-- The menu's rows for saved settings `nav`.
+function M.MenuRows(nav)
+    local rows = { { title = true, text = "Flow minimap" } }
+    local function tick(text, radio, read, func)
+        rows[#rows + 1] = { text = text, radio = radio, stay = true, checked = read(nav), func = func,
+            refresh = function(it) it.checked = read(ns.db.nav) end }
+    end
+    for _, kind in ipairs(M.KINDS) do
+        tick(KIND_LABEL[kind], nil, function(n) return M.KindOn(kind, n) end,
+            function() M.SetKind(kind, not M.KindOn(kind, ns.db.nav)) end)
+    end
+    rows[#rows + 1] = { title = true, text = "Frame" }
+    tick("Flow frame", nil, function(n) return type(n) == "table" and n.minimapFrame == true end,
+        function() M.SetFrameOn(ns.db.nav.minimapFrame ~= true) end)
+    tick("Full", true, function(n) return M.FrameStyle(n) == "full" end, function() M.SetFrameStyle("full") end)
+    tick("Thin ring", true, function(n) return M.FrameStyle(n) == "ring" end, function() M.SetFrameStyle("ring") end)
+    return rows
+end
+
+function M:OpenMenu()
+    if not (ns.menu and ns.menu.Open and ns.db and ns.db.nav) then return end
+    -- The stock handler has just opened the tracking dropdown on the same click: close it.
+    if CloseDropDownMenus then pcall(CloseDropDownMenus) end
+    ns.menu:Open(M.MenuRows(ns.db.nav))
+end
+
+-- The hook goes in the first time the tick is on (a hook can't be taken off: off, it only returns).
+local hooked = false
+function M.MenuOn() return (ns.db and ns.db.nav and ns.db.nav.minimapMenu == true) or false end
+local function hookMinimap()
+    if hooked or not Minimap or not Minimap.HookScript then return end
+    hooked = true
+    Minimap:HookScript("OnMouseUp", function(_, button)
+        if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and M.MenuOn() then
+            M:OpenMenu()
+        end
+    end)
+end
+function M.SetMenu(on)
+    ns.db.nav.minimapMenu = on and true or nil
+    if on then hookMinimap() end
+end
+ns:On("PLAYER_LOGIN", function()
+    if M.MenuOn() then hookMinimap() end
+end)
+
+M.RING_LABEL = "Minimap frame is a thin ring (not checked in game yet)"
+M.MENU_LABEL = "Shift+right-click the minimap for Flow's minimap options (not checked in game yet)"
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = M.RING_LABEL,
+        tip = "One thin line round the minimap instead of the full metal frame; the letters and marker arrows ride it. Also /flow nav frame full or ring." .. NEEDS,
+        synonyms = { "ring", "border", "frame" },
+        get = function() return M.FrameStyle(ns.db.nav) == "ring" end,
+        set = function(on) M.SetFrameStyle(on and "ring" or "full") end }
+    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = M.MENU_LABEL,
+        tip = "A small Flow menu with the marker ticks, the Flow frame and its style. A plain right-click stays the game's tracking menu. Off: the minimap is left alone.",
+        synonyms = { "minimap menu", "right click", "shift" },
+        get = M.MenuOn,
+        set = function(on) M.SetMenu(on) end }
+end
 
 -- Pure (tests): the stock pieces this module hides, in order.
 function M.StockNames()

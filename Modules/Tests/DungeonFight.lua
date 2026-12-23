@@ -99,3 +99,92 @@ ns:Register("test", "click: the boss drops setting, and Flow Boss Drops opens as
     t:ok(not F.Shown(), "the fight's end hides it")
     if ns.db.settings then ns.db.settings.bossFightLoot = was end
 end)
+
+ns:Register("test", "boss fight card: your spec's drops first, other specs' faded, what the class can't use left out", function(t)
+    local F = ns.bossFight
+    local roles = { "dps", "tank" }
+    local function item(id, usable, diffs, extra)
+        local r = { id = id, name = "Item" .. id, loaded = true, quality = 3, usable = usable, roleDiffs = diffs }
+        for k, v in pairs(extra or {}) do r[k] = v end
+        return r
+    end
+    local mineRow = item(1, true, { dps = 3, tank = 0.2 })
+    local otherRow = item(2, true, { dps = 0.1, tank = 4 })
+    local closeRow = item(3, true, { dps = 2, tank = 2.3 })
+    local noRow = item(4, false, nil)
+    local trainRow = item(5, true, { dps = 1, tank = 0 })
+    local plainRow = { id = 6, name = "Recipe", loaded = true }
+    local loadingRow = { id = 7, loaded = false }
+    t:eq(F.Classify(mineRow, "dps", roles), "mine", "better for your spec: yours")
+    local kind, at = F.Classify(otherRow, "dps", roles)
+    t:eq(kind, "other", "clearly better for another spec: faded")
+    t:eq(at, "tank", "and it says which spec")
+    t:eq(F.Classify(closeRow, "dps", roles), "mine", "within the 'better' step of the other spec: still yours")
+    t:eq(F.Classify(noRow, "dps", roles), "no", "a class that can never use it: not shown")
+    t:eq(F.Classify(trainRow, "dps", roles), "mine", "a weapon to train for is the class's")
+    t:eq(F.Classify(plainRow, "dps", roles), "mine", "not gear: not judged out")
+    t:eq(F.Classify(loadingRow, "dps", roles), "mine", "not loaded yet: not judged out")
+    t:eq(F.Classify(otherRow, "tank", roles), "mine", "the same item for a tank is hers")
+    t:eq(F.Classify(otherRow, "dps", { "dps" }), "mine", "a role the class has no spec for isn't compared")
+
+    local entry = { name = "Boss", rows = { otherRow, noRow, mineRow, plainRow } }
+    local title, items, _, hidden = F.Card(entry, "dps", roles, 8, function(r) return r == "tank" and "Protection" or r end)
+    t:eq(title, "Boss", "the title")
+    t:eq(#items, 3, "the class's three, not the fourth")
+    t:eq(hidden, 1, "one the class can't use, counted and not shown")
+    t:ok(items[1].text:find("Item1", 1, true) and not items[1].faded, "your spec's first, full strength")
+    t:ok(not items[2].faded, "all of yours before any other spec's")
+    t:ok(items[3].faded and items[3].text:find("Item2", 1, true), "another spec's last, faded")
+    t:ok(items[3].text:find("Protection", 1, true), "named for its spec: " .. items[3].text)
+    local _, cut, left = F.Card(entry, "dps", roles, 1)
+    t:eq(#cut, 1, "cut to the most")
+    t:eq(left, 2, "the rest counted")
+    t:eq(select(1, F.Card({ name = "B", rows = { noRow } }, "dps", roles)), "B", "a boss with only unusable drops still has a title")
+    t:eq(#select(2, F.Card({ name = "B", rows = { noRow } }, "dps", roles)), 0, "and no lines (no card)")
+
+    -- what the card judges by, on a row as the list builds it
+    local DB = ns.dungeonBosses
+    local trained = DB.LootRow(9, { name = "Sword", quality = 3 }, { canUse = false, needsTraining = true, diffs = { dps = 2 } })
+    t:ok(trained.usable == true and trained.diffs == nil and trained.roleDiffs.dps == 2, "a weapon to train for: usable, its score kept")
+    local never = DB.LootRow(10, { name = "Plate", quality = 3 }, { canUse = false, diffs = { dps = 2 } })
+    t:eq(never.usable, false, "armour the class never wears: not usable")
+    t:eq(DB.LootRow(11, { name = "Recipe" }).usable, nil, "not gear: not judged")
+    local _, card = F.Card({ name = "B", rows = { trained } }, "dps", roles)
+    t:ok(card[1] and card[1].text:find("+2.0", 1, true), "and the card shows that score")
+
+    local r = F.RolesOf({ dps = { name = "Arms" }, tank = { name = "Protection" } })
+    t:eq(#r, 2, "a class's roles are the ones it names a spec for")
+    t:eq(#F.RolesOf(nil), 3, "no class data: all three")
+
+    -- the fallback: which boss a fight is with
+    local built = { bosses = {
+        { name = "Edwin VanCleef", boss = { e = 594, npcs = { 639 } }, rows = { mineRow } },
+        { name = "Cookie", boss = { npcs = { 645 } }, rows = { mineRow } },
+    } }
+    t:eq(F.FindByNpc(built, 645).name, "Cookie", "a boss by its creature number")
+    t:eq(F.FindByNpc(built, 1), nil, "an unknown creature: none")
+    t:eq(F.FindByNpc(built, nil), nil, "no creature: none")
+    t:eq(F.FightWith(built, { { npc = 639 } }, true).name, "Edwin VanCleef", "in combat with a boss target: its card")
+    t:eq(F.FightWith(built, { { name = "cookie" } }, true).name, "Cookie", "else by its name")
+    t:eq(F.FightWith(built, { { npc = 639 } }, false), nil, "out of combat: no card")
+    t:eq(F.FightWith(built, { { npc = 639, dead = true } }, true), nil, "the boss dead: no card")
+    t:eq(F.FightWith(built, { { npc = 1, name = "Defias Pillager" } }, true), nil, "a target that isn't a boss: no card")
+    t:eq(F.FightWith(built, { { npc = 1 }, { npc = 645 } }, true).name, "Cookie", "a boss on a boss frame counts when the target isn't one")
+    t:eq(F.FightWith(nil, { { npc = 639 } }, true), nil, "no list: no card")
+end)
+
+ns:Register("test", "click: the class-only boss drops tick: off until ticked", function(t)
+    local F = ns.bossFight
+    ns.db.settings = ns.db.settings or {}
+    local was = ns.db.settings.bossFightMine
+    local def
+    for _, d in ipairs(ns.settings.extraChecks) do if d.label == F.MINE_LABEL then def = d end end
+    t:ok(def and def.get and def.set, "the tick is in Flow Settings")
+    if def and def.get and def.set then
+        ns.db.settings.bossFightMine = nil
+        t:eq(def.get(), false, "off as it comes")
+        t:ok(pcall(def.set, true) and F.Mine(), "a click ticks it")
+        t:ok(pcall(def.set, false) and not F.Mine(), "a click unticks it")
+    end
+    ns.db.settings.bossFightMine = was
+end)

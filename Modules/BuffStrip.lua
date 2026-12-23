@@ -19,6 +19,9 @@
 -- The read is ns.api.Buffs (Compat.lua). When the game won't say (in a fight
 -- it hides what buffs are called), the rows of the last good read stay and
 -- keep counting down, and one whose time is up leaves: nothing is made up.
+--
+-- Weapon enchants (stones, oils, poisons, imbues) are not auras: they get a row
+-- each from GetWeaponEnchantInfo, with the charges beside the name.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -37,6 +40,26 @@ local HUGE = math.huge
 local function finite(v) return type(v) == "number" and v == v and v ~= HUGE and v ~= -HUGE end
 
 function B.Shown() return (ns.db and ns.db.screen and ns.db.screen.buffStrip == true) or false end
+-- Weapon enchants: in the list once ticked (not checked in game yet).
+B.MAIN, B.OFF = "Main hand weapon enchant", "Off hand weapon enchant"
+B.MAIN_SLOT, B.OFF_SLOT = 16, 17
+function B.WeaponShown() return (ns.db and ns.db.screen and ns.db.screen.buffStripWeapon == true) or false end
+
+-- Pure: GetWeaponEnchantInfo's returns (hasMain, mainMs, mainCharges, mainId, hasOff, offMs, offCharges)
+-- -> { { name, left (seconds), count (charges, or nil), slot } }, main hand first.
+-- A hand with no enchant, or an unreadable time, is left out.
+function B.WeaponTiles(hasMain, mainMs, mainCharges, _, hasOff, offMs, offCharges)
+    local out = {}
+    local function add(has, ms, charges, name, slot)
+        if not has or not finite(ms) or ms < 0 then return end
+        out[#out + 1] = { name = name, left = ms / 1000, slot = slot,
+            count = (finite(charges) and charges > 0) and math.floor(charges) or nil }
+    end
+    add(hasMain, mainMs, mainCharges, B.MAIN, B.MAIN_SLOT)
+    add(hasOff, offMs, offCharges, B.OFF, B.OFF_SLOT)
+    return out
+end
+
 -- Where the move handle keeps its place and size ({ point, scale }).
 local function place()
     ns.db.screen = ns.db.screen or {}
@@ -123,7 +146,8 @@ end
 -------------------------------------------------------------------------------
 local strip, driver
 local faces = {}
-local rows, spare        -- the rows shown, and the list the next read fills
+local rows, spare        -- the buffs last read, and the list the next read fills
+local view = {}          -- what is painted: those buffs and the weapon enchants
 local peaks = {}
 local docked = false     -- put under the player frame (or where you left it)
 
@@ -238,6 +262,19 @@ function B.RowAt(dir, i, at, width)
     return "TOPLEFT", "TOPLEFT", 0, -at
 end
 
+-- The weapon enchants on you now, added to `into` as rows like a buff's, under the weapon's own icon.
+local function addWeapons(into, now)
+    if not (B.WeaponShown() and GetWeaponEnchantInfo) then return end
+    local ok, a, b, c, d, e, f, g = pcall(GetWeaponEnchantInfo)
+    if not ok then return end
+    local S = ns.api.Safe
+    for _, tile in ipairs(B.WeaponTiles(S(a), S(b), S(c), S(d), S(e), S(f), S(g))) do
+        local icon = GetInventoryItemTexture and GetInventoryItemTexture("player", tile.slot)
+        into[#into + 1] = { name = tile.name, at = now + tile.left, icon = icon,
+            label = tile.count and string.format("%s (%d)", tile.name, tile.count) or nil }
+    end
+end
+
 -- One read, one paint. Hidden when off or with nothing to list.
 function B.Refresh()
     if not strip then return end
@@ -246,12 +283,13 @@ function B.Refresh()
     local read = ns.api.Buffs and ns.api.Buffs("player", spare) or nil
     local old = rows
     rows = B.Latest(old, read, now)
-    if read then
-        spare = old
-        B.Sort(rows)
-        B.Peaks(peaks, rows, now)
-    end
-    local n = rows and #rows or 0
+    if read then spare = old end
+    for i = #view, 1, -1 do view[i] = nil end
+    for i, r in ipairs(rows or {}) do view[i] = r end
+    addWeapons(view, now)
+    B.Sort(view)
+    B.Peaks(peaks, view, now)
+    local n = #view
     local editing = (ns.ButtonsEditing and ns.ButtonsEditing()) and true or false
     if n == 0 and not editing then show(false) return end
     if not docked then B.Place() end
@@ -259,8 +297,8 @@ function B.Refresh()
     local dir = B.Grow()
     local y = 0
     for i = 1, shown do
-        local r, f = rows[i], rowFrame(i)
-        local h = paintRow(f, r.name, r.icon, B.Left(r, now), peaks[r.name], B.ON)
+        local r, f = view[i], rowFrame(i)
+        local h = paintRow(f, r.label or r.name, r.icon, B.Left(r, now), peaks[r.name], B.ON)
         f:ClearAllPoints()
         local p, rp, x, yy = B.RowAt(dir, i, y, B.WIDTH)
         f:SetPoint(p, strip, rp, x, yy)
@@ -345,6 +383,27 @@ if ns.settings and ns.settings.AddCheck then
         synonyms = { "buff", "buffs", "time left", "player frame", "strip", "list" },
         get = function() return B.Shown() end,
         set = function(on) B.Set(on) end,
+    })
+end
+
+-- A stone put on or worn off shows at once, not at the next read.
+ns:On("UNIT_INVENTORY_CHANGED", function(unit)
+    if unit == "player" and B.WeaponShown() then pcall(B.Refresh) end
+end)
+
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck({
+        group = "key", topic = "buffs", window = "buttons",
+        label = "Show weapon enchants in that list (stones, oils, poisons)",
+        note = "(not checked in game yet)",
+        tip = "Sharpening and weighting stones, oils, poisons and weapon imbues are not buffs the game lists, so they get their own rows in the buff list: the time left, and the charges when there are some. Not checked in game yet.",
+        synonyms = { "whetstone", "sharpening stone", "weightstone", "poison", "oil", "imbue", "weapon buff", "weapon enchant" },
+        get = function() return B.WeaponShown() end,
+        set = function(on)
+            ns.db.screen = ns.db.screen or {}
+            ns.db.screen.buffStripWeapon = on and true or false
+            B.Refresh()
+        end,
     })
 end
 

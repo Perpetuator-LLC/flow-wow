@@ -17,6 +17,8 @@ catch and lose the light the way a made object does.
 
   MinimapFrame.tga        512x512, the round frame.
   MinimapFrameSquare.tga  512x512, the square frame.
+  MinimapRing.tga         512x512, the "thin ring" style: one gold line.
+  MinimapRingSquare.tga   512x512, the same line as a square outline.
 
 Geometry, in final pixels (centre 256, the texture fills a frame
 centred on the minimap with a 14-unit outset on every side, so the
@@ -181,6 +183,38 @@ def square_frame():
     return render(-d)
 
 
+# The thin ring: a single line, artifact gold at reduced alpha, centred on
+# 238 of the 256 half (the module's RING_SHARE), RING_W final pixels wide
+# (the box is the minimap + 20, so on screen it is roughly 2 px). Nothing else.
+RING_R = 238.0
+RING_W = 6.0
+RING_ALPHA = 0.78
+
+
+def ring_image(dist):
+    """dist: signed distance of each supersampled pixel from the ring's centre line."""
+    a = 1.0 - smoothstep(RING_W / 2 - 0.8, RING_W / 2 + 0.8, np.abs(dist))
+    a = a * RING_ALPHA
+    # Gold everywhere, only alpha varies: no dark fringe when the client scales it.
+    rgb = np.broadcast_to(GOLD, a.shape + (3,))
+    out = np.dstack([rgb, a])
+    img = Image.fromarray(np.uint8(np.clip(out, 0, 1) * 255), "RGBA")
+    return img.resize((SIZE, SIZE), Image.LANCZOS)
+
+
+def ring_round():
+    y, x = np.mgrid[0:RES, 0:RES]
+    r = np.sqrt((x - CENTRE) ** 2 + (y - CENTRE) ** 2) / SS
+    return ring_image(r - RING_R)
+
+
+def ring_square():
+    y, x = np.mgrid[0:RES, 0:RES]
+    px = (x - CENTRE) / SS
+    py = (y - CENTRE) / SS
+    return ring_image(sd_round_box(px, py, RING_R, 10.0))
+
+
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Modules", "Nav", "Art")
 
 
@@ -194,6 +228,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     save("MinimapFrame", round_frame())
     save("MinimapFrameSquare", square_frame())
+    save("MinimapRing", ring_round())
+    save("MinimapRingSquare", ring_square())
 
 
 if __name__ == "__main__":
