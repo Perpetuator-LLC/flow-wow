@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.52.61
+
+- **For developers:** the self-test of the self button's docking still looked for the layouts in the buttons' right-click menu. They moved to
+  Flow Buttons' All buttons tab in 26.52.57, and its click test now presses each of them, Free included. Nothing changes in play.
+
 ## 26.52.60
 
 Not checked in game yet:

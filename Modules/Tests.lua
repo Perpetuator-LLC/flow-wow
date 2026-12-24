@@ -13512,16 +13512,10 @@ ns:Register("test", "click: the self button docks under the Flow icon and comes 
     ns.db.buffButton.dock = was
     pcall(BB.Place)
     t:ok(type(ns.DockedNow()) == "boolean", "Flow's icon can ask whether the two are one block")
-    -- (0.35.574: since 0.35.564 docking is the layout, in the buttons' own right-click menu:
+    -- (0.35.574: since 0.35.564 docking is the layout:
     -- Free undocks the self button, the others dock it.)
     t:ok(ns.buttons.DockFor("free") == false and ns.buttons.DockFor("row") == true, "Free undocks it; the other layouts dock it")
-    local found = false
-    with(ns.buttons, "Count", function() return 2 end, function()
-        for _, it in ipairs(ns.buttons.MenuItems()) do
-            if type(it.text) == "string" and it.text == "Free" then found = true end
-        end
-    end)
-    t:ok(found, "the buttons' right-click menu has the layouts, Free among them")
+    -- (26.52.61: the layouts are in Flow Buttons, on its All buttons tab since 26.52.57; each is clicked in Tests/Buttons.lua.)
 end)
 
 ns:Register("test", "self button: a held modifier shows what that press casts", function(t)

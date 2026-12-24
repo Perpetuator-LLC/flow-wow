@@ -290,8 +290,15 @@ ns:Register("test", "click: Flow Buttons' All buttons tab: how many, where they 
             V:Fill()
             with(J, "SetCount", function(n) got.count = n end, function() click("3") end)
             t:eq(got.count, 3, "3: three buttons")
-            with(J, "SetLayout", function(l) got.layout = l end, function() click(J.LAYOUTS[2].short) end)
-            t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
+            local layouts = {}
+            with(J, "SetLayout", function(l) got.layout = l end, function()
+                for _, l in ipairs(J.LAYOUTS) do
+                    got.layout, layouts[l.key] = nil, true
+                    click(l.short)
+                    t:eq(got.layout, l.key, "a layout: " .. l.short)
+                end
+            end)
+            t:ok(layouts.free and layouts.row, "every layout is there to click, Free among them")
             local deck = ns.ShowDeck()
             with(J, "SetShowDeck", function(on) got.deck = on end, function() click("Show what Shift, Ctrl, Alt do") end)
             t:eq(got.deck, not deck, "the small icons' tick")
