@@ -19804,7 +19804,6 @@ ns:Register("test", "crossings: beside the tower with a hearthstone ready, the c
     t:eq(C.Weight(5000, true), C.WEIGHT, "far from it: after what's left here, as before")
     t:eq(C.Weight(nil, true), C.WEIGHT, "distance unknown: after what's left here")
     t:ok(C.W_NOW < 1 and C.W_NEAR >= 1 and C.WEIGHT > C.W_NEAR, "first means worth a detour; later means not")
-    t:ok(C.WhenText(C.W_NOW):find("comes first", 1, true) and C.WhenText(C.WEIGHT):find("far from it", 1, true), "the step says why it comes when it does")
     t:eq(type(C.HearthReady()), "boolean", "whether your hearthstone is ready is read")
 
     local steps = { { key = "cross:0", toCont = 0, text = "Zeppelin to Undercity" }, { key = "cross:530", toCont = 530 } }
@@ -21309,7 +21308,7 @@ ns:Register("test", "click: Flow Batch's Make starts a craft when the profession
 end)
 
 ns:Register("test", "review fixes: tracking offer is cheap and can be off; a crossing's order never holds it; talents and roles", function(t)
-    local X, C, K = ns.actions, ns.crossings, ns.keepSets
+    local X, K = ns.actions, ns.keepSets
     -- Find Herbs / Find Minerals: the aura read is kept a second, and there's a switch.
     local reads = 0
     local function read() reads = reads + 1 return false end
@@ -21324,13 +21323,10 @@ ns:Register("test", "review fixes: tracking offer is cheap and can be off; a cro
     ns.db.actions.findTracking = nil
     t:ok(X.TrackOn(), "on as it comes")
     ns.db.actions.findTracking = was
-    -- A cast crossing's "after what's left here" only orders.
-    local soft = C.SoftOf({ "fp:1", "train:class" })
-    t:ok(soft and soft["fp:1"] and soft["train:class"], "its deps are marked as ordering only")
-    t:eq(C.SoftOf({}), nil, "none: nothing")
+    -- A step that only orders another (softDeps) and leaves the route doesn't take it along.
     local N = ns.nav
     if N.HoldForDropped then
-        local cross = { key = "cross:1", deps = { "fp:1" }, softDeps = soft }
+        local cross = { key = "cross:1", deps = { "fp:1" }, softDeps = { ["fp:1"] = true } }
         local kept, held = N.HoldForDropped({ cross }, { ["cross:1"] = cross, ["fp:1"] = { key = "fp:1", text = "Learn the flight path" } })
         t:ok(#kept == 1 and #held == 0, "a step it only comes after leaves the route: the crossing stays")
     end

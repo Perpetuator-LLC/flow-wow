@@ -1,5 +1,26 @@
 # Changelog
 
+## 26.52.39
+
+Finishing where you are before you sail (not checked in game yet). "It doesn't seem like we're ... finishing our areas."
+
+- **A zeppelin, a boat or a cast to another continent waits for what's near you.** Steps within 1,000 yards of you, and
+  steps in a zone you picked to finish first, come before it, and so does the flight to the boat. From Thunder Bluff the
+  route flew to Ratchet for the boat with four Mulgore steps 670 yards away. A hearthstone that brings you back here no
+  longer changes that.
+- **One far step doesn't hold up a boat many steps wait for.** It comes after the crossing when going there first costs
+  more than coming back for it. The crossing's details say why it's first or last, and which steps it waits for.
+- What still goes first: a crossing you picked yourself, and one you've already set off for.
+- **Quests to take before you cross.** With a crossing on your route, a quest you can take now for a dungeon at your level
+  over there is a step when its giver is close by ("Accept: Compendium of the Fallen (for Scarlet Monastery Library)"),
+  three at most. One further off on this side is named on the crossing's details.
+- **A dungeon quest over several wings shows under each of them,** with what's there: "Into The Scarlet Monastery" is under
+  the Library with "Houndmaster Loksey is here; the rest is in Armory and Cathedral". Drops found in several wings count for
+  each. What you've done is left out, and its XP is shared between the wings.
+- **A finished quest opens the next one.** "Gnomer-gooooone!" said an earlier part had to be done inside, with "Chief
+  Engineer Scooty" finished in your log. It says to hand that in and take it, and the run's entrance comes after the
+  hand-in.
+
 ## 26.52.38
 
 From the diagnostics of 24 December (not checked in game yet):

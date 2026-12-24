@@ -314,7 +314,8 @@ local function candidates(p, goals)
     for _, s in ipairs(stops) do allKeys[s.key] = true end
     for i = 1, #stops do
         -- (26.52.13: and every finished quest's hand-in, in its own place: neither its XP nor its distance leaves it out.)
-        if i <= MAX_STOPS or inCut(stops[i].key) or stops[i].goal.keep or stops[i].goal.finished then
+        if i <= MAX_STOPS or inCut(stops[i].key) or stops[i].goal.keep or stops[i].goal.finished
+            or stops[i].goal.toCont ~= nil then   -- (26.52.39: and a crossing: what waits for it can be dozens of steps)
             kept[#kept + 1] = stops[i]; keptKeys[stops[i].key] = true
         end
     end
@@ -363,7 +364,7 @@ local function candidates(p, goals)
     for _, s in ipairs(kept) do
         local ok = true
         for _, dep in ipairs(s.goal.deps or {}) do
-            if allKeys[dep] and not keptKeys[dep] and not s.goal.finished then ok = false end
+            if allKeys[dep] and not keptKeys[dep] and not s.goal.finished and s.goal.toCont == nil then ok = false end
         end
         if ok then out[#out + 1] = s end
     end

@@ -107,6 +107,9 @@ function D.Trace(q, ctx)
     local function need(id, node, depth, path)
         if ctx.done[id] then return {} end
         if path[id] then return nil, "toolong", "a chain that loops" end
+        -- (26.52.39) Finished in your log and handed in outside: done before you go in. "Chief Engineer Scooty" was
+        -- complete, and "Gnomer-gooooone!" still said an earlier part had to be done inside first.
+        if ctx.log[id] and ctx.handIn and ctx.handIn(id) then return { { id = id, inLog = true, handIn = true } } end
         if myDungeon and ctx.dungeonOf(id) == myDungeon then
             -- An earlier part of this dungeon's own chain.
             if node == q and ctx.atEntrance and ctx.atEntrance(q) then return nil, "followup" end
@@ -204,6 +207,8 @@ function D.NewRun(dungeon, dungeonName, wing, wingTitle)
     return { key = tostring(dungeon) .. ":" .. (wing or ""), dungeon = dungeon, wing = wing,
              name = wingTitle or ((dungeonName or "?") .. (wing and (" " .. wing) or "")),
              ready = {}, pickups = {}, inside = {}, followups = {}, unlocks = {}, leadIns = {}, breadcrumbs = {},
+             opens = {},   -- (26.52.39: the unlocks that only wait for finished quests to be handed in, { id, steps })
+             parts = {}, gives = {},   -- (26.52.39: a quest with something in several wings: how many, and what it's here for)
              quests = {}, levels = {}, next = 0, skipped = {}, toolong = {}, count = 0, done = 0,
              list = {} }   -- (0.35.426: every quest, whatever its state: DungeonQuests.lua)
 end
@@ -223,7 +228,8 @@ function D.CutRuns(entries, level, floor)
             runs[key] = run
             order[#order + 1] = run
         end
-        run.list[#run.list + 1] = { id = e.id, name = e.name, level = e.level, state = e.state, info = e.info }
+        run.list[#run.list + 1] = { id = e.id, name = e.name, level = e.level, state = e.state, info = e.info, gives = e.gives, others = e.others }
+        run.parts[e.id], run.gives[e.id] = e.parts, D.GivesLine(e.gives, e.others)
         local lv = e.level or 0
         local s = e.state
         if s == "done" then
@@ -242,6 +248,9 @@ function D.CutRuns(entries, level, floor)
                 or (s == "inside" and run.inside) or (s == "followup" and run.followups)
             if s == "unlock" then
                 run.unlocks[#run.unlocks + 1] = { id = e.id, steps = e.info }
+                local only = true
+                for _, st in ipairs(e.info or {}) do if not st.handIn then only = false end end
+                if only then run.opens[#run.opens + 1] = { id = e.id, name = e.name, steps = e.info } end
                 for _, st in ipairs(e.info or {}) do
                     if not st.inLog then
                         local dup = false
@@ -379,6 +388,53 @@ function D.WingFor(objectives, wings, questLevel)
     return best and wings[best] or nil
 end
 
+-- (26.52.39) What each wing has for a quest. "Into The Scarlet Monastery" asks for a boss in the Library, one in the
+-- Armory and two in the Cathedral; D.WingFor files a quest under one wing, so the Armory said "Flow knows no quest in
+-- there" and the Library left it out. Now it stands under every wing with something for it, saying what.
+-- Pure: objectives, wings: as D.WingFor's, each creature with its name, each objective with item (the item's name, when
+-- it's something to loot) and done (true: you have it). A boss is its wing's; any other mob counts for each wing whose
+-- levels it fits best. -> { [wing's place] = { "Houndmaster Loksey is here", ... } }
+function D.WingsFor(objectives, wings)
+    local out = {}
+    local function say(i, text)
+        out[i] = out[i] or {}
+        for _, have in ipairs(out[i]) do if have == text then return end end
+        table.insert(out[i], text)
+    end
+    for _, o in ipairs(objectives or {}) do
+        if not o.done then
+            local boss = false
+            for _, c in ipairs(o.creatures or {}) do
+                for i, w in ipairs(wings or {}) do
+                    if w.bosses[c.id] then
+                        boss = true
+                        local who = tostring(c.name or "a boss")
+                        say(i, o.item and (who .. " drops " .. o.item .. " here") or (who .. " is here"))
+                    end
+                end
+            end
+            for _, c in ipairs(not boss and o.creatures or {}) do
+                local best = 2
+                for _, w in ipairs(c.level and wings or {}) do
+                    best = math.min(best, (c.level < w.lo and w.lo - c.level) or (c.level > w.hi and c.level - w.hi) or 0)
+                end
+                for i, w in ipairs(c.level and wings or {}) do
+                    if ((c.level < w.lo and w.lo - c.level) or (c.level > w.hi and c.level - w.hi) or 0) <= best then
+                        say(i, (o.item and (o.item .. " drops here") or (tostring(c.name or "a mob for it") .. " is here")) .. " (by its mobs' levels)")
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+-- Pure: "Houndmaster Loksey is here; the rest is in Armory and Cathedral", or nil.
+function D.GivesLine(gives, others)
+    if not (gives and #gives > 0 and others and #others > 0) then return nil end
+    local rest = #others == 1 and others[1] or (table.concat(others, ", ", 1, #others - 1) .. " and " .. others[#others])
+    return table.concat(gives, ", ") .. "; the rest is in " .. rest
+end
+
 -- The breadcrumbs worth taking: those whose giver is within radius yards of
 -- a step you make anyway. cands: { { at = { cont, wx, wy }, ... } }.
 function D.NearStops(cands, stops, radius)
@@ -427,9 +483,10 @@ end
 function D.Worth(run, o)
     local questXP = 0
     local function add(id, lv)
+        local n = run.parts and run.parts[id] or 1   -- (26.52.39: done over several wings: its part here)
         local xp = o.worth and o.worth(id, lv, o.level)
-        if xp then questXP = questXP + xp
-        elseif lv and lv > 0 then questXP = questXP + o.estimate(lv) * o.share(lv, o.level) end
+        if xp then questXP = questXP + xp / n
+        elseif lv and lv > 0 then questXP = questXP + o.estimate(lv) * o.share(lv, o.level) / n end
     end
     for _, id in ipairs(run.quests) do add(id, run.levels[id]) end
     for _, st in ipairs(run.leadIns) do add(st.id, st.level) end
@@ -686,6 +743,12 @@ local function npc(id)
     return npcCache[id] or nil
 end
 
+local questCache = {}
+local function quest(id)
+    if questCache[id] == nil then questCache[id] = ns.quests:QuestieGet("GetQuest", id) or false end
+    return questCache[id] or nil
+end
+
 local function starterNPC(q) return q.Starts and q.Starts.NPC and npc(q.Starts.NPC[1]) end
 
 function D.Eligible(q)
@@ -793,7 +856,7 @@ end
 local function creature(id)
     local n = npc(id)
     local lo = n and n.minLevel
-    return { id = id, level = (lo and lo > 0) and math.floor((lo + (n.maxLevel or lo)) / 2) or nil }
+    return { id = id, name = n and n.name, level = (lo and lo > 0) and math.floor((lo + (n.maxLevel or lo)) / 2) or nil }
 end
 
 local function droppers(itemId)
@@ -803,28 +866,51 @@ local function droppers(itemId)
     return (ok and type(list) == "table") and list or {}
 end
 
--- The wing a quest belongs to: { name, title } or nil. Its zone (Dire Maul),
--- else its bosses and creature levels (D.WINGS), else where most of its
--- creatures are filed.
-local function wingOf(id, q, d)
-    if wingOfZone[id] then return { name = wingOfZone[id] } end
+-- Pure: is an objective (its mob's or item's name) among the finished ones of your log? list: { { text, finished } }
+function D.ObjectiveDone(name, list)
+    if type(name) ~= "string" or name == "" then return false end
+    for _, o in ipairs(list or {}) do
+        if o.finished and type(o.text) == "string" and o.text:find(name, 1, true) then return true end
+    end
+    return false
+end
+-- The wings a quest has something in: { { name, title, gives, others } } (gives, others: only when there are
+-- several), the one it belongs to alone when that's all, or {} (no wing). Its zone (Dire Maul), else its bosses
+-- and creature levels (D.WINGS), else where most of its creatures are filed. inLog: the log's objectives, or nil.
+local function wingsFor(id, q, d, inLog)
+    if wingOfZone[id] then return { { name = wingOfZone[id] } } end
     local wings = wingsOf(d)
     if wings then
         local objectives = {}
         for _, o in ipairs(q.ObjectiveData or {}) do
-            local cs = {}
+            local cs, item = {}, nil
             if o.Type == "monster" and o.Id then
                 cs[1] = creature(o.Id)
             elseif o.Type == "killcredit" then
                 for _, n in ipairs(o.IdList or {}) do cs[#cs + 1] = creature(n) end
             elseif o.Type == "item" and o.Id then
                 for _, n in ipairs(droppers(o.Id)) do cs[#cs + 1] = creature(n) end
+                local it = ns.quests:QuestieGet("GetItem", o.Id)
+                item = it and it.name or "its item"
             end
-            if #cs > 0 then objectives[#objectives + 1] = { creatures = cs } end
+            if #cs > 0 then
+                objectives[#objectives + 1] = { creatures = cs, item = item, done = D.ObjectiveDone(item or cs[1].name, inLog) }
+            end
         end
-        return D.WingFor(objectives, wings, q.level)
+        local found, out = D.WingsFor(objectives, wings), {}
+        for i, w in ipairs(wings) do
+            if found[i] then out[#out + 1] = { name = w.name, title = w.title, gives = found[i], others = {} } end
+        end
+        if #out > 1 then
+            for i, w in ipairs(out) do
+                for j, x in ipairs(out) do if j ~= i then w.others[#w.others + 1] = x.name end end
+            end
+            return out
+        elseif #out == 1 then return { { name = out[1].name, title = out[1].title } } end
+        local w = D.WingFor(objectives, wings, q.level)
+        return { w and { name = w.name, title = w.title } or nil }
     end
-    if count(d.wingEntrance) == 0 then return nil end
+    if count(d.wingEntrance) == 0 then return {} end
     local votes = {}
     for _, o in ipairs(q.ObjectiveData or {}) do
         local m = o.Type == "monster" and npc(o.Id)
@@ -835,7 +921,39 @@ local function wingOf(id, q, d)
     end
     local best, bn = nil, 0
     for w, n in pairs(votes) do if n > bn then best, bn = w, n end end
-    return best and { name = best } or nil
+    return { best and { name = best } or nil }
+end
+-- Pure: the entries a quest makes, one for each wing it has something in (none known: one without a wing).
+-- base: { id, name, level, state, info, ... }; wings: wingsFor's.
+function D.WingEntries(base, wings)
+    local out = {}
+    for i = 1, math.max(1, #wings) do
+        local e, w = {}, wings[i]
+        for k, v in pairs(base) do e[k] = v end
+        if w then e.wing, e.wingTitle, e.gives, e.others = w.name, w.title, w.gives, w.others end
+        if #wings > 1 then e.parts = #wings end
+        out[i] = e
+    end
+    return out
+end
+-- Your log for the dungeons: { [id] = its objectives }, and handIn(d) -> function(id): that quest is finished and
+-- handed in outside dungeon d, so the parts after it can be taken before you go in (26.52.39).
+local function logState()
+    local objectives, complete = {}, {}
+    for _, q in ipairs(ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
+        objectives[q.id], complete[q.id] = q.objectives or {}, q.complete or nil
+    end
+    return objectives, function(d)
+        return function(id)
+            local q = complete[id] and quest(id)
+            if not q then return false end
+            for _, n in ipairs(ns.quests.FinisherOf(q).NPC or {}) do
+                local who = npc(n)
+                for zone in pairs(who and who.spawns or {}) do if not d.areas[zone] then return true end end
+            end
+            return false
+        end
+    end
 end
 
 -------------------------------------------------------------------------------
@@ -889,12 +1007,6 @@ local function entranceOf(run, from)
         if p and (not best or dd < bd) then best, bd = p, dd end
     end
     return best
-end
-
-local questCache = {}
-local function quest(id)
-    if questCache[id] == nil then questCache[id] = ns.quests:QuestieGet("GetQuest", id) or false end
-    return questCache[id] or nil
 end
 
 function D.QuestingRate()
@@ -1066,6 +1178,7 @@ local function compute(low)
                   dungeonOf = function(id) return dungeonOfId[id] end }
     local entries = {}
     local relevantTops = {}
+    local inLog, handIn = logState()
     for top, d in pairs(dungeons) do
         -- (0.35.929: the band of the dungeon's whole range, its wings' bosses too:
         -- a wing at your level counts though the dungeon's quests are above you.)
@@ -1081,15 +1194,16 @@ local function compute(low)
             ctx.maxSteps = D:LongLeadIns(top) and D.LONG_STEPS or D.MAX_STEPS
             ctx.inside = function(q) return startsInside(q, d) end
             ctx.atEntrance = function(q) return giverAtEntrance(q, d) end
+            ctx.handIn = handIn(d)
             for _, id in ipairs(d.ids) do
                 local q = quest(id)
                 if q and (q.level or 0) > 0 then
                     local ok, st, info = pcall(D.State, q, ctx)
                     if ok then
-                        local w = wingOf(id, q, d)
-                        entries[#entries + 1] = { id = id, name = q.name, level = q.level, dungeon = top,
-                            dungeonName = d.name, wing = w and w.name, wingTitle = w and w.title,
-                            state = st, info = info, low = band == "low" or nil }
+                        for _, e in ipairs(D.WingEntries({ id = id, name = q.name, level = q.level, dungeon = top,
+                            dungeonName = d.name, state = st, info = info, low = band == "low" or nil }, wingsFor(id, q, d, inLog[id]))) do
+                            entries[#entries + 1] = e
+                        end
                     end
                 end
             end
@@ -1303,9 +1417,10 @@ function D:QuestList(key)
     local done = setmetatable({}, { __index = function(_, id) return Q:IsCompleted(id) end })
     local maxSteps = D.MAX_STEPS
     if D:LongLeadIns(key) then maxSteps = D.LONG_STEPS end
+    local inLog, handIn = logState()
     local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible,
                   dungeonOf = function(id) return dungeonOfId[id] end,
-                  maxSteps = maxSteps,
+                  maxSteps = maxSteps, handIn = handIn(d),
                   inside = function(q) return startsInside(q, d) end,
                   atEntrance = function(q) return giverAtEntrance(q, d) end }
     local list, doneCount = {}, 0
@@ -1314,11 +1429,11 @@ function D:QuestList(key)
         if q and (q.level or 0) > 0 then
             local ok, st, info = pcall(D.State, q, ctx)
             if ok then
-                local w = wingOf(id, q, d)
-                local wingName
-                if w then wingName = w.name end
+                -- (26.52.39: one row, naming every wing it has something in.)
+                local names = {}
+                for _, w in ipairs(wingsFor(id, q, d, inLog[id])) do names[#names + 1] = w.name end
                 list[#list + 1] = { id = id, name = q.name, level = q.level, state = st, info = info,
-                    wing = wingName }
+                    wing = #names > 0 and table.concat(names, ", ") or nil }
                 if st == "done" then doneCount = doneCount + 1 end
             end
         end
@@ -1482,20 +1597,24 @@ function D.StepNoteLines(name, runs, nameOf)
         end
         return table.concat(list, ", ")
     end
-    local ready, pick, inside, lead, later, done = {}, {}, {}, {}, 0, 0
+    local ready, pick, inside, lead, opens, later, done = {}, {}, {}, {}, {}, 0, 0
+    local seen = {}   -- (26.52.39: a quest over several wings is in several runs, and named once)
+    local function put(list, id) if not seen[id] then seen[id] = true; list[#list + 1] = id end end
     for _, run in ipairs(runs) do
-        for _, id in ipairs(run.ready or {}) do ready[#ready + 1] = id end
-        for _, id in ipairs(run.pickups or {}) do pick[#pick + 1] = id end
-        for _, id in ipairs(run.inside or {}) do inside[#inside + 1] = id end
-        for _, st in ipairs(run.leadIns or {}) do lead[#lead + 1] = st.id end
+        for _, id in ipairs(run.ready or {}) do put(ready, id) end
+        for _, id in ipairs(run.pickups or {}) do put(pick, id) end
+        for _, id in ipairs(run.inside or {}) do put(inside, id) end
+        for _, st in ipairs(run.leadIns or {}) do put(lead, st.id) end
+        for _, u in ipairs(run.opens or {}) do put(opens, u.id) end
         later = later + (run.next or 0)
         done = done + (run.done or 0)
     end
     if #ready > 0 then out[#out + 1] = string.format("|cff66ff66In your log (%d):|r %s", #ready, names(ready)) end
     if #pick > 0 then out[#out + 1] = string.format("|cffff9933Not picked up yet (%d):|r %s", #pick, names(pick)) end
     if #lead > 0 then out[#out + 1] = string.format("|cffff9933Lead-ins to do first (%d):|r %s", #lead, names(lead)) end
+    if #opens > 0 then out[#out + 1] = string.format("|cffff9933Opens when you hand in a finished one (%d):|r %s", #opens, names(opens)) end
     if #inside > 0 then out[#out + 1] = string.format("Given inside (%d): %s", #inside, names(inside)) end
-    if #pick == 0 and #lead == 0 then
+    if #pick == 0 and #lead == 0 and #opens == 0 then
         out[#out + 1] = "|cff66ff66You have every quest for it you can take now.|r"
     else
         out[#out + 1] = "Flow menu, Dungeons: the dungeon run gathers them before you go in."
@@ -1566,6 +1685,7 @@ end
 -- these to us (so they're tagged with the dungeon and not listed twice).
 local claimedFor, claimed = nil, {}
 function D:Claims(id)
+    for _, s in ipairs(self:SeaPicks()) do if s.id == id then return true end end   -- (26.52.39: D.BeforeSea's, below)
     local keys = self:PreparedKeys()
     if #keys == 0 then return false end
     -- (Every run on your route claims its own: 0.35.476. Worked out again when the set, or a run's list, changes.)
@@ -1906,7 +2026,7 @@ end
 -- quest left, the run is its hand-in.)
 --   complete(id) -> true when that quest in your log is finished
 function D.WorkInside(run, complete)
-    if #(run.pickups or {}) + #(run.leadIns or {}) + #(run.inside or {}) + #(run.followups or {}) > 0 then return true end
+    if #(run.pickups or {}) + #(run.leadIns or {}) + #(run.inside or {}) + #(run.followups or {}) + #(run.opens or {}) > 0 then return true end
     for _, id in ipairs(run.ready or {}) do
         if not complete(id) then return true end
     end
@@ -1927,11 +2047,103 @@ function D.OthersLine(n)
     return string.format("%d other dungeon%s on your route: go in now, or get %s quests first. The route shows both.",
         n, n == 1 and " is" or "s are", n == 1 and "its" or "their")
 end
+-------------------------------------------------------------------------------
+-- Before you cross: quests for dungeons over there, given here (26.52.39)
+--
+-- In Thunder Bluff, about to take the boat for Scarlet Monastery's Library, "Compendium of the Fallen" for that very
+-- wing was ready to take from an NPC a few steps away, and nothing said so: the run wasn't on the route, and in a
+-- city Flow brings in only your class's quests and those that lead into your zones. Coming back for it is a boat, a
+-- flight and a boat. So while the route has a crossing, a quest you can take now for a dungeon at your level over
+-- there is a step when its giver is close by (D.SEA_MAX of them at most), and further off it's named on the
+-- crossing's card instead.
+-------------------------------------------------------------------------------
+D.SEA_NEAR, D.SEA_STAY = 1000, 1400   -- yards to the giver: a step from here, and until here
+D.SEA_MAX = 3
+-- Pure: runs: D:Runs(); o = { me, crossTo = { [cont] = true } (the crossings on your route), contOf(run) (its entrance's
+-- continent), prepared(key) (its quests are steps already), giver(id) -> { cont, wx, wy } or nil, take(id) (you
+-- can take it now), was = { [id] = true } (steps at the last look) }
+-- -> the steps ({ id, name, run, d }, nearest first), the ones further off on this continent (the same)
+function D.BeforeSea(runs, o)
+    local near, far, seen = {}, {}, {}
+    for _, run in ipairs(runs or {}) do
+        local to = o.contOf(run)
+        if to ~= nil and to ~= o.me.cont and o.crossTo[to] and not o.prepared(run.key) then
+            for _, id in ipairs(run.pickups or {}) do
+                local at = not seen[id] and o.take(id) and o.giver(id) or nil
+                if at and at.wx and at.cont == o.me.cont then
+                    seen[id] = true
+                    local d = math.sqrt((at.wx - o.me.wx) ^ 2 + (at.wy - o.me.wy) ^ 2)
+                    local list = d <= ((o.was and o.was[id]) and D.SEA_STAY or D.SEA_NEAR) and near or far
+                    list[#list + 1] = { id = id, run = run.name, cont = to, d = d }
+                end
+            end
+        end
+    end
+    local function byYards(a, b) if a.d ~= b.d then return a.d < b.d end return a.id < b.id end
+    table.sort(near, byYards)
+    while #near > D.SEA_MAX do far[#far + 1] = table.remove(near) end
+    table.sort(far, byYards)
+    return near, far
+end
+-- Pure: the line for the crossing's card, or nil. far: as above; info(id) -> D.QuestInfo's.
+function D.SeaLine(far, info)
+    if #(far or {}) == 0 then return nil end
+    local out = {}
+    for i = 1, math.min(#far, 2) do
+        local q = info(far[i].id) or {}
+        out[i] = string.format("%s (for %s)%s", tostring(q.name or ("quest " .. far[i].id)), tostring(far[i].run),
+            q.giver and (" from " .. q.giver .. (q.zone and (", " .. q.zone) or "")) or "")
+    end
+    return "For dungeons over there, still to be had on this side: " .. table.concat(out, "; ")
+        .. (#far > 2 and string.format("; and %d more", #far - 2) or "") .. "."
+end
+local sea = { at = -10, near = {}, far = {} }
+-- The answer now, kept for a second (the pickups source asks for every quest it looks at).
+function D:SeaPicks()
+    local now = GetTime()
+    if now - sea.at < 1 then return sea.near, sea.far end
+    sea.at = now
+    local N, C, Q = ns.nav, ns.crossings, ns.quests
+    local me = N and N.PlayerPos and N:PlayerPos()
+    local was, crossTo = {}, {}
+    for _, s in ipairs(sea.near) do was[s.id] = true end
+    sea.near, sea.far = {}, {}
+    local hidden = ns.db.nav.hidden or {}
+    for _, g in ipairs(C and C.On() and C.last or {}) do
+        if g.toCont ~= nil and not hidden[g.key] then crossTo[g.toCont] = true end
+    end
+    local custom = ns.focus and ns.focus.Active and ns.focus.Active()
+    if not (me and me.wx and next(crossTo)) or custom or self:RunOnly() or not N:Includes("newQuests")
+        or (Q.FreeSlots and Q:FreeSlots() == 0) then return sea.near, sea.far end
+    sea.near, sea.far = D.BeforeSea(self:Runs(), { me = me, crossTo = crossTo, was = was,
+        contOf = function(run) local w = world(run.entrance) return w and w.cont end,
+        prepared = function(key) return self:IsPrepared(key) end,
+        take = function(id)
+            local q = not hidden["pickup:" .. id] and not Q:InLog(id) and quest(id)
+            return q and D.TakeNow(q) or false
+        end,
+        giver = function(id) local q = quest(id) return q and world(starterPoints(q)[1]) or nil end })
+    return sea.near, sea.far
+end
+
 ns:Register("navGoal", "dungeon", {
     collect = function()
         local keys = D:PreparedKeys()
-        if #keys == 0 then return nil end
+        local okS, before = pcall(D.SeaPicks, D)
+        before = okS and before or {}
+        if #keys == 0 and #before == 0 then return nil end
         local goals, taken = {}, {}
+        for _, s in ipairs(before) do
+            local q = quest(s.id)
+            local g = starterNPC(q)
+            goals[#goals + 1] = {
+                key = "pickup:" .. s.id, weight = 1.0, level = q.level, npcs = g and g.name and { g.name } or nil, kind = "accept",
+                points = starterPoints(q), title = q.name, text = "Accept: " .. (q.name or "quest") .. " (for " .. s.run .. ")",
+                details = { string.format("Level %d quest from %s.", q.level or 0, g and g.name or "?"),
+                            "It's for " .. s.run .. ", across the sea, and it's given on this side: take it before you cross." },
+            }
+            taken[s.id] = true
+        end
         -- (0.35.476: each run on your route, one after the other; a quest two
         -- of them count is picked up once.)
         local F = ns.focus
@@ -1975,6 +2187,15 @@ ns:Register("navGoal", "dungeon", {
         end
         for _, id in ipairs(run.pickups) do pickup(id, "for " .. run.name) end
         for _, st in ipairs(run.leadIns) do pickup(st.id, "unlocks " .. (st.unlocks or "a dungeon quest")) end
+        -- (26.52.39) A finished quest whose hand-in opens one of this run's: handed in before you go in.
+        local soft, handIns = {}, {}
+        for _, u in ipairs(run.opens or {}) do
+            for _, st in ipairs(u.steps) do
+                local key2 = st.id .. ":done"
+                if not soft[key2] then soft[key2] = true; needed[#needed + 1] = key2 end
+            end
+            handIns[#handIns + 1] = u.name
+        end
         -- Breadcrumbs: picked up only on the way, never part of the chain.
         for _, b in ipairs(run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true) end
         -- The entrance, after the pickups (optional breadcrumbs don't hold
@@ -1998,13 +2219,16 @@ ns:Register("navGoal", "dungeon", {
         local inside = run.empty or D.WorkInside(run, function(id) return finished[id] == true end)
         if run.entrance and inside and not currentDungeon() and not (been and been.key == run.dungeon) then
             local details = { run.empty and D.EMPTY_STEP or string.format("%d quests for this run.", run.count) }
-            if #needed > 0 then details[#details + 1] = string.format("After the %d pickup%s.", #needed, #needed > 1 and "s" or "")
-            else details[#details + 1] = D.READY_LINE end
+            local picks = #needed
+            for _ in pairs(soft) do picks = picks - 1 end
+            if picks > 0 then details[#details + 1] = string.format("After the %d pickup%s.", picks, picks > 1 and "s" or "") end
+            if #handIns > 0 then details[#details + 1] = "Hand in what's finished first: it opens " .. table.concat(handIns, ", ") .. "." end
+            if #needed == 0 then details[#details + 1] = D.READY_LINE end
             if #keys > 1 then details[#details + 1] = D.OthersLine(#keys - 1) end
             for _, u in ipairs(unplaced) do details[#details + 1] = "Not on the map (find the giver yourself): " .. u .. "." end
             goals[#goals + 1] = {
                 key = "dungeon:" .. run.key, weight = 0.8, kind = "waypoint", points = { run.entrance },
-                title = run.name, text = "Enter " .. run.name, deps = #needed > 0 and needed or nil,
+                title = run.name, text = "Enter " .. run.name, deps = #needed > 0 and needed or nil, softDeps = next(soft) and soft or nil,
                 details = details,
             }
         end
@@ -2146,11 +2370,13 @@ function D.QuestLines(run, info)
             if note then who = " - " .. note end
         elseif i.giver then who = " - " .. i.giver .. (i.zone and (", " .. i.zone) or "")
         elseif i.item then who = " - starts from an item" end
+        if run.gives and run.gives[id] then who = " - " .. run.gives[id] end   -- (26.52.39: over several wings)
         lines[#lines + 1] = string.format("%s %s%s%s", prefix, i.name or ("quest " .. tostring(id)),
             i.level and string.format(" (%d)", i.level) or "", who)
     end
     for _, st in ipairs(run.leadIns or {}) do add("Unlock:", st.id) end
     for _, id in ipairs(run.pickups or {}) do add("Pick up:", id) end
+    for _, u in ipairs(run.opens or {}) do add("Opens at a hand-in:", u.id) end
     for _, b in ipairs(run.breadcrumbs or {}) do add("On the way:", b.id) end
     for _, id in ipairs(run.ready or {}) do add("In your log:", id) end
     for _, id in ipairs(run.inside or {}) do add("Starts inside:", id, true) end
@@ -2171,6 +2397,7 @@ function D.Summary(run, solo, info)
     if #run.ready > 0 then parts[#parts + 1] = #run.ready .. " ready" end
     if #run.pickups > 0 then parts[#parts + 1] = #run.pickups .. " to pick up" end
     if #run.leadIns > 0 then parts[#parts + 1] = #run.leadIns .. " lead-in" .. (#run.leadIns > 1 and "s" or "") end
+    if #(run.opens or {}) > 0 then parts[#parts + 1] = #run.opens .. " after a hand-in" end
     local nb = #(run.breadcrumbs or {})
     if nb > 0 then parts[#parts + 1] = nb .. " breadcrumb" .. (nb > 1 and "s" or "") .. " on the way" end
     if #run.inside > 0 then parts[#parts + 1] = #run.inside .. " start inside" end
@@ -2207,7 +2434,7 @@ end
 function D.Counts(run)
     local done = run.done or 0
     local on = #(run.ready or {})
-    local missing = #(run.pickups or {}) + #(run.leadIns or {})
+    local missing = #(run.pickups or {}) + #(run.leadIns or {}) + #(run.opens or {})
     local inside = #(run.inside or {}) + #(run.followups or {})
     return { done = done, on = on, missing = missing, inside = inside, total = done + on + missing + inside }
 end
@@ -2380,7 +2607,7 @@ end
 -- Pure: "do I have them all?" for one run.
 function D.HaveLine(run)
     local have = #(run.ready or {})
-    local get = #(run.pickups or {}) + #(run.leadIns or {})
+    local get = #(run.pickups or {}) + #(run.leadIns or {}) + #(run.opens or {})
     local inside = #(run.inside or {})
     local tail = inside > 0 and string.format(" %d more start%s inside.", inside, inside == 1 and "s" or "") or ""
     if get == 0 and have == 0 then return "Nothing to pick up outside." .. tail end

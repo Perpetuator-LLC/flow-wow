@@ -1953,13 +1953,11 @@ ns:Register("test", "crossings: the zeppelin home comes first only when your hea
     t:ok(not C.HearthBackPure(true, nil, 0), "its inn not known: not counted on")
     t:eq(C.Weight(100, false), C.W_NEAR, "close, no way back: not first by weight")
     t:eq(C.Weight(100, true), C.W_NOW, "close, a way back: first")
-    t:ok(C.WhenText(C.W_NEAR):find("set across the sea", 1, true) ~= nil, "it says why")
     t:eq(type(C.HearthBack(0)), "boolean", "your own hearthstone is read")
-    -- What's left here, as soft deps (the hearthstone crossing's way, now the zeppelin's too).
+    -- What's left here (what a crossing waits for of it: Tests/CrossingHolds.lua).
     local keys = C.HereKeys({ { key = "1:done", points = { {} } }, { key = "cross:1", points = { {} } }, { key = "2:done", points = { {} }, optional = true } },
         function() return nil end)
     t:eq(table.concat(keys, ","), "1:done", "the steps here, not the crossing itself or an optional one")
-    t:ok(C.SoftOf(keys)["1:done"], "as soft deps: they order, never hold")
 end)
 
 ns:Register("test", "zones: in a zone you didn't tick, your own quests' steps and errands are done while you're there; new quests aren't", function(t)

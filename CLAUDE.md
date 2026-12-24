@@ -197,7 +197,7 @@ by its 5-second countdown, a setting doing what it says: counted, not a problem)
 **Every time you read the diagnostics, read "--- broken promises" and fix by theme, not by case:**
 1. Find the rule behind the theme (the theme says which kind) and change the rule so every case of that
    kind keeps its promise, then add the case to a test. Examples of the generic fixes so far: a crossing
-   home waits for the steps here unless the hearthstone brings you back (0.35.773); a step you rode a
+   home waits for the steps near you and in your picked zones, hearthstone or not (0.35.773, 26.52.39: `C.Holds`); a step you rode a
    zeppelin or boat for stays first when you land, as one a flight or the hearthstone was used for
    (`N.Commit`, 0.35.775); the zone you stand in counts for your own quests (0.35.774); a new first step
    must save 15% and 200 yd (`P.KeepFirst`, 0.35.763); a flight or zeppelin step keeps the step it leads to

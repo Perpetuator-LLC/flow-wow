@@ -1019,6 +1019,7 @@ function N:Collect(gathered)
         list = {}
         for key, provider in ns:Each("navGoal") do gatherFrom(key, provider, list) end
     end
+    if ns.crossings and ns.crossings.Undo then ns.crossings.Undo(list) end   -- (26.52.39: the last plan's order round a crossing)
     -- Only the kinds of step you ticked (the route menu's "Route includes":
     -- current quests, new quests, training, professions...). Steps no kind
     -- claims stay: a dungeon run you prepared, party steps. First of all, so
@@ -1310,6 +1311,11 @@ function N:Collect(gathered)
     N.profGoals = prof
     N.profDirty = true
     goals = quest
+    -- (26.52.39) What a crossing to another continent waits for, judged on these steps (Crossings.lua C.Holds).
+    if ns.crossings and ns.crossings.Judge then
+        local okX, errX = pcall(ns.crossings.Judge, goals)
+        if not okX then ns:Log("nav", "crossings: " .. tostring(errX)) end
+    end
     N.planDirty = true
 end
 
@@ -5674,6 +5680,14 @@ function N:Options(sel)
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
         if okS and key and not (sel.tour and not sel.tour[key]) then first, by = key, "settling" end
     end
+    -- (26.52.39) A crossing waits for the steps near you and in your picked zones, unless you picked it or set off
+    -- for it: put on the steps here, and one that waits isn't put first by the rules above (Crossings.lua).
+    local crossLater, crossHeld
+    if ns.crossings and ns.crossings.ForPlan then
+        local okX, f, b, l, h = pcall(ns.crossings.ForPlan, goals, sel, first, by, main)
+        if okX then first, by, crossLater, crossHeld = f, b, l, h
+        else ns:Log("nav", "crossings: " .. tostring(f)) end
+    end
     local asked = by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
     local spent = first and N.trip and N.trip.key == first and first or nil
     -- (0.35.807) The flight to that step, when the route flies you there: the walk to the flight master
@@ -5684,7 +5698,7 @@ function N:Options(sel)
         if main and not loginKey and ns.beside then prev = ns.beside.KeepKey(prev, present) end   -- (26.52.17: a trip put off for a step on its way)
         if loginKey then prev = loginKey elseif loginWaits then prev = nil end
         local okF, fk = pcall(ns.flightStep.First, goals, first, by, prev)
-        if okF and fk then
+        if okF and fk and not (crossHeld and crossHeld[fk]) then
             spent = spent and fk or nil
             first, by = fk, "flight step"
         end
@@ -5750,6 +5764,11 @@ function N:Options(sel)
         here, away = N.AreaSplit(goals, zone, p, N.ZoneOf)
         N.awayWords = "after this zone"
     end
+    -- (26.52.39: a step that comes after the crossing doesn't hold the rest here.)
+    if here and crossLater then
+        for key in pairs(crossLater) do here[key] = nil end
+        if not next(here) then here, away = nil, nil end
+    end
     for _, g in ipairs(goals) do
         local awayZone
         if away and away[g.key] then
@@ -5811,6 +5830,8 @@ function N:PlanFor(key)
     if not (p and ns.planner) then return nil end
     local tour = key and key:find("^pickup:") and self:PickupKeys() or nil
     local ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, self:Options({ first = key, tour = tour }))
+    -- (The route's own order round a crossing is put back on the steps.)
+    if ns.crossings and ns.crossings.ForPlan then pcall(ns.crossings.ForPlan, goals) end
     previewCache[cacheKey] = (ok and result) or false
     return ok and result or nil
 end

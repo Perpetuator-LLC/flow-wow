@@ -445,6 +445,13 @@ for the gathering in one go (`N:Collect()`, commands, tests) and must give the s
 
 ### Dungeon runs
 
+(26.52.39) A quest with something in several wings makes an entry a wing (`D.WingsFor` says what each has, `D.WingEntries`
+makes them; `run.parts[id]` is how many, for its XP, `run.gives[id]` the words). `D.WingFor` is the one wing of a quest whose
+objectives say nothing. A part finished in your log and handed in outside counts as done for the parts after it
+(`ctx.handIn`): those are the run's `opens`, and its entrance waits softly for the hand-in. `D.BeforeSea` / `D:SeaPicks` are
+the quests for dungeons across the sea that are given on this side while a crossing is on the route: the nearest
+`D.SEA_MAX` within `D.SEA_NEAR` yards are steps of the "dungeon" source, the others a line on the crossing (`D.SeaLine`).
+
 `Modules/Nav/Dungeons.lua` (needs Questie, read at runtime: nothing is copied into the repo)
 indexes each dungeon's quests in the background, a few per frame and never in combat. `D:Runs()`
 cuts them into runs (one wing, your level, one trip) and compares each with your questing XP per
@@ -948,6 +955,15 @@ GameButtons.lua's tabs, off with "Flow buttons on WoW's windows"), in Flow Setti
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait
 (`C.Waiting`, `C.Best`: shortest from you to the boarding place plus from the landing to the nearest of them);
 `C.Learn` corrects both ends from a real trip (`ns.db.nav.crossingEnds`).
+**What comes before a crossing** (26.52.39, one rule for a ride and a cast): `C.Judge(goals)` at the end of `N:Collect` asks
+`C.Holds(cross, goals, o)` which steps it waits for: those within `C.HOLD_NEAR` yards of you or in a picked zone, whatever
+their level, and any other whose detour on the way to the boat costs no more than coming back. One that costs more is let go
+(planned after the crossing) when many steps wait over there (`C.MANY`, and `C.MANY_EACH` for each let go), or, outside your
+picked zones, when you stand by the boat with the way back ready or the crossing leads to a picked zone. `C.ForPlan` in
+`N:Options` turns that into `deps` for each plan and undoes it after (`C.Undo`), so a pick counts at once. It holds nothing for
+your own pick, or once you've set off (`C.SetOff`). A held crossing's flight waits too (`FS.First` isn't asked). The card's line
+is `C.WhenWords`. Until then the planner's weight alone held it: that multiplies the way *into* a step, so it said "board from
+where the way is shortest", not "last", and a ready hearthstone took the rest away.
 A crossing whose two ends are on one continent (Grom'gol to Undercity, optional `sec`: the ride and the wait) is never a
 crossing to another continent (`C.Best` takes only one that lands on another continent); it's a step (`ride:<key>`, `C.RideStep`)
 only while the quickest way to the route's next step starts with it, and the travel planner takes it (its `goal.before` = the step

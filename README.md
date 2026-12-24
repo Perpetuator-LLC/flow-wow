@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your area before the boat** (26.52.39, not checked in game yet): a zeppelin, boat or cast to another continent waits for
+  the steps near you and in the zones you picked to finish first, and quests given close by for dungeons over there are
+  taken before you go. The crossing's details say why it's first or last.
+- **Dungeon quests over several wings** (26.52.39, not checked in game yet) show under each wing, with what's there.
 - **Your quests by where you do them next** (26.52.37, not checked in game yet): Flow Quest Log puts each quest under the
   continent and zone of its next step, not where you took it, with a count on each heading ("Undercity: 3 (2 to hand in,
   1 later)"). Click a heading to fold it.
@@ -603,7 +607,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the step). Prepare a run and the pickups and short
   lead-in quests go on the route (plus any breadcrumb whose giver is next to one of those
   steps), then the entrance; inside, the route shows only that dungeon's quests. Wings are
-  told apart by their bosses. In a group, "Share quests" shares the run quests party members
+  told apart by their bosses, and a quest with something in several wings is under each, saying what's there. In a group, "Share quests" shares the run quests party members
   lack. `/flow dungeons` lists the runs with each quest and what you still have to pick up
   ("Quests: 2/5", and what you've done before); `/flow dungeons <name>` puts you on that run's
   dungeon route, `leave` and `back` step off and on it, `off` cancels it. While you're on

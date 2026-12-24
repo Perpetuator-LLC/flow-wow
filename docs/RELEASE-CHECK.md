@@ -27,8 +27,21 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.38; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.39; unchecked)
 
+- [ ] (26.52.39) In a city with steps nearby and others across the sea, `/reload` and look at Flow Router. **See:** the steps
+  near you and in your picked zones first, then the flight or walk to the boat, then the boat. Point at the crossing step:
+  its card says which steps it waits for, or why it goes first.
+- [ ] (26.52.39) Press ^ on the crossing step. **See:** it's first at once. Undo it: last again. Then set off for the boat
+  with nothing near you left. **See:** it stays first all the way, also after a `/reload`.
+- [ ] (26.52.39) With a crossing on the route, in a city with a giver for a dungeon over there (Sage Truthseeker in Thunder
+  Bluff, for the Library, at 33 or so and up). **See:** one step "Accept: ... (for ...)" before the crossing, once only; hide
+  it and it stays gone.
+- [ ] (26.52.39) `/flow dungeonwindow`, Scarlet Monastery, with "Into The Scarlet Monastery" in the log. **See:** its row names
+  every wing, and in `/flow dungeons` it's under each with "... is here; the rest is in ...". Kill one of its bosses and look
+  again: that wing no longer has it.
+- [ ] (26.52.39) With a dungeon quest finished whose next part is given outside (Chief Engineer Scooty). **See:** the next part
+  says "Hand in ..., then pick it up", and "Enter ..." comes after the hand-in.
 - [ ] (26.52.38) Walk up to a flight master inside a building or a town (Thunder Bluff's) that your route flies from. **See:** the
   arrow stays on them for the last yards. Play an evening, then `/reload` and read the diagnostics. **See:** "arrow" under
   "--- problems" is still x125, and a new "perf" line there names its slowest part.

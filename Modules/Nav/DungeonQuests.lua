@@ -81,7 +81,9 @@ function DQ.Next(e, kind, who, stepInfo, level)
             n = n + 1
             local i = stepInfo and stepInfo(st.id) or {}
             local name = st.name or i.name or ("quest " .. tostring(st.id))
-            if st.inLog then
+            if st.handIn then
+                out[#out + 1] = string.format("%d. Hand in %s (finished, in your log).", n, name)
+            elseif st.inLog then
                 out[#out + 1] = string.format("%d. Finish %s (in your log).", n, name)
             else
                 out[#out + 1] = string.format("%d. %s%s%s", n, name, st.level and string.format(" (%d)", st.level) or "",
@@ -209,6 +211,8 @@ function DQ.Rows(run)
         local asks = D.QuestText and D.QuestText(e.id)
         if asks and asks ~= "" then lines[#lines + 1] = asks end
         for _, l in ipairs(DQ.Next(e, kind, who, D.QuestInfo, level)) do lines[#lines + 1] = l end
+        local gives = D.GivesLine(e.gives, e.others)
+        if gives then lines[#lines + 1] = gives .. "." end   -- (26.52.39: a quest over several wings)
         -- Where to go for it: its giver, or the giver of the first quest of its chain you don't have.
         local goFor
         if kind == "get" then goFor = e.id
