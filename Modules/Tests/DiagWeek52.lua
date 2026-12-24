@@ -72,3 +72,21 @@ ns:Register("test", "buttons: food after a fight gets a press when the route's t
     -- A buff that's off (soft) doesn't take a press this way: it waits on its own.
     t:ok(BP.PASSING.rest and BP.PASSING.route and not BP.PASSING.buff, "only passing steps (food, the route's) take another press")
 end)
+
+-------------------------------------------------------------------------------
+-- 26.52.6: the press audit: another key's cast isn't this press's
+-------------------------------------------------------------------------------
+
+ns:Register("test", "buttons: the press audit doesn't put another key's cast down to a plain press that agreed", function(t)
+    local Au = ns.audit
+    local fb = { icon = "Ferocious Bite", set = "Ferocious Bite", plain = true }
+    t:eq(Au.Judge(fb, "Claw"), "nothing", "icon and attribute Ferocious Bite, Claw went off: another key's (it was 'something else')")
+    t:eq(Au.Judge({ icon = "Starfire", set = "Starfire", plain = true }, "Wrath"), "nothing", "Starfire pressed, Wrath sent: button 1's, not this press's")
+    t:eq(Au.Judge(fb, "Ferocious Bite"), "ok", "its own spell: ok")
+    t:eq(Au.Judge(fb, nil), "nothing", "no cast: nothing")
+    t:eq(Au.Judge({ icon = "Moonfire", set = "Wrath", plain = true }, "Wrath"), "key", "icon and attribute apart: still caught (the real fault)")
+    t:eq(Au.Judge({ icon = "Moonfire", set = "Wrath", plain = true }, "Thorns"), "other", "apart, and a third spell: still something else")
+    t:eq(Au.Judge({ icon = "Healing Touch", set = "Healing Touch" }, "Wrath"), "other", "not known to be a plain press: as before")
+    t:eq(Au.Judge({ icon = "item:6450", set = "item:6450", plain = true }, "First Aid", function() return "First Aid" end), "ok",
+        "an item that casts its own spell: ok")
+end)

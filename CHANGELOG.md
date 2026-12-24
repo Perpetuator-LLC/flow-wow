@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.52.6
+
+- **The press audit no longer blames a Flow button for a spell another key cast.** "Button 2: it showed one thing and cast
+  another" (27 times): the button showed Ferocious Bite and was set to Ferocious Bite, and Claw or Rake went off from button 1
+  or your action bars while Ferocious Bite was refused (no combo points); the same with Starfire and Wrath. A plain spell
+  button can only cast what it's set to, so when its picture and its spell agree, anything else that goes off is counted as
+  another key's. A button whose picture and spell disagree is still caught and noted.
+
 ## 26.52.5
 
 - **Food after a fight shows on your Rest button even when the route has something for you to use there** (not checked in

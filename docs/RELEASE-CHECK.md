@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.5; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.6; unchecked)
+
+- [ ] (26.52.6) As a cat with no combo points, press button 2 (Ferocious Bite) and then button 1 at once, a few times.
+  `/reload`. **See:** "--- press audit" lists no new "icon Ferocious Bite, key set to Ferocious Bite on target, cast Claw";
+  "--- problems" has no new "button 2: it showed one thing and cast another".
 
 - [ ] (26.52.5) Put Rest and Out in the world on the same button (button 4), finish a fight hurt while the route has an item
   for you to use. **See:** the route's item on that button's key and your food on another of its presses (Shift); eat, and

@@ -55,6 +55,13 @@ function Au.Judge(press, cast, useOf)
         if u and u == cast then return "ok" end
     end
     if press.refused then return "nothing" end
+    -- (26.52.6) A press whose icon and secure attribute agreed, on a plain spell or item button (type "spell" or
+    -- "item", read from the button at the click): the game can only have sent that spell from it, so any other
+    -- cast came from somewhere else: a key on your action bars, a click binding, or a press of yours the game
+    -- had queued before this one. "button 2 (key): icon Ferocious Bite, key set to Ferocious Bite on target,
+    -- cast Claw / Rake / Rejuvenation / Mark of the Wild" and "icon Starfire ... cast Wrath", x27 on 26.51.47
+    -- after 26.51.18 had taken Flow's own buttons out: the press is "nothing", not "something else".
+    if press.plain and press.icon ~= nil and press.icon == press.set then return "nothing" end
     return "other"
 end
 -- The spell an item casts when used ("item:6450" -> "First Aid"), or nil.
@@ -230,7 +237,9 @@ local function pressOf(btn, b, button)
         local i = X and X.HeldIndex and X.HeldIndex(mod)
         s = (i and btn.flowSteps and btn.flowSteps[i]) or btn.flowStep
     end
-    return { icon = s and (s.spell or s.item) or nil, set = set, unit = unit or (s and s.unit) }
+    -- (26.52.6) plain: a spell or item button, which can send only what it is set to (Au.Judge).
+    local ty = attr("type")
+    return { icon = s and (s.spell or s.item) or nil, set = set, unit = unit or (s and s.unit), plain = (ty == "spell" or ty == "item") or nil }
 end
 
 local function onClick(btn, button)
@@ -243,7 +252,7 @@ local function onClick(btn, button)
     if other then settleOther(nil) end
     local okP, p = pcall(pressOf, btn, b, button)
     if not okP then return end
-    other = { t = now, b = b, press = id, icon = p.icon, set = p.set, unit = p.unit, combat = InCombatLockdown() and true or false }
+    other = { t = now, b = b, press = id, icon = p.icon, set = p.set, unit = p.unit, plain = p.plain, combat = InCombatLockdown() and true or false }
     if not Au.Agree(p.icon, p.set) then
         local r = { at = date("%H:%M:%S"), icon = p.icon, set = p.set, b = b, press = id, unit = p.unit, combat = other.combat }
         r.shot = shoot() or nil
