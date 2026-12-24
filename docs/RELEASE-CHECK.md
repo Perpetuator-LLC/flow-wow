@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.6; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.7; unchecked)
+
+- [ ] (26.52.7) Walk to a step a few hundred yards away over ground you've walked before (where the arrow sometimes takes a
+  trail), then wander a little near the trail's start. **See:** the arrow picks straight or the trail and stays with it for at
+  least a few seconds. `/reload`: "--- route changes" has no new ARROW record for that step and "--- problems" no new "arrow:
+  the arrow's way for one step flipped".
 
 - [ ] (26.52.6) As a cat with no combo points, press button 2 (Ferocious Bite) and then button 1 at once, a few times.
   `/reload`. **See:** "--- press audit" lists no new "icon Ferocious Bite, key set to Ferocious Bite on target, cast Claw";

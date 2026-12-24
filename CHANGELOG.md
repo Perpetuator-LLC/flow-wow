@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.7
+
+- **The arrow keeps to one way for a step instead of switching between straight and a trail you've walked** (not checked in
+  game yet). Flow's problems counted 124 of these flips, and the count kept growing. Three causes, each fixed:
+  - The way was weighed again every second from whichever trail point was nearest, so a trail was "too long" from one spot
+    and fine from the next. Now a trail taken after going straight must be clearly shorter (15% inside the limit), and once
+    the way changes for a step it holds for 12 seconds.
+  - A trail that turned away a few steps on was taken, then dropped a moment later. Now Flow looks a little further along a
+    trail before taking it.
+  - A step whose place moved (the next portal to banish, a quest giver walking their path) counted as a flip. It's a new
+    start now.
+
 ## 26.52.6
 
 - **The press audit no longer blames a Flow button for a spell another key cast.** "Button 2: it showed one thing and cast

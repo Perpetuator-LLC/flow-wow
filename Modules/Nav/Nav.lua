@@ -6082,6 +6082,53 @@ function N.PastEntrance(was, d, arrived, out)
 end
 local entrancePast
 local nearKey
+-- (26.52.7) A margin and a minimum hold on straight or a trail. "arrow: the arrow's way for one step flipped back
+-- and forth" x124, still growing: with no trail being followed the way was weighed afresh every second, from
+-- whichever trail point was nearest that second, so a trail 1266 yd long against 550 straight was "too long"
+-- from one spot and taken from the next (Taiga Wisemane, 23 Dec 21:53), and a trail taken could be dropped the
+-- next moment. Now: a trail taken after going straight for the step must be worth it by N.TRAIL_TAKE more than
+-- the limit (a trail kept already has N.TRAIL_KEEP of give, so the two make a band, not a line), and once the way
+-- has changed for a step it holds N.WAY_HOLD seconds, longer than the record's RW.HOW_SECS, before it changes
+-- back, unless something certain decides it (close by, the way in, the trail's end, trails turned off).
+N.WAY_HOLD = 12
+N.TRAIL_TAKE = 1.15
+-- The arrow's way for the step it last led to: { key, how, at } (at: when it last changed; -huge for the first).
+local wayOf = { key = nil, how = nil, at = -math.huge }
+-- Pure: take this trail? trail, direct: yards; had: a trail is being followed for this step; wasStraight: the
+-- way for this step is straight now; heldSecs: seconds since its way last changed (nil: it hasn't). -> yes, and
+-- why when that isn't the plain limit ("held": the hold decided; "margin": straight now, so the margin applies).
+function N.TakeTrail(trail, direct, inside, sure, had, wasStraight, heldSecs)
+    local held = (heldSecs or math.huge) < N.WAY_HOLD
+    if had then
+        if held then return true, "held" end
+        return N.TrailWorthIt(trail / N.TRAIL_KEEP, direct, inside, sure), nil
+    end
+    if wasStraight and not inside then   -- (a step indoors keeps its trail in: 0.35.951)
+        if held then return false, "held" end
+        return N.TrailWorthIt(trail * N.TRAIL_TAKE, direct, inside, sure), "margin"
+    end
+    return N.TrailWorthIt(trail, direct, inside, sure), nil
+end
+-- Pure: does a trail lead toward the step for its first stretch? pts: { {x, y} } from where it starts; px, py:
+-- you; tx, ty: the step. Weighed where the arrow would lead now (ahead yards on) and twice as far on: a trail
+-- whose bend leads away a few steps on was taken, then dropped "at a wide angle" a moment later.
+function N.TrailLeadsOk(pts, px, py, tx, ty, ahead)
+    ahead = ahead or LOOKAHEAD
+    for _, far in ipairs({ ahead, ahead * 2 }) do
+        local i = N.Carrot(pts, 1, px, py, far)
+        local q = pts[i]
+        if q and not N.TrailHeadingOk(px, py, q[1], q[2], tx, ty) then return false end
+    end
+    return true
+end
+-- Pure: the way to keep after a step's arrow is worked out. -> the new record (a change of way for the same step
+-- starts its hold; another step starts again with no hold).
+function N.NextWay(was, key, how, now)
+    if not (was and was.key == key) then return { key = key, how = how, at = -math.huge } end
+    if was.how == how then return was end
+    return { key = key, how = how, at = now }
+end
+function N.WayOf() return wayOf end
 local function steerTo(p, pt, direct, key, inside)
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
     if not inside and N.CloseEnough(direct, nearKey == key) then
@@ -6110,11 +6157,30 @@ local function steerTo(p, pt, direct, key, inside)
             local nodes, length = astar(p.cont, s, t)
             local sure = nodes and N.SurePath(nodes, graph(p.cont).w)
             local trail = length and (length + (td or 0)) or nil
-            if nodes and N.TrailWorthIt(had and trail / N.TRAIL_KEEP or trail, direct, inside, sure) then
+            -- (26.52.7) With a margin and a hold (N.TakeTrail), and only one that leads toward the step at first.
+            local mine = wayOf.key == key
+            local take, takeWhy = false, nil
+            if nodes then
+                take, takeWhy = N.TakeTrail(trail, direct, inside, sure, had, mine and wayOf.how ~= "path",
+                    (mine and wayOf.at > -math.huge) and (now - wayOf.at) or nil)
+            end
+            local leads = true
+            if take and not had and not inside and not sure then
+                local g, pts = graph(p.cont), {}
+                for i = 1, math.min(#nodes, 12) do pts[i] = { g.x[nodes[i]], g.y[nodes[i]] } end
+                leads = N.TrailLeadsOk(pts, p.wx, p.wy, pt.wx, pt.wy)
+            end
+            if take and leads then
                 route = { goalKey = key, cont = p.cont, nodes = nodes, idx = 1,
                           length = trail, sure = sure }
+            elseif take then
+                trailOff.key, trailOff.till = key, now + N.TRAIL_OFF_SECS
+                N.howWhy = "the trail led off at a wide angle"
+            elseif nodes and takeWhy == "held" then
+                N.howWhy = string.format("kept straight: the way changed under %d s ago", N.WAY_HOLD)
             elseif nodes then
-                N.howWhy = string.format("the trail is too long (%d yd against %d straight)", trail, direct)
+                N.howWhy = string.format("the trail is too long (%d yd against %d straight)%s", trail, direct,
+                    takeWhy == "margin" and " [a trail taken after going straight needs a margin]" or "")
             end
         end
     end
@@ -6165,7 +6231,10 @@ local function steerTo(p, pt, direct, key, inside)
     -- Leading well away from where the step is: not this trail. Straight at
     -- the step, and the trail isn't tried again for a while.
     -- (0.35.571: a sure path keeps its way even when it starts off away from the step.)
-    if not inside and not route.sure and not N.TrailHeadingOk(p.wx, p.wy, g.x[n], g.y[n], pt.wx, pt.wy) then
+    -- (26.52.7) Not while the trail holds after a change of way (N.WAY_HOLD): it was checked to lead toward the
+    -- step when it was taken (N.TrailLeadsOk), and a bend for a few steps isn't worth a flip.
+    local holding = wayOf.key == key and wayOf.how == "path" and now - wayOf.at < N.WAY_HOLD
+    if not inside and not route.sure and not holding and not N.TrailHeadingOk(p.wx, p.wy, g.x[n], g.y[n], pt.wx, pt.wy) then
         if trailOff.key ~= key then
             ns:Log("nav", string.format("a trail to %s (%d yd, %d straight) leads off at a wide angle: pointing straight at it",
                 tostring(key), route.length or 0, direct or 0))
@@ -6203,6 +6272,7 @@ local wayMark = ns.perf.Marker(N.ARROW_ROW)
 local function steerTimed(p, pt, direct, key, inside)
     wayMark()
     local wx, wy, how, len = steerTo(p, pt, direct, key, inside)
+    wayOf = N.NextWay(wayOf, key, how, GetTime())   -- (26.52.7: the way's hold)
     wayMark("the way: a trail you've walked (or straight)")
     return wx, wy, how, len
 end
@@ -8007,7 +8077,7 @@ local function update()
     -- (0.35.936) With what the arrow leads to (the step, a gate, a flight master): another target isn't a flip.
     if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then
         -- (0.35.951) And with what chose the rule: indoors or not, a giver's path (N.HowWhyFull).
-        pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.HowWhyFull(N.howWhy, N.howInside, N.leadHint ~= nil), N.ArrowTarget(N.ride, N.fly, N.via), choice.d)
+        pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.HowWhyFull(N.howWhy, N.howInside, N.leadHint ~= nil), N.ArrowTarget(N.ride, N.fly, N.via), choice.d, choice.point)   -- (26.52.7: the step's spot, RW.Moved)
     end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.

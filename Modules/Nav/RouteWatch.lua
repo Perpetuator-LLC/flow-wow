@@ -168,9 +168,19 @@ RW.howFlips = RW.howFlips or 0
 -- "ride"). Another target is a new start, not a flip: "Turn in: Going, Going, Guano!: gate and path"
 -- (12 Dec 17:49) was the trail to Undercity's gate, the gate itself from 80 yd, then the trail to the
 -- step once through it: three ways in a few seconds, each the next part of one walk.
-function RW.HowChange(last, key, how, now, secs, target)
+-- (26.52.7) pt: where the step is now ({ wx, wy }). A step whose spot moved RW.HOW_MOVED yards or more since the
+-- last change is a new start too: "Portals of the Legion: direct: close by (after path ...; about 0 yd away)" was
+-- the next portal becoming the step's spot, and a giver who walks moves the step with them.
+RW.HOW_MOVED = 100
+function RW.Moved(a, b)
+    if not (type(a) == "table" and type(b) == "table" and a.wx and b.wx and a.wy and b.wy) then return false end
+    local dx, dy = a.wx - b.wx, a.wy - b.wy
+    return dx * dx + dy * dy >= RW.HOW_MOVED * RW.HOW_MOVED
+end
+function RW.HowChange(last, key, how, now, secs, target, pt)
     if not (last and last.key == key) then return "new" end
     if target ~= nil and last.target ~= nil and last.target ~= target then return "new" end
+    if RW.Moved(last.pt, pt) then return "new" end
     if last.how == how then return "same" end
     if last.prev == how and now - (last.at or 0) <= (secs or RW.HOW_SECS) then return "flip" end
     return "change"
@@ -269,9 +279,9 @@ function RW.PlannerIgnored(at, shared)
     if shared then return false end
     return at ~= 1
 end
-function RW.NoteHow(key, text, how, now, why, target, yards)
+function RW.NoteHow(key, text, how, now, why, target, yards, pt)
     if not key then return nil end
-    local c = RW.HowChange(lastHow, key, how, now, nil, target)
+    local c = RW.HowChange(lastHow, key, how, now, nil, target, pt)
     if c == "same" then return c end
     if c == "flip" then
         RW.howFlips = RW.howFlips + 1
@@ -284,7 +294,8 @@ function RW.NoteHow(key, text, how, now, why, target, yards)
             if ns.problems and ns.problems.Note then ns.problems.Note("route", "arrow", "the arrow's way for one step flipped back and forth (see the log)") end
         end
     end
-    lastHow = { key = key, how = how, prev = c ~= "new" and lastHow.how or nil, at = now, target = target, why = why }
+    lastHow = { key = key, how = how, prev = c ~= "new" and lastHow.how or nil, at = now, target = target, why = why,
+        pt = type(pt) == "table" and { wx = pt.wx, wy = pt.wy } or nil }
     return c
 end
 

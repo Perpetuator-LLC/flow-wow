@@ -90,3 +90,56 @@ ns:Register("test", "buttons: the press audit doesn't put another key's cast dow
     t:eq(Au.Judge({ icon = "item:6450", set = "item:6450", plain = true }, "First Aid", function() return "First Aid" end), "ok",
         "an item that casts its own spell: ok")
 end)
+
+-------------------------------------------------------------------------------
+-- 26.52.7: the arrow's way: a margin and a hold
+-------------------------------------------------------------------------------
+
+ns:Register("test", "route: the arrow's way for a step has a margin and a hold, so a step or two doesn't flip it", function(t)
+    local N, RW = ns.nav, ns.routeWatch
+    t:ok(N.WAY_HOLD > RW.HOW_SECS, "the hold is longer than a flip's window: a held way can't flip")
+    -- Taiga Wisemane, 23 Dec 21:53: 550 yd straight; the trail from one spot 1266, from the next 800.
+    t:eq(N.TakeTrail(1266, 550, false, false, false, false, nil), false, "1266 against 550: too long")
+    t:eq(N.TakeTrail(800, 550, false, false, false, false, nil), true, "800 against 550, nothing chosen yet: a trail")
+    local take, why = N.TakeTrail(800, 550, false, false, false, true, nil)
+    t:ok(take == false and why == "margin", "straight already: 800 isn't enough better to turn onto the trail (" .. tostring(why) .. ")")
+    t:eq(N.TakeTrail(650, 550, false, false, false, true, nil), true, "straight already, a clearly shorter trail: taken")
+    take, why = N.TakeTrail(650, 550, false, false, false, true, 5)
+    t:ok(take == false and why == "held", "but not 5 s after the way last changed: it holds")
+    t:eq(N.TakeTrail(650, 550, false, false, false, true, N.WAY_HOLD + 1), true, "after the hold: taken")
+    t:eq(N.TakeTrail(1266, 550, false, false, true, false, 3), true, "a trail being followed, 3 s after it was taken: kept")
+    t:eq(N.TakeTrail(1266, 550, false, false, true, false, nil), false, "kept only within its give after the hold")
+    t:eq(N.TakeTrail(900, 550, true, false, false, true, 2), true, "a step indoors keeps its trail in, hold or not")
+    -- A walk past spots that give a trail just over and just under the limit: the way doesn't change back and forth.
+    local way, flips, last = nil, 0, nil
+    local trails = { 830, 820, 830, 815, 835, 810, 828 }   -- the limit is 825 (1.5 x 550)
+    for i, tr in ipairs(trails) do
+        local now = i * 1.0
+        local straight = way and way.how ~= "path"
+        local had = way and way.how == "path"
+        local held = way and way.at > -math.huge and (now - way.at) or nil
+        local how = N.TakeTrail(tr, 550, false, false, had, straight, held) and "path" or "direct"
+        if last and how ~= last then flips = flips + 1 end
+        last = how
+        way = N.NextWay(way, "s", how, now)
+    end
+    t:ok(flips <= 1, "trails of 810 to 835 yd against a limit of 825, a second apart: at most one change, not a flip: " .. flips)
+    -- The record: a change for the same step starts the hold; another step starts again.
+    local w = N.NextWay(nil, "a", "direct", 10)
+    t:eq(w.at, -math.huge, "the first way for a step: no hold")
+    w = N.NextWay(w, "a", "path", 11)
+    t:eq(w.at, 11, "a change of way: held from now")
+    t:eq(N.NextWay(w, "a", "path", 15).at, 11, "the same way: still from then")
+    t:eq(N.NextWay(w, "b", "direct", 16).at, -math.huge, "another step: no hold")
+    -- A trail that bends away a few steps on isn't taken.
+    local toward = { { 10, 0 }, { 30, 0 }, { 50, 0 }, { 70, 0 }, { 90, 0 } }
+    local bends = { { 10, 0 }, { 30, 0 }, { 28, 30 }, { 22, 50 }, { 15, 66 } }
+    t:ok(N.TrailLeadsOk(toward, 0, 0, 500, 0), "a trail straight at the step: it leads")
+    t:ok(not N.TrailLeadsOk(bends, 0, 0, 500, 0), "a trail that turns off at a right angle a few steps on: not taken")
+    -- The step's spot moving (the next portal, a giver walking) is a new start, not a flip.
+    t:eq(RW.HowChange({ key = "s", how = "direct", prev = "path", at = 10, target = "step", pt = { wx = 0, wy = 0 } }, "s", "path", 12, nil, "step", { wx = 300, wy = 0 }),
+        "new", "the step's spot moved 300 yd: a new start")
+    t:eq(RW.HowChange({ key = "s", how = "direct", prev = "path", at = 10, target = "step", pt = { wx = 0, wy = 0 } }, "s", "path", 12, nil, "step", { wx = 20, wy = 0 }),
+        "flip", "moved 20 yd: still a flip")
+    t:ok(not RW.Moved(nil, { wx = 1, wy = 1 }), "no spot kept: not moved")
+end)
