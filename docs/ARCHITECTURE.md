@@ -782,7 +782,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
 - `ns.buttonTip` (`Modules/Rotation/ButtonTip.lua`): one tooltip for every Flow button. A button says
   what it casts (`BT.Register(b, fn)` -> `{ step, presses, key, locked, notes, more, menu }`); `BT.Show`
   lays it out: the spell's own tooltip, "Button N · key", why; holding Ctrl (or over its move handle,
-  `opts.tip`), every press and why, what's coming up and how the presses work.
+  `opts.tip`), every press and why, what's coming up and how the presses work. Any tooltip about a step starts with
+  `BT.Own(tt, step)` (its spell's or item's own; true when there is one: only then a rule or an empty line, and no name
+  again: `BT.PressLine`, `BT.Does`). `step.tipItem`: the item to show when the press mustn't use it (an equip step). Rows
+  with rules go through `ns.itemTip.TidyRules(rows, above)`: none first with nothing above, none twice, none last.
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
   for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`.
 

@@ -224,12 +224,11 @@ local function buildIcon(cfg)
             local e = self.entry
             if not e then return end
             ns.Tip(self, "ANCHOR_BOTTOM")
-            local id = e.spell and select(4, A.SpellInfo(e.spell))
-            local item = e.item and tonumber(tostring(e.item):match("(%d+)"))
-            if id and GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(id); GameTooltip:AddLine(" ")
-            elseif item and GameTooltip.SetItemByID then GameTooltip:SetItemByID(item); GameTooltip:AddLine(" ") end
+            local BT = ns.buttonTip
+            local own = BT.Own(GameTooltip, e)
+            if own then GameTooltip:AddLine(" ") end
             local held = (i == 4) and "CTRL + SHIFT" or MODS[i]
-            GameTooltip:AddLine(string.format("%s + your key: %s", held, tostring(e.spell or e.label or "your item")), 1, 0.82, 0)
+            GameTooltip:AddLine(BT.PressLine(held .. " + your key", e, own), 1, 0.82, 0)
             if e.reason then GameTooltip:AddLine(e.reason, 1, 1, 1, true) end
             GameTooltip:AddLine("Hold " .. held .. (ns.heldRing.BigOn() and ": the big icon shows it." or ": this icon is ringed green.") .. " In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
             GameTooltip:Show()

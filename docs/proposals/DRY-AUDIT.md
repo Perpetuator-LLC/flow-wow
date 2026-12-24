@@ -513,7 +513,7 @@ adapter. **Saves** about 15. **Risk:** low if the order is copied exactly. **Tes
 | `money(c)` = `ns.Money(c)` | 3 | **merged, 26.51.39**: `Items/Posting.lua:691`, `PriceChart.lua:186`, `PriceExperiments.lua:28` |
 | Table size `count(t)` | 3 | `Nav/Dungeons.lua:84`, `Splash.lua:21`, `Nav/Escorts.lua:318` (= `QD.Count`, `Quests/QuestDump.lua:23`) |
 | `safe(v)` = `Safe(v)`, or `v` with no API | 2 | `RollWindow.lua:103`, `UnitFrames.lua:82` |
-| Spell or item tooltip for a step | 2 | `Rotation/ButtonTip.lua:134-138`, `ExtraButton.lua:878-882` |
+| Spell or item tooltip for a step | 3 | **merged, 26.52.46**: `BT.Own` (`Rotation/ButtonTip.lua`), for `ExtraButton.lua` and `Display.lua` too |
 | `note()` | 2 | `Items/OwnedAuctions.lua:31`, `Posting.lua:535` |
 | Flight-master name before the comma `short()` | 2 | `Nav/FlightNet.lua:180`, `Transit.lua:725` (Transit's errors on nil) |
 | Rank of a spell id | 2 | `ClickCheck.lua:226` (`rankOf`) = `R.RankOf(subOf(id))` (`Rotation/Ranks.lua:34,67`) |

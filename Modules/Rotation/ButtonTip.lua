@@ -50,8 +50,58 @@ function BT.Name(s)
     return n and tostring(n) or nil
 end
 
+-- Pure: what a step does with its item, for under the item's own tooltip, which has its name already:
+-- "Equip Test Ring (that slot is empty)" -> "Equip it (that slot is empty)", "Put on your weapon: Test Axe" ->
+-- "Put on your weapon". nil: nothing the tooltip doesn't say ("Use Test Horn"), or a spell's step.
+function BT.Does(s, name)
+    local label = type(s) == "table" and (s.item or s.tipItem) and not s.spell and not s.countdown and s.label
+    if type(label) ~= "string" or label == s.reason then return nil end
+    local from, to = nil, nil
+    if type(name) == "string" and name ~= "" then from, to = label:find(name, 1, true) end
+    if not from then return label end
+    local before, after = label:sub(1, from - 1), label:sub(to + 1)
+    local head = before:match("^(.-):%s*$")
+    if after == "" and not (head or before):match("%S%s+%S") then return nil end
+    return (head or (before .. "it")) .. after
+end
+-- Pure: a press's line: "Ctrl + E: Rejuvenation on you". own: the step's own tooltip is above, so its name
+-- isn't said again ("Ctrl + E: on you").
+function BT.PressLine(head, s, own)
+    local what = BT.Name(s) or "?"
+    if own then what = BT.Does(s, BT.ItemName(s)) or "" end
+    local rest = (what .. BT.On(s)):gsub("^%s+", "")
+    return rest ~= "" and (head .. ": " .. rest) or head
+end
+-- The item a step's tooltip is about: the one it uses, or tipItem (an equip step's, whose `item` must stay
+-- empty: the press would use it).
+function BT.ItemOf(s)
+    if type(s) ~= "table" then return nil end
+    return tonumber(tostring(s.tipItem or s.item or ""):match("(%d+)"))
+end
+function BT.ItemName(s)
+    local id = BT.ItemOf(s)
+    local ok, name = pcall(function() return id and ns.api.ItemInfo(id) end)
+    return ok and name or nil
+end
+-- Draws a step's own tooltip (its spell's, else its item's) into tt. -> true when there is one: something to
+-- part Flow's lines from, and the step's name said. Every Flow tooltip about a step asks here.
+function BT.Own(tt, s)
+    if not (tt and type(s) == "table") then return false end
+    local A = ns.api
+    local id = s.spell and A and A.SpellInfo and select(4, A.SpellInfo(s.spell))
+    local item = BT.ItemOf(s)
+    local ok
+    if id and tt.SetSpellByID then ok = pcall(tt.SetSpellByID, tt, id)
+    elseif item and tt.SetItemByID then ok = pcall(tt.SetItemByID, tt, item) end
+    if not ok then return false end
+    -- (Asked for isn't drawn: the game can leave it empty. A count it won't say: taken as drawn.)
+    local n = tt.NumLines and tt:NumLines()
+    n = n and A.Safe(n)
+    return type(n) ~= "number" or n > 0
+end
+
 -- Pure: the rows. info: { step, presses = { shift, ctrl, alt, more }, key, notes = { text }, more = { text },
--- menu = text, locked = text }; full: holding Ctrl. -> { { text, r, g, b } | { rule = true } }
+-- menu = text, locked = text, ownTip = the step's own tooltip is above }; full: holding Ctrl. -> { { text, r, g, b } | { rule = true } }
 function BT.Rows(b, info, full)
     info = info or {}
     local rows = {}
@@ -65,11 +115,13 @@ function BT.Rows(b, info, full)
     local held = info.held
     if held and held.step then
         local key = (info.key and info.key ~= "") and info.key or "key"
-        add(string.format("%s + %s: %s%s", BT.PressName(held.mod), key, BT.Name(held.step) or "?", BT.On(held.step)), 0.4, 1, 0.4)
+        add(BT.PressLine(BT.PressName(held.mod) .. " + " .. key, held.step, info.ownTip), 0.4, 1, 0.4)
         if held.step.reason then add(held.step.reason, 1, 1, 1) end
         if s then add("Let go: " .. (BT.Name(s) or "?") .. BT.On(s), 0.8, 0.8, 0.8) end
     elseif s then
-        if not info.ownTip then add(BT.Name(s) .. BT.On(s), 1, 0.82, 0) end
+        local does = info.ownTip and BT.Does(s, BT.ItemName(s))
+        if not info.ownTip then add((BT.Name(s) or "?") .. BT.On(s), 1, 0.82, 0)
+        elseif does then add(does, 1, 0.82, 0) end
         if s.reason then add(s.reason, 1, 1, 1) end
     else
         add("Nothing to press right now.", 0.8, 0.8, 0.8)
@@ -80,7 +132,7 @@ function BT.Rows(b, info, full)
     for _, p in ipairs(BT.PRESSES) do if info.presses and info.presses[p[1]] then hasPresses = true end end
     if not full then
         if hasPresses or #(info.more or {}) > 0 then add("Hold Ctrl for every press and more", 0.5, 0.5, 0.5) end
-        return rows
+        return ns.itemTip.TidyRules(rows, info.ownTip)
     end
     if hasPresses then
         rows[#rows + 1] = { rule = true }
@@ -101,7 +153,7 @@ function BT.Rows(b, info, full)
     add("Hold Shift, Ctrl, Alt or Ctrl + Shift and the icon shows what that press casts. In a fight every press "
         .. "is set at the pull and stays for the fight, so you can learn where each one is.", 0.6, 0.6, 0.6)
     if info.menu then add(info.menu, 0.6, 0.6, 0.6) end
-    return rows
+    return ns.itemTip.TidyRules(rows, info.ownTip)
 end
 
 -- Pure: a press's name ("Ctrl", "Ctrl + Shift").
@@ -130,12 +182,7 @@ function BT.Fill(tt, b, full)
     if full == nil then full = IsControlKeyDown and IsControlKeyDown() or false end
     info.held = BT.Held(info, BT.HeldNow())
     -- The spell's own tooltip first: it's what the button casts (or, a modifier held, what that press casts).
-    local s = info.held and info.held.step or info.step
-    local A = ns.api
-    local id = s and s.spell and A and A.SpellInfo and select(4, A.SpellInfo(s.spell))
-    local item = s and s.item and tonumber(tostring(s.item):match("(%d+)"))
-    if id and tt.SetSpellByID then tt:SetSpellByID(id); info.ownTip = true
-    elseif item and tt.SetItemByID then tt:SetItemByID(item); info.ownTip = true end
+    info.ownTip = BT.Own(tt, info.held and info.held.step or info.step)
     local rule = ns.itemTip and ns.itemTip.RULE or " "
     for _, r in ipairs(BT.Rows(b, info, full)) do
         if r.rule then tt:AddLine(rule) else tt:AddLine(r[1], r[2], r[3], r[4], true) end

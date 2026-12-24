@@ -1552,7 +1552,11 @@ ns:Register("action", "gear:upgrade", { order = 2, get = function(ctx)
             -- (0.35.642) A ring or trinket goes into the slot it beats, not the game's first one: the
             -- press puts it there itself (X.EquipInto, before the key's own press, which then does nothing).
             local slot = X.SlotFor(u)
-            if slot then step.type, step.item, step.equipSlot = "equip", nil, slot; step.before = function() X.EquipInto(u.id, slot) end end
+            -- (tipItem: only for the tooltip. `item` stays empty, or the press would use it too.)
+            if slot then
+                step.type, step.item, step.equipSlot, step.tipItem = "equip", nil, slot, u.id
+                step.before = function() X.EquipInto(u.id, slot) end
+            end
             return step
         end
     end

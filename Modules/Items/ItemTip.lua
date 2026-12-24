@@ -33,6 +33,21 @@ ns.itemTip = IT
 
 IT.RULE = "|TInterface\\Buttons\\WHITE8X8:1:190:0:0:8:8:0:8:0:8:70:70:70|t"
 IT.HINT = "Hold Ctrl for details"
+-- (26.52.46) Pure: rows with only the rules that part something: never one with nothing above it, two in a row
+-- or one at the end ("sometimes shows like this and it is strange the top is empty"). above: there are lines
+-- over these rows already (the game's own tooltip). Every tooltip laid out in rows goes through it.
+function IT.TidyRules(rows, above)
+    local out, due = {}, false
+    for _, r in ipairs(rows or {}) do
+        if r.rule then
+            due = above or #out > 0
+        else
+            if due then out[#out + 1] = { rule = true } end
+            out[#out + 1], due = r, false
+        end
+    end
+    return out
+end
 -- Where the older "itemTip" registrations go among the parts.
 IT.ORDER = { disposition = 10, questFor = 15, skillBoosters = 16, hearthPin = 60 }
 -- (0.35.645) A part's short line, cut down when Ctrl isn't held. What Flow does with an item says its
@@ -126,7 +141,7 @@ function IT.Layout(parts, full)
         end
     end
     if dropped then out[#out + 1] = { hint = true } end
-    return out
+    return IT.TidyRules(out, true)   -- (over them: the game's own lines)
 end
 
 -- Pure: the gear part's short lines: its score, and what to do with it (keep, sell, upgrade, can't use).

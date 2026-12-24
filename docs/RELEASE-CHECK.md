@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.45; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.46; unchecked)
 
+- [ ] (26.52.46) Point at button 1 with nothing to press, then with a better ring or trinket in your bags ("Equip ..."). **See:** no
+  line at the very top; for the ring, its own tooltip first, then "Button 1" and "Equip it (...)". Hold Ctrl, then Shift, and point at
+  the small icons too. **See:** never a line at the top, at the end, or two together; each spell's name once at the top.
 - [ ] (26.52.45) `/flow questlog`. **See:** zones stand in from their continent, quests in from their zone, no part of a quest left
   of its zone's name; What, Log, Quest, Line and Lv right under their headers; long names and reasons cut before Line, not over it.
 - [ ] (26.52.45) In that list, a finished quest. **See:** "Hand in", who takes it, and no continent named again. The line at the top

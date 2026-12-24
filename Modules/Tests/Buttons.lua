@@ -1452,7 +1452,7 @@ ns:Register("test", "button tooltips: every button the same: its spell, Button N
     t:ok(fall:find("Ctrl + Q: |cffffd200Rejuvenation|r on you", 1, true), "and who it goes on")
     t:ok(fall:find("Coming up:", 1, true) and fall:find("Right-click: options", 1, true), "what's coming up, and the menu")
     local none = BT.Rows(3, {}, false)
-    t:ok(none[3] and none[3][1] == "Nothing to press right now.", "nothing on it: it says so")
+    t:ok(none[2] and none[2][1] == "Nothing to press right now.", "nothing on it: it says so")
     t:eq(BT.On({ spell = "Regrowth", unit = "mouseover" }), " on whoever your mouse is over", "who a heal goes on")
     -- Every button shows it.
     for b, name in ipairs({ "FlowCastButton", "FlowBuffButton", "FlowButton3", "FlowButton4" }) do

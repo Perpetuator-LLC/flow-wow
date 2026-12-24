@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.46
+
+Not checked in game yet:
+
+- **A Flow button's tooltip no longer starts with a line and nothing above it.** It did that when the button had no spell or
+  item of its own to show: a ring or trinket to put on, sitting by a campfire, or nothing to press.
+- **A ring or trinket to put on shows its own tooltip**, so you see what you're putting on, with "Equip it (that slot is
+  empty)" or how much of an upgrade it is under it. Other gear and items say what the press does there too.
+- **A spell's name is said once.** With its own tooltip above, the line under it is just the press: "Ctrl + E: on you". The small
+  icons' tooltips do the same.
+
 ## 26.52.45
 
 Not checked in game yet:

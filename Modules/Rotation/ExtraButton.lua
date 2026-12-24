@@ -882,22 +882,21 @@ function X.HeldText(mod) return mod and X.HELD_LABEL[mod] and (X.HELD_LABEL[mod]
 -- Pure: the press's name in a tooltip ("CTRL + SHIFT" for the fifth).
 X.PRESS_WORDS = { "SHIFT", "CTRL", "ALT", "CTRL + SHIFT" }
 function X.PressWords(i) return X.PRESS_WORDS[i] end
--- A small icon's tooltip: the spell's (or item's) own, the press that casts it, and why.
+-- A small icon's tooltip: the spell's (or item's) own, the press that casts it, and why. Written into tt.
+function X.FillPress(tt, s, i, b)
+    local BT = ns.buttonTip
+    local own = BT.Own(tt, s)
+    if own then tt:AddLine(" ") end
+    local held = X.PressWords(i) or "?"
+    tt:AddLine(BT.PressLine(string.format("%s + button %d's key", held, b or 0), s, own), 1, 0.82, 0)
+    if s.reason then tt:AddLine(s.reason, 1, 1, 1, true) end
+    tt:AddLine("Click: cast it" .. ((s.kind == "heal") and " (on a friendly player you target, else you)." or "."), 1, 0.65, 0)
+    tt:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
+end
 function X.PressTip(owner, s, i, b)
     if not (owner and s) then return false end
     ns.Tip(owner, "ANCHOR_BOTTOM")
-    local A = ns.api
-    local id = s.spell and A and A.SpellInfo and select(4, A.SpellInfo(s.spell))
-    local item = s.item and tonumber(tostring(s.item):match("(%d+)"))
-    if id and GameTooltip.SetSpellByID then GameTooltip:SetSpellByID(id); GameTooltip:AddLine(" ")
-    elseif item and GameTooltip.SetItemByID then GameTooltip:SetItemByID(item); GameTooltip:AddLine(" ") end
-    local held = X.PressWords(i) or "?"
-    local name = ns.buttonTip and ns.buttonTip.Name and ns.buttonTip.Name(s) or tostring(s.spell or s.item)
-    GameTooltip:AddLine(string.format("%s + button %d's key: %s%s", held, b or 0, tostring(name),
-        ns.buttonTip and ns.buttonTip.On and ns.buttonTip.On(s) or ""), 1, 0.82, 0)
-    if s.reason then GameTooltip:AddLine(s.reason, 1, 1, 1, true) end
-    GameTooltip:AddLine("Click: cast it" .. ((s.kind == "heal") and " (on a friendly player you target, else you)." or "."), 1, 0.65, 0)
-    GameTooltip:AddLine("Hold " .. held .. ": the big icon shows it. In a fight it's set at the pull.", 0.7, 0.7, 0.7, true)
+    X.FillPress(GameTooltip, s, i, b)
     -- (0.35.784) What Flow wrote, before the game shows it (the self-test tells Flow's part from the game's).
     X.lastTip = {}
     for k = 1, (GameTooltip.NumLines and GameTooltip:NumLines() or 0) do
