@@ -463,7 +463,12 @@ ns:Register("test", "click: right-click any button: its jobs, Reset to Flow's, S
         with(V, "Open", function(_, at) got.at = at end, function()
             pcall(find(items, "Set up this button...").func)
             t:eq(got.at, 3, "Set up this button: Flow Buttons at button 3's tab")
-            with(BE, "active", false, function() pcall(find(items, "Flow Edit Mode").func) end)
+            -- (Its words follow edit mode: read with it off, also when the tests run with Flow Buttons open.)
+            with(BE, "active", false, function()
+                local enter = find(J.MenuItems(3), "Flow Edit Mode")
+                t:ok(enter ~= nil, "out of edit mode the entry starts it")
+                if enter then pcall(enter.func) end
+            end)
             t:eq(got.at, "all", "Flow Edit Mode: the window at All buttons")
         end)
         with(BE, "active", true, function()

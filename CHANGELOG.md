@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.52.59
+
+- For developers: the self-test of a Flow button's right-click menu stopped with an error when the tests ran with Flow Buttons open, since
+  the menu then says "Leave Flow Edit Mode". It reads the menu in both states now. Nothing changes in play.
+
 ## 26.52.58
 
 - For developers: the self-test "world button: what a key does for each kind of step" passed or failed at random. It took reeling in
