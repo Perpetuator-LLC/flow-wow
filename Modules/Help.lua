@@ -30,6 +30,7 @@ local topics = {
         "World map: numbered checkpoints with levels \"3 [9]\", quest pickups \"!2\". Hover to preview",
         "  (yellow), click to choose. Advice list rows with an arrow do the same. /flow map on|off",
         "Add to my custom route (right-click a step, a dungeon, Flow Quest Line): it joins your custom route. Hold Ctrl: Set as my custom route (clears it first).",
+        "Open in Flow Quest Log (a quest step's card): hold Ctrl to open WoW's own quest log on the quest's full text.",
         "Waypoint: Ctrl- or Alt-click the world map, or /flow way <x> <y> [note]; /flow way clear",
         "/flow nav include all, none, or <kind> on / off - what the route includes (the route menu's ticks); /flow nav quests, optimal and complete still work",
         "/flow nav professions on|off - trainer and skill-up steps; /flow nav why - what the route is made of",

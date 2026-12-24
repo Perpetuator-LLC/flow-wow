@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.21; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.22; unchecked)
 
+- [ ] (26.52.22) Click a quest's step in the Flow Router. **See:** the links on two rows inside the card; Ctrl down and up changes
+  the words of two of them and moves nothing. Hold Ctrl over "Open in Flow Quest Log" and click it (an ordinary click, not a
+  tap): WoW's log opens on that quest's text and the card closes. Again for a quest of another zone, with the log already open, with
+  the map open and its quest list hidden, and letting Ctrl go before the mouse button. A plain click: Flow Quest Log, never WoW's.
+  In a fight, Ctrl+click: one chat line with your key. Then a fight with the map open: no "blocked from an action". `/reload`: under "--- game
+  buttons" the "last Ctrl+click on a quest link" line says what it was passed to and on which quest the log opened.
 - [ ] (26.52.21) Stand at Thunder Bluff's flight master with a step in another zone (Stonetalon, the Barrens) and wait a
   minute or two, then `/reload`. **See:** every "walk or fly" line in the log for that step gives the same walk, each
   ends with "[the walk: the arrow: ...]" or "[the walk: the flight step: ...]" naming the kind, and "--- transit"

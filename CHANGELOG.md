@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.22
+
+- **Open a quest in WoW's own quest log from its step card** (not checked in game yet). Hold Ctrl over "Open in Flow
+  Quest Log" and it reads "Open in WoW's quest log": one Ctrl+click opens the game's log on that quest's full text (the
+  press opens the log, letting go opens the quest). A very quick click can stop at the log's list: Ctrl+click again, or
+  click the quest's name there. In a fight the log can't be opened for you, so Flow picks the quest and says which key
+  opens it. A plain click still opens Flow Quest Log, and pointing at the link names both.
+- **The step card's links stay on the card** (not checked in game yet). They stood in one row whatever their width, and
+  holding Ctrl made the last one longer still, off the card's edge. They now take as many rows as they need, with room
+  kept for their longest words, so nothing moves or grows as Ctrl goes down and up. Their tooltips open above the card,
+  not over the links. A link past its window's edge is now noted in Flow Problems by itself.
+- A step card with a very long text is no taller than your screen, so its links are always there.
+
 ## 26.52.21
 
 - **One walk, whoever asks** (not checked in game yet). Flow weighs the walk to a step against a flight in

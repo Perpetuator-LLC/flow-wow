@@ -531,7 +531,8 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   moment the words change and done again a frame later, so code that sizes a button to its words measures them
   whole. A button that places its own words (two points) or a secure one is left be. Each sweep also checks
   (`F.Check`) for words past a button's edges and a label running into a button beside it, and notes either on
-  Flow Problems (kind `overlap`, the window's title). Pure: `F.Plan`, `F.Overlap`, `F.WordsBox`.
+  Flow Problems (kind `overlap`, the window's title). `F.CheckLinks(win)` (26.52.22) does it for links (Nav.lua's
+  `uiLink`, `flowLink`): past the window's edge, or over another. Pure: `F.Plan`, `F.Overlap`, `F.WordsBox`, `F.Past`.
 - Bars under the Flow Tracker (`Modules/Nav/RouteTracker.lua`, 0.35.901): a bar that hangs under the
   tracker (the custom route bar, the quicker-way bar) never anchors itself; it calls
   `ns.routeTracker.Hang(bar, order, away)` and `RT.StackBars` lays the shown ones one under another
@@ -1069,6 +1070,13 @@ refuses a module table set in two files (`ns.x = ...` after another file's `ns.x
 `:` in one place and `.` in the other.
 `Modules/Quests/QuestPick.lua` (0.35.792) adds `QR.Select(id)`: the step card's quest link (`N.QuestLink`) opens Flow Quest
 Log scrolled to that quest (`QR.ScrollFor`) and lights its row (`QR.MarkPicked`, wrapping `QR.Paint` and `QR.Show`).
+26.52.22: with Ctrl held the same link opens the game's log on the quest's full text, by `ns.mapOpen`'s "log" kind
+(`Modules/Nav/MapOpen.lua`): a secure button over the link while Ctrl is held, answering to `ctrl-type1` only, whose press
+goes to the game's Quest Log button and whose release to the quest's own line (`useOnKeyDown` set before each half;
+`O.LogStep` decides, pure). The game's log folds other zones' sections as it opens, so `O.ExpandFor` runs between the two.
+A line an add-on has touched (`issecurevariable`, `O.LineOf`) is never clicked. `O.LogText` is the diagnostics' line.
+A link whose words and click follow Ctrl is `N.FollowCtrl(link, { words, tip, arm, disarm })` (Nav.lua), and links along a
+window's foot are placed by `N.LayoutLinks(f, links)`: rows by what fits, each link sized for its longest words.
 `Modules/Quests/Events.lua` (`ns.events`, 0.35.793) reads Questie's event dates itself (`EV.Window`, `EV.Within`, `EV.IsOn`):
 `EV.State(id, q)` is Questie's answer from load time unless the date has crossed a start or end since, so `Q:Offered`,
 `hiddenByQuestie`, the quest steps (`EV.Over` + `EV.Hold` in the "questie" navGoal: "event over") and Flow Quest Log

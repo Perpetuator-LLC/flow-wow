@@ -17700,7 +17700,7 @@ ns:Register("test", "click: Show on map, a step in another zone: the second clic
     t:eq((O.NavPick(1442, 1413, {}, info)), nil, "no bar: nothing")
     t:eq((O.NavPick(nil, 1413, bar, info)), nil, "a step with no map: nothing")
     t:eq(O.FollowText("map", "Kalimdor"), "Click again: zoom the map out to Kalimdor", "the words while the second click is ready")
-    t:eq(O.FollowText("log"), "Click again: open this quest in the log", "and for the quest log's link")
+    t:eq(O.FollowText("log"), "Ctrl+click again: this quest's full text", "and for the quest log's link")
     t:eq(O.NavText("Kalimdor", "The Barrens", "Kalimdor"), "a click passed to the map's bar (Kalimdor): the map turned from The Barrens to Kalimdor", "what the click did is kept for the diagnostics")
     t:ok(O.NavText("Kalimdor", "The Barrens", "The Barrens"):find("stayed on The Barrens", 1, true) ~= nil, "also when it did nothing")
     t:ok(pcall(O.NavTarget, 1442), "asking the game's bar doesn't error")

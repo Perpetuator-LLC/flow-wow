@@ -19,7 +19,10 @@
 -- comes over the link. In a fight it's hidden and the link does what it
 -- always did.
 --
---   ns.mapOpen.Arm(link, "map" | "log", before, after) -> armed?
+-- (26.52.22) The "log" kind is the step card's quest link with Ctrl held: one Ctrl+click opens the
+-- game's quest log on the quest's full text (see "The quest log, on a quest's text" below).
+--
+--   ns.mapOpen.Arm(link, "map" | "log", before, after, questID, stepMap) -> armed?
 --   ns.mapOpen.Disarm()
 
 local _, ns = ...
@@ -156,7 +159,7 @@ function O.NavText(name, from, to)
 end
 -- Pure: the words shown while a second click is ready.
 function O.FollowText(kind, navName)
-    if kind == "log" then return "Click again: open this quest in the log" end
+    if kind == "log" then return "Ctrl+click again: this quest's full text" end
     return "Click again: zoom the map out to " .. (navName or "where this step is")
 end
 local function mapName(id)
@@ -248,6 +251,8 @@ end
 -- Opens the section a quest is under, when it's collapsed. -> how many it opened
 function O.ExpandFor(questID)
     if not questID then return 0 end
+    -- (26.52.22) In a fight the game would redraw its open list and map at once: left alone.
+    if InCombatLockdown() then O.lastExpand = string.format("quest %s: in a fight, left as it was", tostring(questID)) return 0 end
     local expand = ExpandQuestHeader or (C_QuestLog and C_QuestLog.ExpandQuestHeader) or nil
     local header, collapsed, found, shut = O.HeaderFor(logCount(), logEntry, questID)
     local list = O.ToExpand(header, collapsed, found, shut)
@@ -271,10 +276,14 @@ end
 
 local overlay
 
-function O.Disarm()
+-- keepPress: a Ctrl+click on a quest link is half way (pressed, not let go yet): it's finished first.
+-- (The card can close, or Ctrl come up, between the two.)
+function O.Disarm(keepPress)
+    if keepPress and overlay and overlay.pressed and overlay:IsShown() then return end
     if overlay and overlay:IsShown() and not InCombatLockdown() then overlay:Hide() end
     if overlay then
-        overlay.link, overlay.before, overlay.after, overlay.quest = nil, nil, nil, nil
+        overlay.pressed, overlay.wasShown = nil, nil
+        overlay.link, overlay.before, overlay.after = nil, nil, nil
         overlay.kind, overlay.questArg, overlay.stepMap, overlay.navName, overlay.follow = nil, nil, nil, nil, nil
     end
 end
@@ -285,14 +294,186 @@ local function look(link, hover)
     if ns.nav and ns.nav.ClickCursor then ns.nav:ClickCursor(hover) end
 end
 
+-------------------------------------------------------------------------------
+-- The quest log, on a quest's text (26.52.22)
+--
+-- "It would be nice to have the same on Open in Flow Quest Log: hold Ctrl and it opens WoW's own quest
+-- log, where the quest's full text is." The game has one call for that, and Flow may not make it (it
+-- would taint the map). The game's own buttons take two clicks: the Quest Log button opens the list,
+-- then the quest's line in the list opens its text. A press and its release are two clicks to a secure
+-- button when it's told which of them to act on (its useOnKeyDown attribute), so one Ctrl+click does both:
+--   the press     the log closed: the game's Quest Log button. The game folds the sections of other zones
+--                 as its log opens, so the quest's is unfolded then (it redraws its list a moment later).
+--   the release   the quest's own line, so the game opens its text.
+-- A release that finds no line yet (a very quick click) leaves the log open on its list; the next Ctrl+click
+-- goes to the line. Which button is right is worked out at each half (O.LogStep), never assumed.
+--
+-- Its line is clicked only when nothing of an add-on's is in what the game reads from it (O.LineOf):
+-- a click passed to a line an add-on has touched would open the text in the add-on's name, and block the
+-- map's buttons in a later fight. Then the list stays open and the player clicks the line.
+--
+-- Only Ctrl + the left button does it: the secure button has "ctrl-type1" and no "type", so a plain
+-- click on it does nothing of the game's (and is passed on to the link, if the news that Ctrl came
+-- up was missed).
+-------------------------------------------------------------------------------
+-- Is the game's quest log on the screen? (The map can be open without it.)
+function O.LogShown()
+    return (WorldMapFrame and WorldMapFrame:IsShown() and QuestMapFrame and QuestMapFrame:IsVisible()) and true or false
+end
+-- The quest whose text the game's log shows, or nil (its list).
+function O.TextShown()
+    local d = QuestMapFrame and QuestMapFrame.DetailsFrame
+    if not (d and d.IsVisible and d:IsVisible()) then return nil end
+    return d.questID
+end
+-- The game's button that opens its log. With the map open and no log beside it, only the Quest Log
+-- button will do (the others open and close the map).
+function O.LogButton()
+    if WorldMapFrame and WorldMapFrame:IsShown() then
+        local GB = ns.gameButtons
+        if not GB then return nil end
+        return GB.Find({ frames = { "QuestLogMicroButton" } })
+    end
+    return O.Target("log")
+end
+-- The quest's line in the game's list, and how it is: "there" | "none" | "touched" (by which add-on).
+function O.LineOf(questID)
+    local ok, b = pcall(O.QuestButton, questID)
+    if not (ok and b) then return nil, "none" end
+    local clean, who = true, nil
+    if issecurevariable then clean, who = issecurevariable(b, "questID") end
+    if not clean then return b, "touched", who end
+    return b, "there"
+end
+-- Pure: what one half of a Ctrl+click passes the click to: "open" (the game's Quest Log button), "line"
+-- (the quest's line), or nil (nothing), and why nothing.
+--   half: "press" | "release"; shown: the log is on the screen now; was: it was when you pressed;
+--   line: "there" | "none" | "touched"
+function O.LogStep(half, shown, was, line)
+    if half == "press" then
+        if shown then return nil, "the log is open: its line on the release" end
+        return "open"
+    end
+    if not shown then
+        if was then return nil, "the log closed in between" end
+        return "open"      -- (the press didn't open it: the release does)
+    end
+    if line == "there" then return "line" end
+    return nil, line == "touched" and "an add-on has touched its line in the list" or "its line wasn't in the list yet"
+end
+-- Pure: the diagnostics' words for the last Ctrl+click on a quest link.
+--   r: { quest, armed, why, used = { ... }, shown, text }
+function O.LogText(r)
+    if not r then return "no Ctrl+click on a quest link this session" end
+    local s = string.format("last Ctrl+click on a quest link (quest %s): ", tostring(r.quest))
+    if not r.armed then
+        s = s .. "not armed (" .. tostring(r.why or "?") .. "), quest selected and the way to its log said in chat"
+    else
+        s = s .. "armed, " .. (#(r.used or {}) > 0 and ("passed to " .. table.concat(r.used, ", then ")) or "passed to nothing")
+        if r.why then s = s .. " (" .. r.why .. ")" end
+    end
+    if r.shown == nil then return s end
+    return s .. (r.shown and ("; the log is open on " .. (r.text and ("quest " .. tostring(r.text) .. "'s text"
+        .. (r.text ~= r.quest and " (another quest)" or "")) or "its list")) or "; the log isn't open")
+end
+-- The link did it without the secure button. why: O.whyNot when it couldn't be armed.
+function O.NotArmed(questID, why)
+    O.lastLog = { quest = questID, armed = false, why = why or O.whyNot or "the mouse wasn't on it when Ctrl went down", shown = O.LogShown(), text = O.TextShown() }
+    ns:Log("buttons", O.LogText(O.lastLog))
+end
+local function ctrlHeld() return ns.nav and ns.nav.CtrlHeld and ns.nav.CtrlHeld() or false end
+
+-- What the secure button answers to. "map": any click, on the game's own choice of press or release.
+-- "log": Ctrl + left only, each half pointed as it comes.
+local function answerTo(b, kind)
+    local log = kind == "log"
+    b:SetAttribute("type", not log and "click" or nil)
+    b:SetAttribute("ctrl-type1", log and "click" or nil)
+    b:SetAttribute("type1", nil)
+    b:SetAttribute("useOnKeyDown", nil)
+end
+-- Points one half of a Ctrl+click at the game's button for it. (Out of a fight only.)
+local function pointHalf(self, half)
+    local line, state, who = O.LineOf(self.questArg)
+    local step, why = O.LogStep(half, O.LogShown(), self.wasShown, state)
+    local target, name
+    if step == "open" then target, name = O.LogButton()
+    elseif step == "line" then target, name = line, "the quest's line in the log" end
+    if step == "open" and not target then why = "no Quest Log button of the game's found" end
+    self:SetAttribute("useOnKeyDown", half == "press")
+    self:SetAttribute("clickbutton", target)
+    -- (Ctrl let go before the mouse button: this release still finishes what Ctrl+press began.)
+    self:SetAttribute("type1", half == "release" and "click" or nil)
+    local r = O.lastLog
+    if target then r.used[#r.used + 1] = tostring(name) .. " on the " .. half end
+    if half == "release" then
+        r.why = why and (why .. (who and (": " .. tostring(who)) or "")) or nil
+        if step == "line" then self.zoneBefore = mapZone() end
+    end
+end
+local function logPre(self, button, down)
+    if button ~= "LeftButton" then return end
+    if down then
+        if not ctrlHeld() then   -- (Ctrl came up unseen: it's a plain click on the link)
+            local link = self.link
+            O.Disarm()
+            if link and link.Click then link:Click() end
+            return
+        end
+        self.pressed, self.wasShown = true, O.LogShown()
+        O.lastLog = { quest = self.questArg, armed = true, used = {} }
+        if self.before then pcall(self.before) end
+        pointHalf(self, "press")
+    elseif self.pressed then
+        pointHalf(self, "release")
+    else
+        self:SetAttribute("clickbutton", nil)
+    end
+end
+-- The mouse still on the link with Ctrl held, and its text not open: the next Ctrl+click is made ready.
+local function logAgain(link, before, after, questID)
+    if InCombatLockdown() or not ctrlHeld() or O.TextShown() == questID then return end
+    if not (link.IsVisible and link:IsVisible() and link:IsMouseOver()) then return end
+    local ok, armed = pcall(O.Arm, link, "log", before, after, questID)
+    if not (ok and armed and overlay and O.LogShown()) then return end
+    look(link, true)
+    local _, state = O.LineOf(questID)
+    ns.nav.LinkTipAt(link, overlay)
+    GameTooltip:AddLine(state == "there" and O.FollowText("log") or "Click the quest's name in WoW's quest log for its full text", 1, 1, 1, true)
+    GameTooltip:Show()
+end
+local function logPost(self, button, down)
+    if button ~= "LeftButton" or not self.pressed then return end
+    if down then
+        -- The game has opened its log and folded other zones' sections: the quest's is unfolded, for its
+        -- line to be there on the release.
+        if O.LogShown() and not O.LineOf(self.questArg) then pcall(O.ExpandFor, self.questArg) end
+        return
+    end
+    local link, before, after, questID, r = self.link, self.before, self.after, self.questArg, O.lastLog
+    if self.zoneBefore then O.lastTurn = O.TurnText(questID, self.zoneBefore, mapZone()); O.navAt = GetTime(); self.zoneBefore = nil end
+    r.shown, r.text = O.LogShown(), O.TextShown()
+    ns:Log("buttons", O.LogText(r))
+    if r.shown then O.used = (O.used or 0) + 1 end
+    look(link, false)
+    if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    O.Disarm()
+    if after then pcall(after, r.text == questID and "text" or (r.shown and "list" or "closed")) end
+    if link and r.text ~= questID and C_Timer and C_Timer.After then
+        C_Timer.After(0.15, function() logAgain(link, before, after, questID) end)
+    end
+end
+
 local function build()
     local b = CreateFrame("Button", "FlowMapOpener", UIParent, "SecureActionButtonTemplate")
     b:SetFrameStrata("TOOLTIP")
     -- (The game acts on the press or the release, by its own setting: both.)
     b:RegisterForClicks("AnyDown", "AnyUp")
-    b:SetAttribute("type", "click")
     b:Hide()
-    b:SetScript("OnEnter", function(self) look(self.link, true) end)
+    b:SetScript("OnEnter", function(self)
+        look(self.link, true)
+        if self.kind == "log" and self.link and self.link.Tip then pcall(self.link.Tip, self) end
+    end)
     b:SetScript("OnLeave", function(self)
         look(self.link, false)
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
@@ -300,23 +481,25 @@ local function build()
     end)
     -- Flow's part: before the game opens its window (each click event), and
     -- once after (on the release, when the window has opened either way).
-    b:SetScript("PreClick", function(self, _, down)
-        if down and (self.quest or self.navName) then self.zoneBefore = mapZone() end
+    b:SetScript("PreClick", function(self, button, down)
+        if InCombatLockdown() then return end
+        if self.kind == "log" then return logPre(self, button, down) end
+        if down and self.navName then self.zoneBefore = mapZone() end
         if down and self.before then pcall(self.before) end
     end)
-    b:SetScript("PostClick", function(self, _, down)
+    b:SetScript("PostClick", function(self, button, down)
+        if self.kind == "log" then return logPost(self, button, down) end
         if down then return end
         local after, link = self.after, self.link
         local kind, before, questArg, stepMap, follow = self.kind, self.before, self.questArg, self.stepMap, self.follow
-        if self.quest then O.lastTurn = O.TurnText(self.quest, self.zoneBefore, mapZone()); O.navAt = GetTime() end
-        if self.navName then O.lastNav = O.NavText(self.navName, self.zoneBefore, mapZone()); O.navAt = GetTime() end
+        if self.navName then O.lastNav = O.NavText(self.navName, self.zoneBefore, mapZone()); O.navAt = GetTime(); self.zoneBefore = nil end
         look(link, false)
         if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
         O.Disarm()
         if after then pcall(after) end
         O.used = (O.used or 0) + 1
         -- The window is open now: with the mouse still on the link, the next
-        -- click is made ready (the quest's line; the map's bar), and said so.
+        -- click is made ready (the map's bar), and said so.
         -- (Once: the click after that is the link's own again.)
         if link and not follow and C_Timer and C_Timer.After then
             C_Timer.After(0.15, function()
@@ -348,57 +531,49 @@ function O.QuestButton(questID, frame)
     return nil
 end
 
--- questID (the "log" link): with the log already open, the click goes to
--- that quest's line in the game's list, so the game opens its details
--- ("it would be nice if it opened the quest log expanded, with the quest
--- selected", 0.35.204). So: one click opens the log with the quest
--- selected, the next opens the quest itself.
+-- questID (the "log" link): the quest whose text a Ctrl+click opens; the button is laid over the link
+-- while Ctrl is held, and each half of the click is pointed as it comes (above).
 -- stepMap (the "map" link): with the map already open on a zone the step
 -- isn't in, the click goes to the map's own bar (O.NavTarget).
 -- follow: this is the second click made ready after the first.
 function O.Arm(link, kind, before, after, questID, stepMap, follow)
+    local fight = InCombatLockdown() and true or false
     local target, path = O.Target(kind)
     local open = WorldMapFrame and WorldMapFrame:IsShown() and true or false
-    local toLine = open and questID and not InCombatLockdown()
     local navName
-    if open and kind == "map" and stepMap and not InCombatLockdown() then
-        local okN, b, name = pcall(O.NavTarget, stepMap)
-        if not (okN and b) then return false end   -- (the map shows the step already, or has no such bar)
-        target, path, open, navName = b, "the map's own bar: " .. tostring(name), false, name
-    end
-    if toLine then
-        local ok, b = pcall(O.QuestButton, questID)
-        target, path, open = ok and b or nil, "the quest's line in the log", false
-        if not target then
-            -- Its section is collapsed (no line for it): open it, and be ready
-            -- for the click a moment later, once the game has redrawn its list.
-            local okX, opened = pcall(O.ExpandFor, questID)
-            ns:Log("buttons", "quest log link: no line for quest " .. tostring(questID) .. " in the game's list (QuestScrollFrame " .. (QuestScrollFrame and "there" or "missing") .. ")")
-            if okX and (opened or 0) > 0 and not follow and C_Timer and C_Timer.After then
-                C_Timer.After(0.3, function()
-                    if InCombatLockdown() or not (link.IsVisible and link:IsVisible() and link:IsMouseOver()) then return end
-                    pcall(O.Arm, link, kind, before, after, questID, stepMap, true)
-                end)
-            end
-            return false
+    if kind == "log" then
+        O.whyNot = nil
+        if not questID then O.whyNot = "no quest"
+        elseif fight then O.whyNot = "in a fight"
+        elseif not (O.LogShown() or O.LogButton()) then O.whyNot = "no Quest Log button of the game's found" end
+        if O.whyNot then return false end
+        path = "the game's Quest Log button, then the quest's line"
+    else
+        if open and stepMap and not fight then
+            local okN, b, name = pcall(O.NavTarget, stepMap)
+            if not (okN and b) then return false end   -- (the map shows the step already, or has no such bar)
+            target, path, open, navName = b, "the map's own bar: " .. tostring(name), false, name
         end
+        if not O.CanArm(fight, open, target) then return false end
     end
-    if not O.CanArm(InCombatLockdown() and true or false, open, target) then return false end
     local s = link:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local x, y, w, h = O.Rect(link:GetLeft(), link:GetBottom(), link:GetWidth(), link:GetHeight(), s)
-    if not x then return false end
+    if not x then O.whyNot = "the link has no place on the screen yet" return false end
     overlay = overlay or build()
     overlay:ClearAllPoints()
     overlay:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
     overlay:SetSize(w, h)
-    overlay:SetAttribute("clickbutton", target)
+    answerTo(overlay, kind)
+    overlay:SetAttribute("clickbutton", kind ~= "log" and target or nil)
+    overlay.pressed, overlay.wasShown, overlay.zoneBefore = nil, nil, nil
     overlay.link, overlay.before, overlay.after = link, before, after
-    overlay.quest = toLine and questID or nil   -- (to note whether the game turns the map)
     overlay.kind, overlay.questArg, overlay.stepMap, overlay.navName, overlay.follow = kind, questID, stepMap, navName, follow and true or nil
     O.lastPath = path
     overlay:Show()
     return true
 end
+-- Is the secure button over this link now?
+function O.ArmedOn(link) return (overlay and overlay:IsShown() and overlay.link == link) and true or false end
 
 -- A fight starts: the secure button goes (it can't be moved or hidden once
 -- the fight is on), and the link is the plain one again.
@@ -412,9 +587,10 @@ function O.Lines()
     local out = {}
     for _, kind in ipairs({ "map", "log" }) do
         local _, path = O.Target(kind)
-        out[#out + 1] = string.format("%s link: %s", kind == "map" and "\"Show on map\"" or "\"Select in quest log\"",
+        out[#out + 1] = string.format("%s link: %s", kind == "map" and "\"Show on map\"" or "\"Open in WoW's quest log\" (Ctrl)",
             path and ("opens it through " .. path) or "no button of the game's found (it says which key to press)")
     end
+    out[#out + 1] = O.LogText(O.lastLog)
     out[#out + 1] = string.format("opened a window through them %d time(s) this session", O.used or 0)
     local zc = O.ZoneControls()
     out[#out + 1] = "the map's own controls for other zones: " .. (#zc > 0 and table.concat(zc, ", ") or "none of the known ones")

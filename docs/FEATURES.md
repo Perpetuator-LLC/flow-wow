@@ -187,6 +187,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.22** The step card's "Open in Flow Quest Log" reads "Open in WoW's quest log" while Ctrl is held: a Ctrl+click opens the game's log on the quest's full text; in a fight it says which key does (not checked in game). *Click a quest's step (map, Flow Router, Flow Tracker): the links at the card's foot*
 - **26.52.17** Quests beside you before a long way off, when leaving them would mean coming back; a trip you're on isn't turned round (not checked in game). *Just happens*
 - **26.52.17** One line says why a quest you open isn't on your route and what changes it, once a quest; a zone you tick has its quests on the route within seconds (not checked in game). *At the quest giver; the Flow menu, Route, Zones*
 - **26.52.13** A finished quest is always handed in, whatever its XP; those that wait for a crossing are named on its step and in Tidy up, and quests to drop are a line of their own once your quest log is nearly full. *The Tidy up button in Flow Quest Log; `/flow tidy`*

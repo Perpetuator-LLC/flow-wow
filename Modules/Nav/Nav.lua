@@ -7152,6 +7152,7 @@ N._textTooltip = textTooltip  -- (tests)
 -- it, so the game opens its window itself).
 local function uiLink(parent, label, fn, arm)
     local b = CreateFrame("Button", nil, parent)
+    b.flowLink = true   -- (TextFit.lua checks that its words stay inside the window and off the next link's)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.text:SetPoint("LEFT")
     b.text:SetText(label)
@@ -7172,9 +7173,141 @@ local function uiLink(parent, label, fn, arm)
 end
 N._uiLink = uiLink   -- (tests)
 
+-- (26.52.22) A link whose words, and click, follow Ctrl: the step card's "Open in Flow Quest Log" and "Add
+-- to my custom route". One way for both. d:
+--   words(ctrl)    its words
+--   tip(ctrl)      its tooltip under them: both clicks named
+--   arm(link)      Ctrl held with the mouse on it: a secure button goes over it (MapOpen.lua); nil: its own click
+--   disarm(link)   Ctrl let go
+-- link.over: the mouse is on it (a secure button over it takes the mouse, and says so itself).
+-- Its tooltip opens above its window (under it, with no room above): the card stands where the game puts its
+-- tooltips, and one there lay over the links whose words are changing.
+N.LINK_TIP_ROOM = 110
+function N.LinkTipAt(link, owner)
+    local win = link:GetParent()
+    pcall(ns.WidenTip, GameTooltip)
+    GameTooltip:SetOwner(owner or link, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    if (UIParent:GetHeight() or 0) - (win:GetTop() or 0) >= N.LINK_TIP_ROOM then
+        GameTooltip:SetPoint("BOTTOMLEFT", win, "TOPLEFT", 0, 4)
+    else
+        GameTooltip:SetPoint("TOPLEFT", win, "BOTTOMLEFT", 0, -4)
+    end
+    ns.TipOwn(GameTooltip, owner or link)
+end
+function N.FollowCtrl(link, d)
+    link.states = { d.words(false), d.words(true) }   -- (measured by N.LayoutLinks: room for the longest)
+    function link.Words(ctrl) link.text:SetText(d.words(ctrl and true or false)) end
+    function link.Tip(owner)
+        local ctrl = N.CtrlHeld()
+        N.LinkTipAt(link, owner)
+        GameTooltip:AddLine(d.words(ctrl), 1, 1, 1)
+        GameTooltip:AddLine(d.tip(ctrl), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end
+    -- Ctrl went down or up while its window is open.
+    function link.Ctrl(ctrl)
+        link.Words(ctrl)
+        if ctrl and link.over and d.arm then pcall(d.arm, link)
+        elseif not ctrl and d.disarm then pcall(d.disarm, link) end
+        if link.over and GameTooltip:IsOwned(link) then link.Tip(link) end
+    end
+    link:HookScript("OnEnter", function(self)
+        self.over = true
+        if d.arm and N.CtrlHeld() then pcall(d.arm, self) end
+        if self.over then self.Tip(self) end   -- (not once the secure button has the mouse: it shows it)
+    end)
+    link:HookScript("OnLeave", function(self)
+        self.over = nil
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
+    link:HookScript("OnHide", function(self) self.over = nil end)
+end
+
+-- (26.52.22) "The text is running off of the background": the card's three links stood in one row whatever
+-- their width, and the last grew when Ctrl went down. They're laid out by what fits, each with room for the
+-- longest words it can have, so nothing moves, wraps or grows as Ctrl goes down and up.
+N.LINK_GAP, N.LINK_LINE, N.LINK_H = 14, 4, 14   -- between two on a row; between rows; a row's least height
+-- Pure: where links this wide go in a row `room` wide. -> { { row, x } ... }, how many rows
+function N.LinkRows(widths, room, gap)
+    gap = gap or N.LINK_GAP
+    local out, row, x = {}, 1, 0
+    for i, w in ipairs(widths) do
+        if x > 0 and x + w > room then row, x = row + 1, 0 end
+        out[i] = { row, x }
+        x = x + w + gap
+    end
+    return out, #widths > 0 and row or 0
+end
+-- A link's width with the longest words it can have, and its height. Longer than `room` at full size (a large
+-- font): a step smaller, else cut with "..." (its tooltip has the whole words), as buttons do (TextFit.lua).
+function N.MeasureLink(link, room)
+    local fs = link.text
+    if fs.SetTextScale then fs:SetTextScale(1) end
+    fs:SetWidth(0)
+    local was, widest = fs:GetText(), 0
+    for _, words in ipairs(link.states or { was }) do
+        fs:SetText(words)
+        widest = math.max(widest, fs:GetStringWidth() or 0)
+    end
+    fs:SetText(was)
+    local scale, cut = 1, false
+    if ns.textFit then scale, cut = ns.textFit.Plan(widest, room - 2) end
+    if scale ~= 1 and fs.SetTextScale then fs:SetTextScale(scale) else cut = cut or widest > room - 2 end
+    if cut then fs:SetWordWrap(false); fs:SetWidth(room - 2) end
+    return math.min(math.ceil(widest * scale) + 2, room), math.max(N.LINK_H, math.ceil(fs:GetStringHeight() or 0) + 2)
+end
+-- Places the links shown (in this order) along the bottom of window f. -> how much height they take
+function N.LayoutLinks(f, links)
+    local pad = N.TEXT_PAD / 2
+    local room = N.TextWidth(f:GetWidth())
+    local widths, high = {}, 0
+    for i, l in ipairs(links) do
+        local w, h = N.MeasureLink(l, room)
+        widths[i], high = w, math.max(high, h)
+    end
+    local at, rows = N.LinkRows(widths, room)
+    for i, l in ipairs(links) do
+        l:SetSize(widths[i], high)
+        l:ClearAllPoints()
+        l:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", pad + at[i][2], 10 + (rows - at[i][1]) * (high + N.LINK_LINE))
+    end
+    return rows > 0 and rows * high + (rows - 1) * N.LINK_LINE or 0
+end
 
 N.PICK_LABEL = N.CUSTOM_ADD   -- (the step card's link: its words follow Ctrl, N.CustomAddLabel)
 N.QUEST_LINK = "Open in Flow Quest Log"
+N.QUEST_GAME = "Open in WoW's quest log"   -- (26.52.22: the same link with Ctrl held)
+-- Pure: the quest link's words, and its tooltip's (both clicks; what Ctrl+click can do in a fight).
+function N.QuestLinkLabel(ctrl) return ctrl and N.QUEST_GAME or N.QUEST_LINK end
+function N.QuestLinkTip(fight)
+    return "Click: Flow Quest Log, on this quest. Ctrl+click: WoW's own quest log, on this quest's full text"
+        .. (fight and " (in a fight it can't be opened for you: Flow says which key does)." or ".")
+end
+-- Pure: how to read a quest in the game's log when Flow can't open it for you. key: your key for it (nil:
+-- none); shown: the log is open already.
+function N.LogWords(title, key, shown)
+    local name = title and ("\"" .. tostring(title) .. "\"") or "the quest"
+    if shown then return "click " .. name .. " in WoW's quest log to read it." end
+    if key then return "press " .. key .. " for WoW's quest log, then click " .. name .. "." end
+    return "click the Quest Log button on WoW's menu bar, then " .. name .. "."
+end
+-- Your key for the game's quest log, as the game writes it, or nil.
+function N.LogKey()
+    local key = GetBindingKey and GetBindingKey("TOGGLEQUESTLOG")
+    return key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil
+end
+-- Ctrl+click on the quest link with no secure button over it (a fight, a client without the game's button):
+-- the quest selected in the game's log, and how to open it said once. -> "game" | nil (not a quest's step)
+function N.QuestInGame(goal)
+    local id = goal and type(goal.key) == "string" and tonumber(goal.key:match("^(%d+):")) or nil
+    if not id then return nil end
+    N:OpenInGame(goal)
+    local O = ns.mapOpen
+    if O then O.NotArmed(id, InCombatLockdown() and "in a fight" or nil) end
+    ns:Print(N.LogWords(goal.title, N.LogKey(), O and O.LogShown() or false))
+    return "game"
+end
 -- The step card's quest link: Flow Quest Log on the step's quest. -> "flow" | "game" (the older way: the
 -- game's quest log, selected) | nil (not a quest's step).
 function N.QuestLink(goal)
@@ -7182,9 +7315,7 @@ function N.QuestLink(goal)
     if not id then return nil end
     local QR = ns.questReview
     if QR and QR.Select and pcall(QR.Select, id) then return "flow" end
-    N:OpenInGame(goal)
-    if not (WorldMapFrame and WorldMapFrame:IsShown()) then ns:Print("selected in your quest log: press L (or M) to read it.") end
-    return "game"
+    return N.QuestInGame(goal)
 end
 -- How tall a panel's text is, wrapped (0.35.390: "the tooltip doesn't go down
 -- far enough when that text appears at the bottom; the background cuts it
@@ -7213,17 +7344,22 @@ local function buildCard()
     N.Draggable(f, "cardPoint", "beside what you click")
     f.hero.dist:ClearAllPoints()
     f.hero.dist:SetPoint("BOTTOMRIGHT", -10, 8)
-    -- "Select in quest log" and "Show on map" open the game's window when it's
-    -- closed (0.35.171): MapOpen.lua lets the game do the opening (its own
+    -- (Held by its top left corner alone, its width set by N.TextHeight: its height can be capped to the screen.)
+    f.text:ClearAllPoints()
+    f.text:SetPoint("TOPLEFT", f.hero, "BOTTOMLEFT", 12, -8)
+    -- "Show on map" and, with Ctrl held, the quest's link open the game's window
+    -- (0.35.171): MapOpen.lua lets the game do the opening (its own
     -- button, clicked through a secure one), so Flow's code still never runs
     -- the map. Where that can't be (a fight, a client without those buttons)
     -- the link does what it did: selects, highlights, and says which key.
     -- (0.35.792) "When we click on a quest, I think the select in quest log should open up the Flow Quest
     -- Log": the quest's link opens Flow Quest Log (Quests/QuestReview.lua) with that quest marked, and the
     -- card steps aside so the log can be read. Without Flow Quest Log it does what it did (N.QuestLink).
+    -- (26.52.22) Ctrl held: "Open in WoW's quest log", on the quest's full text (MapOpen.lua, the "log" kind).
     f.links = {
         quest = uiLink(f, N.QUEST_LINK, function()
-            if N.QuestLink(f.goal) == "flow" then f:Hide() end
+            if N.CtrlHeld() then N.QuestInGame(f.goal)
+            elseif N.QuestLink(f.goal) == "flow" then f:Hide() end
         end),
         map = uiLink(f, "Show on map", function()
             local g = f.goal
@@ -7244,21 +7380,28 @@ local function buildCard()
             f:Hide()
         end),
     }
-    -- Its words follow Ctrl while the card is open, and pointing at it names both clicks.
-    function f.links.first.Words(ctrl)
-        local l = f.links.first
-        l.text:SetText(N.CustomAddLabel(ctrl))
-        l:SetWidth(l.text:GetStringWidth() + 2)
-    end
-    N.OnCtrl(function(ctrl) if f:IsShown() then f.links.first.Words(ctrl) end end)
-    f.links.first:HookScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine(N.CustomAddLabel(N.CtrlHeld()), 1, 1, 1)
-        GameTooltip:AddLine(N.CustomAddTip("Its quest line joins your custom route, and this step goes first."), 0.8, 0.8, 0.8, true)
-        GameTooltip:Show()
+    -- Their words follow Ctrl while the card is open, and pointing at them names both clicks.
+    N.FollowCtrl(f.links.first, { words = function(ctrl) return N.CustomAddLabel(ctrl) end,
+        tip = function() return N.CustomAddTip("Its quest line joins your custom route, and this step goes first.") end })
+    N.FollowCtrl(f.links.quest, { words = N.QuestLinkLabel, tip = function() return N.QuestLinkTip(InCombatLockdown()) end,
+        arm = function(self)
+            local O, g = ns.mapOpen, f.goal
+            local id = g and tonumber(g.key:match("^(%d+):"))
+            -- (The card steps aside once the quest's text is open, as it does for Flow Quest Log.)
+            return O and O.Arm(self, "log", function() N:OpenInGame(g) end, function(got) if got == "text" then f:Hide() end end, id)
+        end,
+        disarm = function(self)
+            local O = ns.mapOpen
+            if O and O.ArmedOn(self) then O.Disarm(true) end
+        end })
+    N.OnCtrl(function(ctrl)
+        if not f:IsShown() then return end
+        for _, name in ipairs({ "quest", "first" }) do
+            if f.links[name]:IsShown() then f.links[name].Ctrl(ctrl) end
+        end
+        if ns.textFit then ns.textFit.CheckLinks(f) end
     end)
-    f.links.first:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    f:HookScript("OnHide", function() if ns.mapOpen then ns.mapOpen.Disarm() end end)
+    f:HookScript("OnHide", function() if ns.mapOpen then ns.mapOpen.Disarm(true) end end)
     return f
 end
 
@@ -7284,18 +7427,19 @@ function N:ShowStop(goal, anchor)
     local id = tonumber(goal.key:match("^(%d+):"))
     local inLog = id and questLogIndex(id)
     card.links.first.Words(N.CtrlHeld())   -- (26.51.18: Ctrl held as it opens: "Set as my custom route")
-    local x = 12
+    card.links.quest.Words(N.CtrlHeld())
+    card.links.quest:SetShown(inLog and true or false)
+    local shown = {}
     for _, name in ipairs({ "quest", "map", "first" }) do
-        local l = card.links[name]
-        if name == "quest" and not inLog then l:Hide()
-        else
-            l:ClearAllPoints()
-            l:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", x, 10)
-            l:Show()
-            x = x + l:GetWidth() + 14
-        end
+        if card.links[name]:IsShown() then shown[#shown + 1] = card.links[name] end
     end
-    card:SetHeight(card.hero:GetHeight() + N.TextHeight(card) + 48)
+    local linksH = N.LayoutLinks(card, shown)
+    -- (The words are cut short, with "...", before the card grows taller than the screen: its links stay on it.)
+    card.text:SetHeight(0)
+    local textH = N.TextHeight(card)
+    local most = math.max(40, UIParent:GetHeight() - 20 - card.hero:GetHeight() - 34 - linksH)
+    if textH > most then card.text:SetHeight(most); textH = most end
+    card:SetHeight(card.hero:GetHeight() + textH + 34 + linksH)
     card:ClearAllPoints()
     local saved = ns.db.nav.cardPoint
     -- Opened from the windowed world map (a pin, a Flow Router row): just above or below the map.
@@ -7314,6 +7458,7 @@ function N:ShowStop(goal, anchor)
         end
     end
     card:Show()
+    if ns.textFit then ns.textFit.SweepSoon(card) end   -- (a link past its edge goes on Flow Problems)
 end
 
 local function buildArrow()

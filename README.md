@@ -730,7 +730,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   or 4+ levels above you: it names who gives it again). A Drop button asks first, then abandons it;
   nothing is dropped by itself. When you come out on another continent, a chat line names the quests
   you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
-  `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log"). A Zone column
+  `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log"); hold Ctrl and the link
+  reads "Open in WoW's quest log" and opens the game's own on the quest's full text (26.52.22, not checked in game
+  yet; in a fight it says which key to press). A Zone column
   says where each quest is (or the dungeon it's for), and a header over each column (What, Log, Quest, Zone,
   Line, Lv) shows only the ones you tick: Show all starts ticked, ticking one shows only it, more ticks add to
   it, and Show all again shows everything (the menu stays open while you tick). Line says how far along its

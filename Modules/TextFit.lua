@@ -16,7 +16,8 @@
 -- its words or its size change. A button that places its own words (two points) or a secure one is left be.
 --
 -- And it looks: a button's words past its edges, or a label running into a button beside it, goes on Flow
--- Problems once a window ("overlap"), so the next one is caught without a screenshot.
+-- Problems once a window ("overlap"), so the next one is caught without a screenshot. So does a link past its
+-- window's edge or over the next link (F.CheckLinks, 26.52.22: the step card's).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -245,7 +246,45 @@ function F.Check(b, where)
     end
     return found
 end
--- Watches and checks every button with words in window win (and its parts, F.DEPTH deep).
+-- (26.52.22) "The text is running off of the background": a link (Nav.lua's uiLink) is a button that draws its
+-- own words, with nothing of the game's to cut them, so F.Check never saw it.
+-- Pure: how far box runs past the left or right edge of win's box.
+function F.Past(box, win)
+    if not (box and win) then return 0 end
+    for _, v in ipairs({ box.l, box.r, win.l, win.r }) do if type(v) ~= "number" then return 0 end end
+    return math.max(0, win.l - box.l, box.r - win.r)
+end
+-- The links straight on window win: their words, and the room kept for their longest, inside its edges and
+-- clear of each other. -> { links = n, past = n, into = n }
+function F.CheckLinks(win, where)
+    local found = { links = 0, past = 0, into = 0 }
+    local wb = win and win.IsVisible and win:IsVisible() and boxOf(win)
+    if not wb then return found end
+    where = where or titleOf(win)
+    local boxes = {}
+    for _, c in ipairs({ win:GetChildren() }) do
+        if c.flowLink and c.text and c:IsShown() then
+            local words, room = wordsOf(c.text), boxOf(c)
+            if words and room then
+                found.links = found.links + 1
+                local all = { l = math.min(words.l, room.l), r = math.max(words.r, room.r), b = room.b, t = room.t }
+                if F.Past(all, wb) > F.SLACK then
+                    found.past = found.past + 1
+                    note(where, "a link runs past the window's edge")
+                end
+                for _, other in ipairs(boxes) do
+                    if F.Overlap(all, other) > F.SLACK then
+                        found.into = found.into + 1
+                        note(where, "a link runs into another link")
+                    end
+                end
+                boxes[#boxes + 1] = all
+            end
+        end
+    end
+    return found
+end
+-- Watches and checks every button with words in window win (and its parts, F.DEPTH deep), and its links.
 function F.Sweep(win)
     if not (win and win.GetChildren) then return nil end
     local where = titleOf(win)
@@ -265,6 +304,8 @@ function F.Sweep(win)
         end
     end
     walk(win, 1)
+    local links = F.CheckLinks(win, where)
+    seen.buttons, seen.past, seen.into = seen.buttons + links.links, seen.past + links.past, seen.into + links.into
     F.swept = F.swept + 1
     F.last = { where = where, buttons = seen.buttons, past = seen.past, into = seen.into }
     return seen
@@ -295,7 +336,7 @@ function F.Lines()
         n, smaller, cut, F.swept) }
     local l = F.last
     if l then
-        out[#out + 1] = string.format("  last checked: %s, %d buttons, %d with words past their edges, %d labels running into one",
+        out[#out + 1] = string.format("  last checked: %s, %d buttons and links, %d with words past their edges, %d labels running into one",
             tostring(l.where), l.buttons, l.past, l.into)
     end
     return out
