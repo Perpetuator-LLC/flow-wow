@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.18; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.19; unchecked)
 
+- [ ] (26.52.19) Turn Flow Unit Frames on (Flow menu, Windows). **See:** WoW's own player frame goes, and its target frame with a target up;
+  one chat line says they're hidden and where to bring them back. They stay gone after: another target, a fight, a zone or a
+  dungeon, a `/reload`, opening and closing WoW's Edit Mode, joining and leaving a party. Clicking where they were does nothing.
+  A druid's or rogue's combo points still show. Right-click a frame's handle in Flow Edit Mode: untick "Your party" and WoW's party frames are back;
+  untick "Hide the game's own player and target frames" and all are, clickable. No "blocked from an action". Still seeing one? `/reload`: the diagnostics' "game's
+  unit frames:" lines (under "--- top bar") say what each one did.
 - [ ] (26.52.18) With Flow Buffs on, point at one of your buffs, as a list and as icons (the tooltip opens where the game
   shows its tooltips, bottom right unless you moved it). **See:** what the buff does and the time left, as on the
   game's own buff icons, counting down while you stay on it, and "Right-click: Flow Buffs' options" last. Stay on one

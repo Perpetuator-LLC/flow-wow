@@ -468,16 +468,21 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   target's target (no unit events) and range are read every 0.5 s, casts every 0.1 s on a timed
   `ns.perf.SetOnUpdate`. Numbers the game hides are given to the bar as they are (`fillBar`) and never
   tested. The game's own frames (`UF.STOCK`) are touched only while the frames are on and the second tick, "Hide the game's own player and target frames" (`unitFrameHideGame ~= false`, on at first since 0.35.993), is:
-  alpha 0 and no mouse, out of a fight, never Hide() or a new parent (taint), each put back to what it was (`UF.StockStep`, `stockWas`). Moved
+  through `ns.fade` (`UF.FadeGame`), each only for a kind of Flow's that stands (`UF.StockPlan`: go, stay; `UF.STOCK_OF` by kind; `UF.EXTRAS`,
+  what Flow has none of, stays). `UF.Lines()` (in the diagnostics' "--- top bar") has a line for each (26.52.19). Moved
   and sized in either edit mode (`ns:MoveHandle` with `editAlso`, `UF.EditingNow`: Edit buttons or Flow Edit Mode; the wheel: `UF.ScaleFor`); places in
   `ns.db.screen.unitFramePlaces[unit] = { point, scale }`. Pure helpers are covered by
   `Modules/Tests/UnitFrames.lua`. (0.35.1004) A right-click on a frame's handle opens `UF.MenuRows(unit)` (which kinds stand:
   `unitFrameShow[kind] = false`, `UF.Shows`; text mode; `UF.Resize`; lock: `unitFrameLocked`, the handle's `off`); every
   `unitFrame*` choice but the on switch is per character (`UF.PER_CHAR`, adopting the account's the first time).
-- `ns.fade.Set(key, names, on)` (`Modules/Fade.lua`, 0.35.1002): the one way Flow puts a game frame out of the way it
-  stands in for (Flow Top Bar's strips for the XP and reputation bars): alpha 0 and no mouse, out of a fight only
-  (waits for `PLAYER_REGEN_ENABLED`), never Hide(), moved or reparented; each put back as it was once no key asks
-  (`F.Step`, `F.Wanted`). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
+- `ns.fade.Set(key, names, on, { deep, keep })` (`Modules/Fade.lua`, 0.35.1002): the one way Flow puts a game frame out of
+  the way it stands in for (Flow Top Bar's strips for the XP and reputation bars, Flow Unit Frames): alpha 0 and no mouse,
+  begun and ended out of a fight only (waits for `PLAYER_REGEN_ENABLED`), never Hide(), moved or reparented (taint); each put
+  back as it was once no key asks (`F.Step`, `F.Wanted`). (26.52.19) It is kept away: `hooksecurefunc` on that frame's
+  `SetAlpha` undoes the game's at once, in a fight too (`SetAlpha` isn't protected on Forever; the mouse calls are), and a
+  look a second catches the rest; a frame still showing after `F.SHOWS` looks is a problem of kind "game frame". `deep`:
+  its parts' mouse too; `keep`: parts that stay (`SetIgnoreParentAlpha`). `F.New(world)` makes one over stand-in frames for the
+  tests; `F.Say(name)` is a frame's diagnostics line. Forever's own UI source, to check a frame's name, parent or what sets it: GitHub, Gethe/wow-ui-source, branch `forever` (read it, don't copy it). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
   (0.35.1014) The minimap with Flow Top Bar: `IB.MinimapMode` (game, at first: untouched; popup: faded by
   `IB.PopFadeGame` and moved under the location item by `IB.PopMove`, out of a fight, closed on `GLOBAL_MOUSE_DOWN`
   elsewhere unless pinned; game: untouched). Items may carry `click` (return "menu" for the options) and `clickTip`.

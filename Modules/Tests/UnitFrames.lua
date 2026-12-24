@@ -9,7 +9,7 @@ local _, ns = ...
 local with = ns.tests.With
 
 local KEYS = { "unitFrames", "unitFrameHideGame", "unitFrameText", "unitFrameScale", "unitFramePlaces", "unitFrameShow",
-    "unitFrameLocked" }
+    "unitFrameLocked", "unitFrameTold" }
 local function withScreen(fn)
     local had = ns.db.screen
     ns.db.screen = had or {}
@@ -161,10 +161,6 @@ ns:Register("test", "unitframes: each frame listens for its own unit only", func
             t:ok(e[1] ~= "UNIT_POWER_FREQUENT", unit .. ": not the event that comes many times a second")
         end
     end
-    t:eq(UF.StockStep(true, false), "hide", "asked to hide, untouched: hide it")
-    t:eq(UF.StockStep(true, true), nil, "already hidden by Flow: left (what it was stays remembered)")
-    t:eq(UF.StockStep(false, true), "restore", "no longer asked: put back")
-    t:eq(UF.StockStep(false, false), nil, "never changed by Flow: never touched")
 end)
 
 ns:Register("test", "unitframes: off until switched on; the settings read back", function(t)
@@ -198,7 +194,7 @@ ns:Register("test", "click: the Flow Unit Frames ticks switch them, and say they
     local main, game
     for _, d in ipairs(ns.settings.extraChecks or {}) do
         if d.label == "Flow Unit Frames" then main = d end
-        if d.label == "Hide the game's own player and target frames" then game = d end
+        if d.label == UF.HIDE_LABEL then game = d end
     end
     t:ok(main ~= nil, "the tick is in Flow Settings")
     t:ok(game ~= nil, "and the one for the game's own frames")
@@ -292,6 +288,199 @@ ns:Register("test", "taint: hiding the game's player and target frames leaves th
     t:ok(type(UF.StockChanged()) == "table", "Flow keeps its own list of what it changed")
     local src = UF.STOCK
     t:ok(#src >= 2 and src[1] == "PlayerFrame" and src[2] == "TargetFrame", "the player and target frames are the ones it hides")
+    -- (26.52.19) Keeping them away hooks their SetAlpha: hooksecurefunc leaves it the game's.
+    for _, name in ipairs(src) do
+        if type(_G[name]) == "table" then
+            t:ok(issecurevariable(_G[name], "SetAlpha") ~= false, name .. ".SetAlpha is still the game's own")
+        end
+    end
+end)
+
+-------------------------------------------------------------------------------
+-- 26.52.19: "When I show the unit frames for flow, it doesn't seem to hide the wow unit frames." Which go, and
+-- that they stay away (Modules/Fade.lua), on stand-in frames of the test's own.
+-------------------------------------------------------------------------------
+-- A frame that is a plain table: what Fade.lua asks of one, and nothing of the game's.
+local function fake(parent, o)
+    o = o or {}
+    local f = { alpha = o.alpha or 1, click = o.click ~= false, motion = o.motion ~= false, ignore = o.ignore or false, kids = {}, parent = parent }
+    function f:GetAlpha() return self.alpha end
+    function f:SetAlpha(a) self.alpha = a end
+    function f:GetEffectiveAlpha() return self.alpha * ((self.parent and not self.ignore) and self.parent:GetEffectiveAlpha() or 1) end
+    function f:IsVisible() return true end
+    function f:IsMouseClickEnabled() return self.click end
+    function f:IsMouseMotionEnabled() return self.motion end
+    function f:IsMouseEnabled() return self.click or self.motion end
+    function f:EnableMouse(on) self.click, self.motion = on, on end
+    function f:SetMouseClickEnabled(on) self.click = on end
+    function f:SetMouseMotionEnabled(on) self.motion = on end
+    function f:IsIgnoringParentAlpha() return self.ignore end
+    function f:SetIgnoreParentAlpha(on) self.ignore = on end
+    function f:GetChildren() return unpack(self.kids) end
+    function f:GetParent() return self.parent end
+    if parent then parent.kids[#parent.kids + 1] = f end
+    return f
+end
+-- A keeper over such frames. -> keeper, world (world.inFight, world.notes, world.frames)
+local function keeper(frames)
+    local w = { inFight = false, notes = {}, frames = frames }
+    w.get = function(name) return w.frames[name] end
+    w.fight = function() return w.inFight end
+    w.hook = function(f, fn)
+        local before = f.SetAlpha
+        f.SetAlpha = function(self, a) before(self, a); fn(self, a) end
+    end
+    w.note = function(name, why) w.notes[#w.notes + 1] = name .. ": " .. why end
+    return ns.fade.New(w), w
+end
+local function has(list, name) for _, n in ipairs(list) do if n == name then return true end end return false end
+
+ns:Register("test", "unitframes: the game's frame goes only where Flow's own stands; what Flow has none of stays", function(t)
+    local UF = ns.unitFrames
+    local all = { player = true, target = true, targettarget = true, pet = true, party = true }
+    local go, stay = UF.StockPlan(all)
+    for _, name in ipairs({ "PlayerFrame", "TargetFrame", "TargetFrameToT", "PetFrame", "PartyFrame", "CompactPartyFrame" }) do
+        t:ok(has(go, name) and not has(stay, name), "all of Flow's up: " .. name .. " goes")
+    end
+    for _, name in ipairs({ "ComboFrame", "TotemFrame", "AlternatePowerBar", "PetFrameHappiness" }) do
+        t:ok(has(stay, name) and not has(go, name), name .. " stays: Flow has none")
+    end
+    for kind in pairs(all) do
+        local some = {}
+        for k in pairs(all) do some[k] = k ~= kind end
+        go, stay = UF.StockPlan(some)
+        for _, name in ipairs(UF.STOCK_OF[kind]) do
+            t:ok(not has(go, name) and has(stay, name), "Flow's " .. kind .. " off: " .. name .. " stays")
+        end
+        t:eq(#go + #UF.STOCK_OF[kind], #UF.STOCK, kind .. " off: every other one still goes")
+    end
+    go = UF.StockPlan({})
+    t:eq(#go, 0, "none of Flow's up: none goes")
+end)
+
+ns:Register("test", "fade: a frame the game shows again is put away again, in a fight too, and comes back as it was", function(t)
+    local player = fake(nil, { alpha = 0.8 })
+    local K, w = keeper({ PlayerFrame = player })
+    t:ok(K.Set("unit", { "PlayerFrame", "NotHere" }, true), "asked out of a fight: done at once (a name the client lacks is skipped)")
+    t:eq(player.alpha, 0, "out of sight")
+    t:ok(not player.click and not player.motion, "and not clickable")
+    player:SetAlpha(1)
+    t:eq(player.alpha, 0, "the game shows it again: away in the same moment")
+    w.inFight = true
+    player:SetAlpha(0.6)
+    t:eq(player.alpha, 0, "in a fight too")
+    player.alpha = 0.6   -- (not through SetAlpha: an animation)
+    K.Look()
+    t:eq(player.alpha, 0, "and by the next look when no call said so")
+    w.inFight = false
+    player:EnableMouse(true)
+    for _ = 1, ns.fade.DEEP do K.Look() end
+    t:ok(not player.click, "clickable again by the game: off again within a few looks")
+    t:ok(K.Say("PlayerFrame"):find("put back by the game 3 time", 1, true) ~= nil, "the diagnostics count it: " .. K.Say("PlayerFrame"))
+    t:eq(#w.notes, 0, "never long in sight: no problem")
+    w.inFight = true
+    t:ok(not K.Set("unit", { "PlayerFrame" }, false), "no longer asked, in a fight: it waits")
+    t:eq(player.alpha, 0, "still away")
+    w.inFight = false
+    K.Look()
+    t:eq(player.alpha, 0.6, "after it: back, at the alpha the game last gave it")
+    t:ok(player.click and player.motion, "and clickable")
+    player:SetAlpha(1)
+    t:eq(player.alpha, 1, "from then on it is the game's")
+    t:ok(not K.Busy() and #K.Changed() == 0, "nothing of it is left to look at")
+end)
+
+ns:Register("test", "fade: asked in a fight it follows after it; a frame the game makes later goes too", function(t)
+    local party = fake()
+    local K, w = keeper({ PartyFrame = party })
+    w.inFight = true
+    t:ok(not K.Set("unit", { "PartyFrame", "CompactPartyFrame" }, true), "in a fight: not yet")
+    t:ok(party.alpha == 1 and party.click, "nothing touched")
+    w.inFight = false
+    K.Apply(true)
+    t:eq(party.alpha, 0, "after it: away")
+    local raid = fake()
+    w.frames.CompactPartyFrame = raid
+    K.Look()
+    t:ok(raid.alpha == 0 and not raid.click, "made since: away by the next look")
+end)
+
+ns:Register("test", "fade: a frame's parts go with it, those Flow has nothing for stay", function(t)
+    local target = fake()
+    local buff = fake(target, { click = false })
+    local loose = fake(target, { ignore = true, click = false, motion = false })
+    local tot, combo = fake(target), fake(target, { click = false, motion = false })
+    local K = keeper({ TargetFrame = target, TargetFrameToT = tot, ComboFrame = combo })
+    K.Set("unit", { "TargetFrame", "TargetFrameToT" }, true, { deep = true, keep = { "ComboFrame" } })
+    t:ok(not buff.motion, "a buff on it takes no hovering")
+    t:eq(loose:GetEffectiveAlpha(), 0, "a part that didn't follow its frame's alpha does")
+    t:ok(tot:GetEffectiveAlpha() == 0 and not tot.click, "the target's target: away")
+    t:eq(combo:GetEffectiveAlpha(), 1, "the combo points: still there")
+    -- A buff that comes later.
+    local late = fake(target)
+    for _ = 1, ns.fade.DEEP do K.Look() end
+    t:ok(not late.click, "a part made since: not clickable either")
+    -- Flow's target's target off: the game's stands, though it sits in the target's frame.
+    K.Set("unit", { "TargetFrame" }, true, { deep = true, keep = { "TargetFrameToT", "ComboFrame" } })
+    t:ok(tot:GetEffectiveAlpha() == 1 and tot.click, "Flow's off: the game's own is back, and clickable")
+    t:eq(target.alpha, 0, "the target's own frame still away")
+    K.Set("unit", {}, false)
+    t:ok(target.alpha == 1 and target.click, "all off: the target's frame is back")
+    t:ok(buff.motion and not buff.click, "its buff takes hovering again, and no clicks, as before")
+    t:ok(loose.ignore and not combo.ignore and not tot.ignore, "each part follows its frame, or not, as it did")
+end)
+
+ns:Register("test", "fade: a frame that keeps showing is a problem once, and a refused call is counted", function(t)
+    local f = fake()
+    function f:SetAlpha() error("refused") end
+    local K, w = keeper({ PlayerFrame = f })
+    local ok = pcall(K.Set, "unit", { "PlayerFrame" }, true)
+    t:ok(ok, "a call the game refuses raises no error")
+    for _ = 1, ns.fade.SHOWS - 1 do K.Look() end
+    t:eq(#w.notes, 0, "not at once")
+    for _ = 1, 10 do K.Look() end
+    t:eq(#w.notes, 1, "in sight for a few looks: on the problems list, once")
+    t:ok(w.notes[1] and w.notes[1]:find("PlayerFrame: SetAlpha was refused", 1, true) ~= nil, "with why: " .. tostring(w.notes[1]))
+    t:ok(K.Say("PlayerFrame"):find("SetAlpha failed", 1, true) ~= nil, "and the diagnostics say which call: " .. K.Say("PlayerFrame"))
+    t:eq(K.Say("Nobody"), "Nobody: not on this client", "one the client lacks says so")
+end)
+
+ns:Register("test", "click: Flow Unit Frames say once where WoW's own went; the hide tick is in their menu and Flow Edit Mode", function(t)
+    local UF = ns.unitFrames
+    t:eq(UF.OnWords(false, false, true), nil, "said before, no fight: nothing")
+    t:eq(UF.OnWords(true, false, false), nil, "WoW's own aren't hidden: nothing to say")
+    local words = UF.OnWords(true, false, true)
+    t:ok(words and words:find("hidden", 1, true) and words:find(UF.HIDE_LABEL, 1, true), "the first time: hidden, and the tick that brings them back")
+    t:ok((UF.OnWords(false, true, true) or ""):find("when it's over", 1, true), "in a fight: it follows after it")
+    local said = {}
+    quietly(function(screen, applied)
+        with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function()
+            with(UF, "Testing", function() return false end, function()
+                screen.unitFrames, screen.unitFrameHideGame, screen.unitFrameTold = nil, nil, nil
+                UF.SayOn(false)
+                UF.SayOn(false)
+                t:eq(#said, 1, "turned on twice: said once")
+                t:ok(screen.unitFrameTold == true, "and remembered")
+            end)
+        end)
+        local row
+        local ok, rows = pcall(UF.MenuRows, "player")
+        for _, r in ipairs(ok and rows or {}) do if r.kind == "hidegame" then row = r end end
+        t:ok(row ~= nil and row.checked == true and row.text == UF.HIDE_LABEL, "the right-click menu has the tick, on at first")
+        if row then
+            local before = applied()
+            t:ok(pcall(row.func) and screen.unitFrameHideGame == false and not UF.StockHidden(), "clicked: WoW's own stay")
+            row.refresh(row)
+            t:ok(not row.checked and applied() == before + 1, "the tick says so, and the frames follow")
+            t:ok(pcall(row.func) and UF.StockHidden(), "clicked again: hidden")
+        end
+        local pane, found = ns:Get("editPane", "unitframes"), false
+        local okP, items = pcall(pane.rows)
+        for _, r in ipairs(okP and items or {}) do if r.kind == "hidegame" then found = true end end
+        t:ok(found, "Flow Edit Mode's options window has it too")
+    end)
+    local okL, lines = pcall(UF.Lines)
+    t:ok(okL and type(lines) == "table" and #lines >= 2, "the diagnostics' lines build: " .. tostring(okL and #lines or lines))
 end)
 
 -- 0.35.994: "The click casting tooltips that show up are really nice, and I don't see them on the Flow unit frames."
