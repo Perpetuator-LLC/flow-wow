@@ -8949,23 +8949,6 @@ ns:Register("test", "dungeon key: a gold key badge atop the quest list", functio
     end
 end)
 
-ns:Register("test", "self button: campfire steps only with a key of its own; its key sits you", function(t)
-    -- 0.35.147 (pull request 13): the self button sat you with a "/sit"
-    -- macro, and macro buttons are ignored on Forever. Now its key is the
-    -- game's Sit/Stand for that step, so the campfire moves there only when
-    -- it has a key; else it stays on Flow's key (which sits you the same way).
-    local BB = ns.buffButton
-    with(ns.db, "buffButton", { enabled = true }, function()
-        t:ok(not BB.TakesCamp(), "no key of its own: the campfire stays on Flow's key")
-    end)
-    with(ns.db, "buffButton", { enabled = true, key = "Q" }, function()
-        t:ok(BB.TakesCamp(), "its own key: the campfire steps are on it")
-    end)
-    with(ns.db, "buffButton", { enabled = false, key = "Q" }, function()
-        t:ok(not BB.TakesCamp(), "the button off: Flow's key")
-    end)
-end)
-
 ns:Register("test", "quests not offered: only quests you could take now are judged", function(t)
     local Q = ns.quests
     -- 0.35.148 (pull request 16, with a fix): one talk skips a quest its

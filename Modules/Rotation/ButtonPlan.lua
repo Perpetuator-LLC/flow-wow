@@ -68,7 +68,7 @@ end
 -- What a step is, for "never twice": the spell, or the item (not who it's on).
 function BP.Id(s)
     if type(s) ~= "table" then return nil end
-    return s.spell and ("spell:" .. s.spell) or (s.item and ("item:" .. tostring(s.item):match("(%d+)"))) or nil
+    return s.spell and ("spell:" .. s.spell) or (s.item and ("item:" .. tostring(s.item):match("(%d+)"))) or ns.stepPress.Id(s)
 end
 
 -- (0.35.838) The kinds of step you use in a fight, attack or defence ("Fight is anything used in
@@ -275,7 +275,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         if c.now and not c.rare and not c.drops and free(BP.Id(c.step)) then
             local done = false
             for _, btn in ipairs(buttons) do
-                if btn.kinds and btn.kinds[c.kind] and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b])
+                if btn.kinds and btn.kinds[c.kind] and (not c.to or c.to == btn.b) and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b])
                     and not held(btn, c) and not buffFirst(btn, c) then
                     take(btn, "key", c, "now")
                     done = true
@@ -473,9 +473,12 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         if not c or keeps(c) or c.now or w == "order" then return nil end
         return c.due and 4 or 3
     end
+    -- (26.52.54) What is no spell and no item (reel in, sit, a click on a window's button) is a key's alone: no press
+    -- takes it. A step meant for one button (c.to: StepPress.lua SP.Owner) goes on no other.
     local function lend(c)
+        if not ns.stepPress.Plain(c.step) then return false end
         for _, btn in ipairs(buttons) do
-            if btn.kinds and btn.kinds[c.kind] and not held(btn, c) then
+            if btn.kinds and btn.kinds[c.kind] and (not c.to or c.to == btn.b) and not held(btn, c) then
                 local pick, rank
                 for _, slot in ipairs(BP.SPLIT) do
                     local r = lends(btn, slot)
@@ -499,7 +502,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
                     if held(btn, c) then just = true
                     elseif c.from == "rest" and not done and not btn.keyHeld and not (btn.pinned and btn.pinned.key) and not buffFirst(btn, c) then
                         local k = byId[BP.Id(out[btn.b].key)]
-                        if not k or (k.now == true and k.from ~= "rest") then
+                        if not k or (k.now == true and k.from ~= "rest" and not k.step.urgent) then   -- (never from a line that's out)
                             if k then seen[BP.Id(k.step)] = nil end
                             take(btn, "key", c, "now")
                             done = true
@@ -775,7 +778,7 @@ function BP.Candidates(fight)
     local NF = ns.noFight
     local function add(step, kind, score, rare, due, from)
         if fight and step and step.spell and NF and NF.No(step.spell) then return end
-        if step and (step.spell or step.item) then
+        if step and BP.Id(step) then
             out[#out + 1] = { step = step, kind = kind, score = score, rare = rare, due = due and true or nil,
                 drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from,
                 -- (0.35.948: it takes its button's key, BP.Allocate; 0.35.956: a buff that's off too, "soft")
@@ -895,7 +898,8 @@ function BP.Candidates(fight)
             if type(js.recover) == "table" then js.recover.rest = true end
             if type(js.camp) == "table" then js.camp.rest = true end
             add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88, nil, true, "rest")
-            add(js.camp, "food", 50, nil, true, "camp")
+            local camp = add(js.camp, "food", 50, nil, true, "camp")
+            if camp then camp.to = js.camp.to end   -- (26.52.54: sitting down too, on the button with Rest)
             add(js.buffs, "buff", 75, nil, js.buffs and not js.buffs.faded, "buff")
             -- (0.35.956) Every other buff of yours that's off, in your rotation's order: each is due, and
             -- takes the key once the one before it is cast (BuffButton.lua BB.DueBuffs).
@@ -1081,18 +1085,27 @@ function BP.KeyNow()
     return nil
 end
 
--- (0.35.843) Your route's next thing to use, for a button with "Out in the world" when button 1 hasn't
--- it (Actions.lua X:Current, asked for the plan): only what a button can cast, a spell or an item
--- (talking to someone or picking something up is the game's interact key: button 1's). Fishing on the
--- self button stays its own (X:Current leaves it out, X.OnBuffOnly).
+-- (0.35.843) Your route's next step for the button with "Out in the world", when that isn't button 1 (Actions.lua
+-- X:Current). (26.52.54) Whatever the step does: a spell, an item, the game's Interact, a click. -> the step, its button
 function BP.WorldStep()
-    local J, X = ns.buttons, ns.actions
-    if not (J and X and X.Current) or J.Has(1, "world") then return nil end
-    X._planAsking = true
-    local ok, s = pcall(X.Current, X)
-    X._planAsking = nil
-    if not (ok and type(s) == "table" and (s.spell or s.item)) then return nil end
-    return s
+    local X, SP = ns.actions, ns.stepPress
+    local b = SP.Owner("world")
+    if b == 1 or not (X and X.Current) then return nil end
+    local ok, s = pcall(X.Current, X, b)
+    if not (ok and type(s) == "table" and BP.Id(s)) then return nil end
+    return s, b
+end
+-- (26.52.54) Pure: something urgent out in the world (your line is out) has its button's key, whatever is on it: a
+-- spell you gave the key steps aside, and goes nowhere else meanwhile. buttons: BP.Buttons' (changed); seen: added to.
+function BP.ForUrgent(buttons, b, seen)
+    for _, btn in ipairs(buttons or {}) do
+        if btn.b == b and not btn.keyHeld and btn.pinned and btn.pinned.key then
+            local id = BP.Id(btn.pinned.key)
+            if id then seen[id] = true end
+            btn.pinned.key = nil
+        end
+    end
+    return seen
 end
 
 -- (0.35.843) Pure: a heal on the button's own target: whoever your mouse is over on a button for your
@@ -1238,9 +1251,13 @@ function BP.Plan(fight, keyStep)
     local keyId = keyStep and BP.Id(keyStep) or nil
     if cache.plan and cache.fight == fight and cache.keyId == keyId and GetTime() - cache.at < 0.2 then return cache.plan, cache.due end
     local cands = BP.Candidates(fight)
+    local world, worldB
     if not fight then
-        local okW, w = pcall(BP.WorldStep)
-        if okW and w then table.insert(cands, 1, { step = w, kind = "world", score = 200, due = true, from = "route", now = true }) end
+        local okW, w, to = pcall(BP.WorldStep)
+        if okW and w then
+            world, worldB = w, to
+            table.insert(cands, 1, { step = w, kind = "world", score = 200, due = true, from = "route", now = true, to = to })
+        end
     end
     local due = {}
     for _, c in ipairs(cands) do
@@ -1268,7 +1285,8 @@ function BP.Plan(fight, keyStep)
             if btn.b >= 2 then btn.hold, btn.had = BP.JustPressed(btn.b), BP.RowIds(not cache.fight and cache.plan and cache.plan[btn.b] or nil) end
         end
     end
-    local dealt, why, waits = BP.Allocate(cands, buttons, {}, homes, fight)
+    local seen = (world and world.urgent) and BP.ForUrgent(buttons, worldB, {}) or {}
+    local dealt, why, waits = BP.Allocate(cands, buttons, seen, homes, fight)
     local plan = BP.WithUnits(dealt, J.HealUnit)
     cache.at, cache.fight, cache.keyId, cache.plan, cache.due = GetTime(), fight, keyId, plan, due
     cache.why, cache.cands, cache.waits = why, cands, waits
@@ -1352,7 +1370,7 @@ function BP.DueWords(row, due)
     local out = {}
     for _, slot in ipairs(BP.SLOTS) do
         local s = row and row[slot]
-        if s and due and due[BP.Id(s)] then out[#out + 1] = string.format("%s (%s)", tostring(s.spell or s.item), BP.SLOT_WORDS[slot] or slot) end
+        if s and due and due[BP.Id(s)] then out[#out + 1] = string.format("%s (%s)", (s.spell or s.item) and tostring(s.spell or s.item) or ns.stepPress.Words(s), BP.SLOT_WORDS[slot] or slot) end
     end
     return table.concat(out, ", ")
 end
@@ -1390,7 +1408,7 @@ function BP.Lines()
             local star = (s and due and due[BP.Id(s)]) and "*" or ""
             local w = okP and cache.plan == plan and cache.why and cache.why[b] and cache.why[b][slot]   -- (0.35.879: yours, class, home)
             if s and (w == "yours" or w == "class" or w == "home" or w == "now" or w == "order") then star = star .. " (" .. w .. ")" end
-            parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item) or "-", star)
+            parts[#parts + 1] = string.format("%s %s%s", ({ "key", "Shift", "Ctrl", "Alt", "Ctrl+Shift" })[i], s and tostring(s.spell or s.item or ns.stepPress.Words(s)) or "-", star)
         end
         out[#out + 1] = string.format("  button %d (%s%s): %s", b, J.JobWords and J.JobWords(b) or "?", J.Only(b) and ", only these" or "", table.concat(parts, ", "))
     end

@@ -620,22 +620,9 @@ do
     end
 end
 
--- The campfire steps (place your camp objects, sit, wait) leave it too, once
--- this button has a key of its own: sitting is the game's Sit/Stand on that
--- key (a button can't sit you: macro buttons are ignored on Forever), so
--- with no key they stay on Flow's key, which sits you the same way.
-function BB.TakesCamp() return BB.On() and (cfg().key ~= nil or cfg().key2 ~= nil) end
-local campGet
-do
-    local a = ns:Get("action", "buff:camp")
-    if a and a.get then
-        campGet = a.get
-        a.get = function(ctx)
-            if BB.TakesCamp() then return nil end
-            return campGet(ctx)
-        end
-    end
-end
+-- The campfire steps (place your camp objects, sit, wait) are the button's with Rest (26.52.54: StepPress.lua
+-- SP.Owner; it was this one whenever it had a key). Sitting needs a key (the game's Sit/Stand: macro buttons are
+-- ignored on Forever), so with no key on that button they stay on Flow's key.
 -- Flow Actions' context for this moment, or nil (Actions off, or dead).
 local function actionCtx()
     if not ns.actions or (ns.db.actions and ns.db.actions.enabled == false) then return nil end
@@ -644,11 +631,16 @@ local function actionCtx()
     return ok and ctx or nil
 end
 
+-- The campfire's step when it's another button's than 1 (button 1 has its own from X:Current); s.to: whose.
 local function pickCamp(ctx)
-    if not (campGet and ctx) then return nil end
-    local ok, s = pcall(campGet, ctx)
-    return ok and s or nil
+    local a = ctx and ns:Get("action", "buff:camp")
+    if not (a and a.get) then return nil end
+    local ok, s = pcall(a.get, ctx)
+    if not (ok and s) then return nil end
+    s.to = ns.stepPress.Owner("rest", s)
+    return s.to ~= 1 and s or nil
 end
+BB._PickCamp = pickCamp   -- (tests)
 
 -- The next buff item, a fight near or not (BuffItems' ItemStep with preview).
 -- The bags are read at most once a second for the preview.
@@ -740,6 +732,7 @@ local function describe(s)
     if s.idle then return "nothing due (dim)" end
     if s.type == "sit" or s.type == "wait" or s.type == "interact" then return s.type end
     if s.type == "clear" then return "clear target" end
+    if not (s.spell or s.item) then return ns.stepPress.Text(s) end
     if s.spell then return "spell " .. s.spell .. " @" .. tostring(s.unit or "player") end
     return "item " .. tostring(s.item) .. " slot " .. tostring(s.targetSlot) .. (s.unit and (" @" .. s.unit) or "")
 end
@@ -754,25 +747,8 @@ local function setAction(s)
         btn:SetAttribute(a, v)
         btn:SetAttribute("*" .. a .. "-" .. ns.emptyPress.KEY, v)
     end
-    for _, a in ipairs({ "type", "spell", "item", "unit", "target-slot" }) do put(a, nil) end
-    if s and (s.type == "sit" or s.type == "wait" or s.type == "interact") then
-        -- Sit: the key does it (applyKey binds it to the game's Sit/Stand).
-        -- Reel in: the key is the game's Interact (applyKey). Stay sitting:
-        -- nothing. In each, a click does nothing.
-    elseif s and s.type == "clear" then
-        -- The secure "target" type with unit "none" clears your target.
-        put("type", "target")
-        put("unit", "none")
-    elseif s and s.spell then
-        put("type", "spell")
-        put("spell", s.spell)
-        put("unit", ns.SecureUnit(s.unit or "player"))
-    elseif s and s.item then
-        put("type", "item")
-        put("item", s.item)
-        put("target-slot", s.targetSlot)
-        if s.unit then put("unit", s.unit) end   -- a bandage: on you
-    end
+    -- (What each kind of step sets: StepPress.lua, the same for every button. Sit, reel in: the key does it, applyKey.)
+    for a, v in pairs(ns.stepPress.Attrs(s, s and ns.SecureUnit(s.unit or "player") or nil)) do put(a, v or nil) end
 end
 
 -- Its keys: one, or two ("we should support 2 key binds for the buff bar
@@ -1226,34 +1202,29 @@ function BB.WhyLines(look)
 end
 
 -- Key: an override binding, like Flow's own key (your bindings never change).
--- While your fishing line is out (keyInteract), the key is the game's
--- Interact instead, which reels in the bobber.
+-- While its step is one the game does by a key (your line is out: Interact reels it in; a campfire: Sit/Stand), the
+-- key is that command instead (keyCommand, StepPress.lua SP.Command); else it clicks this button.
 local owner = CreateFrame("Frame")
 local pendingKey = false
-local keyInteract = false
+local keyCommand
 local function applyKey()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
     ClearOverrideBindings(owner)
     for _, key in ipairs(BB.On() and BB.Keys() or {}) do
-        -- By a campfire with sitting the step: the key is the game's own
-        -- Sit/Stand (as Flow's key does it); reeling in: the game's Interact;
-        -- else it clicks this button.
-        if BB.sitting then SetOverrideBinding(owner, true, key, "SITORSTAND")
-        elseif keyInteract then SetOverrideBinding(owner, true, key, "INTERACTTARGET")
-        else SetOverrideBindingClick(owner, true, key, "FlowBuffButton", ns.emptyPress.ClickFor(key)) end
+        ns.stepPress.Bind(owner, key, keyCommand, "FlowBuffButton", ns.emptyPress.ClickFor(key))
     end
     if keyText then keyText:SetText(keyLabel()) end
 end
-local function setKeyInteract(on)
-    on = on and true or false
-    if on == keyInteract then return end
-    keyInteract = on
+local function setKeyCommand(cmd)
+    if cmd == keyCommand then return end
+    keyCommand = cmd
     applyKey()
 end
+function BB.KeyCommand() return keyCommand end
 -- Back to a click before a fight (bindings can't change during one).
 ns:On("PLAYER_REGEN_DISABLED", function()
-    if BB.sitting or keyInteract then BB.sitting, keyInteract = false, false; applyKey() end
+    setKeyCommand(nil)
 end)
 
 local function fresh() return liveBuff and GetTime() - liveAt < 1 and liveBuff or nil end
@@ -1269,14 +1240,15 @@ function BB.JobSteps()
         items = pickItem(ctx),
         recover = now and BI.Offer(liveRecover) or nil,
         cure = now and liveCure or nil,
-        camp = BB.TakesCamp() and pickCamp(ctx) or nil,
+        camp = pickCamp(ctx),
     }
 end
 
 local acc = 0
 local function tick(_, dt)
     acc = acc + dt
-    if acc < 0.25 then return end
+    if acc < 0.25 and not BB.pokeNow then return end
+    BB.pokeNow = nil
     acc = 0
     if not btn then return end
     if not BB.On() then
@@ -1344,9 +1316,11 @@ local function tick(_, dt)
     end
     -- (0.35.567: each part only when it's this button's job.)
     local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and BI.Offer(liveRecover) or nil) or nil
-    local camp = BB.TakesCamp() and jobHere("recover") and pickCamp(ctx) or nil
+    local camp = pickCamp(ctx)
+    if camp and camp.to ~= 2 then camp = nil end
     local itemBuff = jobHere("buffs") and pickItem(ctx) or nil
-    local fish = pickFish(ctx)
+    -- (26.52.54) With "Out in the world" this button's alone, fishing comes with the job's other steps, by the plan.
+    local fish = ns.stepPress.Owner("world") ~= 2 and pickFish(ctx) or nil
     local s = BB.Pick(live, itemBuff, recover, camp, fish, recover ~= nil and recover == liveCure)
     -- (0.35.843) Button 2's key is the one plan's (ButtonPlan.lua): its jobs, nothing twice. Nothing of
     -- its due now: it goes away, like buttons 3 and 4. Fishing stays its own while it fishes.
@@ -1384,7 +1358,7 @@ local function tick(_, dt)
     -- Not with an enemy targeted (a fight is near), nor while it fishes.
     local BS = ns.buttonsStay
     local gone
-    if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not fish then
+    if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not (fish or (s and (s.urgent or s.fish))) then   -- (26.52.54: never while you fish)
         local hostileNow = E.lastCtx ~= nil and E.lastCtx.hostile == true
         local okI, ids = pcall(ns.buttonPlan.DueIds, 2, false)
         local okQ, q = pcall(BS.Quiet, 2, (s and not hostileNow and okI) and ids or nil, GetTime(), hostileNow)
@@ -1432,8 +1406,7 @@ local function tick(_, dt)
             elseif not keep then
                 BB.hiddenWith = nil
             end
-            if BB.sitting then BB.sitting = false; applyKey() end
-            setKeyInteract(false)
+            setKeyCommand(nil)
             -- (0.35.736) A modifier just let go while the button still shows (Ctrl keeps it up to move it
             -- for a moment): the key's own spell again, never the press that was held ("if I let go, it's
             -- supposed to be Regrowth, and it just keeps it as Rejuvenation").
@@ -1460,9 +1433,7 @@ local function tick(_, dt)
     current = s or BB.Idle()
     current.faded = s ~= nil and not BB.Bright(s, fightNear(ctx)) or nil
     setAction(s)
-    local sit = s and s.type == "sit" or false
-    if sit ~= (BB.sitting or false) then BB.sitting = sit; applyKey() end
-    setKeyInteract(s and s.type == "interact")
+    setKeyCommand(ns.stepPress.Command(s))
     BB.lastBright = s ~= nil and not current.faded
     BB.heldShown = nil
     BB.hiddenPaint = nil
@@ -1606,7 +1577,7 @@ end)
 -- Just before the fight locks buttons: hold the buff spell for the fight.
 ns:On("PLAYER_REGEN_DISABLED", function()
     if not (btn and BB.On()) then return end
-    setKeyInteract(false)   -- the key clicks the button again for the fight
+    setKeyCommand(nil)   -- the key clicks the button again for the fight
     -- (0.35.512) A fight with your fishing pole on: this button is your weapon
     -- back, for the whole fight (it can't change once the fight has begun).
     -- (0.35.521: whichever button fishes; you can't fish in a fight anyway.)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.54
+
+Not checked in game yet:
+
+- **"Out in the world" is one button's, all of it.** With the job on your fourth button, its key cast your line but button 1 reeled
+  it in; looting, gathering, a window's "Make 4" button and clearing your target stayed on button 1 too. Now every such step is on the
+  button with the job, and button 1 without it shows none of them. Two buttons with the job: the first one with a key does it. With
+  the job on no button, button 1 does it, as before. Sitting by a campfire goes by Rest the same way.
+- **While your line is out, that key only reels in.** Thorns wearing off could take the key, and pressing it lost the fish.
+  Buttons 3 and 4 say what a press does under the icon, since casting and reeling in have the same picture.
+- **A fishing lure or a weapon stone on button 3 or 4 is told what to go on.** Pressing Nightcrawlers there did nothing: those
+  buttons used the item without saying "on your fishing pole", so the game waited for you to click one. The same goes for a stone on
+  Shift, Ctrl or Alt of any button. If a lure still doesn't go on, Flow's list of your last presses now says what the game did with it.
+- Your weapons go back on after fishing also when button 3 or 4 put the pole on: they didn't remember what you had.
+
 ## 26.52.53
 
 Not checked in game yet:

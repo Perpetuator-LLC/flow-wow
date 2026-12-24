@@ -232,21 +232,19 @@ X.PRESSES = {
 -- game took the key's own ("I pressed Alt + F and it ate my fish": EmptyPress.lua). noUnit: that word for "no
 -- unit" (nil: read). The key's step is there twice: a key with a modifier in it clicks as EP.KEY.
 function X.Attrs(list, unitOf, noUnit)
-    local EP = ns.emptyPress
+    local EP, SP = ns.emptyPress, ns.stepPress
     if noUnit == nil then noUnit = EP.NoUnit() or false end
     local out = {}
+    -- (26.52.54: what each kind of step sets is StepPress.lua's, the same for every button. Until then a lure used here
+    -- had no slot to go on: the game waited for you to click your pole, and nothing went on it.)
     local function put(prefix, suffix, s, none)
-        for _, a in ipairs({ "type", "spell", "item", "unit", "macrotext" }) do out[prefix .. a .. suffix] = false end
-        if s and s.spell then
-            out[prefix .. "type" .. suffix] = "spell"
-            out[prefix .. "spell" .. suffix] = s.spell
-            out[prefix .. "unit" .. suffix] = unitOf(s) or none
-        elseif s and s.item then
-            out[prefix .. "type" .. suffix] = "item"
-            out[prefix .. "item" .. suffix] = s.item
-            out[prefix .. "unit" .. suffix] = s.unit and unitOf(s) or none
-        else
+        local a = SP.Attrs(s, s and s.spell and unitOf(s) or nil)
+        for _, n in ipairs(SP.NAMES) do out[prefix .. n .. suffix] = a[n] end
+        out[prefix .. "macrotext" .. suffix] = false
+        if not a.type then
             out[prefix .. "type" .. suffix], out[prefix .. "macrotext" .. suffix] = EP.OFF, ""
+        elseif not a.unit then
+            out[prefix .. "unit" .. suffix] = none
         end
     end
     put("", "", list and list[1], false)
@@ -268,13 +266,13 @@ local function unitOf(s) return ns.SecureUnit(s.unit or "player") end
 -- casts, on the unit a click means (ns.ClickUnit: a heal on a friendly target, else you; the mouse is on the
 -- icon, so never "whoever it's over"). Every name set (false: cleared). autoSelf: the game's setting (nil: read).
 function X.PressAttrs(s, autoSelf)
-    local out = { type = false, spell = false, item = false, unit = false }
+    local out = { type = false, spell = false, item = false, unit = false, ["target-slot"] = false }
     if not s then return out end
     if s.spell then
         out.type, out.spell = "spell", s.spell
         out.unit = ns.ClickUnit(s.unit or "player", autoSelf) or false
     elseif s.item then
-        out.type, out.item = "item", s.item
+        out.type, out.item, out["target-slot"] = "item", s.item, s.targetSlot or false
         if s.unit then out.unit = ns.ClickUnit(s.unit, autoSelf) or false end
     end
     return out
@@ -285,13 +283,19 @@ local function setAction(b, list)
     local parts = {}
     -- (Every slot, holes too: a plan can leave the key empty and fill a press.)
     for i = 1, 1 + #X.PRESSES do
-        local s = list and list[i]
-        parts[#parts + 1] = s and (tostring(s.spell or s.item) .. "@" .. tostring(s.unit)) or "-"
+        parts[#parts + 1] = ns.stepPress.Text(list and list[i])
     end
     local text = table.concat(parts, "|")
     if text == btn.flowText then return end
-    btn.flowText = text
+    btn.flowText, btn.flowKeyText = text, parts[1]
     for name, v in pairs(X.Attrs(list, unitOf)) do btn:SetAttribute(name, v or nil) end
+    -- (26.52.54) Reeling in, sitting down: its key is the game's own command for it, as buttons 1 and 2 have it.
+    local cmd = ns.stepPress.Command(list and list[1])
+    if cmd ~= btn.flowCommand then
+        btn.flowCommand = cmd
+        ns:Log("buttons", string.format("button %d's key: %s", b, cmd and (cmd .. " (" .. ns.stepPress.Words(list[1]) .. ")") or "a click on the button again"))
+        X.BindKeys()
+    end
     for i, p in ipairs(btn.presses or {}) do
         for name, v in pairs(X.PressAttrs(list and list[i + 1])) do p:SetAttribute(name, v or nil) end
     end
@@ -356,6 +360,12 @@ function X.SameStep(a, b)
     if a == nil or b == nil then return a == nil and b == nil end
     return tostring(a.spell or a.item) == tostring(b.spell or b.item)
 end
+-- (26.52.54) Pure: does the key do what its icon would show? s: the step; cast: X.AttrStep's; set: the text the key was
+-- set to (SP.Text): a step that's no spell and no item has nothing to read off the button but that.
+function X.KeyAgrees(s, cast, set)
+    if s ~= nil and not ns.stepPress.Plain(s) then return set == ns.stepPress.Text(s) end
+    return X.SameStep(s, cast)
+end
 -- Pure: list with its key replaced by cast (the presses kept, holes too).
 function X.WithKey(list, cast)
     local out = { cast }
@@ -368,10 +378,10 @@ local function show(b, list)
     -- (0.35.989) The key shows what its attribute casts: when the plan and the attribute differ (a change
     -- refused in a fight, a key held at the pull), the attribute wins and the problem "press" is noted.
     local cast = X.AttrStep(btn)
-    if b ~= X.Host() and not X.SameStep(s, cast) then   -- (the target button's key is Flow Look's own)
+    if b ~= X.Host() and not X.KeyAgrees(s, cast, btn.flowKeyText) then   -- (the target button's key is Flow Look's own)
         if ns.problems and ns.problems.Note then
             pcall(ns.problems.Note, "press", "button " .. tostring(b), string.format("its icon would have shown %s, its key casts %s: it shows what the key casts",
-                tostring(s and (s.spell or s.item)), tostring(cast and (cast.spell or cast.item))))
+                ns.stepPress.Words(s), tostring(cast and (cast.spell or cast.item))))
         end
         list = X.WithKey(list, cast)
         s = cast
@@ -402,6 +412,7 @@ local function show(b, list)
         btn.deckSig = sig
         X.PlaceDeck(btn, side, mode)
     end
+    X.PaintWords(btn, s, side, mode)
     local on = not ns.ShowDeck or ns.ShowDeck()   -- (a button whose only job is Flow Look's key has none of the plan's: BP.Buttons)
     for i, p in ipairs(btn.presses or {}) do
         local ps = list and list[i + 1]
@@ -409,6 +420,25 @@ local function show(b, list)
     end
     -- (0.35.864) The press you'd cast now ringed green, as on button 1 (HeldRing.lua: one path for all).
     HR.PaintDeck(X.DeckEntries(btn), mod)
+end
+-- (26.52.54) A step out in the world says what a press does, as on buttons 1 and 2: casting and reeling in have the
+-- same picture. One line, under the button (over it for the top one of a pair, whose presses' names are under it).
+function X.StepWords(s)
+    if type(s) ~= "table" or not (s.kind == "action" or not ns.stepPress.Plain(s)) then return "" end
+    return tostring(s.label or s.spell or "")
+end
+function X.PaintWords(btn, s, side, mode)
+    local fs = btn and btn.words
+    if not fs then return end
+    local text = btn.isHost and "" or X.StepWords(s)
+    fs:SetText(text)
+    fs:SetShown(text ~= "")
+    if text == "" then return end
+    local edge, justify = ns.TextAway(side == "right" and "right" or "left")
+    fs:ClearAllPoints()
+    if mode == "top" then fs:SetPoint("BOTTOM" .. edge, btn, "TOP" .. edge, 0, 3)
+    else fs:SetPoint("TOP" .. edge, btn, "BOTTOM" .. edge, 0, -3) end
+    fs:SetJustifyH(justify)
 end
 -- Pure: which edge "SHIFT +" keeps in line with the key: the one nearest the button.
 function X.ModTagPoint(side) return side == "right" and "RIGHT" or "LEFT" end
@@ -513,6 +543,17 @@ local function build(b)
     btn.timer:SetFont(STANDARD_TEXT_FONT, math.floor(X.SIZE * 0.36), "OUTLINE")
     btn.timer:SetPoint("CENTER")
     btn.timer:SetTextColor(1, 0.95, 0.7)
+    btn.words = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    btn.words:SetWidth(200)
+    if btn.words.SetWordWrap then btn.words:SetWordWrap(false) end
+    btn.words:Hide()
+    -- (26.52.54) A step's own work before the press (the pole: remember your weapons; a ring into its slot), as on
+    -- buttons 1 and 2: the step of the press held, else the key's.
+    btn:HookScript("PreClick", function(_, mouse)
+        if mouse == "RightButton" or InCombatLockdown() then return end
+        local s = ns.audit.StepFor(mouse, ns.heldRing.Mod(), btn.flowSteps, btn.flowStep)
+        if s and s.before then pcall(s.before) end
+    end)
     btn.keyText = btn:CreateFontString(nil, "OVERLAY")
     btn.keyText:SetFont(STANDARD_TEXT_FONT, (ns.cast and ns.cast.KEY_FONT) or 11, "OUTLINE")
     btn.keyText:SetPoint("BOTTOM", btn, "TOP", 0, 2)
@@ -537,6 +578,10 @@ local function build(b)
         p.hl = p:CreateTexture(nil, "HIGHLIGHT")
         p.hl:SetAllPoints()
         p.hl:SetColorTexture(1, 1, 1, 0.25)
+        p:HookScript("PreClick", function(_, mouse)
+            local s = mouse ~= "RightButton" and btn.flowSteps and btn.flowSteps[i + 1]
+            if s and s.before and not InCombatLockdown() then pcall(s.before) end
+        end)
         p:HookScript("PostClick", function(self, mouse)
             if mouse ~= "RightButton" and ns.ranks then ns.ranks.Clicked("a click on a small icon beside button " .. b, self:GetAttribute("spell")) end
         end)
@@ -650,8 +695,15 @@ end
 -------------------------------------------------------------------------------
 local owner = CreateFrame("Frame")
 local pending
-function X.ApplyKeys()
-    if InCombatLockdown() then pending = true return end
+-- (26.52.54) Pure but for the buttons given: no key of theirs is a game command any more. -> did one have one?
+function X.ForgetCommands(list)
+    local was = false
+    for _, btn in pairs(list or {}) do if btn.flowCommand then btn.flowCommand, btn.flowText, was = nil, nil, true end end   -- (flowText: set anew after the fight)
+    return was
+end
+-- (Each key's bindings; X.ApplyKeys: Flow Look's too, after a change of keys or of which button is its.)
+function X.BindKeys()
+    if InCombatLockdown() then pending = true return false end
     pending = nil
     ClearOverrideBindings(owner)
     local host = X.Host()
@@ -664,13 +716,18 @@ function X.ApplyKeys()
                     -- (The target job) The target button's own key runs Flow Look's macro (Look binds it);
                     -- only its presses stay a click on this button.
                     -- (26.52.25: the key's own step when the key has a modifier in it: EmptyPress.lua EP.KEY.)
+                    -- (26.52.54: and a step the game does by a key, reeling in, is that key's own command.)
                     if not (b == host and k == key) then
-                        SetOverrideBindingClick(owner, true, k, btn:GetName(), k == key and ns.emptyPress.ClickFor(k) or "LeftButton")
+                        ns.stepPress.Bind(owner, k, k == key and btn.flowCommand or nil, btn:GetName(), k == key and ns.emptyPress.ClickFor(k) or "LeftButton")
                     end
                 end
             end
         end
     end
+    return true
+end
+function X.ApplyKeys()
+    if not X.BindKeys() then return end
     -- Flow Look binds the target button's keys: after any change of them or of which button it is.
     if ns.look and ns.look.SafeApply then ns.look.SafeApply() end
 end
@@ -719,10 +776,10 @@ X.PRESS_NAME = { "its key", "Shift", "Ctrl", "Alt", "Ctrl + Shift" }
 function X.DueWhy(list, hostile, deadFriend)
     if not list then return nil end
     if hostile then return next(list) ~= nil and "an enemy is targeted (a fight is near)" or nil end
-    local first, ids = nil, {}
+    local first, ids, urgent = nil, {}, false
     for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
         local s = list[i]
-        if s and (s.spell or s.item) and not (s.idle or s.standby or s.faded or s.pinned) then
+        if s and (s.spell or s.item or ns.stepPress.Id(s)) and not (s.idle or s.standby or s.faded or s.pinned) then
             local what = string.format("%s on %s", tostring(s.spell or s.label or s.item), X.PRESS_NAME[i])
             local why
             if s.kind == "rez" then
@@ -733,17 +790,20 @@ function X.DueWhy(list, hostile, deadFriend)
                 if s.onYou then why = what .. ": it cures what's on you" end
             elseif s.rest then
                 why = what .. " is due (rest)"
+            elseif s.kind == "action" then
+                why = what .. ": out in the world"
             elseif not X.STANDBY[s.kind or ""] then
                 why = what .. " is due (" .. tostring(s.kind or "no kind") .. ")"
             end
             if why then
                 first = first or why
-                ids[#ids + 1] = s.spell and ("spell:" .. s.spell) or ("item:" .. (tostring(s.item):match("(%d+)") or tostring(s.item)))
+                urgent = urgent or s.urgent == true
+                ids[#ids + 1] = ns.stepPress.Id(s) or s.spell and ("spell:" .. s.spell) or ("item:" .. (tostring(s.item):match("(%d+)") or tostring(s.item)))
             end
         end
     end
     if not first then return nil end
-    return first, ids
+    return first, not urgent and ids or nil   -- (26.52.54: your line is out: that never goes quiet)
 end
 function X.Due(list, hostile, deadFriend) return X.DueWhy(list, hostile, deadFriend) ~= nil end
 
@@ -865,11 +925,22 @@ local ticker = CreateFrame("Frame")
 local since = 0
 ns.perf.SetOnUpdate(ticker, function(_, dt)
     since = since + dt
-    if since < X.TICK then return end
-    since = 0
+    if since < X.TICK and not X.pokeNow then return end
+    since, X.pokeNow = 0, nil
     if InCombatLockdown() or not J() then return end
     refresh()
 end)
+
+-- (26.52.54) Your line went out or came in: buttons 2 to 4 look again at the next frame, as button 1 does (E.Poke).
+-- A press in the quarter second between would cast again and lose the line.
+function X.Poke()
+    X.pokeNow = true
+    if ns.buffButton then ns.buffButton.pokeNow = true end
+    if ns.buttonPlan then ns.buttonPlan.Invalidate() end
+end
+for _, event in ipairs({ "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+    ns:On(event, function(unit) if unit == "player" then X.Poke() end end)
+end
 
 -- (0.35.584) Holding a modifier: the big icon becomes what that press casts, as on the target and
 -- self buttons ("when I hold the modifiers, I do not see the icon updating"). Only the picture
@@ -944,6 +1015,7 @@ function X.PaintHeld(btn, mod, step)
         end
     elseif ns.PaintPower then
         pcall(ns.PaintPower, btn, nil)
+        if step and not btn.isHost and btn.icon then btn.icon:SetVertexColor(1, 1, 1) end   -- (reeling in: not the last spell's red)
     end
 end
 -- (0.35.935) The small icons' cooldowns: the game's sweep and the time left on each, greyed while it
@@ -1042,6 +1114,8 @@ end
 -- The pull: the heals stay (on whoever your mouse is over, or a friend you target, else you).
 ns:On("PLAYER_REGEN_DISABLED", function()
     if not J() then return end
+    -- (26.52.54) First of all each key is a click on its button again: it can't be once the fight has begun.
+    if X.ForgetCommands(btns) then X.BindKeys() end
     -- (0.35.576) The plan's fight steps: attacks, heals, your potion, Rebirth, each on its press.
     local BP = ns.buttonPlan
     local okP, plan = false, nil

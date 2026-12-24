@@ -27,7 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.53; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.54; unchecked)
+
+- [ ] (26.52.54) Q and E Fight, R heals, F Cures, Buffs, Rest and Out in the world. `/reload`, at water with your pole on and a lure in
+  your bags: press F for each step. **See:** the lure goes on, F casts, then says "Press when the bobber splashes" and reels in; Q shows
+  none of it. Let Thorns run out with your line out: F still reels in, and offers Thorns no sooner than you stop fishing.
+- [ ] (26.52.54) Get attacked with your line out. **See:** F is a click on its button again (its fight spell or nothing), Q attacks, no
+  "blocked" message. Then loot and skin the corpse, and pick a herb at a gathering step: with F.
+- [ ] (26.52.54) Out in the world back on button 1. **See:** Q does all of it, as before. Then read-diag, "presses of buttons 2 to 4":
+  each lure pressed ends in "your weapon has a temporary enchant", not "the game waits for you to click what it goes on".
 
 - [ ] (26.52.53) With a Blood Shard in your bags, `/reload`, wait ten seconds, hover it. **See:** Flow keeps it and names Mangletooth with six
   hand-ins, not "no quest Flow knows of". Then read-diag. **See:** "tested whole ... 0 failed", no new hitch in the first seconds.

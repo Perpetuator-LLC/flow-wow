@@ -63,7 +63,8 @@ local JOBS = {
         tip = "After a fight: eat, drink, bandage, the campfire." } },
     { "world",      { order = 70, name = "Out in the world",
         kinds = { world = true },
-        tip = "Your route's steps: gathering, quest items, the things to use, fishing. (Talking to someone or picking something up stays on button 1: the game's interact key.)" } },
+        tip = "What you do out of a fight: fishing (reeling in too), gathering, looting, quest items, crafting, the things to use. "
+            .. "The button's key does each of them; it needs a key for reeling in, gathering and looting. With no button for it, button 1 does." } },
     -- (Flow Look's key: not a spell, so it takes no plan step (kinds names nothing a candidate has). Ticked on
     -- button 3 or 4, that button's key runs Flow Look's macro (Nav/Look.lua owns the macro and the key's
     -- binding; "your target button" is button 1, so the job is never called that). Off unless ticked.

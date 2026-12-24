@@ -440,7 +440,7 @@ end })
 
 -- (0.35.1029) "It says 'open your cooking window': shouldn't one of the Flow buttons show 'press here to
 -- open cooking'?" A step that asks you to open a profession's window (the skill plan's readwindow: and
--- skillplan:more: steps carry opens = the profession) puts the profession's spell on button 1's key out of
+-- skillplan:more: steps carry opens = the profession) puts the profession's spell on the world button's key out of
 -- a fight, like the route's other things; once the window is open the key goes back.
 -- Gathering professions have no window to open; Mining's is Smelting.
 X.WINDOW_SPELL = { Mining = "Smelting", Herbalism = false, Skinning = false }
@@ -463,7 +463,7 @@ ns:Register("action", "craft:window", { order = 45, get = function(ctx)
     local key = s and ctx.goal and ctx.goal.key
     if key and key ~= windowLogged then
         windowLogged = key
-        ns:Log("craft", string.format("button 1: %s (%s) for the step %s", tostring(s.label), tostring(s.spell), tostring(key)))
+        ns:Log("craft", string.format("button %d: %s (%s) for the step %s", ns.stepPress.Owner("world", s), tostring(s.label), tostring(s.spell), tostring(key)))
     end
     return s
 end })
@@ -1173,7 +1173,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "professions", label = "Fishing on the self button, your weapon on the target button",
         tip = "With your fishing pole on, the self button casts your line and reels it in, and the target button puts your weapon back, whatever you have targeted. "
-            .. "Off: the other way round. Either way, a fight that starts with the pole on makes the self button your weapon back. Needs a key on the self button.",
+            .. "Off: the other way round (with \"Out in the world\" on button 3 or 4, that button fishes). Either way, a fight that starts with the pole on makes the self button your weapon back. Needs a key on the self button.",
         get = function() return X.FishOnSelfSetting() end,
         set = function(on)
             ns.db.actions.fishOnSelf = on and true or false
@@ -1625,18 +1625,20 @@ function X.OnBuffOnly(step, buffFishes, onTarget)
     return (step ~= nil and step.fish == true and buffFishes == true and onTarget ~= true) and true or false
 end
 
-function X:Current()
+-- b: the button that asks (nil: 1). (26.52.54) Each step is the button's that has its job, whatever the step does:
+-- a spell, an item, or the game's Interact (reeling in): StepPress.lua SP.Owner. An action says its job when it isn't
+-- "Out in the world" (job = "rest"); those reach buttons 2 to 4 by their own way (the campfire: BuffButton.lua).
+function X:Current(b)
+    b = b or 1
     if InCombatLockdown() or UnitIsDeadOrGhost("player") or ns.db.actions.enabled == false then return nil end
-    -- (0.35.843) "Out in the world" on another button: button 1 keeps only what no other button can
-    -- do (talking to someone, picking something up: the game's interact key); a spell or an item to use
-    -- goes to that button (ButtonPlan.lua BP.WorldStep asks with X._planAsking).
-    local J = ns.buttons
-    local elsewhere = not X._planAsking and J ~= nil and J.Has ~= nil and not J.Has(1, "world")
+    local SP = ns.stepPress
     local t0 = clock and addPart and clock()
     local ctx = self:Context()
     if t0 then local t1 = clock(); addPart(PERF, "where you are", t1 - t0); t0 = t1 end
     for _, e in ipairs(list()) do
-        local ok, s = pcall(e.a.get, ctx)
+        local job = e.a.job or "world"
+        local ok, s = true, nil
+        if b == 1 or job == "world" then ok, s = pcall(e.a.get, ctx) end
         if t0 then local t1 = clock(); addPart(PERF, e.key, t1 - t0); t0 = t1 end
         -- A step that errors is skipped, but never silently: keep each new
         -- error in the log (one line per step and message, not every tick).
@@ -1645,8 +1647,7 @@ function X:Current()
             if errors[e.key] ~= msg then errors[e.key] = msg; ns:Log("action", "error in " .. msg) end
             s = nil
         end
-        if ok and s and X.OnBuffOnly(s, ns.buffButton ~= nil and ns.buffButton.Fishes ~= nil and ns.buffButton.Fishes(), X.FishOnTarget()) then s = nil end
-        if ok and s and elsewhere and (s.spell or s.item) then s = nil end
+        if ok and s and SP.Owner(job, s) ~= b then s = nil end
         -- (0.35.863) An item that starts a quest you have taken or done isn't offered (StarterItems.lua).
         if ok and s and s.item and ns.starterItems and not ns.starterItems.Offer(s) then s = nil end
         if ok and s then

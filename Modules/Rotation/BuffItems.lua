@@ -543,7 +543,7 @@ function BI.ItemStep(ctx, preview)
                  or (why .. ": that buff isn't on") }
 end
 
-ns:Register("action", "buff:item", { order = 2.5, get = function(ctx) return BI.ItemStep(ctx, false) end })
+ns:Register("action", "buff:item", { order = 2.5, job = "buffs", get = function(ctx) return BI.ItemStep(ctx, false) end })
 
 -- The buff items you carry whose buff is on now, each with its time left:
 -- { { step, left } }. A stone or oil: the time left on your weapon; food:
@@ -872,7 +872,7 @@ end })
 -- At a campfire: place your camp objects, then sit for the buffs (after the
 -- buff items: eating sits you down too, and an elixir would stand you up).
 -- The key is bound to the game's Sit/Stand while sitting is the step.
-ns:Register("action", "buff:camp", { order = 2.6, get = function(ctx)
+ns:Register("action", "buff:camp", { order = 2.6, job = "rest", get = function(ctx)
     -- Off unless ticked (0.35.201): "it is kind of annoying constantly being
     -- told to sit next to a fire, the buff isn't worth it".
     if ns.db.rotation.campSit ~= true then return nil end

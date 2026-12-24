@@ -174,12 +174,14 @@ function S.Sync(fight)
     for i, slot in ipairs(order()) do
         local b = S.buttons[slot]
         if b then
-            local kind, what, unit = C.SlotAttributes(slots[slot])
+            local kind, what, unit, onSlot = C.SlotAttributes(slots[slot])
             unit = ns.ClickUnit(unit)   -- (0.35.875: "auto" and "mouseover" mean nobody to a click on the icon)
             local text = S.Text(kind, what, unit)
+            if text and onSlot then text = text .. "#" .. onSlot end
             if text ~= b.text then
                 b.text = text
                 for _, a in ipairs({ "type", "spell", "item", "unit" }) do b:SetAttribute(a, nil) end
+                b:SetAttribute("target-slot", onSlot)
                 if kind then
                     b:SetAttribute("type", kind)
                     b:SetAttribute(kind, what)

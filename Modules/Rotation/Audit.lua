@@ -244,11 +244,38 @@ end
 function Au.PressLine(r)
     local set = (r.set and (r.type or "?") .. " " .. named(r.set) .. (r.unit and (" on " .. tostring(r.unit)) or ""))
         or (ns.emptyPress.Empty(r.type) and "nothing") or tostring(r.type)
-    return string.format("%s button %s %s: icon %s; set to %s; %s; %s%s; sent %s%s", tostring(r.at), tostring(r.b), Au.PressName(r.press),
-        r.icon and named(r.icon) or "empty", set,
+    if r.slot then set = set .. " on your equipment slot " .. tostring(r.slot) end
+    return string.format("%s button %s %s: icon %s; set to %s; %s; %s%s; sent %s%s%s", tostring(r.at), tostring(r.b), Au.PressName(r.press),
+        r.icon and named(r.icon) or r.words or "empty", set,
         r.speed == nil and "moving: the game doesn't say" or (r.speed > 0 and string.format("moving (%.1f yd/s)", r.speed) or "standing still"),
         r.form or "no form", r.combat and ", in a fight" or "", tostring(r.sent or "nothing"),
-        r.refused and (" (refused: " .. tostring(r.refused) .. ")") or "")
+        r.refused and (" (refused: " .. tostring(r.refused) .. ")") or "", r.after and ("; then: " .. r.after) or "")
+end
+-- (26.52.54) What came of an item, half a second after the press. "Sent nothing" is all an item says that you equip or
+-- put on another item: seven presses with a lure on them (24 Dec 12:12) said no more, so the kept line couldn't tell a
+-- lure the game refused from one it was still waiting to be shown a pole for. Pure: waits: the game waits for you to
+-- click a target (nil: it won't say); worn: the item is on you; enchant: your weapon has a temporary enchant (nil: not asked).
+Au.AFTER = 0.5
+function Au.AfterWords(waits, worn, enchant)
+    local out = {}
+    if waits then out[#out + 1] = "the game waits for you to click what it goes on" end
+    if worn then out[#out + 1] = "it's equipped" end
+    if enchant ~= nil then out[#out + 1] = enchant and "your weapon has a temporary enchant" or "nothing on your weapon" end
+    return #out > 0 and table.concat(out, ", ") or nil
+end
+local function after(rec)
+    if rec.type ~= "item" or not (C_Timer and C_Timer.After) then return end
+    C_Timer.After(Au.AFTER, function()
+        local function ask(f, ...)
+            if type(f) ~= "function" then return nil end
+            local ok, v = pcall(f, ...)
+            if ok then return ns.rotation.Yes(v, nil) end
+        end
+        local enchant
+        if rec.slot then enchant = ask(GetWeaponEnchantInfo) or false end
+        rec.after = Au.AfterWords(ask(SpellIsTargeting), ask((C_Item and C_Item.IsEquippedItem) or IsEquippedItem, rec.set), enchant)
+        if other and other.rec == rec and other.refused then rec.refused = other.refused end
+    end)
 end
 function Au.PressLines()
     local out = { string.format("the last %d presses of buttons 2 to 4 this session, newest last (%d kept):", Au.PRESS_KEEP, #Au.presses), ns.emptyPress.Line() }
@@ -333,8 +360,10 @@ local function pressOf(btn, b, button, mod)
         s = Au.StepFor(button, mod, btn.flowSteps, btn.flowStep)
     end
     -- (26.52.6) plain: a spell or item button, which can send only what it is set to (Au.Judge).
+    -- (A step that's no spell and no item: its words, "Clear your target", for the kept line.)
     local empty = ns.emptyPress.Empty(ty)
     return { icon = s and (s.spell or s.item) or nil, set = set, unit = unit or (not empty and s and s.unit) or nil, type = ty, empty = empty or nil,
+        slot = ty == "item" and attr("target-slot") or nil, words = s and not (s.spell or s.item) and (s.label or s.type) or nil,
         plain = (ty == "spell" or ty == "item") or nil, still = ty == "item" and ((s and s.still) or Au.StillItem(set)) or nil }
 end
 -- Which button and press a click was. -> b, id, mod (nil: not one of these buttons')
@@ -358,9 +387,11 @@ local function onClick(btn, button)
     local okF, form = pcall(A.Form)
     local main = _G[b == 2 and "FlowBuffButton" or ("FlowButton" .. b)]
     other.rec = Au.KeepPress({ at = date("%H:%M:%S"), b = b, press = id, icon = p.icon, type = p.type, set = p.set, unit = p.unit, still = p.still,
+        slot = p.slot, words = p.words,
         speed = ns.buffItems and ns.buffItems.Speed() or nil, form = okF and form or nil, combat = other.combat,
         mod = (not iconOf[btn] and button ~= ns.emptyPress.KEY and Au.PressName(id) ~= "key") or nil,
         keyItem = main and main:GetAttribute("type") == "item" and main:GetAttribute("item") or nil })
+    after(other.rec)
     if not Au.Agree(p.icon, p.set) then
         local r = { at = date("%H:%M:%S"), icon = p.icon, set = p.set, b = b, press = id, unit = p.unit, combat = other.combat }
         r.shot = shoot() or nil

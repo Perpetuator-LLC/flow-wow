@@ -72,7 +72,7 @@ done:
 | Rest: food, drink, a bandage | Rest | hurt or low on mana after a fight (Flow's estimate: health is hidden on Forever) |
 | A buff of yours that's off, a group buff someone lacks | Buffs | the buff is missing and you can cast it |
 | A cure | Cures | a debuff on you (or a friend you target) that you can remove |
-| The route's thing | Out in the world | at a step that needs an item used or a spell cast (button 1's key) |
+| The route's thing | Out in the world | at a step that needs a press: an item, a spell, reeling in, gathering, looting, a window's button (the key of the button with the job; 26.52.54) |
 | A profession window to open ("Open your Cooking window") | Out in the world | the step is first: "Press to open Cooking" (0.35.1029, `craft:window`); the key goes back once the window is open |
 
 Since 26.52.25 (not checked in game yet):
@@ -257,7 +257,7 @@ still decides something after 0.35.990; the last column says what it is in the r
 | Hurt or low mana out of a fight (Flow's estimate) | food, drink or a bandage takes the Rest button's key | `BuffButton.lua:202` (`BB.RestKeyOf`), `:1018`, `Display.lua:1099` (button 1's rest key) | a due thing: Rest |
 | A buff of yours off, a group buff missing | it takes the Buffs button's key in turn | `BuffButton.lua:150` (`BB.Due`), `:387` (`BB.DueBuffs`) | a due thing: Buffs |
 | A debuff you can remove | the cure is due (score 86, else 60) | `ButtonPlan.lua:384` (`BP.Cures`) | a due thing: Cures |
-| The route's step needs a press | it goes first on button 1's key (score 200) | `ButtonPlan.lua:769` (`BP.WorldStep`), `Display.lua:1081` (a Flow Action) | a due thing: the route's |
+| The route's step needs a press | it goes first on the key of the button with Out in the world, whatever the step does (`StepPress.lua`, `SP.Owner`: the first of its buttons with a key; nobody's: button 1). The campfire's go by Rest. An urgent one (your line is out) comes before a buff, a cure, food and a spell you gave that key | button 1: `Display.lua` (`X:Current`); 2 to 4: `ButtonPlan.lua` (`BP.WorldStep`, score 200, `BP.ForUrgent`) | a due thing: the route's |
 | Nothing due on button 2 | Prowl as standby, the next buff (only with the Buffs job on button 2: `BB.NextBuff`, 26.52.25), the plan's key, or hidden | `BuffButton.lua` (`BB.IdleWhat`, `BB.Standby`, `tick`) | still there: see "Not done yet" |
 | You're moving | food, drink, a bandage and the campfire aren't offered | `BuffItems.lua` (`BI.Moving`, `BI.Offer`) | part of the due thing Rest |
 | You pressed the button less than 2 s ago | nothing that gets used up moves onto it | `ButtonPlan.lua` (`BP.JustPressed`) | delays only |

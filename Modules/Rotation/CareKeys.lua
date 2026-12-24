@@ -190,7 +190,7 @@ end
 -- Pure: a step as the secure button's attributes: kind, what, unit.
 function K.Attributes(s)
     if not s then return nil end
-    if s.item then return "item", s.item, s.unit end
+    if s.item then return "item", s.item, s.unit, s.targetSlot end
     if s.spell then return "spell", s.spell, s.unit or "player" end
     return nil
 end
@@ -263,14 +263,16 @@ K.plan = nil
 local function button() return _G.FlowBuffButton end
 
 local function clearSlot(btn, slot)
-    for _, a in ipairs({ "type", "spell", "item", "unit", "macrotext" }) do btn:SetAttribute("*" .. a .. "-" .. K.BUTTON[slot], nil) end
+    for _, a in ipairs({ "type", "spell", "item", "unit", "macrotext", "target-slot" }) do btn:SetAttribute("*" .. a .. "-" .. K.BUTTON[slot], nil) end
 end
 -- (26.52.25) Pure: the attributes of one press, by name (K.BUTTON's): kind, what, unit from K.Attributes. Nothing on
 -- it: a type that does nothing, never the key's own (EmptyPress.lua). noUnit: the word for "no unit" (nil: read).
-function K.SlotAttrs(name, kind, what, unit, noUnit)
+-- onSlot: the slot of yours an item goes on (a stone on your weapon).
+function K.SlotAttrs(name, kind, what, unit, noUnit, onSlot)
     local EP = ns.emptyPress
     if not kind then return { ["*type-" .. name] = EP.OFF, ["*macrotext-" .. name] = "" } end
-    return { ["*type-" .. name] = kind, ["*" .. kind .. "-" .. name] = what, ["*unit-" .. name] = ns.SecureUnit(unit) or noUnit or EP.NoUnit() }
+    return { ["*type-" .. name] = kind, ["*" .. kind .. "-" .. name] = what, ["*unit-" .. name] = ns.SecureUnit(unit) or noUnit or EP.NoUnit(),
+        ["*target-slot-" .. name] = onSlot }
 end
 
 local function keysText() return K.Active() and table.concat(BB.Keys(), "+") or nil end
@@ -407,15 +409,16 @@ local function paint()
             if s then
                 n = n + 1
                 ic.step = s
-                local kind, what, unit = K.Attributes(s)
+                local kind, what, unit, onSlot = K.Attributes(s)
                 unit = ns.ClickUnit(unit)   -- (0.35.875: "auto" and "mouseover" mean nobody to a click on the icon)
-                local text = tostring(kind) .. ":" .. tostring(what) .. "@" .. tostring(unit)
+                local text = tostring(kind) .. ":" .. tostring(what) .. "@" .. tostring(unit) .. "#" .. tostring(onSlot)
                 if text ~= ic.set then
                     ic.set = text
                     for _, a in ipairs({ "type", "spell", "item", "unit" }) do ic:SetAttribute(a, nil) end
                     ic:SetAttribute("type", kind)
                     ic:SetAttribute(kind, what)
                     ic:SetAttribute("unit", unit)
+                    ic:SetAttribute("target-slot", onSlot)
                 end
                 ic.tex:SetTexture(texOf(s) or "Interface\\Icons\\INV_Misc_QuestionMark")
                 -- (Out to the left, nearest first and biggest, bottoms level: as Flow's icon has them.)
@@ -474,11 +477,11 @@ function K.Apply(fight)
     K.plan = plan
     local changed = false
     for _, slot in ipairs(K.SLOTS) do
-        local kind, what, unit = K.Attributes(plan[slot])
-        local text = kind and (kind .. ":" .. tostring(what) .. "@" .. tostring(unit)) or nil
+        local kind, what, unit, onSlot = K.Attributes(plan[slot])
+        local text = kind and (kind .. ":" .. tostring(what) .. "@" .. tostring(unit) .. (onSlot and ("#" .. onSlot) or "")) or nil
         if text ~= slotText[slot] then
             clearSlot(btn, slot)
-            for a, v in pairs(K.SlotAttrs(K.BUTTON[slot], kind, what, unit)) do btn:SetAttribute(a, v) end
+            for a, v in pairs(K.SlotAttrs(K.BUTTON[slot], kind, what, unit, nil, onSlot)) do btn:SetAttribute(a, v) end
             if (slotText[slot] ~= nil) ~= (text ~= nil) then changed = true end
             slotText[slot] = text
         end

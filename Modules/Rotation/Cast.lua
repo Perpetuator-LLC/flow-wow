@@ -95,8 +95,8 @@ end
 -- The key's own command for this suggestion (nil: Flow's button).
 function C.KeyCommandFor(s, canStartAttack)
     if not s then return nil end
-    if s.type == "interact" then return "INTERACTTARGET" end
-    if s.type == "sit" then return "SITORSTAND" end
+    local cmd = ns.stepPress.Command(s)   -- (Interact, Sit/Stand: the same for every button, StepPress.lua)
+    if cmd then return cmd end
     if C.IsAttack(s.spell) and canStartAttack then return "STARTATTACK" end
     return nil
 end
@@ -136,37 +136,10 @@ local function setAction(s)
     if InCombatLockdown() then return end
     local text = describe(s)
     if text == macro then return end
-    for _, a in ipairs({ "spell", "item", "unit", "target-slot", "clickbutton" }) do btn:SetAttribute(a, nil) end
-    local kind = s and (s.type or "spell")
-    -- (Ctrl, Shift and Alt + key are the queue's: C:SetQueue, below.)
-    if kind == "spell" and s.spell then
-        btn:SetAttribute("type", "spell")
-        btn:SetAttribute("spell", s.spell)
-        -- Heals and your own buffs on you: "player" as the unit (C.UnitFor).
-        -- Flow Actions (Fishing, Find Minerals) say unit = "player" too, so a
-        -- target you have selected (an NPC) never makes the cast fail.
-        btn:SetAttribute("unit", ns.SecureUnit(C.UnitFor(s)))
-    elseif kind == "click" and s.button then
-        -- Presses one of Flow's own buttons (the profession panel's "Make N").
-        btn:SetAttribute("type", "click")
-        btn:SetAttribute("clickbutton", s.button)
-    elseif kind == "target" and s.unit then
-        -- Targets a unit Flow can see (a quest NPC's nameplate, "nameplate4"):
-        -- the secure "target" type with that unit.
-        btn:SetAttribute("type", "target")
-        btn:SetAttribute("unit", s.unit)
-    elseif kind == "clear" then
-        -- The secure "target" type with unit "none" clears your target.
-        btn:SetAttribute("type", "target")
-        btn:SetAttribute("unit", "none")
-    elseif kind == "item" and s.item then
-        btn:SetAttribute("type", "item")
-        btn:SetAttribute("item", s.item)
-        btn:SetAttribute("target-slot", s.targetSlot)
-        btn:SetAttribute("unit", s.unit)   -- (a bandage: on you)
-    else
-        btn:SetAttribute("type", nil)
-    end
+    -- (Ctrl, Shift and Alt + key are the queue's: C:SetQueue, below.) What each kind of step sets: StepPress.lua.
+    -- Heals and your own buffs on you: "player" as the unit (C.UnitFor). Flow Actions (Fishing, Find Minerals) say
+    -- unit = "player" too, so a target you have selected (an NPC) never makes the cast fail.
+    for name, v in pairs(ns.stepPress.Attrs(s, s and ns.SecureUnit(C.UnitFor(s)) or nil)) do btn:SetAttribute(name, v or nil) end
     macro, lockedSpell = text, s and s.spell
     C.lastStep = s
     C:SetKeyCommand(C.KeyCommandFor(s, C.HasStartAttack()) or C.PetCommand(s))
@@ -572,7 +545,7 @@ function C.SlotKey(key, slot)
     if not SLOT_MODS[slot] then return nil end
     return k
 end
-local SLOT_ATTRS = { "type", "spell", "item", "unit" }
+local SLOT_ATTRS = { "type", "spell", "item", "unit", "target-slot" }
 local slotText = {}   -- [slot] = what it's set to, as text (to skip repeats)
 local slotView = {}   -- [slot] = the step it casts (C:Slots, for the icons)
 
@@ -621,7 +594,7 @@ function C.KeysStaleNow() return C.KeysStale(appliedSig, slotText, C.formPlan) e
 -- key's own unit, and a Moonfire would try to land on you). nil: nothing.
 function C.SlotAttributes(s)
     if not s then return nil end
-    if s.item then return "item", s.item, s.unit end
+    if s.item then return "item", s.item, s.unit, s.targetSlot end   -- (the slot: a stone goes on your weapon)
     if s.spell then return "spell", s.spell, s.unit or C.UnitFor(s) or "target" end
     return nil
 end
@@ -631,8 +604,8 @@ end
 -- comes and goes with it).
 local function setSlot(slot, s)
     if InCombatLockdown() or not btn then return false end
-    local kind, what, unit = C.SlotAttributes(s)
-    local text = kind and (kind .. ":" .. tostring(what) .. "@" .. tostring(unit)) or nil
+    local kind, what, unit, onSlot = C.SlotAttributes(s)
+    local text = kind and (kind .. ":" .. tostring(what) .. "@" .. tostring(unit) .. (onSlot and ("#" .. onSlot) or "")) or nil
     if text == slotText[slot] then
         if kind then slotView[slot] = s end   -- (the same press: keep the newest reason)
         return false
@@ -650,6 +623,7 @@ local function setSlot(slot, s)
         btn:SetAttribute("*type-" .. name, kind)
         btn:SetAttribute("*" .. kind .. "-" .. name, what)
         btn:SetAttribute("*unit-" .. name, ns.SecureUnit(unit) or EP.NoUnit())
+        btn:SetAttribute("*target-slot-" .. name, onSlot)
     else
         btn:SetAttribute("*type-" .. name, EP.OFF)
         btn:SetAttribute("*macrotext-" .. name, "")
