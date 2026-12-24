@@ -159,6 +159,16 @@ BP.ONLY_WHEN_DUE = { cure = true, rez = true }
 -- The fixed order of the conditions, for the docs, the diagnostics and the tests: each is a candidate's
 -- "from", and the scores in BP.Candidates are in this order (a higher score first).
 BP.KEY_ORDER = { "rez", "rest", "cure", "friend", "groupbuff", "buff", "buffitem", "camp" }
+-- (26.52.25) What never lends its press: "I pressed Alt + F for Mark of the Wild and it ate my fish." A buff, a cure
+-- or bringing back the dead has a press you learn; food, a bandage, a stone or the campfire (only there while it's
+-- wanted) takes a free press or a filler's, never one of these, and a buff keeps its press while it's on the key too.
+BP.KEEPS_PRESS = { buff = true, group = true, cure = true, rez = true }
+-- What is used up or sits you down: not put under your finger just after you pressed that button (BP.PRESS_HOLD s:
+-- Mark of the Wild at 07:56:09, the fish on the same key at 07:56:11, F pressed at 07:56:12), and never ahead of a
+-- buff that's missing only because that buff would take you out of your form (Travel Form: the fish had the key).
+BP.CONSUMES = { rest = true, buffitem = true, camp = true }
+BP.PRESS_HOLD = 2
+BP.JUST_PRESSED = "you just pressed that button"
 -- Pure: may this candidate sit on a button's key now? fight: at the pull (your buffs stay off the keys in
 -- a fight: the buttons go back to the fight's job).
 function BP.KeyOK(c, fight)
@@ -182,7 +192,14 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     local out, why = {}, {}
     local function free(id) return id and not seen[id] end
     local function open(btn, slot) return out[btn.b][slot] == nil and not (slot == "key" and btn.keyHeld) end
-    local function take(btn, slot, c, pass) out[btn.b][slot] = c.step; seen[BP.Id(c.step)] = true; why[btn.b][slot] = pass end
+    -- (26.52.25) What a button's key took because it's wanted now, or as its default: it still gets its own press
+    -- ({ [id] = button }), so Alt + F stays Mark of the Wild whatever the key shows.
+    local onKey, defKey, passing = {}, {}, {}   -- (passing: [candidate] = true: takes a press by its own rule, below)
+    local function take(btn, slot, c, pass)
+        local id = BP.Id(c.step)
+        out[btn.b][slot] = c.step; seen[id] = true; why[btn.b][slot] = pass
+        if slot ~= "key" then onKey[id] = nil elseif pass == "now" and c.now == "soft" then onKey[id] = btn.b end
+    end
     -- The best free one: of the button's jobs (mine), or a filler (not mine); rare or not.
     -- (0.35.845) Never one that drops the form you're in (c.drops, BP.DropsNow), unless it's a job of the
     -- button's own that isn't fighting: Hibernate and Soothe Animal on Alt and Ctrl + Shift of a cat's
@@ -190,7 +207,8 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     local function best(btn, mine, rare, slot)
         for _, e in ipairs(list) do
             local c = e.c
-            if free(BP.Id(c.step)) and (c.rare and true or false) == rare and (slot ~= "key" or BP.KeyOK(c, fight))
+            local id = BP.Id(c.step)
+            if not passing[c] and (free(id) or (mine and slot ~= "key" and onKey[id] == btn.b)) and (c.rare and true or false) == rare and (slot ~= "key" or BP.KeyOK(c, fight))
                 and not (c.drops and (not mine or BP.Fights(c.kind))) then
                 if mine then
                     if btn.kinds and btn.kinds[c.kind] then return c end
@@ -230,59 +248,45 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         local h = homes and c.due and not c.now and homes[BP.Id(c.step)]
         if h and h.slot == "key" then keyDue[h.b] = true end
     end
-    -- (26.52.5) Each press's owner (the spell whose home it is) and whether that one is due now: for a passing
-    -- one that finds every key taken (below).
-    local owner, ownerDue = {}, {}
-    if homes then
+    -- (26.52.25) Each thing's candidate, by its id (for whose press is whose, below).
+    local byId = {}
+    for _, e in ipairs(list) do
+        local id = BP.Id(e.c.step)
+        if not byId[id] then byId[id] = e.c end
+    end
+    -- What is used up waits while you've only just pressed the button (btn.hold: BP.PRESS_HOLD), unless that button
+    -- held it already (btn.had: { [id] = true }).
+    local function held(btn, c)
+        return btn.hold and c.now == true and c.step.item and BP.CONSUMES[c.from or ""] and not (btn.had and btn.had[BP.Id(c.step)]) and true or false
+    end
+    -- Is a buff (a cure, a res) of this button's missing that would come before c, kept off the key only because it
+    -- would take you out of your form?
+    local function buffFirst(btn, c)
+        if not (c.now == true and BP.CONSUMES[c.from or ""]) then return false end
         for _, e in ipairs(list) do
-            local h = homes[BP.Id(e.c.step)]
-            if h then
-                local at = h.b .. ":" .. h.slot
-                owner[at] = true
-                if e.c.due then ownerDue[at] = true end
-            end
+            local o = e.c
+            if o.now == "soft" and o.drops and (o.score or 0) > (c.score or 0) and btn.kinds and btn.kinds[o.kind] then return true end
         end
+        return false
     end
-    -- The press a passing step takes on btn when its key is taken: a free one nobody calls home,
-    -- else one whose owner isn't due now (it's back the moment the step is done), else any free one; the
-    -- easy presses first. nil: none free.
-    local function spare(btn)
-        local pick = {}
-        for _, slot in ipairs(BP.SPLIT) do
-            if slot ~= "key" and open(btn, slot) then
-                local at = btn.b .. ":" .. slot
-                local rank = (not owner[at] and 1) or (not ownerDue[at] and 2) or 3
-                if not pick[rank] then pick[rank] = slot end
-            end
-        end
-        return pick[1] or pick[2] or pick[3]
-    end
+    local unplaced, waits = {}, {}   -- the passing ones that found no key; { [id] = why it's on no button }
     for _, e in ipairs(list) do
         local c = e.c
         if c.now and not c.rare and not c.drops and free(BP.Id(c.step)) then
             local done = false
             for _, btn in ipairs(buttons) do
-                if btn.kinds and btn.kinds[c.kind] and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b]) then
+                if btn.kinds and btn.kinds[c.kind] and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b])
+                    and not held(btn, c) and not buffFirst(btn, c) then
                     take(btn, "key", c, "now")
                     done = true
                     break
                 end
             end
-            -- (26.52.5) "Food was offered but no button on screen showed it" x58: button 4 had Rest and Out in the
-            -- world, your route's thing to use (score 200) took its key, and the food after the fight found no
-            -- key left; every other press was some spell's home, so the food was placed nowhere. A passing step
-            -- (food, a bandage, the campfire, a buff item, the route's: c.now == true) has no press of its own to
-            -- wait on, so it takes another press of the first button with its job, ahead of the homes.
-            if not done and c.now == true then
-                for _, btn in ipairs(buttons) do
-                    if btn.kinds and btn.kinds[c.kind] then
-                        local slot = spare(btn)
-                        if slot then take(btn, slot, c, "now"); break end
-                    end
-                end
-            end
+            if not done and c.now == true then unplaced[#unplaced + 1] = c; passing[c] = true end
         end
     end
+    -- Has this one a press you learn (a buff, a cure, a res), and not just any spell filling an empty press (c.filler)?
+    local function keeps(c) return BP.KEEPS_PRESS[c.kind] and not c.filler and true or false end
     -- (0.35.983) The fight's spells in their order (c.order: FightOrder.lua), best first onto the easiest
     -- presses of every button with Fight: each key, then each Shift, Ctrl, Ctrl + Shift, Alt. "Button 1 Q is
     -- the highest priority ... button 2 the second, E, then shift Q the third, and shift E the fourth." The
@@ -381,7 +385,8 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             local btn = h and byB[h.b]
             -- (0.35.995) A cure or a res whose home was a key (before this version) finds a new press of its own.
             if h and h.slot == "key" and BP.ONLY_WHEN_DUE[c.from or ""] then homes[id] = nil; btn = nil end
-            if btn and free(id) and open(btn, h.slot) and fits(btn, c, h.slot) then take(btn, h.slot, c, "home") end
+            if h then h.kind = c.filler and "filler" or c.kind end
+            if btn and (free(id) or (h.slot ~= "key" and onKey[id])) and open(btn, h.slot) and fits(btn, c, h.slot) then take(btn, h.slot, c, "home") end
         end
     end
     -- (0.35.995) The default of a button with Buffs, its key free (nothing of its own is due): of your buffs the
@@ -391,6 +396,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         if c.keyDefault and not c.drops and BP.KeyOK(c, fight) then
             for _, btn in ipairs(buttons) do
                 if btn.kinds and btn.kinds.buff and open(btn, "key") then
+                    if free(BP.Id(c.step)) then defKey[BP.Id(c.step)] = btn end   -- (26.52.25: no press of its own yet)
                     out[btn.b].key = c.step; why[btn.b].key = "default"; seen[BP.Id(c.step)] = true
                     break
                 end
@@ -418,6 +424,93 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             end
         end
     end
+    -- (26.52.25) The key's default gets a press of its own too, when there's one left: after a /reload, before any
+    -- press is learned, it was on the key alone, and its press went to whatever came next.
+    for id, btn in pairs(defKey) do
+        for _, slot in ipairs(BP.SPLIT) do
+            if slot ~= "key" and open(btn, slot) then take(btn, slot, byId[id], "deal") break end
+        end
+    end
+    -- (26.52.25) The key's own spell, its key taken by a buff that's off, waits on another press; now that the buff
+    -- keeps its press as well there may be none free: it borrows a filler's (Remove Curse, Tranquility's).
+    for _, e in ipairs(list) do
+        local c, id = e.c, BP.Id(e.c.step)
+        local h = homes and homes[id]
+        local btn = h and h.slot == "key" and byB[h.b]
+        if btn and why[btn.b].key == "now" and free(id) and not passing[c] and not c.filler and btn.kinds and btn.kinds[c.kind] then
+            for _, slot in ipairs(BP.SPLIT) do
+                local s = slot ~= "key" and out[btn.b][slot]
+                local o = s and byId[BP.Id(s)]
+                if o and o.filler and why[btn.b][slot] ~= "yours" and not (btn.pinned and btn.pinned[slot]) then
+                    seen[BP.Id(s)] = nil
+                    take(btn, slot, c, "deal")
+                    break
+                end
+            end
+        end
+    end
+    -- (26.52.5) "Food was offered but no button on screen showed it" x58: button 4 had Rest and Out in the
+    -- world, your route's thing to use (score 200) took its key, and the food after the fight found no
+    -- key left; every other press was some spell's home, so the food was placed nowhere. A passing step
+    -- (food, a bandage, the campfire, a buff item, the route's: c.now == true) has no press of its own to
+    -- wait on, so it takes another press of the first button with its job.
+    -- (26.52.25) Not just any: it took Mark of the Wild's press (its owner "wasn't due"), and Alt + F ate a fish.
+    -- Now, after every spell of the button's own has its press: a free press nobody calls home, else one a filler
+    -- or a heal lends; never a buff's, a cure's or a res's, nor one you gave a spell. With none, food after a fight
+    -- takes the key from the route's thing to use, which is back once you've eaten; anything else waits for the key.
+    local ownerOf = {}
+    for id, h in pairs(homes or {}) do
+        local c = byId[id]
+        ownerOf[h.b .. ":" .. h.slot] = { kind = h.kind or (c and (c.filler and "filler" or c.kind)), known = (h.kind or c) and true or false }
+    end
+    local function lends(btn, slot)
+        if slot == "key" or (btn.pinned and btn.pinned[slot]) then return nil end
+        local o = ownerOf[btn.b .. ":" .. slot]
+        if o and (not o.known or BP.KEEPS_PRESS[o.kind]) then return nil end
+        local s = out[btn.b][slot]
+        if not s then return o and 2 or 1 end
+        local c, w = byId[BP.Id(s)], why[btn.b][slot]
+        if not c or keeps(c) or c.now or w == "order" then return nil end
+        return c.due and 4 or 3
+    end
+    local function lend(c)
+        for _, btn in ipairs(buttons) do
+            if btn.kinds and btn.kinds[c.kind] and not held(btn, c) then
+                local pick, rank
+                for _, slot in ipairs(BP.SPLIT) do
+                    local r = lends(btn, slot)
+                    if r and (not rank or r < rank) then pick, rank = slot, r end
+                end
+                if pick then
+                    local was = BP.Id(out[btn.b][pick])
+                    if was then seen[was] = nil end   -- (a filler: another free press may take it)
+                    take(btn, pick, c, "now")
+                    return true
+                end
+            end
+        end
+        return false
+    end
+    for _, c in ipairs(unplaced) do
+        if not lend(c) then
+            local id, done, just = BP.Id(c.step), false, false
+            for _, btn in ipairs(buttons) do
+                if btn.kinds and btn.kinds[c.kind] then
+                    if held(btn, c) then just = true
+                    elseif c.from == "rest" and not done and not btn.keyHeld and not (btn.pinned and btn.pinned.key) and not buffFirst(btn, c) then
+                        local k = byId[BP.Id(out[btn.b].key)]
+                        if not k or (k.now == true and k.from ~= "rest") then
+                            if k then seen[BP.Id(k.step)] = nil end
+                            take(btn, "key", c, "now")
+                            done = true
+                            if k and not lend(k) then waits[BP.Id(k.step)] = "food has the key for now" end
+                        end
+                    end
+                end
+            end
+            if not done then waits[id] = just and BP.JUST_PRESSED or "every press it could take is a spell's own" end
+        end
+    end
     -- What's left: the best of any other job, on a button without "Only these jobs" (plain ones from
     -- the key down, rare ones on the last two presses). (0.35.579, 0.35.838: never a fight spell on a
     -- button that isn't for fighting: a heal button filled with Prowl, Dash and Cower was no use.)
@@ -441,9 +534,10 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
                 local id = BP.Id(s)
                 if id and not homes[id] and w ~= "class" and w ~= "yours" and w ~= "pin" and w ~= "now" and w ~= "order" and w ~= "default" and not claimed[btn.b .. ":" .. slot] then
                     local kind
-                    for _, e in ipairs(list) do if e.c.step == s then kind = e.c.kind break end end
+                    local c = byId[id]
+                    if c then kind = c.filler and "filler" or c.kind end
                     if kind ~= "world" then
-                        homes[id] = { b = btn.b, slot = slot }
+                        homes[id] = { b = btn.b, slot = slot, kind = kind }
                         claimed[btn.b .. ":" .. slot] = true
                     end
                 end
@@ -454,6 +548,9 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- key never sits empty while its presses cast.
     -- (0.35.902) Never one that's pinned there (yours, the class's, Flow's): a spell you gave button 2's
     -- Alt went up onto its key whenever the button had nothing else, so it wasn't where you put it.
+    -- (26.52.25) It goes up as well, and keeps its press: the press it left was empty, and an empty press does nothing
+    -- now (it used to fall through to the key, which held that very spell). A buff that's missing goes up first, before
+    -- the default: in Travel Form, where it isn't given the key (it takes you out), the key named a buff that was on.
     local rareStep, barred, default = {}, {}, {}
     for _, e in ipairs(list) do
         if e.c.rare then rareStep[e.c.step] = true end
@@ -465,8 +562,15 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         local mine = out[btn.b]
         if not mine.key and not btn.keyHeld then
             local from, isDefault
+            for _, e in ipairs(list) do
+                if not from and e.c.now == "soft" then
+                    for _, slot in ipairs(BP.SPLIT) do
+                        if not from and slot ~= "key" and mine[slot] == e.c.step and not pinnedHere(btn, slot) then from = slot end
+                    end
+                end
+            end
             -- (0.35.995) The button's default first: of your buffs, the one that comes off next.
-            for _, slot in ipairs(BP.SPLIT) do
+            for _, slot in ipairs(from and {} or BP.SPLIT) do
                 local s = mine[slot]
                 if slot ~= "key" and s and default[s] and not barred[s] and not pinnedHere(btn, slot) then from, isDefault = slot, true break end
             end
@@ -480,12 +584,12 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
                 end
             end
             if from then
-                mine.key, mine[from] = mine[from], nil
-                why[btn.b].key, why[btn.b][from] = isDefault and "default" or "up", nil
+                mine.key = mine[from]
+                why[btn.b].key = isDefault and "default" or "up"
             end
         end
     end
-    return out, why
+    return out, why, waits
 end
 
 -- (0.35.995) Pure: every kind of thing a cure could lift, on you or on someone of your group in reach, and who
@@ -830,7 +934,9 @@ function BP.Candidates(fight)
             -- (0.35.838: an attack or a fight's utility by what it is, so it fills only a fight's button.)
             local role = ns.spellRoles and ns.spellRoles.Of(spell) or nil
             local kind = BP.OtherKind(role, ns.api.Harmful and ns.api.Harmful(spell) or nil, classBuffs[spell])
-            add({ spell = spell, kind = "other", unit = okK and units and units[spell] or nil, standby = true }, kind, 20 - i * 0.01, nil, false, "other")
+            local c = add({ spell = spell, kind = "other", unit = okK and units and units[spell] or nil, standby = true }, kind, 20 - i * 0.01, nil, false, "other")
+            -- (26.52.25: not one of your class's buffs, so its press isn't one to keep for it: BP.KEEPS_PRESS.)
+            if c and not classBuffs[spell] then c.filler = true end
         end
     end
     mark("every other spell")
@@ -1157,11 +1263,36 @@ function BP.Plan(fight, keyStep)
     local pins = BP.PinsNow and BP.PinsNow(cands, fight, keyStep) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
     local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
-    local dealt, why = BP.Allocate(cands, buttons, {}, homes, fight)
+    if not fight then
+        for _, btn in ipairs(buttons) do
+            if btn.b >= 2 then btn.hold, btn.had = BP.JustPressed(btn.b), BP.RowIds(not cache.fight and cache.plan and cache.plan[btn.b] or nil) end
+        end
+    end
+    local dealt, why, waits = BP.Allocate(cands, buttons, {}, homes, fight)
     local plan = BP.WithUnits(dealt, J.HealUnit)
     cache.at, cache.fight, cache.keyId, cache.plan, cache.due = GetTime(), fight, keyId, plan, due
-    cache.why, cache.cands = why, cands
+    cache.why, cache.cands, cache.waits = why, cands, waits
     return plan, due
+end
+-- (26.52.25) Pure: the ids on a row of the plan. -> { [id] = true }
+function BP.RowIds(row)
+    local out = {}
+    for _, slot in ipairs(BP.SLOTS) do
+        local id = BP.Id(row and row[slot])
+        if id then out[id] = true end
+    end
+    return out
+end
+-- Pure: pressed so lately that nothing that is used up may come under your finger? at: the button's last press (nil: none).
+function BP.HoldAt(at, now) return at ~= nil and now - at >= 0 and now - at < BP.PRESS_HOLD end
+function BP.JustPressed(b)
+    local BS = ns.buttonsStay
+    return BP.HoldAt(BS and BS.touchedAt and BS.touchedAt[b], GetTime())
+end
+-- Why a step the plan was given is on no button (the last plan's words), or nil: the food check (RestWhy.lua).
+function BP.WaitsWhy(step)
+    local id = BP.Id(step)
+    return id and cache.waits and cache.waits[id] or nil
 end
 -- (0.35.866) The plan, why each press got its step ({ [b] = { [slot] = pass } }, BP.Allocate) and every
 -- candidate by its id ({ [id] = { step, kind, score, from, ... } }): the pull record's reading
@@ -1264,6 +1395,7 @@ function BP.Lines()
         out[#out + 1] = string.format("  button %d (%s%s): %s", b, J.JobWords and J.JobWords(b) or "?", J.Only(b) and ", only these" or "", table.concat(parts, ", "))
     end
     out[#out + 1] = "  (* due now)"
+    for id, w in pairs(okP and cache.waits or {}) do out[#out + 1] = string.format("  waiting, on no button: %s (%s)", tostring(id), tostring(w)) end
     if not okP then out[#out + 1] = "  the plan failed: " .. tostring(plan) end
     -- (0.35.737) Whether Flow can see a poison or curse on you: the button with its cure shows only then.
     local r = E.debuffRead

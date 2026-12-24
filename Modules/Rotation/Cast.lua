@@ -643,10 +643,16 @@ local function setSlot(slot, s)
         btn:SetAttribute("*" .. a .. "-" .. name, nil)
         btn:SetAttribute(a .. "-" .. name, nil)   -- (the plain ones older versions set)
     end
+    -- (26.52.25) Empty: a type that does nothing. A press can be bound while it's empty (one your form's table
+    -- fills in a fight, C.BoundSlots), and cleared it cast the key's own spell (EmptyPress.lua).
+    local EP = ns.emptyPress
     if kind then
         btn:SetAttribute("*type-" .. name, kind)
         btn:SetAttribute("*" .. kind .. "-" .. name, what)
-        btn:SetAttribute("*unit-" .. name, ns.SecureUnit(unit))
+        btn:SetAttribute("*unit-" .. name, ns.SecureUnit(unit) or EP.NoUnit())
+    else
+        btn:SetAttribute("*type-" .. name, EP.OFF)
+        btn:SetAttribute("*macrotext-" .. name, "")
     end
     slotText[slot], slotView[slot] = text, kind and s or nil
     return had ~= (text ~= nil)
@@ -763,6 +769,18 @@ function C:ApplyKey()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
     ClearOverrideBindings(owner)
+    -- (26.52.25) A modifier Flow bound nothing to falls through to the plain key with the modifier still held
+    -- (Alt + Q with no Alt press): it does nothing, as Shift and Ctrl with the mouse always did. A modifier that
+    -- is part of the key itself (Shift + Q as the Flow key) is left as the key's.
+    local own = {}
+    for _, key in ipairs(self:Keys()) do own[ns.emptyPress.PrefixOf(key)] = true end
+    if btn then
+        ns.emptyPress.Quiet(btn, own)
+        for _, p in ipairs({ "shift-", "ctrl-" }) do
+            btn:SetAttribute(p .. "type1", (not own[p]) and "macro" or nil)
+            btn:SetAttribute(p .. "macrotext1", (not own[p]) and "" or nil)
+        end
+    end
     local bound = C.BoundSlots(slotText, C.formPlan)
     appliedSig = C.BoundSig(bound)
     for _, key in ipairs(self:Keys()) do
@@ -928,7 +946,7 @@ local function formSnippet()
     v = self:GetAttribute("%s-" .. newstate)
     if v and v ~= "" then
         local u = self:GetAttribute("%su-" .. newstate)
-        if u == "auto" then u = nil elseif not u or u == "" then u = "target" end
+        if u == "auto" then u = %s elseif not u or u == "" then u = "target" end
         b:SetAttribute("*type-%s", "spell")
         b:SetAttribute("*spell-%s", v)
         b:SetAttribute("*unit-%s", u)
@@ -939,7 +957,7 @@ local function formSnippet()
             d:SetAttribute("unit", u)
         end
     end
-]], slot, slot, name, name, name, slot)
+]], slot, slot, ns.emptyPress.NoUnit() and '""' or "nil", name, name, name, slot)   -- (26.52.25: "auto": no unit, not the key's)
     end
     return table.concat(parts)
 end

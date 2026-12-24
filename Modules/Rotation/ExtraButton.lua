@@ -228,23 +228,30 @@ X.PRESSES = {
 }
 -- Pure: the secure attributes for steps (the key's first, then each press's), every name
 -- set (false: cleared). unitOf(s) -> the unit to write for a spell.
-function X.Attrs(list, unitOf)
+-- (26.52.25) An empty press holds a type that does nothing, and a filled one with no unit says so: cleared, the
+-- game took the key's own ("I pressed Alt + F and it ate my fish": EmptyPress.lua). noUnit: that word for "no
+-- unit" (nil: read). The key's step is there twice: a key with a modifier in it clicks as EP.KEY.
+function X.Attrs(list, unitOf, noUnit)
+    local EP = ns.emptyPress
+    if noUnit == nil then noUnit = EP.NoUnit() or false end
     local out = {}
-    local function put(prefix, suffix, s)
-        for _, a in ipairs({ "type", "spell", "item", "unit" }) do out[prefix .. a .. suffix] = false end
-        if not s then return end
-        if s.spell then
+    local function put(prefix, suffix, s, none)
+        for _, a in ipairs({ "type", "spell", "item", "unit", "macrotext" }) do out[prefix .. a .. suffix] = false end
+        if s and s.spell then
             out[prefix .. "type" .. suffix] = "spell"
             out[prefix .. "spell" .. suffix] = s.spell
-            out[prefix .. "unit" .. suffix] = unitOf(s) or false
-        elseif s.item then
+            out[prefix .. "unit" .. suffix] = unitOf(s) or none
+        elseif s and s.item then
             out[prefix .. "type" .. suffix] = "item"
             out[prefix .. "item" .. suffix] = s.item
-            if s.unit then out[prefix .. "unit" .. suffix] = unitOf(s) or false end
+            out[prefix .. "unit" .. suffix] = s.unit and unitOf(s) or none
+        else
+            out[prefix .. "type" .. suffix], out[prefix .. "macrotext" .. suffix] = EP.OFF, ""
         end
     end
-    put("", "", list and list[1])
-    for i, p in ipairs(X.PRESSES) do put(p.mod .. "-", "1", list and list[i + 1]) end
+    put("", "", list and list[1], false)
+    put("*", "-" .. EP.KEY, list and list[1], false)
+    for i, p in ipairs(X.PRESSES) do put(p.mod .. "-", "1", list and list[i + 1], noUnit) end
     return out
 end
 -- Pure: the keys a button's key brings: itself and its presses (a key that already
@@ -481,6 +488,7 @@ local function build(b)
     -- (0.35.564) Right-click never casts: it opens the buttons' menu (Buttons.lua).
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
+    ns.emptyPress.Quiet(btn)   -- (26.52.25: a modifier with nothing on it does nothing, never the key's own)
     btn:HookScript("OnClick", function(_, mouse, down)
         if mouse == "RightButton" and not down then J().OpenMenu(nil, b) end   -- (26.51.47: in a fight too)
     end)
@@ -655,7 +663,10 @@ function X.ApplyKeys()
                 for _, k in ipairs(X.KeysFor(key)) do
                     -- (The target job) The target button's own key runs Flow Look's macro (Look binds it);
                     -- only its presses stay a click on this button.
-                    if not (b == host and k == key) then SetOverrideBindingClick(owner, true, k, btn:GetName(), "LeftButton") end
+                    -- (26.52.25: the key's own step when the key has a modifier in it: EmptyPress.lua EP.KEY.)
+                    if not (b == host and k == key) then
+                        SetOverrideBindingClick(owner, true, k, btn:GetName(), k == key and ns.emptyPress.ClickFor(k) or "LeftButton")
+                    end
                 end
             end
         end

@@ -53,6 +53,8 @@ function R.FoodWhy(o)
             o.first and ("; offered instead: " .. tostring(o.first)) or "; nothing else to offer")
     end
     if not o.food then return "nofood", "no food in your bags that Flow eats to heal" end
+    -- (26.52.25: BuffItems.lua BI.Moving.)
+    if o.moving then return "moving", "you're moving (it's offered once you stand still a second): " .. tostring(o.food) end
     if o.first and o.first ~= o.food then
         return "after", string.format("%s comes first in your order (%s after it)", tostring(o.first), tostring(o.food))
     end
@@ -68,6 +70,7 @@ function R.Where(o)
         return string.format("on button %d's %s (button %s)", o.b, R.SLOT[o.slot or "key"] or tostring(o.slot), o.shown and "on screen" or "NOT on screen")
     end
     if o.key1 then return "on button 1's key" end
+    if o.waits then return "waiting: " .. tostring(o.waits) end   -- (26.52.25: ButtonPlan.lua BP.WaitsWhy)
     local rest = o.rest or {}
     if #rest == 0 then return "on no button: none has the Rest job (right-click a button)" end
     if #rest == 1 and rest[1] == 1 then return "on no button yet: Rest is button 1's, whose key takes it when there's nothing to fight" end
@@ -83,6 +86,7 @@ function R.Fault(code, o)
     o = o or {}
     if o.b then return not o.shown end
     if o.key1 then return false end
+    if o.waits and o.waits == ns.buttonPlan.JUST_PRESSED then return false end   -- (it's there in a moment)
     for _, b in ipairs(o.rest or {}) do if b ~= 1 then return true end end
     return false
 end
@@ -110,6 +114,7 @@ function R.Read()
     end
     local okF, food = pcall(function() return BI and BI.FoodStep and BI.FoodStep(r.recoverBuffFood ~= false, E.WantWellFed()) end)
     o.food = okF and words(food) or nil
+    o.moving = BI and BI.Moving and BI.Moving() or false
     if not o.inCombat and ctx.maxHp ~= nil then
         local okO, opts = pcall(E.RecoverOptions, E, ctx, def)
         if okO and type(opts) == "table" then
@@ -126,6 +131,7 @@ function R.Read()
             if type(s) == "table" and s.food and not w.b then w.b, w.slot = b, slot end
         end
     end
+    if not w.b and okP and BP and okF then w.waits = BP.WaitsWhy(food) end
     if w.b then
         local PV = ns.buttonPreview
         local f = _G[PV and PV.FRAMES and PV.FRAMES[w.b] or ""]

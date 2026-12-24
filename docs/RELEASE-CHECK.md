@@ -27,8 +27,22 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.24; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.25; unchecked)
 
+- [ ] (26.52.25) Button 2 with only Fight as its job, set to "Hide when there's nothing to do", no enemy targeted. **See:** it
+  goes away; no faded Thorns. In the diagnostics "buttons up" says "hides with nothing to do" for button 2. Then give it
+  Buffs with "Self button always shows my next buff" ticked: the next buff is back, and its menu says Always show.
+- [ ] (26.52.25) With food on button 4's key, press Shift, Ctrl, Alt and Ctrl + Shift with it, on presses that show no
+  small icon. **See:** nothing happens, nothing is eaten. A press that shows a small icon casts what the icon shows. Do the same on
+  button 1 and 2, and with the mouse on the big icon.
+- [ ] (26.52.25) Let Mark of the Wild run out (or right-click it off) and look at the Buffs button. **See:** it's on the key and
+  still on its own press (Alt for you, if that's where it was); both cast it. The press doesn't become food, before or after a `/reload`.
+- [ ] (26.52.25) With Well Fed food in your bags and not Well Fed, run about, then stand still, then take a few single
+  steps. **See:** the food goes from the key as you run and comes back about a second after you stop; no flicker. The same in
+  Travel Form, and after a fight with food, a drink and a bandage.
+- [ ] (26.52.25) Press buttons 2 to 4 a few times each, some with a modifier, some running, then `/reload`. **See:** "---
+  presses of buttons 2 to 4" in the diagnostics has a line for each, with what was sent; its second line says the
+  empty press stops the key's own: "yes".
 - [ ] (26.52.24) With "Hide the game's bag bar" ticked, `/reload`, play a minute, `/reload`. **See:** no bag button of
   WoW's on the screen, and none takes a click where it was; under "--- top bar" each bag button reads "alpha 0.00 (drawn at 0.00)"
   and "has a SetAlpha of its own"; no "game frame" problem with this version. Untick it: the buttons are back, whole and clickable.

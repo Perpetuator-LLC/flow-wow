@@ -17,7 +17,7 @@ ns:Register("test", "rest: food takes its button's key while it's wanted, and th
             { step = { spell = "Remove Curse", kind = "dispel" }, kind = "cure", score = 59 },
             { step = { spell = "Abolish Poison", kind = "dispel" }, kind = "cure", score = 58 },
             { step = { spell = "Mark of the Wild", kind = "buff" }, kind = "buff", score = 40 },
-            { step = { spell = "Tranquility", kind = "other", standby = true }, kind = "buff", score = 20 },
+            { step = { spell = "Tranquility", kind = "other", standby = true }, kind = "buff", score = 20, filler = true },
         }
         if food then out[#out + 1] = food end
         return out
@@ -51,7 +51,8 @@ ns:Register("test", "rest: food takes its button's key while it's wanted, and th
     -- A key you gave a spell is yours; button 1's key is Flow's pick.
     local mine = { spell = "Thorns", kind = "buff" }
     local pinned = BP.Allocate(cands({ step = brie, kind = "food", score = 88, due = true, now = true }), buttons(mine), {}, {})
-    t:ok(pinned[4].key == mine and pinned[4].shift == brie, "a key you gave a spell keeps it; food takes the next press")
+    t:ok(pinned[4].key == mine and pinned[4].alt == brie, "a key you gave a spell keeps it; food takes the filler's press (26.52.25: Tranquility's, never a cure's or a buff's)")
+    t:ok(pinned[4].shift.spell == "Remove Curse" and pinned[4].ctrl.spell == "Abolish Poison" and pinned[4].more.spell == "Mark of the Wild", "the cures and the buff keep theirs")
     local one = BP.Allocate({ { step = brie, kind = "food", score = 88, due = true, now = true } },
         { { b = 1, kinds = { attack = true, food = true }, fights = true, keyHeld = true } }, {}, {})
     t:ok(one[1].key == nil and one[1].shift == brie, "button 1's key is never dealt (its key after a kill is BB.RestKey's)")
@@ -212,7 +213,7 @@ ns:Register("test", "buttons: Always show keeps a button up with its key's spell
     -- Saved, and put back.
     if InCombatLockdown() then return end
     ns.db.buffButton = ns.db.buffButton or {}
-    local keep2 = ns.db.buffButton.fillKey
+    local keep2, keepNext = ns.db.buffButton.fillKey, ns.db.buffButton.always
     local e4 = ns.buttons.Extra(4)
     local keep4 = e4.always
     local ok, err = pcall(function()
@@ -223,7 +224,7 @@ ns:Register("test", "buttons: Always show keeps a button up with its key's spell
         t:ok(BS.SetAlways(2, false) and not BB.FillKey(), "off again")
         t:ok(not BS.SetAlways(1, true) and not BS.Always(1), "button 1 is the Flow key: no such choice")
     end)
-    ns.db.buffButton.fillKey, e4.always = keep2, keep4
+    ns.db.buffButton.fillKey, ns.db.buffButton.always, e4.always = keep2, keepNext, keep4
     if not ok then error(err, 0) end
 end)
 
@@ -239,7 +240,7 @@ ns:Register("test", "click: Hide when there's nothing to do / Always show, on a 
         return
     end
     ns.db.buffButton = ns.db.buffButton or {}
-    local keep2, e = ns.db.buffButton.fillKey, b >= 3 and J.Extra(b) or nil
+    local keep2, keepNext, e = ns.db.buffButton.fillKey, ns.db.buffButton.always, b >= 3 and J.Extra(b) or nil
     local keepE = e and e.always
     local ok, err = pcall(function()
         BS.SetAlways(b, false)
@@ -262,7 +263,7 @@ ns:Register("test", "click: Hide when there's nothing to do / Always show, on a 
         local first = J.MenuItems(1)
         for _, it in ipairs(first) do t:ok(it.text ~= "Always show", "button 1's menu hasn't it") end
     end)
-    ns.db.buffButton.fillKey = keep2
+    ns.db.buffButton.fillKey, ns.db.buffButton.always = keep2, keepNext
     if e then e.always = keepE end
     if not ok then error(err, 0) end
 end)
@@ -275,7 +276,7 @@ ns:Register("test", "click: the buttons' new ticks in Flow Settings (On your scr
         if type(d) == "table" and type(d.label) == "string" then found[d.label] = d end
     end
     ns.db.buffButton = ns.db.buffButton or {}
-    local keep = { fill = ns.db.buffButton.fillKey, quiet = ns.db.buttonsQuiet, e3 = ns.buttons.Extra(3).always, e4 = ns.buttons.Extra(4).always }
+    local keep = { fill = ns.db.buffButton.fillKey, nextBuff = ns.db.buffButton.always, quiet = ns.db.buttonsQuiet, e3 = ns.buttons.Extra(3).always, e4 = ns.buttons.Extra(4).always }
     local ok, err = pcall(function()
         for b = 2, 4 do
             local d = found[string.format("Button %d always shows", b)]
@@ -294,7 +295,7 @@ ns:Register("test", "click: the buttons' new ticks in Flow Settings (On your scr
             t:ok(pcall(q.set, true) and q.get() == true and BS.QuietOn(), "ticked: it goes quiet")
         end
     end)
-    ns.db.buffButton.fillKey, ns.db.buttonsQuiet = keep.fill, keep.quiet
+    ns.db.buffButton.fillKey, ns.db.buttonsQuiet = keep.fill, keep.quiet; ns.db.buffButton.always = keep.nextBuff
     ns.buttons.Extra(3).always, ns.buttons.Extra(4).always = keep.e3, keep.e4
     if not ok then error(err, 0) end
 end)

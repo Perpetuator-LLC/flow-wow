@@ -208,7 +208,7 @@ ns:Register("test", "pull record: the plan says why each press got its step", fu
     t:ok(plan[1].ctrl and plan[1].ctrl.spell == "Dash" and why[1].ctrl == "deal", "Dash dealt to Ctrl")
     t:ok(plan[1].more and plan[1].more.spell == "Thorns" and why[1].more == "fill", "Thorns (another job's) filled Ctrl + Shift")
     t:eq(why[2].key, "up", "button 2's only spell (rare Rebirth, dealt to Alt) moved up into its key")
-    t:ok(plan[2].key and plan[2].key.spell == "Rebirth" and why[2].alt == nil, "(it's Rebirth, and Alt is empty again)")
+    t:ok(plan[2].key and plan[2].key.spell == "Rebirth" and plan[2].alt and plan[2].alt.spell == "Rebirth" and why[2].alt == "rare", "(it's Rebirth, and Alt keeps it: 26.52.25)")
     local ok, p, w, byId = pcall(BP.Explain, true, false)
     t:ok(ok and type(p) == "table" and type(w) == "table" and type(byId) == "table", "BP.Explain gives the plan, why and the candidates")
 end)

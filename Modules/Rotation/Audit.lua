@@ -47,7 +47,7 @@ end
 -- refused: the game said no to the press itself ("Not enough mana"): a cast that follows is another
 -- key's, not this one's ("icon Healing Touch, cast Wrath": your next press, not this).
 function Au.Judge(press, cast, useOf)
-    if not cast then return "nothing" end
+    if not cast or press.empty then return "nothing" end   -- (26.52.25: an empty press sends nothing: the cast is another key's)
     if press.icon == nil or cast == press.icon then return "ok" end
     if cast == press.set then return "key" end
     if useOf then
@@ -188,7 +188,10 @@ end
 -- Pure: a press's words in a kept line ("LeftButton+alt" -> "Alt", "careshift" -> "careshift").
 local MODWORD = { shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
 function Au.PressName(id)
+    local icon = tostring(id):match("^icon:(.+)$")
+    if icon then return "small icon " .. (MODWORD[icon] or icon) end
     local button, mod = tostring(id):match("^([^+]*)%+?(.*)$")
+    if button == ns.emptyPress.KEY then return "key" end   -- (26.52.25: a key with a modifier in it)
     if mod ~= "" then return MODWORD[mod] or mod end
     if button == "LeftButton" or button == "" then return "key" end
     return button
@@ -201,11 +204,84 @@ function Au.SamePress(prev, b, id, now)
     return prev ~= nil and prev.b == b and prev.press == id and now - (prev.t or -math.huge) < Au.REPEAT
 end
 
+-------------------------------------------------------------------------------
+-- (26.52.25) Every press of buttons 2 to 4, the last Au.PRESS_KEEP of this session
+-------------------------------------------------------------------------------
+-- "I pressed Alt + F and it ate my fish": four fish were gone and nothing Flow had kept could say which press ate
+-- each. Now each press is written down whole: what was held, what that press's icon showed, what the game had it set
+-- to and on whom, whether you were moving, your form, and what was sent. In the diagnostics, "presses of buttons 2 to 4".
+Au.PRESS_KEEP = 40
+Au.presses = {}
+-- Does an item need you standing still? (Food and drink, a bandage: the item's own class in the game.)
+function Au.StillItem(item)
+    local id = type(item) == "string" and tonumber(item:match("(%d+)")) or nil
+    local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not (id and f) then return false end
+    local ok, _, _, _, _, _, class, sub = pcall(f, id)
+    return ok and class == 0 and (sub == 5 or sub == 7) or false
+end
+-- Pure: what's wrong with a press, in words for Flow's problems list ({}: nothing). r: the press (Au.PressLine's
+-- fields, and mod: a modifier picked it; keyItem: the item on the button's key; still: its item needs you still);
+-- kind: what came of it (Au.Judge), nil: only just pressed.
+function Au.PressFaults(r, kind)
+    local out = {}
+    if kind == nil and r.mod and r.type == "item" and r.set and r.set == r.keyItem and r.icon ~= r.set then
+        out[#out + 1] = "a press with a modifier used the key's own item"
+    end
+    if (kind == "ok" or kind == "key") and r.still and (tonumber(r.speed) or 0) > 0 then
+        out[#out + 1] = "food, a drink or a bandage was used while you were moving"
+    end
+    return out
+end
+local function named(v)
+    local id = type(v) == "string" and tonumber(v:match("^item:(%d+)")) or nil
+    local f = id and C_Item and C_Item.GetItemNameByID
+    local ok, name = pcall(f or tostring, id)
+    name = f and ok and A.Safe(name) or nil
+    return name and (v .. " (" .. tostring(name) .. ")") or tostring(v)
+end
+-- Pure (but for an item's name): one press, in a line.
+function Au.PressLine(r)
+    local set = (r.set and (r.type or "?") .. " " .. named(r.set) .. (r.unit and (" on " .. tostring(r.unit)) or ""))
+        or (ns.emptyPress.Empty(r.type) and "nothing") or tostring(r.type)
+    return string.format("%s button %s %s: icon %s; set to %s; %s; %s%s; sent %s%s", tostring(r.at), tostring(r.b), Au.PressName(r.press),
+        r.icon and named(r.icon) or "empty", set,
+        r.speed == nil and "moving: the game doesn't say" or (r.speed > 0 and string.format("moving (%.1f yd/s)", r.speed) or "standing still"),
+        r.form or "no form", r.combat and ", in a fight" or "", tostring(r.sent or "nothing"),
+        r.refused and (" (refused: " .. tostring(r.refused) .. ")") or "")
+end
+function Au.PressLines()
+    local out = { string.format("the last %d presses of buttons 2 to 4 this session, newest last (%d kept):", Au.PRESS_KEEP, #Au.presses), ns.emptyPress.Line() }
+    if #Au.presses == 0 then out[#out + 1] = "  none yet" end
+    for _, r in ipairs(Au.presses) do out[#out + 1] = "  " .. Au.PressLine(r) end
+    return out
+end
+local function noteFaults(r, kind)
+    for _, text in ipairs(Au.PressFaults(r, kind)) do
+        if ns.problems and ns.problems.Note then
+            pcall(ns.problems.Note, "press", "button " .. tostring(r.b), text .. " (see \"presses of buttons 2 to 4\")")
+        end
+    end
+end
+-- Keeps a press. list: Au.presses (the tests give their own).
+function Au.KeepPress(r, list)
+    list = list or Au.presses
+    list[#list + 1] = r
+    while #list > Au.PRESS_KEEP do table.remove(list, 1) end
+    noteFaults(r, nil)
+    return r
+end
+
 local function settleOther(cast)
     if not other then return end
     local d = db()
     d.others = d.others or {}
     local kind = Au.Judge(other, cast, Au.ItemUse)
+    if other.rec then
+        other.rec.sent = kind ~= "nothing" and cast or nil
+        other.rec.refused = other.refused
+        noteFaults(other.rec, kind)
+    end
     d.others[kind] = (d.others[kind] or 0) + 1
     if other.kept then other.kept.cast = cast end
     if kind == "other" or (kind == "key" and other.icon ~= nil) then
@@ -221,38 +297,70 @@ local function settleOther(cast)
     other = nil
 end
 
--- What a press of one of these buttons showed and was set to. btn: the button; button: the click's name.
-local function pressOf(btn, b, button)
+-- (26.52.25) The small icons are clicked too: [frame] = { b, slot } (hookAll).
+local iconOf = {}
+-- Pure: the step a press of button b shows. mod: the modifier held; steps: the button's, by X.HeldIndex; key: the
+-- key's step. A key with a modifier in it is the key (EP.KEY); a modifier with nothing on it is an empty press, not the key.
+function Au.StepFor(button, mod, steps, key)
+    if button == ns.emptyPress.KEY or not mod then return key end
+    local i = ns.extraButtons.HeldIndex(mod)
+    return i and steps and steps[i] or nil
+end
+-- What a press of one of these buttons showed and was set to. btn: the button (or a small icon of it); button: the
+-- click's name; mod: the modifier held.
+local function pressOf(btn, b, button, mod)
     local get = SecureButton_GetModifiedAttribute
     local function attr(name) if get then return get(btn, name, button) end return btn:GetAttribute(name) end
-    local set, unit = attr("spell") or attr("item"), attr("unit")
-    local s
-    if b == 2 then
+    -- (26.52.25: by the press's own type. Its spell or else its item named the key's for a press that holds the other.)
+    local ty = attr("type")
+    local set, unit = nil, attr("unit")
+    if ty == "spell" or ty == "item" then set = attr(ty) end
+    local icon, s = iconOf[btn], nil
+    if icon then
+        s = btn.step
+        if b ~= 2 then
+            local X, main = ns.extraButtons, _G["FlowButton" .. b]
+            local i = X.HeldIndex(icon.slot)
+            s = main and main.flowSteps and main.flowSteps[i] or nil
+        end
+    elseif b == 2 then
         local K, BB = ns.careKeys, ns.buffButton
         local slot = K and Au.CareSlot(button, K.BUTTON)
-        if slot and K.HeldStep then s = K.HeldStep(slot) elseif BB and BB.Current then s = BB.Current() end
+        if slot and K.HeldStep then s = K.HeldStep(slot)
+        elseif BB and BB.Current and (button == ns.emptyPress.KEY or not mod) then s = BB.Current() end
     else
-        local X, Q = ns.extraButtons, ns.queue
-        local mod = Q and ns.heldRing.Mod() or nil   -- (0.35.864: the press held, ringed on its small icon whether or not the big icon shows it)
-        local i = X and X.HeldIndex and X.HeldIndex(mod)
-        s = (i and btn.flowSteps and btn.flowSteps[i]) or btn.flowStep
+        -- (0.35.864: the press held, ringed on its small icon whether or not the big icon shows it)
+        s = Au.StepFor(button, mod, btn.flowSteps, btn.flowStep)
     end
     -- (26.52.6) plain: a spell or item button, which can send only what it is set to (Au.Judge).
-    local ty = attr("type")
-    return { icon = s and (s.spell or s.item) or nil, set = set, unit = unit or (s and s.unit), plain = (ty == "spell" or ty == "item") or nil }
+    local empty = ns.emptyPress.Empty(ty)
+    return { icon = s and (s.spell or s.item) or nil, set = set, unit = unit or (not empty and s and s.unit) or nil, type = ty, empty = empty or nil,
+        plain = (ty == "spell" or ty == "item") or nil, still = ty == "item" and ((s and s.still) or Au.StillItem(set)) or nil }
+end
+-- Which button and press a click was. -> b, id, mod (nil: not one of these buttons')
+local function which(btn, button)
+    local okM, mod = pcall(function() return ns.heldRing and ns.heldRing.Mod() or nil end)
+    mod = okM and mod or nil
+    local icon = iconOf[btn]
+    if icon then return icon.b, "icon:" .. tostring(icon.slot), mod end
+    return Au.OTHERS[btn:GetName() or ""], Au.PressId(button, mod), mod
 end
 
 local function onClick(btn, button)
-    local b = Au.OTHERS[btn:GetName() or ""]
+    local b, id, mod = which(btn, button)
     if not b or button == "RightButton" then return end
     local now = GetTime()
-    local okM, mod = pcall(function() return ns.heldRing and ns.heldRing.Mod() or nil end)
-    local id = Au.PressId(button, okM and mod or nil)
     if Au.SamePress(other, b, id, now) then return end
     if other then settleOther(nil) end
-    local okP, p = pcall(pressOf, btn, b, button)
+    local okP, p = pcall(pressOf, btn, b, button, mod)
     if not okP then return end
-    other = { t = now, b = b, press = id, icon = p.icon, set = p.set, unit = p.unit, plain = p.plain, combat = InCombatLockdown() and true or false }
+    other = { t = now, b = b, press = id, icon = p.icon, set = p.set, unit = p.unit, plain = p.plain, empty = p.empty, combat = InCombatLockdown() and true or false }
+    local okF, form = pcall(A.Form)
+    local main = _G[b == 2 and "FlowBuffButton" or ("FlowButton" .. b)]
+    other.rec = Au.KeepPress({ at = date("%H:%M:%S"), b = b, press = id, icon = p.icon, type = p.type, set = p.set, unit = p.unit, still = p.still,
+        speed = ns.buffItems and ns.buffItems.Speed() or nil, form = okF and form or nil, combat = other.combat,
+        mod = (not iconOf[btn] and button ~= ns.emptyPress.KEY and Au.PressName(id) ~= "key") or nil,
+        keyItem = main and main:GetAttribute("type") == "item" and main:GetAttribute("item") or nil })
     if not Au.Agree(p.icon, p.set) then
         local r = { at = date("%H:%M:%S"), icon = p.icon, set = p.set, b = b, press = id, unit = p.unit, combat = other.combat }
         r.shot = shoot() or nil
@@ -282,14 +390,10 @@ function Au.PressWords(b, id)
     return "button " .. tostring(b) .. "'s " .. tostring(name)
 end
 local function preClick(btn, button)
-    local b = Au.PRESSES[btn:GetName() or ""]
+    local b, id = which(btn, button)
+    b = b or Au.PRESSES[btn:GetName() or ""]
     if not b or button == "RightButton" then return end
-    local id
-    if b == 1 then id = tostring(button or "LeftButton")
-    else
-        local okM, mod = pcall(function() return ns.heldRing and ns.heldRing.Mod() or nil end)
-        id = Au.PressId(button, okM and mod or nil)
-    end
+    if b == 1 then id = tostring(button or "LeftButton") end
     if Au.Ends(other, b, id, GetTime()) then settleOther(nil) end
     -- (A cast sent before a new press began was an earlier press's: its PostClick mustn't take it. The key's
     -- second click, key up, is the same press: what its key down sent stays.)
@@ -317,7 +421,22 @@ local function hookAll()
             btn:HookScript("PreClick", function(self, button) pcall(preClick, self, button) end)
         end
     end
+    -- (26.52.25) And their small icons, clicked with the mouse.
+    for _, deck in ns:Each("pressDeck") do
+        local okD, list = pcall(deck)
+        for _, e in ipairs(okD and type(list) == "table" and list or {}) do
+            local f = e.frame
+            if (tonumber(e.b) or 0) >= 2 and f and not iconOf[f] and f.HookScript and f.IsObjectType and f:IsObjectType("Button") then
+                iconOf[f] = { b = e.b, slot = e.slot }
+                f:HookScript("PreClick", function(self, button) pcall(preClick, self, button) end)
+                f:HookScript("PostClick", onClick)
+            end
+        end
+    end
 end
+Au._HookAll, Au._PressOf, Au._OnClick = hookAll, pressOf, onClick   -- (tests)
+function Au._Other() return other end
+function Au._ForgetOther() other = nil end
 if C_Timer and C_Timer.NewTicker then ns.perf.NewTicker(5, hookAll) end
 
 ns:On("UNIT_SPELLCAST_SENT", function(unit, _, _, spellID)

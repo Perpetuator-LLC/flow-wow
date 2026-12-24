@@ -294,6 +294,38 @@ function BI.FitsWeapon(itemName, weaponSub)
     return itemName:find("Oil") ~= nil
 end
 
+-- (26.52.25) What sits you down, or stops the moment you walk (food, a drink, a bandage: First Aid is a channel, the
+-- campfire), isn't on a button while you move: "I was running and it ate my Brilliant Smallfish, four of them": a
+-- press on the move uses it up for nothing. Gone the moment you move; back once you've stood still BI.STILL seconds,
+-- so a step or two between mobs doesn't make the key flicker. The same in every form: what Flow has seen of food in a
+-- form disagrees with itself (it kept one druid in Travel Form and took them out of it), and standing still is what
+-- it needs either way. The game not saying how fast you go: as before, offered.
+BI.STILL = 1
+-- Pure: speed: yards a second (nil: hidden); movedAt: when you last moved (nil: not seen moving). -> moving, movedAt
+function BI.MovingAt(speed, movedAt, now)
+    if type(speed) ~= "number" then return false, nil end
+    if speed > 0 then return true, now end
+    if movedAt and now - movedAt < BI.STILL and now >= movedAt then return true, movedAt end
+    return false, nil
+end
+-- How fast you go now, in yards a second (nil: the game doesn't say).
+function BI.Speed()
+    if not GetUnitSpeed then return nil end
+    local ok, v = pcall(GetUnitSpeed, "player")
+    return ok and tonumber(A.Safe(v)) or nil
+end
+local movedAt
+function BI.Moving()
+    local moving
+    moving, movedAt = BI.MovingAt(BI.Speed(), movedAt, GetTime())
+    return moving
+end
+-- A step to offer now: nil for one that needs you still while you move (s.still).
+function BI.Offer(s)
+    if s and s.still and BI.Moving() then return nil end
+    return s
+end
+
 -- (0.35.588) "If the Well Fed is within 1 minute of expiring and we have another, then we can suggest
 -- that as the main option." Pure: is a buff this close to running out? left: seconds (math.huge: never).
 BI.REFRESH = 60
@@ -484,6 +516,11 @@ function BI.ItemStep(ctx, preview)
     local killing = BI.Killing(ctx)
     if not killing and not preview then return nil end
     local items = BI.Rescore(carried())
+    if BI.Moving() then   -- (26.52.25: a stone or an elixir can go on as you run; food can't)
+        local quick = {}
+        for _, it in ipairs(items) do if it.sub ~= FOOD_SUB then quick[#quick + 1] = it end end
+        items = quick
+    end
     if #items == 0 then return nil end
     local enchanted = BI.WeaponEnchanted()
     -- (0.35.588: Well Fed with under a minute left counts as gone, so its food comes up before it runs out.)
@@ -497,7 +534,7 @@ function BI.ItemStep(ctx, preview)
     local weapon, food = it.sub == ENHANCE_SUB, it.sub == FOOD_SUB
     local why = killing and "You're killing here" or "Next time you fight"
     return { type = "item", item = "item:" .. it.id, icon = icon,
-             targetSlot = weapon and 16 or nil, soon = not killing or nil, wellFed = food or nil,
+             targetSlot = weapon and 16 or nil, soon = not killing or nil, wellFed = food or nil, still = food or nil,
              urgent = BI.ItemUrgent(food, BI.WeaponFirst(enemyTargeted(), UnitHealth("player"), UnitHealthMax("player"),
                  ns.rotation and (ns.rotation.hurt or 0) >= ns.rotation.HURT.outStart)),
              label = (weapon and "Put on your weapon: " or food and "Eat: " or "Use: ") .. (it.name or "buff item"),
@@ -535,7 +572,7 @@ function BI.UpcomingItems()
         if left then
             local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(it.id)) or (GetItemIcon and GetItemIcon(it.id))
             out[#out + 1] = { left = left, step = { type = "item", item = "item:" .. it.id, icon = icon,
-                targetSlot = weapon and 16 or nil,
+                targetSlot = weapon and 16 or nil, still = food or nil,
                 label = (weapon and "Put on your weapon: " or food and "Eat: " or "Use: ") .. (it.name or "buff item"),
                 reason = weapon and "Your weapon's stone or oil is still on: renew it when you choose"
                     or food and "Still Well Fed: eat again when you choose"
@@ -862,6 +899,7 @@ ns:Register("action", "buff:camp", { order = 2.6, get = function(ctx)
     shareKits(kits, now)
     local step = BI.CampStep(true, A.Buff("player", CAMP_BENEFITS), timer, kits[1], fresh)
     if not step then return nil end
+    if step ~= "place" and BI.Moving() then return nil end   -- (26.52.25: nobody sits on the run)
     local others = BI.PartyKitText(partyKits, now, BI.PartyRoster())
     local group = others and (". Near you, your group says it can place: " .. others) or ""
     -- Sitting and waiting are urgent: otherwise the rotation's own
@@ -1112,6 +1150,7 @@ function BI.BandageStep(lowFirst)
             .. (missing and not lowFirst and string.format("; the smallest that fills about %d missing health", math.floor(missing + 0.5)) or ""),
         "player")
     s.bandage = true   -- (the self button eats Well Fed food before it: BB.Pick)
+    s.still = true     -- (not while you move: BI.Offer)
     return s
 end
 
@@ -1138,6 +1177,7 @@ function BI.FoodStep(buffFood, preferBuff)
         .. (it.buff and preferBuff and " (and Well Fed for the fights ahead)" or ""))
     s.wellFed = it.buff and true or nil   -- (the button counts down to Well Fed: Engine.lua)
     s.food = true   -- (0.35.837: the drink goes right after it, BB.WithDrink)
+    s.still = true  -- (not while you move: BI.Offer)
     return s
 end
 
@@ -1151,7 +1191,9 @@ end
 function BI.DrinkStep()
     local it = BI.PickKind(healItems(), "drink", false, itemReady)
     if not it then return nil end
-    return useStep(it, "heal", "Drink: " .. it.name, "Low on mana: drink before the next pull (you can eat at the same time)")
+    local s = useStep(it, "heal", "Drink: " .. it.name, "Low on mana: drink before the next pull (you can eat at the same time)")
+    s.still, s.drink = true, true
+    return s
 end
 
 -- Right-click on the Flow key: what it does after a fight, and when to use

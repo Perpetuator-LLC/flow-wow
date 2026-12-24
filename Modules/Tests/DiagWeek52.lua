@@ -49,21 +49,29 @@ ns:Register("test", "buttons: food after a fight gets a press when the route's t
     end
     local foodId = BP.Id(food)
     t:ok(foodId ~= nil, "food has an id: " .. tostring(foodId))
-    -- Nothing due but the two passing ones: the route's on the key, the food on the first press whose owner can wait.
-    local plan, why = BP.Allocate(cands(false, false), buttons(), {}, homes())
-    t:eq(plan[4].key and BP.Id(plan[4].key), BP.Id(world), "the route's thing to use keeps the key (it came first)")
+    -- (26.52.25: it took Mark of the Wild's press, and Alt + F ate a fish. Every press here is a buff's or a cure's
+    -- own, so the food takes the key from the route's thing to use until you've eaten.)
+    local plan, why, waits = BP.Allocate(cands(false, false), buttons(), {}, homes())
     local at = where(plan, foodId)
-    t:ok(at ~= nil, "the food is on a press of button 4 (it was placed nowhere): " .. tostring(at))
-    t:eq(at, "shift", "Shift, the easiest press, whose own spell (Mark of the Wild, on you) can wait")
-    t:eq(why[4][at or "shift"], "now", "taken for as long as it's wanted")
-    t:eq(where(plan, "spell:Thorns"), "ctrl", "Thorns keeps its own press")
-    -- Thorns off (due): the food still takes a press whose owner isn't due, and Thorns keeps its own.
+    t:ok(at ~= nil, "the food is on button 4 (it was placed nowhere): " .. tostring(at))
+    t:eq(at, "key", "the key, from the route's thing to use: every press is a spell's own")
+    t:eq(why[4][at or "key"], "now", "taken for as long as it's wanted")
+    t:ok(waits[BP.Id(world)] ~= nil, "the route's thing to use waits, and the diagnostics say why")
+    local function kept(p, when)
+        for id, h in pairs(homes()) do t:eq(where(p, id), h.slot, when .. ": " .. id .. " keeps its own press") end
+    end
+    kept(plan, "nothing else due")
+    -- Thorns off (due), then everything due (a poison, a curse): the same, never dropped and never on a spell's press.
     plan = BP.Allocate(cands(true, false), buttons(), {}, homes())
-    t:eq(where(plan, foodId), "shift", "Thorns due: the food takes Mark of the Wild's press, not Thorns'")
-    t:ok(where(plan, "spell:Thorns") ~= nil, "and Thorns is still on a press")
-    -- Every owner due (cures for a poison and a curse, Thorns off): the food is still placed, never dropped.
+    t:eq(where(plan, foodId), "key", "Thorns due: the same"); kept(plan, "Thorns due")
     plan = BP.Allocate(cands(true, true), buttons(), {}, homes())
-    t:ok(where(plan, foodId) ~= nil, "everything due: the food is still on a press: " .. tostring(where(plan, foodId)))
+    t:ok(where(plan, foodId) ~= nil, "everything due: the food is still on the button: " .. tostring(where(plan, foodId))); kept(plan, "everything due")
+    -- A press nobody calls home: the route's keeps the key, the food goes there.
+    local h = homes(); h["spell:Remove Curse"] = nil
+    local four = cands(false, false); table.remove(four)
+    plan = BP.Allocate(four, buttons(), {}, h)
+    t:eq(plan[4].key and BP.Id(plan[4].key), BP.Id(world), "a free press: the route's thing to use keeps the key (it came first)")
+    t:eq(where(plan, foodId), "more", "and the food is on the free one")
     -- No route step: as before, the food takes the key.
     local c = cands(false, false)
     table.remove(c, 1)

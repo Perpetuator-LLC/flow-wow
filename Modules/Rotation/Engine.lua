@@ -693,7 +693,8 @@ function E:DrinkStep(ctx)
     if not (low or withFood) then return nil end
     local BI = ns.buffItems
     local s = BI and BI.DrinkStep and BI.DrinkStep()
-    if s and withFood and not low then s.reason = "You're eating: drink with it (you've cast a few spells)" end
+    if not (s and BI.Offer(s)) then return nil end   -- (26.52.25: not while you move)
+    if withFood and not low then s.reason = "You're eating: drink with it (you've cast a few spells)" end
     if s then s.fightType = ctx.fightType end
     -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
     if s and ns.hideToEat and not withFood then
@@ -786,20 +787,26 @@ function E:Recover(ctx, def, part, all)
         end
     end
     for _, step in ipairs(order) do
-        local s
+        local s, waits
         if step == "bandage" and BI and r.recoverBandage ~= false and not mounted then
             s = BI.BandageStep(r.bandageRank == "low")
+            waits = s and not BI.Offer(s)
         elseif step == "food" and BI and r.recoverFood ~= false and not mounted and not ctx.hostile and (quite or sitting or manaLow) then
             s = BI.FoodStep(r.recoverBuffFood ~= false, E.WantWellFed())
+            waits = s and not BI.Offer(s)
             -- (0.35.531) An enemy in sight: hide first, when eating keeps you hidden (HideToEat.lua).
-            if s and ns.hideToEat and not all then
+            if s and ns.hideToEat and not all and not waits then
                 local okH, h = pcall(ns.hideToEat.Before, s, ctx)
                 if okH and h then s = h end
             end
         elseif step == "heal" and r.recoverHeal ~= false then
             s = direct or self:EarlyHeal(ctx, def)
         end
-        if s then
+        -- (26.52.25) You're moving: nothing to press for it now, and it keeps its place in your order (a heal spell
+        -- you put after it doesn't jump in, spending mana on every run between two mobs).
+        if waits then
+            if not all then return nil end
+        elseif s then
             s.fightType = ctx.fightType
             if all then
                 all[#all + 1] = s

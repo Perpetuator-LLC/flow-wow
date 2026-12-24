@@ -87,7 +87,7 @@ ns:Register("test", "buffs: a buff that's off takes its button's key, the next o
         local out = {
             { step = { spell = "Remove Curse", kind = "dispel" }, kind = "cure", score = 59, due = curse or nil },
             { step = { spell = "Abolish Poison", kind = "dispel" }, kind = "cure", score = 58 },
-            { step = { spell = "Tranquility", kind = "other", standby = true }, kind = "buff", score = 20 },
+            { step = { spell = "Tranquility", kind = "other", standby = true }, kind = "buff", score = 20, filler = true },
         }
         local function put(c, state)
             if state == "due" then out[#out + 1] = { step = c.step, kind = c.kind, score = c.score, due = true, now = "soft" }
