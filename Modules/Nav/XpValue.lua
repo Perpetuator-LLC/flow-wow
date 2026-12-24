@@ -194,6 +194,8 @@ function X:Apply(goals)
             local xp, real = X.Worth(id, g.level, me, not isPickup)
             local above = g.level - me
             local note
+            -- (26.52.43) Taking a quest for a dungeon at your level: done in there with a group, so it isn't one above you.
+            if g.dungeonFit then above = math.min(above, 0) end
             if above >= 3 then note = string.format("%d levels above you: slower and riskier", above)
             elseif above == 2 then note = "2 levels above you"
             elseif share < 1 then note = string.format("%d%% XP: going grey", share * 100)

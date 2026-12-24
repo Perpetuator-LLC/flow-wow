@@ -19,6 +19,7 @@
 --   notforyou  class, race, reputation, profession, faction, or ruled out
 --              by a quest you did (the reason is kept, said once)
 --   toolong    the lead-in is more than 3 quests, or starts above you
+-- "At your level" is the dungeon's level, not the quest's own (D.Fit, 26.52.43).
 --
 -- Reads Questie (and QuestieDB) at runtime; without them it stays hidden.
 -- Flow ships no quest data.
@@ -34,7 +35,7 @@ function D.Plain(s)
     return (tostring(s or ""):lower():gsub("^the ", ""):gsub("[^%a%d]", ""))
 end
 
-D.LEVEL_ABOVE = 2      -- quests up to 2 levels above you count for this run
+D.LEVEL_ABOVE = 2      -- a dungeon that starts up to 2 levels above you is at your level (D.Fit, D.Band)
 D.FLOOR = 5            -- quests more than 5 levels below you aren't worth it
 D.MAX_STEPS = 3        -- lead-in quests allowed before "too long"
 D.LONG_STEPS = 6       -- ... with "Include long lead-ins" on
@@ -162,7 +163,8 @@ function D.Trace(q, ctx)
 end
 
 -- One quest's state (see the top of the file). ctx as D.Trace, plus level,
--- maxSteps, inside(q) -> starts inside. Returns state, info: the reason
+-- maxSteps, inside(q) -> starts inside, fits(id) -> true / false for a quest its
+-- dungeon decides (D.Fit), nil for any other. Returns state, info: the reason
 -- (notforyou, toolong, nextrun) or the lead-in steps (unlock).
 function D.State(q, ctx)
     local id = q.Id
@@ -180,7 +182,7 @@ function D.State(q, ctx)
     for _, st in ipairs(steps) do
         if not st.inLog then
             todo = todo + 1
-            if (st.minLevel or 0) > ctx.level or (st.level or 0) > ctx.level + D.LEVEL_ABOVE then
+            if (st.minLevel or 0) > ctx.level or D.EntryHigh({ level = st.level, fits = ctx.fits and ctx.fits(st.id) }, ctx.level) then
                 return "toolong", "a lead-in above your level"
             end
         end
@@ -195,8 +197,8 @@ end
 
 -- Cuts the quests into runs: one per dungeon wing, with the quests that fit
 -- this trip. entries: { { id, name, level, dungeon, dungeonName, wing, state,
--- info, wingTitle (the run's name, optional) } }. Quests above level +
--- LEVEL_ABOVE are the next run; below floor they're ignored (unless they're
+-- info, wingTitle (the run's name, optional), fits (D.Fit's answer, optional) } }.
+-- Quests whose dungeon is above you (D.EntryHigh) are the next run; below floor they're ignored (unless they're
 -- in your log). Returns the runs with at least one quest, most quests first:
 --   { key, dungeon, wing, name, ready, pickups, inside, followups = { ids },
 --     unlocks = { { id, steps } }, leadIns = { steps to pick up },
@@ -228,7 +230,8 @@ function D.CutRuns(entries, level, floor)
             runs[key] = run
             order[#order + 1] = run
         end
-        run.list[#run.list + 1] = { id = e.id, name = e.name, level = e.level, state = e.state, info = e.info, gives = e.gives, others = e.others }
+        run.list[#run.list + 1] = { id = e.id, name = e.name, level = e.level, state = e.state, info = e.info, gives = e.gives, others = e.others,
+            fits = e.fits, fitWords = e.fitWords }
         run.parts[e.id], run.gives[e.id] = e.parts, D.GivesLine(e.gives, e.others)
         local lv = e.level or 0
         local s = e.state
@@ -239,7 +242,7 @@ function D.CutRuns(entries, level, floor)
             run.skipped[why] = (run.skipped[why] or 0) + 1
         elseif s == "toolong" then
             run.toolong[#run.toolong + 1] = { id = e.id, name = e.name, why = e.info }
-        elseif s == "nextrun" or lv > level + D.LEVEL_ABOVE then
+        elseif s == "nextrun" or D.EntryHigh(e, level) then
             run.next = run.next + 1
         elseif s ~= "ready" and floor and lv < floor and not e.low then
             -- grey: not worth it
@@ -636,7 +639,8 @@ local function placer(qdb)
         if t == "none" then return nil end
         return t
     end
-    -- Raw objectives: { creatures, objects, items, reputation, kill credit }.
+    -- Raw objectives: { creatures, objects, items, reputation, kill credit }. -> the dungeon or nil, and whether
+    -- Questie places any of them at all.
     function P.quest(obj)
         if type(obj) ~= "table" then return nil end
         local tops = {}
@@ -648,13 +652,27 @@ local function placer(qdb)
             for _, n in ipairs(kc[1] or {}) do t = merge(t, P.npc(n)) end
             tops[#tops + 1] = t
         end
-        return D.ObjectivesTop(tops)
+        return D.ObjectivesTop(tops), #tops > 0
     end
     return P
 end
 
+-- (26.52.43) Pure: the dungeon a quest's own words name ("Recover an Ancient Gurubashi Idol from the Drowned City"),
+-- or nil. names: { [key] = name }. The longest name wins, as a word of its own.
+function D.NamedIn(text, names)
+    if type(text) ~= "string" then return nil end
+    text = " " .. text:lower():gsub("[^%w']", " ") .. " "
+    local best, bn
+    for key, name in pairs(names or {}) do
+        local n = tostring(name):lower():gsub("^the ", ""):gsub("[^%w']", " ")
+        if #n > 3 and (not bn or #n > bn) and text:find(" " .. n .. " ", 1, true) then best, bn = key, #n end
+    end
+    return best
+end
+
 -- Which quests belong to which dungeon: the quest's zone, else where all
--- its objectives are (a quest filed under the giver's zone). Built once, in
+-- its objectives are (a quest filed under the giver's zone), else (26.52.43: nothing it
+-- asks for is placed) the game's own dungeon tag and the dungeon its words name. Built once, in
 -- the background, a few hundred quests a frame.
 local indexState = "none"   -- none | building | ready | failed
 local dungeonOfId, wingOfZone = {}, {}
@@ -671,6 +689,8 @@ local function buildIndex()
         local per = query and 300 or 40
         local place = query and placer(qdb)
         local work = 0
+        local names = {}
+        for key, d in pairs(dungeons) do names[key] = d.name end
         for _, id in ipairs(ids) do
             local zone
             if query then
@@ -684,9 +704,19 @@ local function buildIndex()
             work = work + 1
             if not t and place then
                 local ok, obj = pcall(query, id, "objectives")
-                t = ok and place.quest(obj) or nil
+                local placed
+                if ok then t, placed = place.quest(obj) end
                 zone = nil
                 work = work + 4
+                if not t and not placed and qdb.IsDungeonQuest then
+                    local okT, text = pcall(query, id, "objectivesText")
+                    local named = okT and D.NamedIn(type(text) == "table" and table.concat(text, " ") or text, names)
+                    if named then
+                        local okG, tagged = pcall(qdb.IsDungeonQuest, id)
+                        t = okG and tagged and named or nil
+                    end
+                    work = work + 2
+                end
             end
             if t then
                 local d = dungeons[t]
@@ -1119,6 +1149,128 @@ function D.LevelGuesses()
     table.sort(out, function(a, b) return tostring(a.name) < tostring(b.name) end)
     return out
 end
+-------------------------------------------------------------------------------
+-- Does a dungeon's quest fit your level? (26.52.43)
+--
+-- "flow did not suggest I take ancient gurubashi idol, should I take it?" A level 40 quest for The Drowned City,
+-- which the game gives as level 35 to 42, offered to a level 36: left alone five times, "4 above your level, and Flow
+-- takes up to 2". That limit (Quest levels) is for the quests you do on your own, where the quest's level is its mobs'.
+-- A dungeon's quest is done with a group, in there, so the dungeon's levels decide, and the level the game lets you
+-- take it at. One rule, D.Fit, asked by the route, auto accept, the reasons, the zone counts, Flow Dungeon Quests and
+-- Flow Quest Log (most of them through ns.quests.LevelFits). It is the Dungeons list's own rule (D.Band): a dungeon
+-- that starts up to D.LEVEL_ABOVE above you is on that list, and so are its quests.
+-- A raid's quest, one done outside though it's filed under a dungeon, and a dungeon with no known levels have no
+-- answer here: Quest levels decides, as for any quest.
+-------------------------------------------------------------------------------
+-- Raids Questie lists with the dungeons (by area).
+D.RAIDS = { [1977] = true, [2159] = true, [2677] = true, [2717] = true, [3428] = true, [3429] = true, [3456] = true }
+
+-- Pure: o = { name, lo, hi (its levels), min (the level the game gives the quest from), level (yours) }
+-- -> nil (no levels known), or { ok, name, lo, hi, from (the level it's offered from), words (its levels), why (not ok) }
+function D.FitOf(o)
+    if not (o and o.lo and o.level) then return nil end
+    local lo, hi = o.lo, math.max(o.hi or o.lo, o.lo)
+    local fit = { name = tostring(o.name or "The dungeon"), lo = lo, hi = hi, from = math.max(1, lo - D.LEVEL_ABOVE, o.min or 0) }
+    fit.words = string.format("%s is for level %s", fit.name, lo == hi and tostring(lo) or (lo .. " to " .. hi))
+    fit.ok = D.Band(lo, hi, o.level) ~= "high" and (o.min or 0) <= o.level
+    if not fit.ok then fit.why = string.format("%s (Flow takes its quests from level %d)", fit.words, fit.from) end
+    return fit
+end
+-- Pure: is a dungeon quest above you for this run? e: { level, fits }: the dungeon's answer when it has one, else its own level.
+function D.EntryHigh(e, level, above)
+    if e.fits ~= nil then return e.fits == false end
+    return (e.level or 0) > level + (above or D.LEVEL_ABOVE)
+end
+-- Pure: is a quest done outside dungeon areas ({ [area] = true })? spawns: a list of where the things it asks for are
+-- ({ [area] = ... } each). Nothing placed: no.
+function D.DoneOutside(spawns, areas)
+    local placed = false
+    for _, s in ipairs(spawns or {}) do
+        for area in pairs(s) do
+            if areas[area] then return false end
+            placed = true
+        end
+    end
+    return placed
+end
+
+local fitPlace = {}   -- [quest id] = { min, wings = { names }, name }, or false: its dungeon doesn't decide
+local function placeOf(id, top, d)
+    local p = fitPlace[id]
+    if p ~= nil then return p end
+    local q = quest(id)
+    if not q then return false end
+    p = false
+    local qdb = db()
+    local okR, raid = pcall(function() return qdb and qdb.IsRaidQuest and qdb.IsRaidQuest(id) end)
+    if not D.RAIDS[top] and not (okR and raid) then
+        local spawns = {}
+        local function add(it) if it and type(it.spawns) == "table" then spawns[#spawns + 1] = it.spawns end end
+        local function object(n) add(n and ns.quests:QuestieGet("GetObject", n)) end
+        for _, o in ipairs(q.ObjectiveData or {}) do
+            if o.Type == "monster" then add(npc(o.Id))
+            elseif o.Type == "object" then object(o.Id)
+            elseif o.Type == "killcredit" then for _, n in ipairs(o.IdList or {}) do add(npc(n)) end
+            elseif o.Type == "item" and o.Id then
+                for _, n in ipairs(droppers(o.Id)) do add(npc(n)) end
+                local it = ns.quests:QuestieGet("GetItem", o.Id)
+                for _, n in ipairs(it and it.objectDrops or {}) do object(n) end
+            end
+        end
+        if not D.DoneOutside(spawns, d.areas) then
+            p = { min = q.requiredLevel, wings = {}, name = d.name }
+            for _, w in ipairs(wingsFor(id, q, d)) do p.wings[#p.wings + 1] = w.name; p.name = w.title or (d.name .. " " .. w.name) end
+            if #p.wings > 1 then p.name = d.name end
+        end
+    end
+    fitPlace[id] = p
+    return p
+end
+-- D.FitOf for a quest at your level (level: another's), or nil when no dungeon decides. A quest over several wings
+-- goes by all of them together: you can begin it in the lowest.
+function D.Fit(id, level)
+    if type(id) ~= "number" then return nil end
+    if indexState == "none" then buildIndex() end
+    local top = indexState == "ready" and dungeonOfId[id]
+    local d = top and dungeons[top]
+    local p = d and placeOf(id, top, d)
+    if not p then return nil end
+    local lo, hi
+    for _, w in ipairs(p.wings) do
+        local l, h = D.Levels(top, w)
+        lo, hi = D.MergeRange(lo, hi, l, h)
+    end
+    if not lo then lo, hi = dungeonRange(d) end
+    return D.FitOf({ name = p.name, lo = lo, hi = hi, min = p.min, level = level or UnitLevel("player") })
+end
+-- The same as a yes or no with the reason, or nil when no dungeon decides.
+function D.Fits(id)
+    local fit = D.Fit(id)
+    if not fit then return nil end
+    return fit.ok, fit.why
+end
+-- Is the quest data still being read for its dungeons? (WhereNext.lua waits for it.)
+function D.Indexing()
+    if indexState == "none" then buildIndex() end
+    return indexState == "building"
+end
+
+-- Pure: "Hand it in back here, to Mazu'kon.", or nil when someone else takes it in (or several do).
+--   starts, ends: the NPCs that give it and take it in ({ ids })
+function D.BackHere(starts, ends, name)
+    if not (starts and ends and starts[1] and #ends == 1 and ends[1] == starts[1]) then return nil end
+    return string.format("Hand it in back here%s: you come back with it after the run.", name and (", to " .. name) or "")
+end
+-- What the step to take a dungeon's quest adds: the dungeon's levels, and whether it brings you back. {} for any other.
+function D.PickupLines(id)
+    local fit, q = D.Fit(id), quest(id)
+    if not (fit and q) then return {} end
+    local out = { fit.words .. "." }
+    local g = starterNPC(q)
+    out[#out + 1] = D.BackHere(q.Starts and q.Starts.NPC, ns.quests.FinisherOf(q).NPC, g and g.name)
+    return out
+end
+
 D._dungeonRange = function(key)   -- (tests)
     local d = dungeons and dungeons[key]
     if not d then return nil end
@@ -1175,7 +1327,7 @@ local function compute(low)
     questCache = {}
     local done = setmetatable({}, { __index = function(_, id) return Q:IsCompleted(id) end })
     local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible,
-                  dungeonOf = function(id) return dungeonOfId[id] end }
+                  dungeonOf = function(id) return dungeonOfId[id] end, fits = D.Fits }
     local entries = {}
     local relevantTops = {}
     local inLog, handIn = logState()
@@ -1200,7 +1352,8 @@ local function compute(low)
                 if q and (q.level or 0) > 0 then
                     local ok, st, info = pcall(D.State, q, ctx)
                     if ok then
-                        for _, e in ipairs(D.WingEntries({ id = id, name = q.name, level = q.level, dungeon = top,
+                        local fits, fitWords = D.Fits(id)
+                        for _, e in ipairs(D.WingEntries({ id = id, name = q.name, level = q.level, dungeon = top, fits = fits, fitWords = fitWords,
                             dungeonName = d.name, state = st, info = info, low = band == "low" or nil }, wingsFor(id, q, d, inLog[id]))) do
                             entries[#entries + 1] = e
                         end
@@ -1419,7 +1572,7 @@ function D:QuestList(key)
     if D:LongLeadIns(key) then maxSteps = D.LONG_STEPS end
     local inLog, handIn = logState()
     local ctx = { get = quest, done = done, log = Q:LogIds(), level = level, eligible = D.Eligible,
-                  dungeonOf = function(id) return dungeonOfId[id] end,
+                  dungeonOf = function(id) return dungeonOfId[id] end, fits = D.Fits,
                   maxSteps = maxSteps, handIn = handIn(d),
                   inside = function(q) return startsInside(q, d) end,
                   atEntrance = function(q) return giverAtEntrance(q, d) end }
@@ -1432,7 +1585,8 @@ function D:QuestList(key)
                 -- (26.52.39: one row, naming every wing it has something in.)
                 local names = {}
                 for _, w in ipairs(wingsFor(id, q, d, inLog[id])) do names[#names + 1] = w.name end
-                list[#list + 1] = { id = id, name = q.name, level = q.level, state = st, info = info,
+                local fits, fitWords = D.Fits(id)
+                list[#list + 1] = { id = id, name = q.name, level = q.level, state = st, info = info, fits = fits, fitWords = fitWords,
                     wing = #names > 0 and table.concat(names, ", ") or nil }
                 if st == "done" then doneCount = doneCount + 1 end
             end
@@ -1686,6 +1840,7 @@ end
 local claimedFor, claimed = nil, {}
 function D:Claims(id)
     for _, s in ipairs(self:SeaPicks()) do if s.id == id then return true end end   -- (26.52.39: D.BeforeSea's, below)
+    for _, s in ipairs(self:BesidePicks()) do if s.id == id then return true end end   -- (26.52.43: D.Beside's, below)
     local keys = self:PreparedKeys()
     if #keys == 0 then return false end
     -- (Every run on your route claims its own: 0.35.476. Worked out again when the set, or a run's list, changes.)
@@ -2064,16 +2219,30 @@ D.SEA_MAX = 3
 -- can take it now), was = { [id] = true } (steps at the last look) }
 -- -> the steps ({ id, name, run, d }, nearest first), the ones further off on this continent (the same)
 function D.BeforeSea(runs, o)
+    return D.GiversNear(runs, o, D.SEA_NEAR, D.SEA_STAY, function(run)
+        local to = o.contOf(run)
+        return to ~= nil and to ~= o.me.cont and o.crossTo[to]
+    end)
+end
+-- (26.52.43) Pure: the quests of any dungeon at your level whose giver is beside you: steps where you stand, whatever
+-- zones you picked and in a city too, D.SEA_MAX at most. (The quest is done in the dungeon, so the giver's zone being
+-- one of yours says nothing; further off, it takes its zone, its run or a crossing, as before.)
+D.BESIDE_NEAR, D.BESIDE_STAY = 200, 400   -- yards (200: what "beside you" is in OffRoute.lua)
+function D.Beside(runs, o)
+    return (D.GiversNear(runs, o, D.BESIDE_NEAR, D.BESIDE_STAY, function(run) return not D.RAIDS[run.dungeon or 0] end))
+end
+-- Pure: the runs' quests to pick up on this continent, those within reach (nearYd, or stayYd for a step already) and the others.
+function D.GiversNear(runs, o, nearYd, stayYd, wanted)
     local near, far, seen = {}, {}, {}
     for _, run in ipairs(runs or {}) do
-        local to = o.contOf(run)
-        if to ~= nil and to ~= o.me.cont and o.crossTo[to] and not o.prepared(run.key) then
+        if wanted(run) and not o.prepared(run.key) then
+            local to = o.contOf and o.contOf(run) or nil
             for _, id in ipairs(run.pickups or {}) do
                 local at = not seen[id] and o.take(id) and o.giver(id) or nil
                 if at and at.wx and at.cont == o.me.cont then
                     seen[id] = true
                     local d = math.sqrt((at.wx - o.me.wx) ^ 2 + (at.wy - o.me.wy) ^ 2)
-                    local list = d <= ((o.was and o.was[id]) and D.SEA_STAY or D.SEA_NEAR) and near or far
+                    local list = d <= ((o.was and o.was[id]) and stayYd or nearYd) and near or far
                     list[#list + 1] = { id = id, run = run.name, cont = to, d = d }
                 end
             end
@@ -2098,12 +2267,31 @@ function D.SeaLine(far, info)
         .. (#far > 2 and string.format("; and %d more", #far - 2) or "") .. "."
 end
 local sea = { at = -10, near = {}, far = {} }
+-- What both looks ask of a quest and its run.
+local function pickAsks(self, me, was)
+    local hidden = ns.db.nav.hidden or {}
+    return { me = me, was = was,
+        contOf = function(run) local w = world(run.entrance) return w and w.cont end,
+        prepared = function(key) return self:IsPrepared(key) end,
+        take = function(id)
+            local q = not hidden["pickup:" .. id] and not ns.quests:InLog(id) and quest(id)
+            return q and D.TakeNow(q) or false
+        end,
+        giver = function(id) local q = quest(id) return q and world(starterPoints(q)[1]) or nil end }
+end
+-- Quests to pick up are wanted at all: not on a custom route or a run's alone, New quests on, room in the log.
+local function picksWanted(self)
+    local N, Q = ns.nav, ns.quests
+    if ns.focus and ns.focus.Active and ns.focus.Active() or self:RunOnly() then return false end
+    if ns.profFocus and ns.profFocus.On() then return false end
+    return N:Includes("newQuests") and not (Q.FreeSlots and Q:FreeSlots() == 0)
+end
 -- The answer now, kept for a second (the pickups source asks for every quest it looks at).
 function D:SeaPicks()
     local now = GetTime()
     if now - sea.at < 1 then return sea.near, sea.far end
     sea.at = now
-    local N, C, Q = ns.nav, ns.crossings, ns.quests
+    local N, C = ns.nav, ns.crossings
     local me = N and N.PlayerPos and N:PlayerPos()
     local was, crossTo = {}, {}
     for _, s in ipairs(sea.near) do was[s.id] = true end
@@ -2112,18 +2300,26 @@ function D:SeaPicks()
     for _, g in ipairs(C and C.On() and C.last or {}) do
         if g.toCont ~= nil and not hidden[g.key] then crossTo[g.toCont] = true end
     end
-    local custom = ns.focus and ns.focus.Active and ns.focus.Active()
-    if not (me and me.wx and next(crossTo)) or custom or self:RunOnly() or not N:Includes("newQuests")
-        or (Q.FreeSlots and Q:FreeSlots() == 0) then return sea.near, sea.far end
-    sea.near, sea.far = D.BeforeSea(self:Runs(), { me = me, crossTo = crossTo, was = was,
-        contOf = function(run) local w = world(run.entrance) return w and w.cont end,
-        prepared = function(key) return self:IsPrepared(key) end,
-        take = function(id)
-            local q = not hidden["pickup:" .. id] and not Q:InLog(id) and quest(id)
-            return q and D.TakeNow(q) or false
-        end,
-        giver = function(id) local q = quest(id) return q and world(starterPoints(q)[1]) or nil end })
+    if not (me and me.wx and next(crossTo)) or not picksWanted(self) then return sea.near, sea.far end
+    local o = pickAsks(self, me, was)
+    o.crossTo = crossTo
+    sea.near, sea.far = D.BeforeSea(self:Runs(), o)
     return sea.near, sea.far
+end
+-- (26.52.43) D.Beside's answer now, kept for a second too. Not while you fly over them.
+local beside = { at = -10, list = {} }
+function D:BesidePicks()
+    local now = GetTime()
+    if now - beside.at < 1 then return beside.list end
+    beside.at = now
+    local N = ns.nav
+    local me = N and N.PlayerPos and N:PlayerPos()
+    local was = {}
+    for _, s in ipairs(beside.list) do was[s.id] = true end
+    beside.list = {}
+    if not (me and me.wx) or (UnitOnTaxi and UnitOnTaxi("player")) or not picksWanted(self) then return beside.list end
+    beside.list = D.Beside(self:Runs(), pickAsks(self, me, was))
+    return beside.list
 end
 
 ns:Register("navGoal", "dungeon", {
@@ -2131,18 +2327,42 @@ ns:Register("navGoal", "dungeon", {
         local keys = D:PreparedKeys()
         local okS, before = pcall(D.SeaPicks, D)
         before = okS and before or {}
-        if #keys == 0 and #before == 0 then return nil end
+        local okB, near = pcall(D.BesidePicks, D)
+        near = okB and near or {}
+        if #keys == 0 and #before == 0 and #near == 0 then return nil end
         local goals, taken = {}, {}
+        -- A step to take a quest says its dungeon's levels and whether it's handed in back there, and isn't weighed as
+        -- one above you (g.dungeonFit).
+        local function dress(goal, id)
+            local fit = D.Fit(id)
+            goal.dungeonFit = fit and fit.ok or nil
+            local okL, lines = pcall(D.PickupLines, id)
+            for _, l in ipairs(okL and lines or {}) do goal.details[#goal.details + 1] = l end
+            return goal
+        end
         for _, s in ipairs(before) do
             local q = quest(s.id)
             local g = starterNPC(q)
-            goals[#goals + 1] = {
+            goals[#goals + 1] = dress({
                 key = "pickup:" .. s.id, weight = 1.0, level = q.level, npcs = g and g.name and { g.name } or nil, kind = "accept",
                 points = starterPoints(q), title = q.name, text = "Accept: " .. (q.name or "quest") .. " (for " .. s.run .. ")",
                 details = { string.format("Level %d quest from %s.", q.level or 0, g and g.name or "?"),
                             "It's for " .. s.run .. ", across the sea, and it's given on this side: take it before you cross." },
-            }
+            }, s.id)
             taken[s.id] = true
+        end
+        for _, s in ipairs(near) do
+            local q = not taken[s.id] and quest(s.id)
+            local g = q and starterNPC(q)
+            if q then
+                goals[#goals + 1] = dress({
+                    key = "pickup:" .. s.id, weight = 1.0, level = q.level, npcs = g and g.name and { g.name } or nil, kind = "accept",
+                    points = starterPoints(q), title = q.name, text = "Accept: " .. (q.name or "quest") .. " (for " .. s.run .. ")",
+                    details = { string.format("Level %d quest from %s.", q.level or 0, g and g.name or "?"),
+                                "It's for " .. s.run .. ", a dungeon at your level, and you're beside who gives it." },
+                }, s.id)
+                taken[s.id] = true
+            end
         end
         -- (0.35.476: each run on your route, one after the other; a quest two
         -- of them count is picked up once.)
@@ -2174,14 +2394,14 @@ ns:Register("navGoal", "dungeon", {
                 end
                 return
             end
-            goals[#goals + 1] = {
+            goals[#goals + 1] = dress({
                 key = "pickup:" .. id, weight = optional and 1.2 or 1.0, optional = optional or nil, level = q.level,
                 npcs = g and g.name and { g.name } or nil, kind = "accept", points = pts,
                 title = q.name, text = "Accept: " .. (q.name or "quest") .. " (" .. why .. ")",
                 details = { string.format("Level %d quest from %s.", q.level or 0, g and g.name or "?"),
                             optional and "Optional: only if you pass by. Skipping it never blocks the run."
                                 or ("For your " .. run.name .. " run.") },
-            }
+            }, id)
             taken[id] = true
             if not optional then needed[#needed + 1] = "pickup:" .. id end
         end

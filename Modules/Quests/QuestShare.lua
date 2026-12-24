@@ -174,14 +174,15 @@ function QS.AllOn() return ns.db.quests.shareAll == true end
 -- Pure: does a shared quest fit you? o: { onRoute (a pickup step of your route), known (the quest data
 -- has it), battleground, bgOn (battlegrounds are on your route), level, myLevel, free (log slots),
 -- dungeon (its name), zone (where it's done, nil: not known), zoneName, zoneOn (a zone you picked),
--- here (the zone you're in) } -> fits, why
+-- here (the zone you're in), fit (D.Fit's answer when a dungeon decides about its level: 26.52.43) } -> fits, why
 function QS.Fit(o)
     o = o or {}
     if o.onRoute then return true, "a pickup on your route" end
     if o.known == false then return false, "Flow's quest data doesn't have it, so Flow couldn't lead you through it" end
     if o.battleground and not o.bgOn then return false, "a battleground's quest, and battlegrounds are off your route" end
     local d = (type(o.level) == "number" and type(o.myLevel) == "number") and (o.level - o.myLevel) or nil
-    if d and d > QS.ABOVE then return false, string.format("a level %d quest, and you're %d", o.level, o.myLevel) end
+    if o.fit and not o.fit.ok then return false, o.fit.why end
+    if d and d > QS.ABOVE and not o.fit then return false, string.format("a level %d quest, and you're %d", o.level, o.myLevel) end
     if d and d < -QS.BELOW then return false, string.format("a level %d quest, well below you (%d)", o.level, o.myLevel) end
     if o.free ~= nil and o.free <= QS.ROOM then
         return false, string.format("only %d quest log slot(s) free: kept for your route's own quests", o.free)
@@ -209,6 +210,7 @@ function QS.Facts(id)
     local level = tonumber(q.level)
     o.level = level and level > 0 and level or nil
     o.dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(id) or nil
+    o.fit = ns.dungeons and ns.dungeons.Fit and ns.dungeons.Fit(id) or nil
     o.battleground = Q.IsBattleground and Q.IsBattleground(Q.QuestieGet and Q:QuestieGet("GetQuest", id) or nil, nil) or false
     o.bgOn = N and N.Includes and N:Includes("battlegrounds") or false
     local ZQ = ns.zoneQuests

@@ -28,8 +28,8 @@ OR.POLL = 0.25
 -- Pure: why a quest isn't a step
 -------------------------------------------------------------------------------
 -- f = { step (it is one), profs, custom, hidden, held (words), repeatable, logFull, level, myLevel, above,
---       why (Q:WhyNot's code), whyText, known (in the quest data), giver (its place is known), run (a
---       dungeon run it's part of), handOver, floor, lowOn, newOn, zoneOn, zoneName, declined, cityQuest,
+--       fit (D.Fit's answer when a dungeon decides about its level), why (Q:WhyNot's code), whyText,
+--       known (in the quest data), giver (its place is known), run (a dungeon run it's part of), handOver, floor, lowOn, newOn, zoneOn, zoneName, declined, cityQuest,
 --       scanning, looked (its zone was looked through), after (an earlier part's name), missed (Flow has it
 --       among the quests to pick up), doable (false: Questie says no) }
 -- -> nil (a step), or { code, words, how (what changes it), quiet (your own choice, or said elsewhere),
@@ -48,7 +48,9 @@ function OR.Reason(f)
     if f.held then return r("held", tostring(f.held)) end
     if f.repeatable then return r("repeatable", "a repeatable hand-in: those are yours to take", nil, yours) end
     if f.logFull then return r("full", "your quest log is full") end
-    if type(f.level) == "number" and type(f.myLevel) == "number" and type(f.above) == "number" and f.level - f.myLevel > f.above then
+    if f.fit then   -- (26.52.43: a dungeon's quest goes by the dungeon's levels, not Quest levels)
+        if not f.fit.ok then return r("dungeon", f.fit.why) end
+    elseif type(f.level) == "number" and type(f.myLevel) == "number" and type(f.above) == "number" and f.level - f.myLevel > f.above then
         return r("level", string.format("it's %d above your level, and Flow takes up to %d", f.level - f.myLevel, f.above), "Flow menu, Quest levels")
     end
     if not f.known then
@@ -57,7 +59,7 @@ function OR.Reason(f)
     -- (It's offered, yet the quest data says you can't take it: the data is wrong, or it isn't this one.)
     if f.why then return r("data:" .. tostring(f.why), "Flow's quest data says " .. tostring(f.whyText or f.why)) end
     if not f.giver then return r("place", "Flow's quest data doesn't say where its giver stands") end
-    if f.run then return r("run", "it's part of your " .. tostring(f.run) .. " run") end
+    if f.run then return r("run", "it's part of your run of " .. tostring(f.run)) end
     if f.handOver then return r("handover", "another quest of yours takes you to it", nil, yours) end
     if f.newOn == false and not f.lowOn then return r("new", "New quests is off", nil, yours) end
     if type(f.level) == "number" and f.floor and f.level < f.floor and not f.lowOn then
@@ -93,7 +95,7 @@ function OR.Say(id, title, level, reason, said, plan)
     if said and (said[id] or (reason.once and said[reason.code])) then return nil end
     local AT = ns.autoTurnIn
     local name = tostring(title) .. (type(level) == "number" and level > 0 and string.format(" (level %d)", level) or "")
-    return AT and AT.WrongWords(name, id, OR.Words(reason), reason.code == "level" and plan or nil) or nil
+    return AT and AT.WrongWords(name, id, OR.Words(reason), (reason.code == "level" or reason.code == "dungeon") and plan or nil) or nil
 end
 
 -- Pure: keeps one offer, newest last. list: the saved list; e: { id, t, lv, npc, zone, map, x, y, code, words, at }.
@@ -129,6 +131,7 @@ function OR.Facts(id, offer)
     local f = { myLevel = level, above = Q.Above(), floor = level - (N.LOW_QUEST_BELOW or 4) }
     f.step = (hasKey(N:Goals(), key) or hasKey(N.alongGoals, key)) and true or false
     if f.step then return f end
+    f.fit = ns.dungeons and ns.dungeons.Fit and ns.dungeons.Fit(id) or nil
     f.profs = ns.profFocus and ns.profFocus.On() or false
     f.custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
     f.hidden = (hasKey(N.hiddenGoals, key) or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false

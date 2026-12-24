@@ -325,7 +325,8 @@ function PJ:Ahead(list, ceiling)
             local pts = ns.quests.SpawnPoints and ns.quests.SpawnPoints(q.starter.spawns) or {}
             cands[#cands + 1] = { id = q.id, level = q.level, name = q.name,
                 yards = PJ.Yards(pts, plan, n),
-                dungeon = ns.dungeons and ns.dungeons.Claims and ns.dungeons:Claims(q.id) or false,
+                -- (26.52.43: a dungeon decides about its own quests, now, not ahead: D.Fit.)
+                dungeon = ns.dungeons and ((ns.dungeons.Claims and ns.dungeons:Claims(q.id)) or (ns.dungeons.Fit and ns.dungeons.Fit(q.id) ~= nil)) or false,
                 elite = PJ.IsGroupQuest(q.id) }
         end
     end

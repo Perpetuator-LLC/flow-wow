@@ -468,6 +468,15 @@ one was seen (`ns.db.quests.sides[side]`), else its faction template's enemies (
 
 ### Dungeon runs
 
+(26.52.43) Whether a dungeon's quest fits your level is one rule, `D.Fit(id, level)` (pure: `D.FitOf`): the dungeon's levels
+(`D.Levels`) through `D.Band`, as the Dungeons list, and the level the game gives the quest from. It answers nil for any other
+quest, a raid's (`D.RAIDS`), one whose objectives are all outside (`D.DoneOutside`) and a dungeon with no levels known: then
+Quest levels decides. Ask `ns.quests.LevelFits(id, questLevel, level)`, which does both; never compare a quest's level yourself.
+Its `words` and `why` are what the player reads. The index also files a quest with nothing placed by the dungeon its words name
+(`D.NamedIn`), when the quest data tags it as a dungeon's. `D.Beside` / `D:BesidePicks` make the quests for dungeons at your
+level whose giver is within `D.BESIDE_NEAR` yards steps of the "dungeon" source (`D.SEA_MAX` at most, no raids);
+`goal.dungeonFit` keeps XpValue.lua from weighing them as quests above you.
+
 (26.52.39) A quest with something in several wings makes an entry a wing (`D.WingsFor` says what each has, `D.WingEntries`
 makes them; `run.parts[id]` is how many, for its XP, `run.gives[id]` the words). `D.WingFor` is the one wing of a quest whose
 objectives say nothing. A part finished in your log and handed in outside counts as done for the parts after it

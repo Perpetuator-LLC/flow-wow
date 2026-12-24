@@ -261,7 +261,11 @@ function AT.WhyOff(id, gameLevel)
     end
     local level = ns.api.Safe(UnitLevel("player"))
     local qLevel = tonumber(gameLevel) or (raw and tonumber(raw.level)) or nil
-    local words = AT.LevelWords(qLevel and qLevel > 0 and qLevel or nil, level, Q and Q.Above and Q.Above() or nil)
+    -- (26.52.43: a dungeon's quest goes by the dungeon's levels, and that's the reason to give.)
+    local fit = ns.dungeons and ns.dungeons.Fit and ns.dungeons.Fit(id)
+    local words
+    if fit then words = fit.why
+    else words = AT.LevelWords(qLevel and qLevel > 0 and qLevel or nil, level, Q and Q.Above and Q.Above() or nil) end
     if words or not raw or not (Q.WhyNot and Q.WhyText) then return words end
     local ok, code, arg = pcall(Q.WhyNot, Q, raw)
     if not ok or not code then return nil end

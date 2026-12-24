@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.43
+
+Not checked in game yet:
+
+- **A dungeon's quest goes by the dungeon, not by your Quest levels limit.** Ancient Gurubashi Idol is a level 40 quest for
+  The Drowned City, which is for level 35 to 42. At 36 you'd want it, but Flow left it alone as "4 above your level". Now a
+  dungeon's quest is yours to take from two levels below where its dungeon starts (and once the game gives it to you): the
+  same line the Dungeons list has always drawn. Quest levels still decides for quests you do on your own, and for raids.
+- **Beside someone with a quest for a dungeon at your level? It's a step.** Whatever zones you picked, up to three at a time,
+  within 200 yards. The step says the dungeon's levels, and when the same person takes it in: "Hand it in back here".
+- **A quest for a dungeon that's too high says so:** "The Drowned City is for level 35 to 42 (Flow takes its quests from level
+  33)", in chat, Flow Dungeon Quests and Flow Quest Log. The Zones list counts dungeon quests the same way.
+
 ## 26.52.42
 
 - **A flight isn't taken for the boat** (not checked in game yet). Ratchet's flight master stands by the dock, and the first

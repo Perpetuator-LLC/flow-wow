@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.42; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.43; unchecked)
 
+- [ ] (26.52.43) At level 33 to 42, stand by Mazu'kon (Skywatcher Plateau, Mulgore) without Ancient Gurubashi Idol. **See:** "Accept:
+  Ancient Gurubashi Idol (for The Drowned City)" is a step; its details say "for level 35 to 42" and "Hand it in back here, to
+  Mazu'kon"; the level 60 donations there are still left alone.
+- [ ] (26.52.43) Open a quest for a dungeon that starts three or more levels above you. **See:** it isn't taken, and the chat line
+  gives the dungeon's levels, not "N above your level".
 - [ ] (26.52.42) Take a flight from Ratchet (or another flight master by a dock) with a boat step on the route. **See:** the
   route never turns to the other side of the sea; after `/reload`, the log says how many seconds after your click the game
   said you were on a flight, and no "aboard the ... crossing" beside it.

@@ -51,7 +51,7 @@ DQ.WORDS = {
 }
 
 -- Pure: what a dungeon quest is for you.
---   e: { state, info, level } as Dungeons.lua has it (D.State); complete: it's in your log and finished;
+--   e: { state, info, level, fits } as Dungeons.lua has it (D.State, D.Fit); complete: it's in your log and finished;
 --   level: yours; above: how many levels over you still count for this run
 function DQ.Kind(e, complete, level, above)
     local s = e and e.state
@@ -59,7 +59,7 @@ function DQ.Kind(e, complete, level, above)
     if s == "ready" then return complete and "complete" or "on" end
     if s == "notforyou" then return "cant" end
     if s == "nextrun" or s == "toolong" then return "later" end
-    if level and (e.level or 0) > level + (above or 2) then return "later" end
+    if level and ns.dungeons.EntryHigh(e, level, above) then return "later" end
     if s == "unlock" then return "chain" end
     if s == "inside" or s == "followup" then return "inside" end
     if s == "pickup" then return "get" end
@@ -111,6 +111,7 @@ function DQ.Next(e, kind, who, stepInfo, level)
         end
         return { "Not yet: " .. why .. "." }
     end
+    if e.fitWords then return { "Not yet: " .. e.fitWords .. "." } end   -- (26.52.43: the dungeon is above you)
     if level and (e.level or 0) > level then
         return { string.format("A level %d quest: too far above you for this run (you're %d).", e.level, level) }
     end

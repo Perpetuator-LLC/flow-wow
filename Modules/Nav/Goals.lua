@@ -418,7 +418,11 @@ local function questGoals(db, q, goals, opts)
             -- A quest 3+ levels above you (orange or red): its mobs hit hard.
             -- Planned later, like elites, so the easier ones come first.
             local myLevel = opts.level or UnitLevel("player")
-            local hard = (quest.level or 0) - myLevel >= ns.quests.HardAbove()
+            -- (26.52.43: a dungeon's quest goes by its dungeon's levels: Q.LevelFits.)
+            local within, fit = ns.quests.LevelFits(q.id, quest.level, myLevel)
+            local hard = not within
+            local hardWords = fit and (fit.words .. ", so its mobs hit hard.")
+                or string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard.", quest.level or 0)
             -- Solo, these stay off the route (listed, locked) until you can do
             -- them; in a group, or with holding turned off, they're routed.
             --   hard: until you're within 2 levels (at 18, a level-21 quest's
@@ -437,7 +441,7 @@ local function questGoals(db, q, goals, opts)
                 if grouped == nil then grouped = opts.who ~= nil or (IsInGroup ~= nil and IsInGroup()) end
                 if not grouped then
                     if hard and not (mobMax and mobMax - myLevel < ns.quests.HardAbove()) then
-                        held = (quest.level or 0) - ns.quests.HardAbove() + 1
+                        held = fit and fit.from or (quest.level or 0) - ns.quests.HardAbove() + 1
                     end
                     if elite then
                         local soloAt = (mobMax or quest.level or 0) + ns.quests.ELITE_SOLO_ABOVE
@@ -538,9 +542,9 @@ local function questGoals(db, q, goals, opts)
                             if held and not elite and ns.projection and ns.projection.Taken(q.id) then
                                 d[#d + 1] = string.format("Picked up ahead (Pick up quests I'll grow into): its steps open at level %d.", held)
                             elseif held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo). Some are fine solo: your call, and it counts if you do it.",
-                                    elite and "Elite: hard to solo at this level." or string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard.", quest.level), held)
+                                    elite and "Elite: hard to solo at this level." or hardWords, held)
                             elseif elite then d[#d + 1] = "Elite: hard to solo at this level. Group up or come back stronger." end
-                            if hard and not held then d[#d + 1] = string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard. Flow plans it after the easier ones; bring a friend or come back a level or two later.", quest.level) end
+                            if hard and not held then d[#d + 1] = hardWords .. " Flow plans it after the easier ones; bring a friend or come back a level or two later." end
                             for _, l in ipairs(ns.quests.DropLines(verb == "Collect" and what or nil, ns.quests.MobLines(mobs, verb == "Collect"))) do d[#d + 1] = l end
                             local holderLine = verb == "Collect" and ns.quests.HolderLine(what, holders, #mobs) or nil
                             if holderLine then d[#d + 1] = holderLine end
@@ -1740,6 +1744,8 @@ do
         -- they come back as you level. (A level-5 tauren was offered level-8
         -- quests and found them very hard; a level-1 one was sent 700 yd for one.)
         local ceiling = level + ns.quests.HardAbove() - 1
+        -- (26.52.43) A dungeon's quest by its dungeon's levels, any other by that ceiling (QuestData.lua).
+        local function within(q) return (ns.quests.LevelFits(q.id, q.level, level)) end
         local goals = {}
         -- Repeatable hand-ins aren't quests to pick up: an NPC's are one optional
         -- step (0.35.411, Repeatables.lua: Mangletooth's six were six steps).
@@ -1769,8 +1775,8 @@ do
         end
         local function boonOf(q) return XB and XB.AllowsIn(boons ~= nil, boons, q.id) or nil end
         local function wantedBase(q)
-            if boonOf(q) and q.starter and q.starter.spawns and (q.level or 0) <= ceiling then return true end
-            return (new or low) and ((q.level or 0) >= floor or continues(q)) and ((q.level or 0) <= ceiling or ahead[q.id]) and q.starter and q.starter.spawns
+            if boonOf(q) and q.starter and q.starter.spawns and within(q) then return true end
+            return (new or low) and ((q.level or 0) >= floor or continues(q)) and (within(q) or ahead[q.id]) and q.starter and q.starter.spawns
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
         end
@@ -1821,6 +1827,13 @@ do
                 details = { string.format("Level %d quest from %s.", q.level or 0, q.starter.name or "?"),
                             "You haven't done it yet and it's still worth the XP." },
             }
+            local D = ns.dungeons
+            local fit = D and D.Fit and D.Fit(q.id)
+            if fit then
+                g.dungeonFit = fit.ok or nil   -- (not weighed as one above you: XpValue.lua)
+                g.details[2] = nil
+                for _, l in ipairs(D.PickupLines(q.id)) do g.details[#g.details + 1] = l end
+            end
             if ahead[q.id] then
                 g.ahead = true
                 g.details[2] = ns.projection.Line(q.id) or g.details[2]

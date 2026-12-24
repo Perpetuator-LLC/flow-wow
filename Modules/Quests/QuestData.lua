@@ -41,6 +41,15 @@ end
 function Q.Above() return Q.AboveOf(ns.db and ns.db.nav and ns.db.nav.questsAbove) end
 -- A quest this many levels above you, or more, is past your limit.
 function Q.HardAbove() return Q.Above() + 1 end
+-- (26.52.43) Is a quest within your level? The one question everything asks: a dungeon's quest goes by its dungeon
+-- (Dungeons.lua, D.Fit: "for level 35 to 42"), any other by the limit above. level: yours, or a party member's.
+-- -> yes or no, and D.Fit's answer when a dungeon decided
+function Q.LevelFits(id, questLevel, level)
+    local D = ns.dungeons
+    local ok, fit = pcall(function() return D and D.Fit and D.Fit(id, level) end)
+    if ok and fit then return fit.ok, fit end
+    return (questLevel or 0) <= level + Q.Above(), nil
+end
 function Q.SetAbove(n)
     if not (ns.db and ns.db.nav) then return end
     ns.db.nav.questsAbove = (n ~= Q.HARD_ABOVE - 1) and n or nil
@@ -56,7 +65,7 @@ function Q.AboveItems()
         items[#items + 1] = { text = ch.label, state = ch.short, radio = true, stay = true, above = ch.n,
             checked = Q.Above() == ch.n,
             refresh = function(it) it.checked = Q.Above() == ch.n end,
-            tip = "Quests above this aren't offered to pick up. Solo, one already in your log waits off the route (listed, locked) until you're within this many levels of it, unless every mob it needs is. Elite quests wait until you're 3 above their mobs, whatever you pick here.",
+            tip = "Quests above this aren't offered to pick up (a dungeon's quest goes by the dungeon's levels instead). Solo, one already in your log waits off the route (listed, locked) until you're within this many levels of it, unless every mob it needs is. Elite quests wait until you're 3 above their mobs, whatever you pick here.",
             func = function() Q.SetAbove(ch.n) end }
     end
     return items

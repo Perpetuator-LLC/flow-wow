@@ -240,6 +240,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.52.43** A dungeon's quest goes by the dungeon's levels, not your Quest levels limit, and one offered beside you is a step (not checked in game yet). *Just happens; why one is left: the chat line when you open it, or Flow Quest Log, Zones*
 - **26.52.39** A quest over several wings is under each of them, with what that wing has for it; a finished part handed in outside opens the next one before you go in (not checked in game yet). *The route menu, Dungeons; Flow Dungeon Quests; `/flow dungeons`*
 - **0.35.972** Flow Dungeon Quests shows this visit and your runs: the bosses beaten this visit, your last run there, how long your runs take. *`/flow dungeonwindow`, pick a dungeon*
 - **0.35.968** A Flow Dungeon Map tab on the group finder. *Click the tab on the game's group finder; "Flow buttons on WoW's windows" in Flow Settings turns it off with the others*
