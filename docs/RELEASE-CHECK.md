@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.20; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.21; unchecked)
 
+- [ ] (26.52.21) Stand at Thunder Bluff's flight master with a step in another zone (Stonetalon, the Barrens) and wait a
+  minute or two, then `/reload`. **See:** every "walk or fly" line in the log for that step gives the same walk, each
+  ends with "[the walk: the arrow: ...]" or "[the walk: the flight step: ...]" naming the kind, and "--- transit"
+  has "last walk estimate" lines. Out of Thunder Bluff with the pass known: about the ways plus 500 yd, not 3x.
 - [ ] (26.52.20) Stand by quest givers on your route while the step first is over 800 yd off, and `/reload`. **See:** the
   quests beside you are first after it too; "--- logout and login" says kept first ("after the steps beside you"). Then
   walk 150 yd toward a far step, `/reload`: the arrow still leads there, and "beside you first" says "under way".

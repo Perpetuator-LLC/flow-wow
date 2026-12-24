@@ -384,13 +384,18 @@ end
 --                              them joined: Desolace and Mulgore touch along a mountain range with no pass
 --   { points, yards, unknown } a walled place with no way in known: the way to the zone it stands in
 -- (26.51.25) A spot with no map of its own is placed by its world yards (G.MapOf).
-function G.Via(a, b)
-    if not (a and b and a.wx and b.wx and a.cont == b.cont) then return nil end
+-- (26.52.21) The two spots' maps and regions, as G.Via places them (a spot with no map by its world yards).
+-- -> ra, rb (nil: a spot Flow can't place on a zone or city)
+function G.Regions(a, b)
     local am, bm = a.map, b.map
     if not (am or bm) then am, bm = G.MapOf(a, G.hereMap), G.MapOf(b, G.hereMap)
     elseif not am then am = G.MapOf(a, bm) elseif not bm then bm = G.MapOf(b, am) end
-    if not (am and bm) then return nil end
-    local ra, rb = G.Region(am), G.Region(bm)
+    return am and G.Region(am) or nil, bm and G.Region(bm) or nil
+end
+-- (G.Via: the ways from a to b, as described above.)
+function G.Via(a, b)
+    if not (a and b and a.wx and b.wx and a.cont == b.cont) then return nil end
+    local ra, rb = G.Regions(a, b)
     if not ra or not rb or ra == rb then return nil end
     local r = G.Route(a, b, ra, rb, G.Between, G.Touching)
     local wa, wb = G.Walled(ra), G.Walled(rb)
@@ -421,13 +426,52 @@ end
 -- order (G.PlanWalk) all count a walk by this, so they agree.
 --   no way through (nil): the straight line;
 --   through gates: their yards (never less than the straight line);
---   no way known: the long way round (G.UnknownWalk), or the way to the city's zone when that's longer.
+--   no way known: the long way round (G.UnknownWalk);
+--   (26.52.21) a city whose own way out isn't learned, with the ways from its zone to the step known: those
+--   ways and G.CITY_EXIT for the lift or gate out. From Thunder Bluff's flight master to Braug Dimspirit in
+--   Stonetalon (23 Dec 23:54) it counted 3 x 2,697 + 1,500 = 9,591 yd, 22m 50s, where the way down the lift and
+--   through the pass Flow had learned into Stonetalon is about 2,713 yd and the lift.
+G.CITY_EXIT = 500   -- yards for a city's way out (or in) that Flow hasn't learned: a lift, a ramp, a gate
 function G.Measure(via, straight)
     if type(straight) ~= "number" then return straight end
-    if via and via.unknown then return math.max(G.UnknownWalk(straight), tonumber(via.yards) or 0) end
+    if via and via.unknown then
+        local known = tonumber(via.yards)
+        if known and known > 0 then return math.max(straight, known + G.CITY_EXIT) end
+        return G.UnknownWalk(straight)
+    end
     local yards = via and tonumber(via.yards)
     if yards and yards > straight then return yards end
     return straight
+end
+
+-- (26.52.21) THE walk estimate, with what kind it is, for every caller that weighs a walk against another way
+-- (the arrow, the flight step, the flight panel, the diagnostics: Nav.lua N.WalkEstimate). Never the bare
+-- straight line out of a walled city: a spot Flow can't place, seen from inside one, is the long way round.
+-- -> yards, kind (words for the log), via (G.Via's answer)
+G.CITY_NEAR = 400   -- yards: a spot this near a city you stand in may be in it
+function G.Estimate(a, b, straight)
+    if not (a and b and a.wx and b.wx and a.cont == b.cont) then return straight, "not on one continent", nil end
+    straight = straight or between2(a, b)
+    local via = G.Via(a, b)
+    local yards = G.Measure(via, straight)
+    if via then
+        local known = tonumber(via.yards)
+        if via.unknown and via.open then return yards, "no way joins the two zones: the long way round", via end
+        if via.unknown and known and known > 0 then
+            return yards, string.format("the city's way out isn't learned: the ways from its zone and %d yd", G.CITY_EXIT), via
+        end
+        if via.unknown then return yards, "no way into the city known: the long way round", via end
+        if via.partial then return yards, "the city's nearest way, then straight", via end
+        return yards, "by the ways between zones", via
+    end
+    local ra, rb = G.Regions(a, b)
+    if ra and rb and ra == rb then return yards, "one zone or city: the straight line", nil end
+    if ra and rb then return yards, "two zones, no way out of one learned: the straight line", nil end
+    local inCity = (ra and G.Walled(ra)) or (rb and G.Walled(rb))
+    if inCity and straight > G.CITY_NEAR then
+        return G.UnknownWalk(straight), "a spot Flow can't place, from a city: the long way round", nil
+    end
+    return yards, "a spot Flow can't place on a map: the straight line", nil
 end
 
 -- The walk from spot a to spot b: yards (G.Measure), the way (G.Via), the straight line. nil: not on one continent.

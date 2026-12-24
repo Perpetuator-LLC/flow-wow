@@ -4558,10 +4558,8 @@ local airRouteNow
 function N.AirRoute(p, pt, walkYd, speed)
     -- (0.35.814) The walk as the arrow weighs it (N.GateWalk: by the gates, or the long way out of a walled
     -- place), so the arrow's words and the step's panel say the same as the arrow. Callers pass the straight line.
-    if walkYd and ns.gates and ns.gates.Via then
-        local okV, via = pcall(ns.gates.Via, p, pt)
-        if okV then walkYd = N.GateWalk(walkYd, via) end
-    end
+    -- (26.52.21: by N.WalkEstimate, as every caller.)
+    if walkYd then walkYd = N.WalkEstimate(p, pt, "a flight by air") or walkYd end
     local way = airRouteNow(p, pt, walkYd, speed)
     if not (pt and pt.wx) then return way end
     local key = string.format("%s:%d:%d", tostring(pt.cont), math.floor(pt.wx / 10), math.floor(pt.wy / 10))
@@ -6456,6 +6454,23 @@ function N.GateWalk(direct, via)
     if ns.gates and ns.gates.Measure then return ns.gates.Measure(via, direct) end
     return direct
 end
+-- (26.52.21) THE walk to a step for every caller that weighs it against a flight, a ride or a cast: the arrow,
+-- the flight step, the words of a flight (N.AirRoute) and the diagnostics (Gates.lua G.Estimate). Each worked its own from its
+-- own straight line and G.Via; from Thunder Bluff's flight master the walk to one step read 22m 50s at the
+-- arrow and 6m 25s at the flight step's look a minute later. -> yards, via, how (the kind and who asked, for
+-- the "walk or fly" line); who: "the arrow", "the flight step", ...
+N.walkSaid = {}   -- [who] = the last estimate's words, for "--- transit"
+function N.WalkEstimate(p, pt, who)
+    if not (p and pt and p.wx and pt.wx and p.cont == pt.cont) then return nil, nil, nil end
+    local straight = dist(p.wx, p.wy, pt.wx, pt.wy)
+    local G = ns.gates
+    if not (G and G.Estimate) then return straight, nil, "the straight line" end
+    local ok, yards, kind, via = pcall(G.Estimate, p, pt, straight)
+    if not ok then return straight, nil, "the straight line (the estimate failed)" end
+    local how = string.format("%s: %s, %d yd (straight %d)", tostring(who or "?"), tostring(kind), math.floor((yards or straight) + 0.5), math.floor(straight + 0.5))
+    N.walkSaid[who or "?"] = how
+    return yards or straight, via, how
+end
 
 -- Where the arrow points for this step. Returns wx, wy, how, yards:
 --   "direct"    straight at the step
@@ -6544,10 +6559,11 @@ local function steer(p, choice)
     -- through Ashenvale, around." The walk was priced as the straight line over the mountains (1299 yd,
     -- two minutes), while the arrow's own way on foot went by the Barrens (9,900 yd, 17 minutes): flying
     -- to Sun Rock Retreat never came close.
-    local via = ns.gates and ns.gates.Via(p, pt) or nil
+    -- (26.52.21) By the one walk estimate every caller uses (N.WalkEstimate), said on the "walk or fly" line.
+    local walkYd, via, walkHow = N.WalkEstimate(p, pt, "the arrow")
+    walkYd = walkYd or direct
     wayMark("the way: the gates between zones")
-    local walkYd = N.GateWalk(direct, via)
-    local quickest = TR and TR.Way(p, pt, walkYd) or nil
+    local quickest = TR and TR.Way(p, pt, walkYd, walkHow) or nil
     -- (26.52.12) A way that starts with a cast: the arrow leads along the way that starts where you stand.
     local foot = quickest and TR.CastFirst and TR.CastFirst(quickest) and TR.WayOnFoot and TR.WayOnFoot(p, pt, walkYd) or nil
     wayMark("the way: walk or fly, weighed")

@@ -480,35 +480,52 @@ function T.OnFoot(a, b, d)
 end
 
 -- Pure: the log line of one walk-or-fly choice. best: T.lastBest (nil: no other way); fmt(seconds) -> text.
-function T.ChoiceLine(walkSec, best, saves, fmt, taken)
+-- (26.52.21) how: what the walk is and who asked ("the arrow: by the ways between zones"), said after it.
+function T.ChoiceLine(walkSec, best, saves, fmt, taken, how)
     fmt = fmt or function(s) return string.format("%d s", math.floor(s)) end
     saves = saves or T.SAVES
-    if not best then return string.format("walk or fly: on foot %s, the quickest way (nothing else comes close)", fmt(walkSec or 0)) end
+    local said = how and string.format(" [the walk: %s]", how) or ""
+    if not best then return string.format("walk or fly: on foot %s, the quickest way (nothing else comes close)%s", fmt(walkSec or 0), said) end
     local what = (best.kind == "fly" and string.format("fly %s to %s", tostring(best.from), tostring(best.to)))
         or (best.kind == "ride" and string.format("%s %s to %s", tostring(best.name or "zeppelin"), tostring(best.from), tostring(best.to)))
         or tostring(best.kind)
     local share = (walkSec and walkSec > 0) and math.floor(best.sec / walkSec * 100 + 0.5) or 0
-    return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s",
-        fmt(walkSec or 0), what, fmt(best.sec), share, math.floor(saves * 100 + 0.5), taken and "taken" or "walking")
+    return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s%s",
+        fmt(walkSec or 0), what, fmt(best.sec), share, math.floor(saves * 100 + 0.5), taken and "taken" or "walking", said)
 end
 
--- Logged once a step's spot.
-function T.NoteChoice(pt, way, best)
+-- Logged once a step's spot, and again when the walk to it changes by more than T.WALK_CHANGE (26.52.21: from
+-- Thunder Bluff the walk to the same step read 22m 50s, then 6m 25s a minute later, and only the first was
+-- certain to be logged; now each change is, with what the walk was and who asked, at most every T.WALK_NOTE_SECS).
+T.WALK_CHANGE, T.WALK_NOTE_SECS = 0.25, 10
+-- Pure: log this choice? noted: { key, walkSec, at } (the last logged); -> true when it's a new spot, or the
+-- same spot's walk changed by more than T.WALK_CHANGE and the last line is T.WALK_NOTE_SECS old.
+function T.NoteAgain(noted, key, walkSec, now)
+    if not (noted and noted.key == key) then return true end
+    local was, is = tonumber(noted.walkSec), tonumber(walkSec)
+    if not (was and is) then return false end
+    local changed = math.abs(is - was) > T.WALK_CHANGE * math.max(was, is, 1)
+    return changed and now - (noted.at or -math.huge) >= T.WALK_NOTE_SECS
+end
+T.noted = {}
+function T.NoteChoice(pt, way, best, how)
     if not (pt and pt.wx) then return end
     -- (Once a place, 100 yards across: a step that moves as you do, the nearest of a mob's spots, isn't a new choice.)
     local key = string.format("%d:%d", math.floor(pt.wx / 100), math.floor(pt.wy / 100))
-    if key == T.notedAt then return end
-    T.notedAt = key
     local N = ns.nav
     local walkSec = (way and way.walkSec) or (best and best.walkSec) or T.lastWalkSec
-    T.lastChoice = T.ChoiceLine(walkSec, best, nil, N and N.FormatSeconds, way ~= nil)
+    local now = GetTime()
+    if not T.NoteAgain(T.noted, key, walkSec, now) then return end
+    T.noted = { key = key, walkSec = walkSec, at = now }
+    T.notedAt = key
+    T.lastChoice = T.ChoiceLine(walkSec, best, nil, N and N.FormatSeconds, way ~= nil, how)
     ns:Log("nav", T.lastChoice)
 end
 
 -- The quickest way for the leg from p to pt now, or nil: T.Plan over what
 -- you know. (Not while you're on a flight: then you're already on your way.)
 -- (26.52.12) onFoot: only ways that start where you stand: no hearthstone and no travel spell (T.WayOnFoot).
-function T.Now(p, pt, walkYd, speed, onFoot)
+function T.Now(p, pt, walkYd, speed, onFoot, how)
     local N = ns.nav
     if not (N and p and pt and pt.wx) then return nil end
     if UnitOnTaxi and UnitOnTaxi("player") then return nil end
@@ -543,7 +560,7 @@ function T.Now(p, pt, walkYd, speed, onFoot)
     -- (The way on foot leaves the diagnostics' last choice as the arrow's own: T.lastBest is put back.)
     local best, walkSec = T.lastBest, T.lastWalkSec
     local way = T.Plan(p, pt, places, speedNow, N.FlightSeconds, walkYd, nil, extra, T.OnFoot)
-    if onFoot then T.lastBest, T.lastWalkSec = best, walkSec else T.NoteChoice(pt, way, T.lastBest) end
+    if onFoot then T.lastBest, T.lastWalkSec = best, walkSec else T.NoteChoice(pt, way, T.lastBest, how) end
     if way and (way.kind == "fly" or way.kind == "ride") then
         local at = way.kind == "ride" and way.dock or way.from
         for _, m in ipairs(places) do
@@ -555,7 +572,8 @@ end
 
 -- The same, kept a second for each step's spot (the arrow asks ten times a second).
 local kept = setmetatable({}, { __mode = "k" })
-function T.Way(p, pt, walkYd)
+-- (26.52.21) how: the walk's kind and who asks, for the log (N.WalkEstimate).
+function T.Way(p, pt, walkYd, how)
     if not (p and pt) then return nil end
     local now = GetTime()
     local c = kept[pt]
@@ -563,7 +581,7 @@ function T.Way(p, pt, walkYd)
     -- (0.35.794) Timed on its own row ("the game locks up every 2 or 3 seconds": the arrow's row had grown
     -- to 2.8 ms a call and 2.4 MB a second of memory, and couldn't say which part of it).
     if not T.timedNow then T.timedNow = ns.perf and ns.perf.Wrap and ns.perf.Wrap("arrow: walk or fly (1/s)", T.Now) or T.Now end
-    local ok, way = pcall(T.timedNow, p, pt, walkYd)
+    local ok, way = pcall(T.timedNow, p, pt, walkYd, nil, nil, how)
     way = ok and way or nil
     kept[pt] = { at = now, yd = walkYd, way = way or false }
     return way
@@ -773,7 +791,11 @@ function T.Lines()
     -- (0.35.765), which turned out to mean "not yours when the map was read", and was stale by the next
     -- flight path you learned.
     out[#out + 1] = "  which flights count: the \"flight routes\" section of the diagnostics"
-    if not (cur and cur.point and p) then out[#out + 1] = "  no next step to travel to"; return out end
+    if not (cur and cur.point and p) then
+        out[#out + 1] = "  no next step to travel to"
+        for _, said in pairs(N.walkSaid or {}) do out[#out + 1] = "  last walk estimate: " .. said end
+        return out
+    end
     for _, l in ipairs(landings) do places[#places + 1] = l end
     if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
     local docks, rides = T.Shuttles()
@@ -800,8 +822,14 @@ function T.Lines()
     -- (0.35.788) The walk as the arrow weighs it: by the gates (N.GateWalk), then your paths; and the
     -- quickest way that isn't all walking, beside it. This section said "1315 yd in a straight line" and
     -- "walk: you -> the step" while the arrow's walk went 9,935 yd round by the Barrens.
-    local via = ns.gates and ns.gates.Via and ns.gates.Via(p, cur.point) or nil
-    local walkYd = T.OnFoot(p, cur.point, N.GateWalk and N.GateWalk(cur.d, via) or cur.d) or cur.d or 0
+    -- (26.52.21) By the one estimate every caller uses (N.WalkEstimate), with its kind.
+    local est, via, estHow
+    if N.WalkEstimate then est, via, estHow = N.WalkEstimate(p, cur.point, "the diagnostics") end
+    local walkYd = T.OnFoot(p, cur.point, est or cur.d) or cur.d or 0
+    if estHow then out[#out + 1] = "  the walk's estimate: " .. estHow end
+    for who, said in pairs(N.walkSaid or {}) do
+        if who ~= "the diagnostics" then out[#out + 1] = "  last walk estimate: " .. said end
+    end
     out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and via.unknown) and "no known way on foot: the long way round"
         or (via and via.yards) and "by the ways between zones" or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
     -- (26.51.25) Which way on foot: "via Stonetalon Mountains, The Barrens into Mulgore, 8274 yd" (Gates.lua G.ViaWords).
@@ -823,7 +851,7 @@ function T.Lines()
         out[#out + 1] = string.format("  in all %s (%d%% of the walk; taken under %d%%)", N.FormatSeconds(total),
             math.floor(total / math.max(1, walkYd / speed) * 100 + 0.5), math.floor(T.SAVES * 100 + 0.5))
     end
-    local way = T.Now(p, cur.point, walkYd)
+    local way = T.Now(p, cur.point, walkYd, nil, nil, estHow)
     out[#out + 1] = (way and way.kind == "fly" and ("  the arrow: to the flight master at " .. tostring(way.from) .. ", then fly to " .. tostring(way.to)))
         or (way and way.kind == "ride" and ("  the arrow: to the " .. tostring(way.name) .. " at " .. tostring(way.from) .. ", then: " .. T.Say(way)))
         or (way and ("  the arrow's line: quicker: " .. T.Say(way)))

@@ -259,11 +259,16 @@ function FS.Step(me)
     local target = FS.Target(N.plan)
     local pt = target and target.point
     if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current, FS.cand = nil, nil return nil end
-    -- The walk it's weighed against: by the gates, as the arrow would walk it (Nav.lua steer, 0.35.785).
+    -- The walk it's weighed against: the arrow's own (26.52.21: N.WalkEstimate, one estimate for every caller;
+    -- the flight step worked its own and read 6m 25s where the arrow read 22m 50s, Thunder Bluff, 23 Dec 23:55).
     local direct = dist(me.wx, me.wy, pt.wx, pt.wy)
-    local via = ns.gates and ns.gates.Via and ns.gates.Via(me, pt) or nil
-    local walk = N.GateWalk and N.GateWalk(direct, via) or direct
-    local ok, way = pcall(T.Way, me, pt, walk)
+    local walk, walkHow
+    if N.WalkEstimate then
+        local w, _, h = N.WalkEstimate(me, pt, "the flight step")
+        walk, walkHow = w, h
+    end
+    walk = walk or direct
+    local ok, way = pcall(T.Way, me, pt, walk, walkHow)
     way = ok and way or nil
     local now = GetTime()
     -- (26.52.12) A way that starts with a cast: the flight is the one you walk to, when there is one (FS.Pick).

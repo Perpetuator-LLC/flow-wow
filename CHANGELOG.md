@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.21
+
+- **One walk, whoever asks** (not checked in game yet). Flow weighs the walk to a step against a flight in
+  several places: the arrow, the flight step, a flight's words and the diagnostics. Each worked out the walk on its
+  own, and from Thunder Bluff's flight master the same trip into Stonetalon read 22m 50s in one and 6m 25s a minute
+  later in another. They now all ask the same estimate, and the "walk or fly" line in the log says what kind it was
+  and who asked (for example "the way out of the city isn't learned: the ways from its zone and 500 yd"). The line is
+  logged again whenever the walk to the same step changes by a quarter or more.
+- **No more three-times guess out of a city when the rest of the way is known.** With the way down from Thunder
+  Bluff never walked, Flow counted any walk out of it as three times the straight line plus 1,500 yd, even when it
+  knew the pass into the next zone. It now counts the ways it knows plus 500 yd for the lift or gate. A spot Flow
+  can't place on a map, seen from inside a city, is never the bare straight line.
+
 ## 26.52.20
 
 - **Quests beside you first, after a reload too** (not checked in game yet). At the camp in Mulgore the far hand-in was
