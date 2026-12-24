@@ -54,6 +54,12 @@ Write-Host "`n=== Snapshot ==="
 if ($snap) { Get-LuaList $snap | ForEach-Object { Write-Host $_ } } else { Write-Host "(none)" }
 Write-Host "`n=== Log (last $Tail) ==="
 if ($log) { Get-LuaList $log | Select-Object -Last $Tail | ForEach-Object { Write-Host $_ } } else { Write-Host "(empty)" }
+# (26.52.8) What the self-tests logged, kept apart from the player's own log (Diag.lua D.TestLogBack).
+$testLog = Get-Block 'testLog'
+if ($testLog) {
+    Write-Host "`n=== Log of the self-tests (last 20; not the player's) ==="
+    Get-LuaList $testLog | Select-Object -Last 20 | ForEach-Object { Write-Host $_ }
+}
 
 # Blocked actions: the "only available to the Blizzard UI" errors. Always
 # printed (also when there are none) so whoever reads this checks them.

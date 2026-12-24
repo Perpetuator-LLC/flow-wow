@@ -112,7 +112,19 @@ ns:Register("test", "windows: MakeMovable puts a window back from its own name, 
             local stop = f:GetScript("OnDragStop")
             local okDrag = pcall(stop, f)
             t:ok(okDrag, "the end of a drag runs")
-            t:ok(store.myPoint[1] == "TOPLEFT" and store.myPoint[3] == 11, "the drag's place is kept under its own name")
+            -- (26.52.8) The game writes the frame's point again as a drag ends (StopMovingOrSizing takes the
+            -- nearest corner of the screen), so TOPLEFT 11,-12 may read back as another corner's numbers. What's
+            -- kept is where the frame stands once the drag is over, and putting it back lands it there.
+            local da, _, db, dx, dy = f:GetPoint()
+            local kept = store.myPoint
+            t:ok(type(kept) == "table" and kept[1] == da and kept[2] == db and kept[3] == dx and kept[4] == dy,
+                "the drag's place is kept under its own name: " .. tostring(kept and kept[1]) .. " " .. tostring(kept and kept[3])
+                .. "," .. tostring(kept and kept[4]) .. " (the frame stands at " .. tostring(da) .. " " .. tostring(dx) .. "," .. tostring(dy) .. ")")
+            t:ok(not (kept and kept[1] == "BOTTOMLEFT" and kept[3] == 30 and kept[4] == 40), "not the place from before the drag")
+            f:ClearAllPoints(); f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+            pcall(restores[f])
+            local ra, _, rb, rx, ry = f:GetPoint()
+            t:ok(ra == da and rb == db and rx == dx and ry == dy, "and put back after a screen change, it's where the drag left it")
             t:eq(#noted, 0, "and nothing noted")
             -- The old write-only proxy: noted on the problems list, as a screen problem.
             ns:MakeMovable(f, setmetatable({}, { __newindex = function() end }), true)
@@ -136,7 +148,11 @@ ns:Register("test", "selling: Flow Seller weighs the auction house with the cut 
     with(ns.ledger, "Cut", function() return 0.15 end, function()
         t:eq(V.TightSell(1, 1000, 1400), true, "no cut given: the one your sale letters show (D.Cut)")
         local line = V.RoomLine("Silk Cloth", 2, 1000, 1400)
-        t:ok(line:find("give up about 1s 90c", 1, true) ~= nil or line:find("190", 1, true) ~= nil, "what you'd give up at 15%: " .. line)
+        -- (26.52.8) Said the way Flow says money everywhere (ns.Money: "1.9s"), not in copper: the test looked for
+        -- "1s 90c" or "190" and failed on a line that was right. At 5% it would be 3.3s.
+        local at15 = ns.Money(math.floor(1400 * (1 - 0.15) - 1000))
+        local at5 = ns.Money(math.floor(1400 * (1 - 0.05) - 1000))
+        t:ok(line:find("give up about " .. at15, 1, true) ~= nil and at15 ~= at5, "what you'd give up at 15%: " .. line)
         local _, _, lose = V.RoomTotals({ { price = 1000, ah = 1400 } })
         t:near(lose, 190, 0.01, "the make-room total at 15%")
     end)

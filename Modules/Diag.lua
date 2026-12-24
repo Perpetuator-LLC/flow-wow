@@ -15,6 +15,14 @@ local MAX_LINES = 400
 
 local function db() return ns.db and ns.db.diag end
 
+-- (26.52.8) What a self-test sets off isn't yours: "[nav] trip: you flew to Thunder Bluff, Mulgore, not Zoram'gar
+-- Outpost, Ashenvale as the flight step had it: pickup:6565 isn't held first" was a test's made-up flight, and all but
+-- 2 of the 60 log lines read-diag showed came from the run at that reload. The lines a test logs are taken out of
+-- your log once it ends (D.TestLogBack, Tests.lua runOne) and kept apart in diag.testLog (the last D.TEST_KEEP),
+-- except a blocked action: the game blamed Flow for it, whoever set it off.
+D.TEST_KEEP = 60
+D.KEEP_IN_LOG = { blocked = true }
+local testOwn   -- the lines the test running now logged, in order
 function ns:Log(category, msg)
     local d = db()
     if not d then return end
@@ -22,7 +30,33 @@ function ns:Log(category, msg)
     local log = d.log
     if log[#log] == line then return end  -- don't flood with repeats
     log[#log + 1] = line
+    if ns.tests and ns.tests.running and not D.KEEP_IN_LOG[category or ""] then
+        testOwn = testOwn or {}
+        testOwn[#testOwn + 1] = line
+    end
     while #log > MAX_LINES do table.remove(log, 1) end
+end
+-- Pure: takes each line of own out of log once, the latest copy first. -> how many came out
+function D.TakeOut(log, own)
+    local n = 0
+    for i = #(own or {}), 1, -1 do
+        for j = #log, 1, -1 do
+            if log[j] == own[i] then table.remove(log, j); n = n + 1; break end
+        end
+    end
+    return n
+end
+-- After each test: its lines out of your log, into diag.testLog. -> how many
+function D.TestLogBack()
+    local own = testOwn
+    testOwn = nil
+    local d = db()
+    if not (own and d and d.log) then return 0 end
+    local n = D.TakeOut(d.log, own)
+    d.testLog = d.testLog or {}
+    for _, l in ipairs(own) do d.testLog[#d.testLog + 1] = l end
+    while #d.testLog > D.TEST_KEEP do table.remove(d.testLog, 1) end
+    return n
 end
 
 -- Runs Flow's check commands with chat output captured into a list.

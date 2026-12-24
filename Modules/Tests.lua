@@ -44,6 +44,8 @@ local function runOne(name, fn, acc)
         local okB, forgot = pcall(D.TestBack)
         if okB and forgot then acc.forgot = (acc.forgot or 0) + 1; acc.forgotNow = true end
     end
+    -- (26.52.8) What it logged comes out of your log, into the tests' own (Diag.lua D.TestLogBack).
+    if ns.diag and ns.diag.TestLogBack then pcall(ns.diag.TestLogBack) end
     if ns.tests then ns.tests.running = nil end
     -- (0.35.803) When the tests last ran: a route change right after them may be theirs (RouteWatch.lua).
     if ns.tests then ns.tests.lastAt = time() end

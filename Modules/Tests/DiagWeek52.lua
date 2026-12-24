@@ -143,3 +143,26 @@ ns:Register("test", "route: the arrow's way for a step has a margin and a hold, 
         "flip", "moved 20 yd: still a flip")
     t:ok(not RW.Moved(nil, { wx = 1, wy = 1 }), "no spot kept: not moved")
 end)
+
+-------------------------------------------------------------------------------
+-- 26.52.8: a test's lines leave your log
+-------------------------------------------------------------------------------
+
+ns:Register("test", "diag: what a self-test logs leaves your log once it ends, and is kept apart", function(t)
+    local D = ns.diag
+    local log = { "a", "b", "c", "b" }
+    t:eq(D.TakeOut(log, { "b" }), 1, "one line out")
+    t:ok(log[1] == "a" and log[2] == "b" and log[3] == "c" and log[4] == nil, "the latest copy came out")
+    t:eq(D.TakeOut(log, { "zz" }), 0, "a line not there: nothing")
+    t:ok(D.KEEP_IN_LOG.blocked, "a blocked action stays in your log whoever set it off")
+    local d = ns.db and ns.db.diag
+    if not (d and d.log) then return end
+    local mark = "a test's own line " .. tostring(math.random(1e6))
+    ns:Log("tests", mark)
+    t:ok(d.log[#d.log] and d.log[#d.log]:find(mark, 1, true) ~= nil, "while the test runs it's in the log (a test may read it)")
+    D.TestLogBack()
+    local still = false
+    for _, l in ipairs(d.log) do if l:find(mark, 1, true) then still = true end end
+    t:ok(not still, "once the test is over: out of your log")
+    t:ok(d.testLog and d.testLog[#d.testLog] and d.testLog[#d.testLog]:find(mark, 1, true) ~= nil, "and in the tests' own")
+end)

@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.8
+
+- **The self-tests' own lines stay out of your log, and two tests that failed on correct results are fixed.** A test's
+  made-up flight wrote "you flew to Thunder Bluff, Mulgore, not Zoram'gar Outpost" into the log the diagnostics show, and
+  the tests at that reload filled all but 2 of its last 60 lines. What a test logs now leaves your log when the test ends,
+  and the diagnostics show it apart. A blocked action stays in your log whoever caused it.
+  - Two tests read the game wrongly: one expected Flow Seller's "you'd give up about 1s 90c" where Flow writes "1.9s", the
+    other expected a dragged window's place in the corner it was dragged from, where the game keeps the nearest corner.
+    Flow did both right; the tests now check the money as Flow writes it and the place the window really stands at.
+
 ## 26.52.7
 
 - **The arrow keeps to one way for a step instead of switching between straight and a trail you've walked** (not checked in

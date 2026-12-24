@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.7; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.8; unchecked)
+
+- [ ] (26.52.8) `/reload` twice, then read-diag. **See:** the self-tests ran with 0 failed; "=== Log" has no lines about
+  Flow Test trainers, test spells or a flight to Thunder Bluff; "=== Log of the self-tests" lists them instead.
 
 - [ ] (26.52.7) Walk to a step a few hundred yards away over ground you've walked before (where the arrow sometimes takes a
   trail), then wander a little near the trail's start. **See:** the arrow picks straight or the trail and stays with it for at
