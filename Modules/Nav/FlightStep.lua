@@ -98,10 +98,12 @@ function FS.Pick(way, foot)
 end
 
 -- Pure: the flight still held for this step a while after the planner last chose it (nil: none).
--- held: FS.current ({ forKey, from, to, at }); key: the step it's for now; now: GetTime().
-function FS.Held(held, key, now, secs)
+-- held: FS.current ({ forKey, from, to, at, sec }); key: the step it's for now; now: GetTime().
+-- walkSec (26.52.50): the walk now, in seconds. Once walking is quicker than the flight was, it isn't held.
+function FS.Held(held, key, now, secs, walkSec)
     if type(held) ~= "table" or held.forKey ~= key or not held.at then return nil end
     if now - held.at > (secs or FS.HOLD) then return nil end
+    if type(walkSec) == "number" and type(held.sec) == "number" and walkSec <= held.sec then return nil end
     return { from = held.from, to = held.to }
 end
 
@@ -148,6 +150,7 @@ function FS.Goal(fly, node, master, target, way, fmt)
     if master and master.wx then
         pt = { cont = master.cont, wx = master.wx, wy = master.wy, map = master.map, x = master.x, y = master.y }
     end
+    pt.lands, pt.flown = fly.lands, fly.flown   -- (26.52.50: the plan goes on from where the flight lands, Planner.lua far)
     local details = {}
     if master and master.name then
         details[#details + 1] = string.format("Talk to %s, the flight master, and fly to %s.", tostring(master.name), tostring(fly.to))
@@ -251,26 +254,20 @@ function FS.WaitWords(cand, ready, now, v, pending)
     return "waits"
 end
 
--- The step now, or nil. me: N:PlayerPos().
-function FS.Step(me)
+-- (26.52.50) The flight on the way to a step now, by the arrow's own walk estimate and planner: one answer for the
+-- step going up, staying, and FS.Recheck. -> the flight ({ from, to }) or nil, the way it's from, the walk in seconds
+function FS.Choose(me, pt)
     local N, T = ns.nav, ns.transit
-    if not (N and T and T.Way and N.plan and me and me.wx) then return nil end
-    if UnitOnTaxi and UnitOnTaxi("player") then return nil end
-    local target = FS.Target(N.plan)
-    local pt = target and target.point
-    if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current, FS.cand = nil, nil return nil end
     -- The walk it's weighed against: the arrow's own (26.52.21: N.WalkEstimate, one estimate for every caller;
     -- the flight step worked its own and read 6m 25s where the arrow read 22m 50s, Thunder Bluff, 23 Dec 23:55).
-    local direct = dist(me.wx, me.wy, pt.wx, pt.wy)
     local walk, walkHow
     if N.WalkEstimate then
         local w, _, h = N.WalkEstimate(me, pt, "the flight step")
         walk, walkHow = w, h
     end
-    walk = walk or direct
+    walk = walk or dist(me.wx, me.wy, pt.wx, pt.wy)
     local ok, way = pcall(T.Way, me, pt, walk, walkHow)
     way = ok and way or nil
-    local now = GetTime()
     -- (26.52.12) A way that starts with a cast: the flight is the one you walk to, when there is one (FS.Pick).
     local foot
     if T.CastFirst and T.CastFirst(way) and T.WayOnFoot then
@@ -279,6 +276,56 @@ function FS.Step(me)
     end
     local fly
     fly, way = FS.Pick(way, foot)
+    local walkSec = way and way.walkSec
+    if not walkSec then
+        local speed = N.TravelSpeed and N.TravelSpeed() or 7
+        walkSec = walk / (speed > 0 and speed or 7)
+    end
+    return fly, way, walkSec
+end
+
+-- (26.52.50) While a flight step is on the route: is it still the way? The route is gathered on an event or once a
+-- quiet minute, so a flight that had stopped being quickest stayed first until then, or until a /reload. Looked at
+-- every FS.LOOK seconds; when it isn't, the route is gathered again, once for each time it goes up.
+FS.LOOK = 5
+function FS.Recheck()
+    local N, cur = ns.nav, FS.current
+    if not (FS.last and cur and N and N.plan) or cur.gone or (UnitOnTaxi and UnitOnTaxi("player")) then return false end
+    local me = N:PlayerPos()
+    local target = FS.Target(N.plan)
+    local pt = target and target.point
+    if not (me and me.wx and pt and pt.wx and pt.cont == me.cont and target.goal and target.goal.key == cur.forKey) then return false end
+    local fly, _, walkSec = FS.Choose(me, pt)
+    if fly or FS.KeepHere(cur, cur.forKey, nil, me, ns.db.flights) or FS.Held(cur, cur.forKey, GetTime(), nil, walkSec) then return false end
+    cur.gone = true
+    ns:Log("nav", string.format("flight step: %s to %s isn't the way to %s any more: walking is as quick", tostring(cur.from), tostring(cur.to), tostring(cur.forKey)))
+    N.RequestCollect("a flight that isn't the way any more")
+    return true
+end
+ns:OnLoad(function() ns.perf.Every(FS.LOOK, "flight step: still the way? (every 5 s)", FS.Recheck) end)
+
+-- Where the flight puts you down, for the plan (Planner.lua): the flight master there, else the flight point.
+local function landing(fly, npcs)
+    local N, T = ns.nav, ns.transit
+    local node = ns.db.flights and ns.db.flights[fly.to]
+    if not (type(node) == "table" and node.wx) then return nil, nil end
+    local master, map = FS.Master(npcs, node), nil
+    for _, m in ipairs(T.Masters and T.Masters() or {}) do if m.name == fly.to then map = m.walled end end
+    local sec = N.FlightSeconds and N.FlightSeconds(fly.from, fly.to)
+    return { cont = node.cont, wx = node.wx, wy = node.wy, map = master and master.map or map },
+        type(sec) == "number" and sec * (N.TravelSpeed and N.TravelSpeed() or 7) or nil
+end
+
+-- The step now, or nil. me: N:PlayerPos().
+function FS.Step(me)
+    local N, T = ns.nav, ns.transit
+    if not (N and T and T.Way and N.plan and me and me.wx) then return nil end
+    if UnitOnTaxi and UnitOnTaxi("player") then return nil end
+    local target = FS.Target(N.plan)
+    local pt = target and target.point
+    if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current, FS.cand = nil, nil return nil end
+    local now = GetTime()
+    local fly, way, walkSec = FS.Choose(me, pt)
     -- (0.35.880) At the flight master of the flight shown for this step: that flight stays.
     local kept = FS.KeepHere(FS.current, target.goal.key, fly, me, ns.db.flights)
     if kept then
@@ -323,7 +370,7 @@ function FS.Step(me)
     if fly then
         FS.current = { forKey = target.goal.key, from = fly.from, to = fly.to, at = now, sec = way.sec, walkSec = way.walkSec }
     else
-        fly = FS.Held(FS.current, target.goal.key, now)
+        fly = FS.Held(FS.current, target.goal.key, now, nil, (not kept) and walkSec or nil)
         if not fly then FS.current = nil return nil end
         way = nil
     end
@@ -336,6 +383,7 @@ function FS.Step(me)
         npcs = okS and list or nil
     end
     FS.current.stepAt = now
+    fly.lands, fly.flown = landing(fly, npcs)
     -- (0.35.852) The step near you this flight put off (Planner.lua P.travelHold), for the card.
     local th = ns.planner and ns.planner.travelHold
     if th and th.also and th.forKey == target.goal.key and not th.released then fly.also = th.also end

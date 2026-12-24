@@ -386,7 +386,11 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    two zones you've walked out of are joined by no way you've crossed, else the straight line. `G.Walk(a, b)`
    gives it for two spots; the arrow (`N.GateWalk`), walk or fly (`T.OnFoot` for the legs, `G.OpenWalk`), the
    hearthstone (`H:Saves`, `N.WalkYards`), the Moonglade ride (`R.Way`) and the planner (`G.PlanWalk`) all use
-   it. A spot with only world yards is placed on its zone by `N.SpotMap`. Still straight: the planner's walks
+   it. **A walled city with no lift or gate learned** (26.52.50): `G.CityWalked(city, into)` asks your trail network whether it
+   joins the city's flight master to ground outside the city's map, one way or the other (`G.TrailOut`, respecting `Drops.lua`;
+   the answer is kept until the network changes). Then `via.walked` is set, the walk is the straight line and `G.CITY_EXIT`
+   instead of the guess, and the arrow follows the trail whatever its length (`N.mustTrail`, `N.TrailToAny`).
+   A spot with only world yards is placed on its zone by `N.SpotMap`. Still straight: the planner's walks
    to and from flight masters (`T.PlanCost`). A flight's seconds (`N.FlightSeconds`) are what it took last time, else its
    yards along the stops the game flies (`Modules/Nav/FlightNet.lua`, 0.35.625: read from each
    flight map you open, `ns.db.flightRoutes` per character and `ns.db.flightHops` for the account),
@@ -1061,7 +1065,11 @@ so the arrow, the map's dot and the Flow Router all go to the flight master; the
 doesn't come and go as you walk. `N.FlightBegun` calls `FS.Begun` when you take off: the step it was for is held
 first (`N.Commit`, why `"flight"`, after which `FS.First` steps aside) and the goals are gathered again, so the flight
 step leaves the route. Its kind is `flights`, under the group `flights` with `flightpaths`. `RW.WayTo`
-(RouteWatch.lua): turning to a step whose `before` is the step you were heading for keeps the promise. The diagnostics (`/flow dump`)
+(RouteWatch.lua): turning to a step whose `before` is the step you were heading for keeps the promise. (26.52.50) `FS.Choose` is the one
+place that decides on a flight, for the step going up, staying, and `FS.Recheck`, which looks every `FS.LOOK` seconds and gathers the
+route again when the flight isn't the way any more; `FS.Held` lets go once the walk is as quick. The step's point carries `lands` (where
+the flight puts you down) and `flown` (the ride in running yards), a zeppelin's (`C.RideGoal`) too: the planner's `far` measures the
+next leg from there. The diagnostics (`/flow dump`)
 has its line ("flight step").
 
 A `routeKind` may say what it does on a custom route (`custom`): `"lines"` for the quest kinds (the picked lines stand in

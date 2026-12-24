@@ -44,8 +44,9 @@ local function withWays(cont, fn)
     with(G, "Region", function(m) return m end, function()
     with(G, "Touching", touchingOf(list), function()
     with(G, "Between", betweenOf(list), function()
+    with(G, "CityWalked", function() return false end, function()   -- (26.52.50: your own trails would answer)
         fn(G, ns.nav)
-    end) end) end)
+    end) end) end) end)
 end
 
 ns:Register("test", "walk: from Thunder Bluff's flight master into Stonetalon, every caller counts one walk: the ways learned and the lift (G.Estimate) (26.52.21)", function(t)

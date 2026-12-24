@@ -803,13 +803,15 @@ ns:Register("navGoal", "crossing", {
 -- planner puts it first by itself.
 -- Pure: the step. key: the crossing's; cr: its registry entry; from, to: the ends (cr.a / cr.b) in the
 -- direction you'd ride; spot: the tower in world yards ({ cont, wx, wy }); target: the step it's for.
-function C.RideGoal(key, cr, from, to, spot, target)
+-- land (26.52.50): where it puts you down ({ cont, wx, wy, map }): the plan goes on from there.
+function C.RideGoal(key, cr, from, to, spot, target, land)
     local how = tostring(cr.how or "zeppelin")
     local sx, sy = C.Share(from.x, from.y)
     local forText = target and tostring(target.text or target.title or target.key) or "your next step"
     return {
         key = "ride:" .. key, kind = "merchant", crossing = key, weight = 1,
-        points = { { cont = spot.cont, wx = spot.wx, wy = spot.wy, map = from.map, x = sx, y = sy } },
+        points = { { cont = spot.cont, wx = spot.wx, wy = spot.wy, map = from.map, x = sx, y = sy, lands = land,
+                     flown = land and (tonumber(cr.sec) or 0) * 7 or nil } },
         title = "Crossing", text = string.format("%s to %s", how:sub(1, 1):upper() .. how:sub(2), tostring(to.name)),
         details = { string.format("Board at %s; it lands at %s. It comes by every few minutes.", tostring(from.place or from.name), tostring(to.place or to.name)),
                     string.format("Quicker than walking to your next step: %s.", forText),
@@ -829,7 +831,14 @@ function C.RideStep(me)
     -- (0.35.852: the step a zeppelin step leading the plan was made for, as a flight's: FlightStep.lua FS.Target.)
     local target = ns.flightStep and ns.flightStep.Target(N.plan)
     if not (target and target.point and target.point.wx and target.point.cont == me.cont) then return nil end
-    local ok, way = pcall(T.Way, me, target.point)
+    -- (26.52.50) By the one walk estimate every caller uses (N.WalkEstimate). With none given the walk was the straight
+    -- line, so the log said "on foot ~1m 41s: walking" of the bank in the same second the flight step read 6 minutes.
+    local walk, how
+    if N.WalkEstimate then
+        local w, _, h = N.WalkEstimate(me, target.point, "the zeppelin step")
+        walk, how = w, h
+    end
+    local ok, way = pcall(T.Way, me, target.point, walk, how)
     if not (ok and way and way.kind == "ride" and way.dock and way.point) then return nil end
     local key, side = C.RideOf(way.dock)
     local cr = key and ns:Get("crossing", key)
@@ -842,7 +851,7 @@ function C.RideStep(me)
         C.ride = { key = key, forStep = target.goal.key, board = way.point, land = land,
                    boardedAt = was and was.key == key and was.boardedAt or nil }
     end
-    return C.RideGoal(key, cr, cr[side], cr[side == "a" and "b" or "a"], way.point, target.goal)
+    return C.RideGoal(key, cr, cr[side], cr[side == "a" and "b" or "a"], way.point, target.goal, land)
 end
 -- The casts that cross from where you are: your hearthstone (ready, bound on
 -- another continent) and the travel spells you know that land on one.

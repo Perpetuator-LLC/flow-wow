@@ -830,7 +830,8 @@ function T.Lines()
     for who, said in pairs(N.walkSaid or {}) do
         if who ~= "the diagnostics" then out[#out + 1] = "  last walk estimate: " .. said end
     end
-    out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and via.unknown) and "no known way on foot: the long way round"
+    out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and via.unknown and via.walked) and "your trails lead there"
+        or (via and via.unknown) and "no known way on foot: the long way round"
         or (via and via.yards) and "by the ways between zones" or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
     -- (26.51.25) Which way on foot: "via Stonetalon Mountains, The Barrens into Mulgore, 8274 yd" (Gates.lua G.ViaWords).
     local G = ns.gates

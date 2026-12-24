@@ -6385,6 +6385,8 @@ function N.WayOf() return wayOf end
 -- neither the hold nor the margin above, so nothing else stopped it there. A short trail that goes round something
 -- (a door on the other side) is clearly longer than straight, and is still taken.
 N.TRAIL_SHORT, N.TRAIL_SAME = 90, 1.25
+N.mustTrail = nil      -- (26.52.50) the step your trail is the only way to: a city walked into, no lift or gate learned
+N.MUST_START = 300     -- yards to walk to that trail
 function N.TrailTellsNothing(trail, direct, how)
     return how == "direct" and trail < N.TRAIL_SHORT and trail <= direct * N.TRAIL_SAME + SPACING
 end
@@ -6454,13 +6456,18 @@ local function steerTo(p, pt, direct, key, inside)
             return N.Straight(p, pt, direct, key, inside)
         end
         N.looked = nil
-        local s = not (trailOff.key == key and now < trailOff.till) and nearestNode(p.cont, p.wx, p.wy, N.TrailStart(had)) or nil
+        -- (26.52.50) Into a city by your own trails (Gates.lua G.CityWalked): the trail is the way, however long and
+        -- however it starts, and you may have to walk to it. Straight at Thunder Bluff is a cliff.
+        local must = N.mustTrail == key
+        local s = not (trailOff.key == key and now < trailOff.till) and nearestNode(p.cont, p.wx, p.wy, must and N.MUST_START or N.TrailStart(had)) or nil
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
         N.howWhy = (trailOff.key == key and now < trailOff.till) and "the trail led off at a wide angle"
             or (not s and "no trail near you") or (not t and "no trail near the step") or "no trail to it"
         if s and t and s ~= t then
-            local nodes, length, points = astar(p.cont, s, t)
-            local sure = nodes and N.SurePath(nodes, graph(p.cont).w)
+            local nodes, length, points
+            if must then nodes, length, points, td = N.TrailToAny(p.cont, s, pt.wx, pt.wy, 80)
+            else nodes, length, points = astar(p.cont, s, t) end
+            local sure = nodes and (must or N.SurePath(nodes, graph(p.cont).w))
             local trail = length and (length + (td or 0)) or nil
             -- (26.52.7) With a margin and a hold (N.TakeTrail), and only one that leads toward the step at first.
             local mine = wayOf.key == key
@@ -6468,6 +6475,7 @@ local function steerTo(p, pt, direct, key, inside)
             if nodes then
                 take, takeWhy = N.TakeTrail(trail, direct, inside, sure, had, mine and wayOf.how ~= "path",
                     (mine and wayOf.at > -math.huge) and (now - wayOf.at) or nil)
+                if must then take, takeWhy = true, nil end
             end
             local nothing = take and not had and N.TrailTellsNothing(trail, direct, mine and wayOf.how or nil)
             if nothing then take = false end
@@ -6546,6 +6554,24 @@ local function steerTo(p, pt, direct, key, inside)
     return g.x[n], g.y[n], "path", route.length
 end
 N._steerTo = steerTo   -- (tests)
+-- (26.52.50) The trail to a spot by whichever of the points near it can be reached: the bank in Thunder Bluff has a
+-- few points beside it that no trail joins, and with only the nearest asked it was "no trail to it".
+-- -> nodes, length, points looked at, yards from the trail's end to the spot
+function N.TrailToAny(cont, s, x, y, radius)
+    local g, near, looked = graph(cont), {}, 0
+    for i = 1, #g.x do
+        local d = dist(x, y, g.x[i], g.y[i])
+        if d <= radius and i ~= s then near[#near + 1] = { i, d } end
+    end
+    table.sort(near, function(a, b) return a[2] < b[2] end)
+    for i = 1, math.min(#near, N.TRAIL_ENDS) do
+        local nodes, length, points = astar(cont, s, near[i][1])
+        looked = looked + (points or 0)
+        if nodes then return nodes, length, looked, near[i][2] end
+    end
+    return nil, nil, looked, nil
+end
+N.TRAIL_ENDS = 12
 
 -- (0.35.785) Pure: the walk to a step, in yards, for weighing a flight against it: by the gates when
 -- the step is in another region and Flow knows the way (via: Gates.Via's answer), else the straight
@@ -6695,7 +6721,8 @@ local function steer(p, choice)
     -- A walled place with no way known on foot: a flight path is a way too.
     -- When flying from a flight master you know gets you nearer, the arrow
     -- leads to that flight master.
-    if via and via.unknown then
+    N.mustTrail = via and via.walked and not (via.points and via.points[1]) and choice.goal.key or nil
+    if via and via.unknown and not via.walked then
         local air = N.AirRoute(p, pt, direct)
         local node = air and ns.db.flights and ns.db.flights[air.from]
         if node and node.wx and node.cont == p.cont then
@@ -6920,6 +6947,9 @@ function N.HowText(how, via, ride, fly)
                 via.air.from, via.air.to)
         end
         return "It's in another part of the map you can't walk straight into: the arrow takes you to the way in you've used before (a lift, a gate, a pass)."
+    end
+    if via and via.unknown and via.walked then
+        return "Straight line for now: you've walked there before, but no trail of yours starts near here."
     end
     if via and via.unknown and via.open then
         -- (26.51.25) Two open zones Flow knows ways out of, none joined: Desolace and Mulgore.

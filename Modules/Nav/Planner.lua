@@ -110,9 +110,14 @@ local farClock = debugprofilestop or function() return 0 end
 -- How far it is from spot a to spot b in running yards: the straight line,
 -- or by flight when that's quicker.
 local farInner
+-- (26.52.50) A spot you leave by a flight or zeppelin (lands: where it puts you down; flown: the ride, in yards you'd
+-- run in that time): the next leg starts where you land. The plan stood you at the flight master, so with "Fly from
+-- Freewind Post to Thunder Bluff" first the bank next was Gadgetzan's, that made a flight from Camp Taurajo, whose
+-- nearest bank was Thunder Bluff's, and the two flights took turns once a minute (24 Dec, 10:17 to 10:23).
 local function far(a, b)
     local t0 = farClock()
-    local d = farInner(a, b)   -- (each answer it asks for is in a pcall of its own)
+    local on = a.lands
+    local d = on and (a.flown or 0) + farInner(on, b) or farInner(a, b)   -- (each answer it asks for is in a pcall of its own)
     farMs.all = farMs.all + farClock() - t0
     return d
 end
@@ -495,7 +500,8 @@ local function walk(p, order)
     local legs, pts = {}, {}
     for i, s in ipairs(order) do
         local best, bd = nearest(from, s)
-        legs[i], pts[i] = dist(from.wx, from.wy, best.wx, best.wy), best
+        local on = from.lands or from
+        legs[i], pts[i] = dist(on.wx, on.wy, best.wx, best.wy), best
         total = total + bd * (s.goal.weight or 1)
         from = best
     end

@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.49; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.50; unchecked)
 
+- [ ] (26.52.50) `/reload` in Mulgore near Thunder Bluff, with a step in the city (the bank) and the hearthstone at Freewind Post.
+  **See:** no "Fly from Freewind Post to Thunder Bluff"; the arrow leads along your trail to the lift. The step's walk in read-diag:
+  "your trails lead into the city". The log has "Thunder Bluff: your trails lead in on foot".
+- [ ] (26.52.50) Stand still a few minutes with a flight step first. **See:** the first step doesn't swap between two flights
+  (route changes in read-diag; "went back and forth between two steps" stops counting).
 - [ ] (26.52.49) `/flow plan` with quests on both continents. Tick "Clean up my quest log" and a dungeon you have quests for.
   **See:** a few stops in an order you'd walk yourself, each with why; the place you're in first; a hand-in that opens the
   dungeon's quest before the dungeon; no word running out of its row. Every quest in your log is in a stop, Later or Could drop.

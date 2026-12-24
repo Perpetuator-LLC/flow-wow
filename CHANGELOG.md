@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.50
+
+Not checked in game yet:
+
+- **No more flight from Thousand Needles to a city you're standing next to.** In Mulgore, 700 yards from Thunder Bluff's bank, the
+  first step was "Fly from Freewind Post to Thunder Bluff", with your hearthstone in the arrow's place. Flow had never recognised
+  one of your lift rides, so it knew "no way into the city" and guessed a walk twice as long as yours really is. Now your own trails count:
+  if you've walked into (or out of) a city, Flow plans the walk, and the arrow follows your trail in.
+- **A flight step leaves as soon as walking is as quick.** It's looked at every 5 seconds; before, it could stay a minute or more.
+- **The first step no longer swaps between two flights once a minute.** The route is now planned on from where a flight or zeppelin
+  puts you down. It used to go on from the flight master where you board, so your bank was the one in Gadgetzan, then the one in
+  Thunder Bluff, and so on.
+- **The zeppelin step weighs the same walk as the arrow and the flight step.** It counted a straight line.
+- **For developers:** the self-test "picking the next step makes an orange Custom route" no longer depends on where you stand.
+
 ## 26.52.49
 
 Not checked in game yet:

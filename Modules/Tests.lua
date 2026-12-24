@@ -1528,7 +1528,16 @@ ns:Register("test", "route: picking the next step makes an orange Custom route u
         t:eq(X:Mode(), "custom", "Custom route")
         t:eq(ns.theme.route.hex, ns.theme:ModeColor("custom").hex, "the route is orange")
         t:eq((X:Objective()), "distance", "the rest is planned with your last objective")
-        t:eq(N:Options().first, g.key, "the planner starts there")
+        -- (26.52.50) The step itself, or the flight there when the route has one for it. 24 Dec 10:25: "got fly:Freewind
+        -- Post, Thousand Needles>Thunder Bluff, Mulgore, expected bank", so the answer went by where you stood.
+        -- Both cases now, whichever is yours: with no flight for it, the pick; with one, that flight.
+        local fs = ns.flightStep
+        local flights = {}
+        for i, x in ipairs(goals) do if x.flightFor == g.key then flights[i] = x.flightFor; x.flightFor = nil end end
+        local okO, o = pcall(N.Options, N)
+        for i, f in pairs(flights) do goals[i].flightFor = f end
+        t:eq(okO and o and o.first, g.key, "the planner starts there" .. (okO and "" or (": " .. tostring(o))))
+        t:eq(fs.First({ { key = "fly:A>B", flightFor = g.key }, g }, g.key, "you picked it"), "fly:A>B", "or with the flight to it, when that's the way")
         t:ok(ns.mapOverlay.IsChosen(g.key), "remembered as your pick")
         -- Your pick done: still Custom until you choose an objective again.
         N.selection, db.selectedKey = nil, nil
@@ -9619,7 +9628,10 @@ ns:Register("test", "pathing: between regions the way goes by a gate (Thunder Bl
             t:eq(G.Via(below, { cont = 1, wx = 300, wy = 300 }), nil, "a spot with no map Flow can't place: a straight line")
         end)
         t:eq(G.Via(below, { cont = 1, wx = 1, wy = 1, map = 1999 }), nil, "an open zone Flow has never seen you walk out of: a straight line, as before")
-        local city = G.Via(below, { cont = 1, wx = 3000, wy = 3000, map = 1454 })
+        local city
+        with(G, "CityWalked", function() return false end, function()   -- (26.52.50: not by your own trails)
+            city = G.Via(below, { cont = 1, wx = 3000, wy = 3000, map = 1454 })
+        end)
         t:ok(city and city.unknown and #city.points == 0, "a walled city Flow has never walked into: it says it doesn't know the way")
         -- The planner: steps on the bluff cost the lift ride, so they're done together.
         local walk = G.PlanWalk()
@@ -26409,6 +26421,7 @@ ns:Register("test", "route: a city with no way known on foot isn't a straight wa
     local G, P = ns.gates, ns.planner
     t:eq(G.UnknownWalk(1000), 1000 * G.UNKNOWN_TIMES + G.UNKNOWN_ADD, "counted as a long way round")
     t:ok(G.UnknownWalk(0) > 0, "never nothing")
+    with(G, "CityWalked", function() return false end, function()   -- (26.52.50: no trail of yours leads out either)
     with(ns.db.nav, "gates", {}, function()
         G.Forget()
         local walk = G.PlanWalk()
@@ -26427,7 +26440,7 @@ ns:Register("test", "route: a city with no way known on foot isn't a straight wa
         t:eq(far, 700, "with a flight on offer, the flight is what's planned")
         far = P._Far(bluff, camp, { walk = walk })
         t:near(far, G.UnknownWalk(straight), 1, "with none, the long way round")
-    end)
+    end) end)
     G.Forget()
 end)
 

@@ -373,6 +373,66 @@ function G.MapOf(spot, near)
     return ok and map or nil
 end
 
+-- (26.52.50) Have you walked into (or out of) a city Flow has learned no lift or gate of? Your trails say. "It is
+-- telling me to fly from Freewind Post to TB", standing 700 yd from Thunder Bluff's bank, a walk the player had made:
+-- a way into Thunder Bluff is learned only from a ride on a lift that Flow recognised, none had been, and with "no
+-- way known" the walk was guessed at 3,612 yd, so a hearthstone and a flight won.
+-- Pure: does the trail network join a spot in the city to one well outside it?
+--   g: { x, y, adj }; starts: the points by the city's flight master; outside(x, y); into: from outside in (false: out);
+--   allowed(ax, ay, bx, by): Drops.lua's (no way up a cliff), or nil
+function G.TrailOut(g, starts, outside, into, allowed)
+    local seen, queue, qi = {}, {}, 1
+    for _, n in ipairs(starts or {}) do if not seen[n] then seen[n] = true; queue[#queue + 1] = n end end
+    while queue[qi] do
+        local a = queue[qi]
+        qi = qi + 1
+        local ax, ay = g.x[a], g.y[a]
+        if outside(ax, ay) then return true end
+        for _, b in ipairs(g.adj[a] or {}) do
+            local bx, by = g.x[b], g.y[b]
+            if bx and not seen[b] and (not allowed or (into and allowed(bx, by, ax, ay)) or (not into and allowed(ax, ay, bx, by))) then
+                seen[b] = true
+                queue[#queue + 1] = b
+            end
+        end
+    end
+    return false
+end
+G.CITY_OUT = 50      -- yards past the edge of the city's map that count as outside it
+G.CITY_START = 60    -- yards from the city's flight master where its trails are looked for
+G.CITY_AGAIN = 60    -- seconds before a "no" is looked at again, when you've walked since
+local cityWalks = {}   -- [city .. in/out] = { val, x, ver, drops, n, at }
+function G.CityWalked(city, into)
+    local N, db = ns.nav, ns.db
+    if not (city and N and N.ToWorld and db and db.nav and db.nav.graphs and type(db.flights) == "table") then return false end
+    local ok0, c0, x0, y0 = pcall(N.ToWorld, N, city, 0, 0)
+    local ok1, _, x1, y1 = pcall(N.ToWorld, N, city, 1, 1)
+    local g = ok0 and ok1 and c0 and x1 and db.nav.graphs[c0]
+    if not (g and g.x and g.adj) then return false end
+    local key = city .. (into and ":in" or ":out")
+    local k, now = cityWalks[key], GetTime()
+    local ver, drops = N.graphVersion and N.graphVersion[c0] or 0, ns.drops and ns.drops.gen
+    if k and k.x == g.x and k.ver == ver and k.drops == drops and (k.val or k.n == #g.x or now - k.at < G.CITY_AGAIN) then return k.val end
+    local name, at = G.Name(city), nil
+    for n, f in pairs(db.flights) do
+        if type(f) == "table" and f.wx and f.cont == c0 and tostring(n):sub(1, #name) == name then at = f end
+    end
+    local val = false
+    if at then
+        local lx, hx, ly, hy = math.min(x0, x1) - G.CITY_OUT, math.max(x0, x1) + G.CITY_OUT, math.min(y0, y1) - G.CITY_OUT, math.max(y0, y1) + G.CITY_OUT
+        local starts = {}
+        for i = 1, #g.x do if dist(g.x[i], g.y[i], at.wx, at.wy) <= G.CITY_START then starts[#starts + 1] = i end end
+        val = G.TrailOut(g, starts, function(x, y) return x < lx or x > hx or y < ly or y > hy end, into,
+            ns.drops and ns.drops.EdgeTest and ns.drops.EdgeTest(c0) or nil)
+    end
+    if (k and k.val or false) ~= val then
+        G.walkGen = (G.walkGen or 0) + 1   -- (the planner's kept walks went by the other answer)
+        ns:Log("nav", string.format("%s: your trails %s %s", name, val and "lead" or "no longer lead", into and "in on foot" or "out on foot"))
+    end
+    cityWalks[key] = { val = val, x = g.x, ver = ver, drops = drops, n = #g.x, at = now }
+    return val
+end
+
 -- From spot a to spot b ({ cont, wx, wy, map }): the gates on the way.
 --   nil                        a straight line: the same region, or two open
 --                              zones Flow can't say anything about (it has never
@@ -405,6 +465,8 @@ function G.Via(a, b)
             -- No way into (or out of) the city yet: at least the way to (or from) the zone it stands in,
             -- so the walk counts the maps between, not only the mesa.
             r = { points = {}, unknown = true }
+            -- (26.52.50: walked: your trails lead in (or out), though no lift or gate was learned.)
+            r.walked = (not wa or G.CityWalked(ra, false)) and (not wb or G.CityWalked(rb, true)) or nil
             local zb, za = wb and G.ZoneOf(rb), wa and G.ZoneOf(ra)
             local into = zb and zb ~= ra and G.Route(a, b, ra, zb, G.Between, G.Touching) or nil
             local out = not into and za and za ~= rb and G.Route(a, b, za, rb, G.Between, G.Touching) or nil
@@ -437,6 +499,7 @@ function G.Measure(via, straight)
     if via and via.unknown then
         local known = tonumber(via.yards)
         if known and known > 0 then return math.max(straight, known + G.CITY_EXIT) end
+        if via.walked then return straight + G.CITY_EXIT end   -- (26.52.50: you've walked it: the city's own way, not a guess three times as far)
         return G.UnknownWalk(straight)
     end
     local yards = via and tonumber(via.yards)
@@ -460,6 +523,7 @@ function G.Estimate(a, b, straight)
         if via.unknown and known and known > 0 then
             return yards, string.format("the city's way out isn't learned: the ways from its zone and %d yd", G.CITY_EXIT), via
         end
+        if via.unknown and via.walked then return yards, string.format("your trails lead into the city: straight and %d yd", G.CITY_EXIT), via end
         if via.unknown then return yards, "no way into the city known: the long way round", via end
         if via.partial then return yards, "the city's nearest way, then straight", via end
         return yards, "by the ways between zones", via
@@ -499,6 +563,9 @@ function G.ViaWords(via, name)
     local names = {}
     for _, r in ipairs(via.through or {}) do names[#names + 1] = name(r) end
     local into = via.to and name(via.to) or "there"
+    if via.walked and not (via.points and via.points[1]) then
+        return string.format("by your own trails %s", G.Walled(via.to) and ("into " .. into) or ("out of " .. (via.from and name(via.from) or "here")))
+    end
     if via.unknown and not (via.points and via.points[1]) then
         return string.format("no known way on foot from %s to %s", via.from and name(via.from) or "here", into)
     end
