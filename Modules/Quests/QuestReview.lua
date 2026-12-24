@@ -457,7 +457,7 @@ function QR.Rows()
             place = f.place, at = f.at, others = f.others, zoneBy = f.zoneBy, header = f.header, eventOver = f.eventOver,   -- (26.52.37)
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
-            aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
+            deliver = f.deliver, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
             short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
     end
     return QR.Sort(rows)
@@ -1135,11 +1135,17 @@ local function build()
     f.tidy = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.tidy:SetSize(90, 22)
     f.tidy:SetPoint("BOTTOMLEFT", 10, 10)
-    f.all:SetPoint("LEFT", f.tidy, "RIGHT", 6, 0)
     f.tidy:SetText("Tidy up")
     f.tidy:SetScript("OnClick", function() QR.TidyClick() end)
     f.tidy:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffTidy up|r", QR.TIDY_TIP }) end)
     f.tidy:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
+    -- (26.52.49) Flow Plan: these quests as a few stops, in order (PlanView.lua).
+    f.plan = ns.theme.PanelButton(f, "Flow Plan", 90, 22)
+    f.plan:SetPoint("LEFT", f.tidy, "RIGHT", 6, 0)
+    f.all:SetPoint("LEFT", f.plan, "RIGHT", 6, 0)
+    f.plan:SetScript("OnClick", function() ns.planView.Show() end)
+    f.plan:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffFlow Plan|r", ns.planView.TIP }) end)
+    f.plan:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
     f.more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.more:SetPoint("BOTTOMRIGHT", -12, 16)
     f:Hide()
@@ -1230,6 +1236,7 @@ function QR.Paint()
     end
     f.all:SetShown(view == "log" and QR.only ~= nil)
     f.tidy:SetShown(view == "log")
+    f.plan:SetShown(view == "log")
     QR.offset = math.max(0, math.min(QR.offset or 0, #lines - QR.ROWS))
     f.more:SetText(#lines > QR.ROWS and string.format("%s%d-%d of %d: scroll for more", groups and "Lines " or "", QR.offset + 1,
         math.min(#lines, QR.offset + QR.ROWS), #lines) or "")

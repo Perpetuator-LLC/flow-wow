@@ -331,7 +331,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   lifted above its own contents each time it comes up.
 - **Every view is named "Flow <Name>"**: Flow Tracker, Flow Router, Flow Seller, Flow
   Improvements, Flow Chat, Flow Spells, Flow Talents, Flow Professions, Flow Settings, Flow
-  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Quest Text (part of Flow Quest Log), Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy, Flow Top Bar, Flow Buffs, Flow Cooldowns, Flow Unit Frames, Flow Settings Import, Flow Price Experiments (developer mode), Flow Price Ladder, Flow Arrow (the arrow, as Flow Edit Mode names it). Use that name in its title and wherever text mentions it ("Buy it back in the Flow
+  Setup, Flow Key Bindings, Flow Banker, Flow Meters, Flow Auctions (Flow Trader is its Buy view), Flow Prices, Flow Deaths, Flow Batch, Flow Crafting Plan, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log, Flow Quest Text (part of Flow Quest Log), Flow Whispers, Flow Edit Mode, Flow Look, Flow Feedback, Flow Boss Drops, Flow Buttons, Flow Copy, Flow Top Bar, Flow Buffs, Flow Cooldowns, Flow Unit Frames, Flow Settings Import, Flow Price Experiments (developer mode), Flow Price Ladder, Flow Plan, Flow Arrow (the arrow, as Flow Edit Mode names it). Use that name in its title and wherever text mentions it ("Buy it back in the Flow
   Seller"), and give any new view one the same way.
 
 ## Every change

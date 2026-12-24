@@ -1044,6 +1044,7 @@ function N:Collect(gathered)
         for key, provider in ns:Each("navGoal") do gatherFrom(key, provider, list) end
     end
     if ns.crossings and ns.crossings.Undo then ns.crossings.Undo(list) end   -- (26.52.39: the last plan's order round a crossing)
+    N.allSteps = list   -- (26.52.49: every step there is, before anything is cut: Flow Plan reads them, FlowPlan.lua)
     -- Only the kinds of step you ticked (the route menu's "Route includes":
     -- current quests, new quests, training, professions...). Steps no kind
     -- claims stay: a dungeon run you prepared, party steps. First of all, so

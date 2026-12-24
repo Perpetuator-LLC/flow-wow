@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.48; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.49; unchecked)
 
+- [ ] (26.52.49) `/flow plan` with quests on both continents. Tick "Clean up my quest log" and a dungeon you have quests for.
+  **See:** a few stops in an order you'd walk yourself, each with why; the place you're in first; a hand-in that opens the
+  dungeon's quest before the dungeon; no word running out of its row. Every quest in your log is in a stop, Later or Could drop.
+- [ ] (26.52.49) In it, untick and tick a few things quickly. **See:** the stops follow in about a second and the game doesn't
+  stutter; `/flow perf` has "Flow Plan: the stops" at a few ms at most and says what "Flow Plan: your quest log" takes.
+- [ ] (26.52.49) Click a stop, a quest in it, Later, Could drop and a Drop button. **See:** the quests; Flow Quest Line; the
+  reasons; the question before anything is dropped. Open the window from the Flow menu, Plan in the Flow Router's list
+  and Flow Quest Log. Once in a fight. **See:** it opens, and Escape closes it.
 - [ ] (26.52.48) Open Flow Quest Log and a quest's Text, then `/flow test`. **See:** no Flow Quest Log test fails, and both windows
   are up on the same quest after. Close Text and run it again: no test fails, and Flow Quest Log opens without it.
 - [ ] (26.52.47) `/reload` twice, then read-diag. **See:** the third line says "self-tests: Flow 26.52.47 was tested whole ... 0 failed".

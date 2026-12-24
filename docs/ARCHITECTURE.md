@@ -452,6 +452,24 @@ again after a quest is taken, dropped or handed in and every `W.OLD` seconds (26
 everywhere (the Zones list, `N.ZoneWork`'s done for now, the zone note); `z.later` is said apart; `z.quests` and `z.xp` are both
 together and rank the suggestions. `/flow where` names what's to be had now and counts the rest by reason.
 
+### Flow Plan
+
+What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-PLAN.md`). Three files:
+
+- `Modules/Nav/PlanStops.lua` (`ns.planStops`) thinks, and is pure. `PS.Read` turns the route's steps (`N.allSteps`: every step
+  gathered, before anything is cut) and Flow Quest Log's rows into *jobs* (hand in, do, take, a run, quests there) at *places*
+  (a zone, a dungeon). `PS.Chosen` says whether a quest is in the plan and what for, `PS.Pick` which jobs. `PS.Order` finds
+  the order: an order is walked and costed, and made shorter by moving one place or changing two round, until nothing helps;
+  what's needed comes first, leaving something on this side of the sea costs `PS.BACK`. `PS.Make` leaves out trips that aren't
+  worth it (`PS.FAR` yards a quest, never for one you ticked) and joins neighbours into stops; `PS.Reasons` says why each is there,
+  `PS.Rest` what every other quest waits for.
+- `Modules/Nav/FlowPlan.lua` (`ns.flowPlan`) keeps the ticks (`ns.db.plan`, per character) and reads the game. `FP.Work(pause)`
+  runs under `N.Sliced`, `FP.SLICE_MS` a frame, only while someone looks (`FP.wants`) and something changed (`FP.Soon`). Travel is
+  `W.CostFn` (HearthWhere.lua), each pair of places asked once and kept (`FP.KeptCost`).
+- `Modules/Nav/PlanView.lua` (`ns.planView`) is the window; `V.Wishes` and `V.Lines` are pure: ticks and plan in, rows out.
+
+`/flow plan why` tells the plan in chat, with the reason for every quest left out.
+
 ### Aboard a boat or zeppelin
 
 The game doesn't say it. `AP.Tick` (`Modules/Nav/AloftPlan.lua`, once a second) adds up the seconds you're carried without moving

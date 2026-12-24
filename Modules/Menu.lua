@@ -933,6 +933,7 @@ function Menu:RouteItemsRaw()
         return {}
     end
 
+
     -- (26.52.3) In professions mode: the way out first, as a custom route has.
     section("Professions mode", safe(ns.profFocus and ns.profFocus.StopItems))
     -- Order (the default first).
@@ -962,6 +963,8 @@ function Menu:RouteItemsRaw()
         { text = "Finish selected zones", checked = nav.ZonesFirstOn(),
           tip = "On: the route does the zones ticked under Zones (below) first; quests already in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked.",
           func = function() nav.SetZonesFirst(not nav.ZonesFirstOn()) end }
+    -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
+    for _, it in ipairs(safe(ns.planView and ns.planView.MenuItems)) do order[#order + 1] = it end
     section("Order", order)
 
     -- Route includes: the kinds of steps, the dungeon run on its own

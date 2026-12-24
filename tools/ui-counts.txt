@@ -61,6 +61,7 @@ close Modules\Items\PriceLadder.lua 1
 close Modules\Nav\DungeonMap.lua 1
 close Modules\Nav\DungeonWindow.lua 1
 close Modules\Nav\Nav.lua 2
+close Modules\Nav\PlanView.lua 1
 close Modules\Nav\QuestLine.lua 1
 close Modules\NewSpell.lua 1
 close Modules\Professions.lua 1

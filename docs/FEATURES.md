@@ -101,6 +101,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.49** Flow Plan: tick dungeons, zones, "Clean up my quest log" or "Level as fast as I can" and see it as a few stops in order, each with why; every other quest under Later or Could drop with its reason (not checked in game yet). *`/flow plan`; the Flow menu; Plan in the Flow Router; the button in Flow Quest Log*
 - **26.52.41** A zone's "to pick up" counts what you can take now; what waits for other quests or levels is said apart, with why in its tooltip (not checked in game yet). *Flow Router, Route, Zones; `/flow where`*
 - **26.52.41** By a boat or zeppelin, the route plans from the other side only once it has left with you aboard (not checked in game yet). *Just happens*
 - **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; Flow Settings, Finding your way; `/flow hearth on|off`*
@@ -481,6 +482,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Router | the square button by the world map's quest log button | 0.33.1 |
 | Flow Quest Log | its tab on the world map; `/flow questlog` | 0.35.790 |
 | Flow Quest Text | Text on a quest's row in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
+| Flow Plan | `/flow plan`; the Flow menu; Plan in Flow Router; the button in Flow Quest Log | 26.52.49 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests | `/flow dungeonwindow` | 0.35.850 |
 | Flow Dungeon Map | `/flow dungeonmap`; its key | 0.35.481 |

@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.49
+
+Not checked in game yet:
+
+- **Flow Plan: say what you want to do, and see it as a few stops.** Tick dungeons at your level, zones to finish, "Clean up
+  my quest log" or "Level as fast as I can", and whether new quests are only for this plan or anything on the way. Each tick
+  says how many of your quests it covers. Flow puts it all in order: the shortest way round by your own flights, boats and
+  teleports, what opens a dungeon's quest before that dungeon, and nothing left behind before you cross the sea.
+- **Each stop says what there is to do and why it's there.** Click one to see its quests; click a quest for Flow Quest Line.
+- **Every other quest has an answer too:** Later or Could drop, with the reason. Flow never drops one by itself: the Drop
+  button asks first, as in Flow Quest Log.
+- **To open it:** "Flow Plan" in the Flow menu, Plan at the top of the Flow Router's list, the button in Flow Quest Log, or `/flow plan`.
+- This is a look ahead: your route isn't changed by it yet. Starting a plan comes next.
+
 ## 26.52.48
 
 Not checked in game yet:

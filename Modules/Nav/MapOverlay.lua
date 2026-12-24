@@ -2175,7 +2175,12 @@ local function buildList()
     for _, cb in ipairs({ f.modeQuests, f.modeOptimal, pc, rc }) do cb:Hide(); cb.label:Hide(); cb.retired = true end
     local dd = CreateFrame("Button", nil, f)
     dd:SetHeight(22)
-    dd:SetPoint("TOPLEFT", 8, -30); dd:SetPoint("TOPRIGHT", -8, -30)
+    dd:SetPoint("TOPLEFT", 8, -30); dd:SetPoint("TOPRIGHT", -62, -30)
+    -- (26.52.49) Beside it: Flow Plan, what you want to do as a few stops (PlanView.lua).
+    f.planBtn = ns.theme.PanelButton(f, "Plan", 50, 22)
+    f.planBtn:SetPoint("TOPRIGHT", -8, -30)
+    f.planBtn:SetScript("OnClick", function() ns.planView.Toggle() end)
+    ns.TipOnHover(f.planBtn, function() return { "Flow Plan", ns.planView.TIP } end)
     dd.bg = dd:CreateTexture(nil, "BACKGROUND"); dd.bg:SetAllPoints()
     dd.bg:SetColorTexture(1, 1, 1, 0.06)
     dd.hl = dd:CreateTexture(nil, "HIGHLIGHT"); dd.hl:SetAllPoints()
@@ -2561,6 +2566,7 @@ local function updateList()
     list.title:SetShown(not hidden)
     list.hint:SetShown(not hidden)
     list.routeDrop:SetShown(not hidden)
+    list.planBtn:SetShown(not hidden)
     list.routeDrop:Update()
     for _, rb in ipairs(list.sorts) do
         local on = ns.xpValue:Mode() == rb.mode

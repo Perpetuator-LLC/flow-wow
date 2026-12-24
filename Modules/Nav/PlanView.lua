@@ -1,0 +1,363 @@
+-------------------------------------------------------------------------------
+-- Flow - Nav/PlanView.lua
+-- Flow Plan's window (26.52.49): on the left what you want to do, on the right the stops it makes.
+--
+-- "Allow the user to state their intent clearly and easily": ticks, not sentences (nothing in the game can understand
+-- those), each saying how many quests it covers. The plan is worked out again at every tick, so you see what it does.
+--
+-- V.Wishes and V.Lines are pure: what's ticked and the plan in, the lines of each list out. The window draws them.
+-- FlowPlan.lua keeps the ticks and works the plan out; PlanStops.lua thinks.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local PS, FP = ns.planStops, ns.flowPlan
+local V = {}
+ns.planView = V
+
+V.WIDTH, V.LEFT_W = 790, 286
+V.ROWS, V.ROW_H = 22, 18
+V.TOP = 52            -- where the lists start
+V.DETAILS_H = 62
+V.offset = { left = 0, right = 0 }
+V.open = {}           -- [a stop's key] = true: its quests are shown
+V.openKind = {}       -- later, drop
+V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see its quests.|r"
+V.GREY, V.GOLD = "|cff999999", "|cffffd200"
+
+local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
+
+-------------------------------------------------------------------------------
+-- What the lists say
+-------------------------------------------------------------------------------
+
+-- Pure: the left list. w: the ticks; o: { dungeons = FP.Dungeons() or nil, why = "none" | "reading", zones = FP.Zones(),
+-- clean = FP.CleanWords(), all (show every dungeon) }
+-- -> { { head } | { text, right, on, radio, set = fn, tip } | { say } }
+function V.Wishes(w, o)
+    local out = {}
+    local function add(l) out[#out + 1] = l end
+    add({ head = "Quests" })
+    add({ text = "Clean up my quest log", on = w.clean == true, set = function() FP.SetClean(not w.clean) end,
+        tip = { "Clean up my quest log", "Hands in every finished quest and does every one you can do now, the shortest way round. It covers " .. tostring(o.clean) .. ".",
+            "One that's a long way off for a single quest is left for later, and the plan says so." } })
+    add({ text = "Level as fast as I can", on = w.fast == true, set = function() FP.SetFast(not w.fast) end,
+        tip = { "Level as fast as I can", "Leaves out quests far under your level, and adds the zone worth the most XP at your level.",
+            "Finished quests are handed in all the same." } })
+    for id, title in pairs(w.quests) do
+        add({ text = tostring(title), on = true, set = function() FP.SetQuest(id, false, title) end, quest = id, sort = tostring(title),
+            tip = { tostring(title), "A quest you added. Click: take it out." } })
+    end
+    add({ head = "New quests" })
+    add({ text = "Only for this plan", radio = true, on = w.new ~= "any", set = function() FP.SetNew("plan") end,
+        tip = { "Only for this plan", "The route picks up quests for the dungeons and zones you ticked, and no others." } })
+    add({ text = "Anything on the way", radio = true, on = w.new == "any", set = function() FP.SetNew("any") end,
+        tip = { "Anything on the way", "The route also picks up quests at your level at the stop you're on." } })
+    add({ head = "Dungeons" })
+    if not o.dungeons then
+        add({ say = o.why == "reading" and "Reading the dungeons' quests..." or "Questie's quest data is needed for these." })
+    else
+        local hidden = 0
+        for _, d in ipairs(o.dungeons) do
+            if d.on or d.n > 0 or o.all then
+                add({ text = d.name, right = d.words, on = d.on, stale = d.stale, run = d.key, set = function() FP.SetRun(d.key, not d.on, d.name, d.dungeon) end,
+                    tip = { d.name, "Puts this run in the plan, with the quests to take for it and what has to be handed in first. For you there: " .. d.words .. ".",
+                        d.lo and string.format("Level %s. Whether you'd find a group, the game doesn't say.", d.hi and d.hi ~= d.lo and (d.lo .. " to " .. d.hi) or tostring(d.lo)) or "Whether you'd find a group, the game doesn't say." } })
+            else hidden = hidden + 1 end
+        end
+        if hidden > 0 or o.all then
+            add({ text = o.all and "Fewer" or string.format("%d more with no quest for you", hidden), link = true, set = function() V.allDungeons = not V.allDungeons; V.Paint() end,
+                tip = { o.all and "Fewer" or "More dungeons", "The dungeons at your level that have no quest for you." } })
+        end
+        if #o.dungeons == 0 then add({ say = "None at your level." }) end
+    end
+    add({ head = "Finish zones" })
+    for _, z in ipairs(o.zones or {}) do
+        add({ text = z.name, right = z.words, on = z.on, stale = z.stale, zone = z.zone, set = function() FP.SetZone(z.zone, not z.on, z.name) end,
+            tip = { z.name, "Puts everything you can do there in the plan: " .. z.words .. "." .. (z.suggested and " Flow suggests it at your level." or ""),
+                z.take == nil and "How many quests there are to pick up isn't known yet." or "Its new quests are picked up when the route gets there." } })
+    end
+    if #(o.zones or {}) == 0 then add({ say = "None known yet." }) end
+    return out
+end
+
+-- Pure: the right list: the stops with their reasons, their quests when opened, and everything else's answer.
+-- res: FP.result; o: { open, openKind, cur (the stop you're on), state = { [stop key] = "done" | "skipped" } }
+-- -> { { stop, i, text } | { why } | { row, stop } | { kind, n, text } | { rest } | { say } }
+function V.Lines(res, o)
+    local out = {}
+    local function add(l) out[#out + 1] = l end
+    if not res then return { { say = "Working it out..." } } end
+    if res.empty then return { { say = "Tick what you want to do, on the left: the stops show here." } } end
+    if #res.stops == 0 then
+        add({ say = res.quests == 0 and "Your quest log is empty: tick a dungeon or a zone." or "Nothing you ticked can be done right now. Each quest says why below." })
+    end
+    for i, s in ipairs(res.stops) do
+        local words = PS.Words(s, { hearth = s.hearth })
+        add({ stop = s, i = i, text = string.format("%d.  %s%s|r  %s", i, V.GOLD, s.name, words),
+            tip = { V.GOLD .. s.name .. "|r: " .. words, s.why, s.hearth and ("The inn at " .. tostring(s.hearth) .. " is the best home for your hearthstone among the steps ahead.") or nil } })
+        add({ why = s.why, stop = s, tip = { V.GOLD .. s.name .. "|r: " .. words, s.why } })
+        if o.open[s.key] then
+            for _, row in ipairs(PS.Rows(s)) do
+                add({ row = row, stop = s, text = row.words .. ": |cffffffff" .. tostring(row.title) .. "|r" .. (row.to and (V.GREY .. " to " .. row.to .. "|r") or ""), right = row.level and tostring(row.level) or nil })
+            end
+            for _, j in ipairs(s.jobs) do
+                if j.what == "run" then add({ say = "Then the run: " .. tostring(j.title) .. ".", stop = s }) end
+                if j.what == "look" then add({ say = string.format("%d quests to pick up here at your level.", j.n or 0), stop = s }) end
+            end
+        end
+    end
+    for _, j in ipairs(res.after or {}) do
+        local p = res.read and res.read.places[j.place]
+        add({ say = string.format("After it: hand in %s, next time you're in %s.", tostring(j.title), p and p.name or "?") })
+    end
+    for _, n in ipairs(res.notes or {}) do add({ say = n }) end
+    local by = { later = {}, drop = {} }
+    for _, e in ipairs(res.rest or {}) do table.insert(by[e.kind], e) end
+    for _, kind in ipairs({ "later", "drop" }) do
+        local list = by[kind]
+        if #list > 0 then
+            add({ kind = kind, n = #list, text = (kind == "later" and "Later: " or "Could drop: ") .. plural(#list, "quest", "quests"),
+                tip = { kind == "later" and "Later" or "Could drop", kind == "later" and "Quests that aren't in this plan, each with why. They stay in your quest log."
+                    or "Flow Quest Log would let these go, each with why. Flow never drops one by itself: the Drop button asks you first." } })
+            if o.openKind[kind] then
+                for _, e in ipairs(list) do
+                    add({ rest = e, text = "|cffffffff" .. tostring(e.title) .. "|r  " .. V.GREY .. e.why .. "|r", right = e.level and tostring(e.level) or nil,
+                        tip = { "|cffffffff" .. tostring(e.title) .. "|r" .. (e.level and (V.GREY .. "  level " .. e.level .. "|r") or ""), e.why .. "." } })
+                end
+            end
+        end
+    end
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
+local frame
+function V._Frame() return frame end   -- (tests)
+
+function V.ShowDetails(lines)
+    if not frame then return end
+    frame.details:SetText(type(lines) == "table" and table.concat(lines, "\n") or lines or V.HINT)
+end
+
+local CHECK, BOX = "Interface\\Buttons\\UI-CheckBox-Check", "Interface\\Buttons\\UI-CheckBox-Up"
+local RADIO = "Interface\\Buttons\\UI-RadioButton"
+
+-- One row of either list. It draws whatever line it's given.
+local function makeRow(parent, side)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(V.ROW_H - 1)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b.side = side
+    b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints()
+    local bar = ns.theme.BAR
+    b.bg:SetColorTexture(bar[1], bar[2], bar[3], bar[4])
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.08)
+    b.box = b:CreateTexture(nil, "ARTWORK"); b.box:SetSize(16, 16)
+    b.check = b:CreateTexture(nil, "OVERLAY"); b.check:SetSize(16, 16); b.check:SetPoint("CENTER", b.box)
+    b.right = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.right:SetPoint("RIGHT", -4, 0); b.right:SetJustifyH("RIGHT")
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
+    b:SetScript("OnClick", function(self, button) V.Click(self.line, button, self) end)
+    b:SetScript("OnEnter", function(self) V.Point(self.line) end)
+    b:SetScript("OnLeave", function() V.ShowDetails() end)
+    return b
+end
+
+-- What pointing at a line says, at the window's foot.
+function V.Point(line)
+    if not line then return end
+    if line.row then
+        local QR, row = ns.questReview, line.row
+        V.ShowDetails({ "|cffffffff" .. tostring(row.title) .. "|r" .. (row.level and (V.GREY .. "  level " .. row.level .. "|r") or ""),
+            row.words .. (row.to and (" to " .. row.to) or "") .. ", at stop " .. tostring(line.stop and line.stop.name) .. ".",
+            V.GREY .. (QR and "Click: Flow Quest Line on it." or "") .. "|r" })
+    elseif line.tip then
+        local lines = {}
+        for i = 1, 4 do if line.tip[i] then lines[#lines + 1] = i == 1 and ("|cffffffff" .. line.tip[i] .. "|r") or line.tip[i] end end
+        V.ShowDetails(lines)
+    else V.ShowDetails(line.say or line.head) end
+end
+
+function V.Click(line)
+    if not line then return end
+    if line.set then line.set()
+    elseif line.kind then V.openKind[line.kind] = not V.openKind[line.kind] or nil
+    elseif line.row or line.rest then
+        local id = line.row and line.row.quest or line.rest and line.rest.id
+        if ns.questReview then ns.questReview.RowClick({ id = id }) end
+        return
+    elseif line.stop then V.open[line.stop.key] = not V.open[line.stop.key] or nil
+    else return end
+    V.Paint()
+end
+
+local function build()
+    local f = CreateFrame("Frame", "FlowPlan", UIParent)
+    f:SetSize(V.WIDTH, V.TOP + V.ROWS * V.ROW_H + V.DETAILS_H + 48)
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    f:EnableMouse(true)
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
+    ns.theme:PaintGround(f.bg, 0.95)
+    f.head = ns.theme:TitleBar(f, "Flow Plan", "Interface\\Icons\\INV_Misc_Map_01")
+    local p = FP.State().point
+    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
+    ns:MakeMovable(f, ns.PointIn(FP.State, "point"), true)
+    tinsert(UISpecialFrames, "FlowPlan")
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's can't close it in a fight)
+    f.close = close
+    f.leftTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.leftTitle:SetPoint("TOPLEFT", 12, -32); f.leftTitle:SetText("What do you want to do?")
+    f.rightTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.rightTitle:SetPoint("TOPLEFT", V.LEFT_W + 22, -32); f.rightTitle:SetPoint("RIGHT", -12, 0)
+    f.rightTitle:SetJustifyH("LEFT"); f.rightTitle:SetWordWrap(false)
+    -- The two lists, each with its own wheel.
+    f.lists = {}
+    for _, side in ipairs({ "left", "right" }) do
+        local l = CreateFrame("Frame", nil, f)
+        if side == "left" then l:SetPoint("TOPLEFT", 8, -V.TOP); l:SetWidth(V.LEFT_W)
+        else l:SetPoint("TOPLEFT", V.LEFT_W + 18, -V.TOP); l:SetPoint("RIGHT", f, "RIGHT", -8, 0) end
+        l:SetHeight(V.ROWS * V.ROW_H)
+        l.rows = {}
+        for i = 1, V.ROWS do
+            local b = makeRow(l, side)
+            b:SetPoint("TOPLEFT", 0, -(i - 1) * V.ROW_H); b:SetPoint("TOPRIGHT", 0, -(i - 1) * V.ROW_H)
+            ns.hoverList.Cover(b, V.ROW_H, V.ROW_H - 1)
+            if side == "right" then
+                b.drop = ns.theme.PanelButton(b, "Drop", 52, V.ROW_H - 1)
+                b.drop:SetPoint("RIGHT", 0, 0)
+                b.drop:SetScript("OnClick", function(self)
+                    local e = self:GetParent().line
+                    if e and e.rest then ns.questReview.AskDrop(e.rest.row) end
+                end)
+                b.back = ns.theme.PanelButton(b, "Put back", 70, V.ROW_H - 1)
+                b.back:SetPoint("RIGHT", 0, 0)
+                b.back:SetScript("OnClick", function(self)
+                    local e = self:GetParent().line
+                    if e and e.rest then FP.BringBack(e.rest.id) end
+                end)
+            end
+            l.rows[i] = b
+        end
+        l:EnableMouseWheel(true)
+        l:SetScript("OnMouseWheel", function(_, delta) V.offset[side] = V.offset[side] - (delta or 0) * 2; V.Paint() end)
+        l.more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        l.more:SetPoint("TOPRIGHT", l, "BOTTOMRIGHT", -2, -1)
+        f.lists[side] = l
+    end
+    local d = CreateFrame("Frame", nil, f)
+    d:SetPoint("BOTTOMLEFT", 8, 36); d:SetPoint("BOTTOMRIGHT", -8, 36)
+    d:SetHeight(V.DETAILS_H - 6)
+    d.bg = d:CreateTexture(nil, "BACKGROUND"); d.bg:SetAllPoints(); d.bg:SetColorTexture(1, 1, 1, 0.05)
+    f.details = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.details:SetPoint("TOPLEFT", 6, -5); f.details:SetPoint("BOTTOMRIGHT", -6, 3)
+    f.details:SetJustifyH("LEFT"); f.details:SetJustifyV("TOP")
+    f.details:SetText(V.HINT)
+    f.foot = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.foot:SetPoint("BOTTOMLEFT", 14, 14); f.foot:SetPoint("BOTTOMRIGHT", -14, 14)
+    f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(false)
+    f:Hide()
+    return f
+end
+
+local function paintRow(b, line)
+    b.line = line
+    if not line then b:Hide() return end
+    b:Show()
+    local tick = line.set ~= nil and not line.link
+    b.bg:SetShown(line.head ~= nil or line.kind ~= nil)
+    b.box:SetShown(tick); b.check:SetShown(tick and line.on and not line.radio or false)
+    local x = line.head and 6 or line.kind and 6 or 8
+    if tick then
+        b.box:ClearAllPoints(); b.box:SetPoint("LEFT", 6, 0)
+        if line.radio then
+            b.box:SetTexture(RADIO); b.box:SetSize(13, 13)
+            b.box:SetTexCoord(line.on and 0.25 or 0, line.on and 0.5 or 0.25, 0, 1)
+        else
+            b.box:SetTexture(BOX); b.box:SetSize(16, 16); b.box:SetTexCoord(0, 1, 0, 1)
+            b.check:SetTexture(CHECK)
+        end
+        x = 26
+    elseif line.why then x = 26
+    elseif line.row or (line.say and line.stop) then x = 40
+    elseif line.rest then x = 26 end
+    local right = line.right
+    b.right:SetText(right or "")
+    local wide = right and right ~= "" and (b.right:GetStringWidth() + 10) or 4
+    if b.drop then
+        b.drop:SetShown(line.rest ~= nil and line.rest.kind == "drop")
+        b.back:SetShown(line.rest ~= nil and line.rest.skipped == true)
+        if b.drop:IsShown() or b.back:IsShown() then wide = (b.drop:IsShown() and 52 or 70) + 6; b.right:SetText("") end
+    end
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", x, 0); b.text:SetPoint("RIGHT", -wide, 0)
+    local text = line.text or line.why or line.say or line.head or ""
+    if line.head or line.kind then text = V.GOLD .. text .. "|r"
+    elseif line.why or line.say then text = V.GREY .. text .. "|r"
+    elseif line.link then text = "|cff59b3ff" .. text .. "|r"
+    elseif line.stale then text = V.GREY .. text .. "|r" end
+    b.text:SetText(text)
+end
+
+function V.Paint()
+    local f = frame
+    if not (f and f:IsShown()) then return end
+    local w = FP.Want()
+    local dungeons, why = FP.Dungeons()
+    local lines = {
+        left = V.Wishes(w, { dungeons = dungeons, why = why, zones = FP.Zones(), clean = FP.CleanWords(), all = V.allDungeons }),
+        right = V.Lines(FP.failed and { stops = {}, notes = { FP.failed }, quests = 1 } or FP.result, V.Look()),
+    }
+    for side, l in pairs(f.lists) do
+        local list = lines[side]
+        l.lines = list
+        V.offset[side] = math.max(0, math.min(V.offset[side], #list - V.ROWS))
+        for i = 1, V.ROWS do paintRow(l.rows[i], list[i + V.offset[side]]) end
+        l.more:SetText(#list > V.ROWS and string.format("%d-%d of %d: scroll for more", V.offset[side] + 1, math.min(#list, V.offset[side] + V.ROWS), #list) or "")
+    end
+    f.rightTitle:SetText(V.Heading())
+    f.foot:SetText(V.Foot())
+end
+-- (Version by version: PlanRoute.lua says more of these once the route can follow.)
+function V.Look() return { open = V.open, openKind = V.openKind } end
+function V.Heading() return "Your plan" .. (FP.Busy() and FP.result and (V.GREY .. "  working it out...|r") or "") end
+function V.Foot() return "A look ahead: your route isn't changed by it yet." end
+
+function V.Show()
+    frame = frame or build()
+    if frame:IsShown() then ns.windows.Refilled(frame) else frame:Show() end
+    if ns.whereNext and ns.whereNext.ByZone then pcall(ns.whereNext.ByZone) end   -- (the zones' counts, looked up when they're old)
+    FP.Soon(0)
+    V.Paint()
+    return frame
+end
+function V.Toggle()
+    if frame and frame:IsShown() then frame:Hide() else V.Show() end
+end
+
+FP.wants[#FP.wants + 1] = function() return frame ~= nil and frame:IsShown() end
+FP.watchers[#FP.watchers + 1] = function() V.Paint() end
+
+-------------------------------------------------------------------------------
+-- Opening it
+-------------------------------------------------------------------------------
+V.TIP = "Flow Plan: tick what you want to do (dungeons, zones, tidying up your quests), and see it as a few stops in order, each with why it's there."
+-- The Flow menu's section (Menu.lua).
+function V.MenuItems()
+    return { { text = "Flow Plan: say what you want to do...", tip = V.TIP, plan = true, func = function() V.Show() end } }
+end
+ns.commands = ns.commands or {}
+ns.commands.plan = function(arg)
+    arg = (arg or ""):lower()
+    if arg == "why" then for _, l in ipairs(FP.Lines()) do print(l) end return end
+    V.Toggle()
+end
+ns:Register("help", "plan", { order = 8, title = "Flow Plan", lines = {
+    "/flow plan - tick what you want to do; Flow shows it as a few stops in order (the Flow menu, the Flow Router and Flow Quest Log open it too)",
+    "/flow plan why - the plan in chat: each stop, its quests, and why every other quest is left out",
+} })
+ns:Register("menuWindow", "plan", { label = "Plan", title = "Flow Plan", order = 33, tip = V.TIP, open = function() V.Toggle() end })

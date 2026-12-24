@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Plan** (26.52.49, not checked in game yet): tick what you want to do (dungeons, zones, tidying up your quest log,
+  levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go.
+  `/flow plan`, the Flow menu, or Plan in the Flow Router.
 - **Hearthstone suggestions** (26.52.40, not checked in game yet): Flow works out which inn saves you the most travelling for
   the steps ahead of you, and says so on the boat's or zeppelin's step ("Set your hearthstone in Booty Bay when you get
   there") or with a step when you're there. One tick in the route menu turns it off.
@@ -525,6 +528,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   dots in the route's colour and the step's name under it.
   With your next step on another map, the world map's dotted line still leaves from you,
   through the gate, to the map's edge; "Show on map" for a step elsewhere says which zone it's in.
+- **Flow Plan**: tick what you want to do: dungeons at your level, zones to finish, "Clean up my quest log", "Level as fast as
+  I can", and whether new quests are only for this plan or anything on the way. Flow shows it as a short list of stops, a
+  place with a few things to do at each, in an order that keeps the travelling short: what's needed for a dungeon comes before
+  it, and what's near is finished before you cross the sea. Each stop says why it's there and opens to its quests. A trip
+  that's too long for one quest is left for later, with about how long it would take. Every quest outside the plan stands
+  under Later or Could drop with its reason; Drop asks you first. `/flow plan` opens it, `/flow plan why` tells it in chat.
 - **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
   the steps ahead of you, going by what you really have to get about: your flights, boats and teleports. An inn your own
   teleport gets you to is worth little; a town with a bank and a boat goes before a village about as good. When the best one
