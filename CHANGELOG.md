@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.52.16
+
+- **No more error when Flow tidies your walked trails while the arrow follows one** (not checked in game yet). When
+  Flow joined your walked tracks into paths (it does every few hundred new points), the arrow could keep a trail that
+  counted points of the old network, and the next look along it failed ("Nav.lua:32: attempt to perform arithmetic on
+  local 'bx'"). Every change to a network now says so in one place, and the arrow's trail, the map's dotted way and the
+  spot you last walked from are dropped with it; the arrow finds a new trail at once. A trail knows the network it was
+  made on, so one replaced without a word is dropped too, and the log says which change dropped it.
+
 ## 26.52.15
 
 - **What a vendor won't take is no longer offered to one** (not checked in game yet). Flow Seller tried to sell a

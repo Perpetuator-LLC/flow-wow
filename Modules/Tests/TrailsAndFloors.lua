@@ -89,6 +89,7 @@ ns:Register("test", "trails: a full network a join can't shrink makes room by fo
     end)
     all[A] = nil
     N.graphVersion[A], N.fullTold[A] = ver, told
+    if N.netWhy then N.netWhy[A] = nil end   -- (26.52.16: the tidy says what changed it)
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
 end)
 

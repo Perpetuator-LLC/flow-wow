@@ -407,9 +407,19 @@ function N.Thin(g, gap, off)
     return out, removed
 end
 -- Thins a saved network where it lies (everything else kept on it stays).
-function N.ThinInPlace(g)
+-- (26.52.16) Fewer points are new numbers: it says so (N.NetworkChanged), for the continent given or
+-- the saved one this network is.
+function N.ThinInPlace(g, cont)
     local thin, removed = N.Thin(g)
-    if removed > 0 then g.x, g.y, g.adj, g.indoor, g.t, g.w = thin.x, thin.y, thin.adj, thin.indoor, thin.t, thin.w end
+    if removed > 0 then
+        g.x, g.y, g.adj, g.indoor, g.t, g.w = thin.x, thin.y, thin.adj, thin.indoor, thin.t, thin.w
+        if cont == nil then
+            for c, saved in pairs(ns.db and ns.db.nav and ns.db.nav.graphs or {}) do
+                if saved == g then cont = c end
+            end
+        end
+        if cont ~= nil and N.NetworkChanged then N.NetworkChanged(cont, string.format("thinned: %d point(s) out", removed)) end
+    end
     return removed
 end
 
@@ -703,9 +713,8 @@ function N.ConvergeInPlace(cont, radius)
     if outcome == "none" then return st end
     g.x, g.y, g.adj, g.indoor, g.t, g.w = out.x, out.y, out.adj, out.indoor, out.t, out.w
     if not g.stuck then N.fullTold[cont] = nil end   -- (room again: a full network is told again)
-    grids[cont] = nil                      -- (the points' numbers changed)
-    if lastCont == cont then lastNode, lastNodeAt = nil, nil end
-    N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
+    -- (The points' numbers changed: everything holding the old ones goes, the arrow's trail too.)
+    N.NetworkChanged(cont, string.format("tidy: %d points -> %d", st.before, st.after))
     return st
 end
 -- (0.35.930) One tidy as a job: -> step(), which does the next slice of it (about N.TIDY_MS) and
@@ -857,7 +866,38 @@ N._astar = astar   -- (tests)
 local goals = {}       -- collected goals
 local current          -- chosen goal
 local pinnedKey        -- goal chosen with right-click
-local route            -- { goalKey, cont, nodes = {...}, idx, length } or nil
+local route            -- { goalKey, cont, nodes = {...}, idx, length, gen, xs } or nil
+
+-- (26.52.16) The one place a network says it changed: anything that replaces, renumbers or shortens a
+-- continent's points calls it. Everything that holds the old point numbers goes with it: the spatial
+-- index, the last point you walked from, the arrow's trail (its nodes are numbers into the old points),
+-- and the map's and the legs' caches (by N.graphVersion). On 23 Dec 23:36 the tidy took Kalimdor from
+-- 5,713 points to 5,638 while the arrow kept a trail of old numbers: "Nav.lua:32: attempt to perform
+-- arithmetic on local 'bx' (a nil value)" x3, a point past the end of the new network.
+N.netWhy = {}   -- [continent] = what last changed its network (for the log and "--- trails")
+function N.NetworkChanged(cont, why)
+    if cont == nil then return end
+    grids[cont] = nil
+    if lastCont == cont then lastNode, lastNodeAt = nil, nil end
+    N.graphVersion[cont] = (N.graphVersion[cont] or 0) + 1
+    N.netWhy[cont] = why or "?"
+    if route and route.cont == cont then
+        ns:Log("nav", string.format("a trail to %s dropped: continent %s's network changed (%s)",
+            tostring(route.goalKey), tostring(cont), N.netWhy[cont]))
+        route = nil
+    end
+end
+-- Pure: is a kept trail no use for this step here? -> stale, why ("none", "step", "continent", or
+-- "network": the points it numbers aren't the network's now, though nothing said so: the backstop for a
+-- network replaced without N.NetworkChanged, such as a saved network swapped whole).
+function N.RouteStale(r, key, cont, g, gen)
+    if not r then return true, "none" end
+    if r.goalKey ~= key then return true, "step" end
+    if r.cont ~= cont then return true, "continent" end
+    if (r.gen or 0) ~= (gen or 0) or (g and r.xs ~= g.x) then return true, "network" end
+    return false
+end
+function N._Route(set, r) if set then route = r end return route end   -- (tests)
 
 local function resolvePoints(goal)
     for _, pt in ipairs(goal.points or {}) do
@@ -6216,7 +6256,16 @@ local function steerTo(p, pt, direct, key, inside)
     nearKey = nil
 
     local now = GetTime()
-    local stale = not route or route.goalKey ~= key or route.cont ~= p.cont
+    local stale, staleWhy = N.RouteStale(route, key, p.cont, graph(p.cont), N.graphVersion[p.cont])
+    -- (26.52.16) A trail whose network changed under it numbers points that are gone or moved: dropped at
+    -- once (the 1 s wait for a new one below would still have read it). N.NetworkChanged drops it first;
+    -- this is for a network replaced without telling. A trail from another continent goes the same way.
+    if staleWhy == "continent" then route = nil   -- (its numbers are another continent's points)
+    elseif staleWhy == "network" then
+        ns:Log("nav", string.format("a trail to %s dropped: continent %s's network was replaced unannounced (last change: %s)",
+            tostring(key), tostring(p.cont), tostring(N.netWhy[p.cont] or "none since the reload")))
+        route = nil
+    end
     if route and not stale then
         local g = graph(p.cont)
         local w = route.nodes[route.idx]
@@ -6250,7 +6299,7 @@ local function steerTo(p, pt, direct, key, inside)
             end
             if take and leads then
                 route = { goalKey = key, cont = p.cont, nodes = nodes, idx = 1,
-                          length = trail, sure = sure }
+                          length = trail, sure = sure, gen = N.graphVersion[p.cont] or 0, xs = graph(p.cont).x }
             elseif take then
                 trailOff.key, trailOff.till = key, now + N.TRAIL_OFF_SECS
                 N.howWhy = "the trail led off at a wide angle"
@@ -6325,6 +6374,7 @@ local function steerTo(p, pt, direct, key, inside)
     N.howWhy = "a trail you've walked"
     return g.x[n], g.y[n], "path", route.length
 end
+N._steerTo = steerTo   -- (tests)
 
 -- (0.35.785) Pure: the walk to a step, in yards, for weighing a flight against it: by the gates when
 -- the step is in another region and Flow knows the way (via: Gates.Via's answer), else the straight
@@ -6564,7 +6614,8 @@ N.legDropped = {}   -- (a field, not a local: this file is near the 200 locals a
 function N.LegVia(a, b, live)
     local out
     if not live then out = N.TrailLeg(a, b) end   -- (0.35.571: the other legs along your paths too)
-    if live and route and N.how == "path" then
+    if live and route and N.how == "path"
+        and not N.RouteStale(route, route.goalKey, route.cont, graph(route.cont), N.graphVersion[route.cont]) then
         local g = graph(route.cont)
         local n = #route.nodes - route.idx + 1
         local step = math.max(1, math.ceil(n / N.LEG_POINTS))
@@ -8823,6 +8874,7 @@ ns.commands.nav = function(arg)
         cfg.learn = not cfg.learn
         ns:Print("trail learning " .. (cfg.learn and "on" or "off"))
     elseif arg == "forget" then
+        for c in pairs(cfg.graphs) do N.NetworkChanged(c, "forgotten: /flow nav forget") end
         wipe(cfg.graphs); wipe(grids); route = nil; lastNode = nil
         ns:Print("forgot all learned trails")
     else

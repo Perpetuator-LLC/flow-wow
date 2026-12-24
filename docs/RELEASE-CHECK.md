@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.15; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.16; unchecked)
 
+- [ ] (26.52.16) Follow the arrow along a trail you've walked (its line says "a trail you've walked") on a continent where
+  you've walked a lot, and keep going until the log in the diagnostics has "trails: joined walked tracks". **See:** no
+  error ("Nav.lua:32 ... 'bx'"), the arrow keeps pointing, and the log has "a trail to ... dropped: continent ...'s
+  network changed (tidy: ... points -> ...)" just after the join. "--- problems" has no Nav.lua:32 line.
 - [ ] (26.52.15) Carry a spare Craftsman's Writ and sell at a vendor with Flow Seller. **See:** if it stays in your bags, Flow
   tries it at most once more, on a later sale, then never again: hold Ctrl over it, it says "a vendor won't take it ... drop it when you need
   the room" (or the auction house). After a `/reload`, "--- bag sweep" in the diagnostics lists it, and Flow Banker's

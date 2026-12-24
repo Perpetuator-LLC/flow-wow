@@ -98,6 +98,7 @@ ns:Register("test", "hitches: joining walked tracks runs a slice each frame and 
     N.tidying = nil
     all[A], all[B] = nil, nil
     N.graphVersion[A], N.graphVersion[B], N.fullTold[B] = verA, verB, told
+    if N.netWhy then N.netWhy[A], N.netWhy[B] = nil, nil end   -- (26.52.16: the tidy says what changed it)
     t:ok(ok, "ran: " .. tostring(err or ""))
 end)
 

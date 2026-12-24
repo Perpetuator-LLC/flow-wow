@@ -28995,6 +28995,7 @@ ns:Register("test", "trails: a full network a tidy can't make room in isn't tidi
     end)
     all[A], all[B] = nil, nil
     N.graphVersion[A], N.fullTold[B] = ver, told
+    if N.netWhy then N.netWhy[A] = nil end   -- (26.52.16: the tidy says what changed it)
     t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
 end)
 
