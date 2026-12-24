@@ -7,6 +7,8 @@
 local _, ns = ...
 local with = ns.tests.With
 
+-- The kinds in one order, the same at every run (pairs has none: 26.52.58).
+local KINDS = { "reel", "gather", "clear", "target", "click", "equip", "item", "spell" }
 -- One of each kind of step, as Actions.lua, MoneyMode.lua and BuffItems.lua make them.
 local function steps()
     return {
@@ -66,7 +68,8 @@ ns:Register("test", "world button: whose a step is, by its job: the first of its
     local all = steps()
     local keyed = function(b) return b ~= 3 end
     local function at(list, s, host) return SP.OwnerOf(list, s, keyed, host) end
-    for name, s in pairs(all) do
+    for _, name in ipairs(KINDS) do
+        local s = all[name]
         t:eq(at({ 1 }, s), 1, name .. ": button 1's job"); t:eq(at({ 2 }, s), 2, name .. ": button 2's"); t:eq(at({ 4 }, s), 4, name .. ": button 4's")
         t:eq(at({}, s), 1, name .. ": nobody's: button 1"); t:eq(at({ 2, 4 }, s), 2, name .. ": on two: the first, each time")
         t:eq(at({ 1, 4 }, s), 1, name .. ": button 1 and 4: button 1"); t:eq(at({ 3, 4 }, s), 4, name .. ": the first of them with a key")
@@ -80,7 +83,9 @@ end)
 
 ns:Register("test", "world button: every kind of step is on the button with Out in the world, 1 to 4, and only there", function(t)
     if InCombatLockdown() or UnitIsDeadOrGhost("player") or ns.db.actions.enabled == false then return end
-    for name, s in pairs(steps()) do
+    local all = steps()
+    for _, name in ipairs(KINDS) do
+        local s = all[name]
         for owner = 0, 4 do
             local jobs = { { "fight" }, { "heal" }, { "buffs" }, { "cures" } }
             if owner > 0 then table.insert(jobs[owner], "world") end
@@ -223,13 +228,21 @@ ns:Register("test", "world button: what a key does for each kind of step, the sa
     t:eq(X.PressAttrs({ item = "item:2862", targetSlot = 17 }, true)["target-slot"], 17, "a click on the small icon as well")
     t:eq(select(4, ns.careKeys.Attributes(all.item)), 16, "button 2's presses"); t:eq(select(4, C.SlotAttributes(all.item)), 16, "button 1's presses")
     t:eq(ns.careKeys.SlotAttrs("carealt", "item", "item:2862", nil, "", 17)["*target-slot-carealt"], 17, "written on it")
-    -- No kind of step reads as another: a change is always written.
-    local seen = {}
-    for name, s in pairs(all) do
-        local text = SP.Text(s)
-        if name ~= "gather" then t:ok(not seen[text], name .. " has its own text: " .. text) end
-        seen[text] = name
+    -- Reeling in and gathering are the same press, the game's Interact; no other kind reads as another, so a change is
+    -- always written. Each is held against every other, so the order they come in can't matter (it passed or failed by
+    -- which of the two came first).
+    t:eq(SP.Text(all.reel), SP.Text(all.gather), "reel in and gather: one press, nothing to write between them")
+    for i, name in ipairs(KINDS) do
+        for j = i + 1, #KINDS do
+            local other = KINDS[j]
+            if not (name == "reel" and other == "gather") then
+                t:ok(SP.Text(all[name]) ~= SP.Text(all[other]), name .. " and " .. other .. " read differently: " .. SP.Text(all[name]))
+            end
+        end
     end
+    local count = 0
+    for _ in pairs(all) do count = count + 1 end
+    t:eq(count, #KINDS, "every kind of step is in the list these tests go through")
 end)
 
 ns:Register("test", "world button: a fight begins: no key is left on the game's Interact or Sit", function(t)

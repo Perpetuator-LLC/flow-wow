@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.52.58
+
+- For developers: the self-test "world button: what a key does for each kind of step" passed or failed at random. It took reeling in
+  and gathering, which are the same press, for a clash whenever gathering happened to come first. It goes through the steps in a fixed
+  order now, says those two are the same press, and holds every other kind against each other. Nothing changes in play.
+
 ## 26.52.57
 
 Not checked in game yet:
