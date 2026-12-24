@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.57; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.60; unchecked)
 
+- [ ] (26.52.60) Open the world map as a window, zoom out to the Eastern Kingdoms and hover Tirisfal Glades. **See:** its card, just
+  outside the map, ends with "Undercity: Fishing 1", green from Fishing 75. The same for Durotar (Orgrimmar) and Mulgore (Thunder Bluff).
+- [ ] (26.52.60) Point at Undercity there, then on Tirisfal's own map. **See:** the card is Undercity's; Ctrl lists its fish. Point at a pin
+  on the city. **See:** the pin's tooltip, and the city's card at the other end of the map's edge, not over the tooltip or the map.
+- [ ] (26.52.60) The same with the map full screen. **See:** the card in the corner; a tooltip over that corner hides it, one elsewhere doesn't.
+  Untick "Zone info card" (right-click the Flow button on the map). **See:** no card anywhere.
+- [ ] (26.52.60) `/reload`, then `tools\read-diag.ps1`, "zone levels". **See:** a line a city saying what the game names at its place on
+  both maps, and "Flow's card" with that city's own number on both.
 - [ ] (26.52.57) Right-click button 3. **See:** a short menu: its jobs, Reset to Flow's, Set up this button, Flow Edit Mode. Set up this
   button. **See:** Flow Buttons at its tab: jobs with "Flow suggests" and "on button 4" beside them, five presses, its keys, Swap,
   and which of hide / stay / always show it's on now, the same as the button did before.

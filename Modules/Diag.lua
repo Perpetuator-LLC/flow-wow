@@ -338,7 +338,7 @@ function D:Snapshot(reason, spread)
         -- (0.35.957: each dungeon's levels as the game has them beside Flow's guess. Nav/DungeonLevels.lua)
         { "dungeon levels", function() if ns.dungeonLevels then for _, l in ipairs(ns.dungeonLevels.Lines()) do print(l) end end end },
         -- (0.35.959: does the game give a zone's levels, and where they differ from the list. Nav/MapZoneLevels.lua)
-        { "zone levels", function() if ns.mapZoneLevels and ns.mapZoneLevels.LevelLines then for _, l in ipairs(ns.mapZoneLevels.LevelLines()) do print(l) end end end },
+        { "zone levels", function() if ns.mapZoneLevels and ns.mapZoneLevels.LevelLines then for _, l in ipairs(ns.mapZoneLevels.LevelLines()) do print(l) end for _, l in ipairs(ns.mapZoneLevels.CityLines()) do print(l) end end end },
         -- (0.35.983: each role's icon and whether the game, the class data, a built-in or the role gave it. SpecIcons.lua)
         { "spec icons", function() if ns.specIcons then for _, l in ipairs(ns.specIcons.Lines()) do print(l) end end end },
         { "quest marks", function() if c.quest then c.quest("") end end },

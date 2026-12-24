@@ -182,6 +182,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **26.52.60** A city's fishing on the world map: on its zone's card, and on its own when you point at the city, on the continent's map or its zone's; the Fishing line is coloured by your skill, and a tooltip only takes the card away where they'd overlap (not checked in game). *Hover a zone or a city; hold Ctrl for the fish; Flow Settings, Finding your way*
 - **0.35.986** Every spot of the step you're on or point at, the checked ones greyed, a patrolling mob's path with the way it walks; near it the arrow says "On its path: 120 yd" (not checked in game). *Just happens; `/flow mob <npc id>`; diagnostics "area spots"*
 - **26.52.28** Shift+right-click the minimap for a Flow menu: the markers, the frame and its style (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Shift+right-click the minimap for Flow's minimap options"*
 - **26.52.28** The minimap frame as a thin ring, the letters and marker arrows on its line (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame is a thin ring"; `/flow nav frame ring` or `full`*

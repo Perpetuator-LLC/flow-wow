@@ -14,9 +14,17 @@
 -- "World map: your zone's info without hovering". Both on by default.
 --
 -- Level ranges: warcraft.wiki.gg "Zones by level (Classic)". Fishing: the
--- skill to fish the zone's waters without the catch getting away, as the
--- Classic fishing tables give it; "130 (205)" means most waters need 130 and
--- some need 205. Keyed by the map's own zone ID (locale-proof).
+-- least skill that catches anything in the zone's waters, as the Classic
+-- fishing tables give it; "130 (205)" means most waters need 130 and
+-- some need 205. (Until 26.52.60 this said "without the catch getting away":
+-- that takes more, ZL.CLEAN, and is the line's colour.) Keyed by the map's own zone ID (locale-proof).
+--
+-- (26.52.60) "The way we show the fishing levels for zones (on hover) makes it so I cannot see the levels for
+-- cities like UC": a city is a tiny spot on a continent, inside its zone, under the pins. So
+--   the zone's card names its city ("Undercity: Fishing 1");
+--   pointing at the city, on the continent's map or its zone's, gives the city's card, by its place (ZL.CityAt);
+--   a tooltip takes the card away only where they'd lie over each other (ZL.Place).
+-- Ctrl on a zone's card lists the zone's own fish; the city's are on the city's card.
 --
 -- Holding Ctrl adds what the zone's waters give and how often (it was Shift until
 -- 0.35.735: Ctrl is Flow's one key for more); a grey "Ctrl" after the fishing
@@ -134,10 +142,45 @@ function ZL.LevelLines(ask)
     return out
 end
 
+-- (26.52.60) From which skill nothing gets away, by the least that catches anything: Classic's table
+-- (blizzardwatch.com's fishing guide, from El's Anglin'). The six starting zones: from 25.
+ZL.CLEAN = { [1] = 75, [55] = 150, [130] = 225, [205] = 300, [330] = 425 }
+ZL.CLEAN_START = 25
+-- The colour of a zone's fishing line for someone with that Fishing skill: green nothing gets away, yellow
+-- some does, red nothing bites. z: its ZL.ZONES entry. skill nil (no Fishing, or not known): the plain blue.
+function ZL.FishColor(z, skill)
+    if not skill then return ZL.FISH_COLOR[1], ZL.FISH_COLOR[2], ZL.FISH_COLOR[3], "plain" end
+    if skill < z[4] then return 1, 0.1, 0.1, "red" end
+    local clean = z[2] == 1 and ZL.CLEAN_START or ZL.CLEAN[z[4]]
+    if clean and skill >= clean then return 0.25, 0.85, 0.25, "green" end
+    return 1, 0.82, 0, "yellow"
+end
+-- Your Fishing skill, or nil: you don't have it, or the game doesn't say how much.
+function ZL.Skill()
+    local rank, _, unsure = ns.api.Skill("Fishing")
+    return not unsure and rank or nil
+end
+
+local function mapName(id)
+    local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)
+    return info and info.name
+end
+local function fishText(z) return "Fishing " .. z[4] .. (z[5] and string.format(" (%d)", z[5]) or "") end
+
+-- The city that stands in a zone, or nil. The game's own maps put a city beside its zone, under the
+-- continent, so this goes by the list the gates keep ("walledMap", zone: Gates.lua).
+function ZL.CityOf(zoneID)
+    for id, w in ns:Each("walledMap") do
+        if w.zone == zoneID and ZL.ZONES[id] then return id end
+    end
+    return nil
+end
+
 -- The card for the zone `zoneID` (named `name` by the map) for someone of
--- `level`: { name, level = "Level 10-20" or nil, r, g, b, fish = "Fishing
--- 130 (205)" or nil }, or nil when Flow knows nothing about it.
-function ZL.Card(zoneID, name, level, ask)
+-- `level` and Fishing `skill` (nil: none): { name, level = "Level 10-20" or nil, r, g, b,
+-- fish = "Fishing 130 (205)" or nil, fishColor = { r, g, b, word }, city = { id, text, color } or nil (the city
+-- in that zone) }, or nil when Flow knows nothing about it.
+function ZL.Card(zoneID, name, level, ask, skill)
     local z = ZL.ZONES[zoneID]
     if not z then return nil end
     local card = { name = name or z[1] }
@@ -147,7 +190,13 @@ function ZL.Card(zoneID, name, level, ask)
         card.r, card.g, card.b = ZL.Color(lo, hi, level)
     end
     if z[4] then
-        card.fish = "Fishing " .. z[4] .. (z[5] and string.format(" (%d)", z[5]) or "")
+        card.fish = fishText(z)
+        card.fishColor = { ZL.FishColor(z, skill) }
+    end
+    local city = ZL.CityOf(zoneID)
+    local c = city and ZL.ZONES[city]
+    if c and c[4] then
+        card.city = { id = city, text = (mapName(city) or c[1]) .. ": " .. fishText(c), color = { ZL.FishColor(c, skill) } }
     end
     return card
 end
@@ -198,6 +247,10 @@ local function makeCard()
     end
     f.fish:SetTextColor(unpack(ZL.FISH_COLOR))
     f.name:SetTextColor(1, 1, 1)
+    f.city = f:CreateFontString(nil, "ARTWORK")   -- (26.52.60: the city in this zone, last on the card)
+    f.city:SetFont(STANDARD_TEXT_FONT, ZL.FISH_SIZE, "OUTLINE")
+    f.city:SetShadowOffset(1, -1)
+    f.city:SetJustifyH("LEFT")
     -- "Ctrl" after the fishing line, when there's a list to show.
     f.hint = f:CreateFontString(nil, "ARTWORK")
     f.hint:SetFont(STANDARD_TEXT_FONT, ZL.LIST_SIZE - 1, "OUTLINE")
@@ -233,14 +286,12 @@ end
 
 local shownFor
 local function hideCard()
-    if card then card:Hide(); card.key = nil end
+    if card then card:Hide(); card.zone = nil end
     shownFor = nil
 end
 
-local function cardKey(zoneID) return zoneID .. (ZL.FishOpen() and "+" or "-") end
-
 -- Lay out the card's text for `c`, with the fish list under the fishing
--- line when it's open.
+-- line when it's open, and the zone's city last.
 local function layout(c, zoneID)
     card.name:SetText(c.name)
     local below = card.name
@@ -258,6 +309,8 @@ local function layout(c, zoneID)
     local list, few
     if c.fish then
         card.fish:SetText(c.fish)
+        card.fish:SetTextColor(c.fishColor[1], c.fishColor[2], c.fishColor[3])
+        below = card.fish
         list, few = ZL.FishList(zoneID)
     end
     local open = list ~= nil and ZL.FishOpen()
@@ -298,7 +351,18 @@ local function layout(c, zoneID)
             card.few:Show()
             w = math.max(w, card.few:GetStringWidth())
             h = h + 4 + card.few:GetStringHeight()
+            prev = card.few
         end
+        below = prev
+    end
+    card.city:SetShown(c.city ~= nil)
+    if c.city then
+        card.city:SetText(c.city.text)
+        card.city:SetTextColor(c.city.color[1], c.city.color[2], c.city.color[3])
+        card.city:ClearAllPoints()
+        card.city:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -4)
+        w = math.max(w, card.city:GetStringWidth())
+        h = h + 4 + card.city:GetStringHeight()
     end
     card:SetSize(math.ceil(w) + 20, math.ceil(h + 9))
 end
@@ -306,25 +370,61 @@ end
 -- (0.35.703) "Tooltip still on map": with the map a window, the card goes just under it (or over it,
 -- where there's more room: Nav/MapTips.lua), off the zones you're looking at. A full-screen map has no
 -- outside: there it keeps the map's top left corner, right of the round buttons (0.35.504).
--- map: the world map (tests pass their own frame). -> "below", "above" or "corner"
-function ZL.Place(f, map)
+-- (26.52.60) tip: a tooltip that's up. The card stays where the two don't lie over each other. A tooltip of
+-- Flow's opens at the card's own spot under the map, so with `move` (you're pointing at what the card is
+-- about) it goes to the map's other end there. Never onto another part of the map: that blocked too much.
+-- map: the world map (tests pass their own frame). -> "below", "above" or "corner", "right" (the other end), or
+-- nil: the tooltip is in the way.
+function ZL.Place(f, map, tip, move)
     map = map or WorldMapFrame
     f:ClearAllPoints()
     local MT = ns.mapTips
-    if MT and select(2, pcall(MT.Place, f, f, map)) == true then return MT.last end
+    if MT and select(2, pcall(MT.Place, f, f, map)) == true then
+        local side = MT.last
+        if not (tip and ZL.Over(ZL.Rect(f), ZL.Rect(tip))) then return side end
+        if not move then return nil end
+        local point, rel, x, y = MT.Points(side)
+        f:ClearAllPoints()
+        f:SetPoint((point:gsub("LEFT", "RIGHT")), map, (rel:gsub("LEFT", "RIGHT")), x, y)
+        return not ZL.Over(ZL.Rect(f), ZL.Rect(tip)) and "right" or nil
+    end
     local MO = ns.mapOverlay
     f:SetPoint("TOPLEFT", map.ScrollContainer or map, "TOPLEFT", math.max(12, ((MO and MO.cornerRight) or 0) + 8), -12)
+    if tip and ZL.Over(ZL.Rect(f), ZL.Rect(tip)) then return nil end
     return "corner"
 end
-local function showCard(c, zoneID)
+-- Where a frame is on the screen: { left, right, bottom, top } in pixels, or nil when the game doesn't say.
+function ZL.Rect(f)
+    local ok, l, r, b, t, s = pcall(function() return f:GetLeft(), f:GetRight(), f:GetBottom(), f:GetTop(), f:GetEffectiveScale() end)
+    if not ok then return nil end
+    local safe = ns.api.Safe
+    l, r, b, t, s = safe(l), safe(r), safe(b), safe(t), safe(s)
+    if not (l and r and b and t and s) then return nil end
+    return { l * s, r * s, b * s, t * s }
+end
+-- Pure: do two of them lie over each other? One not known: yes (the tooltip wins, as it always did).
+function ZL.Over(a, b)
+    if not (a and b) then return true end
+    return a[1] < b[2] and b[1] < a[2] and a[3] < b[4] and b[3] < a[4]
+end
+
+-- tip: the tooltip that's up, or nil; pointed: what the card is about is under the cursor.
+local function showCard(zoneID, name, level, skill, tip, pointed)
     card = card or makeCard()
-    if card.key ~= cardKey(zoneID) then
-        layout(c, zoneID)
-        card.key = cardKey(zoneID)
+    local open = ZL.FishOpen()
+    if card.zone ~= zoneID or card.open ~= open or card.forLevel ~= level or card.forSkill ~= skill then
+        layout(ZL.Card(zoneID, name, level, nil, skill), zoneID)
+        card.zone, card.open, card.forLevel, card.forSkill = zoneID, open, level, skill
     end
     shownFor = zoneID
-    ZL.Place(card)
-    card:Show()
+    card:SetShown(ZL.Place(card, nil, tip, pointed) ~= nil)
+end
+-- (tests: the card laid out for a zone, as showCard does, without showing it.)
+function ZL._Layout(c, zoneID)
+    card = card or makeCard()
+    layout(c, zoneID)
+    card.zone = nil
+    return card
 end
 
 -- The zone you're in (one Flow knows), or nil: from a sub-zone, cave or
@@ -345,43 +445,152 @@ end
 
 function ZL.Here() return not (ns.db and ns.db.nav and ns.db.nav.mapZoneHere == false) end
 
--- The continent zone under the cursor, or nil.
-local function zoneUnderCursor()
-    local sc = WorldMapFrame.ScrollContainer
-    if not (sc and sc.GetNormalizedCursorPosition and sc:IsMouseOver()) then return nil end
-    local mapID = WorldMapFrame:GetMapID()
-    local info = mapID and C_Map.GetMapInfo(mapID)
-    if not (info and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent) then return nil end
-    local x, y = sc:GetNormalizedCursorPosition()
-    if not (x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return nil end
-    local at = C_Map.GetMapInfoAtPosition(mapID, x, y)
-    if not at or at.mapID == mapID then return nil end
-    return at.mapID, at.name
+-- What the game says of its maps, asked for here only (tests pass their own).
+local GAME = {
+    info = function(id) return C_Map.GetMapInfo(id) end,
+    at = function(id, x, y) return C_Map.GetMapInfoAtPosition(id, x, y) end,
+    world = function(id, x, y) return ns.nav:ToWorld(id, x, y) end,
+    here = function() return C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player") end,
+}
+
+-- A map's middle and half its height and width, in the world's yards: { cont, wx, wy, hx, hy }, or nil.
+-- Kept: a map doesn't move. (keep: tests pass their own.)
+local spans = {}
+local function span(id, g, keep)
+    keep = keep or spans
+    local s = keep[id]
+    if s then return s end
+    local c0, ax, ay = g.world(id, 0, 0)
+    local c1, bx, by = g.world(id, 1, 1)
+    if not (ax and bx and c0 == c1) then return nil end
+    s = { cont = c0, wx = (ax + bx) / 2, wy = (ay + by) / 2, hx = math.abs(bx - ax) / 2, hy = math.abs(by - ay) / 2 }
+    keep[id] = s
+    return s
+end
+
+-- The city at a spot of a map, by its place. A city's own map is a little larger than the city: the oval in it is
+-- the city. On a continent that's a few pixels, so it reaches at least ZL.REACH of the map's width, but not into
+-- a zone that isn't its own (named: the zone the game gives for the spot).
+ZL.CITY_FILL = 0.9
+ZL.REACH = 0.018
+function ZL.CityAt(mapID, x, y, named, g, keep)
+    g = g or GAME
+    local map = span(mapID, g, keep)
+    if not map then return nil end
+    local _, wx, wy = g.world(mapID, x, y)
+    if not wx then return nil end
+    local least = 2 * math.max(map.hx, map.hy) * ZL.REACH
+    local best, bestD
+    for id, w in ns:Each("walledMap") do
+        local c = ZL.ZONES[id] and span(id, g, keep)
+        if c and c.cont == map.cont then
+            local dx, dy = wx - c.wx, wy - c.wy
+            local rx, ry = c.hx * ZL.CITY_FILL, c.hy * ZL.CITY_FILL
+            local inside = (dx / rx) ^ 2 + (dy / ry) ^ 2 <= 1
+            local d = dx * dx + dy * dy
+            if not inside and d <= least * least then inside = named == nil or named == id or named == w.zone end
+            if inside and (not best or d < bestD) then best, bestD = id, d end
+        end
+    end
+    return best
+end
+
+local function typeOf(info)
+    local T = Enum and Enum.UIMapType
+    if not (info and T) then return nil end
+    return info.mapType == T.Continent and "continent" or info.mapType == T.Zone and "zone" or nil
+end
+
+-- What's under a spot of the map being shown: a city by its place, on a continent's map or a zone's; else, on a
+-- continent, the zone the game names. -> id, its name; or nil.
+function ZL.Under(mapID, x, y, g, keep)
+    g = g or GAME
+    if not (mapID and x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1) then return nil end
+    local kind = typeOf(g.info(mapID))
+    if not kind or ns:Get("walledMap", mapID) then return nil end
+    local at = kind == "continent" and g.at(mapID, x, y) or nil
+    if at and at.mapID == mapID then at = nil end
+    local city = ZL.CityAt(mapID, x, y, at and at.mapID, g, keep)
+    if city then return city, (g.info(city) or {}).name end
+    if at and ZL.ZONES[at.mapID] then return at.mapID, at.name end
+    return nil
 end
 
 -- With nothing hovered: the zone you're in, on the continent map or its own.
-local function yourZone()
+local function yourZone(mapID, g)
     if not ZL.Here() then return nil end
-    local here = ZL.PlayerZone(C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+    local here = ZL.PlayerZone(g.here())
     if not here then return nil end
-    local mapID = WorldMapFrame:GetMapID()
-    if mapID == here then return here end
-    local info = mapID and C_Map.GetMapInfo(mapID)
-    if not (info and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent) then return nil end
-    return here
+    if mapID == here or typeOf(g.info(mapID)) == "continent" then return here, (g.info(here) or {}).name end
+    return nil
 end
 
+-- What the card is about: under the cursor (x, y on the map; nil: not over it), else where you are.
+-- -> id, name, true when it's what you point at; nil: no card.
+function ZL.Want(mapID, x, y, g, keep)
+    g = g or GAME
+    if not (ZL.On() and mapID) then return nil end
+    local id, name = ZL.Under(mapID, x, y, g, keep)
+    if id then return id, name, true end
+    id, name = yourZone(mapID, g)
+    return id, name, false
+end
+
+-- Where the cursor is on the map (0-1), or nil: not over it.
+local function cursor()
+    local sc = WorldMapFrame.ScrollContainer
+    if not (sc and sc.GetNormalizedCursorPosition and sc:IsMouseOver()) then return nil end
+    return sc:GetNormalizedCursorPosition()
+end
+
+-- (Every frame while the map is open: the game is asked again only when the cursor or the map moved.)
+local lastMap, lastX, lastY, lastID, lastName
 function ZL.Tick()
     if not (ZL.On() and ns.mapButton.AllOn() and WorldMapFrame and WorldMapFrame:IsShown()) then hideCard() return end   -- (and the Flow button on the map on, 0.35.810)
-    -- A pin's own tooltip wins: no card on top of it.
-    if GameTooltip:IsShown() then hideCard() return end
-    local level = UnitLevel("player") or 1
-    local zoneID, name = zoneUnderCursor()
-    local c = zoneID and ZL.Card(zoneID, name, level)
-    if c then showCard(c, zoneID) return end
-    local here = yourZone()
-    c = here and ZL.Card(here, C_Map.GetMapInfo(here) and C_Map.GetMapInfo(here).name, level)
-    if c then showCard(c, here) else hideCard() end
+    local mapID = WorldMapFrame:GetMapID()
+    local x, y = cursor()
+    local id, name, pointed
+    if x and lastID and mapID == lastMap and x == lastX and y == lastY then
+        id, name, pointed = lastID, lastName, true
+    else
+        id, name, pointed = ZL.Want(mapID, x, y)
+        lastMap, lastX, lastY, lastID, lastName = mapID, x, y, pointed and id or nil, name
+    end
+    if not id then hideCard() return end
+    showCard(id, name, UnitLevel("player") or 1, ZL.Skill(), GameTooltip:IsShown() and GameTooltip or nil, pointed)
+end
+
+-- The diagnostics (with "zone levels"): what the game names at each city's place, on its continent's map and on
+-- its zone's, and what Flow makes of the same spot. Nobody has seen yet what this client answers there.
+-- place(id, mapID): a city's middle on a map (0-1).
+local function placeOn(id, mapID)
+    local s = span(id, GAME)
+    if not (s and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return nil end
+    local ok, _, pos = pcall(C_Map.GetMapPosFromWorldPos, s.cont, CreateVector2D(s.wx, s.wy), mapID)
+    if ok and pos and pos.GetXY then return pos:GetXY() end
+end
+function ZL.CityLines(g, place, keep)
+    g, place = g or GAME, place or placeOn
+    local out = {}
+    for id, w in ns:Each("walledMap") do
+        if ZL.ZONES[id] then
+            local bits = {}
+            for _, m in ipairs({ (g.info(w.zone) or {}).parentMapID or 0, w.zone }) do
+                local x, y = place(id, m)
+                if x then
+                    local ok, at = pcall(g.at, m, x, y)
+                    bits[#bits + 1] = string.format("on map %d at %.1f, %.1f the game names %s, Flow's card %s", m, x * 100, y * 100,
+                        ok and at and string.format("%s [%s]", tostring(at.name), tostring(at.mapID)) or "nothing",
+                        tostring((ZL.Under(m, x, y, g, keep))))
+                else
+                    bits[#bits + 1] = string.format("on map %d: no place", m)
+                end
+            end
+            out[#out + 1] = string.format("  city %s [%d] in %s: %s", ZL.ZONES[id][1], id, tostring((ZL.ZONES[w.zone] or {})[1]), table.concat(bits, "; "))
+        end
+    end
+    table.sort(out)
+    return out
 end
 ZL.Tick = ns.perf.Wrap("world map (zone info)", ZL.Tick)
 
@@ -402,7 +611,7 @@ end)
 ns:Register("mapLayer", "zones", {
     order = 40,
     label = "Zone info card",
-    tip = "On the continent map, the zone under the cursor: its name, level range (coloured against your level) and the fishing skill its waters need.",
+    tip = "The zone under the cursor on the continent map: its level range, the Fishing its waters need, and its city's. Point at a city, there or on its zone's map, for the city's own.",
     get = ZL.On,
     set = ZL.Set,
     refresh = function() if not ns.mapButton.AllOn() then hideCard() end end,
@@ -410,18 +619,19 @@ ns:Register("mapLayer", "zones", {
 ns:Register("mapLayer", "zonesHere", {
     order = 41, under = "zones",
     label = "Your zone's card without hovering",
-    tip = "With nothing hovered, the card shows the zone you're in.",
+    tip = "With nothing hovered, the card shows the zone or city you're in, on the continent map and on its own.",
     get = ZL.Here,
     set = function(on) ns.db.nav.mapZoneHere = on and true or false; hideCard() end,
 })
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Zone info when hovering the world map",
-        tip = "On the continent map, the zone under the cursor shows, in the map's top left corner, its name, level range (coloured against "
-            .. "your level) and the fishing skill its waters need. Hold Ctrl for the fish its waters give, and how often.",
+        tip = "On the continent map, the zone under the cursor: its name, level range (coloured against your level), the Fishing its waters "
+            .. "need, and its city's. Point at a city, there or on its zone's map, for the city's own card. The Fishing line is green "
+            .. "when nothing gets away at your skill, yellow when some does, red when you'd catch nothing. Hold Ctrl for the fish, and how often.",
         get = ZL.On, set = ZL.Set }
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "World map: your zone's info without hovering",
-        tip = "With nothing hovered, the card shows the zone you're in, on the continent map "
-            .. "and on your zone's own map.",
+        tip = "With nothing hovered, the card shows the zone or city you're in, on the continent map "
+            .. "and on its own map.",
         get = ZL.Here, set = function(on) ns.db.nav.mapZoneHere = on and true or false; hideCard() end }
 end

@@ -690,7 +690,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Trips Flow learns**: each trip from one step to the next is timed, your quickest is kept, and
   the route is ordered by those times instead of the straight line (`/flow legs`).
 - **Zone info on the world map**: hover a zone on a continent map for its name, level range (coloured
-  against your level) and the fishing skill its waters need; hold Ctrl for the fish and how often.
+  against your level) and the fishing skill its waters need, with its city's beside it; point at a city, there or on its
+  zone's map, for the city's own. The Fishing line is green when nothing gets away at your skill, yellow when some does,
+  red when you'd catch nothing (26.52.60, not checked in game yet). Hold Ctrl for the fish and how often.
 - **Clean trail on the world map** (on; untick it in Flow Settings, Finding your way, for the dots and labels): the route as
   still dashes, each step a numbered disc, a gold ring on the step you're heading to.
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite

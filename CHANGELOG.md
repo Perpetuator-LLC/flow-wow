@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.60
+
+Not checked in game yet:
+
+- **A city's fishing on the world map**: "the way we show the fishing levels for zones (on hover) makes it so I cannot see the levels for
+  cities like UC". Hover a zone on the continent's map and its card names its city too: Tirisfal Glades says "Undercity: Fishing 1".
+  The same for Orgrimmar, Thunder Bluff, Stormwind, Ironforge and Darnassus.
+- **Point at the city itself**, on the continent's map or on its zone's own map, and the card is the city's. You don't have to hit it
+  exactly, and Ctrl lists the city's fish (none are recorded for Ironforge). On a zone's card Ctrl lists the zone's own.
+- **A tooltip no longer takes the card away** unless the two would lie over each other. With the map as a window, the card moves to the
+  other end under the map when a pin's tooltip takes its place; it never moves onto the map.
+- **The Fishing line's colour is about your skill**: green when nothing gets away, yellow when some does, red when you'd catch nothing.
+  The number is the least skill that catches anything there: Undercity says 1, and nothing gets away from 75.
+
 ## 26.52.59
 
 - For developers: the self-test of a Flow button's right-click menu stopped with an error when the tests ran with Flow Buttons open, since
