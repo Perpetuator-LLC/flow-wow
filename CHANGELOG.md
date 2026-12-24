@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.52.9
+
+- **You see Flow read prices at the auction house, and posts wait for this visit's prices** (not checked in game yet).
+  "I never see the scanning progress meter ... the posting prices ... seem to be delayed as if the prices suggested for
+  sale are from the last scan." The bar showed only while every auction was read, and on your visit to Orgrimmar that
+  never started: the 36 look-ups of your bags (30 seconds) had no bar at all. And Flow Auctions' Sell list was filled
+  3 seconds into the visit, with 2 of those 36 read, and not again until you clicked: its prices were the last visit's.
+  - **The bar shows from the moment the window opens**, over Flow Auctions when it's open, else over the game's auction
+    window, in two parts: green, the things in your bags you'd post (read first), then orange, the market (the rest of
+    your bags, your watch list, and every auction when that's due). "Reading prices. Your bags: 3/8, then the market:
+    0/28", then "Your bags: 8/8, ready to post. The market: 12/28". It fades once all is read.
+  - **When Flow doesn't read again** (it did in the last 5 minutes), chat says so once: "prices read 1 min ago, not
+    reading your bags again yet (next after 4 min ...)". Every auction is still read when that's due. **Read prices**
+    on Flow Auctions' Sell page (or `/flow ah scan`) reads them now.
+  - **Each Sell row follows its price's read**: until it's in, the row says "reading price...", shows no old price and its
+    Post buttons are greyed; the moment it lands the row shows the new price and Post comes on. Once your bags' part is
+    read, every row is live, without waiting for the market. Post next and your Flow key take the first live row.
+  - Flow never posts its own price from before this visit's read (a price you typed, a ladder's or an experiment's
+    is yours). The buy log ("--- auction house actions", `/flow buylog`) says when the read started, when your bags' part
+    ended, each Sell row that moved ("post list refreshed from fresh read: Heavy Leather 1.49s each (was 2.48s)") and a
+    read Flow skipped. Flow Problems notes a read whose bar wasn't on screen, and a post at a price older than the read.
+
 ## 26.52.8
 
 - **The self-tests' own lines stay out of your log, and two tests that failed on correct results are fixed.** A test's

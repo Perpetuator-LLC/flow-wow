@@ -313,6 +313,8 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.52.9** The price read's bar from the moment the auction house opens, in two parts (your bags' things to post, then the market); each Sell row "reading price..." with Post greyed until this visit's price is in, then live; chat says when a read is skipped; Read prices reads now (not checked in game). *At the auction house; Flow Auctions, Sell, Read prices; `/flow ah scan`*
+
 - **26.51.41** Buying for your route at the auction house: what you bought comes off the list at once (counted on its way by mail, in your mailbox and, for a quest, your bank), never past what a step needs ("You already have 2 of 2"), a press goes first in line even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game). *Flow Auctions, Buy for my route; Buy*
 - **26.51.10** Flow Improvements names things Flow keeps (food, potions, things vendors won't buy) that the auction house pays well for, such as Deviate Fish. It never sells them for you (not checked in game). *Flow Improvements, Gold*
 - **26.51.10** A crate's row in Flow Auctions' Sell list says why it's listed (not checked in game). *Flow Auctions, Sell, point at a row*

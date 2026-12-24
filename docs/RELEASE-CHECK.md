@@ -27,7 +27,19 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.8; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.9; unchecked)
+
+- [ ] (26.52.9) With things in your bags Flow would post, go to an auction house you haven't opened for 5 minutes. **See:**
+  the moment the window opens, a bar over it (or over Flow Auctions once that opens) says "Flow is about to read prices",
+  then "Reading prices. Your bags: 1/8, then the market: 0/28", its green part filling first, then the orange; then "Your
+  bags: 8/8, ready to post." It fades once all is read. Open Flow Auctions, Sell, while the green part fills. **See:** rows
+  not read yet say "reading price..." with no price in their boxes and both Post buttons greyed; each comes on with its new
+  price as its read lands, all of them once the green part is full.
+- [ ] (26.52.9) Close the auction house and open it again within 5 minutes. **See:** chat says "prices read ... min ago, not
+  reading your bags again yet (next after N min ...)", once. Click **Read prices** on Flow Auctions' Sell page. **See:** the
+  bar again, and the button says "Reading..." until it's done. `/reload`: the diagnostics' "--- auction house actions" has the
+  read's start, "your bags' part done", "post list refreshed from fresh read" lines and "not read again"; "--- problems" has
+  no "scan bar" or "post" auction problem.
 
 - [ ] (26.52.8) `/reload` twice, then read-diag. **See:** the self-tests ran with 0 failed; "=== Log" has no lines about
   Flow Test trainers, test spells or a flight to Thunder Bluff; "=== Log of the self-tests" lists them instead.

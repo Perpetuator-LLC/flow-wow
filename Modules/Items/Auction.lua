@@ -638,6 +638,7 @@ local function readFull()
     end
     full.busy = false
     local kept = keep(full.best)
+    AH.FullPart("done")
     -- A history of whole-house reads only (0.35.455, e.f): the cheapest of EVERY listing. The
     -- other history (e.h) also takes a page of a search, where the cheapest on the page is
     -- whatever is there. Flow Trader's "usual price" goes by this one.
@@ -680,6 +681,7 @@ ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
     full.asked = false
     full.busy, full.i, full.n, full.best, full.qty, full.auctions = true, 0, n, {}, {}, {}   -- (0.35.667: how many, and in how many listings)
     full.saidAt = GetTime()
+    AH.FullPart("reading")
     AH.Note(string.format("the whole list came: %d listings, reading them", n))
     AH.Buy("scan", string.format("the whole list came: %d listings%s", n, full.askedAt and string.format(", %.1f s after asking", GetTime() - full.askedAt) or ""))
     if ns.trader then pcall(ns.trader.ReadStart) end
@@ -855,6 +857,124 @@ function AH.FrontAt(q, kind)
     while q[i] and q[i].kind == "buy" do i = i + 1 end
     return i
 end
+-------------------------------------------------------------------------------
+-- (26.52.9) A read of prices in two parts, for its bar and the Sell list. "I just went to the auction house in org
+-- and I never see the scanning progress meter ... the progress bar should also have a colored portion that is the
+-- items in my bag which are prioritized for sell, and then the rest of the progress bar is scanning the rest."
+-- The visit of 23 Dec 22:26 (Orgrimmar) looked up 36 bag items in 30 s and asked for the whole list as the window
+-- closed: the bar showed only while the whole list was read (0.35.663), so it never showed at all.
+-- AH.scan: { at (GetTime), bagsN, bagsDone, restN, restDone, full = "due" | "asked" | "reading" | "done" | nil,
+-- starting = true until its list is made }. Each item of the scan carries its part (item.seg: "bags", what you'd
+-- post; "market", the rest of your bags and the watch list); the whole list, when due, is the market's end.
+-------------------------------------------------------------------------------
+AH.scan = nil
+AH.scanAt = nil   -- time() this visit's read began (nil: none this visit): Posting.lua's check of a post's price
+-- Pure: has this read nothing left? s: AH.scan.
+function AH.ScanDone(s)
+    if type(s) ~= "table" or s.starting then return false end
+    if (s.bagsDone or 0) < (s.bagsN or 0) or (s.restDone or 0) < (s.restN or 0) then return false end
+    return s.full == nil or s.full == "done"
+end
+function AH.Scanning() return AH.scan ~= nil and not AH.ScanDone(AH.scan) end
+-- Pure: the moment the bags' part is over (it had items, all done, not said before). -> true once
+function AH.BagsJustDone(s)
+    if type(s) ~= "table" or s.bagsSaid or (s.bagsN or 0) == 0 then return false end
+    return (s.bagsDone or 0) >= s.bagsN
+end
+-- An item's look is over (answered, or counted as nothing listed): its part moves on, and whoever follows the
+-- reads (the "auctionRead" registry's `answer`: Flow Auctions' Sell list) hears of it. unit: its price (nil: none).
+function AH.Told(item, unit)
+    if type(item) ~= "table" then return end
+    local s = AH.scan
+    if s and item.seg and not item.segDone then
+        item.segDone = true
+        if item.seg == "bags" then s.bagsDone = (s.bagsDone or 0) + 1 else s.restDone = (s.restDone or 0) + 1 end
+        if AH.BagsJustDone(s) then
+            s.bagsSaid = true
+            local secs = GetTime() - (s.at or GetTime())
+            AH.Buy("scan", string.format("your bags' part done: %d thing(s) you'd post read in %.0f s; their post options are live (the market goes on: %d/%d)",
+                s.bagsN, secs, s.restDone or 0, s.restN or 0))
+            AH.Note(string.format("the bags' part done: %d you'd post, in %.0f s", s.bagsN, secs), true)
+            for _, r in ns:Each("auctionRead") do
+                if r.partDone then pcall(r.partDone, "bags") end
+            end
+        end
+        -- The market's searches over (a bag item read there may now be worth posting); the whole list says its own end.
+        if (s.restN or 0) > 0 and not s.restSaid and (s.restDone or 0) >= s.restN then
+            s.restSaid = true
+            for _, r in ns:Each("auctionRead") do
+                if r.partDone then pcall(r.partDone, "market") end
+            end
+        end
+    end
+    for _, r in ns:Each("auctionRead") do
+        if r.answer then pcall(r.answer, item.id, unit, item.kind) end
+    end
+end
+-- The whole list's part of the read: "asked", "reading", "done" (nothing: no whole list this time).
+-- (A field, not a local: the whole list's reading, above, says its part too.)
+function AH.FullPart(state)
+    if AH.scan and AH.scan.full then AH.scan.full = state end
+end
+
+-- Pure: the bar's parts. s: AH.scan; fullI, fullN: the whole list's reading. The whole list counts as
+-- AH.FULL_UNITS look-ups (about as long as that many searches: ~30 s), so the bar moves at an even pace.
+-- -> { bagsW = the bags' share of the bar, bags = how much of it is done, market = how much of the rest, all }
+--    (nil: nothing to show)
+AH.FULL_UNITS = 40
+function AH.BarParts(s, fullI, fullN)
+    if type(s) ~= "table" or s.starting then return nil end
+    local bagsN, restN = s.bagsN or 0, s.restN or 0
+    local fullU = s.full and AH.FULL_UNITS or 0
+    local market = restN + fullU
+    local total = bagsN + market
+    if total <= 0 then return nil end
+    local fullDone = 0
+    if s.full == "done" then fullDone = fullU
+    elseif s.full == "reading" and (fullN or 0) > 0 then fullDone = fullU * math.min(1, (fullI or 0) / fullN) end
+    local bagsDone = math.min(bagsN, s.bagsDone or 0)
+    local marketDone = math.min(restN, s.restDone or 0) + fullDone
+    return {
+        bagsW = bagsN / total,
+        bags = bagsN > 0 and bagsDone / bagsN or 1,
+        market = market > 0 and marketDone / market or 1,
+        all = (bagsDone + marketDone) / total,
+    }
+end
+-- Pure: the bar's words. "Reading prices. Your bags: 3/8, then the market: 0/28"; once the bags are read,
+-- "Your bags: 8/8, ready to post. The market: 12/28, every auction 45% (safe to walk away)". nil: nothing to say.
+function AH.BarWords(s, fullI, fullN)
+    if type(s) ~= "table" then return nil end
+    if s.starting then return "Flow is about to read prices: the things in your bags you'd post first." end
+    if AH.ScanDone(s) then return nil end
+    local bagsN, restN = s.bagsN or 0, s.restN or 0
+    local market
+    if restN > 0 then market = string.format("%d/%d", math.min(restN, s.restDone or 0), restN) end
+    local all
+    if s.full == "due" then all = "every auction after"
+    elseif s.full == "asked" then all = "every auction: asked the game"
+    elseif s.full == "reading" then all = string.format("every auction %d%%", (fullN or 0) > 0 and math.floor(100 * math.min(1, (fullI or 0) / fullN)) or 0) end
+    local rest = (market and all) and (market .. ", " .. all) or market or all
+    if bagsN > 0 and (s.bagsDone or 0) < bagsN then
+        return string.format("Reading prices. Your bags: %d/%d%s", s.bagsDone or 0, bagsN, rest and (", then the market: " .. rest) or "")
+    end
+    rest = rest or "done"
+    local bags = bagsN > 0 and string.format("Your bags: %d/%d, ready to post.", bagsN, bagsN) or "Nothing in your bags to post."
+    return string.format("%s The market: %s (safe to walk away: what's read is kept)", bags, rest)
+end
+
+-- (26.52.9) Pure: what chat says when Flow doesn't read prices again (once a visit). ago: seconds since the last read;
+-- every: seconds between reads; fullDue: the whole list is read anyway. "I never see the scanning progress meter ...
+-- or display a message in the chat window, not scanning since just scanned X minutes ago".
+function AH.SkipWords(ago, every, fullDue)
+    ago = math.max(0, tonumber(ago) or 0)
+    every = tonumber(every) or AH.SCAN_EVERY or 300
+    local when = ago < 60 and "under a minute ago" or string.format("%d min ago", math.floor(ago / 60))
+    local nextIn = math.max(1, math.ceil((every - ago) / 60))
+    return string.format("prices read %s, not reading your bags again yet (next after %d min; /flow ah scan or Read prices in Flow Auctions reads them now)%s.",
+        when, nextIn, fullDue and "; reading every auction now" or "")
+end
+
 local function retryOrDrop(item, why)
     item.tries = (item.tries or 0) + 1
     if item.tries <= AH.RETRIES then
@@ -866,6 +986,7 @@ local function retryOrDrop(item, why)
     AH.looked[item.id] = time()
     count("dropped")
     AH.Note(string.format("%s: %s (%s), asked %d times: counted as nothing listed", why, label(item), item.kind or "?", item.tries))
+    AH.Told(item, nil)   -- (26.52.9: its look is over, with nothing listed: its row is live again)
 end
 local idle
 nextSearch = function(g)
@@ -964,6 +1085,7 @@ function AH.Answer(id, row)
     else
         AH.Note(string.format("answer: %s (%s) %s, while asking for another: used for it", label(item), item.kind or "?", price))
     end
+    AH.Told(item, unit)
     return true
 end
 -- Is Flow looking this item up, or about to?
@@ -1112,11 +1234,20 @@ function AH:ScanNew()
     -- of what you post waited behind it. Anything queued already (a Post's look-up) stays first.
     local list, posting = AH.PostFirst(AH:WantedAll(), AH.PostIds())
     local added = 0
+    -- (26.52.9) Each item's part of the read, for the bar: what you'd post ("bags"), then the rest ("market").
+    local s = { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0 }
     for _, item in ipairs(list) do
-        if not AH.Pending(item.id) then queue[#queue + 1] = item; added = added + 1 end
+        if not AH.Pending(item.id) then
+            item.seg = item.kind == "sell" and "bags" or "market"
+            if item.seg == "bags" then s.bagsN = s.bagsN + 1 else s.restN = s.restN + 1 end
+            queue[#queue + 1] = item; added = added + 1
+        end
     end
     AH.searched, AH.priced, AH.toLook = 0, 0, #queue
     full.due = (CA.ReplicateItems and CA.GetReplicateItemInfo and time() - (ns.db.ah.lastFull or 0) > AH.FULL_EVERY) and true or false
+    s.full = full.due and "due" or nil
+    AH.scan, AH.scanAt = s, time()
+    AH.CheckBarSoon()
     AH.Note(string.format("scan: %d item(s) to look up, the %d you'd post first; then %s", added, posting,
         full.due and "the whole list" or string.format("no whole read (the last %s)", ns.db.ah.lastFull and AH.Ago(time() - ns.db.ah.lastFull) or "never")))
     AH.scanFrom, AH.scanItems = GetTime(), added
@@ -1142,12 +1273,15 @@ function AH.PostFirst(list, posting, watch)
     return first, n
 end
 -- The items in your bags Flow would post (its Flow Auctions list, else its verdicts). -> { [id] = true }
+-- (26.52.9: and what's marked for the auction house with no price to ask yet: posting it waits for its read too.)
 function AH.PostIds()
     local out = {}
     local P = ns.posting
     if P and P.List then
-        local ok, rows = pcall(P.List)
+        local unpriced = {}
+        local ok, rows = pcall(P.List, nil, unpriced)
         if ok and type(rows) == "table" then for _, r in ipairs(rows) do if r.id then out[r.id] = true end end end
+        for _, u in ipairs(unpriced) do if u.id then out[u.id] = true end end
     end
     if next(out) then return out end
     for _, item in ipairs(AH:Wanted()) do
@@ -1164,6 +1298,7 @@ local function askFull()
     full.askedAt = GetTime()
     AH.Buy("scan", "asked for the whole list: " .. (ok and "sent" or tostring(err)))
     full.asked = ok and true or false
+    AH.FullPart(ok and "asked" or "done")   -- (26.52.9: the bar's market part; refused: nothing more to wait for)
     if ok then ns:Debug("auction house: reading every listing for prices (about half a minute; the bar above the auction house shows how far). Walk away whenever you like: Flow keeps what it has read and reads the rest next time.") end
 end
 -- The searches are done: what waited for them (your own auctions' read), then the whole list.
@@ -1239,18 +1374,50 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     AH.StartVisit(AH.openedAt)
     pcall(AH.NoteHouse)
     pcall(AH.LoadHistory, "the auction house")   -- (0.35.772: the history, for this session)
+    -- (26.52.9) The bar from the first moment: the read itself starts a second on, as before.
+    local due = AH.ScanDue(ns.db.ah.lastScan, time())
+    AH.scan, AH.scanAt = due and { starting = true, at = GetTime() } or nil, nil
+    if due then pcall(AH.UpdateBar) end
     C_Timer.After(1, function()
         if not open then return end
         if not AH.ScanDue(ns.db.ah.lastScan, time()) then
-            AH.Note(string.format("no scan: the last was %s (one every %d min; /flow ah scan does one now)", AH.Ago(time() - ns.db.ah.lastScan), AH.SCAN_EVERY / 60))
+            AH.Skipped(time())
             -- (Nothing to wait for: your own auctions' read and anything else waiting go now.)
             startChain()
             return
         end
         ns.db.ah.lastScan = time()
-        pcall(AH.Scan, AH)
+        local ok = pcall(AH.Scan, AH)
+        if not ok or (AH.scan and AH.scan.starting) then AH.scan = nil end   -- (a house Flow can't read: no bar)
     end)
 end)
+-- (26.52.9) No read of your bags this time (one every AH.SCAN_EVERY): said once in chat, with when the next is and
+-- how to read now; the whole list is still read when it's due (the visit of 23 Dec 22:27 skipped it with the bags:
+-- asked 4 s before the window closed the time before, it was never read).
+function AH.Skipped(now)
+    local ago = now - (ns.db.ah.lastScan or now)
+    local fullDue = (CA and CA.ReplicateItems and CA.GetReplicateItemInfo and now - (ns.db.ah.lastFull or 0) > AH.FULL_EVERY) and true or false
+    local words = AH.SkipWords(ago, AH.SCAN_EVERY, fullDue)
+    ns:Print(words)
+    AH.Note("no scan: " .. words)
+    AH.Buy("scan", "not read again: " .. words)
+    if fullDue then
+        full.due = true
+        AH.scan, AH.scanAt = { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, full = "due" }, time()
+        AH.CheckBarSoon()
+    end
+    return words
+end
+-- (26.52.9) Read prices now (the Read prices button, /flow ah scan). -> true, or false and why
+function AH.ScanNow()
+    if not AH.IsOpen() then return false, "open an auction house first" end
+    if AH.Scanning() then return false, "Flow is reading prices already: see the bar" end
+    ns.db.ah.lastScan = time()
+    AH.Buy("scan", "read now: you asked")
+    local ok, err = pcall(AH.Scan, AH)
+    if not ok then return false, tostring(err) end
+    return true
+end
 -- (0.35.930) As you log out or reload, the history loaded this session is packed again (AH.PackAll).
 ns:On("PLAYER_LOGOUT", function()
     if AH.root then pcall(AH.PackAll, AH.root) end
@@ -1267,6 +1434,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
     end
     full.busy = false
     open = false
+    AH.scan, AH.scanAt = nil, nil
     local left = #queue
     AH.Reset()
     pcall(AH.EndVisit, time(), left)
@@ -1446,7 +1614,8 @@ ns.commands.ah = function(arg)
         local id = itemId(rest)
         if id and ns.db.ah.watch[id] then ns.db.ah.watch[id] = nil; ns:Print("stopped watching it") else ns:Print("not on your watch list") end
     elseif cmd == "scan" then
-        if open then ns.db.ah.lastScan = time(); AH:Scan() else ns:Print("open an auction house first") end
+        local ok, why = AH.ScanNow()
+        ns:Print(ok and "reading prices now: your bags first (the bar shows how far)" or why)
     else
         ns:Print("auction house watch list:")
         local any = false
@@ -1466,24 +1635,18 @@ end
 -- not clear a scan has started ... make it clear it is safe to walk away whenever, we can resume scan
 -- later or work with partial data, but if they care they should wait until done."
 -------------------------------------------------------------------------------
--- Pure: the bar's words, or nil when nothing is being read. fullI/fullN: the whole list's reading
--- (fullN 0: none); looked/toLook: the item searches.
--- (0.35.663) Only the whole house's reading. "After it's done scanning ... it says your bags' items 0 of 14
--- ... that means nothing to me ... after it's done scanning, that progress bar should probably go away."
--- The searches for your own things that follow take a few seconds and say so in chat when done.
--- (looked, toLook: still passed, not shown.)
-function AH.BarText(fullBusy, fullI, fullN, looked, toLook)
-    local _, _ = looked, toLook
-    if not (fullBusy and (fullN or 0) > 0) then return nil end
-    return string.format("Flow is reading every auction's price: %d%%. Safe to walk away: what's read is kept, the rest next time.",
-        math.floor(100 * (fullI or 0) / fullN))
-end
+-- (0.35.663) It showed only the whole house's reading ("after it's done scanning ... that progress bar should
+-- probably go away"). (26.52.9) Now it shows the whole read from the moment the window opens, in two parts in their
+-- own colours: what in your bags you'd post (read first; once it's full, Flow Auctions' Post buttons are all live)
+-- and the market (the rest of your bags, the watch list, then every auction when that's due). Words: AH.BarWords;
+-- parts: AH.BarParts. It goes once all is read, as before ("can we make it fade away").
 -- Pure (0.35.658): the bar's width and lines. It starts AH.BAR_LEFT in from the window's left (past
 -- the portrait) and stays within AH.BAR_SHARE of the window's width (the Flow Auctions tab is at the
--- right end); words wider than that wrap. hostW, textW: pixels. -> width, lines
+-- right end); words wider than that wrap. hostW, textW: pixels; share: of the window's width (nil: AH.BAR_SHARE).
+-- -> width, lines
 AH.BAR_LEFT, AH.BAR_SHARE, AH.BAR_MIN = 80, 0.62, 200
-function AH.BarPlace(hostW, textW)
-    local room = math.max(AH.BAR_MIN, (hostW or 0) * AH.BAR_SHARE)
+function AH.BarPlace(hostW, textW, share)
+    local room = math.max(AH.BAR_MIN, (hostW or 0) * (share or AH.BAR_SHARE))
     local want = (textW or 0) + 24
     if want <= room then return math.max(AH.BAR_MIN, want), 1 end
     return room, 2
@@ -1491,7 +1654,9 @@ end
 local bar, doneAt
 -- (0.35.666) In Flow's own style ("make it match our style with the yellow on the left"): the title bar's
 -- dark bar and orange accent down the left edge (ns.theme), the reading's share filling behind the words.
+-- (26.52.9) The bags' part in green, the market's in the orange; a thin line where the one ends.
 AH.BAR_FADE = 1.5   -- seconds to fade out once the whole house is read ("can we make it fade away")
+AH.BAR_BAGS = { 0.30, 0.85, 0.45 }   -- the bags' part (what you'd post)
 local function makeBar()
     local f = CreateFrame("Frame", "FlowAuctionReadBar", UIParent)
     f:SetSize(520, 22)
@@ -1499,10 +1664,18 @@ local function makeBar()
     local T = ns.theme or {}
     local b = T.BAR or { 0.11, 0.09, 0.06, 0.92 }
     local o = T.arrow or { 0.9, 0.62, 0 }
+    local g = AH.BAR_BAGS
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints(); f.bg:SetColorTexture(b[1], b[2], b[3], b[4])
-    f.fill = f:CreateTexture(nil, "BORDER"); f.fill:SetPoint("TOPLEFT", 4, 0); f.fill:SetPoint("BOTTOMLEFT", 4, 0)
-    f.fill:SetColorTexture(o[1], o[2], o[3], 0.22)
-    f.accent = f:CreateTexture(nil, "ARTWORK"); f.accent:SetPoint("TOPLEFT"); f.accent:SetPoint("BOTTOMLEFT"); f.accent:SetWidth(4)
+    -- The bags' part: its whole span faintly, what's read of it brighter.
+    f.bagsSpan = f:CreateTexture(nil, "BORDER"); f.bagsSpan:SetPoint("TOPLEFT", 4, 0); f.bagsSpan:SetPoint("BOTTOMLEFT", 4, 0)
+    f.bagsSpan:SetColorTexture(g[1], g[2], g[3], 0.10)
+    f.bags = f:CreateTexture(nil, "ARTWORK"); f.bags:SetPoint("TOPLEFT", 4, 0); f.bags:SetPoint("BOTTOMLEFT", 4, 0)
+    f.bags:SetColorTexture(g[1], g[2], g[3], 0.40)
+    f.fill = f:CreateTexture(nil, "ARTWORK")
+    f.fill:SetColorTexture(o[1], o[2], o[3], 0.30)
+    f.edge = f:CreateTexture(nil, "OVERLAY"); f.edge:SetWidth(1)
+    f.edge:SetColorTexture(1, 1, 1, 0.45)
+    f.accent = f:CreateTexture(nil, "OVERLAY"); f.accent:SetPoint("TOPLEFT"); f.accent:SetPoint("BOTTOMLEFT"); f.accent:SetWidth(4)
     f.accent:SetColorTexture(o[1], o[2], o[3], 1)
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER", 2, 0)
     f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
@@ -1516,17 +1689,44 @@ function AH.BarAlpha(since)
     if since <= AH.BAR_SHOW_DONE then return 1 end
     return math.max(0, 1 - (since - AH.BAR_SHOW_DONE) / AH.BAR_FADE)
 end
+-- Where the bar goes: over Flow Auctions while it's open (its whole width), else over the game's auction window
+-- (past its portrait). -> the frame, its left inset, its share of the width; nil: neither is on screen
+function AH.BarHost()
+    local H = ns.auctionHub
+    local hub = H and H._Frame and H._Frame()
+    if hub and hub:IsShown() then return hub, 0, 1 end
+    local game = _G.AuctionHouseFrame
+    if game and game:IsShown() then return game, AH.BAR_LEFT, AH.BAR_SHARE end
+    return nil
+end
+-- Lays the two parts out on a bar `w` wide. parts: AH.BarParts's.
+local function paint(w, parts)
+    local inner = math.max(1, w - 4)
+    local bagsW = inner * (parts and parts.bagsW or 0)
+    local function width(tex, px)
+        if px >= 1 then tex:SetWidth(px); tex:Show() else tex:Hide() end
+    end
+    width(bar.bagsSpan, bagsW)
+    width(bar.bags, bagsW * (parts and parts.bags or 0))
+    bar.fill:ClearAllPoints()
+    bar.fill:SetPoint("TOPLEFT", 4 + bagsW, 0); bar.fill:SetPoint("BOTTOMLEFT", 4 + bagsW, 0)
+    width(bar.fill, (inner - bagsW) * (parts and parts.market or 0))
+    bar.edge:ClearAllPoints()
+    bar.edge:SetPoint("TOPLEFT", 4 + bagsW, 0); bar.edge:SetPoint("BOTTOMLEFT", 4 + bagsW, 0)
+    bar.edge:SetShown(bagsW >= 1 and bagsW < inner - 1)
+end
 function AH.UpdateBar()
-    local host = _G.AuctionHouseFrame
-    local text = AH.BarText(full.busy, full.i, full.n, AH.searched, AH.toLook)
-    if not (open and host and host:IsShown()) then if bar then bar:Hide() end return end
+    local host, left, share = AH.BarHost()
+    local s = AH.scan
+    local text = AH.BarWords(s, full.i, full.n)
+    if not (open and host) then if bar then bar:Hide() end return end
     bar = bar or makeBar()
     if not text then
         if bar:IsShown() and not doneAt then doneAt = GetTime() end
         local a = doneAt and AH.BarAlpha(GetTime() - doneAt) or 0
-        if a > 0 then
-            bar.text:SetText("Flow has read every auction's price.")
-            bar.fill:SetWidth(math.max(1, bar:GetWidth() - 4))
+        if a > 0 and s then
+            bar.text:SetText("Flow has read every price it set out to.")
+            paint(bar:GetWidth(), { bagsW = (AH.BarParts(s, full.i, full.n) or {}).bagsW or 0, bags = 1, market = 1 })
             bar:SetAlpha(a)
             return
         end
@@ -1536,22 +1736,50 @@ function AH.UpdateBar()
     end
     doneAt = nil
     bar:SetAlpha(1)
-    local share = 0
-    if full.busy and (full.n or 0) > 0 then share = full.i / full.n end
     bar.text:SetText(text)
     -- (0.35.658) "The loading bar overlaps stuff": centred over the window, its words ran wider than
     -- the bar, over the game's portrait on the left and the Flow Auctions tab on the right. Now it
     -- starts past the portrait, is as wide as its words, and wraps into two lines rather than reach
-    -- the tab (AH.BarPlace).
+    -- the tab (AH.BarPlace). (26.52.9: over Flow Auctions, as wide as it.)
     local okW, hostW = pcall(host.GetWidth, host)
     local okT, textW = pcall(bar.text.GetUnboundedStringWidth or bar.text.GetStringWidth, bar.text)   -- (unwrapped)
-    local w, lines = AH.BarPlace(okW and hostW or 0, okT and textW or 0)
+    local w, lines = AH.BarPlace(okW and hostW or 0, okT and textW or 0, share)
+    if share == 1 and okW and hostW then w = math.max(w, hostW) end
     bar:SetSize(w, lines > 1 and 34 or 22)
     bar.text:SetWidth(w - 16)
     bar:ClearAllPoints()
-    bar:SetPoint("BOTTOMLEFT", host, "TOPLEFT", AH.BAR_LEFT, 4)
-    bar.fill:SetWidth(math.max(1, (w - 4) * math.min(1, share)))
+    bar:SetPoint("BOTTOMLEFT", host, "TOPLEFT", left, 4)
+    paint(w, AH.BarParts(s, full.i, full.n))
     bar:Show()
+end
+-- (26.52.9) Is the bar on screen? (the problem check below, and the self-tests)
+function AH.BarShown()
+    if not (bar and bar:IsShown()) then return false end
+    local okA, a = pcall(bar.GetAlpha, bar)
+    local okT, top = pcall(bar.GetTop, bar)
+    return (okA and (a or 0) > 0) and (okT and top ~= nil) or false
+end
+-- (26.52.9) A read that started without its bar on screen is a problem (kind "auction"): the player at the 23 Dec
+-- visit saw none. Checked AH.BAR_CHECK seconds after the read starts, while it still runs.
+AH.BAR_CHECK = 2
+-- Pure: the problem's words, or nil. scanning: a read is under way; shown: the bar is on screen; hostShown: a
+-- window it goes on is open (none: nothing to put it on, not a fault of the bar's).
+function AH.BarMissing(scanning, shown, hostShown)
+    if scanning and hostShown and not shown then return "a price read started, but its bar wasn't on screen" end
+    return nil
+end
+function AH.CheckBarSoon()
+    if not (C_Timer and C_Timer.After) then return end
+    C_Timer.After(AH.BAR_CHECK, function()
+        if not open then return end
+        pcall(AH.UpdateBar)
+        local words = AH.BarMissing(AH.Scanning(), AH.BarShown(), AH.BarHost() ~= nil)
+        if words then
+            AH.Buy("scan", "problem: " .. words)
+            local BL = ns.buyLog
+            if BL and BL.Problem then BL.Problem("scan bar", words) end
+        end
+    end)
 end
 do
     local acc = 0
@@ -1560,6 +1788,10 @@ do
         acc = acc + dt
         if acc < 0.25 then return end
         acc = 0
-        if open or (bar and bar:IsShown()) then pcall(AH.UpdateBar) end
+        if open or (bar and bar:IsShown()) then
+            pcall(AH.UpdateBar)
+            local P = ns.posting   -- (26.52.9: Flow Auctions' Read prices button follows the read)
+            if P and P.PaintRead then pcall(P.PaintRead) end
+        end
     end)
 end

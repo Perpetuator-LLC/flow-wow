@@ -83,7 +83,7 @@ function MM.ToPost()
     if not (P and P.List) then return 0, nil end
     local ok, list = pcall(P.List)
     list = ok and list or {}
-    return #list, list[1]
+    return #list, (P.FirstLive and P.FirstLive(list)) or list[1]   -- (26.52.9: the first whose price is this visit's read)
 end
 
 -- What's waiting, worked out at most once a second (0.35.659: the key asks ten times a second, and the

@@ -512,12 +512,16 @@ end
 --   priceAt: when Flow's price was seen; lookedAt: when this visit's search answered (nil: none);
 --   pending: a search of it is queued or running; openedAt: when this visit began; now: time();
 --   canLook: this house can be searched (else the old price is all there is: "ok").
--- (0.35.1053) A price read this visit, or fresh, posts even while another search of it is still queued (the
--- Market view's round, a scan): "wait" only when there's nothing fresh to post from.
+-- (0.35.1053) A price read this visit posts even while another search of it is still queued (the Market view's
+-- round): "wait" only when there's nothing fresh to post from.
+-- (26.52.9) A price from before this visit waits for this visit's read once that read is on its way, however young:
+-- "It would also be great if the posting prices used the current scan results, they seem to be delayed as if the
+-- prices suggested for sale are from the last scan." With the read under way it's a few seconds (your bags first);
+-- with none coming (the read skipped: prices read minutes ago), a price under AH.FRESH old is still this one.
 function P.Fresh(priceAt, lookedAt, pending, openedAt, now, canLook, fresh)
     if lookedAt and lookedAt >= (openedAt or 0) then return "ok" end
-    if priceAt and (now or 0) - priceAt <= (fresh or 900) then return "ok" end
     if pending then return "wait" end
+    if priceAt and (now or 0) - priceAt <= (fresh or 900) then return "ok" end
     if not canLook then return "ok" end
     return "look"
 end
@@ -578,6 +582,35 @@ function P.Hold(row, now)
     return nil, row, at
 end
 
+-- (26.52.9) A row's state on the Sell page: "ok" (its price is this visit's, or yours: Post is live), "wait" (its
+-- read is under way: "reading price...", Post greyed), "look" (old, and nothing coming: Flow asks for it). Off the
+-- auction house: "ok" (nothing to post anyway).
+function P.Live(row, now)
+    local AH = ns.auction
+    if not (row and row.id) or row.yours or not (AH and AH.Price and AH.CanLook and P.AtHouse()) then return "ok" end
+    now = now or time()
+    local _, at = AH:Price(row.id)
+    return P.Fresh(at, AH.LookedAt(row.id), AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH)
+end
+function P.RowLive(row) return P.Live(row) == "ok" end
+-- The first row to post: the first whose price is live (live: P.RowLive, passed in by tests), else the first (its
+-- click then says it's reading). -> the row, or nil
+function P.FirstLive(list, live)
+    live = live or P.RowLive
+    for _, row in ipairs(list or {}) do
+        if live(row) then return row end
+    end
+    return list and list[1] or nil
+end
+-- (26.52.9) Pure: a post at Flow's own price from before this visit's read, the read being this visit's. how: P.HowOf;
+-- at: when Flow's price was seen; lookedAt: when this visit's search of it answered; scanAt: when this visit began,
+-- given only when a read ran this visit (nil: none). -> the problem's words, or nil
+function P.StaleWords(how, at, lookedAt, scanAt)
+    if how ~= "flow" or not scanAt then return nil end
+    if (lookedAt and lookedAt >= scanAt) or (at and at >= scanAt) then return nil end
+    return "a post at Flow's price from before this visit's read"
+end
+
 -- Posts one row. Only from your click, at an open auction house.
 -- -> true, or false and why; then the row as posted.
 function P:Post(row)
@@ -585,6 +618,16 @@ function P:Post(row)
     local why, at
     why, row, at = P.Hold(row)
     if why then return false, why end
+    -- (26.52.9) Never at a price older than this visit's read: refused, and noted as a problem (P.Hold should have held it).
+    local AH = ns.auction
+    local stale = AH and P.StaleWords(row.rung and "rung" or P.HowOf(row), at, AH.LookedAt(row.id), AH.scanAt and (AH.openedAt or AH.scanAt))
+    if stale then
+        note(string.format("post refused: %s, %s", tostring(row.name), stale))
+        local BL = ns.buyLog
+        if BL and BL.Problem then BL.Problem("post", stale) end
+        if AH.LookNow then AH.LookNow(row.id, row.name, "post") end
+        return false, "Flow's price for it is from before this visit's read: reading it now, click again in a moment"
+    end
     return P.PostNow(row, at)
 end
 -- The game's part of a post (the self-tests stand in for this one). at: when Flow's price was seen (nil: yours).
@@ -888,13 +931,25 @@ local function build(parent)
         end)
         f.durations[i] = b
     end
+    -- (26.52.9) Read prices again now, whenever Flow last read them (/flow ah scan does the same).
+    f.read = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.read:SetSize(100, 20)
+    f.read:SetPoint("BOTTOMLEFT", 10 + #P.DURATIONS * 50 + 14, 10)
+    f.read:SetText("Read prices")
+    f.read:SetScript("OnClick", function() P.ReadClick() end)
+    f.read:SetScript("OnEnter", function(self)
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Read prices", 1, 0.82, 0)
+        GameTooltip:AddLine("Reads this auction house's prices again now: what in your bags you'd post first, then the rest. Flow reads them by itself each time you come, unless it did in the last few minutes. The bar above shows how far.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.read:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.next = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.next:SetSize(110, 22)
     f.next:SetPoint("BOTTOMRIGHT", -10, 9)
     f.next:SetText("Post next")
     f.next:SetScript("OnClick", function()
-        local list = P.List()
-        P:Click(list[1])
+        P:Click(P.FirstLive(P.List()))   -- (26.52.9: the first whose price is this visit's)
     end)
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("BOTTOMLEFT", 10, 36)
@@ -912,18 +967,45 @@ function P:Fill()
     P.offset = P.Offset(P.offset, #list)
     -- (26.51.2) What's marked for the auction house with no price yet: said, and looked up first here.
     P.LookUnpriced(unpriced)
+    local atHouse = P.AtHouse()
+    -- (26.52.9) Each row's state: its price from this visit's read (live), or that read still to come ("reading
+    -- price...", Post greyed). An old price with no read coming is asked for now.
+    local states, reading = P.States(list)
+    P.shown, P.shownReading = {}, {}
+    for _, row in ipairs(list) do
+        if states[row.id] == "ok" then P.shown[row.id] = row.each else P.shownReading[row.id] = true end
+    end
+    for _, u in ipairs(unpriced) do P.shownReading[u.id] = true end
     f.note:SetText((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
             .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
-        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s", #list,
+        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s%s", #list,
             math.floor(P.Cut() * 100 + 0.5),
             #skipped > 0 and string.format(" %d left for a vendor (it pays more).", #skipped) or "",
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or "",
+            P.ReadingText(reading),
             P.MoreText(P.offset, #list, P.ROWS)))
         .. P.UnpricedText(unpriced))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
-        if row then
+        r.reading = row and states[row.id] ~= "ok" or nil
+        if row and r.reading then
+            -- (26.52.9) Its read still to come: no price shown that isn't this visit's, and no Post.
+            r.icon.tex:SetTexture(P.IconOf(row))
+            r.reset:Hide()
+            r.text:SetText(string.format("%s%s  |cffaaaaaa%s|r", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
+                P.READING))
+            if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
+            for _, b in ipairs({ r.gold, r.silver, r.copper }) do
+                if not b:HasFocus() then b:SetText(""); b.flowShown = "" end
+            end
+            r.post:SetText("Post " .. row.count)
+            r.post:SetShown(P.ShowPostN(row))
+            r.post:SetEnabled(false)
+            r.one:SetEnabled(false)
+            r.one:SetShown(not row.rung)
+            r:Show()
+        elseif row then
             local rec = posts()[row.id]
             -- (0.35.537) The count and price are in the boxes; the line says the rest,
             -- and what it gains or loses against a vendor (your price may be under one).
@@ -943,8 +1025,8 @@ function P:Fill()
             -- (0.35.541) One to post: only Post 1 ("if there's only one item to sell ... hide one of them").
             r.post:SetText("Post " .. row.count)
             r.post:SetShown(P.ShowPostN(row))
-            r.post:SetEnabled(open)
-            r.one:SetEnabled(open)
+            r.post:SetEnabled(atHouse)
+            r.one:SetEnabled(atHouse)
             r.one:SetShown(not row.rung)   -- (0.35.1027: a ladder posts whole rungs)
             if row.rung then r.post:SetText(string.format("Rung %d/%d", row.rungI, row.rungN)); r.post:Show() end
             r:Show()
@@ -955,9 +1037,113 @@ function P:Fill()
     for i, d in ipairs(P.DURATIONS) do
         if d[1] == P.Duration() then f.durations[i]:LockHighlight() else f.durations[i]:UnlockHighlight() end
     end
-    f.next:SetEnabled(open and #list > 0)
-    f.next:SetText(open and "Post next" or "At an auction house")
+    f.next:SetEnabled(atHouse and #list > reading)
+    f.next:SetText(atHouse and "Post next" or "At an auction house")
+    P.PaintRead(f)
 end
+-- (26.52.9) Each row's state (P.Live); an old price with nothing coming is asked for now (kind "sell", first).
+-- -> { [id] = "ok" | "wait" | "look" }, how many aren't "ok"
+P.READING = "reading price..."
+function P.States(list)
+    local AH = ns.auction
+    local out, n = {}, 0
+    for _, row in ipairs(list or {}) do
+        local st = P.Live(row)
+        if st == "look" and AH and AH.LookNow and AH.LookNow(row.id, row.name, "sell") then st = P.Live(row) end
+        out[row.id] = st
+        if st ~= "ok" then n = n + 1 end
+    end
+    return out, n
+end
+-- Pure: the note's words for rows still reading (" 3 reading their price here: Post waits for it.", or "").
+function P.ReadingText(n)
+    if (n or 0) <= 0 then return "" end
+    return string.format(" %d reading %s price at this visit: %s Post waits for it.", n, n == 1 and "its" or "their", n == 1 and "its" or "their")
+end
+-- (26.52.9) The Read prices button: "Reading..." while a read runs, else a read now (AH.ScanNow).
+function P.PaintRead(f)
+    f = f or frame
+    if not (f and f.read) then return end
+    local AH = ns.auction
+    local busy = AH and AH.Scanning and AH.Scanning() or false
+    f.read:SetText(busy and "Reading..." or "Read prices")
+    f.read:SetEnabled(P.AtHouse() and not busy)
+end
+function P.ReadClick()
+    local AH = ns.auction
+    if not (AH and AH.ScanNow) then return false end
+    local ok, why = AH.ScanNow()
+    if frame then
+        frame.status:SetText(ok and "Reading prices now: your bags first. The bar above shows how far." or ("|cffff7070" .. tostring(why) .. "|r"))
+    end
+    P.PaintRead()
+    return ok, why
+end
+
+-- (26.52.9) The list follows each read as it lands: "update immediately after the scan so they are as accurate as
+-- possible". It was filled when Flow Auctions opened (3 s into the visit, two of 36 bag items read on 23 Dec) and
+-- again only when you clicked: the rest of the visit it showed the prices of the read before. Now an answer for
+-- something on the list (or reading) repaints Flow Auctions a moment later (P.REFRESH_AFTER: a few answers at once
+-- are one repaint), and the buy log says what moved.
+P.REFRESH_AFTER = 0.3
+P.shown, P.shownReading, P.dirty = {}, {}, {}
+-- Pure: does an answer for `id` (kind: who asked) change what Flow Auctions shows? shown, reading: P.shown, P.shownReading.
+function P.Touches(id, kind, shown, reading)
+    if not id then return false end
+    return (shown and shown[id] ~= nil) or (reading and reading[id] == true) or kind == "sell" or kind == "post"
+end
+function P.OnAnswer(id, _, kind)
+    if not P.Touches(id, kind, P.shown, P.shownReading) then return false end
+    P.dirty[id] = true
+    if P.refreshDue then return true end
+    P.refreshDue = true
+    if C_Timer and C_Timer.After then C_Timer.After(P.REFRESH_AFTER, function() P.RefreshNow() end) else P.RefreshNow() end
+    return true
+end
+-- Pure: the buy log's line for one item. was: the price shown before (nil: it was reading); now: the row's price now
+-- (nil: it left the list); money(copper) -> text.
+function P.RefreshWords(name, was, now, money)
+    money = money or tostring
+    if not now then return string.format("post list refreshed from fresh read: %s left the list (a vendor pays as much now)", tostring(name)) end
+    if not was then return string.format("post list refreshed from fresh read: %s %s each, live", tostring(name), money(now)) end
+    if was == now then return nil end
+    return string.format("post list refreshed from fresh read: %s %s each (was %s)", tostring(name), money(now), money(was))
+end
+-- Repaints Flow Auctions with what's read, and says in the buy log what moved. why: "bags" when the bags' part ended.
+function P.RefreshNow(why)
+    P.refreshDue = nil
+    local dirty = P.dirty
+    P.dirty = {}
+    local was, wasReading = P.shown or {}, P.shownReading or {}
+    local okL, list = pcall(P.List)
+    list = okL and list or {}
+    local AH = ns.auction
+    local BL = ns.buyLog
+    local byId = {}
+    for _, row in ipairs(list) do byId[row.id] = row end
+    for id in pairs(dirty) do
+        local row = byId[id]
+        local live = row and P.Live(row) == "ok"
+        if (was[id] ~= nil or wasReading[id]) and (live or not row) then
+            local words = P.RefreshWords(row and row.name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id), was[id], row and row.each or nil, AH and AH.Money)
+            if words and BL and BL.Add then pcall(BL.Add, "post", words, id) end
+        end
+    end
+    if why == "bags" and BL and BL.Add then
+        local live = 0
+        for _, row in ipairs(list) do if P.Live(row) == "ok" then live = live + 1 end end
+        pcall(BL.Add, "post", string.format("post list refreshed from fresh read: your bags' part done, %d of %d to post live", live, #list))
+    end
+    local H = ns.auctionHub
+    if H and H.IsOpen and H.IsOpen() then pcall(H.Fill, H)
+    elseif frame and frame:IsShown() then pcall(P.Fill, P) end
+    return list
+end
+ns:Register("auctionRead", "postList", {
+    answer = function(id, unit, kind) P.OnAnswer(id, unit, kind) end,
+    partDone = function(part) P.RefreshNow(part) end,
+    done = function() P.RefreshNow() end,
+})
 
 -- (26.51.2) The Sell page past its first P.ROWS rows: the mouse wheel moves it (P.Scroll).
 P.offset = 0

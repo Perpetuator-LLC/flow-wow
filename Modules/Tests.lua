@@ -29705,9 +29705,10 @@ ns:Register("test", "auctions: priced 1% under in copper; what sells at once is 
     t:eq(rec.fast, 0, "sold 3 h later: about right, back to as usual")
     local many = { fast = 99 }
     t:eq(P.RaiseOf(many), P.RAISE_MAX, "never more than 25% over")
-    t:eq(AH.BarText(true, 250, 1000, 0, 0):sub(1, 47), "Flow is reading every auction's price: 25%. Saf", "the whole list's reading, and that it's safe to leave")
-    t:eq(AH.BarText(false, 0, 0, 3, 26), nil, "the searches for your own things after it: no bar (0.35.663)")
-    t:eq(AH.BarText(false, 0, 0, 26, 26), nil, "done: nothing to say")
+    -- (26.52.9: the bar shows the whole read now, your bags' part first: Modules/Tests/AuctionScanBar.lua.)
+    local words = AH.BarWords({ bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, full = "reading" }, 250, 1000)
+    t:ok(words and words:find("every auction 25%", 1, true) ~= nil and words:find("safe to walk away", 1, true) ~= nil, "the whole list's reading, and that it's safe to leave: " .. tostring(words))
+    t:eq(AH.BarWords({ bagsN = 2, bagsDone = 2, restN = 26, restDone = 26 }), nil, "done: nothing to say")
 end)
 
 -- 0.35.654: "I have 98 of the [Mageroyal], I have 127 peace bloom ... I have no clue if I'm actually going to need those

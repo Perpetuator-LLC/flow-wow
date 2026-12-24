@@ -123,6 +123,50 @@ between sessions. (Started 2026-12-02.)
   2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
   quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
 
+## No bar, and Sell prices from the read before (23 Dec 2026, 26.52.9)
+
+"I just went to the auction house in org and I never see the scanning progress meter ... It would also be great if the
+posting prices used the current scan results, they seem to be delayed as if the prices suggested for sale are from the
+last scan." Read from the save of 23 Dec 22:32 (26.52.4), which holds both Orgrimmar visits:
+- **Visit 1, 22:26:13 to 22:26:49 (36 s).** The read began a second in: 36 bag items, the 8 Flow would post first (Bloodbelly
+  Fish, Greater Mystic Essence, Kingsblood, Heavy Leather, Pattern: Shadowskin Gloves, Medium Leather, Crocolisk Meat, Murloc
+  Fin: all answered by 22:26:20, 0.1-0.5 s each), then 28 more, done at 22:26:44 (30 s; 10.9 s of it waiting for the game's
+  search slot). The whole list was asked for at 22:26:45; the window closed 4 s later, before it came, so it was never read.
+  So bags-first works (0.35.1053, 26.51.41).
+- **Visit 2, 22:27:25 to 22:31:58.** "no scan: the last was 1 min ago": nothing read, and nothing said in chat (the line went
+  to the log only). The whole list, due and never read, was skipped with the bags.
+- **Why no bar**: the bar (0.35.653) showed only while the whole list was read (`full.busy`; 0.35.663 took the bag look-ups
+  off it, "that means nothing to me"). Visit 1's whole list never came, visit 2 read nothing: no bar either time.
+- **Were the Sell prices stale? Yes, on screen.** Flow Auctions opens on its Summary 3 s into a visit (22:26:16: 2 of 36 read)
+  and its Sell list was filled then and again only at a click (a Post, a box, a length, the wheel); nothing repainted it as
+  answers came. So it showed the read before's prices for the rest of the visit. A post itself was re-priced (`P.Hold`,
+  0.35.1053) when the price was newer than the row, so what went up was the fresh price, but what you read on the list
+  wasn't. And `P.Fresh` let a price under 15 minutes old post while this visit's search of it was still queued.
+  In visit 2 the list's prices were visit 1's, a minute old: right, since nothing was read again.
+- The save's list (22:31) already shows the fresh reads: Heavy Leather asked 2.48s on a 1.51s cheapest (SellEvidence's "past
+  the cheapest few", 26.51.27), Medium Leather 1.47s on 70c (the same), Bloodbelly Fish 4s and Greater Mystic Essence 30s
+  (resale floors: not under what they were bought for). Those asks are rules, not staleness.
+- **Now** (`Modules/Items/Auction.lua`, `Modules/Items/Posting.lua`):
+  1. the read has two parts (`AH.scan`; each item's `seg`): **your bags** (what you'd post, `kind` "sell", now with what's
+     marked for the auction house with no price yet) and **the market** (the rest of your bags, the watch list, then the whole
+     list when due, counted as `AH.FULL_UNITS` = 40 look-ups). The bar shows from the window opening ("about to read"), over
+     Flow Auctions when it's open, else over the game's window: green for the bags, orange for the market (`AH.BarParts`,
+     `AH.BarWords`). A read with no bar on screen 2 s in is a problem ("scan bar", kind auction);
+  2. a skipped read is said once in chat (`AH.SkipWords`) and in the buy log; the whole list is still read when due.
+     **Read prices** on the Sell page and `/flow ah scan` read now (`AH.ScanNow`);
+  3. `P.Fresh`: a price from before this visit waits while this visit's read of it is on its way, however young; a price
+     read this visit posts. Each Sell row is "ok" (live) or "reading price..." with Post greyed and no price in its boxes
+     (`P.Live`, `P.States`); an old price with no read coming is asked for at once (kind "sell");
+  4. every answer for a row on the list (or reading) repaints Flow Auctions 0.3 s later (`P.OnAnswer`, `P.RefreshNow`, the
+     `auctionRead` registry's new `answer` and `partDone`); the buy log says each row that moved ("post list refreshed from
+     fresh read: Heavy Leather 1.49s each (was 2.48s)") and "your bags' part done: 8 thing(s) you'd post read in 7 s";
+  5. `P:Post` refuses Flow's own price from before this visit's read and notes a problem ("post", kind auction): `P.Hold`
+     should never let one through, so one in "--- problems" is a bug.
+- **Not known yet**: how long the whole list takes to come after it's asked for on this visit's pattern (the window closed
+  4 s after asking); the next visit that stays a minute says it in the buy log ("the whole list came: ... s after asking").
+  Not tried in game yet: the bar's two colours, and whether the Sell rows' repaint every 0.3 s during the bags' part costs
+  a hitch (each repaint decides your bags again).
+
 ## How a visit looks prices up, and the "6 days ago" Post (20 Dec 2026, 0.35.1053)
 
 "As I got there ... it said that it scanned the whole auction house. Normally it would scan the things in my bag first

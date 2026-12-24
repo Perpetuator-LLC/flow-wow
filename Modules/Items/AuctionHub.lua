@@ -132,7 +132,12 @@ function H.NextWords(kind, row, money)
 end
 
 -- Pure: the next thing "Post next" lists: the first row (the dearest), or nil.
-function H.NextToPost(sell) return sell and sell[1] or nil end
+-- (26.52.9) The first whose price is this visit's read (Posting.lua P.FirstLive); live: passed in by tests.
+function H.NextToPost(sell, live)
+    local P = ns.posting
+    if P and P.FirstLive then return P.FirstLive(sell, live) end
+    return sell and sell[1] or nil
+end
 
 local frame
 
@@ -465,9 +470,11 @@ function H.PaintButtons()
     local P, T = ns.posting, ns.trader
     local atHouse = P and P.AtHouse and P.AtHouse() or false
     local okS, sell = pcall(function() return P and P.List and P.List() or {} end)
-    local n = okS and #sell or 0
-    f.postBar:SetEnabled(atHouse and n > 0)
     local first = H.NextToPost(okS and sell or {})
+    -- (26.52.9) Greyed while nothing's price is this visit's read yet (each row says "reading price...").
+    local live = first ~= nil and not (P and P.RowLive and not P.RowLive(first))
+    f.postBar:SetEnabled(atHouse and live)
+    f.postBar.flowWhy = (atHouse and first and not live) and "Reading prices: Post waits for this visit's price of each (the bar above shows how far)." or nil
     -- (0.35.732) The item it lists, as a link in its colour, and the price in coins.
     f.postBar:SetText(first and H.ItemLabel("post", "Post", first, H.LinkOf(first.id)) or "Post next")
     local has = (T and T.Has) and select(2, pcall(T.Has)) or {}

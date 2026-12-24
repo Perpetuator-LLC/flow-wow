@@ -24,6 +24,11 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **See Flow read prices, and post at this visit's** (26.52.9, not checked in game yet): at the auction house a bar shows
+  at once how far Flow is reading prices, your bags' things to post first (green), then the market; each Sell row in Flow
+  Auctions says "reading price..." with Post greyed until its price is read, then shows it. Chat says when Flow skips a
+  read it did minutes ago; Read prices (or `/flow ah scan`) reads now.
+
 - **Professions mode** (26.52.3, not checked in game yet): in the Flow menu, Professions, tick Fishing, any others or
   All my professions, and your whole route is raising them, up to 300, with no quests until you stop it: the nearest water
   your skill can fish, the trainer when you can train, what to gather, make and (if you tick it) buy. A violet bar under
