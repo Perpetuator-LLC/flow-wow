@@ -27,7 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.1; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.2; unchecked)
+
+- [ ] (26.52.2) Tick Flow Buffs (`/flow buffs on`), then right-click one of your buffs. **See:** a menu named Flow Buffs:
+  Show Flow Buffs, Sort by time left, Move in Flow Edit Mode, Open Flow Settings for Flow Buffs, then How many buffs,
+  Look, Icons per row, List width, Icon size, Grow, Debuffs, How many debuffs. Pick 4, then Icons, 6 per row, size 32,
+  Grow Left, Debuffs Apart: each shows at once (four icons, filled right to left, "+N more" under them). Get a debuff
+  (a mob's curse, a poison): it stands after the buffs with a red edge. Do the same in a fight: the menu opens and the
+  changes show. Hover a buff: its name, time left and "Right-click: Flow Buffs' options". Left-click on the world beside
+  the icons still works. "Open Flow Settings for Flow Buffs" opens On their windows at Flow Buffs, with the same choices
+  as rows of buttons; click one there and the bar changes. `/reload`: every choice is still as you left it.
 
 - [ ] (26.52.1) As a druid in Travel Form, out of a fight, open Flow Buttons. **See:** the View picker reads "Travel
   Form, out of a fight (now)" with every word inside the button, "View" clear of it with a gap, nothing past the

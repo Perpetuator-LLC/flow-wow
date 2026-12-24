@@ -2083,15 +2083,7 @@ end
 -- fails is logged and left out, and the menu still opens. Each row says what it
 -- is (`kind`) for the tests.
 -------------------------------------------------------------------------------
-local function rowsFrom(parts)
-    local rows = {}
-    for _, fn in ipairs(parts) do
-        local ok, row = pcall(fn)
-        if ok and type(row) == "table" then rows[#rows + 1] = row
-        elseif not ok then ns:Log("infobar", "a menu row failed: " .. tostring(row)) end
-    end
-    return rows
-end
+local function rowsFrom(parts) return ns.menu.SafeRows(parts, "infobar") end
 IB._RowsFrom = rowsFrom   -- (tests)
 
 -- A tick that stays open: get() says whether it's on, set(on) changes it.

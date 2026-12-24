@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Buffs, your way:** right-click a buff for how many to show, a list or icons in rows, icons per row, the width, the icon size, which way it grows, your debuffs with your buffs or apart, and sort by time left; it changes at once, in a fight too (not checked in game yet).
 - **Flow windows in a fight:** every Flow window and right-click menu opens, moves and takes your changes while you're being hit; what the game locks then (a key, a button's set-up) is applied when the fight ends (not checked in game yet).
 - **Buying for your route without the loop:** what you bought comes off the list at once, a step never buys past what it needs ("You already have 2 of 2"), your press goes first even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game yet).
 - **Caravans and other walking quest givers, from what you saw:** each quest's step names its end of the path, where the giver offers it and which way they were heading, when you last saw them and how long they took to come back by; a failed escort says why, when Flow can tell, and where to take it again (not checked in game yet).
@@ -59,8 +60,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **A collect step names who drops it,** and the arrow, minimap and world map show every place its mob can be.
 - **Dungeons:** levels as the game gives them, Flow Dungeon Quests (how far you are with every dungeon), Flow
   Dungeon Map in one press with each boss's drops judged for every spec you play.
-- **The route keeps its word** over a flight, a crossing, a `/reload` and a logout; a quicker way is taken by itself
-  after a 5-second countdown you can cancel.
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

@@ -38,7 +38,7 @@ ns:Register("editPane", "cooldowns", { name = "Flow Cooldowns", short = "Cooldow
         return { { text = "Show the cooldown row", checked = CD.On(), func = function() CD.SetOn(not CD.On()) end } }
     end })
 ns:Register("editPane", "buffs", { name = "Flow Buffs", short = "Buffs", order = 3,
-    note = "Your buffs, each with its time left. Drag the list to move it; Ctrl + wheel sizes it.",
+    note = "Your buffs, each with its time left. Drag the list to move it; Ctrl + wheel sizes it. Right-click a buff for how many, icons, their size and debuffs.",
     grow = { get = function() return ns.buffStrip and ns.buffStrip.Grow() end,
              set = function(d) return ns.buffStrip and ns.buffStrip.SetGrow(d) end,
              chosen = function() local s = ns.db.screen and ns.db.screen.buffStripPlace; return s and s.grow end },

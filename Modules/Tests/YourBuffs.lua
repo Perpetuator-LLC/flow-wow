@@ -20,12 +20,14 @@ ns:Register("test", "your buffs: rows in order, times, the cap and the dock", fu
     B.Peaks(peaks, rows, 400)
     t:eq(peaks.Fort, 1200, "and stays as the time runs down")
     t:eq(peaks.Gone, nil, "a buff no longer on you is forgotten")
-    local shown, more = B.Cap(3)
+    local shown, more = B.Cap(3, B.MAX)
     t:ok(shown == 3 and more == 0, "a few buffs: all listed")
-    shown, more = B.Cap(B.MAX + 4)
+    shown, more = B.Cap(B.MAX + 4, B.MAX)
     t:ok(shown == B.MAX and more == 4, "many: " .. B.MAX .. " rows, the rest counted")
+    shown, more = B.Cap(40, math.huge)
+    t:ok(shown == 40 and more == 0, "\"All\": every one listed")
     t:eq(B.MoreText(4), "+4 more", "and said in one line")
-    shown, more = B.Cap(nil)
+    shown, more = B.Cap(nil, B.MAX)
     t:ok(shown == 0 and more == 0, "nothing read: nothing listed")
     local at = B.Dock({ l = 20, r = 250, b = 600, t = 700 }, 1920, 1080)
     t:eq(at and at[4], 600 - B.GAP, "docked under the player frame")
@@ -91,4 +93,214 @@ ns:Register("test", "click: the Flow Buffs tick and /flow buffs on, off", functi
     ns.db.screen.buffStripPlace = wasPlace
     if was == true then pcall(B.Set, true) end
     ns.db.screen.buffStrip = was
+end)
+
+-- (26.52.1) "I should be able to select how many buffs I want etc, maybe even adjust width?" The layout is pure:
+-- count, per row and size in, the frame's width and height and every cell's place out.
+ns:Register("test", "your buffs: the layout from count, per row and size", function(t)
+    local B = ns.buffStrip
+    local o = { style = "icons", dir = "down", perRow = 4, size = 20, width = 220 }
+    local lay = B.Layout(10, o)
+    t:eq(lay.point, "TOPLEFT", "icons growing down hang from the top left")
+    t:eq(lay.cols, 4, "four to a row")
+    t:eq(lay.cellW, 20, "an icon is as wide as its size"); t:eq(lay.cellH, 20 + B.UNDER, "and its time's line under it")
+    t:eq(lay.w, 4 * (20 + B.ICON_GAP) - B.ICON_GAP, "ten icons four to a row: four wide")
+    t:eq(lay.h, 3 * (20 + B.UNDER + 2) - 2, "and three rows high")
+    t:eq(lay.lineW, lay.w, "the strip is one full row wide")
+    t:ok(lay.at[1][1] == 0 and lay.at[1][2] == 0, "the first at the corner")
+    t:ok(lay.at[4][1] == 3 * (20 + B.ICON_GAP) and lay.at[4][2] == 0, "the fourth at the end of the row")
+    t:ok(lay.at[5][1] == 0 and lay.at[5][2] == -(20 + B.UNDER + 2), "the fifth starts the next row, under the first")
+    t:ok(lay.at[10][1] == 20 + B.ICON_GAP and lay.at[10][2] == -2 * (20 + B.UNDER + 2), "the tenth: second in the third row")
+    o.dir = "up"
+    lay = B.Layout(10, o)
+    t:ok(lay.point == "BOTTOMLEFT" and lay.at[5][2] == 20 + B.UNDER + 2, "growing up: the next row stands above")
+    o.dir = "left"
+    lay = B.Layout(10, o)
+    t:ok(lay.point == "TOPRIGHT" and lay.at[2][1] == -(20 + B.ICON_GAP), "growing left: filled right to left")
+    o.dir, o.size, o.perRow = "down", 32, 6
+    lay = B.Layout(3, o)
+    t:eq(lay.w, 3 * (32 + B.ICON_GAP) - B.ICON_GAP, "bigger icons: three of them wider, one short row")
+    t:eq(lay.lineW, 6 * (32 + B.ICON_GAP) - B.ICON_GAP, "the strip still a full row of six")
+    lay = B.Layout(2, { style = "icons", dir = "down", perRow = 4, size = 20, width = 220, from = 50 })
+    t:eq(lay.at[1][2], -50, "debuffs apart start after the room the buffs used")
+    local list = { style = "list", dir = "down", perRow = 8, size = 24, width = 160 }
+    lay = B.Layout(3, list)
+    t:eq(lay.cols, 1, "a list growing down is one column, whatever per row says")
+    t:ok(lay.w == 160 and lay.h == 3 * (24 + B.BAR), "as wide as the list width you chose, a row each")
+    t:eq(lay.at[3][2], -2 * (24 + B.BAR), "the third two rows down")
+    list.dir, list.perRow, list.size = "right", 2, 20
+    lay = B.Layout(3, list)
+    t:ok(lay.at[2][1] == 160 + B.SIDE_GAP and lay.at[2][2] == 0, "a list growing right: side by side")
+    t:ok(lay.at[3][1] == 0 and lay.at[3][2] == -(20 + B.BAR), "and per row wraps it")
+    lay = B.Layout(0, list)
+    t:ok(lay.w == 0 and lay.h == 0, "nothing: no room")
+    t:eq(B.Cols("icons", "down", nil), 1, "no per row: one")
+    t:eq(B.Short(7200), "2h", "under an icon: hours short"); t:eq(B.Short(600), "10m", "minutes"); t:eq(B.Short(45), "45", "seconds")
+    t:eq(B.CountText(0), "All", "a count of 0 is all"); t:eq(B.CountText(12), "12", "the rest are numbers")
+end)
+
+ns:Register("test", "your buffs: options are saved, read back after a reload, and a bad one reads as the default", function(t)
+    local B = ns.buffStrip
+    ns.db.screen = ns.db.screen or {}
+    local was = ns.db.screen.buffStripLook
+    ns.db.screen.buffStripLook = nil
+    t:eq(B.Opt("count"), B.MAX, "nothing saved: the default count")
+    t:eq(B.Opt("sortTime"), true, "and sorted by time left")
+    with(B, "Refresh", function() end, function()
+        t:ok(B.SetOpt("count", 16) and B.SetOpt("style", "icons") and B.SetOpt("sortTime", false) and B.SetOpt("debuffs", "apart"),
+            "the options take what the menu offers")
+        t:eq(B.SetOpt("count", 7.5), false, "not a whole number: refused")
+        t:eq(B.SetOpt("style", "grid"), false, "a look Flow doesn't have: refused")
+        t:eq(B.SetOpt("nope", 1), false, "an option Flow doesn't have: refused")
+    end)
+    local saved = ns.db.screen.buffStripLook
+    t:ok(type(saved) == "table" and saved.count == 16 and saved.style == "icons" and saved.sortTime == false,
+        "saved in Flow's saved data, beside the strip's place")
+    -- A reload: the game hands the saved table back as a new one.
+    local copy = {}
+    for k, v in pairs(saved) do copy[k] = v end
+    ns.db.screen.buffStripLook = copy
+    t:ok(B.Opt("count") == 16 and B.Opt("style") == "icons" and B.Opt("debuffs") == "apart", "read back after a reload")
+    t:eq(B.Opt("sortTime"), false, "an unticked sort stays unticked (false isn't \"nothing saved\")")
+    t:eq(B.Count(), 16, "the count is the cap")
+    copy.count = 0
+    t:eq(B.Count(), math.huge, "\"All\": no cap")
+    copy.size, copy.debuffs = 999, "sometimes"
+    t:eq(B.Opt("size"), B.ROW, "a size Flow can't use reads as the default")
+    t:eq(B.Opt("debuffs"), "off", "and so does a debuff choice it doesn't know")
+    ns.db.screen.buffStripLook = "broken"
+    t:eq(B.Opt("count"), B.MAX, "saved data that isn't a table: the defaults")
+    ns.db.screen.buffStripLook = was
+end)
+
+ns:Register("test", "settings: a menu's choices are one row of buttons in Flow Settings", function(t)
+    local S = ns.settings
+    local f = function() end
+    local items = { { title = true, text = "Flow Buffs" }, { text = "Sort", checked = true, func = f },
+        { text = "Move", menuOnly = true, func = f },
+        { title = true, text = "How many" }, { choice = "How many", text = "4", radio = true, func = f },
+        { choice = "How many", text = "8", radio = true, checked = true, func = f },
+        { title = true, text = "Look" }, { choice = "Look", text = "List", radio = true, checked = true, func = f },
+        { choice = "Look", text = "Icons", radio = true, func = f } }
+    local runs = S.ChoiceRuns(items)
+    t:eq(#runs, 3, "a tick and two choices; the titles and the menu-only row left out")
+    t:ok(runs[1].item.text == "Sort" and runs[1].choice == nil, "the tick as it was")
+    t:ok(runs[2].choice == "How many" and table.concat(runs[2].options, ",") == "4,8", "a choice's entries are its buttons")
+    t:eq(S.ChoiceNow(items, "How many"), "8", "the one in use is lit")
+    t:ok(S.ChoiceItem(items, "Look", "Icons") == items[9], "a button finds its entry by its words")
+    t:eq(S.ChoiceItem(items, "Look", "8"), nil, "and only in its own choice")
+    local sec
+    for _, s in ipairs(ns.menu.SettingsSections()) do if s.home == "buffs" then sec = s end end
+    t:ok(sec ~= nil and S.HOMES.buffs ~= nil, "Flow Buffs' options stand in Flow Settings at Flow Buffs' part")
+    if sec then
+        t:eq(S.PlaceOf(sec, "use"), "screen", "filed under On your screen")
+        t:eq(S.PlaceOf(sec, "subject"), "buffs", "and by subject under Buffs and Recovery")
+        local ok, list = pcall(sec.build)
+        local choices = {}
+        for _, r in ipairs(ok and S.ChoiceRuns(list) or {}) do if r.choice then choices[#choices + 1] = r.choice end end
+        t:eq(table.concat(choices, " | "), "How many buffs | Look | Icons per row | List width | Icon size | Grow | Debuffs | How many debuffs",
+            "every choice of the menu, each one row")
+    end
+end)
+
+ns:Register("test", "click: right-click Flow Buffs opens its options, and each entry changes its setting", function(t)
+    local B = ns.buffStrip
+    ns.db.screen = ns.db.screen or {}
+    local wasOn, wasLook = ns.db.screen.buffStrip, ns.db.screen.buffStripLook
+    local wasPlace = ns.db.screen.buffStripPlace
+    local placeCopy = {}
+    for k, v in pairs(wasPlace or {}) do placeCopy[k] = v end
+    ns.db.screen.buffStripLook = nil
+    local now = GetTime()
+    local function fake()
+        local out = {}
+        for i = 1, 6 do out[i] = { name = "Test buff " .. i, at = now + 60 * i } end
+        return out
+    end
+    with(ns.api, "Buffs", function() return fake() end, function()
+    with(ns.api, "Debuffs", function() return { { name = "Test curse", at = now + 30, harm = true } } end, function()
+        local ok, err = pcall(B.Set, true)
+        t:ok(ok and B.Shown(), "Flow Buffs on" .. (ok and "" or (": " .. tostring(err))))
+        B.SetGrow("down")
+        B.SetOpt("style", "icons"); B.SetOpt("perRow", 4); B.SetOpt("size", 24)
+        local f5, strip = B.Face(5), _G.FlowBuffStrip
+        t:ok(f5 ~= nil and f5:IsShown(), "six buffs: the fifth is shown")
+        if f5 and strip then
+            local p, _, rp, x, y = f5:GetPoint(1)
+            t:ok(p == "TOPLEFT" and rp == "TOPLEFT", "it hangs from the strip's top left")
+            t:near(x, 0, 0.01, "four to a row: the fifth starts the second row")
+            t:near(y, -(24 + B.UNDER + 2), 0.01, "one icon and its time's line down")
+            t:near(strip:GetWidth(), 4 * (24 + B.ICON_GAP) - B.ICON_GAP, 0.01, "the strip is one row of four wide")
+            t:near(f5:GetWidth(), 24, 0.01, "an icon is the size you chose")
+            t:ok(not strip:IsMouseEnabled() and f5:IsMouseEnabled(), "the strip still lets clicks through; a buff takes them")
+        end
+        B.SetOpt("debuffs", "apart")
+        local f7 = B.Face(7)
+        t:ok(f7 ~= nil and f7:IsShown() and f7.row and f7.row.harm, "debuffs apart: after the six buffs, with a red edge")
+        B.SetOpt("count", 4)
+        t:ok(B.Face(5) and B.Face(5).row and B.Face(5).row.harm, "four at most: the fifth place is the debuff's")
+        t:eq(strip and strip.more and strip.more:GetText(), "+2 more", "and the rest are counted")
+        -- The right-click, as a click would.
+        local f1 = B.Face(1)
+        local okC, errC = pcall(function() f1:GetScript("OnMouseUp")(f1, "RightButton") end)
+        t:ok(okC, "the right-click runs" .. (okC and "" or (": " .. tostring(errC))))
+        local items = ns.menu.items or {}
+        local function find(choice, text)
+            for _, it in ipairs(items) do
+                if it.choice == choice and it.text == text then return it end
+                if choice == nil and it.text == text and not it.choice then return it end
+            end
+            return nil
+        end
+        local named = false
+        for _, it in ipairs(items) do if it.title and it.text == B.NAME then named = true end end
+        t:ok(named, "its menu opens, named Flow Buffs")
+        local C = B.CHOICES
+        local function pick(choice, text, check, what)
+            local it = find(choice, text)
+            local okP = it and pcall(it.func)
+            t:ok(okP and check(), what)
+        end
+        for _, c in ipairs(B.COUNTS) do
+            pick(C.count, B.CountText(c), function() return B.Opt("count") == c end, "How many buffs: " .. B.CountText(c))
+        end
+        for _, s in ipairs(B.STYLES) do pick(C.style, s[2], function() return B.Opt("style") == s[1] end, "Look: " .. s[2]) end
+        for _, c in ipairs(B.PER_ROW) do pick(C.perRow, tostring(c), function() return B.Opt("perRow") == c end, "Icons per row: " .. c) end
+        for _, w in ipairs(B.WIDTHS) do pick(C.width, w[2], function() return B.Opt("width") == w[1] end, "List width: " .. w[2]) end
+        for _, s in ipairs(B.SIZES) do pick(C.size, tostring(s), function() return B.Opt("size") == s end, "Icon size: " .. s) end
+        for _, d in ipairs(ns.GROWS) do
+            pick(C.grow, d:sub(1, 1):upper() .. d:sub(2), function() return ns.db.screen.buffStripPlace.grow == d end, "Grow: " .. d)
+        end
+        pick(C.grow, "By its place", function() return ns.db.screen.buffStripPlace.grow == nil end, "Grow: by its place")
+        for _, m in ipairs(B.DEBUFF_MODES) do pick(C.debuffs, m[2], function() return B.Opt("debuffs") == m[1] end, "Debuffs: " .. m[2]) end
+        for _, c in ipairs(B.DEBUFF_COUNTS) do
+            pick(C.debuffCount, B.CountText(c), function() return B.Opt("debuffCount") == c end, "How many debuffs: " .. B.CountText(c))
+        end
+        pick(nil, "Sort by time left", function() return B.Opt("sortTime") == false end, "Sort by time left: unticked")
+        pick(nil, "Sort by time left", function() return B.Opt("sortTime") == true end, "and ticked again")
+        pick(nil, "Show Flow Buffs", function() return not B.Shown() end, "Show Flow Buffs: unticked hides it")
+        pick(nil, "Show Flow Buffs", function() return B.Shown() end, "and ticked shows it again")
+        local asked
+        with(ns.settings, "OpenFor", function(_, w) asked = w return true end, function()
+            pick(nil, "Open Flow Settings for Flow Buffs", function() return asked == "buffs" end, "Flow Settings opens at Flow Buffs' part")
+        end)
+        local entered, selected = false, nil
+        with(ns, "buttonEdit", { active = false, Enter = function() entered = true end }, function()
+            with(ns.editPanes, "Select", function(k) selected = k end, function()
+                pick(nil, "Move in Flow Edit Mode", function() return entered and selected == "buffs" end,
+                    "Move in Flow Edit Mode: edit mode with Flow Buffs' options")
+            end)
+        end)
+        ns.menu:Close()
+    end)
+    end)
+    -- Put back: the switch, the look and the place as they were (and the strip as they say).
+    ns.db.screen.buffStripLook = wasLook
+    if wasPlace then
+        for k in pairs(wasPlace) do wasPlace[k] = nil end
+        for k, v in pairs(placeCopy) do wasPlace[k] = v end
+    end
+    ns.db.screen.buffStripPlace = wasPlace
+    ns.db.screen.buffStrip = wasOn
+    if wasOn == true then pcall(B.Start) else pcall(B.Stop) end
 end)

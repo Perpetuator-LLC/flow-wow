@@ -770,6 +770,23 @@ function Menu.SettingsSections()
     -- (Hover-to-bind and "show keys bound to spells" are Flow Settings' own
     -- buttons with the keys; text-to-speech is its own tick under Bonus mode.
     -- 0.35.280: each was there twice.)
+    -- (26.52.1) Any window's menu rows, registered: ns:Register("settingsSection", key, { group, topic, home, title,
+    -- build }). With `home` (a key of S.HOMES) they stand in that window's part of "On their windows".
+    for _, sec in ns:Each("settingsSection") do
+        if type(sec) == "table" and type(sec.build) == "function" then out[#out + 1] = sec end
+    end
+    return out
+end
+
+-- (26.52.1) Menu rows built one at a time: parts is a list of functions, each returning one row (or nil).
+-- One that fails is left out (and logged under `area`), so the menu still opens.
+function Menu.SafeRows(parts, area)
+    local out = {}
+    for _, fn in ipairs(parts or {}) do
+        local ok, row = pcall(fn)
+        if ok and type(row) == "table" then out[#out + 1] = row
+        elseif not ok then ns:Log(area or "menu", "a menu row failed: " .. tostring(row)) end
+    end
     return out
 end
 

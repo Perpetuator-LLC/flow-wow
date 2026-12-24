@@ -254,17 +254,21 @@ end
 -- GetTime(), math.huge for one with no end. nil when the game won't say: a refused read, or any name or
 -- time it hides (in a fight), so a caller keeps what it had rather than showing a part as the whole.
 -- into: a list of an earlier call to fill again (its rows are used again; no new tables each read).
-function A.Buffs(unit, into)
+-- (26.52.1) One read for both kinds: A.Auras(unit, "HELPFUL" | "HARMFUL", into); A.Debuffs is Flow Buffs'
+-- debuffs. A harmful row carries harm = true.
+function A.Auras(unit, filter, into)
+    local harm = filter == "HARMFUL"
+    local older = harm and UnitDebuff or UnitBuff
     local out, n = into or {}, 0
     for i = 1, 40 do
         local name, icon, expires
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
+            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, harm and "HARMFUL" or "HELPFUL")
             if not ok then return nil end
             if not a then break end
             name, icon, expires = Safe(a.name), Safe(a.icon), Safe(a.expirationTime)
-        elseif UnitBuff then
-            local ok, nm, ic, _, _, _, e = pcall(UnitBuff, unit, i)
+        elseif older then
+            local ok, nm, ic, _, _, _, e = pcall(older, unit, i)
             if not ok then return nil end
             if issecret and issecret(nm) then return nil end
             if not nm then break end
@@ -275,13 +279,15 @@ function A.Buffs(unit, into)
         if type(name) ~= "string" or type(expires) ~= "number" then return nil end
         n = n + 1
         local row = out[n] or {}
-        row.name, row.icon = name, icon
+        row.name, row.icon, row.harm = name, icon, harm or nil
         row.at = (expires > 0) and expires or math.huge
         out[n] = row
     end
     for i = #out, n + 1, -1 do out[i] = nil end
     return out
 end
+function A.Buffs(unit, into) return A.Auras(unit, "HELPFUL", into) end
+function A.Debuffs(unit, into) return A.Auras(unit, "HARMFUL", into) end
 
 -- Set of spell names the player actually knows (active, not future/passive).
 function A.KnownSpells()

@@ -254,6 +254,39 @@ function S.FindMenuItem(items, text)
     end
     return nil
 end
+-- (26.52.1) Pure: a menu's entries as Flow Settings draws them: { { item }, ... }, where a run of entries with the
+-- same `choice` (Flow Buffs' "How many buffs": 4, 8, ...) is one { item = the first, choice, options = their words }.
+-- Titles, lines and menuOnly entries are left out.
+function S.ChoiceRuns(items)
+    local out = {}
+    for _, it in ipairs(items or {}) do
+        if type(it) == "table" and not it.menuOnly and not it.title and not it.sep then
+            local last = out[#out]
+            if it.choice and last and last.choice == it.choice then
+                last.options[#last.options + 1] = S.MenuRowText(it)
+            elseif it.choice then
+                out[#out + 1] = { item = it, choice = it.choice, options = { S.MenuRowText(it) } }
+            else
+                out[#out + 1] = { item = it }
+            end
+        end
+    end
+    return out
+end
+-- Pure: the words of the entry in use of a choice (nil: none is).
+function S.ChoiceNow(items, choice)
+    for _, it in ipairs(items or {}) do
+        if type(it) == "table" and it.choice == choice and it.checked then return S.MenuRowText(it) end
+    end
+    return nil
+end
+-- Pure: a choice's entry by its words.
+function S.ChoiceItem(items, choice, text)
+    for _, it in ipairs(items or {}) do
+        if type(it) == "table" and it.choice == choice and S.MenuRowText(it) == text then return it end
+    end
+    return nil
+end
 
 -- (0.35.609) "A lot of the windows should have their own kind of menu ... the flow arrow should have a
 -- section of just the options that correlate to the arrow ... the flow tracker, pretty much any window."
@@ -1026,48 +1059,66 @@ local function build(parent, filing, only)
     local function sectionsAt(key)
         local out = {}
         for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
-            if S.PlaceOf(sec, filing) == key then out[#out + 1] = sec end
+            if S.PlaceOf(sec, filing) == key and not sec.home then out[#out + 1] = sec end   -- (a homed one: its window's part)
         end
         return out
     end
+    -- One section: a small heading (none in a window's part, which has its own), then its entries. (26.52.1) A run
+    -- of radio entries with the same `choice` is one row of buttons, the one in use lit (S.ChoiceRuns); an entry
+    -- with menuOnly (open Flow Settings, hide the window) is only in the menu.
+    local function drawSection(sec)
+        local okB, list = pcall(sec.build)
+        local drawn = sec.home ~= nil
+        for _, run in ipairs(S.ChoiceRuns(okB and list or {})) do
+            local it = run.item
+            local kind = run.choice and "choice" or S.MenuRowKind(it)
+            if kind and not drawn then
+                drawn = true
+                local sub = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                sub:SetPoint("TOPLEFT", 16, y - 6)
+                sub:SetText(sec.title)
+                y = y - 24
+            end
+            local text = S.MenuRowText(it)
+            local function current()
+                local okN, now = pcall(sec.build)
+                local cur = okN and S.FindMenuItem(now, text) or nil
+                if cur and cur.refresh then pcall(cur.refresh, cur) end
+                return cur
+            end
+            if kind == "choice" then
+                local label = run.choice
+                local options = {}
+                for _, o in ipairs(run.options) do options[#options + 1] = { o, o, math.max(40, #o * 7 + 16) } end
+                _, y = choices(f, y, label, it.tip, options,
+                    function() local okN, now = pcall(sec.build); return okN and S.ChoiceNow(now, label) or nil end,
+                    function(v)
+                        local okN, now = pcall(sec.build)
+                        local cur = okN and S.ChoiceItem(now, label, v) or nil
+                        if cur and cur.func then cur.func() end
+                    end)
+            elseif kind == "check" then
+                _, y = check(f, y, text, nil, it.tip,
+                    function() local cur = current(); return (cur and cur.checked) and true or false end,
+                    function() local cur = current(); if cur and cur.func then cur.func() end end)
+            elseif kind == "action" then
+                local b = button(f, text, 420)
+                b:SetPoint("TOPLEFT", 18, y)
+                b:SetScript("OnClick", function()
+                    local cur = current()
+                    if cur and cur.func then pcall(cur.func) end
+                end)
+                f.menuButtons = f.menuButtons or {}
+                f.menuButtons[#f.menuButtons + 1] = b
+                y = y - 28
+            end
+        end
+    end
     local function drawSections(key)
-        -- What moved here from the arrow's menu: a small heading, then its entries.
+        -- What moved here from a menu (the arrow's, the flight paths'): each section as drawSection draws it.
         for _, sec in ipairs(sectionsAt(key)) do
             buildingAlso = S.PlaceOf(sec, other)
-            local okB, list = pcall(sec.build)
-            local drawn = false
-            for _, it in ipairs(okB and list or {}) do
-                local kind = S.MenuRowKind(it)
-                if kind and not drawn then
-                    drawn = true
-                    local sub = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                    sub:SetPoint("TOPLEFT", 16, y - 6)
-                    sub:SetText(sec.title)
-                    y = y - 24
-                end
-                local text = S.MenuRowText(it)
-                local function current()
-                    local okN, now = pcall(sec.build)
-                    local cur = okN and S.FindMenuItem(now, text) or nil
-                    if cur and cur.refresh then pcall(cur.refresh, cur) end
-                    return cur
-                end
-                if kind == "check" then
-                    _, y = check(f, y, text, nil, it.tip,
-                        function() local cur = current(); return (cur and cur.checked) and true or false end,
-                        function() local cur = current(); if cur and cur.func then cur.func() end end)
-                elseif kind == "action" then
-                    local b = button(f, text, 420)
-                    b:SetPoint("TOPLEFT", 18, y)
-                    b:SetScript("OnClick", function()
-                        local cur = current()
-                        if cur and cur.func then pcall(cur.func) end
-                    end)
-                    f.menuButtons = f.menuButtons or {}
-                    f.menuButtons[#f.menuButtons + 1] = b
-                    y = y - 28
-                end
-            end
+            drawSection(sec)
         end
     end
     -- The built-in rows, each filed both ways: addRow(group, topic, draw) by
@@ -1599,6 +1650,13 @@ local function build(parent, filing, only)
         end, true)
     end
 
+    -- (26.52.1) A menu section with a home (Flow Buffs' options) is one more built-in row of that window's part.
+    for _, sec in ipairs((ns.menu and ns.menu.SettingsSections and ns.menu.SettingsSections()) or {}) do
+        if sec.home and S.HOMES[sec.home] then
+            addRow(sec.group, sec.topic, function() drawSection(sec) end)
+            homeRow(sec.home)
+        end
+    end
     -- (Tests) the topics the page's own rows are filed under: S.ROW_TOPICS must name each.
     f.rowTopics = {}
     for _, r in ipairs(rows) do

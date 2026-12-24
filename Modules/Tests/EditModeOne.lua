@@ -53,10 +53,11 @@ ns:Register("test", "editmode: which way a row or list grows by default, and how
     t:ok(p == "RIGHT" and rp == "LEFT" and x == -6, "left: to its left")
     t:eq(ns.GrowOf("down", nil, "list"), "down", "chosen beats the default")
     local B = ns.buffStrip
-    local a, ar, bx, by = B.RowAt("up", 3, 40, 220)
-    t:ok(a == "BOTTOMLEFT" and ar == "BOTTOMLEFT" and bx == 0 and by == 40, "buffs growing up: row 3 sits 40 above the strip's bottom")
-    a, _, bx = B.RowAt("left", 2, 0, 220)
-    t:ok(a == "TOPRIGHT" and bx < -220, "growing left: row 2 beside it on the left")
+    -- (26.52.1: B.Layout, one way for every look; a list row is 26 high at the usual size.)
+    local lay = B.Layout(3, { style = "list", dir = "up", perRow = 8, size = 20, width = 220 })
+    t:ok(lay.point == "BOTTOMLEFT" and lay.at[3][1] == 0 and lay.at[3][2] == 52, "buffs growing up: row 3 sits 52 above the strip's bottom")
+    lay = B.Layout(2, { style = "list", dir = "left", perRow = 8, size = 20, width = 220 })
+    t:ok(lay.point == "TOPRIGHT" and lay.at[2][1] < -220, "growing left: row 2 beside it on the left")
 end)
 
 ns:Register("test", "click: in Flow Edit Mode a click on an element shows its options; the switcher and Grow work", function(t)

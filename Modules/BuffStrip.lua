@@ -1,23 +1,32 @@
 -------------------------------------------------------------------------------
 -- Flow - BuffStrip.lua
 -- "Flow Buffs" (ported from Z-Flow's UI/BuffStrip.lua): the buffs on you with
--- the time left, in rows under your player frame. No frame, no header: each
+-- the time left, under your player frame. No frame, no header: as a list, each
 -- row is the buff's icon, its name, the time at its right, and a thin bar
--- under it that drains as the time runs down. A buff with no end stands faded
--- with "on". Timed buffs first, soonest to run out first; then the ones with
--- no end, by name. At most B.MAX rows, then "+N more".
+-- under it that drains as the time runs down; as icons, the icon with the
+-- time under it. A buff with no end stands faded with "on". Timed buffs first,
+-- soonest to run out first; then the ones with no end, by name. At most the
+-- number you chose, then "+N more".
+--
+-- (26.52.1) "It would be nice to RMB on the buff bar for its options, and I should be able to select how many
+-- buffs I want etc, maybe even adjust width?" Right-click a buff: how many, a list or icons, icons per row, the
+-- list's width, the icon size, which way it grows, debuffs (off, with your buffs, or apart after them, and how
+-- many), sort by time left, Flow Settings at Flow Buffs' part, Flow Edit Mode. The same rows stand in Flow
+-- Settings (registry kind settingsSection): one setting, shown in both places. Plain frames, so every change
+-- shows at once, in a fight too.
 --
 -- Look only, and only a list: which buff is due and casting it is the self
 -- button's work (Rotation/BuffButton.lua, BB.Soonest), so nothing here says
--- "cast it". Plain frames that take no mouse (a strip under the player frame
--- must not eat clicks on the world); it is moved in Flow Edit Mode by its
--- handle (ns:MoveHandle, opts.edit), as the cooldown row is.
+-- "cast it". The strip itself takes no mouse (it must not eat clicks on the
+-- world); each buff's row does, for its tooltip and the right-click. It is
+-- moved in Flow Edit Mode by its handle (ns:MoveHandle, opts.edit), as the
+-- cooldown row is.
 --
 -- Off unless ticked (not checked in game yet): off, no frame is made and no
 -- timer runs.
 --
--- The read is ns.api.Buffs (Compat.lua). When the game won't say (in a fight
--- it hides what buffs are called), the rows of the last good read stay and
+-- The read is ns.api.Buffs / ns.api.Debuffs (Compat.lua). When the game won't say (in a fight
+-- it hides what auras are called), the rows of the last good read stay and
 -- keep counting down, and one whose time is up leaves: nothing is made up.
 -------------------------------------------------------------------------------
 
@@ -25,24 +34,79 @@ local _, ns = ...
 local B = {}
 ns.buffStrip = B
 
+B.NAME = "Flow Buffs"
 B.EVERY = 1          -- seconds between reads
-B.MAX = 7            -- rows shown; the rest are counted in one line under them
+B.MAX = 8            -- rows shown until you choose; the rest are counted in one line under them
 B.GAP = 4            -- between the player frame and the strip
-B.WIDTH = 220
-B.ROW, B.BAR = 20, 6 -- a row's height; a timed row's bar under it
+B.WIDTH = 220        -- a list row's width until you choose
+B.ROW, B.BAR = 20, 6 -- the icon's size until you choose; a list row's bar under it
+B.UNDER = 12         -- icons: the line under each icon that says its time
+B.ICON_GAP = 3       -- icons: between two side by side
+B.SIDE_GAP = 6       -- a list growing left or right: between two rows side by side
+B.APART = 8          -- between your buffs and the debuffs shown apart
 B.ON = "on"
 B.HERE = "Your buffs show here"   -- the one row in edit mode with no buff on you, so it can be moved
+B.MENU_HINT = "Right-click: Flow Buffs' options"
+
+-- (26.52.1) The choices. A count of 0 is "all".
+B.COUNTS = { 4, 8, 12, 16, 20, 32, 0 }
+B.PER_ROW = { 4, 6, 8, 10, 12, 16 }
+B.WIDTHS = { { 160, "Narrow" }, { 220, "Normal" }, { 300, "Wide" } }
+B.SIZES = { 16, 20, 24, 32, 40 }
+B.STYLES = { { "list", "List", "A list: each buff's icon, name, time left and a bar that drains." },
+             { "icons", "Icons", "Icons in rows, the time left under each: Icons per row says how wide." } }
+B.DEBUFF_MODES = { { "off", "Off" }, { "with", "With your buffs" }, { "apart", "Apart, after them" } }
+B.DEBUFF_COUNTS = { 4, 8, 16, 0 }
+B.DEFAULTS = { style = "list", count = B.MAX, perRow = 8, width = B.WIDTH, size = B.ROW,
+               debuffs = "off", debuffCount = 8, sortTime = true }
 
 local HUGE = math.huge
 local function finite(v) return type(v) == "number" and v == v and v ~= HUGE and v ~= -HUGE end
 
 function B.Shown() return (ns.db and ns.db.screen and ns.db.screen.buffStrip == true) or false end
--- Where the move handle keeps its place and size ({ point, scale }).
+-- Where the move handle keeps its place and size ({ point, scale, grow }).
 local function place()
     ns.db.screen = ns.db.screen or {}
     ns.db.screen.buffStripPlace = ns.db.screen.buffStripPlace or {}
     return ns.db.screen.buffStripPlace
 end
+
+-------------------------------------------------------------------------------
+-- The options (26.52.1): ns.db.screen.buffStripLook, shared by your characters as the strip's
+-- place and its tick are. A value that isn't one Flow can use reads as the default.
+-------------------------------------------------------------------------------
+local RANGES = { count = { 0, 40 }, perRow = { 1, 40 }, width = { 100, 600 }, size = { 10, 64 }, debuffCount = { 0, 40 } }
+local WORDS = { style = { list = true, icons = true }, debuffs = { off = true, with = true, apart = true } }
+-- Pure: is v a value option `key` can take?
+function B.Valid(key, v)
+    local r = RANGES[key]
+    if r then return finite(v) and v == math.floor(v) and v >= r[1] and v <= r[2] end
+    if WORDS[key] then return WORDS[key][v] == true end
+    if key == "sortTime" then return type(v) == "boolean" end
+    return false
+end
+function B.Opt(key)
+    local l = ns.db and ns.db.screen and ns.db.screen.buffStripLook
+    local v
+    if type(l) == "table" then v = l[key] end
+    if v ~= nil and B.Valid(key, v) then return v end
+    return B.DEFAULTS[key]
+end
+-- Changes one option and shows it at once. -> false for an option or value Flow doesn't know.
+function B.SetOpt(key, v)
+    if B.DEFAULTS[key] == nil or not B.Valid(key, v) then return false end
+    ns.db.screen = ns.db.screen or {}
+    if type(ns.db.screen.buffStripLook) ~= "table" then ns.db.screen.buffStripLook = {} end
+    ns.db.screen.buffStripLook[key] = v
+    B.Refresh()
+    return true
+end
+-- How many buffs (and debuffs shown apart) at most: math.huge for "all".
+local function cap(v) return (v == 0) and HUGE or v end
+function B.Count() return cap(B.Opt("count")) end
+function B.DebuffCount() return cap(B.Opt("debuffCount")) end
+-- Pure: a count's words in the menu.
+function B.CountText(c) return (c == 0) and "All" or tostring(c) end
 
 -- Pure: seconds -> "2 h" | "12 min" | "40 s"; nil when there's no time to show.
 function B.Time(seconds)
@@ -50,6 +114,13 @@ function B.Time(seconds)
     if seconds >= 3600 then return string.format("%d h", math.floor(seconds / 3600 + 0.5)) end
     if seconds >= 90 then return string.format("%d min", math.floor(seconds / 60 + 0.5)) end
     return string.format("%d s", math.floor(seconds + 0.5))
+end
+-- Pure: the same, short enough to stand under an icon: "2h" | "12m" | "40".
+function B.Short(seconds)
+    if not finite(seconds) or seconds < 0 then return nil end
+    if seconds >= 3600 then return string.format("%dh", math.floor(seconds / 3600 + 0.5)) end
+    if seconds >= 90 then return string.format("%dm", math.floor(seconds / 60 + 0.5)) end
+    return string.format("%d", math.floor(seconds + 0.5))
 end
 
 -- Pure: the rows in order, in place. rows: { { name, at } }, `at` the time it runs out (math.huge: no end).
@@ -85,10 +156,12 @@ function B.Peaks(peaks, rows, now)
     return peaks
 end
 
--- Pure: how many of n rows are shown, and how many are only counted.
-function B.Cap(n)
+-- Pure: how many of n rows are shown, and how many are only counted. most: the cap (math.huge: all);
+-- nil: the one you chose.
+function B.Cap(n, most)
     n = finite(n) and math.max(0, math.floor(n)) or 0
-    local shown = math.min(n, B.MAX)
+    if most == nil then most = B.Count() end
+    local shown = math.min(n, most)
     return shown, n - shown
 end
 function B.MoreText(more) return string.format("+%d more", more) end
@@ -107,15 +180,60 @@ function B.Latest(last, read, now)
 end
 
 -- Pure: under the player frame, left edges in line. rect: { l, r, b, t } and the screen, in the strip's
--- own units. nil when it can't be read or there's no room (the caller has a spot of its own then).
-function B.Dock(rect, screenW, screenH)
+-- own units; width, rowH: the strip's (nil: the defaults). nil when it can't be read or there's no room
+-- (the caller has a spot of its own then).
+function B.Dock(rect, screenW, screenH, width, rowH)
+    width, rowH = width or B.WIDTH, rowH or B.ROW
     if type(rect) ~= "table" or not (finite(rect.l) and finite(rect.r) and finite(rect.b) and finite(rect.t)) then return nil end
     if not (finite(screenW) and finite(screenH)) then return nil end
-    if rect.r <= rect.l or rect.t <= rect.b or B.WIDTH > screenW then return nil end
-    local x = math.max(0, math.min(rect.l, screenW - B.WIDTH))
+    if rect.r <= rect.l or rect.t <= rect.b or width > screenW then return nil end
+    local x = math.max(0, math.min(rect.l, screenW - width))
     local top = rect.b - B.GAP
-    if top - B.ROW < 0 or top > screenH then return nil end
+    if top - rowH < 0 or top > screenH then return nil end
     return { "TOPLEFT", "BOTTOMLEFT", x, top }
+end
+
+-------------------------------------------------------------------------------
+-- The layout (26.52.1): pure, numbers in, numbers out.
+-------------------------------------------------------------------------------
+-- One cell's width and height and the gaps between cells. style "list" | "icons"; size: the icon's; width: a list row's.
+function B.Cell(style, size, width)
+    if style == "icons" then return size, size + B.UNDER, B.ICON_GAP, 2 end
+    return width, size + B.BAR, B.SIDE_GAP, 0
+end
+-- How many cells stand side by side: a list growing up or down is one column; else `perRow`.
+function B.Cols(style, dir, perRow)
+    if style ~= "icons" and (dir == "up" or dir == "down") then return 1 end
+    return math.max(1, math.floor(tonumber(perRow) or 1))
+end
+-- Where n cells hang. o = { style, dir, perRow, size, width, from }: `from`, room already used along the way
+-- it grows (the debuffs shown apart start after the buffs). Left fills right to left, the rest left to right;
+-- up stacks the lines upward, the rest downward.
+-- -> { point, cols, cellW, cellH, w, h, lineW, at = { { x, y }, ... } }: every cell hangs by `point` from the
+-- strip's same corner at x, y; w and h cover the n cells (h without `from`); lineW is one full line.
+function B.Layout(n, o)
+    local dir = o.dir
+    local cw, ch, gx, gy = B.Cell(o.style, o.size, o.width)
+    local cols = B.Cols(o.style, dir, o.perRow)
+    local hs = (dir == "left") and -1 or 1
+    local vs = (dir == "up") and 1 or -1
+    local from = o.from or 0
+    local out = { point = (vs > 0 and "BOTTOM" or "TOP") .. (hs < 0 and "RIGHT" or "LEFT"),
+        cols = cols, cellW = cw, cellH = ch, at = {} }
+    n = finite(n) and math.max(0, math.floor(n)) or 0
+    for i = 1, n do
+        local col, line = (i - 1) % cols, math.floor((i - 1) / cols)
+        out.at[i] = { hs * col * (cw + gx), vs * (from + line * (ch + gy)) }
+    end
+    local lines = math.ceil(n / cols)
+    out.w = (n > 0) and (math.min(n, cols) * (cw + gx) - gx) or 0
+    out.h = (lines > 0) and (lines * (ch + gy) - gy) or 0
+    out.lineW = cols * (cw + gx) - gx
+    return out
+end
+-- The layout options as they stand.
+function B.LayoutOpts()
+    return { style = B.Opt("style"), dir = B.Grow(), perRow = B.Opt("perRow"), size = B.Opt("size"), width = B.Opt("width") }
 end
 
 -------------------------------------------------------------------------------
@@ -123,64 +241,117 @@ end
 -------------------------------------------------------------------------------
 local strip, driver
 local faces = {}
-local rows, spare        -- the rows shown, and the list the next read fills
+local rows, spare        -- the buffs shown, and the list the next read fills
+local drows, dspare      -- the same for debuffs (only read while they're shown)
+local all = {}           -- buffs and debuffs together: their bars' full lengths, and "with your buffs"
 local peaks = {}
 local docked = false     -- put under the player frame (or where you left it)
 
-local function rowFrame(i)
+-- A buff's tooltip: its name, its time, and where its options are.
+function B.Tip(f)
+    ns.Tip(f, "ANCHOR_BOTTOMRIGHT")
+    local r = f.row
+    GameTooltip:SetText(r and r.name or B.NAME, 1, 0.82, 0)
+    local left = r and B.Left(r, GetTime())
+    if left then GameTooltip:AddLine((B.Time(left) or "") .. " left", 1, 1, 1)
+    elseif r then GameTooltip:AddLine("No end", 0.7, 0.7, 0.7) end
+    if r and r.harm then GameTooltip:AddLine("A debuff", 1, 0.3, 0.3) end
+    GameTooltip:AddLine(B.MENU_HINT, 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+end
+
+local function face(i)
     local f = faces[i]
     if f then return f end
     f = CreateFrame("Frame", nil, strip)
-    f:SetSize(B.WIDTH, B.ROW)
+    f.edge = f:CreateTexture(nil, "BACKGROUND")   -- (a debuff's red edge)
+    f.edge:SetColorTexture(0.85, 0.1, 0.1, 1)
     f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetSize(B.ROW - 2, B.ROW - 2)
-    f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -1)
     f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.edge:SetPoint("TOPLEFT", f.icon, "TOPLEFT", -1, 1)
+    f.edge:SetPoint("BOTTOMRIGHT", f.icon, "BOTTOMRIGHT", 1, -1)
     f.name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 4, -1)
-    f.name:SetPoint("RIGHT", f, "RIGHT", -60, 0)
     f.name:SetJustifyH("LEFT")
     f.name:SetWordWrap(false)
     f.right = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -1)
     f.right:SetJustifyH("RIGHT")
+    f.under = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.under:SetJustifyH("CENTER")
     f.barBg = f:CreateTexture(nil, "BACKGROUND")
     f.barBg:SetColorTexture(0, 0, 0, 0.5)
-    f.barBg:SetPoint("TOPLEFT", f.icon, "BOTTOMRIGHT", 4, B.BAR - 1)
-    f.barBg:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-    f.barBg:SetHeight(B.BAR - 2)
     f.bar = f:CreateTexture(nil, "ARTWORK")
     f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0)
     f.bar:SetPoint("BOTTOMLEFT", f.barBg, "BOTTOMLEFT", 0, 0)
-    local c = ns.theme.user
-    f.bar:SetColorTexture(c[1], c[2], c[3], 0.9)
+    -- (26.52.1) A buff takes the mouse: its tooltip, and the right-click for Flow Buffs' options.
+    f:EnableMouse(true)
+    f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then B.OpenMenu() end end)
+    f:SetScript("OnEnter", B.Tip)
+    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
     faces[i] = f
     return f
 end
+-- (Tests) a buff's frame on screen.
+function B.Face(i) return faces[i] end
 
--- One row. left: seconds, or nil for a buff with no end (and the edit mode row), which says `note`. -> its height
-local function paintRow(f, name, icon, left, full, note)
-    f.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-    f.name:SetText(name)
+-- A face's parts for the look: laid out again only when the look changed.
+local function shape(f, style, size, width)
+    local key = style .. ":" .. size .. ":" .. width
+    if f.shapeKey == key then return end
+    f.shapeKey = key
+    f.icon:ClearAllPoints(); f.name:ClearAllPoints(); f.right:ClearAllPoints()
+    f.under:ClearAllPoints(); f.barBg:ClearAllPoints()
+    if style == "icons" then
+        f:SetSize(size, size + B.UNDER)
+        f.icon:SetSize(size, size)
+        f.icon:SetPoint("TOP", f, "TOP", 0, 0)
+        f.under:SetPoint("TOP", f.icon, "BOTTOM", 0, -1)
+        f.name:Hide(); f.right:Hide(); f.under:Show()
+        f.barBg:Hide(); f.bar:Hide()
+        return
+    end
+    f:SetSize(width, size + B.BAR)
+    f.icon:SetSize(size - 2, size - 2)
+    f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -1)
+    f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 4, -1)
+    f.name:SetPoint("RIGHT", f, "RIGHT", -60, 0)
+    f.right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -1)
+    f.barBg:SetPoint("TOPLEFT", f.icon, "BOTTOMRIGHT", 4, B.BAR - 1)
+    f.barBg:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+    f.barBg:SetHeight(B.BAR - 2)
+    f.name:Show(); f.right:Show(); f.under:Hide()
+end
+
+-- One buff (r), or the edit mode row (r nil, which says `here`).
+local function paint(f, r, style, size, width, now, here)
+    f.row = r
+    f.icon:SetTexture((r and r.icon) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    f.edge:SetShown((r and r.harm) and true or false)
+    local left = r and B.Left(r, now)
+    if style == "icons" then
+        f.under:SetText(left and B.Short(left) or (r and "" or "Buffs"))
+        f:SetAlpha((left or not r) and 1 or 0.8)
+        return
+    end
+    f.name:SetText(r and r.name or here)
     if left then
         f.name:SetFontObject("GameFontHighlightSmall")
         f.right:SetFontObject("GameFontHighlightSmall")
         f.right:SetText(B.Time(left) or B.ON)
+        local full = peaks[r.name]
         full = (finite(full) and full > 0) and full or left
         local share = (full > 0) and math.max(0, math.min(1, left / full)) or 0
-        f.bar:SetWidth(math.max(1, (B.WIDTH - B.ROW - 2) * share))
+        local c = r.harm and { 0.85, 0.15, 0.15 } or ns.theme.user
+        f.bar:SetColorTexture(c[1], c[2], c[3], 0.9)
+        f.bar:SetWidth(math.max(1, (width - size - 2) * share))
         f.barBg:Show(); f.bar:Show()
         f:SetAlpha(1)
-        f:SetHeight(B.ROW + B.BAR)
-        return B.ROW + B.BAR
+        return
     end
     f.name:SetFontObject("GameFontDisableSmall")
     f.right:SetFontObject("GameFontDisableSmall")
-    f.right:SetText(note or "")
+    f.right:SetText(r and B.ON or "")
     f.barBg:Hide(); f.bar:Hide()
     f:SetAlpha(0.8)
-    f:SetHeight(B.ROW)
-    return B.ROW
 end
 
 -- Where you left it; until then under the player frame, and a plain spot while that can't be read.
@@ -201,7 +372,8 @@ function B.Place()
         local l, r, b, t = ns.api.Safe(pf:GetLeft()), ns.api.Safe(pf:GetRight()), ns.api.Safe(pf:GetBottom()), ns.api.Safe(pf:GetTop())
         if not (l and r and b and t) then return end
         local p, u = pf:GetEffectiveScale() / k, UIParent:GetEffectiveScale() / k
-        at = B.Dock({ l = l * p, r = r * p, b = b * p, t = t * p }, UIParent:GetWidth() * u, UIParent:GetHeight() * u)
+        at = B.Dock({ l = l * p, r = r * p, b = b * p, t = t * p }, UIParent:GetWidth() * u, UIParent:GetHeight() * u,
+            strip:GetWidth(), strip:GetHeight())
     end)
     strip:ClearAllPoints()
     if ok and at then
@@ -219,9 +391,9 @@ local function show(on)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
 end
 
--- (0.35.1020) Which way the list grows: Flow Edit Mode's Flow Buffs, "Grow". nil: by the half of the screen
--- it's in (ns.GrowDefault "list": up from the bottom half, down from the top). Left or right: side by side.
-B.SIDE_GAP = 6
+-- (0.35.1020) Which way the list grows: Flow Edit Mode's Flow Buffs, "Grow", and (26.52.1) its right-click menu.
+-- nil: by the half of the screen it's in (ns.GrowDefault "list": up from the bottom half, down from the top).
+-- Left or right: side by side.
 function B.Grow() return ns.GrowOf(place().grow, strip, "list") end
 function B.SetGrow(dir)
     if dir ~= nil and not ns.IsGrow(dir) then return false end
@@ -229,13 +401,15 @@ function B.SetGrow(dir)
     B.Refresh()
     return true
 end
--- Pure: where row i hangs (its point on the strip, the strip's point, x, y), at `at` along the way it grows
--- (the height of the rows before it for up and down; for left and right, i - 1 rows of `width`).
-function B.RowAt(dir, i, at, width)
-    if dir == "up" then return "BOTTOMLEFT", "BOTTOMLEFT", 0, at end
-    if dir == "right" then return "TOPLEFT", "TOPLEFT", (i - 1) * (width + B.SIDE_GAP), 0 end
-    if dir == "left" then return "TOPRIGHT", "TOPRIGHT", -(i - 1) * (width + B.SIDE_GAP), 0 end
-    return "TOPLEFT", "TOPLEFT", 0, -at
+
+-- The strip is one full line in size (one row of a list growing up or down), whatever it lists: the rows hang
+-- from it, so its place and its handle don't change with how many buffs are on you.
+local function fit(lay)
+    local w, h = math.max(1, lay.lineW), math.max(1, lay.cellH)
+    if strip.w == w and strip.h == h then return end
+    strip.w, strip.h = w, h
+    strip:SetSize(w, h)
+    if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
 end
 
 -- One read, one paint. Hidden when off or with nothing to list.
@@ -246,41 +420,67 @@ function B.Refresh()
     local read = ns.api.Buffs and ns.api.Buffs("player", spare) or nil
     local old = rows
     rows = B.Latest(old, read, now)
-    if read then
-        spare = old
-        B.Sort(rows)
-        B.Peaks(peaks, rows, now)
+    if read then spare = old end
+    local mode = B.Opt("debuffs")
+    if mode ~= "off" then
+        local dread = ns.api.Debuffs and ns.api.Debuffs("player", dspare) or nil
+        local dold = drows
+        drows = B.Latest(dold, dread, now)
+        if dread then dspare = dold end
+    else
+        drows = nil
     end
-    local n = rows and #rows or 0
+    for i = #all, 1, -1 do all[i] = nil end
+    for _, r in ipairs(rows or {}) do all[#all + 1] = r end
+    for _, r in ipairs(drows or {}) do all[#all + 1] = r end
+    B.Peaks(peaks, all, now)
+    local buffs, debuffs = rows, nil
+    if mode == "with" then buffs = all elseif mode == "apart" then debuffs = drows end
+    if B.Opt("sortTime") then
+        if buffs then B.Sort(buffs) end
+        if debuffs then B.Sort(debuffs) end
+    end
+    local nb, nd = buffs and #buffs or 0, debuffs and #debuffs or 0
     local editing = (ns.ButtonsEditing and ns.ButtonsEditing()) and true or false
-    if n == 0 and not editing then show(false) return end
+    if nb + nd == 0 and not editing then show(false) return end
+    local o = B.LayoutOpts()
+    local style, sz, width = o.style, o.size, o.width
+    local shownB, moreB = B.Cap(nb)
+    local shownD, moreD = 0, 0
+    if debuffs then shownD, moreD = B.Cap(nd, B.DebuffCount()) end
+    local empty = nb + nd == 0
+    local lay = B.Layout(empty and 1 or shownB, o)
+    fit(lay)
     if not docked then B.Place() end
-    local shown, more = B.Cap(n)
-    local dir = B.Grow()
-    local y = 0
-    for i = 1, shown do
-        local r, f = rows[i], rowFrame(i)
-        local h = paintRow(f, r.name, r.icon, B.Left(r, now), peaks[r.name], B.ON)
+    local function put(i, r, at, point)
+        local f = face(i)
+        shape(f, style, sz, width)
+        paint(f, r, style, sz, width, now, B.HERE)
         f:ClearAllPoints()
-        local p, rp, x, yy = B.RowAt(dir, i, y, B.WIDTH)
-        f:SetPoint(p, strip, rp, x, yy)
+        f:SetPoint(point, strip, point, at[1], at[2])
         f:Show()
-        y = y + h
     end
-    if n == 0 then
-        local f = rowFrame(1)
-        y = paintRow(f, B.HERE, nil, nil, nil)
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
-        f:Show()
-        shown = 1
+    if empty then
+        put(1, nil, lay.at[1], lay.point)
+    else
+        for i = 1, shownB do put(i, buffs[i], lay.at[i], lay.point) end
     end
-    for i = shown + 1, #faces do faces[i]:Hide() end
+    local used = lay.h   -- (room taken along the way it grows: "+N more" goes after it)
+    local n = empty and 1 or shownB
+    if shownD > 0 then
+        o.from = (shownB > 0) and (lay.h + B.APART) or 0
+        local dl = B.Layout(shownD, o)
+        for i = 1, shownD do put(n + i, debuffs[i], dl.at[i], dl.point) end
+        n = n + shownD
+        used = o.from + dl.h
+    end
+    for i = n + 1, #faces do faces[i]:Hide() end
+    local more = moreB + moreD
     if more > 0 then
+        local hs = (lay.point:find("RIGHT", 1, true)) and -1 or 1
+        local vs = (lay.point:find("BOTTOM", 1, true)) and 1 or -1
         strip.more:ClearAllPoints()
-        if dir == "up" then strip.more:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", B.ROW + 2, y + 1)
-        elseif dir == "down" then strip.more:SetPoint("TOPLEFT", strip, "TOPLEFT", B.ROW + 2, -y - 1)
-        else strip.more:SetPoint("TOPLEFT", strip, "BOTTOMLEFT", B.ROW + 2, -1) end
+        strip.more:SetPoint(lay.point, strip, lay.point, hs * 2, vs * (used + 1))
         strip.more:SetText(B.MoreText(more))
         strip.more:Show()
     else
@@ -299,9 +499,9 @@ end
 function B.Start()
     if not strip then
         strip = CreateFrame("Frame", "FlowBuffStrip", UIParent)
-        -- (One row's size, whatever it lists: the rows hang under it, so its place and its handle
-        -- don't change with how many buffs are on you.)
-        strip:SetSize(B.WIDTH, B.ROW)
+        local lay = B.Layout(1, B.LayoutOpts())
+        strip.w, strip.h = math.max(1, lay.lineW), math.max(1, lay.cellH)
+        strip:SetSize(strip.w, strip.h)
         strip:SetFrameStrata("LOW")
         strip.more = strip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         strip:Hide()
@@ -331,6 +531,106 @@ function B.Set(on)
     if on then B.Start() else B.Stop() end
 end
 
+-------------------------------------------------------------------------------
+-- Its right-click menu (26.52.1), the same rows in Flow Settings at Flow Buffs' part
+-------------------------------------------------------------------------------
+-- Flow Edit Mode, with Flow Buffs' options in its window.
+function B.EditMode()
+    local E = ns.buttonEdit
+    if not E then return false end
+    if not E.active then E.Enter() end
+    if ns.editPanes and ns.editPanes.Select then pcall(ns.editPanes.Select, "buffs") end
+    return true
+end
+
+-- One choice of a few: a radio row that stays open. `choice` names the group: Flow Settings draws the group
+-- as one row of buttons (Settings.lua, drawSection).
+local function radio(choice, text, isOn, set, tip)
+    return { kind = "buffs", choice = choice, text = text, radio = true, stay = true, tip = tip,
+        checked = isOn() and true or false,
+        refresh = function(it) it.checked = isOn() and true or false end,
+        func = set }
+end
+local function optRadio(choice, key, value, text, tip)
+    return function()
+        return radio(choice, text, function() return B.Opt(key) == value end, function() B.SetOpt(key, value) end, tip)
+    end
+end
+B.CHOICES = { count = "How many buffs", style = "Look", perRow = "Icons per row", width = "List width",
+    size = "Icon size", grow = "Grow", debuffs = "Debuffs", debuffCount = "How many debuffs" }
+
+-- The rows: each built on its own (ns.menu.SafeRows), so one that fails is left out and the menu still opens.
+-- The first part (open in the menu) is the sort and the ways to Flow Settings and Flow Edit Mode; each choice
+-- after it pops out. A row with menuOnly isn't drawn in Flow Settings.
+function B.MenuRows()
+    local C = B.CHOICES
+    local parts = {
+        function() return { title = true, text = B.NAME } end,
+        function()   -- (the same switch as "List my buffs and their time left" and /flow buffs)
+            return { kind = "buffs", key = "shown", text = "Show Flow Buffs", stay = true,
+                tip = "Untick to hide it. To show it again: Flow Settings, or /flow buffs on.",
+                checked = B.Shown(),
+                refresh = function(it) it.checked = B.Shown() end,
+                func = function() B.Set(not B.Shown()) end }
+        end,
+        function()
+            return { kind = "buffs", key = "sortTime", text = "Sort by time left", stay = true,
+                tip = "Soonest to run out first, the ones with no end last. Untick for the order the game gives.",
+                checked = B.Opt("sortTime") and true or false,
+                refresh = function(it) it.checked = B.Opt("sortTime") and true or false end,
+                func = function() B.SetOpt("sortTime", not B.Opt("sortTime")) end }
+        end,
+        function()
+            return { kind = "buffs", key = "edit", text = "Move in Flow Edit Mode", menuOnly = true,
+                tip = "Drag Flow Buffs where you want it; Ctrl + wheel sizes it.", func = B.EditMode }
+        end,
+        function()
+            return { kind = "buffs", key = "settings", text = "Open Flow Settings for Flow Buffs", menuOnly = true,
+                tip = "Flow Settings, On their windows: Flow Buffs. The same options as this menu.",
+                func = function() ns.settings:OpenFor("buffs") end }
+        end,
+        function() return { title = true, text = C.count } end,
+    }
+    for _, c in ipairs(B.COUNTS) do parts[#parts + 1] = optRadio(C.count, "count", c, B.CountText(c)) end
+    parts[#parts + 1] = function() return { title = true, text = C.style } end
+    for _, s in ipairs(B.STYLES) do parts[#parts + 1] = optRadio(C.style, "style", s[1], s[2], s[3]) end
+    parts[#parts + 1] = function() return { title = true, text = C.perRow } end
+    for _, c in ipairs(B.PER_ROW) do
+        parts[#parts + 1] = optRadio(C.perRow, "perRow", c, tostring(c), "How wide Flow Buffs is as icons (and as a list growing left or right).")
+    end
+    parts[#parts + 1] = function() return { title = true, text = C.width } end
+    for _, w in ipairs(B.WIDTHS) do parts[#parts + 1] = optRadio(C.width, "width", w[1], w[2], "How wide each row of the list is.") end
+    parts[#parts + 1] = function() return { title = true, text = C.size } end
+    for _, s in ipairs(B.SIZES) do parts[#parts + 1] = optRadio(C.size, "size", s, tostring(s)) end
+    parts[#parts + 1] = function() return { title = true, text = C.grow } end
+    for _, d in ipairs(ns.GROWS or {}) do
+        parts[#parts + 1] = function()
+            return radio(C.grow, d:sub(1, 1):upper() .. d:sub(2), function() return place().grow == d end, function() B.SetGrow(d) end,
+                "The same as Flow Edit Mode's Grow.")
+        end
+    end
+    parts[#parts + 1] = function()
+        return radio(C.grow, "By its place", function() return not ns.IsGrow(place().grow) end, function() B.SetGrow(nil) end,
+            "Up from the bottom half of your screen, down from the top half.")
+    end
+    parts[#parts + 1] = function() return { title = true, text = C.debuffs } end
+    for _, m in ipairs(B.DEBUFF_MODES) do
+        parts[#parts + 1] = optRadio(C.debuffs, "debuffs", m[1], m[2], "Debuffs on you, with a red edge: mixed in with your buffs, or apart after them.")
+    end
+    parts[#parts + 1] = function() return { title = true, text = C.debuffCount } end
+    for _, c in ipairs(B.DEBUFF_COUNTS) do
+        parts[#parts + 1] = optRadio(C.debuffCount, "debuffCount", c, B.CountText(c), "With debuffs apart: how many at most.")
+    end
+    return ns.menu.SafeRows(parts, "buffs")
+end
+function B.OpenMenu()
+    return ns.menu:Open(B.MenuRows(), { again = B.MenuRows })
+end
+
+-- In Flow Settings: Flow Buffs' own part (On their windows), the same rows but those only for the menu.
+ns:Register("settingsSection", "buffs", { group = "screen", topic = "buffs", home = "buffs", title = B.NAME,
+    build = function() return B.MenuRows() end })
+
 ns:On("PLAYER_LOGIN", function()
     if B.Shown() then pcall(B.Start) end
 end)
@@ -341,8 +641,9 @@ if ns.settings and ns.settings.AddCheck then
         label = "List my buffs and their time left",
         note = "(not checked in game yet)",
         tip = "A small list under your player frame: the buffs on you with the time left, soonest to run out first. "
-            .. "Look only: the self button is what casts the one that's due. Move it in Flow Edit Mode. Not checked in game yet.",
-        synonyms = { "buff", "buffs", "time left", "player frame", "strip", "list" },
+            .. "Look only: the self button is what casts the one that's due. Right-click it for how many, icons or a list, "
+            .. "the size, debuffs. Move it in Flow Edit Mode. Not checked in game yet.",
+        synonyms = { "buff", "buffs", "debuffs", "time left", "player frame", "strip", "list" },
         get = function() return B.Shown() end,
         set = function(on) B.Set(on) end,
     })
@@ -359,7 +660,7 @@ ns.commands.buffs = function(arg)
         B.Place()
         B.Refresh()
     end
-    ns:Print(string.format("your buffs list: %s. /flow buffs on, off, reset (move it in Flow Edit Mode)", B.Shown() and "on" or "off"))
+    ns:Print(string.format("your buffs list: %s. /flow buffs on, off, reset (move it in Flow Edit Mode; right-click it for its options)", B.Shown() and "on" or "off"))
 end
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). The same saved switch as Flow Settings and /flow buffs.

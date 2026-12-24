@@ -359,6 +359,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.52.2** Flow Buffs: right-click a buff for its options: how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it grows, debuffs (with your buffs or apart, and how many), sort by time left, Flow Settings at its part, Flow Edit Mode; changes show at once, in a fight too (not checked in game). *Right-click Flow Buffs; Flow Settings, On their windows, Flow Buffs*
 - **26.51.47** Every Flow window opens, moves and works in a fight; what the game locks then (a key, a button's set-up, a game setting) is saved and applied when the fight ends, and the window says so in one line. Every right-click menu opens in a fight too (not checked in game). *Any Flow window; Flow Settings, On your screen: "Flow's menus open in a fight" (on at first)*
 - **26.51.12** Flow Top Bar: "Hide the game's XP and reputation bars" in the XP and reputation items' own menus, working with either item on the bar (strips not needed); the XP strip marked every 5%, reputation every 10% (not checked in game). *Click the XP or reputation item*
 - **26.51.11** Flow Top Bar: a Look item, a shut eye when Flow Look looks for nothing, else who it looks for and the key; a click opens the Flow Look window. *Right-click the bar, Look*
@@ -475,7 +476,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Edit Mode | `/flow edit` | 0.35.714 |
 | Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
 | Flow Unit Frames | on screen, once ticked in Flow Settings; `/flow frames on` | 0.35.980 |
-| Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on` | 0.35.974 |
+| Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
 | Flow Cooldowns | on screen, on unless turned off in Flow Settings, Easy keys ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |

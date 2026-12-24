@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.2
+
+- **Flow Buffs, your way: right-click a buff for its options** (not checked in game yet). "It would be nice to RMB on
+  the buff bar for its options, and I should be able to select how many buffs I want etc, maybe even adjust width?"
+  - **How many buffs**: 4, 8, 12, 16, 20, 32 or all (8 at first, one more than before); the rest are counted in "+N more".
+  - **Look**: the list as before (icon, name, time left and a bar), or **icons in rows** with the time under each, and
+    **Icons per row** (4 to 16) for how wide it is. **List width**: narrow, normal or wide. **Icon size**: 16 to 40.
+  - **Grow**: up, down, left, right, or by where it stands; the same choice as Flow Edit Mode's.
+  - **Debuffs**: off (as before), mixed in with your buffs, or apart after them, each with a red edge, and **how many
+    debuffs**.
+  - **Sort by time left** (as before), or untick it for the order the game gives.
+  - **Show Flow Buffs**, **Move in Flow Edit Mode** and **Open Flow Settings for Flow Buffs**.
+  - Every change shows at once, in a fight too (Flow Buffs is a plain frame the game doesn't lock), and is kept for all
+    your characters, as its place is. Hover a buff for its name and time left.
+  - **The same options are in Flow Settings**, On their windows, Flow Buffs, each choice a row of buttons. Any window's
+    menu can stand there the same way now (one setting, shown in both places).
+  - Only the buffs themselves take the mouse; clicks between and beside them still reach the world.
+
 ## 26.52.1
 
 - **A button's words stay inside the button, in every Flow window** (not checked in game yet). "The situation select
