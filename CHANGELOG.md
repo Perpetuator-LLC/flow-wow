@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.52.5
+
+- **Food after a fight shows on your Rest button even when the route has something for you to use there** (not checked in
+  game yet). Flow's problems counted "food was offered but no button on screen showed it" 58 times: button 4 had Rest and
+  Out in the world, the route's thing to use took its key, and the food found every other press taken by a spell that lives
+  there, so it was on no button at all. Now the food takes another press of that button for as long as it's wanted: the one
+  whose own spell can wait best (a buff that's already on, not a cure you need now). That spell is back once you've eaten.
+
 ## 26.52.4
 
 - **Flow Seller no longer sells the food Flow had you cook** (not checked in game yet). "Flow seller just sold my brilliant

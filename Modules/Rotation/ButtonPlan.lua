@@ -230,13 +230,55 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         local h = homes and c.due and not c.now and homes[BP.Id(c.step)]
         if h and h.slot == "key" then keyDue[h.b] = true end
     end
+    -- (26.52.5) Each press's owner (the spell whose home it is) and whether that one is due now: for a passing
+    -- one that finds every key taken (below).
+    local owner, ownerDue = {}, {}
+    if homes then
+        for _, e in ipairs(list) do
+            local h = homes[BP.Id(e.c.step)]
+            if h then
+                local at = h.b .. ":" .. h.slot
+                owner[at] = true
+                if e.c.due then ownerDue[at] = true end
+            end
+        end
+    end
+    -- The press a passing step takes on btn when its key is taken: a free one nobody calls home,
+    -- else one whose owner isn't due now (it's back the moment the step is done), else any free one; the
+    -- easy presses first. nil: none free.
+    local function spare(btn)
+        local pick = {}
+        for _, slot in ipairs(BP.SPLIT) do
+            if slot ~= "key" and open(btn, slot) then
+                local at = btn.b .. ":" .. slot
+                local rank = (not owner[at] and 1) or (not ownerDue[at] and 2) or 3
+                if not pick[rank] then pick[rank] = slot end
+            end
+        end
+        return pick[1] or pick[2] or pick[3]
+    end
     for _, e in ipairs(list) do
         local c = e.c
         if c.now and not c.rare and not c.drops and free(BP.Id(c.step)) then
+            local done = false
             for _, btn in ipairs(buttons) do
                 if btn.kinds and btn.kinds[c.kind] and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b]) then
                     take(btn, "key", c, "now")
+                    done = true
                     break
+                end
+            end
+            -- (26.52.5) "Food was offered but no button on screen showed it" x58: button 4 had Rest and Out in the
+            -- world, your route's thing to use (score 200) took its key, and the food after the fight found no
+            -- key left; every other press was some spell's home, so the food was placed nowhere. A passing step
+            -- (food, a bandage, the campfire, a buff item, the route's: c.now == true) has no press of its own to
+            -- wait on, so it takes another press of the first button with its job, ahead of the homes.
+            if not done and c.now == true then
+                for _, btn in ipairs(buttons) do
+                    if btn.kinds and btn.kinds[c.kind] then
+                        local slot = spare(btn)
+                        if slot then take(btn, slot, c, "now"); break end
+                    end
                 end
             end
         end

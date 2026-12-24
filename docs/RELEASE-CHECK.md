@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.4; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.5; unchecked)
+
+- [ ] (26.52.5) Put Rest and Out in the world on the same button (button 4), finish a fight hurt while the route has an item
+  for you to use. **See:** the route's item on that button's key and your food on another of its presses (Shift); eat, and
+  that press's own spell is back. `/reload`: "--- rest after a fight" says "on button 4's Shift (button on screen)", never
+  "ON NO BUTTON"; "--- problems" has no new "food after a fight".
 
 - [ ] (26.52.4) With Get my XP bonuses on, carry a Well Fed dish made for a much lower level (Brilliant Smallfish at level 30+),
   or let the route have you cook one. Hold Ctrl over it in your bags, then open a vendor. **See:** it says "Keep: Well Fed food
