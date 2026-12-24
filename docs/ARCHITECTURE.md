@@ -482,7 +482,9 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   `SetAlpha` undoes the game's at once, in a fight too (`SetAlpha` isn't protected on Forever; the mouse calls are), and a
   look a second catches the rest; a frame still showing after `F.SHOWS` looks is a problem of kind "game frame". `deep`:
   its parts' mouse too; `keep`: parts that stay (`SetIgnoreParentAlpha`). `F.New(world)` makes one over stand-in frames for the
-  tests; `F.Say(name)` is a frame's diagnostics line. Forever's own UI source, to check a frame's name, parent or what sets it: GitHub, Gethe/wow-ui-source, branch `forever` (read it, don't copy it). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
+  tests; `F.Say(name)` is a frame's diagnostics line (own alpha, drawn alpha, what put it back last), printed for every frame Flow Top Bar
+  faded and for the unit frames. (26.52.24) Its calls go to the widget's own method (`native`), past a mixin's of the same name: the
+  game's item buttons have a `SetAlpha` that dims only their picture. A problem is a frame that is up and drawn (`GetEffectiveAlpha`). Forever's own UI source, to check a frame's name, parent or what sets it: GitHub, Gethe/wow-ui-source, branch `forever` (read it, don't copy it). Flow Top Bar's strips: `IB.DrawProgress`, `IB.ProgressParts`, `IB.FadeGame`.
   (0.35.1014) The minimap with Flow Top Bar: `IB.MinimapMode` (game, at first: untouched; popup: faded by
   `IB.PopFadeGame` and moved under the location item by `IB.PopMove`, out of a fight, closed on `GLOBAL_MOUSE_DOWN`
   elsewhere unless pinned; game: untouched). Items may carry `click` (return "menu" for the options) and `clickTip`.

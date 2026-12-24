@@ -690,6 +690,40 @@ ns:Register("test", "fade: the game's frames are see-through and back exactly as
     fr:Hide()
 end)
 
+-- 26.52.24: on a real one, made here: the game's item buttons have a SetAlpha of their own (its bag buttons are such).
+ns:Register("test", "fade: one of the game's item buttons fades whole", function(t)
+    if InCombatLockdown() then return end
+    local b = _G.FlowTestFadeItem
+    if not b then
+        local ok, made = pcall(CreateFrame, "ItemButton", "FlowTestFadeItem", UIParent)
+        if not ok or type(made) ~= "table" then return end   -- (a client without that kind of frame)
+        b = made
+    end
+    local F = ns.fade
+    F.Set("flowtest", { "FlowTestFadeItem" }, true)
+    t:near(b:GetAlpha(), 0, 0.01, "the button itself is see-through, not only its picture")
+    t:ok(not b:IsMouseEnabled(), "and not clickable")
+    F.Set("flowtest", { "FlowTestFadeItem" }, false)
+    t:near(b:GetAlpha(), 1, 0.01, "back")
+    t:ok(b:IsMouseEnabled(), "and clickable")
+    b:Hide()
+end)
+
+ns:Register("test", "info bar: the diagnostics say how each frame it faded stands", function(t)
+    local IB, F = ns.infoBar, ns.fade
+    local lines
+    with(F, "Changed", function() return { "BagsBar", "PlayerFrame" } end, function()
+        with(F, "Say", function(name) return name .. ": said" end, function() lines = IB.Lines() end)
+    end)
+    local bags, player = 0, 0
+    for _, l in ipairs(lines or {}) do
+        if l == "  BagsBar: said" then bags = bags + 1 end
+        if l == "  PlayerFrame: said" then player = player + 1 end
+    end
+    t:eq(bags, 1, "the bag bar: a line of its own")
+    t:eq(player, 1, "a unit frame: once, with the unit frames' lines")
+end)
+
 ns:Register("test", "click: Flow Top Bar's bag item opens every bag; Fold the game's bag buttons into one", function(t)
     local IB = ns.infoBar
     local def

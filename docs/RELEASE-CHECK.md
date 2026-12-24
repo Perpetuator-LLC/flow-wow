@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.22; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.24; unchecked)
 
+- [ ] (26.52.24) With "Hide the game's bag bar" ticked, `/reload`, play a minute, `/reload`. **See:** no bag button of
+  WoW's on the screen, and none takes a click where it was; under "--- top bar" each bag button reads "alpha 0.00 (drawn at 0.00)"
+  and "has a SetAlpha of its own"; no "game frame" problem with this version. Untick it: the buttons are back, whole and clickable.
 - [ ] (26.52.22) Click a quest's step in the Flow Router. **See:** the links on two rows inside the card; Ctrl down and up changes
   the words of two of them and moves nothing. Hold Ctrl over "Open in Flow Quest Log" and click it (an ordinary click, not a
   tap): WoW's log opens on that quest's text and the card closes. Again for a quest of another zone, with the log already open, with

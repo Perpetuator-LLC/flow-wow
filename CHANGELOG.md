@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.24
+
+- **WoW's bag buttons are no longer listed in Flow Problems at every load** (not checked in game yet). With the bag
+  buttons folded into Flow Top Bar, seven of them were noted as "kept showing" each time, though the bar they sit in was
+  out of sight. Nothing had put them back: a bag button keeps its own transparency when it is asked to change, and
+  passes it on to its picture only. Flow now fades the button itself, and notes a frame only when it can really be
+  seen. The seven old lines stay in the list, with the version they were last seen on, and stop counting.
+- The diagnostics have a line for each WoW frame Flow Top Bar has faded: its own transparency, what is drawn, and what
+  put it back last.
+
 ## 26.52.23
 
 - The bar that shows how far Flow's auction price scan is no longer adds "(safe to walk away: what's read is kept)".

@@ -445,6 +445,75 @@ ns:Register("test", "fade: a frame that keeps showing is a problem once, and a r
     t:eq(K.Say("Nobody"), "Nobody: not on this client", "one the client lacks says so")
 end)
 
+-- 26.52.24: the seven bag buttons on Flow Problems at every load.
+ns:Register("test", "fade: a frame with a SetAlpha of its own fades whole, and comes back as it was", function(t)
+    -- As the game's item buttons: SetAlpha on the button dims its picture, the widget's own is under it.
+    local b, picture = fake(nil, { alpha = 0.9 }), { alpha = 1 }
+    local widget = {}
+    for _, m in ipairs({ "SetAlpha", "GetAlpha" }) do widget[m] = b[m]; b[m] = nil end
+    setmetatable(b, { __index = widget })
+    function b:SetAlpha(a) picture.alpha = a end
+    local K, w = keeper({ CharacterBag0Slot = b })
+    K.Set("bags", { "CharacterBag0Slot" }, true)
+    t:eq(b:GetAlpha(), 0, "the button itself is out of sight, not only its picture")
+    t:eq(picture.alpha, 1, "its picture's own alpha is left alone")
+    for _ = 1, 10 do K.Look() end
+    b:SetAlpha(0.5)
+    t:eq(b:GetAlpha(), 0, "the game dims its picture: the button stays away")
+    t:eq(#w.notes, 0, "no problem")
+    local said = K.Say("CharacterBag0Slot")
+    t:ok(said:find("put back by the game 0 time", 1, true) ~= nil and said:find("a SetAlpha of its own", 1, true) ~= nil, "nothing put it back: " .. said)
+    K.Set("bags", {}, false)
+    t:eq(b:GetAlpha(), 0.9, "back at its own alpha")
+    t:eq(picture.alpha, 0.5, "and its picture at what the game gave it")
+end)
+
+ns:Register("test", "fade: only a frame that is drawn is a problem", function(t)
+    local bar = fake()
+    local inside, out = fake(bar), fake()
+    for _, f in ipairs({ inside, out }) do function f:SetAlpha() end end   -- (neither follows SetAlpha)
+    local K, w = keeper({ Bar = bar, Inside = inside, Out = out })
+    K.Set("bags", { "Bar", "Inside", "Out" }, true)
+    for _ = 1, 10 do K.Look() end
+    t:eq(inside:GetAlpha(), 1, "the one inside still says 1")
+    t:eq(inside:GetEffectiveAlpha(), 0, "and is drawn at 0: the bar it sits in is away")
+    t:eq(#w.notes, 1, "one problem")
+    t:ok((w.notes[1] or ""):find("Out: its alpha doesn't follow SetAlpha", 1, true) ~= nil, "the one that really shows, with why: " .. tostring(w.notes[1]))
+    t:ok(K.Say("Inside"):find("alpha 1.00 (drawn at 0.00)", 1, true) ~= nil, "the diagnostics tell own and drawn apart: " .. K.Say("Inside"))
+    -- The bar comes back for good (nothing Flow does holds it): now both are in sight.
+    function bar:SetAlpha() end
+    bar.alpha = 1
+    for _ = 1, ns.fade.SHOWS + 1 do K.Look() end
+    t:eq(#w.notes, 3, "the bar in sight again: it and the one inside are problems too")
+    -- Not up: not seen, whatever its alpha.
+    local hidden = fake()
+    function hidden:SetAlpha() end
+    function hidden:IsVisible() return false end
+    local K2, w2 = keeper({ Hidden = hidden })
+    K2.Set("bags", { "Hidden" }, true)
+    for _ = 1, 10 do K2.Look() end
+    t:eq(#w2.notes, 0, "one that isn't up is no problem")
+end)
+
+ns:Register("test", "fade: the diagnostics say what put a frame back", function(t)
+    local F = ns.fade
+    local bs = string.char(92)
+    t:eq(F.Caller("[Interface/AddOns/Flow/Modules/Fade.lua]:9: in function <x>\n[C]: in function 'SetAlpha'\n[Interface/AddOns/Blizzard_X/Y.lua]:12: in function <y>"),
+        "Blizzard_X/Y.lua:12", "the first file that isn't the fade's")
+    t:eq(F.Caller("Interface" .. bs .. "AddOns" .. bs .. "Blizzard_X" .. bs .. "Y.lua:7: in main chunk"), "Blizzard_X/Y.lua:7", "the other way a stack is written")
+    t:eq(F.Caller("[C]: ?"), nil, "nothing to tell")
+    t:eq(F.Caller(nil), nil, "no stack")
+    local f = fake()
+    local K, w = keeper({ Bar = f })
+    w.who = function() return "Blizzard_X/Y.lua:12" end
+    K.Set("bags", { "Bar" }, true)
+    f:SetAlpha(1)
+    t:ok(K.Say("Bar"):find("last by a SetAlpha call from Blizzard_X/Y.lua:12", 1, true) ~= nil, "a call: from where. " .. K.Say("Bar"))
+    f.alpha = 1
+    K.Look()
+    t:ok(K.Say("Bar"):find("last with no SetAlpha call seen", 1, true) ~= nil, "none: that is said. " .. K.Say("Bar"))
+end)
+
 ns:Register("test", "click: Flow Unit Frames say once where WoW's own went; the hide tick is in their menu and Flow Edit Mode", function(t)
     local UF = ns.unitFrames
     t:eq(UF.OnWords(false, false, true), nil, "said before, no fight: nothing")

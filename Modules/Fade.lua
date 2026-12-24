@@ -23,6 +23,12 @@ local _, ns = ...
 -- action" starts. SetAlpha and SetIgnoreParentAlpha are not protected on this client and leave no mark in
 -- Lua. The mouse switches are protected, so they change only out of a fight; a first fade and putting a
 -- frame back wait for its end too.
+--
+-- (26.52.24) The seven bag buttons went on Flow Problems at every load, "put back again and again", and nothing
+-- had put them back: an item button has a SetAlpha of its own (the game's ItemButtonMixin) that dims its picture,
+-- border and count and leaves the button's own alpha at 1, so its frame was never see-through. Every call here
+-- now goes to the widget's own method (native, below), whatever a frame's mixin named the same. And only what is
+-- drawn is a problem: a frame at 1 inside one at 0 is one nobody sees.
 -------------------------------------------------------------------------------
 local F = {}
 ns.fade = F
@@ -31,6 +37,8 @@ F.EVERY = 1       -- seconds between looks at the faded frames
 F.DEEP = 5        -- every this many looks (out of a fight): their parts too (a new party member, a new buff)
 F.SHOWS = 3       -- looks in a row a faded frame was found showing before it goes on the problems list
 F.LEVELS = 12     -- how deep the parts are followed
+F.SEEN = 0.01     -- an alpha above this can be seen
+F.WHO = 5         -- how many times a frame's put-backs are traced to the file that did it (a stack each)
 
 -- Pure: what to do with one frame. -> "fade", "restore" or nil (leave it).
 function F.Step(wanted, faded)
@@ -55,20 +63,38 @@ local function safe(v)
     return v
 end
 
+-- The widget's own method, past one a mixin put on the frame under the same name (or a hook's wrapper).
+local function native(fr, method)
+    local mt = getmetatable(fr)
+    local widget = type(mt) == "table" and mt.__index
+    local fn = type(widget) == "table" and widget[method]
+    if type(fn) == "function" then return fn end
+    return fr[method]
+end
+-- Pure: from a call stack's text, the first file and line that is not Flow's fade ("Blizzard_X/Y.lua:12"), or nil.
+function F.Caller(stack)
+    for line in tostring(stack or ""):gmatch("[^\n]+") do
+        local folder, file, at = line:match("([^/\\%[%]]+)[/\\]([^/\\%[%]]+%.lua)\"?%]?:(%d+)")
+        if file and file ~= "Fade.lua" then return folder .. "/" .. file .. ":" .. at end
+    end
+    return nil
+end
+
 -- One keeper. world: how it reaches the game, so a test can hand it frames of its own:
 --   get(name) -> frame; fight() -> bool; hook(frame, fn): fn(frame, alpha) after each SetAlpha;
---   note(name, why): a frame that should be away has been showing.
+--   note(name, why): a frame that should be away has been showing; who() -> what called (words), if it can tell.
 function F.New(world)
     local K = { askers = {}, changed = {}, kept = {}, waiting = false }
     local askers, changed, kept = K.askers, K.changed, K.kept
-    local hooked = setmetatable({}, { __mode = "k" })
+    local hooked, listened = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
     local own = false      -- Flow's own SetAlpha is running
     local looks = 0
 
     -- A call on one of the game's frames. It may refuse: counted, with its words, never dropped.
     local function call(rec, fr, method, ...)
-        if type(fr[method]) ~= "function" then return false end
-        local ok, a = pcall(fr[method], fr, ...)
+        local fn = native(fr, method)
+        if type(fn) ~= "function" then return false end
+        local ok, a = pcall(fn, fr, ...)
         if not ok then
             rec.failed = rec.failed or {}
             local e = rec.failed[method] or { n = 0 }
@@ -88,6 +114,17 @@ function F.New(world)
         local ok = call(rec, rec.frame, "SetAlpha", a)
         own = false
         return ok
+    end
+    -- Out of sight, and did it take? (rec.deaf: its alpha still reads as before.)
+    local function away(rec)
+        setAlpha(rec, 0)
+        local a = read(rec, rec.frame, "GetAlpha")
+        rec.deaf = finite(a) and a > F.SEEN
+    end
+    -- It was put back: counted, with what did it as far as that can be told.
+    local function putBack(rec, how)
+        rec.back = rec.back + 1
+        rec.how = how
     end
     local function frameOf(name)
         local fr = world.get(name)
@@ -150,11 +187,18 @@ function F.New(world)
     local function given(name, fr, a)
         local rec = changed[name]
         if own or not rec or rec.frame ~= fr then return end
-        a = safe(a)
+        if rec.mixin then
+            -- A SetAlpha of the frame's own: what it was given is not the frame's alpha. Only what it did to that counts.
+            a = read(rec, fr, "GetAlpha")
+            if a == 0 then return end
+        else
+            a = safe(a)
+        end
         if finite(a) then rec.alpha = a end
         if a ~= 0 then
-            rec.back = rec.back + 1
-            setAlpha(rec, 0)
+            local who = rec.back < F.WHO and world.who and world.who() or nil
+            putBack(rec, "by a SetAlpha call" .. (who and (" from " .. who) or ""))
+            away(rec)
         end
     end
 
@@ -163,12 +207,15 @@ function F.New(world)
         local a = read(rec, fr, "GetAlpha")
         rec.alpha = finite(a) and a or 1
         changed[name] = rec
-        if world.hook and not hooked[fr] then
-            hooked[fr] = true
+        -- (Asked once a frame, before the hook: its wrapper would read as a method of the frame's own.)
+        if hooked[fr] == nil then hooked[fr] = native(fr, "SetAlpha") ~= fr.SetAlpha and "mixin" or "plain" end
+        rec.mixin = hooked[fr] == "mixin"
+        if world.hook and not listened[fr] then
+            listened[fr] = true
             local ok, err = pcall(world.hook, fr, function(_, alpha) given(name, fr, alpha) end)
             if not ok then rec.failed = { hook = { n = 1, err = tostring(err) } } end
         end
-        setAlpha(rec, 0)
+        away(rec)
         mouseOff(rec, fr)
     end
     local function restore(name)
@@ -241,24 +288,31 @@ function F.New(world)
     end
 
     -- One look at every faded frame (the timer): one that shows again is put away again, in a fight too, and
-    -- one that keeps showing goes on the problems list, once. Out of a fight also: a frame the game made
-    -- since (its raid-style party frame), and now and then the parts.
+    -- one that keeps showing goes on the problems list, once. Showing is by what is drawn (26.52.24): up, and not
+    -- inside a frame that is itself away; the game not saying how it is drawn counts as seen. Out of a fight also:
+    -- a frame the game made since (its raid-style party frame), and now and then the parts.
     function K.Look()
         looks = looks + 1
         for n, rec in pairs(changed) do
             local a = read(rec, rec.frame, "GetAlpha")
-            if finite(a) and a > 0.01 then
-                -- (Not through SetAlpha, or the hook would have had it: an animation, or a call that was refused.)
-                rec.back = rec.back + 1
-                rec.showing = rec.showing + (read(rec, rec.frame, "IsVisible") == true and 1 or 0)
-                setAlpha(rec, 0)
+            if finite(a) and a > F.SEEN then
+                local drawn = read(rec, rec.frame, "GetEffectiveAlpha")
+                local seen = read(rec, rec.frame, "IsVisible") == true and not (finite(drawn) and drawn <= F.SEEN)
+                rec.showing = seen and rec.showing + 1 or 0
+                -- (Not through SetAlpha, or the hook would have had it: an animation. One whose alpha never followed
+                -- Flow's call wasn't put back by anything.)
+                if not rec.deaf then putBack(rec, "with no SetAlpha call seen") end
+                away(rec)
             else
                 rec.showing = 0
                 if a == nil then setAlpha(rec, 0) end   -- (a value the game hides)
             end
             if rec.showing >= F.SHOWS and not rec.noted then
                 rec.noted = true
-                if world.note then world.note(n, rec.failed and rec.failed.SetAlpha and "SetAlpha was refused" or "it was put back again and again") end
+                if world.note then
+                    world.note(n, rec.failed and rec.failed.SetAlpha and "SetAlpha was refused"
+                        or rec.deaf and "its alpha doesn't follow SetAlpha" or "it was put back again and again")
+                end
             end
         end
         if not world.fight() then K.Apply(looks % F.DEEP == 0) end
@@ -289,8 +343,9 @@ function F.New(world)
         if rec then
             local n = 0
             for _ in pairs(rec.mouse) do n = n + 1 end
-            out[#out + 1] = string.format("hidden by Flow (mouse off on %d), put back by the game %d time(s)%s", n, rec.back,
-                rec.noted and ", KEEPS SHOWING" or "")
+            out[#out + 1] = string.format("hidden by Flow (mouse off on %d), put back by the game %d time(s)%s%s%s%s", n, rec.back,
+                rec.how and (", last " .. rec.how) or "", rec.mixin and ", has a SetAlpha of its own" or "",
+                rec.deaf and ", its alpha doesn't follow SetAlpha" or "", rec.noted and ", KEEPS SHOWING" or "")
         elseif keep then
             out[#out + 1] = "kept by Flow, though the frame it sits in is hidden"
         else
@@ -311,6 +366,7 @@ local real = F.New({
     get = function(name) return _G[name] end,
     fight = function() return InCombatLockdown() and true or false end,
     hook = function(frame, fn) hooksecurefunc(frame, "SetAlpha", fn) end,
+    who = function() return debugstack and F.Caller(debugstack(2)) or nil end,
     note = function(name, why)
         if ns.problems then ns.problems.Note("game frame", name, "should be out of sight while Flow stands in for it, and kept showing: " .. why) end
     end,

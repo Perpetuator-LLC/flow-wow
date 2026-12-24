@@ -2047,6 +2047,10 @@ function IB.Lines()
     local faded = ns.fade and ns.fade.Changed() or {}
     out[#out + 1] = "faded now: " .. (#faded > 0 and table.concat(faded, ", ") or "none")
     local uf = ns.unitFrames
+    -- (26.52.24) How each stands: its own alpha, what is drawn, what put it back. The unit frames' have their own lines below.
+    local theirs = {}
+    for _, n in ipairs(uf and uf.STOCK or {}) do theirs[n] = true end
+    for _, n in ipairs(faded) do if not theirs[n] then out[#out + 1] = "  " .. ns.fade.Say(n) end end
     if uf then
         local shows = {}
         for _, k in ipairs(uf.KINDS or {}) do shows[#shows + 1] = k[1] .. (uf.Shows(k[1]) and " on" or " off") end
