@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.51.46; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.1; unchecked)
+
+- [ ] (26.52.1) As a druid in Travel Form, out of a fight, open Flow Buttons. **See:** the View picker reads "Travel
+  Form, out of a fight (now)" with every word inside the button, "View" clear of it with a gap, nothing past the
+  window's right edge, and the hint at the top on two lines with no "...". Pick another situation from it: it still
+  lists them and picks. Open Flow Auctions, Flow Seller, Flow Settings and Flow Quest Log: no button's words run past
+  its edges; point at any cut with "...": the whole words show. `/reload`, then the diagnostics: "Button words: ..."
+  counts the buttons; "--- problems" has no "overlap" line (if it has one, it names the window).
 
 - [ ] (26.51.47) Get a mob on you and, while it hits you, open each Flow window from the Flow menu's Windows (Settings,
   Buttons, Unit Frames and the rest), Flow Edit Mode, and a right-click menu on the arrow, the Flow Tracker and each

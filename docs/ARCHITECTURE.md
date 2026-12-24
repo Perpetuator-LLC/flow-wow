@@ -516,6 +516,14 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   `T.Page(hub)`), never a window of its own docked beside or under it, which is raised apart and lies
   behind or over the rest. Only `Windows.lua` makes a frame toplevel (lint), and the self-test "windows:
   no Flow window is made inside another Flow window" fails on a registered window inside another.
+- `ns.textFit` (`Modules/TextFit.lua`, 26.52.1): a button's words stay inside the button. Every button with words
+  that `ns.theme.PanelButton` makes is watched from the start, and every other one in a Flow window when the window
+  shows (a hook on `W.HOOKED.OnShow`): words that don't fit are drawn a step smaller (`F.SCALES`, `SetTextScale`),
+  else cut with "..." by the game and shown whole on hover (added under the button's own tip). The fit is undone the
+  moment the words change and done again a frame later, so code that sizes a button to its words measures them
+  whole. A button that places its own words (two points) or a secure one is left be. Each sweep also checks
+  (`F.Check`) for words past a button's edges and a label running into a button beside it, and notes either on
+  Flow Problems (kind `overlap`, the window's title). Pure: `F.Plan`, `F.Overlap`, `F.WordsBox`.
 - Bars under the Flow Tracker (`Modules/Nav/RouteTracker.lua`, 0.35.901): a bar that hangs under the
   tracker (the custom route bar, the quicker-way bar) never anchors itself; it calls
   `ns.routeTracker.Hang(bar, order, away)` and `RT.StackBars` lays the shown ones one under another

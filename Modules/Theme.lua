@@ -180,10 +180,13 @@ end
 -- Returns the bar with .bg, .accent, .icon and .text (the title).
 -- A plain game-style button with words, `h` tall (22 unless given). 26.51.38: one for the panels that each made
 -- their own (Party, PartyHelp, NewSpell, Setup, AskClaude: 22; ButtonsSituations, EditPanes: 20).
+-- (26.52.1) Its words never run past its edges: a step smaller, else cut with "..." and whole on hover
+-- (Modules/TextFit.lua, which also fits every other button in a Flow window when the window shows).
 function ns.theme.PanelButton(parent, text, w, h)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(w, h or 22)
     b:SetText(text)
+    if ns.textFit then ns.textFit.Watch(b) end
     return b
 end
 

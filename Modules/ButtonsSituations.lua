@@ -185,8 +185,7 @@ local function buildStrip(f)
     local s = {}
     s.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     s.label:SetText("View")
-    s.pick = small(f, "", 170)   -- (0.35.1023: 190 ran past the window's edge)
-    s.pick:SetPoint("LEFT", s.label, "RIGHT", 8, 0)
+    s.pick = small(f, "", V.PICK_MIN)   -- (0.35.1023: 190 ran past the window's edge; 26.52.1: sized and placed by V.PlacePick)
     s.pick:SetScript("OnClick", function() openMenu(V.SitItems) end)
     tip(s.pick, { "Which situation the Casts column shows", "A situation is your form (or hidden: Prowl, Stealth) and whether you're in a fight. "
         .. "Each press casts your choice for the situation you're in, else Flow's default. Pick one to see and change every button's presses for it." })
@@ -353,6 +352,39 @@ function V.FitLines()
         v.over > 1 and "sticks out" or "fits", tostring(v.name), math.floor(v.over + 0.5)) }
 end
 
+-- (26.52.1) "The situation select button text goes past the boundaries of the button": "Travel Form, out of a fight
+-- (now)" on a 170 px picker ran out of both ends, over "View". The picker is now as wide as its words, its right edge
+-- at the window's (over the presses' grid), "View" left of it with a gap, and never wider than the room right of
+-- "Keys". Words still too long for that: drawn smaller or cut, whole on hover (TextFit.lua, as every Flow button).
+V.PICK_TOP = -182     -- the picker's top: on the "Keys" row
+V.PICK_MIN = 120      -- its narrowest
+V.PICK_PAD = 24       -- room around its words
+V.PICK_GAP = 8        -- between "View" and the picker
+V.PICK_CLEAR = 24     -- kept clear right of "Keys"
+-- Pure: the picker's width for words textW wide, with room px at most. -> px
+function V.PickWidth(textW, room)
+    local w = (type(textW) == "number" and textW or 0) + V.PICK_PAD
+    if type(room) == "number" then w = math.min(w, room) end
+    return math.floor(math.max(V.PICK_MIN, w) + 0.5)
+end
+local function wordsWidth(fs)
+    if not fs then return nil end
+    if fs.GetUnboundedStringWidth then
+        local ok, w = pcall(fs.GetUnboundedStringWidth, fs)
+        if ok and type(w) == "number" and w > 0 then return w end
+    end
+    return fs:GetStringWidth()
+end
+function V.PlacePick(f, s)
+    local keysRight = 12 + (f.keysLabel and f.keysLabel:GetStringWidth() or 40)
+    local room = (f:GetWidth() or V.WIDTH) - V.EDGE - keysRight - V.PICK_CLEAR - (s.label:GetStringWidth() or 30) - V.PICK_GAP
+    s.pick:SetWidth(V.PickWidth(wordsWidth(s.pick:GetFontString()), room))
+    s.pick:ClearAllPoints()
+    s.pick:SetPoint("TOPRIGHT", f, "TOPRIGHT", -V.EDGE, V.PICK_TOP)
+    s.label:ClearAllPoints()
+    s.label:SetPoint("RIGHT", s.pick, "LEFT", -V.PICK_GAP, 0)
+end
+
 function V.FillSit()
     local f = frameOf()
     local Sm = S()
@@ -364,17 +396,12 @@ function V.FillSit()
     f:SetHeight(V.Height(count) + V.SIT_H)
     if C_Timer and C_Timer.After then C_Timer.After(0.1, function() pcall(V.MeasureFit) end) end
     -- (0.35.996) The mode picker stands where "Casts (click to choose)" was: "View: Cat Form, in a fight".
-    s.label:ClearAllPoints()
-    if f.castsLabel then
-        f.castsLabel:SetText("")
-        s.label:SetPoint("LEFT", f.castsLabel, "LEFT", 0, 0)
-    else
-        s.label:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 10 - (count >= 2 and 30 or 0))
-    end
+    if f.castsLabel then f.castsLabel:SetText("") end
     s.use:ClearAllPoints()
     s.use:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 6 - (count >= 2 and 30 or 0))
     local key, now = V.SitKey(), Sm.Now()
     s.pick:SetText(Sm.Name(key) .. (key == now and " (now)" or ""))
+    V.PlacePick(f, s)
     local fight = fighting()
     s.use:SetText(V.SitUsing() and "Using my changes" or "Using Flow's choices")
     s.use:SetEnabled(not fight)

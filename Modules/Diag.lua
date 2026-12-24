@@ -215,7 +215,8 @@ function D:Snapshot(reason, spread)
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)
         { "situations", function() if ns.situations then for _, l in ipairs(ns.situations.Lines()) do print(l) end end
             if ns.formFollow then for _, l in ipairs(ns.formFollow.Lines()) do print(l) end end   -- (0.35.1044)
-            if ns.buttonsView and ns.buttonsView.FitLines then for _, l in ipairs(ns.buttonsView.FitLines()) do print(l) end end end },   -- (0.35.990: Situations.lua)
+            if ns.buttonsView and ns.buttonsView.FitLines then for _, l in ipairs(ns.buttonsView.FitLines()) do print(l) end end
+            if ns.textFit then for _, l in ipairs(ns.textFit.Lines()) do print(l) end end end },   -- (0.35.990: Situations.lua; 26.52.1: button words, TextFit.lua)
         { "fight tuning", function() if c.adapt then c.adapt("") end end },   -- (0.35.590: Adapt.lua)
         { "profession arrow", function() if ns.nav and ns.nav.ProfArrowLines then for _, l in ipairs(ns.nav.ProfArrowLines()) do print(l) end end end },   -- (0.35.597)
         { "gather spots", function() if ns.gatherSpots then for _, l in ipairs(ns.gatherSpots.Lines()) do print(l) end end end },   -- (0.35.616)

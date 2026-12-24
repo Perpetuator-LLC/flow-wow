@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.1
+
+- **A button's words stay inside the button, in every Flow window** (not checked in game yet). "The situation select
+  button text goes past the boundaries of the button": Flow Buttons' View picker read "Travel Form, out of a fight
+  (now)" on a button too narrow for it, so the words ran out of both ends and over "View".
+  - **Flow Buttons' View picker is as wide as its words**, its right edge on the window's, with "View" left of it and a
+    gap between them.
+  - **Every button with words in a Flow window fits them**: a step smaller when that's enough, otherwise cut with
+    "..." and shown whole when you point at the button (under its own tip).
+  - Flow Buttons' hint at the top wraps onto a second line instead of being cut off.
+  - Words running past a button's edges, or a label running into a button beside it, go on Flow Problems by
+    themselves, with the window's name; the diagnostics count the buttons fitted.
+
 ## 26.51.47
 
 - **Flow windows open and work in a fight** (not checked in game yet). "I'm ... trying to open these different flow

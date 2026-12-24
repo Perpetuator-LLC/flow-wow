@@ -131,12 +131,7 @@ end
 -------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
-local function small(parent, text, w)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w or 60, 20)
-    b:SetText(text)
-    return b
-end
+local function small(parent, text, w) return ns.theme.PanelButton(parent, text, w or 60, 20) end   -- (26.52.1: words fitted)
 local tip = ns.TipOnHover
 
 local function build()
@@ -160,6 +155,11 @@ local function build()
     f.help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.help:SetPoint("TOPLEFT", 12, -34); f.help:SetPoint("TOPRIGHT", -12, -34)
     f.help:SetJustifyH("LEFT")
+    -- (26.52.1) On as many lines as it takes (two, at the window's width), never cut with "...".
+    f.help:SetJustifyV("TOP")
+    f.help:SetWordWrap(true)
+    f.help:SetHeight(40)
+    if f.help.SetMaxLines then f.help:SetMaxLines(3) end
     f.help:SetText("Flow Edit Mode: every button shows. Drag one to move it (the cooldowns, buffs and frames too); Ctrl + wheel sizes it. Click one for its options. "
         .. "Right-click a button to set its jobs and Only these jobs. Done (or Escape) when you're finished.")
 
