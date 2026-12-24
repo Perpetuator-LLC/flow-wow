@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.28; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.29; unchecked)
+
+- [ ] (26.52.29) Open an auction house and let a price read run with your bags full, then `/reload` and read the
+  diagnostics. **See:** no "bags: deciding an item: one run took 50 ms" problem. `/flow perf` lists "bags: the route's
+  keep list" with a part for each source (steps, xpbonus, eatButton); none is over 50 ms. "--- route keeps" says how
+  often the list was built and finished at once. Sell at a vendor something a step had you cook or buy: it stays, and
+  the log says "not sold, the route keeps it".
 
 - [ ] (26.52.28) Turn Flow Buffs on, right-click a buff and tick "Show weapon stones, oils and poisons", then put a stone,
   oil or poison on your weapon. **See:** a row with its name, the time left and any charges. Point at it: the weapon's own

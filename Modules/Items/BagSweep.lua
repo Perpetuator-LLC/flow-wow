@@ -213,35 +213,52 @@ local function bagCount(id)
 end
 
 -- One item's entry, or nil (not a consumable this file judges, or not loaded yet).
-function BS.Entry(id)
+-- (26.52.29) What its tooltip says is read once a session (BS.Static): only how many you hold is counted again.
+-- "bestTier" took 11 ms at its worst (23 Dec 23:59), every tooltip in your bags and bank read again each time.
+local statics = {}
+function BS.Static(id)
+    local s = statics[id]
+    if s ~= nil then return s or nil end
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     if not get then return nil end
     local ok, name, _, _, _, minLevel, _, _, maxStack, _, _, _, classID, subclassID = pcall(get, id)
-    if not (ok and type(name) == "string") or classID ~= 0 then return nil end
+    -- (Not loaded yet: asked again next time.)
+    if not (ok and type(name) == "string") then return nil end
+    if classID ~= 0 then statics[id] = false return nil end
     local kind = BS.KindOf(subclassID, subclassID == 5 and D.ConsumableKind and D.ConsumableKind(id) or nil)
-    if not kind then return nil end
+    if not kind then statics[id] = false return nil end
     local lines = tipLines(id)
-    local e = { id = id, name = name, kind = kind, level = tonumber(minLevel) or 0, stack = tonumber(maxStack) or 1,
-        count = bagCount(id) + bankCount(id) }
+    s = { id = id, name = name, kind = kind, level = tonumber(minLevel) or 0, stack = tonumber(maxStack) or 1 }
     if kind == "food" or kind == "drink" then
-        e.group, e.power = kind, D.RestoreOf and D.RestoreOf(lines, kind) or nil
+        s.group, s.power = kind, D.RestoreOf and D.RestoreOf(lines, kind) or nil
     else
         local BP = ns.bagPurpose
         local template, power = BS.Effect(BP and BP.UseText and BP.UseText(lines) or nil)
-        if not template then return nil end
-        e.group, e.power = kind .. ":" .. template, power
-        if kind == "bandage" then e.need = BS.SkillNeed(lines, "First Aid") end
+        if not template then if lines then statics[id] = false end return nil end
+        s.group, s.power = kind .. ":" .. template, power
+        if kind == "bandage" then s.need = BS.SkillNeed(lines, "First Aid") end
     end
+    -- (A tooltip the game hasn't sent yet: judged as before, read again next time.)
+    if lines then statics[id] = s end
+    return s
+end
+function BS.Entry(id)
+    local s = BS.Static(id)
+    if not s then return nil end
+    local e = { count = bagCount(id) + bankCount(id) }
+    for k, v in pairs(s) do e[k] = v end
     return e
 end
 
 -- Everything you hold (bags, and the bank as last read), grouped: { [group] = { entries } }, { [id] = entry }.
--- Worked out again when the verdicts are forgotten (D.gen), at most every BS.CACHE seconds.
+-- Worked out again when the verdicts are forgotten for anything but a price (D.keyGen, 26.52.29: every price
+-- read at the auction house worked it out again), at most every BS.CACHE seconds.
 BS.CACHE = 3
 local memo, memoById, memoGen, memoAt = nil, nil, -1, -100
 function BS.Groups()
     local now = GetTime and GetTime() or 0
-    if memo and memoGen == D.gen and now - memoAt < BS.CACHE then return memo, memoById end
+    local key = D.keyGen or D.gen
+    if memo and memoGen == key and now - memoAt < BS.CACHE then return memo, memoById end
     local ids = {}
     D:EachBagItem(function(_, _, link)
         local id = tonumber(link:match("item:(%d+)"))
@@ -260,7 +277,7 @@ function BS.Groups()
             byId[id] = e
         end
     end
-    memo, memoById, memoGen, memoAt = groups, byId, D.gen, now
+    memo, memoById, memoGen, memoAt = groups, byId, key, now
     return groups, byId
 end
 

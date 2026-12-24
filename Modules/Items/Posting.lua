@@ -623,6 +623,14 @@ function P:Post(row)
     local why, at
     why, row, at = P.Hold(row)
     if why then return false, why end
+    -- (26.52.29) Never what the route keeps, judged on a whole keep list (Items/RouteKeep.lua RK.PostKeeps: the list
+    -- is built a share a frame, and the Sell list may come from one half built). Your own "sell" choice still wins.
+    local RK, D = ns.routeKeep, ns.disposition
+    local kept = RK and RK.PostKeeps and not (D and D.Choice and D.Choice(row.id) == "sell") and RK.PostKeeps(row.id, row.count)
+    if kept then
+        note(string.format("post refused: %s, the route keeps it: %s", tostring(row.name), kept))
+        return false, "the route keeps it: " .. kept
+    end
     -- (26.52.9) Never at a price older than this visit's read: refused, and noted as a problem (P.Hold should have held it).
     local AH = ns.auction
     local stale = AH and P.StaleWords(row.rung and "rung" or P.HowOf(row), at, AH.LookedAt(row.id), AH.scanAt and (AH.openedAt or AH.scanAt))
@@ -1115,7 +1123,30 @@ function P.RefreshWords(name, was, now, money)
     return string.format("post list refreshed from fresh read: %s %s each (was %s)", tostring(name), money(now), money(was))
 end
 -- Repaints Flow Auctions with what's read, and says in the buy log what moved. why: "bags" when the bags' part ended.
-function P.RefreshNow(why)
+-- (26.52.29) It waits for every bag slot to be decided again (D.WhenWarm: a few a frame), and does nothing when
+-- nothing is shown, moved or to say: at the end of the whole read on 23 Dec 22:53 it decided the whole bag in the
+-- frame the new prices forgot the verdicts (one of them 65 ms). now: there and then (the self-tests).
+-- -> the list, or nil when it waits or has nothing to do
+function P.RefreshShown()
+    local H = ns.auctionHub
+    return (H and H.IsOpen and H.IsOpen()) or (frame and frame:IsShown()) or false
+end
+function P.RefreshNow(why, now)
+    local D = ns.disposition
+    if not now and D and D.Warmed and D.WhenWarm and not D.Warmed() then
+        local first = P.refreshWaiting == nil
+        P.refreshWaiting = (P.refreshWaiting == "bags" or why == "bags") and "bags" or true
+        if first then
+            D.WhenWarm(function()
+                local w = P.refreshWaiting
+                P.refreshWaiting = nil
+                P.RefreshNow(w == "bags" and "bags" or nil, true)
+            end)
+        end
+        P.refreshDue = nil
+        return nil
+    end
+    if why ~= "bags" and not next(P.dirty) and not P.RefreshShown() then P.refreshDue = nil return nil end
     P.refreshDue = nil
     local dirty = P.dirty
     P.dirty = {}

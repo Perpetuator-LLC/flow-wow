@@ -148,28 +148,194 @@ ns:Register("routeKeep", "steps", { wants = function()
     return RK.MadeWants(saved.made)
 end })
 
--- Every source's wants, merged; asked again at most every RK.CACHE seconds (the verdicts ask per slot).
+-------------------------------------------------------------------------------
+-- (26.52.29) The list built a few sources a frame, never inside a verdict.
+-- "bags: deciding an item: one run took 50 ms or more": at the auction house on 23 Dec 22:53 one verdict took
+-- 65 ms, 59 of them this list being built again. Every price read forgot the verdicts, and the next verdict
+-- asked every source again in the middle of deciding an item (x3 by 23:59, once 38 ms of a 43 ms verdict away
+-- from the auction house). Now:
+--   * the list is kept across a price (D.keyGen, which a price doesn't move: Disposition.lua D:Invalidate);
+--   * a list over RK.CACHE seconds old, from before a bag change or from another route step list (a quest taken or
+--     handed in, a step added: RK.Route), is built again by RK's own frame, RK.SLICE_MS
+--     a frame (always at least one source), each source timed as a part of RK.PERF (/flow perf);
+--   * while it's built, a verdict goes by the last whole list and what's gathered so far together (RK.Either): an
+--     item on either is kept, so a half-built list never lets anything go that the last one kept;
+--   * when it's done and keeps something else than the last one, the verdicts are worked out again;
+--   * before anything leaves your bags (a vendor sale, a post) RK.Settle finishes a build under way there and
+--     then, or builds one when the last is from before a bag change or another route: what goes is judged on a
+--     whole list of now.
+-------------------------------------------------------------------------------
 RK.CACHE = 2
-local memo, memoAt, memoGen = nil, -100, -1
+RK.SLICE_MS = 4
+RK.PERF = "bags: the route's keep list"
 RK.lastErr = nil
-function RK.Wants(fresh)
-    local now = GetTime and GetTime() or 0
-    if not fresh and memo and now - memoAt < RK.CACHE and memoGen == D.gen then return memo end
-    local lists = {}
-    for key, src in ns:Each("routeKeep") do
-        if type(src) == "table" and type(src.wants) == "function" then
-            local ok, list = pcall(src.wants)
-            if ok and type(list) == "table" then
-                for _, w in ipairs(list) do w.from = w.from or key end
-                lists[#lists + 1] = list
-            elseif not ok then
-                RK.lastErr = key .. ": " .. tostring(list)
-            end
+RK.builds, RK.settled = 0, 0   -- whole lists made; builds finished at once before something left your bags
+local last, lastAt, lastKey, lastRoute = nil, -100, -1, nil   -- the last whole list, when it was begun, on which
+-- D.keyGen and which of the route's step lists (N:Goals: a new table each time the route is gathered again)
+local build = nil   -- the build under way: { srcs, i, lists, key, at, either }
+
+local function keyNow() return D.keyGen or D.gen end
+-- The route's step list as it stands (its table: a quest taken or handed in, a step added, makes a new one).
+function RK.Route()
+    local N = ns.nav
+    local ok, g = pcall(function() return N and N.Goals and N:Goals() end)
+    return ok and g or false
+end
+local function clockNow() return (debugprofilestop or function() return 0 end)() end
+
+-- Pure: is the last whole list good to go by? has: there is one; at, key: when and on which key it was begun;
+-- now, keyNow: the time and key now; cache: how long a list holds.
+function RK.MemoFresh(has, at, key, now, keyNow2, cache)
+    return (has and key == keyNow2 and now - at < cache) and true or false
+end
+
+-- Pure: the last whole list and the lists gathered so far, as one list (RK.Merge's form): an item on either is
+-- kept, at the larger count.
+function RK.Either(whole, lists)
+    local out = {}
+    for id, w in pairs(whole or {}) do out[id] = { n = w.n, reason = w.reason } end
+    for id, w in pairs(RK.Merge(lists)) do
+        local had = out[id]
+        if not had or w.n > had.n then out[id] = w end
+    end
+    return out
+end
+
+-- Pure: do two lists keep the same things, as many of each?
+function RK.Same(a, b)
+    for id, w in pairs(a or {}) do
+        local v = b and b[id]
+        if not v or v.n ~= w.n then return false end
+    end
+    for id in pairs(b or {}) do
+        if not (a and a[id]) then return false end
+    end
+    return true
+end
+
+-- One source asked. -> its list, or nil
+local function ask(key, src)
+    local ok, list = pcall(src.wants)
+    if ok and type(list) == "table" then
+        for _, w in ipairs(list) do
+            if type(w) == "table" then w.from = w.from or key end
+        end
+        return list
+    elseif not ok then
+        RK.lastErr = key .. ": " .. tostring(list)
+    end
+    return nil
+end
+
+local mark = ns.perf.Marker(RK.PERF)
+
+-- A build begun (nothing when one is under way). srcs: { { key, src } } (the self-tests; nil: every registered
+-- source). -> the build
+function RK.Start(now, srcs)
+    if build then return build end
+    if not srcs then
+        srcs = {}
+        for key, src in ns:Each("routeKeep") do
+            if type(src) == "table" and type(src.wants) == "function" then srcs[#srcs + 1] = { key = key, src = src } end
         end
     end
-    memo, memoAt, memoGen = RK.Merge(lists), now, D.gen
-    return memo
+    build = { srcs = srcs, i = 1, lists = {}, key = keyNow(), route = RK.Route(), at = now or (GetTime and GetTime() or 0), either = last }
+    return build
 end
+
+local function finish(b)
+    local new = RK.Merge(b.lists)
+    local changed = last ~= nil and not RK.Same(last, new)
+    last, lastAt, lastKey, lastRoute = new, b.at, b.key, b.route
+    build = nil
+    RK.builds = RK.builds + 1
+    -- What was decided from the last list, or from both while this one was built, is decided again by this one.
+    -- (Not a change of the verdicts' key: this list isn't built again for it.)
+    if changed then D:Invalidate("routeKeep") end
+    return new
+end
+
+-- The build under way, budget ms of it (math.huge: all that's left), always at least one source.
+-- clock: for the tests. -> true when it's done
+function RK.Step(budget, clock)
+    local b = build
+    if not b then return true end
+    clock = clock or clockNow
+    local t0 = clock()
+    mark()
+    while b.i <= #b.srcs do
+        local s = b.srcs[b.i]
+        b.i = b.i + 1
+        local list = ask(s.key, s.src)
+        mark(s.key)
+        if list then b.lists[#b.lists + 1] = list end
+        if clock() - t0 >= (budget or RK.SLICE_MS) then break end
+    end
+    if b.i > #b.srcs then
+        finish(b)
+        return true
+    end
+    b.either = RK.Either(last, b.lists)
+    return false
+end
+local stepTimed = ns.perf.Wrap(RK.PERF, RK.Step)
+
+-- Is there a whole list from after the last bag change, and no build under way? (/flow bags, tests)
+function RK.Settled()
+    return last ~= nil and build == nil and lastKey == keyNow() and lastRoute == RK.Route()
+end
+
+-- A whole list, now: a build under way is finished there and then, and one from before the last bag change (or
+-- none) built. Before anything leaves your bags; force: built afresh whatever its age (the diagnostics).
+-- -> the list
+function RK.Settle(force)
+    local had, under, worked = last ~= nil, build ~= nil, false
+    if under then stepTimed(math.huge); worked = true end
+    -- (A build under way when the bags changed was begun on the old key: once more. Forced with none under way: one.)
+    if not RK.Settled() or (force and not under) then
+        RK.Start()
+        stepTimed(math.huge)
+        worked = true
+    end
+    if had and worked and not force then RK.settled = RK.settled + 1 end
+    return last
+end
+
+-- Every source's wants, merged (RK.Merge's form). A verdict asks this; it never builds the list but the first
+-- time (there's no list to go by): a build is begun for RK's frame, and the last whole list and what's
+-- gathered so far are gone by meanwhile. fresh: a whole list now (RK.Settle).
+function RK.Wants(fresh)
+    if fresh then return RK.Settle(true) end
+    if not last then return RK.Settle() end
+    local now = GetTime and GetTime() or 0
+    if not build and lastRoute == RK.Route() and RK.MemoFresh(true, lastAt, lastKey, now, keyNow(), RK.CACHE) then return last end
+    local b = RK.Start(now)
+    return b.either or last
+end
+
+-- (For the self-tests: the lists as they stand, and back.)
+function RK.TestState(s)
+    if s then last, lastAt, lastKey, lastRoute, build = s.last, s.lastAt, s.lastKey, s.lastRoute, s.build return end
+    return { last = last, lastAt = lastAt, lastKey = lastKey, lastRoute = lastRoute, build = build }
+end
+
+-- RK's own frame: the build under way, a share a frame; and one begun as soon as the verdicts' key has moved (a bag
+-- change, gear, a level, a setting), RK.AGAIN after the last was begun, so that a sale seldom has to wait for one
+-- (RK.Settle). A new route step list doesn't begin one here (the route is gathered again often, bags or not): the
+-- next verdict or sale that asks does (RK.Wants, RK.Settled).
+RK.AGAIN = 0.5
+function RK.Due(now)
+    if build or not last or lastKey == keyNow() then return false end
+    return now - lastAt >= RK.AGAIN
+end
+do
+    local driver = CreateFrame("Frame")
+    ns.perf.SetOnUpdate(driver, function()
+        if build then pcall(stepTimed)
+        elseif last and RK.Due(GetTime()) then RK.Start() end
+    end)
+end
+
 
 local CC = C_Container
 local function stackOf(bag, slot)
@@ -206,10 +372,33 @@ local function verdict(i)
     return RK.Verdict(i, wants, covered)
 end
 RK.Check = verdict
+
+-- (26.52.29) Before something leaves your bags: does the route keep it, judged on a whole list (RK.Settle)?
+-- The stack at bag, slot (a vendor sale), the verdict's way. -> the reason, or nil
+function RK.KeepsNow(id, bag, slot)
+    if type(id) ~= "number" then return nil end
+    RK.Settle()
+    local v = verdict({ id = id, bag = bag, slot = slot, away = (bag == nil) or nil })
+    return v and v.reason or nil
+end
+-- Pure: would `count` of them leaving your bags (held: how many you carry) leave fewer than the route keeps?
+-- want: the list's entry ({ n, reason }). -> the reason, or nil
+function RK.TooFew(want, held, count)
+    if type(want) ~= "table" or not want.n then return nil end
+    if (tonumber(held) or 0) - (tonumber(count) or 0) >= want.n then return nil end
+    return RK.Text(want.reason, want.n)
+end
+-- `count` of them posted (a post takes from your bags, not a slot): on a whole list. -> the reason, or nil
+function RK.PostKeeps(id, count)
+    if type(id) ~= "number" then return nil end
+    local wants = RK.Settle()
+    return RK.TooFew(wants and wants[id], bagsOf(id), count)
+end
 ns:Register("disposition", "routeKeep", { order = 1.3, check = verdict })
 
--- A step's item is remembered as the route changes, not only when a verdict is asked for.
-ns:On("BAG_UPDATE_DELAYED", function() pcall(RK.Wants, true) end)
+-- A step's item is remembered as the route changes, not only when a verdict is asked for: a build begun at each
+-- bag change (RK's frame does it, a share a frame; it was the whole list there and then until 26.52.29).
+ns:On("BAG_UPDATE_DELAYED", function() pcall(RK.Start) end)
 
 -- The diagnostics ("--- route keeps").
 function RK.Lines()
@@ -218,7 +407,10 @@ function RK.Lines()
     for id in pairs(wants) do ids[#ids + 1] = id end
     table.sort(ids)
     local out = { string.format("  kept for the route (made or bought by a step, or Flow's food pick): %d item(s)%s", #ids,
-        RK.lastErr and ("; last error: " .. RK.lastErr) or "") }
+        RK.lastErr and ("; last error: " .. RK.lastErr) or ""),
+        -- (26.52.29) How the list was built: a share a frame, and how often it had to be finished at once.
+        string.format("  the list built %d time(s) a share a frame (%s); finished at once before something left your bags: %d",
+            RK.builds, RK.PERF, RK.settled) }
     for _, id in ipairs(ids) do
         local w = wants[id]
         local name = ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id) or nil

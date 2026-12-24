@@ -179,7 +179,7 @@ ns:Register("test", "click: a Sell row with an old price reads it first, its Pos
         t:ok(#sent == 1 and posted == nil, "nothing posted at the old price, nothing asked again")
         -- The answer comes: 75c the cheapest. The list follows it (a moment later in the game: P.REFRESH_AFTER).
         t:eq(AH.Answer(id, { unitPrice = 75, quantity = 400 }), true, "the answer arrives and is used")
-        P.RefreshNow()
+        P.RefreshNow(nil, true)
         t:ok(not r.reading, "the row is live once its read is in")
         t:ok(r.post:IsEnabled() and r.one:IsEnabled(), "its Post buttons are enabled")
         t:eq(P.PriceFromParts(r.gold:GetText(), r.silver:GetText(), r.copper:GetText()), 74, "with the new price in its boxes (1c under 75c)")

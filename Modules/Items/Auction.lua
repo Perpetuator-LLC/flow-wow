@@ -510,7 +510,7 @@ local function readPage()
         alertIfCheap(id, unit)
     end
     -- New prices can change "auction it" vs "sell it" (Flow Seller, bag icons).
-    if next(best) and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    if next(best) and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     return best
 end
 
@@ -597,7 +597,7 @@ local function keep(best)
         alertIfCheap(id, unit)
         n = n + 1
     end
-    if n > 0 and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    if n > 0 and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     return n
 end
 
@@ -1362,7 +1362,7 @@ function AH.NoteHouse()
     AH.house = (house == "Neutral") and "Neutral" or nil
     if was ~= AH.house then
         view, knownCount = nil, nil
-        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
     AH.Note(string.format("auction house: %s (the auctioneer's faction: %s; map %s)", house, tostring(npc or "not said"), table.concat(maps, " < ")))
     return house
@@ -1441,7 +1441,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
     -- (0.35.919) Away from a neutral house: your own faction's prices again.
     if AH.house then
         AH.house, view, knownCount = nil, nil, nil
-        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
 end)
 ns:On("AUCTION_ITEM_LIST_UPDATE", function()
@@ -1591,7 +1591,7 @@ ns:On("PLAYER_LOGIN", function()
     local function go()
         if InCombatLockdown and InCombatLockdown() then C_Timer.After(5, go) return end
         local ok, h = pcall(AH.LoadHistory, "moving the price history out of Flow's saved data")
-        if ok and h and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+        if ok and h and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
     if C_Timer then C_Timer.After(6, go) else go() end
 end)

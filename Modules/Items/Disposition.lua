@@ -136,7 +136,17 @@ local overMemo = {}   -- [itemID] = the bag slots over the amount kept (D.OverSl
 -- (0.35.936) What's decided again a few each frame after the verdicts are forgotten (D.Warmed, below).
 local warm = { list = {}, i = 1, n = 0, pending = true, bank = false, wantBank = false, waiting = {} }
 D.gen = 0   -- counts every time the verdicts are forgotten
-function D:Invalidate() wipe(cache); wipe(overMemo); warm.pending = true; D.gen = D.gen + 1 end
+-- (26.52.29) ... and D.keyGen every time but for a price or the route's keep list: what isn't about prices
+-- (RouteKeep.lua's list of what the route keeps, BagSweep.lua's potions and food by tier) is kept across them. At
+-- the auction house each answer forgets the verdicts (Auction.lua keep): on 23 Dec 22:53, 23 answers and a whole
+-- read each built the route's keep list again, once in 59 ms (a hitch).
+-- why: "prices" for a new price, "routeKeep" for a new keep list (RouteKeep.lua); nil for anything else.
+D.keyGen = 0
+D.SAME_KEY = { prices = true, routeKeep = true }
+function D:Invalidate(why)
+    wipe(cache); wipe(overMemo); warm.pending = true; D.gen = D.gen + 1
+    if not D.SAME_KEY[why] then D.keyGen = D.keyGen + 1 end
+end
 
 function D:Describe(bag, slot, link)
     local quality, minLevel, sellPrice, classID, _, subclassID = itemInfo(link)

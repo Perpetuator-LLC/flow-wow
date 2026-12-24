@@ -123,6 +123,18 @@ between sessions. (Started 2026-12-02.)
   2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
   quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
 
+## A stutter at every price read (23 Dec 2026, 26.52.29)
+
+Each answer a read brings forgets the bag verdicts (`keep` in Auction.lua), so that "auction it or sell it" follows the
+new price. Two things built on the verdicts didn't depend on prices, but were rebuilt with them anyway:
+- the route's keep list (RouteKeep.lua): 59 ms once, inside one item's verdict;
+- the potions and food sorted by tier (BagSweep.lua): 11 ms at worst.
+
+Since 26.52.29 a price forgets only the verdicts (`D:Invalidate("prices")` leaves `D.keyGen` alone). The keep list is
+built a share a frame, and a sale or post finishes it first. The Sell list's refresh at the end of a read waits for the
+verdicts to be worked out again, a few a frame (`D.WhenWarm`). What we don't know yet: which of the keep list's three
+sources was the slow one. `/flow perf` now names each, so read it after the next visit.
+
 ## No bar, and Sell prices from the read before (23 Dec 2026, 26.52.9)
 
 "I just went to the auction house in org and I never see the scanning progress meter ... It would also be great if the

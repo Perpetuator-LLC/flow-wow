@@ -183,7 +183,9 @@ end
 -- had moved or gone already) or "done", and the item.
 -- (26.51.44) "split" too: part of a stack was split off to be sold next. split(bag, slot, n): -> ok, bag, slot
 -- of the part (nil: V.SplitOff).
-function V.Step(q, now, linkAt, use, split)
+-- (26.52.29) "kept" too: still(e) -> why, when the route's keep list, finished there and then, keeps it now
+-- (V.StillKept): a sale is never made from a half-built or out-of-date list (Items/RouteKeep.lua RK.Settle).
+function V.Step(q, now, linkAt, use, split, still)
     local e = q.waiting
     if e then
         if linkAt(e.bag, e.slot) ~= e.link then
@@ -205,6 +207,10 @@ function V.Step(q, now, linkAt, use, split)
     if linkAt(e.bag, e.slot) ~= e.link then
         if e.splitAt and now - e.splitAt < V.WAIT then q.i = q.i - 1; return "waiting", e end
         return "skipped", e
+    end
+    if still then
+        local why = still(e)
+        if why then return "kept", e, why end
     end
     if e.split then
         local n = e.split
@@ -232,6 +238,13 @@ function V.LinkAt(bag, slot)
     return GetContainerItemLink and GetContainerItemLink(bag, slot)
 end
 function V.UseItem(bag, slot) useItem(bag, slot) end
+-- (26.52.29) Does the route keep it now, on a whole list? -> why, or nil. (The list is built a share a frame, and a
+-- verdict meanwhile goes by the last one and the part built; a sale waits for it whole.)
+function V.StillKept(e)
+    local RK = ns.routeKeep
+    if not (RK and RK.KeepsNow and e and e.id) then return nil end
+    return RK.KeepsNow(e.id, e.bag, e.slot)
+end
 
 -- (26.52.15) Something that stayed in your bags at a vendor: logged, and noted (D.NoteRefused). Once it has stayed
 -- put D.REFUSE_TRIES times it isn't offered to a vendor again (the auction house, or marked to drop). -> its record
@@ -262,7 +275,7 @@ ns.perf.SetOnUpdate(runner, function(self, dt)
     if not canSell() then running = nil; self:Hide(); finish(q, true) return end
     -- An item that's gone (or was already) doesn't cost a beat.
     for _ = 1, 4 do
-        local what, e = V.Step(q, GetTime(), V.LinkAt, V.UseItem)
+        local what, e, why = V.Step(q, GetTime(), V.LinkAt, V.UseItem, nil, V.StillKept)
         if what == "sold" then
             if ns.disposition and ns.disposition.ClearRefused then ns.disposition.ClearRefused(e.id) end
             if e.junk then junkSold = junkSold + 1
@@ -270,11 +283,13 @@ ns.perf.SetOnUpdate(runner, function(self, dt)
                 sold[#sold + 1] = { link = e.link, id = e.id, price = e.price, diffs = e.diffs }
                 while #sold > BATCH do table.remove(sold, 1) end  -- older ones left the buyback tab
             end
+        elseif what == "kept" then
+            ns:Log("sell", "not sold, the route keeps it: " .. tostring(e and e.link) .. " (" .. tostring(why) .. ")")
         elseif what == "gave up" then
             V.GaveUp(e)
         end
         if what == "done" then running = nil; self:Hide(); finish(q) return end
-        if what ~= "sold" and what ~= "skipped" then break end
+        if what ~= "sold" and what ~= "skipped" and what ~= "kept" then break end
     end
 end)
 

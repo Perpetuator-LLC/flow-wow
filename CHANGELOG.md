@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.29
+
+- No more stutter at the auction house from bag verdicts. Each new price made Flow rebuild the list of what your route
+  keeps, inside a single item's verdict: once 59 ms of a 65 ms verdict (23 Dec 22:53), three times by midnight.
+  - A new price no longer forgets that list, or the potions and food sorted by tier, which now read each tooltip once a
+    session.
+  - The list is built again a share each frame, each source timed in `/flow perf` ("bags: the route's keep list").
+    While it builds, anything on the last list or on the part built so far is kept.
+  - A bag change, or a new list of route steps (a quest taken or handed in), makes it be built again.
+- Nothing leaves your bags on a half-built list: a vendor sale or a post finishes the list first. If the route keeps
+  the item, it stays and the log says why ("not sold, the route keeps it", "post refused: ... the route keeps it").
+- Flow Auctions' Sell list waits for your bags to be decided again before it refreshes after a read, and skips the
+  refresh when nothing shows. Not checked in game yet.
+
 ## 26.52.28
 
 Fixes from the review of pull request 80. None of it is checked in game yet.
