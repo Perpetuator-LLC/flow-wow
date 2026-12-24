@@ -188,3 +188,98 @@ ns:Register("test", "click: the class-only boss drops tick: off until ticked", f
     end
     ns.db.settings.bossFightMine = was
 end)
+
+ns:Register("test", "boss drops: with several of your specs ticked, a drop for any of them is yours", function(t)
+    local F = ns.bossFight
+    local roles = { "dps", "tank", "heal" }
+    local row = { id = 1, name = "Staff", loaded = true, usable = true, roleDiffs = { dps = 0.1, tank = 0, heal = 4 } }
+    t:eq(F.Classify(row, "dps", roles), "other", "only damage ticked: a healer's staff is another spec's")
+    t:eq(F.Classify(row, { dps = true, heal = true }, roles), "mine", "damage and healing ticked: yours")
+    local kind, at = F.Classify({ id = 2, loaded = true, usable = true, roleDiffs = { dps = 0.1, tank = 5, heal = 0.2 } }, { dps = true, heal = true }, roles)
+    t:ok(kind == "other" and at == "tank", "and what only the third wants is still faded, named for it")
+end)
+
+-- (26.52.28, review of pull request 80) What the panel does from one event to the next, with Flow's own reads stood in for.
+ns:Register("test", "boss drops: a target brings the panel up only when ticked, in a fight, in a dungeon; and the fight's end takes it away", function(t)
+    local F, DM, DB = ns.bossFight, ns.dungeonMap, ns.dungeonBosses
+    ns.db.settings = ns.db.settings or {}
+    local wasOn, wasMine = ns.db.settings.bossFightLoot, ns.db.settings.bossFightMine
+    ns.db.settings.bossFightMine = nil
+    local vc, cookie = { e = 594, npcs = { 639 } }, { e = 595, npcs = { 645 } }
+    local fight, inside, units, running = false, "The Deadmines", {}, false
+    local built, asked = 0, 0
+    local function list(want)
+        local out = { role = "dps", bosses = {} }
+        for _, b in ipairs({ { name = "Edwin VanCleef", boss = vc }, { name = "Cookie", boss = cookie } }) do
+            if not want or want(b.boss, b.name) then
+                out.bosses[#out.bosses + 1] = { name = b.name, boss = b.boss, rows = { { id = 1, name = "Cape", loaded = true, quality = 3 } } }
+            end
+        end
+        return out
+    end
+    F.Hide()
+    F.Forget()
+    local ok, err = pcall(function()
+        with(F, "InFight", function() return fight end, function()
+        with(F, "Units", function() asked = asked + 1 return units end, function()
+        with(F, "Running", function() return running end, function()
+        with(DM, "Inside", function() return inside end, function()
+        with(DB, "Names", function() return list() end, function()
+        with(DB, "Build", function(_, _, want)
+            built = built + 1
+            local out = list(want)
+            t:ok(want and #out.bosses == 1, "only the one boss's drops are read, not the dungeon's")
+            return out
+        end, function()
+            ns.db.settings.bossFightLoot = nil
+            fight, units = true, { { npc = 639 } }
+            F.Poll()
+            t:ok(asked == 0 and built == 0 and not F.Shown(), "unticked: no unit is asked about and nothing is read")
+            ns.db.settings.bossFightLoot = true
+            fight = false; F.Poll()
+            t:ok(asked == 0 and not F.Shown(), "out of a fight: nothing")
+            fight, inside = true, nil; F.Poll()
+            t:ok(asked == 0 and not F.Shown(), "outside a dungeon: nothing")
+            inside, units = "The Deadmines", { { npc = 1, name = "Defias Pillager" } }
+            F.Poll()
+            t:ok(built == 0 and not F.Shown(), "a pull of something else: no drops are read")
+            units = { { npc = 639 } }
+            F.Poll()
+            t:ok(F.Shown() and built == 1, "the boss targeted: its panel")
+            F.Poll()
+            t:eq(built, 1, "still that boss: not read again")
+            units = { {} }
+            F.Poll()
+            t:ok(F.Shown(), "a target the game hides: what's up stays")
+            units = { { npc = 1, name = "Defias Pillager" } }
+            F.Poll()
+            t:ok(not F.Shown(), "another target: it goes")
+            units = { { npc = 639 } }; F.Poll()
+            units = { { npc = 639, dead = true } }; F.Poll()
+            t:ok(not F.Shown(), "the boss dead: it goes")
+            units = { { npc = 639 } }; F.Poll()
+            t:ok(F.Shown(), "(up again)")
+            F.FightOver()
+            t:ok(not F.Shown() and F.state.by == nil, "your fight over: it goes")
+            -- The encounter's own.
+            t:ok(F.Show(595, "Cookie") and F.state.by == "encounter", "an encounter's panel")
+            units = { { npc = 639 } }; F.Poll()
+            t:ok(F.state.by == "encounter" and F.state.key == 595, "a target doesn't change it")
+            running = true; F.FightOver()
+            t:ok(F.Shown(), "you left the fight, the encounter goes on: it stays")
+            running = nil; F.FightOver()
+            t:ok(F.Shown(), "the game doesn't say: it stays for the end event, as before")
+            running = false; F.FightOver()
+            t:ok(not F.Shown(), "no encounter running: it goes, end event or not")
+        end)
+        end)
+        end)
+        end)
+        end)
+        end)
+    end)
+    F.Hide()
+    F.Forget()   -- (the made-up names)
+    ns.db.settings.bossFightLoot, ns.db.settings.bossFightMine = wasOn, wasMine
+    t:ok(ok, "no error" .. (ok and "" or ": " .. tostring(err)))
+end)

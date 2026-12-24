@@ -29,8 +29,9 @@
 -- it hides what auras are called), the rows of the last good read stay and
 -- keep counting down, and one whose time is up leaves: nothing is made up.
 --
--- Weapon enchants (stones, oils, poisons, imbues) are not auras: they get a row
--- each from GetWeaponEnchantInfo, with the charges beside the name.
+-- Weapon enchants (stones, oils, poisons, imbues) are not auras: with their own tick on (off as it comes) they get a
+-- row each from GetWeaponEnchantInfo, the charges beside the name. Its name is read off the weapon's own tooltip ("Instant
+-- Poison (28 min) (40 Charges)"), once for each one put on; pointing at it shows the weapon (26.52.28).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -68,22 +69,94 @@ local function finite(v) return type(v) == "number" and v == v and v ~= HUGE and
 
 function B.Shown() return (ns.db and ns.db.screen and ns.db.screen.buffStrip == true) or false end
 -- Weapon enchants: in the list once ticked (not checked in game yet).
-B.MAIN, B.OFF = "Main hand weapon enchant", "Off hand weapon enchant"
+B.MAIN, B.OFF = "Main hand weapon enchant", "Off hand weapon enchant"   -- (while the game doesn't say what it is)
 B.MAIN_SLOT, B.OFF_SLOT = 16, 17
+B.HAND = { [16] = "On your main hand weapon", [17] = "On your off hand weapon" }
+B.NAME_AGAIN = 5     -- seconds between tries to read what's on a weapon, and how far its end may drift and still be the same one
 function B.WeaponShown() return (ns.db and ns.db.screen and ns.db.screen.buffStripWeapon == true) or false end
+function B.SetWeapons(on)
+    ns.db.screen = ns.db.screen or {}
+    ns.db.screen.buffStripWeapon = on and true or false
+    B.Refresh()
+end
 
--- Pure: GetWeaponEnchantInfo's returns (hasMain, mainMs, mainCharges, mainId, hasOff, offMs, offCharges)
--- -> { { name, left (seconds), count (charges, or nil), slot } }, main hand first.
+-- Pure: GetWeaponEnchantInfo's returns (hasMain, mainMs, mainCharges, mainId, hasOff, offMs, offCharges, offId)
+-- -> { { name, left (seconds), count (charges, or nil), slot, id } }, main hand first.
 -- A hand with no enchant, or an unreadable time, is left out.
-function B.WeaponTiles(hasMain, mainMs, mainCharges, _, hasOff, offMs, offCharges)
+function B.WeaponTiles(hasMain, mainMs, mainCharges, mainId, hasOff, offMs, offCharges, offId)
     local out = {}
-    local function add(has, ms, charges, name, slot)
+    local function add(has, ms, charges, name, slot, id)
         if not has or not finite(ms) or ms < 0 then return end
-        out[#out + 1] = { name = name, left = ms / 1000, slot = slot,
+        out[#out + 1] = { name = name, left = ms / 1000, slot = slot, id = id,
             count = (finite(charges) and charges > 0) and math.floor(charges) or nil }
     end
-    add(hasMain, mainMs, mainCharges, B.MAIN, B.MAIN_SLOT)
-    add(hasOff, offMs, offCharges, B.OFF, B.OFF_SLOT)
+    add(hasMain, mainMs, mainCharges, B.MAIN, B.MAIN_SLOT, mainId)
+    add(hasOff, offMs, offCharges, B.OFF, B.OFF_SLOT, offId)
+    return out
+end
+
+-- Pure: what's on a weapon, from its tooltip's lines: the one line that ends with a time left, "Sharpened +2 (28 min)"
+-- or "Instant Poison (28 min) (40 Charges)". Told by its shape (a number and one word in brackets), so it reads in any
+-- language; "Use: ... (5 Min Cooldown)" and "(14.4 damage per second)" aren't it. -> its name, or nil
+function B.EnchantText(lines)
+    for _, l in ipairs(lines or {}) do
+        local name, timed = l:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), false
+        while true do
+            local before = name:match("^(.-)%s*%(%d+%s*[^%d%s%(%)/%.,%%][^%s%(%)]*%)%s*$")
+            if not before then break end
+            name, timed = before, true
+        end
+        if timed and name ~= "" and not name:find(":", 1, true) then return name end
+    end
+    return nil
+end
+-- The weapon's tooltip, line by line ({} when the game doesn't say).
+function B.WeaponLines(slot)
+    if not (C_TooltipInfo and C_TooltipInfo.GetInventoryItem and ns.boons) then return {} end
+    local ok, data = pcall(C_TooltipInfo.GetInventoryItem, "player", slot)
+    return ok and ns.boons.TipText(data) or {}
+end
+-- What's on the weapon in this slot, read once for each one put on; one that couldn't be read is tried again B.NAME_AGAIN
+-- seconds later, not at every read. -> its name, or nil
+local named = {}
+function B.WeaponName(tile, now)
+    local at, k = now + tile.left, named[tile.slot]
+    if not (k and k.id == tile.id and math.abs(k.at - at) < B.NAME_AGAIN) then
+        k = { id = tile.id, at = at }
+        named[tile.slot] = k
+    end
+    if not k.name and (not k.tried or now - k.tried >= B.NAME_AGAIN) then
+        k.tried = now
+        k.name = B.EnchantText(B.WeaponLines(tile.slot))
+    end
+    return k.name
+end
+-- The game's answer, { what GetWeaponEnchantInfo gives }: nil when it won't say (a value hidden in a fight).
+function B.WeaponInfo()
+    if not GetWeaponEnchantInfo then return {} end
+    local ok, a, b, c, d, e, f, g, h = pcall(GetWeaponEnchantInfo)
+    if not ok then return nil end
+    local got = { a, b, c, d, e, f, g, h }
+    for i = 1, 8 do
+        if issecretvalue and issecretvalue(got[i]) then return nil end
+    end
+    return got
+end
+-- The weapon enchants on you now as rows like a buff's, under the weapon's own icon; nil when the game won't say.
+-- key: what its bar's full length is kept by (two hands may carry the same poison).
+function B.WeaponRows(now)
+    local got = B.WeaponInfo()
+    if not got then return nil end
+    local out = {}
+    for _, tile in ipairs(B.WeaponTiles(unpack(got, 1, 8))) do
+        local name = B.WeaponName(tile, now)
+        if name and tile.slot == B.OFF_SLOT then name = name .. ", off hand" end
+        name = name or tile.name
+        out[#out + 1] = { name = name, at = now + tile.left, slot = tile.slot, count = tile.count,
+            key = "weapon" .. tile.slot .. ":" .. tostring(tile.id),
+            icon = GetInventoryItemTexture and ns.api.Safe(GetInventoryItemTexture("player", tile.slot)) or nil,
+            label = tile.count and string.format("%s (%d)", name, tile.count) or nil }
+    end
     return out
 end
 
@@ -169,9 +242,10 @@ local present = {}
 function B.Peaks(peaks, rows, now)
     for k in pairs(present) do present[k] = nil end
     for _, r in ipairs(rows) do
-        present[r.name] = true
+        local key = r.key or r.name   -- (a weapon enchant has a key of its own)
+        present[key] = true
         local left = B.Left(r, now)
-        if left and (peaks[r.name] == nil or left > peaks[r.name]) then peaks[r.name] = left end
+        if left and (peaks[key] == nil or left > peaks[key]) then peaks[key] = left end
     end
     for name in pairs(peaks) do
         if not present[name] then peaks[name] = nil end
@@ -267,7 +341,8 @@ local faces = {}
 local rows, spare        -- the buffs shown, and the list the next read fills
 local drows, dspare      -- the same for debuffs (only read while they're shown)
 local all = {}           -- buffs and debuffs together: their bars' full lengths, and "with your buffs"
-local mine = {}          -- your buffs and the weapon enchants after them (only filled while those are ticked)
+local weapons            -- the weapon enchants shown (nil while they aren't ticked)
+local mine = {}          -- your buffs and those after them (only filled while they're ticked)
 local peaks = {}
 local docked = false     -- put under the player frame (or where you left it)
 
@@ -276,6 +351,10 @@ local docked = false     -- put under the player frame (or where you left it)
 function B.AuraOf(f)
     local r = f.row
     if not r then return { name = B.NAME, plain = true, hint = B.MENU_HINT } end
+    if r.slot then   -- (a weapon enchant is no aura: the weapon's own tooltip says what's on it)
+        return { unit = "player", slot = r.slot, name = r.name, at = r.at, view = B.NAME .. " (" .. B.Opt("style") .. ")", hint = B.MENU_HINT,
+            says = { B.HAND[r.slot], r.count and string.format("%d charge%s", r.count, r.count == 1 and "" or "s") or nil } }
+    end
     return { unit = "player", name = r.name, harm = r.harm, inst = r.inst, spell = r.spell, at = r.at,
         view = B.NAME .. " (" .. B.Opt("style") .. ")", hint = B.MENU_HINT }
 end
@@ -355,7 +434,7 @@ local function paint(f, r, style, size, width, now, here)
         f.name:SetFontObject("GameFontHighlightSmall")
         f.right:SetFontObject("GameFontHighlightSmall")
         f.right:SetText(B.Time(left) or B.ON)
-        local full = peaks[r.name]
+        local full = peaks[r.key or r.name]
         full = (finite(full) and full > 0) and full or left
         local share = (full > 0) and math.max(0, math.min(1, left / full)) or 0
         local c = r.harm and { 0.85, 0.15, 0.15 } or ns.theme.user
@@ -430,19 +509,6 @@ local function fit(lay)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
 end
 
--- The weapon enchants on you now, added to `into` as rows like a buff's, under the weapon's own icon.
-local function addWeapons(into, now)
-    if not (B.WeaponShown() and GetWeaponEnchantInfo) then return end
-    local ok, a, b, c, d, e, f, g = pcall(GetWeaponEnchantInfo)
-    if not ok then return end
-    local S = ns.api.Safe
-    for _, tile in ipairs(B.WeaponTiles(S(a), S(b), S(c), S(d), S(e), S(f), S(g))) do
-        local icon = GetInventoryItemTexture and GetInventoryItemTexture("player", tile.slot)
-        into[#into + 1] = { name = tile.name, at = now + tile.left, icon = icon,
-            label = tile.count and string.format("%s (%d)", tile.name, tile.count) or nil }
-    end
-end
-
 -- One read, one paint. Hidden when off or with nothing to list.
 function B.Refresh()
     if not strip then return end
@@ -463,15 +529,15 @@ function B.Refresh()
     end
     for i = #all, 1, -1 do all[i] = nil end
     for _, r in ipairs(rows or {}) do all[#all + 1] = r end
-    if B.WeaponShown() then
+    weapons = B.WeaponShown() and B.Latest(weapons, B.WeaponRows(now), now) or nil
+    if weapons then
         for i = #mine, 1, -1 do mine[i] = nil end
         for _, r in ipairs(rows or {}) do mine[#mine + 1] = r end
-        addWeapons(mine, now)
-        for i = #all + 1, #mine do all[i] = mine[i] end
+        for _, r in ipairs(weapons) do mine[#mine + 1] = r; all[#all + 1] = r end
     end
     for _, r in ipairs(drows or {}) do all[#all + 1] = r end
     B.Peaks(peaks, all, now)
-    local buffs, debuffs = B.WeaponShown() and mine or rows, nil
+    local buffs, debuffs = weapons and mine or rows, nil
     if mode == "with" then buffs = all elseif mode == "apart" then debuffs = drows end
     if B.Opt("sortTime") then
         if buffs then B.Sort(buffs) end
@@ -624,6 +690,13 @@ function B.MenuRows()
                 func = function() B.SetOpt("sortTime", not B.Opt("sortTime")) end }
         end,
         function()
+            return { kind = "buffs", key = "weapons", text = "Show weapon stones, oils and poisons", stay = true,
+                tip = "What's on your weapons, with the time left and the charges. Not checked in game yet.",
+                checked = B.WeaponShown(),
+                refresh = function(it) it.checked = B.WeaponShown() end,
+                func = function() B.SetWeapons(not B.WeaponShown()) end }
+        end,
+        function()
             return { kind = "buffs", key = "edit", text = "Move in Flow Edit Mode", menuOnly = true,
                 tip = "Drag Flow Buffs where you want it; Ctrl + wheel sizes it.", func = B.EditMode }
         end,
@@ -694,7 +767,7 @@ end
 
 -- A stone put on or worn off shows at once, not at the next read.
 ns:On("UNIT_INVENTORY_CHANGED", function(unit)
-    if unit == "player" and B.WeaponShown() then pcall(B.Refresh) end
+    if unit == "player" and B.WeaponShown() then B.Refresh() end
 end)
 
 if ns.settings and ns.settings.AddCheck then
@@ -702,14 +775,12 @@ if ns.settings and ns.settings.AddCheck then
         group = "key", topic = "buffs", window = "buttons",
         label = "Show weapon enchants in that list (stones, oils, poisons)",
         note = "(not checked in game yet)",
-        tip = "Sharpening and weighting stones, oils, poisons and weapon imbues are not buffs the game lists, so they get their own rows in the buff list: the time left, and the charges when there are some. Not checked in game yet.",
+        tip = "Sharpening and weighting stones, oils, poisons and weapon imbues are not buffs the game lists, "
+            .. "so they get their own rows in the buff list: what's on the weapon, the time left, and the charges when there are some. "
+            .. "Point at one for the weapon's own tooltip. Not checked in game yet.",
         synonyms = { "whetstone", "sharpening stone", "weightstone", "poison", "oil", "imbue", "weapon buff", "weapon enchant" },
         get = function() return B.WeaponShown() end,
-        set = function(on)
-            ns.db.screen = ns.db.screen or {}
-            ns.db.screen.buffStripWeapon = on and true or false
-            B.Refresh()
-        end,
+        set = B.SetWeapons,
     })
 end
 

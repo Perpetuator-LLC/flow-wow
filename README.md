@@ -24,6 +24,13 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What's on your weapon, in Flow Buffs** (26.52.28, off until you tick it; not checked in game yet): a stone, oil or poison
+  gets a row of its own, with its name, the time left and its charges. Point at it for the weapon's tooltip.
+- **A thin ring for the minimap, and a menu on it** (26.52.28, each off until you tick it; not checked in game yet): one line
+  round the map in place of Flow's full frame, and Shift+right-click for the markers, the frame and its style.
+- **Boss drops for your class only** (26.52.28, off until you tick it; not checked in game yet): in Flow Boss Drops, drops for
+  your specs first, another spec's faded, and nothing your class can't use. All three from YourBIMpossible's pull request 80.
+
 - **Read a quest in Flow Quest Log** (26.52.26, not checked in game yet): Text on a quest's row, or a step card's "Open in
   Flow Quest Log", shows the giver's whole text, what to do with your progress and the rewards beside the list. It
   follows the row you click and stays open until you close it.
@@ -331,7 +338,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   dungeon's quests only when the game never has. `/flow dungeonlevels` shows each with where it came from.
 - **Last run and bosses beaten** (dungeon entry): walking into a dungeon, Flow says how long your last run there
   took and, coming back mid-run, which bosses this visit has beaten. **Flow Boss Drops** (off at first, not
-  tested yet: Loot and selling) shows a boss's drops during its fight. From YourBIMpossible's pull request 60.
+  tested yet: Loot and selling) shows a boss's drops during its fight, from the game's boss event or as you target the
+  boss in a fight; a second tick keeps to what your class can use (26.52.28). From YourBIMpossible's pull requests 60 and 80.
 - **A plan of the dungeon, and its guide**: where the game has no map of a dungeon (on WoW: Forever,
   none), Flow Dungeon Map draws a plan from where things stand inside: the bosses as numbered skulls in
   the order you meet them, gold marks for what your quests need, ! for who gives a quest inside. Under
@@ -909,7 +917,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Markers in the minimap frame's groove** (0.35.976; each off until you tick it: Flow Settings, Finding your
   way; not checked in game yet): with Flow's minimap frame on, a small marker toward your step, your profession
   step, a party member, or the entrance of a dungeon you prepared. Dots, or small arrows
-  (`/flow nav markers dots` or `arrows`).
+  (`/flow nav markers dots` or `arrows`). (26.52.28) "Minimap frame is a thin ring" (or `/flow nav frame ring`, `full`)
+  makes the frame one line, and a tick opens these choices with Shift+right-click on the minimap; while you hold Shift the
+  map takes no pings.
 - **World map and minimap**: the route as a faint dotted trail, like a treasure map (the stretch
   to your next step, and that step's dot, in the arrow's colour). The dots drift slowly toward
   the next step, so you see which way the route goes, and "Path opacity" in the settings makes
@@ -1261,6 +1271,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   grows, your debuffs (with your buffs or apart after them, and how many), sort by time left; the same options stand in
   Flow Settings, On their windows, Flow Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
   game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames.
+  (26.52.28) "Show weapon enchants in that list" adds a row for the stone, oil or poison on each weapon: its name, the time
+  left and the charges.
 - **A search box on the macro icon window** (0.35.969; off until you tick it: Flow Settings, On your screen; not
   checked in game yet): type part of the name of a spell you know or an item in your bags.
 - **Settings as a line of text** (0.35.970): `/flow export settings` shows your on/off ticks as one line to copy;

@@ -40,6 +40,7 @@ local topics = {
         "/flow nav xp on|off - most XP first, or the shortest path (default); hover a quest step for its XP",
         "/flow nav steps 1|3|5|10|all - how many of your next steps the map and Flow Tracker show (also in the arrow menu)",
         "Map: the square button above the game's quest log button opens and closes Flow's route list (one or the other, or neither)",
+        "/flow nav frame full or ring - the minimap frame's look (with \"Minimap frame\" on)",
         "/flow nav on|off|learn|forget",
     } },
     { "quests", 50, "Quests", {

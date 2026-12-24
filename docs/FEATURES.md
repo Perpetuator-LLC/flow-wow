@@ -172,6 +172,8 @@ list to walk through.
 ## The world map and the minimap
 
 - **0.35.986** Every spot of the step you're on or point at, the checked ones greyed, a patrolling mob's path with the way it walks; near it the arrow says "On its path: 120 yd" (not checked in game). *Just happens; `/flow mob <npc id>`; diagnostics "area spots"*
+- **26.52.28** Shift+right-click the minimap for a Flow menu: the markers, the frame and its style (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Shift+right-click the minimap for Flow's minimap options"*
+- **26.52.28** The minimap frame as a thin ring, the letters and marker arrows on its line (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame is a thin ring"; `/flow nav frame ring` or `full`*
 - **0.35.976** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame marker: ..."; `/flow nav markers dots` or `arrows`*
 - **0.35.959** A zone's level range is the game's own when it gives one. *Hover a zone*
 - **0.35.885** An optional Dungeons button on the world map and on the minimap. *Flow Settings, Finding your way*
@@ -244,6 +246,7 @@ list to walk through.
 - **0.35.916** Inside a dungeon the Flow Tracker shows that dungeon; leaving with a quest not done says so. *Flow Settings, In a group*
 - **0.35.900** "Clear custom route, add this dungeon" leaves just that dungeon. *Right-click a dungeon's step*
 - **0.35.895** Dungeon entry says how your last run went. *Walk in*
+- **26.52.28** Flow Boss Drops: only what your class can use, your specs' drops first and another spec's faded (off by default, not tested); the panel comes up when you target the boss in a fight too. *Flow Settings, Loot and selling*
 - **0.35.895** Flow Boss Drops: a boss's drops during its fight (off by default, not tested). *Flow Settings, Loot and selling*
 - **0.35.874** Flow Dungeon Map's loot as tables, a note for each boss, drops judged for any of your specs, "Upgrades only"; learned drop chances (off, not tested). *Flow Dungeon Map*
 - **0.35.850** Flow Dungeon Quests: every dungeon, every quest for it, and the way through. *`/flow dungeonwindow`*
@@ -373,6 +376,7 @@ list to walk through.
 ## Settings, set-up and your screen
 
 - **26.52.19** Flow Unit Frames keep WoW's own frames out of sight, each only while Flow's stands in for it; the hide tick is in their right-click menu and Flow Edit Mode too (not checked in game). *Flow Edit Mode, right-click a unit frame's handle, "Hide the game's own player and target frames"*
+- **26.52.28** Flow Buffs: a row for the stone, oil or poison on each weapon, with its name, time left and charges (off until you tick it; not checked in game). *Right-click a buff: "Show weapon stones, oils and poisons"; or Flow Settings, Easy keys*
 - **26.52.18** The game's own tooltip for a buff or debuff in Flow Buffs (list or icons) and on Flow Unit Frames: what it does, its type, the time left counting down (not checked in game). *Point at one*
 - **26.52.2** Flow Buffs: right-click a buff for its options: how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it grows, debuffs (with your buffs or apart, and how many), sort by time left, Flow Settings at its part, Flow Edit Mode; changes show at once, in a fight too (not checked in game). *Right-click Flow Buffs; Flow Settings, On their windows, Flow Buffs*
 - **26.51.47** Every Flow window opens, moves and works in a fight; what the game locks then (a key, a button's set-up, a game setting) is saved and applied when the fight ends, and the window says so in one line. Every right-click menu opens in a fight too (not checked in game). *Any Flow window; Flow Settings, On your screen: "Flow's menus open in a fight" (on at first)*

@@ -206,11 +206,11 @@ end)
 ns:Register("test", "click: right-click Flow Buffs opens its options, and each entry changes its setting", function(t)
     local B = ns.buffStrip
     ns.db.screen = ns.db.screen or {}
-    local wasOn, wasLook = ns.db.screen.buffStrip, ns.db.screen.buffStripLook
+    local wasOn, wasLook, wasWeapon = ns.db.screen.buffStrip, ns.db.screen.buffStripLook, ns.db.screen.buffStripWeapon
     local wasPlace = ns.db.screen.buffStripPlace
     local placeCopy = {}
     for k, v in pairs(wasPlace or {}) do placeCopy[k] = v end
-    ns.db.screen.buffStripLook = nil
+    ns.db.screen.buffStripLook, ns.db.screen.buffStripWeapon = nil, nil   -- (a stone on your weapon would be one row more)
     local now = GetTime()
     local function fake()
         local out = {}
@@ -295,7 +295,7 @@ ns:Register("test", "click: right-click Flow Buffs opens its options, and each e
     end)
     end)
     -- Put back: the switch, the look and the place as they were (and the strip as they say).
-    ns.db.screen.buffStripLook = wasLook
+    ns.db.screen.buffStripLook, ns.db.screen.buffStripWeapon = wasLook, wasWeapon
     if wasPlace then
         for k in pairs(wasPlace) do wasPlace[k] = nil end
         for k, v in pairs(placeCopy) do wasPlace[k] = v end
@@ -327,4 +327,83 @@ ns:Register("test", "click: weapon enchants in the buff list: off until ticked, 
         t:ok(pcall(def.set, false) and def.get() == false, "a click unticks it")
     end
     ns.db.screen.buffStripWeapon = was
+end)
+
+ns:Register("test", "your buffs: what's on a weapon is read off its tooltip, by the shape of the line", function(t)
+    local B = ns.buffStrip
+    t:eq(B.EnchantText({ "Worn Mace", "Main Hand", "5 - 10 Damage", "(4.4 damage per second)", "Sharpened +2 (28 min)", "Durability 20 / 25" }),
+        "Sharpened +2", "a stone and its time")
+    t:eq(B.EnchantText({ "Dirk", "|cff00ff00Instant Poison (28 min) (40 Charges)|r" }), "Instant Poison", "a poison, its time and charges, without the colour")
+    t:eq(B.EnchantText({ "Dolch", "Sofort wirkendes Gift (1 Std.)" }), "Sofort wirkendes Gift", "another language")
+    t:eq(B.EnchantText({ "Staff", "Minor Wizard Oil (1 |4hour:hrs;)" }), "Minor Wizard Oil", "the game's own plural code")
+    t:eq(B.EnchantText({ "Axe", "+3 Weapon Damage", "(2.5%)", "Defias Set (0/5)", "Use: Smash it. (5 Min Cooldown)", "Use: Smash it. (5 min)" }), nil,
+        "an enchant for good, a set and a use line aren't it")
+    t:eq(B.EnchantText({}), nil, "nothing said: no name")
+    t:eq(B.EnchantText(nil), nil, "no tooltip: no name")
+end)
+
+ns:Register("test", "hover: a stone on your weapon has a row of its own, and pointing at it shows the weapon", function(t)
+    local B, T = ns.buffStrip, ns.auraTip
+    ns.db.screen = ns.db.screen or {}
+    local S = ns.db.screen
+    local wasOn, wasLook, wasWeapon = S.buffStrip, S.buffStripLook, S.buffStripWeapon
+    S.buffStripLook, S.buffStripWeapon = nil, nil
+    local now = GetTime()
+    local asked, says, read, told = 0, { true, 60000, 40, 900001, true, 120000, 0, 900001 }, 0, nil
+    local tt = { lines = {}, NumLines = function(self) return #self.lines end }
+    function tt:ClearLines() self.lines = {} end
+    function tt:SetText(s) self.lines = { s } end
+    function tt:AddLine(s) self.lines[#self.lines + 1] = s end
+    function tt:Show() self.shown = true end
+    function tt:Hide() self.shown = false; self.owner = nil end
+    function tt:IsShown() return self.shown end
+    function tt:SetOwner(f) self.owner = f; self.lines = {} end
+    function tt:IsOwned(f) return self.owner == f end
+    function tt:SetInventoryItem(unit, slot) told = { unit, slot }; self.lines = { "Worn Mace", "Sharpened +2 (1 min)" }; return true end
+    local at = T.Hovering()
+    if at then T.Leave(at) end
+    local ok, err = pcall(function()
+        with(T, "stats", { hovers = 0, ways = {}, closed = 0, covered = 0 }, function()
+        with(T, "tt", tt, function()
+        with(ns.api, "Buffs", function() return { { name = "Test buff", inst = 11, at = now + 90 } } end, function()
+        with(B, "WeaponInfo", function() asked = asked + 1 return says end, function()
+        with(B, "WeaponLines", function() read = read + 1 return { "Worn Mace", "Sharpened +2 (1 min)" } end, function()
+            B.Set(true)
+            t:ok(asked == 0 and read == 0, "unticked: the weapons aren't asked about")
+            B.SetWeapons(true)
+            local f1, f2, f3 = B.Face(1), B.Face(2), B.Face(3)
+            t:ok(f1.row and f1.row.slot == B.MAIN_SLOT and f1.row.label == "Sharpened +2 (40)", "the main hand's first (a minute left), named, its charges beside it")
+            t:ok(f2.row and f2.row.name == "Test buff", "the buff among them by its time")
+            t:ok(f3.row and f3.row.name == "Sharpened +2, off hand", "the off hand's says so")
+            local n = read
+            B.Refresh()
+            t:eq(read, n, "the weapon's words are read once, not at every read")
+            t:ok(pcall(f1:GetScript("OnEnter"), f1) and told and told[1] == "player" and told[2] == B.MAIN_SLOT, "pointing at it asks for the weapon")
+            t:ok(tt.shown and tt.lines[1] == "Worn Mace" and tt.lines[#tt.lines] == B.MENU_HINT, "the weapon's own tooltip, the hint last")
+            pcall(f1:GetScript("OnLeave"), f1)
+            tt.SetInventoryItem = nil
+            pcall(f1:GetScript("OnEnter"), f1)
+            local text = table.concat(tt.lines, " | ")
+            t:ok(text:find("Sharpened +2", 1, true) and text:find(B.HAND[16], 1, true) and text:find("40 charges", 1, true) and text:find(" left", 1, true)
+                and not text:find("Test buff", 1, true), "a client that won't show the weapon: the name, the hand, the charges and the time, never another buff's: " .. text)
+            pcall(f1:GetScript("OnLeave"), f1)
+            says = nil
+            B.Refresh()
+            t:ok(f1.row and f1.row.slot == B.MAIN_SLOT, "the game won't say (a fight): the rows stay and count down")
+            says = {}
+            B.Refresh()
+            t:ok(f1.row and f1.row.name == "Test buff" and not f2:IsShown(), "worn off: only the buff is left")
+            -- The menu's row is the same switch.
+            local row
+            for _, it in ipairs(B.MenuRows()) do if it.key == "weapons" then row = it end end
+            t:ok(row and row.checked == true and pcall(row.func) and not B.WeaponShown(), "the right-click menu's tick turns it off")
+        end)
+        end)
+        end)
+        end)
+        end)
+    end)
+    S.buffStripLook, S.buffStripWeapon, S.buffStrip = wasLook, wasWeapon, wasOn
+    if wasOn == true then pcall(B.Start) else pcall(B.Stop) end
+    t:ok(ok, "no error" .. (ok and "" or ": " .. tostring(err)))
 end)

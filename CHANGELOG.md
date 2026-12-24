@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.28
+
+Fixes from the review of pull request 80. None of it is checked in game yet.
+
+- **Flow Buffs names what's on your weapon**: "Sharpened +2 (40)" or "Instant Poison", read off the weapon's own tooltip,
+  where it said "Main hand weapon enchant". Point at the row for the weapon's tooltip. In a fight, when the game won't say,
+  the row stays and counts down as the buffs do. The tick is in Flow Buffs' right-click menu too; off, the weapons aren't
+  asked about.
+- **Shift+right-click on the minimap no longer pings it.** On WoW: Forever every click on the minimap is a ping, the right
+  button's too (there is no tracking menu on it), so your group would have had a ping each time you opened Flow's menu.
+  While you hold Shift, Flow takes the click itself; without Shift, the minimap is all the game's.
+- **Flow Boss Drops reads one boss, not the whole dungeon.** The first pull of a run would have worked out every drop of
+  every boss in the middle of the fight. Now only the boss you're fighting is read, once.
+- It goes away when your fight ends and no boss encounter is running, even if the game never says the encounter ended. It
+  stays if you die while your group fights on.
+- **"Only what your class can use" goes by the specs ticked on Flow Dungeon Map**: tick damage and healing there and a
+  drop for either is yours, not faded.
+
 ## 26.52.27
 
 - **Weapon stones, oils and poisons in Flow Buffs** (not checked in game yet). "Show weapon enchants in that list" (off until

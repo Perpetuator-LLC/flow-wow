@@ -11,16 +11,18 @@
 --   instance  by the aura's own ID on the unit: always that aura, whatever moved since Flow read it
 --   index     by its place among the unit's auras, looked for as you point (a place goes stale)
 --   spell     the spell's tooltip (what it does), with the time left and "A debuff" from Flow
+--   weapon    a stone, oil or poison on a weapon is no aura (26.52.28): the weapon's own tooltip, or the short one
 --   short     the name and the time left, when the game gives nothing (it may hide auras in a fight)
 -- Then the view's hint, if it has one. It is filled again T.EVERY seconds while you point, so the time
 -- counts down; a row given to another buff fills it with that one at once (T.Changed); a buff that ended
 -- closes it. Only the tooltip's own methods are called; nothing of the game's is hooked or replaced.
 --
 -- A view calls T.Attach(frame, get, opts) once and T.Changed(frame) when it draws the frame again.
---   get(frame) -> { unit, name, harm, inst, spell, at, who, view, hint, plain } or nil when it shows no aura
+--   get(frame) -> { unit, name, harm, inst, spell, at, who, view, hint, plain, slot, says } or nil when it shows no aura
 --     inst: the aura's instance ID; at: when it runs out (math.huge: no end); who: whose auras they are, when
 --     the unit can become someone else (a target); view: the view's name for the diagnostics; plain: not an
---     aura (Flow Buffs' row in edit mode), only its name and the hint.
+--     aura (Flow Buffs' row in edit mode), only its name and the hint; slot: a weapon's slot, for what is on that
+--     weapon; says: lines the short tooltip has under the name.
 --   opts.anchor: the side it opens on when tooltips open beside what you point at; opts.clicks: the frame
 --     takes clicks too (else they go through it to the world).
 -- The diagnostics' "--- aura tooltips" (T.Lines) says which way the last ones were filled and why a better
@@ -34,9 +36,9 @@ ns.auraTip = T
 
 T.EVERY = 0.2    -- seconds between fills while you point (the game's own pace)
 T.AGAIN = 3      -- a tooltip something else closed while you point is put back this often, then left
-T.WAYS = { "instance", "index", "spell", "short" }
+T.WAYS = { "instance", "index", "spell", "weapon", "short" }
 T.SAYS = { instance = "the game's, by the aura's ID", index = "the game's, by its place among the auras",
-    spell = "the spell's tooltip", short = "Flow's short one" }
+    spell = "the spell's tooltip", weapon = "the weapon's own", short = "Flow's short one" }
 T.NO_TEXT = "The game gives no description just now."
 T.NOTHING, T.NOT_THERE, T.HIDDEN = "nothing", "not among the auras", "the game hides the auras"
 
@@ -96,6 +98,7 @@ end
 -- Pure: what tells one aura from another on a frame.
 function T.Key(a)
     if not a then return nil end
+    if a.slot then return "slot" .. a.slot .. ":" .. tostring(a.name) end
     local id = a.inst ~= nil and ("#" .. tostring(a.inst)) or (tostring(a.name) .. ":" .. tostring(a.spell))
     return (a.harm and "-" or "+") .. id .. "@" .. tostring(a.who or a.unit)
 end
@@ -125,6 +128,7 @@ T.METHODS = {
                  HARMFUL = { "SetUnitAuraByAuraInstanceID", "SetUnitDebuffByAuraInstanceID" } },
     index = { HELPFUL = { "SetUnitAura", "SetUnitBuff" }, HARMFUL = { "SetUnitAura", "SetUnitDebuff" } },
     spell = { HELPFUL = { "SetSpellByID" }, HARMFUL = { "SetSpellByID" } },
+    weapon = { HELPFUL = { "SetInventoryItem" }, HARMFUL = { "SetInventoryItem" } },
 }
 
 -- Fills tooltip tt for aura a and shows it. env (tests pass their own): own() makes tt this frame's again when a
@@ -154,7 +158,9 @@ function T.Fill(tt, a, env)
         end
         why[kind] = said
     end
-    if not a.plain then
+    if a.slot then
+        try("weapon", a.unit, a.slot)
+    elseif not a.plain then
         if a.unit and a.inst ~= nil then try("instance", a.unit, a.inst, filter) else why.instance = "no instance ID read" end
         if not way then
             local i, no
@@ -173,6 +179,7 @@ function T.Fill(tt, a, env)
     end
     -- What the spell's tooltip and the short one don't say by themselves.
     if not a.plain and (way == "spell" or way == "short") then
+        if way == "short" then for _, l in ipairs(a.says or {}) do tt:AddLine(l, 1, 1, 1) end end
         local left = finite(a.at) and math.max(0, a.at - GetTime()) or nil
         if left then tt:AddLine((ns.buffStrip.Time(left) or "") .. " left", 1, 1, 1)
         elseif a.at == math.huge then tt:AddLine("No end", 0.7, 0.7, 0.7) end
@@ -187,8 +194,11 @@ end
 function T.WhyText(way, why)
     local out = {}
     for _, w in ipairs(T.WAYS) do
-        if w == way then break end
-        out[#out + 1] = w .. ": " .. tostring(why and why[w] or "not tried")
+        if w == way or way == "weapon" then break end
+        -- (A weapon's enchant has only the weapon to ask, an aura never does.)
+        if (w == "weapon") == (why ~= nil and why.weapon ~= nil) then
+            out[#out + 1] = w .. ": " .. tostring(why and why[w] or "not tried")
+        end
     end
     return table.concat(out, "; ")
 end
@@ -327,7 +337,7 @@ function T.Lines()
     local s, ways, has = T.stats, {}, {}
     for _, w in ipairs(T.WAYS) do ways[#ways + 1] = w .. " " .. (s.ways[w] or 0) end
     local seen = {}
-    for _, w in ipairs({ "instance", "index", "spell" }) do
+    for _, w in ipairs({ "instance", "index", "spell", "weapon" }) do
         for _, filter in ipairs({ "HELPFUL", "HARMFUL" }) do
             for _, m in ipairs(T.METHODS[w][filter]) do
                 if not seen[m] then

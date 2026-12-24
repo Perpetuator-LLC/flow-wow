@@ -189,6 +189,7 @@ local function tipText(data)
     end
     return lines
 end
+BN.TipText = tipText   -- (26.52.28: Flow Buffs reads a weapon's lines with it)
 
 -- Your buffs that matter here: { { name, spell, left, stacks, lines, xp } }, and false as a second
 -- return when the game wouldn't show your buffs (in some fights it won't).

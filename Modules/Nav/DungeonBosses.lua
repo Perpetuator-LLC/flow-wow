@@ -217,7 +217,7 @@ function DB.LootRow(id, info, cmp, quest, have, role, seen)
         row.gain, row.gainRole = DB.GainFor(cmp.diffs, role or "dps")
         row.gains = DB.Gains(cmp.diffs, role or "dps")   -- (0.35.962) every spec judged for that it's better for
     end
-    -- (For the boss fight card: whether your class can ever use it, and its score for every role. A weapon
+    -- (For Flow Boss Drops: whether your class can ever use it, and its score for every role. A weapon
     -- you only need to train for is usable. Nil usable = not gear, or not loaded yet: not judged.)
     if cmp then
         row.usable = cmp.canUse == true or cmp.needsTraining == true
@@ -500,6 +500,11 @@ local function bossIndex()
     index = index or DB.Index(ns.BossLootData)
     return index
 end
+-- The boss a creature number is, in any dungeon: its entry in the data, or nil.
+function DB.BossOf(npc)
+    local hit = npc and bossIndex()[npc]
+    return hit and hit.boss or nil
+end
 
 -- The game's Dungeon Journal: a boss's name, an instance's name (nil where this client has none).
 function DB.JournalBoss(e)
@@ -642,13 +647,54 @@ function DB.ReadItem(id, boss, role, quests)
     return row
 end
 
+-- One boss of the list, its drops read from the game now. o: DB.Ordered's; quests: the items your quests need.
+local function readBoss(o, bname, source, role, quests)
+    local b, s = o.boss, store()
+    local rows, listed = {}, {}
+    for _, id in ipairs(b.items or {}) do
+        if not listed[id] then
+            listed[id] = true
+            rows[#rows + 1] = DB.ReadItem(id, b, role, quests)
+        end
+    end
+    -- (What the game dropped off this boss that the list doesn't have.)
+    for _, npc in ipairs(b.npcs or {}) do
+        for id in pairs(s.drops[npc] or {}) do
+            if not listed[id] then
+                listed[id] = true
+                local r = DB.ReadItem(id, b, role, quests)
+                r.notListed = true
+                rows[#rows + 1] = r
+            end
+        end
+    end
+    DB.SortLoot(rows)
+    local entry = { name = bname, source = source, place = o.place, i = o.i, rows = rows, boss = b }
+    if ns.bossNotes then
+        local okN, text, nsrc, why = pcall(ns.bossNotes.For, b, bname)
+        if okN then entry.note, entry.noteSource, entry.noteWhy = text, nsrc, why end
+    end
+    return entry
+end
+local function nameNow(b) return DB.NameOf(b, { learned = store().names, journal = DB.JournalBoss, questie = questieName }) end
+
+-- A dungeon's bosses and their names only, no drops read: { bosses = { { name, boss } } }, or nil (no boss list for it).
+function DB.Names(name)
+    local inst = DB.InstanceOf(name)
+    if not inst then return nil end
+    local out = { bosses = {} }
+    for _, b in ipairs(inst.bosses or {}) do out.bosses[#out.bosses + 1] = { name = nameNow(b), boss = b } end
+    return out
+end
+
 -- Everything the list shows for a dungeon. role: the spec the drops are judged for (default: the one picked
 -- at the top). -> { inst, how, role, bosses = { { name, source, place, i, rows, boss, note, noteSource,
 --   noteWhy } }, items, loading, names = { game, journal, questie, none } } or nil (no boss list for it)
-function DB.Build(name, role)
+-- want(boss, name) (26.52.28, optional): only the bosses it says yes to are in it, so Flow Boss Drops reads one boss's
+-- drops as a fight starts and not the whole dungeon's.
+function DB.Build(name, role, want)
     local inst, how = DB.InstanceOf(name)
     if not inst then return nil end
-    local s = store()
     role = role or DB.ViewRole()
     local quests
     if ns.quests and ns.quests.QuestItems then
@@ -656,39 +702,17 @@ function DB.Build(name, role)
         quests = ok and q or nil
     end
     local out = { inst = inst, how = how, role = role, bosses = {}, items = 0, loading = 0, names = { game = 0, journal = 0, questie = 0, none = 0 } }
-    for _, o in ipairs(DB.Ordered(inst, s.order[inst.id])) do
-        local b = o.boss
-        local bname, source = DB.NameOf(b, { learned = s.names, journal = DB.JournalBoss, questie = questieName })
-        out.names[source or "none"] = out.names[source or "none"] + 1
-        local rows, listed = {}, {}
-        for _, id in ipairs(b.items or {}) do
-            if not listed[id] then
-                listed[id] = true
-                rows[#rows + 1] = DB.ReadItem(id, b, role, quests)
+    for _, o in ipairs(DB.Ordered(inst, store().order[inst.id])) do
+        local bname, source = nameNow(o.boss)
+        if not want or want(o.boss, bname) then
+            out.names[source or "none"] = out.names[source or "none"] + 1
+            local entry = readBoss(o, bname, source, role, quests)
+            for _, r in ipairs(entry.rows) do
+                out.items = out.items + 1
+                if not r.loaded then out.loading = out.loading + 1 end
             end
+            out.bosses[#out.bosses + 1] = entry
         end
-        -- (What the game dropped off this boss that the list doesn't have.)
-        for _, npc in ipairs(b.npcs or {}) do
-            for id in pairs(s.drops[npc] or {}) do
-                if not listed[id] then
-                    listed[id] = true
-                    local r = DB.ReadItem(id, b, role, quests)
-                    r.notListed = true
-                    rows[#rows + 1] = r
-                end
-            end
-        end
-        DB.SortLoot(rows)
-        for _, r in ipairs(rows) do
-            out.items = out.items + 1
-            if not r.loaded then out.loading = out.loading + 1 end
-        end
-        local entry = { name = bname, source = source, place = o.place, i = o.i, rows = rows, boss = b }
-        if ns.bossNotes then
-            local okN, text, nsrc, why = pcall(ns.bossNotes.For, b, bname)
-            if okN then entry.note, entry.noteSource, entry.noteWhy = text, nsrc, why end
-        end
-        out.bosses[#out.bosses + 1] = entry
     end
     return out
 end

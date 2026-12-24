@@ -162,6 +162,8 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | A bare `|` before c, r, h, t or n in printed text (`on|off|reset`, `dps|heal|tank`) | Chat reads it as a colour or link code and eats letters. Commas and "or" (`ns.HelpGarbled`, 0.35.981). |
 | Parallel tables keyed by the same ids (`METRICS`, `EVENTS`, `VALUE`, `DETAIL`...) | That is a registry: `ns:Register(kind, id, {...})`, so another file can add one (the info bar's `infoBarItem`). |
 | Something only hidden that still acts (small icons hidden while their presses still cast) | The player loses sight of what a key does. Stop it at the source (a button whose only job is Flow Look's key takes nothing of the plan's, 0.35.1048). |
+| What the game does by itself on a click or an event, taken from memory of another client | Read the game's own UI source for this one (GitHub `Gethe/wow-ui-source`, branch `forever`). Pull request 80 left "the tracking menu" to a plain right-click on the minimap; on Forever any click there pings, so its hook would have pinged the group (26.52.28). |
+| A list worked out for everything when one entry is wanted, in a fight | Read the one: `DB.Build(dungeon, role, want)` (26.52.28: the first pull of a run read every boss's drops). |
 | A pull request built on a design main has since changed (settings sub-pages cut before 0.35.1019 put settings on their windows) | Merge both: theirs follows ours (the window settings got a sub-page of their own, not a copy on every one, 0.35.1048). |
 
 None of this is special to contributors: the maintainer's own changes get the same pass.

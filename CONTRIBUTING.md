@@ -93,6 +93,8 @@ fixes after the merge (the full list, with the version each one bit in, is in
 - **Nothing heavy on a tick**: code that runs 10 times a second, or on every refresh of an open
   window, mustn't read all your buffs, bags or the whole plan each time. Once a second, out of
   a fight, or kept until its inputs change. `/flow perf` shows what it costs.
+- **Check what the game itself does on that click or event** in its own UI source for this client (GitHub
+  `Gethe/wow-ui-source`, branch `forever`), not from memory of classic or retail: they differ.
 - **One character's choice is saved per character**: `ns:PerCharacter("section.field")`.
 - **A new option joins the group it belongs to** and looks like its neighbours: a tick among
   ticks, in the settings group where a player would look for it while doing that thing

@@ -163,8 +163,8 @@ end)
 ns:Register("test", "hover: a buff in Flow Buffs shows its tooltip, as a list and as icons", function(t)
     local B, T = ns.buffStrip, ns.auraTip
     ns.db.screen = ns.db.screen or {}
-    local wasOn, wasLook = ns.db.screen.buffStrip, ns.db.screen.buffStripLook
-    ns.db.screen.buffStripLook = nil
+    local wasOn, wasLook, wasWeapon = ns.db.screen.buffStrip, ns.db.screen.buffStripLook, ns.db.screen.buffStripWeapon
+    ns.db.screen.buffStripLook, ns.db.screen.buffStripWeapon = nil, nil   -- (a stone on your weapon would be one row more)
     local now = GetTime()
     local buffs = { { name = "Test buff", inst = 11, spell = 1, at = now + 60 }, { name = "Test buff two", inst = 12, at = now + 120 } }
     local tt = fakeTip({ SetUnitBuffByAuraInstanceID = function(self, _, id) self.lines = { "words of " .. id }; return true end,
@@ -205,7 +205,7 @@ ns:Register("test", "hover: a buff in Flow Buffs shows its tooltip, as a list an
         end)
         end)
     end)
-    ns.db.screen.buffStripLook, ns.db.screen.buffStrip = wasLook, wasOn
+    ns.db.screen.buffStripLook, ns.db.screen.buffStrip, ns.db.screen.buffStripWeapon = wasLook, wasOn, wasWeapon
     if wasOn == true then pcall(B.Start) else pcall(B.Stop) end
     t:ok(ok, "no error" .. (ok and "" or ": " .. tostring(err)))
 end)
@@ -248,6 +248,6 @@ ns:Register("test", "aura tooltip: the diagnostics say how the last ones were fi
     with(T, "stats", { hovers = 0, ways = {}, closed = 0, covered = 0 }, function()
         t:ok(T.Covered({ f }, function() return { "SomeFrame" } end) and T.stats.coveredBy == "SomeFrame", "the mouse on a row that wasn't told: what lies over it is named")
         local lines = T.Lines()
-        t:ok(#lines >= 5 and table.concat(lines, "\n"):find("SomeFrame", 1, true) ~= nil, "and it's in the lines")
+        t:ok(#lines >= 5 and T.WhyText("weapon", {}) == "" and T.WhyText("short", { weapon = "nothing" }) == "weapon: nothing" and table.concat(lines, "\n"):find("SomeFrame", 1, true) ~= nil, "and it's in the lines")
     end)
 end)

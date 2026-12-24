@@ -27,8 +27,20 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.26; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.28; unchecked)
 
+- [ ] (26.52.28) Turn Flow Buffs on, right-click a buff and tick "Show weapon stones, oils and poisons", then put a stone,
+  oil or poison on your weapon. **See:** a row with its name, the time left and any charges. Point at it: the weapon's own
+  tooltip. In a fight the row stays and counts down. Take the weapon off: the row goes.
+- [ ] (26.52.28) Tick "Shift+right-click the minimap for Flow's minimap options", then Shift+right-click the minimap, in a group
+  if you can. **See:** Flow's menu, and no ping. Let go of Shift: left and right clicks ping as always, and Flow's pins still
+  take their own clicks. No "blocked action".
+- [ ] (26.52.28) In that menu tick "Flow frame", then Thin ring and Full. **See:** one thin gold line round the map with N, E, S
+  and W on it, then the full frame again. With a marker ticked, its small arrow rides the line.
+- [ ] (26.52.28) Tick "Show a boss's drops during its fight" and pull a dungeon boss, then trash. **See:** Flow Boss Drops for that
+  boss only, no hitch at the pull, gone when the fight ends; nothing on trash. Then tick "Boss drops: only what your class
+  can use" too. **See:** drops for the specs ticked on Flow Dungeon Map first, another spec's faded and named, nothing you
+  can't wear.
 - [ ] (26.52.26) Click a quest's step in the Flow Router, then "Open in Flow Quest Log". **See:** Flow Quest Text beside the
   log with that quest: title and level, what to do with your progress, the giver's whole text as in WoW's own log, the
   rewards (point at one: its tooltip; a choice says "Choose one:"). Nothing runs past the panel; a long one scrolls. Click

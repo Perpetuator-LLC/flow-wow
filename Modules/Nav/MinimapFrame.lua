@@ -12,7 +12,7 @@
 --
 -- Two styles (ns.db.nav.minimapFrameStyle): "full" (the metal frame above) and
 -- "ring" (one thin line just outside the map; the letters and the markers
--- ride it). With its tick on, Shift+right-click on the minimap: an options menu (end of file).
+-- ride it). With its tick on, Shift+right-click on the minimap opens an options menu (end of file).
 
 local _, ns = ...
 local M = {}
@@ -659,9 +659,14 @@ if ns.settings and ns.settings.AddCheck then
 end
 
 -------------------------------------------------------------------------------
--- Flow minimap options: Shift+right-click on the minimap, once ticked. A plain
--- right-click is the game's own tracking menu and is left alone. Flow's own menu
--- (ns.menu); nothing protected is called. Off: the minimap is not hooked at all.
+-- Flow minimap options: Shift+right-click on the minimap, once ticked.
+--
+-- On Forever the game's minimap takes every click on it as a ping, the right button's too (its own UI source: the
+-- minimap's OnMouseUp is one function that pings where the cursor is, whatever the button). So nothing is hooked on it
+-- (26.52.28: a hook ran after the ping, and each Shift+right-click would have pinged for your group too). Instead a clear
+-- frame of Flow's own lies over the map while Shift is held, and only then: it takes the click, so there's no ping, and
+-- Flow's own menu opens (ns.menu). Without Shift every click is the game's, as always. Flow's pins and the frame's
+-- letters lie above it. Off: no such frame is made, and Shift does nothing.
 -------------------------------------------------------------------------------
 
 function M.SetFrameOn(on)
@@ -684,11 +689,12 @@ local KIND_LABEL = {
     dungeon = "Dungeon entrance",
 }
 
+local STYLE_TIP = "Shows while \"Flow frame\" is ticked."
 -- The menu's rows for saved settings `nav`.
 function M.MenuRows(nav)
     local rows = { { title = true, text = "Flow minimap" } }
-    local function tick(text, radio, read, func)
-        rows[#rows + 1] = { text = text, radio = radio, stay = true, checked = read(nav), func = func,
+    local function tick(text, radio, read, func, tip)
+        rows[#rows + 1] = { text = text, radio = radio, stay = true, checked = read(nav), func = func, tip = tip,
             refresh = function(it) it.checked = read(ns.db.nav) end }
     end
     for _, kind in ipairs(M.KINDS) do
@@ -698,36 +704,50 @@ function M.MenuRows(nav)
     rows[#rows + 1] = { title = true, text = "Frame" }
     tick("Flow frame", nil, function(n) return type(n) == "table" and n.minimapFrame == true end,
         function() M.SetFrameOn(ns.db.nav.minimapFrame ~= true) end)
-    tick("Full", true, function(n) return M.FrameStyle(n) == "full" end, function() M.SetFrameStyle("full") end)
-    tick("Thin ring", true, function(n) return M.FrameStyle(n) == "ring" end, function() M.SetFrameStyle("ring") end)
+    tick("Full", true, function(n) return M.FrameStyle(n) == "full" end, function() M.SetFrameStyle("full") end, STYLE_TIP)
+    tick("Thin ring", true, function(n) return M.FrameStyle(n) == "ring" end, function() M.SetFrameStyle("ring") end, STYLE_TIP)
     return rows
 end
 
 function M:OpenMenu()
     if not (ns.menu and ns.menu.Open and ns.db and ns.db.nav) then return end
-    -- The stock handler has just opened the tracking dropdown on the same click: close it.
-    if CloseDropDownMenus then pcall(CloseDropDownMenus) end
     ns.menu:Open(M.MenuRows(ns.db.nav))
 end
 
--- The hook goes in the first time the tick is on (a hook can't be taken off: off, it only returns).
-local hooked = false
 function M.MenuOn() return (ns.db and ns.db.nav and ns.db.nav.minimapMenu == true) or false end
-local function hookMinimap()
-    if hooked or not Minimap or not Minimap.HookScript then return end
-    hooked = true
-    Minimap:HookScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and IsShiftKeyDown and IsShiftKeyDown() and M.MenuOn() then
-            M:OpenMenu()
-        end
+function M.ShiftHeld() return (IsShiftKeyDown and IsShiftKeyDown()) and true or false end
+local catcher
+-- The clear frame over the map (made the first time it's wanted; the tests press it).
+function M.Catcher()
+    if catcher or not Minimap then return catcher end
+    catcher = CreateFrame("Frame", nil, Minimap)
+    catcher:SetAllPoints(Minimap)
+    catcher:SetFrameLevel(Minimap:GetFrameLevel() + 1)
+    catcher:Hide()
+    catcher:SetScript("OnMouseUp", function(_, button)
+        -- (Shift let go while another window had the keyboard: nobody told Flow. Out of the way again.)
+        if not (M.MenuOn() and M.ShiftHeld()) then M.CatchClicks() return end
+        if button == "RightButton" then M:OpenMenu() end
     end)
+    catcher:EnableMouse(true)
+    -- (Clicks only: what the map says when you point at it stays the game's.)
+    if catcher.SetMouseMotionEnabled then catcher:SetMouseMotionEnabled(false) end
+    return catcher
+end
+-- Over the map while the tick is on and Shift is held, away otherwise. -> is it there now?
+function M.CatchClicks()
+    local want = M.MenuOn() and M.ShiftHeld()
+    if not catcher and not want then return false end
+    local c = M.Catcher()
+    if c then c:SetShown(want) end
+    return c ~= nil and want
 end
 function M.SetMenu(on)
     ns.db.nav.minimapMenu = on and true or nil
-    if on then hookMinimap() end
+    M.CatchClicks()
 end
-ns:On("PLAYER_LOGIN", function()
-    if M.MenuOn() then hookMinimap() end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if (catcher or M.MenuOn()) and type(key) == "string" and key:find("SHIFT", 1, true) then M.CatchClicks() end
 end)
 
 M.RING_LABEL = "Minimap frame is a thin ring (not checked in game yet)"
@@ -739,7 +759,7 @@ if ns.settings and ns.settings.AddCheck then
         get = function() return M.FrameStyle(ns.db.nav) == "ring" end,
         set = function(on) M.SetFrameStyle(on and "ring" or "full") end }
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = M.MENU_LABEL,
-        tip = "A small Flow menu with the marker ticks, the Flow frame and its style. A plain right-click stays the game's tracking menu. Off: the minimap is left alone.",
+        tip = "A small Flow menu with the marker ticks, the Flow frame and its style. While you hold Shift the map takes no pings; without it every click is the game's, as always. Off: the minimap is left alone.",
         synonyms = { "minimap menu", "right click", "shift" },
         get = M.MenuOn,
         set = function(on) M.SetMenu(on) end }

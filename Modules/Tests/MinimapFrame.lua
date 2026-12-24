@@ -208,3 +208,35 @@ ns:Register("test", "click: the thin ring and the minimap menu: both off until t
     for _, kind in ipairs(M.KINDS) do nav[M.TICK[kind]] = saved[kind] end
     t:ok(ok, "the clicks ran" .. (ok and "" or (": " .. tostring(err))))
 end)
+
+-- (26.52.28) The menu hangs on no hook: on Forever every click on the game's minimap is a ping, the right button's too.
+ns:Register("test", "click: Shift+right-click the minimap opens Flow's menu; without Shift, or unticked, every click is the game's", function(t)
+    local M, nav = ns.minimapFrame, ns.db.nav
+    local was = nav.minimapMenu
+    local held, opened = false, 0
+    local ok, err = pcall(function()
+        with(M, "ShiftHeld", function() return held end, function()
+        with(ns.menu, "Open", function(_, rows) opened = opened + 1; t:ok(rows and rows[1].title, "with Flow's rows") end, function()
+            M.SetMenu(false)
+            held = true
+            t:eq(M.CatchClicks(), false, "unticked: Shift puts nothing over the map")
+            M.SetMenu(true)
+            local c = M.Catcher()
+            t:ok(c and c:IsShown(), "ticked, Shift held: Flow's clear frame takes the click, so the game doesn't ping")
+            t:ok(c and not c:GetScript("OnEnter"), "it takes clicks only")
+            t:ok(pcall(c:GetScript("OnMouseUp"), c, "LeftButton") and opened == 0, "Shift+left-click: no menu")
+            t:ok(pcall(c:GetScript("OnMouseUp"), c, "RightButton") and opened == 1, "Shift+right-click: the menu")
+            held = false
+            t:ok(pcall(c:GetScript("OnMouseUp"), c, "RightButton") and opened == 1 and not c:IsShown(), "Shift already up: no menu, and it goes")
+            t:eq(M.CatchClicks(), false, "Shift up: the map's clicks are the game's")
+            held = true
+            M.CatchClicks()
+            M.SetMenu(false)
+            t:ok(not c:IsShown(), "unticked with Shift held: it goes at once")
+        end)
+        end)
+    end)
+    nav.minimapMenu = was
+    M.CatchClicks()
+    t:ok(ok, "the clicks ran" .. (ok and "" or (": " .. tostring(err))))
+end)
