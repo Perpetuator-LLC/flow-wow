@@ -29,7 +29,7 @@
 -- the fight ends and times can be read again.
 --
 -- The faces are look-only: no mouse, nothing cast, nothing secure. Move
--- the row like Flow's other buttons: in edit mode (right-click a button, Edit buttons), drag it.
+-- the row like Flow's other buttons: in edit mode (right-click a button, Flow Edit Mode), drag it.
 --
 -- (0.35.847) The one cooldown display. "Spells coming back" (ComingBack.lua,
 -- a column that hung off button 1) showed the same waits a second time;
@@ -699,7 +699,7 @@ ns:Register("menuWindow", "cooldowns", { label = "Cooldowns", kind = "bar", orde
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat",
-        window = "buttons", label = "Cooldowns", frame = "FlowCooldowns",
+        window = "buttons", part = "looks", short = "Your long cooldowns in a row", label = "Cooldowns", frame = "FlowCooldowns",
         note = "(your long waits, counted down where you can see them)",
         tip = "A row of faces, one for each of your spells on its own cooldown -- Lay on Hands, your bubble, your "
             .. "interrupt -- soonest ready first, with the seconds left in the middle and the game's sweep over the "
@@ -757,5 +757,5 @@ ns.commands.cooldowns = function()
 end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
-    "On unless you turn it off in Flow Settings (Easy keys), or right-click a Flow button: More for the buttons. To move it: right-click a Flow button, Flow Edit Mode.",
+    "On unless you turn it off in Flow Settings (Easy keys), or in Flow Buttons (/flow jobs), How they look. To move it: right-click a Flow button, Flow Edit Mode.",
 } })

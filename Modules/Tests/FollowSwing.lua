@@ -101,23 +101,26 @@ ns:Register("test", "buttons: the swing timer on every face", function(t)
     t:ok(ok, "ran: " .. tostring(err))
 end)
 
-ns:Register("test", "click: Flow Buttons' View strip is measured against the window", function(t)
+ns:Register("test", "click: every control in Flow Buttons is measured against the window", function(t)
     local V = ns.buttonsView
     local over, name = V.Overflow(500, { pick = 480, all = 520, use = 300 })
     t:ok(over == 20 and name == "all", "the furthest one, 20 px out")
     over = V.Overflow(500, { pick = 480 })
     t:eq(over, -20, "inside: below zero")
     t:eq(V.Overflow(nil, { pick = 1 }), nil, "no window: no measure")
-    t:ok(V.FitLines()[1]:find("View strip", 1, true) ~= nil, "a diagnostics line")
+    t:ok(V.FitLines()[1]:find("Flow Buttons", 1, true) ~= nil, "a diagnostics line")
     if InCombatLockdown() then return end
     local BE = ns.buttonEdit
     local wasOpen = BE.active
     local ok, err = pcall(function()
-        local f = V:Open()
-        if not (f and f.sitStrip) then t:ok(true, "(no strip)") return end
-        local o = V.MeasureFit()
-        t:ok(o == nil or type(o) == "number", "measured with Flow Buttons open: " .. tostring(o))
-        if o then t:ok(o <= 1, "the strip fits inside the window (" .. tostring(math.floor(o)) .. " px)") end
+        if not V:Open("all") then return end
+        for _, at in ipairs({ "all", 1, 2, 3, 4 }) do
+            if at == "all" or at <= ns.buttons.Count() then
+                V.SetTab(at)
+                local o, who = V.MeasureFit()
+                t:ok(o == nil or o <= 1, string.format("tab %s fits inside the window (%s, %s px)", tostring(at), tostring(who), tostring(o and math.floor(o))))
+            end
+        end
     end)
     if not wasOpen and BE.active then BE.Leave() end
     t:ok(ok, "ran: " .. tostring(err))

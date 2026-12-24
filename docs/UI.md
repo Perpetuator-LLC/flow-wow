@@ -28,7 +28,8 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | Rows to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |
 | A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
-| A close button, a tick, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
+| A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
+| A close button, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
 
 ## A whole window
 
@@ -166,6 +167,19 @@ the same** (an arrow up and down): not everybody can drag. The key that moves wi
 
 Leaving a house rule needs a reason the player would agree with (Enter sends in Flow Chat), written beside it.
 
+## A tick and its words
+
+```lua
+local c = ns.ui.Check(parent, { onClick = function() ... end })            -- radio = true: a round one, for one of a few
+c:SetPoint("TOPLEFT", 12, y)
+c:Put("Swing timer on every press", 260, on, { "Swing timer", "What it does." }, enabled)
+```
+
+`Put` says everything at once and can be called again on the same one: its words, the width of the row (box and words; longer words
+are cut with "..." and stand whole in the tooltip), ticked or not, its tooltip, and `false` when it can't be changed now (grey, box
+and words; let the tooltip say why). A click on the words is a click on the box. Flow Buttons and Flow Edit Mode's options are
+made of them; the ticks other windows still make by hand move here with the stage below.
+
 ## Not shared yet
 
 Make these by hand for now, exactly as below, so the stage that moves them finds them all alike. Lint will say the count
@@ -175,7 +189,6 @@ does it without knowing.
 | Part | By hand, for now |
 |---|---|
 | The window itself, the close button | the example above |
-| A tick | `CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")` with its label beside it. If it's a setting, `ns.settings:AddCheck` |
 | A scroll area | `CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")` |
 | A list with the mouse wheel | rows made once and filled again (`Modules/Items/Banker.lua`), `ns.hoverList` for pointing |
 
@@ -203,7 +216,7 @@ lint finds today; the rest is in [the DRY audit](proposals/DRY-AUDIT.md) (M17, M
 |---|---|---|---|
 | Window with close button, Escape and kept place (M17) | `ns.windows.New(name, { title, icon, w, h, point, alpha, save, key, esc })` in `Modules/Windows.lua`; the X alone as `ns.ui.Close(f, onClose)` for windows that aren't moved whole | 26 close buttons in 25 files | **Medium.** A window's place after a reload and after a screen change. Flow Price Ladder, Flow Batch and Flow Look have no Escape today, Flow Look no X: decide each, and say so |
 | Button | `ns.ui.Button(parent, words, { width, height, onClick, tip })`; `ns.theme.PanelButton` stays as its older name | 71 in 32 files | **Low.** Never a secure one |
-| Tick (M25) | `ns.ui.Check(parent, label, { tip, get, set })` | 23 in 16 files | **Low to medium.** Flow Settings' rows also feed its search and its subjects: move those last, or not |
+| Tick (M25) | `ns.ui.Check(parent, opts)` (there since 26.52.57) | the rest, in 14 files | **Low to medium.** Flow Settings' rows also feed its search and its subjects: move those last, or not |
 | Tooltip (M18) | `ns.TipOnHover(region, lines, anchor)`: one more argument on what exists | 14 raw `SetOwner` in 12 files, and about 150 filled by hand | **Low** for fixed lines. **Medium** for the loops: their colours differ today, and which one is the standard is the maintainer's choice, before the work starts |
 | Scroll area | `ns.ui.Scroll(parent, { ... })`: the wheel, and the bar hidden when all fits | 12 in 10 files | **Low** |
 | List | `ns.ui.List(parent, { rowHeight, make, fill, onHover })` on `ns.hoverList` | about 10 files with a wheel of their own | **Medium.** Clicks on rows that move under the mouse; rows with a secure button stay out |

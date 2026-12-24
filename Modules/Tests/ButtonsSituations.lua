@@ -52,7 +52,7 @@ local function inEditor(t, fn)
     local ok, err = pcall(function()
         ns.db.buttonPins, ns.db.buttonSit = {}, {}
         V.sit, V.allOn = nil, false
-        local f = V:Open()
+        local f = V:Open(ns.buttons.Count() >= 2 and 2 or 1)
         t:ok(f and f:IsShown() and f.sitStrip ~= nil, "Flow Buttons opens with the situation strip")
         if not (f and f.sitStrip) then return end
         M.Open = function(_, items) got.items = items; return true end
@@ -106,7 +106,7 @@ ns:Register("test", "click: a press's spell is chosen for the situation shown, n
         local other, now = another()
         V.SetSit(other)
         local b = J.Count() >= 2 and 2 or 1
-        local cell = f.rows[b].cells.shift
+        local cell = f.cells.shift
         got.items = nil
         local okC, e = pcall(cell:GetScript("OnClick"), cell, "LeftButton")
         t:ok(okC and got.items and got.items[1].title and got.items[1].text:find(S.Name(other), 1, true) ~= nil, "the press's menu is for " .. S.Name(other) .. ": " .. tostring(e))
@@ -146,32 +146,39 @@ ns:Register("test", "click: Copy to and Reset, for one situation and for all", f
         -- Reset...: this situation.
         got.items = nil
         okC = pcall(f.sitStrip.reset:GetScript("OnClick"), f.sitStrip.reset, "LeftButton")
-        t:ok(okC and got.items and #got.items == 3, "Reset... opens a menu: this one, every one")
-        if got.items and got.items[2] then
-            t:ok(not got.items[2].disabled, "this situation has something to reset")
-            pcall(got.items[2].func)
+        t:ok(okC and got.items and #got.items == 4, "Reset... opens a menu: this button, this situation, every one")
+        if got.items and got.items[3] then
+            t:ok(not got.items[3].disabled, "this situation has something to reset")
+            pcall(got.items[3].func)
         end
         t:ok(P.Of(b, "shift", now) == nil and P.Of(b, "shift", other) ~= nil, "this situation: Flow's default; the other keeps yours")
         -- Reset...: every situation.
         got.items = nil
         pcall(f.sitStrip.reset:GetScript("OnClick"), f.sitStrip.reset, "LeftButton")
-        if got.items and got.items[3] then pcall(got.items[3].func) end
+        if got.items and got.items[4] then pcall(got.items[4].func) end
         t:ok(next(P.Store()) == nil, "every situation: nothing of yours left")
         got.items = nil
         pcall(f.sitStrip.reset:GetScript("OnClick"), f.sitStrip.reset, "LeftButton")
-        t:ok(got.items and got.items[2].disabled and got.items[3].disabled, "nothing to reset: both greyed")
+        t:ok(got.items and got.items[2].disabled and got.items[3].disabled and got.items[4].disabled, "nothing to reset: all greyed")
+        -- This button, every situation: the others keep theirs.
+        if J.Count() >= 2 then
+            P.Set(2, "shift", { spell = "Flow Test Spell" }, other)
+            P.Set(1, "shift", { spell = "Flow Test Spell" }, other)
+            pcall(f.sitStrip.reset:GetScript("OnClick"), f.sitStrip.reset, "LeftButton")
+            if got.items and got.items[2] then pcall(got.items[2].func) end
+            t:ok(P.Of(2, "shift", other) == nil and P.Of(1, "shift", other) ~= nil, "this button: Flow's default; button 1 keeps yours")
+        end
     end)
 end)
 
-ns:Register("test", "click: All situations lists every one with its presses; a line shows it above", function(t)
+ns:Register("test", "click: All situations lists every one with its presses in the tab's place; a line shows it there, Back closes it", function(t)
     inEditor(t, function(f)
         local V, S = ns.buttonsView, ns.situations
         local other = another()
-        local h0 = f:GetHeight()
-        t:near(h0, V.Height(ns.buttons.Count()) + V.SIT_H, 0.5, "the window is taller by the strip")
-        t:ok(not f.sitAll:IsShown(), "the list starts closed")
+        t:ok(not (f.sitAll and f.sitAll:IsShown()), "the list starts closed")
+        t:ok(f.cells.shift:IsShown(), "with the presses shown")
         local okC, e = pcall(f.sitStrip.all:GetScript("OnClick"), f.sitStrip.all, "LeftButton")
-        t:ok(okC and V.allOn and f.sitAll:IsShown(), "the click opens it: " .. tostring(e))
+        t:ok(okC and V.allOn and f.sitAll:IsShown() and not f.cells.shift:IsShown(), "the click opens it, in the presses' place: " .. tostring(e))
         local keys = S.Keys()
         local shown = 0
         for _, r in ipairs(f.sitAll.rows) do if r:IsShown() then shown = shown + 1 end end
@@ -183,12 +190,14 @@ ns:Register("test", "click: All situations lists every one with its presses; a l
         for _, r in ipairs(f.sitAll.rows) do if r.key == other then row = r end end
         if row then
             local okR = pcall(row:GetScript("OnClick"), row, "LeftButton")
-            t:ok(okR and V.sit == other, "a click on a line shows that situation above")
+            t:ok(okR and V.sit == other and not V.allOn and f.cells.shift:IsShown(), "a click on a line shows that situation's presses")
             local okT = pcall(row:GetScript("OnEnter"), row)
             GameTooltip:Hide()
             t:ok(okT, "its tooltip")
         end
         pcall(f.sitStrip.all:GetScript("OnClick"), f.sitStrip.all, "LeftButton")
-        t:ok(not V.allOn and not f.sitAll:IsShown(), "a second click closes it")
+        t:ok(f.sitAll:IsShown(), "opened again")
+        pcall(f.sitAll.back:GetScript("OnClick"), f.sitAll.back, "LeftButton")
+        t:ok(not V.allOn and not f.sitAll:IsShown(), "Back: the button's tab again")
     end)
 end)

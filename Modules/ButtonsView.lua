@@ -1,27 +1,28 @@
 -------------------------------------------------------------------------------
 -- Flow - ButtonsView.lua
--- Flow Buttons: each button's keys, and the first-time guide (0.35.554).
+-- Flow Buttons: the one place to set up the buttons (26.52.57), and the first-time guide (0.35.554).
 --
--- "Maybe at the start, we even let them pick how many easy buttons they want.
--- And then after they pick the easy buttons that they want, then we let them
--- do the key binding for each of those."
+-- "Under more for the buttons there's 30 options and they're not organized at all ... where the user gets to
+-- select its jobs, I should just have a reset in there ... it should show what are the defaults, what is Flow
+-- suggesting for that button, and what does the user currently have selected ... make this all a little more
+-- integrated, like the Flow Edit Mode: what each button is doing at the top level, what each button is doing on
+-- a very fine-tuned level."
 --
--- (0.35.843) What each button does is set on the buttons themselves: right-click
--- one (Buttons.lua J.MenuItems). This window was only for pressing a key for a
--- button: a row per button, its key and second key. Opened from Flow Settings (Easy keys: "Flow Buttons..."), the Flow menu's
--- Buttons, a button's "Key: ... (change)" and /flow jobs keys. Changes wait for
--- the end of a fight.
+-- A tab for each button, and one for all of them:
+--   Button 3 (R)   its jobs, Flow's own marked "Flow suggests", each with its options opening under it, and its way
+--                  back to Flow's; what its key and presses cast, in any situation (ButtonsSituations.lua); its
+--                  keys, Swap with, and when it shows
+--   All buttons    what every button does and casts; how many, where they go; how they look; every one back to
+--                  Flow's
+-- Which options a job has isn't listed here: a setting says it where it's added (AddCheck's part = "heal"), a job
+-- says its own rows (buttonJob's options). A row is drawn from what's true now each time the window is filled.
 --
--- (0.35.858) Edit mode, "like WoW does": right-click any Flow button, Edit buttons.
--- This window is edit mode's dialog, and the two are one switch (ns.buttonEdit):
--- while it's open every button shows (empty ones too) with its number, key and
--- jobs, the small icons and the cooldown row show greyed, and all of them can be
--- dragged (the mouse wheel over one sizes it; MoveHandle.lua opts.edit). The window
--- holds how many buttons, where they go, the small icons' tick, each button's keys,
--- Swap, Back to the default and Done. Closing it (Done, its X or Escape) ends edit
--- mode and the empty buttons go. It won't open in a fight (the buttons can't move,
--- show or hide then) and a fight starting closes it, finishing any drag first. This
--- folds in 0.35.843's set-up mode and the old Ctrl + drag: one way, not three.
+-- (0.35.858) It is edit mode's window, "like WoW does", and the two are one switch (ns.buttonEdit): while it's
+-- open every button shows (empty ones too) with its number, key and jobs and can be dragged (the mouse wheel over
+-- one sizes it; MoveHandle.lua opts.edit), the small icons and the cooldown row show greyed. A click on a button
+-- opens its tab. Closing it (Done, its X or Escape) ends edit mode and the empty buttons go. In a fight it opens
+-- and saves; what the game locks waits for the end of it.
+-- Opened from a button's right-click, Flow Settings, the Flow menu and /flow jobs.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -30,16 +31,19 @@ ns.buttonsView = V
 local BE = { active = false }
 ns.buttonEdit = BE
 
-V.ROW = 26
-V.WIDTH = 610      -- (0.35.879: 460, and a column for what each press casts)
-V.KEYS_TOP = -222   -- where the first key row starts, under how many, where they go, the two ticks and the presses' names (0.35.864: -184; 0.35.879: -208)
--- (0.35.879) What each button's key and presses cast, a cell each: "add a column for what each button and press
--- does, so I see the whole layout in one place and can change any slot's assignment" (ButtonPins.lua).
-V.CELL_X, V.CELL, V.CELL_GAP = 384, 22, 38   -- (0.35.1023: 412; the key boxes are narrower, so the View picker fits)
-V.KEY_W, V.KEY_GAP = 96, 104                -- (0.35.1023: 110 and 118)
-V.EDGE = 10                                 -- room kept inside the window's right edge
+V.WIDTH = 610
+V.EDGE = 12          -- room kept inside the window's sides
+V.ROW = 22           -- a row of ticks
+V.TOP = -62          -- where a tab's contents start, under the title bar and the tabs
+V.FOOT = 60          -- the line that says what happened, and Done
+V.MIN_H = 430        -- (Flow Edit Mode's other panes lie over this window: room for theirs)
+V.MAX_H = 740        -- the most any tab may take: the screen is 768 high at UI scale 1, more at a smaller one (a self-test opens them all)
+V.CELL, V.MINI = 28, 20   -- a press's icon, on the button's tab and in the overview
 V.CELL_SLOTS = { "key", "shift", "ctrl", "alt", "more" }
-V.CELL_LABELS = { key = "Key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "C+S" }
+V.CELL_LABELS = { key = "Key", shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
+V.HINT = "Drag a button to move it; Ctrl + wheel sizes it. Click one for its tab. Changes are saved as you make them."
+V.tab = "all"        -- the tab shown: a button's number, or "all"
+V.optionsOf = nil    -- the job whose options are open
 local frame
 
 local function J() return ns.buttons end
@@ -55,8 +59,6 @@ local function shortKey(key)
     return (C and C.ShortKey and C.ShortKey(key)) or keyText(key)
 end
 V.ShortKey = shortKey
--- Pure: the window's height for n buttons.
-function V.Height(n) return -V.KEYS_TOP + (n or 1) * V.ROW + 104 end
 -- Pure: a button's row title. b: 1, 2, ...
 function V.Title(b)
     local name = J() and J().ButtonName(b) or ("button " .. b)
@@ -129,17 +131,202 @@ function V.Cancel()
 end
 
 -------------------------------------------------------------------------------
+-- What the tabs show (worked out apart from drawing it, so a self-test can ask)
+-------------------------------------------------------------------------------
+-- The tab that can be shown: a button you have, else all of them.
+function V.TabNow()
+    local b = tonumber(V.tab)
+    if b and b >= 1 and b <= J().Count() then return b end
+    return "all"
+end
+local function isMine(it) return it.mine == true end
+-- A setting's tick as a row: its short words, the whole ones first in its tooltip.
+local function tickOf(def)
+    return { text = def.short or def.label, tip = { def.label, def.tip }, checked = def.get() and true or false,
+        func = function() def.set(not def.get()) end }
+end
+-- A job's options for button b, in groups: this button's own first, then what holds for every button with the
+-- job, and each group says which it is. -> { { note, items }, ... } (none: no options)
+function V.Options(job, b)
+    local def = ns:Get("buttonJob", job)
+    local mine, all = {}, {}
+    if def and def.options then
+        local ok, rows = pcall(def.options, b)
+        if not ok then ns:Log("buttons", "options of " .. tostring(job) .. ": " .. tostring(rows)); rows = {} end
+        for _, it in ipairs(rows) do table.insert(isMine(it) and mine or all, it) end
+    end
+    for _, d in ipairs(ns.settings.PartChecks("buttons", job)) do all[#all + 1] = tickOf(d) end
+    local out = {}
+    if #mine > 0 then out[1] = { note = def.mine or "This button only", items = mine } end
+    if #all > 0 then out[#out + 1] = { note = string.format("For every button with %s", def and (def.short or def.name) or job), items = all } end
+    return out
+end
+-- The ticks of the whole set: "set" (what the jobs go by) or "looks".
+function V.SetTicks(part)
+    local out = {}
+    for _, d in ipairs(ns.settings.PartChecks("buttons", part)) do out[#out + 1] = tickOf(d) end
+    return out
+end
+-- Pure: the words beside a job's tick: is it Flow's own for this button, who a Heal button's heals go on when that
+-- isn't Flow's own, and the other buttons that do it. others: their numbers; mouse / flowMouse: your heals and
+-- Flow's go on whoever the mouse is over.
+function V.JobSays(has, suggested, others, mouse, flowMouse)
+    local out = {}
+    if suggested then out[1] = "Flow suggests" .. (flowMouse and " it on your mouse" or "") end
+    if mouse and not (suggested and flowMouse) then out[#out + 1] = "on your mouse"
+    elseif has and suggested and flowMouse and not mouse then out[#out + 1] = "now on your target, else you" end
+    if #others > 0 then
+        out[#out + 1] = string.format("%son button%s %s", has and "also " or "", #others > 1 and "s" or "",
+            (table.concat(others, ", "):gsub(", (%d+)$", " and %1")))
+    end
+    return table.concat(out, ", ")
+end
+-- Button b's jobs: { { item (its tick), job, name, says (words beside it), options = has any } }
+function V.JobRows(b)
+    local Jm = J()
+    local map, role, count = Jm.Map(), Jm.Role(), Jm.Count()
+    local flows = Jm.DefaultMap(count, role)
+    local out = {}
+    for _, j in ipairs(Jm.Jobs()) do
+        if Jm.CanTake(b, j.key) then
+            local has = Jm.HasOf(map, b, j.key)
+            local suggested = Jm.Suggested(count, role, b, j.key)
+            local others = {}
+            for _, o in ipairs(count > 1 and Jm.ButtonsOfMap(map, j.key) or {}) do if o ~= b then others[#others + 1] = o end end
+            local mouse, flowMouse = nil, false
+            if j.key == "heal" then mouse, flowMouse = has and Jm.HoverOf(map, b), Jm.HoverOf(flows, b) end
+            out[#out + 1] = { item = Jm.JobItem(b, j), job = j.key, name = j.def.short or j.def.name, suggested = suggested,
+                says = V.JobSays(has, suggested, others, mouse, flowMouse), options = has and #V.Options(j.key, b) > 0 }
+        end
+    end
+    return out
+end
+-- Is this button as Flow sets it up? In words.
+function V.JobsLine(b)
+    local Jm = J()
+    if Jm.AsFlow(Jm.Map(), b, Jm.Role()) then return "These are Flow's jobs for it.", true end
+    return "Changed from Flow's: " .. Jm.JobWordsOf(Jm.DefaultMap(Jm.Count(), Jm.Role()), b) .. ".", false
+end
+
+-------------------------------------------------------------------------------
 -- The window
 -------------------------------------------------------------------------------
 local function small(parent, text, w) return ns.theme.PanelButton(parent, text, w or 60, 20) end   -- (26.52.1: words fitted)
 local tip = ns.TipOnHover
 
+-- What's drawn on a tab: parts made once and used again, each time from the first (a click fills the window
+-- anew, and the part that was clicked is the same one after it).
+local pools = {}
+local function part(kind, make)
+    local p = pools[kind]
+    if not p then p = { n = 0 }; pools[kind] = p end
+    p.n = p.n + 1
+    local c = p[p.n]
+    if not c then c = make(); p[p.n] = c end
+    c:ClearAllPoints()
+    c:Show()
+    return c
+end
+local function startDrawing() for _, p in pairs(pools) do p.n = 0 end end
+local function endDrawing() for _, p in pairs(pools) do for i = p.n + 1, #p do p[i]:Hide() end end end
+
+local after
+-- Words on one line, w wide (cut with "..." when longer); lines: on so many.
+local function words(text, x, y, w, font, lines)
+    local t = part(font or "GameFontHighlightSmall", function()
+        local s = frame:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+        s:SetJustifyH("LEFT"); s:SetJustifyV("TOP")
+        return s
+    end)
+    t:SetPoint("TOPLEFT", x, y)
+    t:SetWidth(w)
+    t:SetWordWrap((lines or 1) > 1)
+    if t.SetMaxLines then t:SetMaxLines(lines or 1) end
+    t:SetText(text)
+    return t
+end
+local function heading(text, y) return words(text, V.EDGE, y, 200, "GameFontNormal") end
+-- A button: run on a click (mb: which), on: lit, as the one picked.
+local function button(text, x, y, w, run, lines, on, enabled)
+    local b = part("button", function()
+        local c = small(frame, "", w)
+        c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        c:SetScript("OnClick", function(self, mb) if self.run then self.run(mb, self) end end)
+        tip(c, function() return type(c.lines) == "function" and c.lines() or c.lines or {} end)
+        return c
+    end)
+    b:SetPoint("TOPLEFT", x, y)
+    b:SetWidth(w)
+    b:SetText(text)
+    b.run, b.lines = run, lines
+    if on then b:LockHighlight() else b:UnlockHighlight() end
+    b:SetEnabled(enabled ~= false)
+    return b
+end
+-- One row of a menu's kind (docs above buttonJob in Buttons.lua): a tick, a choice, a pick from a list, a button.
+local function row(it, x, y, w, name)
+    local function run() if it.func then it.func(it) end after() end
+    if it.value ~= nil or it.checked == nil then
+        local text = it.value ~= nil and string.format("%s: %s", it.text, it.value) or it.text
+        return button(text, x + 2, y, math.min(w, 262), function()
+            if not it.items then run() return end
+            local items = it.items()
+            for _, m in ipairs(items) do
+                local func = m.func
+                if func then m.func = function(...) func(...); after() end end
+            end
+            ns.menu:Open(items)
+        end, { it.text, it.tip })
+    end
+    local c = part(it.radio and "radio" or "tick", function()
+        return ns.ui.Check(frame, { radio = it.radio, onClick = function(self) if self.run then self.run() end end })
+    end)
+    c:SetPoint("TOPLEFT", x + (it.radio and 3 or 0), y - (it.radio and 3 or 0))
+    c:Put(name or it.text, w, it.checked, it.tip, not it.disabled)
+    c.run = run
+    return c
+end
+-- Rows in two columns. -> the next free y
+local function columns(items, x, y, w)
+    for i, it in ipairs(items) do
+        local col = (i - 1) % 2
+        row(it, x + col * w, y - math.floor((i - 1) / 2) * V.ROW, w - 6)
+    end
+    return y - math.ceil(#items / 2) * V.ROW
+end
+
+-- A press's icon; an orange edge when it's one you chose. Click: choose.
+local function newCell(f, size)
+    local c = CreateFrame("Button", nil, f)
+    c:SetSize(size, size)
+    c.edge = c:CreateTexture(nil, "BACKGROUND")
+    c.edge:SetPoint("TOPLEFT", -2, 2); c.edge:SetPoint("BOTTOMRIGHT", 2, -2)
+    c.edge:SetColorTexture(0.25, 0.25, 0.3, 1)
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetAllPoints()
+    c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+    c.hl:SetAllPoints()
+    c.hl:SetColorTexture(1, 1, 1, 0.25)
+    -- (0.35.910) "+n": other forms or situations have a spell of yours on this press too.
+    c.more = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    c.more:SetPoint("BOTTOMRIGHT", 3, -3)
+    c.more:SetTextColor(1, 0.82, 0)
+    c.more:Hide()
+    c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    c:SetScript("OnClick", function(self, mb) V.CellClick(self.b, self.slot, mb) end)
+    tip(c, function() return V.CellTip(c.b, c.slot) end)
+    c:Hide()
+    return c
+end
+
 local function build()
     local f = CreateFrame("Frame", "FlowButtons", UIParent)
+    f:SetSize(V.WIDTH, V.MIN_H)
     f:SetPoint("CENTER", 0, 80)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0.05, 0.05, 0.08, 0.95)
+    ns.theme:PaintGround(f.bg, 0.95)
     f.head = ns.theme:TitleBar(f, "Flow Buttons", "Interface\\Icons\\INV_Misc_Gear_01")
     f:EnableMouse(true)
     ns.db.buttonsView = ns.db.buttonsView or {}
@@ -152,165 +339,56 @@ local function build()
     close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
     f.closeButton = close
 
-    f.help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.help:SetPoint("TOPLEFT", 12, -34); f.help:SetPoint("TOPRIGHT", -12, -34)
-    f.help:SetJustifyH("LEFT")
-    -- (26.52.1) On as many lines as it takes (two, at the window's width), never cut with "...".
-    f.help:SetJustifyV("TOP")
-    f.help:SetWordWrap(true)
-    f.help:SetHeight(40)
-    if f.help.SetMaxLines then f.help:SetMaxLines(3) end
-    f.help:SetText("Flow Edit Mode: every button shows. Drag one to move it (the cooldowns, buffs and frames too); Ctrl + wheel sizes it. Click one for its options. "
-        .. "Right-click a button to set its jobs and Only these jobs. Done (or Escape) when you're finished.")
-
-    -- (0.35.858) How many, where they go, the small icons: as on every button's right-click.
-    local function heading(text, y)
-        local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        h:SetPoint("TOPLEFT", 12, y)
-        h:SetText(text)
-        return h
-    end
-    f.countLabel = heading("How many", -82)
-    f.counts = {}
-    for n = 1, 4 do
-        local c = small(f, tostring(n), 36)
-        c:SetPoint("TOPLEFT", 120 + (n - 1) * 40, -78)
-        c:SetScript("OnClick", function() V.SetCount(n) end)
-        tip(c, { n == 1 and "One button" or (n .. " buttons"), n == 1 and "It does every job." or "Each number keeps its own set-up; the first time, Flow's own." })
-        f.counts[n] = c
-    end
-    f.layoutLabel = heading("Where they go", -110)
-    f.layouts = {}
-    for i, l in ipairs(J().LAYOUTS) do
-        local c = small(f, l.short, 62)
-        c:SetPoint("TOPLEFT", 120 + (i - 1) * 64, -106)
-        c:SetScript("OnClick", function() V.SetLayout(l.key) end)
-        tip(c, { l.name, l.tip })
-        c.layout = l.key
-        f.layouts[i] = c
-    end
-    f.deck = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.deck:SetSize(24, 24)
-    f.deck:SetPoint("TOPLEFT", 8, -132)
-    f.deck.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.deck.label:SetPoint("LEFT", f.deck, "RIGHT", 2, 0)
-    f.deck.label:SetText("Show what Shift, Ctrl, Alt do beside each button")
-    f.deck:SetScript("OnClick", function(self) V.SetShowDeck(self:GetChecked() and true or false) end)
-    tip(f.deck, { "The small icons beside every button", "What Shift, Ctrl, Alt and Ctrl + Shift with its key cast. Off: hidden, and the SHIFT + over a key while you hold one too." })
-    -- (0.35.864) Whether the big icon follows a held modifier (HeldRing.lua; off by default: the small
-    -- icon you'd cast is ringed green instead).
-    f.bigMod = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    f.bigMod:SetSize(24, 24)
-    f.bigMod:SetPoint("TOPLEFT", 8, -156)
-    f.bigMod.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.bigMod.label:SetPoint("LEFT", f.bigMod, "RIGHT", 2, 0)
-    f.bigMod.label:SetText("Show the modifier's spell on the big button")
-    f.bigMod:SetScript("OnClick", function(self) V.SetBigMod(self:GetChecked() and true or false) end)
-    tip(f.bigMod, { "Show the modifier's spell on the big button", "Ticked: while you hold Shift, Ctrl, Alt or Ctrl + Shift, each button's big icon becomes what that press casts. "
-        .. "Not ticked: the big icon stays on its key's own spell, and the small icon you'd cast is ringed green on every button." })
-    f.keysLabel = heading("Keys", -186)
-    f.castsLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.castsLabel:SetPoint("TOPLEFT", V.CELL_X, -186)
-    f.castsLabel:SetText("Casts (click to choose)")
-    for i, slot in ipairs(V.CELL_SLOTS) do
-        local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        l:SetPoint("TOP", f, "TOPLEFT", V.CELL_X + (i - 1) * V.CELL_GAP + V.CELL / 2, -205)
-        l:SetText(V.CELL_LABELS[slot])
+    -- The tabs: a button each, and all of them. The one shown is lit and has a line under it.
+    f.tabs = {}
+    for i, key in ipairs({ 1, 2, 3, 4, "all" }) do
+        local t = small(f, "", 112)
+        t:SetPoint("TOPLEFT", V.EDGE + (i - 1) * 117, -33)
+        t.line = t:CreateTexture(nil, "OVERLAY")
+        t.line:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 2, -1); t.line:SetPoint("TOPRIGHT", t, "BOTTOMRIGHT", -2, -1)
+        t.line:SetHeight(2)
+        t.line:SetColorTexture(1, 0.82, 0, 1)
+        t:SetScript("OnClick", function() V.SetTab(key) end)
+        tip(t, function()
+            if key == "all" then return { "All buttons", "What every button does, how many, where they go and how they look." } end
+            return { J().Title(key), J().JobWords(key) }
+        end)
+        f.tabs[key] = t
     end
 
-    f.rows = {}
-    local top = V.KEYS_TOP
+    f.cells, f.minis, f.keyBtns = {}, {}, {}
     for b = 1, 4 do
-        local row = {}
-        row.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        row.title:SetPoint("TOPLEFT", 12, top - (b - 1) * V.ROW - 4)
-        row.title:SetWidth(150)
-        row.title:SetJustifyH("LEFT")
-        row.keys = {}
-        for n = 1, 2 do
-            local k = small(f, "", V.KEY_W)
-            k:SetPoint("TOPLEFT", 170 + (n - 1) * V.KEY_GAP, top - (b - 1) * V.ROW)
-            k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-            k:SetScript("OnClick", function(_, mb)
-                if mb == "RightButton" then
-                    J().SetKey(b, n, nil)
-                    say(string.format("The %s's %s cleared; that key does what it did before.", J().ButtonName(b), n == 2 and "second key" or "key"))
-                    V:Fill()
-                    return
-                end
-                startCapture(b, n)
-            end)
-            tip(k, function()
-                local key = J().KeyOf(b, n)
-                return { key and keyText(key) or "No key yet", (n == 2 and "Second key. " or "") .. "Click: press a new key (it's proposed, then saved when you click Save). Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." }
-            end)
-            row.keys[n] = k
-        end
-        -- (0.35.879) A cell for each press: its icon; an orange edge when it's one you chose. Click: choose.
-        row.cells = {}
-        for i, slot in ipairs(V.CELL_SLOTS) do
-            local c = CreateFrame("Button", nil, f)
-            c:SetSize(V.CELL, V.CELL)
-            c:SetPoint("TOPLEFT", V.CELL_X + (i - 1) * V.CELL_GAP, top - (b - 1) * V.ROW)
-            c.edge = c:CreateTexture(nil, "BACKGROUND")
-            c.edge:SetPoint("TOPLEFT", -2, 2); c.edge:SetPoint("BOTTOMRIGHT", 2, -2)
-            c.edge:SetColorTexture(0.25, 0.25, 0.3, 1)
-            c.icon = c:CreateTexture(nil, "ARTWORK")
-            c.icon:SetAllPoints()
-            c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-            c.hl = c:CreateTexture(nil, "HIGHLIGHT")
-            c.hl:SetAllPoints()
-            c.hl:SetColorTexture(1, 1, 1, 0.25)
-            -- (0.35.910) "+n": other forms or situations have a spell of yours on this press too.
-            c.more = c:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-            c.more:SetPoint("BOTTOMRIGHT", 3, -3)
-            c.more:SetTextColor(1, 0.82, 0)
-            c.more:Hide()
+        f.minis[b] = {}
+        for _, slot in ipairs(V.CELL_SLOTS) do
+            local c = newCell(f, V.MINI)
             c.b, c.slot = b, slot
-            c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-            c:SetScript("OnClick", function(self, mb) V.CellClick(self.b, self.slot, mb) end)
-            tip(c, function() return V.CellTip(b, slot) end)
-            row.cells[slot] = c
+            f.minis[b][slot] = c
         end
-        f.rows[b] = row
     end
-
-    -- (0.35.858) Swap: everything one button does with another's (as "Swap with" on a button's menu).
-    f.swapLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.swapLabel:SetText("Swap button")
-    f.swapA = small(f, "1", 36)
-    f.swapA:SetPoint("LEFT", f.swapLabel, "RIGHT", 8, 0)
-    f.swapA:SetScript("OnClick", function() V.SwapPick("a") end)
-    f.swapWith = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.swapWith:SetPoint("LEFT", f.swapA, "RIGHT", 8, 0)
-    f.swapWith:SetText("with")
-    f.swapB = small(f, "2", 36)
-    f.swapB:SetPoint("LEFT", f.swapWith, "RIGHT", 8, 0)
-    f.swapB:SetScript("OnClick", function() V.SwapPick("b") end)
-    f.swapGo = small(f, "Swap", 70)
-    f.swapGo:SetPoint("LEFT", f.swapB, "RIGHT", 12, 0)
-    f.swapGo:SetScript("OnClick", function() V.DoSwap() end)
-    tip(f.swapA, { "Click: the next button" })
-    tip(f.swapB, { "Click: the next button" })
-    tip(f.swapGo, { "Swap them", "The two buttons swap what they do: their jobs, Only these jobs and hover. Their keys and places stay. Button 1 keeps Fight: it's the Flow key." })
-    f.swapPick = { a = 1, b = 2 }
+    for _, slot in ipairs(V.CELL_SLOTS) do
+        local c = newCell(f, V.CELL)
+        c.slot = slot
+        c.name = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        c.name:SetPoint("TOPLEFT", c, "BOTTOMLEFT", 0, -4)
+        c.name:SetWidth(110)
+        c.name:SetJustifyH("LEFT")
+        c.name:SetWordWrap(false)
+        c.label = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        c.label:SetPoint("LEFT", c, "RIGHT", 6, 0)
+        f.cells[slot] = c
+    end
+    -- The ground under a job's open options: they belong to the tick above them.
+    f.optBg = f:CreateTexture(nil, "BORDER")
+    f.optBg:SetColorTexture(1, 1, 1, 0.06)
 
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("BOTTOMLEFT", 12, 36)
     f.status:SetPoint("BOTTOMRIGHT", -12, 36)
     f.status:SetJustifyH("LEFT")
-    -- (0.35.858) Back to the default (asks once more first: never one stray click), and Done.
     f.done = small(f, "Done", 80)
     f.done:SetPoint("BOTTOMRIGHT", -12, 8)
     f.done:SetScript("OnClick", function() BE.Leave() end)
     tip(f.done, { "Done", "Edit mode ends: the empty buttons go, and everything stays where you put it." })
-    f.default = small(f, "Back to the default", 150)
-    f.default:SetPoint("RIGHT", f.done, "LEFT", -8, 0)
-    f.default:SetScript("OnClick", function() V.Default() end)
-    tip(f.default, function()
-        return { "Back to Flow's own set-up", "Every button's jobs as Flow sets them for your class and role (Only these jobs and hover off). Keys, places and how many stay.",
-                 J().DefaultWords(J().Count(), J().Role(), J().KeyWord) }
-    end)
     -- (0.35.563) A proposed key: saved only when you say so.
     f.save = small(f, "Save", 80)
     f.save:SetPoint("BOTTOMLEFT", 12, 8)
@@ -359,82 +437,227 @@ local function build()
     return f
 end
 
--- Pure (0.35.1023): "the buttons in the Flow Buttons window run off its right edge: move them left / fit them."
--- The width that holds every control: lefts and rights in the window's own units (so any UI scale), the window's
--- left, the least width and the room kept inside the edge.
-function V.FitWidth(rights, left, minW, edge)
-    local w = minW or V.WIDTH
-    for _, r in ipairs(rights or {}) do
-        if r and left then w = math.max(w, math.ceil(r - left + (edge or V.EDGE))) end
+-------------------------------------------------------------------------------
+-- Drawing a tab
+-------------------------------------------------------------------------------
+local function drawOptions(b, job, y)
+    local top = y
+    y = y - 3
+    for _, g in ipairs(V.Options(job, b)) do
+        words("|cff999999" .. g.note .. "|r", 40, y - 2, 540)
+        y = columns(g.items, 40, y - 16, 276)
     end
-    return w
+    y = y - 3
+    frame.optBg:ClearAllPoints()
+    frame.optBg:SetPoint("TOPLEFT", 32, top)
+    frame.optBg:SetSize(V.WIDTH - 32 - V.EDGE, top - y)
+    frame.optBg:Show()
+    return y - 3
 end
--- The right edges of the controls that sit at fixed places (not those hung from the window's own edges).
-function V.Rights(f)
-    local out = {}
-    local function add(r) if r and r.IsShown and r:IsShown() and r.GetRight then out[#out + 1] = r:GetRight() end end
-    for _, row in ipairs(f.rows or {}) do
-        for _, k in ipairs(row.keys or {}) do add(k) end
-        for _, c in pairs(row.cells or {}) do add(c) end
+local function drawJobs(b, y)
+    local Jm = J()
+    heading("Jobs", y)
+    y = y - 17
+    for _, r in ipairs(V.JobRows(b)) do
+        row(r.item, 10, y, 190, r.name)
+        words("|cff999999" .. r.says .. "|r", 204, y - 5, 296)
+        if r.options then
+            local open = V.optionsOf == r.job
+            button(open and "Hide options" or "Options", 506, y - 1, 92, function() V.SetOptions(not open and r.job or nil) end,
+                { r.name .. ": options" }, open)
+        end
+        y = y - V.ROW
+        if r.options and V.optionsOf == r.job then y = drawOptions(b, r.job, y) end
     end
-    for _, c in ipairs(f.counts or {}) do add(c) end
-    for _, c in ipairs(f.layouts or {}) do add(c) end
-    add(f.deck and f.deck.label); add(f.bigMod and f.bigMod.label); add(f.swapGo)
-    local s = f.sitStrip
-    if s then add(s.pick); add(s.use); add(s.copy); add(s.reset); add(s.all) end
-    return out
+    row({ text = "Only these jobs", checked = Jm.Only(b), func = function() Jm.SetOnly(b, not Jm.Only(b)) end,
+        tip = "Ticked: this button casts its own jobs and nothing else; a press they don't fill stays empty. "
+            .. "Not ticked: an empty press takes the next most useful spell of another job (never a fight spell, unless the button fights)." }, 10, y, 190)
+    words("|cff999999" .. (Jm.Only(b) and "a press they don't fill stays empty" or "a press they don't fill takes another job's spell") .. "|r", 204, y - 5, 390)
+    y = y - V.ROW
+    local line, same = V.JobsLine(b)
+    words(line, V.EDGE, y - 6, 462)
+    local reset = Jm.ResetItem(b)
+    button(reset.text, 482, y - 2, 116, function()
+        reset.func()
+        say(string.format("%s: Flow's jobs again. Its keys and the spells you chose for its presses stayed.", V.Title(b)))
+        after()
+    end, { reset.text .. ", this button only", reset.tip }, false, not same)
+    return y - 32
 end
--- Measure and widen: nothing past the right edge.
-function V.Fit(f)
-    f = f or frame
-    if not (f and f:GetLeft()) then return end
-    local w = V.FitWidth(V.Rights(f), f:GetLeft(), V.WIDTH, V.EDGE)
-    if math.abs((f:GetWidth() or 0) - w) > 0.5 then f:SetWidth(w) end
-    return w
+local function drawPresses(b, y)
+    local f = frame
+    heading("Presses", y)
+    y = V.DrawPick(f, y)
+    for i, slot in ipairs(V.CELL_SLOTS) do
+        local c = f.cells[slot]
+        c.b = b
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", V.EDGE + 2 + (i - 1) * 118, y)
+        c.label:SetText(slot == "key" and (J().KeyWord(b) or "Key") or V.CELL_LABELS[slot])
+        c:Show()
+    end
+    return V.DrawStrip(f, y - V.CELL - 22) - 10
+end
+local function drawButton(b, y)
+    local Jm = J()
+    local count = Jm.Count()
+    y = drawJobs(b, y)
+    y = drawPresses(b, y)
+    heading("This button", y)
+    y = y - 18
+    for n = 1, 2 do
+        local x = n == 1 and V.EDGE or 208
+        words(n == 1 and "Key" or "Second key", x, y - 5, 70)
+        frame.keyBtns[n] = button(shortKey(Jm.KeyOf(b, n)), x + (n == 1 and 66 or 70), y, 112, function(mb)
+            if mb == "RightButton" then
+                Jm.SetKey(b, n, nil)
+                say(string.format("The %s's %s cleared; that key does what it did before.", Jm.ButtonName(b), n == 2 and "second key" or "key"))
+                V:Fill()
+                return
+            end
+            startCapture(b, n)
+        end, function()
+            local key = Jm.KeyOf(b, n)
+            return { key and keyText(key) or "No key yet", (n == 2 and "Second key. " or "") .. "Click: press a new key (it's proposed, then saved when you click Save). Right-click: clear it.", "Shift, Ctrl and Alt with a key make it a different key." }
+        end)
+    end
+    y = y - 24
+    if count >= 2 then
+        words("Swap with", V.EDGE, y - 5, 64)
+        local x = V.EDGE + 66
+        for o = 1, count do
+            if o ~= b then
+                button(Jm.Title(o), x, y, 112, function() V.DoSwap(b, o) end, { "Swap with " .. Jm.ButtonName(o) .. ": " .. Jm.JobWords(o),
+                    "The two buttons swap what they do: their jobs, Only these jobs and who their heals go on. Their keys and places stay."
+                        .. ((b == 1 or o == 1) and " Button 1 keeps Fight: it's the Flow key." or "") })
+                x = x + 117
+            end
+        end
+        y = y - 24
+    end
+    if b >= 2 then
+        for i, c in ipairs(ns.buttonsStay.CHOICES) do
+            row({ text = c.text, tip = c.tip, radio = true, checked = ns.buttonsStay.Show(b) == c.key, func = function() ns.buttonsStay.SetShow(b, c.key) end },
+                10 + (i - 1) * 198, y, 192)
+        end
+        y = y - V.ROW
+    end
+    return y
+end
+local function drawAll(y)
+    local f, Jm = frame, J()
+    local count, layout = Jm.Count(), Jm.Layout()
+    heading("What each button does", y)
+    y = y - 19
+    for b = 1, count do
+        button(Jm.Title(b), V.EDGE, y, 112, function() V.SetTab(b) end, { Jm.Title(b), "Click: its tab." })
+        words(Jm.JobWords(b), 132, y - 4, 326)
+        for i, slot in ipairs(V.CELL_SLOTS) do
+            local c = f.minis[b][slot]
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", 468 + (i - 1) * 27, y)
+            c:Show()
+        end
+        y = y - 27
+    end
+    local nobody = Jm.NobodyOf(Jm.Map())
+    if nobody then
+        words("|cffffa040On no button: " .. nobody .. ".|r", V.EDGE, y - 2, 580)
+        y = y - 18
+    end
+    y = y - 6
+    words("How many", V.EDGE, y - 4, 100, "GameFontNormal")
+    for n = 1, Jm.MAX do
+        button(tostring(n), 132 + (n - 1) * 40, y, 36, function() V.SetCount(n) end,
+            { n == 1 and "One button" or (n .. " buttons"), n == 1 and "It does every job." or "Each number keeps its own set-up; the first time, Flow's own." }, n == count)
+    end
+    y = y - 26
+    words("Where they go", V.EDGE, y - 4, 112, "GameFontNormal")
+    for i, l in ipairs(Jm.LAYOUTS) do   -- (one button: nowhere to put the others)
+        button(l.short, 132 + (i - 1) * 66, y, 62, function() V.SetLayout(l.key) end, { l.name, l.tip }, count >= 2 and l.key == layout, count >= 2)
+    end
+    y = y - 26
+    y = columns(V.SetTicks("set"), 10, y, 296) - 8
+    heading("How they look", y)
+    y = columns(V.SetTicks("looks"), 10, y - 17, 296) - 8
+    local armed = V.Armed()
+    f.default = button(armed and "Sure? Click again" or "Reset every button to Flow's", V.EDGE, y - 2, 190, function() V.Default() end,
+        { "Reset every button to Flow's", "Every button's jobs as Flow sets them for your class and role, who their heals go on, and Only these jobs off. Keys, places, how many and the spells you chose for presses stay. It asks once more first." })
+    words("|cff999999Flow's own: " .. Jm.DefaultWords(count, Jm.Role(), Jm.KeyWord) .. "|r", 212, y, 386, nil, 2)
+    return y - 28
+end
+
+-- Pure: where the window's top goes when its height changes: where it was, moved up only as far as it takes to
+-- keep its foot on the screen.
+function V.TopFor(top, height, screenH) return math.min(screenH or top, math.max(top, height)) end
+local function setHeight(f, h)
+    if math.abs((f:GetHeight() or 0) - h) < 0.5 then return end
+    local left, top = f:GetLeft(), f:GetTop()
+    f:SetHeight(h)
+    if left and top then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, V.TopFor(top, h, UIParent:GetHeight()))
+    end
 end
 -- Puts what's true now into the window.
 function V:Fill()
     local f = frame
     if not f then return end
-    local Jm = J()
-    local count = Jm.Count()
-    f:SetSize(V.WIDTH, V.Height(count))
-    local fight = InCombatLockdown()
-    for n, c in ipairs(f.counts) do
-        if n == count then c:LockHighlight() else c:UnlockHighlight() end
-        c:SetEnabled(not fight)
+    V.SitForget()
+    local at, count = V.TabNow(), J().Count()
+    V.tab = at
+    for key, t in pairs(f.tabs) do
+        t:SetShown(key == "all" or key <= count)
+        t:SetText(key == "all" and "All buttons" or J().Title(key))
+        if key == at then t:LockHighlight() else t:UnlockHighlight() end
+        t.line:SetShown(key == at)
     end
-    local layout = Jm.Layout()
-    for _, c in ipairs(f.layouts) do
-        if count >= 2 and c.layout == layout then c:LockHighlight() else c:UnlockHighlight() end
-        c:SetEnabled(count >= 2 and not fight)   -- (one button: nowhere to put the others)
-    end
-    f.deck:SetChecked(ns.ShowDeck())
-    f.bigMod:SetChecked(ns.heldRing.BigOn())
-    for b = 1, 4 do
-        local row, on = f.rows[b], b <= count
-        row.title:SetShown(on)
-        for n = 1, 2 do row.keys[n]:SetShown(on) end
-        if on then
-            row.title:SetText(Jm.Title(b))
-            row.keys[1]:SetText(shortKey(Jm.KeyOf(b, 1)))
-            row.keys[2]:SetText(shortKey(Jm.KeyOf(b, 2)))
-        end
-        for _, c in pairs(row.cells or {}) do c:SetShown(on) end
-    end
+    f.tabs.all:ClearAllPoints()
+    f.tabs.all:SetPoint("TOPLEFT", V.EDGE + count * 117, -33)
+    startDrawing()
+    f.optBg:Hide()
+    for _, c in pairs(f.cells) do c:Hide() end
+    for _, r in ipairs(f.minis) do for _, c in pairs(r) do c:Hide() end end
+    local list = V.allOn and at ~= "all"
+    V.HideStrip(f, list)
+    local y
+    if list then y = V.DrawSits(f, V.TOP)
+    elseif at == "all" then y = drawAll(V.TOP)
+    else y = drawButton(at, V.TOP) end
+    endDrawing()
+    setHeight(f, math.max(V.MIN_H, -y + V.FOOT))
     V.FillCells()
-    -- Swap: under the last key row; only with two buttons or more.
-    local sp = f.swapPick
-    sp.a, sp.b = V.SwapFix(sp.a, sp.b, count)
-    f.swapLabel:ClearAllPoints()
-    f.swapLabel:SetPoint("TOPLEFT", 12, V.KEYS_TOP - count * V.ROW - 10)
-    local swaps = count >= 2
-    for _, w in ipairs({ f.swapLabel, f.swapA, f.swapWith, f.swapB, f.swapGo }) do w:SetShown(swaps) end
-    f.swapA:SetText(tostring(sp.a)); f.swapB:SetText(tostring(sp.b))
-    if not (f.defaultArmed and GetTime() - f.defaultArmed < V.ARM_SECS) then
-        f.defaultArmed = nil
-        f.default:SetText("Back to the default")
-    end
+    if C_Timer and C_Timer.After then C_Timer.After(0.1, function() pcall(V.MeasureFit) end) end
+end
+-- Shows a tab: a button's number, or "all".
+function V.SetTab(at)
+    if V.tab ~= at then V.optionsOf = nil end
+    V.tab, V.allOn = at, false
+    V:Fill()
+    return V.TabNow()
+end
+-- Opens a job's options under it (nil: closes them). One at a time.
+function V.SetOptions(job)
+    V.optionsOf = job
+    V:Fill()
+end
+-- Every control on the tab shown, with its words: { { name, frame, label } } (the fit check, tests).
+function V.Shown()
+    local out = {}
+    local f = frame
+    if not f then return out end
+    local function add(c, name) if c and c:IsShown() then out[#out + 1] = { frame = c, name = name or (c.label and c.label:GetText()) or (c.GetText and c:GetText()) or "?", label = c.label } end end
+    for _, t in pairs(f.tabs) do add(t) end
+    for _, p in pairs(pools) do for i = 1, p.n do add(p[i]) end end
+    for slot, c in pairs(f.cells) do add(c, slot) end
+    for _, r in ipairs(f.minis) do for slot, c in pairs(r) do add(c, slot) end end
+    for n, c in pairs(f.sitStrip or {}) do add(c, n) end
+    return out
+end
+-- One of them by its words (tests, and anything that wants to click one).
+function V.Find(text)
+    for _, c in ipairs(V.Shown()) do if c.name == text then return c.frame end end
+    return nil
 end
 
 -------------------------------------------------------------------------------
@@ -468,13 +691,14 @@ end
 V.IconOf = iconOf
 function V.FillCells()
     local f = frame
-    if not (f and f.rows) then return end
+    if not f then return end
     local P = ns.buttonPins
     local T = ns.theme
     local fight = InCombatLockdown()
-    for b = 1, 4 do
-        for slot, c in pairs(f.rows[b].cells or {}) do
+    for _, cells in ipairs({ f.cells, f.minis[1], f.minis[2], f.minis[3], f.minis[4] }) do
+        for slot, c in pairs(cells) do
             if c:IsShown() then
+                local b = c.b
                 local s = V.CellStep(b, slot)
                 local pic = iconOf(s)
                 c.icon:SetTexture(pic or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -501,6 +725,7 @@ function V.FillCells()
                 c.moved = moved
                 c.edgeCol = col
                 c.step, c.mine, c.others = s, mine, others
+                if c.name then c.name:SetText(s and (P and P.Name(s) or tostring(s.spell or s.item)) or "|cff777777nothing now|r") end
             end
         end
     end
@@ -605,7 +830,7 @@ function BE.Enter(fight)
     BE.active = true
     frame:Show()
     if ns.editPanes then pcall(ns.editPanes.OnEnter) end   -- (0.35.1020: the switcher; Buttons first)
-    say("")
+    say(V.HINT)
     V:Fill()
     if ns.afterCombat.Held("buttonEdit:show", BE.ShowButtons, fight) then
         BE.waited = (BE.waited or 0) + 1
@@ -623,6 +848,7 @@ end
 function BE.Off(atFight)
     if not BE.active then return end
     BE.active = false
+    V.tab, V.optionsOf, V.allOn, V.armedAt = "all", nil, false, nil
     ns.afterCombat.Drop("buttonEdit:show")
     if ns.cast and ns.cast.EndMove then pcall(ns.cast.EndMove, ns.cast) end   -- (a drag of button 1 itself)
     if ns.FinishMoves then pcall(ns.FinishMoves, atFight and true or false, true) end   -- (a drag going: finished where it is)
@@ -648,8 +874,9 @@ end
 ns:On("PLAYER_REGEN_DISABLED", function() BE.OnFight() end)
 
 -- The window's own controls (each also a test's way in).
-V.ARM_SECS = 4   -- Back to the default: a second click within this many seconds puts it back
-local function after()
+V.ARM_SECS = 4   -- Reset every button: a second click within this many seconds does it
+function V.Armed() return V.armedAt ~= nil and GetTime() - V.armedAt < V.ARM_SECS end
+after = function()
     V:Fill()
     local PV = ns.buttonPreview
     if BE.active and PV and PV.ShowAll then pcall(PV.ShowAll, true) end   -- (a new button shows, its words are written)
@@ -665,72 +892,36 @@ function V.SetLayout(key)
     after()
     return true
 end
-function V.SetShowDeck(on)
-    J().SetShowDeck(on)
-    after()
-    return true
-end
-function V.SetBigMod(on)
-    ns.heldRing.SetBig(on)
-    after()
-    return true
-end
--- Pure: the two buttons to swap, each kept within 1..count and apart. -> a, b
-function V.SwapFix(a, b, count)
-    count = math.max(2, count or 2)
-    a = math.max(1, math.min(count, tonumber(a) or 1))
-    b = math.max(1, math.min(count, tonumber(b) or 2))
-    if a == b then b = (a % count) + 1 end
-    return a, b
-end
--- Click on one of the two numbers: the next button (skipping the other one).
-function V.SwapPick(which)
-    local f = frame
-    if not f then return end
-    local sp, count = f.swapPick, J().Count()
-    local other = which == "a" and sp.b or sp.a
-    local nxt = (sp[which] % count) + 1
-    if nxt == other then nxt = (nxt % count) + 1 end
-    sp[which] = nxt
-    V:Fill()
-end
-function V.DoSwap()
-    local f = frame
-    if not f then return false end
-    local sp = f.swapPick
-    sp.a, sp.b = V.SwapFix(sp.a, sp.b, J().Count())
-    J().Swap(sp.a, sp.b)
-    say(string.format("Button %d and button %d swapped what they do.", sp.a, sp.b))
+function V.DoSwap(a, b)
+    J().Swap(a, b)
+    say(string.format("Button %d and button %d swapped what they do. Click again: back as it was.", a, b))
     after()
     return true
 end
 function V.Default()
-    local f = frame
-    if not f then return false end
-    if not (f.defaultArmed and GetTime() - f.defaultArmed < V.ARM_SECS) then
-        f.defaultArmed = GetTime()
-        f.default:SetText("Sure? Click again")
-        say("Back to the default: " .. J().DefaultWords(J().Count(), J().Role(), J().KeyWord))
+    if not frame then return false end
+    if not V.Armed() then
+        V.armedAt = GetTime()
+        say("Click it again to give every button Flow's own jobs.")
+        V:Fill()
+        -- (Its own words back when nobody does.)
+        if C_Timer and C_Timer.After then C_Timer.After(V.ARM_SECS + 0.1, function() if frame:IsShown() then V:Fill() end end) end
         return false
     end
-    f.defaultArmed = nil
+    V.armedAt = nil
     J().BackToDefault()
     say("|cff66ff66Flow's own set-up is back.|r Keys, places and how many stayed.")
     after()
     return true
 end
 
--- Flow Buttons: edit mode (0.35.858). nil in a fight (it won't open then).
-function V:Open()
+-- Flow Buttons: edit mode (0.35.858). at: the tab, a button's number or "all" (nil: all of them).
+function V:Open(at)
+    V.tab, V.optionsOf, V.allOn = at or "all", nil, false
     if not BE.Enter() then return nil end
     return frame
 end
 function V:Toggle() if frame and frame:IsShown() then BE.Leave() else V:Open() end end
--- A button's menu, "Key: ... (change)": the window, waiting for that key.
-function V.CaptureKey(b, n)
-    if not BE.Enter() then return end
-    startCapture(b, n or 1)
-end
 V._Frame = function() return frame end   -- (tests)
 
 -------------------------------------------------------------------------------
@@ -746,9 +937,9 @@ V._Frame = function() return frame end   -- (tests)
 V.CHOICES = {
     { n = 1, text = "One button", note = "It does everything: your fight, heals, buffs, food. The simplest start." },
     { n = 2, text = "Two buttons", note = "Button 1 for your fight, button 2 for you: heals, cures, food, buffs." },
-    { n = 3, text = "Three buttons", note = "Button 1 fights, button 2 heals you, cures and rests, button 3 buffs and heals your group." },
+    { n = 3, text = "Three buttons", note = "Button 1 fights, button 2 heals you, cures and rests, button 3 buffs and heals whoever your mouse is over." },
     -- (0.35.983) The buttons go to four (J.MAX): the guide offered only three ("no 4").
-    { n = 4, text = "Four buttons", note = "Buttons 1 and 2 share your fight spells, best first; button 3 heals you, cures and rests; button 4 buffs and heals your group." },
+    { n = 4, text = "Four buttons", note = "Buttons 1 and 2 share your fight spells, best first; button 3 heals you, cures and rests; button 4 buffs and heals whoever your mouse is over." },
 }
 -- (0.35.983) Pure: the guide offers every count the buttons can have, each with its note.
 function V.ChoicesFit(max, choices)
@@ -821,6 +1012,7 @@ function V.GuideNext()
     local b = gd.next
     if b > gd.count then return V.GuideDone("|cff66ff66All set.|r Your buttons and keys are here whenever you want to change them: /flow jobs.") end
     gd.next = b + 1
+    V.SetTab(b)
     startCapture(b, 1)
     frame.cap.text:SetText(string.format("Press the key for the %s\n|cffaaaaaa(Escape: skip it)|r", J().ButtonName(b)))
 end
@@ -831,7 +1023,7 @@ function V.FirstKeyWords(first, key)
         return "|cffffd200Button 1 has no key yet.|r Flow Buttons (/flow jobs): click its key and press one."
     end
     if not first then
-        return "|cffffd200Button 1 has nothing to cast for your class yet.|r Give its key a spell: right-click button 1, Flow Buttons, click a press and pick one."
+        return "|cffffd200Button 1 has nothing to cast for your class yet.|r Give its key a spell: right-click button 1, Set up this button, click its key under Presses and pick one."
     end
     return string.format("Target an enemy and press %s: button 1 casts %s.", key, first)
 end

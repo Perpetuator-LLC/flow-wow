@@ -753,7 +753,7 @@ end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key", topic = "buffs", window = "buttons", editMode = true, frame = "FlowBuffStrip",
+        group = "key", topic = "buffs", window = "buttons", part = "buffs", editMode = true, frame = "FlowBuffStrip",
         label = "List my buffs and their time left",
         note = "(not checked in game yet)",
         tip = "A small list under your player frame: the buffs on you with the time left, soonest to run out first. "
@@ -772,7 +772,7 @@ end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key", topic = "buffs", window = "buttons",
+        group = "key", topic = "buffs", window = "buttons", part = "buffs", short = "Show weapon enchants in that list",
         label = "Show weapon enchants in that list (stones, oils, poisons)",
         note = "(not checked in game yet)",
         tip = "Sharpening and weighting stones, oils, poisons and weapon imbues are not buffs the game lists, "

@@ -325,7 +325,7 @@ function C.TipInfo()
     local key = C:KeyLabel()
     return { step = s, presses = C:Slots(), key = key ~= "" and key or nil, locked = locked, more = more,
              notes = key == "" and { "No key yet: Flow Settings, Your easy key." } or nil,
-             menu = "Right-click: options (after-fight order, bandages, camp)." }
+             menu = "Right-click: its jobs, and its set-up." }
 end
 if ns.buttonTip then ns.buttonTip.Register(1, C.TipInfo) end
 function C:FillTooltip(tt, full)
@@ -408,10 +408,10 @@ local function build(cfg)
         if ns.ButtonsEditing() and not InCombatLockdown() then self:StartMoving(); C.moving = true end   -- (0.35.858: in edit mode only)
     end)
     btn:SetScript("OnDragStop", function() C:EndMove() end)
-    -- Right-click: the Flow key's options (recovery order, bandages, camp).
+    -- Right-click: its menu, as on every button (Buttons.lua).
     btn:HookScript("OnClick", function(_, button, down)
-        if button == "RightButton" and not down and ns.buffItems then   -- (26.51.47: in a fight too; Menu.InFightOn)
-            ns.buffItems:OpenMenu()
+        if button == "RightButton" and not down and ns.buttons then   -- (26.51.47: in a fight too; Menu.InFightOn)
+            ns.buttons.OpenMenu(1)
         end
     end)
     btn:SetScript("OnEnter", function(self) ns.buttonTip.Show(self, 1) end)   -- (0.35.617: as every Flow button)
@@ -455,8 +455,8 @@ local function build(cfg)
     end
     -- Ctrl: drag to move, mouse wheel to resize (the icon too).
     -- (0.35.858: in edit mode, right-click a button: Flow Buttons open. A right-click there is its menu.)
-    C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, pane = "buttons", tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
-        edit = true, menu = function() if ns.buttons and ns.buttons.OpenFor then ns.buttons.OpenFor(1) end end,
+    C.handle = ns:MoveHandle(btn, { name = "button 1", save = function() return ns.db.rotation end, pane = "buttons", paneAt = 1, tip = function(tt) ns.buttonTip.Fill(tt, 1, true) end,
+        edit = true, menu = function() if ns.buttons then ns.buttons.OpenMenu(1) end end,
         also = function() return { E.icon } end,
         -- Docked: the one note goes under the self button too (0.35.247).
         noteUnder = function() return C.NoteUnder() end,

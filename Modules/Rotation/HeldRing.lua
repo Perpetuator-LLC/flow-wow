@@ -124,7 +124,7 @@ end
 ns:On("MODIFIER_STATE_CHANGED", function() HR.Refresh() end)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", part = "looks",
         label = "Show the modifier's spell on the big button",
         tip = "Ticked: while you hold Shift, Ctrl, Alt or Ctrl + Shift, each Flow button's big icon becomes what that press casts. "
             .. "Not ticked: the big icon stays on its key's own spell, and the small icon you'd cast is ringed green on every button.",

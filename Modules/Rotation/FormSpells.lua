@@ -371,7 +371,7 @@ end
 -- (0.35.876) Both ways the buttons have had: a heal button heals in a form (the default, what the player
 -- asked for: "heals should always be where I expect them"), or waits (0.35.838's).
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "heal", short = "In a form, heal key only at critical health",
         label = "In a form, a heal button's key waits until your health is critical",
         tip = "Ticked: in Cat Form, Bear Form, Ghost Wolf or stealth, a button whose job is healing or curing does nothing on its plain key in a fight "
             .. "until your health is critical (its Shift, Ctrl and the rest still cast). Not ticked: it heals or cures as on your bar, which takes you out of the form.",

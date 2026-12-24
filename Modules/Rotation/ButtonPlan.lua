@@ -1434,7 +1434,7 @@ function BP.Lines()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight", short = "Button 1: your class's own for each form",
         label = "Button 1's Shift, Ctrl, Alt are your class's own for your form",
         tip = "Ticked: button 1's presses are your class's for the form you're in, the same every fight and out of one (a cat: Ferocious Bite on Shift, Rake on Ctrl, "
             .. "Faerie Fire on Alt, Rip on Ctrl + Shift). Not ticked: Flow deals them from everything you can cast, as the other buttons. Either way a spell keeps the press it had, "

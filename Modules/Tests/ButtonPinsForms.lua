@@ -151,11 +151,11 @@ ns:Register("test", "click: a press's cell opens the spells for the situation yo
     local ok, err = pcall(function()
         ns.db.buttonPins = {}
         ns.db.buttonSit = {}
-        local f = V:Open()
+        local b = J.Count() >= 2 and 2 or 1
+        local f = V:Open(b)
         t:ok(f and f:IsShown(), "Flow Buttons opens")
         if not f then return end
-        local b = J.Count() >= 2 and 2 or 1
-        local cell = f.rows[b].cells.shift
+        local cell = f.cells.shift
         local got
         M.Open = function(_, items) got = items; return true end
         local okC, e = pcall(cell:GetScript("OnClick"), cell, "LeftButton")

@@ -139,14 +139,11 @@ end
 local function tickRow(o, i)
     local r = o.rows[i]
     if r then return r end
-    r = CreateFrame("CheckButton", nil, o, "UICheckButtonTemplate")
-    r:SetSize(22, 22)
-    r.label = o:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.label:SetPoint("LEFT", r, "RIGHT", 2, 0)
-    r:SetScript("OnClick", function(self)
+    r = ns.ui.Check(o, { onClick = function(self)
         if self.item and self.item.func then pcall(self.item.func, self.item) end
         P.Fill()
-    end)
+    end })
+    r.title = o:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     o.rows[i] = r
     return r
 end
@@ -184,7 +181,7 @@ function P.Fill()
         local s = h and h.target and h.target:GetScale() or 1
         o.size:SetText(string.format("Size: %d%%", math.floor(s * 100 + 0.5)))
     end
-    for _, r in ipairs(o.rows) do r:Hide(); r.label:Hide() end
+    for _, r in ipairs(o.rows) do r:Hide(); r.title:Hide() end
     local items = {}   -- (26.52.19: a menu's divider is no row here; it was drawn as a tick that said "nil")
     for _, it in ipairs(def and def.rows and def.rows() or {}) do if not it.sep then items[#items + 1] = it end end
     local y = (grow or plain) and -76 or -46
@@ -193,30 +190,28 @@ function P.Fill()
         r.item = it
         r:ClearAllPoints()
         if it.title then
-            r:Hide()
-            r.label:ClearAllPoints()
-            r.label:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
-            r.label:SetText("|cffffd100" .. tostring(it.text) .. "|r")
+            r.title:ClearAllPoints()
+            r.title:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
+            r.title:SetText(tostring(it.text))
+            r.title:Show()
         else
             r:SetPoint("TOPLEFT", o, "TOPLEFT", 10, y)
-            r:SetChecked(it.checked and true or false)
+            r:Put(tostring(it.text), (f:GetWidth() or 610) - 24, it.checked, it.tip)
             r:Show()
-            r.label:ClearAllPoints()
-            r.label:SetPoint("LEFT", r, "RIGHT", 2, 0)
-            r.label:SetText(tostring(it.text))
         end
-        r.label:Show()
         y = y - P.ROW
     end
     o:Show()
 end
 
--- Select an element's options (a click on its handle, or the switcher). -> true when shown.
-function P.Select(key)
+-- Select an element's options (a click on its handle, or the switcher). at: which one of several it is (a
+-- button's number: its own tab, 26.52.57). -> true when shown.
+function P.Select(key, at)
     if key == nil then return false end
     P.selected = key
     local f = P.Attach()
     if not f then return false end
+    if key == "buttons" and at then ns.buttonsView.SetTab(at) end
     P.Fill()
     return true
 end

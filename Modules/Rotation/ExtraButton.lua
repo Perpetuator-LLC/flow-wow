@@ -519,7 +519,7 @@ local function build(b)
     btn:SetAttribute("*macrotext2", "")
     ns.emptyPress.Quiet(btn)   -- (26.52.25: a modifier with nothing on it does nothing, never the key's own)
     btn:HookScript("OnClick", function(_, mouse, down)
-        if mouse == "RightButton" and not down then J().OpenMenu(nil, b) end   -- (26.51.47: in a fight too)
+        if mouse == "RightButton" and not down then J().OpenMenu(b) end   -- (26.51.47: in a fight too)
     end)
     local e = ns.ICON_EDGE or 3
     btn.edge = btn:CreateTexture(nil, "BACKGROUND")
@@ -646,14 +646,14 @@ local function build(b)
             return { step = btn.flowStep, presses = { shift = steps[2], ctrl = steps[3], alt = steps[4], more = steps[5] },
                      key = k and ns.cast and ns.cast.ShortKey and ns.cast.ShortKey(k) or k, more = more,
                      notes = not k and { "No key yet: Flow Settings, Your easy key." } or nil,
-                     menu = "Right-click: its jobs and options." }
+                     menu = "Right-click: its jobs, and its set-up." }
         end)
     end
     btn:Hide()
     btns[b] = btn
     if ns.MoveHandle then
-        btn.handle = ns:MoveHandle(btn, { name = "button " .. b, save = function() return J().Extra(b) end, pane = "buttons", tip = function(tt) ns.buttonTip.Fill(tt, b, true) end,
-            edit = true, menu = function() J().OpenFor(b) end,   -- (0.35.858: edit mode)
+        btn.handle = ns:MoveHandle(btn, { name = "button " .. b, save = function() return J().Extra(b) end, pane = "buttons", paneAt = b, tip = function(tt) ns.buttonTip.Fill(tt, b, true) end,
+            edit = true, menu = function() J().OpenMenu(b) end,   -- (0.35.858: edit mode)
             fixed = function() return not X.Movable(b, J().Layout()) end,
             quiet = function() return not X.Movable(b, J().Layout()) end,
             -- (0.35.583: in Two pairs, button 4 is dragged with button 3; else with the target button.)

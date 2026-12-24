@@ -281,9 +281,9 @@ end
 -- buttons are filled first. Here I don't even have some of the top-level buttons, and as a cat it
 -- doesn't show me this at all." With nothing due the button went away (0.35.208) while its Shift,
 -- Ctrl and Ctrl + Shift icons stayed beside the empty spot, and its key still cast your heal
--- (0.35.686). Now, with "Button 2 always shows its key" (on unless you untick it), nothing due shows
+-- (0.35.686). Now, with button 2 set to always show (ButtonsStay.lua), nothing due shows
 -- what the key casts, dim: your form's ready spell first (a cat's Prowl, the next thing you'd do to
--- approach, its cooldown counting down on it), else your heal. Untick it: it goes away, as before.
+-- approach, its cooldown counting down on it), else your heal. Not set to: it goes away, as before.
 -- Pure: on? saved: your choice (true: ticked).
 -- (0.35.935) Off unless you tick it: "Button 2 and button 4 seem to never disappear." It was on unless
 -- unticked, so button 2 stood, dim, for the whole session (the diagnostics: "its key: nothing due: heal;
@@ -859,7 +859,7 @@ function BB.TipInfo()
              key = key and ((GetBindingText and GetBindingText(key, "KEY_", true)) or key) or nil,
              locked = InCombatLockdown() and ("In a fight it holds " .. tostring(s and s.spell or "nothing") .. " (it can't change mid-fight).") or nil,
              notes = (#notes > 0 and notes) or (not key and { "No key yet: Flow Settings, Your easy key." }) or nil,
-             menu = "Right-click: its options (what each button casts, how they sit)." }
+             menu = "Right-click: its jobs, and its set-up." }
 end
 if ns.buttonTip then ns.buttonTip.Register(2, BB.TipInfo) end
 
@@ -1022,7 +1022,7 @@ local function build()
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
     btn:HookScript("OnClick", function(_, mouse, down)
-        if mouse == "RightButton" and not down and ns.buttons then ns.buttons.OpenMenu(nil, 2) end   -- (26.51.47: in a fight too)
+        if mouse == "RightButton" and not down and ns.buttons then ns.buttons.OpenMenu(2) end   -- (26.51.47: in a fight too)
     end)
     local bg = btn:CreateTexture(nil, "BACKGROUND")
     local e = ns.ICON_EDGE or 3   -- (the same edge as round Flow's icon)
@@ -1082,8 +1082,8 @@ local function build()
     -- and the two move as one (0.35.315: "when they're docked, it doesn't
     -- seem to move them"); its wheel resizes it alone, and the one note under
     -- both is Flow's.)
-    if ns.MoveHandle then BB.handle = ns:MoveHandle(btn, { name = "button 2", save = cfg, pane = "buttons", tip = function(tt) ns.buttonTip.Fill(tt, 2, true) end,
-        edit = true, menu = function() if ns.buttons and ns.buttons.OpenFor then ns.buttons.OpenFor(2) end end,   -- (0.35.858: edit mode)
+    if ns.MoveHandle then BB.handle = ns:MoveHandle(btn, { name = "button 2", save = cfg, pane = "buttons", paneAt = 2, tip = function(tt) ns.buttonTip.Fill(tt, 2, true) end,
+        edit = true, menu = function() if ns.buttons then ns.buttons.OpenMenu(2) end end,   -- (0.35.858: edit mode)
         fixed = function() return BB.Docked() end, quiet = function() return BB.Docked() end,
         dragVia = function() return BB.Docked() and ns.cast and ns.cast.handle or nil end,
         wheel = function(delta) return BB.DockWheel(delta) end,
@@ -1689,7 +1689,7 @@ end
 -- Options > AddOns > Flow, under "Flow".
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key", topic = "buffs",
+        group = "key", topic = "buffs", window = "buttons", part = "set", own = "how many, under All buttons",
         label = "Self button beside Flow's icon", frame = "FlowBuffButton",
         note = "(own key: /flow buffkey <key>)",
         tip = "Your buffs (auras, aspects, blessings, party buffs), weapon stones and oils, your bandage and "
@@ -1709,30 +1709,18 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "buffs",
-        window = "buttons", label = "Self button always shows my next buff", editMode = true,
+        window = "buttons", part = "buffs", short = "Button 2 always shows my next buff", label = "Self button always shows my next buff", editMode = true,
         note = "(only with the Buffs job on button 2)",
         tip = "On: with Buffs one of its jobs, button 2 stays on screen with the buff that runs out first and its time left "
-            .. "(its right-click menu then says Always show; picking Hide there turns this off). Without the Buffs job it does nothing. "
-            .. "Off: with nothing due, button 2 goes by \"Hide when there's nothing to do\" or \"Always show\" on its right-click menu.",
+            .. "(its tab in Flow Buttons then says Always show; picking another there turns this off). Without the Buffs job it does nothing. "
+            .. "Off: button 2 shows as you chose on its tab in Flow Buttons.",
         get = function() return cfg().always == true end,
         set = function(on) cfg().always = on and true or nil end,
-    })
-    -- (0.35.808) BB.FillKey: the key filled before its presses.
-    ns.settings:AddCheck({
-        group = "key", topic = "buffs",
-        window = "buttons", label = "Button 2 always shows its key",
-        note = "(off: it goes away when nothing is due)",
-        tip = "Off (as it comes): button 2 goes away until something of its jobs is due; its key still casts what it would show. "
-            .. "On: with nothing due it still shows what its key casts, dim, beside its Shift, Ctrl and Alt icons: "
-            .. "in Cat Form Prowl (its cooldown counting down on it), else its own spell.",
-        -- (26.52.25: the same answer, and the same switch, as its right-click menu.)
-        get = function() return ns.buttonsStay.Always(2) end,
-        set = function(on) ns.buttonsStay.SetAlways(2, on) end,
     })
     -- (0.35.837) BB.RestKey: button 1's key after a kill.
     ns.settings:AddCheck({
         group = "key", topic = "buffs",
-        window = "buttons", label = "Button 1 rests you after a fight",
+        window = "buttons", part = "rest", label = "Button 1 rests you after a fight",
         note = "(nothing to fight: drink, food, your heal, a buff on button 1, the next on button 2)",
         tip = "On: out of a fight with no enemy targeted and nothing from your rotation, button 1's key takes the first of what's "
             .. "due about you (the drink when your mana is low, the food or bandage when you're hurt, your heal, a buff that's off) "
@@ -1745,7 +1733,7 @@ end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
-        group = "key", topic = "buffs",
+        group = "key", topic = "buffs", window = "buttons", part = "set", own = "where they go, under All buttons",
         label = "Dock the self button under the Flow icon",
         note = "(the two as one block)",
         tip = "The self button sits right under Flow's icon, its little icons under Flow's, with Shift, Ctrl, Alt and C+S written once between the two rows. Off: it stands where you put it.",

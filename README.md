@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Buttons, a tab for each button** (26.52.57, not checked in game yet): its jobs with Flow's own marked, each job's options
+  under it, what each press casts, its keys and when it shows, with a reset for that button; and *All buttons* for how many, where
+  they go and how they look. The long right-click menu is a short one. Right-click a Flow button, or `/flow jobs`.
 - **Flow Plan** (26.52.49 to 26.52.52, not checked in game yet): tick what you want to do (dungeons, zones, tidying up your quest
   log, levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go.
   Start it, and your route goes one stop at a time; your own zones, runs and custom route wait and come back. Drag the stops into
@@ -246,8 +249,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   often a heal with a cast time got cut off, how a heal after War Stomp went). Where fights go badly it asks
   for heals sooner; where cast heals get cut off, an instant heal first (and War Stomp first while that
   works). Nothing changes until 5 fights or casts say so. `/flow adapt` shows the numbers, `/flow adapt reset`.
-- **Set up your buttons on the buttons themselves** (0.35.843): right-click any Flow button (out of a
-  fight). Its menu ticks its jobs: Fight (attacks, interrupts, stuns, roots: anything you use in a
+- **Set up your buttons in one place, Flow Buttons** (0.35.843; a tab for each button since 26.52.57, not checked in game yet):
+  right-click any Flow button, *Set up this button*, or `/flow jobs`. Its tab ticks its jobs, Flow's own marked "Flow suggests",
+  each job's options opening under it: Fight (attacks, interrupts, stuns, roots: anything you use in a
   fight), Heal (each Heal button on a friendly target, else you, or on whoever your mouse is over), Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
   (your route's things to use, looting and skinning, gathering, fishing and reeling in). Any job on any button; one job on two buttons splits
   its spells, the easiest press first: button 1's key, button 2's key, then each one's Shift, Ctrl,
@@ -258,19 +262,20 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   not checked in game yet): its key targets the mob your step names, its other spells stay on Shift, Ctrl and Alt. "Only these jobs" keeps a
   button's empty presses empty; off, they take the next most useful spell of another job (never a
   fight spell on a button that doesn't fight). Button 1 is the Flow key: it always fights, and its key
-  is always Flow's own pick. The same menu has hover heals, its keys, Swap with another button, how
-  many buttons, where they go, the same buttons on every character, and "Back to the default
-  set-up": Flow's own for your count and role (a healer's second button heals the group). Each number
-  of buttons keeps its own set-up. Also `/flow jobs` (edit mode), `/flow jobs swap 2 3`,
+  is Flow's own pick unless you choose. Under the jobs are what its key and its Shift, Ctrl, Alt and Ctrl + Shift cast, in any
+  form, its two keys, Swap with another button and when it shows; "Reset to Flow's" puts back this button's jobs only. The last tab,
+  *All buttons*, has how many, where they go, the same buttons on every character, how they look, and "Reset every button to
+  Flow's": Flow's own for your count and role (a healer's second button heals the group). Each number
+  of buttons keeps its own set-up. A right-click on a button is a short menu: its jobs, the reset, and the way there. Also `/flow jobs`, `/flow jobs swap 2 3`,
   `/flow jobs buffs 3 on`, `/flow jobs default`, `/flow jobs print`.
 - **Buttons that stay while you use them, and go when you don't** (0.35.948, not checked in game yet):
   food, a bandage or a drink after a fight is on the key of the button with the Rest job (it was a small
   Alt icon on a button that didn't come up for it; the key's own spell waits on a free press meanwhile).
   A button up for something that's due goes away when it has been shown 30 seconds and you haven't pressed
   it, and comes back at a fight, when you leave a city or inn, when something else is due, or when you press
-  its key ("A button nobody presses goes away after half a minute", On your screen). Every press of buttons
-  2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has "Hide when there's nothing
-  to do" (as it comes) or "Always show" on its right-click menu and in Flow Settings, On your screen
+  its key. Every press of buttons 2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has one choice on its
+  tab in Flow Buttons and in Flow Settings, On your screen: hide with nothing to do (as it comes), stay while something is due, or
+  always show
   (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
   which press, or why not ("rest after a fight", `Modules/Rotation/RestWhy.lua`).
   A buff of yours that's off is on its button's key while it's off, each one in turn (Mark of the Wild, then

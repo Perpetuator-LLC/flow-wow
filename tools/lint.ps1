@@ -277,7 +277,7 @@ $uiKinds = @(
     @{ kind = 'button'; pattern = '"UIPanelButtonTemplate"'; skip = @('Modules\Theme.lua'); say = 'make it with ns.theme.PanelButton(parent, words, width, height)' }
     @{ kind = 'tooltip'; pattern = 'GameTooltip:SetOwner\('; skip = @(); say = 'open it with ns.Tip(region, anchor), or give the region ns.TipOnHover(region, lines)' }
     @{ kind = 'close'; pattern = '"UIPanelCloseButton"'; skip = @(); say = '' }
-    @{ kind = 'tick'; pattern = 'CreateFrame\("CheckButton"'; skip = @(); say = '' }
+    @{ kind = 'tick'; pattern = 'CreateFrame\("CheckButton"'; skip = @(); say = 'make it with ns.ui.Check(parent, { onClick = ... }), or ns.settings:AddCheck for a setting' }
     @{ kind = 'scroll'; pattern = 'CreateFrame\("ScrollFrame"'; skip = @(); say = '' }
 )
 $uiList = Join-Path $PSScriptRoot 'ui-counts.txt'

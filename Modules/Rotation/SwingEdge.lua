@@ -134,7 +134,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat",
-        window = "buttons", label = "Swing timer on every press",
+        window = "buttons", part = "fight", label = "Swing timer on every press",
         note = "(a thin line along the top of each, filling until your next swing)",
         tip = "While you auto-attack in a fight, a thin line along the top of every Flow button and small icon fills until your weapon's next swing, so you can time a spell that waits for it. Untick: no line.",
         get = function() return SW.On() end,

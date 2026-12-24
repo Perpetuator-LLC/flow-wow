@@ -431,21 +431,21 @@ ns:Register("test", "buttons: a press you give a spell casts it, in a fight and 
     t:ok(type(BP.OwnJob) == "function" and type(BP.Invalidate) == "function", "the plan reads yours as the button's own job")
 end)
 
-ns:Register("test", "click: Flow Buttons has a column of what each press casts; a click chooses, a right-click gives it back", function(t)
+ns:Register("test", "click: a button's tab shows what each press casts; a click chooses, a right-click gives it back", function(t)
     if InCombatLockdown() then t:ok(true, "(in a fight: skipped)") return end
     local V, P, J, BE = ns.buttonsView, ns.buttonPins, ns.buttons, ns.buttonEdit
     local wasOpen = BE.active
     local saved = ns.db.buttonPins
     local ok, err = pcall(function()
         ns.db.buttonPins = {}
-        local f = V:Open()
+        local b = J.Count() >= 2 and 2 or 1
+        local f = V:Open(b)
         t:ok(f and f:IsShown(), "Flow Buttons opens")
         if not f then return end
-        local b = J.Count() >= 2 and 2 or 1
-        local row = f.rows[b]
+        local row = f
         t:ok(row.cells and row.cells.key and row.cells.shift and row.cells.ctrl and row.cells.alt and row.cells.more, "a cell for the key and each press")
         t:ok(row.cells.shift:IsShown(), "shown for a button you have")
-        t:ok(f:GetWidth() >= V.CELL_X + 4 * V.CELL_GAP + V.CELL, "the window is wide enough for the column")
+        t:ok(row.cells.shift.b == b and row.cells.shift.name:GetText() ~= nil, "this button's, with the spell's name")
         local tipLines = V.CellTip(1, "key")
         t:ok(table.concat(tipLines, "\n"):find("Flow's pick", 1, true) ~= nil, "button 1's key: says it follows Flow's pick (and can be given a spell)")
         -- A click: the menu, as the player would get it.

@@ -288,7 +288,7 @@ function PS.Lines()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", label = PS.LABEL,
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight", short = "Send my pet as I press button 1's key", label = PS.LABEL,
         tip = "With a pet out, button 1's own key (not its Shift, Ctrl or Alt presses) runs a macro of the game's that sends your pet at your target and casts the key's spell in the one press, "
             .. "so the pet starts as your cast does. Flow keeps the macro (\"Flow Pet\", this character's) written for the key's spell. Nobody has tried it in the game yet: "
             .. "if the key stops casting with it on, untick it.",

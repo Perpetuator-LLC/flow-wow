@@ -89,20 +89,22 @@ ns:Register("test", "click: Flow Buttons' View picker fits its words, clear of \
         V.sit, V.allOn = nil, false
         if PR then PR.Note = function(kind, where, text) notes[#notes + 1] = tostring(kind) .. " " .. tostring(where) .. ": " .. tostring(text) end end
         M.Open = function(_, items) got.items = items; return true end
-        local f = V:Open()
+        local f = V:Open(1)
         local s = f and f.sitStrip
         t:ok(s ~= nil, "Flow Buttons opens with the View picker")
         if not s then return end
         -- The words that ran out of the picker in the report, on any class.
-        s.pick:SetText(LONG)
-        V.PlacePick(f, s)
+        local realName = S.Name
+        S.Name = function() return LONG end
+        local okD, eD = pcall(V.Fill, V)
+        S.Name = realName
+        t:ok(okD, "drawn with long words: " .. tostring(eD))
         F.Fit(s.pick)
         t:ok(s.pick:GetWidth() > V.PICK_MIN, "the picker grows for long words: " .. math.floor(s.pick:GetWidth()))
         local lr, pl = s.label:GetRight(), s.pick:GetLeft()
         t:ok(lr and pl and pl - lr >= V.PICK_GAP - 1, "\"View\" stands clear of it: " .. tostring(pl and lr and math.floor(pl - lr)) .. " px")
         t:ok(s.pick:GetRight() <= f:GetRight() + 0.5, "inside the window's right edge")
-        local kr = f.keysLabel and f.keysLabel:GetRight()
-        t:ok(not kr or s.label:GetLeft() >= kr, "and right of \"Keys\"")
+        t:ok(s.label:GetLeft() >= f:GetLeft() + V.EDGE + 60, "and right of \"Presses\"")
         local found = F.Check(s.pick, "a test")
         t:ok(found.past == 0, "its words inside it")
         t:ok(found.into == 0, "no label runs into it")
@@ -115,7 +117,7 @@ ns:Register("test", "click: Flow Buttons' View picker fits its words, clear of \
         fake:SetText(""); fake:Hide()
         t:ok(found.into >= 1 and notes[1] and notes[1]:find("^overlap a test") ~= nil, "a label over the picker goes on Flow Problems: " .. tostring(notes[1]))
         -- Still opens and picks.
-        V.FillSit()
+        V:Fill()
         local okC, e = pcall(s.pick:GetScript("OnClick"), s.pick, "LeftButton")
         t:ok(okC and got.items, "a click opens the list of situations: " .. tostring(e))
         local now, other = S.Now(), nil

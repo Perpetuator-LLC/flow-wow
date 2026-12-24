@@ -180,7 +180,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows",
-        window = "buttons", label = "A glint round the Flow buttons' edges", editMode = true,
+        window = "buttons", part = "looks", short = "A glint round the buttons' edges", label = "A glint round the Flow buttons' edges", editMode = true,
         note = "(only for looks; off unless you tick it)",
         tip = "A short lighter streak runs once round the coloured edge of each Flow button, then rests a few seconds. It's only for looks: it never means a spell is ready.",
         get = function() return S.On() end,

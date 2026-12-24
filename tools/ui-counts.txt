@@ -71,9 +71,7 @@ close Modules\SettingsShare.lua 1
 close Modules\Setup.lua 1
 close Modules\Talents.lua 1
 close Modules\Whispers.lua 1
-tick Modules\ButtonsView.lua 2
 tick Modules\Crafting\Batch.lua 1
-tick Modules\EditPanes.lua 1
 tick Modules\Gear\KeepSets.lua 1
 tick Modules\Items\AuctionHub.lua 1
 tick Modules\Items\Banker.lua 1

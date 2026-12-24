@@ -27,8 +27,21 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.56; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.57; unchecked)
 
+- [ ] (26.52.57) Right-click button 3. **See:** a short menu: its jobs, Reset to Flow's, Set up this button, Flow Edit Mode. Set up this
+  button. **See:** Flow Buttons at its tab: jobs with "Flow suggests" and "on button 4" beside them, five presses, its keys, Swap,
+  and which of hide / stay / always show it's on now, the same as the button did before.
+- [ ] (26.52.57) On each button's tab open each Options, one after another. **See:** they open under their job, the window grows without
+  its foot leaving the screen, no words over other words or past a button; hover a cut one for all of it. Then with one button only
+  (All buttons, How many: 1), and with four again. **See:** your four as they were.
+- [ ] (26.52.57) Untick a job on button 4, then Reset to Flow's on that tab. **See:** only button 4 changes; its keys, its place and a
+  spell you chose on a press stay. All buttons, Reset every button to Flow's. **See:** it asks once more before it does anything.
+  (Write your jobs down first: `/flow jobs print`.)
+- [ ] (26.52.57) On a tab, View: another form; click a press and choose a spell; All situations. **See:** the list in the tab's place;
+  a click on a line shows that situation; Back returns. Reset presses..., this button. **See:** Flow's again on this button only.
+- [ ] (26.52.57) Pull something with the window open and tick a job. **See:** it's saved, the line says the buttons take it after the
+  fight, they do, and "Blocked actions" in read-diag stays empty. In edit mode click a button. **See:** its tab.
 - [ ] (26.52.56) `/reload`, then point at each Flow button and hold Ctrl. **See:** the jobs you had, with one Heal where there were two;
   button 3 (both heal jobs before) heals a friendly player you target, else you; a button that had only Heal your group says
   Heal (mouse) and heals whoever the mouse is over. The presses cast what they did.

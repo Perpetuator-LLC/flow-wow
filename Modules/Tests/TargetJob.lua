@@ -204,8 +204,7 @@ ns:Register("test", "look: the job's tip says key only, the macro it keeps, not 
                 t:ok(it and it.tip:find("your character's macros are full", 1, true) ~= nil, "the menu's tip shows Flow Look's error")
             end)
         end)
-        local off = find(J.MenuItems(2), JOB_ROW)
-        t:ok(off and off.disabled and off.tip:find("Buttons 3 and 4 only", 1, true) ~= nil, "on button 2 it can't be ticked, and says why")
+        t:eq(find(J.MenuItems(2), JOB_ROW), nil, "buttons 1 and 2 can't take it: not offered there")
     end)
 end)
 
@@ -220,15 +219,17 @@ ns:Register("test", "click: Flow Look's key ticked in a button's menu, Flow Look
             local items = J.MenuItems(4)
             local it = find(items, JOB_ROW)
             t:ok(it ~= nil and it.checked == false and not it.disabled, "button 4's menu has the job, not ticked")
-            t:ok(find(items, "^Flow Look%.%.%.$") == nil, "no Flow Look row until the button has the job")
+            local function options(b) for _, r in ipairs(ns.buttonsView.JobRows(b)) do if r.job == "target" then return r.options end end end
+            t:ok(not options(4), "no options until the button has the job")
             local ok = it and pcall(it.func)
             t:ok(ok and J.Has(4, "target"), "click: ticked on button 4")
             items = J.MenuItems(4)
             it = find(items, JOB_ROW)
             t:ok(it and it.checked == true, "and the menu shows it ticked")
             -- Flow Look's own menu, reachable while its small button is put away.
-            local row = find(items, "^Flow Look%.%.%.$")
-            t:ok(row ~= nil, "the button's menu has a Flow Look row")
+            t:ok(options(4), "now it has options in Flow Buttons")
+            local row = find(ns.buttonsView.Options("target", 4)[1].items, "^Flow Look%.%.%.$")
+            t:ok(row ~= nil, "Flow Look's menu is there")
             local opened = 0
             with(L, "Menu", function() opened = opened + 1 end, function()
                 t:ok(row and pcall(row.func), "click: it runs")

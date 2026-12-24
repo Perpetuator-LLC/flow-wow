@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.52.57** Flow Buttons: a tab for each button (its jobs with "Flow suggests", each job's options, its presses, keys, when it shows, Reset to Flow's for it alone) and *All buttons* (how many, where they go, how they look, Reset every button). The right-click menu is short (not checked in game). *Right-click a Flow button, Set up this button; `/flow jobs`*
 - **26.52.56** One Heal job, and each Heal button's own choice of who its heals go on: a friendly target, else you, or whoever your mouse is over (not checked in game). *Right-click a Flow button; `/flow jobs`*
 - **26.52.54** Everything out in the world is on the button with that job: looting, skinning, gathering, reeling in and a window's buttons too, not only spells and items; while your line is out its key only reels in (not checked in game yet). *A button's right-click menu, "Out in the world"*
 - **26.51.11** Flow Look's key targets a mob by its whole name (Flow learns it the first time it sees one), and `/flow look` opens the Flow Look window: the mob (Pick: your step's, your target, ones seen), the spell, the key, and two steps that make its macro and put the key on it in the game's own key bindings; a line and a sound when your target is someone else's (not checked in game yet). *`/flow look`; Flow Look's right-click, "Set up its macro and key"*
@@ -493,7 +494,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Dungeon Map | `/flow dungeonmap`; its key | 0.35.481 |
 | Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |
-| Flow Buttons | right-click a Flow button, Edit buttons | 0.35.554 |
+| Flow Buttons | right-click a Flow button, Set up this button; `/flow jobs` | 0.35.554 |
 | Flow Key Bindings | `/flow bind`; its tab on the spellbook | 0.18.0 |
 | Flow Spells | by itself when you learn a spell | 0.15.0 |
 | Flow Talents | `/flow talents`; its tab on the talent window | 0.35.158 |

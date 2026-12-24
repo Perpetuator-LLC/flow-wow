@@ -111,21 +111,23 @@ ns:Register("test", "buttons: per character, or the same on every character; the
 end)
 
 -- 0.35.554: the Flow Buttons window (0.35.843: only the keys; the jobs are on each button's right-click).
-ns:Register("test", "click: Flow Buttons: a row for each button's keys, set-up mode, a key proposed then saved", function(t)
+ns:Register("test", "click: Flow Buttons: a tab for each button, set-up mode, a key proposed then saved", function(t)
     if InCombatLockdown() then return end
     local J, V, PV = ns.buttons, ns.buttonsView, ns.buttonPreview
-    t:eq(V.Title(1), "Button 1", "rows by button number (0.35.580)")
+    t:eq(V.Title(1), "Button 1", "by button number (0.35.580)")
     local wasSetup = PV.setup
-    local okO, f = pcall(V.Open, V)
+    local okO, f = pcall(V.Open, V, 1)
     t:ok(okO and f and f:IsShown(), "Flow Buttons opens")
     if not (okO and f) then return end
     t:ok(PV.setup, "and every button shows with its jobs (set-up mode)")
-    local shownRows = 0
-    for b = 1, 4 do if f.rows[b].keys[1]:IsShown() then shownRows = shownRows + 1 end end
-    t:eq(shownRows, J.Count(), "a row for each button you have")
+    local shownTabs = 0
+    for b = 1, 4 do if f.tabs[b]:IsShown() then shownTabs = shownTabs + 1 end end
+    t:eq(shownTabs, J.Count(), "a tab for each button you have")
+    t:ok(f.tabs.all:IsShown(), "and one for all of them")
     -- A key: the window waits for one, and gives it to that button.
-    pcall(f.rows[1].keys[1]:GetScript("OnClick"), f.rows[1].keys[1], "LeftButton")
-    t:ok(f.cap:IsShown(), "a key button: \"press a key\" shows")
+    local function press(n) return pcall(f.keyBtns[n]:GetScript("OnClick"), f.keyBtns[n], "LeftButton") end
+    t:ok(press(1), "the key's button, clicked")
+    t:ok(f.cap:IsShown() and f.capB == 1 and f.capN == 1, "\"press a key\" shows")
     local gotB, gotN, gotK
     with(J, "SetKey", function(b, n, k) gotB, gotN, gotK = b, n, k return true end, function()
         with(J, "KeyOwner", function() return nil end, function()
@@ -136,9 +138,8 @@ ns:Register("test", "click: Flow Buttons: a row for each button's keys, set-up m
         end)
     end)
     t:ok(gotB == 1 and gotN == 1 and gotK == "CTRL-SHIFT-F12" and not f.cap:IsShown() and not f.save:IsShown(), "Save: the key goes to that button")
-    -- From a button's menu: straight to pressing its key.
-    pcall(V.CaptureKey, 1, 2)
-    t:ok(f.cap:IsShown() and f.capB == 1 and f.capN == 2, "Key (change) on a button's menu: Flow Buttons waits for that key")
+    t:ok(press(2), "the second key's button, clicked")
+    t:ok(f.cap:IsShown() and f.capB == 1 and f.capN == 2, "it waits for the second key")
     pcall(f.cap:GetScript("OnKeyDown"), f.cap, "ESCAPE")
     t:ok(not f.cap:IsShown(), "Escape: cancelled")
     local text, asks = V.Proposal("Mouse Button 5", "button 3", "self button", nil)
@@ -181,8 +182,8 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     local was = BE.active
     if was then BE.Leave() end
     local items = J.MenuItems(1)
-    local edit = items[2]
-    t:ok(edit and edit.text == "Flow Edit Mode" and not edit.disabled, "the right-click menu: Flow Edit Mode, near the top")
+    local edit = items[#items]
+    t:ok(edit and edit.text == "Flow Edit Mode" and not edit.disabled, "the right-click menu: Flow Edit Mode")
     local okE, errE = pcall(edit.func)
     t:ok(okE, "it runs: " .. tostring(errE))
     local f = V._Frame()
@@ -197,9 +198,10 @@ ns:Register("test", "click: Edit buttons on a button's right-click enters edit m
     local labels = PV._Labels()
     if labels[1] then t:ok(labels[1]:IsShown(), "button 1's number, key and jobs under it") end
     if f then
-        t:ok(f.counts and f.counts[1] and f.layouts and f.deck and f.swapGo and f.default and f.done, "the window: how many, where they go, the icons' tick, Swap, Back to the default, Done")
+        t:ok(V.Find("How many") and V.Find("1") and V.Find("Where they go") and V.Find("How they look") and V.Find("Reset every button to Flow's") and f.done,
+            "the window opens at All buttons: how many, where they go, how they look, Reset, Done")
         t:eq(f.head and f.head.text and f.head.text:GetText(), "Flow Buttons", "its title bar says Flow Buttons")
-        t:eq(J.MenuItems(1)[2].text, "Leave Flow Edit Mode", "in edit mode the menu entry ends it")
+        t:eq(J.MenuItems(1)[#J.MenuItems(1)].text, "Leave Flow Edit Mode", "in edit mode the menu entry ends it")
         -- Done.
         pcall(f.done:GetScript("OnClick"), f.done)
         t:ok(not BE.active and not f:IsShown(), "Done: edit mode ends and the window closes")
@@ -268,50 +270,51 @@ ns:Register("test", "buttons: button 1's small icons linger after a modifier is 
     if wasActive then PV._Begin() end
 end)
 
-ns:Register("test", "click: Flow Buttons' entries: how many, where they go, the small icons, Swap, Back to the default", function(t)
+ns:Register("test", "click: Flow Buttons' All buttons tab: how many, where they go, how they look, and Reset asks once more; Swap on a button's tab", function(t)
     if InCombatLockdown() then return end
     local J, V, BE = ns.buttons, ns.buttonsView, ns.buttonEdit
     local was = BE.active
-    if not BE.Enter() then return end
-    local f = V._Frame()
+    if not V:Open("all") then return end
     local got = {}
+    local function click(text)
+        local c
+        for _, s in ipairs(V.Shown()) do if s.name == text then c = s.frame end end   -- (the last: a tab may have the same words)
+        t:ok(c ~= nil, "there: " .. text)
+        if c then
+            local okC, errC = pcall(c:GetScript("OnClick"), c, "LeftButton")
+            t:ok(okC, "clicked: " .. text .. " " .. tostring(errC or ""))
+        end
+    end
     local ok, err = pcall(function()
-        with(J, "SetCount", function(n) got.count = n end, function() pcall(f.counts[3]:GetScript("OnClick"), f.counts[3]) end)
-        t:eq(got.count, 3, "3: three buttons")
-        with(J, "SetLayout", function(l) got.layout = l end, function() pcall(f.layouts[2]:GetScript("OnClick"), f.layouts[2]) end)
-        t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
-        with(J, "SetShowDeck", function(on) got.deck = on end, function()
-            f.deck:SetChecked(not ns.ShowDeck())
-            pcall(f.deck:GetScript("OnClick"), f.deck)
-        end)
-        t:eq(got.deck, not ns.ShowDeck(), "the small icons' tick")
-        -- Swap: the two numbers, kept within your buttons and apart.
-        local a, b = V.SwapFix(3, 3, 4)
-        t:ok(a == 3 and b == 4, "the same button twice: the other moves on")
-        a, b = V.SwapFix(4, 2, 2)
-        t:ok(a == 2 and b == 1, "a number past your buttons comes back in")
         with(J, "Count", function() return 4 end, function()
-            f.swapPick.a, f.swapPick.b = 1, 2
-            pcall(f.swapB:GetScript("OnClick"), f.swapB)
-            t:eq(f.swapPick.b, 3, "a click on the second number: the next button")
-            pcall(f.swapA:GetScript("OnClick"), f.swapA)
-            t:eq(f.swapPick.a, 2, "and on the first")
-            with(J, "Swap", function(x, y) got.swap = x .. ":" .. y end, function() pcall(f.swapGo:GetScript("OnClick"), f.swapGo) end)
-            t:eq(got.swap, "2:3", "Swap: those two swap what they do")
-        end)
-        -- Back to the default: asks once more first.
-        with(J, "BackToDefault", function() got.default = (got.default or 0) + 1 end, function()
-            f.defaultArmed = nil
-            pcall(f.default:GetScript("OnClick"), f.default)
-            t:ok(got.default == nil and f.default:GetText() == "Sure? Click again", "one click: it asks first, never one stray click")
-            pcall(f.default:GetScript("OnClick"), f.default)
-            t:eq(got.default, 1, "the second: Flow's own set-up is back")
+            V:Fill()
+            with(J, "SetCount", function(n) got.count = n end, function() click("3") end)
+            t:eq(got.count, 3, "3: three buttons")
+            with(J, "SetLayout", function(l) got.layout = l end, function() click(J.LAYOUTS[2].short) end)
+            t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
+            local deck = ns.ShowDeck()
+            with(J, "SetShowDeck", function(on) got.deck = on end, function() click("Show what Shift, Ctrl, Alt do") end)
+            t:eq(got.deck, not deck, "the small icons' tick")
+            -- Reset every button: asks once more first.
+            with(J, "BackToDefault", function() got.default = (got.default or 0) + 1 end, function()
+                V.armedAt = nil
+                click("Reset every button to Flow's")
+                t:ok(got.default == nil and V.Find("Sure? Click again") ~= nil, "one click: it asks first, never one stray click")
+                click("Sure? Click again")
+                t:ok(got.default == 1 and V.Find("Reset every button to Flow's") ~= nil, "the second: Flow's own set-up is back")
+                V.armedAt = GetTime() - V.ARM_SECS - 1
+                click("Reset every button to Flow's")
+                t:eq(got.default, 1, "a second click long after: it asks again")
+                V.armedAt = nil
+            end)
+            V.SetTab(2)
+            with(J, "Swap", function(x, y) got.swap = x .. ":" .. y end, function() click(J.Title(3)) end)
+            t:eq(got.swap, "2:3", "Swap with button 3, on button 2's tab: those two swap what they do")
         end)
     end)
+    V.armedAt = nil
+    if was then V:Open("all") else BE.Leave() end
     t:ok(ok, "no error: " .. tostring(err))
-    f.swapPick.a, f.swapPick.b = 1, 2
-    if not was then BE.Leave() end
-    V:Fill()
 end)
 
 -- 0.35.555: buttons 3 and 4: where they sit; heals on hover; the group's buffs.
@@ -424,79 +427,57 @@ end)
 
 -- 0.35.564: right-click any button; Free frees the self button too.
 -- (0.35.843) "One place to set up, on the buttons themselves": every entry of a button's right-click, clicked.
-ns:Register("test", "click: right-click any button: edit buttons, its jobs, Only these jobs, swap, how many, where they go, back to the default", function(t)
+ns:Register("test", "click: right-click any button: its jobs, Reset to Flow's, Set up this button, Flow Edit Mode, and nothing more", function(t)
     if InCombatLockdown() then return end
-    local J = ns.buttons
+    local J, V, BE = ns.buttons, ns.buttonsView, ns.buttonEdit
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = J.Map()
-    local function find(items, pat)
-        for _, it in ipairs(items) do if type(it.text) == "string" and it.text:find(pat) then return it end end
+    local function find(items, text)
+        for _, it in ipairs(items) do if it.text == text then return it end end
     end
     with(ns.db, key, J.DefaultMap(4, "dps", m.layout), function()
         local items = J.MenuItems(3)
         t:ok(items[1].title and items[1].text:find("^Button 3") ~= nil, "button 3's own menu: its name first")
-        local counts, layouts = 0, 0
-        for _, it in ipairs(items) do
-            if type(it.text) == "string" and it.radio and (it.text:find("^%d buttons$") or it.text:find("^One button")) then counts = counts + 1 end
-            for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then layouts = layouts + 1 end end
-        end
-        t:eq(counts, J.MAX, "a choice for each number of buttons")
-        t:eq(layouts, #J.LAYOUTS, "and each layout")
+        t:ok(#items <= 12, "short: " .. #items .. " lines (it was over 40)")
+        local titles = 0
+        for _, it in ipairs(items) do if it.title then titles = titles + 1 end end
+        t:eq(titles, 1, "no sections to open")
+        t:ok(find(items, "Only these jobs") == nil and find(items, "One button") == nil, "the rest is in Flow Buttons")
         -- Each entry, clicked (Flow's own functions stood in for: the real ones change your buttons).
         local got = {}
         with(J, "SetJobOn", function(b, job, on) got.job = b .. ":" .. job .. ":" .. tostring(on) end, function()
-            local it = find(items, "^Rest$")
+            local it = find(items, "Rest")
             t:ok(it and it.checked == true, "Rest is ticked on button 3")
-            pcall(it.func)
+            if it then pcall(it.func) end
             t:eq(got.job, "3:rest:false", "a click on a ticked job takes it off button 3")
-            pcall(find(items, "^Fight$").func)
+            pcall(find(items, "Fight").func)
             t:eq(got.job, "3:fight:true", "and Fight onto it")
         end)
-        local fight1 = find(J.MenuItems(1), "^Fight$")
+        local fight1 = find(J.MenuItems(1), "Fight")
         t:ok(fight1 and fight1.disabled and fight1.checked, "button 1 always fights (the Flow key): its Fight can't be taken off")
-        with(J, "SetOnly", function(b, on) got.only = b .. ":" .. tostring(on) end, function() pcall(find(items, "^Only these jobs$").func) end)
-        t:eq(got.only, "3:true", "Only these jobs ticks for button 3")
-        with(J, "SetHover", function(b, on) got.hover = b .. ":" .. tostring(on) end, function() pcall(find(items, "^Heals on whoever").func) end)
-        t:eq(got.hover, "3:" .. tostring(not J.Hover(3)), "hover heals toggles for button 3")
-        local V = ns.buttonsView
-        with(V, "CaptureKey", function(b, n) got.key = b .. ":" .. n end, function() pcall(find(items, "^Second key: ").func) end)
-        t:eq(got.key, "3:2", "Second key: Flow Buttons waits for button 3's second key")
-        local swap = find(items, "^Button 2")
-        with(J, "Swap", function(a, b) got.swap = a .. ":" .. b end, function() pcall(swap.func) end)
-        t:eq(got.swap, "3:2", "Swap with button 2")
-        with(J, "SetCount", function(n) got.count = n end, function() pcall(find(items, "^2 buttons$").func) end)
-        t:eq(got.count, 2, "2 buttons")
-        with(J, "SetLayout", function(l) got.layout = l end, function() pcall(find(items, "^" .. J.LAYOUTS[2].name .. "$").func) end)
-        t:eq(got.layout, J.LAYOUTS[2].key, "a layout")
-        local BE = ns.buttonEdit
-        t:ok(items[2] and items[2].text == (BE.active and "Leave Flow Edit Mode" or "Flow Edit Mode"), "Edit buttons, first under the button's name (0.35.858)")
-        with(BE, "Enter", function() got.edit = true return true end, function()
-            with(BE, "Leave", function() got.edit = false end, function() pcall(items[2].func) end)
+        with(J, "Role", function() return "dps" end, function()
+            t:ok(find(J.MenuItems(3), "Reset to Flow's").disabled, "as Flow set it up: nothing to reset")
         end)
-        t:eq(got.edit, not BE.active, "Edit buttons turns edit mode on")
-        t:ok(find(items, "^Set them up") == nil, "and no separate set-up mode (folded into edit mode)")
-        with(J, "SetShared", function(on) got.shared = on end, function() pcall(find(items, "^The same buttons on every character$").func) end)
-        t:eq(got.shared, not J.Shared(), "the same on every character")
-        local back = find(items, "^Put Flow's set%-up back: ")
-        t:ok(back and back.text:find("Fight", 1, true) ~= nil, "back to the default says what it'll be")
-        with(J, "BackToDefault", function() got.default = true end, function() pcall(back.func) end)
-        t:ok(got.default, "and puts it back")
-    end)
-    with(J, "Count", function() return 1 end, function()
-        local any = false
-        for _, it in ipairs(J.MenuItems()) do for _, l in ipairs(J.LAYOUTS) do if it.radio and it.text == l.name then any = true end end end
-        t:ok(not any, "one button: nothing to lay out")
+        with(J, "ResetButton", function(b) got.reset = b end, function() pcall(find(items, "Reset to Flow's").func) end)
+        t:eq(got.reset, 3, "Reset to Flow's: button 3 only")
+        with(V, "Open", function(_, at) got.at = at end, function()
+            pcall(find(items, "Set up this button...").func)
+            t:eq(got.at, 3, "Set up this button: Flow Buttons at button 3's tab")
+            with(BE, "active", false, function() pcall(find(items, "Flow Edit Mode").func) end)
+            t:eq(got.at, "all", "Flow Edit Mode: the window at All buttons")
+        end)
+        with(BE, "active", true, function()
+            local leave = find(J.MenuItems(3), "Leave Flow Edit Mode")
+            t:ok(leave ~= nil, "in edit mode the entry ends it")
+            with(BE, "Leave", function() got.left = true end, function() if leave then pcall(leave.func) end end)
+            t:ok(got.left, "and does")
+        end)
     end)
     t:ok(J.DockFor("free") == false and J.DockFor("row") == true and J.DockFor("column") == true, "Free undocks the self button; the others dock it")
-    -- The button's own section first, then its own extra options.
     local opened
     if ns.menu then
-        with(ns.menu, "Open", function(_, list) opened = list end, function()
-            if not InCombatLockdown() then J.OpenMenu({ { text = "own option" } }, 1) end
-        end)
-        if not InCombatLockdown() then
-            t:ok(opened and opened[1].title and opened[1].text:find("^Button 1") and opened[#opened].text == "own option", "button 1's jobs first, its own options after")
-        end
+        with(ns.menu, "Open", function(_, list) opened = list end, function() J.OpenMenu(1) end)
+        t:ok(opened and opened[1].title and opened[1].text:find("^Button 1") ~= nil, "a right-click opens the button's own")
     end
     -- Right-click never casts on the self button and buttons 3 and 4.
     local bb = _G.FlowBuffButton
@@ -728,8 +709,8 @@ ns:Register("test", "buttons: every button's small icons, the side held round th
     with(ns.db, "buttonsDeck", false, function() t:ok(not ns.ShowDeck(), "the toggle off: no small icons") end)
     with(ns.db, "buttonsDeck", nil, function() t:ok(ns.ShowDeck(), "shown unless turned off") end)
     local toggle
-    for _, it in ipairs(J.MenuItems()) do if it.text == "Show what Shift, Ctrl, Alt do beside each button" then toggle = it end end
-    t:ok(toggle ~= nil, "the toggle is on every button's right-click")
+    for _, d in ipairs(ns.settings.PartChecks("buttons", "looks")) do if d.label == "Show what Shift, Ctrl, Alt do beside each button" then toggle = d end end
+    t:ok(toggle ~= nil, "the toggle is in Flow Buttons, with how they look")
     -- The icons on the buttons made: the target button's sizes, laid out by side and pair.
     for b, btn in pairs(X._Buttons()) do
         t:ok(btn.presses and #btn.presses == 4 and math.floor(btn.presses[1]:GetWidth() + 0.5) == X.DECK[1], "button " .. b .. ": four icons, the first " .. X.DECK[1] .. " wide")
@@ -1284,10 +1265,6 @@ ns:Register("test", "windows: each one's right-click has a section of its own se
     t:ok(mine >= 3, "the arrow has its settings: its text above or below, the dark band, the alignment lines...")
     local okA, items = pcall(ns.advisor.MenuItems)
     t:ok(okA and items[1].title and items[1].text == "Flow Improvements", "the ! button's right-click: Flow Improvements first")
-    local okB, bItems = pcall(ns.buttons.MenuItems)
-    local more = false
-    for _, it in ipairs(okB and bItems or {}) do if it.title and it.text == "More for the buttons" then more = true end end
-    t:ok(more, "the buttons' right-click: their settings in a section")
 end)
 
 -- 0.35.610: "if it follows the path back ... going back to Splintertree Post, there's a repair person there"
@@ -1482,22 +1459,19 @@ end)
 
 -- 0.35.618: "They should all have the same settings."
 -- (0.35.843: each button's own menu: its jobs, Only these jobs, hover, its keys.)
-ns:Register("test", "buttons: every one has the same settings: its jobs, Only these jobs, hover heals, its keys", function(t)
+ns:Register("test", "buttons: every one's tab has the same settings: its jobs with their options, Flow's own marked", function(t)
     local J, BP = ns.buttons, ns.buttonPlan
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = J.Map()
     with(ns.db, key, J.DefaultMap(4, "dps", m.layout), function()
         for b = 1, 4 do
-            local items = J.MenuItems(b)
-            local jobs, only, hover, keys = 0, false, false, 0
-            for _, it in ipairs(items) do
-                for _, j in ipairs(J.Jobs()) do if it.text == j.def.name and it.checked ~= nil then jobs = jobs + 1 end end
-                if it.text == "Only these jobs" then only = true end
-                if it.text == "Heals on whoever your mouse is over" then hover = true end
-                if (it.text or ""):find("^Key: ") or (it.text or ""):find("^Second key: ") then keys = keys + 1 end
+            local rows, want, bad = ns.buttonsView.JobRows(b), 0, nil
+            for _, j in ipairs(J.Jobs()) do if J.CanTake(b, j.key) then want = want + 1 end end
+            for _, r in ipairs(rows) do
+                if r.item.checked ~= J.Has(b, r.job) or r.options ~= (r.item.checked and #ns.buttonsView.Options(r.job, b) > 0) then bad = r.job end
             end
-            t:ok(items[1].title and items[1].text:find("^Button " .. b) ~= nil, "button " .. b .. "'s menu starts with its name")
-            t:ok(jobs == #J.Jobs() and only and hover == J.Has(b, "heal") and keys == 2, "button " .. b .. ": every job to tick, Only these jobs, who its heals go on where it heals, two keys")
+            t:eq(#rows, want, "button " .. b .. ": every job it can take, to tick")
+            t:eq(bad, nil, "button " .. b .. ": ticked as they are, with options where a ticked job has some")
         end
         t:ok(J.Planned(1) and J.Planned(2), "every button takes its key and presses from the plan")
         local okP, plan = pcall(BP.Plan, false, { spell = "Claw" })
@@ -1989,26 +1963,6 @@ ns:Register("test", "button 2: its key filled before its presses, with your form
     t:ok(BB.HiddenRepaint(true, "Regrowth", "Regrowth"), "a press was showing: the key's own picture again")
 end)
 
-ns:Register("test", "click: Button 2 always shows its key, in the buttons' menu", function(t)
-    local BB = ns.buffButton
-    local item
-    for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
-        if it.text == "Button 2 always shows its key" then item = it end
-    end
-    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
-    if not item then return end
-    ns.db.buffButton = ns.db.buffButton or {}
-    local saved, savedNext = ns.db.buffButton.fillKey, ns.db.buffButton.always
-    ns.db.buffButton.always = nil   -- (26.52.25: your next buff keeps it up too, while Buffs is its job)
-    local was = BB.FillKey()
-    local ok, err = pcall(item.func, item)
-    t:ok(ok, "a click works: " .. tostring(err))
-    t:eq(BB.FillKey(), not was, "a click turns it the other way")
-    pcall(item.func, item)
-    t:eq(BB.FillKey(), was, "and back")
-    ns.db.buffButton.fillKey, ns.db.buffButton.always = saved, savedNext
-end)
-
 -- 0.35.808: "Will I be able to Prowl before I reach that group up there?" Spells coming back: the
 -- spells Flow would suggest that are cooling and on no Flow button, greyed and counting down beside
 -- button 1; lit for a moment when ready.
@@ -2466,10 +2420,10 @@ end)
 ns:Register("test", "click: hiding the press names hides SHIFT + over a held key too", function(t)
     local J, X = ns.buttons, ns.extraButtons
     local item
-    for _, it in ipairs(J.MenuItems()) do
-        if it.text == "Show what Shift, Ctrl, Alt do beside each button" then item = it end
+    for _, d in ipairs(ns.settings.PartChecks("buttons", "looks")) do
+        if d.label == "Show what Shift, Ctrl, Alt do beside each button" then item = { func = function() d.set(not d.get()) end } end
     end
-    t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
+    t:ok(item ~= nil, "the tick is in Flow Buttons, with how they look")
     local saved = ns.db.buttonsDeck
     local shown = {}
     local fake = { modTag = { SetText = function(_, v) shown.text = v end, SetShown = function(_, v) shown.on = v end } }
@@ -2717,60 +2671,34 @@ ns:Register("test", "buttons: the big icon follows a held modifier only with \"S
     t:ok(ok, "no error: " .. tostring(err))
 end)
 
-ns:Register("test", "click: the setting's tick in Flow Buttons and on every button's right-click", function(t)
+ns:Register("test", "click: the modifier's spell on the big button has its tick in Flow Buttons", function(t)
     if InCombatLockdown() then return end
-    local HR, J, V, BE = ns.heldRing, ns.buttons, ns.buttonsView, ns.buttonEdit
+    local HR, V, BE = ns.heldRing, ns.buttonsView, ns.buttonEdit
     local label = "Show the modifier's spell on the big button"
-    local found
-    for _, it in ipairs(J.MenuItems(1)) do if it.text == label then found = it end end
-    t:ok(found ~= nil, "on a button's right-click, under More for the buttons")
     local placed
     for _, def in ipairs(ns.settings.extraChecks or {}) do if def.label == label then placed = def end end
     t:ok(placed and placed.group == "key" and placed.topic == "general.windows", "in Easy keys, filed under Windows and buttons")
+    t:eq(placed and placed.part, "looks", "and with how the buttons look in Flow Buttons")
+    if not placed then return end
     local was, saved = BE.active, ns.db.buttonsModSwap
-    if not BE.Enter() then return end
-    local f = V._Frame()
+    if not V:Open("all") then return end
     local ok, err = pcall(function()
-        t:ok(f.bigMod ~= nil, "Flow Buttons has the tick")
         ns.db.buttonsModSwap = nil
         V:Fill()
-        t:ok(not f.bigMod:GetChecked(), "off by default, and the tick says so")
-        f.bigMod:SetChecked(true)
-        pcall(f.bigMod:GetScript("OnClick"), f.bigMod)
+        local c = V.Find(placed.short or placed.label)
+        t:ok(c ~= nil, "All buttons has the tick")
+        if not c then return end
+        t:ok(not c:GetChecked(), "off by default, and the tick says so")
+        pcall(c:GetScript("OnClick"), c, "LeftButton")
         t:eq(ns.db.buttonsModSwap, true, "ticking it: on")
         t:ok(HR.BigOn(), "the buttons follow it")
-        f.bigMod:SetChecked(false)
-        pcall(f.bigMod:GetScript("OnClick"), f.bigMod)
+        c = V.Find(placed.short or placed.label)
+        t:ok(c:GetChecked(), "and it's drawn ticked")
+        pcall(c:GetScript("OnClick"), c, "LeftButton")
         t:eq(ns.db.buttonsModSwap, false, "unticking it: off")
     end)
     ns.db.buttonsModSwap = saved
-    if not was then BE.Leave() end
-    V:Fill()
-    t:ok(ok, "no error: " .. tostring(err))
-end)
-
-ns:Register("test", "click: a button's right-click has a line directly above Only these jobs, inside Its jobs", function(t)
-    if InCombatLockdown() then return end
-    local J, Menu = ns.buttons, ns.menu
-    local jobs = {}
-    for _, j in ipairs(J.Jobs()) do jobs[j.def.name] = true end
-    for b = 1, J.Count() do
-        local items = J.MenuItems(b)
-        local at
-        for i, it in ipairs(items) do if it.text == "Only these jobs" then at = i end end
-        t:ok(at and items[at - 1] and items[at - 1].rule == true, "button " .. b .. ": a line right above Only these jobs")
-        t:ok(at and items[at - 2] and jobs[items[at - 2].text], "button " .. b .. ": and the last job right above the line")
-    end
-    -- On screen: the pop-out of Its jobs draws it as a line.
-    local ok, err = pcall(function()
-        t:ok(Menu:Open(J.MenuItems(1), { section = "Its jobs" }), "the menu opens")
-        local _, fly = Menu._Rows()
-        local at
-        for i, r in ipairs(fly or {}) do if r:IsShown() and r.item and r.item.text == "Only these jobs" then at = i end end
-        local line = at and fly[at - 1]
-        t:ok(line and line.item and line.item.rule == true and line.line:IsShown(), "the pop-out shows a line just above Only these jobs")
-    end)
-    Menu.HideSection(); Menu:Close()
+    if was then V:Fill() else BE.Leave() end
     t:ok(ok, "no error: " .. tostring(err))
 end)
 

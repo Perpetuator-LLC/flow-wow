@@ -133,7 +133,7 @@ PV._Begin, PV._Finish = begin, finish   -- (tests)
 -------------------------------------------------------------------------------
 -- (0.35.843) Set-up mode: every button you have shows, out of a fight, with its number, its key and
 -- its jobs under it ("one place to set up, on the buttons themselves"). Right-click any of them for
--- its menu (Buttons.lua J.MenuItems). (0.35.858) It's edit mode: a button's "Edit buttons" opens it with
+-- its menu (Buttons.lua J.MenuItems), click one for its tab. (0.35.858) It's edit mode: it opens with
 -- Flow Buttons; closing that window ends it, and so does a fight.
 -------------------------------------------------------------------------------
 PV.setup = false
@@ -211,7 +211,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
 end)
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
+    ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", part = "looks", short = "Hold Ctrl, Shift or Alt: show all buttons", label = "Hold Ctrl, Shift or Alt: show all your Flow buttons",
         note = "(even one with nothing to do now, showing what that key casts)",
         tip = "Out of a fight, while you hold Ctrl, Shift, Alt or Ctrl + Shift every Flow button shows, the press you'd cast ringed green on each (its spell on the big icon too with \"Show the modifier's spell on the big button\"), the real ones: the target button with what its key casts at the pull, "
             .. "the self button with its next buff. Let go and a button with nothing to do goes again a moment later, its small icons with it. To move them: right-click a button, Flow Edit Mode.",

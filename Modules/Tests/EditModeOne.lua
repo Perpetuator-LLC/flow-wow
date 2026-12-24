@@ -29,14 +29,14 @@ ns:Register("test", "click: Flow Edit Mode on a button's right-click stands up t
     local J, BE, EF = ns.buttons, ns.buttonEdit, ns.editFrames
     local was = BE.active
     if was then BE.Leave() end
-    local item = J.MenuItems(1)[2]
+    local item = J.MenuItems(1)[#J.MenuItems(1)]
     t:eq(item and item.text, "Flow Edit Mode", "the entry is Flow Edit Mode")
     local ok = pcall(item.func)
     t:ok(ok and BE.active, "a click enters it")
     for key, def in ns:Each("editFrame") do
         if EF.FrameOf(def) then t:ok(EF.handles[key] ~= nil, def.name .. ": a handle") end
     end
-    t:eq(J.MenuItems(1)[2].text, "Leave Flow Edit Mode", "in it, the entry leaves it")
+    t:eq(J.MenuItems(1)[#J.MenuItems(1)].text, "Leave Flow Edit Mode", "in it, the entry leaves it")
     if not was then BE.Leave() end
     t:ok(BE.active == was, "back as it was")
 end)
@@ -103,19 +103,13 @@ ns:Register("test", "buttons: the swap's other half remembers why it moved, and 
     t:eq(P.MovedNote(nil, 1, P.NAMES), nil, "nothing moved: no note")
 end)
 
-ns:Register("test", "click: Flow Buttons draws a press a swap filled apart (blue edge) with its note, and the grid fits the window", function(t)
+ns:Register("test", "click: Flow Buttons draws a press a swap filled apart (blue edge) with its note", function(t)
     if InCombatLockdown() then t:ok(true, "(in a fight)") return end
     local BE, V, P, T = ns.buttonEdit, ns.buttonsView, ns.buttonPins, ns.theme
     local was = BE.active
     if not was then BE.Enter() end
     local f = V._Frame()
-    -- The grid fits: every control's right edge inside the window's, measured.
-    t:eq(V.FitWidth({ 700 }, 50, 610, 10), 660, "a control 650 in: the window is 660 wide")
-    t:eq(V.FitWidth({ 400 }, 50, 610, 10), 610, "all inside: as it was")
-    V.Fit(f)
-    local over = 0
-    for _, r in ipairs(V.Rights(f)) do if r > f:GetRight() + 0.5 then over = over + 1 end end
-    t:eq(over, 0, "nothing past the window's right edge")
+    V.SetTab(1)
     -- A press holding a spell, marked moved here by a swap, for the situation shown.
     local saved = ns.db.buttonPins
     ns.db.buttonPins = {}
@@ -123,10 +117,8 @@ ns:Register("test", "click: Flow Buttons draws a press a swap filled apart (blue
         local key = V.SitKey and V.SitKey()
         V.FillCells()
         local cell
-        for b = 1, 4 do
-            for slot, c in pairs(f.rows[b].cells or {}) do
-                if not cell and c:IsShown() and c.step and c.step.spell and P.Pinnable(b, slot) then cell = c end
-            end
+        for slot, c in pairs(f.cells) do
+            if not cell and c:IsShown() and c.step and c.step.spell and P.Pinnable(1, slot) then cell = c end
         end
         if not (cell and key) then t:ok(true, "(no press with a spell to try)") return end
         P.Set(cell.b, cell.slot, { spell = cell.step.spell, moved = { spell = "Faerie Fire", b = 1, slot = "alt" } }, key)

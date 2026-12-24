@@ -1196,44 +1196,60 @@ function BI.DrinkStep()
     return s
 end
 
--- Right-click on the Flow key: what it does after a fight, and when to use
--- items. Saved in ns.db.rotation; everything on unless turned off.
+-- (26.52.57: the Rest job's options in Flow Buttons; it was the first part of a right-click on the Flow key.)
+-- What a Rest button does after a fight, and when to use items. Saved in ns.db.rotation; everything on unless
+-- turned off.
 local ORDERS = {
     { "bandage", "food", "heal" }, { "bandage", "heal", "food" }, { "food", "bandage", "heal" },
     { "food", "heal", "bandage" }, { "heal", "bandage", "food" }, { "heal", "food", "bandage" },
 }
-function BI:OpenMenu()
-    if not ns.menu then return end
+-- A tick for one of ns.db.rotation's switches that are on unless turned off.
+function BI.Toggle(text, key, tip)
+    local r = ns.db.rotation
+    return { text = text, tip = tip, checked = r[key] ~= false, func = function() r[key] = (r[key] == false) end }
+end
+-- Pure: an order in words: "Food, Bandage, Heal spell".
+function BI.OrderWords(order)
+    local names = {}
+    for i, w in ipairs(order) do names[i] = BI.RECOVER_NAMES[w] or w end
+    return table.concat(names, ", ")
+end
+function BI.OrderItems()
     local r = ns.db.rotation
     local cur = table.concat(BI.Order(r.recoverOrder), ",")
-    local items = { { title = true, text = "Flow key: after a fight" } }
+    local items = { { title = true, text = "After a fight, first to last" } }
     for _, o in ipairs(ORDERS) do
         local key = table.concat(o, ",")
-        local names = {}
-        for i, w in ipairs(o) do names[i] = BI.RECOVER_NAMES[w] end
-        items[#items + 1] = { text = table.concat(names, " > "), radio = true, checked = key == cur,
-                              func = function() r.recoverOrder = key end }
+        items[#items + 1] = { text = BI.OrderWords(o), radio = true, checked = key == cur, func = function() r.recoverOrder = key end }
     end
-    local function toggle(text, key)
-        return { text = text, checked = r[key] ~= false, func = function() r[key] = (r[key] == false) end }
-    end
-    items[#items + 1] = toggle("Cannibalize a fresh corpse first (Undead)", "recoverCannibalize")
-    items[#items + 1] = toggle("Use bandages", "recoverBandage")
-    items[#items + 1] = toggle("Eat food", "recoverFood")
-    items[#items + 1] = toggle("Eat Well Fed food too (first when fights are ahead)", "recoverBuffFood")
-    items[#items + 1] = toggle("Drink when low on mana", "recoverDrink")
-    items[#items + 1] = toggle("Cast heals", "recoverHeal")
-    items[#items + 1] = { sep = true }
-    items[#items + 1] = { title = true, text = "Bandages" }
-    items[#items + 1] = { text = "Best bandage first", radio = true, checked = r.bandageRank ~= "low",
-                          func = function() r.bandageRank = "high" end }
-    items[#items + 1] = { text = "Lowest bandage first", radio = true, checked = r.bandageRank == "low",
-                          func = function() r.bandageRank = "low" end }
-    items[#items + 1] = { sep = true }
-    items[#items + 1] = toggle("In a fight: Healthstone, then potion", "emergencyItems")
-    items[#items + 1] = toggle("Place my camp objects at campfires", "campKits")
-    items[#items + 1] = toggle("Status icons above the key", "statusIcons")
-    -- (0.35.564: and the buttons' own section, the same on every button: Buttons.lua.)
-    if ns.buttons and ns.buttons.OpenMenu then return ns.buttons.OpenMenu(items, 1) end
-    ns.menu:Open(items)
+    return items
+end
+function BI.BandageItems()
+    local r = ns.db.rotation
+    return { { title = true, text = "Which bandage" },
+        { text = "Best first", radio = true, checked = r.bandageRank ~= "low", func = function() r.bandageRank = "high" end },
+        { text = "Lowest first", radio = true, checked = r.bandageRank == "low", func = function() r.bandageRank = "low" end } }
+end
+function BI.RestOptions()
+    local r = ns.db.rotation
+    return {
+        { text = "Order", value = BI.OrderWords(BI.Order(r.recoverOrder)), items = BI.OrderItems,
+          tip = "What comes first after a fight when more than one would help." },
+        { text = "Bandage", value = r.bandageRank == "low" and "lowest first" or "best first", items = BI.BandageItems,
+          tip = "Which of the bandages you carry is used first." },
+        BI.Toggle("Use bandages", "recoverBandage"),
+        BI.Toggle("Eat food", "recoverFood"),
+        BI.Toggle("Eat Well Fed food too", "recoverBuffFood", "Food that leaves a buff: first when fights are ahead."),
+        BI.Toggle("Drink when low on mana", "recoverDrink"),
+        BI.Toggle("Cast heals", "recoverHeal", "A heal of yours is one of the ways to get your health back after a fight."),
+        BI.Toggle("Cannibalize a fresh corpse first (Undead)", "recoverCannibalize"),
+        BI.Toggle("Place my camp objects at campfires", "campKits"),
+    }
+end
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "key", topic = "general.windows", window = "buttons", part = "looks",
+        label = "Status icons above the key",
+        tip = "The small icons over button 1 out of a fight that say what's on or missing.",
+        get = function() return ns.db.rotation.statusIcons ~= false end,
+        set = function(on) ns.db.rotation.statusIcons = on and true or false end }
 end

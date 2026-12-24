@@ -89,7 +89,7 @@ Since 26.52.25 (not checked in game yet):
   second still; your speed hidden by the game counts as standing). The same in every form.
 
 They aren't situations because you can't pick a spell "for when I'm hungry": Flow picks the food.
-What you *can* choose is whether a button has the job (right-click, Its jobs).
+What you *can* choose is whether a button has the job (right-click it, or its tab in Flow Buttons).
 
 ### An empty press does nothing (26.52.25)
 
@@ -114,12 +114,14 @@ A secure button can't change what it casts in combat. So:
 - A button's picture is read from what its key is set to cast (0.35.989), so it can't show a spell the
   key won't cast. A mismatch is the problem kind "press".
 
-## Seeing and changing it (0.35.996)
+## Seeing and changing it (0.35.996; a tab for each button: 26.52.57)
 
-Right-click a Flow button, Flow Edit Mode. Above the grid of presses:
+Right-click a Flow button, *Set up this button*: Flow Buttons at that button's tab. Its jobs are at the top (Flow's own marked, each
+job's options under it), then its **Presses**, then its keys, Swap and when it shows. *All buttons*, the last tab, has every button's
+presses at a glance, how many, where they go and how they look. With the presses:
 
-- **View [ Cat Form, in a fight ]**: the mode the grid shows (a mode is a situation: your form or hidden, in a
-  fight or out). It follows the one you're in until you pick another. The grid is that mode's table
+- **View [ Cat Form, in a fight ]**: the mode the presses are shown for (a mode is a situation: your form or hidden, in a
+  fight or out). It follows the one you're in until you pick another. They are that mode's table
   (`S.Table`): Flow's choices, with yours over them.
 - **Click a press** to choose its spell for that mode. Every press can be chosen, button 1's key too.
   - *Follow Flow's pick*: the press casts what Flow would have you press next (your rotation, your route,
@@ -133,11 +135,12 @@ Right-click a Flow button, Flow Edit Mode. Above the grid of presses:
     drawn with a **blue edge**, not your orange one, its tooltip says "Moved here when you put Faerie Fire on Alt",
     and the window's status line says it at once. The mark is kept with the choice (`pin.moved`, `S.Swap`,
     `P.MovedOf`, `P.MovedNote`); choosing a spell on that press yourself clears it.
-- The grid fits the window (0.35.1023): the key boxes are narrower, the presses start further left, and the
-  window measures its controls and widens if one would still pass its right edge (`V.Fit`, `V.FitWidth`).
+- Every control shown is measured against the window's edge (`V.MeasureFit`): one past it goes on Flow Problems.
 - **Using my changes / Using Flow's choices**: per mode (`S.MineOn`, `S.SetMine`, saved in
   `ns.db.buttonSit.off`). Flow's choices keeps yours and uses none.
-- **Copy to...**, **Reset to Flow's** (this mode or every one), **All** (every mode in a list under the window).
+- **Copy to...**, **Reset presses...** (this button in every mode, or every button in this mode or in all), **All situations** (every mode
+  in a list in the tab's place; click one to see and change it, *Back* closes the list). *Reset to Flow's* beside the jobs is only
+  for the jobs and who a Heal button's heals go on: the spells you chose stay.
 
 Where button 1's key of yours is applied: out of a fight where Flow's pick is shown (`Display.lua`, `P.KeyStep`;
 never over something urgent, a fish on the line), at the pull where the key is locked (`Cast.lua`), and in the
@@ -267,7 +270,7 @@ still decides something after 0.35.990; the last column says what it is in the r
 | Target casting (an interrupt usable) | the interrupt is a fight candidate (92) | `ButtonPlan.lua:534`, `:544` | not a condition any more for a press's place: `FightKinds.lua` gives interrupts their press (0.35.988) |
 | Cooldown, usable, range, energy, combo points | the ring and the countdown on a press; never which spell it holds | `FightOrder.lua:450` (`FO.DueOf`), `FightMark.lua` | not a condition on the spell |
 | A modifier held | which press the big icon shows (a setting) | `HeldRing.lua`, `ExtraButton.lua` (`X.PaintButtonMod`) | a picture only |
-| Nobody pressed a due thing for half a minute | the button goes quiet | `ButtonsStay.lua:46` (`BS.QuietStep`), setting `ns.db.buttonsQuiet` | shown or hidden only |
+| Nobody pressed a due thing for half a minute | the button goes quiet | `ButtonsStay.lua:46` (`BS.QuietStep`), unless that button is set to stay while something is due (`BS.Show(b)`; `ns.db.buttonsQuiet` until it has a choice of its own) | shown or hidden only |
 | "Always show" on a button | it stays up with its key's spell; button 2 also with "always shows my next buff" and the Buffs job. One answer for the menu, Flow Settings and the diagnostics: `BS.Always` | `ButtonsStay.lua` (`BS.AlwaysOf`, `BS.Words`) | shown or hidden only |
 | Edit mode, the first-time set-up | every button shows | `ButtonsView.lua` (`BE.Enter`), `ButtonPreview.lua` | shown or hidden only |
 | Your own choice for a press | that press casts it | `ButtonPins.lua` (`BP.PinsNow`, `P.Overlay`), `Situations.lua` | the rule's first half |

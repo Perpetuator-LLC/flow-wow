@@ -551,7 +551,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "combat.rotation",
-        window = "buttons", label = "Out of range: a red flash on the target button", editMode = true,
+        window = "buttons", part = "fight", short = "Out of range: a red flash", label = "Out of range: a red flash on the target button", editMode = true,
         tip = "While your target is out of range of what the target button would cast, a red wash and a red edge pulse over the button, on top of any cooldown or \"not yet\" greying. "
             .. "It means: start moving in now, so you're in range when the rest is ready.",
         get = function() return ns.FarOn() end,

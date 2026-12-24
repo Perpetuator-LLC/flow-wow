@@ -31,7 +31,7 @@ local function general(prefix, why) S.GENERAL_OF[#S.GENERAL_OF + 1] = { prefix, 
 
 -- The buttons and the cast key's look.
 for _, p in ipairs({ "Self button", "Button 1's Shift", "Button ", "Dock the self button", "Hold Ctrl",
-    "A job is on one button", "A button nobody presses", "Click the icons beside", "Sparks on the fight spell",
+    "A job is on one button", "Click the icons beside", "Sparks on the fight spell",
     "Keep my fight presses", "Fight spells in priority order", "Show the modifier's spell", "Show what a spell is waiting",
     "A glint round", "Alignment lines while you move" }) do home(p, "buttons") end
 -- The arrow.

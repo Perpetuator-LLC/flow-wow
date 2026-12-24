@@ -19,9 +19,16 @@
 --   Staying after a press. Any press of a button (its key, a modifier, a click on a small icon) keeps it
 --     AF.SECS seconds from that press, so it stays while you keep using it and goes when you stop. After
 --     a fight, while every button is up, a press restarts that time for all of them (AfterFight.lua).
---   Always show. A choice per button, on its right-click menu and in Flow Settings: "Hide when there's
---     nothing to do" (as it comes) or "Always show", which keeps it up with what its key casts. Button 2's
---     is the tick it already had ("Button 2 always shows its key"); buttons 3 and 4 show their plan's key.
+--   Always show: it stays up with what its key casts.
+--
+-- (26.52.57) Going quiet and Always show are two things (one is about something due that you leave alone, the
+-- other about nothing being due), but a player has one question: when does this button show? So it's one
+-- choice per button, on its tab in Flow Buttons (BS.CHOICES), from least to most on screen:
+--   "Hide with nothing to do"      goes with nothing due, and quiet when what's due is left alone (as it comes)
+--   "Stay while something is due"  goes with nothing due, never quiet
+--   "Always show"                  stays (what's due is still said quietly after a while)
+-- It was two ticks for button 2, one each for 3 and 4, and one for going quiet on every button at once
+-- (ns.db.buttonsQuiet): a button you haven't chosen for since still goes by that last one.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -37,7 +44,22 @@ local function AF() return ns.afterFight end
 -------------------------------------------------------------------------------
 -- Going quiet
 -------------------------------------------------------------------------------
-function BS.QuietOn() return not (ns.db and ns.db.buttonsQuiet == false) end
+-- Pure: does a button go quiet? own: your choice for it (true / false; nil: never made); all: the tick there was
+-- for every button until 26.52.57 (nil: as it comes, on).
+function BS.QuietOf(own, all)
+    if own ~= nil then return own == true end
+    return all ~= false
+end
+-- Where button b's own choices are kept (button 2's with its own settings, 3 and 4 with their keys).
+local function saved(b)
+    if not (ns.db and b and b >= 2) then return nil end
+    if b == 2 then ns.db.buffButton = ns.db.buffButton or {}; return ns.db.buffButton end
+    return J() and J().Extra(b) or nil
+end
+function BS.QuietOn(b)
+    local own = saved(b)
+    return BS.QuietOf(own and own.quiet, ns.db and ns.db.buttonsQuiet)
+end
 
 -- One look at a button. st: its state, kept between looks { seen = { [id] = true }, since, quiet };
 -- ids: what's due on it now (nil or empty: nothing); wake: something changed since the last look (a
@@ -71,11 +93,11 @@ function BS.Wake(why, now)
     BS.wakeAt, BS.wakeWhy = now or GetTime(), why
 end
 -- Button b now: is what's due on it left alone long enough to go quiet? hostile: an enemy is targeted
--- (never quiet, and the wait starts again after). The setting off: never.
+-- (never quiet, and the wait starts again after). Set to stay while something is due: never.
 function BS.Quiet(b, ids, now, hostile)
     local st = BS.state[b]
     if not st then st = {}; BS.state[b] = st end
-    if hostile or not BS.QuietOn() then
+    if hostile or not BS.QuietOn(b) then
         st.seen, st.since, st.quiet = nil, nil, false
         return false
     end
@@ -167,7 +189,7 @@ if C_Timer and C_Timer.NewTicker and ns.perf and ns.perf.NewTicker then ns.perf.
 -------------------------------------------------------------------------------
 -- Always show
 -------------------------------------------------------------------------------
--- Pure: is button b set to always show? fill: button 2's tick (ns.db.buffButton.fillKey); extra: button
+-- Pure: is button b set to always show? fill: button 2's choice (ns.db.buffButton.fillKey); extra: button
 -- 3 or 4's saved table (ns.db.extraButtons[b]); nextBuff: button 2 is kept up with your next buff (BB.NextBuff:
 -- its tick, while Buffs is one of its jobs).
 -- (26.52.25) One answer to "does button 2 stay up": the menu read only fillKey and said "Hide" while the other
@@ -185,12 +207,13 @@ function BS.Always(b)
     local bb = ns.db.buffButton
     return BS.AlwaysOf(b, bb and bb.fillKey, b >= 3 and ns.db.extraButtons and ns.db.extraButtons[b] or nil, b == 2 and nextBuff())
 end
--- What button b does with nothing due, in words (the diagnostics): the menu's answer, and for button 2 which tick it is.
+-- What button b does with nothing due, in words (the diagnostics): your choice, and for button 2 which tick it is.
 function BS.Words(b)
     if b == 2 and nextBuff() then return "always show (your next buff)" end
     if BS.Always(b) then return "always show" end
     local bb = ns.db and ns.db.buffButton
-    return "hides with nothing to do" .. ((b == 2 and bb and bb.always == true) and " (\"always shows my next buff\" is ticked, but Buffs isn't its job)" or "")
+    return (BS.QuietOn(b) and "hides with nothing to do" or "stays while something is due")
+        .. ((b == 2 and bb and bb.always == true) and " (\"always shows my next buff\" is ticked, but Buffs isn't its job)" or "")
 end
 -- Out of a fight only (the buttons can't be shown or hidden in one; their next look applies it).
 function BS.SetAlways(b, on)
@@ -207,17 +230,31 @@ function BS.SetAlways(b, on)
     end
     return true
 end
+-- The one choice (see the top). -> "hide", "due" or "always"
+function BS.Show(b)
+    if BS.Always(b) then return "always" end
+    return BS.QuietOn(b) and "hide" or "due"
+end
+-- Always show leaves the other half as it was: picked, then picked away from, nothing else has changed.
+function BS.SetShow(b, choice)
+    if not BS.SetAlways(b, choice == "always") then return false end
+    if choice ~= "always" then saved(b).quiet = choice == "hide" end
+    return true
+end
 BS.CHOICES = {
-    { always = false, text = "Hide when there's nothing to do",
+    { key = "hide", text = "Hide with nothing to do",
       tip = "As it comes: this button is on screen while something of its jobs is due, for a few seconds after you press it, after a fight, and while you hold Shift, Ctrl or Alt. "
-          .. "Its key still casts what it would show." },
-    { always = true, text = "Always show",
+          .. "Something due that you leave alone for " .. BS.QUIET_AFTER .. " seconds (a buff, in town) doesn't hold it up; it comes back at a fight, when you leave a city or inn, "
+          .. "when something else is due, or when you press its key. Its key still casts what it would show." },
+    { key = "due", text = "Stay while something is due",
+      tip = "It goes with nothing to do, but stays for as long as a buff, food or a cure is due, also when you leave it alone." },
+    { key = "always", text = "Always show",
       tip = "This button stays on screen out of a fight too, showing what its key casts when nothing is due." },
 }
 -- Why button b is kept on screen with nothing due (words for "buttons up"), or nil.
 function BS.KeptWhy(b, now)
     if BS.PressedUp(b, now) then return BS.PRESSED_WORDS end
-    if BS.Always(b) then return "set to always show (its right-click menu)" end
+    if BS.Always(b) then return "set to always show (Flow Buttons)" end
     return nil
 end
 
@@ -227,8 +264,8 @@ end
 function BS.Lines(now)
     now = now or GetTime()
     local out = {}
-    out[#out + 1] = string.format("  a due thing shown %d s and not pressed goes quiet: %s; a press keeps a button %d s; last wake: %s",
-        BS.QUIET_AFTER, BS.QuietOn() and "on" or "off", BS.PressSecs(),
+    out[#out + 1] = string.format("  a due thing shown %d s and not pressed goes quiet, unless a button stays while something is due; a press keeps a button %d s; last wake: %s",
+        BS.QUIET_AFTER, BS.PressSecs(),
         BS.wakeWhy and string.format("%s, %.0f s ago", BS.wakeWhy, now - BS.wakeAt) or "none this session")
     for b = 2, J() and J().Count() or 1 do
         local st = BS.state[b] or {}
@@ -245,22 +282,25 @@ function BS.Lines(now)
     return out
 end
 
+-- (own: Flow Buttons has them as one choice on the button's tab; these are the same answer, for Flow Settings' search.)
 if ns.settings and ns.settings.AddCheck then
     for b = 2, 4 do
-        ns.settings:AddCheck{ group = "screen", topic = "general.windows",
+        ns.settings:AddCheck{ group = "screen", topic = "general.windows", window = "buttons", part = "show", own = "when it shows, on the button's tab",
             label = string.format("Button %d always shows", b),
             note = "(off: it hides when there's nothing to do)",
+            synonyms = { "hide", "always show", "stay", "goes away" },
             tip = "Off (as it comes): the button is on screen while something of its jobs is due, for a few seconds after you press it, and after a fight. "
-                .. "On: it stays on screen out of a fight too, showing what its key casts. Also on the button's right-click menu. In a fight it's saved at once; the button shows or goes as the game lets it.",
+                .. "On: it stays on screen out of a fight too, showing what its key casts. Also in Flow Buttons, on the button's tab. In a fight it's saved at once; the button shows or goes as the game lets it.",
             get = function() return BS.Always(b) end,
             set = function(on) BS.SetAlways(b, on) end }
+        ns.settings:AddCheck{ group = "screen", topic = "general.windows", window = "buttons", part = "show", own = "when it shows, on the button's tab",
+            label = string.format("Button %d stays while something is due", b),
+            note = "(off: it goes when you leave it alone)",
+            synonyms = { "nobody presses", "half a minute", "goes away", "hide", "quiet" },
+            tip = "Off (as it comes): up for something that's due (a buff, food, a cure), the button goes away when it has been shown " .. BS.QUIET_AFTER .. " seconds and you haven't pressed it. "
+                .. "It comes back at a fight, when you leave a city or inn, when something else is due, or when you press its key. "
+                .. "On: it stays for as long as the thing is due. Also in Flow Buttons, on the button's tab.",
+            get = function() return not BS.QuietOn(b) end,
+            set = function(on) local own = saved(b); if own then own.quiet = not on end end }
     end
-    ns.settings:AddCheck{ group = "screen", topic = "general.windows", window = "buttons",
-        label = "A button nobody presses goes away after half a minute",
-        note = "(a buff that's due in town doesn't hold it up)",
-        tip = "On: a button up for something that's due (a buff, food, a cure) goes away when it has been shown " .. BS.QUIET_AFTER .. " seconds and you haven't pressed it. "
-            .. "It comes back at a fight, when you leave a city or inn, when something else is due, or when you press its key. "
-            .. "Off: it stays for as long as the thing is due.",
-        get = function() return BS.QuietOn() end,
-        set = function(on) ns.db.buttonsQuiet = on and true or false end }
 end

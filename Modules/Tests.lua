@@ -3535,7 +3535,7 @@ ns:Register("test", "Flow button: cooldown timer text", function(t)
     t:eq(B(4.25), "4.2", "buff under 10 s: tenths")
 end)
 
-ns:Register("test", "cooldowns: /flow help names its command, and the buttons' menu has its tick", function(t)
+ns:Register("test", "cooldowns: /flow help names its command, and Flow Buttons has its tick", function(t)
     local h = ns:Get("help", "cooldowns")
     t:ok(type(h) == "table" and type(h.lines) == "table", "a help entry")
     local named = false
@@ -3545,10 +3545,10 @@ ns:Register("test", "cooldowns: /flow help names its command, and the buttons' m
     t:ok(named, "it names /flow cooldowns")
     t:ok(type(ns.commands.cooldowns) == "function", "and the command is there")
     local inMenu = false
-    for _, it in ipairs(ns.settings:WindowItems("buttons", "More for the buttons")) do
-        if it.text == "Cooldowns" then inMenu = true end
+    for _, d in ipairs(ns.settings.PartChecks("buttons", "looks")) do
+        if d.label == "Cooldowns" then inMenu = true end
     end
-    t:ok(inMenu, "the tick is in the buttons' right-click menu")
+    t:ok(inMenu, "the tick is in Flow Buttons, with how they look")
 end)
 
 ns:Register("test", "cooldowns: what gets a face, and in what order", function(t)
@@ -5878,13 +5878,16 @@ end)
 
 ns:Register("test", "click: the Flow key's right-click menu opens; right-click never casts", function(t)
     closeMenu()
-    local ok, err = pcall(ns.buffItems.OpenMenu, ns.buffItems)
+    local ok, err = pcall(ns.buttons.OpenMenu, 1)
     t:ok(ok, "the menu builds" .. (ok and "" or (": " .. tostring(err))))
     t:ok(menuShown(), "the menu is on screen")
     local has = {}
     for _, it in ipairs(ns.menu.items or {}) do if it.text then has[it.text] = true end end
-    t:ok(has["Use bandages"] and has["Lowest bandage first"] and has["Status icons above the key"], "its options are there")
+    t:ok(has["Fight"] and has["Reset to Flow's"] and has["Set up this button..."], "its jobs and the way to its set-up are there")
     closeMenu()
+    local rest = {}
+    for _, it in ipairs(ns.buffItems.RestOptions()) do rest[it.text] = true end
+    t:ok(rest["Use bandages"] and rest["Eat food"], "what was in it for resting is with Rest's options")
     local b = _G.FlowCastButton
     if b then t:eq(b:GetAttribute("*type2"), "macro", "right-click with any modifier runs an empty macro, never the spell")
     else t:ok(true, "(no Flow key yet)") end
@@ -9034,9 +9037,9 @@ ns:Register("test", "settings: ticks that save 'off' as false turn off and back 
     ns.db.sell, ns.db.perf, ns.db.nav = ns.db.sell or {}, ns.db.perf or {}, ns.db.nav or {}
     ns.db.buffButton = ns.db.buffButton or {}
     ns.db.cooldowns = ns.db.cooldowns or {}
-    local saved = { ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey }
+    local saved = { ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey, ns.db.buffButton.quiet, ns.db.buffButton.always }
     local labels = { "The Flow key opens clams, crates and boxes in your bags", "Ease off in raids, dungeons and battlegrounds",
-        "Hold hard and elite quests while solo", "Cooldowns", "Button 2 always shows its key" }
+        "Hold hard and elite quests while solo", "Cooldowns", "Button 2 always shows" }
     for _, label in ipairs(labels) do
         local def
         for _, d in ipairs(ns.settings.extraChecks) do if d.label == label then def = d end end
@@ -9048,8 +9051,8 @@ ns:Register("test", "settings: ticks that save 'off' as false turn off and back 
             t:ok(okOn and def.get() == true, label .. ": and back on")
         end
     end
-    ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey =
-        saved[1], saved[2], saved[3], saved[4], saved[5]
+    ns.db.sell.openOnKey, ns.db.perf.lite, ns.db.nav.holdHard, ns.db.cooldowns.enabled, ns.db.buffButton.fillKey, ns.db.buffButton.quiet, ns.db.buffButton.always =
+        saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7]
 end)
 
 -- A page of Flow Settings, built (or shown) filed by `filing`; puts the

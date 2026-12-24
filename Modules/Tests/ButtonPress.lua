@@ -56,13 +56,13 @@ ns:Register("test", "button 2: your next buff keeps it up only while Buffs is it
     if not ok then error(err, 0) end
 end)
 
-ns:Register("test", "click: \"Self button always shows my next buff\" and button 2's menu agree", function(t)
+ns:Register("test", "click: \"Self button always shows my next buff\" and \"Button 2 always shows\" agree", function(t)
     if InCombatLockdown() then return end
     local BB, BS = ns.buffButton, ns.buttonsStay
     local tick, key
     for _, def in ipairs(ns.settings and ns.settings.extraChecks or {}) do
         if type(def) == "table" and def.label == "Self button always shows my next buff" then tick = def end
-        if type(def) == "table" and def.label == "Button 2 always shows its key" then key = def end
+        if type(def) == "table" and def.label == "Button 2 always shows" then key = def end
     end
     t:ok(tick ~= nil and key ~= nil, "both ticks are in Flow Settings")
     if not (tick and key) then return end
@@ -74,7 +74,7 @@ ns:Register("test", "click: \"Self button always shows my next buff\" and button
         with(BB, "JobHere", function() return true end, function()
             t:ok(pcall(tick.set, true), "ticking it works")
             t:ok(tick.get() and key.get() and BS.Always(2), "with Buffs: button 2 stays up, everywhere it's said")
-            t:ok(pcall(key.set, false), "unticking \"always shows its key\" works")
+            t:ok(pcall(key.set, false), "unticking \"Button 2 always shows\" works")
             t:ok(not tick.get() and not key.get() and not BS.Always(2), "and it hides, everywhere it's said")
         end)
         with(BB, "JobHere", function() return false end, function()

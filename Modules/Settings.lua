@@ -347,6 +347,17 @@ function S.HomeChecks(window)
     for _, def in ipairs(S.extraChecks) do if S.Home(def) == window then out[#out + 1] = def end end
     return out
 end
+-- (26.52.57) A window that shows its ticks itself, by group (Flow Buttons): each says its group where it's added,
+-- part = "fight" beside window = "buttons", so a new one stands in its place by itself. short: its words where
+-- there's less room; own = "...": the window has a control of its own for it, which does the same (said in words).
+-- A self-test fails on a tick of Flow Buttons with no group. -> the ticks of one group, in the order they were added
+function S.PartChecks(window, part)
+    local out = {}
+    for _, def in ipairs(S.extraChecks) do
+        if def.part == part and not def.own and def.get and def.set and S.InWindow(def, window) then out[#out + 1] = def end
+    end
+    return out
+end
 -- The windows that have ticks, by their order.
 -- builtIn: { [key] = rows } of Flow Settings' own rows with a home (0.35.1041), which count too.
 function S.HomesInUse(builtIn)
@@ -1340,7 +1351,7 @@ local function build(parent, filing, only)
     f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
     y = y - 126
 
-    -- (0.35.554) The Flow Buttons window: their keys (0.35.843: what each does is on its own right-click).
+    -- (0.35.554) The Flow Buttons window: everything about them (26.52.57).
     local buttonsView = button(f, "Flow Buttons...", 170)
     buttonsView:SetPoint("TOPLEFT", 16, y)
     buttonsView:SetScript("OnClick", function() if ns.buttonsView then ns.buttonsView:Open() end end)
@@ -1349,7 +1360,7 @@ local function build(parent, filing, only)
     buttonsHelp:SetPoint("LEFT", buttonsView, "RIGHT", 10, 0)
     buttonsHelp:SetWidth(WIDTH - 220)
     buttonsHelp:SetJustifyH("LEFT")
-    buttonsHelp:SetText("Edit mode: move them, how many, where they go, their keys. Right-click a button for its jobs (fight, heal, buffs, rest...).")
+    buttonsHelp:SetText("Everything about them: what each button does and casts, its keys, how many, where they go and how they look.")
     y = y - 32
     -- Every other key: hover-to-bind mode (Modules/BindMode.lua), here so
     -- it's easy to find (also in the arrow's menu and /flow bind).
@@ -1986,7 +1997,7 @@ local function build(parent, filing, only)
         local J = ns.buttons
         if not J then return end
         J.SetCount(J.Count() + 1)
-        f.status:SetText(string.format("Button %d added: set its key here; right-click it for its jobs.", J.Count()))
+        f.status:SetText(string.format("Button %d added: set its key here; its jobs are in Flow Buttons.", J.Count()))
         refresh()
     end)
     f.removeButton:SetScript("OnClick", function()

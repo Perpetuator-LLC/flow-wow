@@ -53,6 +53,7 @@ end
 --   first button (Flow's): Ctrl + right-drag on it turns the second one on and pulls it out under the mouse.
 -- opts.edit (0.35.858): moved in edit mode only (ns.ButtonsEditing), not with Ctrl; drawn all through it.
 -- opts.menu (0.35.858): fn opening the button's right-click menu, for a right-click on the handle.
+-- opts.pane, opts.paneAt (0.35.1020, 26.52.57): the pane of Flow Edit Mode a click on it shows, and where in it (a button's tab).
 -- Pure: does a handle show?
 function ns.HandleWanted(keyDown, inCombat, shown, off)
     return (keyDown and not inCombat and shown and not off) and true or false
@@ -430,7 +431,7 @@ function ns:MoveHandle(target, opts)
     end
     h:SetScript("OnMouseDown", function(self, button)
         -- (0.35.1020) In Flow Edit Mode a click on an element selects it: the options window shows its options.
-        if button == "LeftButton" and opts.pane and ns.FlowEditing() and ns.editPanes then pcall(ns.editPanes.Select, opts.pane) end
+        if button == "LeftButton" and opts.pane and ns.FlowEditing() and ns.editPanes then pcall(ns.editPanes.Select, opts.pane, opts.paneAt) end
         if button == "RightButton" and opts.pair then self:Pull() return end
         if button == "RightButton" and opts.spawn and opts.spawn.ready() then
             if locked() or not ns.MoveKeyFor(opts) then return end

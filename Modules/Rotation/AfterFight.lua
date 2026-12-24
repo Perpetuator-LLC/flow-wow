@@ -15,7 +15,7 @@
 -- finishes; a bandage: when its channel ends; one cut short: then). A heal cast at any other time brings
 -- nothing up: only one after a fight, while they're still up. The usual short fade (PV.LINGER) follows.
 --
--- "Keep the buttons up after a fight while you heal" (Easy keys; every button's More for the buttons)
+-- "Keep the buttons up after a fight while you heal" (Easy keys; Flow Buttons, Heal's options)
 -- turns it off. Nothing secure is touched here: ButtonPreview shows the buttons, out of a fight only.
 -------------------------------------------------------------------------------
 
@@ -127,7 +127,7 @@ function AF.Line()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "heal", short = "Buttons stay after a fight while you heal",
         label = "Keep the buttons up after a fight while you heal",
         tip = "When a fight ends, every Flow button stays up for a few seconds, with its small icons, even one with nothing to do. "
             .. "Each heal or bandage you cast keeps them up, and they stay a few seconds more from when it lands, so you can heal several times in a row. "

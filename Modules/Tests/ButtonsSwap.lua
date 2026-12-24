@@ -167,11 +167,10 @@ ns:Register("test", "click: a chosen spell is saved as a swap, and the mode's sw
             S.Table = oldTable
             -- The editor.
             V.sit, V.allOn = nil, false
-            local f = V:Open()
+            local f = V:Open(1)
             t:ok(f and f.sitStrip and f.sitStrip.use and f.sitStrip.pick, "Flow Buttons has the View picker and the switch")
             if not (f and f.sitStrip and f.sitStrip.use) then return end
             t:eq(f.sitStrip.label:GetText(), "View", "\"View\" stands where \"Casts (click to choose)\" was")
-            t:eq(f.castsLabel and f.castsLabel:GetText() or "", "", "and that label is gone")
             t:ok(f.sitStrip.use:GetText() == "Using my changes" and V.SitUsing(), "it starts on your changes")
             local okC, e = pcall(f.sitStrip.use:GetScript("OnClick"), f.sitStrip.use, "LeftButton")
             t:ok(okC and not V.SitUsing() and not S.MineOn(now), "a click: Flow's choices " .. tostring(e or ""))
@@ -185,8 +184,8 @@ ns:Register("test", "click: a chosen spell is saved as a swap, and the mode's sw
             t:ok(got and #got >= 2, "the View picker lists the modes")
             got = nil
             pcall(f.sitStrip.reset:GetScript("OnClick"), f.sitStrip.reset, "LeftButton")
-            t:ok(got and got[2] and got[2].func, "Reset to Flow's opens its menu")
-            if got and got[2] then pcall(got[2].func) end
+            t:ok(got and got[3] and got[3].func, "Reset to Flow's opens its menu")
+            if got and got[3] then pcall(got[3].func) end
             t:eq(P.Of(1, "alt", now), nil, "this mode is Flow's again")
         end)
         S.Table, M.Open = oldTable, oldOpen

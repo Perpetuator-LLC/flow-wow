@@ -228,47 +228,7 @@ ns:Register("test", "buttons: Always show keeps a button up with its key's spell
     if not ok then error(err, 0) end
 end)
 
-ns:Register("test", "click: Hide when there's nothing to do / Always show, on a button's right-click menu", function(t)
-    local J, BS = ns.buttons, ns.buttonsStay
-    if InCombatLockdown() then return end
-    local b = math.min(J.Count(), 3)
-    if b < 2 then
-        local okM, items = pcall(J.MenuItems, 1)
-        local found = false
-        for _, it in ipairs(okM and items or {}) do if it.text == "Always show" then found = true end end
-        t:ok(okM and not found, "one button (the Flow key): no such choice on its menu")
-        return
-    end
-    ns.db.buffButton = ns.db.buffButton or {}
-    local keep2, keepNext, e = ns.db.buffButton.fillKey, ns.db.buffButton.always, b >= 3 and J.Extra(b) or nil
-    local keepE = e and e.always
-    local ok, err = pcall(function()
-        BS.SetAlways(b, false)
-        local items = J.MenuItems(b)
-        local hide, always
-        for _, it in ipairs(items) do
-            if it.text == "Hide when there's nothing to do" then hide = it end
-            if it.text == "Always show" then always = it end
-        end
-        t:ok(hide ~= nil and always ~= nil, "button " .. b .. "'s menu has both choices")
-        if not (hide and always) then return end
-        t:ok(hide.checked == true and always.checked == false, "it comes hiding with nothing to do")
-        local okC, errC = pcall(always.func)
-        t:ok(okC, "clicking Always show works: " .. tostring(errC))
-        t:ok(BS.Always(b), "and the button is set to always show")
-        pcall(always.refresh, always); pcall(hide.refresh, hide)
-        t:ok(always.checked == true and hide.checked == false, "the ticks follow")
-        okC, errC = pcall(hide.func)
-        t:ok(okC and not BS.Always(b), "clicking Hide puts it back: " .. tostring(errC))
-        local first = J.MenuItems(1)
-        for _, it in ipairs(first) do t:ok(it.text ~= "Always show", "button 1's menu hasn't it") end
-    end)
-    ns.db.buffButton.fillKey, ns.db.buffButton.always = keep2, keepNext
-    if e then e.always = keepE end
-    if not ok then error(err, 0) end
-end)
-
-ns:Register("test", "click: the buttons' new ticks in Flow Settings (On your screen)", function(t)
+ns:Register("test", "click: when each button shows, in Flow Settings (On your screen)", function(t)
     local BS = ns.buttonsStay
     if InCombatLockdown() then return end
     local found = {}
@@ -276,26 +236,23 @@ ns:Register("test", "click: the buttons' new ticks in Flow Settings (On your scr
         if type(d) == "table" and type(d.label) == "string" then found[d.label] = d end
     end
     ns.db.buffButton = ns.db.buffButton or {}
-    local keep = { fill = ns.db.buffButton.fillKey, nextBuff = ns.db.buffButton.always, quiet = ns.db.buttonsQuiet, e3 = ns.buttons.Extra(3).always, e4 = ns.buttons.Extra(4).always }
+    local d2, e3, e4 = ns.db.buffButton, ns.buttons.Extra(3), ns.buttons.Extra(4)
+    local keep = { d2.fillKey, d2.always, d2.quiet, e3.always, e3.quiet, e4.always, e4.quiet, ns.db.buttonsQuiet }
     local ok, err = pcall(function()
         for b = 2, 4 do
-            local d = found[string.format("Button %d always shows", b)]
-            t:ok(d ~= nil and d.group == "screen" and d.topic == "general.windows", "button " .. b .. "'s tick is under On your screen")
-            if d then
-                local okS, errS = pcall(d.set, true)
-                t:ok(okS and d.get() == true and BS.Always(b), "ticking it sets button " .. b .. " to always show: " .. tostring(errS))
-                pcall(d.set, false)
-                t:ok(d.get() == false and not BS.Always(b), "unticking it puts it back")
+            for label, choice in pairs({ ["Button %d always shows"] = "always", ["Button %d stays while something is due"] = "due" }) do
+                local d = found[string.format(label, b)]
+                t:ok(d ~= nil and d.group == "screen" and d.topic == "general.windows", "button " .. b .. ", " .. choice .. ": under On your screen")
+                if d then
+                    BS.SetShow(b, "hide")
+                    local okS, errS = pcall(d.set, true)
+                    t:ok(okS and d.get() == true and BS.Show(b) == choice, "ticked, button " .. b .. ": " .. choice .. " " .. tostring(errS or ""))
+                    pcall(d.set, false)
+                    t:ok(d.get() == false and BS.Show(b) == "hide", "unticked: it hides with nothing to do")
+                end
             end
         end
-        local q = found["A button nobody presses goes away after half a minute"]
-        t:ok(q ~= nil and q.group == "screen", "going quiet has its tick there too")
-        if q then
-            t:ok(pcall(q.set, false) and q.get() == false and not BS.QuietOn(), "unticked: a due thing holds its button for as long as it's due")
-            t:ok(pcall(q.set, true) and q.get() == true and BS.QuietOn(), "ticked: it goes quiet")
-        end
     end)
-    ns.db.buffButton.fillKey, ns.db.buttonsQuiet = keep.fill, keep.quiet; ns.db.buffButton.always = keep.nextBuff
-    ns.buttons.Extra(3).always, ns.buttons.Extra(4).always = keep.e3, keep.e4
+    d2.fillKey, d2.always, d2.quiet, e3.always, e3.quiet, e4.always, e4.quiet, ns.db.buttonsQuiet = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6], keep[7], keep[8]
     if not ok then error(err, 0) end
 end)

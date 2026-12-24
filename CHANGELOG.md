@@ -1,5 +1,26 @@
 # Changelog
 
+## 26.52.57
+
+Not checked in game yet:
+
+- **Flow Buttons is the one place to set up your buttons**: a tab for each button ("Button 3 (R)") and one for all of them. Right-click
+  a button, *Set up this button*; `/flow jobs`; or click a button in Flow Edit Mode.
+- **A button's tab** starts with its jobs, a tick each. The ones Flow would give it say "Flow suggests", so you see Flow's set-up and
+  yours together, and "on button 4" says where else a job is. A line says whether you've changed it, with *Reset to Flow's* for this
+  button only: its keys, its place and the spells you chose for its presses stay.
+- **Options, under the job they belong to**: Fight, Heal, Buffs and Rest each open theirs, and say whether they're for this button or for
+  every button with that job.
+- Below: what the key, Shift, Ctrl, Alt and Ctrl + Shift cast, in the form you're in or any other (*All situations* lists every one, in the
+  tab's place), with a new *Reset presses* for this button alone; its two keys; Swap; and when it shows.
+- **When a button shows is one choice**: hide with nothing to do, stay while something is due, or always show. It takes the place of
+  "Button 2 always shows its key" and "A button nobody presses goes away after half a minute"; what you had ticked holds.
+- **All buttons**: every button's jobs and presses at a glance, how many, where they go, the same on every character, how they look, and
+  *Reset every button to Flow's*, which asks once more first.
+- **The right-click menu is short**: the button's jobs, Reset to Flow's, Set up this button, Flow Edit Mode. The long "More for the
+  buttons" list and "Put Flow's set-up back" are gone. Every setting is still in Flow Settings and its search.
+- Your jobs, keys, chosen spells, places and number of buttons stay as they are.
+
 ## 26.52.56
 
 Not checked in game yet:

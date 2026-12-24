@@ -23,7 +23,7 @@
 -- Only pictures change: textures of Flow's own, and frames of Flow's own pinned
 -- over the buttons (as Sheen.lua's), made out of a fight. Nothing a secure
 -- button casts, shows or binds is touched, so it's the same in a fight.
--- Flow Settings, Easy keys; a button's right-click menu, More for the buttons.
+-- Flow Settings, Easy keys; Flow Buttons, Fight's options.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -203,7 +203,7 @@ function FM.Lines()
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight",
         label = "Sparks on the fight spell to press next",
         tip = "In a fight, or with an enemy targeted, sparks run round the one fight spell to press now, on its button or its small icon: "
             .. "the first of your order that will cast (a dot still on your target steps aside, a spell on cooldown or not paid for waits). The only mark that means \"press this now\". Needs \"Fight spells in priority order across your Fight buttons\".",

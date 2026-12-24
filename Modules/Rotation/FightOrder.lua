@@ -534,7 +534,7 @@ function FO.FormBound(form, knowsFn)
 end
 
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight",
         label = "Keep my fight presses where they are",
         tip = "Ticked: each fight spell keeps the press it was given, by what it's for: your opener then builder on button 1's key, "
             .. "the debuffs you keep up on its Shift and Ctrl, your finishers on button 2, the rare ones (getting away, staying alive) on Alt "
@@ -549,7 +549,7 @@ if ns.settings and ns.settings.AddCheck then
             if BP and BP.Invalidate then BP.Invalidate() end
             if C and C.SetFormKeys and not InCombatLockdown() then pcall(C.SetFormKeys) end
         end }
-    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
+    ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons", part = "fight", short = "Fight spells best first across the buttons",
         label = "Fight spells in priority order across your Fight buttons",
         tip = "Ticked: your fight spells go best first onto the easiest presses of every button with Fight: each button's key, then each one's Shift, then Ctrl, "
             .. "Ctrl + Shift and Alt (two buttons on Q and E: Q, E, Shift + Q, Shift + E ...). Button 1's key holds the first for the whole fight. "

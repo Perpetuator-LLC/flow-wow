@@ -16,7 +16,7 @@ Menu.WINDOW_TIPS = {
     Improvements = "Flow Improvements: what would help most now, best first: gear, bag room, skills, quests to hand in.",
     Professions = "Flow Professions: what to make next to skill up, what it takes, and where to get it.",
     Banker = "Flow Banker: what goes in and out of your bank, and what to sell. It opens at the bank by itself.",
-    Buttons = "Flow Buttons: your buttons' keys; every button shows with its jobs, right-click one to change it.",
+    Buttons = "Flow Buttons: a tab for each button (its jobs, presses and keys) and one for all of them; every button shows and can be dragged.",
     SellerOverrides = "What you told Flow to sell or to keep, and what you bought back (Flow never sells that again): click a line to flip it, right-click to let Flow decide. Flow Banker's Withdraw, Overrides.",
     Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and one key targets and tags it from range (its macro and key set up in the window).",
 }
@@ -768,11 +768,11 @@ Menu.SECTIONS = { "Professions mode", "Your plan", "Custom route", "Order", "Rou
                   "Zones", "Steps", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
--- how many, where they go and docking are on every button's right-click now; here, the window.
+-- everything about them is in Flow Buttons (26.52.57); here, the way there.
 function Menu.ButtonItems()
     return {
         { text = "Flow Edit Mode: move and size the buttons, cooldowns, buffs, frames",
-          tip = "Edit mode (also on every button's right-click): every button shows with its jobs and can be dragged, and Flow Buttons opens with how many, where they go and their keys. Right-click a button for its jobs. Close Flow Buttons when you're done. /flow jobs",
+          tip = "Edit mode (also on every button's right-click): every button shows with its jobs and can be dragged, and Flow Buttons opens with a tab for each button and one for how many, where they go and how they look. Click a button for its tab. Close Flow Buttons when you're done. /flow jobs",
           func = function() if ns.buttonsView then ns.buttonsView:Open() end end },
     }
 end
