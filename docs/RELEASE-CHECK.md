@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.46; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.47; unchecked)
 
+- [ ] (26.52.47) `/reload` twice, then read-diag. **See:** the third line says "self-tests: Flow 26.52.47 was tested whole ... 0 failed".
+  If it says "NOT WHOLE yet ... so far", one more `/reload` each time until it does. Under "--- tests": the time together (it was 12.5 s on
+  26.52.46), "set off by them", and the game's pace.
+- [ ] (26.52.47) `/flow test`, and keep moving about. **See:** the game goes on; some seconds later "tests: N passed, 0 failed".
+- [ ] (26.52.47) From the top of Thunder Bluff with the next step in Mulgore, walk a minute. **See:** no hitch each second; read-diag, "perf",
+  "the way: a trail you've walked (or straight)" near 1 ms/s (it was 5.05 on 26.52.40). Stepping onto a trail you walked before, the arrow
+  follows it within 12 seconds.
+- [ ] (26.52.47) Flow Router, Route includes: untick and tick a kind. **See:** no freeze; its steps go and come back within a second.
 - [ ] (26.52.46) Point at button 1 with nothing to press, then with a better ring or trinket in your bags ("Equip ..."). **See:** no
   line at the very top; for the ring, its own tooltip first, then "Button 1" and "Equip it (...)". Hold Ctrl, then Shift, and point at
   the small icons too. **See:** never a line at the top, at the end, or two together; each spell's name once at the top.

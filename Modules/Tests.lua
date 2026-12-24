@@ -1,7 +1,8 @@
 -- Self-tests: /flow test runs every registered test in game and prints a
--- summary (failures in full). They also run on every /reload as part of the
--- diagnostics snapshot, so Claude can read the results from disk
--- (tools\read-diag.ps1, "--- tests").
+-- summary (failures in full). On a developer install they also run at a /reload,
+-- once a version, as part of the diagnostics snapshot, so Claude can read the
+-- results from disk (tools\read-diag.ps1, "--- tests"). How a run is kept, stopped
+-- in time and carried on: TestRun.lua.
 --
 -- Add tests next to the feature or here:
 --   ns:Register("test", "area: what it checks", function(t)
@@ -31,7 +32,7 @@ function T:near(a, b, tol, msg)
         string.format("%s: got %s, expected %s", msg or "near", tostring(a), tostring(b)))
 end
 
--- Runs one test into a tally ({ passed, failed, checks, out }).
+-- Runs one test into a tally ({ passed, failed, checks, out }). -> false when it ended in an error
 local function runOne(name, fn, acc)
     local t = setmetatable({ n = 0, fails = {} }, T)
     -- (0.35.825) While a test runs, what it sets off isn't the player's (RouteWatch.lua RW.Mine).
@@ -58,9 +59,10 @@ local function runOne(name, fn, acc)
         acc.out[#acc.out + 1] = "FAIL " .. name
         for _, f in ipairs(t.fails) do acc.out[#acc.out + 1] = "    " .. f end
     end
+    return ok
 end
 
-ns.tests = {}
+ns.tests = { RunOne = runOne }
 -- (0.35.801) The slowest tests of a run, kept: 1100 tests were 9 s of a reload, and which ones
 -- weren't known. -> { { name, ms }... } slowest first, at most n
 function ns.tests.Slowest(times, n)
@@ -112,27 +114,6 @@ function ns.tests.ForgotText(n, ms)
     return string.format("%d test(s) forgot the verdicts on your bags (put back after each), %.0f ms together", n, ms or 0)
 end
 ns.tests.SLOWEST = 25
-local function run(filter)
-    local acc = { passed = 0, failed = 0, checks = 0, out = {} }
-    local clock, times = debugprofilestop, {}
-    local forgotMs = 0
-    for name, fn in ns:Each("test") do
-        if not filter or filter == "" or name:lower():find(filter:lower(), 1, true) then
-            local t0 = clock and clock()
-            acc.forgotNow = nil
-            runOne(name, fn, acc)
-            if t0 then
-                times[name] = clock() - t0
-                if acc.forgotNow then forgotMs = forgotMs + times[name] end
-            end
-        end
-    end
-    acc.slowest = ns.tests.Slowest(times, ns.tests.SLOWEST)
-    -- (Carried on the list itself, so whoever keeps or prints the slowest has them too.)
-    acc.slowest.areas = ns.tests.Areas(times, 10)
-    acc.slowest.forgot, acc.slowest.forgotMs = acc.forgot or 0, forgotMs
-    return acc.passed, acc.failed, acc.checks, acc.out, acc.slowest
-end
 
 -- The login run, spread over frames (0.35.336). "Every time the game loads,
 -- somewhere between 2 and 10 seconds afterwards, there's a freezing moment."
@@ -190,21 +171,7 @@ ns.commands.test = function(arg)
         ns:Print("tests: not run in a fight (they open windows and set the key, which the game doesn't allow in one). Try again after it.")
         return
     end
-    local clock = debugprofilestop or function() return GetTime() * 1000 end
-    local t0 = clock()
-    local passed, failed, checks, out, slowest = run(arg)
-    if not arg or arg == "" then pcall(ns.tests.Keep, passed, failed, checks, out, clock() - t0, slowest) end   -- (0.35.770: a whole run)
-    local head = string.format("tests: %d passed, %d failed (%d checks)", passed, failed, checks)
-    ns:Print(head)
-    local slow = ns.tests.SlowestText(slowest)
-    if slow then print("  " .. slow) end
-    for _, l in ipairs(out) do print(l) end
-    -- A failure: open it in the copy window too, so it can be copied out.
-    if failed > 0 and ns.copyBox then
-        local lines = { head }
-        for _, l in ipairs(out) do lines[#lines + 1] = l end
-        pcall(ns.copyBox.Show, ns.copyBox, "Flow self-tests: " .. failed .. " failed", lines)
-    end
+    ns.testRun.Typed(arg)   -- (26.52.47: over frames, TestRun.lua)
 end
 
 -- When the self-tests run by themselves (0.35.373). "Right when the game
@@ -231,9 +198,10 @@ function ns.tests.AtLogin() return ns.db and ns.db.tests and ns.db.tests.atLogin
 -- developer install runs them at a reload only when this version hasn't been tested yet, or the last run
 -- had a failure (it may have been the moment: a flight, a fight), or /flow test asked for the next run
 -- (/flow test reload). Each change is a new version, so new code is still tested at its first reload.
--- Pure: last: ns.db.tests.last ({ version, failed }); version: this one's; force: asked for. -> run them?
-function ns.tests.Due(last, version, force)
-    if force then return true end
+-- Pure: last: ns.db.tests.last ({ version, failed }); version: this one's; force: asked for; run: one of
+-- this version's that isn't whole yet (26.52.47: the rest of it is due). -> run them?
+function ns.tests.Due(last, version, force, run)
+    if force or (type(run) == "table" and run.version == version) then return true end
     if type(last) ~= "table" or last.version ~= version then return true end
     return (tonumber(last.failed) or 0) > 0
 end
@@ -286,11 +254,26 @@ end)
 -- when fn fails (the failure is raised again after). Every test file takes this
 -- one (`local with = ns.tests.With`); 26.51.33: it had been copied into 60 files.
 -- Never for the game's own tables or functions: lint refuses a test that swaps a game global.
+-- (26.52.47) What stands in now is on a list: a test the game stops half-way never gets to its last line,
+-- and TestRun.lua puts it back from here.
+local stood = {}
+-- Puts back every value stood in since the n-th, the newest first. -> how many
+function ns.tests.Unwind(n)
+    local count = 0
+    for i = #stood, n, -1 do
+        local s = stood[i]
+        s[1][s[2]] = s[3]
+        stood[i] = nil
+        count = count + 1
+    end
+    return count
+end
 function ns.tests.With(tbl, key, value, fn)
-    local old = tbl[key]
+    local n = #stood + 1
+    stood[n] = { tbl, key, tbl[key] }
     tbl[key] = value
     local ok, err = pcall(fn)
-    tbl[key] = old
+    ns.tests.Unwind(n)
     if not ok then error(err, 0) end
 end
 local with = ns.tests.With

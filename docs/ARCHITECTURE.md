@@ -1367,6 +1367,25 @@ A line said while a typed `/flow` command runs (`ns.inCommand`, Core.lua) is an 
 first minute after login that nobody typed for are counted (`DM.Saw`, from CopyBox.lua's `ns:Print`): the diagnostics'
 "developer mode" section names them, and on a release each is a problem record of kind `chatter` (0.35.1044).
 
+### Running the self-tests (26.52.47)
+
+`Modules/Tests.lua` has the harness (`T`, `ns.tests.RunOne`, `ns.tests.With`), `Modules/TestRun.lua` (`ns.testRun`) runs them.
+
+- **Kept as it goes:** `ns.db.tests.run` is the run in hand (`R.New`): how many are done and the last one's name, the tally, the
+  failures, each test's time, and `now`, the test it's in. `R.Count` writes one test's result. `ns.db.tests.last` is only ever a whole run.
+- **At a reload or logout** (`R.AtLogout`, the last check of `D:Snapshot`): at most `R.MOST` ms of tests, and none started later than
+  `R.UNTIL` ms after the diagnostics began. The rest at the next one: `ns.tests.Due` is true while a run isn't whole. A kept run is only
+  carried on by the same version with the same tests up to where it is (`R.Fits`); `/flow test reload` starts a new one.
+- **Stopped by the game** ("script ran too long", or a failure later than `R.DOUBT` ms, since a test sees a stopped click as a click that didn't
+  work): the test isn't counted and goes first next time; stopped `R.CUTS` times, it has failed. `R.Settle` does it, called again by Diag.lua
+  in case the game stopped the runner itself, and at the next login `R.LeftOver` finds a run nothing after survived.
+- **What a stopped or erroring test had changed is put back** (`R.Keeper`, made at the start of a run at logout): the saved data from a copy
+  that remembers which table each was, Flow's own functions, everything stood in with `ns.tests.With` (`ns.tests.Unwind`), the verdicts.
+- **By hand** (`R.Typed`): `R.FRAME` ms a frame, no copy (you're playing meanwhile), waiting in a fight.
+- **Said:** `R.TopLine` is the diagnostics' third line on a developer install; a stopped run, or a version left before it was tested whole, is a
+  problem of kind "self-tests". The run's lines have the slowest tests, the time by area, what the tests set off by the rows of
+  `/flow perf` (`R.RowsText`), and the game's pace (`R.Pace`: a fixed bit of work beside the best time seen), which tells a slow moment from slow tests.
+
 ## Where a setting lives (0.35.1019)
 
 A tick added with `ns.settings:AddCheck{...}` has a **home**, the window it belongs to (`S.Home(def)`: `window = "..."` on the

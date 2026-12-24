@@ -467,6 +467,7 @@ list to walk through.
 - **0.35.196** The route and your quests as lines a script checks. *`/flow export`; tools\route-check.ps1*
 - **0.35.36** What this game client lets add-ons see. *`/flow api`, `/flow skills`, `/flow under`*
 - **0.35.25** How long Flow's work takes, part by part. *`/flow perf [reset|deep|quick]`*
+- **26.52.47** A self-test run is kept as it goes, stops in time and carries on at the next reload. *The third line of the diagnostics*
 - **0.29.0** Self-tests that run in the game. *`/flow test [name|reload|login on|off]`*
 - **0.17.6** A diagnostics snapshot, read from outside the game. *`/flow dump`, then `/reload`; tools\read-diag.ps1*
 

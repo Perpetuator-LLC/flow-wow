@@ -211,7 +211,9 @@ end
 function Adv.SetEnabled(on)
     ns.db.advisor = ns.db.advisor or {}
     ns.db.advisor.enabled = on and true or false
-    Adv:Refresh()
+    -- (26.52.47) The list itself doesn't change with the tick (it's kept up either way): drawn again, not every
+    -- advisor asked again, some 40 ms a click.
+    if Adv.listed then Adv:Paint() else Adv:Refresh() end
 end
 
 -- A numbered line of the list in chat (Flow's own, so a test can listen in without touching print).
@@ -363,7 +365,12 @@ end
 function Adv:Refresh()
     if InCombatLockdown and InCombatLockdown() then return end
     items = self:Collect()
-    if not button then return end
+    Adv.listed = true
+    self:Paint()
+end
+-- The button, its count and the panel from the list as last gathered.
+function Adv:Paint()
+    if not button or (InCombatLockdown and InCombatLockdown()) then return end
     local shown = self:Shown()
     if Adv.Enabled() and #shown > 0 then
         button.text:SetText(#shown > 99 and "99+" or tostring(#shown))

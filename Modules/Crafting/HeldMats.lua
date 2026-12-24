@@ -453,7 +453,14 @@ function H.Use(prof, id)
     local entries = H.Live()[id]
     entries = entries and entries[prof]
     if not entries then return nil end
-    local ctx = H.Ctx(prof)
+    -- (26.52.47) What you hold is counted once a material for the answer: the spices and meats of a dozen recipes
+    -- are the same few, and each count asks the game about your bags and Flow about your bank.
+    local counts = {}
+    local ctx = H.Ctx(prof, function(i)
+        local n = counts[i]
+        if not n then n = held(i); counts[i] = n end
+        return n
+    end)
     if not ctx then return nil end
     local RS = ns.recipeSources
     return H.Opinion(H.Uses(prof, id, entries, ctx),

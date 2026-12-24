@@ -169,6 +169,15 @@ end
 
 -- Pure: may the search take the join (ax, ay) -> (bx, by)? cells: D.Grid.
 function D.Allowed(cells, ax, ay, bx, by)
+    -- (26.52.47) A join no longer than a cell (nearly all): one cell to look in, and most have no drop. The trail
+    -- search asks this thousands of times, and made a function and a list for each.
+    if (bx - ax) ^ 2 + (by - ay) ^ 2 <= D.CELL * D.CELL then
+        local here = cells[cellKey(floor(ax / D.CELL), floor(ay / D.CELL))]
+        if here then
+            for i = 1, #here do if D.Blocks(ax, ay, bx, by, here[i]) then return false end end
+        end
+        return true
+    end
     local seen
     local function check(x, y)
         local here = cells[cellKey(floor(x / D.CELL), floor(y / D.CELL))]
@@ -181,12 +190,8 @@ function D.Allowed(cells, ax, ay, bx, by)
         end
         return true
     end
-    if not check(ax, ay) then return false end
     -- (A join longer than a cell's padding: its end and middle are looked up too.)
-    if (bx - ax) ^ 2 + (by - ay) ^ 2 > D.CELL * D.CELL then
-        if not check(bx, by) or not check((ax + bx) / 2, (ay + by) / 2) then return false end
-    end
-    return true
+    return check(ax, ay) and check(bx, by) and check((ax + bx) / 2, (ay + by) / 2)
 end
 
 -- For the trail search: a test for one continent's joins, or nil when there's

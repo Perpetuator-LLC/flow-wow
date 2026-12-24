@@ -301,13 +301,24 @@ end
 S.HOMES = {}         -- [key] = { title, order }: the windows (SettingsHomes.lua)
 S.HOME_OF = {}       -- { { prefix, home } }: a tick's home by the start of its words
 S.GENERAL_OF = {}    -- { { prefix, why } }: why a tick stays in Flow Settings
+-- (26.52.47) Each answer is kept for as long as the list has as many entries: the windows' order asks for every
+-- tick once a window, against some hundred beginnings each, and it was a sixth of all the self-tests' own work.
+local prefixKept = setmetatable({}, { __mode = "k" })   -- [list] = { n = its entries, by = { [label] = the answer or false } }
 local function byPrefix(list, label)
     if type(label) ~= "string" then return nil end
-    for _, e in ipairs(list) do
-        if label:sub(1, #e[1]) == e[1] then return e[2] end
+    local kept = prefixKept[list]
+    if not kept or kept.n ~= #list then kept = { n = #list, by = {} }; prefixKept[list] = kept end
+    local found = kept.by[label]
+    if found == nil then
+        found = false
+        for _, e in ipairs(list) do
+            if label:sub(1, #e[1]) == e[1] then found = e[2] break end
+        end
+        kept.by[label] = found
     end
-    return nil
+    return found or nil
 end
+S._ByPrefix = byPrefix   -- (tests)
 -- A tick's window, or nil (it stays general).
 function S.Home(def)
     if type(def) ~= "table" then return nil end
@@ -1497,7 +1508,7 @@ local function build(parent, filing, only)
         _, y = check(f, y, "Finish a zone before leaving it", "(quests too low or high don't count)",
             "The route does this zone's quests before heading to the next zone. Quests too low (less XP) or 3+ levels above you don't hold you here, and a step just over the border or your class trainer can come any time. Waiting steps say \"(Westfall, after this zone)\".",
             function() return ns.db.nav.zoneFirst ~= false end,
-            function(on) ns.db.nav.zoneFirst = on; if ns.nav then ns.nav:Collect(); ns.nav.planDirty = true end end)
+            function(on) ns.db.nav.zoneFirst = on; if ns.nav then ns.nav.Ticked(); ns.nav.planDirty = true end end)
         -- 0 = all (nil can't sit in the options list). (The old "Area" choice is one with "Next step" since 0.35.485.)
         f.stopsRow, y = choices(f, y, "Steps",
             "Which steps the world map and the Flow Tracker show: your next step with the other steps of its area (the usual), your next 3, 5 or 10, or all of them. The Flow Router always lists the whole route. Also in the arrow's right-click menu and /flow nav steps.",

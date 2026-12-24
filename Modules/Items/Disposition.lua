@@ -281,7 +281,7 @@ end
 
 -- The rules' verdict for a described item (kept under `key`). mark: the timing marker of
 -- "bags: deciding an item" (D:Decide's own; nil from elsewhere): each rule's time is a part.
-local function verdictFor(item, key, mark)
+local function verdictOf(item, key, mark)
     local list = rules()
     for idx, e in ipairs(list) do
         local ok, v = pcall(e.r.check, item)
@@ -322,6 +322,12 @@ local function verdictFor(item, key, mark)
     end
     local v = { action = "keep", reason = "no rule matched", item = item }
     cache[key] = v
+    return v
+end
+local function verdictFor(item, key, mark)
+    item.memo = {}
+    local v = verdictOf(item, key, mark)   -- (every rule is run protected in there)
+    item.memo = nil
     return v
 end
 
@@ -807,7 +813,7 @@ end
 
 -- Materials your professions use: exact recipes once you've opened that
 -- profession's window, otherwise by kind of material.
-reg("professionMaterial", 25, function(i)
+local function professionMaterial(i)
     i.outgrown = nil
     i.notKept = nil
     -- (0.35.952, HeldMats.lua) more: how many a profession keeps for recipes you haven't learned yet;
@@ -882,11 +888,7 @@ reg("professionMaterial", 25, function(i)
             add(prof, type(recipe) == "string" and recipe or nil)
         end
     end
-    for prof, g in ns:Each("profGuide") do
-        for _, step in ipairs(g.steps or {}) do
-            if step.mats and step.mats[i.id] then add(prof, step.recipe, true) end
-        end
-    end
+    for _, use in ipairs(D.GuideUses(i.id)) do add(use[1], use[2], true) end
     -- By kind (cloth, herbs, meat) only for a profession Flow has no levelling guide for (0.35.656): one
     -- with a guide says what it takes. "Spider's Silk, Bolt of Linen Cloth: for First Aid: cloth": no
     -- bandage takes either, and both sat in the bank, kept.
@@ -923,6 +925,15 @@ reg("professionMaterial", 25, function(i)
     table.sort(order)
     local icons = D.ProfIcons(order)
     return { action = "keep", icon = icons[1] or PROF_ICON[order[1]], icons = icons, reason = table.concat(parts, "; "), keepCount = cap }
+end
+-- (26.52.47) Asked up to three times for one verdict: by the leftover rule and the best-of-each-kind rule (does
+-- a profession keep it?) and in its own turn, 1.2 ms each time and the dearest part of "bags: deciding an item".
+-- One answer for the whole verdict now (i.memo, there only while verdictFor works on it).
+reg("professionMaterial", 25, function(i)
+    local memo = i.memo
+    if not memo then return professionMaterial(i) end
+    if memo.profession == nil then memo.profession = professionMaterial(i) or false end
+    return memo.profession or nil
 end)
 
 -- Pure (0.35.655): is this use an extra of a profession that levels by gathering, not kept?
@@ -971,6 +982,26 @@ if ns.settings and ns.settings.AddCheck then
         tip = "A Camp Chair, a Field Guide, an Incense Candle: things those windows can make. You level Skinning and "
             .. "Herbalism by gathering, so Flow sells their materials like any spare unless this is ticked.",
         get = D.KeepExtras, set = function(on) ns.db.sell = ns.db.sell or {}; ns.db.sell.keepExtras = on and true or nil end }
+end
+
+-- The levelling guides that take a material, in the guides' order: { { profession, the first recipe that takes it } }.
+-- (26.52.47: looked up. Every step of every guide was read again for each item in your bags and bank.)
+local guideUses
+local NO_USES = {}
+function D.GuideUses(id)
+    if not guideUses then
+        guideUses = {}
+        for prof, g in ns:Each("profGuide") do
+            for _, step in ipairs(g.steps or {}) do
+                for mid in pairs(step.mats or {}) do
+                    local l = guideUses[mid] or {}
+                    guideUses[mid] = l
+                    if not (l[#l] and l[#l][1] == prof) then l[#l + 1] = { prof, step.recipe } end
+                end
+            end
+        end
+    end
+    return id and guideUses[id] or NO_USES
 end
 
 -- The profession whose levelling guide has a recipe of that name (nil: none).

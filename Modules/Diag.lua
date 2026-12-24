@@ -132,6 +132,11 @@ function D:Snapshot(reason, spread)
                   "character " .. tostring(UnitName("player")) .. " (" .. tostring(class) .. ")"
                       .. ", version " .. (ns.Version and ns.Version() or "?") .. ", level " .. tostring(UnitLevel("player"))
                       .. ", zone " .. tostring(GetZoneText and GetZoneText()) }
+    -- (26.52.47) Kept from the start as the session ends, and filled as it goes: the game stopped the self-tests in
+    -- one, and had it gone further up than that, the whole snapshot would have been the one from before.
+    local dev = D:IsDev()
+    if dev then out[3] = ns.testRun and ns.testRun.Top() or nil end
+    if not spread then d.snapshot = out end
     local checks = {
         -- (0.35.544) The screen and the game's UI scale: six size tests once read every
         -- frame 1.08 times the size Flow gave it; this says whether the scale or the
@@ -351,14 +356,14 @@ function D:Snapshot(reason, spread)
             elseif ns.tests and ns.tests.Auto(spread and "login" or "logout", D:IsDev(), false, false) then
                 -- (0.35.770) Once a version: this one passed already, so the last run is told, not run again.
                 local last = ns.db.tests and ns.db.tests.last
-                if ns.tests.Due and not ns.tests.Due(last, ns.tests.Version(), ns.db.tests and ns.db.tests.forceNext) then
+                if not ns.tests.Due(last, ns.tests.Version(), ns.db.tests and ns.db.tests.forceNext, ns.db.tests and ns.db.tests.run) then
                     print(string.format("(not run again: Flow %s was tested at %s, %.0f ms) tests: %d passed, %d failed (%d checks). /flow test reload runs them at the next reload.",
                         tostring(last.version), tostring(last.at), tonumber(last.ms) or 0, last.passed or 0, last.failed or 0, last.checks or 0))
                     for _, l in ipairs(last.out or {}) do print(l) end
                     local slow = ns.tests.SlowestText and ns.tests.SlowestText(last.slowest)
                     if slow then print("  " .. slow) end
                 else
-                    c.test("")
+                    ns.testRun.AtLogout(D.took or 0)   -- (26.52.47: a part of them, or all; TestRun.lua)
                 end
             else
                 -- (Not here: after login they'd stall the game for seconds, and a
@@ -381,8 +386,14 @@ function D:Snapshot(reason, spread)
             end
             return
         end
+        D.took = total
         local t0 = clock and clock()
         local lines = capture(chk[2])
+        -- (The game stopped the self-tests in the middle of tidying up after one: again.)
+        if chk[1] == "tests" and ns.testRun then
+            if ns.testRun.Settle() then lines[#lines + 1] = ns.testRun.Top() end
+            if dev then out[3] = ns.testRun.Top() end
+        end
         local ms = t0 and (clock() - t0) or 0
         total = total + ms
         if ms > slowMs then slowName, slowMs = chk[1], ms end

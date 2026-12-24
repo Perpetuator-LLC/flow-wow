@@ -46,7 +46,9 @@ registry first, or add one.
   back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
 - Tests run at a `/reload` once a version (again after a failure, or after `/flow test reload`;
-  0.35.770: they had grown to 7.8 s of every reload) and with `/flow test`. The results are saved with the
+  0.35.770: they had grown to 7.8 s of every reload) and with `/flow test`. (26.52.47) A reload runs at most 8 s of
+  them and the next one carries on, so a version may need two or more: the third line of the diagnostics says
+  "tested whole" or how far it is. Only "tests: N passed, 0 failed" is a whole run. The results are saved with the
   diagnostics snapshot, which you can read without asking the player to copy anything:
   `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`. It finds the WoW folder and
   account by itself (override with `FLOW_WOW_DIR` / `FLOW_WOW_ACCOUNT`).
@@ -337,7 +339,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 1. Code + a test in `Modules/Tests.lua`, or in its area's file under `Modules/Tests/` (listed in `Flow.toc`). For anything the player clicks (a button, a menu, a
    dropdown), add a **click test**: call its OnClick script in a `pcall` the way a click would,
    and check what should appear did (see "click:" tests). Self-tests run at a `/reload` and
-   logout on a developer install once a version (0.35.770) (with the diagnostics), never by themselves on a release, and
+   logout on a developer install once a version (0.35.770) (with the diagnostics, in parts when they take over 8 s), never by themselves on a release, and
    not after login unless `/flow test login on` (0.35.373: they are about 3 s of work and made
    the first seconds after login stutter). So a broken button shows in the next diagnostics.
    Anything that builds a menu goes through `ns.menu:RouteItems()`-style safe builders: one

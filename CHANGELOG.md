@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.47
+
+Not checked in game yet:
+
+- **The arrow no longer looks for a trail over and over.** With no trail to follow, it searched your whole walked network every
+  second and turned the same answer down every second. On the way down from Thunder Bluff that was up to 38 ms in one frame, a
+  hitch you could see. Now "no way there" is remembered until your trails change, and a big search isn't made again for up to 12
+  seconds. A new step is still looked at straight away.
+- **Ticking a kind of step in "Route includes" doesn't freeze the game for a moment.** The route is worked out again over the next
+  few frames instead of all in the click.
+- **Quicker verdicts on your bags and bank**, and less work to open Flow Settings or to switch Flow Improvements on or off.
+- **For developers: a self-test run can't be lost.** On 24 December the game stopped one after 19.5 seconds and nothing was kept.
+  Now what's been tested is kept as it goes, Flow stops by itself after 8 seconds, and the rest runs at the next `/reload`. Until
+  then it says "1,400 of 2,124 so far", never "passed". A test the game stopped is tried first next time, and what it had changed
+  is put back. A stopped run is on `/flow problems` and at the top of the diagnostics.
+- **`/flow test` runs over a few seconds** while the game goes on, instead of freezing it, and waits while you're in a fight.
+
 ## 26.52.46
 
 Not checked in game yet:

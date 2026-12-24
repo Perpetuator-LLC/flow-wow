@@ -261,6 +261,7 @@ local function link(g, a, b)
     g.adj[a] = g.adj[a] or {}
     g.adj[b] = g.adj[b] or {}
     for _, v in ipairs(g.adj[a]) do if v == b then return end end
+    if N.noPath then N.NoPathJoin(g, a, b) end
     table.insert(g.adj[a], b)
     table.insert(g.adj[b], a)
 end
@@ -817,8 +818,29 @@ local function heapPop(h)
     return top[1]
 end
 
+-- (26.52.47) A search that finds no way looks at every point it can reach before it says so: thousands, up to
+-- 38 ms in one frame, and the arrow asked again each second with the same answer (24 Dec, down from Thunder
+-- Bluff). What it could reach is kept: from any point in there to any point outside it there's no way, until
+-- the network, the drops, or a new join between the two says otherwise.
+N.noPath = nil   -- { g, ver, drops, seen = { [point] = true } }
+function N.NoPathKnown(m, g, ver, drops, s, t)
+    return (m and m.g == g and m.ver == ver and m.drops == drops and m.seen[s] and not m.seen[t]) or false
+end
+-- A new join a-b in network g: one between inside and outside ends the answer, unless the outside point is
+-- brand new (the next step of the trail you're walking now): then it's inside too.
+function N.NoPathJoin(g, a, b)
+    local m = N.noPath
+    if not m or m.g ~= g then return end
+    local ina, inb = m.seen[a], m.seen[b]
+    if (ina and inb) or not (ina or inb) then return end
+    local out = ina and b or a
+    if #(g.adj[out] or {}) == 0 then m.seen[out] = true else N.noPath = nil end
+end
+-- -> the points from s to t and their yards (or nil, nil), and how many points were looked at
 local function astar(cont, s, t)
     local g = graph(cont)
+    local ver, drops = N.graphVersion[cont] or 0, ns.drops and ns.drops.gen
+    if N.NoPathKnown(N.noPath, g, ver, drops, s, t) then return nil, nil, 0 end
     local tx, ty = g.x[t], g.y[t]
     local open, gScore, came, closed = {}, { [s] = 0 }, {}, {}
     -- (Costs are in yards at running speed: a stretch's length, or the time it
@@ -831,7 +853,7 @@ local function astar(cont, s, t)
     local steps = 0
     while #open > 0 do
         steps = steps + 1
-        if steps > 20000 then return nil end
+        if steps > 20000 then return nil, nil, steps end
         local cur = heapPop(open)
         if cur == t then
             local path, n, length = { t }, t, 0
@@ -840,14 +862,15 @@ local function astar(cont, s, t)
                 n = came[n]
                 table.insert(path, 1, n)
             end
-            return path, length
+            return path, length, steps
         end
         if not closed[cur] then
             closed[cur] = true
             for _, nb in ipairs(g.adj[cur] or {}) do
                 local ng = gScore[cur] + N.EdgeCost(dist(g.x[cur], g.y[cur], g.x[nb], g.y[nb]), edgeTime(g, cur, nb))
-                if allowed and not closed[nb] and not allowed(g.x[cur], g.y[cur], g.x[nb], g.y[nb]) then ng = nil end
-                if ng and (not gScore[nb] or ng < gScore[nb]) then
+                -- (26.52.47: whether a drop forbids the join is asked only of one that would help.)
+                if (not gScore[nb] or ng < gScore[nb])
+                    and (not allowed or closed[nb] or allowed(g.x[cur], g.y[cur], g.x[nb], g.y[nb])) then
                     gScore[nb] = ng
                     came[nb] = cur
                     heapPush(open, nb, ng + dist(g.x[nb], g.y[nb], tx, ty) * N.COST_MIN)
@@ -855,7 +878,8 @@ local function astar(cont, s, t)
             end
         end
     end
-    return nil
+    N.noPath = { g = g, ver = ver, drops = drops, seen = closed }
+    return nil, nil, steps
 end
 N._astar = astar   -- (tests)
 
@@ -2719,12 +2743,12 @@ function N:SetKind(kind, on)
     end
     if customTick(kind) then
         ns.focus.SetKind(kind, on)
-        return self:Collect()
+        return N.Ticked()
     end
     ns.db.nav.kinds = ns.db.nav.kinds or {}
     ns.db.nav.kinds[kind] = on and true or false
     if kind == "professions" then ns.db.nav.professions = on and true or false end   -- (its older saved name)
-    self:Collect()
+    N.Ticked()
 end
 function N:SetAllKinds(on)
     local custom = ns.focus and ns.focus.KindsOn and ns.focus.KindsOn()
@@ -2742,13 +2766,13 @@ function N:SetAllKinds(on)
         for _, k in ipairs(N.Kinds()) do
             if not ns.focus.Replaces(k.key) then ns.focus.SetKind(k.key, on) end
         end
-        return self:Collect()
+        return N.Ticked()
     end
     local kinds = {}
     for _, k in ipairs(N.Kinds()) do kinds[k.key] = on and true or false end
     ns.db.nav.kinds = kinds
     ns.db.nav.professions = on and true or false   -- (its older saved name)
-    self:Collect()
+    N.Ticked()
 end
 -- The steps whose kind is ticked (includes(kind) -> bool); each step is
 -- tagged with its kind (goal.routeKind) for the map and menus.
@@ -6363,6 +6387,32 @@ N.TRAIL_SHORT, N.TRAIL_SAME = 90, 1.25
 function N.TrailTellsNothing(trail, direct, how)
     return how == "direct" and trail < N.TRAIL_SHORT and trail <= direct * N.TRAIL_SAME + SPACING
 end
+-- (26.52.47) With no trail being followed the arrow looked for one every second, and turned the same one down
+-- every second ("too long", "no trail to it"): 5 ms of each second near Thunder Bluff on 26.52.40, where
+-- 26.52.36, flying from there, spent 0.8. The dearer the last look, the longer until the next: a second for
+-- each N.LOOK_PER points it went through, N.LOOK_MAX at most. A new step, another continent, a changed network
+-- or a trail just left are looked at as before.
+N.LOOK_PER, N.LOOK_MAX = 300, 12
+N.looked = nil   -- the last look that found nothing to follow: { key, cont, gen, at, points, why }
+-- Pure: seconds until a trail is looked for again (0: now)
+function N.LookWait(last, key, cont, gen, now)
+    if not last or last.key ~= key or last.cont ~= cont or last.gen ~= gen then return 0 end
+    return math.max(0, last.at + math.min(N.LOOK_MAX, (last.points or 0) / N.LOOK_PER) - now)
+end
+-- No trail to follow: by the way in for a step indoors, else straight at it.
+function N.Straight(p, pt, direct, key, inside)
+    local e = inside and entranceNear(p.cont, pt.wx, pt.wy)
+    if e then
+        -- (0.35.954) Through the way in: straight on, and it stays so until you're well away from it again
+        -- (N.PastEntrance). At ARRIVED yards exactly the arrow swapped between the way in and the step
+        -- as you stood there ("entrance" and "direct", 13 Dec 10:59 and 12:04).
+        local past = N.PastEntrance(entrancePast == key, dist(p.wx, p.wy, e.wx, e.wy))
+        entrancePast = past and key or nil
+        if not past then N.howWhy = "the way in" return e.wx, e.wy, "entrance", direct end
+        N.howWhy = "past the way in"
+    end
+    return pt.wx, pt.wy, "direct", direct
+end
 local function steerTo(p, pt, direct, key, inside)
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
     if not inside and N.CloseEnough(direct, nearKey == key) then
@@ -6395,14 +6445,20 @@ local function steerTo(p, pt, direct, key, inside)
     end
     if stale and now - lastRouteAt > 1 then
         lastRouteAt = now
+        local gen = N.graphVersion[p.cont] or 0
         local had = route ~= nil and route.goalKey == key   -- (following one for this step: it keeps a little give)
         route = nil
+        if not had and N.LookWait(N.looked, key, p.cont, gen, now) > 0 then
+            N.howWhy = N.looked.why
+            return N.Straight(p, pt, direct, key, inside)
+        end
+        N.looked = nil
         local s = not (trailOff.key == key and now < trailOff.till) and nearestNode(p.cont, p.wx, p.wy, N.TrailStart(had)) or nil
         local t, td = nearestNode(p.cont, pt.wx, pt.wy, 80)
         N.howWhy = (trailOff.key == key and now < trailOff.till) and "the trail led off at a wide angle"
             or (not s and "no trail near you") or (not t and "no trail near the step") or "no trail to it"
         if s and t and s ~= t then
-            local nodes, length = astar(p.cont, s, t)
+            local nodes, length, points = astar(p.cont, s, t)
             local sure = nodes and N.SurePath(nodes, graph(p.cont).w)
             local trail = length and (length + (td or 0)) or nil
             -- (26.52.7) With a margin and a hold (N.TakeTrail), and only one that leads toward the step at first.
@@ -6434,21 +6490,10 @@ local function steerTo(p, pt, direct, key, inside)
                 N.howWhy = string.format("the trail is too long (%d yd against %d straight)%s", trail, direct,
                     takeWhy == "margin" and " [a trail taken after going straight needs a margin]" or "")
             end
+            if not route then N.looked = { key = key, cont = p.cont, gen = gen, at = now, points = points, why = N.howWhy } end
         end
     end
-    if not route then
-        local e = inside and entranceNear(p.cont, pt.wx, pt.wy)
-        if e then
-            -- (0.35.954) Through the way in: straight on, and it stays so until you're well away from it again
-            -- (N.PastEntrance). At ARRIVED yards exactly the arrow swapped between the way in and the step
-            -- as you stood there ("entrance" and "direct", 13 Dec 10:59 and 12:04).
-            local past = N.PastEntrance(entrancePast == key, dist(p.wx, p.wy, e.wx, e.wy))
-            entrancePast = past and key or nil
-            if not past then N.howWhy = "the way in" return e.wx, e.wy, "entrance", direct end
-            N.howWhy = "past the way in"
-        end
-        return pt.wx, pt.wy, "direct", direct
-    end
+    if not route then return N.Straight(p, pt, direct, key, inside) end
 
     local g = graph(p.cont)
     -- Advance along the path; also jump ahead if a later point is already closer.
@@ -8809,7 +8854,7 @@ function N.GatherNow()
     local busyNow, since = N.GatherWait(fight, ns.Lite and ns.Lite(), GetTime(), N.liteGatherAt, N.heldSince)
     return N.LiteGather(busyNow, since)
 end
-collectSoon = function(quiet, why)
+collectSoon = function(quiet, why, secs)
     if N.GatherNow() == "later" then
         N.litePending = true
         return
@@ -8824,11 +8869,18 @@ collectSoon = function(quiet, why)
     end
     pendingCollect = true
     gatherWhy = why or (quiet and "a minute with no event") or "?"
-    C_Timer.After(1, collectSpread)
+    C_Timer.After(secs or 1, collectSpread)
 end
 local function scheduleCollect(why) collectSoon(false, why) end
 -- Other modules: re-plan soon (throttled). `why` names the cause in /flow perf.
 function N.RequestCollect(why) collectSoon(false, type(why) == "string" and why or "another part of Flow") end
+-- (26.52.47) You ticked a kind of step on or off: from the next frame, one source a frame, so the route has it in
+-- about a third of a second. It was gathered whole in the click: every source in one frame, over 100 ms with the
+-- game standing still. In a fight or lite mode the gathering waits, and a click shouldn't: whole, as before.
+function N.Ticked()
+    if N.GatherNow() == "later" then return N:Collect() end
+    collectSoon(false, "a tick in the route's kinds", 0)
+end
 
 -- Money changed: re-plan only when it crosses a skipped step's cost (so it
 -- comes back) or drops below a planned step's cost (so it's skipped).
