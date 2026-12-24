@@ -205,8 +205,12 @@ local function build()
             if self.flowWhy then GameTooltip:AddLine(self.flowWhy, 1, 0.5, 0.5, true) end   -- (26.51.41: why it is greyed)
             GameTooltip:Show()
             H.Light(row and row.id or nil)
+            if self.flowKind == "post" and ns.postSent then ns.postSent.Hover(true) end   -- (26.52.35: Flow's look-ups leave the slot to your press)
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide(); H.Light(nil) end)
+        b:SetScript("OnLeave", function(self)
+            GameTooltip:Hide(); H.Light(nil)
+            if self.flowKind == "post" and ns.postSent then ns.postSent.Hover(false) end
+        end)
         return b
     end
     -- (0.35.730) "I don't like how the Flow Auctions Buy tab now is on the far right": the three views
@@ -315,7 +319,11 @@ local function dock(show, hide, hide2)
         show:ClearAllPoints()
         show:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -H.BAR_H)
         show:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -H.BAR_H)
+        local was = show:IsShown()
         show:Show()
+        -- (26.52.35) A page's buttons are fitted and checked when it comes up: they were only when the window opened, on
+        -- the Summary, so "0 with words past their edges" never spoke of the Sell page's Ladder.
+        if not was and ns.textFit then ns.textFit.SweepSoon(show, "Flow Auctions") end
     end
 end
 -- The two pages (nil: not made yet). make: "sell" or "buy", that page is made inside this window
@@ -477,8 +485,11 @@ function H.PaintButtons()
     local first = H.NextToPost(okS and sell or {})
     -- (26.52.9) Greyed while nothing's price is this visit's read yet (each row says "reading price...").
     local live = first ~= nil and not (P and P.RowLive and not P.RowLive(first))
-    f.postBar:SetEnabled(atHouse and live)
-    f.postBar.flowWhy = (atHouse and first and not live) and "Reading prices: Post waits for this visit's price of each (the bar above shows how far)." or nil
+    local waits = ns.postSent and ns.postSent.Waiting()   -- (26.52.35: a post on its way)
+    f.postBar.flowWaits = waits and true or nil
+    f.postBar:SetEnabled(atHouse and live and not waits)
+    f.postBar.flowWhy = (atHouse and first and not live) and "Reading prices: Post waits for this visit's price of each (the bar above shows how far)."
+        or waits and ("Not now: " .. waits .. ".") or nil
     -- (0.35.732) The item it lists, as a link in its colour, and the price in coins.
     f.postBar:SetText(first and H.ItemLabel("post", "Post", first, H.LinkOf(first.id)) or "Post next")
     local has = (T and T.Has) and select(2, pcall(T.Has)) or {}
@@ -523,13 +534,22 @@ function H:PostNext()
     if not (P and P.List and P.Click) then return false end
     local row = H.NextToPost(P.List())
     if not row then return false end
+    -- (26.52.35: it says what came of it here too, through H.Say: "Posting...", then "Posted" once it's up.)
     local ok, why = P:Click(row)
-    if frame then
-        frame.status:SetText(ok and string.format("|cff66ff66Posted %d x %s.|r", row.count or 1, tostring(row.name))
-            or ("|cffff7070" .. tostring(row.name) .. ": " .. tostring(why) .. "|r"))
-    end
-    if C_Timer then C_Timer.After(1, function() if frame and frame:IsShown() then H:Fill() end end) end
+    if not ok and C_Timer then C_Timer.After(1, function() if frame and frame:IsShown() then H:Fill() end end) end
     return ok, why
+end
+function H.Say(text) if frame then frame.status:SetText(text) end end
+-- (26.52.35) The bar's Post button while a post is on its way (why: PostSent.lua PS.Waiting's words; nil: none is).
+function H.PaintPost(why)
+    if not frame then return end
+    if not why then
+        if frame.postBar.flowWaits then frame.postBar.flowWaits = nil; if frame:IsShown() then H.PaintButtons() end end
+        return
+    end
+    frame.postBar.flowWaits = true
+    frame.postBar:SetEnabled(false)
+    frame.postBar.flowWhy = "Not now: " .. why .. "."
 end
 
 -- Opens it on a view ("sum" when none is named).

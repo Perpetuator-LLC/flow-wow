@@ -27,8 +27,19 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.34; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.35; unchecked)
 
+- [ ] (26.52.35) Flow Auctions, Sell, something you hold 4 of: **Ladder**, 4 stacks of 1. **See:** the window says "Uses all
+  4."; with 2 stacks, "Leaves 2 in your bags.". Start it, then press Post four times, as fast as it lets you. **See:** each
+  press says "Posting...", the Post buttons grey for about a second, then "Rung 1 of 4 up. Next: ..."; at the end "4 of 4
+  up.", none left in your bags, and four auctions on the game's own Auctions tab.
+- [ ] (26.52.35) If one says "The auction house was busy: that one didn't go up. Press again.", press again. **See:** the
+  same rung goes up, none skipped.
+- [ ] (26.52.35) Post one thing from the game's own Sell page. **See:** `/flow posts` lists it once, after a second or so.
+- [ ] (26.52.35) Post something at far over its usual price, from Flow Auctions. **See:** whether the game opens its own
+  "are you sure" window beside Flow's post, and that the post is counted once. (Not known; note what you see.)
+- [ ] (26.52.35) The Sell rows: Ladder, Post 20, Rung 1/4 and Post 1 have room at each side of their words, and the items'
+  names still show.
 - [ ] (26.52.33) At a profession window, open Flow Batch: click the first count, type a number, press Tab, type another,
   press Escape. **See:** Tab goes to the row below and the first number stays; Escape puts the second back.
 - [ ] (26.52.33) `/flow look`: press Tab. **See:** the cursor goes to the key and back to the mob. In the key's box press F11,

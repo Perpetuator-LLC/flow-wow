@@ -27,6 +27,7 @@ ns.textFit = F
 F.SCALES = { 1, 0.92, 0.85 }   -- the steps tried, largest first
 F.PAD = 6                      -- room kept inside each side of a button (the template's border)
 F.SLACK = 2                    -- pixels of overlap not worth a note (rounding, a glyph's tail)
+F.NEAR = 2                     -- (26.52.35) words closer to a button's edge than this nearly touch it
 F.DEPTH = 6                    -- how deep into a window the sweep looks for buttons
 F.MAX = 400                    -- buttons checked in one sweep at most (a long list's rows)
 F.swept = 0
@@ -217,10 +218,17 @@ local function wordsOf(r)
     local ok, w = pcall(r.GetStringWidth, r)
     return F.WordsBox(box, ok and w or nil, r.GetJustifyH and r:GetJustifyH() or "CENTER")
 end
+-- Pure (26.52.35): do words (box fb) come within F.NEAR of both sides of their button (box bb)? Both: they're drawn
+-- in its middle; a list's row starts its words at its left edge on purpose.
+function F.Near(fb, bb)
+    return fb.l - bb.l < F.NEAR and bb.r - fb.r < F.NEAR
+end
+-- A button drawn as one (the game's button template), not a link or a row as wide as its words.
+local function drawn(b) return b.Left ~= nil or (b.GetNormalTexture and b:GetNormalTexture() ~= nil) end
 -- The words a button shows, and the plain labels beside it (its parent's own words), measured.
--- -> what was found: { past = n, into = n } (the window is named on Flow Problems for each kind once).
+-- -> what was found: { past = n, near = n, into = n } (the window is named on Flow Problems for each kind once).
 function F.Check(b, where)
-    local found = { past = 0, into = 0 }
+    local found = { past = 0, near = 0, into = 0 }
     if not (b and b.IsVisible and b:IsVisible()) then return found end
     local fs = b.GetFontString and b:GetFontString()
     local bb = boxOf(b)
@@ -231,6 +239,11 @@ function F.Check(b, where)
     if fb and (bb.l - fb.l > F.SLACK or fb.r - bb.r > F.SLACK) then
         found.past = 1
         note(where, "a button's words run past its edges")
+    elseif fb and drawn(b) and F.Near(fb, bb) then
+        -- (26.52.35) "The ladder button text almost goes off at the edges": a fitted button keeps F.PAD each side, so
+        -- this only finds one that wasn't fitted, and doesn't fill the list.
+        found.near = 1
+        note(where, "a button's words nearly touch its edges")
     end
     local parent = b:GetParent()
     if parent and parent.GetRegions then
@@ -285,10 +298,11 @@ function F.CheckLinks(win, where)
     return found
 end
 -- Watches and checks every button with words in window win (and its parts, F.DEPTH deep), and its links.
-function F.Sweep(win)
+-- where: the window's name, for a page of one (nil: its own title).
+function F.Sweep(win, where)
     if not (win and win.GetChildren) then return nil end
-    local where = titleOf(win)
-    local seen = { buttons = 0, past = 0, into = 0 }
+    where = where or titleOf(win)
+    local seen = { buttons = 0, past = 0, near = 0, into = 0 }
     local function walk(f, depth)
         if depth > F.DEPTH or seen.buttons >= F.MAX then return end
         for _, c in ipairs({ f:GetChildren() }) do
@@ -297,7 +311,7 @@ function F.Sweep(win)
                     F.Watch(c)
                     seen.buttons = seen.buttons + 1
                     local found = F.Check(c, where)
-                    seen.past, seen.into = seen.past + found.past, seen.into + found.into
+                    seen.past, seen.near, seen.into = seen.past + found.past, seen.near + found.near, seen.into + found.into
                 end
                 walk(c, depth + 1)
             end
@@ -307,21 +321,31 @@ function F.Sweep(win)
     local links = F.CheckLinks(win, where)
     seen.buttons, seen.past, seen.into = seen.buttons + links.links, seen.past + links.past, seen.into + links.into
     F.swept = F.swept + 1
-    F.last = { where = where, buttons = seen.buttons, past = seen.past, into = seen.into }
+    F.last = { where = where, buttons = seen.buttons, past = seen.past, near = seen.near, into = seen.into }
     return seen
 end
 -- After the window has laid itself out (its own OnShow fills it, and its buttons fit on the next frame).
 F.EVERY = 2                                       -- a window shown again sooner isn't walked again
 F.sweptAt = setmetatable({}, { __mode = "k" })
-function F.SweepSoon(win)
+function F.SweepSoon(win, where)
     local now = GetTime()
     if F.sweptAt[win] and now - F.sweptAt[win] < F.EVERY then return end
     F.sweptAt[win] = now
     if C_Timer and C_Timer.After then
-        C_Timer.After(0.05, function() pcall(F.Sweep, win) end)
+        C_Timer.After(0.05, function() pcall(F.Sweep, win, where) end)
     else
-        pcall(F.Sweep, win)
+        pcall(F.Sweep, win, where)
     end
+end
+
+-- (26.52.35) How wide button b has to be for its words at full size, with pad each side (0: it has none).
+function F.Need(b, pad)
+    local fs = b and b.GetFontString and b:GetFontString()
+    local text = fs and fs:GetText()
+    if type(text) ~= "string" or text == "" then return 0 end
+    F.Unfit(b)
+    local w = fullWidth(fs)
+    return w and math.ceil(w) + 2 * (pad or F.PAD) or 0
 end
 
 -- For the diagnostics.
@@ -336,8 +360,8 @@ function F.Lines()
         n, smaller, cut, F.swept) }
     local l = F.last
     if l then
-        out[#out + 1] = string.format("  last checked: %s, %d buttons and links, %d with words past their edges, %d labels running into one",
-            tostring(l.where), l.buttons, l.past, l.into)
+        out[#out + 1] = string.format("  last checked: %s, %d buttons and links, %d with words past their edges, %d nearly touching them, %d labels running into one",
+            tostring(l.where), l.buttons, l.past, l.near or 0, l.into)
     end
     return out
 end

@@ -744,7 +744,7 @@ function T.Holds(job, now)
 end
 do
     local AH = ns.auction
-    if AH and AH.holds then AH.holds.trader = function() return T.Holds(T.job, GetTime()) end end
+    if AH and AH.holds then AH.holds.trader = function(kind) return kind ~= "buy" and T.Holds(T.job, GetTime()), "a purchase is under way" end end
 end
 
 local function log(kind, text, id) local BL = ns.buyLog if BL and BL.Add then BL.Add(kind, text, id) end end

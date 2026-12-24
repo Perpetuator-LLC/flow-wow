@@ -189,7 +189,7 @@ ns:Register("test", "click: a Sell row with an old price reads it first, its Pos
         t:eq(posted and posted.each, 74, "at the price that came back (1c under 75c), not the old one")
         t:ok(posted and posted.at and time() - posted.at < 60, "from a price seen just now")
         status = pf.status and pf.status:GetText() or ""
-        t:ok(status:find("Posted 20 x Peacebloom", 1, true) ~= nil, "it says it posted: " .. status)
+        t:ok(status:find("Posting 20 x Peacebloom", 1, true) ~= nil, "it says it's posting (\"Posted\" once it's up: PostSent.lua): " .. status)
         -- A row made before the answer came (the old price on it) is priced again before it goes up.
         posted = nil
         P:Click({ id = id, name = name, count = 20, have = 20, each = 59, seen = 60, seenAt = old, vendor = 10 })

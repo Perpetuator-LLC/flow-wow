@@ -549,8 +549,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   else cut with "..." by the game and shown whole on hover (added under the button's own tip). The fit is undone the
   moment the words change and done again a frame later, so code that sizes a button to its words measures them
   whole. A button that places its own words (two points) or a secure one is left be. Each sweep also checks
-  (`F.Check`) for words past a button's edges and a label running into a button beside it, and notes either on
-  Flow Problems (kind `overlap`, the window's title). `F.CheckLinks(win)` (26.52.22) does it for links (Nav.lua's
+  (`F.Check`) for words past a button's edges, words that nearly touch both (`F.Near`, 26.52.35) and a label running into
+  a button beside it, and notes each on Flow Problems (kind `overlap`, the window's title). A page inside a window is
+  swept when it comes up (`F.SweepSoon(page, name)`: Flow Auctions' Sell page never was). `F.Need(b, pad)`: how wide a
+  button has to be for its words (`P.SizeButtons`). `F.CheckLinks(win)` (26.52.22) does it for links (Nav.lua's
   `uiLink`, `flowLink`): past the window's edge, or over another. Pure: `F.Plan`, `F.Overlap`, `F.WordsBox`, `F.Past`.
 - Bars under the Flow Tracker (`Modules/Nav/RouteTracker.lua`, 0.35.901): a bar that hangs under the
   tracker (the custom route bar, the quicker-way bar) never anchors itself; it calls
@@ -832,10 +834,24 @@ an idle chain is started: `startChain`). The scan queues the bag items Flow woul
 whole list (`ReplicateItems`) and anything waiting on `AH.WhenIdle(name, fn)` (your own auctions' read,
 `OwnedAuctions.lua` `OW.AskWhenFree`) go only once the queue is empty. The game's parts are Flow functions the
 self-tests stand in for: `AH.IsOpen`, `AH.Ready` (the search slot), `AH.Send`, `AH.Keep`, and on Flow Auctions'
-side `P.AtHouse` and `P.PostNow`; `P.Hold` is Post's gate (`P.Fresh`, the row priced again by `P.RowNow` when the
+side `P.AtHouse` and `P.Send`; `P.Hold` is Post's gate (`P.Fresh`, the row priced again by `P.RowNow` when the
 answer came after it was made). `AH.Answer(id, row)` takes an answer for the search in flight or for any item still
 queued. Each visit keeps its own lines (`AH.Note`, `ns.db.ah.visits`, the last `AH.VISITS`): every search with its kind,
 each answer, wait, retry and hold, each post with the age of its price; the diagnostics' "auction visit" section.
+
+A post counts once the auction house has taken it (26.52.35, `Modules/Items/PostSent.lua`, `ns.postSent`). A press is
+`P:Click(row)` -> `P:Post` (`PS.Block`: one unanswered, or the message slot busy: refused, with why) -> `P.PostNow` ->
+`P.Send` (the game's calls, its price confirmation too), then `PS.Sent(rec)`. The game's own window comes in through
+`X.GamePost` (hooks on the four posting calls) -> `PS.FromGame`. `PS.Created(auctionID)` gives an answer to one post
+(`PS.Pick`: by item and price when `PS.Info` knows them, whose things left the bags, else the oldest waiting); `PS.Suspect`
+(a drop, an error) and the wait running out (`PS.WAIT`) end in `PS.Check`, where the bags decide. `PS.Count` is the only
+place a post enters Flow's records: `P.Record` (the item's record, the ledger, so the post log and the ladder) or
+`X.NotePost`; entries carry `by` ("game" / "bags") and `aid`. `P.PostSettled` says what came of it and repaints. Buttons:
+`PS.Waiting()` greys them, `P.PaintPosts` / `H.PaintPost` paint only those. Look-ups: `AH.holds` functions are given the
+kind that would go next (`AH.Held(kind)`); `PS.Hold` lets nothing go while a post is unanswered, and only "buy" and "post"
+for a few seconds after a press or while you point at a Post button. `OW.MarkAll` / `OW.Assign` (`OwnedAuctions.lua`) match
+the house's list to posts one to one, by `aid` first. The self-tests stand in for `P.Send`, `PS.Now`, `PS.After`,
+`PS.Bags`, `PS.SlotFree` and `PS.Info`.
 
 Buying (26.51.41, `Modules/Items/Trader.lua` and `Modules/Items/BuyLog.lua`): a press of a buy button is `T:Click(row)`,
 one step a press, said by `T.Button(job, id, has, open, dear)` (words, can, why). The look-up goes through the same chain as

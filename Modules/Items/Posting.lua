@@ -66,23 +66,15 @@ local CA = C_AuctionHouse
 -- somebody posts them. Whether this client takes such a price from Flow isn't
 -- known, so Flow now tries, and goes by the game's answer:
 --   * such a thing is listed at 5% under what Flow saw, in copper;
---   * after the first one is posted Flow looks at your bags: gone means the
---     game takes copper prices (ns.db.ah.copper = true, and that's that);
---     still there, or an error, means it doesn't (= false);
+--   * the first one the auction house takes says the game takes copper prices
+--     (ns.db.ah.copper = true, and that's that); an error, or no answer twice,
+--     says it doesn't (= false). A dropped message says nothing (26.52.35);
 --   * once it's known not to, such things aren't listed, don't count towards
 --     a trip to the auction house, and are marked for a vendor (Disposition.lua
 --     D.MaterialVerdict), so the marks, the tooltip and this list agree.
 P.COPPER_UNDER = 0.95
 function P.Copper() return ns.db and ns.db.ah and ns.db.ah.copper end
 function P.AllowCopper() return P.Copper() ~= false end
--- Pure: what the game's answer was. before, after: how many you carried
--- before the post and a moment after; failed: the call itself errored;
--- known: what was known already. -> true | false
-function P.CopperVerdict(before, after, failed, known)
-    if known ~= nil then return known end
-    if failed then return false end
-    return (after or 0) < (before or 0)
-end
 
 -- Pure: the price each to ask, in whole silver: `undercut` under what Flow
 -- last saw, never under one silver. nil: no price seen, or it's worth under
@@ -632,8 +624,15 @@ end
 
 -- Posts one row. Only from your click, at an open auction house.
 -- -> true, or false and why; then the row as posted.
+-- (26.52.35) True means sent: whether it went up is told a moment later (P.PostSettled).
 function P:Post(row)
     if not P.AtHouse() then return false, "open the auction house first" end
+    -- (26.52.35) One at a time, and only while the game takes a message: it drops one sent while it's busy, and the
+    -- ladder went past two rungs that way (PostSent.lua).
+    local PS = ns.postSent
+    PS.Press()
+    local busy = PS.Block()
+    if busy then return false, busy end
     local why, at
     why, row, at = P.Hold(row)
     if why then return false, why end
@@ -657,9 +656,10 @@ function P:Post(row)
     end
     return P.PostNow(row, at)
 end
--- The game's part of a post (the self-tests stand in for this one). at: when Flow's price was seen (nil: yours).
--- -> true, or false and why; then the row as posted.
-function P.PostNow(row, at)
+-- The game's part of a post (the self-tests stand in for this one): the posting call, and its second step when the
+-- game wants the price confirmed.
+-- -> true and { commodity, deposit }; or false, why, and "error" when the game's own call failed
+function P.Send(row)
     if not (CA and CA.PostItem and CA.GetItemCommodityStatus) then return false, "this client has no posting calls" end
     local loc = locate(row.id)
     if not loc then return false, "it isn't in your bags any more" end
@@ -672,57 +672,94 @@ function P.PostNow(row, at)
     if status == 0 then return false, "the game is still loading it: click again in a moment" end
     local commodity = status == 2
     local deposit = P.Deposit(row, loc, commodity)
-    -- (A price under a silver: the game's answer is learned from this one. Above.)
-    local copper = row.each % 100 ~= 0
-    local before = copper and ns.api.Count and ns.api.Count(row.id) or nil
-    local ok, needs
-    -- (P.posting: Flow's own post, which keeps itself in the ledger below with its real
-    -- deposit; Experiments.lua notes the posts made in the game's window too.)
+    local function call(one, many)
+        if commodity then return pcall(many, loc, P.Duration(), row.count, row.each) end
+        return pcall(one, loc, P.Duration(), row.count, nil, row.each)
+    end
+    -- (P.posting: Flow's own post. Experiments.lua follows the ones made in the game's window.)
     P.posting = true
-    if commodity then ok, needs = pcall(CA.PostCommodity, loc, P.Duration(), row.count, row.each)
-    else ok, needs = pcall(CA.PostItem, loc, P.Duration(), row.count, nil, row.each) end
+    local ok, needs = call(CA.PostItem, CA.PostCommodity)
+    if ok and needs then   -- (the game wants it confirmed: its price is far from the others')
+        if not ns.postSent.SlotFree() then
+            P.posting = nil
+            return false, ns.postSent.BUSY
+        end
+        if CA.ConfirmPostItem and CA.ConfirmPostCommodity then ok, needs = call(CA.ConfirmPostItem, CA.ConfirmPostCommodity) end
+        note(string.format("the game asked to confirm the price of %s: confirmed", tostring(row.name)))
+    end
     P.posting = nil
-    if copper and P.Copper() == nil then
-        local function settle(failed)
-            local took = P.CopperVerdict(before, ns.api.Count and ns.api.Count(row.id) or 0, failed, P.Copper())
-            ns.db.ah.copper = took
-            ns:Log("ah", string.format("a price under a silver (%s at %dc): the game %s", tostring(row.name), row.each, took and "took it" or "didn't take it"))
-            if not took then
-                ns:Print("This auction house didn't take a price under a silver. Flow now marks things worth less than a silver each for a vendor.")
-            end
-            if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
-            if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
-        end
-        if not ok then settle(true) elseif C_Timer then C_Timer.After(2.5, function() pcall(settle, false) end) end
-    end
+    if not ok then return false, "the game refused: " .. tostring(needs), "error" end
+    return true, { commodity = commodity, deposit = deposit }
+end
+-- Sends a row, and keeps it as sent: it's counted when the auction house has taken it (PostSent.lua, 26.52.35).
+-- at: when Flow's price was seen (nil: yours). -> true, or false and why; then the row as sent.
+function P.PostNow(row, at)
+    local PS = ns.postSent
+    local before = PS.Before(row.id)
+    local ok, info, kind = P.Send(row)
     if not ok then
-        note("post failed: " .. tostring(row.name) .. ": " .. tostring(needs))
-        return false, "the game refused: " .. tostring(needs)
+        note("post failed: " .. tostring(row.name) .. ": " .. tostring(info))
+        if kind == "error" then P.CopperAnswer(row, false) end
+        return false, info
     end
-    if needs then   -- (the game wants it confirmed: its price is far from the others')
-        local confirm = commodity and CA.ConfirmPostCommodity or CA.ConfirmPostItem
-        if confirm then
-            if commodity then pcall(confirm, loc, P.Duration(), row.count, row.each)
-            else pcall(confirm, loc, P.Duration(), row.count, nil, row.each) end
-        end
+    PS.Sent({ id = row.id, name = row.name, qty = row.count, each = row.each, commodity = info.commodity, deposit = info.deposit,
+              before = before, src = "flow", row = row, seenAt = at })
+    return true, nil, row
+end
+-- (A price under a silver: the game's answer is learned from the first one. Above.) took: true, or false when it's
+-- known not to have; nil when it can't be told (a dropped message).
+function P.CopperAnswer(row, took)
+    if took == nil or P.Copper() ~= nil or (row.each or 0) % 100 == 0 then return end
+    ns.db.ah.copper = took
+    ns:Log("ah", string.format("a price under a silver (%s at %dc): the game %s", tostring(row.name), row.each, took and "took it" or "didn't take it"))
+    if not took then
+        ns:Print("This auction house didn't take a price under a silver. Flow now marks things worth less than a silver each for a vendor.")
     end
-    local gain = P.Gain(row.each, row.vendor, row.count, P.Cut())
-    posts()[row.id] = P.Note(posts()[row.id], "posted", deposit, gain, time())
-    posts()[row.id].name = row.name
+    if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+    if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
+end
+-- Pure: what a decided post says about prices under a silver. rec: PostSent.lua's; unanswered: how many such posts
+-- got no answer at all before this one. -> true | false | nil (can't be told)
+function P.CopperVerdict(rec, unanswered)
+    if (rec.counted or 0) > 0 then return true end
+    if rec.badPrice then return false end
+    if rec.why then return nil end                       -- (dropped, or refused for something else)
+    if (unanswered or 0) >= 1 then return false end      -- (no answer twice: it doesn't take them)
+    return nil
+end
+-- The auction house has taken n of a post: into the item's record, the ledger (which the post log and the ladder
+-- follow) and the experiments. sent: PostSent.lua PS.Count's (src, by, aid, t).
+function P.Record(rec, n, sent)
+    local row = rec.row or rec
+    local deposit = rec.deposit and math.floor(rec.deposit * n / math.max(1, rec.qty) + 0.5) or nil
+    local gain = P.Gain(rec.each, row.vendor, n, P.Cut())
+    posts()[rec.id] = P.Note(posts()[rec.id], "posted", deposit, gain, rec.t)
+    posts()[rec.id].name = rec.name
     -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
     -- (0.35.1011) Where the price came from, kept with the post (PostLog.lua): Kingsblood went up at 1.69s seven
     -- times while the house said 2 to 3.5s, and nothing said it was a price kept in the row.
     P.postHow = P.HowOf(row)
-    if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, row.id, row.name, row.count, row.each, deposit, row.vendor) end
+    if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, rec.id, rec.name, n, rec.each, deposit, row.vendor, "flow", sent) end
     P.postHow = nil
+    if ns.experiments and ns.experiments.NotePost then pcall(ns.experiments.NotePost, rec.id, rec.name, n, rec.each, sent) end
     -- (0.35.1053) With the price it went by: whose, and how old Flow's was ("the price Post read, with its age").
-    local AH = ns.auction
+    local AH, at = ns.auction, rec.seenAt
     local by = row.yours and "your price" or row.rung and "a ladder rung" or row.held and "an experiment's price"
-        or (at and AH and AH.Ago) and string.format("Flow's price, seen %s%s", AH.Ago(time() - at), (AH.LookedAt and AH.LookedAt(row.id)) and ", looked up this visit" or "")
+        or (at and AH and AH.Ago) and string.format("Flow's price, seen %s%s", AH.Ago(time() - at), (AH.LookedAt and AH.LookedAt(rec.id)) and ", looked up this visit" or "")
         or "Flow's price"
-    note(string.format("posted %d x %s at %d each (%s, deposit %s, duration %d; %s)", row.count, tostring(row.name), row.each,
-        commodity and "commodity" or "item", tostring(deposit), P.Duration(), by))
-    return true, nil, row
+    note(string.format("posted %d x %s at %d each (%s, deposit %s, duration %d; %s)", n, tostring(rec.name), rec.each,
+        rec.commodity and "commodity" or "item", tostring(deposit), P.Duration(), by))
+end
+-- Pure: what a decided post says in the window. rec: PostSent.lua's (qty, counted, said, late); rung: what the ladder
+-- says of it (PriceLadder.lua LD.UpWords; nil: not a rung); coin(copper) -> text. -> the words, went up (all of it)
+function P.SettledWords(rec, rung, coin)
+    local n, name = rec.counted or 0, tostring(rec.name)
+    if n <= 0 then
+        if rec.said then return string.format("%s didn't go up: the auction house said %s.", name, rec.said), false end
+        return ns.postSent.FAILED, false
+    end
+    if n < rec.qty then return string.format("%d of %d x %s went up. Press again for the rest.", n, rec.qty, name), false end
+    return (rec.late and "It went up after all. " or "") .. (rung or string.format("Posted %d x %s at %s each.", n, name, coin(rec.each))), true
 end
 
 -- "A buyer has been found for your auction of X" / "Your auction of X has expired".
@@ -809,6 +846,7 @@ local function build(parent)
         b:SetText(label)
         b:SetScript("OnClick", function() P.PostRow(r, one) end)
         b:SetScript("OnEnter", function(self)
+            ns.postSent.Hover(true)   -- (26.52.35: Flow's look-ups leave the slot to your press)
             ns.Tip(self, "ANCHOR_TOP")
             GameTooltip:AddLine(tip(r), 1, 1, 1, true)
             -- (0.35.668) What posting costs: "the tooltip ... should show what the fee is, the cost to do the post".
@@ -820,7 +858,7 @@ local function build(parent)
             end
             GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function() ns.postSent.Hover(false); GameTooltip:Hide() end)
         return b
     end
     for i = 1, P.ROWS do
@@ -914,7 +952,7 @@ local function build(parent)
         r.reset:Hide()
         -- (0.35.1027) Flow Price Ladder: N stacks at stepped prices, to learn what it sells at (PriceLadder.lua).
         r.ladder = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
-        r.ladder:SetSize(46, 18)
+        r.ladder:SetSize(46, 18)   -- (its width comes from its word: P.SizeButtons)
         r.ladder:SetText("Ladder")
         r.ladder:SetPoint("RIGHT", r.reset, "LEFT", -4, 0)
         r.ladder:SetScript("OnClick", function() P.LadderClick(r) end)
@@ -964,6 +1002,8 @@ local function build(parent)
     f.next:SetScript("OnClick", function()
         P:Click(P.FirstLive(P.List()))   -- (26.52.9: the first whose price is this visit's)
     end)
+    f.next:SetScript("OnEnter", function() ns.postSent.Hover(true) end)
+    f.next:SetScript("OnLeave", function() ns.postSent.Hover(false) end)
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("BOTTOMLEFT", 10, 36)
     f.status:SetPoint("BOTTOMRIGHT", -10, 36)
@@ -984,6 +1024,7 @@ function P:Fill()
     -- (26.52.9) Each row's state: its price from this visit's read (live), or that read still to come ("reading
     -- price...", Post greyed). An old price with no read coming is asked for now.
     local states, reading = P.States(list)
+    local waiting = ns.postSent.Waiting()   -- (26.52.35: a post on its way: the Post buttons wait for its answer)
     P.shown, P.shownReading = {}, {}
     for _, row in ipairs(list) do
         if states[row.id] == "ok" then P.shown[row.id] = row.each else P.shownReading[row.id] = true end
@@ -1039,8 +1080,8 @@ function P:Fill()
             -- (0.35.541) One to post: only Post 1 ("if there's only one item to sell ... hide one of them").
             r.post:SetText("Post " .. row.count)
             r.post:SetShown(P.ShowPostN(row))
-            r.post:SetEnabled(atHouse)
-            r.one:SetEnabled(atHouse)
+            r.post:SetEnabled(atHouse and not waiting)
+            r.one:SetEnabled(atHouse and not waiting)
             r.one:SetShown(not row.rung)   -- (0.35.1027: a ladder posts whole rungs)
             if row.rung then r.post:SetText(string.format("Rung %d/%d", row.rungI, row.rungN)); r.post:Show() end
             r:Show()
@@ -1051,9 +1092,61 @@ function P:Fill()
     for i, d in ipairs(P.DURATIONS) do
         if d[1] == P.Duration() then f.durations[i]:LockHighlight() else f.durations[i]:UnlockHighlight() end
     end
-    f.next:SetEnabled(atHouse and #list > reading)
+    f.liveRows = #list - reading
+    f.next:SetEnabled(atHouse and f.liveRows > 0 and not waiting)
     f.next:SetText(atHouse and "Post next" or "At an auction house")
+    P.SizeButtons(f)
     P.PaintRead(f)
+end
+-- (26.52.35) "The ladder button text almost goes off at the edges": the row's buttons are as wide as their words with
+-- P.BUTTON_PAD each side, whatever the UI scale makes of the font; one width a column, so the boxes stay in line.
+P.BUTTON_PAD = 9
+function P.SizeButtons(f)
+    local F = ns.textFit
+    if not (f and F and F.Need) then return end
+    for key, least in pairs({ one = 52, post = 64, ladder = 46 }) do
+        local w = least
+        for _, r in ipairs(f.rows) do if r.row then w = math.max(w, F.Need(r[key], P.BUTTON_PAD)) end end
+        for _, r in ipairs(f.rows) do if math.abs(r[key]:GetWidth() - w) > 0.5 then r[key]:SetWidth(w) end end
+    end
+end
+-- (26.52.35) Only the Post buttons, live or greyed, as a post goes out and its answer comes (P:Fill does the rest).
+function P.PaintPosts()
+    local why = ns.postSent.Waiting()
+    local on = P.AtHouse() and not why
+    if frame then
+        for _, r in ipairs(frame.rows) do
+            if r.row then
+                r.post:SetEnabled(on and not r.reading)
+                r.one:SetEnabled(on and not r.reading)
+            end
+        end
+        frame.next:SetEnabled(on and (frame.liveRows or 0) > 0)
+    end
+    local H = ns.auctionHub
+    if H and H.PaintPost then H.PaintPost(why) end
+end
+-- The line under the list, and the Summary's.
+function P.Say(text)
+    if frame then frame.status:SetText(text) end
+    local H = ns.auctionHub
+    if H and H.Say then H.Say(text) end
+end
+-- A post is decided (PostSent.lua): said, and the list as it is now.
+function P.PostSettled(rec)
+    if rec.src == "flow" then
+        local took = P.CopperVerdict(rec, P.copperNone)
+        if took == nil and not rec.why and rec.each % 100 ~= 0 then P.copperNone = (P.copperNone or 0) + 1 end
+        P.CopperAnswer(rec, took)
+        local LD, row = ns.priceLadder, rec.row
+        local rung = row and row.rung and LD and LD.UpWords and LD.UpWords(LD.Get(rec.id), row.rungI, ns.postSent.Before(rec.id), money) or nil
+        local words, up = P.SettledWords(rec, rung, money)
+        P.Say((up and "|cff66ff66" or "|cffff7070") .. words .. "|r")
+    end
+    P.PaintPosts()
+    P.RefreshNow()
+    -- (Your bags may change a moment after the answer.)
+    ns.postSent.After(0.6, function() P.PaintPosts(); P.RefreshNow() end)
 end
 -- (26.52.9) Each row's state (P.Live); an old price with nothing coming is asked for now (kind "sell", first).
 -- -> { [id] = "ok" | "wait" | "look" }, how many aren't "ok"
@@ -1384,12 +1477,12 @@ function P:Click(row)
     if not row then return false end
     local ok, why, posted = P:Post(row)
     row = posted or row   -- (0.35.1053: priced again when its look-up came back after the row was made)
-    if frame then
-        frame.status:SetText(ok and string.format("|cff66ff66Posted %d x %s at %s each.|r", row.count, tostring(row.name), money(row.each))
-            or ("|cffff7070" .. tostring(row.name) .. ": " .. tostring(why) .. "|r"))
-    end
-    -- (0.35.919: also after a post held for its price's look-up, so the window shows the new price.)
-    if C_Timer then C_Timer.After(ok and 1 or 2.5, function() if frame and frame:IsShown() then P:Fill() end end) end
+    -- (26.52.35: "Posted" is said once the auction house has taken it: P.PostSettled.)
+    P.Say(ok and string.format("Posting %d x %s at %s each...", row.count, tostring(row.name), money(row.each))
+        or ("|cffff7070" .. tostring(row.name) .. ": " .. tostring(why) .. "|r"))
+    P.PaintPosts()
+    -- (0.35.919: after a post held for its price's look-up, so the window shows the new price.)
+    if not ok and C_Timer then C_Timer.After(2.5, function() if frame and frame:IsShown() then P:Fill() end end) end
     return ok, why, row
 end
 

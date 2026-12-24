@@ -853,12 +853,14 @@ AH.FRESH = 900   -- seconds: a price younger than this is used as it is
 -- nothing listed (0.35.919), so a Post isn't held for ever. A Post's look-up goes back to the front.
 -- (26.51.41) What holds the searches back: a purchase under way (Trader.lua: a quote asked, a price to pay,
 -- a listing found and waiting for your press). Another search then could lose the game's quote. Each hold
--- is a function -> true while it holds; a purchase's own look-up ("buy") still goes.
+-- is a function(kind) -> true while it holds, and why, in words. (26.52.35) kind: who asked for the look-up that would
+-- go next ("buy", "post", "sell"..., nil: the whole list, your own auctions): a purchase's own look-up goes past the
+-- purchase's hold, and a post waiting for its answer holds everything (PostSent.lua PS.Hold).
 AH.holds = {}
-function AH.Held()
+function AH.Held(kind)
     for _, fn in pairs(AH.holds) do
-        local ok, on = pcall(fn)
-        if ok and on then return true end
+        local ok, on, why = pcall(fn, kind)
+        if ok and on then return true, why end
     end
     return false
 end
@@ -1008,12 +1010,16 @@ nextSearch = function(g)
     one.id, one.item = nil, nil
     if not AH.IsOpen() then one.state = nil return end
     -- (26.51.41) A purchase under way: nothing else is asked of the game until it's done (its own look-up goes).
-    if AH.Held() and not (queue[1] and queue[1].kind == "buy") then
-        if not one.saidHeld then one.saidHeld = true; AH.Note("held: a purchase is under way; Flow's other look-ups wait for it", true) end
+    local held, whyHeld = AH.Held(queue[1] and queue[1].kind)
+    if held then
+        if not one.saidHeld then one.saidHeld = true; AH.Note(string.format("held: %s; Flow's other look-ups wait for it", whyHeld or "a purchase is under way"), true) end
         later(0.5)
         return
     end
     one.saidHeld = nil
+    -- (26.52.35) What waits for the searches asks the game too: it waits for the slot as they do. (Your own auctions'
+    -- read, sent a second after a post, was one of the messages the game dropped on 24 Dec.)
+    if #queue == 0 and #AH.idleJobs > 0 and not AH.Ready() then later(0.3) return end
     if #queue == 0 then
         one.state = nil
         if AH.searched and AH.searched > 0 then
@@ -1145,7 +1151,7 @@ end
 AH.idleJobs = {}
 function AH.WhenIdle(name, fn)
     if not (AH.IsOpen() and fn) then return false end
-    if not one.state and #queue == 0 and not AH.Held() then pcall(fn) return true end
+    if not one.state and #queue == 0 and not AH.Held() and AH.Ready() then pcall(fn) return true end
     for _, j in ipairs(AH.idleJobs) do if j.name == name then return false end end
     AH.idleJobs[#AH.idleJobs + 1] = { name = name, fn = fn }
     AH.Note(string.format("%s: after the searches (%d waiting)", tostring(name), #queue + (one.id and 1 or 0)), true)
@@ -1342,6 +1348,7 @@ function AH.Reset()
     wipe(queue); pending = nil
     AH.idleJobs = {}
     full.due = false
+    if ns.postSent then ns.postSent.Unhold() end   -- (26.52.35: the hold your presses put on them)
 end
 -- For the self-tests: the chain's state ("wait", "asked" or nil), its number, and one of its steps run now
 -- (g: the number that step was made with; nil: the chain's own, as its waiting step would).

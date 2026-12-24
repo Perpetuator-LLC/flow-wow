@@ -123,6 +123,41 @@ between sessions. (Started 2026-12-02.)
   2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
   quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
 
+## A post called isn't a post made (24 Dec 2026, 26.52.35)
+
+"Let's say I have 4 items, and I'll say I want to do 4 stacks of 1 each ... at the end, I still have 2 left." Flow counted
+a post when `PostCommodity` / `PostItem` came back without an error. From the diagnostics of that morning:
+
+- 08:37, a ladder of Medium Leather: 5 posts called, 3 `AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED`, 3
+  `AUCTION_HOUSE_AUCTION_CREATED`. One of the drops was Flow's own read of your auctions, sent a second after each post.
+- 08:40, the next ladder: the 93c rung was called in the same second as the 74c one, and dropped.
+- The house's list at 08:41 had none of the three (2 at 1.07s, 2 at 1.31s, 1 at 93c). The post log and the ladders still
+  have them as posted, and two were marked "up" from other auctions at nearly the same price (94c, and a single at 1.31s).
+
+**What Blizzard's own auction house code does** (read from the Forever client's interface source, 1.60.1, build 71619):
+its Post button is off while `C_AuctionHouse.IsThrottledMessageSystemReady()` says no, and is painted again on
+`AUCTION_HOUSE_THROTTLED_SYSTEM_READY` and `..._MESSAGE_SENT`. The posting calls return true when the price needs a yes
+(`ConfirmPostCommodity` / `ConfirmPostItem`, the same values); the game then fires `AUCTION_HOUSE_POST_WARNING`, or
+`AUCTION_HOUSE_POST_ERROR` when it won't take that price. A dropped message's event doesn't say which message it was.
+
+**The rule now** (`Modules/Items/PostSent.lua`): no post while the slot is busy or the last one is unanswered; a post is
+counted on `AUCTION_HOUSE_AUCTION_CREATED`; after a drop, an error or 5 s of silence your bags decide; a late answer still
+counts, once. Every record has `by` ("game" or "bags") and, from the game, `aid`, the auction's number, which is also in
+the house's list (`auctionID`), so a post and its auction are matched by number, not by price.
+
+- **Prices in the house's list:** a sold auction's `buyoutAmount` is the whole auction's (148 for 2 at 74c), one still up
+  is each (94 for 2 at 94c).
+- **The sale notice does come.** `AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION` with 4 (auction sold), the item's name and the
+  auction's number arrived at 08:37:27, 08:40:41 and 08:41:51. With `aid` on each post, that is the time to sell this file
+  has been missing. Flow doesn't use it yet.
+- **Older records are left alone.** That a post isn't on the list an hour later doesn't prove it never went up: you may
+  have cancelled it, and Flow doesn't record that.
+- **The sound at each press isn't Flow's.** Flow plays none for a post, and Blizzard's coin sound is in its own Post
+  button only, so it comes from the game client itself, when it's asked, not when the auction is made.
+- **Still for the game to show:** whether a price confirmed in the same press also opens Blizzard's own "are you sure"
+  window; whether several single things in one post give one `AUCTION_CREATED` each (Flow counts them that way, and by
+  your bags otherwise); whether your bags change before or after the event (either works).
+
 ## Giving up never happened on Forever (24 Dec 2026, 26.52.31)
 
 A Craftsman's Writ: Tranquil Mechanical Yeti, bought by Flow Trader to resell, had come back unsold 28 times by mail
@@ -478,9 +513,12 @@ so we could learn?" Built from the proposal above (`Modules/Items/PriceLadder.lu
 - Flow Auctions, Sell, a row's **Ladder** button: N stacks of S from low to high. Flow offers S = the item's stack
   (20 at most), N = how many stacks you hold (8 at most), prices from 90% to 160% of the cheapest Flow saw, evenly
   spread (`LD.Rungs`, `LD.Defaults`); all four are editable in Flow Price Ladder.
+- (26.52.35) No more rungs than your stacks make (`LD.Plan`): the last may go up short, and the prices are spread over
+  the rungs there are. The window says "Uses all 4." or "Leaves 2 in your bags.". A rung is done once the auction house
+  has taken it; one that didn't go up stays the next.
 - Each press of the row's Post button posts the next rung ("Rung 3/8"): one post a click, because the game takes a
   post only from a click (a hardware event). Whether Forever would take more than one a click isn't tested.
-- Rungs are matched to the ledger (`ledgerEntry`): a post at the rung's price posts it (the game's window counts
+- Rungs are matched to the ledger (`ledgerEntry`): a post at the rung's very price posts it (the game's window counts
   too), a sale letter at its price (within 1c) sells it, an expired or cancelled letter brings back the oldest rung
   still out. `/flow ladder` and Flow Price Experiments list each rung.
 - Once all are back, the highest rung that sold is the item's price in Flow Auctions ("Learned: sells at up to 1.6s

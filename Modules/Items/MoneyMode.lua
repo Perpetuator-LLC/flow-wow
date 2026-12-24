@@ -65,7 +65,7 @@ function MM.Press(kind)
         local H = ns.auctionHub
         if H and H.PostNext then
             local ok, posted, why = pcall(H.PostNext, H)
-            ns:Log("money", "post next: " .. (ok and (posted and "posted" or ("not posted: " .. tostring(why))) or ("failed: " .. tostring(posted))))
+            ns:Log("money", "post next: " .. (ok and (posted and "sent" or ("not posted: " .. tostring(why))) or ("failed: " .. tostring(posted))))
         end
     end
 end

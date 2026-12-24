@@ -214,7 +214,8 @@ end
 
 -- A post, wherever it was made: kept with its experiment (if any), and in the
 -- ledger when it wasn't Flow Auctions' (that one keeps itself, with its deposit).
-function X.NotePost(id, name, qty, each)
+-- (26.52.35) Told once the auction house has taken it. sent: PostSent.lua PS.Count's (src, by, aid, t).
+function X.NotePost(id, name, qty, each, sent)
     if not (name and tonumber(each)) then return end
     local s = store()
     local exp, role = X.ExpOf(s.list, name)
@@ -223,12 +224,12 @@ function X.NotePost(id, name, qty, each)
         capped(s.posts, X.KEEP_POSTS)
         ns:Log("ah", string.format("experiment %s: posted %d x %s at %s (%s)", exp, tonumber(qty) or 1, name, money(each), tostring(role)))
     end
-    local P, L = ns.posting, ns.ledger
-    if not (P and P.posting) and L and L.Posted then
+    local L = ns.ledger
+    if not (sent and sent.src == "flow") and L and L.Posted then
         local okV, vendor = pcall(L.VendorOf, name)
         vendor = okV and vendor or nil
         local rate = L.DepositRate and L.DepositRate() or 0.2
-        pcall(L.Posted, id, name, qty, each, vendor and math.floor(rate * vendor * (tonumber(qty) or 1) + 0.5) or nil, vendor, "game")
+        pcall(L.Posted, id, name, qty, each, vendor and math.floor(rate * vendor * (tonumber(qty) or 1) + 0.5) or nil, vendor, "game", sent)
     end
 end
 
@@ -244,20 +245,26 @@ local function itemOf(loc)
     end
     return id, name
 end
+-- (26.52.35) A post made in the game's own window: sent, and counted once the auction house has taken it, as Flow's own
+-- are (PostSent.lua). Its second step, after the game's "are you sure", is a call of its own with the same values.
+function X.GamePost(loc, qty, each, commodity, confirm)
+    if ns.posting and ns.posting.posting then return nil end   -- (Flow's own: Posting.lua P.Send)
+    local PS = ns.postSent
+    local id, name = itemOf(loc)
+    return PS and PS.FromGame(id, name, qty, each, commodity, confirm) or nil
+end
 -- (After the game's own call has run: hooksecurefunc. Nothing of the game's is changed.)
 local CA = C_AuctionHouse
 if CA and hooksecurefunc then
-    if CA.PostItem then
-        pcall(hooksecurefunc, CA, "PostItem", function(loc, _, qty, _, buyout)
-            local id, name = itemOf(loc)
-            pcall(X.NotePost, id, name, qty, buyout)
-        end)
+    for name, confirm in pairs({ PostItem = false, ConfirmPostItem = true }) do
+        if CA[name] then
+            pcall(hooksecurefunc, CA, name, function(loc, _, qty, _, buyout) pcall(X.GamePost, loc, qty, buyout, false, confirm) end)
+        end
     end
-    if CA.PostCommodity then
-        pcall(hooksecurefunc, CA, "PostCommodity", function(loc, _, qty, unit)
-            local id, name = itemOf(loc)
-            pcall(X.NotePost, id, name, qty, unit)
-        end)
+    for name, confirm in pairs({ PostCommodity = false, ConfirmPostCommodity = true }) do
+        if CA[name] then
+            pcall(hooksecurefunc, CA, name, function(loc, _, qty, unit) pcall(X.GamePost, loc, qty, unit, true, confirm) end)
+        end
     end
 end
 

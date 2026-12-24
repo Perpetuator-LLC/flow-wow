@@ -438,10 +438,12 @@ function L.ReturnOf(subject, expiredFmt, cancelledFmt)
 end
 
 -- Something was posted: by Flow Auctions, or (src "game", 0.35.919) in the game's own window.
-function L.Posted(id, name, qty, each, deposit, vendor, src)
+-- (26.52.35) sent: what confirmed it (PostSent.lua PS.Count): { by = "game" | "bags", aid = the auction's number,
+-- t = when it was sent }. Every post comes here only once the auction house has taken it.
+function L.Posted(id, name, qty, each, deposit, vendor, src, sent)
     if not name then return false end
-    return L.Add({ kind = "post", id = id, name = name, qty = tonumber(qty) or 1, each = tonumber(each),
-                   deposit = tonumber(deposit), vendor = tonumber(vendor), src = src or "flow" })
+    return L.Add({ kind = "post", id = id, name = name, qty = tonumber(qty) or 1, each = tonumber(each), t = sent and sent.t or nil,
+                   deposit = tonumber(deposit), vendor = tonumber(vendor), src = src or "flow", by = sent and sent.by or nil, aid = sent and sent.aid or nil })
 end
 
 -- Pure: the auction house against the vendor, item by item.

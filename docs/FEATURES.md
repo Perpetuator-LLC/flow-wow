@@ -323,6 +323,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.52.35** A post counts only once the auction house has taken it: "Posting...", then "Posted", or "that one didn't go up. Press again."; Flow's look-ups wait while you post; Flow Price Ladder says how many it uses and what's left, and ends with "4 of 4 up." (not checked in game). *Flow Auctions, Sell, Post or Ladder; the game's own Sell page*
 - **26.52.30** Everything your route sends you to the auction house for is on Flow Auctions' list, by name and number ("Buy 9 [Rockscale Cod]"), XP-bonus food too; what you've bought comes off the step, which then sends you to the mailbox (not checked in game). *Flow Auctions, Summary or Buy, Buy for my route*
 - **26.52.9** The price read's bar from the moment the auction house opens, in two parts (your bags' things to post, then the market); each Sell row "reading price..." with Post greyed until this visit's price is in, then live; chat says when a read is skipped; Read prices reads now (not checked in game). *At the auction house; Flow Auctions, Sell, Read prices; `/flow ah scan`*
 

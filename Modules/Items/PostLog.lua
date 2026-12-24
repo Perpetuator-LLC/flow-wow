@@ -95,6 +95,7 @@ end
 function PL.Make(n, e, ctx)
     ctx = ctx or {}
     local r = { n = n, t = e.t, id = e.id, name = e.name, qty = math.max(1, tonumber(e.qty) or 1), each = tonumber(e.each),
+                by = e.by, aid = e.aid,   -- (26.52.35: how it was confirmed, and the auction's number)
                 dep = tonumber(e.deposit), house = ctx.house, src = ctx.src, hrs = ctx.hours, pAt = ctx.priceAt, sold = 0, back = 0 }
     local b = ctx.book
     if b and b.s then

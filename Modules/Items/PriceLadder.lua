@@ -10,6 +10,8 @@
 --     most; N from how many you hold, 8 at most; from 90% to 160% of the cheapest Flow saw). Editable.
 --   * The row then posts the next rung each time you press its Post button: one post a click (the game takes a
 --     post only from a click, a hardware event; whether Forever takes more than one a click isn't tested).
+--     (26.52.35) A rung is done once the auction house has taken it (PostSent.lua): one that didn't go up stays the
+--     next. And a ladder has as many rungs as your stacks make (LD.Plan), its prices spread evenly over those.
 --   * Each rung is matched to what the ledger hears (Ledger.lua, the "ledgerEntry" registry): a post at its
 --     price posts it, a sale letter at its price (within 1c) sells it, an expired or cancelled letter brings back
 --     the oldest rung still out. So posts made in the game's own window at a rung's price count too.
@@ -62,6 +64,22 @@ function LD.Defaults(have, maxStack)
     local n = math.max(1, math.min(LD.MAX_RUNGS, math.floor(have / size)))
     return { n = n, size = size, lo = LD.LOW, hi = LD.HIGH }
 end
+-- (26.52.35) What n stacks of size come to with `have` in your bags: the last one may be short, and there are no more
+-- stacks than your things make. -> { n, used, left, last (how many in the last stack) }
+function LD.Plan(have, n, size)
+    have, n, size = math.max(0, math.floor(tonumber(have) or 0)), math.max(1, math.floor(n or 1)), math.max(1, math.floor(size or 1))
+    n = math.max(1, math.min(n, math.ceil(have / size)))
+    local used = math.min(have, n * size)
+    return { n = n, used = used, left = have - used, last = used - (n - 1) * size }
+end
+-- In words: "Uses all 4.", "Leaves 2 in your bags."; wanted, size: the stacks and count asked for.
+function LD.PlanWords(p, wanted, size)
+    local out = {}
+    if wanted > p.n then out[1] = string.format("You hold enough for %d stack%s, not %d.", p.n, p.n == 1 and "" or "s", wanted) end
+    if p.last < size then out[#out + 1] = string.format("The last stack is %d.", p.last) end
+    out[#out + 1] = p.left > 0 and string.format("Leaves %d in your bags.", p.left) or string.format("Uses all %d.", p.used)
+    return table.concat(out, " ")
+end
 -- A new ladder. -> { name, at, size, hours, rungs = { { p } } }
 function LD.Make(name, seen, opts, now, hours)
     local rungs = {}
@@ -73,13 +91,26 @@ function LD.Next(l)
     for i, r in ipairs(l and l.rungs or {}) do if not r.t then return r, i end end
     return nil
 end
+-- (26.52.35) After a rung went up: "Rung 2 of 4 up. Next: 1.12s each.", at the end "4 of 4 up.", and when your bags ran
+-- out first "3 of 4 up: none left in your bags." i: the rung; left: how many you still carry (nil: unknown).
+function LD.UpWords(l, i, left, coin)
+    if not l then return nil end
+    coin = coin or ns.Money
+    local up, n = 0, #l.rungs
+    for _, r in ipairs(l.rungs) do if r.t then up = up + 1 end end
+    local r = LD.Next(l)
+    if not r then return string.format("%d of %d up.", up, n) end
+    if left and left <= 0 then return string.format("%d of %d up: none left in your bags.", up, n) end
+    return string.format("Rung %d of %d up. Next: %s each.", i or up, n, coin(r.p))
+end
 -- A ledger entry onto a ladder. -> the rung it touched, or nil
 function LD.Apply(l, e)
     if not (l and e) then return nil end
     if e.kind == "post" then
+        -- (26.52.35: at the rung's very price: within 1c, a post of yours at 94c passed for the 93c rung.)
         local r = LD.Next(l)
-        if r and tonumber(e.each) and math.abs(e.each - r.p) <= LD.MATCH then
-            r.t, r.q = e.t, tonumber(e.qty) or 1
+        if r and tonumber(e.each) == r.p then
+            r.t, r.q, r.by, r.aid = e.t, tonumber(e.qty) or 1, e.by, e.aid
             return r
         end
     elseif e.kind == "sale" and e.name == l.name then
@@ -157,6 +188,8 @@ function LD.LearnedPrice(id)
 end
 function LD.Start(id, name, seen, opts)
     if not (id and seen and opts) then return nil end
+    -- (26.52.35) No more rungs than what you hold makes, so the prices run evenly from the low one to the high one.
+    if opts.have then opts = { n = LD.Plan(opts.have, opts.n, opts.size).n, size = opts.size, lo = opts.lo, hi = opts.hi } end
     local P = ns.posting
     local hours = ({ 12, 24, 48 })[P and P.Duration and P.Duration() or 2] or 24
     local l = LD.Make(name, seen, opts, time(), hours)
@@ -170,7 +203,13 @@ function LD.Stop(id) if id then store()[id] = nil end end
 ns:Register("ledgerEntry", "priceLadder", {
     add = function(e)
         for id, l in pairs(store()) do
-            if (e.kind ~= "post" or e.id == id) and LD.Apply(l, e) then
+            local r = (e.kind ~= "post" or e.id == id) and LD.Apply(l, e)
+            if r then
+                -- (26.52.35) A rung counts only once the auction house has taken it: one with nothing to show for it
+                -- is a mistake of Flow's.
+                if e.kind == "post" and not e.by and ns.buyLog and ns.buyLog.Problem then
+                    ns.buyLog.Problem("ladder", "a rung counted as posted with no answer from the auction house")
+                end
                 if ns.posting and ns.posting.Fill then pcall(ns.posting.Fill, ns.posting) end
                 return
             end
@@ -259,18 +298,21 @@ function LD.Preview()
     if not (f and f.row) then return end
     local o = choices()
     local lines = { string.format("%s: you hold %d. Cheapest Flow saw: %s.", tostring(f.row.name), f.row.have or 0, ns.Money(f.row.seen or 0)) }
-    local ps = LD.Rungs(f.row.seen, o.n, o.lo, o.hi)
+    local plan = LD.Plan(f.row.have, o.n, o.size)
+    local ps = LD.Rungs(f.row.seen, plan.n, o.lo, o.hi)
     local parts = {}
-    for i, p in ipairs(ps) do parts[#parts + 1] = string.format("%d at %s", o.size, ns.Money(p)) .. (i % 3 == 0 and "\n" or "") end
+    for i, p in ipairs(ps) do parts[#parts + 1] = string.format("%d at %s", i == plan.n and plan.last or o.size, ns.Money(p)) .. (i % 3 == 0 and "\n" or "") end
     lines[#lines + 1] = table.concat(parts, ",  ")
-    if o.n * o.size > (f.row.have or 0) then lines[#lines + 1] = "|cffff9933More than you hold: the last rungs go up short.|r" end
+    lines[#lines + 1] = "|cffffd100" .. LD.PlanWords(plan, o.n, o.size) .. "|r"
     lines[#lines + 1] = "|cff999999Then each press of the row's Post button posts the next rung (one post a click: the game's rule).|r"
     f.text:SetText(table.concat(lines, "\n"))
 end
 function LD.StartFromWindow()
     local f = frame
     if not (f and f.row) then return nil end
-    local l = LD.Start(f.row.id, f.row.name, f.row.seen, choices())
+    local o = choices()
+    o.have = f.row.have
+    local l = LD.Start(f.row.id, f.row.name, f.row.seen, o)
     f:Hide()
     if ns.posting then pcall(ns.posting.Fill, ns.posting) end
     return l

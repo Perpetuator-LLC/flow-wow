@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.35
+
+- **A post counts only once the auction house has taken it** (not checked in game yet). "I'll say I want to do 4 stacks
+  of 1 each ... when I hit post 1 of 4, 2 of 4, 3 of 4, or 4 of 4 at the end, I still have 2 left." The auction house
+  takes one message at a time and drops one sent while it's busy. Flow counted a post the moment you pressed, so a
+  dropped one counted too and the ladder went on to the next price. Now a press says "Posting...", the Post buttons wait
+  for the answer (about a second), and then it says "Posted". One that didn't go up says "The auction house was busy: that
+  one didn't go up. Press again.", and the same button posts it again.
+- **While you're posting, Flow's own price look-ups wait**, so they don't get in the way of your next press.
+- Posts made in the game's own window are counted by the same rule.
+- **Flow Price Ladder uses what you hold:** the window says "Uses all 4." or "Leaves 2 in your bags.", and asking for more
+  stacks than you have makes a ladder of those you do have, its prices still in even steps from low to high. It tells you
+  as each one goes up ("Rung 2 of 4 up. Next: 1.12s each.") and at the end ("4 of 4 up.").
+- **Each of your auctions stands for one post.** One auction could mark two posts at nearly the same price as "still up".
+- The Ladder, Post and Post 1 buttons are as wide as their words, with room at each side.
+- Posts and ladder rungs counted before this version stay as they are. A ladder that skipped a price won't finish by
+  itself: open Ladder and start a new one.
+
 ## 26.52.34
 
 Nothing changes in the game. For anyone who helps build Flow: a guide to making a Flow window ([docs/UI.md](docs/UI.md)),

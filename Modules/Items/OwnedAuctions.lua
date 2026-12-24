@@ -41,7 +41,7 @@ end
 -------------------------------------------------------------------------------
 -- Pure parts
 -------------------------------------------------------------------------------
--- One entry as the game gave it -> { id, q, price, status ("up" | "sold"), left (seconds) } or nil.
+-- One entry as the game gave it -> { id, q, price, status ("up" | "sold"), left (seconds), aid (its number) } or nil.
 -- info: OwnedAuctionInfo (itemKey.itemID or itemLink, quantity, buyoutAmount, bidAmount, status, timeLeftSeconds).
 function OW.Read(info)
     if type(info) ~= "table" then return nil end
@@ -50,7 +50,7 @@ function OW.Read(info)
     if not id then return nil end
     local sold = info.status == 1 or info.status == "sold" or (Enum and Enum.AuctionStatus and info.status == Enum.AuctionStatus.Sold)
     return { id = id, q = math.max(1, tonumber(info.quantity) or 1), price = tonumber(info.buyoutAmount) or tonumber(info.bidAmount),
-             status = sold and "sold" or "up", left = tonumber(info.timeLeftSeconds) }
+             status = sold and "sold" or "up", left = tonumber(info.timeLeftSeconds), aid = tonumber(info.auctionID) }
 end
 -- Does an entry stand for a post at `each` of `qty`? Its price may be each or the whole auction's.
 function OW.Matches(e, id, each, qty)
@@ -58,7 +58,8 @@ function OW.Matches(e, id, each, qty)
     if math.abs(e.price - each) <= OW.MATCH then return true end
     return math.abs(e.price - each * (qty or e.q or 1)) <= OW.MATCH * (qty or 1)
 end
--- Marks a record (a post or a rung: { t, each or p, qty or q }) from one read. -> "sold" | "up" | nil
+-- Marks one record (a post or a rung: { t, each or p, qty or q }) from one read, by itself. -> "sold" | "up" | nil
+-- (A whole read goes through OW.MarkAll, where each auction stands for one post.)
 function OW.Mark(rec, id, list, now)
     if not (rec and rec.t and now and now >= rec.t) then return nil end
     local each, qty = rec.each or rec.p, rec.qty or rec.q
@@ -74,6 +75,89 @@ function OW.Mark(rec, id, list, now)
     end
     if up then rec.upAt = now return "up" end
     return nil
+end
+-- (26.52.35) Pure: which auction of the list is which post, each auction one post's only. One auction used to mark
+-- every post at its price within 1c: a rung at 93c that never went up read "still up" from an earlier 94c one, and two
+-- ladders' rungs at 1.31s shared one. posts: { { rec, id, each, qty, t, aid, sold (already seen sold) } }.
+--   First by the auction's own number (AUCTION_HOUSE_AUCTION_CREATED's, kept with each post since 26.52.35), then the
+--   very price and count, then a part of a stack, then a price within 1c. A sold one is the oldest post's that fits;
+--   one still up the newest's. An auction of more than the post had is never its.
+-- -> { [rec] = "sold" | "up" }
+local function priceGap(e, each)
+    if not (e.price and each) then return nil end
+    if e.price == each or e.price == each * e.q then return 0 end
+    if math.abs(e.price - each) <= OW.MATCH or math.abs(e.price - each * e.q) <= OW.MATCH * e.q then return 1 end
+    return nil
+end
+function OW.Assign(posts, list, now)
+    local out, left, taken = {}, {}, {}
+    for _, p in ipairs(posts) do left[p] = p.qty or 1 end
+    local function fits(p, e, way)
+        if p.id ~= e.id or (p.t or 0) > now or e.q > left[p] then return false end
+        if way.aid then return p.aid ~= nil and p.aid == e.aid end
+        local part = e.q < (p.qty or 1)
+        if part ~= way.part or priceGap(e, p.each) ~= way.gap then return false end
+        if part then return true end
+        -- (A whole stack with another number is another auction; one seen sold isn't up again.)
+        return not (p.aid and e.aid and p.aid ~= e.aid) and not (p.sold and e.status ~= "sold")
+    end
+    local function better(p, best, sold)
+        if not best then return true end
+        if sold and (p.sold and true or false) ~= (best.sold and true or false) then return p.sold and true or false end
+        if sold then return (p.t or 0) < (best.t or 0) end
+        return (p.t or 0) > (best.t or 0)
+    end
+    for _, way in ipairs({ { aid = true }, { gap = 0, part = false }, { gap = 0, part = true }, { gap = 1, part = false }, { gap = 1, part = true } }) do
+        for _, status in ipairs({ "sold", "up" }) do
+            for i, e in ipairs(list or {}) do
+                if not taken[i] and e.status == status then
+                    local best
+                    for _, p in ipairs(posts) do
+                        if fits(p, e, way) and better(p, best, status == "sold") then best = p end
+                    end
+                    if best then
+                        taken[i] = true
+                        left[best] = left[best] - e.q
+                        if out[best.rec] ~= "sold" then out[best.rec] = status end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+-- Marks every open post and rung from one read. posts: the post log's list; ladders: { [id] = ladder }. A rung is one
+-- of the posts (same item, moment and price) and takes its mark; one with no post in the log stands for itself.
+-- -> how many were marked
+OW.CLOSED = 7200   -- seconds: a post whose letter was read this lately may still have its auction on the list
+function OW.MarkAll(posts, ladders, list, now)
+    local all, byKey, marked = {}, {}, 0
+    for _, p in ipairs(posts or {}) do
+        if p.id and p.t and (not p.out or ((p.out == "sold" or p.out == "part") and now - (p.outT or 0) <= OW.CLOSED)) then
+            all[#all + 1] = { rec = p, id = p.id, each = p.each, qty = p.qty, t = p.t, aid = p.aid, sold = p.soldSeen or p.out == "sold" }
+        end
+        if p.id and p.t and p.each then byKey[p.id .. ":" .. p.t .. ":" .. p.each] = p end
+    end
+    local twins = {}
+    for id, l in pairs(ladders or {}) do
+        for _, r in ipairs(l.rungs or {}) do
+            if r.t and not r.out then
+                local k = id .. ":" .. r.t .. ":"
+                local p = byKey[k .. r.p] or byKey[k .. (r.p + OW.MATCH)] or byKey[k .. (r.p - OW.MATCH)]   -- (within 1c: before 26.52.35)
+                if p then twins[r] = p
+                else all[#all + 1] = { rec = r, id = id, each = r.p, qty = r.q or l.size or 1, t = r.t, aid = r.aid, sold = r.soldSeen } end
+            end
+        end
+    end
+    local got = OW.Assign(all, list, now)
+    local function mark(rec, state)
+        if not state then return end
+        if state == "sold" then rec.soldSeen = rec.soldSeen or now else rec.upAt = now end
+        marked = marked + 1
+    end
+    for _, a in ipairs(all) do if not a.rec.out then mark(a.rec, got[a.rec]) end end
+    for r, p in pairs(twins) do mark(r, got[p]) end
+    return marked
 end
 -- Pure: "seen sold on the house 3.2 h after posting" / "still up 9.0 h after posting".
 function OW.Words(rec)
@@ -122,12 +206,7 @@ function OW.ReadNow()
     local now = time()
     local s = store()
     s.at, s.list = now, list
-    local marked = 0
-    local PLs = ns.db.postLog and ns.db.postLog.list or {}
-    for _, p in ipairs(PLs) do if not p.out and p.id and OW.Mark(p, p.id, list, now) then marked = marked + 1 end end
-    for id, l in pairs(ns.db.ladders or {}) do
-        for _, r in ipairs(l.rungs or {}) do if not r.out and OW.Mark(r, id, list, now) then marked = marked + 1 end end
-    end
+    local marked = OW.MarkAll(ns.db.postLog and ns.db.postLog.list, ns.db.ladders, list, now)
     local up, sold = OW.Counts(list)
     local line = string.format("owned: %d auction(s) read (%d up, %d sold), %d post(s) or rung(s) marked", n, up, sold, marked)
     if first and OW.LOGGED < OW.LOG_MAX then
