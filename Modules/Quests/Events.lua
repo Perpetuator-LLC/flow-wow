@@ -123,7 +123,8 @@ function EV.Hold(goals, from, name)
     local n = 0
     for k = from or 1, #(goals or {}) do
         local g = goals[k]
-        g.blockedBy = string.format("%s is over: its people are gone, so this isn't on your route. Flow Quest Log: you could drop it.", tostring(name))
+        g.blockedBy = string.format(g.finished and "%s is over: who takes it in is gone until it's on again. Keep it: it's finished."
+            or "%s is over: its people are gone, so this isn't on your route. Flow Quest Log: you could drop it.", tostring(name))
         g.blockedShort = EV.OVER_SHORT
         g.eventOver = name
         n = n + 1

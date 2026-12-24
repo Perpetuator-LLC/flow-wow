@@ -17,12 +17,19 @@
 -- So one list, for this character now, from what Flow Quest Log already works out (QuestReview.lua):
 --   hand in   finished quests (and those whose things wait in your bank), who takes each and where
 --   can't place   quests Flow has no step for, with what your quest log says
---   could drop    with the reason, and what dropping frees
+--   could drop    unfinished ones only, with the reason, and what dropping frees
 --   quest things  every quest item you hold, in your bags and in your bank, with how many, and the
 --                 quest each waits for
 -- Flow Quest Log's "Tidy up" button shows the first three (its Drop button asks first); /flow tidy
 -- prints all four and opens it; the diagnostics carry the same lines ("--- tidy").
 -- Flow never abandons a quest or destroys a thing by itself.
+--
+-- (26.52.13) "It shows that I have 5 quests. It says that are finished ... 4 you could drop. Why would I drop
+-- quests that are complete?" One line of Flow Improvements held two lists of different quests, and the five
+-- weren't forgotten: they are handed in across the sea and waited behind the zeppelin. Now a finished quest that
+-- waits for a crossing says so here and on the crossing's step, and isn't in Flow Improvements; one with no way
+-- onto your route is, with the reason (HandIns.lua); and the unfinished ones you could drop are a line of their
+-- own, only while your quest log is nearly full.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -33,8 +40,9 @@ T.ORDER = { "handin", "stuck", "drop" }
 T.HEAD = {
     handin = "Ready to hand in",
     stuck = "Flow can't place (your quest log says how)",
-    drop = "Could drop",
+    drop = "Could drop (unfinished)",
 }
+T.NAMED = 4   -- quests named in a line of Flow Improvements
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -128,14 +136,16 @@ function T.Build(rows, held, ctx)
         local kind = T.Kind(r)
         if kind then
             local mine = by[r.id]
-            local e = { id = r.id, title = r.title, level = r.level, row = r }
+            local e = { id = r.id, title = r.title, level = r.level, row = r, short = r.short,
+                        stand = r.stand, standWhy = r.standWhy, over = r.over }
             if kind == "handin" then
                 local to = type(r.handTo) == "string" and (" to " .. r.handTo .. (r.handZone and (", " .. tostring(r.handZone)) or "")) or ""
                 local bank = T.BankWords(mine)
                 e.text = tostring(r.title) .. ": hand in" .. to
                     .. (to == "" and " (Flow has no place for its hand-in: your quest log says who)" or "")
                     .. (bank and ("; first take " .. bank .. " out of your bank") or "")
-                    .. ((r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or "your custom route") .. " leaves it out") or "")
+                    .. ((r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or "your custom route") .. " leaves it out")
+                        or (r.standWhy and not r.onRoute and ("; " .. r.standWhy)) or "")
             elseif kind == "drop" then
                 e.frees = T.Frees(mine, ctx.bagSlots and ctx.bagSlots[r.id])
                 e.text = string.format("%s%s: %s. Dropping it %s.", tostring(r.title), r.level and string.format(" (%d)", r.level) or "",
@@ -165,6 +175,32 @@ function T.ItemWhat(e, row)
     return "for " .. tostring(e.title) .. " (" .. what .. ")"
 end
 
+-- (26.52.13) Pure: the finished quests that wait for a crossing: { { over = "Zeppelin to Undercity", titles } }.
+function T.Over(b)
+    local out, at = {}, {}
+    for _, e in ipairs(b.handin or {}) do
+        if e.over then
+            local o = at[e.over]
+            if not o then
+                o = { over = e.over, titles = {} }
+                at[e.over] = o
+                out[#out + 1] = o
+            end
+            o.titles[#o.titles + 1] = tostring(e.title)
+        end
+    end
+    return out
+end
+-- Pure: "Light's Justice (14 levels under you), The Book of Ur (10 levels under you) and 2 more".
+function T.NamesWhy(list, max)
+    local names = {}
+    for _, e in ipairs(list or {}) do
+        local why = e.short or e.standWhy
+        names[#names + 1] = tostring(e.title) .. (why and (" (" .. why .. ")") or "")
+    end
+    return ns.handIns.Names(names, max or T.NAMED)
+end
+
 -- Pure: the first line: how it stands.
 function T.Summary(b)
     local inBags, inBank = 0, 0
@@ -172,7 +208,7 @@ function T.Summary(b)
         if (e.bags or 0) > 0 then inBags = inBags + 1 end
         if (e.bank or 0) > 0 then inBank = inBank + 1 end
     end
-    return string.format("%d quest(s) in your log%s: %d ready to hand in, %d you could drop, %d Flow can't place. Quest things held: %d kind(s) in your bags, %d in your bank.",
+    return string.format("%d quest(s) in your log%s: %d ready to hand in, %d unfinished you could drop, %d Flow can't place. Quest things held: %d kind(s) in your bags, %d in your bank.",
         b.quests or 0, b.free and string.format(" (%d of %s slots free)", b.free, tostring(b.max or "?")) or "",
         #b.handin, #b.drop, #b.stuck, inBags, inBank)
 end
@@ -193,6 +229,11 @@ function T.TextLines(b)
             for _, e in ipairs(b[k]) do
                 out[#out + 1] = "    " .. e.text
                 rowOf[e.id] = e.row
+            end
+            if k == "handin" then
+                for _, o in ipairs(T.Over(b)) do
+                    out[#out + 1] = string.format("    %s: %s", o.over, ns.handIns.ThereWords(o.titles))
+                end
             end
         end
     end
@@ -312,9 +353,15 @@ function T.Open()
     local ok, b = pcall(T.Now)
     if not (ok and QR and QR.Show) then return 0 end
     local only, n = T.Only(b)
-    QR:Show(only, "log", string.format("Tidy up: %d to hand in, %d you could drop, %d Flow can't place. Point at one for what you hold of it. /flow tidy prints the whole list.",
-        #b.handin, #b.drop, #b.stuck))
+    QR:Show(only, "log", T.WindowWords(b))
     return n
+end
+-- (26.52.13) Pure: the line over Flow Quest Log's Tidy up view.
+function T.WindowWords(b)
+    local over = {}
+    for _, o in ipairs(T.Over(b)) do over[#over + 1] = string.format("%d after %s", #o.titles, o.over) end
+    return string.format("Tidy up: %d finished to hand in%s, %d unfinished you could drop, %d Flow can't place. Point at one for what you hold of it. /flow tidy prints the whole list.",
+        #b.handin, #over > 0 and (" (" .. table.concat(over, ", ") .. ")") or "", #b.drop, #b.stuck)
 end
 
 ns.commands = ns.commands or {}
@@ -326,18 +373,24 @@ ns:Register("help", "tidy", { order = 9.5, title = "Tidy up your quests", lines 
     "/flow tidy - what to do about a full quest log: the quests ready to hand in and who takes them, the ones Flow can't place, the ones you could drop and what that frees, and every quest thing you hold (bags and bank) with the quest it waits for. Opens Flow Quest Log on them; its Tidy up button does the same.",
 } })
 
--- Flow Improvements: one quiet line while there's something to hand in that your route doesn't show, or
--- something to drop. Its click opens Flow Quest Log on the list.
+-- Flow Improvements: a finished quest with no way onto your route, with the reason; and, while your quest log is
+-- nearly full, the unfinished ones you could drop: two lines, never one (26.52.13). One that waits for a crossing,
+-- or that you left out yourself, needs nothing from you: no line. A click opens Flow Quest Log on the list.
 function T.Advice(b)
-    local hidden = 0
-    for _, e in ipairs(b.handin) do if e.row and not e.row.onRoute then hidden = hidden + 1 end end
-    if hidden + #b.drop == 0 then return {} end
-    local parts = {}
-    if hidden > 0 then parts[#parts + 1] = string.format("%d finished quest(s) your route doesn't show", hidden) end
-    if #b.drop > 0 then parts[#parts + 1] = string.format("%d you could drop", #b.drop) end
-    return { { importance = 35, improves = { "Quest log" }, what = "tidy",
-        text = "Tidy your quest log: " .. table.concat(parts, ", ") .. ".",
-        openLabel = "Flow Quest Log on them", onClick = function() T.Open() end } }
+    local lost, out = {}, {}
+    for _, e in ipairs(b.handin) do if e.stand == "none" then lost[#lost + 1] = e end end
+    if #lost > 0 then
+        out[#out + 1] = { importance = 45, improves = { "Quest log" }, what = "tidy",
+            text = string.format("%d finished quest%s with no way onto your route: %s.", #lost, #lost == 1 and "" or "s", T.NamesWhy(lost)),
+            openLabel = "Flow Quest Log on them", onClick = function() T.Open() end }
+    end
+    if #b.drop > 0 and ns.questReview.LogFull(b.free) then
+        out[#out + 1] = { importance = 35, improves = { "Quest log" }, what = "tidydrop",
+            text = string.format("Your quest log is nearly full (%d free). %d unfinished quest%s you could drop: %s.", b.free, #b.drop,
+                #b.drop == 1 and "" or "s", T.NamesWhy(b.drop)),
+            openLabel = "Flow Quest Log on them", onClick = function() T.Open() end }
+    end
+    return out
 end
 ns:Register("advisor", "tidy", {
     check = function()

@@ -1016,6 +1016,14 @@ tidy list, built from those rows: `T.Kind` (handin, drop, stuck), `T.Held` (ever
 that you own: bags by `ns.api.Count`, bank by `ns.db.bank.items`; the Banker's "parked" list names items flagged,
 owned or not), `T.Frees`, `T.Build` / `T.TextLines` (pure), `T.RowLine` (Flow Quest Log's details panel), `T.Open`,
 and the advisor "tidy" (`T.Advice`). Nothing in it abandons or destroys.
+`Modules/Quests/HandIns.lua` (`ns.handIns`, 26.52.13): a finished quest is always handed in. Goals.lua marks a hand-in
+with nothing left to do `goal.finished`, and every rule that takes steps off the route leaves those alone (the zones
+you picked, the Battlegrounds tick, the holds for a step before them, the planner's 30 nearest); a new cut must too.
+`N:Collect` calls `left(stage, list)` after each cut (`H.Watch`, `H.Left`, `H.Done`), so one that went says which cut
+took it (`H.STAGES`: your choice, a wait, no way, or a mistake, which goes on the problems list); a new cut gets its
+own call and stage. `H.Stand` / `H.Now` say where a hand-in stands ("route", "wait", "you", "none"): Flow Quest Log's
+rows carry it (`stand`, `standWhy`, `over`), `H.CrossingLines` names those a crossing's step waits with, and `T.Advice`
+speaks only of "none", and of unfinished quests to drop only while `QR.LogFull` (`QR.ROOM` slots free or fewer).
 `Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
 `QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
 `QS.ROOM` log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`

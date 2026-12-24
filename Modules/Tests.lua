@@ -4818,8 +4818,8 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
         for k, x in pairs(extra) do i[k] = x end
         return QR.Verdict(i)
     end
-    local word, why = v({ level = 36, heldAt = 34, cont = 0, giver = "Genavie Callow", giverZone = "Undercity" })
-    t:eq(word, "drop", "To Steal From Thieves: on its own, held for your level: could drop")
+    local word, why = v({ level = 36, heldAt = 34, cont = 0, giver = "Genavie Callow", giverZone = "Undercity", logFull = true })
+    t:eq(word, "drop", "To Steal From Thieves: on its own, held for your level, your quest log nearly full (26.52.13): could drop")
     t:ok(why:find("Genavie Callow", 1, true) ~= nil, "and says who gives it again: " .. why)
     t:eq(v({ level = 37, heldAt = 35, chainAfter = true, cont = 0 }), "later", "Goblin Sponsorship: a chain goes on after it: later, not drop")
     t:eq(v({ level = 35, complete = true, cont = 0 }), "later", "Martek the Exiled, finished: never one to drop")
@@ -4830,7 +4830,8 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
     local w2, why2 = v({ level = 30, cont = 1 })
     t:eq(w2, "later", "your level, on the other continent: later")
     t:ok(why2:find("Kalimdor", 1, true) ~= nil, "and says where: " .. why2)
-    t:eq(v({ level = 37, cont = 1 }), "drop", "on its own, 5 levels above you: could drop")
+    t:eq(v({ level = 37, cont = 1, logFull = true }), "drop", "on its own, 5 levels above you, your quest log nearly full: could drop")
+    t:eq(v({ level = 37, cont = 1 }), "later", "with room in your quest log you grow into it (26.52.13): later")
     t:eq(v({ level = 35, cont = 0 }), "later", "3 above: not enough to drop")
     -- Sorted: do now, could drop, later, run.
     local rows = QR.Sort({ { word = "run", title = "a" }, { word = "later", title = "b" }, { word = "now", title = "c" }, { word = "drop", title = "d" } })
@@ -5070,10 +5071,10 @@ ns:Register("test", "quests: Flow Quest Log says how far along a quest line, whe
     t:eq(QR.LineState({ 5 }, 1, isDone, inLog), nil, "on its own: no line")
     t:ok(QR.LineText(ls, "The Swarm Grows"):find("you're on part 2", 1, true) ~= nil, QR.LineText(ls, "The Swarm Grows"))
     -- Could drop: what it's part of, and whether anything needs it.
-    local _, _, more = QR.Verdict({ level = 37, myLevel = 32, heldAt = 35, zoneName = "Feralas", sameZone = 0 })
+    local _, _, more = QR.Verdict({ level = 37, myLevel = 32, heldAt = 35, zoneName = "Feralas", sameZone = 0, logFull = true })
     t:ok(more and more:find("A quest on its own", 1, true) ~= nil and more:find("none of your other quests on your route are in Feralas", 1, true) ~= nil,
         "Encrusted Tail Fins: on its own, and nothing else of yours there: " .. tostring(more))
-    _, _, more = QR.Verdict({ level = 37, myLevel = 32, heldAt = 35, chainN = 3, chainAt = 3, lineFirst = "Part One", zoneName = "Feralas", sameZone = 2 })
+    _, _, more = QR.Verdict({ level = 37, myLevel = 32, heldAt = 35, chainN = 3, chainAt = 3, lineFirst = "Part One", zoneName = "Feralas", sameZone = 2, logFull = true })
     t:ok(more:find("Part 3 of 3", 1, true) ~= nil and more:find("2 of your other quests", 1, true) ~= nil, "the end of a line, and on the way: " .. more)
     -- Where a quest is: where you'd do it and take it before the filing.
     t:eq(ZQ.MostArea({ [10] = { { 1, 1 } }, [20] = { { 1, 1 }, { 2, 2 } } }), 20, "the area with the most spawns")

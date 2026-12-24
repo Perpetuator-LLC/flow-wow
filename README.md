@@ -708,8 +708,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   (who takes each, where, and what to take out of your bank first), the ones Flow can't place (with what
   your quest log says), the ones you could drop (why, and what dropping frees: the log slot, and the bag
   and bank slots its things hold) and every quest thing you hold in your bags and bank with the quest it
-  waits for. Flow Improvements carries a line while a finished quest isn't on your route or there's
-  something to drop. Flow never drops a quest by itself.
+  waits for. Finished quests that wait for a crossing are named under it, and on the crossing's step.
+  Flow Improvements carries a line only for a finished quest with no way onto your route (and why), and,
+  while your quest log is nearly full, one for the unfinished quests you could drop. A finished quest is
+  always handed in, however little XP it gives, and never one to drop. Flow never drops a quest by itself.
 - **Shared quests are chosen** (0.35.950): a quest your party shares is accepted when it's on your route,
   or it's about your level (3 above to 5 below), your log keeps more than 5 slots free, and it's a dungeon's
   quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,

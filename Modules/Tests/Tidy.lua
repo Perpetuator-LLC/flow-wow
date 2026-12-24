@@ -170,12 +170,12 @@ ns:Register("test", "tidy: one list of what to hand in, what Flow can't place, w
     local rows = {
         { id = 1, title = "Source of Power", level = 33, word = "later", parked = true, placed = true, handTo = "Doctor Martin Felben", handZone = "Undercity", aside = "Gnomeregan" },
         { id = 2, title = "Warsong Supplies", level = 27, word = "drop", why = "on its own", placed = true },
-        { id = 3, title = "Elder Knowledge", level = 31, word = "later", complete = true },
+        { id = 3, title = "Elder Knowledge", level = 31, word = "later", complete = true, stand = "none", standWhy = "Flow doesn't know where it's handed in" },
         { id = 4, title = "Stone Tokens", level = 33, word = "now", placed = true, onRoute = true },
         { id = 6, title = "Conquering Arathi Basin", level = 29, word = "later", placed = false },
     }
     local b = T.Build(rows, held, { objectives = function(id) return id == 6 and { "0/3 Arathi Basin Mark of Honor" } or {} end,
-        bagSlots = { [2] = 1 }, aside = "Gnomeregan", asideN = 153, free = 11, max = 40, leftovers = { { name = "Old Note", count = 1 } } })
+        bagSlots = { [2] = 1 }, aside = "Gnomeregan", asideN = 153, free = 3, max = 40, leftovers = { { name = "Old Note", count = 1 } } })
     t:eq(#b.handin, 2, "two to hand in")
     t:eq(#b.drop, 1, "one to drop")
     t:eq(#b.stuck, 1, "one Flow can't place")
@@ -188,7 +188,7 @@ ns:Register("test", "tidy: one list of what to hand in, what Flow can't place, w
     t:ok(text:find("Cracked Sentry Core (6 in your bank): for Source of Power (ready to hand in)", 1, true) ~= nil, "each thing held says where it is and what it waits for")
     t:ok(text:find("Warsong Axe Shipment (2 in your bags): for Warsong Supplies (a quest you could drop)", 1, true) ~= nil, "one of a quest to drop says so")
     t:ok(text:find("153 other step(s) are set aside", 1, true) ~= nil, "a custom route in force is named with what it sets aside")
-    t:ok(text:find("5 quest(s) in your log (11 of 40 slots free)", 1, true) ~= nil, "the first line counts it all: " .. T.Summary(b))
+    t:ok(text:find("5 quest(s) in your log (3 of 40 slots free)", 1, true) ~= nil, "the first line counts it all: " .. T.Summary(b))
     t:ok(text:find("Old Note", 1, true) ~= nil, "and the leftovers no quest wants")
     local only, n = T.Only(b)
     t:ok(n == 4 and only[1] and only[2] and only[3] and only[6] and not only[4], "Flow Quest Log shows those four, not the quest in progress")
@@ -197,9 +197,11 @@ ns:Register("test", "tidy: one list of what to hand in, what Flow can't place, w
     -- Flow Improvements: quiet unless there's something.
     t:eq(#T.Advice(T.Build({ rows[4] }, {}, {})), 0, "only quests in progress: no line")
     local adv = T.Advice(b)
-    t:ok(#adv == 1 and adv[1].text:find("2 finished quest(s) your route doesn't show", 1, true) ~= nil and adv[1].text:find("1 you could drop", 1, true) ~= nil,
-        "else one line: " .. tostring(adv[1] and adv[1].text))
-    t:ok(type(adv[1].onClick) == "function", "that can be clicked")
+    -- (26.52.13: two lines, a finished quest with no way onto the route and an unfinished one to drop; the one your
+    -- custom route leaves out isn't counted. More in HandIns.lua beside this.)
+    t:ok(#adv == 2 and adv[1].text:find("1 finished quest with no way", 1, true) ~= nil and adv[2].text:find("1 unfinished quest you could drop", 1, true) ~= nil,
+        "else a line for each: " .. tostring(adv[1] and adv[1].text) .. " / " .. tostring(adv[2] and adv[2].text))
+    t:ok(adv[1] and type(adv[1].onClick) == "function", "that can be clicked")
     -- Your own log.
     local okN, lines = pcall(T.Lines)
     t:ok(okN and type(lines) == "table" and #lines >= 1 and not tostring(lines[1]):find("^tidy: "), "the list for your own quests runs: " .. tostring(okN and lines[1] or lines))
@@ -235,7 +237,7 @@ ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to t
         if not (okD and type(lines) == "table" and #lines >= 4) then t:ok(false, "the details of " .. tostring(r.title) .. ": " .. tostring(lines)) end
     end
     -- Flow Improvements' line opens the same.
-    local adv = T.Advice({ handin = { { row = {} } }, drop = {}, stuck = {} })
+    local adv = T.Advice({ handin = { { title = "A Test Quest", stand = "none", row = {} } }, drop = {}, stuck = {} })
     local ok3 = pcall(adv[1].onClick)
     t:ok(ok3 and f:IsShown() and type(QR.only) == "table", "the Flow Improvements line opens Flow Quest Log on the list")
     f:Hide()

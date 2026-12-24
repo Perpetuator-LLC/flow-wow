@@ -16,7 +16,8 @@
 --   Could drop  it stands on its own (no quest follows it in its chain) and is
 --             held for your level, or 4+ levels above you: nothing on your
 --             route needs it, and its giver can give it again
--- A finished quest is never one to drop: it only wants handing in.
+-- A finished quest is never one to drop: it only wants handing in (HandIns.lua says where it stands). And one
+-- that's only too hard for now is one to drop only while your quest log is nearly full (QR.ROOM, 26.52.13).
 --
 -- The window: one row per quest, its word, its badge (D or 2/10, QuestLine.lua),
 -- its level, where it is and the reason. Click a row: Flow Quest Line. The
@@ -41,6 +42,7 @@ ns.questReview = QR
 QR.HIGH = 4          -- levels above you that make a quest on its own one to drop
 QR.OLD = 5           -- (0.35.950) a dungeon's quest more than this many levels under you: could drop (Dungeons.lua's floor)
 QR.GREY = 10         -- (0.35.950) any quest on its own this many under you and off your route: could drop (QuestLevels.lua's grey)
+QR.ROOM = 5          -- (26.52.13) this many quest log slots free or fewer: the log is nearly full (QuestShare.lua keeps as many)
 QR.ROWS = 16
 QR.ROW_H = 18
 QR.WORDS = { now = "Do now", later = "Later", run = "Run", drop = "Could drop" }
@@ -81,71 +83,108 @@ function QR.Matters(i)
     return s
 end
 
--- Pure: one quest's word and reason (and, for one to drop, a few words more: QR.PartOf, QR.Matters). i = {
---   onRoute, complete, dungeon (its name), battleground, heldAt (level), held (a reason),
---   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone, parked }
+-- (26.52.13) Pure: is your quest log nearly full? free: its free slots (nil: not known, so no).
+function QR.LogFull(free) return type(free) == "number" and free <= QR.ROOM end
+-- (26.52.13) Pure: why a quest above you waits, said as it is: "elite, too hard to solo until level 43 (or in a
+-- group)", and in a few words ("elite, until level 43"). "on its own, level 40 (you're 36): you can take it
+-- again" was no reason to drop The Corrupter. i.heldWhy: "elite" | "level" (Goals.lua).
+function QR.HeldWords(i)
+    if i.heldAt then
+        if i.heldWhy == "elite" then
+            return string.format("elite, too hard to solo until level %d (or in a group)", i.heldAt), string.format("elite, until level %d", i.heldAt)
+        end
+        return string.format("%stoo hard until level %d (or in a group)", i.level and string.format("level %d, ", i.level) or "", i.heldAt),
+            string.format("too hard until level %d", i.heldAt)
+    end
+    local above = (i.level or 0) - (i.myLevel or 0)
+    return string.format("level %s, %d levels above you", tostring(i.level or "?"), above), string.format("%d levels above you", above)
+end
+-- (26.52.13) Pure: a finished quest's word and reason. It's never one to drop, whatever else is true of it.
+--   i.stand, i.standWhy: where its hand-in is (HandIns.lua H.Stand)
+function QR.FinishedVerdict(i)
+    -- (0.35.813) parked: what it asks for waits in your bank for the hand-in across the sea (Flow
+    -- Banker): the game calls it unfinished, but it's ready to hand in, and the reason says where it is.
+    local banked = i.parked and " (its item is in your bank)" or ""
+    if i.onRoute then return "now", "ready to hand in: on your route" .. banked .. QR.ToWords(i) end
+    if i.eventOver then
+        return "later", "finished, but " .. tostring(i.eventOver) .. " is over: who takes it in is gone until it's on again" .. banked .. QR.ToWords(i)
+    end
+    local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
+    local why = (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked .. QR.ToWords(i)
+    -- (0.35.950) A custom route in force sets every other step aside (Focus.lua).
+    if i.aside then return "later", why .. "; " .. (ns.focus.AsideBy(i.aside)) .. " leaves it out" end
+    return "later", why .. (i.standWhy and ("; " .. i.standWhy) or "")
+end
+
+-- Pure: one quest's word and reason (and, for one to drop, a few words more: QR.PartOf, QR.Matters; and the
+-- reason in the fewest words, for a list of names). i = {
+--   onRoute, complete, dungeon (its name), battleground, heldAt (level), heldWhy, held (a reason),
+--   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone, parked,
+--   deliver (nothing to do but bring it to someone), logFull (QR.LogFull) }
 function QR.Verdict(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
+    -- (0.35.950) A finished quest is one to hand in, a dungeon's too ("Run" hid Chief Engineer Scooty's and
+    -- Elder Knowledge's hand-ins); (26.52.13) and before every reason to drop one: a rival, an event that's over.
+    if i.complete or i.parked then return QR.FinishedVerdict(i) end
     -- (0.35.793) Its event is over (Events.lua), or (a quest the data doesn't know) its giver
     -- stopped offering it (NewQuests.lua): its people are gone, so it can't be finished.
-    if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone", QR.PartOf(i) end
+    if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone", QR.PartOf(i), tostring(i.eventOver) .. " is over" end
     -- (0.35.844) A rival quest (Rivals.lua): the other side is finished, or it's the side Flow plans.
     local RV = ns.rivals
     if type(i.rival) == "table" and RV and i.rival.status ~= "keep" then
-        return "drop", RV.Words(i.rival, i.title, "log"), QR.PartOf(i)
+        return "drop", RV.Words(i.rival, i.title, "log"), QR.PartOf(i), "rivals with " .. tostring(i.rival.rival and i.rival.rival.title or "another quest")
     end
     if type(i.rival) == "table" and RV and i.rival.status == "keep" then
         local copy = {}
         for k, v in pairs(i) do copy[k] = v end
         copy.rival = nil
-        local word, why, more = QR.Verdict(copy)
-        return word, tostring(why) .. "; " .. RV.Words(i.rival, i.title, "log"), more
+        local word, why, more, short = QR.Verdict(copy)
+        return word, tostring(why) .. "; " .. RV.Words(i.rival, i.title, "log"), more, short
     end
-    if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)", QR.PartOf(i) end
-    -- (0.35.950) A finished quest is one to hand in, a dungeon's too ("Run" hid Chief Engineer Scooty's and
-    -- Elder Knowledge's hand-ins). And a run you won't make isn't worth its slot: a dungeon's quest more
-    -- than QR.OLD levels under you, a battleground's while battlegrounds are off your route (i.bgOff).
-    local ready = i.complete or i.parked
+    if i.gone then return "drop", "its giver doesn't offer it any more (an event that's over?)", QR.PartOf(i), "not offered any more" end
+    -- (0.35.950) A run you won't make isn't worth its slot: a dungeon's quest more than QR.OLD levels under
+    -- you, a battleground's while battlegrounds are off your route (i.bgOff).
+    -- (26.52.13: never for its XP when all it asks is to bring something to someone: that's a hand-in.)
     local below = (i.level and i.myLevel) and (i.myLevel - i.level) or 0
-    if i.dungeon and not ready then
-        if below > QR.OLD then
-            return "drop", string.format("for %s, level %d: %d levels under you, next to no XP for the run", tostring(i.dungeon), i.level, below), QR.PartOf(i)
+    if i.dungeon then
+        if below > QR.OLD and not i.deliver then
+            return "drop", string.format("for %s, level %d: %d levels under you, next to no XP for the run", tostring(i.dungeon), i.level, below), QR.PartOf(i),
+                string.format("%d levels under you", below)
         end
         return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run"
     end
-    if i.battleground and not ready then
-        if i.bgOff then return "drop", "a battleground's quest, and battlegrounds are off your route (Flow menu, Route)", QR.PartOf(i) end
+    if i.battleground then
+        if i.bgOff then
+            return "drop", "a battleground's quest, and battlegrounds are off your route (Flow menu, Route)", QR.PartOf(i), "for a battleground"
+        end
         return "run", "a battleground's quest"
     end
-    -- (0.35.813) parked: what it asks for waits in your bank for the hand-in across the sea (Flow
-    -- Banker): the game calls it unfinished, but it's ready to hand in, and the reason says where it is.
-    local banked = i.parked and " (its item is in your bank)" or ""
-    if i.onRoute then return "now", ((i.complete or i.parked) and "ready to hand in: on your route" or "on your route") .. banked .. QR.ToWords(i) end
+    if i.onRoute then return "now", "on your route" end
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
     -- (0.35.950) A custom route in force sets every other step aside (Focus.lua): that's why it isn't on
     -- your route, not your zones. "Your route is one step" with 29 quests in the log read as nothing to do.
     local by, back
     if i.aside then by, back = ns.focus.AsideBy(i.aside) end
-    local aside = by and ("; " .. by .. " leaves it out") or ""
-    if i.complete or i.parked then
-        return "later", (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked .. QR.ToWords(i) .. aside
-    end
     -- (0.35.950) Far under you, on its own and not on your route: next to no XP now (QuestLevels.lua's grey).
-    if not i.chainAfter and below >= QR.GREY then
-        return "drop", string.format("on its own, level %d: %d levels under you, next to no XP", i.level, below), QR.PartOf(i) .. " " .. QR.Matters(i)
+    if not i.chainAfter and below >= QR.GREY and not i.deliver then
+        return "drop", string.format("on its own, level %d: %d levels under you, next to no XP", i.level, below), QR.PartOf(i) .. " " .. QR.Matters(i),
+            string.format("%d levels under you", below)
     end
+    -- (26.52.13) Too hard for now: you'll grow into it, so it's one to drop only while your quest log is nearly
+    -- full, and the reason says what makes it too hard.
     local high = i.level and i.myLevel and (i.level - i.myLevel) >= QR.HIGH
-    if not i.chainAfter and (i.heldAt or high) then
+    if i.logFull and not i.chainAfter and not i.deliver and (i.heldAt or high) then
         local from = i.giver and (" from " .. i.giver .. (i.giverZone and (", " .. i.giverZone) or "")) or ""
-        return "drop", string.format("on its own, level %s%s: you can take it again%s",
-            tostring(i.level or "?"), i.myLevel and string.format(" (you're %d)", i.myLevel) or "", from),
-            QR.PartOf(i) .. " " .. QR.Matters(i)
+        local real, short = QR.HeldWords(i)
+        return "drop", string.format("%s, and your quest log is nearly full: you can take it again%s", real, from),
+            QR.PartOf(i) .. " " .. QR.Matters(i), short
     end
-    if i.heldAt then return "later", string.format("until level %d (or in a group)", i.heldAt) end
+    if i.heldAt then return "later", (QR.HeldWords(i)) end
     if away then return "later", "in " .. contName(i.cont) end
     if i.held then return "later", tostring(i.held) end
     if by then return "later", "set aside by " .. by .. ": " .. back .. " and it's back" end
     if i.steps == 0 then return "later", "Flow can't place it: your quest log says how" end
+    if high then return "later", (QR.HeldWords(i)) end
     return "later", "not on your route now (outside your zones?)"
 end
 -- (0.35.950) Pure: who a finished quest is handed in to, and where: " (to Melisara, Hillsbrad Foothills)", or "".
@@ -205,12 +244,14 @@ function QR.Facts()
     local myLevel = UnitLevel("player")
     local src = Q and Q.Source and Q:Source()
     local srcOf = {}   -- (the quest data's entry for each: ZQ.Places)
+    local logFull = QR.LogFull(Q and Q.FreeSlots and (Q:FreeSlots()) or nil)
     for _, q in ipairs(log) do
         local raw = src and src.get and select(2, pcall(src.get, q.id)) or nil
         if type(raw) ~= "table" then raw = nil end
         srcOf[q.id] = raw
         local giverZone = raw and raw.starter and raw.starter.zoneId and Q.ZoneName and Q:ZoneName(raw.starter.zoneId) or nil
         facts[q.id] = { id = q.id, title = q.title, complete = q.complete and true or false,
+            deliver = (type(q.objectives) == "table" and #q.objectives == 0) or nil, logFull = logFull,   -- (26.52.13)
             level = raw and raw.level, myLevel = myLevel, myCont = pos and pos.cont,
             giver = raw and raw.starter and raw.starter.name, giverZone = giverZone,
             dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(q.id) or nil,
@@ -257,7 +298,7 @@ function QR.Facts()
                 local pt = g.points and g.points[1]
                 f.stepMap = f.stepMap or (pt and pt.map)
                 if isBlocked or (aside and g.blockedBy) then
-                    if g.heldAt and (not f.heldAt or g.heldAt > f.heldAt) then f.heldAt = g.heldAt end
+                    if g.heldAt and (not f.heldAt or g.heldAt > f.heldAt) then f.heldAt, f.heldWhy = g.heldAt, g.heldWhy end
                     f.held = f.held or (N.ShortBlocked and N.ShortBlocked(g, 60)) or g.blockedShort
                 end
                 if ns.quests.GoalIsBattleground and ns.quests.GoalIsBattleground(g) then f.battleground = true end
@@ -275,8 +316,19 @@ function QR.Facts()
             local okA, all, words = pcall(F.SetAside)
             if okA and all then look(all, false, words or "yours") end
         end
+        -- (26.52.13) And the finished quests' hand-ins a cut took off the route (HandIns.lua).
+        local off = {}
+        for _, e in pairs(ns.handIns and ns.handIns.off or {}) do off[#off + 1] = e.goal end
+        look(off, false)
     end
     for _, f in pairs(facts) do if f.onRoute then f.aside = nil end end
+    -- (26.52.13) Where each finished quest's hand-in stands: on the route, waiting for a crossing, or why not.
+    for id, f in pairs(facts) do
+        if (f.complete or f.parked) and ns.handIns then
+            local okS, state, standWhy, over = pcall(ns.handIns.Now, id, planned, f.cont, f.myCont)
+            if okS then f.stand, f.standWhy, f.over = state, standWhy, over end
+        end
+    end
     -- Its chain: does a quest follow it? How far along its quest line are you?
     local QL = ns.questLine
     for id, f in pairs(facts) do
@@ -368,14 +420,15 @@ end
 function QR.Rows()
     local rows = {}
     for _, f in pairs(QR.Facts()) do
-        local word, why, more = QR.Verdict(f)
+        local word, why, more, short = QR.Verdict(f)
         local badge = f.dungeon and "D" or ((f.chainN or 1) > 1 and string.format("%d/%d", f.chainAt, f.chainN)) or nil
         rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, more = more, level = f.level, cont = f.cont,
             badge = badge, line = f.line, lineFirst = f.lineFirst, complete = f.complete, inLog = true,
             zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap,
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
-            aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont }
+            aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
+            short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
     end
     return QR.Sort(rows)
 end
@@ -1138,7 +1191,7 @@ function QR.SetView(view)
     pcall(QR.Refresh)
 end
 -- (0.35.950) The Tidy up button: the quests to hand in, to drop and those Flow can't place.
-QR.TIDY_TIP = "Shows only the quests ready to hand in (and who takes them), the ones you could drop and the ones Flow can't place. Point at one: the panel says what you hold of it and what dropping it frees. Nothing is dropped by itself. /flow tidy prints the list, with every quest thing in your bags and bank."
+QR.TIDY_TIP = "Shows only the quests ready to hand in (who takes them, and the crossing they wait for), the unfinished ones you could drop and the ones Flow can't place. Point at one: the panel says what you hold of it and what dropping it frees. Nothing is dropped by itself. /flow tidy prints the list, with every quest thing in your bags and bank."
 function QR.TidyClick()
     if ns.tidy and ns.tidy.Open then return ns.tidy.Open() end
 end

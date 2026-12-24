@@ -959,6 +959,11 @@ function N:Collect(gathered)
     -- current quests, new quests, training, professions...). Steps no kind
     -- claims stay: a dungeon run you prepared, party steps. First of all, so
     -- a step never waits on (or is listed as blocked by) a kind you left out.
+    -- (26.52.13) Every finished quest's hand-in is watched through the cuts below, so one that goes says which
+    -- took it (Quests/HandIns.lua).
+    local HI = ns.handIns
+    local watch = HI and HI.Watch(list)
+    local function left(stage, now) if watch then HI.Left(watch, stage, now) end end
     -- (On a custom route, 0.35.377: the quest kinds are all gathered, since the
     -- lines you picked choose among them; the rest go by the custom route's own ticks.)
     local FK = ns.focus
@@ -977,6 +982,7 @@ function N:Collect(gathered)
         if customOn and FK.Replaces(kind) then return true end
         return N:Includes(kind)
     end, UnitLevel("player"), pickedKeys)
+    left("kinds", list)
     -- "Only the dungeon run" (Dungeons.lua): just the prepared run's steps. Here
     -- with the ticks, before the blocked steps are set apart, so a blocked
     -- step of another kind isn't listed either.
@@ -984,6 +990,7 @@ function N:Collect(gathered)
     local PF = ns.profFocus
     local profsOnly = PF and PF.On()
     if ns.dungeons and ns.dungeons.FilterOnly and not profsOnly then list = ns.dungeons:FilterOnly(list) end
+    left("run", list)
     -- "(D)" on dungeon steps (Dungeons.lua).
     if ns.dungeons and ns.dungeons.Tag then pcall(ns.dungeons.Tag, list) end
     -- A custom route: only the quest lines you picked (Focus.lua).
@@ -994,6 +1001,7 @@ function N:Collect(gathered)
         if okF and type(cut) == "table" then list = cut
         elseif not okF then ns:Log("nav", "custom route: " .. tostring(cut)) end
     end
+    left("custom", list)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
     -- step it's the way to, Crossings.lua).
     pcall(N.ApplyBefore, list)
@@ -1063,11 +1071,14 @@ function N:Collect(gathered)
     N.blockedGoals = blockedGoals
     N.deferredGoals = blockedGoals  -- older name
     list = kept
+    left("held", list)
     -- "Just <name>'s" quests (PartyHelp.lua): only theirs, and yours where
     -- they need the same thing.
     if ns.partyHelp and not profsOnly then list = ns.partyHelp:FilterGoals(list) end
+    left("party", list)
     -- Inside a dungeon: only its quests (Dungeons.lua).
     if ns.dungeons then list = ns.dungeons:FilterInside(list) end
+    left("inside", list)
     -- Steps you hid (right-click on the map) stay out of the route; they're
     -- kept in N.hiddenGoals so the map panel can list and unhide them.
     -- (0.35.871) A step hidden for a while (Later: N:HideFor) comes back on its own when its time is up.
@@ -1078,6 +1089,7 @@ function N:Collect(gathered)
         if hidden[g.key] then hiddenGoals[#hiddenGoals + 1] = g else shown[#shown + 1] = g end
     end
     N.hiddenGoals = hiddenGoals
+    left("hidden", shown)
     -- Your quests by zone, and the zones you haven't picked (0.35.293; picked
     -- one by one since 0.35.316, N.ZoneOn).
     do
@@ -1086,7 +1098,7 @@ function N:Collect(gathered)
                 function(g) return N.GoalZone(g) end, N.ZoneNameOf)
         end
         local sel = ns.db.nav.zonesOn
-        local okZ, summary, keptZ, left = filter(sel)
+        local okZ, summary, keptZ, leftOut = filter(sel)
         -- This character's first zones: the one it's in, and those where the
         -- quests in its log are (N.FirstZones). After that, only what you pick.
         if okZ and sel == nil then
@@ -1096,7 +1108,7 @@ function N:Collect(gathered)
                 sel = N.FirstZones(summary, here, ns.db.nav.zonesOff)
                 ns.db.nav.zonesOn = sel
                 ns:Log("route", "your questing zones, to start: " .. N.ZoneNames(sel))
-                okZ, summary, keptZ, left = filter(sel)
+                okZ, summary, keptZ, leftOut = filter(sel)
             end
         end
         if okZ then
@@ -1126,7 +1138,7 @@ function N:Collect(gathered)
                 end)
                 if okP then shown, N.zoneLeftOut = keptP, dropped end
             else
-                shown, N.zoneLeftOut = keptZ, left
+                shown, N.zoneLeftOut = keptZ, leftOut
             end
         end
     end
@@ -1138,6 +1150,7 @@ function N:Collect(gathered)
         local okC, keptC, outC = pcall(N.CityRiders, shown, N.IsCity, N.GoalZone, mine, N.CityQuestLeadsTo, N.ZoneNameOf)
         if okC then shown, N.cityLeftOut = keptC, outC end
     end
+    left("zones", shown)
     -- A step that waits for one you hid (a quest's hand-in, its objective
     -- hidden) can't be done yet either: off the route, with the reason
     -- (0.35.240: "Turn in: Centaur Bracers" at 10/15, its collect step hidden).
@@ -1173,6 +1186,7 @@ function N:Collect(gathered)
             ns:Log("nav", "hold for dropped: " .. tostring(keptD))
         end
     end
+    left("held", shown)
     -- A quest to pick up that's done where a step of yours is comes before that
     -- step (Overlap.lua, 0.35.428): one visit does both.
     if ns.overlap then
@@ -1207,6 +1221,8 @@ function N:Collect(gathered)
         local okA, picked = pcall(ns.xpValue.Apply, ns.xpValue, shown)
         if okA and picked then shown = picked end
     end
+    left("order", shown)
+    if HI then HI.Done(watch) end
     -- A craft whose materials come from a step that's off the route (blocked,
     -- hidden, filtered out) can't be made yet: it waits, never "Here: Make".
     local held
@@ -1292,7 +1308,8 @@ local function holdChain(shown, off, why, binds)
         local nextKept, changed = {}, false
         for _, g in ipairs(kept) do
             local wait
-            for _, dep in ipairs(g.deps or {}) do
+            -- (26.52.13: a finished quest's hand-in waits for no quest step: a flight before it only orders it.)
+            for _, dep in ipairs(not g.finished and g.deps or {}) do
                 if off[dep] and (not binds or binds(g, dep)) then wait = off[dep] break end
             end
             if wait then
@@ -1417,7 +1434,8 @@ function N.ZoneFilter(goals, off, zoneOf, nameOf)
                 z.max = math.max(z.max or lv, lv)
             end
         end
-        if z and z.off then left = left + 1 else kept[#kept + 1] = g end
+        -- (26.52.13: a finished quest is handed in whatever zones you've picked, after what your zones hold.)
+        if z and z.off and not g.finished then left = left + 1 else kept[#kept + 1] = g end
     end
     table.sort(order, function(a, b)
         if a.steps ~= b.steps then return a.steps > b.steps end
@@ -2135,7 +2153,7 @@ function N.HoldForAway(shown, awayOf, words)
         local nextKept, changed = {}, false
         for _, g in ipairs(kept) do
             local wait
-            if not away[g.key] then
+            if not away[g.key] and not g.finished then
                 for _, dep in ipairs(g.deps or {}) do
                     if off[dep] then wait = off[dep] break end
                 end
@@ -2369,7 +2387,7 @@ function N.HoldTurnIns(kept, blocked)
     local out = {}
     for _, g in ipairs(kept or {}) do
         local held
-        if type(g.key) == "string" and g.key:find(":done$") then
+        if type(g.key) == "string" and g.key:find(":done$") and not g.finished then
             for _, dep in ipairs(g.deps or {}) do
                 if off[dep] then held = off[dep] break end
             end
@@ -4906,6 +4924,7 @@ end
 -- working rather than done for now (N.ZoneFilter's now, N.ZoneWork: 26.51.21).
 function N.StepAtLevel(g)
     if type(g) ~= "table" or type(g.key) ~= "string" or not isQuestStop(g.key) then return false end
+    if g.finished then return not g.optional end   -- (26.52.13: handing it in is worth it at any level)
     local tooHigh = (g.levelsAbove or 0) >= 3
     local tooLow = g.share ~= nil and g.share < 1
     return not (tooHigh or tooLow or g.optional)
@@ -8722,7 +8741,8 @@ ns.commands.nav = function(arg)
         -- (0.35.427) Does the plan keep to your zones? Said here so a snapshot shows it.
         do
             local keys = {}
-            for _, s in ipairs(N.plan or {}) do keys[#keys + 1] = s.goal and s.goal.key end
+            -- (26.52.13: a finished quest's hand-in is planned wherever it is: not a fault.)
+            for _, s in ipairs(N.plan or {}) do keys[#keys + 1] = s.goal and not s.goal.finished and s.goal.key or nil end
             local fault = ns.planner.ZoneFault(keys, N.planHere, N.planAway)
             print("  zones check: " .. (fault > 0 and string.format("WRONG: %d step(s) outside your zones are planned while steps inside them are left off", fault)
                 or "the plan keeps to your zones"))

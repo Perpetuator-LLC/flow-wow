@@ -312,7 +312,8 @@ local function candidates(p, goals)
     local kept, keptKeys, allKeys = {}, {}, {}
     for _, s in ipairs(stops) do allKeys[s.key] = true end
     for i = 1, #stops do
-        if i <= MAX_STOPS or inCut(stops[i].key) or stops[i].goal.keep then
+        -- (26.52.13: and every finished quest's hand-in, in its own place: neither its XP nor its distance leaves it out.)
+        if i <= MAX_STOPS or inCut(stops[i].key) or stops[i].goal.keep or stops[i].goal.finished then
             kept[#kept + 1] = stops[i]; keptKeys[stops[i].key] = true
         end
     end
@@ -343,7 +344,7 @@ local function candidates(p, goals)
     while changed and pulled < 8 do
         changed = false
         for _, s in ipairs(kept) do
-            if forced(s.key) or s.goal.milestone or s.pulled then
+            if forced(s.key) or s.goal.milestone or s.goal.finished or s.pulled then
                 for _, dep in ipairs(s.goal.deps or {}) do
                     local d = byKey[dep]
                     if d and not keptKeys[dep] and pulled < 8 then
@@ -361,7 +362,7 @@ local function candidates(p, goals)
     for _, s in ipairs(kept) do
         local ok = true
         for _, dep in ipairs(s.goal.deps or {}) do
-            if allKeys[dep] and not keptKeys[dep] then ok = false end
+            if allKeys[dep] and not keptKeys[dep] and not s.goal.finished then ok = false end
         end
         if ok then out[#out + 1] = s end
     end

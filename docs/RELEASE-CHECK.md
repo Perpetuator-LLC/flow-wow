@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.12; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.13; unchecked)
 
+- [ ] (26.52.13) On one continent, with finished quests to hand in on the other. **See:** the zeppelin's or boat's step
+  card starts "5 finished quests to hand in there:" and names them; `/flow tidy` and Flow Quest Log's Tidy up say each
+  "waits for your crossing"; Flow Improvements has no line about them. With more than 5 quest log slots free it has no
+  line about quests to drop either; with 5 or fewer, "Your quest log is nearly full (3 free). N unfinished quests you
+  could drop: ..." with each one's reason (an elite one: "elite, until level 43"), none of them a finished one. Click
+  the line: Flow Quest Log opens on the list.
+- [ ] (26.52.13) Finish a quest in a zone you then untick (with "finish the selected zones first" off), or a low-level
+  one far away on this continent. **See:** its "Turn in" step stays on the route.
 - [ ] (26.52.12) With your hearthstone ready and set to an inn far off, stand near a flight master with your next step
   a flight away, where "hearthstone, then fly" is quickest (Splintertree Post, hearth Freewind Post, a turn-in at
   Thunder Bluff). **See:** the step says "Fly from Splintertree Post to Thunder Bluff" (the flight master by you), the

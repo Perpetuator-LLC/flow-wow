@@ -232,7 +232,8 @@ function RV.Judge(sides, rivals)
         local over
         for _, k in ipairs(kept) do if link[s][k] then over = k break end end
         if over then
-            if s.inLog then
+            -- (26.52.13: a finished one is handed in like any other, never the one to drop.)
+            if s.inLog and not s.complete then
                 local _, why = RV.Better(over, s)
                 local lost = over.done or over.complete
                 out[s.id] = { status = lost and "lost" or "drop", rival = over, code = link[s][over],

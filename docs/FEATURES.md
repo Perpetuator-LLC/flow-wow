@@ -187,6 +187,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.13** A finished quest is always handed in, whatever its XP; those that wait for a crossing are named on its step and in Tidy up, and quests to drop are a line of their own once your quest log is nearly full. *The Tidy up button in Flow Quest Log; `/flow tidy`*
 - **26.51.26** Quest givers who walk a road (a caravan): Flow keeps when and where you saw them, moving or standing and which way; their step says where they offer it, which way they were heading, when last seen and how long until they came back by; a failed escort says why, when Flow can tell, and where it's offered again. Nothing about a reset nobody saw. *Just happens; diagnostics "escorts and givers"*
 - **26.51.7** Walking groups (a caravan): each quest's step names its end of the path, says when you've found them at the other end and what's offered there, and when they're next at its end once Flow has seen them go round; two escorts on one path in one trip. *Just happens; diagnostics "escorts and givers"*
 - **0.35.950** Tidy up: one list of what is ready to hand in, what Flow cannot place, what you could drop and every quest thing you hold. *The Tidy up button in Flow Quest Log; `/flow tidy`*

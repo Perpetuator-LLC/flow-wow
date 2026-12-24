@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.13
+
+- **A finished quest is always handed in, whatever its XP** (not checked in game yet). "It says tidy up your quest log.
+  5 finished quests your route doesn't show ... Why would I drop quests that are complete? We just go turn them in."
+  Those five were handed in on the Eastern Kingdoms and waited for the zeppelin, already on the route, but nothing said
+  so; the four to drop were other quests, not finished ones. The same look found rules that really could leave a finished
+  quest out, and none of them does now: a zone you haven't picked, Battlegrounds unticked (as it is from the start), a
+  rival quest or an event that's over calling it one to drop, 30 other steps being nearer (little XP pushed it further
+  back), and a flight before it that you can't pay or hid.
+- **The crossing says what you go there for.** The zeppelin's (or boat's) step card names them: "5 finished quests to
+  hand in there: Source of Power, The Grave Knight, ...", and so does Flow Quest Log's Tidy up. What you chose yourself (a
+  step you hid, your custom route, Current quests unticked) still leaves a hand-in out, and Tidy up says which it was.
+- **Flow Improvements speaks up only when something needs you**, in two lines, never one: a finished quest with no way
+  onto your route, with the reason; and, once your quest log is nearly full (5 slots free or fewer), "4 unfinished
+  quests you could drop: Light's Justice (14 levels under you), ...".
+- **The reasons to drop a quest are the real ones.** The Corrupter reads "elite, too hard to solo until level 43 (or in
+  a group)", not "on its own, level 40 (you're 36)". A quest that's only too hard for now is Later while your quest log
+  has room: you grow into it. A quest that only asks you to bring something to someone is never one to drop for its XP.
+
 ## 26.52.12
 
 - **A flight step is the flight you can walk to** (not checked in game yet). By Splintertree Post with Earthen Echo

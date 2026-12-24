@@ -485,11 +485,7 @@ ns:Register("navGoal", "crossing", {
                 local n, ca = #e.goals, byCast.cast
                 local key = "cross:" .. tostring(cont)
                 local picked = N.selection and N.selection.first == key
-                local details = {
-                    string.format("%d step%s of yours %s in %s, where the route can't take you on foot:", n, n == 1 and "" or "s", n == 1 and "is" or "are", C.NAMES[cont] or "another continent"),
-                }
-                for i = 1, math.min(5, n) do details[#details + 1] = "- " .. tostring(e.goals[i].text or e.goals[i].title or e.goals[i].key) end
-                if n > 5 then details[#details + 1] = string.format("- and %d more", n - 5) end
+                local details = ns.handIns.CrossingLines(e.goals, C.NAMES[cont])   -- (26.52.13: the finished quests over there by name)
                 details[#details + 1] = ca.kind == "hearth"
                     and string.format("Your hearthstone is ready and set to %s, about %d yd from the nearest of them.", tostring(ca.name), byCast.near)
                     or string.format("%s lands about %d yd from the nearest of them.", tostring(ca.spell), byCast.near)
@@ -518,11 +514,7 @@ ns:Register("navGoal", "crossing", {
                 cg.softDeps = C.SoftOf(cg.deps)
             elseif best then
                 local n = #e.goals
-                local details = {
-                    string.format("%d step%s of yours %s in %s, where the route can't take you on foot:", n, n == 1 and "" or "s", n == 1 and "is" or "are", C.NAMES[cont] or "another continent"),
-                }
-                for i = 1, math.min(5, n) do details[#details + 1] = "- " .. tostring(e.goals[i].text or e.goals[i].title or e.goals[i].key) end
-                if n > 5 then details[#details + 1] = string.format("- and %d more", n - 5) end
+                local details = ns.handIns.CrossingLines(e.goals, C.NAMES[cont])   -- (26.52.13: the finished quests over there by name)
                 details[#details + 1] = string.format("Board at %s; it lands at %s. It comes by every few minutes.", tostring(best.from.place or best.from.name), tostring(best.to.place or best.to.name))
                 details[#details + 1] = string.format("From there to %s: %s.", tostring(best.target and best.target.text or "the nearest of them"),
                     C.OnwardLine(best.on, flyWords, canFly))

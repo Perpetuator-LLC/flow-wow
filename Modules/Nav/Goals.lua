@@ -164,6 +164,7 @@ local function questGoals(db, q, goals, opts)
                 details = { "Quest: " .. (q.title or "?"),
                             wp and "Flow's quest data doesn't have this quest: the arrow goes to the game's own marker for it."
                                 or "Flow's quest data doesn't have this quest." },
+                finished = q.complete and true or nil,   -- (26.52.13: below)
                 blockedBy = (not wp) and "Flow doesn't know where: its quest data doesn't have this quest (a WoW: Forever one?). Your quest log says how." or nil,
                 blockedShort = (not wp) and ns.nav.NO_SPOT or nil,
             }
@@ -223,6 +224,8 @@ local function questGoals(db, q, goals, opts)
         details = { (q.complete and "Quest complete. " or "After the objectives. ")
             .. "Hand it in to " .. (who or "the quest giver") .. "." },
         deps = {},
+        -- (26.52.13) Nothing left to do but hand it in: only a crossing or your own choice may delay it (HandIns.lua).
+        finished = (q.complete and not opts.who) and true or nil,
     }
     -- Finished, and its items sit in your bags: the hand-in frees those slots
     -- (QuestBags.lua). With nearly full bags it stays on the route and comes early.
@@ -547,6 +550,7 @@ local function questGoals(db, q, goals, opts)
                             elite and "elite, hard to solo" or string.format("level %d quest", quest.level), held) or nil,
                         blockedShort = held and ("at level " .. held) or nil,
                         heldAt = held,
+                        heldWhy = held and (elite and "elite" or "level") or nil,   -- (26.52.13: Flow Quest Log's reason)
                     }
                 end
             elseif verb then
@@ -915,6 +919,8 @@ local function questGoals(db, q, goals, opts)
     if ns.quests.TurnInWaits(unfinished, #turnIn.deps, heldAway) then
         if #turnIn.points > 0 then cant("waits for an objective Flow can't place, so the turn-in isn't planned yet") end
         turnIn.points = {}
+    elseif turnIn.parkedFor and #turnIn.deps == 0 then
+        turnIn.finished = true   -- (26.52.13: all it still asks for lies in your bank, for the hand-in across the sea)
     end
 end
 -- A step whose mobs or items are spread all over an area (many spots) is
@@ -955,7 +961,7 @@ function ns.quests.HoldTogether(goals, from, keyPrefix)
     for k = from or 1, #goals do
         local g = goals[k]
         if mine(g) and not g.heldAt and not g.blockedBy then
-            g.heldAt = at
+            g.heldAt, g.heldWhy = at, by.heldWhy
             g.blockedBy = string.format("the quest waits for %s (%s), so this waits too: back on the route at level %d (or in a group)",
                 tostring(by.target or "another objective"), tostring(by.blockedBy):match("^([^:]+)") or "held", at)
             g.blockedShort = "at level " .. at
@@ -2088,6 +2094,7 @@ ns:Register("navGoal", "native", {
                     text = (q.complete and "Turn in: " or "") .. (q.title or "quest"),
                     points = { { map = map, x = x, y = y } },
                     details = { "Quest: " .. (q.title or "?") },
+                    finished = q.complete and true or nil,
                 }
             end
         end
@@ -2149,13 +2156,13 @@ ns:Register("routeKind", "battlegrounds", { order = 68, default = false, custom 
     label = "Battlegrounds (their quests)", short = "battlegrounds",
     tip = "Quests done in a battleground or handed in for its marks (Warsong Gulch, Arathi Basin, Alterac Valley): the ones in your log, and the ones to pick up. "
         .. "Off: they're left out of your route and its lists. On: hover one for the XP it gives at your level.",
-    match = function(g) return battleground(g) end })
+    match = function(g) return battleground(g) and not g.finished end })   -- (26.52.13: a finished one is a hand-in like any other)
 
 ns:Register("routeKind", "quests", { order = 10, default = true, custom = "lines",
     label = "Current quests", short = "current quests",
     tip = "The quests in your log: their objectives, then their turn-ins.",
     match = function(g)
-        if battleground(g) then return false end
+        if battleground(g) and not g.finished then return false end
         return g.provider == "questie" or g.provider == "native"   -- (no source: a quest step made by hand, as tests do)
             or (g.provider == nil and type(g.key) == "string" and g.key:find("^%d+:") ~= nil)
     end })
