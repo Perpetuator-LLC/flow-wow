@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.44; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.45; unchecked)
 
+- [ ] (26.52.45) `/flow questlog`. **See:** zones stand in from their continent, quests in from their zone, no part of a quest left
+  of its zone's name; What, Log, Quest, Line and Lv right under their headers; long names and reasons cut before Line, not over it.
+- [ ] (26.52.45) In that list, a finished quest. **See:** "Hand in", who takes it, and no continent named again. The line at the top
+  adds up to the headings' counts, in the same words. In the What header tick only "Hand in". **See:** only those.
+- [ ] (26.52.45) Click the Zone header (at the left, over the headings) and tick one zone; Show all again. Then the Quest header:
+  Level. **See:** the flat list from the left edge with its Zone column, as it was. Look at the Zones tab too: the same as before.
 - [ ] (26.52.44) At level 33 to 42, without The Drowned City among your dungeon runs, open Ancient Gurubashi Idol at Mazu'kon
   (Skywatcher Plateau, Mulgore). **See:** no step and not accepted; the chat line says "it's for The Drowned City (level 35 to
   42), which isn't one of your dungeon runs". Then pick The Drowned City (Flow Router, Dungeons). **See:** "Accept: Ancient

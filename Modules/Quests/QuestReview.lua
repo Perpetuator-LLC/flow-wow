@@ -49,7 +49,7 @@ QR.ROWS = 16
 QR.ROW_H = 18
 QR.WORDS = { now = "Do now", later = "Later", run = "Run", drop = "Could drop" }
 QR.COLORS = { now = "ff66dd66", later = "ffcccccc", run = "ffffd200", drop = "ffff8040" }
-QR.ORDER = { now = 1, drop = 2, later = 3, run = 4 }
+QR.ORDER = { hand = 0, now = 1, drop = 2, later = 3, run = 4 }
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -195,10 +195,10 @@ function QR.ToWords(i)
     return " (to " .. i.handTo .. (i.handZone and (", " .. tostring(i.handZone)) or "") .. ")"
 end
 
--- Pure: rows sorted: Do now, Could drop, Later, Run; then by level.
+-- Pure: rows sorted: Hand in, Do now, Could drop, Later, Run; then by level.
 function QR.Sort(rows)
     table.sort(rows, function(a, b)
-        local oa, ob = QR.ORDER[a.word] or 9, QR.ORDER[b.word] or 9
+        local oa, ob = QR.ORDER[ns.questGroups.KindOf(a)], QR.ORDER[ns.questGroups.KindOf(b)]
         if oa ~= ob then return oa < ob end
         if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
         return tostring(a.title) < tostring(b.title)
@@ -454,7 +454,7 @@ function QR.Rows()
         rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, more = more, level = f.level, cont = f.cont,
             badge = badge, line = f.line, lineFirst = f.lineFirst, complete = f.complete, inLog = true,
             zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap,
-            place = f.place, at = f.at, others = f.others, zoneBy = f.zoneBy, header = f.header,   -- (26.52.37)
+            place = f.place, at = f.at, others = f.others, zoneBy = f.zoneBy, header = f.header, eventOver = f.eventOver,   -- (26.52.37)
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
             aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
@@ -555,15 +555,26 @@ QR.LOG_ORDER = { "ready", "log", "other" }
 QR.SORTS = { { "place", "Where you do them next (grouped)", "log" }, { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
 QR.MAP_LINK = "Map"
 QR.LINK = { 0.35, 0.7, 1 }   -- a link's colour (Map, Text)
+QR.ZONE_W = 124
 
 -- Pure: a word's text and colour, either view's.
 function QR.WordText(w)
     local ZQ = ns.zoneQuests
-    return QR.WORDS[w] or (ZQ and ZQ.WORDS[w]) or tostring(w)
+    return QR.WORDS[w] or ns.questGroups.WORDS[w] or (ZQ and ZQ.WORDS[w]) or tostring(w)
 end
-function QR.WordColor(w)
+function QR.WordColor(w, view)
     local ZQ = ns.zoneQuests
-    return QR.COLORS[w] or (ZQ and ZQ.COLORS[w]) or "ffffffff"
+    return (view == "log" and ns.questGroups.COLORS[w]) or QR.COLORS[w] or (ZQ and ZQ.COLORS[w]) or "ffffffff"
+end
+-- Pure: a row's word in a view. In Your quests a finished quest is one to hand in ("Hand in"), as the headings and the
+-- line at the top count it; the Zones view has its own words.
+function QR.What(row, view)
+    if view == "log" then return ns.questGroups.KindOf(row) end
+    return row.word
+end
+local function whatWords(row, view)
+    local w = QR.What(row, view)
+    return "|c" .. QR.WordColor(w, view) .. QR.WordText(w) .. "|r"
 end
 -- Pure: a level next to yours: below, at (2 either side), above, or none.
 function QR.Band(level, my)
@@ -573,8 +584,8 @@ function QR.Band(level, my)
     return "at"
 end
 -- Pure: a row's value in a column, for its filter.
-function QR.ValueOf(row, col, my)
-    if col == "word" then return row.word end
+function QR.ValueOf(row, col, my, view)
+    if col == "word" then return QR.What(row, view) end
     if col == "zone" then return row.zone or "?" end
     if col == "badge" then return row.badge == "D" and "dungeon" or (row.line and row.line.state) or (row.badge and "later") or "alone" end
     if col == "level" then return QR.Band(row.level, my) end
@@ -631,7 +642,7 @@ end
 -- Does a row pass every column's filter? (In Zones, the Zone header picks the zones instead.)
 function QR.Passes(row, view, my)
     for _, col in ipairs(QR.COLS) do
-        if col ~= "title" and not (view == "zones" and col == "zone") and not QR.IsShown(view, col, QR.ValueOf(row, col, my)) then
+        if col ~= "title" and not (view == "zones" and col == "zone") and not QR.IsShown(view, col, QR.ValueOf(row, col, my, view)) then
             return false
         end
     end
@@ -641,14 +652,14 @@ end
 function QR.Values(rows, col, my)
     local n, names = {}, {}
     for _, r in ipairs(rows or {}) do
-        local v = QR.ValueOf(r, col, my)
+        local v = QR.ValueOf(r, col, my, QR.view)
         if v ~= nil then
             n[v] = (n[v] or 0) + 1
             if col == "zone" then names[v] = names[v] or r.zoneName end
         end
     end
     local order
-    if col == "word" then order = (QR.view == "zones" and ns.zoneQuests.ORDER) or { "now", "drop", "later", "run" }
+    if col == "word" then order = (QR.view == "zones" and ns.zoneQuests.ORDER) or ns.questGroups.KINDS
     elseif col == "level" then order = QR.BAND_ORDER
     elseif col == "badge" then order = QR.LINE_ORDER
     elseif col == "log" then order = QR.LOG_ORDER end
@@ -851,7 +862,7 @@ function QR.DetailLines(r)
     lines[1] = "|cffffffff" .. tostring(r.title) .. "|r" .. (r.level and string.format("  |cff999999level %d%s|r", r.level,
         (r.minLevel and r.minLevel > 0 and not r.inLog) and string.format(", from level %d", r.minLevel) or "") or "")
         .. (r.inLog and "  " .. QR.LogMark(r) or "")
-    lines[2] = "|c" .. QR.WordColor(r.word) .. QR.WordText(r.word) .. "|r: " .. tostring(r.why)
+    lines[2] = whatWords(r, QR.view) .. ": " .. tostring(r.why)
         .. (r.long and (" |cffbbbbbb" .. r.long .. "|r") or "") .. (r.more and (" |cffbbbbbb" .. r.more .. "|r") or "")
     local function carry(id) return (tonumber(ns.api and ns.api.Count and ns.api.Count(id) or 0) or 0) > 0 end
     local okP, place = pcall(QR.PlaceText, r.places, carry)
@@ -929,9 +940,28 @@ local function columns(b, make)
     b.textCol = make("read", 26, "RIGHT", b.mapCol, "LEFT", -4)   -- (26.52.26: the quest's text, QuestText.lua)
     b.lv = make("level", 22, "RIGHT", b.textCol, "LEFT", -4)
     b.badge = make("badge", 36, "RIGHT", b.lv, "LEFT", -4)
-    b.zone = make("zone", 124, "RIGHT", b.badge, "LEFT", -6)
+    b.zone = make("zone", QR.ZONE_W, "RIGHT", b.badge, "LEFT", -6)
     b.text = make("title", nil, "LEFT", b.logCol, "RIGHT", 4)
     b.text:SetPoint("RIGHT", b.zone, "LEFT", -6, 0)
+end
+-- (26.52.45) A tree while the quests are grouped: a quest's row, and the headers over it, start in from its heading's
+-- words. The headings name the zones, so the Zone column is gone from the rows and its header stands over the
+-- headings, at the left. The columns on the right stay where they are. The flat list: as columns() has it.
+-- b: a row, or the headers' own (head = true).
+function QR.Lay(b, tree, head)
+    if b.tree == tree then return end
+    b.tree = tree
+    local x = tree and ns.questGroups.ROW_X or 2
+    b.word:ClearAllPoints()
+    b.word:SetPoint("LEFT", b, "LEFT", x, 0)
+    b.text:ClearAllPoints()
+    b.text:SetPoint("LEFT", b.logCol, "RIGHT", 4, 0)
+    b.text:SetPoint("RIGHT", tree and b.badge or b.zone, "LEFT", -6, 0)
+    if head then
+        b.zone:ClearAllPoints()
+        if tree then b.zone:SetPoint("LEFT", b, "LEFT", 2, 0) else b.zone:SetPoint("RIGHT", b.badge, "LEFT", -6, 0) end
+        b.zone:SetWidth(tree and x - 4 or QR.ZONE_W)
+    end
 end
 
 local function paintTab(t, on)
@@ -1027,11 +1057,13 @@ local function build()
         h:SetScript("OnEnter", function(self)
             local tip = QR.HEAD_TIPS[self.col]
             if QR.view == "zones" and self.col == "zone" then tip = "Click: the zones to look at (the zone you're in, unless you tick others)." end
+            if ns.questGroups.On() and self.col == "zone" then tip = "The headings: where each quest's next step is, or the dungeon it's for. Click: show only some zones." end
             QR.ShowDetails({ "|cffffffff" .. QR.HEADS[self.col] .. "|r", tip .. (QR.Filtered(QR.view, self.col) and "  |cffff8040Showing only some now.|r" or "") })
         end)
         f.heads[col] = h
         return h
     end)
+    f.headRow = hr
     f.rows = {}
     for i = 1, QR.ROWS do
         local b = CreateFrame("Button", nil, f)
@@ -1055,12 +1087,14 @@ local function build()
             if col == "map" then
                 local m = mapLink(b, QR.MAP_LINK)
                 m:SetPoint(point, rel, relPoint, x, 0)
+                m:SetWidth(w)   -- (the header's width, not its word's: the columns before it stand under their headers)
                 b.mapLink = m
                 return m
             end
             if col == "read" then
                 local l = QR.TextLink(b)
                 l:SetPoint(point, rel, relPoint, x, 0)
+                l:SetWidth(w)
                 b.textLink = l
                 return l
             end
@@ -1190,11 +1224,8 @@ function QR.Paint()
             end
         end
     else
-        local n = {}
-        for _, r in ipairs(f.list or {}) do n[r.word] = (n[r.word] or 0) + 1 end
         f.sum:SetText(QR.only and (QR.onlyWords or string.format("The quests you left behind that could be dropped: %d.", #rows))
-            or (string.format("%d quests: %d to do now, %d could drop, %d later, %d for a run.", #(f.list or {}),
-                n.now or 0, n.drop or 0, n.later or 0, n.run or 0)
+            or (GR.TotalWords(f.list or {})   -- (26.52.45: in the headings' own words and counts)
                 .. (#rows < #(f.list or {}) and string.format("\n|cff888888Showing %d (the headers choose).|r", #rows) or "")))
     end
     f.all:SetShown(view == "log" and QR.only ~= nil)
@@ -1202,21 +1233,27 @@ function QR.Paint()
     QR.offset = math.max(0, math.min(QR.offset or 0, #lines - QR.ROWS))
     f.more:SetText(#lines > QR.ROWS and string.format("%s%d-%d of %d: scroll for more", groups and "Lines " or "", QR.offset + 1,
         math.min(#lines, QR.offset + QR.ROWS), #lines) or "")
+    local tree = groups ~= nil
+    QR.Lay(f.headRow, tree, true)
     for i = 1, QR.ROWS do
         local b, line = f.rows[i], lines[i + QR.offset]
         local r = line and line.row
         b.row = r
+        QR.Lay(b, tree)
         GR.PaintHead(b, line)
+        b.inset = (tree and r) and GR.ROW_X - 2 or 0   -- (where its light starts: the tree shows through it)
+        b.hl:SetPoint("TOPLEFT", b.inset, 0)
         for _, part in ipairs({ b.word, b.logCol, b.text, b.zone, b.badge, b.lv, b.textLink }) do part:SetShown(r ~= nil) end
         if line and line.group then
             b.mapLink.map = nil
             b.mapLink:Hide(); b.drop:Hide(); b.mine:Hide()
             b:Show()
         elseif r then
-            b.word:SetText("|c" .. QR.WordColor(r.word) .. QR.WordText(r.word) .. "|r")
+            b.word:SetText(whatWords(r, view))
             b.logCol:SetText(QR.LogMark(r))
-            b.text:SetText(tostring(r.title) .. "  |cff888888" .. tostring(r.why) .. "|r")
+            b.text:SetText(tostring(r.title) .. "  |cff888888" .. (tree and GR.Reason(r) or tostring(r.why)) .. "|r")
             b.zone:SetText(GR.ZoneWords(r))
+            b.zone:SetShown(not tree)
             local lc = r.line and QR.LINE_COLORS[r.line.state]
             b.badge:SetText(r.badge and (lc and ("|c" .. lc .. r.badge .. "|r") or r.badge) or "")
             b.lv:SetText(r.level and tostring(r.level) or "")

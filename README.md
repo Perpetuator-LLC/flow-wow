@@ -33,7 +33,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Dungeon quests over several wings** (26.52.39, not checked in game yet) show under each wing, with what's there.
 - **Your quests by where you do them next** (26.52.37, not checked in game yet): Flow Quest Log puts each quest under the
   continent and zone of its next step, not where you took it, with a count on each heading ("Undercity: 3 (2 to hand in,
-  1 later)"). Click a heading to fold it.
+  1 later)"), its quests in from it. Click a heading to fold it.
 
 - **What's on your weapon, in Flow Buffs** (26.52.28, off until you tick it; not checked in game yet): a stone, oil or poison
   gets a row of its own, with its name, the time left and its charges. Point at it for the weapon's tooltip.
@@ -769,8 +769,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   where you do each one next (26.52.37, not checked in game yet): the continent, then the zone or the dungeon (with where
   its entrance is), your own first, then in your route's order, each heading with its count. A finished quest stands
   where it's handed in, and one Flow can't place under "Place not known". Click a heading to fold it, kept for this
-  character; the Quest header has the flat sorts (what to do, level, name, zone). A Zone column
-  says where each quest is (or the dungeon it's for), and a header over each column (What, Log, Quest, Zone,
+  character; the Quest header has the flat sorts (what to do, level, name, zone). In a flat list a Zone column
+  says where each quest is (or the dungeon it's for; in the groups the headings say it), and a header over each column (What, Log, Quest, Zone,
   Line, Lv) shows only the ones you tick: Show all starts ticked, ticking one shows only it, more ticks add to
   it, and Show all again shows everything (the menu stays open while you tick). Line says how far along its
   quest line you are (done, the one you're on, the next one). Its **Zones** tab answers "am I done here?": every quest Flow knows

@@ -1149,6 +1149,10 @@ the Zone column follow the same next step. In `QR.Paint`, `f.lines` is what's on
 heading drawn on one of the same rows by `GR.PaintHead`), `f.shown` the quests in that order, folded ones too. Folds:
 `ns.db.questReview.folded`, per character; while `QR.only` is set (Tidy up, those left behind) `QR.onlyFolds`, this look's
 own. `QR.Select` opens the headings its quest is under (`GR.Reveal`).
+(26.52.45) `QR.Lay` lays a row, and the headers over it, out as a tree (from `GR.ROW_X`, no Zone cell, the Zone header over
+the headings) or flat. In Your quests a row's word is `QR.What`, `GR.KindOf`'s kinds as the headings count them ("Hand
+in"), and `GR.TotalWords` says the line at the top from the same counts; `row.word` stays `QR.Verdict`'s (Tidy, the Zones
+view). `GR.Reason` is the reason less what the headings say; the details keep it whole.
 `Modules/Quests/QuestText.lua` (`ns.questText`, Flow Quest Text, 26.52.26) is a quest's text beside Flow Quest Log: a child
 of its window (it stacks, moves and closes with it), opened by a row's Text link (`QR.TextLink`, `QR.TextClick`), by
 `QR.Select`, and followed by `QR.RowClick`; `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s

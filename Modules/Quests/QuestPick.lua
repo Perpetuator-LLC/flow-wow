@@ -25,6 +25,7 @@ function QR.MarkPicked()
             local c = ns.theme.arrow
             b.flowPicked:SetColorTexture(c[1], c[2], c[3], 0.28)
         end
+        b.flowPicked:SetPoint("TOPLEFT", b.inset or 0, 0)   -- (26.52.45: in the tree, from where the quest starts)
         b.flowPicked:SetShown(QR.picked ~= nil and b:IsShown() and b.row ~= nil and b.row.id == QR.picked)
     end
 end

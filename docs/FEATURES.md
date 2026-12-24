@@ -195,7 +195,7 @@ list to walk through.
 ## Quests
 
 - **26.52.41** A step whose mobs the quest data calls friendly says when Flow isn't sure you can attack them; pointing at one settles it (not checked in game yet). *The step's card*
-- **26.52.37** Flow Quest Log groups your quests by where you do them next: the continent, then the zone or the dungeon, each heading with its count; a click folds it, kept for this character (not checked in game). *Flow Quest Log, Your quests; the Quest header for a flat list*
+- **26.52.37** Flow Quest Log groups your quests by where you do them next: the continent, then the zone or the dungeon, each heading with its count and its quests in from it (26.52.45); a click folds it, kept for this character (not checked in game). *Flow Quest Log, Your quests; the Quest header for a flat list*
 - **26.52.26** Flow Quest Text: a quest's whole text, what to do with your progress and its rewards, beside Flow Quest Log; it follows the row you click and stays as you left it (not checked in game). *Text on a quest's row in Flow Quest Log; "Open in Flow Quest Log" on a step's card*
 - **26.52.22** The step card's "Open in Flow Quest Log" reads "Open in WoW's quest log" while Ctrl is held: a Ctrl+click opens the game's log on the quest's full text; in a fight it says which key does (not checked in game). *Click a quest's step (map, Flow Router, Flow Tracker): the links at the card's foot*
 - **26.52.17** Quests beside you before a long way off, when leaving them would mean coming back; a trip you're on isn't turned round (not checked in game). *Just happens*

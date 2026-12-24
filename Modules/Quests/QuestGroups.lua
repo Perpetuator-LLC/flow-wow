@@ -6,7 +6,7 @@
 -- six under Thousand Needles had their next step in the Eastern Kingdoms. So the rows stand under where each
 -- quest's next step is: the continent, then the zone (or the dungeon, with where its entrance is). A finished
 -- quest stands where it's handed in, a dungeon's too. One Flow can't place stands under "Place not known", and
--- its Zone column says that the zone there is only where it was taken.
+-- its row says that the zone named there is only where it was taken.
 --
 -- The continent you're on comes first and the zone you're in first in it; then in the order your route goes to
 -- them; then by how much there is to do. In a zone: to hand in, Do now, Later, Run, Could drop.
@@ -26,11 +26,14 @@ ns.questGroups = GR
 
 GR.ORDER = { hand = 1, now = 2, later = 3, run = 4, drop = 5 }
 GR.KINDS = { "hand", "now", "later", "run", "drop" }
+GR.WORDS = { hand = "Hand in" }   -- (the other kinds' words on a row: QR.WORDS)
 GR.SAY = { hand = "to hand in", now = "to do now", later = "later", run = "for a run", drop = "could drop" }
 GR.COLORS = { hand = "ffffd200", now = "ff66dd66", later = "ffaaaaaa", run = "ffaaaaaa", drop = "ffff8040" }
 GR.UNKNOWN = "Place not known"
 GR.ELSEWHERE = "Elsewhere"
 GR.INDENT = 14
+GR.PM = 12           -- the + or - before a heading's words
+GR.ROW_X = 2 + GR.INDENT + GR.PM + 4 + GR.INDENT   -- a quest's row starts in from its zone's words (QR.Lay)
 GR.NAMED = 10        -- quests a heading's details name; the rest counted
 GR.FAR = 100000      -- no place on your route: after every one that has
 
@@ -107,6 +110,35 @@ function GR.RowWords(r)
         parts[#parts + 1] = "Your quest log has it under " .. tostring(r.header) .. "."
     end
     return #parts > 0 and table.concat(parts, " ") or nil
+end
+local function without(s, start)   -- s without that start
+    return s:sub(1, #start) == start and s:sub(#start + 1) or s
+end
+-- Pure: a row's reason in the tree: what its word and its headings don't say already. (The whole one is in the details.)
+function GR.Reason(r)
+    local p, parts = r.place or {}, {}
+    if p.unknown and r.zoneName then
+        parts[1] = (r.zoneBy == "start" and "taken in " or "maybe in ") .. r.zoneName   -- (no Zone column to say it)
+    end
+    if GR.KindOf(r) == "hand" then
+        if r.handTo then parts[#parts + 1] = "to " .. r.handTo end
+        if r.parked then parts[#parts + 1] = "its item is in your bank" end
+        if r.onRoute then parts[#parts + 1] = "on your route"
+        elseif r.eventOver then parts[#parts + 1] = tostring(r.eventOver) .. " is over: who takes it in is gone until it's on again"
+        elseif r.aside then parts[#parts + 1] = ns.focus.AsideBy(r.aside) .. " leaves it out"
+        elseif r.standWhy then parts[#parts + 1] = (r.standWhy:gsub("^it's in [^,]+, and ", "")) end
+        return #parts > 0 and table.concat(parts, "; ") or "ready to hand in"
+    end
+    local why = tostring(r.why or "")
+    if p.dungeon and p.name then
+        why = without(why, "inside " .. p.name .. ": ")
+        why = without(why, "for " .. p.name .. ", ")
+    end
+    local D = ns.dungeons
+    local cont = p.cont ~= nil and D and D.CONTINENTS and D.CONTINENTS[p.cont]
+    if cont and why == "in " .. cont then why = "" end
+    if why ~= "" then parts[#parts + 1] = why end
+    return table.concat(parts, "; ")
 end
 -- Pure: the Zone column's words. A zone that is only where it was taken, or only the quest data's filing, says so.
 function GR.ZoneWords(r)
@@ -249,6 +281,12 @@ function GR.CountWords(g)
     end
     return table.concat(parts, ", ")
 end
+-- Pure: the line over the list: "35 quests: 12 to hand in, 1 to do now, 9 later." rows: every quest in your log.
+function GR.TotalWords(rows)
+    local g = newGroup("all")
+    for _, r in ipairs(rows) do count(g, r) end
+    return string.format("%d quest%s%s.", g.n, g.n == 1 and "" or "s", g.n > 0 and (": " .. GR.CountWords(g)) or "")
+end
 -- Pure: a heading: "Undercity: 3 (2 to hand in, 1 later)", then what else to know of the place.
 function GR.Title(g)
     local s = string.format("%s: %d (%s)", tostring(g.name), g.n, GR.CountWords(g))
@@ -261,7 +299,7 @@ end
 function GR.DetailLines(g, folded)
     local titles, lines = {}, { GR.Title(g) }
     if g.unknown then
-        lines[2] = "Flow doesn't know where these are done next. The Zone column says where each was taken (from) or where the quest data files it (maybe)."
+        lines[2] = "Flow doesn't know where these are done next. Each says where it was taken, or where the quest data files it (maybe), when that's known."
     elseif g.zones then
         lines[2] = "The quests whose next step is on this continent. A finished one counts where it's handed in."
     elseif g.dungeon then
@@ -346,7 +384,7 @@ end
 -------------------------------------------------------------------------------
 function GR.MakeHead(b)
     b.headBg = b:CreateTexture(nil, "BACKGROUND"); b.headBg:SetAllPoints()
-    b.pm = b:CreateTexture(nil, "ARTWORK"); b.pm:SetSize(12, 12)
+    b.pm = b:CreateTexture(nil, "ARTWORK"); b.pm:SetSize(GR.PM, GR.PM)
     b.headText = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.headText:SetPoint("LEFT", b.pm, "RIGHT", 4, 0); b.headText:SetPoint("RIGHT", -4, 0)
     b.headText:SetJustifyH("LEFT"); b.headText:SetWordWrap(false)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.45
+
+Not checked in game yet:
+
+- **Flow Quest Log's quests stand in from their headings.** A zone stands in from its continent, and its quests in from the
+  zone, so you see at a glance what belongs to what. The columns on the right line up on every row, under their headers.
+- **A finished quest says "Hand in"**, as its heading counts it, not "Later". Its reason says who takes it and what it waits
+  for, without the continent it already stands under.
+- **More room for the quest's name and why.** The headings name the zones, so the grouped list has no Zone column; the Zone
+  header is at the left, over the headings, and still picks which zones to show. The flat list (the Quest header) has its
+  Zone column as before.
+- **The line at the top counts as the headings do:** "35 quests: 12 to hand in, 4 to do now, 9 later, 7 for a run, 3 could drop."
+
 ## 26.52.44
 
 Not checked in game yet:

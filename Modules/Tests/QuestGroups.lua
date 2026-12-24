@@ -162,6 +162,37 @@ ns:Register("test", "quest groups: folded headings keep their count and hide the
     t:eq(GR.PathTo(groups, 999), nil, "one that isn't there")
 end)
 
+ns:Register("test", "quest groups: a row's word and count agree with its heading, and its reason doesn't repeat it (26.52.45)", function(t)
+    local QR, GR = ns.questReview, ns.questGroups
+    -- The line over the list, the headings and the rows' own words count the same.
+    local rows = log()
+    t:eq(plain(GR.TotalWords(rows)), "10 quests: 3 to hand in, 2 to do now, 3 later, 1 for a run, 1 could drop.", "the line over the list")
+    local sum, byWord = {}, {}
+    for _, g in ipairs(GR.Build(rows, { cont = 1 }, NAMES)) do for k, n in pairs(g.count) do sum[k] = (sum[k] or 0) + n end end
+    for _, r in ipairs(rows) do local w = QR.What(r, "log"); byWord[w] = (byWord[w] or 0) + 1 end
+    for _, k in ipairs(GR.KINDS) do t:eq(sum[k], byWord[k], "the headings and the rows: " .. GR.SAY[k]) end
+    t:eq(GR.TotalWords({}), "0 quests.", "none")
+    t:eq(QR.WordText(QR.What(rows[2], "log")), "Hand in", "a finished quest: Hand in")
+    t:eq(QR.What(rows[2], "zones"), "later", "the Zones view keeps its own word")
+    t:eq(QR.ValueOf(rows[2], "word", 36, "log"), "hand", "the What header picks by the word you see")
+    t:eq(titles(QR.Sort({ rows[3], rows[8], rows[2] })), "Hemet Nesingway, Ghost-o-plasm Round Up, Goblin Sponsorship", "sorted by what to do: hand in first")
+    -- The reasons.
+    local stv, sm = { name = "Stranglethorn Vale", cont = 0 }, { name = "Scarlet Monastery", dungeon = true, cont = 0 }
+    t:eq(GR.Reason({ complete = true, place = stv, handTo = "Hemet Nesingway", standWhy = "waits for your crossing (Zeppelin to Undercity)",
+        why = "ready to hand in, in Eastern Kingdoms (to Hemet Nesingway, Stranglethorn Vale); waits for your crossing (Zeppelin to Undercity)" }),
+        "to Hemet Nesingway; waits for your crossing (Zeppelin to Undercity)", "finished: who to, and what it waits for")
+    t:eq(GR.Reason({ complete = true, place = stv, standWhy = "it's in the Eastern Kingdoms, and Flow knows no way over from here" }), "Flow knows no way over from here", "not the continent again")
+    t:eq(GR.Reason({ complete = true, onRoute = true, place = stv, handTo = "Baron" }), "to Baron; on your route", "on your route")
+    t:eq(GR.Reason({ parked = true, place = stv }), "its item is in your bank", "its item waits in your bank")
+    t:eq(GR.Reason({ complete = true, place = stv }), "ready to hand in", "nothing else known")
+    t:eq(GR.Reason({ place = stv, why = "in Eastern Kingdoms" }), "", "only the continent: nothing to add")
+    t:eq(GR.Reason({ place = stv, why = "needs Deadly Blunderbuss" }), "needs Deadly Blunderbuss", "any other reason: as it is")
+    t:eq(GR.Reason({ place = sm, why = "inside Scarlet Monastery: for a dungeon run" }), "for a dungeon run", "a dungeon's name isn't said again")
+    t:eq(GR.Reason({ place = sm, why = "for Scarlet Monastery, level 22: 13 levels under you" }), "level 22: 13 levels under you", "nor here")
+    t:eq(GR.Reason({ place = { unknown = true }, zoneName = "Thousand Needles", zoneBy = "start", why = "x" }), "taken in Thousand Needles; x", "no place: only where it was taken")
+    t:eq(GR.Reason({ place = { unknown = true }, zoneName = "Desolace", zoneBy = "filed", why = "x" }), "maybe in Desolace; x", "or only the quest data's zone")
+end)
+
 -- Runs fn with Flow Quest Log grouped, on rows of our own, your folds and what was open put back after.
 local function window(t, rows, fn)
     local QR, GR, QT = ns.questReview, ns.questGroups, ns.questText
@@ -238,6 +269,58 @@ ns:Register("test", "click: Flow Quest Log's headings fold and open, the rows un
         QR.Paint()
         t:eq(listed(f.lines), "[Kalimdor], [Thousand Needles], The Swarm Grows, [Desolace], Ghost-o-plasm Round Up", "only Do now: no heading without a quest")
         t:eq(head(f, "Desolace").group.n, 1, "and the count is of those shown")
+    end)
+end)
+
+ns:Register("test", "click: Flow Quest Log's quests stand in from their headings, the columns line up, and the flat list is as it was (26.52.45)", function(t)
+    local QR = ns.questReview
+    if InCombatLockdown() then return end
+    local rows = log()
+    rows[8].title, rows[8].why, rows[8].badge = ("A Very Long Quest Name "):rep(6), ("a very long reason "):rep(12), "12/14"
+    window(t, rows, function(f)
+        local function near(a, b, msg) t:near(a or -1, b or -2, 0.6, msg) end
+        local function columns(what)
+            local first
+            for _, b in ipairs(f.rows) do
+                if b:IsShown() and b.row then
+                    first = first or b
+                    near(b.word:GetLeft(), first.word:GetLeft(), what .. ": What lines up: " .. b.row.title)
+                    near(b.lv:GetRight(), first.lv:GetRight(), what .. ": Lv lines up")
+                    t:ok(b.logCol:GetLeft() >= b.word:GetRight() and b.text:GetLeft() >= b.logCol:GetRight(), what .. ": one after the other")
+                end
+            end
+            for col, part in pairs({ word = "word", log = "logCol", title = "text", badge = "badge", level = "lv" }) do
+                near(f.heads[col]:GetLeft(), first[part]:GetLeft(), what .. ": the " .. QR.HEADS[col] .. " header is over its column")
+            end
+            return first
+        end
+        local cont, zone = head(f, "Kalimdor"), head(f, "Desolace")
+        local one = columns("tree")
+        t:ok(zone.pm:GetLeft() > cont.pm:GetLeft(), "a zone stands in from its continent")
+        t:ok(one.word:GetLeft() > zone.headText:GetLeft(), "and its quests in from the zone's words")
+        -- (b.text's own edges: a long one is cut there.)
+        local long = rowOf(f, 8)
+        t:ok(long.text:GetRight() <= long.badge:GetLeft() and long.text:GetNumPoints() == 2, "a long name and reason end before Line")
+        t:ok(not long.zone:IsShown(), "no Zone column: the headings say it")
+        local z = f.heads.zone
+        t:ok(z:IsShown() and z:GetRight() <= f.heads.word:GetLeft(), "its header stands over the headings, clear of What")
+        t:ok(z.text:GetStringWidth() <= z:GetWidth(), "and its word fits")
+        t:ok(plain(f.sum:GetText()):find("^10 quests: 3 to hand in, 2 to do now") ~= nil, "the line over the list: " .. tostring(f.sum:GetText()))
+        local wide = long.text:GetWidth()
+        -- The flat list: as it always was.
+        QR.sortBy.log = "level"
+        QR.Paint()
+        one = columns("flat")
+        near(one.word:GetLeft(), one:GetLeft() + 2, "flat: from the left edge")
+        t:ok(one.zone:IsShown() and one.text:GetRight() <= one.zone:GetLeft(), "with its Zone column")
+        near(z:GetLeft(), one.zone:GetLeft(), "and the Zone header over it")
+        t:ok(one.text:GetWidth() < wide, "the tree has more room for the words")
+        QR.PickFilter("log", "word", "hand")
+        QR.Paint()
+        t:eq(#f.shown, 3, "What, only Hand in: the three finished")
+        QR.sortBy.log = "place"
+        QR.Paint()
+        t:ok(rowOf(f, 2).word:GetText():find("Hand in", 1, true) ~= nil, "and the tree again, with that word")
     end)
 end)
 
