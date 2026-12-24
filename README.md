@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your quests by where you do them next** (26.52.37, not checked in game yet): Flow Quest Log puts each quest under the
+  continent and zone of its next step, not where you took it, with a count on each heading ("Undercity: 3 (2 to hand in,
+  1 later)"). Click a heading to fold it.
+
 - **What's on your weapon, in Flow Buffs** (26.52.28, off until you tick it; not checked in game yet): a stone, oil or poison
   gets a row of its own, with its name, the time left and its charges. Point at it for the weapon's tooltip.
 - **A thin ring for the minimap, and a menu on it** (26.52.28, each off until you tick it; not checked in game yet): one line
@@ -751,7 +755,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   yet; in a fight it says which key to press). **Text** on a quest's row opens Flow Quest Text beside the list: the
   quest's title and level, what to do with your progress, the giver's whole text and the rewards, long ones scrolling
   (26.52.26, not checked in game yet). The step card's link opens it too, it follows the row you click, and it stays as
-  you left it, open or closed. For a quest you don't have it shows what Questie says it asks. A Zone column
+  you left it, open or closed. For a quest you don't have it shows what Questie says it asks. Your quests are grouped by
+  where you do each one next (26.52.37, not checked in game yet): the continent, then the zone or the dungeon (with where
+  its entrance is), your own first, then in your route's order, each heading with its count. A finished quest stands
+  where it's handed in, and one Flow can't place under "Place not known". Click a heading to fold it, kept for this
+  character; the Quest header has the flat sorts (what to do, level, name, zone). A Zone column
   says where each quest is (or the dungeon it's for), and a header over each column (What, Log, Quest, Zone,
   Line, Lv) shows only the ones you tick: Show all starts ticked, ticking one shows only it, more ticks add to
   it, and Show all again shows everything (the menu stays open while you tick). Line says how far along its

@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.37
+
+- **Flow Quest Log groups your quests by where you do them next** (not checked in game yet). The game's quest log puts most
+  quests under the zone you took them in, so a log read as six quests in Thousand Needles can be six quests in the Eastern
+  Kingdoms. In Your quests they now stand under the continent, then the zone, of their next step, each heading with its
+  count: "Eastern Kingdoms: 22 (6 to hand in, 14 later, 2 could drop)", "Undercity: 3 (2 to hand in, 1 later)".
+  - The continent you're on comes first and the zone you're in first in it, then the order your route goes, then where
+    there's most to do. In a zone: to hand in, Do now, Later, Run, Could drop.
+  - A dungeon's quests stand under the dungeon, with where its entrance is. A finished quest stands where it's handed in,
+    a dungeon's too. One Flow can't place stands under "Place not known", and its Zone column says "from Thousand Needles"
+    (only where you took it) or "maybe" (only what the quest data says).
+  - Click a heading to fold it; what you fold is kept for this character. A step card's link opens the headings its quest
+    is under and scrolls to it. Tidy up and the quests you left behind always come up with everything open.
+  - Point at a quest: the panel names its other zones ("Next in Badlands, then Undercity") and where it was taken.
+  - The flat list is still there: click the Quest header and pick a sort (what to do, level, name, zone).
+- **The Zone column and the Map link go by the quest's next step.** For an unfinished quest they could show where it's handed
+  in, and for a finished dungeon quest they showed the dungeon.
+
 ## 26.52.36
 
 - **Flow Auctions' Buy page draws again when your route has something to buy** (not checked in game yet). Since 26.52.30

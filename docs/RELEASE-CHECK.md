@@ -27,7 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.36; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.37; unchecked)
+
+- [ ] (26.52.37) `/flow questlog`. **See:** your quests under headings, the continent you're on first and your zone first in
+  it, each with its count; a finished quest under the zone it's handed in; a dungeon's under the dungeon with "entrance in
+  ..."; no quest under a zone only because you took it there. The headings' words fit, and rows and headings line up.
+- [ ] (26.52.37) Click a zone's heading, then its continent's, then `/reload` and open it again. **See:** both still folded, the
+  + and - right, the counts the same. The wheel goes past headings and quests alike.
+- [ ] (26.52.37) With that zone folded, click a step of a quest in it and "Open in Flow Quest Log". **See:** its headings open, the
+  quest is in view and lit. Then Tidy up: everything open; Show every quest: folded as you left it.
+- [ ] (26.52.37) The Quest header: Level. **See:** one flat list. "Where you do them next (grouped)" brings the headings back.
+  In the What header tick only "Do now". **See:** no heading without a quest.
 
 - [ ] (26.52.36) With a step that says "Buy ... at the auction house", open Flow Auctions there, the Buy page. **See:** its
   top line says "Your route has you buy ... here", the item is in the rows, and each press of its button changes the

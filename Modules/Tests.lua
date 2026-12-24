@@ -4861,8 +4861,9 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
         pcall(byText(items, "No, keep it").func)
         t:eq(asked, nil, "No drops nothing")
     end)
-    local b = f.rows[1]
-    if b and b:IsShown() then
+    local b
+    for _, x in ipairs(f.rows) do if not b and x:IsShown() and x.row then b = x end end   -- (26.52.37: a heading comes first)
+    if b then
         local ok = pcall(b:GetScript("OnClick"), b, "LeftButton")
         t:ok(ok, "a row's click runs (Flow Quest Line)")
         if ns.questLine then ns.questLine:Hide() end

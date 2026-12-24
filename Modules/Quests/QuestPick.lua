@@ -46,18 +46,19 @@ function QR.Select(id)
     local f = QR:Show()
     QR.picked = id
     -- (0.35.806) The rows the headers let through: a filter that hides this quest is cleared, so it's there.
-    local function find(rows)
-        for i, r in ipairs(rows) do if r.id == id then return i end end
+    local function has(rows)
+        for _, r in ipairs(rows or {}) do if r.id == id then return true end end
+        return false
     end
-    local rows = f.shown or f.list or {}
-    local index = find(rows)
-    if not index and find(f.list or {}) and QR.filters then
+    if not has(f.shown) and has(f.list) and QR.filters then
         QR.filters.log = {}
         QR.Paint()
-        rows = f.shown or f.list or {}
-        index = find(rows)
     end
-    QR.offset = QR.ScrollFor(index, #rows, QR.ROWS)
+    -- (26.52.37) Under a heading that's folded: opened.
+    if f.groups and ns.questGroups.Reveal(f.groups, id) then QR.Paint() end
+    local index
+    for i, l in ipairs(f.lines or {}) do if l.row and l.row.id == id then index = i break end end
+    QR.offset = QR.ScrollFor(index, #(f.lines or {}), QR.ROWS)
     QR.Paint()
     return f
 end

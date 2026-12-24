@@ -1075,6 +1075,16 @@ under you, a battleground's while that route kind is off (`bgOff`) and a quest o
 names a custom route in force: `F.SetAside` (Focus.lua) hands `QR.Facts` every step as it was before the custom
 route's cut (`F.all`), so those quests keep their place and reason (`aside`); a quest with no step at all reads
 "Flow can't place it". `QR:Show(only, view, words)` takes the summary line for a subset.
+`Modules/Quests/QuestGroups.lua` (`ns.questGroups`, 26.52.37) groups Your quests by where each is done next (`QR.sortBy.log`
+"place", the default; the Quest header's other sorts give the flat list). `QR.Facts` notes every step of a quest with its
+map, continent and number on the route (`stepList`); the deciding is pure: `GR.Steps` puts the next one first (an
+unfinished quest's hand-in last, though Goals.lua lists it first), `GR.Place` says where that is (a dungeon by name with
+its entrance's zone, a finished quest where it's handed in, else `unknown`: never where it was taken), `GR.Build` makes
+the continents and zones in order with their counts, and `GR.Lines` leaves out what's folded. `f.stepMap`, `f.cont` and
+the Zone column follow the same next step. In `QR.Paint`, `f.lines` is what's on the list (`{ group }` or `{ row }`, a
+heading drawn on one of the same rows by `GR.PaintHead`), `f.shown` the quests in that order, folded ones too. Folds:
+`ns.db.questReview.folded`, per character; while `QR.only` is set (Tidy up, those left behind) `QR.onlyFolds`, this look's
+own. `QR.Select` opens the headings its quest is under (`GR.Reveal`).
 `Modules/Quests/QuestText.lua` (`ns.questText`, Flow Quest Text, 26.52.26) is a quest's text beside Flow Quest Log: a child
 of its window (it stacks, moves and closes with it), opened by a row's Text link (`QR.TextLink`, `QR.TextClick`), by
 `QR.Select`, and followed by `QR.RowClick`; `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s
