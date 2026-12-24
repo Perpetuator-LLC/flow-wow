@@ -2281,6 +2281,7 @@ function N.HoldForAway(shown, awayOf, words)
             local c = {}
             for k, v in pairs(g) do c[k] = v end
             c.blockedBy, c.blockedShort = words(g, false)
+            c.awayHeld = true   -- (held only because it is across the sea: HearthWhere.lua)
             table.insert(held, 1, c)
         else
             out[#out + 1] = g
@@ -2637,6 +2638,8 @@ end
 -- Professions switch. Each kind is a registration (Goals.lua has Flow's):
 --   ns:Register("routeKind", key, { order, label, short, tip, default, custom,
 --       match = function(goal, yourLevel) return true or false end })
+-- get, set: a kind whose tick is a setting of its own (Hearthstone suggestions, Hearth.lua): get() -> on, set(on);
+-- the same on your usual route and a custom one, and wherever else that setting is shown.
 -- custom (0.35.377) is what the kind does on a custom route: "lines" for the
 -- quest kinds (your picked lines stand in for them), false for a kind that
 -- starts unticked there (professions), nothing for one that starts ticked.
@@ -2692,6 +2695,7 @@ function N:SetGroup(group, on)
 end
 function N:Includes(kind)
     local def = ns:Get("routeKind", kind)
+    if def and def.get then return def.get() and true or false end   -- (a kind with a setting of its own, the same on every route)
     if def and def.group and not self:GroupOn(def.group) then return false end
     -- (26.52.3) Professions mode: professions and their training on, quests off, the rest by your usual ticks.
     local mode = ns.profFocus and ns.profFocus.Kind(def)
@@ -2703,6 +2707,7 @@ function N:Includes(kind)
 end
 function N:SetKind(kind, on)
     local def = ns:Get("routeKind", kind)
+    if def and def.set then return def.set(on and true or false) end
     if on and def and def.group then
         ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
         ns.db.nav.kindGroups[def.group] = true
@@ -2725,6 +2730,7 @@ function N:SetAllKinds(on)
     ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
     if on or not custom then
         for key in ns:Each("routeKindGroup") do ns.db.nav.kindGroups[key] = on and true or false end
+        for _, k in ipairs(N.Kinds()) do if k.def.set then k.def.set(on and true or false) end end   -- (shared the same way)
     end
     if custom then
         -- (Select all / Clear all on a custom route: its own ticks; your lines stay.)
@@ -2797,6 +2803,7 @@ end
 function N:SetMode(mode)
     mode = (mode == "quests" or mode == "complete") and mode or "optimal"
     ns.db.nav.kinds = N.ModeKinds(mode, ns.db.nav.professions)
+    for _, k in ipairs(N.Kinds()) do if k.def.set then k.def.set(ns.db.nav.kinds[k.key]) end end
     ns.db.nav.mode = mode   -- (its older saved name, kept in step)
     self:Collect()
 end

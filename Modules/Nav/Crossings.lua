@@ -788,6 +788,8 @@ ns:Register("navGoal", "crossing", {
         local okR, ride = pcall(C.RideStep, me)
         if okR and ride then goals[#goals + 1] = ride end
         C.last, C.weighed = goals, weighed
+        -- What else has a word for a crossing's card (HearthWhere.lua: where to set your hearthstone over there).
+        for _, note in ns:Each("crossingNote") do pcall(note, goals) end
         return goals
     end,
 })

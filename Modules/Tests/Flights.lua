@@ -10,6 +10,7 @@ local with = ns.tests.With
 local function keepTicks(fn)
     local nav = ns.db.nav
     local kinds, groups, focusKinds, profs = nav.kinds, nav.kindGroups, nav.focusKinds, nav.professions
+    local hearthOff = ns.db.hearth.off   -- (its tick is a setting of its own)
     local function copy(t)
         if type(t) ~= "table" then return t end
         local c = {}
@@ -21,6 +22,7 @@ local function keepTicks(fn)
     local ok, err = pcall(with, ns.nav, "Collect", function() end, fn)
     ns.focus.kindsPaused = nil
     nav.kinds, nav.kindGroups, nav.focusKinds, nav.professions = kinds, groups, focusKinds, profs
+    ns.db.hearth.off = hearthOff
     if not ok then error(err, 0) end
 end
 

@@ -101,6 +101,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; Flow Settings, Finding your way; `/flow hearth on|off`*
 - **26.52.39** A zeppelin, boat or cast to another continent, and the flight to it, waits for the steps near you and in your picked zones; one far step doesn't hold up a boat many steps wait for; its details say why (not checked in game yet). *Just happens; the crossing step's card*
 - **26.52.39** Quests for dungeons across the sea that are given close by are steps before you cross; those further off are named on the crossing (not checked in game yet). *Just happens; the crossing step's card*
 - **26.51.28** A craft step whose materials lie in your bank gets "Bank: take out ..." before it (Flow Banker's Take out, "Not here: use another"), and says where they are; Well Fed food (Get my XP bonuses) is on the route only when the trip is worth the buff, about 315 yd a dish (not checked in game yet). *The route; Flow Router; `/flow diag` "--- craft bank"*
@@ -138,7 +139,6 @@ list to walk through.
 - **0.35.789** Cities aren't picked: Flow brings in what you need from them, and accepts only your route's quests there. *Flow Router, Route, Zones*
 - **0.35.785** Flow offers the flight when the walk goes the long way round. *Just happens*
 - **0.35.779** Quests are accepted only in your zones; your own quests still get done in a zone you didn't tick. *Flow Router, Route, Zones; `/flow zones`*
-- **0.35.777** A city's inn is suggested for your hearthstone only when your route ahead is round it. *Just happens*
 - **0.35.768** Zeppelins and boats are steps and ways to travel; the step you rode one for stays first when you land. *The route menu: "Crossing to another continent"*
 - **0.35.763** The arrow no longer swaps your next step for a far one that saves a few yards. *Just happens*
 - **0.35.741** Flow Look: a button and key that target and tag a named mob; it can watch for the mob your step names. *`/flow look [name]`, `/flow look key <key>`, `/flow look off`*

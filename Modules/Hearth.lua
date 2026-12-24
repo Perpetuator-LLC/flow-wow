@@ -41,6 +41,16 @@ for key, inn in pairs({
                    city = true, also = { "Craftsmen's Terrace" } },
     auberdine  = { name = "Innkeeper Shaussiy", id = 6737, town = "Auberdine", zone = "Darkshore" },
     astranaar  = { name = "Innkeeper Kimlya", id = 6738, town = "Astranaar", zone = "Ashenvale" },
+    southshore = { name = "Innkeeper Anderson", id = 2352, town = "Southshore", zone = "Hillsbrad Foothills" },
+    aeriepeak  = { name = "Innkeeper Thulfram", id = 7744, town = "Aerie Peak", zone = "The Hinterlands" },
+    theramore  = { name = "Innkeeper Janene", id = 6272, town = "Theramore Isle", zone = "Dustwallow Marsh", hub = true },
+    nijelspoint = { name = "Innkeeper Lyshaerya", id = 11103, town = "Nijel's Point", zone = "Desolace" },
+    feathermoon = { name = "Innkeeper Shyria", id = 7736, town = "Feathermoon Stronghold", zone = "Feralas" },
+    -- Either faction (hub: a bank, a flight master and a boat or the desert's crossroads, as good as a city to come back to)
+    ratchet    = { name = "Innkeeper Wiley", id = 6791, town = "Ratchet", zone = "The Barrens", hub = true },
+    bootybay   = { name = "Innkeeper Skindle", id = 6807, town = "Booty Bay", zone = "Stranglethorn Vale", hub = true },
+    gadgetzan  = { name = "Innkeeper Fizzgrimble", id = 7733, town = "Gadgetzan", zone = "Tanaris", hub = true },
+    everlook   = { name = "Innkeeper Vizzie", id = 11118, town = "Everlook", zone = "Winterspring", hub = true },
     -- Horde
     bloodhoof    = { name = "Innkeeper Kauth", id = 6747, town = "Bloodhoof Village", zone = "Mulgore" },
     thunderbluff = { name = "Innkeeper Pala", id = 6746, town = "Thunder Bluff", zone = "Thunder Bluff", city = true },
@@ -54,6 +64,16 @@ for key, inn in pairs({
                      city = true, also = { "The Trade Quarter" } },
     sepulcher    = { name = "Innkeeper Bates", id = 6739, town = "The Sepulcher", zone = "Silverpine Forest" },
     sunrock      = { name = "Innkeeper Jayka", id = 7731, town = "Sun Rock Retreat", zone = "Stonetalon Mountains" },
+    splintertree = { name = "Innkeeper Kaylisk", id = 12196, town = "Splintertree Post", zone = "Ashenvale" },
+    freewind     = { name = "Innkeeper Abeqwa", id = 11116, town = "Freewind Post", zone = "Thousand Needles" },
+    shadowprey   = { name = "Innkeeper Sikewa", id = 11106, town = "Shadowprey Village", zone = "Desolace" },
+    mojache      = { name = "Innkeeper Greul", id = 7737, town = "Camp Mojache", zone = "Feralas" },
+    tarrenmill   = { name = "Innkeeper Shay", id = 2388, town = "Tarren Mill", zone = "Hillsbrad Foothills" },
+    hammerfall   = { name = "Innkeeper Adegwa", id = 9501, town = "Hammerfall", zone = "Arathi Highlands" },
+    gromgol      = { name = "Innkeeper Thulbek", id = 5814, town = "Grom'gol Base Camp", zone = "Stranglethorn Vale" },
+    kargath      = { name = "Innkeeper Shul'kar", id = 9356, town = "Kargath", zone = "Badlands" },
+    stonard      = { name = "Innkeeper Karakul", id = 6930, town = "Stonard", zone = "Swamp of Sorrows" },
+    revantusk    = { name = "Innkeeper Lard", id = 14731, town = "Revantusk Village", zone = "The Hinterlands" },
 }) do ns:Register("innkeeper", key, inn) end
 
 do
@@ -187,29 +207,6 @@ function H.Nearer(goals, here, home, dist, near)
     end
     return out
 end
--- Your quests' steps right now (the route's and the ones not on this plan).
-function H.Work(here, home)
-    local N = ns.nav
-    if not (N and N.Goals) then return nil end
-    local ok, goals = pcall(N.Goals, N)
-    if not ok or type(goals) ~= "table" then return nil end
-    -- (0.35.425: only what's on your route now, and not hand-ins. See H.Counts.)
-    local onRoute
-    if type(N.plan) == "table" and #N.plan > 0 then
-        onRoute = {}
-        for _, s in ipairs(N.plan) do if s.goal and s.goal.key then onRoute[s.goal.key] = true end end
-    end
-    local kept = {}
-    local you = N.PlayerPos and N:PlayerPos()
-    for _, g in ipairs(goals) do
-        -- (A step on another continent can't be on this continent's plan: it counts as it is.)
-        local pt = g.points and g.points[1]
-        local away = you and pt and pt.cont ~= nil and pt.cont ~= you.cont
-        if H.Counts(g, (not away) and onRoute or nil) then kept[#kept + 1] = g end
-    end
-    return H.Nearer(kept, here, home, function(inn, pt) return H.Between(inn, pt) end)
-end
-
 -- A step that's a travel spell away waits for the "Set hearthstone" step,
 -- when the route has one: set your home before you're cast far from it.
 --   isTrip(point) -> true when the spot is a cast away from where you are
@@ -365,77 +362,18 @@ function H.Cue(saving, bind)
     return string.format("Hearthstone (%s) is about %s quicker", bind or "your inn", span(saving))
 end
 
--------------------------------------------------------------------------------
--- A city's inn: only when the route ahead is round it (0.35.777)
---
--- "I don't know if we should be suggesting major cities ... it's kind of weird to quest in a city ... if it
--- makes sense to set the Hearthstone there, but that's not where I'm questing right now, it doesn't make
--- sense." (Advice taken from a second model, 2026-12-05: the place you're questing is where the next block
--- of route steps is, not where you stand or where you took a quest; counts, not scores.) So a capital's
--- inn is offered only when all three hold:
---   * at least H.CITY_STEPS of the route's next H.CITY_LOOK steps (not in a city) lie within H.CITY_NEAR
---     yards of the inn;
---   * more of those steps are nearer this inn than your home;
---   * none of the zones you ticked on another continent still has quest steps of yours open (you'll go
---     back there, and the hearthstone is how).
--------------------------------------------------------------------------------
-H.CITY_STEPS, H.CITY_LOOK, H.CITY_NEAR = 5, 10, 3000
--- Pure: the count. steps: the next route steps ({ goal, point }); dist(inn, pt) -> yards or nil;
--- isCity(pt) -> true for a spot in a capital.
--- -> { near = n within reach of the inn, city = n nearer it, home = n nearer your home, looked = n }
-function H.CityStats(steps, inn, home, dist, isCity, near, look)
-    local out = { near = 0, city = 0, home = 0, looked = 0 }
-    for _, s in ipairs(steps or {}) do
-        if out.looked >= (look or H.CITY_LOOK) then break end
-        local g, pt = s.goal, s.point
-        local key = g and type(g.key) == "string" and g.key or ""
-        if pt and not key:find("^hearth:") and not key:find("^cross:") and not key:find("^ride:") and not isCity(pt) then
-            out.looked = out.looked + 1
-            local a = dist(inn, pt)
-            local b = home and dist(home, pt) or nil
-            if a and a <= (near or H.CITY_NEAR) then out.near = out.near + 1 end
-            if a and (not b or a < b) then out.city = out.city + 1 elseif b and (not a or b < a) then out.home = out.home + 1 end
-        end
-    end
-    return out
-end
--- Pure: offer it? stats: H.CityStats'; overseas: steps open in a ticked zone on another continent. -> ok, why
-function H.CityOk(stats, overseas)
-    if overseas then return false, "your zones across the sea still have quests of yours open: you'll go back there" end
-    if (stats.near or 0) < H.CITY_STEPS then
-        return false, string.format("only %d of your next %d steps are round it (a city's inn needs %d)", stats.near or 0, stats.looked or 0, H.CITY_STEPS)
-    end
-    if (stats.city or 0) <= (stats.home or 0) then return false, "more of your next steps are nearer your home" end
-    return true
-end
-function H.CityCheck(here, home, herePt)
-    local N = ns.nav
-    if not N then return true end
-    local function isCity(pt)
-        local z = pt and pt.map and N.ZoneOf and N.ZoneOf(pt.map)
-        return z ~= nil and ns:Get("walledMap", z) ~= nil
-    end
-    local stats = H.CityStats(N.plan, here, home, H.Between, isCity)
-    -- Steps of yours in a ticked zone on another continent from the inn.
-    local overseas = false
-    local okW, c = false, nil
-    if herePt and herePt.map and N.ToWorld then okW, c = pcall(N.ToWorld, N, herePt.map, herePt.x, herePt.y) end
-    if not okW then c = nil end
-    local okG, goals = pcall(N.Goals, N)
-    for _, g in ipairs(okG and goals or {}) do
-        if type(g.key) == "string" and g.key:find("^%d+:") and not g.blockedBy and c and N.AwayCont then
-            local okA, away = pcall(N.AwayCont, g, c)
-            local pt = g.points and g.points[1]
-            local z = pt and pt.map and N.ZoneOf and N.ZoneOf(pt.map)
-            if okA and away and z and N.ZoneOn and N.ZoneOn(z) and not isCity(pt) then overseas = true break end
-        end
-    end
-    return H.CityOk(stats, overseas)
-end
+-- A city's inn (0.35.777): "I don't know if we should be suggesting major cities ... it's kind of weird to quest in a
+-- city ... if it makes sense to set the Hearthstone there, but that's not where I'm questing right now, it doesn't
+-- make sense." So a capital needs at least this many of your steps ahead round it, not counting the ones inside a
+-- city (HearthWhere.lua W.Better).
+-- (Until Hearthstone suggestions that was the route's next ten steps, and any quest open in a ticked zone across the
+-- sea refused the inn outright: "you'll go back there, and the hearthstone is how". Both stood in for weighing the
+-- two homes, which is what's done now: with more left to do back home than here, your home still wins.)
+H.CITY_STEPS = 5
 
 -------------------------------------------------------------------------------
 -- Once a visit (0.35.777): an inn offered and passed up (you left its zone without setting your home there)
--- isn't offered again until the zones you ticked change.
+-- isn't offered again until the zones you ticked change, or a lot more of your steps are round it.
 -------------------------------------------------------------------------------
 -- Pure: the zones you ticked, as one word ("1411,1413,...").
 function H.ZonesSig(sel)
@@ -444,80 +382,128 @@ function H.ZonesSig(sel)
     table.sort(list)
     return table.concat(list, ",")
 end
--- Pure: passed up already? passed: { [innKey] = sig }.
-function H.PassedUp(passed, key, sig)
-    return type(passed) == "table" and key ~= nil and passed[key] ~= nil and passed[key] == sig
+-- Pure: passed up already? passed: { [innKey] = sig, or { sig, round = the steps round it then } }; round: now.
+function H.PassedUp(passed, key, sig, round)
+    local p = type(passed) == "table" and key ~= nil and passed[key] or nil
+    if type(p) == "table" then
+        if p.round and round and round >= p.round * H.LEAD_TIMES and round >= p.round + H.LEAD_MIN then return false end
+        p = p.sig
+    end
+    return p ~= nil and p == sig
 end
 local function zonesSig() return H.ZonesSig(ns.db and ns.db.nav and ns.db.nav.zonesOn) end
 ns:On("ZONE_CHANGED_NEW_AREA", function()
     local o = H.offered
     if not (o and ns.db and ns.db.hearth) then return end
     local zone = GetZoneText and GetZoneText()
-    if zone and zone ~= o.zone then
-        ns.db.hearth.passed = ns.db.hearth.passed or {}
-        ns.db.hearth.passed[o.key] = o.sig
-        H.offered = nil
-        ns:Log("hearth", string.format("passed up %s: not offered again until your zones change", tostring(o.key)))
-    end
+    if not zone then return end
+    if zone == o.zone then o.been = true return end   -- (offered from next door, and now you're there)
+    if not o.been then return end
+    ns.db.hearth.passed = ns.db.hearth.passed or {}
+    ns.db.hearth.passed[o.key] = { sig = o.sig, round = o.round }
+    H.offered = nil
+    ns:Log("hearth", string.format("passed up %s: not offered again until your zones or your steps round it change", tostring(o.key)))
 end)
 
+-- One setting for the route menu's tick, Flow Settings' and /flow hearth on|off.
+function H.On() return not (ns.db and ns.db.hearth and ns.db.hearth.off) end
+function H.SetOn(on)
+    ns.db.hearth.off = not on
+    if not on then H.offered, H.why = nil, nil end
+    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+end
+H.LABEL = "Hearthstone suggestions"
+H.TIP = "Suggests the inn your hearthstone saves you the most travelling at, for the steps ahead of you: a line on the crossing's step when it's across the sea, "
+    .. "and a \"Set hearthstone\" step once you're near an inn that's clearly better than your home. Off: neither."
+ns:Register("routeKind", "hearth", { order = 60.5, default = true, label = H.LABEL, short = "hearthstone suggestions", tip = H.TIP,
+    get = H.On, set = function(on) H.SetOn(on) end,
+    match = function(g) return g.provider == "hearth" end })
+if ns.settings and ns.settings.AddCheck then
+    ns.settings:AddCheck{ group = "route", topic = "travel.route", label = H.LABEL, tip = H.TIP, note = "(also in the route menu)",
+        general = "it's about your route, wherever you see it",
+        synonyms = { "hearth", "inn", "innkeeper", "home", "set hearthstone" },
+        get = H.On, set = function(on) H.SetOn(on) end }
+end
+
+-- The inn to offer where you are, by the answer kept (HearthWhere.lua). Its zone is the one you're in, or it's
+-- right beside you; or a crossing's card named it and you've landed near it. -> the inn's key and lines, or nil and why
+function H.Choose(zone, now, sig)
+    local W, N = ns.hearthWhere, ns.nav
+    local why
+    local best
+    for _, e in ipairs(now.ranked) do
+        local inn = ns:Get("innkeeper", e.key)
+        local promised = W.Promised(e.key)
+        local reach = e.inn.spot.cont == now.me.cont and e.reach or math.huge
+        if inn and e.key ~= now.home and not H:BoundTo(inn, now.bind)
+            and (inn.zone == zone or reach <= W.BESIDE or (promised and reach <= W.ON_WAY)) then
+            local _, home, ok, no = W.Judge(e.key, now.ranked, promised)
+            local homeInn = home and ns:Get("innkeeper", home.key) or nil
+            local zoneId = N.ZoneOf and N.ZoneOf(e.inn.spot.map) or nil
+            local picked = promised or not (zoneId and N.ZoneOn) or (N.ZoneOn(zoneId) and true or false)
+            local work = W.Work(now.steps, e, home)
+            -- (0.35.622) An inn Flow learned from you (H.LearnedInns): your quests there were taken before it
+            -- knew the inn, so more of your route's steps near it than near your home counts as taken here.
+            -- (0.35.776) Only a quest taken here with an objective round this inn says you're questing from it.
+            -- And so do enough steps ahead round it, wherever you took them.
+            local accepted = promised or work.here >= W.MANY or (inn.learned and work.here > work.home)
+                or H.AcceptedAt(e.key, function(id) return H.QuestingNear(N:Goals() or {}, id, inn, H.Between) end) or false
+            if ok and not picked then ok, no = false, string.format("%s isn't one of your zones (Flow Router, Zones)", tostring(inn.zone)) end
+            if ok and not accepted then ok, no = false, "no quest you took by it has objectives round it (a dungeon's, a hand-in, or elsewhere: you're passing through)" end
+            if ok and not H.Offer(inn, homeInn, W.Apart(e, home), work, picked, accepted) then
+                ok, no = false, string.format("your home keeps its place: %d steps to quest at are nearer this inn, %d nearer your home", work.here, work.home)
+            end
+            local passed = ok and H.PassedUp(ns.db.hearth.passed, e.key, sig, e.round)
+            if passed then
+                ok, no = false, "you passed it up last time (offered again when your zones or your steps round it change)"
+            end
+            -- (The one offered already stays, while it's still right: the list's order moves as you do.)
+            if ok and (not best or (H.offered and H.offered.key == e.key)) then best = { e = e, home = home, inn = inn } end
+            if not ok then why = why or string.format("no step at %s: %s", inn.name, tostring(no)) end
+            if passed and not best then return nil, why end   -- (the best one passed up: not a lesser one next door instead)
+        end
+    end
+    return best, why
+end
+
+local function hearthStep(now)
+    H.why = nil
+    local zone = GetZoneText and GetZoneText()
+    if not (now and zone and now.bind) then
+        H.why = "no step: your steps can't be weighed here (no place on the map, or no home)"
+        return nil
+    end
+    local sig = zonesSig()
+    local best, why = H.Choose(zone, now, sig)
+    if not best then
+        H.why = why
+        if H.offered and H.offered.zone ~= zone then H.offered = nil end
+        return nil
+    end
+    local W, N = ns.hearthWhere, ns.nav
+    local e, inn = best.e, best.inn
+    local been = inn.zone == zone or (H.offered and H.offered.key == e.key and H.offered.been) or nil
+    H.offered = { key = e.key, zone = inn.zone, sig = sig, round = e.round, been = been }
+    local details = W.CardLines(e, best.home, now.bind, N.RUN_SPEED, N.FormatSeconds)
+    details[#details + 1] = "To set it: talk to the innkeeper and choose \"Make this inn your home\"."
+    details[#details + 1] = "Leave without setting it and it isn't suggested again for now. \"" .. H.LABEL .. "\" in the route menu turns these off."
+    return { {
+        key = "hearth:" .. e.key, weight = 1.1, points = ns.places:Points(inn.name),
+        title = "Set hearthstone",
+        text = string.format("Set hearthstone: %s (%s)", inn.name, inn.town),
+        details = details,
+    } }
+end
 ns:Register("navGoal", "hearth", {
     collect = function()
-        if ns.db.hearth and ns.db.hearth.off then return nil end
-        local zone = GetZoneText and GetZoneText()
-        local bind = GetBindLocation and GetBindLocation()
-        if not zone or not bind then return nil end
-        -- The inn of this zone (the nearest, where a zone has two).
-        local here, hereKey, herePts, hereD
-        for key, inn in ns:Each("innkeeper") do
-            if inn.zone == zone then
-                local points = ns.places:Points(inn.name)
-                if #points > 0 then
-                    local d = H.YardsFromYou(points[1]) or 0
-                    if not here or d < hereD then here, hereKey, herePts, hereD = inn, key, points, d end
-                end
-            end
-        end
-        H.why = nil
-        if not here or H:BoundTo(here, bind) then return nil end
-        local _, home = H:Home(bind)
-        local N = ns.nav
-        local zoneId = N and N.ZoneOf and herePts[1].map and N.ZoneOf(herePts[1].map) or nil
-        local picked = true
-        if zoneId and N.ZoneOn then picked = N.ZoneOn(zoneId) and true or false end
-        if not picked then H.why = string.format("no step at %s: %s isn't one of your zones (Flow Router, Zones)", here.name, tostring(here.zone)) end
-        local work = home and H.Work(here, home) or nil
-        -- (0.35.622) An inn Flow learned from you (H.LearnedInns): your quests there were taken before it
-        -- knew the inn, so more of your route's steps near it than near your home counts as taken here.
-        -- (0.35.776) Only a quest taken here with an objective round this inn says you're questing from it.
-        local okG, goalsNow = pcall(N.Goals, N)
-        local questing = function(id) return H.QuestingNear(okG and goalsNow or {}, id, here, H.Between) end
-        local accepted = H.AcceptedAt(hereKey, questing) or (here.learned and work ~= nil and (work.here or 0) > (work.home or 0)) or false
-        if picked and not accepted then
-            H.why = string.format("no step at %s: no quest you took by it has objectives round it (a dungeon's, a hand-in, or elsewhere: you're passing through)", here.name)
-        end
-        if not H.Offer(here, home, home and H.Between(home, herePts[1]) or nil, work, picked, accepted) then return nil end
-        -- (0.35.777) A city's inn: only when the route ahead is round it. Any inn: once a visit.
-        if here.city then
-            local okC, ok, why = pcall(H.CityCheck, here, home, herePts[1])
-            if okC and not ok then H.why = string.format("no step at %s: %s", here.name, tostring(why)) return nil end
-        end
-        local sig = zonesSig()
-        if H.PassedUp(ns.db.hearth.passed, hereKey, sig) then
-            H.why = string.format("no step at %s: you passed it up last time (offered again when your zones change)", here.name)
-            return nil
-        end
-        H.offered = { key = hereKey, zone = here.zone, sig = sig }
-        return { {
-            key = "hearth:" .. hereKey, weight = 1.1, points = herePts,
-            title = "Set hearthstone",
-            text = string.format("Set hearthstone: %s (%s)", here.name, here.town),
-            details = { string.format("Your hearthstone is set to %s. %s Set it here:", bind,
-                            here.city and (here.town .. " is a city: your trainers and the bank are here, and it's the place to come back to from a far trip.")
-                                or ("You've taken quests around " .. here.town .. ".")),
-                        "talk to the innkeeper and choose \"Make this inn your home\".",
-                        "Right-click this step on the map to hide it." },
-        } }
+        if not (H.On() and ns.hearthWhere) then return nil end
+        local ok, now = pcall(ns.hearthWhere.Look)
+        return hearthStep(ok and now or nil)
+    end,
+    -- The route's own refresh weighs the inns a piece a frame, with the same answer.
+    slices = function()
+        if not (H.On() and ns.hearthWhere) then return nil end
+        return ns.nav.Sliced(function(pause) return hearthStep(ns.hearthWhere.Look(pause)) end, ns.hearthWhere.SLICE_MS)
     end,
 })
 
@@ -556,9 +542,18 @@ function H.Line()
         H.why and ("; " .. H.why) or "")
 end
 
+-- The step was under "Repair, selling, hearthstone" until it had a tick of its own: unticked there, it stays off.
+-- Pure: once per saved data.
+function H.OwnTick(saved)
+    local h = saved.hearth
+    if h.ownTick then return end
+    h.ownTick = true
+    if h.off == nil and saved.nav and saved.nav.kinds and saved.nav.kinds.town == false then h.off = true end
+end
 ns:OnLoad(function(saved)
     saved.hearth = saved.hearth or {}
     saved.hearth.accepted = saved.hearth.accepted or {}
+    H.OwnTick(saved)
 end)
 
 -------------------------------------------------------------------------------
@@ -661,12 +656,11 @@ end)
 ns.commands.hearth = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then
-        ns.db.hearth.off = (arg == "off")
-        if ns.nav then ns.nav:Collect() end
-        ns:Print("hearthstone steps on the route " .. arg)
+        H.SetOn(arg == "on")
+        ns:Print("hearthstone suggestions " .. arg)
     else
-        ns:Print("hearthstone: " .. tostring(GetBindLocation()) .. ". Route steps "
-            .. (ns.db.hearth.off and "off" or "on") .. ". /flow hearth on|off")
+        ns:Print("hearthstone: " .. tostring(GetBindLocation()) .. ". Suggestions "
+            .. (H.On() and "on" or "off") .. ". /flow hearth on|off")
     end
 end
 

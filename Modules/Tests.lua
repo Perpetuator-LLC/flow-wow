@@ -2037,6 +2037,7 @@ ns:Register("test", "route: low-level quests ticked keeps grey quests and ignore
     -- (The old Completionist route; /flow nav quests|optimal|complete still set the ticks.)
     local db, N = ns.db.nav, ns.nav
     local kinds, mode = db.kinds, db.mode
+    local hearthOff = ns.db.hearth.off   -- (Hearthstone suggestions has a setting of its own, which these set too)
     -- (0.35.705: your usual ticks, even while a custom route of yours has its own: it failed with one on.)
     with(ns.focus, "kindsPaused", true, function()
     with(N, "Collect", function() end, function()
@@ -2054,6 +2055,7 @@ ns:Register("test", "route: low-level quests ticked keeps grey quests and ignore
     end)
     end)
     db.kinds, db.mode = kinds, mode
+    ns.db.hearth.off = hearthOff
     ns.nav:Collect()
 end)
 
@@ -8841,6 +8843,7 @@ end)
 ns:Register("test", "click: route menu ticks stay open; select all, clear all", function(t)
     local N, M = ns.nav, ns.menu
     local kinds, profs, arrow, groups = ns.db.nav.kinds, ns.db.nav.professions, ns.db.nav.profArrow, ns.db.nav.kindGroups   -- (0.35.807: and the groups, Select all sets them)
+    local hearthOff = ns.db.hearth.off
     ns.focus.kindsPaused = true   -- (your usual ticks, whether or not you're on a custom route)
     with(N, "Collect", function() end, function()
         ns.db.nav.kinds = {}
@@ -8884,6 +8887,7 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
     end)
     ns.focus.kindsPaused = nil
     ns.db.nav.kinds, ns.db.nav.professions, ns.db.nav.profArrow, ns.db.nav.kindGroups = kinds, profs, arrow, groups
+    ns.db.hearth.off = hearthOff
 end)
 
 ns:Register("test", "route menu: professions are one tick of their own", function(t)
@@ -20076,6 +20080,7 @@ ns:Register("test", "click: Route includes on a custom route has its own ticks, 
     -- (0.35.812) Flight paths' group tick is shared with your usual route: from 0.35.807 this test's
     -- Clear all unticked it for good at every /reload. Its own here, put back after.
     ns.db.nav.kindGroups = {}
+    local hearthOff = ns.db.hearth.off
     with(N, "Collect", function() end, function()
         with(F, "KindsOn", function() return true end, function()
             local items = M.KindItems()
@@ -20109,6 +20114,7 @@ ns:Register("test", "click: Route includes on a custom route has its own ticks, 
     for k, v in pairs(usualCopy) do if (ns.db.nav.kinds or {})[k] ~= v then same = false end end
     t:ok(same and ns.db.nav.kinds == usual, "none of it touched your usual route's ticks")
     ns.db.nav.focusKinds, ns.db.nav.kindGroups = mine, groups
+    ns.db.hearth.off = hearthOff
 end)
 
 ns:Register("test", "route: the Flight paths tick a self-test unticked is put back once", function(t)
@@ -22386,7 +22392,7 @@ ns:Register("test", "route: the plan keeps to your zones (nearer steps outside t
     -- The Repeatable hand-ins tick sits after the errands, not among the quest kinds.
     local keys = {}
     for _, k in ipairs(N.Kinds()) do keys[#keys + 1] = k.key end
-    t:ok(table.concat(keys, ","):find("^quests,xpBonuses,newQuests,lowQuests,training,professions,town,repeatables") ~= nil, "Route includes: " .. table.concat(keys, ","))
+    t:ok(table.concat(keys, ","):find("^quests,xpBonuses,newQuests,lowQuests,training,professions,town,hearth,repeatables") ~= nil, "Route includes: " .. table.concat(keys, ","))
 end)
 
 -------------------------------------------------------------------------------
@@ -24233,7 +24239,7 @@ ns:Register("test", "route: bags full of things for the auction house lead to an
     for _, g in ipairs(ok and goals or {}) do
         t:ok(g.key == "auctionhouse" and #g.points > 0 and g.text:find("Auction house: list", 1, true) ~= nil, "its step has a place and says what to do")
     end
-    t:eq(N.KindOf({ key = "auctionhouse", provider = "auctionhouse" }, 20), "town", "it's a town errand: its tick is \"Repair, selling, hearthstone\"")
+    t:eq(N.KindOf({ key = "auctionhouse", provider = "auctionhouse" }, 20), "town", "it's a town errand: its tick is \"Repair, selling (when needed)\"")
 end)
 
 -------------------------------------------------------------------------------

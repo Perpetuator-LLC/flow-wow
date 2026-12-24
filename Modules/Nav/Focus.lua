@@ -173,11 +173,15 @@ function F.ReplacesDef(def) return type(def) == "table" and def.custom == "lines
 function F.KindDefault(def) return not (type(def) == "table" and def.custom == false) end
 function F.Replaces(kind) return F.ReplacesDef(ns:Get("routeKind", kind)) end
 function F.KindOn(kind)
+    local def = ns:Get("routeKind", kind)
+    if def and def.get then return def.get() and true or false end   -- (a setting of its own: Nav.lua N:Includes)
     local saved = ns.db.nav.focusKinds and ns.db.nav.focusKinds[kind]
     if saved ~= nil then return saved end
-    return F.KindDefault(ns:Get("routeKind", kind))
+    return F.KindDefault(def)
 end
 function F.SetKind(kind, on)
+    local def = ns:Get("routeKind", kind)
+    if def and def.set then return def.set(on and true or false) end
     ns.db.nav.focusKinds = ns.db.nav.focusKinds or {}
     ns.db.nav.focusKinds[kind] = on and true or false
 end

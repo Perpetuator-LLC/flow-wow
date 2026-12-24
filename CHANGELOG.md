@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.40
+
+**Hearthstone suggestions** (not checked in game yet). "Should I put it in TB when I get there since heading to STV afterwards?"
+
+- **Flow works out which inn your hearthstone is worth most at,** for the steps ahead of you: the ones on your route and the
+  ones waiting across the sea. It counts the travelling the stone would save by what you really have, so an inn your own
+  teleport already gets you to is worth little (a druid at Thunder Bluff), and a town with a bank and a boat goes before a
+  village that's about as good.
+- **When that inn is across the sea, the boat's or zeppelin's step says so** in one line: "Set your hearthstone in Booty Bay
+  when you get there: 7 of your steps are round it."
+- **The "Set hearthstone" step** comes when you're at an inn that's clearly better than your home. Its details say why this
+  inn, about how much time it saves, and what's left round your home now. Leave without setting it and it stays away until
+  your zones or your steps change a lot.
+- **A tick of its own:** "Hearthstone suggestions" in the route menu and in Flow Settings under Finding your way, the same
+  setting as `/flow hearth on|off`. It was part of "Repair, selling, hearthstone"; if you had that unticked, it starts off.
+- Flow knows many more inns: Booty Bay, Ratchet, Gadgetzan, Everlook, Tarren Mill, Freewind Post, Southshore, Theramore and
+  others.
+
 ## 26.52.39
 
 Finishing where you are before you sail (not checked in game yet). "It doesn't seem like we're ... finishing our areas."

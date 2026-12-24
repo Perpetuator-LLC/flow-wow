@@ -192,6 +192,7 @@ function D:Snapshot(reason, spread)
         { "gates", function() if c.gates then c.gates("") end end },
         { "rides", function() if c.rides then c.rides("") end end },
         { "crossings", function() if c.crossings then c.crossings("") end end },
+        { "hearthstone", function() if ns.hearthWhere then for _, l in ipairs(ns.hearthWhere.Lines()) do print(l) end end end },   -- (HearthWhere.lua)
         { "dungeon map", function() if c.dungeonmap then c.dungeonmap("print") end end },
         { "dungeon tracker", function() if ns.dungeonTracker then for _, l in ipairs(ns.dungeonTracker.Lines()) do print(l) end end end },   -- (0.35.916: DungeonTracker.lua)
         { "minimap tiles", function() if ns.mapTiles then for _, l in ipairs(ns.mapTiles.Lines()) do print(l) end end end },   -- (0.35.633: MapTiles.lua)

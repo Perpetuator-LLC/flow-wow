@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.39; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.40; unchecked)
 
+- [ ] (26.52.40) With steps waiting across the sea, point at the crossing step. **See:** if an inn near where you'd land has
+  several of your steps round it, its details end with "Set your hearthstone in ... when you get there: N of your steps are
+  round it." No such line for a town you're only passing.
+- [ ] (26.52.40) Cross, and walk to that inn. **See:** a "Set hearthstone" step there; its details say how many steps are round
+  the inn, about how much time it saves and what's left round your home now. Set it: the step goes.
+- [ ] (26.52.40) Untick "Hearthstone suggestions" in the route menu with that step on the route. **See:** it goes at once, the
+  tick in Flow Settings, Finding your way, is off too, and `/flow hearth` says off. Tick it in Flow Settings: back.
+- [ ] (26.52.40) In a city with a "Set hearthstone" step, leave without setting it. **See:** it isn't there when you come back.
+- [ ] (26.52.40) `/reload` and read the diagnostics. **See:** "--- hearthstone" lists up to three inns with their numbers and why
+  there's a step or not; no new "perf" line naming the hearth step.
 - [ ] (26.52.39) In a city with steps nearby and others across the sea, `/reload` and look at Flow Router. **See:** the steps
   near you and in your picked zones first, then the flight or walk to the boat, then the boat. Point at the crossing step:
   its card says which steps it waits for, or why it goes first.

@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Hearthstone suggestions** (26.52.40, not checked in game yet): Flow works out which inn saves you the most travelling for
+  the steps ahead of you, and says so on the boat's or zeppelin's step ("Set your hearthstone in Booty Bay when you get
+  there") or with a step when you're there. One tick in the route menu turns it off.
 - **Your area before the boat** (26.52.39, not checked in game yet): a zeppelin, boat or cast to another continent waits for
   the steps near you and in the zones you picked to finish first, and quests given close by for dungeons over there are
   taken before you go. The crossing's details say why it's first or last.
@@ -522,11 +525,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   dots in the route's colour and the step's name under it.
   With your next step on another map, the world map's dotted line still leaves from you,
   through the gate, to the map's edge; "Show on map" for a step elsewhere says which zone it's in.
-- **Hearthstone**: in a town with an inn, when your stone is set somewhere else, the route
-  gets a "Set hearthstone" step (Horde and Alliance towns and cities). A city beats a
-  village (in Thunder Bluff with your home in Bloodhoof Village, you're told to set it
-  there), a village near your city home isn't offered back, and a step that's a teleport
-  away waits until you've set your home. `/flow hearth on|off`.
+- **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
+  the steps ahead of you, going by what you really have to get about: your flights, boats and teleports. An inn your own
+  teleport gets you to is worth little; a town with a bank and a boat goes before a village about as good. When the best one
+  is across the sea, the crossing's step says so in one line. Once you're at an inn that's clearly better than your home, the
+  route gets a "Set hearthstone" step: why this inn, what it saves, what's left round the old one. A step that's a teleport
+  away waits until you've set your home. Leave without setting it and it stays away until your zones or your steps change a
+  lot. **Hearthstone suggestions** in the route menu, or in Flow Settings under Finding your way; `/flow hearth on|off`.
 - **The route's colour tells you its state** (arrow, route and waypoints): **Shortest path**
   (rare blue, the default) and **Most XP first** (epic purple) are optimised; **Custom route**
   (legendary orange) means you made a step your route: right-click it, "Add to my custom route" (with Ctrl held,
@@ -897,8 +902,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   dropdown, or right-click the arrow): current quests, new quests, low-level quests (every
   quest in the zones you're questing in, any level), class trainer / weapon skills / riding,
   professions (off by default: herbs and ore near you show on the minimap and above your top step in the
-  Flow Tracker; or on the route, or on their own faint arrow under or beside the main one), and repair / selling / hearthstone
-  steps. "Select all" and "Clear all" set them in one click; the ticks stay open while you
+  Flow Tracker; or on the route, or on their own faint arrow under or beside the main one), repair and selling
+  steps, and hearthstone suggestions. "Select all" and "Clear all" set them in one click; the ticks stay open while you
   choose. Right under them: send the arrow to the nearest repairer, vendor, flight master,
   innkeeper, mailbox or banker.
 - **Get my XP bonuses** (route menu, off as it comes; not checked in game yet): the Cozy Sleeping Bag's quest chain

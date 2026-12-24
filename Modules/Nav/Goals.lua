@@ -2244,6 +2244,6 @@ ns:Register("routeKind", "professions", { order = 50, default = false, custom = 
     match = function(g) return g.provider == "skillplan" or g.provider == "craftbuy" or (g.provider == "errands" and g.key ~= "train:class") end })
 
 ns:Register("routeKind", "town", { order = 60, default = true,
-    label = "Repair, selling, hearthstone (when needed)", short = "town errands",
-    tip = "A repairer when your gear is worn, a vendor when your bags fill, an auction house when they hold things to list, an innkeeper when your hearthstone should move.",
-    match = function(g) return g.provider == "repair" or g.provider == "merchant" or g.provider == "hearth" or g.provider == "auctionhouse" end })
+    label = "Repair, selling (when needed)", short = "town errands",   -- (the hearthstone has a tick of its own: Hearth.lua)
+    tip = "A repairer when your gear is worn, a vendor when your bags fill, an auction house when they hold things to list.",
+    match = function(g) return g.provider == "repair" or g.provider == "merchant" or g.provider == "auctionhouse" end })
