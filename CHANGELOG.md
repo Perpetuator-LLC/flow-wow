@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.44
+
+Not checked in game yet:
+
+- **Only a dungeon you've picked brings its quests.** 26.52.43 sent you to pick up a quest for any dungeon at your level when
+  its giver was close by. Now a dungeon's quests are steps, and accepted for you, once that dungeon is on your route (Flow Router,
+  Dungeons), and not before, even in a zone you picked. This goes for raids too. You can always take one yourself.
+- **The quest says why it was left:** "it's for The Drowned City (level 35 to 42), which isn't one of your dungeon runs". The
+  Zones list no longer counts such a quest as one to pick up; its tooltip says how many there are.
+- Quests for a dungeon across the sea are still offered just before you take the boat, as before.
+
 ## 26.52.43
 
 Not checked in game yet:

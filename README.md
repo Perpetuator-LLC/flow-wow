@@ -678,7 +678,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   color): red and orange above you, yellow full XP, green easy, olive when the XP drops, grey for none.
 - **Quests** (was Quest levels): in the Flow menu, how far above you a quest may be (your level, +1, +2 as it comes, +3,
   +4, any). Quests above it aren't offered, and solo, one in your log waits off the route until you're within it.
-  A dungeon's quest goes by the dungeon's levels instead (26.52.43).
+  A dungeon's quest goes by the dungeon's levels instead, and comes with that dungeon's run (26.52.44).
 - **Pick up quests I'll grow into** (the Flow menu's Quests, off as it comes): a quest one level past your limit
   is offered when its giver is on your way and Flow expects you to reach your limit before you leave the zone
   (the quests on your route there, and the kills you get with quests, as you've levelled so far). It waits in

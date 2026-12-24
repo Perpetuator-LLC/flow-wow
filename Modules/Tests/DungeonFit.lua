@@ -73,30 +73,47 @@ ns:Register("test", "dungeons: the route, the reasons, the counts and the lists 
     t:eq(g.levelsAbove, 0, "no wait for being above you")
 end)
 
-ns:Register("test", "dungeons: a quest for one at your level is a step where you stand, a few at most", function(t)
-    local D = ns.dungeons
-    local spots = { [1] = 20, [2] = 300, [3] = 10, [4] = 5 }
-    local runs = { { key = "a", name = "The Drowned City", dungeon = 16550, pickups = { 1, 2 } }, { key = "b", name = "Molten Core", dungeon = 2717, pickups = { 3 } },
-                   { key = "c", name = "Gnomeregan", dungeon = 721, pickups = { 4 } } }
-    local o = { me = { cont = 1, wx = 0, wy = 0 }, prepared = function(k) return k == "c" end, take = function() return true end,
-                giver = function(id) return { cont = 1, wx = spots[id] or id - 100, wy = 0 } end }
-    local list = D.Beside(runs, o)
-    t:ok(#list == 1 and list[1].id == 1 and list[1].run == "The Drowned City", "the one beside you: not one 300 yd off, a raid's, or your prepared run's")
-    o.was = { [2] = true }
-    t:eq(#D.Beside(runs, o), 2, "a step already stays until 400 yd")
-    o.was, o.take = nil, function() return false end
-    t:eq(#D.Beside(runs, o), 0, "not one you can't take")
-    o.take = function() return true end
-    local many = { { key = "m", name = "M", pickups = { 101, 102, 103, 104, 105 } } }
-    t:eq(#D.Beside(many, o), D.SEA_MAX, "never a flood")
-    local ok, err = pcall(D.BesidePicks, D)
-    t:ok(ok, "your own are read: " .. tostring(err))
-    -- The quest data installed here, when it has them.
+-- "actually I don't have that dungeon selected so maybe not" (26.52.44): only a dungeon you've picked brings its quests.
+ns:Register("test", "dungeons: one you haven't picked brings no quest onto the route, and that's the reason given", function(t)
+    local D, OR, W, ZQ = ns.dungeons, ns.offRoute, ns.whereNext, ns.zoneQuests
+    -- City of Dalaran was the run on the route; The Drowned City (16550) wasn't.
+    t:ok(not D.PickedIn({ "2817:" }, 16550, {}), "another dungeon's run")
+    t:ok(D.PickedIn({ "2817:", "16550:" }, 16550, {}), "picked, beside another")
+    t:ok(D.PickedIn({ "796:Library" }, 796, { "Armory", "Library" }) and not D.PickedIn({ "796:Library" }, 796, { "Armory" }), "a wing brings its own")
+    t:ok(D.PickedIn({ "796:Library" }, 796, {}) and D.PickedIn({ "796:" }, 796, { "Armory" }), "no wing known: any of them")
+    t:ok(not D.PickedIn({}, 796, {}) and not D.PickedIn(nil, 796), "nothing picked")
+    local words = D.UnpickedWords("The Drowned City", 35, 42, true)
+    t:eq(words, "it's for The Drowned City (level 35 to 42), which isn't one of your dungeon runs", "why, with its levels")
+    t:eq(D.UnpickedWords("Molten Core", 60, 60), "it's for Molten Core (level 60), which isn't one of your dungeon runs", "a raid's too")
+    t:ok(D.UnpickedWords("X", 45, 50, false):find("above your level and isn't one of your dungeon runs", 1, true) ~= nil, "too high as well: both")
+    local function reason(more)
+        local f = { level = 40, myLevel = 36, above = 2, fit = city(36), unpicked = { words = words }, known = true, giver = true, zoneOn = true, looked = true, doable = true }
+        for k, v in pairs(more or {}) do f[k] = v end
+        return OR.Reason(f)
+    end
+    t:eq(reason().code, "unpicked", "not its level")
+    t:eq(OR.Words(reason()), words .. " (Flow Router, Dungeons)", "with where to pick it")
+    t:eq(reason({ fit = false, level = 60 }).code, "unpicked", "a raid's: the same, though its level is over the limit")
+    t:eq(reason({ why = "race" }).code, "data:race", "the other faction's: that first")
+    t:eq(reason({ unpicked = { reading = true } }).code, "looking", "the dungeons aren't read yet: not judged")
+    t:eq(reason({ unpicked = false }).code, "cause", "picked: nothing of the kind")
+    local o = { taken = function() return false end, whyNot = function() end, hidden = function() return false end, rival = function() return false end,
+        ceiling = 38, fits = function() return true end, unpicked = function(id) return id == 1 end }
+    t:eq(W.Kind({ id = 1, level = 36, giver = true }, o), "dungeon", "a zone's count leaves it out")
+    t:eq(W.Kind({ id = 2, level = 40, giver = true }, o), "take", "and counts it once its dungeon is picked")
+    local c = W.Count({ { level = 36, kind = "dungeon" }, { level = 36, kind = "take" } })
+    t:ok(c.take == 1 and c.quests == 1 and (W.OtherWords(c.kinds) or ""):find("1 for a dungeon that isn't one of your runs", 1, true) ~= nil, "said apart")
+    local word, _, long = ZQ.Word({ dungeon = "The Drowned City", fit = city(36), unpicked = words, myLevel = 36 })
+    t:ok(word == "run" and long:find("isn't one of your dungeon runs", 1, true) and long:find("Flow Router, Dungeons", 1, true), "Flow Quest Log: " .. long)
+    -- Your own runs and the quest data installed here.
+    t:eq(D:Unpicked(987654301), nil, "a quest nobody knows: not a dungeon's")
     local fit = D.Fit(96774, 36)
     if fit then
-        t:ok(fit.name:find("Drowned City", 1, true) ~= nil, "Ancient Gurubashi Idol is The Drowned City's: " .. fit.words)
-        t:eq(fit.ok, D.Band(fit.lo, fit.hi, 36) ~= "high", "and goes by its levels")
-        t:ok(#D.PickupLines(96774) >= 1, "its step says so")
+        t:ok(fit.name:find("Drowned City", 1, true) ~= nil and fit.ok == (D.Band(fit.lo, fit.hi, 36) ~= "high"), "Ancient Gurubashi Idol goes by " .. fit.words)
+        with(ns.db.nav, "dungeonRun", {}, function()
+            local off = D:Unpicked(96774)
+            t:ok(off and off.words:find("isn't one of your dungeon runs", 1, true) ~= nil, "with no run picked it's left")
+        end)
+        with(ns.db.nav, "dungeonRun", { key = "16550:" }, function() t:eq(D:Unpicked(96774), nil, "with the dungeon picked it isn't") end)
     end
-    t:eq(D.Fit(987654301), nil, "a quest nobody knows: no answer")
 end)

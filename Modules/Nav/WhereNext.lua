@@ -78,8 +78,8 @@ end
 -- to a quest they'd done, and one is found, not given. Now each is asked why it can't be taken (Q:WhyNot, as Flow
 -- Quest Log's Zones view does), again after every quest you take, hand in or drop, a few a frame.
 -- Pure: one quest's kind. q: { id, raw, level, giver }; o = { taken(id), whyNot(raw) -> code, ceiling (the highest quest
--- level you take), fits(id) (optional: a dungeon's answer about its quest's level, D.Fits: true, false or nil), hidden(id), rival(id) }
--- -> "take", "after" (another quest or something else first), "level", "hidden", "found" (no one gives it), "not" (not
+-- level you take), unpicked(id) (optional: it's for a dungeon that isn't one of your runs: D:Unpicked), fits(id) (optional: a dungeon's answer about its quest's level, D.Fits: true, false or nil), hidden(id), rival(id) }
+-- -> "take", "dungeon" (for a dungeon you haven't picked: 26.52.44), "after" (another quest or something else first), "level", "hidden", "found" (no one gives it), "not" (not
 --    for you), nil (in your log, or done)
 W.NEVER = { outgrown = true, gone = true, race = true, class = true, crumb = true, exclusive = true, offered = true }
 function W.Kind(q, o)
@@ -88,6 +88,7 @@ function W.Kind(q, o)
     if code and W.NEVER[code] then return "not" end
     if o.hidden(q.id) then return "hidden" end
     if o.rival(q.id) then return "not" end
+    if o.unpicked and o.unpicked(q.id) then return "dungeon" end
     if code == "high" then return "level" elseif code then return "after" end
     local fits = o.fits and o.fits(q.id)
     if fits == nil then fits = (q.level or 0) <= o.ceiling end
@@ -118,6 +119,7 @@ function W.OtherWords(kinds)
     local function say(k, one, many) local n = kinds and kinds[k] or 0 if n > 0 then parts[#parts + 1] = n .. " " .. (n == 1 and one or many) end end
     say("hidden", "you hid", "you hid")
     say("not", "not for you (it leads to a quest you've done, or its other side is yours)", "not for you (they lead to a quest you've done, or their other side is yours)")
+    say("dungeon", "for a dungeon that isn't one of your runs", "for dungeons that aren't one of your runs")
     say("found", "you find, not take from someone", "you find, not take from someone")
     return #parts > 0 and ("Not counted: " .. table.concat(parts, ", ")) or nil
 end
@@ -440,6 +442,7 @@ local function askNow()
     return {
         ceiling = (UnitLevel("player") or 0) + Q.HardAbove() - 1,
         fits = ns.dungeons and ns.dungeons.Fits,
+        unpicked = ns.dungeons and function(id) return ns.dungeons:Unpicked(id) ~= nil end,
         taken = function(id) return Q:InLog(id) or Q:IsCompleted(id) end,
         whyNot = function(raw) return (Q:WhyNot(raw)) end,
         hidden = function(id) return hidden["pickup:" .. id] and true or false end,
@@ -639,7 +642,9 @@ end
 function W.ByZone()
     if W.forLevel ~= UnitLevel("player") then pcall(W.Scan) end
     if #W.zones > 0 and not W.scanning then
-        if GetTime() - W.countedAt > W.OLD then W.stale = true end
+        -- (26.52.44: or when you pick a dungeon or take one off: its quests count then, or don't.)
+        local runs = ns.dungeons and table.concat(ns.dungeons:PreparedKeys(), "|") or ""
+        if GetTime() - W.countedAt > W.OLD or runs ~= W.runsWere then W.stale, W.runsWere = true, runs end
         W.Recount()
     end
     return W.byUi or {}

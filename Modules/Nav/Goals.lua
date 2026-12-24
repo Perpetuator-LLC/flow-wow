@@ -1746,6 +1746,12 @@ do
         local ceiling = level + ns.quests.HardAbove() - 1
         -- (26.52.43) A dungeon's quest by its dungeon's levels, any other by that ceiling (QuestData.lua).
         local function within(q) return (ns.quests.LevelFits(q.id, q.level, level)) end
+        -- (26.52.44) A dungeon's quest comes with its run: the run's own are the dungeon source's, and one for a dungeon
+        -- you haven't picked isn't a step at all (Dungeons.lua, D:Unpicked).
+        local function dungeonsOwn(q)
+            local D = ns.dungeons
+            return D and (D:Claims(q.id) or D:Unpicked(q.id) ~= nil) or false
+        end
         local goals = {}
         -- Repeatable hand-ins aren't quests to pick up: an NPC's are one optional
         -- step (0.35.411, Repeatables.lua: Mangletooth's six were six steps).
@@ -1777,7 +1783,7 @@ do
         local function wantedBase(q)
             if boonOf(q) and q.starter and q.starter.spawns and within(q) then return true end
             return (new or low) and ((q.level or 0) >= floor or continues(q)) and (within(q) or ahead[q.id]) and q.starter and q.starter.spawns
-                and not (ns.dungeons and ns.dungeons:Claims(q.id))
+                and not dungeonsOwn(q)
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
         end
         part("the list, and which are worth it")
@@ -1803,7 +1809,7 @@ do
         local function wanted(q)
             if wantedBase(q) then return true end
             return mates[q.id] ~= nil and q.starter and q.starter.spawns
-                and not (ns.dungeons and ns.dungeons:Claims(q.id))
+                and not dungeonsOwn(q)
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])
         end
         local herePos = ns.nav.PlayerPos and ns.nav:PlayerPos() or nil   -- (0.35.872: waiting where a giver's path starts)

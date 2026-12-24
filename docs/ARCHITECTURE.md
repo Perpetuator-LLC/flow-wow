@@ -473,9 +473,13 @@ one was seen (`ns.db.quests.sides[side]`), else its faction template's enemies (
 quest, a raid's (`D.RAIDS`), one whose objectives are all outside (`D.DoneOutside`) and a dungeon with no levels known: then
 Quest levels decides. Ask `ns.quests.LevelFits(id, questLevel, level)`, which does both; never compare a quest's level yourself.
 Its `words` and `why` are what the player reads. The index also files a quest with nothing placed by the dungeon its words name
-(`D.NamedIn`), when the quest data tags it as a dungeon's. `D.Beside` / `D:BesidePicks` make the quests for dungeons at your
-level whose giver is within `D.BESIDE_NEAR` yards steps of the "dungeon" source (`D.SEA_MAX` at most, no raids);
-`goal.dungeonFit` keeps XpValue.lua from weighing them as quests above you.
+(`D.NamedIn`), when the quest data tags it as a dungeon's. `goal.dungeonFit` keeps XpValue.lua from
+weighing a pickup for a dungeon that fits as a quest above you.
+
+(26.52.44) Only a picked dungeon (a prepared run) brings its quests. `D:Unpicked(id)` gives nil, or the words why not, for a
+quest of a dungeon or raid none of your runs is for (`D.PickedIn`); the pickups source leaves those out, so auto accept does
+too, and `OR.Reason` ("unpicked"), `W.Kind` ("dungeon", not counted as one to pick up) and `ZQ.Word` say so. The one exception
+is `D.BeforeSea`, which still goes by the quest's own level, as it was made.
 
 (26.52.39) A quest with something in several wings makes an entry a wing (`D.WingsFor` says what each has, `D.WingEntries`
 makes them; `run.parts[id]` is how many, for its XP, `run.gives[id]` the words). `D.WingFor` is the one wing of a quest whose

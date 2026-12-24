@@ -62,7 +62,7 @@ ZQ.FROM_WHY = { high = "high", outgrown = "past", gone = "over", race = "notyou"
 --   inLog, logWord, logWhy (Flow Quest Log's), done, why, whyText (Q:WhyNot, Q.WhyText), dungeon,
 --   onRoute, held, heldLong, heldAt, hidden, zoneOn (false: not one of your zones), zoneName,
 --   logFull, level, myLevel, ceiling, floor, newOn, lowOn, noGiver, dropItem, chainAfter (a name),
---   notLooked (not among the quests Flow looks at), isGoal, fit (D.Fit's answer when a dungeon decides: 26.52.43) }
+--   unpicked (D:Unpicked's words: a dungeon that isn't one of your runs: 26.52.44), notLooked (not among the quests Flow looks at), isGoal, fit (D.Fit's answer when a dungeon decides: 26.52.43) }
 function ZQ.Word(i)
     if type(i) ~= "table" then return "open", "Flow knows nothing of it", "Flow knows nothing of it." end
     if i.inLog then
@@ -80,6 +80,10 @@ function ZQ.Word(i)
         if i.onRoute then return "pick", "on your route, for " .. tostring(i.dungeon), "A step on your route: Flow sends you to pick it up, for " .. tostring(i.dungeon) .. "." end
         if i.fit and not i.fit.ok then
             return "high", i.fit.words, string.format("You could take it, but %s, and you're %s: Flow plans it from level %d.", i.fit.words, tostring(i.myLevel or "?"), i.fit.from)
+        end
+        if i.unpicked then
+            return "run", "for " .. tostring(i.dungeon) .. ", not one of your runs", "You could take it, but " .. i.unpicked
+                .. ". Pick that dungeon (Flow Router, Dungeons) and its quests come onto your route."
         end
         return "run", "for a dungeon run: " .. tostring(i.dungeon), "A quest for " .. tostring(i.dungeon) .. ": Flow plans it with that dungeon's run (Flow Router, Dungeons)."
     end
@@ -468,6 +472,8 @@ function ZQ.Row(ent, c, src)
     local f = c.facts[id]
     i.inLog = Q:InLog(id) or f ~= nil
     i.dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(id) or nil
+    local off = i.dungeon and ns.dungeons.Unpicked and ns.dungeons:Unpicked(id)
+    i.unpicked = off and off.words or nil
     i.fit = i.dungeon and ns.dungeons.Fit and ns.dungeons.Fit(id) or nil
     local more
     if i.inLog and f and QR and QR.Verdict then
