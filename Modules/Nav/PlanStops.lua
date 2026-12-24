@@ -287,6 +287,7 @@ function PS.Pick(r, want)
     for id, j in pairs(r.takes) do
         if (want.quests and want.quests[id]) or (want.zones and want.zones[j.place]) then take(j) end
     end
+    for _, j in ipairs(want.asks or {}) do take(j) end   -- (quests you added by name that you don't have yet)
     for _, l in ipairs(want.looks or {}) do
         local p = r.ZonePlace(l.spot)
         if p then
@@ -379,7 +380,8 @@ end
 -- The shortest is looked for by moving one place, or changing two round, until nothing helps.
 --   jobs: every one; spots: { [place] = its spot }; me: { cont, wx, wy, place }
 --   cost(a, b): yards of travel between two spots, or nil (no way known)
---   o: { first = { [place] = true } (the stop you're on: it stays first), order = { place, ... } (your own),
+--   o: { first = { [place] = true } (the stop you're on: it stays first), order = PS.OrderOf's (your own: it's kept,
+--        and a place that isn't in it is put where it makes the way least longer),
 --        from = { place, ... } (an order to begin the look with) }
 -- -> { { place, jobs, leg } }, the jobs left over (what they need can't be done), the order's cost
 function PS.Order(jobs, spots, me, cost, o, pause)
@@ -458,7 +460,7 @@ function PS.Order(jobs, spots, me, cost, o, pause)
         -- (Once more round it: what one of its places makes possible in another.)
         if #fixed > 1 then for i = 1, #fixed do fixed[#fixed + 1] = fixed[i] end end
     end
-    for _, p in ipairs(o.order or {}) do fixed[#fixed + 1] = p end
+    local own = PS.Flat(o.order)
     local function with(rest)
         local out = {}
         for i, p in ipairs(fixed) do out[i] = p end
@@ -497,7 +499,25 @@ function PS.Order(jobs, spots, me, cost, o, pause)
             cur = best
         end
     end
-    if #(o.order or {}) == 0 then
+    if #own > 0 then
+        local known = {}
+        for _, p in ipairs(own) do known[p] = true end
+        for p in pairs(o.first or {}) do known[p] = true end
+        for _, p in ipairs(places) do
+            if not known[p] then
+                local base = own
+                best, bestCost = nil, nil
+                for i = 1, #base + 1 do
+                    local put = {}
+                    for x, q in ipairs(base) do put[x] = q end
+                    table.insert(put, i, p)
+                    better(put)
+                end
+                own = best
+            end
+        end
+        best = own
+    else
         -- Begin with each place in turn, nearest first after it; then the best of those, made shorter.
         local tries = { { sum = 0, order = o.from or {} } }
         for _, p in ipairs(places) do tries[#tries + 1] = { order = { p } } end
@@ -525,6 +545,65 @@ end
 -------------------------------------------------------------------------------
 -- Stops
 -------------------------------------------------------------------------------
+
+-- Pure: your own order of the stops, as it's kept: each stop's places, { { place, ... }, ... }.
+function PS.OrderOf(stops)
+    local out = {}
+    for i, s in ipairs(stops) do
+        out[i] = {}
+        for k, p in ipairs(s.places) do out[i][k] = p end
+    end
+    return out
+end
+-- Pure: the same as one list of places. (A stop of several is gone round twice: one of its places can make something
+-- possible in another.)
+function PS.Flat(order)
+    local out = {}
+    for _, e in ipairs(order or {}) do
+        if type(e) == "table" then
+            for _ = 1, #e > 1 and 2 or 1 do for _, p in ipairs(e) do out[#out + 1] = p end end
+        else out[#out + 1] = e end
+    end
+    return out
+end
+-- Pure: the first of a stop's jobs that has to be done before one of a later stop's, or nil.
+function PS.Needs(later, earlier)
+    for _, j in ipairs(earlier.jobs) do
+        for _, l in ipairs(later.jobs) do if (l.needs or {})[j.key] then return j end end
+    end
+    return nil
+end
+-- Pure: a stop moved from one place in the list to another, as far as what's needed first lets it.
+-- -> where it lands; and when that's short of where it was put: the later stop, the one it needs, and the job
+function PS.MoveTo(stops, from, to)
+    local at, step = from, to > from and 1 or -1
+    while at ~= to do
+        local by = stops[at + step]
+        local later, earlier = stops[from], by
+        if step > 0 then later, earlier = by, stops[from] end
+        local job = PS.Needs(later, earlier)
+        if job then return at, later, earlier, job end
+        at = at + step
+    end
+    return at
+end
+function PS.CantWords(later, earlier, job)
+    if job.what == "run" then return string.format("%s can't go before %s: the run comes first.", later.name, earlier.name) end
+    return string.format("%s can't go before %s: %s is done there first.", later.name, earlier.name, tostring(job.title))
+end
+-- Pure: which of your own order's stops a place's last one is, when it stands there more often than the plan goes there
+-- so far (visits), and the places before it: { [place] = true }. nil: it isn't yours to keep.
+function PS.OwnPlace(order, place, visits)
+    local n, last = 0, nil
+    for i, e in ipairs(order or {}) do
+        for _, p in ipairs(type(e) == "table" and e or { e }) do if p == place then n, last = n + 1, i break end end
+    end
+    for _, v in ipairs(visits) do if v.place == place then n = n - 1 end end
+    if n <= 0 then return nil end
+    local before = {}
+    for i = 1, last - 1 do for _, p in ipairs(type(order[i]) == "table" and order[i] or { order[i] }) do before[p] = true end end
+    return before
+end
 
 -- Pure: how many quests a list of jobs is about.
 function PS.QuestCount(jobs)
@@ -608,6 +687,10 @@ function PS.Make(jobs, places, me, cost, o, pause)
     local spots = {}
     for key, p in pairs(places) do spots[key] = p.spot end
     local far, own = {}, {}
+    -- (A stop you put somewhere yourself isn't left out for being a long way.)
+    local keep = {}
+    for p in pairs(o.first or {}) do keep[p] = true end
+    for _, p in ipairs(PS.Flat(o.order)) do keep[p] = true end
     -- The hand-in of a quest you've yet to do doesn't shape the trip; at the place it's done it's part of the visit.
     local where = {}
     for _, j in ipairs(jobs) do
@@ -621,7 +704,7 @@ function PS.Make(jobs, places, me, cost, o, pause)
         local v1, s1, _, f1 = PS.Order(mine, spots, me, cost, { first = o.first, order = o.order, from = from }, pause)
         visits, stuck, from = v1, s1, f1
         local v, yards = nil, nil
-        if o.far ~= false then v, yards = PS.TooFar(visits, spots, me, cost, o.first) end
+        if o.far ~= false then v, yards = PS.TooFar(visits, spots, me, cost, keep) end
         if not v then break end
         local n = PS.QuestCount(v.jobs)
         for _, j in ipairs(v.jobs) do far[j.quest] = { place = v.place, yards = yards * n, n = n } end
@@ -663,7 +746,12 @@ function PS.Make(jobs, places, me, cost, o, pause)
     for _, p in ipairs(names) do
         local g = groups[p]
         local best, at
-        for i = g.at, #visits do
+        local before = PS.OwnPlace(o.order, p, visits)
+        if before then
+            best, at = 0, g.at
+            for i, v in ipairs(visits) do if i > at and before[v.place] then at = i end end
+        end
+        for i = g.at, before and -1 or #visits do
             local a, b = i == 0 and me or spots[visits[i].place], visits[i + 1] and spots[visits[i + 1].place]
             local yd = (cost(a, spots[p]) or PS.NO_WAY) + (b and ((cost(spots[p], b) or PS.NO_WAY) - (cost(a, b) or PS.NO_WAY)) or 0)
             if not best or yd < best then best, at = yd, i end

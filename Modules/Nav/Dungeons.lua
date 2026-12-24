@@ -3255,6 +3255,17 @@ end
 local function lowMenu() ns.menu:Open(D:LowItems(), { home = D.Home(), again = function() return D:LowItems() end }) end
 D._lowMenu = lowMenu   -- (tests)
 
+-- (26.52.52) Pure: the ticked runs with every quest of yours done: they were in no list but "Finished", and still ticked.
+function D.StaleRuns(keys, runOf)
+    local out = {}
+    for _, key in ipairs(keys or {}) do
+        local run = runOf(key)
+        if run and run.finished then out[#out + 1] = run end
+    end
+    return out
+end
+function D.StaleText(run) return tostring(run.name) .. ": ticked, but your quests there are all done" end
+
 function D:MenuItems()
     if not self:Available() then return {} end
     local items = { { sep = true }, { title = true, text = "Dungeons", backText = "All dungeons" } }
@@ -3275,6 +3286,11 @@ function D:MenuItems()
             items[#items + 1] = runRow(run)
         end
         for _, run in ipairs(empty) do items[#items + 1] = runRow(run) end
+        for _, run in ipairs(D.StaleRuns(self:PreparedKeys(), function(key) return self:Run(key) end)) do
+            local row = runRow(run)
+            row.text, row.stale = muted(D.StaleText(run)), true
+            items[#items + 1] = row
+        end
         if prepared then
             local n = #D:PreparedKeys()
             items[#items + 1] = { text = n > 1 and string.format("Clear all %d dungeon runs", n)

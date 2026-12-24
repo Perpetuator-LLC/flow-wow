@@ -82,6 +82,14 @@ As built (26.52.51):
 - **"Finish the selected zones first"** and the city rules read the plan's zones as if they were yours.
 - **The errands** go by the custom route's own ticks, not a third set.
 
+As built (26.52.52):
+
+- **Your own order** is kept as places, not as numbers, so it survives stops coming and going. What's needed first can't be put
+  after what needs it; to go to the dungeon without its quest, skip the stop that opens it. A stop you placed isn't left out for being far.
+- **A stop put first while the plan runs** is where you go now. That's your choice, so it's no broken promise.
+- **Search** reads names only when you type. A quest that can't be taken now is shown with the reason and no tick.
+- **A tick that no longer fits** is said, never unticked by Flow.
+
 ## The versions
 
 1. The logic and the window: ticks, stops with their reasons, Later and Could drop. The route isn't changed.

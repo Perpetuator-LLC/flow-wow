@@ -203,6 +203,7 @@ function PR.Changed(why)
     local N = ns.nav
     N.planDirty = true
     if ns.quests and ns.quests.ZonesPicked then pcall(ns.quests.ZonesPicked, ns.quests) end
+    for id in pairs(FP.Want().quests) do if not ns.quests:InLog(id) then ns.quests:MarkDirty() break end end
     if ns.dungeons then ns.dungeons.dirty = true end
     N.RequestCollect("Flow Plan: " .. why)
     -- (A crossing is made from the steps the last gathering left: the new stop's are only known then.)
@@ -297,6 +298,26 @@ local function over(s)
     s.on, s.paused, s.cur, s.prev, s.wait = nil, nil, nil, nil, nil
     s.stops, s.plan, s.ran, s.looked, s.out, s.took, s.late = nil, nil, nil, nil, nil, nil, nil
 end
+-- Pure: a stop behind you leaves your own order. (It may stand there again further on: only the first goes.)
+function PR.Trim(order, stop)
+    for i, e in ipairs(order or {}) do
+        for _, p in ipairs(e) do if stop.has[p] then table.remove(order, i) return order end end
+    end
+    return order
+end
+-- You put another stop before the one you're on: to that one now, and this one after it. (was, now: the first stop of
+-- the list, before and after)
+function PR.Moved(was, now)
+    local s = S()
+    if not (s.on and s.cur) or s.wait or was == now or not PR.Same({ was }, s.cur) then return end
+    for i, x in ipairs(s.stops or {}) do if x.key == now.key then table.remove(s.stops, i) break end end
+    table.insert(s.stops, 1, s.cur)
+    s.prev = nil
+    goTo(s, PR.Light(now))
+    yours(s)
+    sayStop(s)
+    PR.Changed("you put " .. s.cur.name .. " first")
+end
 function PR.Stop()
     local s = S()
     if not s.on then return end
@@ -310,7 +331,7 @@ end
 local function finish(s)
     local n = #(s.done or {})
     over(s)
-    s.finished, s.done = { n = n, at = time() }, nil
+    s.finished, s.done, s.order = { n = n, at = time() }, nil, nil
     ns:Print(string.format("Your plan is done: %s. Your own zones, dungeon runs and route are back.", plural(n, "stop", "stops")))
     PR.Changed("done: " .. n .. " stops")
     FP.Soon(0)
@@ -321,6 +342,7 @@ PR._finish = finish   -- (tests)
 local function leaveOut(stop, word)
     local s = S()
     s.ran, s.looked = s.ran or {}, s.looked or {}
+    PR.Trim(s.order, stop)
     for _, j in ipairs(stop.jobs) do
         if j.what == "run" then s.ran[tostring(stop.dungeon)] = true
         elseif j.what == "look" then s.looked[tostring(j.key):match("^look:(.+)$") or "?"] = true
@@ -647,7 +669,7 @@ ns:Register("routeMode", "plan", {
 -- What the plan holds on to when it's worked out again.
 function FP.Fixed()
     local s = S()
-    return s.on and s.cur and not s.wait and { first = s.cur.has } or {}
+    return { first = s.on and s.cur and not s.wait and s.cur.has or nil, order = s.order }
 end
 FP.wants[#FP.wants + 1] = function() local s = S() return s.on == true and not s.paused end
 FP.watchers[#FP.watchers + 1] = function()

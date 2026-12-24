@@ -477,6 +477,13 @@ What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-
   whether the stop is done: only when nothing of it is on the route for `PR.LOOKS` gatherings and `PR.DONE_SECS`, and its quests say
   so (`PR.Settled`); with quests left, `PR.STUCK_SECS`, and it says so. `PR.Took` takes a plan worked out again: the later stops are
   its own, the one you're on stays first (`FP.Fixed`).
+- Your own order (26.52.52) is `ns.db.plan.order`, each stop's places (`PS.OrderOf`). `FP.Move` moves a stop as far as
+  `PS.MoveTo` lets it (a job another needs stays before it, and `PS.CantWords` says which); `PS.Order` keeps the order and puts a
+  place that isn't in it where it costs least. A stop behind you leaves it (`PR.Trim`); one put first while the plan runs is
+  where you go now (`PR.Moved`). `FP.turn` goes up with each change of yours: a plan begun before it is thrown away.
+- `Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks names, `F.Read` reads the quests' names once,
+  over frames (the source's light `name(id)`), and they're forgotten when the window closes. A quest you add that you don't have is
+  picked up through `FP.Wants` (asked by QuestData.lua and Goals.lua). `FP.StaleLine`: the ticks with nothing left for you.
 
 `/flow plan why` tells the plan in chat, with the reason for every quest left out.
 
@@ -556,6 +563,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   past hidden and disabled ones (`U.NextBox`, pure). `U.Put(box, text)` shows a value of Flow's: Escape goes back to it.
   `ns.ui.TextArea(scroll, opts)` (26.52.33) is the box of many lines (Escape keeps your words; `readOnly` to copy from).
   Every box of Flow's is one of the two, except the icon search on the game's macro window (`Modules/MacroIcons.lua`).
+- `ns.ui.DragRows(list, opts)` (`Modules/UI/DragRows.lua`, 26.52.52): rows you drag into another order. `U.DropAt` (pure) says
+  where a thing let go lands; the name goes with the mouse and a line shows the place. Flow Plan's stops use it.
 - Flow Unit Frames (`Modules/UnitFrames.lua`, `ns.unitFrames`; pull request 77, review 0.35.981; off until
   ticked, `ns.db.screen.unitFrames == true`, and with it off nothing is made, registered or touched):
   `SecureUnitButtonTemplate` buttons for player, target, targettarget, pet and party1-4, made out of combat

@@ -243,7 +243,8 @@ ns:Register("test", "flow plan: a quest dropped or handed in leaves the plan; a 
     res = plan(l, w, nil, { first = { ["z:1417"] = true } })
     t:eq(res.stops[1].name, "Arathi Highlands", "the stop you're on is first whatever else is nearer")
     res = plan(l, w, nil, { order = { "z:1412", "z:1434", "d:Gnomeregan" } })
-    t:ok(res.stops[1].name == "Mulgore" and res.stops[2].name == "Stranglethorn Vale" and res.stops[3].name == "Gnomeregan", "your own order, the rest after it: " .. names(res))
+    local mul, stv, gno = at(res, "Mulgore"), at(res, "Stranglethorn"), at(res, "Gnomeregan")
+    t:ok(mul and stv and gno and mul < stv and stv < gno, "your own order, the rest put where it fits: " .. names(res))
 end)
 
 ns:Register("test", "flow plan: worked out a piece a frame gives the same stops as in one go", function(t)

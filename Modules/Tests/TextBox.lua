@@ -281,6 +281,7 @@ ns:Register("test", "textbox: every box in a Flow window is Flow's own, and Tab 
         { function() return AC.box end, function() AC:Open() end },
         { FB.Window, function() FB.Open() end },
         { ns.craftBatch._Frame, function() ns.craftBatch.Frame() end },
+        { ns.planView._Frame, function() ns.planView.Show() end },
     }) do
         if not w[1]() then
             local ok, err = pcall(w[2])

@@ -8,7 +8,8 @@
 -- ns.db.plan = {
 --   want = { clean, fast, new = "plan" | "any", runs = { [run key] = { dungeon, name } }, zones = { [zone map] = name },
 --            quests = { [id] = title } },
---   out = { [quest id] = true } (left out: you skipped its stop), point (the window's place) }
+--   out = { [quest id] = true } (left out: you skipped its stop), point (the window's place),
+--   order = { { place, ... }, ... } (your own order of the stops: PS.OrderOf; nil: Flow's) }
 --
 -- The plan is worked out a piece a frame (Nav.lua N.Sliced), when the window is open and something changed.
 -------------------------------------------------------------------------------
@@ -61,8 +62,10 @@ local function tell()
     end
 end
 -- Something ticked changed. why: for the log.
+FP.turn = 0   -- goes up with every change of yours: a plan begun before it is thrown away
 function FP.Changed(why)
     ns:Log("plan", tostring(why))
+    FP.turn = FP.turn + 1
     FP.ticked = true   -- (PlanRoute.lua: a plan that runs goes by it at once)
     ns.planRoute.Touch()
     FP.Soon(0)
@@ -91,8 +94,35 @@ function FP.SetZone(zone, on, name)
 end
 function FP.SetQuest(id, on, title)
     FP.Want().quests[id] = on and (title or tostring(id)) or nil
-    if on then FP.Out()[id] = nil end
+    if on then FP.Out()[id] = nil; ns.quests:MarkDirty() end   -- (one you don't have yet: the quest data is looked through for it)
     FP.Changed("quest " .. tostring(title or id) .. (on and " ticked" or " unticked"))
+end
+-- A quest added by name that you don't have: the route asks its giver's zone for it (QuestData.lua, Goals.lua).
+function FP.Wants(id)
+    local s = FP.State()
+    return s.on == true and not s.paused and s.want ~= nil and (s.want.quests or {})[id] ~= nil
+end
+-- A stop put somewhere else by you. from, to: places in FP.result.stops. -> where it landed, and why no further
+function FP.Move(from, to)
+    local res, st = FP.result, FP.State()
+    local stops = res and res.stops or {}
+    if not stops[from] then return nil end
+    to = math.max(1, math.min(#stops, to))
+    local at, later, earlier, job = PS.MoveTo(stops, from, to)
+    local why = later and PS.CantWords(later, earlier, job) or nil
+    if at == from then return at, why end
+    local list = {}
+    for i, s in ipairs(stops) do list[i] = s end
+    table.insert(list, at, table.remove(list, from))
+    local was = stops[1]
+    res.stops, st.order = list, PS.OrderOf(list)   -- (seen at once; the reasons follow when it's worked out)
+    ns.planRoute.Moved(was, list[1])
+    FP.Changed(string.format("%s moved from %d to %d", tostring(stops[from].name), from, at))
+    return at, why
+end
+function FP.FlowsOrder()
+    FP.State().order = nil
+    FP.Changed("the order is Flow's again")
 end
 -- A quest you left out (its stop skipped) is back in.
 function FP.BringBack(id)
@@ -312,7 +342,7 @@ function FP.Build(snap, want, cost, o, pause)
     return { stops = made.stops, rest = rest, after = made.after, notes = notes, by = by, out = out, places = places, read = r, quests = #r.order }
 end
 
-local running, again, timer = nil, false, nil
+local running, again, timer, turn = nil, false, nil, 0
 FP.failed = nil
 function FP.Busy() return running ~= nil or timer ~= nil end
 -- Once something changed: works the plan out in `secs`, unless nobody wants it. fn: called when it's ready
@@ -351,9 +381,15 @@ function FP.Work(pause)
     local looks = FP.Looks(w, snap.me)
     FP.LeaveOut(runs, looks, FP.State())
     if pause then pause() end
-    local zones = {}
+    local zones, asks, nowhere = {}, {}, {}
     for zone in pairs(w.zones) do zones["z:" .. tostring(zone)] = true end
-    local want = { clean = w.clean, fast = w.fast, new = w.new, zones = zones, quests = w.quests, runs = runs, looks = looks, out = FP.Out(), took = FP.State().took, late = FP.State().late,
+    for id, title in pairs(w.quests) do
+        if not ns.quests:InLog(id) and not ns.quests:IsCompleted(id) then
+            local j = takeJob(id, title)
+            if j then asks[#asks + 1] = j else nowhere[#nowhere + 1] = tostring(title) end
+        end
+    end
+    local want = { clean = w.clean, fast = w.fast, new = w.new, zones = zones, quests = w.quests, asks = asks, runs = runs, looks = looks, out = FP.Out(), took = FP.State().took, late = FP.State().late,
         level = UnitLevel("player") }
     local res = FP.Build(snap, want, FP.KeptCost(), FP.Fixed(), pause)
     local D = ns.dungeons
@@ -361,6 +397,8 @@ function FP.Work(pause)
         table.insert(res.notes, 1, (D and D.Available and D:Available()) and ("Flow is still reading what " .. tostring(name) .. " has for you.")
             or ("Flow reads the dungeons' quests from Questie's quest data: with it, " .. tostring(name) .. " joins the plan."))
     end
+    table.sort(nowhere)
+    for _, title in ipairs(nowhere) do res.notes[#res.notes + 1] = "Flow doesn't know who gives " .. title .. ", so it isn't in the plan." end
     local place, town = FP.HearthPlace()
     if place then
         for _, s in ipairs(res.stops) do if s.has[place] then s.hearth = town or s.name break end end
@@ -371,6 +409,8 @@ end
 
 local function done(ok, res, why)
     running = nil
+    -- (You ticked or moved something meanwhile: this one is of before that, and would undo it on the screen.)
+    if turn ~= FP.turn then again = false; FP.Start() return end
     if ok and res then
         FP.failed = nil
         res.at = GetTime()
@@ -394,7 +434,7 @@ function FP.Start()
     local why
     local step = N.Sliced(function(pause) local res, w = FP.Work(pause); why = w; return res end, FP.SLICE_MS)
     local timed = ns.perf and ns.perf.Wrap and ns.perf.Wrap("Flow Plan: the stops", function() return step() end) or step
-    running = true
+    running, turn = true, FP.turn
     local function go()
         local ok, fin, res = pcall(timed)
         if not ok then done(false, fin) return end
@@ -421,6 +461,31 @@ function FP.ZoneWords(inLog, take)
     if (take or 0) > 0 then parts[#parts + 1] = take .. " to pick up" end
     return #parts > 0 and table.concat(parts, ", ") or "nothing for you now"
 end
+-- A run as a row of the lists.
+function FP.RunRow(run)
+    local on = FP.Want().runs[run.key] ~= nil
+    return { key = run.key, name = run.name, words = FP.RunWords(run), n = run.count or 0, on = on,
+        stale = on and (run.finished or nil), dungeon = run.dungeon, lo = run.lo, hi = run.hi }
+end
+-- Pure: one quiet line for what you ticked that has nothing left for you, or nil. dungeons, zones: the lists' rows;
+-- quests: { { title, done } }, those you added by name
+function FP.StaleLine(dungeons, zones, quests)
+    local parts = {}
+    for _, d in ipairs(dungeons or {}) do if d.stale then parts[#parts + 1] = string.format("%s (your quests there are all done)", d.name) end end
+    for _, z in ipairs(zones or {}) do if z.stale then parts[#parts + 1] = string.format("%s (nothing for you there now)", z.name) end end
+    for _, q in ipairs(quests or {}) do if q.done then parts[#parts + 1] = string.format("%s (handed in)", q.title) end end
+    return #parts > 0 and "Ticked, but no longer of use: " .. table.concat(parts, ", ") .. "." or nil
+end
+-- The quests you added by name: { { id, title, done, words } }, A to Z.
+function FP.Quests()
+    local out, Q = {}, ns.quests
+    for id, title in pairs(FP.Want().quests) do
+        local over = not Q:InLog(id) and Q:IsCompleted(id) or false
+        out[#out + 1] = { id = id, title = tostring(title), done = over, words = over and "handed in" or Q:InLog(id) and "in your log" or "to pick up" }
+    end
+    table.sort(out, function(a, b) return a.title < b.title end)
+    return out
+end
 -- The dungeons at your level (and any you've ticked): { { key, name, words, n, on } }, those with quests first.
 -- nil: not read yet, or no quest data; and which.
 function FP.Dungeons()
@@ -431,8 +496,7 @@ function FP.Dungeons()
     local function add(run)
         if not run or seen[run.key] then return end
         seen[run.key] = true
-        out[#out + 1] = { key = run.key, name = run.name, words = FP.RunWords(run), n = run.count or 0, on = w.runs[run.key] ~= nil,
-            stale = w.runs[run.key] ~= nil and (run.finished or nil), dungeon = run.dungeon, lo = run.lo, hi = run.hi }
+        out[#out + 1] = FP.RunRow(run)
     end
     for _, run in ipairs(D:AtLevel()) do add(run) end
     for key, e in pairs(w.runs) do

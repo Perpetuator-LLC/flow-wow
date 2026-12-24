@@ -24,9 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
-- **Flow Plan** (26.52.49 to 26.52.51, not checked in game yet): tick what you want to do (dungeons, zones, tidying up your quest
+- **Flow Plan** (26.52.49 to 26.52.52, not checked in game yet): tick what you want to do (dungeons, zones, tidying up your quest
   log, levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go.
-  Start it, and your route goes one stop at a time; your own zones, runs and custom route wait and come back.
+  Start it, and your route goes one stop at a time; your own zones, runs and custom route wait and come back. Drag the stops into
+  your own order, and find a dungeon, zone or quest by name.
   `/flow plan`, the Flow menu, or Plan in the Flow Router.
 - **Hearthstone suggestions** (26.52.40, not checked in game yet): Flow works out which inn saves you the most travelling for
   the steps ahead of you, and says so on the boat's or zeppelin's step ("Set your hearthstone in Booty Bay when you get
@@ -538,6 +539,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Press Start this plan and your route is one stop at a time, with the errands on the way: "Stop 2 of 4: Undercity" stands under
   the Flow Tracker and the arrow, and a click there skips the stop, calls it done, pauses or stops the plan. Your own zones, dungeon
   runs and custom route wait as they are and are back when it ends. A stop is done when its quests say so.
+  Drag a stop, or use its arrows, for an order of your own (what's needed first stays first); the box above the ticks finds a
+  dungeon, a zone or a quest by a part of its name; and a tick with nothing left for you says so in one quiet line.
 - **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
   the steps ahead of you, going by what you really have to get about: your flights, boats and teleports. An inn your own
   teleport gets you to is worth little; a town with a bank and a boat goes before a village about as good. When the best one

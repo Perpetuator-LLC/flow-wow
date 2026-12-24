@@ -25,6 +25,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
 | Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |
+| Rows to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |
 | A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A close button, a tick, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
@@ -129,6 +130,21 @@ ns.hoverList.Cover(row, pitch, row:GetHeight())                          -- no g
 row:SetScript("OnEnter", function(self) hover:Enter(self); light(self.id) end)
 row:SetScript("OnLeave", function(self) hover:Leave(self) end)
 ```
+
+## Rows you drag
+
+```lua
+ns.ui.DragRows(list, {                                -- list: the frame the rows stand in; rows made once and filled again
+    rows = rows,
+    item = function(row) return row.line and row.line.at end,   -- which thing it shows, 1 to n (several rows may be one thing); nil: stays put
+    name = function(i) return stops[i].name end,                 -- the words that go with the mouse
+    onMove = function(from, to) move(from, to) end,              -- let go somewhere else in the list
+    onScroll = function(way) scrollBy(way) end,                  -- -1 or 1, near the list's top or bottom
+})
+```
+
+A click stays the row's own `OnClick`. Let go outside the list, or a right-click, moves nothing. **Always give buttons that do
+the same** (an arrow up and down): not everybody can drag. The key that moves windows still moves the window.
 
 ## House rules
 

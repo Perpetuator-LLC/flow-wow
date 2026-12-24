@@ -400,6 +400,16 @@ ns:Register("questSource", "questie", {
             dropItem = (not starter) and q.Starts and q.Starts.Item and q.Starts.Item[1] or nil,
         }
     end,
+    -- (26.52.52) The name alone, for a search: far lighter than the whole quest.
+    name = function(id)
+        local db = questieDB()
+        if type(db.QueryQuestSingle) ~= "function" then
+            local ok, q = pcall(db.GetQuest, id)
+            return ok and q and q.name or nil
+        end
+        local ok, name = pcall(db.QueryQuestSingle, id, "name")
+        return ok and name or nil
+    end,
     allIds = function()
         local db = questieDB()
         local ids = {}
@@ -1144,7 +1154,7 @@ local function scan(src)
                 stats.scanned = stats.scanned + 1
                 -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan):
                 -- with "Get my XP bonuses" ticked its quests count wherever they are (Nav/XpBonuses.lua).
-                if q and (Q.InPickupZone(q, zones) or (ns.xpBonus and ns.xpBonus.Allows(id))) then
+                if q and (Q.InPickupZone(q, zones) or (ns.xpBonus and ns.xpBonus.Allows(id)) or ns.flowPlan.Wants(id)) then
                     stats.here = stats.here + 1
                     if (q.minLevel or 0) > level then stats.level = stats.level + 1
                     else

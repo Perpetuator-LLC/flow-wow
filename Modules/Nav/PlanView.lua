@@ -16,12 +16,12 @@ ns.planView = V
 
 V.WIDTH, V.LEFT_W = 790, 286
 V.ROWS, V.ROW_H = 22, 18
-V.TOP = 52            -- where the lists start
+V.TOP = 74            -- where the lists start
 V.DETAILS_H = 62
 V.offset = { left = 0, right = 0 }
 V.open = {}           -- [a stop's key] = true: its quests are shown
 V.openKind = {}       -- later, drop
-V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see its quests.|r"
+V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see its quests; drag it to another place in the list.|r"
 V.GREY, V.GOLD = "|cff999999", "|cffffd200"
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
@@ -31,7 +31,7 @@ local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) 
 -------------------------------------------------------------------------------
 
 -- Pure: the left list. w: the ticks; o: { dungeons = FP.Dungeons() or nil, why = "none" | "reading", zones = FP.Zones(),
--- clean = FP.CleanWords(), all (show every dungeon) }
+-- clean = FP.CleanWords(), quests = FP.Quests(), all (show every dungeon) }
 -- -> { { head } | { text, right, on, radio, set = fn, tip } | { say } }
 function V.Wishes(w, o)
     local out = {}
@@ -43,9 +43,9 @@ function V.Wishes(w, o)
     add({ text = "Level as fast as I can", on = w.fast == true, set = function() FP.SetFast(not w.fast) end,
         tip = { "Level as fast as I can", "Leaves out quests far under your level, and adds the zone worth the most XP at your level.",
             "Finished quests are handed in all the same." } })
-    for id, title in pairs(w.quests) do
-        add({ text = tostring(title), on = true, set = function() FP.SetQuest(id, false, title) end, quest = id, sort = tostring(title),
-            tip = { tostring(title), "A quest you added. Click: take it out." } })
+    for _, q in ipairs(o.quests or {}) do
+        add({ text = q.title, right = q.words, on = true, stale = q.done or nil, set = function() FP.SetQuest(q.id, false, q.title) end, quest = q.id,
+            tip = { q.title, "A quest you added: " .. q.words .. ". Click: take it out." } })
     end
     add({ head = "New quests" })
     add({ text = "Only for this plan", radio = true, on = w.new ~= "any", set = function() FP.SetNew("plan") end,
@@ -80,8 +80,36 @@ function V.Wishes(w, o)
     return out
 end
 
+-- Pure: the left list while you search. found: PlanFind.lua's F.Find.
+function V.Found(found)
+    local out = {}
+    local function add(l) out[#out + 1] = l end
+    if found.short then return { { say = "Type two letters or more of a dungeon, a zone or a quest." } } end
+    local function group(head, rows, more, set, words)
+        if #rows == 0 then return end
+        add({ head = head })
+        for _, r in ipairs(rows) do
+            if r.no then add({ say = r.name .. ": " .. r.no, tip = { r.name, "Can't be added: " .. r.no .. "." } })
+            else
+                add({ text = r.name, right = r.words, on = r.on, stale = r.stale, run = r.key, zone = r.zone, quest = r.id, set = function() set(r) end,
+                    tip = { r.name, words .. " " .. tostring(r.words) .. ".", r.on and "Click: out of the plan." or "Click: into the plan." } })
+            end
+        end
+        if (more or 0) > 0 then add({ say = more .. " more fit: type more letters." }) end
+    end
+    group("Dungeons", found.runs, found.more.runs, function(r) FP.SetRun(r.key, not r.on, r.name, r.dungeon) end, "A dungeon run. For you there:")
+    group("Zones", found.zones, found.more.zones, function(r) FP.SetZone(r.zone, not r.on, r.name) end, "Everything you can do there:")
+    group("Quests", found.quests, found.more.quests, function(r) FP.SetQuest(r.id, not r.on, r.name) end, "A quest:")
+    if #out == 0 and not found.wait then add({ say = "Nothing of that name." }) end
+    if found.wait then add({ say = "Still reading the quest data..." }) end
+    if found.none then add({ say = "Without Questie's quest data only your own quests are found." }) end
+    add({ text = "Back to the whole list", link = true, set = function() V.ClearFind() end, tip = { "Back to the whole list", "Empties the box. So does Escape in it." } })
+    return out
+end
+
 -- Pure: the right list: the stops with their reasons, their quests when opened, and everything else's answer.
--- res: FP.result; o: { open, openKind, cur (the key of the stop the route is at), done = { { name, how } } (those behind you) }
+-- res: FP.result; o: { open, openKind, cur (the key of the stop the route is at), done = { { name, how } } (those behind you),
+--   stale = FP.StaleLine's or nil }. A line of a stop has at = its place among the stops (that's what is dragged).
 -- -> { { past } | { stop, i, text } | { why } | { row, stop } | { kind, n, text } | { rest } | { say } }
 V.HOW = { done = "done", skip = "skipped", stuck = "nothing more to do there for now" }
 function V.Lines(res, o)
@@ -100,12 +128,12 @@ function V.Lines(res, o)
     for i, s in ipairs(res.stops) do
         local words = PS.Words(s, { hearth = s.hearth })
         local here = o.cur ~= nil and s.key == o.cur
-        add({ stop = s, i = i, cur = here or nil, text = string.format("%d.  %s%s|r  %s%s", i + before, V.GOLD, s.name, here and "|cff66dd66now:|r " or "", words),
+        add({ stop = s, i = i, at = i, cur = here or nil, text = string.format("%d.  %s%s|r  %s%s", i + before, V.GOLD, s.name, here and "|cff66dd66now:|r " or "", words),
             tip = { V.GOLD .. s.name .. "|r: " .. words, s.why, s.hearth and ("The inn at " .. tostring(s.hearth) .. " is the best home for your hearthstone among the steps ahead.") or nil } })
-        add({ why = s.why, stop = s, tip = { V.GOLD .. s.name .. "|r: " .. words, s.why } })
+        add({ why = s.why, stop = s, at = i, up = i > 1 or nil, down = i < #res.stops or nil, tip = { V.GOLD .. s.name .. "|r: " .. words, s.why } })
         if o.open[s.key] then
             for _, row in ipairs(PS.Rows(s)) do
-                add({ row = row, stop = s, text = row.words .. ": |cffffffff" .. tostring(row.title) .. "|r" .. (row.to and (V.GREY .. " to " .. row.to .. "|r") or ""), right = row.level and tostring(row.level) or nil })
+                add({ row = row, stop = s, at = i, text = row.words .. ": |cffffffff" .. tostring(row.title) .. "|r" .. (row.to and (V.GREY .. " to " .. row.to .. "|r") or ""), right = row.level and tostring(row.level) or nil })
             end
             for _, j in ipairs(s.jobs) do
                 if j.what == "run" then add({ say = "Then the run: " .. tostring(j.title) .. ".", stop = s }) end
@@ -117,7 +145,8 @@ function V.Lines(res, o)
         local p = res.read and res.read.places[j.place]
         add({ say = string.format("After it: hand in %s, next time you're in %s.", tostring(j.title), p and p.name or "?") })
     end
-    for _, n in ipairs(res.notes or {}) do add({ say = n }) end
+    for _, n in ipairs(res.notes or {}) do add({ say = n, tip = { "About your plan", n } }) end
+    if o.stale then add({ say = o.stale, tip = { "Ticked, but no longer of use", o.stale .. " Untick it on the left, if you like: nothing goes wrong if you don't." } }) end
     local by = { later = {}, drop = {} }
     for _, e in ipairs(res.rest or {}) do table.insert(by[e.kind], e) end
     for _, kind in ipairs({ "later", "drop" }) do
@@ -188,8 +217,23 @@ function V.Point(line)
     else V.ShowDetails(line.say or line.head) end
 end
 
+-- A stop to another place in the list, by its arrows or dragged.
+function V.MoveStop(from, to)
+    local at, why = FP.Move(from, to)
+    if not at then return end
+    V.note = why
+    V.Paint()
+end
+function V.ClearFind()
+    if frame and frame.find then ns.ui.Put(frame.find, "") end
+    V.typed = nil
+    V.offset.left = 0
+    V.Paint()
+end
+
 function V.Click(line)
     if not line then return end
+    V.note = nil
     if line.set then line.set()
     elseif line.kind then V.openKind[line.kind] = not V.openKind[line.kind] or nil
     elseif line.row or line.rest then
@@ -219,9 +263,28 @@ local function build()
     f.close = close
     f.leftTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.leftTitle:SetPoint("TOPLEFT", 12, -32); f.leftTitle:SetText("What do you want to do?")
+    f.findLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.findLabel:SetPoint("TOPLEFT", 14, -54); f.findLabel:SetText("Find:")
+    f.find = ns.ui.TextBox(f, { search = true, width = V.LEFT_W - 50, max = 40,
+        tip = { "Find", "A part of a dungeon's, a zone's or a quest's name. Tick what you want in your plan." },
+        onChange = function(_, text)
+            text = text ~= "" and text or nil
+            if text == V.typed then return end
+            V.typed, V.offset.left = text, 0
+            V.Paint()
+        end })
+    f.find:SetPoint("TOPLEFT", 54, -50)
     f.rightTitle = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.rightTitle:SetPoint("TOPLEFT", V.LEFT_W + 22, -32); f.rightTitle:SetPoint("RIGHT", -12, 0)
     f.rightTitle:SetJustifyH("LEFT"); f.rightTitle:SetWordWrap(false)
+    f.flows = ns.theme.PanelButton(f, "Flow's order", 96, 18)
+    f.flows:SetPoint("TOPRIGHT", -8, -51)
+    f.flows:SetScript("OnClick", function() V.note = nil; FP.FlowsOrder() end)
+    f.flows:HookScript("OnEnter", function() V.ShowDetails(V.FLOWS) end)
+    f.flows:HookScript("OnLeave", function() V.ShowDetails() end)
+    f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.sub:SetPoint("TOPLEFT", V.LEFT_W + 22, -54); f.sub:SetPoint("RIGHT", f.flows, "LEFT", -6, 0)
+    f.sub:SetJustifyH("LEFT"); f.sub:SetWordWrap(false)
     -- The two lists, each with its own wheel.
     f.lists = {}
     for _, side in ipairs({ "left", "right" }) do
@@ -252,6 +315,22 @@ local function build()
                 b.mark:SetPoint("RIGHT", b.skip, "LEFT", -3, 0)
                 b.mark:SetScript("OnClick", function() PR.Next("mark") end)
                 b.mark:HookScript("OnEnter", function() V.ShowDetails(V.MARK) end)
+                b.moves = {}
+                for k, way in ipairs({ "Down", "Up" }) do
+                    local a = CreateFrame("Button", nil, b)
+                    a:SetSize(18, 18)
+                    a:SetPoint("RIGHT", -(k - 1) * 18, 0)
+                    a:SetNormalTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. way .. "Button-Up")
+                    a:SetPushedTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. way .. "Button-Down")
+                    a:SetHighlightTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. way .. "Button-Highlight")
+                    a:SetScript("OnClick", function(self)
+                        local e = self:GetParent().line
+                        if e and e.at then V.MoveStop(e.at, e.at + (way == "Up" and -1 or 1)) end
+                    end)
+                    a:SetScript("OnEnter", function() V.ShowDetails(V.MOVES[way]) end)
+                    a:SetScript("OnLeave", function() V.ShowDetails() end)
+                    b.moves[way] = a
+                end
                 b.back = ns.theme.PanelButton(b, "Put back", 70, V.ROW_H - 1)
                 b.back:SetPoint("RIGHT", 0, 0)
                 b.back:SetScript("OnClick", function(self)
@@ -267,6 +346,16 @@ local function build()
         l.more:SetPoint("TOPRIGHT", l, "BOTTOMRIGHT", -2, -1)
         f.lists[side] = l
     end
+    ns.ui.DragRows(f.lists.right, { rows = f.lists.right.rows,
+        item = function(row) return row.line and row.line.at end,
+        name = function(i) local s = FP.result and FP.result.stops[i] return s and s.name or "?" end,
+        onMove = V.MoveStop,
+        onScroll = function(way) V.offset.right = V.offset.right + way; V.Paint() end })
+    f:HookScript("OnHide", function()
+        V.note, V.typed = nil, nil
+        ns.ui.Put(f.find, "")
+        ns.planFind.Forget()
+    end)
     local d = CreateFrame("Frame", nil, f)
     d:SetPoint("BOTTOMLEFT", 8, 36); d:SetPoint("BOTTOMRIGHT", -8, 36)
     d:SetHeight(V.DETAILS_H - 6)
@@ -320,6 +409,9 @@ local function paintRow(b, line)
         b.skip:SetShown(line.i ~= nil)
         b.mark:SetShown(line.cur ~= nil)
         if line.i then wide = line.cur and 101 or 52 end
+        b.moves.Up:SetShown(line.up == true)
+        b.moves.Down:SetShown(line.down == true)
+        if line.why then wide = 42 end
     end
     b.text:ClearAllPoints()
     b.text:SetPoint("LEFT", x, 0); b.text:SetPoint("RIGHT", -wide, 0)
@@ -336,9 +428,13 @@ function V.Paint()
     if not (f and f:IsShown()) then return end
     local w = FP.Want()
     local dungeons, why = FP.Dungeons()
+    local zones, quests, look = FP.Zones(), FP.Quests(), V.Look()
+    look.stale = FP.StaleLine(dungeons, zones, quests)
+    local found = V.typed and ns.planFind.Find(V.typed, V.Paint)
+    if found and found.wait and not V.asked then V.asked = true; C_Timer.After(1, function() V.asked = nil; V.Paint() end) end
     local lines = {
-        left = V.Wishes(w, { dungeons = dungeons, why = why, zones = FP.Zones(), clean = FP.CleanWords(), all = V.allDungeons }),
-        right = V.Lines(FP.failed and { stops = {}, notes = { FP.failed }, quests = 1 } or FP.result, V.Look()),
+        left = found and V.Found(found) or V.Wishes(w, { dungeons = dungeons, why = why, zones = zones, quests = quests, clean = FP.CleanWords(), all = V.allDungeons }),
+        right = V.Lines(FP.failed and { stops = {}, notes = { FP.failed }, quests = 1 } or FP.result, look),
     }
     for side, l in pairs(f.lists) do
         local list = lines[side]
@@ -351,9 +447,19 @@ function V.Paint()
     f.foot:SetText(V.Foot())
     local st = FP.State()
     local n = FP.result and #FP.result.stops or 0
+    f.sub:SetText(V.Sub(n))
+    f.flows:SetShown(st.order ~= nil)
     f.start:SetText(not st.on and "Start this plan" or st.paused and "Go on" or "Pause")
     f.start:SetEnabled(st.on == true or n > 0)
     f.stop:SetShown(st.on == true)
+end
+V.MOVES = { Up = { "Up", "Puts this stop before the one above it. You can drag a stop too." }, Down = { "Down", "Puts this stop after the one under it. You can drag a stop too." } }
+V.FLOWS = { "Flow's order", "Puts the stops in the order with the shortest way round again." }
+-- The line under "Your plan". n: how many stops.
+function V.Sub(n)
+    if V.note then return "|cffff9933" .. V.note .. "|r" end
+    if FP.State().order then return V.GREY .. "In your own order, as far as what comes first lets it.|r" end
+    return n > 1 and (V.GREY .. "Drag a stop, or use its arrows, to change the order.|r") or ""
 end
 V.SKIP = { "Skip", "Leaves this stop out. Its quests go under Later, where you can put them back." }
 V.MARK = { "Done", "You're done here: on to the next stop. What's left goes under Later." }

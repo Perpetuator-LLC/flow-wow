@@ -1782,6 +1782,7 @@ do
         local function boonOf(q) return XB and XB.AllowsIn(boons ~= nil, boons, q.id) or nil end
         local function wantedBase(q)
             if boonOf(q) and q.starter and q.starter.spawns and within(q) then return true end
+            if q.starter and q.starter.spawns and ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added to your plan by name)
             return (new or low) and ((q.level or 0) >= floor or continues(q)) and (within(q) or ahead[q.id]) and q.starter and q.starter.spawns
                 and not dungeonsOwn(q)
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)

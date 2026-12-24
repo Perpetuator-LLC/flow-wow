@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.52
+
+Not checked in game yet:
+
+- **Put Flow Plan's stops in your own order.** Drag a stop to another place in the list, or use the arrows beside it. What has to come
+  first stays first, and Flow says so ("Scarlet Monastery can't go before Undercity: Test of Lore is done there first"). Your order is
+  kept when the plan is worked out again, and a new stop goes where it's least out of the way. **Flow's order** puts it back.
+  With the plan on, a stop you put at the top is where you go now.
+- **Find a dungeon, a zone or a quest by name.** Type a part of it in the box above the ticks and tick what you want. That reaches
+  dungeons and zones that aren't in the list, and quests you don't have yet: the plan then goes to pick them up. A quest you
+  can't take says why.
+- **A tick that's no longer of use says so**, in one quiet line in the plan: "City of Dalaran (your quests there are all done)". The
+  Dungeons list in the Flow Router and the Flow menu shows such a dungeon too; until now it was still ticked but nowhere to be seen.
+
 ## 26.52.51
 
 Not checked in game yet:

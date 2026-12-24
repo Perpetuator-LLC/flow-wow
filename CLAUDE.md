@@ -33,7 +33,7 @@ registry first, or add one.
 | `Modules/Fight/` | What each fight records: the profiler, your casts beside the advice, kill speed. |
 | `Modules/*.lua` | The rest, one view or feature a file: Settings, Setup, Edit Mode, Windows, Theme, Meters, Deaths, Talents, Professions, Feedback, Share, Problems, Diag. |
 | `Learned/` | Data shared by players or generated, never hand-edited: `Places.lua`, `Facts.lua`, `Recipes.lua`, `CombatLog.lua`. |
-| `Modules/UI/` | Flow's own UI parts (`ns.ui`): the text box so far. Read [docs/UI.md](docs/UI.md) before making a window. |
+| `Modules/UI/` | Flow's own UI parts (`ns.ui`): the text box, rows you drag. Read [docs/UI.md](docs/UI.md) before making a window. |
 | `Modules/Tests.lua`, `Modules/Tests/` | Self-tests: the first file and one file an area beside it. |
 | `FlowPrices/` | A second add-on, loaded on demand: only its saved data, the auction price history (`FlowPricesDB`, 0.35.772). `Modules/Items/Auction.lua` loads it at the auction house and Flow's price views, never at a reload; Flow's own data keeps the latest price per item. Linked into the game by `tools\link-dev.ps1`, zipped beside `Flow/` by `package.ps1`. |
 | `tools/` | PowerShell: read the in-game diagnostics, look at the game's window, analyse combat logs, package a release, link a developer install (`link-dev.ps1`), render the CurseForge graphics, save the day's public auction prices (`save-prices.ps1`), try ways of turning walked trails into paths offline (`path-lab.ps1`). |

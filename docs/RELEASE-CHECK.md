@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.51; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.52; unchecked)
 
+- [ ] (26.52.52) `/flow plan`: drag the third stop above the second by its name, then move it back with its arrows. **See:** its name goes
+  with the mouse, a gold line where it lands, the order changes at once and stays after a second or two; a plain click still opens a stop.
+- [ ] (26.52.52) Drag the dungeon above the stop that opens its quest. **See:** it stops just after it, and an orange line says why.
+  **Flow's order** puts all back. Then drag with Ctrl held: the window moves, not the stop.
+- [ ] (26.52.52) Type part of a dungeon's, a zone's and a quest's name in Find; tick one of each. **See:** the results within a second or
+  two of the first letters (the quests' names are read once), no stutter; the plan has them; Escape empties the box, a second one
+  leaves it, a third closes the window. A quest you don't have, with the plan started: its pick-up step comes on the route at its stop.
+- [ ] (26.52.52) With a dungeon ticked whose quests you've all handed in (City of Dalaran). **See:** one grey line under the stops, and
+  the dungeon in the Flow Router's Dungeons list, saying your quests there are all done.
 - [ ] (26.52.51) Note your ticked zones, dungeon runs and custom route. `/flow plan`, Start this plan. **See:** the route is the first
   stop's quests and errands only; "Stop 1 of n: ..." under the Flow Tracker, under the arrow and in the Flow Router's Route box; for a
   stop across the sea, the zeppelin or boat comes up within a few seconds.
