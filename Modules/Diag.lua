@@ -128,6 +128,7 @@ function D:Snapshot(reason, spread)
         { "materials", function() if ns.materials then for _, l in ipairs((ns.materials.Lines())) do print(l) end end end },   -- (0.35.654: Materials.lua)
         { "crates", function() if ns.crates then for _, l in ipairs(ns.crates.Lines()) do print(l) end end end },   -- (0.35.654: Crates.lua)
         { "craft bank", function() if ns.craftBank then for _, l in ipairs(ns.craftBank.Lines()) do print(l) end end end },   -- (26.51.28: CraftBank.lua)
+        { "route keeps", function() if ns.routeKeep then for _, l in ipairs(ns.routeKeep.Lines()) do print(l) end end end },   -- (26.52.4: RouteKeep.lua)
         { "kept worth selling", function() if ns.keptWorth then for _, l in ipairs(ns.keptWorth.Lines()) do print(l) end end end },   -- (26.51.10: KeptWorth.lua)
         { "prof plan", function() c.professions("plan") end },
         { "professions mode", function()   -- (26.52.3: ProfFocus.lua, FishSpots.lua)

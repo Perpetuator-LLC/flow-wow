@@ -48,6 +48,8 @@ function QB.Steps(quests, priceOf, points, text, coin, extraOf)
                     key = "qbuy:" .. q.id .. ":" .. o.i, kind = "buy", optional = true, weight = 1.5,
                     points = points, cost = cost, title = q.title, level = q.level, item = o.itemId,
                     qty = left, questLeft = questLeft,
+                    -- (26.52.4) What you buy for it is kept until it's handed in (Items/RouteKeep.lua).
+                    keeps = o.itemId and { id = o.itemId, count = questLeft, reason = "bought for the quest " .. tostring(q.title or "in your log") } or nil,
                     text = text(left, name, cost) .. (q.title and (": " .. q.title) or ""),
                     details = {
                         "Quest: " .. (q.title or "?"),

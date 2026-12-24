@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.4
+
+- **Flow Seller no longer sells the food Flow had you cook** (not checked in game yet). "Flow seller just sold my brilliant
+  smallfish it told me to build for the XP bonus!?" Get my XP bonuses had you cook a Brilliant Smallfish for Well Fed, the
+  Eat button offered it, and then the rule for food made for someone 20 levels below you sold it. Now what the route had
+  you make or buy is kept while it's of use:
+  - **The Well Fed dish Flow picked for you**, and the food Flow's buttons offer you to eat, up to 20. Its reason says so:
+    "Well Fed food Flow picked for you: about +5% XP from kills for 15 min (Flow keeps 20)". More than that goes the usual way.
+  - **What a step just made or bought**: a dish a cook step had you make, what a quest or your crafting plan had you buy.
+    Kept while the step is on your route and for 3 hours after, until none is left in your bags.
+  - **Your own "sell" still wins.** The diagnostics list everything kept this way ("route keeps").
+
 ## 26.52.3
 
 - **Professions mode: your whole route is your professions, until you stop it** (not checked in game yet). "Go get my

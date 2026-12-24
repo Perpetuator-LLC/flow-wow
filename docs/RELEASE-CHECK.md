@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.3; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.4; unchecked)
+
+- [ ] (26.52.4) With Get my XP bonuses on, carry a Well Fed dish made for a much lower level (Brilliant Smallfish at level 30+),
+  or let the route have you cook one. Hold Ctrl over it in your bags, then open a vendor. **See:** it says "Keep: Well Fed food
+  Flow picked for you: ... (Flow keeps 20)" and Flow Seller doesn't offer it. Shift-click it in Flow Banker (your choice to sell):
+  Flow Seller offers it. `/reload`: the diagnostics' "route keeps" lists it.
 
 - [ ] (26.52.3) With a custom route or some quests on your route, open the Flow menu, **Professions** (right after Route) and
   tick Fishing. **See:** the menu stays open with Fishing ticked; chat says professions mode is on; within a few seconds

@@ -286,6 +286,27 @@ local function auctionPoints()
     return pts
 end
 
+-- (26.52.4) What the XP-bonus food keeps in your bags (Items/RouteKeep.lua). "flow seller just sold my brilliant
+-- smallfish it told me to build for the XP bonus!?": the rule for food too weak for your level sold the dish
+-- this file had you cook. The dish Flow picked (the one you have, will cook or will buy) is kept up to
+-- RK.FOOD; more than that follows the usual rules.
+-- Pure: the words. effect: BN.Effect's.
+function XB.KeepReason(effect)
+    return "Well Fed food Flow picked for you: " .. BN.EffectText(effect)
+end
+-- Pure: choice: BN.FoodChoice's; keep: how many. -> { { id, count, reason } }
+function XB.KeepWants(choice, effect, keep)
+    local out = {}
+    if type(choice) ~= "table" then return out end
+    local reason = XB.KeepReason(effect)
+    local id = (choice.kind == "cook" and type(choice.recipe) == "table" and choice.recipe.item)
+        or (choice.kind == "buy" and type(choice.buy) == "table" and choice.buy.id) or nil
+    if id then out[#out + 1] = { id = id, count = keep, reason = reason } end
+    local food = type(choice.food) == "table" and choice.food.id or nil
+    if food and food ~= id then out[#out + 1] = { id = food, count = keep, reason = reason } end
+    return out
+end
+
 -- Pure: the buying step for a choice (nil: none to buy). points, names: where and who (vendor or auctioneers).
 function XB.BuyGoal(choice, effect, points, names)
     if type(choice) ~= "table" or choice.kind ~= "buy" then return nil end
@@ -308,6 +329,7 @@ function XB.BuyGoal(choice, effect, points, names)
     return XB.Worth({
         key = "xpbonus:buy:" .. tostring(b.id), kind = ah and "merchant" or "buy", weight = 0.6,
         points = points or {}, npcs = names and #names > 0 and names or nil, cost = choice.cost, item = b.id,
+        keeps = { id = b.id, count = choice.count, reason = XB.KeepReason(effect) },
         title = "Well Fed", text = string.format("Buy %d %s (Well Fed: %s)", choice.count, name, BN.EffectText(effect)),
         details = details, blockedBy = blocked,
     }, choice.count, effect)
@@ -341,6 +363,7 @@ function XB.CookGoal(choice, effect, points, campfire)
         key = "xpbonus:cook:" .. tostring(r.name), kind = "craft", weight = 0.5,
         points = points or {}, anywhere = campfire or nil,
         prof = "Cooking", recipe = r.name, makeCount = choice.count, planned = choice.count, station = "fire", reagents = r.reagents,
+        keeps = r.item and { id = r.item, count = choice.count, reason = XB.KeepReason(effect) } or nil,
         title = "Well Fed", text = string.format("Cook %d %s (Well Fed: %s)", choice.count, tostring(r.name), BN.EffectText(effect)),
         details = details, blockedBy = blocked,
     }, choice.count, effect)
@@ -351,6 +374,7 @@ ns:Register("navGoal", "xpbonus", {
         if not XB.On() then return nil end
         local okC, choice = pcall(XB.Choice)
         if not okC then return nil end
+        XB.lastChoice, XB.lastChoiceAt = choice, GetTime()
         local effect = BN.EffectNow("wellFed")
         if choice.kind == "buy" then
             local pts, names
@@ -363,6 +387,19 @@ ns:Register("navGoal", "xpbonus", {
         return g and { g } or nil
     end,
 })
+
+-- (26.52.4) The dish kept (Items/RouteKeep.lua): the choice the route last made, or made again when that's
+-- over a minute old (the verdicts ask often; the choice reads recipes and prices).
+ns:Register("routeKeep", "xpbonus", { wants = function()
+    if not XB.On() then return nil end
+    local now = GetTime()
+    if not XB.lastChoice or now - (XB.lastChoiceAt or -999) > 60 then
+        local ok, c = pcall(XB.Choice)
+        if ok then XB.lastChoice, XB.lastChoiceAt = c, now end
+    end
+    local RK = ns.routeKeep
+    return XB.KeepWants(XB.lastChoice, BN.EffectNow("wellFed"), RK and RK.FOOD or 20)
+end })
 
 -------------------------------------------------------------------------------
 -- The sleeping bag, kept up quietly

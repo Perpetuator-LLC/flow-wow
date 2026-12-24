@@ -403,6 +403,22 @@ local function carried()
 end
 carriedForWhy = carried
 
+-- (26.52.4) The Well Fed food Flow's buttons would offer you to eat (the best for your spec, BI.BestBuffFood)
+-- is kept (Items/RouteKeep.lua): Flow offered "Eat: Brilliant Smallfish" and Flow Seller sold it.
+function BI.FoodPick()
+    local foods = {}
+    for _, it in ipairs(BI.Rescore(carried())) do
+        if it.sub == FOOD_SUB then foods[#foods + 1] = it end
+    end
+    return BI.BestBuffFood(foods)
+end
+ns:Register("routeKeep", "eatButton", { wants = function()
+    local best = BI.FoodPick()
+    if not (best and best.id) then return nil end
+    local RK = ns.routeKeep
+    return { { id = best.id, count = RK and RK.FOOD or 20, reason = "the Well Fed food Flow's buttons offer you to eat" } }
+end })
+
 -- About to kill a lot: at a kill / loot step, or just after a fight.
 function BI.Killing(ctx, now)
     if IsResting and IsResting() then return false end

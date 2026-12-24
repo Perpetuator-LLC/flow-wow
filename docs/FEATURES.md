@@ -265,6 +265,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.52.4** What the route had you make or buy is kept while it's of use: the Well Fed dish Flow picked for you (and the food its buttons offer you to eat), up to 20; what a cook step just made; what a quest or your crafting plan had you buy. Over that, the usual rules; your own "sell" still wins. *Hold Ctrl over it in your bags* (not checked in game)
 - **26.51.10** A Waylaid Crate is sold empty unless a quest wants it or you'd spend its Merchant's Favor on recipes for your professions; then the cheapest crates are filled first. The reason gives the numbers: what it fetches empty, what filling it costs and what a Favor costs (not checked in game). *Hold Ctrl over a crate; Flow Improvements; Flow Settings, Loot and selling, "Fill every Waylaid Crate you have spare materials for"*
 - **26.51.2** One rule for "worth posting", in your bags and in Flow Auctions' Sell list: what one sold leaves after the cut and the deposit beats a vendor by a tenth; else marked for the vendor with the numbers; no price yet: "no auction price known yet", looked up first (not checked in game). *Your bags; Flow Auctions, Sell*
 - **0.35.1031** A food Flow sells says its Well Fed buff doesn't keep it on its own (not checked in game). *Hold Ctrl over it*

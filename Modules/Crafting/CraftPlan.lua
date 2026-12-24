@@ -359,6 +359,8 @@ ns:Register("navGoal", "craftbuy", {
                 -- (In professions mode, ProfFocus.lua, buying is part of the plan: not only when it's on the way.)
                 key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = not (ns.profFocus and ns.profFocus.On()) or nil,
                 weight = 1.2, points = points, cost = r.cost, profs = r.profs,
+                -- (26.52.4) What you buy for the plan is kept for it (Items/RouteKeep.lua).
+                keeps = { id = r.id, count = r.need, reason = "bought for your crafting plan (" .. table.concat(r.profs or {}, " and ") .. ")" },
                 title = "Flow Crafting Plan",
                 -- (These words are read by Flow Auctions' Buy view: "Buy N X at the auction house".)
                 text = string.format("Buy %d %s at the auction house (about %s)", r.need, name, money(r.cost)),

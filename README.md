@@ -92,7 +92,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Buttons 2 to 4 change with your form in a fight**, and a **swing timer** runs along every press (0.35.1044, not
   checked in game yet).
 - **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping Bag's
-  quest chain, Well Fed food to cook or buy, and a quiet reminder to lie in the bag on your route.
+  quest chain, Well Fed food to cook or buy, and a quiet reminder to lie in the bag on your route. What it has you cook
+  or buy is kept from Flow Seller, as is anything a route step makes or buys for you (26.52.4).
 - **One choice per profession, and Level it fast** (0.35.1025, 0.35.1026, not checked in game yet): Level it as I go,
   Level it fast (Flow plans what to learn, buy and make, and the cost) or Not now (sell its materials), on each row
   of Flow Professions. Button 1 opens your Cooking window when the route asks (0.35.1029).
