@@ -26,13 +26,13 @@ ns:Register("test", "buttons: the job Flow Look's key is buttons 3 and 4 only, o
     t:eq(J.CanTake(1, "fight"), true, "other jobs are not held back")
     for _, role in ipairs({ "dps", "heal" }) do
         for n = 1, J.MAX do
-            local map = { v = 2, count = n, btn = J.Default(n, role) }
+            local map = J.DefaultMap(n, role)
             t:eq(#J.ButtonsOfMap(map, "target"), 0, role .. ", " .. n .. ": Flow's own set-up never has it")
         end
     end
-    local one = { v = 2, count = 1, btn = J.Default(1, "dps") }
+    local one = J.DefaultMap(1, "dps")
     t:eq(J.HasOf(one, 1, "target"), false, "one button: not 'every job' either")
-    local map = { v = 2, count = 4, btn = J.Default(4, "dps") }
+    local map = J.DefaultMap(4, "dps")
     local on1 = J.WithJobOn(map, 1, "target", true, false)
     t:eq(J.HasOf(on1, 1, "target"), false, "ticked on button 1: refused")
     local on4 = J.WithJobOn(map, 4, "target", true, false)
@@ -197,7 +197,7 @@ ns:Register("test", "look: the job's tip says key only, the macro it keeps, not 
     -- And in the menu, as the player reads it.
     if InCombatLockdown() or not ns.db then return end
     local key = J.Shared() and "buttonsAll" or "buttons"
-    with(ns.db, key, { v = 2, count = 4, btn = J.Default(4, "dps") }, function()
+    with(ns.db, key, J.DefaultMap(4, "dps"), function()
         with(L, "macroError", "your character's macros are full", function()
             with(L, "macroOk", false, function()
                 local it = find(J.MenuItems(4), JOB_ROW)
@@ -213,7 +213,7 @@ ns:Register("test", "click: Flow Look's key ticked in a button's menu, Flow Look
     if InCombatLockdown() or not ns.db then return end
     local J, L = ns.buttons, ns.look
     local key = J.Shared() and "buttonsAll" or "buttons"
-    local base = { v = 2, count = 4, btn = J.Default(4, "dps") }
+    local base = J.DefaultMap(4, "dps")
     with(ns.db, key, base, function()
         -- (Flow's own save stood in for: the real one shows, hides and keys your buttons.)
         with(J, "Save", function(map) ns.db[key] = map end, function()

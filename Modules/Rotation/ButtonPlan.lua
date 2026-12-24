@@ -1196,7 +1196,7 @@ function BP.Buttons(J, keyStep, class, pins)
         -- (0.35.1048, pull request 79) Flow Look's key as its only job: "Only these jobs", so nothing of the
         -- plan's fills its presses and crowds it with small icons (a spell you gave a press stays).
         local alone = ns.buttons and ns.buttons.LookAlone and ns.buttons.LookAlone(jobs) or false
-        out[#out + 1] = { b = b, kinds = BP.KindsOf(jobs), only = (J.Only(b) or alone) or nil, fights = set.fight or nil,
+        out[#out + 1] = { b = b, kinds = J.KindsOf and J.KindsOf(b) or BP.KindsOf(jobs), only = (J.Only(b) or alone) or nil, fights = set.fight or nil,
             keyHeld = (b == 1 or b == host) or nil, keyRepeat = b == 1 or nil, lookKey = (b ~= 1 and b == host) or nil,
             pinned = next(pinned) and pinned or nil, pinWhy = pinWhy }
     end
@@ -1342,7 +1342,7 @@ function BP.OwnJob(b, step, fight)
     -- (0.35.879) A spell you gave the key yourself (Flow Buttons) is the button's job: you chose it.
     if why[b] and why[b].key == "yours" and plan[b] and BP.Id(plan[b].key) == id then return true end
     local c = byId[id]
-    return BP.IsOwn(c and c.kind, BP.KindsOf(J.JobsOf(b))) and true or false
+    return BP.IsOwn(c and c.kind, J.KindsOf(b)) and true or false
 end
 -- (0.35.879) The plan worked out again at the next ask (a pin changed).
 function BP.Invalidate() cache.at = -1 end

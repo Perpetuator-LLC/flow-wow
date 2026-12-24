@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.56
+
+Not checked in game yet:
+
+- **One Heal job on the buttons**, where there were two (Heal yourself and Heal your group). Each Heal button now has its own choice of
+  who its heals go on: a friendly player you target, else you; or whoever your mouse is over.
+- **Your set-up comes over by itself**, each button healing whom it healed: Heal your group alone is Heal on whoever your mouse is over,
+  Heal yourself (with or without Heal your group) is Heal on your target, else you. The set-ups kept for other numbers of buttons too.
+- Bringing a friend back, your healthstone and your healing potion all belong to Heal. With a Heal button of each sort they're shared
+  out as before: the potion on the one that heals you, bringing back on the one that follows your mouse. A set-up with only one sort
+  now has all of them on it, so a class that can bring people back finds that spell on one of the button's last presses.
+- `/flow jobs heal 3 on` as before; `/flow jobs healOthers 4 on` still works and gives Heal on whoever your mouse is over.
+
 ## 26.52.55
 
 Not checked in game yet:

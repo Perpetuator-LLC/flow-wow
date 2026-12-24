@@ -1,6 +1,6 @@
 -- Self-tests for the two ways to have the jobs (Rotation/Buttons.lua): one job on several buttons, its
 -- spells dealt across them (Flow's own, 0.35.843), or, with "A job is on one button only" ticked, a job
--- other than Fight and Heal your group on one button (pull request 63; J.OneButton / J.OneOnly / J.Tidy /
+-- other than Fight (and Heal on whoever the mouse is over) on one button (pull request 63; J.OneButton / J.OneOnly / J.Tidy /
 -- J.SetOneButton). And a class's own buffs as the Buffs job's (Rotation/ButtonPlan.lua BP.ClassBuffs).
 -- Same harness as Modules/Tests.lua (ns:Register("test", ...)). The tick is read through J.OneButton, which
 -- the tests stand in for; no game function is stood in for, and what a test changes is put back.
@@ -25,7 +25,7 @@ end
 ns:Register("test", "buttons: not ticked, a job can be on several buttons and no set-up is changed", function(t)
     local J = ns.buttons
     with(J, "OneButton", no, function()
-        local four = { v = 2, count = 4, btn = J.Default(4, "dps") }
+        local four = J.DefaultMap(4, "dps")
         local on = J.WithJobOn(four, 3, "buffs", true)
         t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3,4", "Buffs ticked on button 3 too: on both")
         local dup = dupMap()
@@ -41,15 +41,15 @@ ns:Register("test", "buttons: not ticked, a job can be on several buttons and no
 end)
 
 -- Pull request 63's own tests, under the tick.
-ns:Register("test", "buttons: ticked, a job other than Fight or Heal your group is on one button; a set-up with one on several is tidied, and said in order", function(t)
+ns:Register("test", "buttons: ticked, a job other than Fight is on one button; a set-up with one on several is tidied, and said in order", function(t)
     local J = ns.buttons
     with(J, "OneButton", yes, function()
-        local four = { v = 2, count = 4, btn = J.Default(4, "dps"), layout = "row" }
+        local four = J.DefaultMap(4, "dps", "row")
         local on = J.WithJobOn(four, 3, "buffs", true)
         t:ok(J.HasOf(on, 3, "buffs") and not J.HasOf(on, 4, "buffs") and J.HasOf(four, 4, "buffs"), "Buffs ticked on button 3 moves there: one button only (the map it came from is left alone)")
         t:eq(table.concat(J.ButtonsOfMap(on, "buffs"), ","), "3", "its one button")
         t:eq(table.concat(J.ButtonsOfMap(J.WithJobOn(four, 3, "fight", true), "fight"), ","), "1,2,3", "Fight can be on several buttons")
-        t:eq(J.OneOnly("fight"), false, "Fight: several"); t:eq(J.OneOnly("healOthers"), false, "Heal your group: several")
+        t:eq(J.OneOnly("fight"), false, "Fight: several")
         local dup = dupMap()
         local tidy, moved = J.Tidy(dup)
         t:ok(not J.HasOf(tidy, 1, "buffs") and J.HasOf(tidy, 2, "buffs") and not J.HasOf(tidy, 1, "world") and J.HasOf(tidy, 2, "world"), "tidied: Buffs and Out in the world on button 2 only")
@@ -106,7 +106,7 @@ ns:Register("test", "click: a job ticked on another button in its menu moves the
     local key = J.Shared() and "buttonsAll" or "buttons"
     local function click(one)
         local result, tip
-        with(ns.db, key, { v = 2, count = 4, btn = J.Default(4, "dps") }, function()
+        with(ns.db, key, J.DefaultMap(4, "dps"), function()
             with(J, "Mirror", function() end, function()
                 with(J, "OneButton", one and yes or no, function()
                     with(ns, "Print", function() end, function()
@@ -135,7 +135,7 @@ ns:Register("test", "buttons: an old switch takes a job off buttons 3 and 4 only
     if not ns.db then return end
     local key = J.Shared() and "buttonsAll" or "buttons"
     local function after(one, what, on)
-        local map = { v = 2, count = 4, btn = J.Default(4, "dps") }
+        local map = J.DefaultMap(4, "dps")
         map.btn[2].jobs.heal, map.btn[2].jobs.buffs = nil, nil
         map.btn[3].jobs.heal, map.btn[4].jobs.buffs = true, true
         local out
@@ -150,9 +150,9 @@ ns:Register("test", "buttons: an old switch takes a job off buttons 3 and 4 only
         return out
     end
     local m = after(false, "care", true)
-    t:eq(table.concat(J.ButtonsOfMap(m, "heal"), ","), "2,3", "not ticked: Heal yourself goes on button 2 and stays on button 3")
+    t:eq(table.concat(J.ButtonsOfMap(m, "heal"), ","), "2,3,4", "not ticked: Heal goes on button 2 and stays on buttons 3 and 4")
     m = after(true, "care", true)
-    t:eq(table.concat(J.ButtonsOfMap(m, "heal"), ","), "2", "ticked: it moves to button 2")
+    t:eq(table.concat(J.ButtonsOfMap(m, "heal"), ","), "2,4", "ticked: it moves to button 2 (button 4's, on whoever the mouse is over, stays)")
     m = after(false, "groupBuffs", true)
     t:eq(table.concat(J.ButtonsOfMap(m, "buffs"), ","), "1,4", "not ticked: the group's buffs on button 1 too, as before")
     m = after(false, "groupBuffs", false)

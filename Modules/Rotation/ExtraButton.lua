@@ -175,7 +175,6 @@ local function jobSteps(b, ctx, def)
         add("buffs", okF and f or nil)
         add("buffs", okG and g or nil)
     end
-    if mine("healOthers") then add("healOthers", X.HealStep(b)) end
     return out
 end
 -- Pure: button b's steps in Flow's order of jobs, each once (the same spell or item
@@ -195,7 +194,7 @@ function X.Order(byJob, jobs)
 end
 -- (0.35.846) The order a button's steps go in: what the plan's scores say (ButtonPlan.lua: food 88
 -- before a buff 75), not the menu's order of jobs, which puts Buffs above Rest. Eating comes first.
-X.STEP_ORDER = { { key = "fight" }, { key = "heal" }, { key = "healOthers" }, { key = "cures" }, { key = "rest" }, { key = "buffs" }, { key = "world" } }
+X.STEP_ORDER = { { key = "fight" }, { key = "heal" }, { key = "cures" }, { key = "rest" }, { key = "buffs" }, { key = "world" } }
 -- The steps for button b now (the first is the key's; nil: nothing).
 function X.Steps(b, ctx, def)
     local list = X.Order(jobSteps(b, ctx, def), X.STEP_ORDER)
@@ -631,8 +630,8 @@ local function build(b)
                 local note = L.JobNote and L.JobNote(true, L.macroError, L.macroOk)
                 if note then more[#more + 1] = note end
             end
-            if J().Has(b, "healOthers") or J().Has(b, "heal") then
-                more[#more + 1] = J().Hover(b) and "Hover: the heal goes on whoever your mouse is over." or "Hover off: the heal goes on a friendly player you target, else you."
+            if J().Has(b, "heal") then
+                more[#more + 1] = J().Hover(b) and "Its heals go on whoever your mouse is over." or "Its heals go on a friendly player you target, else you."
             end
             -- (0.35.694) A button that buffs your group: each person's buffs, so "it isn't buffing them"
             -- can be told from "they have a stronger one".
@@ -1139,7 +1138,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
                 end
                 if not next(list) then list = nil end
             else
-                list = { (J().Has(b, "heal") or J().Has(b, "healOthers")) and X.HealStep(b) or nil }
+                list = { J().Has(b, "heal") and X.HealStep(b) or nil }
                 list = X.FightSteps(X.Order({ x = list }, { { key = "x" } }))
             end
             -- (The host's key is Flow Look's in a fight as out of one: the same list either way.)

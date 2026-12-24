@@ -1140,7 +1140,7 @@ ns:Register("test", "click: Flow buttons: a held modifier shows its press everyw
     for i, spell in ipairs({ "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8" }) do
         cands[#cands + 1] = { step = { spell = spell, kind = "other", standby = true }, kind = "other", score = 20 - i * 0.01 }
     end
-    local plan = BP.Allocate(cands, { { b = 3, kinds = BP.KindsOf({ "buffs", "rest", "cures" }) }, { b = 4, kinds = BP.KindsOf({ "buffs", "healOthers" }) } }, {})
+    local plan = BP.Allocate(cands, { { b = 3, kinds = BP.KindsOf({ "buffs", "rest", "cures" }) }, { b = 4, kinds = BP.KindsOf({ "buffs", "heal" }) } }, {})
     local n, seen, dup = 0, {}, false
     for _, b in ipairs({ 3, 4 }) do
         for _, slot in ipairs(BP.SLOTS) do
@@ -1248,7 +1248,7 @@ ns:Register("test", "bags: library books, your reagents, profession gear and con
     t:eq(BP.UseText({ { left = "Clearcutter Key" }, { left = "Use: Melt the key at a forge for 3 Bronze Bars." } }), "Melt the key at a forge for 3 Bronze Bars.", "what using it does")
     -- Each button count keeps its own setup.
     -- (0.35.843: the jobs ticked on each button.)
-    local four = { v = 2, count = 4, btn = J.Default(4, "dps") }
+    local four = J.DefaultMap(4, "dps")
     four.btn[4].only = true
     local two = J.WithCountKept(four, 2, "dps")
     t:eq(two.count, 2, "two buttons")
@@ -1257,7 +1257,7 @@ ns:Register("test", "bags: library books, your reagents, profession gear and con
     local back = J.WithCountKept(two, 4, "dps")
     t:ok(back.count == 4 and back.btn[4].jobs.buffs and back.btn[4].only and back.btn[3].jobs.heal, "back to four: as you left it")
     t:ok(back.byCount[2] and back.byCount[2].btn[2].jobs.world, "and the two-button setup kept too")
-    local fresh = J.WithCountKept({ v = 2, count = 1, btn = J.Default(1, "dps") }, 3, "dps")
+    local fresh = J.WithCountKept(J.DefaultMap(1, "dps"), 3, "dps")
     t:ok(fresh.count == 3 and fresh.btn[3].jobs.buffs and fresh.btn[1].jobs.fight, "a count you never had: Flow's own set-up for it")
     -- Bash (Bear Form's own) isn't one of the plan's utility spells.
     local only = ns.buttonPlan.FormOnly({ formKeys = function() return { none = { key = "Wrath" }, ["Bear Form"] = { key = "Maul", shift = { "Bash" } } } end }, {})

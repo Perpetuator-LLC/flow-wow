@@ -201,7 +201,7 @@ ns:Register("test", "pull record: the plan says why each press got its step", fu
     }
     local plan, why = BP.Allocate(cands, {
         { b = 1, kinds = fight, fights = true, keyHeld = true, pinned = { key = { spell = "Claw" } } },
-        { b = 2, kinds = BP.KindsOf({ "healOthers" }), only = true },
+        { b = 2, kinds = BP.KindsOf({ "heal" }), only = true },
     }, {})
     t:eq(why[1].key, "pin", "button 1's key: pinned")
     t:ok(plan[1].shift and plan[1].shift.spell == "Rake" and why[1].shift == "deal", "Rake dealt to Shift")

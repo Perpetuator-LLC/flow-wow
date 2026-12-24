@@ -248,12 +248,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   works). Nothing changes until 5 fights or casts say so. `/flow adapt` shows the numbers, `/flow adapt reset`.
 - **Set up your buttons on the buttons themselves** (0.35.843): right-click any Flow button (out of a
   fight). Its menu ticks its jobs: Fight (attacks, interrupts, stuns, roots: anything you use in a
-  fight), Heal yourself, Heal your group, Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
+  fight), Heal (each Heal button on a friendly target, else you, or on whoever your mouse is over), Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
   (your route's things to use, looting and skinning, gathering, fishing and reeling in). Any job on any button; one job on two buttons splits
   its spells, the easiest press first: button 1's key, button 2's key, then each one's Shift, Ctrl,
   Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two). A tick, off at first, keeps a job
   on one button instead ("A job is on one button only", 0.35.977: ticking it on another button moves it there;
-  Fight and Heal your group can always be on several). A class's own buffs (a paladin's blessings, seals,
+  Fight, and Heal on whoever your mouse is over, can always be on several). A class's own buffs (a paladin's blessings, seals,
   aura, Righteous Fury) belong to the Buffs job. Button 3 or 4 can take "Flow Look's key" as a job (0.35.978,
   not checked in game yet): its key targets the mob your step names, its other spells stay on Shift, Ctrl and Alt. "Only these jobs" keeps a
   button's empty presses empty; off, they take the next most useful spell of another job (never a

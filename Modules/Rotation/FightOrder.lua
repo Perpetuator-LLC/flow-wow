@@ -55,7 +55,7 @@ FO.SPLIT = { "key", "shift", "ctrl", "more", "alt" }
 -- key's form handler leaves them).
 FO.HEAL_KEEPS = { shift = true, alt = true }
 
--- Pure: may the order take this press of a button? heals: the button has "Heal yourself".
+-- Pure: may the order take this press of a button? heals: the button has the job Heal.
 function FO.Takes(slot, heals)
     return not (heals and FO.HEAL_KEEPS[slot])
 end

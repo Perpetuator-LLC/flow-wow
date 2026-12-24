@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.55; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.56; unchecked)
 
+- [ ] (26.52.56) `/reload`, then point at each Flow button and hold Ctrl. **See:** the jobs you had, with one Heal where there were two;
+  button 3 (both heal jobs before) heals a friendly player you target, else you; a button that had only Heal your group says
+  Heal (mouse) and heals whoever the mouse is over. The presses cast what they did.
 - [ ] (26.52.55) With Out in the world on F: kill a beast and, with it still targeted, press F twice. **See:** the first press loots, the
   second skins, both from the moment the fight ends, also with a buff due; Q shows neither. The same at a herb or a vein: F.
 - [ ] (26.52.54) Q and E Fight, R heals, F Cures, Buffs, Rest and Out in the world. `/reload`, at water with your pole on and a lure in

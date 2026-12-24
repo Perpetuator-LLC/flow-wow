@@ -46,12 +46,12 @@ local JOBS = {
     { "fight",      { order = 10, name = "Fight",
         kinds = { attack = true, utility = true },
         tip = "Everything you use in a fight, attack or defence: your attacks, interrupts, stuns, roots, getting away (by what each spell does, every class's)." } },
-    { "heal",       { order = 20, name = "Heal yourself",
-        kinds = { heal = true, emergency = true },
-        tip = "Your heals, healthstone and healing potion (on a friend you target, else you)." } },
-    { "healOthers", { order = 30, name = "Heal your group",
-        kinds = { heal = true, rez = true },
-        tip = "Your heals on whoever your mouse is over (a party frame, the person), in a fight too, and bringing a friend back." } },
+    -- (26.52.56: one job; it was "Heal yourself" and "Heal your group". Who a button's heals go on is the
+    -- button's own choice, J.Hover; with a Heal button of each sort they share it out, J.KindsOfMap.)
+    { "heal",       { order = 20, name = "Heal",
+        kinds = { heal = true, emergency = true, rez = true },
+        tip = "Your heals, healthstone and healing potion, and bringing a friend back. Each Heal button has its own choice of who its heals go on: "
+            .. "a friendly player you target, else you; or whoever your mouse is over." } },
     { "cures",      { order = 40, name = "Cures",
         kinds = { cure = true },
         tip = "A poison, curse or disease off you or a friend." } },
@@ -85,10 +85,10 @@ local JOBS = {
 for _, j in ipairs(JOBS) do ns:Register("buttonJob", j[1], j[2]) end
 
 -- (0.35.843) One job may be on several buttons: its spells are dealt press by press across them. A player
--- who'd rather have a job other than Fight or Heal your group on one button only ("why would you want
+-- who'd rather have a job other than Fight on one button only ("why would you want
 -- buffs on both?") ticks "A job is on one button only" (J.OneButton, off unless ticked): then ticking one
--- of these on a button moves it there. Fight and Heal your group can always be on several: more attacks
--- or more heals to press.
+-- of these on a button moves it there. Fight can always be on several, and so can Heal on whoever the mouse
+-- is over (what "Heal your group" was): one button heals you, any number the people you point at.
 J.ONE_BUTTON = { heal = true, cures = true, buffs = true, rest = true, world = true }
 function J.OneButton() return ns.db ~= nil and ns.db.buttonsOneJob == true end
 -- Pure when one is given (the tick; nil: read): is this job kept to one button? A job that can only be on
@@ -115,13 +115,18 @@ function J.Jobs()
     table.sort(out, function(a, b) return (a.def.order or 0) < (b.def.order or 0) end)
     return out
 end
--- The jobs' names before 0.35.843, for code and saved data that still say them.
-J.ALIAS = { cure = "cures", recover = "rest", group = "buffs", fishing = "world", gather = "world" }
+-- The jobs' names before 0.35.843 (healOthers: before 26.52.56), for code, saved data and /flow jobs that still
+-- say them. "Heal your group" was Heal on whoever the mouse is over: J.WithJobOn gives it that way.
+J.ALIAS = { cure = "cures", recover = "rest", group = "buffs", fishing = "world", gather = "world", healOthers = "heal", healothers = "heal" }
 function J.Job(key) return J.ALIAS[key] or key end
+local function mouseJob(key) return key == "healOthers" or key == "healothers" end
 
 -------------------------------------------------------------------------------
--- The map: { v = 2, count, btn = { [b] = { jobs = { [job] = true }, only = true } }, hover, layout, byCount }
+-- The map: { v = 3, count, btn = { [b] = { jobs = { [job] = true }, only = true } }, hover, layout, byCount }
+-- hover: { [b] = true } the buttons whose heals go on whoever your mouse is over. (v = 2, until 26.52.56, had
+-- two heal jobs, and hover only where you had changed it: J.Upgrade.)
 -------------------------------------------------------------------------------
+J.V = 3   -- (the map's own version)
 local function copyBtns(btns)
     local out = {}
     for b = 1, J.MAX do
@@ -141,7 +146,7 @@ end
 local function copyMap(map)
     local out = {}
     for k, v in pairs(map or {}) do out[k] = v end
-    out.v = 2
+    out.v = J.V
     out.btn = copyBtns(map and map.btn)
     out.hover = copyList(map and map.hover)
     out.count = map and map.count or 1
@@ -152,68 +157,106 @@ J._copyMap = copyMap   -- (tests)
 -- Flow's own set-up, good for most players of every class: { [b] = { jobs } } for n buttons. role:
 -- "heal" for a healer (ns:LevelingRole()), anything else the same (damage, a tank). Button 1, the Flow
 -- key, always fights and does your route (it's Flow's pick). "Back to the default" puts it back.
+-- mouse = true: that button's heals go on whoever your mouse is over.
 J.DEFAULTS = {
     dps = {
-        [1] = { { "fight", "heal", "healOthers", "cures", "buffs", "rest", "world" } },
+        [1] = { { "fight", "heal", "cures", "buffs", "rest", "world" } },
         [2] = { { "fight", "world" }, { "heal", "cures", "rest", "buffs" } },
-        [3] = { { "fight", "world" }, { "heal", "cures", "rest" }, { "buffs", "healOthers" } },
-        [4] = { { "fight", "world" }, { "fight" }, { "heal", "cures", "rest" }, { "buffs", "healOthers" } },
+        [3] = { { "fight", "world" }, { "heal", "cures", "rest" }, { "buffs", "heal", mouse = true } },
+        [4] = { { "fight", "world" }, { "fight" }, { "heal", "cures", "rest" }, { "buffs", "heal", mouse = true } },
     },
     heal = {
-        [1] = { { "fight", "heal", "healOthers", "cures", "buffs", "rest", "world" } },
-        [2] = { { "fight", "world" }, { "healOthers", "heal", "cures", "rest", "buffs" } },
-        [3] = { { "fight", "world" }, { "healOthers", "heal" }, { "buffs", "cures", "rest" } },
-        [4] = { { "fight", "world" }, { "healOthers" }, { "healOthers", "heal" }, { "buffs", "cures", "rest" } },
+        [1] = { { "fight", "heal", "cures", "buffs", "rest", "world" } },
+        [2] = { { "fight", "world" }, { "heal", "cures", "rest", "buffs" } },
+        [3] = { { "fight", "world" }, { "heal" }, { "buffs", "cures", "rest" } },
+        [4] = { { "fight", "world" }, { "heal", mouse = true }, { "heal" }, { "buffs", "cures", "rest" } },
     },
 }
 function J.Role()
     local ok, r = pcall(ns.LevelingRole, ns)
     return (ok and r == "heal") and "heal" or "dps"
 end
--- Pure: the buttons' jobs Flow starts n buttons with. -> { [b] = { jobs = { [job] = true } } }
+-- Pure: the buttons' jobs Flow starts n buttons with, and the ones whose heals go on whoever the mouse is
+-- over. -> { [b] = { jobs = { [job] = true } } }, { [b] = true }
 function J.Default(n, role)
     n = math.max(1, math.min(J.MAX, math.floor(tonumber(n) or 1)))
     local set = (J.DEFAULTS[role] or J.DEFAULTS.dps)[n]
-    local out = {}
+    local out, hover = {}, {}
     for b = 1, J.MAX do
         out[b] = { jobs = {} }
         for _, job in ipairs(set[b] or {}) do out[b].jobs[job] = true end
+        if set[b] and set[b].mouse then hover[b] = true end
     end
-    return out
+    return out, hover
+end
+-- Pure: Flow's own set-up for n buttons, as a map. layout: where they go (nil: Flow's own).
+function J.DefaultMap(n, role, layout)
+    local btn, hover = J.Default(n, role)
+    return { v = J.V, count = n, btn = btn, hover = hover, layout = layout }
+end
+
+-- Pure: one set-up (its buttons and hover) from before 26.52.56: "Heal yourself" and "Heal your group" as the
+-- one Heal job, its heals going where they went. What you chose for a button stays; else a button that healed
+-- only your group healed whoever the mouse was over, and one that healed you too (or a single button, which
+-- does every job) healed a friendly target, else you. -> btn, hover
+local function oneHeal(btns, hover, count)
+    local btn, to = copyBtns(btns), {}
+    for b = 1, J.MAX do
+        local jobs = btn[b].jobs
+        local mouse   -- (nil: never chosen)
+        if type(hover) == "table" then mouse = hover[b] end
+        if mouse == nil then mouse = (count or 1) > 1 and jobs.healOthers and not jobs.heal end
+        if mouse then to[b] = true end
+        if jobs.healOthers then jobs.heal, jobs.healOthers = true, nil end
+    end
+    return btn, to
 end
 
 -- Pure: a map from one saved before 0.35.843 ({ count, jobs = { [old job] = button } }): each job on its
 -- button, under its new name (two old jobs that are one now: on both buttons). Button 1 fights.
+-- One saved before 26.52.56 (v = 2: its buttons as now, but two heal jobs) goes through oneHeal, and so does
+-- the set-up kept for each other count.
 function J.Upgrade(m)
     if type(m) ~= "table" then return nil end
-    if m.v == 2 and type(m.btn) == "table" then return m end
+    if m.v == J.V and type(m.btn) == "table" then return m end
+    if type(m.btn) == "table" then
+        local new = {}
+        for k, v in pairs(m) do new[k] = v end
+        new.v = J.V
+        new.btn, new.hover = oneHeal(m.btn, m.hover, m.count)
+        if type(m.byCount) == "table" then
+            new.byCount = {}
+            for c, s in pairs(m.byCount) do
+                -- (One kept before 0.35.843, in a map brought over without it: its old jobs first.)
+                if type(s) == "table" and type(s.btn) ~= "table" and type(s.jobs) == "table" then s = J.Upgrade({ count = c, jobs = s.jobs }) end
+                if type(s) == "table" and type(s.btn) == "table" then
+                    local btn, hover = oneHeal(s.btn, s.hover, c)
+                    new.byCount[c] = { btn = btn, hover = hover }
+                end
+            end
+        end
+        return new
+    end
     local out = { v = 2, count = m.count or 1, layout = m.layout, hover = copyList(m.hover), shared = m.shared }
     out.btn = copyBtns(nil)
     for old, b in pairs(type(m.jobs) == "table" and m.jobs or {}) do
         b = tonumber(b)
-        if b and b >= 1 and b <= J.MAX then out.btn[b].jobs[J.Job(old)] = true end
+        if b and b >= 1 and b <= J.MAX then out.btn[b].jobs[mouseJob(old) and "healOthers" or J.Job(old)] = true end
     end
     out.btn[1].jobs.fight = true
     -- (0.35.845) And the set-up kept for each other count (0.35.740: { jobs, theme } then): brought over
     -- too, so going to three buttons gives back your three, not Flow's.
     if type(m.byCount) == "table" then
-        out.byCount = {}
-        for c, s in pairs(m.byCount) do
-            if type(s) == "table" and type(s.btn) == "table" then
-                out.byCount[c] = s
-            elseif type(s) == "table" and type(s.jobs) == "table" then
-                out.byCount[c] = { btn = J.Upgrade({ count = c, jobs = s.jobs }).btn }
-            end
-        end
+        out.byCount = m.byCount   -- (each of its set-ups is brought over in the step below)
     end
-    return out
+    return J.Upgrade(out)
 end
 
 -- Pure: the map from the settings the buttons had before any map (a character new to Flow's buttons).
 -- bb: ns.db.buffButton (the self button on: two buttons); role: J.Role()'s.
 function J.FromFlags(bb, _, _, role)
     local n = (type(bb) == "table" and bb.enabled == true) and 2 or 1
-    return { v = 2, count = n, btn = J.Default(n, role) }
+    return J.DefaultMap(n, role)
 end
 
 -- Pure (map given): does button b do this job? (One button does them all.)
@@ -238,6 +281,22 @@ function J.JobsOfMap(map, b)
     for _, j in ipairs(J.Jobs()) do if J.HasOf(map, b, j.key) then out[#out + 1] = j.key end end
     return out
 end
+-- Pure: do button b's heals go on whoever your mouse is over? (Else a friendly target, else you.)
+function J.HoverOf(map, b) return type(map and map.hover) == "table" and map.hover[b] == true end
+-- Pure: the kinds of plan step button b takes: its jobs' (BP.KindsOf). With a Heal button of each sort, one on
+-- you and one on whoever the mouse is over, each keeps to its own, as "Heal yourself" and "Heal your group"
+-- did: your healthstone and potion on the first, bringing a friend back on the second. With one sort, a Heal
+-- button takes all of it. -> { [kind] = true }
+function J.KindsOfMap(map, b)
+    local kinds = ns.buttonPlan.KindsOf(J.JobsOfMap(map, b))
+    if (map.count or 1) < 2 or not J.HasOf(map, b, "heal") then return kinds end
+    local you, mouse = false, false
+    for _, o in ipairs(J.ButtonsOfMap(map, "heal")) do
+        if J.HoverOf(map, o) then mouse = true else you = true end
+    end
+    if you and mouse then kinds[J.HoverOf(map, b) and "emergency" or "rez"] = nil end
+    return kinds
+end
 -- (0.35.1048, pull request 79) Pure: is Flow Look's key a button's only job? jobs: J.JobsOfMap's list.
 -- "My 4th button that only has target as a job shows extra options though and they are in the way."
 -- Such a button takes nothing of the plan's on its Shift, Ctrl, Alt and Ctrl + Shift, as if "Only these
@@ -253,21 +312,41 @@ function J.OnlyOf(map, b)
     return (s and s.only) and true or false
 end
 
+-- The jobs taken off the other buttons when button b has one kept to one button (changes map). Heal on whoever
+-- the mouse is over may be on several, so only Heal on you is taken, and only for Heal on you.
+local function onlyHere(map, b, job, one)
+    if (map.count or 1) < 2 or not J.OneOnly(job, one) then return end
+    if job == "heal" and J.HoverOf(map, b) then return end
+    for o = 1, J.MAX do
+        if o ~= b and map.btn[o] and not (job == "heal" and J.HoverOf(map, o)) then map.btn[o].jobs[job] = nil end
+    end
+end
 -- Pure when one is given: a map with job on or off on button b. Fight stays on button 1: it's the Flow key.
--- one: the tick "A job is on one button only" (nil: read).
+-- one: the tick "A job is on one button only" (nil: read). A button given Heal heals a friendly target, else
+-- you, until you choose otherwise (its old name "healOthers": whoever the mouse is over).
 function J.WithJobOn(map, b, job, on, one)
     local out = copyMap(map)
+    local mouse = mouseJob(job)
     job = J.Job(job)
     if not (out.btn[b] and ns:Get("buttonJob", job)) then return out end
     if on and not J.CanTake(b, job) then return out end
     if b == 1 and job == "fight" then on = true end
+    if job == "heal" and (on and true or false) ~= (out.btn[b].jobs.heal or false) then
+        out.hover = out.hover or {}
+        out.hover[b] = (on and mouse) and true or nil
+    end
     out.btn[b].jobs[job] = on and true or nil
     -- A job kept to one button, ticked here, moves here: off every other button.
-    if on and (out.count or 1) >= 2 and J.OneOnly(job, one) then
-        for o = 1, J.MAX do
-            if o ~= b and out.btn[o] then out.btn[o].jobs[job] = nil end
-        end
-    end
+    if on then onlyHere(out, b, job, one) end
+    return out
+end
+-- Pure when one is given: a map where button b's heals go on whoever the mouse is over (on), or on a friendly
+-- target, else you. (With "A job is on one button only": the one that heals you is the last one you chose.)
+function J.WithHover(map, b, on, one)
+    local out = copyMap(map)
+    out.hover = out.hover or {}
+    out.hover[b] = on and true or nil
+    if not on and J.HasOf(out, b, "heal") then onlyHere(out, b, "heal", one) end
     return out
 end
 
@@ -283,7 +362,8 @@ function J.Tidy(map, one)
         if J.OneOnly(job, one) then
             local on = {}
             for b = 1, map.count do
-                if J.HasOf(map, b, job) then on[#on + 1] = b end
+                -- (Heal on whoever the mouse is over may be on several.)
+                if J.HasOf(map, b, job) and not (job == "heal" and J.HoverOf(map, b)) then on[#on + 1] = b end
             end
             if #on > 1 then
                 out = out or copyMap(map)
@@ -302,7 +382,7 @@ function J.MovedWords(mv)
     local all = {}
     for _, b in ipairs(mv.from or {}) do all[#all + 1] = tostring(b) end
     all[#all + 1] = tostring(mv.to)
-    return string.format("%s was on buttons %s: it's on button %d only now (right-click a button to move it).",
+    return string.format("%s was on buttons %s: it's on button %d only now (Flow Buttons, a button's tab, moves it).",
         def and def.name or tostring(mv.job), table.concat(all, " and "), mv.to)
 end
 function J.WithOnly(map, b, on)
@@ -331,10 +411,33 @@ end
 -- Pure: Flow's own set-up for the buttons you have (keys, places, sizes and how many stay).
 function J.WithDefault(map, role)
     local out = copyMap(map)
-    out.btn = J.Default(out.count, role)
-    out.hover = nil
+    out.btn, out.hover = J.Default(out.count, role)
     return out
 end
+-- Pure when one is given: button b as Flow sets it up: its jobs and who its heals go on, "Only these jobs"
+-- off. Its keys, its place and the spells you chose for its presses stay; so does every other button (with "A
+-- job is on one button only", a job that comes back to this one leaves the one that had it).
+function J.WithReset(map, b, role, one)
+    local out = copyMap(map)
+    if not out.btn[b] then return out end
+    local btn, hover = J.Default(out.count, role)
+    out.btn[b] = btn[b]
+    out.hover = out.hover or {}
+    out.hover[b] = hover[b]
+    for job in pairs(btn[b].jobs) do onlyHere(out, b, job, one) end
+    return out
+end
+-- Pure: is button b as Flow sets it up (its jobs, who its heals go on, "Only these jobs" off)?
+function J.AsFlow(map, b, role)
+    local def = J.DefaultMap(map.count, role)
+    if J.OnlyOf(map, b) or J.HoverOf(map, b) ~= J.HoverOf(def, b) then return false end
+    for _, j in ipairs(J.Jobs()) do
+        if J.HasOf(map, b, j.key) ~= J.HasOf(def, b, j.key) then return false end
+    end
+    return true
+end
+-- Pure: does Flow's own set-up for this many buttons give button b this job?
+function J.Suggested(count, role, b, job) return J.HasOf(J.DefaultMap(count, role), b, job) end
 -- Pure: a map with n buttons: the set-up you had with n before, else Flow's own for n. The one being
 -- left is kept for its count ("if I go to 2-button configuration, it should keep that as a separate
 -- setting", 0.35.740).
@@ -350,14 +453,13 @@ function J.WithCountKept(map, n, role)
         local kept = out.byCount[n]
         -- (0.35.845: one kept before 0.35.843, in a map 0.35.843 brought over without it.)
         if type(kept) == "table" and type(kept.btn) ~= "table" and type(kept.jobs) == "table" then
-            kept = { btn = J.Upgrade({ count = n, jobs = kept.jobs }).btn }
+            kept = J.Upgrade({ count = n, jobs = kept.jobs })
         end
         if type(kept) == "table" and type(kept.btn) == "table" then
             out.btn = copyBtns(kept.btn)
             out.hover = copyList(kept.hover)
         else
-            out.btn = J.Default(n, role)
-            out.hover = nil
+            out.btn, out.hover = J.Default(n, role)
         end
     end
     return out
@@ -369,7 +471,7 @@ function J.FlagsOf(map)
     local two = (map.count or 1) >= 2
     return {
         enabled = two,
-        care = two and J.HasOf(map, 2, "heal"),
+        care = two and J.HasOf(map, 2, "heal") and not J.HoverOf(map, 2),
         fishOnSelf = two and J.HasOf(map, 2, "world"),
         groupBuffs = J.ButtonsOfMap(map, "buffs")[1] ~= nil,
     }
@@ -386,10 +488,10 @@ function J.Map()
     if not ns.db then return J.FromFlags() end
     local key = J.Shared() and "buttonsAll" or "buttons"
     local m = ns.db[key]
-    if type(m) == "table" and m.v ~= 2 and type(m.jobs) == "table" then
+    if type(m) == "table" and m.v ~= J.V and (type(m.btn) == "table" or type(m.jobs) == "table") then
         m = J.Upgrade(m)
         ns.db[key] = m
-    elseif not (type(m) == "table" and m.v == 2 and type(m.btn) == "table") then
+    elseif not (type(m) == "table" and m.v == J.V and type(m.btn) == "table") then
         m = J.FromFlags(ns.db.buffButton, ns.db.actions, ns.db.rotation, J.Role())
         ns.db[key] = m
     end
@@ -415,6 +517,7 @@ function J.Count() return J.Map().count or 1 end
 function J.Has(b, job) return J.HasOf(J.Map(), b, job) end
 function J.ButtonsOf(job) return J.ButtonsOfMap(J.Map(), job) end
 function J.JobsOf(b) return J.JobsOfMap(J.Map(), b) end
+function J.KindsOf(b) return J.KindsOfMap(J.Map(), b) end
 function J.Only(b) return J.OnlyOf(J.Map(), b) end
 -- The first button that does this job (0: none). Old job names work too.
 function J.Where(job) return J.ButtonsOf(job)[1] or 0 end
@@ -479,6 +582,7 @@ function J.SetJobOn(b, job, on) J.Save(J.WithJobOn(J.Map(), b, job, on)) end
 function J.SetOnly(b, on) J.Save(J.WithOnly(J.Map(), b, on)) end
 function J.Swap(a, b) J.Save(J.WithSwap(J.Map(), a, b)) end
 function J.BackToDefault() J.Save(J.WithDefault(J.Map(), J.Role())) end
+function J.ResetButton(b) J.Save(J.WithReset(J.Map(), b, J.Role())) end
 -- The same buttons on every character (on: this character's map becomes everyone's).
 function J.SetShared(on)
     if not ns.db then return end
@@ -526,13 +630,13 @@ ns:OnLoad(function()
 end)
 
 -- Two ways to have the jobs, both kept: one job on several buttons, its spells dealt across them (Flow's
--- own, 0.35.843), or a job other than Fight and Heal your group on one button only (pull request 63).
+-- own, 0.35.843), or a job other than Fight on one button only (pull request 63).
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "key", topic = "combat.rotation", window = "buttons",
         label = "A job is on one button only (ticking it on another moves it)",
         tip = "Not ticked (as it comes): a job can be on several buttons, and its spells are dealt across them, press by press. "
-            .. "Ticked: Heal yourself, Cures, Buffs, Rest and Out in the world are each on one button; ticking one on another button moves it there, "
-            .. "and a set-up that has one on several is moved to the last of them (Flow says which). Fight and Heal your group can always be on several. In a fight it's saved at once; the buttons take it after.",
+            .. "Ticked: Heal, Cures, Buffs, Rest and Out in the world are each on one button; ticking one on another button moves it there, "
+            .. "and a set-up that has one on several is moved to the last of them (Flow says which). Fight can always be on several, and so can Heal on whoever your mouse is over. In a fight it's saved at once; the buttons take it after.",
         get = function() return J.OneButton() end,
         set = function(on) J.SetOneButton(on) end }
 end
@@ -607,7 +711,7 @@ function J.JobWordsOf(map, b)
     local names = {}
     for _, key in ipairs(J.JobsOfMap(map, b)) do
         local d = ns:Get("buttonJob", key)
-        names[#names + 1] = d and d.name or key
+        names[#names + 1] = (d and d.name or key) .. ((key == "heal" and J.HoverOf(map, b)) and " (mouse)" or "")
     end
     return #names > 0 and table.concat(names, ", ") or "nothing yet"
 end
@@ -619,7 +723,7 @@ function J.Lines()
     for b = 1, m.count or 1 do
         local extra = {}
         if J.OnlyOf(m, b) then extra[#extra + 1] = "only these jobs" end
-        if J.Hover(b) then extra[#extra + 1] = "heals on whoever your mouse is over" end
+        if J.HoverOf(m, b) then extra[#extra + 1] = "heals on whoever your mouse is over" end
         out[#out + 1] = string.format("  %s: %s%s", J.Title(b):lower(), J.JobWordsOf(m, b), #extra > 0 and ("; " .. table.concat(extra, "; ")) or "")
     end
     local off = {}
@@ -669,7 +773,7 @@ ns.commands.jobs = function(arg)
         end
         if busy() then return end
         b = tonumber(b)
-        J.SetJobOn(b, key, onoff ~= "off")
+        J.SetJobOn(b, J.ALIAS[job] and job or key, onoff ~= "off")   -- (its old name says which sort of Heal)
     end
     for i, l in ipairs(J.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
@@ -712,14 +816,9 @@ function J.SetLayout(key)
         if ns.extraButtons and ns.extraButtons.PlaceAll then pcall(ns.extraButtons.PlaceAll) end
     end)
 end
--- Does button b cast on whoever your mouse is over? (On unless turned off: the
--- way to heal a party member in a fight, when a button can't change its target.)
-function J.Hover(b)
-    local h = J.Map().hover
-    -- (0.35.843: on by default for a button that heals your group; any can be either.)
-    if type(h) == "table" and h[b] ~= nil then return h[b] == true end
-    return J.Has(b, "healOthers") and not J.Has(b, "heal")
-end
+-- Do button b's heals go on whoever your mouse is over? (The way to heal a party member in a fight, when a
+-- button can't change its target.) Each Heal button's own choice; Flow's set-up says which start with it.
+function J.Hover(b) return J.HoverOf(J.Map(), b) end
 -- Is the game's "Heals land on you with no target" on? (Off, a heal with no unit asks you to pick one.)
 function J.AutoSelfCast()
     local get = (C_CVar and C_CVar.GetCVar) or GetCVar
@@ -734,13 +833,7 @@ function J.HealUnit(b)
     if J.AutoSelfCast() then return "auto" end
     return "player"
 end
-function J.SetHover(b, on)
-    local m = copyMap(J.Map())
-    m.hover = {}
-    for k, v in pairs(J.Map().hover or {}) do m.hover[k] = v end
-    m.hover[b] = on and true or false
-    J.Save(m)
-end
+function J.SetHover(b, on) J.Save(J.WithHover(J.Map(), b, on)) end
 
 -------------------------------------------------------------------------------
 -- Right-click any button (0.35.564; 0.35.843: the one place to set them up)
@@ -753,8 +846,7 @@ end
 -------------------------------------------------------------------------------
 -- Pure (map given): Flow's own set-up for n buttons, in a line ("Q Fight, Out in the world; E ...").
 function J.DefaultWords(n, role, keyOf)
-    local d = J.Default(n, role)
-    local map = { v = 2, count = n, btn = d }
+    local map = J.DefaultMap(n, role)
     local parts = {}
     for b = 1, n do
         local k = keyOf and keyOf(b) or nil
@@ -816,10 +908,10 @@ function J.MenuItems(b)
             .. "Not ticked: an empty press takes the next most useful spell of another job (never a fight spell, unless the button fights).",
         refresh = function(it) it.checked = J.Only(b) end,
         func = function() J.SetOnly(b, not J.Only(b)) end }
-    items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true,
+    if J.Has(b, "heal") then items[#items + 1] = { text = "Heals on whoever your mouse is over", checked = J.Hover(b), stay = true,
         tip = "Ticked: this button's heals go on the player your mouse is over (a party frame, or the player). Not ticked: on a friendly player you target, else you.",
         refresh = function(it) it.checked = J.Hover(b) end,
-        func = function() J.SetHover(b, not J.Hover(b)) end }
+        func = function() J.SetHover(b, not J.Hover(b)) end } end
     -- (0.35.948) Buttons 2 to 4: go away with nothing to do (as they come), or stay for good, showing what
     -- the key casts (ButtonsStay.lua). Button 1 is the Flow key: it has its own rules.
     local BS = ns.buttonsStay

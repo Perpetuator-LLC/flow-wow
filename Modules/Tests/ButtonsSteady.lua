@@ -92,10 +92,10 @@ ns:Register("test", "buttons: in a form, a button's own heal or cure stays on it
     s, held = FS.KeyStep(heal, true, true, false, false)
     t:ok(s == heal and not held, "critical: any heal stays")
     -- Whose job: the plan's kind against the button's.
-    local healer = BP.KindsOf({ "heal", "healOthers" })
+    local healer = BP.KindsOf({ "heal" })
     local curer = BP.KindsOf({ "cures", "buffs", "rest", "world" })
     local fighter = BP.KindsOf({ "fight" })
-    t:ok(BP.IsOwn("heal", healer), "a heal on button 3 (Heal yourself): its own")
+    t:ok(BP.IsOwn("heal", healer), "a heal on button 3 (Heal): its own")
     t:ok(BP.IsOwn("cure", curer), "Remove Curse on button 4 (Cures): its own")
     t:ok(not BP.IsOwn("heal", fighter), "a heal on a fight button: not its own")
     t:ok(not BP.IsOwn("attack", fighter) and not BP.IsOwn("utility", fighter), "a fight's own spells: never \"own\" here (they're the fight's)")
@@ -294,7 +294,7 @@ ns:Register("test", "buttons: button 1's presses are your class's for your form,
         t:eq(p and p.alt and p.alt.spell, "Dash", "Faerie Fire would drop the form here: the next on Alt's list")
         -- Button 1 that heals keeps Shift and Alt for its heal and potion.
         local slots = BP.ClassSlots({ Has = function(b, job) return b == 1 and job == "heal" end })
-        t:eq(table.concat(slots, ","), "ctrl,more", "button 1 with Heal yourself: only Ctrl and Ctrl + Shift are the class's")
+        t:eq(table.concat(slots, ","), "ctrl,more", "button 1 with Heal: only Ctrl and Ctrl + Shift are the class's")
         slots = BP.ClassSlots({ Has = function() return false end })
         t:eq(table.concat(slots, ","), "ctrl,shift,alt,more", "otherwise all four")
         t:ok(BP.ClassPresses({ pullLock = def.pullLock }, slots) == nil, "a class without its own presses: none (the plan deals, homes keep them)")
