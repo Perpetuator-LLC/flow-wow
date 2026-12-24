@@ -3,18 +3,34 @@ local _, ns = ...
 -------------------------------------------------------------------------------
 -- Fade (0.35.1002): the one way Flow puts a game frame out of the way while a
 -- Flow piece stands in for it (Flow Top Bar's strips for the XP and reputation
--- bars, its bag item for the bag buttons). A faded frame is see-through and
--- not clickable; it is never hidden, moved or reparented, and it changes only
--- out of a fight (a change asked for in one waits for the fight to end). Each
--- is put back exactly as it was (its own alpha and mouse) once nothing asks.
+-- bars, its bag item for the bag buttons; Flow Unit Frames for the game's own).
+-- A faded frame is see-through and not clickable; it is never hidden, moved or
+-- reparented. Each is put back as it was once nothing asks.
 -- (0.35.1009: the file had been committed empty, so nothing ever faded.)
+--
+-- (26.52.19) And it is KEPT away. "When I show the unit frames for flow, it doesn't seem to hide the wow
+-- unit frames": a frame was made see-through once, and nothing looked again.
+--   - The game giving a frame its alpha back (its Edit Mode's opacity, a fade of its own) is undone in the
+--     same moment (hooksecurefunc on that frame's SetAlpha: it runs after the game's call and replaces
+--     nothing), in a fight too; once a second every faded frame is looked at as well.
+--   - deep: the frame's own parts go too. The game's party frames are buttons inside PartyFrame, and a
+--     target's buffs are frames inside TargetFrame: with only the outer frame's mouse off they were
+--     invisible and still took your clicks.
+--   - keep: a part Flow has nothing for (combo points, totems) stays, though the frame it sits in goes.
+-- Why alpha and mouse, and not Hide(), SetParent() or taking the frame's events off, which hold by
+-- themselves: those are refused in a fight for a secure frame, and out of one they leave Flow's mark on
+-- what the game reads next (its Edit Mode, its party layout), which is how "Flow has been blocked from an
+-- action" starts. SetAlpha and SetIgnoreParentAlpha are not protected on this client and leave no mark in
+-- Lua. The mouse switches are protected, so they change only out of a fight; a first fade and putting a
+-- frame back wait for its end too.
 -------------------------------------------------------------------------------
 local F = {}
 ns.fade = F
 
-local askers = {}   -- key -> { names = { "FrameName", ... }, on = bool }
-local changed = {}  -- frame name -> { alpha = n, mouse = bool }
-local waiting = false
+F.EVERY = 1       -- seconds between looks at the faded frames
+F.DEEP = 5        -- every this many looks (out of a fight): their parts too (a new party member, a new buff)
+F.SHOWS = 3       -- looks in a row a faded frame was found showing before it goes on the problems list
+F.LEVELS = 12     -- how deep the parts are followed
 
 -- Pure: what to do with one frame. -> "fade", "restore" or nil (leave it).
 function F.Step(wanted, faded)
@@ -23,62 +39,303 @@ function F.Step(wanted, faded)
     return nil
 end
 
--- Pure: does any asker want this frame faded?
-function F.Wanted(list, name)
+-- Pure: does any asker want this frame faded? field "keep": does any want it kept?
+function F.Wanted(list, name, field)
     for _, a in pairs(list) do
         if a.on then
-            for _, n in ipairs(a.names or {}) do if n == name then return true end end
+            for _, n in ipairs(a[field or "names"] or {}) do if n == name then return true end end
         end
     end
     return false
 end
 
--- The frames Flow has faded now (for the tests and the diagnostics).
-function F.Changed()
-    local out = {}
-    for n in pairs(changed) do out[#out + 1] = n end
-    table.sort(out)
-    return out
+local function finite(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
+local function safe(v)
+    if ns.api and ns.api.Safe then return ns.api.Safe(v) end
+    return v
 end
 
-local function mouseOf(fr)
-    local ok, on = pcall(fr.IsMouseEnabled, fr)
-    return ok and on and true or false
-end
+-- One keeper. world: how it reaches the game, so a test can hand it frames of its own:
+--   get(name) -> frame; fight() -> bool; hook(frame, fn): fn(frame, alpha) after each SetAlpha;
+--   note(name, why): a frame that should be away has been showing.
+function F.New(world)
+    local K = { askers = {}, changed = {}, kept = {}, waiting = false }
+    local askers, changed, kept = K.askers, K.changed, K.kept
+    local hooked = setmetatable({}, { __mode = "k" })
+    local own = false      -- Flow's own SetAlpha is running
+    local looks = 0
 
-local function apply()
-    if InCombatLockdown() then waiting = true; return end
-    waiting = false
-    local names = {}
-    for _, a in pairs(askers) do for _, n in ipairs(a.names or {}) do names[n] = true end end
-    for n in pairs(changed) do names[n] = true end
-    for n in pairs(names) do
-        local fr = _G[n]
-        local step = F.Step(F.Wanted(askers, n), changed[n] ~= nil)
-        if fr and type(fr) == "table" and fr.SetAlpha then
-            if step == "fade" then
-                changed[n] = { alpha = fr:GetAlpha(), mouse = mouseOf(fr) }
-                fr:SetAlpha(0)
-                pcall(fr.EnableMouse, fr, false)
-            elseif step == "restore" then
-                local was = changed[n]
-                changed[n] = nil
-                fr:SetAlpha(was.alpha or 1)
-                if was.mouse then pcall(fr.EnableMouse, fr, true) end
+    -- A call on one of the game's frames. It may refuse: counted, with its words, never dropped.
+    local function call(rec, fr, method, ...)
+        if type(fr[method]) ~= "function" then return false end
+        local ok, a = pcall(fr[method], fr, ...)
+        if not ok then
+            rec.failed = rec.failed or {}
+            local e = rec.failed[method] or { n = 0 }
+            e.n, e.err = e.n + 1, tostring(a)
+            rec.failed[method] = e
+            return false
+        end
+        return true, a
+    end
+    local function read(rec, fr, method)
+        local ok, v = call(rec, fr, method)
+        if ok then return safe(v) end
+        return nil
+    end
+    local function setAlpha(rec, a)
+        own = true
+        local ok = call(rec, rec.frame, "SetAlpha", a)
+        own = false
+        return ok
+    end
+    local function frameOf(name)
+        local fr = world.get(name)
+        if type(fr) ~= "table" or type(fr.SetAlpha) ~= "function" then return nil end
+        if fr.IsForbidden then
+            local ok, no = pcall(fr.IsForbidden, fr)
+            if not ok or no then return nil end
+        end
+        return fr
+    end
+
+    -- The mouse of one frame off, how it was kept (clicks and hovering apart: a buff on the game's target
+    -- frame takes only hovering, and must not come back taking clicks).
+    local function mouseOff(rec, fr)
+        local click, motion
+        if fr.IsMouseClickEnabled and fr.IsMouseMotionEnabled then
+            click, motion = read(rec, fr, "IsMouseClickEnabled") == true, read(rec, fr, "IsMouseMotionEnabled") == true
+        else
+            click = read(rec, fr, "IsMouseEnabled") == true
+            motion = click
+        end
+        if not (click or motion) then return end
+        local was = rec.mouse[fr]
+        if was then was[1], was[2] = was[1] or click, was[2] or motion else rec.mouse[fr] = { click, motion } end
+        call(rec, fr, "EnableMouse", false)
+    end
+    local function mouseBack(rec)
+        for fr, was in pairs(rec.mouse) do
+            if fr.SetMouseClickEnabled and fr.SetMouseMotionEnabled then
+                call(rec, fr, "SetMouseClickEnabled", was[1])
+                call(rec, fr, "SetMouseMotionEnabled", was[2])
+            else
+                call(rec, fr, "EnableMouse", true)
             end
-        elseif step == "restore" then
-            changed[n] = nil
+        end
+        rec.mouse = {}
+    end
+
+    -- The parts of a faded frame: their mouse off, and one that takes no notice of its parent's alpha
+    -- brought back in line. skip: frames with a say of their own (kept, or faded by name).
+    local function parts(rec, fr, skip, level)
+        if level > F.LEVELS or not fr.GetChildren then return end
+        local ok, kids = pcall(function() return { fr:GetChildren() } end)
+        if not ok then return end
+        for _, c in ipairs(kids) do
+            local okF, no = true, false
+            if type(c) == "table" and c.IsForbidden then okF, no = pcall(c.IsForbidden, c) end
+            if type(c) == "table" and okF and not no and not skip[c] then
+                mouseOff(rec, c)
+                if c.IsIgnoringParentAlpha and read(rec, c, "IsIgnoringParentAlpha") == true then
+                    rec.loose[c] = true
+                    call(rec, c, "SetIgnoreParentAlpha", false)
+                end
+                parts(rec, c, skip, level + 1)
+            end
         end
     end
-    -- An asker that wants nothing faded any more is forgotten.
-    for k, a in pairs(askers) do if not a.on then askers[k] = nil end end
+
+    -- The game (or anyone) gave a faded frame an alpha: remembered, for when it is put back, and undone.
+    local function given(name, fr, a)
+        local rec = changed[name]
+        if own or not rec or rec.frame ~= fr then return end
+        a = safe(a)
+        if finite(a) then rec.alpha = a end
+        if a ~= 0 then
+            rec.back = rec.back + 1
+            setAlpha(rec, 0)
+        end
+    end
+
+    local function fade(name, fr)
+        local rec = { frame = fr, mouse = {}, loose = {}, back = 0, showing = 0 }
+        local a = read(rec, fr, "GetAlpha")
+        rec.alpha = finite(a) and a or 1
+        changed[name] = rec
+        if world.hook and not hooked[fr] then
+            hooked[fr] = true
+            local ok, err = pcall(world.hook, fr, function(_, alpha) given(name, fr, alpha) end)
+            if not ok then rec.failed = { hook = { n = 1, err = tostring(err) } } end
+        end
+        setAlpha(rec, 0)
+        mouseOff(rec, fr)
+    end
+    local function restore(name)
+        local rec = changed[name]
+        setAlpha(rec, rec.alpha)
+        mouseBack(rec)
+        for c in pairs(rec.loose) do call(rec, c, "SetIgnoreParentAlpha", true) end
+        changed[name] = nil
+    end
+
+    -- Is one of the frames fr sits in faded?
+    local function inside(fr, roots)
+        for _ = 1, F.LEVELS do
+            local ok, up = pcall(function() return fr:GetParent() end)
+            if not ok or type(up) ~= "table" then return false end
+            if roots[up] then return true end
+            fr = up
+        end
+        return false
+    end
+
+    -- Everything as asked now. Out of a fight only (else it waits). deep: the parts too.
+    function K.Apply(deep)
+        if world.fight() then K.waiting = true; return false end
+        K.waiting = false
+        local names, keeps = {}, {}
+        for _, a in pairs(askers) do
+            for _, n in ipairs(a.names or {}) do names[n] = true end
+            for _, n in ipairs(a.keep or {}) do keeps[n] = true end
+        end
+        for n in pairs(changed) do names[n] = true end
+        for n in pairs(kept) do keeps[n] = true end
+        for n in pairs(names) do
+            local fr = frameOf(n)
+            local step = F.Step(F.Wanted(askers, n), changed[n] ~= nil)
+            if step == "restore" then restore(n) elseif step == "fade" and fr then fade(n, fr) end
+        end
+        local roots, skip = {}, {}
+        for _, rec in pairs(changed) do roots[rec.frame] = true; skip[rec.frame] = true end
+        for n in pairs(keeps) do
+            local fr = kept[n] and kept[n].frame or frameOf(n)
+            local want = fr ~= nil and fr.SetIgnoreParentAlpha ~= nil and F.Wanted(askers, n, "keep") and not changed[n] and inside(fr, roots)
+            if want and not kept[n] then
+                local rec = { frame = fr }
+                rec.was = read(rec, fr, "IsIgnoringParentAlpha") == true
+                kept[n] = rec
+                call(rec, fr, "SetIgnoreParentAlpha", true)
+            elseif kept[n] and not want then
+                call(kept[n], fr, "SetIgnoreParentAlpha", kept[n].was)
+                kept[n] = nil
+            end
+        end
+        for _, rec in pairs(kept) do skip[rec.frame] = true end
+        for n, rec in pairs(changed) do
+            if deep then mouseOff(rec, rec.frame) end
+            if deep and F.Wanted(askers, n, "deep") then parts(rec, rec.frame, skip, 1) end
+        end
+        -- An asker that wants nothing faded any more is forgotten.
+        for k, a in pairs(askers) do if not a.on then askers[k] = nil end end
+        return true
+    end
+
+    -- key: who asks (one per feature); names: the game frames' global names; on: fade them or not;
+    -- opts.deep: their parts too; opts.keep: names of parts that stay. -> true when done, false: after the fight.
+    function K.Set(key, names, on, opts)
+        names = names or {}
+        askers[key] = { names = names, on = on and true or false, deep = opts and opts.deep and names or nil,
+            keep = opts and opts.keep or nil }
+        return K.Apply(true)
+    end
+
+    -- One look at every faded frame (the timer): one that shows again is put away again, in a fight too, and
+    -- one that keeps showing goes on the problems list, once. Out of a fight also: a frame the game made
+    -- since (its raid-style party frame), and now and then the parts.
+    function K.Look()
+        looks = looks + 1
+        for n, rec in pairs(changed) do
+            local a = read(rec, rec.frame, "GetAlpha")
+            if finite(a) and a > 0.01 then
+                -- (Not through SetAlpha, or the hook would have had it: an animation, or a call that was refused.)
+                rec.back = rec.back + 1
+                rec.showing = rec.showing + (read(rec, rec.frame, "IsVisible") == true and 1 or 0)
+                setAlpha(rec, 0)
+            else
+                rec.showing = 0
+                if a == nil then setAlpha(rec, 0) end   -- (a value the game hides)
+            end
+            if rec.showing >= F.SHOWS and not rec.noted then
+                rec.noted = true
+                if world.note then world.note(n, rec.failed and rec.failed.SetAlpha and "SetAlpha was refused" or "it was put back again and again") end
+            end
+        end
+        if not world.fight() then K.Apply(looks % F.DEEP == 0) end
+    end
+
+    function K.Busy() return next(askers) ~= nil or next(changed) ~= nil end
+
+    -- The frames Flow has faded now (for the tests and the diagnostics).
+    function K.Changed()
+        local out = {}
+        for n in pairs(changed) do out[#out + 1] = n end
+        table.sort(out)
+        return out
+    end
+
+    -- How one frame stands, in words: for the diagnostics. "PlayerFrame: alpha 0.00, mouse off, hidden by Flow
+    -- (9 parts), put back by the game 2 times".
+    function K.Say(name)
+        local fr = frameOf(name)
+        if not fr then return name .. ": not on this client" end
+        local quiet = {}
+        local a, e = read(quiet, fr, "GetAlpha"), read(quiet, fr, "GetEffectiveAlpha")
+        local rec, keep = changed[name], kept[name]
+        local out = { string.format("alpha %s (drawn at %s)", finite(a) and string.format("%.2f", a) or "can't tell",
+            finite(e) and string.format("%.2f", e) or "can't tell"),
+            "mouse " .. (read(quiet, fr, "IsMouseEnabled") == true and "on" or "off"),
+            read(quiet, fr, "IsVisible") == true and "up" or "not up" }
+        if rec then
+            local n = 0
+            for _ in pairs(rec.mouse) do n = n + 1 end
+            out[#out + 1] = string.format("hidden by Flow (mouse off on %d), put back by the game %d time(s)%s", n, rec.back,
+                rec.noted and ", KEEPS SHOWING" or "")
+        elseif keep then
+            out[#out + 1] = "kept by Flow, though the frame it sits in is hidden"
+        else
+            out[#out + 1] = "left alone"
+        end
+        for method, f in pairs((rec or keep or {}).failed or {}) do
+            out[#out + 1] = string.format("%s failed %d time(s): %s", method, f.n, f.err)
+        end
+        return name .. ": " .. table.concat(out, ", ")
+    end
+    return K
 end
 
--- key: who asks (one per feature); names: the game frames' global names; on: fade them or not.
-function F.Set(key, names, on)
-    askers[key] = { names = names or {}, on = on and true or false }
-    apply()
-    return not waiting
+-------------------------------------------------------------------------------
+-- The one the game's frames go through
+-------------------------------------------------------------------------------
+local real = F.New({
+    get = function(name) return _G[name] end,
+    fight = function() return InCombatLockdown() and true or false end,
+    hook = function(frame, fn) hooksecurefunc(frame, "SetAlpha", fn) end,
+    note = function(name, why)
+        if ns.problems then ns.problems.Note("game frame", name, "should be out of sight while Flow stands in for it, and kept showing: " .. why) end
+    end,
+})
+F.Changed, F.Say = real.Changed, real.Say
+
+-- The timer runs only while something is faded.
+local ticker
+local function timer()
+    if real.Busy() and not ticker then
+        ticker = ns.perf and ns.perf.Every and ns.perf.Every(F.EVERY, "game frames kept away", function()
+            real.Look()
+            timer()
+        end) or nil
+    elseif ticker and not real.Busy() then
+        ticker:Cancel()
+        ticker = nil
+    end
+end
+function F.Set(key, names, on, opts)
+    local done = real.Set(key, names, on, opts)
+    timer()
+    return done
 end
 
-ns:On("PLAYER_REGEN_ENABLED", function() if waiting then apply() end end)
+ns:On("PLAYER_REGEN_ENABLED", function() if real.Busy() then real.Apply(true); timer() end end)
+-- The last moment the mouse of a secure frame may change: whoever joined, or was targeted, since the last look.
+ns:On("PLAYER_REGEN_DISABLED", function() if real.Busy() then real.Apply(true) end end)

@@ -103,7 +103,7 @@ ns:Register("test", "beside: under way is told from where the trip began, and th
     t:ok(pcall(B.Line), "the diagnostics' line")
 end)
 
--- (26.52.19) The save of 23 Dec 23:38: at the camp, "Test of Lore" 2,277 yd off was first at logout (held: settling)
+-- (26.52.20) The save of 23 Dec 23:38: at the camp, "Test of Lore" 2,277 yd off was first at logout (held: settling)
 -- and "kept first" after the reload, and the plan came 2,326 yd back for the camp's three quests. The change saved
 -- 2,003 yd of 10,304: not the 40% a costly first step asks for.
 local function campPlan(more)

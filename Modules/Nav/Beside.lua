@@ -20,7 +20,7 @@
 -- (B.owed). A travel step under way (a flight, a zeppelin) is left alone. So is a first step you picked, one
 -- you've arrived at, one that's urgent, and one that's frozen.
 --
--- (26.52.19) All of it holds over a reload: the step first at logout is only the one to keep, so steps beside you go
+-- (26.52.20) All of it holds over a reload: the step first at logout is only the one to keep, so steps beside you go
 -- before it, and a trip you were on (or one put off for a step on its way) is saved with it (LoginPromise.lua).
 -------------------------------------------------------------------------------
 
@@ -220,7 +220,7 @@ end
 -- First steps nothing goes before: N:Options' words for why a step is first.
 B.HOLDS = { ["you picked it"] = true, frozen = true, urgent = true, arrived = true }
 
--- (26.52.19) A trip known to be under way though its start isn't measured any more: you were on it when you
+-- (26.52.20) A trip known to be under way though its start isn't measured any more: you were on it when you
 -- reloaded, or it leads again after a step on its way. RW.trip0 begins afresh at both, and half way there would look
 -- like not having left. B.under: { key, leads (the step a flight leads to), near = { [key] = the nearest you've
 -- been since } }. Walk B.WENT yards away from it again and it isn't under way: a camp you went to is beside you.
