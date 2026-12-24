@@ -6059,6 +6059,31 @@ N.howWhy = nil
 function N.CloseEnough(d, wasNear)
     return d < (wasNear and N.NEAR_OUT or N.NEAR_IN)
 end
+-- (26.52.12) Pure: the way the arrow leads along for a step. goal: the step; way: the quickest way to it
+-- (Transit T.Way); foot: the quickest way that starts where you stand (T.WayOnFoot; nil when `way` doesn't
+-- start with a cast). -> lead: the way whose flight master or zeppelin tower the arrow leads to (nil: on
+-- foot to the step); jump: a way that starts with a cast, for the arrow's words ("Quicker: hearthstone to ...").
+--   * A flight master or tower Flow has no spot for isn't a way (0.35.938).
+--   * A way that starts with a cast (your hearthstone, a travel spell) is never walked toward, and the arrow
+--     doesn't stay on the far step either: it leads along the way on foot, when that has a flight or zeppelin
+--     in it, and the cast is offered in words. By Splintertree Post's flight master, the hearthstone came
+--     ready and the arrow walked 7,400 yd through the Barrens to Freewind Post's flight master.
+--   * A flight step is its flight master: walked to, never flown to (FlightStep.lua).
+function N.ArrowWay(goal, way, foot)
+    local function leads(w)
+        return type(w) == "table" and (w.kind == "fly" or w.kind == "ride") and type(w.point) == "table" and w.point.wx ~= nil
+    end
+    local key = type(goal) == "table" and tostring(goal.key or "") or ""
+    local flightStep = type(goal) == "table" and (goal.kind == "flight" or key:find("^fly:") ~= nil)
+    if type(way) ~= "table" or (type(way.point) == "table" and not way.point.wx) then return nil, nil end
+    if leads(way) then
+        if flightStep then return nil, nil end
+        return way, nil
+    end
+    if way.kind == "fly" or way.kind == "ride" then return nil, nil end   -- (no spot for its flight master)
+    if not flightStep and ns.transit and ns.transit.CastFirst and ns.transit.CastFirst(way) and leads(foot) then return foot, way end
+    return nil, way
+end
 -- (0.35.936) Pure: what the arrow leads to for the step: someone who carries you ("ride"), a flight
 -- master ("fly"), the first gate on the way (by its place), or the step itself.
 function N.ArrowTarget(ride, fly, via)
@@ -6338,7 +6363,7 @@ local function steer(p, choice)
     -- (0.35.424: the way may start with a cast instead, your hearthstone or a
     -- travel spell: then the arrow's line says so, N.jump, and the arrow stays
     -- on the step. A flight master inside a walled place you're outside of:
-    -- by its gate.)
+    -- by its gate. 26.52.12: unless a way that starts where you stand has a flight in it, N.ArrowWay.)
     N.fly, N.jump = nil, nil
     local TR = ns.transit
     -- (0.35.785) The walk the flight is weighed against goes by the gates, as the arrow would walk it.
@@ -6349,11 +6374,17 @@ local function steer(p, choice)
     -- to Sun Rock Retreat never came close.
     local via = ns.gates and ns.gates.Via(p, pt) or nil
     wayMark("the way: the gates between zones")
-    local fly = TR and TR.Way(p, pt, N.GateWalk(direct, via)) or nil
+    local walkYd = N.GateWalk(direct, via)
+    local quickest = TR and TR.Way(p, pt, walkYd) or nil
+    -- (26.52.12) A way that starts with a cast: the arrow leads along the way that starts where you stand.
+    local foot = quickest and TR.CastFirst and TR.CastFirst(quickest) and TR.WayOnFoot and TR.WayOnFoot(p, pt, walkYd) or nil
     wayMark("the way: walk or fly, weighed")
-    -- (0.35.765: or to a zeppelin tower on this continent, Grom'gol to Undercity: the same, with its own words.)
-    if fly and fly.point and not fly.point.wx then fly = nil end   -- (0.35.938: a flight master or dock Flow has no spot for: not a way)
-    if fly and (fly.kind == "fly" or fly.kind == "ride") and fly.point then
+    local fly, jump = N.ArrowWay(choice.goal, quickest, foot)
+    if jump then
+        N.jump = jump
+        N.jumpFor = choice.goal.key  -- (0.35.631: a hearthstone cast now holds this step first)
+    end
+    if fly then
         local target = fly.point
         local viaM = ns.gates and target.map and ns.gates.Via(p, target) or nil
         local gate = viaM and viaM.points and viaM.points[1]
@@ -6365,9 +6396,6 @@ local function steer(p, choice)
         local wx, wy, how, len = steerTimed(p, target, dist(p.wx, p.wy, target.wx, target.wy), choice.goal.key .. ":fly", false)
         if how == "path" then return wx, wy, "path", len end
         return wx, wy, "fly", toMaster
-    elseif fly then
-        N.jump = fly
-        N.jumpFor = choice.goal.key  -- (0.35.631: a hearthstone cast now holds this step first)
     end
     -- The step is in another region: by a gate you've used, never straight
     -- through the cliff. The gate is where to walk to until you're through.
@@ -8027,9 +8055,9 @@ local function update()
         return
     end
 
-    local choice = choose(p)          -- (keeps the route planned, waypoint or not)
+    local routed = choose(p)          -- (keeps the route planned, waypoint or not)
     -- A party member you follow (Follow.lua), else your own waypoint, else the route.
-    choice = (ns.follow and ns.follow.Choice(p)) or N.WaypointChoice(p) or choice
+    local choice = (ns.follow and ns.follow.Choice(p)) or N.WaypointChoice(p) or routed
     current = choice
     N.current = choice  -- for Flow Actions (Modules/Rotation/Actions.lua)
     mark("choosing the step")
@@ -8078,6 +8106,11 @@ local function update()
     if ns.routeWatch and ns.routeWatch.NoteHow and ns.routeWatch.HowCounts(onTaxi) then
         -- (0.35.951) And with what chose the rule: indoors or not, a giver's path (N.HowWhyFull).
         pcall(ns.routeWatch.NoteHow, choice.goal.key, choice.goal.text, how, GetTime(), N.HowWhyFull(N.howWhy, N.howInside, N.leadHint ~= nil), N.ArrowTarget(N.ride, N.fly, N.via), choice.d, choice.point)   -- (26.52.7: the step's spot, RW.Moved)
+    end
+    -- (26.52.12) A flight step first and the arrow somewhere else for a few seconds: noted (FlightStep.lua FS.Guard).
+    if ns.flightStep and ns.flightStep.Guard then
+        pcall(ns.flightStep.Guard, N.plan and N.plan[1] and N.plan[1].goal, choice.goal.key, choice.goal.text,
+            N.ArrowTarget(N.ride, N.fly, N.via), pinnedKey ~= nil or choice ~= routed, GetTime(), onTaxi)
     end
     -- In a kill or collect step's area: from group to group (AreaHop.lua).
     -- "go": the arrow points at the next group; "in": the ring, in a group.

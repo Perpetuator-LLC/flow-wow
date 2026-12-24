@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.11; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.12; unchecked)
+
+- [ ] (26.52.12) With your hearthstone ready and set to an inn far off, stand near a flight master with your next step
+  a flight away, where "hearthstone, then fly" is quickest (Splintertree Post, hearth Freewind Post, a turn-in at
+  Thunder Bluff). **See:** the step says "Fly from Splintertree Post to Thunder Bluff" (the flight master by you), the
+  arrow and the map's dotted line lead to that flight master, and the step's card says "Quicker still, if you use it:
+  hearthstone to Freewind Post, then fly ...". Untick "Add flights to the route": the arrow still leads to that flight
+  master. `/reload`: "--- problems" has no "arrow: a flight step first", and "--- transit" says where the arrow leads.
 
 - [ ] (26.52.11) With several healing and mana potions, Wool and Silk bandages and three kinds of food in your bags, hold Ctrl
   over each. **See:** the best of each kind says "the best potion of its kind you can use (Flow keeps 5)" (or bandage, food,

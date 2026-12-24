@@ -507,15 +507,20 @@ end
 
 -- The quickest way for the leg from p to pt now, or nil: T.Plan over what
 -- you know. (Not while you're on a flight: then you're already on your way.)
-function T.Now(p, pt, walkYd, speed)
+-- (26.52.12) onFoot: only ways that start where you stand: no hearthstone and no travel spell (T.WayOnFoot).
+function T.Now(p, pt, walkYd, speed, onFoot)
     local N = ns.nav
     if not (N and p and pt and pt.wx) then return nil end
     if UnitOnTaxi and UnitOnTaxi("player") then return nil end
     local places = T.Masters()
-    local landings, jumps = T.Spells()
-    for _, l in ipairs(landings) do places[#places + 1] = l end
-    local inn, cast = T.Hearth()
-    if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
+    local jumps = {}
+    if not onFoot then
+        local landings
+        landings, jumps = T.Spells()
+        for _, l in ipairs(landings) do places[#places + 1] = l end
+        local inn, cast = T.Hearth()
+        if inn then places[#places + 1] = inn; jumps[#jumps + 1] = cast end
+    end
     local docks, rides = T.Shuttles()   -- (0.35.765: the zeppelin from Grom'gol to Undercity)
     for _, d in ipairs(docks) do places[#places + 1] = d end
     -- (0.35.960) And someone who carries you: "cast Teleport: Moonglade, then the druids' flight, then fly".
@@ -535,8 +540,10 @@ function T.Now(p, pt, walkYd, speed)
     local extra = T.JumpWays(places, jumps)
     for _, r in ipairs(rides) do extra[#extra + 1] = r end
     for _, r in ipairs(carries) do extra[#extra + 1] = r end
+    -- (The way on foot leaves the diagnostics' last choice as the arrow's own: T.lastBest is put back.)
+    local best, walkSec = T.lastBest, T.lastWalkSec
     local way = T.Plan(p, pt, places, speedNow, N.FlightSeconds, walkYd, nil, extra, T.OnFoot)
-    T.NoteChoice(pt, way, T.lastBest)
+    if onFoot then T.lastBest, T.lastWalkSec = best, walkSec else T.NoteChoice(pt, way, T.lastBest) end
     if way and (way.kind == "fly" or way.kind == "ride") then
         local at = way.kind == "ride" and way.dock or way.from
         for _, m in ipairs(places) do
@@ -559,6 +566,30 @@ function T.Way(p, pt, walkYd)
     local ok, way = pcall(T.timedNow, p, pt, walkYd)
     way = ok and way or nil
     kept[pt] = { at = now, yd = walkYd, way = way or false }
+    return way
+end
+
+-- (26.52.12) Pure: does this way start with a cast you'd make (your hearthstone, a travel spell)? Flow
+-- never casts for you, so the arrow can't lead along it: it leads along T.WayOnFoot instead.
+function T.CastFirst(way)
+    return type(way) == "table" and (way.kind == "hearth" or way.kind == "cast") or false
+end
+
+-- (26.52.12) The quickest way that starts where you stand: on foot, a flight, a zeppelin, someone who
+-- carries you; no hearthstone and no travel spell. Kept a second for each spot, as T.Way.
+-- "The text above my arrow says fly to Thunder Bluff, but the arrow's not routing me to the flight
+-- master." By Splintertree Post's flight master, the hearthstone came ready: "hearthstone to Freewind
+-- Post, then fly" became the quickest way, the flight step became Freewind Post's (7,400 yd away), and
+-- the arrow walked there through the Barrens. The arrow leads along this way; the cast is offered.
+local keptOnFoot = setmetatable({}, { __mode = "k" })
+function T.WayOnFoot(p, pt, walkYd)
+    if not (p and pt) then return nil end
+    local now = GetTime()
+    local c = keptOnFoot[pt]
+    if c and now - c.at < 1 and math.abs((c.yd or 0) - (walkYd or 0)) < 30 then return c.way or nil end
+    local ok, way = pcall(T.Now, p, pt, walkYd, nil, true)
+    way = ok and way or nil
+    keptOnFoot[pt] = { at = now, yd = walkYd, way = way or false }
     return way
 end
 
@@ -797,6 +828,14 @@ function T.Lines()
         or (way and way.kind == "ride" and ("  the arrow: to the " .. tostring(way.name) .. " at " .. tostring(way.from) .. ", then: " .. T.Say(way)))
         or (way and ("  the arrow's line: quicker: " .. T.Say(way)))
         or "  the arrow: straight to the step (nothing saves enough)"
+    -- (26.52.12) A way that starts with a cast: the arrow leads along the way that starts where you stand.
+    if T.CastFirst(way) then
+        local foot = T.Now(p, cur.point, walkYd, nil, true)
+        local lead = N.ArrowWay and N.ArrowWay(cur.goal, way, foot)
+        out[#out + 1] = lead and string.format("  the arrow (it never walks toward a cast): to the %s at %s, then: %s",
+                lead.kind == "ride" and tostring(lead.name or "zeppelin") or "flight master", tostring(lead.from), T.Say(lead))
+            or "  the arrow (it never walks toward a cast): on foot to the step (no way that starts where you stand has a flight in it)"
+    end
     if T.lastChoice then out[#out + 1] = "  last choice: " .. T.lastChoice end
     return out
 end

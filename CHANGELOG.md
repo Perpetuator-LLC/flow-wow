@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.12
+
+- **A flight step is the flight you can walk to** (not checked in game yet). By Splintertree Post with Earthen Echo
+  to turn in at Thunder Bluff, the route said "Fly from Freewind Post to Thunder Bluff" and the arrow ran you through
+  the Barrens toward Freewind Post, 7,400 yards away, instead of to Splintertree Post's flight master just up the
+  road. Your hearthstone had just come ready, and "hearthstone to Freewind Post, then fly" was the quickest way, so the
+  flight step was put where the hearthstone lands. Flow never uses your hearthstone for you, so the arrow walked there.
+  Now the flight step is the one you walk to ("Fly from Splintertree Post to Thunder Bluff"), and its card says the
+  hearthstone is quicker still, if you want to use it. Only when no way on foot has a flight in it is the flight after
+  the hearthstone the step, with the hearthstone's icon in the arrow's place, as before.
+- **The arrow never walks toward a hearthstone or a travel spell.** For any step whose quickest way starts with a cast,
+  the arrow leads to the flight master (or zeppelin tower) of the quickest way that starts where you stand, and the
+  cast is still offered in words. Before, it stayed on the far step and you walked.
+- No setting turns this off. "Add flights to the route" (Flight paths, in the route menu or Flow Settings) only
+  decides whether the flight is a step of its own. With it off, the arrow still leads to the flight master.
+- If a flight step is first and the arrow leads anywhere else for 5 seconds, Flow notes it under "--- problems" and in
+  the log, so it's caught without anyone having to say. The diagnostics' "--- transit" says where the arrow leads
+  when the quickest way starts with a cast.
+
 ## 26.52.11
 
 - **Bags that stay clean** (not checked in game yet). Flow keeps the best potion of each kind you can use (healing,

@@ -75,6 +75,28 @@ function FS.Flight(way)
     return nil
 end
 
+-- (26.52.12) Pure: the flight the step is made from. way: the quickest way (T.Way); foot: the quickest way
+-- that starts where you stand (T.WayOnFoot, asked only when `way` starts with a cast), or nil.
+-- -> the flight ({ from, to }) or nil, and the way it's from (for the card; a copy with `quicker`, the cast
+-- way, when the flight is the one you walk to). The arrow walks to a flight step's flight master, so it's
+-- the flight you can walk to: by Splintertree Post's flight master, "hearthstone to Freewind Post, then fly"
+-- made the step Freewind Post's, 7,400 yd off on foot. The cast is offered on the card. Only when no way on
+-- foot has a flight in it is the flight after the cast the step (0.35.807: then the hearthstone's icon
+-- stands in the arrow's place, and the step is where it lands).
+function FS.Pick(way, foot)
+    local T = ns.transit
+    if T and T.CastFirst and T.CastFirst(way) then
+        local f = FS.Flight(foot)
+        if f then
+            local w = {}
+            for k, v in pairs(foot) do w[k] = v end
+            w.quicker = way
+            return f, w
+        end
+    end
+    return FS.Flight(way), way
+end
+
 -- Pure: the flight still held for this step a while after the planner last chose it (nil: none).
 -- held: FS.current ({ forKey, from, to, at }); key: the step it's for now; now: GetTime().
 function FS.Held(held, key, now, secs)
@@ -138,6 +160,12 @@ function FS.Goal(fly, node, master, target, way, fmt)
         details[#details + 1] = string.format("Quicker by air: about %s%s.", fmt(way.sec), walk)
         if way.kind and way.kind ~= "fly" and ns.transit and ns.transit.Say then
             details[#details + 1] = "The quickest way of all: " .. ns.transit.Say(way) .. "."
+        end
+        -- (26.52.12) A quicker way that starts with a cast: offered, not walked toward.
+        local q = way.quicker
+        if q and q.sec and ns.transit and ns.transit.Say then
+            details[#details + 1] = string.format("Quicker still, if you use it: %s (about %s). Your call: Flow never casts it for you.",
+                ns.transit.Say(q), fmt(q.sec))
         end
     end
     -- (0.35.852) A step near you that the flight put off: named here, not switched to.
@@ -221,7 +249,14 @@ function FS.Step(me)
     local ok, way = pcall(T.Way, me, pt, walk)
     way = ok and way or nil
     local now = GetTime()
-    local fly = FS.Flight(way)
+    -- (26.52.12) A way that starts with a cast: the flight is the one you walk to, when there is one (FS.Pick).
+    local foot
+    if T.CastFirst and T.CastFirst(way) and T.WayOnFoot then
+        local okF, f = pcall(T.WayOnFoot, me, pt, walk)
+        foot = okF and f or nil
+    end
+    local fly
+    fly, way = FS.Pick(way, foot)
     -- (0.35.880) At the flight master of the flight shown for this step: that flight stays.
     local kept = FS.KeepHere(FS.current, target.goal.key, fly, me, ns.db.flights)
     if kept then
@@ -324,6 +359,57 @@ function FS.Begun()
     return key
 end
 
+-------------------------------------------------------------------------------
+-- (26.52.12) The guard: a flight step first, and the arrow somewhere else
+-------------------------------------------------------------------------------
+-- A flight step (or a zeppelin step on one continent) first on the route means the arrow leads to its
+-- flight master or tower, and the step it's for waits until you land. "It's not routing me to the flight
+-- master. So how did that break? I remember this happened before." When the arrow leads elsewhere for
+-- FS.GUARD_SECS, it's noted as a problem (and in the log, with the step and where the arrow went), so the
+-- next time it breaks it's found without anyone having to say.
+FS.GUARD_SECS = 5
+
+-- Pure: is a travel step's key? (a flight "fly:", a zeppelin on one continent "ride:")
+function FS.IsTravel(goal)
+    if type(goal) ~= "table" then return false end
+    local key = tostring(goal.key or "")
+    return goal.kind == "flight" or key:find("^fly:") ~= nil or key:find("^ride:") ~= nil
+end
+
+-- Pure: why the arrow isn't on the first step's flight master, or nil. first: the plan's first step (a goal);
+-- choiceKey: the step the arrow leads to; target: what it leads to (Nav.lua N.ArrowTarget: "step", "gate x,y",
+-- "fly", "ride"); own: the arrow is yours (a step you picked, your waypoint, a party member you follow).
+function FS.ArrowOff(first, choiceKey, target, own)
+    if own or not FS.IsTravel(first) then return nil end
+    if choiceKey ~= first.key then return "another step" end
+    -- (A flight step's flight master is walked to, a gate on the way included: never flown to.)
+    if tostring(first.key):find("^fly:") and (target == "fly" or target == "ride") then return "another flight master" end
+    return nil
+end
+
+-- Pure: the guard's state after this look. st: { key, why, since, noted } (kept between looks); off: FS.ArrowOff's
+-- answer; key: the first step's key. -> true once, when it has been off the same way FS.GUARD_SECS or more.
+function FS.GuardStep(st, off, key, now, secs)
+    if not off then st.key, st.why, st.since, st.noted = nil, nil, nil, nil return false end
+    if st.key ~= key or st.why ~= off then st.key, st.why, st.since, st.noted = key, off, now, nil return false end
+    if not st.noted and now - (st.since or now) >= (secs or FS.GUARD_SECS) then st.noted = true return true end
+    return false
+end
+
+FS.guard = {}
+-- From Nav.lua update(), after the arrow's way is worked out. flying: on a flight (nothing to lead).
+function FS.Guard(first, choiceKey, choiceText, target, own, now, flying)
+    local off = (not flying) and FS.ArrowOff(first, choiceKey, target, own) or nil
+    if not FS.GuardStep(FS.guard, off, first and first.key, now) then return false end
+    ns:Log("nav", string.format("flight step: %s is first, but the arrow led to %s (%s, %s) for %d s",
+        tostring(first.text or first.key), off, tostring(choiceText or choiceKey), tostring(target), FS.GUARD_SECS))
+    if ns.problems and ns.problems.Note then
+        ns.problems.Note("route", "arrow: a flight step first",
+            string.format("the first step was a flight or zeppelin, but the arrow led to %s for %d s or more (see the log)", off, FS.GUARD_SECS))
+    end
+    return true
+end
+
 -- The diagnostics' line (Diag.lua, "flight step").
 function FS.Lines()
     local out = {}
@@ -346,5 +432,9 @@ function FS.Lines()
         out[#out + 1] = string.format("  last chosen %d s ago: %s to %s for %s", math.floor(GetTime() - cur.at), tostring(cur.from), tostring(cur.to), tostring(cur.forKey))
     end
     if FS.lastError then out[#out + 1] = "  error: " .. FS.lastError end
+    if FS.guard.key then
+        out[#out + 1] = string.format("  the arrow off the flight step's flight master: led to %s for %d s%s", tostring(FS.guard.why),
+            math.floor(GetTime() - (FS.guard.since or GetTime())), FS.guard.noted and " (noted as a problem)" or "")
+    end
     return out
 end
