@@ -942,7 +942,7 @@ function AH.BarParts(s, fullI, fullN)
     }
 end
 -- Pure: the bar's words. "Reading prices. Your bags: 3/8, then the market: 0/28"; once the bags are read,
--- "Your bags: 8/8, ready to post. The market: 12/28, every auction 45% (safe to walk away)". nil: nothing to say.
+-- "Your bags: 8/8, ready to post. The market: 12/28, every auction 45%". nil: nothing to say.
 function AH.BarWords(s, fullI, fullN)
     if type(s) ~= "table" then return nil end
     if s.starting then return "Flow is about to read prices: the things in your bags you'd post first." end
@@ -960,7 +960,7 @@ function AH.BarWords(s, fullI, fullN)
     end
     rest = rest or "done"
     local bags = bagsN > 0 and string.format("Your bags: %d/%d, ready to post.", bagsN, bagsN) or "Nothing in your bags to post."
-    return string.format("%s The market: %s (safe to walk away: what's read is kept)", bags, rest)
+    return string.format("%s The market: %s", bags, rest)
 end
 
 -- (26.52.9) Pure: what chat says when Flow doesn't read prices again (once a visit). ago: seconds since the last read;
@@ -1640,6 +1640,7 @@ end
 -- own colours: what in your bags you'd post (read first; once it's full, Flow Auctions' Post buttons are all live)
 -- and the market (the rest of your bags, the watch list, then every auction when that's due). Words: AH.BarWords;
 -- parts: AH.BarParts. It goes once all is read, as before ("can we make it fade away").
+-- (26.52.23) It no longer says it is safe to walk away, as the player asked; it still is: what's read is kept.
 -- Pure (0.35.658): the bar's width and lines. It starts AH.BAR_LEFT in from the window's left (past
 -- the portrait) and stays within AH.BAR_SHARE of the window's width (the Flow Auctions tab is at the
 -- right end); words wider than that wrap. hostW, textW: pixels; share: of the window's width (nil: AH.BAR_SHARE).

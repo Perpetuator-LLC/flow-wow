@@ -29715,7 +29715,8 @@ ns:Register("test", "auctions: priced 1% under in copper; what sells at once is 
     t:eq(P.RaiseOf(many), P.RAISE_MAX, "never more than 25% over")
     -- (26.52.9: the bar shows the whole read now, your bags' part first: Modules/Tests/AuctionScanBar.lua.)
     local words = AH.BarWords({ bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, full = "reading" }, 250, 1000)
-    t:ok(words and words:find("every auction 25%", 1, true) ~= nil and words:find("safe to walk away", 1, true) ~= nil, "the whole list's reading, and that it's safe to leave: " .. tostring(words))
+    t:eq(words, "Nothing in your bags to post. The market: every auction 25%", "the whole list's reading")
+    t:ok(not tostring(words):find("walk away", 1, true), "no word about walking away (26.52.23): " .. tostring(words))
     t:eq(AH.BarWords({ bagsN = 2, bagsDone = 2, restN = 26, restDone = 26 }), nil, "done: nothing to say")
 end)
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.52.23
+
+- The bar that shows how far Flow's auction price scan is no longer adds "(safe to walk away: what's read is kept)".
+
 ## 26.52.22
 
 - **Open a quest in WoW's own quest log from its step card** (not checked in game yet). Hold Ctrl over "Open in Flow
