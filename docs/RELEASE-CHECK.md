@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.29; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.30; unchecked)
 
+- [ ] (26.52.30) With Get my XP bonuses ticked and fewer than 5 Well Fed dishes, follow "Buy 9 ... (Well Fed ...)" to an
+  auctioneer (point at the step first: it says Flow Auctions buys it). **See:** Flow Auctions opens by itself on Buy with
+  "Your route has you buy 9 ... here"; the Summary says "For your route: buy 9 ...", its button "Buy 9 [...]"; the dish
+  is still the one the step named. Buy them, a press at a time. **See:** the row goes at once and within seconds the step
+  is "Take 9 ... out of your mailbox", the arrow on a mailbox. Take them all and shut the mailbox at once. **See:** the step
+  is gone, and doesn't come back as "buy" or "take".
+- [ ] (26.52.30) Buy only some of what a step needs. **See:** the step and the row both ask for the rest. Do it for a quest's
+  material too: all bought, a step "Take 5 Earthroot out of your mailbox: ..." when a mailbox is near your way.
+- [ ] (26.52.30) After a visit, `/reload` and read the diagnostics. **See:** "--- auction house actions" has "the route's buy
+  list" and "the route's steps that buy here" with the same things; no "buy list" or "buy step" under "--- problems".
 - [ ] (26.52.29) Open an auction house and let a price read run with your bags full, then `/reload` and read the
   diagnostics. **See:** no "bags: deciding an item: one run took 50 ms" problem. `/flow perf` lists "bags: the route's
   keep list" with a part for each source (steps, xpbonus, eatButton); none is over 50 ms. "--- route keeps" says how

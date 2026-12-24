@@ -73,7 +73,9 @@ function H.ItemLabel(kind, verb, row, link)
         return string.format("%s %s%s  %s", verb, name, n > 1 and (" x" .. n) or "", row.each and H.Coins(row.each) or "")
     end
     local cost = row.cost or row.price or row.each
-    return string.format("%s %s  %s", verb, name, cost and H.Coins(cost) or "")
+    -- (26.52.30) How many, for a step on your route: "Buy 9 [Rockscale Cod]". Not beside "Buy 9" or "Pay 1s": said already.
+    local n = verb == "Buy" and (row.qty or 1) > 1 and string.format("%s %d", verb, row.qty) or verb
+    return string.format("%s %s  %s", n, name, cost and H.Coins(cost) or "")
 end
 -- Pure: what a modified click on a button does: "link" (Shift or Ctrl: the item's link into chat) or nil
 -- (a plain click: the button's own job). A modified click never posts or buys.
@@ -110,7 +112,9 @@ function H.SumLines(sell, deals, needs, atHouse, money)
     end
     -- (0.35.730: always a line, so Buy for my route always has its row.)
     if #(needs or {}) > 0 then
-        out[#out + 1] = string.format("|cff33e64dFor your route:|r %d thing(s) a step needs can be bought here.", #needs)
+        -- (26.52.30: by name. "I get to the AH and Flow Auctions has no clue what to buy.")
+        local T = ns.trader
+        out[#out + 1] = "|cff33e64dFor your route:|r buy " .. T.NeedWords(needs) .. "."
     else
         out[#out + 1] = "|cff33e64dFor your route:|r nothing a step needs is bought here."
     end
@@ -423,7 +427,7 @@ end
 -- once it's looked (job.cost), none beside "Pay 7s" (the sum is in the words already).
 function H.LabelRow(row, job, label)
     if not row then return nil end
-    local out = { id = row.id, name = row.name, count = row.count, cost = row.cost, price = row.price, each = row.each }
+    local out = { id = row.id, name = row.name, count = row.count, qty = row.kind == "route" and row.qty or nil, cost = row.cost, price = row.price, each = row.each }
     if type(label) == "string" and label:find("^Pay ") then out.cost, out.price, out.each = nil, nil, nil
     elseif job and job.id == row.id and job.cost then out.cost = job.cost end
     return out

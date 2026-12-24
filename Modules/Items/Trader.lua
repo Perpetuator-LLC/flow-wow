@@ -369,9 +369,9 @@ end
 -- it's part of my current objective." Those steps head Flow Trader's list,
 -- each with the same Buy button.
 T.ROUTE_OVER = 3   -- a step's item is bought at up to this many times the price Flow last saw
--- Pure: goals: the route's steps. A buy step has kind "buy", its item in the
--- key ("need:2592") or g.item, "Buy 8 Dig Rat ..." as its words, and what it
--- should cost (g.cost, copper; nil: unknown).
+-- Pure: goals: the route's steps. What each buys, how many, for how much and where is its goal.buys, set by whoever
+-- makes the step (26.52.30, Nav/BuySteps.lua): a vendor's isn't listed, and nothing is read from its words or its
+-- kind. "Buy 9 Rockscale Cod" for Well Fed food had another kind and was left out without a word.
 --   -> { { id, name, kind = "route", qty, cost, limit, text, need, held, parts } }, and the steps whose
 --      need is met by what you hold: { { id, name, need, held, parts } }
 -- (26.51.41) extraOf(id, name, quest) -> what you hold of it that the step's count doesn't know of, and
@@ -382,27 +382,15 @@ T.ROUTE_OVER = 3   -- a step's item is bought at up to this many times the price
 -- bags counted) takes off your bank, your mailbox and what's on its way (BuyLog.lua); any other buy step
 -- takes off your mailbox and what's on its way. Nothing left to buy: off the list, at once.
 function T.RouteNeeds(goals, extraOf)
-    local out, seen, met = {}, {}, {}
-    for _, g in ipairs(goals or {}) do
-        if g.kind == "buy" and type(g.key) == "string" then
-            local id = tonumber(g.key:match("^need:(%d+)$")) or tonumber(g.item)
-            local qty, name = tostring(g.text or ""):match("^Buy (%d+) (.-) at the auction house")
-            qty = tonumber(g.questLeft) or tonumber(qty)
-            if id and qty and qty > 0 and not seen[id] then
-                seen[id] = true
-                name = name or ("item " .. id)
-                local held, parts = 0, nil
-                if extraOf then held, parts = extraOf(id, name, g.questLeft ~= nil) end
-                held = math.max(0, tonumber(held) or 0)
-                local buy = qty - held
-                local each = (g.cost and g.cost > 0) and (g.cost / (tonumber(g.qty) or qty)) or nil
-                if buy > 0 then
-                    out[#out + 1] = { id = id, name = name, kind = "route", qty = buy, cost = each and math.ceil(each * buy) or g.cost,
-                                      limit = each and each * T.ROUTE_OVER or math.huge, text = g.text, max = buy, need = qty, held = held, parts = parts }
-                else
-                    met[#met + 1] = { id = id, name = name, need = qty, held = held, parts = parts }
-                end
-            end
+    local out, met = {}, {}
+    for _, it in ipairs(ns.buySteps.Merge(goals, extraOf)) do
+        if it.left > 0 then
+            local each = it.price and it.price > 0 and it.price or nil
+            out[#out + 1] = { id = it.id, name = it.name, kind = "route", qty = it.left, cost = each and math.ceil(each * it.left - 1e-6) or nil,
+                              limit = each and each * T.ROUTE_OVER or math.huge, text = table.concat(it.texts, "; and "), max = it.left,
+                              need = it.need, held = it.held, parts = it.parts }
+        else
+            met[#met + 1] = { id = it.id, name = it.name, need = it.need, held = it.held, parts = it.parts }
         end
     end
     return out, met
@@ -417,11 +405,30 @@ function T.ExtraOf(id, name, quest)
     return n, parts
 end
 function T.Needs()
-    local N = ns.nav
-    if not (N and N.Goals) then return {}, {} end
-    local ok, rows, met = pcall(T.RouteNeeds, N:Goals() or {}, T.ExtraOf)
-    if not ok then return {}, {} end
+    local BS = ns.buySteps
+    if not (ns.nav and ns.nav.Goals and BS) then return {}, {} end
+    local ok, rows, met = pcall(function() return T.RouteNeeds(BS.Goals(), T.ExtraOf) end)
+    if not ok then
+        -- (26.52.30: an empty list with no reason is how a step was lost; said now.)
+        if ns.buyLog and ns.buyLog.Problem then ns.buyLog.Problem("buy list", "the route's buy list couldn't be made: " .. tostring(rows)) end
+        return {}, {}
+    end
     return rows, met
+end
+-- Pure (26.52.30): the route's rows in a few words: "9 Rockscale Cod, 5 Earthroot and 2 more".
+function T.NeedWords(rows, most)
+    local out = {}
+    most = most or 3
+    for i, r in ipairs(rows or {}) do
+        if i <= most then out[#out + 1] = string.format("%d %s", r.qty or 1, tostring(r.name or "?")) end
+    end
+    local more = #(rows or {}) - #out
+    return table.concat(out, ", ") .. (more > 0 and string.format(" and %d more", more) or "")
+end
+-- Pure (26.52.30): the filter to open with. One you left on "Vendor flips" or "Resale" hid what your route sent you for.
+function T.OpenFilter(filter, routeRows)
+    if (routeRows or 0) > 0 and filter ~= "route" then return "all" end
+    return filter
 end
 -- The window's lines: what your route needs, then the deals.
 local nameOf   -- (below: an item's name)
@@ -1049,14 +1056,21 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     if C_Timer and C_Timer.NewTicker and ns.perf and ns.perf.NewTicker and not T.ticker then T.ticker = ns.perf.NewTicker(0.5, function() pcall(T.Tick) end) end
     -- Your route sent you here to buy something: the window opens on it.
     C_Timer.After(0.8, function()
-        if ahOpen and T.On() and ns.db.trader and not ns.db.trader.quiet and #(T.Needs()) > 0 then
-            -- (0.35.470: on the Buy view of the one Flow Auctions window.)
-            if ns.auctionHub then ns.auctionHub:Show("buy") else T:Show() end
+        if not ahOpen then return end
+        local rows, met = T.Needs()
+        if #rows > 0 then
+            if ns.db.trader then ns.db.trader.filter = T.OpenFilter(ns.db.trader.filter, #rows) end
+            if T.On() and ns.db.trader and not ns.db.trader.quiet then
+                -- (0.35.470: on the Buy view of the one Flow Auctions window.)
+                if ns.auctionHub then ns.auctionHub:Show("buy") else T:Show() end
+            else
+                -- (26.52.30: it doesn't open by itself for you: one line instead.)
+                ns:Print(string.format("Your route has you buy here: %s. Flow Auctions has the button: Buy for my route.", T.NeedWords(rows)))
+            end
         end
-        local rows = T.Needs()
-        local words = {}
-        for _, r in ipairs(rows or {}) do words[#words + 1] = string.format("%d %s", r.qty, tostring(r.name)) end
-        log("list", string.format("the route's buy list: %d (%s)", #(rows or {}), #words > 0 and table.concat(words, ", ") or "nothing"))
+        log("list", string.format("the route's buy list: %d (%s)", #rows, #rows > 0 and T.NeedWords(rows, 20) or "nothing"))
+        -- (26.52.30) Every step that buys here has its row, or it's on Flow's problems list.
+        if ns.buySteps then pcall(ns.buySteps.Check, rows, met) end
     end)
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
@@ -1220,7 +1234,7 @@ function T:Fill()
     local route = 0
     for _, r in ipairs(rows) do if r.kind == "route" then route = route + 1 end end
     if route > 0 then
-        f.note:SetText(string.format("Your route has you buy %d thing(s) here: each press of its button does the next step: look it up, ask the price, pay.%s", route,
+        f.note:SetText(string.format("Your route has you buy %s here: each press of its button does the next step: look it up, ask the price, pay.%s", T.NeedWords(T.FilterRows(rows, "route")),
             n > route and string.format(" Below: %d deal(s) from Flow's last read.", n - route) or ""))
     elseif not T.readAt then
         f.note:SetText("No full read of the auction house yet this session. Flow reads every listing when you open it (at most every 15 minutes); /flow ah scan asks now.")

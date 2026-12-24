@@ -275,6 +275,26 @@ overbuying stuff right now."
   pending quote cancels it. Bags still keep every Bloodbelly Fish "for your quest" (8, not the 2 it needs): the bag rule
   keeps all of a quest's item, a separate question.
 
+## The route said "buy 9", Flow Auctions said nothing (24 Dec 2026, 26.52.30)
+
+"flow is telling me to go buy 9 things, I get to the AH in TB and Flow Auctions has no clue what to buy, these things are
+supposed to be in sync."
+- **What the save showed** (08:22, 26.52.22): the auction house opened at 08:19:44 and 08:21:41, "the route's buy list: 0
+  (nothing)" both times, while the route's first step was the Well Fed food to buy (kind `merchant`). Flow Auctions read
+  its list from steps of kind `buy` with "Buy N X at the auction house" in their words; this step had neither.
+- **The dish changed on arrival.** At 08:18:55 it was 9 Rockscale Cod; with the prices read there it was 9 Bristle Whisker
+  Catfish. Flow keeps the dish it picked unless another costs 70% of it or less, and never changes it at the auction house.
+- **Two more ways a buy step was lost**: a profession's (`need:<item>`) whenever professions have their own arrow (those
+  steps are kept apart from the route's), and any of them while the Buy page's filter was left on Vendor flips or Resale.
+- **Now** a step says what it buys in one field (`goal.buys`, docs/ARCHITECTURE.md "What a step buys"), set by its maker:
+  the food (auction house or vendor), the crafting plan, the skill plan (materials, tools, recipes, books, lures), mounts;
+  a quest's own fields are read the same way. Two steps for one item add up; the two crafting plans, which count the same
+  shortfall, don't.
+- **What's listed**: the steps on the route, and optional ones the plan left off as too far out of the way (you're at the
+  auctioneer now). Not steps you hid, nor locked ones (you can't pay yet): the buy log names those ("locked, not listed").
+- **Not known yet**: how long a bought item takes to reach the mailbox on Forever; and whether the game says the mailbox is
+  empty for a moment as it opens (Flow doesn't believe an empty first look until the game's own update comes).
+
 ## One dumped listing sent Heavy Leather and Wild Steelbloom to a vendor (20 Dec 2026, 26.51.27)
 
 "Flow just sold Wild Steel Bloom and Heavy Leather, and I figured those would be better to sell in the auction house."

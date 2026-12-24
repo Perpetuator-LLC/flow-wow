@@ -31,6 +31,10 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Boss drops for your class only** (26.52.28, off until you tick it; not checked in game yet): in Flow Boss Drops, drops for
   your specs first, another spec's faded, and nothing your class can't use. All three from YourBIMpossible's pull request 80.
 
+- **The route and Flow Auctions agree on what to buy** (26.52.30, not checked in game yet): everything your route sends you
+  to the auction house for is on its list, "Buy 9 [Rockscale Cod]"; what you've bought comes off the step, which then
+  sends you to the mailbox.
+
 - **Read a quest in Flow Quest Log** (26.52.26, not checked in game yet): Text on a quest's row, or a step card's "Open in
   Flow Quest Log", shows the giver's whole text, what to do with your progress and the rewards beside the list. It
   follows the row you click and stays open until you close it.
@@ -1162,6 +1166,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   What can't be done now is greyed, and pointing at it says why. What you bought counts at once, while it's on its way
   by mail, so the row and the route's step go straight away, and a step never buys past what it needs ("You already
   have 2 of 2 Bloodbelly Fish"). `/flow buylog` shows what Flow did there, with its times.
+  Every step that sends you to the auction house is on the list, by name and number (26.52.30, not checked in game yet):
+  quests' and professions' materials and Well Fed food alike. When all of it is bought, the step sends you to a mailbox.
 - **Flow Trader**: when Flow reads the auction house's listings it looks for deals: listed under what
   a vendor pays (a certain gain), or at half an item's usual price or less (buy and post again: a
   guess). Flow Auctions' Buy view lists them as a table: the item (its link: point at it for the

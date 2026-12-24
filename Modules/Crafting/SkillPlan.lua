@@ -907,7 +907,7 @@ function SP.TierGoal(prof, level, optional)
         -- Eastern Kingdoms the step had no place and said "Flow doesn't know who
         -- sells" it, though it does. Across the sea is a place too.)
         if #pts == 0 and everywhere and #everywhere > 0 then pts = everywhere end
-        return goal({ kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(id),
+        return goal({ kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(id), buys = SP.VendorBuys(id, name),
                       text = string.format("Buy %s: %s", name, title),
                       details = { why, "No trainer teaches it: the book does. Read it once you have it.",
                                   #sellers > 0 and ("Sold by " .. table.concat(sellers, " or ") .. ".") or nil },
@@ -957,6 +957,7 @@ function SP:ToolGoal(prof)
     local pts, _, sellers = vendorAnywhere(g.tool)
     return {
         key = "buy:" .. g.tool, kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(g.tool),
+        buys = SP.VendorBuys(g.tool, name),
         title = prof, text = "Buy a " .. name,
         details = { "Needed for " .. prof .. "." },
         blockedBy = #pts == 0 and ("Flow doesn't know who sells a " .. name .. " (try a trade supplies vendor)") or nil,
@@ -979,6 +980,7 @@ function SP:LureGoal(prof)
     if #pts == 0 then return nil end   -- nobody known sells it: just the tip
     return {
         key = "buy:" .. g.lure, kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(g.lure),
+        buys = SP.VendorBuys(g.lure, name),
         title = prof, text = "Buy a " .. name .. " (lure)", optional = true, weight = 1.2,
         details = { g.tip or ("Catches more while your " .. prof .. " skill is low."),
                     "Flow's key puts it on your pole when you're fishing." },
@@ -1114,7 +1116,7 @@ local function recipeStop(prof, s, known, rank, banked)
     end
     local pts, _, sellers = vendorAnywhere(s.recipeItem)
     return { key = "buy:" .. s.recipeItem, kind = "merchant", points = pts, npcs = sellers,
-             cost = SP.Price(s.recipeItem),
+             cost = SP.Price(s.recipeItem), buys = SP.VendorBuys(s.recipeItem, name),
              text = "Buy " .. name,
              details = { fish and ("So you can cook what you catch (skip it if you already know " .. s.recipe .. ").")
                              or ("The levelling guides make " .. s.recipe .. " here. A vendor sells it; the trainer doesn't teach it.") },
@@ -1485,6 +1487,14 @@ function SP.NeedWhy(name, cost, auctioneer, fast)
     end
     if cost then return "Flow doesn't know where " .. name .. " comes from, and knows no auctioneer yet: talk to one once" end
     return "Flow doesn't know where " .. name .. " comes from, and has seen no price for it at an auction house"
+end
+-- (26.52.30) What a step buys (goal.buys, Nav/BuySteps.lua): Flow Auctions lists the auction house's by it.
+-- From a vendor: n (nil: 1) of an item.
+function SP.VendorBuys(id, name, n) return { item = id, name = name, need = n or 1, price = SP.Price(id), from = "vendor" } end
+-- At the auction house, for the plan (n: your bags are off it already, and your bank where the plan counts it).
+function SP.AuctionBuys(id, name, n, price, money)
+    return { item = id, name = name, need = n, price = price, from = "ah", bank = "counted", same = "craft",
+             words = function(k, cost) return SP.AuctionText(k, name, cost or 0, money) end }
 end
 -- Pure: the step's words.
 function SP.AuctionText(n, name, cost, money)
@@ -2254,7 +2264,7 @@ local function planProfession(prof, t, out)
         elseif s and s.vendor then
             local pts, _, sellers = vendorPoints(id)
             add({ key = "buy:" .. id, kind = "merchant", points = pts, npcs = sellers,
-                  cost = SP.Price(id) and SP.Price(id) * n or nil,
+                  cost = SP.Price(id) and SP.Price(id) * n or nil, buys = SP.VendorBuys(id, name, n),
                   text = string.format("Buy %d %s", n, name),
                   blockedBy = #pts == 0 and ("Flow doesn't know who sells " .. name) or nil })
         elseif s and s.made then
@@ -2272,7 +2282,7 @@ local function planProfession(prof, t, out)
             local fast = not ns.profChoice or ns.profChoice.IsFast(prof)
             if cost and okA and #ahPts > 0 and fast then
                 local money = ns.auction.Money
-                add({ key = "need:" .. id, kind = "buy", points = ahPts, cost = cost,
+                add({ key = "need:" .. id, kind = "buy", points = ahPts, cost = cost, buys = SP.AuctionBuys(id, name, n, price, money),
                       text = SP.AuctionText(n, name, cost, money),
                       details = { string.format("Nothing Flow knows of drops or sells %s. At the auction house it was about %s each when Flow last looked.",
                                       name, (money or ns.Money)(math.floor(price))),

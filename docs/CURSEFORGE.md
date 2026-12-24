@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **The route and Flow Auctions agree on what to buy:** everything your route sends you to the auction house for is on its list by name and number, and once it's bought the step sends you to the mailbox (not checked in game yet).
 - **Read a quest in Flow Quest Log:** Text on a quest's row, or a step card's link, shows the giver's whole text, what to do with your progress and the rewards beside the list; it follows the row you click (not checked in game yet).
 - **Quests beside you first, and why one isn't on your route:** quests right where you stand go before a step a long way off when leaving them would mean walking back; open a quest Flow left off and one line says why and what changes it; a zone you tick has its quests on the route within seconds (not checked in game yet).
 - **Professions mode:** tick Fishing, any other professions or all of them, and your whole route is raising them, with no quests until you stop it: the nearest water your skill can fish, the trainer when you can train, what to gather and make (not checked in game yet).
@@ -59,8 +60,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Settings as sub-pages:** under Flow in the game's Options > AddOns, a page for each subject (not checked in game yet).
 - **A bank that's sometimes an auctioneer:** bank steps go on to a real bank; right-click a bank, trainer or repair
   step for "Not here: use another" (not checked in game yet).
-- **Your fight spells in order across your buttons,** each kind in its place, the next one ringed; choose what any
-  press casts for any form and situation.
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

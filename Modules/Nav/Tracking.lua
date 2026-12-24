@@ -53,7 +53,12 @@ end
 ns:Register("trackFor", "banker", { words = { "banker" },
     match = function(g) return g.provider == "banker" or keyOf(g) == "bank" or keyOf(g):find("^bank:") ~= nil or keyOf(g):find("^bankget:") ~= nil or says(g, "bank") end })
 ns:Register("trackFor", "auctioneer", { words = { "auction" },
-    match = function(g) return g.provider == "questbuy" or keyOf(g):find("^qbuy:") ~= nil or g.kind == "buy" and g.provider == "trader" or says(g, "auction") end })
+    match = function(g)
+        if g.mailbox then return false end
+        -- (26.52.30) What the step says it buys, and where (BuySteps.lua): every buy step, not only a quest's.
+        local f = ns.buySteps and ns.buySteps.FieldOf(g)
+        return f ~= nil and f.from == "ah" or g.provider == "questbuy" or keyOf(g):find("^qbuy:") ~= nil or g.kind == "buy" and g.provider == "trader" or says(g, "auction")
+    end })
 ns:Register("trackFor", "classTrainer", { words = { "class trainer" },
     match = function(g) return keyOf(g) == "train:class" end })
 ns:Register("trackFor", "professionTrainer", { words = { "profession" },
@@ -65,7 +70,7 @@ ns:Register("trackFor", "repair", { words = { "repair" },
 ns:Register("trackFor", "innkeeper", { words = { "innkeeper" },
     match = function(g) return g.provider == "hearth" or keyOf(g):find("^hearth:") ~= nil or says(g, "innkeeper") end })
 ns:Register("trackFor", "mailbox", { words = { "mailbox" },
-    match = function(g) return keyOf(g):find("^mail") ~= nil or says(g, "mail") end })
+    match = function(g) return g.mailbox == true or keyOf(g):find("^mail") ~= nil or says(g, "mail") end })
 
 local ruleList
 local function rules()

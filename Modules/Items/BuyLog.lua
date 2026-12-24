@@ -37,6 +37,7 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
+local A = ns.api
 local BL = {}
 ns.buyLog = BL
 
@@ -113,9 +114,16 @@ function BL.EnoughWords(name, have, need, parts)
 end
 
 -- Pure: a purchase still on its way, crossed off by the mailbox. entry: { n, box (the mailbox's count when
--- it was bought) }; box: the mailbox's count now. -> true when the mailbox now holds it
-function BL.Arrived(entry, box)
-    return (box or 0) >= (entry.box or 0) + (entry.n or 0)
+-- it was bought), bags (your bags' then) }; box: the mailbox's count now; bags: your bags' now (26.52.30: a letter
+-- taken before Flow read it is in your bags, not in the mailbox). -> true when it's all there
+function BL.Arrived(entry, box, bags)
+    local got = (box or 0) - (entry.box or 0)
+    if bags and entry.bags then got = got + math.max(0, bags - entry.bags) end
+    return got >= (entry.n or 0)
+end
+-- Pure (26.52.30): how many of an item left the mailbox after its last read: your bags hold that many more.
+function BL.TookOf(before, now, inBox)
+    return math.max(0, math.min((now or 0) - (before or 0), inBox or 0))
 end
 
 -- Pure: the bought amounts of items on their way. coming: { [id] = { n, ... } } -> n for id
@@ -184,7 +192,52 @@ function BL.MailCount(id, name)
             if (id and it.id == id) or (name and it.name == name) then n = n + (it.count or 1) end
         end
     end
+    -- (26.52.30) Less what you took out after that read, before closing the mailbox (BL.MailClosed).
+    local took = ns.db and ns.db.buyLog and ns.db.buyLog.took
+    if n > 0 and id and took and box and took.at == box.at then n = math.max(0, n - (took.n[id] or 0)) end
     return n
+end
+local function bagsOf(id) return A.Count and tonumber(A.Count(id)) or 0 end
+-- (26.52.30) Is anything in your mailbox, or on its way?
+function BL.AnyMail()
+    if next(store().coming) then return true end
+    local box = ns.db and ns.db.ledger and ns.db.ledger.mailbox
+    for _, l in ipairs(box and box.letters or {}) do if l.items and #l.items > 0 then return true end end
+    return false
+end
+-- (26.52.30) What the mailbox holds changed: the route's buy steps are worked out again.
+local function replan(why)
+    if testing() then return end
+    local N = ns.nav
+    if N and N.RequestCollect then pcall(N.RequestCollect, why) end
+end
+-- The mailbox was just read (Ledger.lua L.ReadMailbox): your bags' counts of what's in it.
+function BL.Snap()
+    local box = ns.db and ns.db.ledger and ns.db.ledger.mailbox
+    local s = { at = box and box.at, n = {} }
+    for _, l in ipairs(box and box.letters or {}) do
+        for _, it in ipairs(l.items or {}) do if it.id then s.n[it.id] = bagsOf(it.id) end end
+    end
+    BL.snap = s
+    -- (After every read, so what arrived is crossed off and the route follows: a timer of its own could look before it.)
+    if not testing() then C_Timer.After(0.1, function() pcall(BL.MailRead); replan("the mailbox was read") end) end
+end
+-- The mailbox closed: Flow reads it again only once its updates have settled, so letters emptied and the mailbox shut
+-- at once were counted as still there. What your bags hold more than at the last read came out of it.
+function BL.MailClosed()
+    if testing() then return end
+    local s, box = BL.snap, ns.db and ns.db.ledger and ns.db.ledger.mailbox
+    if s and box and s.at == box.at then
+        local n = {}
+        store().took = nil
+        for id, before in pairs(s.n) do
+            local k = BL.TookOf(before, bagsOf(id), BL.MailCount(id))
+            if k > 0 then n[id] = k end
+        end
+        if next(n) then store().took = { at = box.at, n = n } end
+    end
+    BL.MailRead()
+    replan("the mailbox closed")
 end
 function BL.Coming(id) return BL.ComingOf(store().coming, id) end
 -- Bought through Flow: counted as yours until the mailbox shows it. (A payment is counted when it's sent;
@@ -197,16 +250,21 @@ function BL.AddComing(id, n, name)
         e.n, e.at = e.n + n, time()
         if e.n <= 0 then c[id] = nil end
     elseif n > 0 then
-        c[id] = { n = n, at = time(), name = name, box = BL.MailCount(id, name) }
+        c[id] = { n = n, at = time(), name = name, box = BL.MailCount(id, name), bags = bagsOf(id) }
     end
+    replan("bought at the auction house")
     BL.Add("coming", string.format("%s%d x %s: %d on its way by mail", n > 0 and "+" or "", n, tostring(name or id), c[id] and c[id].n or 0), id)
 end
--- The mailbox was read: what arrived is in its count now. (A week on, whatever's left is forgotten.)
+-- The mailbox was read: what arrived is in its count now. (A week on, whatever's left is forgotten; and so is what a
+-- mailbox read over BL.MAIL_LATE after the purchase doesn't show: it came, and you took it.)
+BL.MAIL_LATE = 7200
 function BL.MailRead()
     local c = store().coming
+    local box = ns.db and ns.db.ledger and ns.db.ledger.mailbox
     for id, e in pairs(c) do
-        if BL.Arrived(e, BL.MailCount(id, e.name)) or time() - (e.at or 0) > 7 * 86400 then
-            BL.Add("mail", string.format("%d x %s bought earlier is in your mailbox now", e.n or 0, tostring(e.name or id)), id)
+        if BL.Arrived(e, BL.MailCount(id, e.name), bagsOf(id)) or time() - (e.at or 0) > 7 * 86400
+            or (box and (box.at or 0) > (e.at or 0) + BL.MAIL_LATE) then
+            BL.Add("mail", string.format("%d x %s bought earlier has come by mail", e.n or 0, tostring(e.name or id)), id)
             c[id] = nil
         end
     end
@@ -257,8 +315,7 @@ ns:On("CHAT_MSG_SYSTEM", function(msg)
         if p and msg:find(p) then BL.Add("game", msg) return end
     end
 end)
-ns:On("MAIL_SHOW", function() C_Timer.After(0.5, function() pcall(BL.MailRead) end) end)
-ns:On("MAIL_INBOX_UPDATE", function() C_Timer.After(1.5, function() pcall(BL.MailRead) end) end)
+ns:On("MAIL_CLOSED", function() C_Timer.After(0.6, function() pcall(BL.MailClosed) end) end)
 ns:On("AUCTION_HOUSE_SHOW", function() BL.Add("open", "the auction house opened") end)
 ns:On("AUCTION_HOUSE_CLOSED", function() BL.lastClick = nil; BL.Add("close", "the auction house closed") end)
 

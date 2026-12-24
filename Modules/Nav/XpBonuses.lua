@@ -258,8 +258,31 @@ function XB.Buys(now)
     return out
 end
 
+-- (26.52.30) Well Fed food in your mailbox or bought and on its way: { { id, name, n } }.
+function XB.MailFoods()
+    local BL, out, seen = ns.buyLog, {}, {}
+    if not (BL and BL.AnyMail and BL.AnyMail()) then return out end
+    local function look(id, name)
+        if not id or seen[id] then return end
+        seen[id] = true
+        if isFood(id) and XB.Feeds(id) then
+            local n = BL.MailCount(id, name) + BL.Coming(id)
+            if n > 0 then out[#out + 1] = { id = id, name = name or (A.ItemInfo and A.ItemInfo(id)) or nil, n = n } end
+        end
+    end
+    local box = ns.db.ledger and ns.db.ledger.mailbox
+    for _, l in ipairs(box and box.letters or {}) do for _, it in ipairs(l.items or {}) do look(it.id, it.name) end end
+    for id, e in pairs(ns.db.buyLog and ns.db.buyLog.coming or {}) do look(id, e.name) end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
 function XB.Choice()
-    return BN.FoodChoice({ level = A.Safe(UnitLevel("player")), max = XB.MAX_LEVEL, foods = XB.Foods(), recipes = XB.Recipes(), buys = XB.Buys() })
+    local AH = ns.auction
+    local c = BN.FoodChoice({ level = A.Safe(UnitLevel("player")), max = XB.MAX_LEVEL, foods = XB.Foods(), recipes = XB.Recipes(), buys = XB.Buys(),
+        mail = XB.MailFoods(), hold = ns.db.boons.dish, atHouse = AH and AH.IsOpen and AH.IsOpen() or false })
+    if c.kind == "buy" and not (ns.tests and ns.tests.running) then ns.db.boons.dish = c.buy.id end
+    return c
 end
 
 -- Who sells an item, as the quest data has it (vendors who'll sell to you): points, names.
@@ -300,7 +323,7 @@ function XB.KeepWants(choice, effect, keep)
     if type(choice) ~= "table" then return out end
     local reason = XB.KeepReason(effect)
     local id = (choice.kind == "cook" and type(choice.recipe) == "table" and choice.recipe.item)
-        or (choice.kind == "buy" and type(choice.buy) == "table" and choice.buy.id) or nil
+        or ((choice.kind == "buy" or choice.kind == "mail") and type(choice.buy) == "table" and choice.buy.id) or nil
     if id then out[#out + 1] = { id = id, count = keep, reason = reason } end
     local food = type(choice.food) == "table" and choice.food.id or nil
     if food and food ~= id then out[#out + 1] = { id = food, count = keep, reason = reason } end
@@ -309,10 +332,11 @@ end
 
 -- Pure: the buying step for a choice (nil: none to buy). points, names: where and who (vendor or auctioneers).
 function XB.BuyGoal(choice, effect, points, names)
-    if type(choice) ~= "table" or choice.kind ~= "buy" then return nil end
+    if type(choice) ~= "table" or (choice.kind ~= "buy" and choice.kind ~= "mail") then return nil end
     local b = choice.buy
     local name = tostring(b.name or ("item " .. tostring(b.id)))
     local ah = b.from == "ah"
+    local function words(n) return string.format("Buy %d %s (Well Fed: %s)", n, name, BN.EffectText(effect)) end
     local details = {
         string.format("Well Fed: %s%s.", BN.EffectText(effect), effect and effect.read and "" or " (guides say; not read in the game yet)"),
         string.format("You have %d Well Fed dish%s in your bags and no Cooking recipe you hold the materials for.", choice.have or 0,
@@ -330,7 +354,10 @@ function XB.BuyGoal(choice, effect, points, names)
         key = "xpbonus:buy:" .. tostring(b.id), kind = ah and "merchant" or "buy", weight = 0.6,
         points = points or {}, npcs = names and #names > 0 and names or nil, cost = choice.cost, item = b.id,
         keeps = { id = b.id, count = choice.count, reason = XB.KeepReason(effect) },
-        title = "Well Fed", text = string.format("Buy %d %s (Well Fed: %s)", choice.count, name, BN.EffectText(effect)),
+        -- (26.52.30) What it buys (BuySteps.lua): Flow Auctions lists it by this, and takes off what's in your mail.
+        -- (kind "mail": it's all bought, so this step becomes the mailbox's.)
+        buys = { item = b.id, name = name, need = choice.count, price = b.price, from = ah and "ah" or "vendor", words = words },
+        title = "Well Fed", text = words(choice.count),
         details = details, blockedBy = blocked,
     }, choice.count, effect)
 end
@@ -376,7 +403,7 @@ ns:Register("navGoal", "xpbonus", {
         if not okC then return nil end
         XB.lastChoice, XB.lastChoiceAt = choice, GetTime()
         local effect = BN.EffectNow("wellFed")
-        if choice.kind == "buy" then
+        if choice.kind == "buy" or choice.kind == "mail" then
             local pts, names
             if choice.buy.from == "ah" then pts = auctionPoints() else pts, names = vendorPoints(choice.buy.id) end
             local b = XB.BuyGoal(choice, effect, pts, names)
@@ -516,7 +543,7 @@ function XB.Lines()
         out[#out + 1] = "    food choice: " .. tostring(choice.kind) .. (choice.recipe and (": cook " .. tostring(choice.count) .. " " .. tostring(choice.recipe.name)) or "")
         if choice.buy then
             out[#out + 1] = string.format("    to buy: %d x %s [%d] from %s at %d copper each (%d in all)", choice.count, tostring(choice.buy.name), choice.buy.id,
-                choice.buy.from == "ah" and "the auction house" or "a vendor", choice.buy.price, choice.cost or 0)
+                choice.buy.from == "ah" and "the auction house" or "a vendor", choice.buy.price or 0, choice.cost or 0)
         end
         local okY, buys = pcall(XB.Buys)
         out[#out + 1] = string.format("    Well Fed food seen for sale (vendors' prices you saw, the auction house's latest): %d", okY and #buys or 0)

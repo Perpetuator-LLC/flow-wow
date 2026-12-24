@@ -1081,6 +1081,12 @@ function N:Collect(gathered)
         local okB, errB = pcall(ns.craftBank.Apply, list)
         if not okB then ns:Log("nav", "craft bank: " .. tostring(errB)) end
     end
+    -- (26.52.30) A step that buys at the auction house, set against what you've bought already (BuySteps.lua):
+    -- it asks for the rest, or sends you to the mailbox when it's all there.
+    if ns.buySteps and ns.buySteps.Apply then
+        local okS, errS = pcall(ns.buySteps.Apply, list)
+        if not okS then ns:Log("nav", "buy steps: " .. tostring(errS)) end
+    end
     -- (0.35.844) Rival quests (Rivals.lua): only one side of a pair whose work undoes the other's
     -- standing is planned; the other's steps are held with the reason.
     if ns.rivals and ns.rivals.Apply then

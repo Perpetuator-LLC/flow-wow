@@ -570,6 +570,8 @@ function L.ReadMailbox()
         end
     end
     store().mailbox = { at = time(), letters = letters }
+    -- (26.52.30) Your bags' counts of what's in it, at this moment: what you take after the last read is known by them.
+    if ns.buyLog and ns.buyLog.Snap then pcall(ns.buyLog.Snap) end
     return letters
 end
 -- Pure: the mailbox in lines. box: { at, letters }; now: time(); coin(copper) -> text.
@@ -611,7 +613,10 @@ L._mail = mail   -- (tests)
 function L.MailSettled(lastUpdate, now) return (now or 0) - (lastUpdate or 0) >= L.MAIL_SETTLE end
 local function readMail(why)
     if not mail.open then return end
-    pcall(L.ScanInbox); pcall(L.ReadMailbox)
+    pcall(L.ScanInbox)
+    -- (26.52.30) Just opened and the game has no letter to show yet: what Flow knew of the mailbox stays until the
+    -- game's list comes (its update is read a moment later). An empty read here said "buy 9 more" for a second.
+    if not (why == "opened" and GetInboxNumItems and (A.Safe(GetInboxNumItems()) or 0) == 0) then pcall(L.ReadMailbox) end
     mail.lastRead, mail.reads = GetTime(), mail.reads + 1
     ns:Log("mail", string.format("Flow read your mailbox (%s), read %d this visit", why, mail.reads))
 end

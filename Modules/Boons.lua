@@ -41,6 +41,7 @@ ns:OnLoad(function(saved)
     saved.boons.cd = saved.boons.cd or {}         -- (0.35.1030) a boon item's wait as the game said it: game facts
 end)
 ns:PerCharacter("boons.kills")
+ns:PerCharacter("boons.dish")   -- (26.52.30) the Well Fed dish last picked to buy
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -526,10 +527,14 @@ end
 --   ctx = { level, max, foods = { { id, name, n } } Well Fed food in your bags,
 --           recipes = { { name, item, can, fed } } Cooking recipes you know (can: how many the materials you hold make;
 --                     fed: its dish makes you Well Fed, true / false / nil not known yet), want = how many to have }
--- -> { kind = "max" (no XP to gain) / "have" / "cook" / "buy" / "none", food, recipe, buy, count, cost, short }
+--           mail = { { id, name, n } } (26.52.30) Well Fed food in your mailbox or on its way,
+--           hold = the dish picked to buy last time, atHouse = an auction house is open }
+-- -> { kind = "max" (no XP to gain) / "have" / "mail" (enough once you empty your mailbox) / "cook" / "buy" / "none",
+--      food, recipe, buy, count, cost, short }
 BN.FOOD_WANT = 5   -- fewer than this many: make more (about 75 minutes of killing, at 15 a dish)
 BN.COOK_MAX = 20
 BN.BUY_TO = 10    -- (0.35.1036) buying: up to this many in your bags
+BN.DISH_SWITCH = 0.7   -- (26.52.30) another dish takes the picked one's place only at this share of its price or less
 function BN.FoodChoice(ctx)
     ctx = ctx or {}
     if ctx.max and ctx.level and ctx.level >= ctx.max then return { kind = "max" } end
@@ -540,6 +545,15 @@ function BN.FoodChoice(ctx)
         if not best or (f.n or 0) > (best.n or 0) then best = f end
     end
     if have >= want then return { kind = "have", food = best, count = have } end
+    -- (26.52.30) What you bought comes by mail: that's food you have, one mailbox away.
+    local mail, letter = 0, nil
+    for _, f in ipairs(ctx.mail or {}) do
+        mail = mail + (f.n or 0)
+        if (f.n or 0) > 0 and (not letter or f.n > letter.n) then letter = f end
+    end
+    if letter and have + mail >= want then
+        return { kind = "mail", buy = { id = letter.id, name = letter.name, from = "ah" }, count = letter.n, short = want - have, food = best, have = have }
+    end
     local pick
     for _, r in ipairs(ctx.recipes or {}) do
         if r.fed == true and (r.can or 0) > 0 and (not pick or r.can > pick.can or (r.can == pick.can and tostring(r.name) < tostring(pick.name))) then pick = r end
@@ -549,7 +563,7 @@ function BN.FoodChoice(ctx)
     end
     -- (0.35.1036) Nothing to cook: buy. ctx.buys = { { id, name, price (copper each), from = "vendor" / "ah", level } }:
     -- only food you can eat at your level, a vendor before the auction house, then the cheapest; enough for BUY_TO.
-    local buy
+    local buy, held
     for _, b in ipairs(ctx.buys or {}) do
         local usable = not (b.level and ctx.level and b.level > ctx.level)
         if usable and b.price and b.price > 0 then
@@ -557,10 +571,17 @@ function BN.FoodChoice(ctx)
                 or (b.from == "vendor" and buy.from ~= "vendor")
                 or (b.from == buy.from and (b.price < buy.price or (b.price == buy.price and (b.id or 0) < (buy.id or 0))))
             if better then buy = b end
+            if ctx.hold and b.id == ctx.hold and (not held or b.price < held.price) then held = b end
         end
     end
+    -- (26.52.30) The dish the route already sent you for stays: Flow reads new prices as the auction house opens, and
+    -- "Buy 9 Rockscale Cod" turned into "Buy 9 Bristle Whisker Catfish" on arrival. Another takes its place only when
+    -- it's much cheaper or a vendor has it, and never while you stand at the auction house.
+    if buy and held and (ctx.atHouse or (held.from == buy.from and buy.price > held.price * BN.DISH_SWITCH)) then buy = held end
     if buy then
-        local count = math.max((ctx.buyTo or BN.BUY_TO) - have, 1)
+        local other = 0   -- (another dish in the mail counts toward what you'll have; this one's is taken off by BuySteps.lua)
+        for _, f in ipairs(ctx.mail or {}) do if f.id ~= buy.id then other = other + (f.n or 0) end end
+        local count = math.max((ctx.buyTo or BN.BUY_TO) - have - other, 1)
         return { kind = "buy", buy = buy, count = count, cost = count * buy.price, short = want - have, food = best, have = have }
     end
     return { kind = "none", food = best, have = have, short = want - have }

@@ -326,12 +326,45 @@ function CP.ShoppingNow(plans)
     return CP.Budget(rows, GetMoney and GetMoney() or 0, (PC and PC.AnyFast()) and CP.FAST_SHARE or CP.BUY_SHARE)
 end
 
+-- Pure: the steps. rows: the shopping list's to buy; optional: only when it's on your way.
+function CP.BuyGoals(rows, points, nameOf, money, optional)
+    local goals = {}
+    for _, r in ipairs(rows or {}) do
+        local name = nameOf(r.id)
+        local function words(n, cost) return string.format("Buy %d %s at the auction house (about %s)", n, name, money(cost or 0)) end
+        local g = {
+            key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = optional,
+            weight = 1.2, points = points, cost = r.cost, profs = r.profs,
+            -- (26.52.30) What it buys (BuySteps.lua): Flow Auctions lists it by this. (need: your bags and bank are off it already.)
+            buys = { item = r.id, name = name, need = r.need, price = r.price, from = "ah", bank = "counted", same = "craft", words = words },
+            -- (26.52.4) What you buy for the plan is kept for it (Items/RouteKeep.lua).
+            keeps = { id = r.id, count = r.need, reason = "bought for your crafting plan (" .. table.concat(r.profs or {}, " and ") .. ")" },
+            title = "Flow Crafting Plan",
+            text = words(r.need, r.cost),
+            details = { string.format("For %s: the next step of your crafting plan is short of it.", table.concat(r.profs or {}, " and ")),
+                        string.format("About %s each when Flow last looked. The price there changes, so look before you buy.", money(math.floor(r.price or 0))),
+                        "Only on the route when an auction house is roughly on your way. If Flow also has you loot or buy it elsewhere, either will do." },
+        }
+        local vline = CP.VendorLine(r.vendor, r.price, money)
+        if vline then table.insert(g.details, vline) end
+        goals[#goals + 1] = g
+    end
+    return goals
+end
+-- Pure: do your bags hold another number of something these steps buy than when they were made?
+function CP.BagsMoved(goals, countOf)
+    for _, g in ipairs(goals or {}) do if g.bagsAt and countOf(g.item) ~= g.bagsAt then return true end end
+    return false
+end
+local function bagCount(id) return ns.api.Count and ns.api.Count(id) or 0 end
+
 -- On the route: a step at an auction house for each thing to buy.
 local buyCache = { at = -100, goals = nil }
 ns:Register("navGoal", "craftbuy", {
     collect = function()
         local now = GetTime()
-        if now - buyCache.at < 10 then return buyCache.goals end
+        -- (26.52.30) Not once your bags hold more (or less) of what they buy: "Buy 5" stayed up to 10 s after you had them.
+        if now - buyCache.at < 10 and not CP.BagsMoved(buyCache.goals, bagCount) then return buyCache.goals end
         buyCache.at, buyCache.goals = now, nil
         local S, B = ns.services, ns.banker
         if not (S and S.All and ns.auction) then return nil end
@@ -352,25 +385,9 @@ ns:Register("navGoal", "craftbuy", {
         end
         if #points == 0 then return nil end
         local money = ns.auction.Money or ns.Money
-        local goals = {}
-        for _, r in ipairs(buy) do
-            local name = itemName(r.id)
-            goals[#goals + 1] = {
-                -- (In professions mode, ProfFocus.lua, buying is part of the plan: not only when it's on the way.)
-                key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = not (ns.profFocus and ns.profFocus.On()) or nil,
-                weight = 1.2, points = points, cost = r.cost, profs = r.profs,
-                -- (26.52.4) What you buy for the plan is kept for it (Items/RouteKeep.lua).
-                keeps = { id = r.id, count = r.need, reason = "bought for your crafting plan (" .. table.concat(r.profs or {}, " and ") .. ")" },
-                title = "Flow Crafting Plan",
-                -- (These words are read by Flow Auctions' Buy view: "Buy N X at the auction house".)
-                text = string.format("Buy %d %s at the auction house (about %s)", r.need, name, money(r.cost)),
-                details = { string.format("For %s: the next step of your crafting plan is short of it.", table.concat(r.profs, " and ")),
-                            string.format("About %s each when Flow last looked. Flow Auctions' Buy view has a button for it; the price there changes, so look before you buy.", money(math.floor(r.price))),
-                            "Only on the route when an auction house is roughly on your way. If Flow also has you loot or buy it elsewhere, either will do." },
-            }
-            local vline = CP.VendorLine(r.vendor, r.price, money)
-            if vline then table.insert(goals[#goals].details, vline) end
-        end
+        -- (In professions mode, ProfFocus.lua, buying is part of the plan: not only when it's on the way.)
+        local goals = CP.BuyGoals(buy, points, itemName, money, not (ns.profFocus and ns.profFocus.On()) or nil)
+        for _, g in ipairs(goals) do g.bagsAt = bagCount(g.item) end
         buyCache.goals = goals
         return goals
     end,

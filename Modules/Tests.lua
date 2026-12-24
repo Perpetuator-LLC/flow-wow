@@ -19088,11 +19088,11 @@ end)
 ns:Register("test", "trader: what your route has you buy heads Flow Trader's list, with the same Buy button", function(t)
     local T = ns.trader
     local needs = T.RouteNeeds({
-        { key = "need:5051", kind = "buy", cost = 960, text = "Buy 8 Dig Rat at the auction house (about 9.6s)" },
-        { key = "qbuy:6128:1", kind = "buy", item = 2449, cost = 600, text = "Buy 5 Earthroot at the auction house (about 6s): Gathering the Cure" },
-        { key = "need:5051", kind = "buy", cost = 960, text = "Buy 8 Dig Rat at the auction house (about 9.6s)" },
-        { key = "need:77", kind = "buy", text = "Buy 3 Odd Thing at the auction house (about ?)" },
-        { key = "buy:159", kind = "merchant", text = "Buy 5 Refreshing Spring Water" },
+        { key = "need:5051", kind = "buy", cost = 960, buys = { item = 5051, name = "Dig Rat", need = 8, price = 120, from = "ah", bank = "counted", same = "craft" }, text = "Buy 8 Dig Rat at the auction house (about 9.6s)" },
+        { key = "qbuy:6128:1", kind = "buy", item = 2449, qty = 5, questLeft = 5, cost = 600, text = "Buy 5 Earthroot at the auction house (about 6s): Gathering the Cure" },
+        { key = "craftbuy:5051", kind = "buy", cost = 960, buys = { item = 5051, name = "Dig Rat", need = 8, price = 120, from = "ah", bank = "counted", same = "craft" }, text = "Buy 8 Dig Rat at the auction house (about 9.6s)" },
+        { key = "need:77", kind = "buy", buys = { item = 77, name = "Odd Thing", need = 3, from = "ah" }, text = "Buy 3 Odd Thing at the auction house (about ?)" },
+        { key = "buy:159", kind = "merchant", buys = { item = 159, name = "Refreshing Spring Water", need = 5, from = "vendor" }, text = "Buy 5 Refreshing Spring Water" },
         { key = "875:1", kind = "collect", text = "Harpy Lieutenants" },
     })
     t:eq(#needs, 3, "the auction steps, each item once; not a vendor's or a quest's")
@@ -24246,13 +24246,13 @@ ns:Register("test", "click: the auction house has one Flow tab, with a Summary, 
     local money = function(c) return c .. "c" end
     local sell = { { name = "Light Leather", count = 348, each = 33 }, { name = "Silverleaf", count = 120, each = 19 } }
     local deals = { { gain = 300, cost = 500 }, { gain = 50, cost = 100 } }
-    local lines, n, d = H.SumLines(sell, deals, { {}, {} }, true, money)
+    local lines, n, d = H.SumLines(sell, deals, { { name = "Rockscale Cod", qty = 9 }, { name = "Earthroot", qty = 5 } }, true, money)
     t:ok(n == 2 and d == 2 and #lines == 3, "a line for selling, one for buying, one for your route")
     t:ok(lines[1]:find("2 thing(s) from your bags, about " .. (348 * 33 + 120 * 19) .. "c in all", 1, true) ~= nil, "to sell: how many and what they'd bring: " .. lines[1])
     t:ok(lines[1]:find("Post next", 1, true) ~= nil, "and how to list them")
     t:ok(lines[2]:find("2 listing(s) worth buying", 1, true) ~= nil and lines[2]:find("600c to spend, about +350c", 1, true) ~= nil, "to buy: what it costs and what it may gain: " .. lines[2])
     t:ok(lines[2]:find("your click", 1, true) ~= nil, "and that every purchase is your own click")
-    t:ok(lines[3]:find("2 thing(s) a step needs", 1, true) ~= nil, "what your route needs from here")
+    t:ok(lines[3]:find("buy 9 Rockscale Cod, 5 Earthroot", 1, true) ~= nil, "what your route needs from here, by name: " .. lines[3])
     lines, n, d = H.SumLines({}, {}, {}, false, money)
     t:ok(n == 0 and d == 0 and #lines == 3 and lines[1]:find("nothing in your bags", 1, true) ~= nil and lines[2]:find("no listing worth buying", 1, true) ~= nil, "nothing either way: it says so (and the route's row is still there, 0.35.730)")
     t:eq(H.NextToPost(sell), sell[1], "Post next takes the first of the list (the dearest)")
@@ -24479,7 +24479,7 @@ ns:Register("test", "crafting plan: what the next steps are short of is priced, 
     end
     t:eq(N.KindOf({ key = "craftbuy:5469", provider = "craftbuy" }, 20), "professions", "its tick is Professions, under Route includes")
     -- Flow Auctions' Buy view reads such a step.
-    local needs = ns.trader.RouteNeeds({ { key = "craftbuy:5469", item = 5469, kind = "buy", cost = 3600, text = "Buy 45 Strider Meat at the auction house (about 36s)" } })
+    local needs = ns.trader.RouteNeeds(CP.BuyGoals({ { id = 5469, need = 45, price = 80, cost = 3600, profs = { "Cooking" } } }, { {} }, function() return "Strider Meat" end, money))
     t:ok(#needs == 1 and needs[1].id == 5469 and needs[1].qty == 45 and needs[1].name == "Strider Meat", "Flow Auctions' Buy view lists it with a button")
 end)
 

@@ -38,7 +38,8 @@ ns:Register("test", "auction buy: a bought item comes off the route's buy list a
     t:ok(met[1] and met[1].id == 13546 and met[1].need == 2 and met[1].held == 2, "and said to be met, with what you hold")
     rows = T.RouteNeeds({ FISH }, extra(5))
     t:eq(#rows, 0, "more than enough: still nothing to buy")
-    local other = { key = "need:2592", kind = "buy", cost = 400, text = "Buy 4 Wool Cloth at the auction house (about 4s)" }
+    local other = { key = "need:2592", kind = "buy", cost = 400, text = "Buy 4 Wool Cloth at the auction house (about 4s)",
+                    buys = { item = 2592, name = "Wool Cloth", need = 4, price = 100, from = "ah", bank = "counted", same = "craft" } }
     local asked
     rows = T.RouteNeeds({ other }, function(_, _, quest) asked = quest return 1, {} end)
     t:ok(rows[1] and rows[1].qty == 3 and asked == false, "another buy step: what's on its way taken off, not asked as a quest's")

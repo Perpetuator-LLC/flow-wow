@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.30
+
+- **What your route sends you to buy is on Flow Auctions' list, every time** (not checked in game yet). "Flow is telling
+  me to go buy 9 things, I get to the AH in TB and Flow Auctions has no clue what to buy." The step was Well Fed food
+  for your XP bonuses, and Flow Auctions only knew the buy steps of quests and professions. Now each step says what it
+  buys, how many, for how much and where, and the list is made from that. A vendor's step never lands on it.
+- It names them: the Summary says "For your route: buy 9 Rockscale Cod", the button "Buy 9 [Rockscale Cod]", and pointing
+  at the step says Flow Auctions buys it. Something two steps ask for is one row with the right total. Each payment is
+  still your own click, at the same price limit.
+- **The step follows what you've bought.** Some in the mail: it asks for the rest. All of it: it becomes "Take 9 Rockscale
+  Cod out of your mailbox", at the nearest mailbox, and goes once they're in your bags. A quest's bought materials send
+  you to the mailbox too.
+- **The dish doesn't change as you arrive.** Flow read new prices when the auction house opened and swapped Rockscale Cod
+  for Bristle Whisker Catfish. It stays with the one it sent you for, unless another is much cheaper or a vendor has it,
+  and never swaps while you stand there.
+- Also: profession buy steps are on the list when professions have an arrow of their own; a Buy filter left on "Vendor
+  flips" or "Resale" no longer hides what your route needs; letters you empty just before closing the mailbox are known.
+- If a step that buys there ever has no row again, Flow notes it by itself on Flow Problems, by name.
+
 ## 26.52.29
 
 - No more stutter at the auction house from bag verdicts. Each new price made Flow rebuild the list of what your route
