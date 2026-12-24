@@ -456,7 +456,8 @@ together and rank the suggestions. `/flow where` names what's to be had now and 
 
 The game doesn't say it. `AP.Tick` (`Modules/Nav/AloftPlan.lua`, once a second) adds up the seconds you're carried without moving
 or falling yourself, that second or the one before, into a run (`AP.RunStep`); `AP.HasLeft` (26.52.41) makes it a crossing after
-`AP.LEFT_SECS` and `AP.LEFT_YARDS` away from the boarding place it began by. Each run is in the log and under "on a flight" in the
+`AP.LEFT_SECS` and `AP.LEFT_YARDS` away from the boarding place it began by. A flight you chose, one the game reports, or control
+taken from you rules it out (`AP.NotAboard`, 26.52.42). Each run is in the log and under "on a flight" in the
 diagnostics with its seconds, yards and speed.
 
 ### Mobs the quest data calls friendly

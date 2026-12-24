@@ -47,6 +47,8 @@ AP.carry = { n = 0, near = 0, last = nil }   -- carried seconds this session, of
 AP.CARRY_MIN, AP.CARRY_MAX = 3, 80   -- yards a second you're carried at (slower: drift; faster: a teleport)
 AP.BOARD_NEAR = 500                  -- yards from a crossing's boarding place that count as aboard it once carried
 AP.LEFT_SECS, AP.LEFT_YARDS = 5, 60  -- carried this long and this far, away from the boarding place: it has left
+AP.GAP = 3                           -- seconds between two looks: longer (a loading screen, a freeze) tells nothing
+AP.CHOSEN_WAIT = 30                  -- seconds after you choose a flight that what carries you is the flight, not a boat
 AP.runs = {}                         -- the last times you were carried, for the diagnostics (AP.KEEP_RUNS)
 AP.KEEP_RUNS = 8
 AP.ARRIVED = 300                     -- yards from where it lands: standing still here, you've arrived
@@ -92,9 +94,20 @@ end
 -- Pure: are you carried? a, b: your spots a second or so apart ({ cont, wx, wy }); dt: seconds between;
 -- moving: you move yourself (IsPlayerMoving); falling: in the air (IsFalling).
 function AP.Carried(a, b, dt, moving, falling)
-    if moving or falling or not (a and b and a.wx and b.wx and a.cont == b.cont) or not dt or dt <= 0 then return false end
+    if moving or falling or not (a and b and a.wx and b.wx and a.cont == b.cont) or not dt or dt <= 0 or dt > AP.GAP then return false end
     local speed = dist(a.wx, a.wy, b.wx, b.wy) / dt
     return speed >= AP.CARRY_MIN and speed <= AP.CARRY_MAX
+end
+
+-- Pure (26.52.42): what says it isn't a boat or zeppelin that carries you, or nil. onTaxi: the game says you're on a
+-- flight; trip: N.taxiTrip; control: you have control of yourself (a flight takes it, a boat doesn't).
+-- The game can say "on a flight" late: at Ratchet, whose flight master stands by the dock, the first seconds of the
+-- flight to Thunder Bluff were taken for the boat to Booty Bay. The flight you chose is known from the click.
+function AP.NotAboard(onTaxi, trip, now, control)
+    if onTaxi then return "flight" end
+    if type(trip) == "table" and type(trip.start) == "number" and now >= trip.start and now - trip.start < AP.CHOSEN_WAIT then return "chosen" end
+    if control == false then return "control" end
+    return nil
 end
 
 -- Pure: the crossing whose boarding place you're by, and where it lands. list: C.List(); p: you.
@@ -173,7 +186,17 @@ function AP.Tick()
     -- (26.52.41) Nor were you moving or falling as the second began: running up and stopping, or landing from a
     -- jump, moved you that second too.
     local before, dt = lastP, lastAt and now - lastAt
-    local carried = not onTaxi and AP.Carried(before, p, dt, moving or wasMoving, falling or wasFalling)
+    local control = HasFullControl == nil or not ns.rotation or ns.rotation.Yes(HasFullControl(), true)
+    local other = AP.NotAboard(onTaxi, N.taxiTrip, now, control)
+    if onTaxi and N.taxiTrip and N.taxiTrip.start and not N.taxiTrip.partial and N.taxiTrip ~= AP.lateOf then
+        AP.lateOf = N.taxiTrip   -- (once a flight, for the log: how late the game says so)
+        ns:Log("nav", string.format("the game says you're on a flight %.0f s after it was chosen", now - N.taxiTrip.start))
+    end
+    if AP.aboard and (other == "flight" or other == "chosen") then
+        ns:Log("nav", string.format("crossing to %s: no, you're on a flight", tostring(AP.aboard.to)))
+        AP.aboard = nil
+    end
+    local carried = not other and AP.Carried(before, p, dt, moving or wasMoving, falling or wasFalling)
     wasMoving, wasFalling = moving, falling
     lastP, lastAt = { cont = p.cont, wx = p.wx, wy = p.wy }, now
     local C = ns.crossings

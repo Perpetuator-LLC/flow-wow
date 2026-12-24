@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.52.42
+
+- **A flight isn't taken for the boat** (not checked in game yet). Ratchet's flight master stands by the dock, and the first
+  seconds of a flight from there could plan your route from Booty Bay. Flow now goes by the flight you chose, from the click on,
+  without waiting for the game to say you're flying. A loading screen near a dock isn't taken for a boat either.
+
 ## 26.52.41
 
 Not checked in game yet:

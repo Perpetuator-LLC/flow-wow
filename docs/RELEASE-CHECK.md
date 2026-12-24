@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.41; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.42; unchecked)
 
+- [ ] (26.52.42) Take a flight from Ratchet (or another flight master by a dock) with a boat step on the route. **See:** the
+  route never turns to the other side of the sea; after `/reload`, the log says how many seconds after your click the game
+  said you were on a flight, and no "aboard the ... crossing" beside it.
 - [ ] (26.52.41) Flow Router, Route, Zones, a few seconds after a `/reload`. **See:** each zone's "to pick up" is quests you can
   really take; "N more after other quests or levels" for the rest; the tooltip adds up. Take one of them: the number drops by
   one the next time you open the list.

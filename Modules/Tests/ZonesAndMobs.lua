@@ -100,6 +100,18 @@ ns:Register("test", "route: aboard a boat only once it has left, not for a jump 
     t:ok(words:find("carried 6 s, 120 yd (fastest 20 yd/s)", 1, true) and words:find("120 yd further from it", 1, true), "the log says how long, how far and how fast: " .. words)
 end)
 
+ns:Register("test", "route: a flight from a flight master by the dock isn't the boat", function(t)
+    local AP = ns.aloftPlan
+    t:eq(AP.NotAboard(true, nil, 100, true), "flight", "the game says it's a flight")
+    local trip = { from = "Ratchet", to = "Thunder Bluff", start = 100 }
+    t:eq(AP.NotAboard(false, trip, 107, true), "chosen", "seven seconds after choosing it, the game hasn't said so yet: still the flight")
+    t:eq(AP.NotAboard(false, trip, 100 + AP.CHOSEN_WAIT, true), nil, "chosen long ago and never flown: a boat can be a boat")
+    t:eq(AP.NotAboard(false, trip, 50, true), nil, "a trip from another login's clock")
+    t:eq(AP.NotAboard(false, nil, 100, false), "control", "control taken from you: a ride, not a boat")
+    t:eq(AP.NotAboard(false, nil, 100, true), nil, "standing on deck: nothing against it")
+    t:ok(not AP.Carried({ cont = 1, wx = 0, wy = 0 }, { cont = 1, wx = 300, wy = 0 }, 10, false, false), "ten seconds between two looks: a loading screen, not a boat")
+end)
+
 ns:Register("test", "hitches: a slow profession is planned over several frames, to the same steps", function(t)
     local SP, N = ns.skillPlan, ns.nav
     local clock, did = 0, {}
