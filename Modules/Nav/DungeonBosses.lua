@@ -217,6 +217,12 @@ function DB.LootRow(id, info, cmp, quest, have, role, seen)
         row.gain, row.gainRole = DB.GainFor(cmp.diffs, role or "dps")
         row.gains = DB.Gains(cmp.diffs, role or "dps")   -- (0.35.962) every spec judged for that it's better for
     end
+    -- (For the boss fight card: whether your class can ever use it, and its score for every role. A weapon
+    -- you only need to train for is usable. Nil usable = not gear, or not loaded yet: not judged.)
+    if cmp then
+        row.usable = cmp.canUse == true or cmp.needsTraining == true
+        row.roleDiffs = cmp.diffs
+    end
     if quest and quest.quest then row.quest, row.inLog = quest.quest, quest.inLog end
     if (tonumber(have) or 0) > 0 then row.have = tonumber(have) end
     return row

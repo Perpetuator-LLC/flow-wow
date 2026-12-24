@@ -8926,6 +8926,10 @@ ns.commands.nav = function(arg)
     if arg == "on" or arg == "off" then
         cfg.enabled = (arg == "on")
         ns:Print("navigation arrow " .. arg)
+    elseif arg:find("^frame") then
+        local v = arg:match("^frame%s+(%a+)")
+        if (v == "full" or v == "ring") and ns.minimapFrame then ns.minimapFrame.SetFrameStyle(v) end
+        ns:Print("minimap frame style: " .. (ns.minimapFrame and ns.minimapFrame.FrameStyle(cfg) or "full") .. " (/flow nav frame full or ring)")
     elseif arg:find("^markers") then
         -- /flow nav markers dots|arrows: the minimap frame's groove markers (MinimapFrame.lua).
         local v = arg:match("^markers%s+(%a+)")

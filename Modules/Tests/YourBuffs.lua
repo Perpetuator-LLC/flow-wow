@@ -304,3 +304,27 @@ ns:Register("test", "click: right-click Flow Buffs opens its options, and each e
     ns.db.screen.buffStrip = wasOn
     if wasOn == true then pcall(B.Start) else pcall(B.Stop) end
 end)
+
+ns:Register("test", "click: weapon enchants in the buff list: off until ticked, main hand first", function(t)
+    local B = ns.buffStrip
+    local tiles = B.WeaponTiles(true, 90000, 40, 1, false, 0, 0)
+    t:ok(#tiles == 1 and tiles[1].left == 90 and tiles[1].count == 40 and tiles[1].slot == B.MAIN_SLOT, "main hand only")
+    tiles = B.WeaponTiles(true, 1000, 0, 1, true, 2000, 0)
+    t:ok(#tiles == 2 and tiles[1].slot == B.MAIN_SLOT and tiles[2].slot == B.OFF_SLOT and tiles[1].count == nil, "both hands, no charges")
+    t:eq(#B.WeaponTiles(nil, nil, nil, nil, true, nil, 0), 0, "an unreadable time is left out")
+
+    ns.db.screen = ns.db.screen or {}
+    local was = ns.db.screen.buffStripWeapon
+    local def
+    for _, d in ipairs(ns.settings.extraChecks) do
+        if d.label == "Show weapon enchants in that list (stones, oils, poisons)" then def = d end
+    end
+    t:ok(def and def.get and def.set, "the tick is in Flow Settings")
+    if def and def.get and def.set then
+        ns.db.screen.buffStripWeapon = nil
+        t:eq(def.get(), false, "off as it comes")
+        t:ok(pcall(def.set, true) and def.get() == true, "a click ticks it")
+        t:ok(pcall(def.set, false) and def.get() == false, "a click unticks it")
+    end
+    ns.db.screen.buffStripWeapon = was
+end)
