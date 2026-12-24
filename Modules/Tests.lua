@@ -293,6 +293,37 @@ function ns.tests.WithLedger(ledger, fn)
     nest(1)
 end
 
+-- (26.52.48) A test that opens Flow Quest Log: it starts with Flow Quest Text closed and not kept open, whatever
+-- you left, and both windows are as you left them after. Clearing your saved choice alone wasn't enough: the panel
+-- hangs on the log, so one that was up came back with it, and "opens without it" failed once you'd used it.
+-- fn: the test. -> the test to register.
+local LOG_KEPT = { "filters", "view", "sortBy", "only", "onlyWords", "onlyFolds", "offset", "picked" }
+function ns.tests.QuestLogAside(fn)
+    return function(t)
+        local QR, QT, db = ns.questReview, ns.questText, ns.db.questReview
+        local log, was, text = QR._Frame(), {}, { QT.id, QT.name, QT.level, QT.reads }
+        local up = log ~= nil and log:IsShown()
+        for _, k in ipairs(LOG_KEPT) do was[k] = QR[k] end
+        local ok, err
+        with(db, "text", db.text, function()
+            QR.CloseText()
+            QT.reads = {}
+            ok, err = pcall(fn, t)
+            pcall(QR.CloseText)
+        end)
+        for _, k in ipairs(LOG_KEPT) do QR[k] = was[k] end
+        QT.id, QT.name, QT.level, QT.reads = text[1], text[2], text[3], text[4]
+        QT.Forget()
+        log = QR._Frame()
+        if up then
+            pcall(QR.Show, QR, was.only, was.view, was.onlyWords)
+            QR.onlyFolds, QR.offset, QR.picked = was.onlyFolds, was.offset, was.picked
+            pcall(QR.Paint)
+        elseif log then log:Hide() end
+        if not ok then error(err, 0) end
+    end
+end
+
 -- Heal and recovery tests go through checks that step when you're dead (a
 -- ghost needs no heal), and a test may not stand in for the game's own
 -- functions. Reloading as a ghost failed three of them (0.35.156); they now
@@ -4794,7 +4825,7 @@ ns:Register("test", "click: only this step, and adding its quest line", function
     pcall(F.UpdateBar)
 end)
 
-ns:Register("test", "quests: Flow Quest Log says what to do with each quest", function(t)
+ns:Register("test", "quests: Flow Quest Log says what to do with each quest", ns.tests.QuestLogAside(function(t)
     -- 0.35.790: "That analysis you did of the quests ... is there a way for us to
     -- get that to be part of Flow so it's doing that in game?" (Tarren Mill, level 32.)
     local QR = ns.questReview
@@ -4854,7 +4885,7 @@ ns:Register("test", "quests: Flow Quest Log says what to do with each quest", fu
         if ns.questLine then ns.questLine:Hide() end
     end
     f:Hide()
-end)
+end))
 
 -- 0.35.806: "Before I leave for Desolace, I want to know: am I done here? If not, what's left? ... Hover a
 -- quest and it tells me why Flow isn't doing it."
@@ -4934,7 +4965,7 @@ end)
 
 -- 0.35.811: "Clicking any item closes the whole window" (the filter's tick was named QR.Toggle, and the
 -- window's own QR:Toggle replaced it); "Show all starts ticked. Ticking one zone shows only that zone".
-ns:Register("test", "click: Flow Quest Log's header menus stay open, tick the Show all way, and the window stays", function(t)
+ns:Register("test", "click: Flow Quest Log's header menus stay open, tick the Show all way, and the window stays", ns.tests.QuestLogAside(function(t)
     local QR = ns.questReview
     if InCombatLockdown() then return end
     -- The pattern, pure.
@@ -5040,7 +5071,7 @@ ns:Register("test", "click: Flow Quest Log's header menus stay open, tick the Sh
     local def = ns:Get("gameButton", "questlog")
     t:ok(def and def.above == true, "its tab on the map stands one strata above the map")
     t:ok(def and def.icon ~= nil and def.x == nil, "at the right end with its icon, as the other Flow tabs")
-end)
+end))
 
 -- 0.35.811: "Which ones am I on? ... how far along a line it is"; "Hypercapacitor Gizmo shows under Thousand
 -- Needles"; "Encrusted Tail Fins: is it part of anything you care about?"

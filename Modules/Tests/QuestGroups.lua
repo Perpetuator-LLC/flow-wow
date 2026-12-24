@@ -195,27 +195,20 @@ end)
 
 -- Runs fn with Flow Quest Log grouped, on rows of our own, your folds and what was open put back after.
 local function window(t, rows, fn)
-    local QR, GR, QT = ns.questReview, ns.questGroups, ns.questText
+    local QR, GR = ns.questReview, ns.questGroups
     local db = ns.db.questReview
-    local was = { QR.filters, QR.view, QR.sortBy, QR.only, QR.onlyWords, QR.onlyFolds, QR.offset, QR.picked }
-    local folded, text, id = db.folded, db.text, QT.id
-    local f = QR._Frame()
-    local up = f ~= nil and f:IsShown()
-    db.folded, db.text = nil, nil
-    QR.filters, QR.sortBy = { log = {}, zones = {} }, { log = "place", zones = "what" }
-    local ok, err
-    with(QR, "Rows", function() return rows end, function()
-        with(GR, "Here", function() return { cont = 1, zone = "z:1441" } end, function()
-            ok, err = pcall(function() fn(QR:Show()) end)
-        end)
-    end)
-    t:ok(ok, "ran: " .. tostring(err or ""))
-    pcall(QR.CloseText)
-    if ns.questLine then ns.questLine:Hide() end
-    db.folded, db.text, QT.id = folded, text, id
-    QR.filters, QR.view, QR.sortBy, QR.only, QR.onlyWords, QR.onlyFolds, QR.offset, QR.picked = was[1], was[2], was[3], was[4], was[5], was[6], was[7], was[8]
-    f = QR._Frame()
-    if f and up then pcall(QR.Show, QR, was[4], was[2], was[5]) elseif f then f:Hide() end
+    ns.tests.QuestLogAside(function()
+        QR.filters, QR.sortBy = { log = {}, zones = {} }, { log = "place", zones = "what" }
+        local ok, err
+        with(db, "folded", db.folded, function() with(QR, "Rows", function() return rows end, function()
+            with(GR, "Here", function() return { cont = 1, zone = "z:1441" } end, function()
+                db.folded = nil
+                ok, err = pcall(function() fn(QR:Show()) end)
+            end)
+        end) end)
+        t:ok(ok, "ran: " .. tostring(err or ""))
+        if ns.questLine then ns.questLine:Hide() end
+    end)(t)
 end
 local function head(f, name) for _, b in ipairs(f.rows) do if b:IsShown() and b.group and b.group.name == name then return b end end end
 local function rowOf(f, id) for _, b in ipairs(f.rows) do if b:IsShown() and b.row and b.row.id == id then return b end end end

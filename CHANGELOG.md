@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.48
+
+Not checked in game yet:
+
+- **For developers: a self-test no longer fails because you left Flow Quest Text open.** Nothing was wrong with the window: the
+  test cleared your saved choice but not the panel already standing on Flow Quest Log. Every test that opens Flow Quest Log now
+  starts without the panel.
+- **The self-tests leave Flow Quest Log as you had it.** Some closed it, or left Flow Quest Text on another quest than the one
+  you were reading.
+
 ## 26.52.47
 
 Not checked in game yet:

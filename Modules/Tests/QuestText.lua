@@ -36,23 +36,14 @@ local function find(blocks, kind, text)
         if (not kind or b.kind == kind) and b.text:find(text, 1, true) then return b, i end
     end
 end
--- Runs fn with Flow Quest Log and the panel as the player left them put back after.
+-- Runs fn with Flow Quest Log unfiltered and flat and Flow Quest Text closed; yours as you left them after.
 local function aside(t, fn)
-    local QR, QT = ns.questReview, ns.questText
-    local db = ns.db.questReview
-    local text, id, name, level, reads = db.text, QT.id, QT.name, QT.level, QT.reads
-    local filters, view, sortBy = QR.filters, QR.view, QR.sortBy
-    local log = QR._Frame()
-    local logUp = log ~= nil and log:IsShown()
-    QR.filters, QR.sortBy, QT.reads = { log = {}, zones = {} }, { log = "what", zones = "what" }, {}
-    local ok, err = pcall(fn)
-    t:ok(ok, "ran: " .. tostring(err or ""))
-    pcall(QR.CloseText)
-    QR.filters, QR.view, QR.sortBy = filters, view, sortBy
-    QT.id, QT.name, QT.level, QT.reads, db.text = id, name, level, reads, text
-    QT.Forget()
-    log = QR._Frame()
-    if logUp then pcall(QR.Show, QR, nil, view) elseif log then log:Hide() end
+    ns.tests.QuestLogAside(function()
+        local QR = ns.questReview
+        QR.filters, QR.sortBy = { log = {}, zones = {} }, { log = "what", zones = "what" }
+        local ok, err = pcall(fn)
+        t:ok(ok, "ran: " .. tostring(err or ""))
+    end)(t)
 end
 
 ns:Register("test", "quest text: read by its place in the log; selected only when that gives nothing, and your selection put back", function(t)
@@ -150,6 +141,33 @@ ns:Register("test", "quest text: it stands on the side with room, clear of Flow 
     t:eq(QT.WidthFor(800, 750), QT.MIN_WIDTH, "never narrower than it can be read")
 end)
 
+ns:Register("test", "click: Flow Quest Log's tests start without Flow Quest Text however you left it, and leave it so (26.52.48)", function(t)
+    local QR, QT, db = ns.questReview, ns.questText, ns.db.questReview
+    local env = client({ [987001] = { title = "First", desc = "The first story." }, [987002] = { title = "Second", desc = "The second story." } })
+    aside(t, function() with(QT, "env", env, function() with(QR, "Rows", function() return {} end, function()
+        for _, up in ipairs({ true, false }) do   -- (the log on the screen, or closed)
+            for _, open in ipairs({ true, false }) do
+                local as = (open and "left open" or "left closed") .. (up and ", the log up" or ", the log closed") .. ": "
+                QR:Show()
+                if open then QR.ShowText(987001) else QR.CloseText() end
+                QR._Frame():SetShown(up)
+                aside(t, function()
+                    QR:Show()
+                    t:ok(not QT.IsOpen() and not QT.Kept(), as .. "a test starts without it")
+                    QR.ShowText(987002)
+                end)
+                t:eq(QT.Kept(), open, as .. "your choice after a test")
+                t:eq(QR._Frame():IsShown(), up, as .. "and the log")
+                QR:Show()
+                t:eq(QT.IsOpen(), open, as .. "Flow Quest Log opens as you left it")
+                if open then t:ok(QT.id == 987001 and db.text == true, as .. "on the quest you were reading") end
+            end
+        end
+        local ran, err = pcall(ns.tests.QuestLogAside(function() QR.ShowText(987002); error("boom", 0) end), t)
+        t:ok(not ran and err == "boom" and not QT.Kept(), "a test that fails says so, and yours is put back all the same")
+    end) end) end)
+end)
+
 ns:Register("test", "click: Text on a quest's row opens its text, follows the row clicked, and closes; the step card's link opens it", function(t)
     local QR, QT, QL = ns.questReview, ns.questText, ns.questLine
     local quests = { [987001] = { title = "First", level = 30, desc = "The first story.", obj = "Do it.", objectives = { { text = "0/3 Thing" } } },
@@ -158,7 +176,6 @@ ns:Register("test", "click: Text on a quest's row opens its text, follows the ro
     local lines = {}
     local function said(s) return find(QT._Panel().blocks, nil, s) ~= nil end
     aside(t, function() with(QT, "env", env, function() with(QL, "Show", function(_, id) lines[#lines + 1] = id end, function()
-        ns.db.questReview.text = nil
         local f = QR:Show()
         t:ok(not QT.IsOpen(), "Flow Quest Log opens without it until you ask")
         f.list = { { id = 987001, title = "First", word = "now", why = "on your route", level = 30, inLog = true },

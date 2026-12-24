@@ -208,7 +208,7 @@ ns:Register("test", "tidy: one list of what to hand in, what Flow can't place, w
     t:ok(pcall(T.RowLine, { id = 987654398, inLog = true, word = "drop" }), "a row's line of what you hold runs")
 end)
 
-ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to tidy, and Show every quest goes back", function(t)
+ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to tidy, and Show every quest goes back", ns.tests.QuestLogAside(function(t)
     local QR, T = ns.questReview, ns.tidy
     if InCombatLockdown() or not (QR and T) then return end
     local wasOnly, wasWords, wasView = QR.only, QR.onlyWords, QR.view
@@ -242,4 +242,4 @@ ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to t
     t:ok(ok3 and f:IsShown() and type(QR.only) == "table", "the Flow Improvements line opens Flow Quest Log on the list")
     f:Hide()
     QR.only, QR.onlyWords, QR.view = wasOnly, wasWords, wasView
-end)
+end))

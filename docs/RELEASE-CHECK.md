@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.47; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.48; unchecked)
 
+- [ ] (26.52.48) Open Flow Quest Log and a quest's Text, then `/flow test`. **See:** no Flow Quest Log test fails, and both windows
+  are up on the same quest after. Close Text and run it again: no test fails, and Flow Quest Log opens without it.
 - [ ] (26.52.47) `/reload` twice, then read-diag. **See:** the third line says "self-tests: Flow 26.52.47 was tested whole ... 0 failed".
   If it says "NOT WHOLE yet ... so far", one more `/reload` each time until it does. Under "--- tests": the time together (it was 12.5 s on
   26.52.46), "set off by them", and the game's pace.

@@ -1370,6 +1370,8 @@ first minute after login that nobody typed for are counted (`DM.Saw`, from CopyB
 ### Running the self-tests (26.52.47)
 
 `Modules/Tests.lua` has the harness (`T`, `ns.tests.RunOne`, `ns.tests.With`), `Modules/TestRun.lua` (`ns.testRun`) runs them.
+A test that opens Flow Quest Log is registered through `ns.tests.QuestLogAside(fn)` (26.52.48): Flow Quest Text closed at the start,
+both windows as the player left them after.
 
 - **Kept as it goes:** `ns.db.tests.run` is the run in hand (`R.New`): how many are done and the last one's name, the tally, the
   failures, each test's time, and `now`, the test it's in. `R.Count` writes one test's result. `ns.db.tests.last` is only ever a whole run.

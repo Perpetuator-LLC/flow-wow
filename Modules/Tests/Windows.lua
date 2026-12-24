@@ -156,11 +156,10 @@ ns:Register("test", "click: clicking a Flow window, or any row of it, brings it 
     pairDone(a, b)
 end)
 
-ns:Register("test", "click: Flow Quest Line opened from Flow Quest Log comes up above it, and closes with it", function(t)
+ns:Register("test", "click: Flow Quest Line opened from Flow Quest Log comes up above it, and closes with it", ns.tests.QuestLogAside(function(t)
     local W, QR, QL = ns.windows, ns.questReview, ns.questLine
     if InCombatLockdown() or not (QR and QL) then return end
     noClick()
-    local logWas = QR._Frame() and QR._Frame():IsShown()
     local lineWas = QL._Frame() and QL._Frame():IsShown() and QL._Frame().view and QL._Frame().view.quest
     local ok, err = pcall(QR.Show, QR)
     t:ok(ok, "Flow Quest Log opens" .. (ok and "" or (": " .. tostring(err))))
@@ -209,8 +208,7 @@ ns:Register("test", "click: Flow Quest Line opened from Flow Quest Log comes up 
     end
     noClick()
     if lineWas then QL:Show(lineWas) else QL:Hide() end
-    if logWas then pcall(QR.Show, QR) elseif log then log:Hide() end
-end)
+end))
 
 ns:Register("test", "click: a Flow window refilled by a click in another comes to the front, and closes with it", function(t)
     local W = ns.windows

@@ -2372,7 +2372,7 @@ ns:Register("test", "step card: a long distance line wraps inside the card's ban
     card:Hide()
 end)
 
-ns:Register("test", "click: the step card's quest link opens Flow Quest Log on that quest (0.35.792)", function(t)
+ns:Register("test", "click: the step card's quest link opens Flow Quest Log on that quest (0.35.792)", ns.tests.QuestLogAside(function(t)
     local N, QR = ns.nav, ns.questReview
     t:ok(QR and type(QR.Select) == "function" and type(QR.ScrollFor) == "function", "Flow Quest Log opens on a quest")
     if not (QR and QR.Select) then return end
@@ -2399,15 +2399,11 @@ ns:Register("test", "click: the step card's quest link opens Flow Quest Log on t
     end)
     t:ok(ok, "the click ran: " .. tostring(err or ""))
     -- The real window: opened on a quest, it's picked; opened another way, it isn't.
-    local textWas = ns.db.questReview.text   -- (26.52.26: it opens the quest's text too, and keeps that open)
     local okS, f = pcall(QR.Select, 6464)
     t:ok(okS and f and f:IsShown() and QR.picked == 6464, "Flow Quest Log opens with the quest picked")
     pcall(QR.Show, QR)
     t:eq(QR.picked, nil, "opened another way: nothing picked")
-    if okS and f then f:Hide() end
-    if textWas ~= true and QR.CloseText then QR.CloseText() end
-    ns.db.questReview.text = textWas
-end)
+end))
 
 ns:Register("test", "click: the Flow Quest Log tab stands on the map window, not on its quest list (0.35.794)", function(t)
     local GB = ns.gameButtons
