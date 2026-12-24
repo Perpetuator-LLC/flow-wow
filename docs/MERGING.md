@@ -151,6 +151,7 @@ time. Each line: what to look for, and why it bites on WoW: Forever.
 | Saved data a feature puts back later (edit mode's list) kept account-wide | A logout mid-way and a login on another character puts one's back on the other: `ns:PerCharacter` (0.35.716). |
 | A gesture that turns something off as a side effect (dropping button 2 on button 1) | It must refuse when it would take more with it (buttons 3 and 4), and a fight starting mid-drag is not a drop (0.35.716). |
 | Hard-coded colours, a title bar built by hand | `ns.theme`, `ns.theme:TitleBar`. |
+| A text box, button, menu or tooltip made by hand, a box Tab or Escape doesn't work in, `tools/ui-counts.txt` raised | [UI.md](UI.md) has the shared part for each and the house rules (26.52.32: Tab did nothing in Flow Price Ladder). A raised count is fine only for a kind UI.md says isn't shared yet. |
 | A click test whose stand-in returns fewer values than the real function | It passes while the real click fails: `B.MakeNext(B.CurrentRows())` handed on three values and every press of Make errored (0.35.408). Stand-ins return what the real one returns. |
 | Something clickable with no click test | CLAUDE.md, "Every change": call its OnClick in a `pcall`. |
 | Skill numbers and item facts taken from memory | Check them (0.35.169: Thorium at 245, not 230). Wrong data sends the route to the wrong place. |

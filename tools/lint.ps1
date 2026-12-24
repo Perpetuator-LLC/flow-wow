@@ -7,12 +7,14 @@
 .USAGE
   powershell -ExecutionPolicy Bypass -File tools\lint.ps1            # whole add-on
   powershell -ExecutionPolicy Bypass -File tools\lint.ps1 Modules\Nav # one folder or file
+  powershell -ExecutionPolicy Bypass -File tools\lint.ps1 -LowerUiCounts # after moving buttons and
+                                     # the like to Flow's own parts: lowers tools\ui-counts.txt
 
   Exit code 0 = clean. Finds luacheck.exe via FLOW_LUACHECK, then PATH, then
   %USERPROFILE%\tools\luacheck\luacheck.exe.
   Get it from https://github.com/lunarmodules/luacheck/releases (luacheck.exe).
 #>
-param([string[]]$Paths)
+param([string[]]$Paths, [switch]$LowerUiCounts)
 $root = Split-Path $PSScriptRoot -Parent
 
 $exe = $null
@@ -249,5 +251,69 @@ foreach ($f in $luaFiles) {
 }
 if ($toplevel -eq 0) { "no window made toplevel by hand" }
 
-if ($toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+# (26.52.34) Flow's own UI parts (docs/UI.md). A text box is made by ns.ui.TextBox or ns.ui.TextArea and nowhere
+# else: made by hand, one window had Tab and the next none ("flow price ladder tab does not move through the
+# inputs"). Its keys are options of the maker: a script set on the box afterwards would replace the house rule.
+$ui = 0
+$uiFiles = @($luaFiles | Where-Object { $_.FullName.Substring($root.Length + 1) -notmatch '^Modules\\(UI\\|Tests)' })
+# (The icon search hangs on the game's own macro window: it stays the game's kind of box.)
+$uiOwnBox = @('Modules\MacroIcons.lua')
+foreach ($s in ($uiFiles | Select-String -Pattern 'CreateFrame\s*[(,]\s*"EditBox"')) {
+    $rel = $s.Path.Substring($root.Length + 1)
+    if ($uiOwnBox -contains $rel -or ($s.Line -split '--', 2)[0] -notmatch '"EditBox"') { continue }
+    "{0}:{1}: a text box made by hand: use ns.ui.TextBox(parent, opts), or ns.ui.TextArea for many lines (docs/UI.md): {2}" -f $rel, $s.LineNumber, $s.Line.Trim()
+    $ui = 1
+}
+foreach ($s in ($uiFiles | Select-String -Pattern ':SetScript\("(OnTabPressed|OnEnterPressed|OnEscapePressed|OnEditFocusGained|OnEditFocusLost|OnTextChanged)"')) {
+    if (($s.Line -split '--', 2)[0] -notmatch ':SetScript\(') { continue }
+    "{0}:{1}: this replaces what Flow's text box does on {2}: give ns.ui.TextBox an option instead (onChange, onCommit, onLeave, onEnter, onEscape; docs/UI.md)" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Matches[0].Groups[1].Value
+    $ui = 1
+}
+if ($ui -eq 0) { "every text box is Flow's own" }
+
+# The parts still made by hand in many files: tools\ui-counts.txt has how many each file has now. A file may
+# have fewer, never more. (skip: the shared part's own file.)
+$uiKinds = @(
+    @{ kind = 'button'; pattern = '"UIPanelButtonTemplate"'; skip = @('Modules\Theme.lua'); say = 'make it with ns.theme.PanelButton(parent, words, width, height)' }
+    @{ kind = 'tooltip'; pattern = 'GameTooltip:SetOwner\('; skip = @(); say = 'open it with ns.Tip(region, anchor), or give the region ns.TipOnHover(region, lines)' }
+    @{ kind = 'close'; pattern = '"UIPanelCloseButton"'; skip = @(); say = '' }
+    @{ kind = 'tick'; pattern = 'CreateFrame\("CheckButton"'; skip = @(); say = '' }
+    @{ kind = 'scroll'; pattern = 'CreateFrame\("ScrollFrame"'; skip = @(); say = '' }
+)
+$uiList = Join-Path $PSScriptRoot 'ui-counts.txt'
+$uiHead = @(); $uiWas = @{}
+foreach ($l in (Get-Content $uiList)) {
+    if ($l -match '^(\w+)\s+(\S+)\s+(\d+)\s*$') { $uiWas["$($Matches[1]) $($Matches[2])"] = [int]$Matches[3] } else { $uiHead += $l }
+}
+$uiNow = @{}; $uiUp = 0
+foreach ($k in $uiKinds) {
+    foreach ($s in ($uiFiles | Select-String -Pattern $k.pattern)) {
+        $rel = $s.Path.Substring($root.Length + 1)
+        if ($k.skip -contains $rel) { continue }
+        $n = [regex]::Matches(($s.Line -split '--', 2)[0], $k.pattern).Count
+        if ($n -gt 0) { $key = "$($k.kind) $rel"; $uiNow[$key] = $n + [int]$uiNow[$key] }
+    }
+    foreach ($key in @($uiNow.Keys | Where-Object { $_ -like "$($k.kind) *" } | Sort-Object)) {
+        if ($uiNow[$key] -le [int]$uiWas[$key]) { continue }
+        $what = if ($k.say) { $k.say + ' (docs/UI.md)' } else { "there is no shared one yet (docs/UI.md, ""Next stages""): if the window needs it, write ""$key $($uiNow[$key])"" in tools\ui-counts.txt, so the stage that moves them finds it" }
+        "{0}: {1} made by hand: {2} now, {3} before: {4}" -f $key.Substring($k.kind.Length + 1), $k.kind, $uiNow[$key], [int]$uiWas[$key], $what
+        $uiUp = 1
+    }
+}
+$uiFewer = @($uiWas.Keys | Where-Object { [int]$uiNow[$_] -lt $uiWas[$_] })
+if ($uiFewer.Count -gt 0 -and $LowerUiCounts) {
+    $uiLines = foreach ($k in $uiKinds) {
+        foreach ($key in @($uiWas.Keys | Where-Object { $_ -like "$($k.kind) *" } | Sort-Object)) {
+            $n = [Math]::Min([int]$uiNow[$key], $uiWas[$key])
+            if ($n -gt 0) { "$key $n" }
+        }
+    }
+    [IO.File]::WriteAllLines($uiList, [string[]](@($uiHead) + @($uiLines)), (New-Object Text.UTF8Encoding $false))
+    "tools\ui-counts.txt lowered: {0} line(s)" -f $uiFewer.Count
+} elseif ($uiFewer.Count -gt 0) {
+    "fewer made by hand than tools\ui-counts.txt says ({0} line(s)): run tools\lint.ps1 -LowerUiCounts and commit it" -f $uiFewer.Count
+}
+if ($uiUp -eq 0) { "no more buttons, tooltips, close buttons, ticks or scroll frames made by hand" } else { $ui = 1 }
+
+if ($ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

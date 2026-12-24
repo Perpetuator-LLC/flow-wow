@@ -1,0 +1,211 @@
+# Building a Flow window
+
+For anyone (a person or an AI assistant) adding or changing something the player sees and clicks. Flow has its own
+parts: use them, so every window looks and answers the same, and a rule is changed in one place. What each is called in
+the code, and why, is in [ARCHITECTURE.md](ARCHITECTURE.md) ("UI helpers").
+
+**Before you make a part by hand, look here.** `tools\lint.ps1` refuses a hand-made text box, and refuses more hand-made
+buttons, tooltips, close buttons, ticks and scroll frames than a file already has.
+
+**Not for these parts:** secure buttons (anything that casts, uses or targets), the game's own frames and anything
+protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks" in [CLAUDE.md](../CLAUDE.md).
+
+## Which part for which job
+
+| You need | Use | Where |
+|---|---|---|
+| A title bar | `ns.theme:TitleBar(f, "Flow <Name>", icon)`: it also makes `f` a Flow window | `Modules/Theme.lua` |
+| A background | `ns.theme:PaintGround(texture, alpha)` | `Modules/Theme.lua` |
+| Windows in the right order | nothing: the title bar does it. Without one: `ns.windows.Register(f)` | `Modules/Windows.lua` |
+| Moving, and its place kept | `ns:MakeMovable(f, save, true)` | `Core.lua` |
+| A button with words | `ns.theme.PanelButton(parent, words, width, height)` | `Modules/Theme.lua` |
+| A box to type in | `ns.ui.TextBox(parent, opts)` | `Modules/UI/TextBox.lua` |
+| Many lines, to write or to copy | `ns.ui.TextArea(scroll, opts)` | `Modules/UI/TextBox.lua` |
+| A menu, or a pick from a list | `ns.menu:Open(items)` | `Modules/Menu.lua` |
+| A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
+| A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
+| Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |
+| A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
+| A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
+| A close button, a tick, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
+
+## A whole window
+
+Everything here works today. Copy it, and drop what you don't need.
+
+```lua
+local frame
+local function build()
+    local f = CreateFrame("Frame", "FlowExample", UIParent)
+    f:SetSize(300, 200)
+    f:SetPoint("CENTER")
+    f:EnableMouse(true)                                  -- clicks don't go through to the world
+    f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
+    ns.theme:PaintGround(f.bg, 0.95)
+    f.head = ns.theme:TitleBar(f, "Flow Example", "Interface\\Icons\\INV_Misc_Note_01")
+
+    -- Where the player left it, then Ctrl-drag to move it.
+    local p = ns.db.example.point
+    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
+    ns:MakeMovable(f, ns.PointIn(function() return ns.db.example end, "point"), true)
+
+    tinsert(UISpecialFrames, "FlowExample")              -- Escape closes it
+    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    close:SetScript("OnClick", function() f:Hide() end)  -- our own: the game's can't close it in a fight
+
+    f.count = ns.ui.TextBox(f, { width = 60, numeric = true, max = 3, tip = "How many to make.",
+        onCommit = function(_, text) ns.db.example.count = tonumber(text) end })
+    f.count:SetPoint("TOPLEFT", 12, -(ns.theme.TITLE_H + 10))
+
+    f.go = ns.theme.PanelButton(f, "Start", 100, 22)
+    f.go:SetPoint("BOTTOMLEFT", 12, 12)
+    f.go:SetScript("OnClick", function() ns.example.Start() end)
+    ns.TipOnHover(f.go, { "Start", "Makes as many as the box says." })   -- the first line is gold
+    f:Hide()
+    return f
+end
+
+function ns.example.Show()
+    frame = frame or build()
+    ns.ui.Put(frame.count, ns.db.example.count or 1)     -- Escape in the box goes back to this
+    frame:Show()
+end
+```
+
+(`ns.db.example` comes from an `ns:OnLoad`; one character's own data also needs `ns:PerCharacter`.)
+
+A new window is named "Flow <Name>" everywhere, joins the list of names in CLAUDE.md, and gets its line in the Flow
+menu's Windows.
+
+## Text boxes
+
+```lua
+local name = ns.ui.TextBox(f, { width = 160, onCommit = function(box, text) save(text) end })
+local find = ns.ui.TextBox(f, { width = 160, search = true, onChange = function(box, text) filter(text) end })
+```
+
+- `onChange(box, text, user)`: at every letter. `user` is false when Flow put the text there.
+- `onCommit(box, text)`: Enter, Tab or a click elsewhere, whether the text changed or not.
+- `onLeave(box, kept)`: the cursor has left. `onEnter(box)`, `onEscape(box)`: instead of the house rule. Say why beside it.
+- `search = true`: Escape empties the box, and leaves it when it's empty.
+- `tip`: a sentence, a list of lines, or a function giving one. `justify`, `max`, `numeric`, `height` as you'd expect.
+- **Always fill a box with `ns.ui.Put(box, text)`**, never `SetText`: that's what Escape goes back to.
+- Tab goes round the boxes of one window in the order they were made. Boxes on a row of their own pass `form = row`;
+  another order is `ns.ui.TabOrder(form, { a, b, c })`.
+- Never `box:SetScript("OnTabPressed", ...)` (or Enter, Escape, focus, text): it takes the house rule away. Lint refuses it.
+
+Many lines go in a scroll frame:
+
+```lua
+f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+f.scroll:SetPoint("TOPLEFT", 12, -(ns.theme.TITLE_H + 8))
+f.scroll:SetPoint("BOTTOMRIGHT", -32, 40)
+f.edit = ns.ui.TextArea(f.scroll, { max = 2000 })        -- readOnly = true: a text to select and copy
+```
+
+## Menus
+
+```lua
+ns.menu:Open({
+    { text = "Sort by", title = true },
+    { text = "Name", radio = true, checked = by == "name", func = function() sortBy("name") end },
+    { text = "Price", radio = true, checked = by == "price", func = function() sortBy("price") end },
+    { sep = true },
+    { text = "Hide what you can't use", checked = hide, stay = true, func = toggle, tip = "Shown again when you can." },
+})
+```
+
+`checked` alone is a tick, with `radio` one of a few choices; `disabled` greys a line; `right` is a right-click; `stay`
+keeps the menu open. A menu built from several places goes through a safe builder like `ns.menu:RouteItems()`: one failing
+line mustn't stop it opening.
+
+## Rows you point along
+
+```lua
+local hover = ns.hoverList.New("example", function() light(nil) end)     -- what shows when none is pointed at
+-- for each row, `pitch` apart:
+ns.hoverList.Cover(row, pitch, row:GetHeight())                          -- no gap between rows, so no flicker
+row:SetScript("OnEnter", function(self) hover:Enter(self); light(self.id) end)
+row:SetScript("OnLeave", function(self) hover:Leave(self) end)
+```
+
+## House rules
+
+1. **Tab and Shift+Tab** go through every box of a form, and round. The text is selected on the way in.
+2. **Enter** keeps what you typed and leaves the box. **A click elsewhere** keeps it too.
+3. **Escape** in a box puts back what was there and leaves it. With no box in use, it closes the window.
+4. **The keyboard is the player's.** Nothing takes it by itself, unless the player just asked for that box.
+   A box left with the cursor in it stops their character from moving.
+5. **Every window stacks whole.** No `SetFrameStrata`, `SetFrameLevel` or `SetToplevel` of your own; a child's level is its
+   parent's plus something.
+6. **Colours come from `ns.theme`**, so both palettes and both looks work. Never colour alone: say it in words or a shape.
+7. **Words must fit**, also a long item or zone name. A `PanelButton` shrinks or cuts its own and shows the whole on
+   hover. For a label, give it two sides (left and right) and `SetWordWrap(false)`, or room for two lines.
+8. **It works in a fight.** Windows open, close and move in one; the close button hides with our own click. Never touch a
+   secure frame then.
+9. **A tooltip says what a click does**, in a sentence, on anything whose words don't.
+10. **Everything you can click has a click test.** Tab is tested for you: one self-test goes round every form of every Flow
+    window (`Modules/Tests/TextBox.lua`). A window with boxes that is made when it's first opened goes on that test's list.
+
+Leaving a house rule needs a reason the player would agree with (Enter sends in Flow Chat), written beside it.
+
+## Not shared yet
+
+Make these by hand for now, exactly as below, so the stage that moves them finds them all alike. Lint will say the count
+went up: write the new number in `tools/ui-counts.txt` in the same commit. That's fine for these; it's there so nobody
+does it without knowing.
+
+| Part | By hand, for now |
+|---|---|
+| The window itself, the close button | the example above |
+| A tick | `CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")` with its label beside it. If it's a setting, `ns.settings:AddCheck` |
+| A scroll area | `CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")` |
+| A list with the mouse wheel | rows made once and filled again (`Modules/Items/Banker.lua`), `ns.hoverList` for pointing |
+
+## Adding or changing a part
+
+1. **Two windows need it, or will.** One window's own thing stays in that window.
+2. **Look for it first**: grep the table above and `Modules/UI/`. A part that exists gets an option, not a sister.
+3. A new part is one file in `Modules/UI/`, on `ns.ui`, called `ns.ui.Part(parent, opts)`, listed in `Flow.toc` after
+   `Modules\UI\TextBox.lua`. It returns the game's frame, so `SetPoint` and `Show` work as usual. It has its house rules
+   inside and its options are plain words.
+4. **Keep the deciding apart from the drawing**: a function that takes values and gives an answer (`ns.ui.NextBox`) can be
+   tested without a window.
+5. Its tests go in `Modules/Tests/<Part>.lua`: the pure part, and a click test that calls its handlers.
+6. Move at least one window onto it in the same change. A part nobody uses is a guess.
+7. Add it to the table here and to ARCHITECTURE.md, give its line in `tools/lint.ps1` (`$uiKinds`) the words to say, and
+   lower the counts: `powershell -ExecutionPolicy Bypass -File tools\lint.ps1 -LowerUiCounts`.
+8. Say in the changelog what a player will notice, window by window.
+
+## Next stages
+
+Planned, not started. Stage 1 (text boxes, this page, the lint check) landed in 26.52.32 to 26.52.34. The counts are what
+lint finds today; the rest is in [the DRY audit](proposals/DRY-AUDIT.md) (M17, M18, M25).
+
+| Part | Suggested | Today | Risk |
+|---|---|---|---|
+| Window with close button, Escape and kept place (M17) | `ns.windows.New(name, { title, icon, w, h, point, alpha, save, key, esc })` in `Modules/Windows.lua`; the X alone as `ns.ui.Close(f, onClose)` for windows that aren't moved whole | 26 close buttons in 25 files | **Medium.** A window's place after a reload and after a screen change. Flow Price Ladder, Flow Batch and Flow Look have no Escape today, Flow Look no X: decide each, and say so |
+| Button | `ns.ui.Button(parent, words, { width, height, onClick, tip })`; `ns.theme.PanelButton` stays as its older name | 71 in 32 files | **Low.** Never a secure one |
+| Tick (M25) | `ns.ui.Check(parent, label, { tip, get, set })` | 23 in 16 files | **Low to medium.** Flow Settings' rows also feed its search and its subjects: move those last, or not |
+| Tooltip (M18) | `ns.TipOnHover(region, lines, anchor)`: one more argument on what exists | 14 raw `SetOwner` in 12 files, and about 150 filled by hand | **Low** for fixed lines. **Medium** for the loops: their colours differ today, and which one is the standard is the maintainer's choice, before the work starts |
+| Scroll area | `ns.ui.Scroll(parent, { ... })`: the wheel, and the bar hidden when all fits | 12 in 10 files | **Low** |
+| List | `ns.ui.List(parent, { rowHeight, make, fill, onHover })` on `ns.hoverList` | about 10 files with a wheel of their own | **Medium.** Clicks on rows that move under the mouse; rows with a secure button stay out |
+
+**How to split it** so that sessions working at the same time never share a file:
+
+1. **One session makes all the parts**, each with one window moved onto it, and lands. Nobody else starts before that.
+2. **Then by area, not by part**: a file has buttons, ticks and a close button, so splitting by part puts three sessions in
+   it. Each area moves everything in its files, in one or two versions:
+
+   | Area | Files with something to move |
+   |---|---|
+   | A. `Modules/*.lua`, `Modules/Advisor/` | 22 |
+   | B. `Modules/Items/`, `Modules/Gear/` | 11 |
+   | C. `Modules/Crafting/`, `Modules/Quests/` | 6 |
+   | D. `Modules/Nav/` | 13 |
+
+   Tests go in a new file per area (`Modules/Tests/Ui<Area>.lua`). Only `Flow.toc`, `CHANGELOG.md`, `docs/RELEASE-CHECK.md` and
+   `tools/ui-counts.txt` are shared: settle them when rebasing (the counts are one line a file; or run `-LowerUiCounts` again).
+3. **Lists last**, one window at a time, each tried in the game before the next.
+4. When a part's count is 0, lint refuses it outright, as it does a text box.

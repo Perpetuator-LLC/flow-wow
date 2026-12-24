@@ -33,6 +33,7 @@ registry first, or add one.
 | `Modules/Fight/` | What each fight records: the profiler, your casts beside the advice, kill speed. |
 | `Modules/*.lua` | The rest, one view or feature a file: Settings, Setup, Edit Mode, Windows, Theme, Meters, Deaths, Talents, Professions, Feedback, Share, Problems, Diag. |
 | `Learned/` | Data shared by players or generated, never hand-edited: `Places.lua`, `Facts.lua`, `Recipes.lua`, `CombatLog.lua`. |
+| `Modules/UI/` | Flow's own UI parts (`ns.ui`): the text box so far. Read [docs/UI.md](docs/UI.md) before making a window. |
 | `Modules/Tests.lua`, `Modules/Tests/` | Self-tests: the first file and one file an area beside it. |
 | `FlowPrices/` | A second add-on, loaded on demand: only its saved data, the auction price history (`FlowPricesDB`, 0.35.772). `Modules/Items/Auction.lua` loads it at the auction house and Flow's price views, never at a reload; Flow's own data keeps the latest price per item. Linked into the game by `tools\link-dev.ps1`, zipped beside `Flow/` by `package.ps1`. |
 | `tools/` | PowerShell: read the in-game diagnostics, look at the game's window, analyse combat logs, package a release, link a developer install (`link-dev.ps1`), render the CurseForge graphics, save the day's public auction prices (`save-prices.ps1`), try ways of turning walked trails into paths offline (`path-lab.ps1`). |
@@ -311,6 +312,8 @@ If anything is there, fix it before other work, even if nobody mentioned it:
   `ns.report.PLACE` (said shortly), never a second address; in the docs, link the forms. No email addresses and no
   person's or character's name in a doc or a player-facing line.
 - Keep features optional and quiet: nothing should nag; the route should just be right.
+- **Windows are built from Flow's own parts** ([docs/UI.md](docs/UI.md), 26.52.34): which part for which job, a window to copy,
+  the house rules (Tab, Escape, Enter), what isn't shared yet. Never make a text box, button or tooltip by hand.
 - Every Flow panel gets its title bar from `ns.theme:TitleBar(parent, title, icon)`
   (`Modules/Theme.lua`): the same dark bar, orange accent and gold title as the Flow Tracker,
   Router and Seller. Colours come from `ns.theme`, never hard-coded per panel.
@@ -343,6 +346,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    to **0 warnings** (it runs luacheck with `.luacheckrc`, then `check-paths.ps1`). It catches
    a missing `local`, a `local` used before it's declared, typos in names and unused values.
    Fix the code rather than widening `.luacheckrc`; use `_` for values you don't need.
+   It also refuses UI parts made by hand (docs/UI.md): use the part it names. `-LowerUiCounts` after moving some.
    Lint can't see game values that differ on Forever (vectors that are plain tables, globals
    moved into `C_*`): those need an in-game test.
 3. Bump `## Version:` in `Flow.toc` and add a `CHANGELOG.md` entry at the top, written for players.

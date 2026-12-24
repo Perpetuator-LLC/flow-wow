@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.33; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.34; unchecked)
 
 - [ ] (26.52.33) At a profession window, open Flow Batch: click the first count, type a number, press Tab, type another,
   press Escape. **See:** Tab goes to the row below and the first number stays; Escape puts the second back.

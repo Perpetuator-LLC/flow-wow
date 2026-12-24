@@ -466,6 +466,10 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
 
 ### UI helpers
 
+Which part to use for which job, with examples, the house rules (Tab, Escape, Enter, stacking, colours) and what isn't shared
+yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` counts what is still made by hand
+(`tools/ui-counts.txt`: down, never up).
+
 - `ns.ui.TextBox(parent, opts)` (`Modules/UI/TextBox.lua`, 26.52.32): the one-line box every Flow window uses. Enter and a
   click away keep the text (`onCommit`), Escape puts back what was there (`U.Revert`), Tab and Shift+Tab go round the form
   (`U.forms`: the boxes of one window in the order they're made, `opts.form` for a row, `U.TabOrder` for another order),

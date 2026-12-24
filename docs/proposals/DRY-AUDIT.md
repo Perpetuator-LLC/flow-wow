@@ -370,6 +370,9 @@ They differ in averaging the two middles or taking the lower. `ns.Median(list, l
 
 ### M17. The window shell: about 20 copies (and the restore bug, bug 8)
 
+*(26.52.34: this, M18 and M25's ticks are staged in [docs/UI.md](../UI.md), "Next stages". Its names for the parts are the
+ones to use.)*
+
 `CreateFrame` on UIParent, a background through `ns.theme:PaintGround`, `ns.theme:TitleBar`, the saved point put
 back, `ns:MakeMovable`, `tinsert(UISpecialFrames, ...)` for Esc, and a `UIPanelCloseButton` at `TOPRIGHT 2,2`: about
 14 lines in `Deaths.lua:236`, `Nav/QuestLine.lua:222`, `Professions.lua:56`, `Items/PriceChart.lua:261`, `CopyBox.lua:60`,
@@ -475,7 +478,7 @@ adapter. **Saves** about 15. **Risk:** low if the order is copied exactly. **Tes
   (`Vendor.lua:644`, `Banker.lua:772`) are the same.
 - **Dead code:** `Nav/MapOverlay.lua:2096-2175` builds five tick boxes, four hidden and marked `.retired`, the fifth hidden
   at `:2168`; nothing reads `f.modeQuests`, `f.modeOptimal`, `f.profs`, `f.showHidden`, `f.showLines`. About 75 lines to delete.
-- **Multi-line edit box in a scroll frame:** `CopyBox.lua:78`, `SettingsShare.lua:304`, `Feedback.lua:148`, `AskClaude.lua:383`
+- **Done in 26.52.33 (`ns.ui.TextArea`).** Multi-line edit box in a scroll frame: `CopyBox.lua:78`, `SettingsShare.lua:304`, `Feedback.lua:148`, `AskClaude.lua:383`
   (the read-only handler twice). `ns.copyBox.EditIn(parent, opts)`. **Saves** about 40.
 - **Key label:** `(GetBindingText and GetBindingText(key, "KEY_", true)) or key` in `BindMode.lua:40`, `Settings.lua:591`
   (`S.KeyLabel`), `Nav/DungeonFocus.lua:300`, and inline in BuffButton (2) and Cast (4).

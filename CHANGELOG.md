@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.52.34
+
+Nothing changes in the game. For anyone who helps build Flow: a guide to making a Flow window ([docs/UI.md](docs/UI.md)),
+with which part to use for which job, a window to copy, the house rules for the keys, and what gets shared next. The check
+run before every change now refuses a text box made by hand, and more buttons, tooltips, close buttons, ticks or scroll
+areas made by hand than there already are.
+
 ## 26.52.33
 
 Every box you type in, in every Flow window, is now the same box and answers the same keys (not checked in game yet): Tab
