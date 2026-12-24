@@ -572,10 +572,11 @@ ns:Register("test", "buttons: 3 and 4 take any job, the key the first, Shift, Ct
     t:ok(a["shift-type1"] == "spell" and a["shift-spell1"] == "Mark of the Wild" and a["shift-unit1"] == "player", "Shift: the second")
     t:ok(a["ctrl-type1"] == "item" and a["ctrl-item1"] == "item:3013", "Ctrl: the third")
     t:ok(a["alt-spell1"] == "Mark of the Wild" and a["alt-unit1"] == "party1", "Alt: the fourth, on the party member")
-    t:ok(a["ctrl-shift-type1"] == false, "Ctrl + Shift: nothing more, cleared")
+    t:ok(ns.emptyPress.Empty(a["ctrl-shift-type1"]) and a["ctrl-shift-type1"] == "macro" and a["ctrl-shift-macrotext1"] == "",
+        "Ctrl + Shift: nothing more, and it does nothing (26.52.25: cleared, it used the key's own)")
     t:ok(a["spell"] == false, "the key's spell cleared when it's an item")
     local none = X.Attrs(nil, function() return nil end)
-    t:ok(none["type"] == false and none["shift-type1"] == false, "nothing to do: all cleared")
+    t:ok(none["type"] == "macro" and none["shift-type1"] == "macro" and none["item"] == false, "nothing to do: every press does nothing")
     -- The keys a key brings.
     t:eq(table.concat(X.KeysFor("Q"), ","), "Q,SHIFT-Q,CTRL-Q,ALT-Q,CTRL-SHIFT-Q", "its key and the four presses")
     t:eq(table.concat(X.KeysFor("SHIFT-E"), ","), "SHIFT-E", "a key with a modifier already: only itself")
@@ -674,7 +675,7 @@ ns:Register("test", "button plan: no attacks to fill a button that isn't for att
     t:ok(row.more == nil or row.more.spell ~= "Remove Curse", "and isn't twice")
     -- Nothing at all on the key but a press: the press moves up.
     local up = BP.Allocate({ { step = { spell = "Rebirth" }, kind = "rez", score = 70, rare = true } }, { { b = 4, kinds = BP.KindsOf({ "healOthers" }) } }, {})[4]
-    t:ok(up.key and up.key.spell == "Rebirth" and up.alt == nil, "only a rare one: on the key, not left on Alt")
+    t:ok(up.key and up.key.spell == "Rebirth" and up.alt and up.alt.spell == "Rebirth", "only a rare one: on the key too (26.52.25: and still on Alt, its own press)")
     local atk = BP.Allocate(cands, { { b = 3, kinds = BP.KindsOf({ "fight" }), fights = true } }, {})[3]
     t:ok(atk.key.spell == "Prowl", "a fight button still takes its attacks")
 end)
@@ -1998,14 +1999,15 @@ ns:Register("test", "click: Button 2 always shows its key, in the buttons' menu"
     t:ok(item ~= nil and type(item.func) == "function", "the tick is in the buttons' right-click menu")
     if not item then return end
     ns.db.buffButton = ns.db.buffButton or {}
-    local saved = ns.db.buffButton.fillKey
+    local saved, savedNext = ns.db.buffButton.fillKey, ns.db.buffButton.always
+    ns.db.buffButton.always = nil   -- (26.52.25: your next buff keeps it up too, while Buffs is its job)
     local was = BB.FillKey()
     local ok, err = pcall(item.func, item)
     t:ok(ok, "a click works: " .. tostring(err))
     t:eq(BB.FillKey(), not was, "a click turns it the other way")
     pcall(item.func, item)
     t:eq(BB.FillKey(), was, "and back")
-    ns.db.buffButton.fillKey = saved
+    ns.db.buffButton.fillKey, ns.db.buffButton.always = saved, savedNext
 end)
 
 -- 0.35.808: "Will I be able to Prowl before I reach that group up there?" Spells coming back: the

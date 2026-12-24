@@ -263,7 +263,14 @@ K.plan = nil
 local function button() return _G.FlowBuffButton end
 
 local function clearSlot(btn, slot)
-    for _, a in ipairs({ "type", "spell", "item", "unit" }) do btn:SetAttribute("*" .. a .. "-" .. K.BUTTON[slot], nil) end
+    for _, a in ipairs({ "type", "spell", "item", "unit", "macrotext" }) do btn:SetAttribute("*" .. a .. "-" .. K.BUTTON[slot], nil) end
+end
+-- (26.52.25) Pure: the attributes of one press, by name (K.BUTTON's): kind, what, unit from K.Attributes. Nothing on
+-- it: a type that does nothing, never the key's own (EmptyPress.lua). noUnit: the word for "no unit" (nil: read).
+function K.SlotAttrs(name, kind, what, unit, noUnit)
+    local EP = ns.emptyPress
+    if not kind then return { ["*type-" .. name] = EP.OFF, ["*macrotext-" .. name] = "" } end
+    return { ["*type-" .. name] = kind, ["*" .. kind .. "-" .. name] = what, ["*unit-" .. name] = ns.SecureUnit(unit) or noUnit or EP.NoUnit() }
 end
 
 local function keysText() return K.Active() and table.concat(BB.Keys(), "+") or nil end
@@ -471,11 +478,7 @@ function K.Apply(fight)
         local text = kind and (kind .. ":" .. tostring(what) .. "@" .. tostring(unit)) or nil
         if text ~= slotText[slot] then
             clearSlot(btn, slot)
-            if kind then
-                btn:SetAttribute("*type-" .. K.BUTTON[slot], kind)
-                btn:SetAttribute("*" .. kind .. "-" .. K.BUTTON[slot], what)
-                btn:SetAttribute("*unit-" .. K.BUTTON[slot], ns.SecureUnit(unit))
-            end
+            for a, v in pairs(K.SlotAttrs(K.BUTTON[slot], kind, what, unit)) do btn:SetAttribute(a, v) end
             if (slotText[slot] ~= nil) ~= (text ~= nil) then changed = true end
             slotText[slot] = text
         end

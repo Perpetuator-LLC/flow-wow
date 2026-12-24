@@ -63,7 +63,7 @@ ns:PerCharacter("pulls")   -- (your character's fights and buttons)
 -- { other = type } or nil.
 function PR.ReadPress(get, names)
     local kind = get(names.type)
-    if kind == nil or kind == "" then return nil end
+    if kind == nil or ns.emptyPress.Empty(kind) then return nil end   -- (26.52.25: an empty press holds a type that does nothing)
     if kind == "spell" then
         local s = get(names.spell)
         return s and s ~= "" and { spell = s } or nil

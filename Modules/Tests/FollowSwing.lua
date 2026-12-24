@@ -11,15 +11,16 @@ ns:Register("test", "buttons: buttons 2 to 4's presses for every form, handed ov
     local btn, p = {}, { shift = {}, alt = {} }
     -- Buttons 3 and 4: the key, each modifier's attributes on the button, and each small icon's own button.
     local list = FF.TargetsOf(3, btn, p, "extra")
-    t:eq(#list, 7, "the key, four modifiers, two small icons")
+    t:eq(#list, 8, "the key under its two click names, four modifiers, two small icons")
     t:ok(list[1].slot == "key" and list[1].pre == "" and list[1].suf == "", "the key: type, spell, unit")
+    t:ok(list[2].slot == "key" and list[2].pre == "*" and list[2].suf == "-flowkey", "and as a key with a modifier in it clicks (EmptyPress.lua)")
     local more
     for _, e in ipairs(list) do if e.slot == "more" and e.frame == btn then more = e end end
     t:ok(more and more.pre == "ctrl-shift-" and more.suf == "1", "Ctrl + Shift: ctrl-shift-type1 (ExtraButton.lua X.Attrs)")
     -- Button 2: its modifiers by the click name its keys send (CareKeys.lua K.BUTTON).
     list = FF.TargetsOf(2, btn, nil, "self", { shift = "careshift", ctrl = "carectrl" })
-    t:eq(#list, 3, "the key and the two modifiers it has")
-    t:ok(list[2].pre == "*" and list[2].suf == "-careshift", "Shift: *type-careshift")
+    t:eq(#list, 4, "the key (under two names) and the two modifiers it has")
+    t:ok(list[3].pre == "*" and list[3].suf == "-careshift", "Shift: *type-careshift")
     t:eq(#FF.TargetsOf(2, nil, nil, "self"), 0, "no button: nothing")
     -- The condition: each form by its number, else 0.
     t:eq(FF.Cond({ { name = "Bear Form", index = 1 }, { name = "Cat Form", index = 3 } }), "[form:1] 1; [form:3] 3; 0", "the forms, then none")

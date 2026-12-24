@@ -75,8 +75,32 @@ done:
 | The route's thing | Out in the world | at a step that needs an item used or a spell cast (button 1's key) |
 | A profession window to open ("Open your Cooking window") | Out in the world | the step is first: "Press to open Cooking" (0.35.1029, `craft:window`); the key goes back once the window is open |
 
+Since 26.52.25 (not checked in game yet):
+
+- **A buff on the key is still on its own press.** Alt + F stays Mark of the Wild while F shows it too.
+- **What gets used up never takes a spell's press.** Food, a bandage, a buff item and the campfire take the key, else a
+  press no buff, cure or res calls its own (`BP.KEEPS_PRESS`; a spell that only fills an empty press lends it). With no
+  such press, food after a fight takes the key from the route's thing until you've eaten; anything else waits, and the
+  diagnostics' "button plan" says why ("waiting, on no button").
+- **Not within 2 seconds of a press of that button** (`BP.PRESS_HOLD`), unless it was there when you pressed.
+- **Not ahead of a missing buff** that's kept off the key only because it would take you out of your form (a buff item
+  or the campfire; food after a fight comes before buffs, as in the table further down).
+- **Not while you move**: food, drink, a bandage and sitting at a campfire (`BI.Moving`: gone at once, back after a
+  second still; your speed hidden by the game counts as standing). The same in every form.
+
 They aren't situations because you can't pick a spell "for when I'm hungry": Flow picks the food.
 What you *can* choose is whether a button has the job (right-click, Its jobs).
+
+### An empty press does nothing (26.52.25)
+
+The game looks a press up by its modifier and, finding nothing, uses the key's own spell or item. So a press Flow has
+nothing for is never cleared: it holds a type that does nothing (`EmptyPress.lua`: `EP.OFF`, and `EP.Rest` for every
+modifier and mouse button), on all four buttons. A press with a spell but no unit of its own says so, or it would take
+the key's unit. A key with a modifier in it (Shift + F) clicks under a name of its own (`EP.KEY`), so it isn't read as
+the button's Shift press.
+
+Every press of buttons 2 to 4 is written down (`Audit.lua` `Au.KeepPress`, the last 40 of the session): the
+diagnostics' "presses of buttons 2 to 4".
 
 ### In a fight nothing is decided
 
@@ -152,7 +176,8 @@ it's worked out a few times a second; in a fight it's what was true at the pull,
 
 - **The default** of a button with Buffs: of your buffs the one that comes off next (`BP.NextOff`; with none on
   you, the first you know). It's marked standby, so it doesn't bring a quiet button up. A button with no Buffs
-  job and nothing true: its first press that isn't a cure or a res moves up, else the key is empty.
+  job and nothing true: its first press that isn't a cure or a res goes on the key as well (and stays on its press,
+  26.52.25), else the key is empty. A missing buff that would take you out of your form goes first there.
 - **Never by default:** a cure or a res (`BP.ONLY_WHEN_DUE`, `BP.KeyOK`). A cure whose own press was the key
   before 0.35.995 is given another.
 - **The other presses don't follow conditions:** a cure, a res or a buff keeps its own press (its "home") so
@@ -233,7 +258,9 @@ still decides something after 0.35.990; the last column says what it is in the r
 | A buff of yours off, a group buff missing | it takes the Buffs button's key in turn | `BuffButton.lua:150` (`BB.Due`), `:387` (`BB.DueBuffs`) | a due thing: Buffs |
 | A debuff you can remove | the cure is due (score 86, else 60) | `ButtonPlan.lua:384` (`BP.Cures`) | a due thing: Cures |
 | The route's step needs a press | it goes first on button 1's key (score 200) | `ButtonPlan.lua:769` (`BP.WorldStep`), `Display.lua:1081` (a Flow Action) | a due thing: the route's |
-| Nothing due on button 2 | Prowl as standby, the next buff, the plan's key, or hidden | `BuffButton.lua:298` (`BB.IdleWhat`), `:313` (`BB.Standby`), `:1355-1372` | still there: see "Not done yet" |
+| Nothing due on button 2 | Prowl as standby, the next buff (only with the Buffs job on button 2: `BB.NextBuff`, 26.52.25), the plan's key, or hidden | `BuffButton.lua` (`BB.IdleWhat`, `BB.Standby`, `tick`) | still there: see "Not done yet" |
+| You're moving | food, drink, a bandage and the campfire aren't offered | `BuffItems.lua` (`BI.Moving`, `BI.Offer`) | part of the due thing Rest |
+| You pressed the button less than 2 s ago | nothing that gets used up moves onto it | `ButtonPlan.lua` (`BP.JustPressed`) | delays only |
 | Fishing pole in your hands (`[equipped:Fishing Poles]`) | the first press puts your weapon back in a fight | `BuffButton.lua:1487` | kept as it is (one override) |
 | Dead or a ghost | button 2 holds nothing | `BuffButton.lua:632` | kept |
 | Critical health at the pull | a held key keeps its heal after all | `FormSpells.lua:296` (`FS.FightKey`, `E.Critical`) | part of Flow's default (only with the "waits" setting) |
@@ -241,7 +268,7 @@ still decides something after 0.35.990; the last column says what it is in the r
 | Cooldown, usable, range, energy, combo points | the ring and the countdown on a press; never which spell it holds | `FightOrder.lua:450` (`FO.DueOf`), `FightMark.lua` | not a condition on the spell |
 | A modifier held | which press the big icon shows (a setting) | `HeldRing.lua`, `ExtraButton.lua` (`X.PaintButtonMod`) | a picture only |
 | Nobody pressed a due thing for half a minute | the button goes quiet | `ButtonsStay.lua:46` (`BS.QuietStep`), setting `ns.db.buttonsQuiet` | shown or hidden only |
-| "Always show" on a button | it stays up with its key's spell | `ButtonsStay.lua:170` (`BS.AlwaysOf`) | shown or hidden only |
+| "Always show" on a button | it stays up with its key's spell; button 2 also with "always shows my next buff" and the Buffs job. One answer for the menu, Flow Settings and the diagnostics: `BS.Always` | `ButtonsStay.lua` (`BS.AlwaysOf`, `BS.Words`) | shown or hidden only |
 | Edit mode, the first-time set-up | every button shows | `ButtonsView.lua` (`BE.Enter`), `ButtonPreview.lua` | shown or hidden only |
 | Your own choice for a press | that press casts it | `ButtonPins.lua` (`BP.PinsNow`, `P.Overlay`), `Situations.lua` | the rule's first half |
 | Settings that switch a rule | `buttonsFightOrder` (the order across buttons), `buttonsFightKeep` (presses kept), `buttonsClassPresses` (the class's own presses when the order is off), `buttonsFormHold`, `buttonsOneJob`, `buttonsShare`, `buttonsDeck`, `buttonsQuiet` | `FightOrder.lua:46-49`, `ButtonPlan.lua:817`, `FormSpells.lua:270`, `Buttons.lua:91`, `:373`, `:669`, `ButtonsStay.lua:40` | Flow's default; see "Not done yet" |

@@ -778,7 +778,7 @@ local function setKeys(host, hasNames, macroOk)
     ClearOverrideBindings(btn)
     for _, e in ipairs(plan) do
         if e.how == "macro" then SetOverrideBindingMacro(btn, true, e.key, L.MACRO)
-        elseif e.how == "idle" and hostName then SetOverrideBindingClick(btn, true, e.key, hostName, "LeftButton")
+        elseif e.how == "idle" and hostName then SetOverrideBindingClick(btn, true, e.key, hostName, ns.emptyPress.ClickFor(e.key))
         else SetOverrideBindingClick(btn, true, e.key, btn:GetName(), "LeftButton") end
     end
     if btn.keyText then btn.keyText:SetText(L.KeyText(d and d.key)) end

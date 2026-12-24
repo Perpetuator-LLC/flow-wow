@@ -202,7 +202,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   in edit mode the mouse wheel over it gives it a size of its own, and dragging either one moves the
   pair. Both have the same edge and size, and a cast bar along the bottom. With nothing due the
   self button goes away, like the others (its key still casts what it would show). Tick "Button 2
-  always shows its key" and it stays, dim: your stealth spell where your form allows it (a
+  always shows its key" (or Always show on its right-click menu, the same thing) and it stays, dim: your stealth spell where your form allows it (a
   rogue's Stealth, a druid's Prowl in Cat Form; its cooldown counting down on
   it), else its own spell. Every Flow button and small icon shows the cooldown sweep and the time
   left of what it casts.

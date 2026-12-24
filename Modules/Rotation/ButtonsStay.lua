@@ -64,6 +64,7 @@ BS.state = {}       -- [b] = st
 BS.wakeAt = 0       -- when something last changed (a fight began or ended, you left a rest area)
 BS.wakeWhy = nil
 BS.pressedAt = {}   -- [b] = GetTime() of its last press out of a fight
+BS.touchedAt = {}   -- (26.52.25) [b] = of its last press, in a fight or not: food doesn't come under your finger then (ButtonPlan.lua)
 BS.quietCount = {}  -- [b] = times it went quiet this session (the diagnostics)
 
 function BS.Wake(why, now)
@@ -143,6 +144,7 @@ local function hook(frame, b)
     hooked[frame] = true
     pcall(frame.HookScript, frame, "PostClick", function(_, mouse)
         if mouse == "RightButton" then return end   -- (the menu)
+        BS.touchedAt[b] = GetTime()
         BS.Pressed(b, GetTime(), InCombatLockdown() and true or false)
     end)
 end
@@ -166,15 +168,29 @@ if C_Timer and C_Timer.NewTicker and ns.perf and ns.perf.NewTicker then ns.perf.
 -- Always show
 -------------------------------------------------------------------------------
 -- Pure: is button b set to always show? fill: button 2's tick (ns.db.buffButton.fillKey); extra: button
--- 3 or 4's saved table (ns.db.extraButtons[b]).
-function BS.AlwaysOf(b, fill, extra)
-    if b == 2 then return fill == true end
+-- 3 or 4's saved table (ns.db.extraButtons[b]); nextBuff: button 2 is kept up with your next buff (BB.NextBuff:
+-- its tick, while Buffs is one of its jobs).
+-- (26.52.25) One answer to "does button 2 stay up": the menu read only fillKey and said "Hide" while the other
+-- tick kept the button on screen.
+function BS.AlwaysOf(b, fill, extra, nextBuff)
+    if b == 2 then return fill == true or nextBuff == true end
     return type(extra) == "table" and extra.always == true
+end
+local function nextBuff()
+    local BB = ns.buffButton
+    return BB and BB.NextBuff and BB.NextBuff() or false
 end
 function BS.Always(b)
     if not (ns.db and b and b >= 2) then return false end
     local bb = ns.db.buffButton
-    return BS.AlwaysOf(b, bb and bb.fillKey, b >= 3 and ns.db.extraButtons and ns.db.extraButtons[b] or nil)
+    return BS.AlwaysOf(b, bb and bb.fillKey, b >= 3 and ns.db.extraButtons and ns.db.extraButtons[b] or nil, b == 2 and nextBuff())
+end
+-- What button b does with nothing due, in words (the diagnostics): the menu's answer, and for button 2 which tick it is.
+function BS.Words(b)
+    if b == 2 and nextBuff() then return "always show (your next buff)" end
+    if BS.Always(b) then return "always show" end
+    local bb = ns.db and ns.db.buffButton
+    return "hides with nothing to do" .. ((b == 2 and bb and bb.always == true) and " (\"always shows my next buff\" is ticked, but Buffs isn't its job)" or "")
 end
 -- Out of a fight only (the buttons can't be shown or hidden in one; their next look applies it).
 function BS.SetAlways(b, on)
@@ -183,6 +199,7 @@ function BS.SetAlways(b, on)
     if b == 2 then
         ns.db.buffButton = ns.db.buffButton or {}
         ns.db.buffButton.fillKey = on or nil
+        if not on then ns.db.buffButton.always = nil end   -- (26.52.25: Hide means hide: the next-buff tick goes too)
     else
         local e = J() and J().Extra(b)
         if not e then return false end
@@ -219,7 +236,7 @@ function BS.Lines(now)
         for id in pairs(st.seen or {}) do due[#due + 1] = id end
         table.sort(due)
         out[#out + 1] = string.format("    button %d: %s; due and waiting: %s%s; gone quiet %d time(s); last pressed: %s", b,
-            BS.Always(b) and "always show" or "hides with nothing to do",
+            BS.Words(b),
             #due > 0 and table.concat(due, ", ") or "nothing",
             st.since and string.format(" for %.0f s%s", now - st.since, st.quiet and " (quiet)" or "") or "",
             BS.quietCount[b] or 0,

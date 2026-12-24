@@ -39,7 +39,7 @@ FF.SNIPPET = [[
             if f then
                 local pre, suf = self:GetAttribute("pre" .. i) or "", self:GetAttribute("suf" .. i) or ""
                 local u = self:GetAttribute("u" .. i .. "-" .. newstate)
-                if u == "" then u = nil end
+                if u == "" then u = self:GetAttribute("nu" .. i) end
                 f:SetAttribute(pre .. "item" .. suf, nil)
                 f:SetAttribute(pre .. "type" .. suf, "spell")
                 f:SetAttribute(pre .. "spell" .. suf, spell)
@@ -55,12 +55,14 @@ function FF.TargetsOf(b, btn, presses, kind, careButton)
     local out = {}
     if not btn then return out end
     out[#out + 1] = { b = b, slot = "key", frame = btn, pre = "", suf = "" }
+    -- (26.52.25: the key's other click name, for a key with a modifier in it: EmptyPress.lua.)
+    out[#out + 1] = { b = b, slot = "key", frame = btn, pre = "*", suf = "-" .. ns.emptyPress.KEY }
     for _, slot in ipairs(FF.SLOTS) do
         if slot ~= "key" then
             if kind == "extra" then
-                out[#out + 1] = { b = b, slot = slot, frame = btn, pre = FF.X_MOD[slot] .. "-", suf = "1" }
+                out[#out + 1] = { b = b, slot = slot, frame = btn, pre = FF.X_MOD[slot] .. "-", suf = "1", press = true }
             elseif careButton and careButton[slot] then
-                out[#out + 1] = { b = b, slot = slot, frame = btn, pre = "*", suf = "-" .. careButton[slot] }
+                out[#out + 1] = { b = b, slot = slot, frame = btn, pre = "*", suf = "-" .. careButton[slot], press = true }
             end
             local p = presses and presses[slot]
             if p then out[#out + 1] = { b = b, slot = slot, frame = p, pre = "", suf = "" } end
@@ -178,6 +180,8 @@ function FF.Arm()
         header:SetFrameRef("f" .. i, t.frame)
         header:SetAttribute("pre" .. i, t.pre)
         header:SetAttribute("suf" .. i, t.suf)
+        -- (26.52.25: a press with no unit says so, or it takes the key's own: EmptyPress.lua.)
+        header:SetAttribute("nu" .. i, t.press and ns.emptyPress.NoUnit() or nil)
         local okH, now = pcall(FF.Held, t, function(name) return t.frame:GetAttribute(name) end)
         now = okH and now or nil
         for _, st in ipairs(states) do

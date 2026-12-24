@@ -46,6 +46,7 @@ Modules\Facts.lua
 
 # Shared helpers
 Modules\Rotation\Compat.lua
+Modules\Rotation\EmptyPress.lua
 Modules\Rotation\Tracker.lua
 Modules\Fight\FightTypes.lua
 
@@ -522,4 +523,5 @@ Modules\Tests\FlightArrow.lua
 Modules\Tests\TrailNetwork.lua
 Modules\Tests\WalkEstimate.lua
 Modules\Tests\CardLinks.lua
+Modules\Tests\ButtonPress.lua
 Modules\LoadEnd.lua

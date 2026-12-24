@@ -150,6 +150,13 @@ before the homes are placed (`BP.Allocate`, why "now", never homed), and the pla
 drink `s.rest` so `X.DueWhy` counts them (they're items of kind "heal"). `ns.restWhy`
 (`Modules/Rotation/RestWhy.lua`) writes down after each fight whether food was offered and where
 (`R.FoodWhy`, `R.Where`, pure; `R.Fault` notes a problem of kind "rest"): the diagnostics' "rest after a fight".
+(26.52.25) Everything Flow's four buttons hold for a press with nothing on it comes from `ns.emptyPress`
+(`Modules/Rotation/EmptyPress.lua`: `EP.OFF`, `EP.Quiet`, `EP.NoUnit`, `EP.ClickFor`); never clear a press to nil, the
+game then uses the key's own. In `BP.Allocate` a passing step that finds no key borrows a press only through `lends`
+(never one `BP.KEEPS_PRESS` protects), waits under `btn.hold` (`BP.JustPressed`), and its third result says what waits
+and why (`BP.WaitsWhy`). A step that needs you standing still is marked `s.still` and goes through `BI.Offer`.
+`BS.Always(2)` includes button 2's next-buff tick (`BB.NextBuff`: only with its Buffs job). `Au.KeepPress` (Audit.lua)
+keeps each press of buttons 2 to 4 for the diagnostics; `Au.PressFaults` feeds Flow Problems.
 (0.35.956) A buff that's off takes the key the same way, but softly (`BP.KEY_WHEN_DUE`: buff, friend, groupbuff;
 `c.now == "soft"`): not while the key's own spell is due itself (a cure for what's on you). The self button hands
 the plan every buff that's off, not the first (`BB.DueBuffs`, `BB.MoreBuffs`, `BB.JobSteps().buffsMore`). With no

@@ -9,6 +9,29 @@
 - **Boss drops also show when you target the boss** in a fight, in case the game sends no encounter event for it (with the boss drops panel on).
   (Thanks, YourBIMpossible: pull request 80.)
 
+## 26.52.25
+
+- **A modifier with nothing on it does nothing** (not checked in game yet). Shift, Ctrl, Alt or Ctrl + Shift with a
+  Flow button's key, when that press was empty, used to use whatever the key itself had: a fish, for one. Now it does
+  nothing, on all four buttons, with the key and with the mouse. A key that has a modifier in it (Shift + F as the
+  button's own key) casts the key's spell, as you'd expect.
+- **Food no longer takes the press of a buff, a cure or a res.** "I pressed Alt + F for Mark of the Wild and it ate my
+  fish." A buff that's off is on the key *and* stays on its own press, so Alt + F is Mark of the Wild whatever the key
+  shows. Food goes on the key, or on a press no spell calls its own. When your route's item has the key, food after a
+  fight goes first and the item is back once you've eaten.
+- **No food, drink, bandage or campfire while you move.** It goes from the button the moment you run and is back once
+  you've stood still a second, in every form. Sharpening stones and elixirs are offered on the move as before.
+- **Nothing to eat turns up under your finger**: for two seconds after you press a button, food and other things that
+  get used up don't move onto it. In Travel Form, Well Fed food no longer goes ahead of a buff that's missing.
+- **Button 2 no longer shows a faded buff when Buffs isn't its job.** "Self button always shows my next buff" was still
+  ticked from when it was, and kept button 2 up while its right-click menu said it hides. The tick now counts only with
+  the Buffs job on button 2, and the menu, Flow Settings and the diagnostics give the same answer. Your tick is kept:
+  give button 2 Buffs again and your next buff is back. Picking "Hide when there's nothing to do" turns it off.
+- **The diagnostics list the last 40 presses of buttons 2 to 4**: when, which press, what its icon showed, what it was
+  set to use and on whom, whether you were moving, your form, and what was sent. A press with a modifier that used the
+  key's own item, or food used on the run, goes on Flow Problems by itself. Which press ate each fish isn't known: the
+  old records don't say.
+
 ## 26.52.24
 
 - **WoW's bag buttons are no longer listed in Flow Problems at every load** (not checked in game yet). With the bag

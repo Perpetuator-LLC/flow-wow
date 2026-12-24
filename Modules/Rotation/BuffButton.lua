@@ -292,6 +292,16 @@ end
 function BB.FillKeyOf(saved) return saved == true end
 function BB.FillKey() return BB.FillKeyOf(cfg().fillKey) end
 
+-- (26.52.25) "Always shows my next buff" is about your buffs, so it counts only while Buffs is one of button 2's
+-- jobs. "Button 2 shows a faded Thorns for good, though its only job is Fight": the tick was from when button 2 was
+-- the buff button; Buffs had since gone to button 4, and the tick still kept button 2 up with a buff that wasn't its
+-- job, while its right-click menu said "Hide when there's nothing to do". Your tick is kept: give button 2 Buffs
+-- again and it's back. Whether the button stays up is one answer, for the menu, Flow Settings, the diagnostics and
+-- the button itself: ButtonsStay.lua BS.Always.
+-- Pure: saved: the tick; hasBuffs: is Buffs one of button 2's jobs?
+function BB.NextOf(saved, hasBuffs) return saved == true and hasBuffs == true end
+function BB.NextBuff() return BB.NextOf(cfg().always, BB.JobHere("buffs") and true or false) end
+
 -- Pure: nothing is due; what the key shows. o = { fill, always, standby (a step or nil), heal (a step
 -- or nil), hostile } -> "standby" (the form's ready spell), "next" (the buff that runs out first),
 -- "heal" (your heal, ready) or "hide".
@@ -643,7 +653,7 @@ end
 -- The next buff item, a fight near or not (BuffItems' ItemStep with preview).
 -- The bags are read at most once a second for the preview.
 local BI = ns.buffItems
-local itemAt, itemCache = -10, nil
+local itemAt, itemCache, itemMoving = -10, nil, nil
 local function pickItem(ctx)
     if not ctx then return nil end
     if not (BI and BI.ItemStep) then
@@ -652,8 +662,10 @@ local function pickItem(ctx)
         return ok and s or nil
     end
     local now = GetTime()
-    if now - itemAt < 1 then return itemCache end
-    itemAt = now
+    -- (26.52.25: read again the moment you start or stop moving: food goes and comes with it.)
+    local moving = BI.Moving()
+    if now - itemAt < 1 and moving == itemMoving then return itemCache end
+    itemAt, itemMoving = now, moving
     local ok, s = pcall(BI.ItemStep, ctx, true)
     itemCache = ok and s or nil
     return itemCache
@@ -693,7 +705,9 @@ local function pickUpcoming(spells)
     end
     local cands = {}
     for _, c in ipairs(spells or {}) do cands[#cands + 1] = c end
-    for _, c in ipairs(upCache or {}) do cands[#cands + 1] = { step = c.step, left = c.left } end
+    for _, c in ipairs(upCache or {}) do
+        if BI.Offer(c.step) then cands[#cands + 1] = { step = c.step, left = c.left } end
+    end
     return BB.Soonest(cands)
 end
 
@@ -735,24 +749,29 @@ local function setAction(s)
     local text = describe(s)
     if text == shownText then return end
     shownText = text
-    for _, a in ipairs({ "type", "spell", "item", "unit", "target-slot" }) do btn:SetAttribute(a, nil) end
+    -- (26.52.25: under both of its key's click names: one with a modifier in it clicks as EP.KEY, EmptyPress.lua.)
+    local function put(a, v)
+        btn:SetAttribute(a, v)
+        btn:SetAttribute("*" .. a .. "-" .. ns.emptyPress.KEY, v)
+    end
+    for _, a in ipairs({ "type", "spell", "item", "unit", "target-slot" }) do put(a, nil) end
     if s and (s.type == "sit" or s.type == "wait" or s.type == "interact") then
         -- Sit: the key does it (applyKey binds it to the game's Sit/Stand).
         -- Reel in: the key is the game's Interact (applyKey). Stay sitting:
         -- nothing. In each, a click does nothing.
     elseif s and s.type == "clear" then
         -- The secure "target" type with unit "none" clears your target.
-        btn:SetAttribute("type", "target")
-        btn:SetAttribute("unit", "none")
+        put("type", "target")
+        put("unit", "none")
     elseif s and s.spell then
-        btn:SetAttribute("type", "spell")
-        btn:SetAttribute("spell", s.spell)
-        btn:SetAttribute("unit", ns.SecureUnit(s.unit or "player"))
+        put("type", "spell")
+        put("spell", s.spell)
+        put("unit", ns.SecureUnit(s.unit or "player"))
     elseif s and s.item then
-        btn:SetAttribute("type", "item")
-        btn:SetAttribute("item", s.item)
-        btn:SetAttribute("target-slot", s.targetSlot)
-        if s.unit then btn:SetAttribute("unit", s.unit) end   -- a bandage: on you
+        put("type", "item")
+        put("item", s.item)
+        put("target-slot", s.targetSlot)
+        if s.unit then put("unit", s.unit) end   -- a bandage: on you
     end
 end
 
@@ -1023,6 +1042,7 @@ local function build()
     btn:RegisterForClicks("AnyUp", "AnyDown")
     -- (0.35.564) Right-click never casts: it opens the buttons' menu (Buttons.lua), as the
     -- target button's does. ("*" covers Shift, Ctrl and Alt + right-click too.)
+    ns.emptyPress.Quiet(btn)   -- (26.52.25: a modifier with nothing on it does nothing, never the key's own)
     btn:SetAttribute("*type2", "macro")
     btn:SetAttribute("*macrotext2", "")
     btn:HookScript("OnClick", function(_, mouse, down)
@@ -1172,8 +1192,8 @@ function BB.WhyLines(look)
         tostring(btn:GetAttribute("spell")), tostring(btn:GetAttribute("item")), tostring(btn:GetAttribute("unit")))
     -- (0.35.808) Why the key shows what it shows, and what a held press would show (holding Ctrl
     -- once showed a hidden button's old spell: these lines tell a stale picture from a held one).
-    out[#out + 1] = string.format("  its key: %s; always shows its key: %s; shows now: %s; hidden picture: %s",
-        tostring(BB.keyWhy or "not worked out yet (in a fight, or off)"), BB.FillKey() and "on" or "off",
+    out[#out + 1] = string.format("  its key: %s; with nothing due: %s; shows now: %s; hidden picture: %s",
+        tostring(BB.keyWhy or "not worked out yet (in a fight, or off)"), ns.buttonsStay and ns.buttonsStay.Words(2) or "?",
         tostring(current and (current.spell or current.item or current.label) or "nothing"), tostring(BB.hiddenPaint or "-"))
     local K = ns.careKeys
     local okH, held = pcall(function() return K and K.HeldStep and K.HeldStep() end)
@@ -1221,7 +1241,7 @@ local function applyKey()
         -- else it clicks this button.
         if BB.sitting then SetOverrideBinding(owner, true, key, "SITORSTAND")
         elseif keyInteract then SetOverrideBinding(owner, true, key, "INTERACTTARGET")
-        else SetOverrideBindingClick(owner, true, key, "FlowBuffButton", "LeftButton") end
+        else SetOverrideBindingClick(owner, true, key, "FlowBuffButton", ns.emptyPress.ClickFor(key)) end
     end
     if keyText then keyText:SetText(keyLabel()) end
 end
@@ -1247,7 +1267,7 @@ function BB.JobSteps()
         buffs = fresh(),
         buffsMore = now and liveBuffs or nil,
         items = pickItem(ctx),
-        recover = now and liveRecover or nil,
+        recover = now and BI.Offer(liveRecover) or nil,
         cure = now and liveCure or nil,
         camp = BB.TakesCamp() and pickCamp(ctx) or nil,
     }
@@ -1323,7 +1343,7 @@ local function tick(_, dt)
         edge:SetColorTexture(0.1, 0.6, 1, 0.9)
     end
     -- (0.35.567: each part only when it's this button's job.)
-    local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and liveRecover or nil) or nil
+    local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and BI.Offer(liveRecover) or nil) or nil
     local camp = BB.TakesCamp() and jobHere("recover") and pickCamp(ctx) or nil
     local itemBuff = jobHere("buffs") and pickItem(ctx) or nil
     local fish = pickFish(ctx)
@@ -1382,7 +1402,7 @@ local function tick(_, dt)
                 stealthed = BB.Stealthed(), knows = function(spell) return E:Knows(spell) end })
             standby = okS and st or nil
         end
-        local what = BB.IdleWhat({ fill = BB.FillKey(), always = cfg().always == true, standby = standby, heal = heal, hostile = hostile,
+        local what = BB.IdleWhat({ fill = BB.FillKey(), always = BB.NextBuff(), standby = standby, heal = heal, hostile = hostile,
             key = planKey and (planKey.spell or planKey.item) and planKey or nil })
         BB.keyWhy = (gone or "nothing due") .. ": " .. what .. (standby and (" (ready spell " .. standby.spell .. ")") or "")
         if what == "standby" then
@@ -1526,6 +1546,11 @@ local POLE_SNIPPET = [[
             b:SetAttribute("type", "spell")
             b:SetAttribute("spell", spell)
             b:SetAttribute("unit", "player")
+            b:SetAttribute("*item-flowkey", nil)
+            b:SetAttribute("*target-slot-flowkey", nil)
+            b:SetAttribute("*type-flowkey", "spell")
+            b:SetAttribute("*spell-flowkey", spell)
+            b:SetAttribute("*unit-flowkey", "player")
         end
         self:SetAttribute("armed", 0)
     end
@@ -1714,9 +1739,10 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "key", topic = "buffs",
         window = "buttons", label = "Self button always shows my next buff", editMode = true,
-        note = "(off: only when something is due)",
-        tip = "Off: the self button shows up when a buff, a stone, a bandage or food is due, and with an enemy targeted it "
-            .. "shows your heal; otherwise it stays away, like Flow's icon. On: it is always there, with the buff that runs out first and its time left.",
+        note = "(only with the Buffs job on button 2)",
+        tip = "On: with Buffs one of its jobs, button 2 stays on screen with the buff that runs out first and its time left "
+            .. "(its right-click menu then says Always show; picking Hide there turns this off). Without the Buffs job it does nothing. "
+            .. "Off: with nothing due, button 2 goes by \"Hide when there's nothing to do\" or \"Always show\" on its right-click menu.",
         get = function() return cfg().always == true end,
         set = function(on) cfg().always = on and true or nil end,
     })
@@ -1728,8 +1754,9 @@ if ns.settings and ns.settings.AddCheck then
         tip = "Off (as it comes): button 2 goes away until something of its jobs is due; its key still casts what it would show. "
             .. "On: with nothing due it still shows what its key casts, dim, beside its Shift, Ctrl and Alt icons: "
             .. "in Cat Form Prowl (its cooldown counting down on it), else its own spell.",
-        get = function() return BB.FillKey() end,
-        set = function(on) if on then cfg().fillKey = true else cfg().fillKey = nil end end,
+        -- (26.52.25: the same answer, and the same switch, as its right-click menu.)
+        get = function() return ns.buttonsStay.Always(2) end,
+        set = function(on) ns.buttonsStay.SetAlways(2, on) end,
     })
     -- (0.35.837) BB.RestKey: button 1's key after a kill.
     ns.settings:AddCheck({
