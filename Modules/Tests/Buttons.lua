@@ -985,7 +985,7 @@ ns:Register("test", "professions' arrow: one choice of three, and the arrow's pl
         t:eq(N.ProfMode(), "beside", "Flow Settings' 'beside' tick turns the faint arrow on with it")
         N:SetProfArrow(false)
         t:eq(N.ProfMode(), "route", "and the faint arrow off takes 'beside' with it")
-        local ok, items = pcall(M.KindItems)
+        local ok, items = pcall(M.ProfessionItems)   -- (26.52.3: the Flow menu's Professions section, no longer under Route)
         local modes = 0
         for _, it in ipairs(ok and items or {}) do if it.profMode then modes = modes + 1; t:ok(it.radio and it.minor, it.text .. ": one of a choice") end end
         t:eq(modes, 5, "five choices under Professions (0.35.632: on the minimap only too; 0.35.975: the echo)")

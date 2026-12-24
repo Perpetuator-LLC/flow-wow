@@ -495,38 +495,56 @@ end
 -- (its place and map), no way has been learned or forgotten since (G.Forget bumps G.walkGen), and the ways
 -- are read through the same functions (G.Region, G.Touching, G.Between, N.SpotMap: a test's stand-ins are
 -- other ways). Two spots with no map are placed by the map you're on (G.Via): worked out each time, as before.
+-- (26.52.10) Kept by PLACE, not by spot table: a quest's spots are new tables at every gather of the route
+-- (Goals.lua), about one a plan, so the walks kept for the old tables were never asked again: 7,314 of 7,891
+-- walks worked out again on 26.52.4, and a plan of 33 steps (29 waiting across the sea) took 87 ms. A place is
+-- its continent, map and spot; the same place gives the same walk whichever table it came in.
 G.walkGen = 0
-local walkKept = setmetatable({}, { __mode = "k" })
+G.WALK_KEEP_MAX = 40000   -- walks kept at most; more and they're all forgotten and asked again
+local walkKept = { n = 0 }   -- [place a] = { [place b] = yards or false }, with what they were worked out with
+local placeOf = setmetatable({}, { __mode = "k" })   -- [spot table] = { wx, wy, map, cont, key }
 G.walkStats = { asked = 0, worked = 0 }
 local function walkYards(a, b)
     -- (26.51.25: by G.Measure, as the arrow and the walk-or-fly choice count it)
     local via = G.Via(a, b)
     return via and G.Measure(via, between2(a, b)) or false
 end
--- Pure: are a spot's kept walks still good? row: what they were worked out with.
-function G.WalkKeptGood(row, a, gen, region, touching, between, spotMap)
-    return row ~= nil and row.gen == gen and row.wx == a.wx and row.wy == a.wy and row.map == a.map
-        and row.r == region and row.t == touching and row.b == between and row.s == spotMap
+-- Pure: a spot's place, as a key (the same spot, the same key; any part different, another key).
+function G.PlaceKey(s)
+    return tostring(s.cont) .. "|" .. tostring(s.map) .. "|" .. tostring(s.wx) .. "|" .. tostring(s.wy)
+end
+local function placeKey(s)
+    local p = placeOf[s]
+    if p and p.wx == s.wx and p.wy == s.wy and p.map == s.map and p.cont == s.cont then return p.key end
+    p = { wx = s.wx, wy = s.wy, map = s.map, cont = s.cont, key = G.PlaceKey(s) }
+    placeOf[s] = p
+    return p.key
+end
+-- Pure: are the kept walks still good? head: what they were worked out with (the ways learned, and the
+-- functions they were read through: a test's stand-ins are other ways).
+function G.WalkKeptGood(head, gen, region, touching, between, spotMap)
+    return head ~= nil and head.gen == gen and head.r == region and head.t == touching and head.b == between and head.s == spotMap
 end
 function G.PlanWalk()
     return function(a, b)
         local st = G.walkStats
         st.asked = st.asked + 1
         if not (a.map or b.map) then st.worked = st.worked + 1 return walkYards(a, b) or nil end
-        local row = walkKept[a]
         local spotMap = ns.nav and ns.nav.SpotMap
-        if not G.WalkKeptGood(row, a, G.walkGen, G.Region, G.Touching, G.Between, spotMap) then
-            row = { gen = G.walkGen, wx = a.wx, wy = a.wy, map = a.map, r = G.Region, t = G.Touching, b = G.Between, s = spotMap,
-                    to = setmetatable({}, { __mode = "k" }) }
-            walkKept[a] = row
+        if not G.WalkKeptGood(walkKept.head, G.walkGen, G.Region, G.Touching, G.Between, spotMap) or walkKept.n > G.WALK_KEEP_MAX then
+            walkKept = { n = 0, head = { gen = G.walkGen, r = G.Region, t = G.Touching, b = G.Between, s = spotMap } }
         end
-        local e = row.to[b]
-        if not (e and e.wx == b.wx and e.wy == b.wy and e.map == b.map) then
+        local ka, kb = placeKey(a), placeKey(b)
+        local row = walkKept[ka]
+        if not row then row = {}; walkKept[ka] = row end
+        local yards = row[kb]
+        if yards == nil then
             st.worked = st.worked + 1
-            e = { wx = b.wx, wy = b.wy, map = b.map, yards = walkYards(a, b) }
-            row.to[b] = e
+            yards = walkYards(a, b)
+            row[kb] = yards
+            walkKept.n = walkKept.n + 1
         end
-        return e.yards or nil
+        return yards or nil
     end
 end
 G._WalkYards = walkYards   -- (tests: the answer worked out each time)

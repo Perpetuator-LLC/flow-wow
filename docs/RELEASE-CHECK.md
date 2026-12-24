@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.9; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.10; unchecked)
 
+- [ ] (26.52.10) Play half an hour with quests on two continents, then `/reload`. **See:** in the diagnostics' "--- perf",
+  "route: order steps" says "walks between maps since the reload: N asked, M worked out" with M far under N (it was 7,891
+  and 7,314), and "--- problems" has no new "route: order steps" hitch; the self-tests have 0 failed.
 - [ ] (26.52.9) With things in your bags Flow would post, go to an auction house you haven't opened for 5 minutes. **See:**
   the moment the window opens, a bar over it (or over Flow Auctions once that opens) says "Flow is about to read prices",
   then "Reading prices. Your bags: 1/8, then the market: 0/28", its green part filling first, then the orange; then "Your

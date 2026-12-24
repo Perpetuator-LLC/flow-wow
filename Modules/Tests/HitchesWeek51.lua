@@ -156,6 +156,13 @@ ns:Register("test", "hitches: the planner's walks between maps are kept between 
         there.wx = 260
         t:near(G.PlanWalk()(here, there) or 0, G._WalkYards(here, there), 0.01, "a spot that moved: its own walk")
         t:eq(st.worked, worked + 2, "worked out again")
+        -- (26.52.10) The same places in new tables, as the next gather of the route makes them: kept.
+        local here2 = { cont = 1, wx = 0, wy = 300, map = 1 }
+        local there2 = { cont = 1, wx = 260, wy = 300, map = 2 }
+        t:near(G.PlanWalk()(here2, there2) or 0, G._WalkYards(here, there), 0.01, "the same places in new tables: the same walk")
+        t:eq(st.worked, worked + 2, "kept by place: not worked out again (it was 7,314 of 7,891 on 26.52.4)")
+        t:ok(G.PlaceKey(here2) == G.PlaceKey(here) and G.PlaceKey(here2) ~= G.PlaceKey(there2), "a place's key: the same place, the same key")
+        t:ok(G.PlaceKey({ cont = 1, wx = 0, wy = 300, map = 3 }) ~= G.PlaceKey(here), "another map: another key")
         -- A way learned or forgotten (G.Forget): worked out again.
         G.Forget()
         G.PlanWalk()(here, there)

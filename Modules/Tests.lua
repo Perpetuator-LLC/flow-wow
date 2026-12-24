@@ -8816,7 +8816,7 @@ ns:Register("test", "route kinds: one tick per kind of step", function(t)
     local got = {}
     for _, g in ipairs(out) do got[#got + 1] = g.key end
     t:eq(table.concat(got, ","), "748:2,pickup:6,run:WC", "current + low-level quests ticked; the dungeon run stays")
-    t:eq(list[4].routeKind, "professions", "each step is tagged with its kind")
+    t:eq(list[4].routeKind, "training", "each step is tagged with its kind (26.52.3: a profession trainer is training)")
     -- The Router's "Route: ..." line.
     -- (Kinds added since, the bank and flight paths, count as ticked here.)
     local base = { quests = true, newQuests = true, lowQuests = true, training = true, professions = true, town = true }
@@ -24963,13 +24963,18 @@ ns:Register("test", "custom route: a step you picked is never cut by a Route inc
         { key = "train:First Aid", provider = "errands", points = { {} } },
         { key = "skill:Herbalism", provider = "skillplan", points = { {} } },
     }
-    local function noProfessions(kind) return kind ~= "professions" end
+    -- (26.52.3: a profession trainer moved from Professions to the Trainers tick, so both are unticked here.)
+    local function noProfessions(kind) return kind ~= "professions" and kind ~= "training" end
     local out = N.FilterKinds(list, noProfessions, 25)
     t:eq(#out, 0, "before: both profession steps cut, the picked one too")
     out = N.FilterKinds(list, noProfessions, 25, { ["train:First Aid"] = true })
     t:eq(#out, 1, "now: the one you picked stays")
     t:eq(out[1] and out[1].key, "train:First Aid", "and only that one")
-    t:eq(out[1] and out[1].routeKind, "professions", "it still knows its kind")
+    t:eq(out[1] and out[1].routeKind, "training", "it still knows its kind")
+    -- The picked one stays whichever tick it is under: the Herbalism step picked, Professions unticked.
+    out = N.FilterKinds(list, noProfessions, 25, { ["skill:Herbalism"] = true })
+    t:eq(out[1] and out[1].key, "skill:Herbalism", "a picked skill-up step stays with Professions unticked")
+    t:eq(out[1] and out[1].routeKind, "professions", "and knows its kind")
     t:eq(#N.FilterKinds(list, function() return true end, 25, nil), 2, "no custom route: by the ticks, as before")
     -- Why a custom route waits.
     local function coin(c) return c .. "c" end

@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.10
+
+- **The route plans without a hitch with many steps across the sea** (not checked in game yet). With 33 steps in the
+  plan, 29 of them waiting in the Eastern Kingdoms, working out the order took up to 87 ms, a stutter you could see,
+  a few times a minute. Flow keeps the walk between two places from one plan to the next, but it kept them by the
+  quest's spot as it was read, and every refresh of the route reads the spots afresh: 7,314 of 7,891 walks were worked
+  out again. It keeps them by the place now, so a refresh asks only the walks it hasn't seen.
+- Three self-tests follow professions mode (26.52.3): a profession trainer is a Trainers step, and the professions'
+  arrow choices are in the Flow menu's Professions section. A step you picked for your custom route is still never cut
+  by a Route includes tick, whichever tick it's under (now checked for a skill-up step too).
+
 ## 26.52.9
 
 - **You see Flow read prices at the auction house, and posts wait for this visit's prices** (not checked in game yet).
