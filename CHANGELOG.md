@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.18
+
+- **Point at a buff and read what it does** (not checked in game yet). Hovering a buff or debuff in Flow Buffs, as a list
+  or as icons, now shows the game's own tooltip for it: its name, what it does, its type and the time left, counting
+  down, as the game's unit frames show it. The right-click hint is its last line. Before, Flow showed only the name
+  and the time. If the buff runs out while you point at it, the tooltip goes to the buff that takes its place, or
+  closes. In a fight the game may hide what's on you: then you get the spell's tooltip with the time left, or at least
+  the name and the time.
+- **Flow Unit Frames: the buffs and debuffs on your target and your party have the same tooltip**; they had none. A click
+  on one still goes through to the world.
+- The diagnostics' new "--- aura tooltips" says how the last tooltip was filled, in and out of a fight, why a better way
+  failed, and whether something else closed it or lay over the row.
+
 ## 26.52.17
 
 - **Quests beside you before a long way off** (not checked in game yet). "I got up here and there's at least 5 quests

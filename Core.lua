@@ -447,6 +447,18 @@ function ns.TipOnHover(region, lines)
     region:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- A frame that hears the mouse over it (for its tooltip) and lets every click through to what's under it. ->
+-- "hover", or "all" on a client without the split (a click then stops at it, as on any icon). Called after the
+-- frame's OnEnter is set: on Forever that turns its whole mouse on. 26.52.18: one for Flow Cooldowns' faces and
+-- the auras of Flow Unit Frames.
+function ns.HoverOnly(f)
+    f:EnableMouse(true)
+    if not (f.SetMouseClickEnabled and f.SetMouseMotionEnabled) then return "all" end
+    f:SetMouseClickEnabled(false)
+    f:SetMouseMotionEnabled(true)
+    return "hover"
+end
+
 function ns.Tip(owner, anchor, tooltip)
     tooltip = tooltip or GameTooltip
     pcall(ns.WidenTip, tooltip)

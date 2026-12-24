@@ -256,23 +256,26 @@ end
 -- into: a list of an earlier call to fill again (its rows are used again; no new tables each read).
 -- (26.52.1) One read for both kinds: A.Auras(unit, "HELPFUL" | "HARMFUL", into); A.Debuffs is Flow Buffs'
 -- debuffs. A harmful row carries harm = true.
+-- (26.52.18) A row also carries inst (the aura's ID on the unit) and spell (its spell ID) for its tooltip
+-- (AuraTip.lua), each nil when the game doesn't say: that alone never spoils the read.
 function A.Auras(unit, filter, into)
     local harm = filter == "HARMFUL"
     local older = harm and UnitDebuff or UnitBuff
     local out, n = into or {}, 0
     for i = 1, 40 do
-        local name, icon, expires
+        local name, icon, expires, inst, spell
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, harm and "HARMFUL" or "HELPFUL")
             if not ok then return nil end
             if not a then break end
             name, icon, expires = Safe(a.name), Safe(a.icon), Safe(a.expirationTime)
+            inst, spell = Safe(a.auraInstanceID), Safe(a.spellId)
         elseif older then
-            local ok, nm, ic, _, _, _, e = pcall(older, unit, i)
+            local ok, nm, ic, _, _, _, e, _, _, _, id = pcall(older, unit, i)
             if not ok then return nil end
             if issecret and issecret(nm) then return nil end
             if not nm then break end
-            name, icon, expires = nm, Safe(ic), Safe(e)
+            name, icon, expires, spell = nm, Safe(ic), Safe(e), Safe(id)
         else
             return nil
         end
@@ -280,6 +283,7 @@ function A.Auras(unit, filter, into)
         n = n + 1
         local row = out[n] or {}
         row.name, row.icon, row.harm = name, icon, harm or nil
+        row.inst, row.spell = inst, spell
         row.at = (expires > 0) and expires or math.huge
         out[n] = row
     end

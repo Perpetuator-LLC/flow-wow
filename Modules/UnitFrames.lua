@@ -12,7 +12,7 @@
 --   - a thin power bar under it;
 --   - a cast bar for you and your target (when the game tells it);
 --   - the target's buffs above and debuffs below, and the party's debuffs at
---     the right, yours first.
+--     the right, yours first; point at one for the game's own tooltip of it (AuraTip.lua, 26.52.18).
 -- Dead, ghost and offline say so. A party member out of range fades.
 --
 -- Written fresh, copied from no other add-on. Look only: nothing here casts or
@@ -253,24 +253,26 @@ local function there(unit) return safe(UnitExists(unit)) and true or false end
 local function readAuras(unit, filter)
     local out = {}
     for i = 1, 40 do
-        local name, icon, count, kind, duration, expires, caster
+        local name, icon, count, kind, duration, expires, caster, inst, spell
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
             if not ok or type(a) ~= "table" then break end
             name, icon, count = safe(a.name), safe(a.icon), safe(a.applications)
             kind, duration, expires, caster = safe(a.dispelName), safe(a.duration), safe(a.expirationTime), safe(a.sourceUnit)
+            inst, spell = safe(a.auraInstanceID), safe(a.spellId)
         elseif UnitAura then
-            local ok, n, ic, c, k, d, e, src = pcall(UnitAura, unit, i, filter)
+            local ok, n, ic, c, k, d, e, src, _, _, id = pcall(UnitAura, unit, i, filter)
             n = ok and safe(n) or nil
             if not n then break end
             name, icon, count, kind, duration, expires, caster = n, safe(ic), safe(c), safe(k), safe(d), safe(e), safe(src)
+            spell = safe(id)
         else
             break
         end
         if icon then
             out[#out + 1] = { name = name, icon = icon, count = finite(count) and count or 0, kind = kind,
                 duration = finite(duration) and duration or 0, expires = finite(expires) and expires or 0,
-                mine = caster == "player" or caster == "pet" }
+                mine = caster == "player" or caster == "pet", inst = inst, spell = spell, harm = filter == "HARMFUL" or nil }
         end
     end
     return out
@@ -317,8 +319,17 @@ local function newText(parent, font, justify)
     return t
 end
 
+-- What an icon shows, for its tooltip (AuraTip.lua). who: a target can be another one the next moment.
+function UF.AuraOf(ic)
+    local a = ic.aura
+    if not a then return nil end
+    return { unit = ic.auraUnit, who = UnitGUID and safe(UnitGUID(ic.auraUnit)) or nil, name = a.name, harm = a.harm, inst = a.inst,
+        spell = a.spell, at = a.expires > 0 and a.expires or math.huge, view = "Flow Unit Frames (" .. tostring(ic.auraUnit) .. ")" }
+end
+
 local function newIcon(parent)
     local b = CreateFrame("Frame", nil, parent)
+    b.auraUnit = parent.unit   -- (not .unit: a frame with that is a unit frame to click-casting and Flow's click card)
     b:SetSize(UF.ICON, UF.ICON)
     b.border = b:CreateTexture(nil, "BACKGROUND")
     b.border:SetAllPoints(b)
@@ -333,7 +344,10 @@ local function newIcon(parent)
     if ok and cd then
         b.cd = cd
         cd:SetAllPoints(b.tex)
+        cd:EnableMouse(false)
     end
+    -- (26.52.18) Pointing at it shows its tooltip; a click goes through, as it did when it took no mouse.
+    ns.auraTip.Attach(b, UF.AuraOf)
     b:Hide()
     return b
 end
@@ -430,6 +444,7 @@ local function drawRow(row, list)
     local picked = UF.PickAuras(list, UF.MAX_AURAS)
     for i, ic in ipairs(row.icons) do
         local a = picked[i]
+        ic.aura = a
         if a then
             ic.tex:SetTexture(a.icon)
             ic.count:SetText(a.count > 1 and tostring(a.count) or "")
@@ -442,6 +457,7 @@ local function drawRow(row, list)
         else
             ic:Hide()
         end
+        ns.auraTip.Changed(ic)
     end
 end
 

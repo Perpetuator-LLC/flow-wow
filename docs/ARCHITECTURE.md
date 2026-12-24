@@ -1265,6 +1265,12 @@ Flow Seller's auto-sell): drawn under "On their windows" too; the keys, the rout
   Flow Buffs' look is pure: `B.Layout(n, { style, dir, perRow, size, width, from })` gives every cell's place and the
   frame's size; its options are `ns.db.screen.buffStripLook` (shared, as its place is), read through `B.Opt` (a value
   Flow can't use reads as the default) and changed by `B.SetOpt`, from its right-click menu (`B.MenuRows`) or Flow Settings.
+- **A buff's or debuff's tooltip** is `ns.auraTip` (`Modules/AuraTip.lua`, 26.52.18) in every view that draws auras: once
+  `T.Attach(frame, get, opts)` (get(frame) -> `{ unit, name, harm, inst, spell, at, view, hint }`), then `T.Changed(frame)`
+  each time the view draws the frame. `T.Fill` takes the first way that works: by the aura's instance ID, by its place
+  among the unit's auras (looked for as you point), the spell's tooltip, Flow's short one; it is filled again while you
+  point. "--- aura tooltips" in the diagnostics (`T.Lines`) says which way and why not a better one. An icon that only
+  needs the hover takes `ns.HoverOnly(frame)` (`Core.lua`): clicks go through.
 - **Settings as text** (`Modules/SettingsShare.lua`): an `AddCheck` row may carry a stable `id`; without
   one its label, trailing notes stripped (`SS.Bare`), is the key.
 - **The group finder's tab** is a `gameButton` (`Modules/Nav/GroupFinderTab.lua`).

@@ -282,14 +282,7 @@ local row, faces = nil, {}
 -- (0.35.935) A face hears the mouse over it and lets every click through. -> "hover" (clicks pass), or
 -- "all" on a client without the split (then a click on a face stops at it, as on any icon).
 function CD.FaceMouse(f)
-    f:EnableMouse(true)
-    if f.SetMouseClickEnabled and f.SetMouseMotionEnabled then
-        f:SetMouseClickEnabled(false)
-        f:SetMouseMotionEnabled(true)
-        CD.mouse = "hover"
-    else
-        CD.mouse = "all"
-    end
+    CD.mouse = ns.HoverOnly(f)
     return CD.mouse
 end
 -- A face's tooltip: the spell's own, then the time left (CD.TipLine). CD.lastTip: what it said (tests).

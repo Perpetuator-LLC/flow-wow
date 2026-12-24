@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.17; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.18; unchecked)
 
+- [ ] (26.52.18) With Flow Buffs on, point at one of your buffs, as a list and as icons (the tooltip opens where the game
+  shows its tooltips, bottom right unless you moved it). **See:** what the buff does and the time left, as on the
+  game's own buff icons, counting down while you stay on it, and "Right-click: Flow Buffs' options" last. Stay on one
+  that's about to run out: the tooltip goes to the buff that takes its place, or closes. Do it with a debuff on you, and
+  in a fight: there is always at least the spell's text or the name and time. With Flow Unit Frames on, point at a
+  buff or debuff by your target and on a party member. `/reload`: "--- aura tooltips" says "the game's, by the aura's ID"
+  (or "by its place") and "still up"; if no tooltip came, it names what lay over the row or that something closed it.
 - [ ] (26.52.17) With a step first that's over 800 yd away and not yet set out for, stand by a quest giver whose quest is on
   your route (a camp with several is best). **See:** the quests beside you go first, then the far step. Then walk 150 yd
   toward a far step with something left behind you: the arrow doesn't turn round. `/reload`: "--- route settling" has a
@@ -132,7 +139,7 @@ master. Parts 1 to 4 are the ones that must pass.
   Look, Icons per row, List width, Icon size, Grow, Debuffs, How many debuffs. Pick 4, then Icons, 6 per row, size 32,
   Grow Left, Debuffs Apart: each shows at once (four icons, filled right to left, "+N more" under them). Get a debuff
   (a mob's curse, a poison): it stands after the buffs with a red edge. Do the same in a fight: the menu opens and the
-  changes show. Hover a buff: its name, time left and "Right-click: Flow Buffs' options". Left-click on the world beside
+  changes show. Hover a buff: its tooltip (26.52.18's box) ends with "Right-click: Flow Buffs' options". Left-click on the world beside
   the icons still works. "Open Flow Settings for Flow Buffs" opens On their windows at Flow Buffs, with the same choices
   as rows of buttons; click one there and the bar changes. `/reload`: every choice is still as you left it.
 

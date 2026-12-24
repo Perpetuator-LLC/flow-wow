@@ -247,17 +247,13 @@ local all = {}           -- buffs and debuffs together: their bars' full lengths
 local peaks = {}
 local docked = false     -- put under the player frame (or where you left it)
 
--- A buff's tooltip: its name, its time, and where its options are.
-function B.Tip(f)
-    ns.Tip(f, "ANCHOR_BOTTOMRIGHT")
+-- What a row shows, for its tooltip (AuraTip.lua, 26.52.18: the game's own words for the buff, then where the
+-- options are). The row edit mode puts up with no buff on you says only what it is.
+function B.AuraOf(f)
     local r = f.row
-    GameTooltip:SetText(r and r.name or B.NAME, 1, 0.82, 0)
-    local left = r and B.Left(r, GetTime())
-    if left then GameTooltip:AddLine((B.Time(left) or "") .. " left", 1, 1, 1)
-    elseif r then GameTooltip:AddLine("No end", 0.7, 0.7, 0.7) end
-    if r and r.harm then GameTooltip:AddLine("A debuff", 1, 0.3, 0.3) end
-    GameTooltip:AddLine(B.MENU_HINT, 0.6, 0.6, 0.6)
-    GameTooltip:Show()
+    if not r then return { name = B.NAME, plain = true, hint = B.MENU_HINT } end
+    return { unit = "player", name = r.name, harm = r.harm, inst = r.inst, spell = r.spell, at = r.at,
+        view = B.NAME .. " (" .. B.Opt("style") .. ")", hint = B.MENU_HINT }
 end
 
 local function face(i)
@@ -283,10 +279,8 @@ local function face(i)
     f.bar:SetPoint("TOPLEFT", f.barBg, "TOPLEFT", 0, 0)
     f.bar:SetPoint("BOTTOMLEFT", f.barBg, "BOTTOMLEFT", 0, 0)
     -- (26.52.1) A buff takes the mouse: its tooltip, and the right-click for Flow Buffs' options.
-    f:EnableMouse(true)
     f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then B.OpenMenu() end end)
-    f:SetScript("OnEnter", B.Tip)
-    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ns.auraTip.Attach(f, B.AuraOf, { clicks = true })
     faces[i] = f
     return f
 end
@@ -459,6 +453,7 @@ function B.Refresh()
         f:ClearAllPoints()
         f:SetPoint(point, strip, point, at[1], at[2])
         f:Show()
+        ns.auraTip.Changed(f)   -- (you may be pointing at it, and another buff stands in it now)
     end
     if empty then
         put(1, nil, lay.at[1], lay.point)
@@ -474,7 +469,10 @@ function B.Refresh()
         n = n + shownD
         used = o.from + dl.h
     end
-    for i = n + 1, #faces do faces[i]:Hide() end
+    for i = n + 1, #faces do
+        faces[i]:Hide()
+        ns.auraTip.Changed(faces[i])
+    end
     local more = moreB + moreD
     if more > 0 then
         local hs = (lay.point:find("RIGHT", 1, true)) and -1 or 1
@@ -495,6 +493,8 @@ local function tick(_, dt)
     if driver.acc < B.EVERY then return end
     driver.acc = 0
     B.Refresh()
+    -- (26.52.18) The mouse on a row that wasn't told: the diagnostics say what lies over it.
+    if not (ns.ButtonsEditing and ns.ButtonsEditing()) then pcall(ns.auraTip.Covered, faces) end
 end
 function B.Start()
     if not strip then

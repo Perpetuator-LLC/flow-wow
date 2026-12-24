@@ -43,6 +43,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   All my professions, and your whole route is raising them, up to 300, with no quests until you stop it: the nearest water
   your skill can fish, the trainer when you can train, what to gather, make and (if you tick it) buy. A violet bar under
   the Flow Tracker says it's on. And your usual route now tells you when a profession can be trained.
+- **What a buff does, when you point at it** (26.52.18, not checked in game yet): Flow Buffs and the aura icons of Flow Unit
+  Frames show the game's own tooltip, with the time left counting down.
 - **Flow Buffs, your way** (26.52.2, not checked in game yet): right-click a buff for how many to show (4 to 32, or all),
   a list or icons in rows and how many to a row, the list's width, the icon size, which way it grows, your debuffs with
   your buffs or apart, and sort by time left; it changes at once, in a fight too, and the same options are in Flow Settings.
@@ -1248,7 +1250,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   first, at most 8 rows and then "+N more". Move it in Flow Edit Mode. (26.52.2) Right-click a buff for its options:
   how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it
   grows, your debuffs (with your buffs or apart after them, and how many), sort by time left; the same options stand in
-  Flow Settings, On their windows, Flow Buffs. Changes show at once, in a fight too.
+  Flow Settings, On their windows, Flow Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
+  game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames.
 - **A search box on the macro icon window** (0.35.969; off until you tick it: Flow Settings, On your screen; not
   checked in game yet): type part of the name of a spell you know or an item in your bags.
 - **Settings as a line of text** (0.35.970): `/flow export settings` shows your on/off ticks as one line to copy;
