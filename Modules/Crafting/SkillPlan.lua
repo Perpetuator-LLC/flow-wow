@@ -657,6 +657,7 @@ end) end)
 -- at most; the cap below is applied by the callers), not your level's pace: "just get me levelled".
 SP.FAST_TARGET = 300
 function SP.Pace(prof, level)
+    if ns.profFocus and ns.profFocus.Picked(prof) then return ns.profFocus.TARGET end   -- (professions mode: to 300)
     if ns.profChoice and prof and ns.profChoice.IsFast(prof) then return SP.FAST_TARGET end
     local g = prof and ns:Get("profGuide", prof)
     local marks = g and g.pace
@@ -675,6 +676,16 @@ function SP:Targets()
     -- not even for quests that ask for a skill, nor tools to buy.
     if not ns.nav:Includes("professions") then return {} end
     local out = {}
+    -- (26.52.3) Professions mode (ProfFocus.lua): the ticked ones, to 300, as steps in their own right
+    -- (not "optional": nothing else is on the route). One you don't have yet is the errands' "Learn"
+    -- step, or listed here as locked when Flow knows no trainer.
+    local PF = ns.profFocus
+    if PF and PF.On() then
+        for _, p in ipairs(PF.Plan()) do
+            if A.Skill(p.name) or #ns.places:TrainersFor(p.name) == 0 then out[p.name] = { target = PF.TARGET, mode = true } end
+        end
+        return out
+    end
     for _, q in ipairs(ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
         for _, o in ipairs(q.objectives or {}) do
             local prof, n = SP.ParseObjective(o.text)
@@ -755,7 +766,7 @@ end
 
 local function why(t, prof, rank)
     if t.quest then return string.format("%s: %s %d -> %d", t.quest, prof, rank, t.target) end
-    return string.format("%s %d -> %d (right for your level)", prof, rank, t.target)
+    return string.format("%s %d -> %d (%s)", prof, rank, t.target, t.mode and "professions mode" or "right for your level")
 end
 
 local watched = {}  -- item IDs whose counts change the plan
@@ -985,9 +996,11 @@ local CATCH_PER_POINT = 1   -- low Fishing skill: about one catch per skill poin
 -- isn't on the plan).
 function SP.PlannedCatch(targets)
     local t = targets and targets.Fishing
-    local rank = A.Skill("Fishing")
+    local rank, max = A.Skill("Fishing")
     if not (t and rank) or rank >= t.target then return 0 end
-    return math.floor((t.target - rank) * CATCH_PER_POINT)
+    -- (26.52.3: professions mode aims at 300: past your cap none come until you've trained.)
+    local to = (t.mode and max and max > 0) and math.min(t.target, max) or t.target
+    return math.max(0, math.floor((to - rank) * CATCH_PER_POINT))
 end
 
 -- A fished material whose step skills up exactly like the step using `id`.
@@ -1626,7 +1639,7 @@ local function planProfession(prof, t, out)
             if tier and not tier.ready then
                 add({ key = "skillplan:cap:" .. prof, kind = "skill", points = { playerPoint() }, anywhere = true,
                       text = string.format("%s is capped at %d: %s next", prof, max, after),
-                      blockedBy = string.format("%s needs level %d", after, tier.level) })
+                      blockedBy = tier.wait and string.format("%s: %s", after, tier.wait) or string.format("%s needs level %d", after, tier.level) })
             end
             return
         end
@@ -1665,6 +1678,14 @@ local function planProfession(prof, t, out)
             for _, n in ipairs(names) do if not seenName[n] then seenName[n] = true; unique[#unique + 1] = n end end
             for _, pt in ipairs(ns.gatherSpots.Points(unique, here())) do points[#points + 1] = pt end
         end
+        -- (26.52.3) A profession with a source of its own says where to go (registry "profSpots":
+        -- FishSpots.lua, the nearest water your skill can fish), in place of the spots above.
+        local source, place = ns:Get("profSpots", prof), nil
+        if source then
+            local okS, res = pcall(source, rank)
+            if okS and type(res) == "table" and res.points then place, points = res, res.points
+            elseif not okS then ns:Log("skillplan", prof .. " spots: " .. tostring(res)) end
+        end
         local tool, missing = SP:ToolGoal(prof)
         if tool then add(tool) end
         local lure = SP:LureGoal(prof)
@@ -1675,15 +1696,23 @@ local function planProfession(prof, t, out)
         -- (An area, as a kill step is: the world map draws where its spots are,
         -- and inside it the arrow goes from spot to spot. 0.35.279: "I really
         -- wish it would show me where I needed to go to get these herbs".)
+        local placeDetails
+        if place then
+            placeDetails = {}
+            for _, d in ipairs(place.details or {}) do placeDetails[#placeDetails + 1] = d end
+            if g.tip then placeDetails[#placeDetails + 1] = g.tip end
+        end
         add({ key = "skill:" .. prof, kind = "skill", prof = prof, points = points, area = (#points > 1) or nil,
+              anywhere = place and place.anywhere or nil,
               text = (what and ("Pick " .. what .. ": ") or "") .. string.format("%s %d -> %d", prof == "Fishing" and "Fish" or prof, rank, t.target)
-                  .. (t.zone and string.format(t.ahead and (" (%s in " .. t.ahead .. " needs %d)") or " (%s here needs %d)", t.zone, t.target) or ""),
+                  .. (t.zone and string.format(t.ahead and (" (%s in " .. t.ahead .. " needs %d)") or " (%s here needs %d)", t.zone, t.target)
+                      or (place and place.where and (", " .. place.where)) or ""),
               details = (t.zone and { string.format(t.ahead and ("%s grows in " .. t.ahead .. ", where your route goes next, and needs %s %d. Gather what you can here before you leave.")
                         or "%s grows in this zone and needs %s %d. Gather what you can here until you're there.", t.zone, prof, t.target),
                     what and ("Here that's " .. what .. ": the arrow leads to the nearest spot, then the next. The green clouds on your minimap are these.") or "Nothing you can pick grows on this map.",
                     "The spots are where it can grow, not what's up now: Flow isn't told that. Stand at an empty one a few seconds and the arrow goes on to the next; the game's Find Herbs dots are the ones that are up." })
-                  or (g.tip and { g.tip }) or nil,
-              blockedBy = (missing and ("needs a " .. missing))
+                  or placeDetails or (g.tip and { g.tip }) or nil,
+              blockedBy = (missing and ("needs a " .. missing)) or (place and place.blockedBy)
                   or (#points == 0 and ("no known " .. prof .. " spot on this map")) or nil })
         return
     end

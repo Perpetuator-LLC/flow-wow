@@ -356,7 +356,9 @@ ns:Register("navGoal", "craftbuy", {
         for _, r in ipairs(buy) do
             local name = itemName(r.id)
             goals[#goals + 1] = {
-                key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = true, weight = 1.2, points = points, cost = r.cost,
+                -- (In professions mode, ProfFocus.lua, buying is part of the plan: not only when it's on the way.)
+                key = "craftbuy:" .. r.id, item = r.id, kind = "buy", optional = not (ns.profFocus and ns.profFocus.On()) or nil,
+                weight = 1.2, points = points, cost = r.cost, profs = r.profs,
                 title = "Flow Crafting Plan",
                 -- (These words are read by Flow Auctions' Buy view: "Buy N X at the auction house".)
                 text = string.format("Buy %d %s at the auction house (about %s)", r.need, name, money(r.cost)),

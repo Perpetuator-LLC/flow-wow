@@ -748,7 +748,8 @@ function RT:Refresh()
         end
         if shown == 0 then
             frame.rows[1].key, frame.rows[1].goal, frame.rows[1].blocked = nil, nil, nil
-            frame.rows[1].text:SetText("|cff888888Nothing on your route right now.|r")
+            local why = ns.profFocus and ns.profFocus.EmptyText()   -- (professions mode: what it can't go on with)
+            frame.rows[1].text:SetText("|cff888888" .. (why or "Nothing on your route right now.") .. "|r")
             frame.rows[1]:Show()
             shown = 1
         end

@@ -40,7 +40,7 @@ function XB.On()
     return on
 end
 
-ns:Register("routeKind", XB.KIND, { order = 15, default = false, custom = false,
+ns:Register("routeKind", XB.KIND, { order = 15, default = false, custom = false, profMode = false,
     label = "Get my XP bonuses (sleeping bag, Well Fed; not checked in game yet)", short = "XP bonuses",
     tip = "The Cozy Sleeping Bag's quest chain, though its quests are low level for you (only that chain), "
         .. "cooking Well Fed food when you're low on it, and a quiet reminder to lie in your bag when it costs nothing. "

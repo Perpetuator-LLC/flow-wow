@@ -135,7 +135,7 @@ function T.Build(rows, held, ctx)
                 e.text = tostring(r.title) .. ": hand in" .. to
                     .. (to == "" and " (Flow has no place for its hand-in: your quest log says who)" or "")
                     .. (bank and ("; first take " .. bank .. " out of your bank") or "")
-                    .. ((r.aside and not r.onRoute) and "; your custom route leaves it out" or "")
+                    .. ((r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or "your custom route") .. " leaves it out") or "")
             elseif kind == "drop" then
                 e.frees = T.Frees(mine, ctx.bagSlots and ctx.bagSlots[r.id])
                 e.text = string.format("%s%s: %s. Dropping it %s.", tostring(r.title), r.level and string.format(" (%d)", r.level) or "",
@@ -180,7 +180,9 @@ end
 -- Pure: every line, for chat and the diagnostics.
 function T.TextLines(b)
     local out = { T.Summary(b) }
-    if b.aside then
+    if b.aside == ns.focus.PROFS then
+        out[#out + 1] = "  Professions mode is on: no quests on your route. Stop it (x stop, under the Flow Tracker) and they're back."
+    elseif b.aside then
         out[#out + 1] = string.format("  Your custom route (%s) is all your route shows%s. Clear it (the bar under the Flow Tracker, or /flow focus clear) and the rest is back.",
             tostring(b.aside), b.asideN and string.format(": %d other step(s) are set aside", b.asideN) or "")
     end

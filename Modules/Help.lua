@@ -136,5 +136,6 @@ ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Fights: /flow threat on|off (solo on|off), /flow combo on|off, /flow invites on|off",
     "Screen: /flow screen fix, /flow reveal all or reset, /flow errorband on|off, /flow bonus on|off",
     "Professions: /flow professions (the same as /flow prof), /flow professions remind",
+    "Professions mode (your route is only your professions, no quests, until you stop it): /flow prof focus fishing (or several, or all), /flow prof focus buy, /flow prof focus off",
     "Found a problem, or have an idea? File it at github.com/Perpetuator-LLC/flow-wow/issues: /flow feedback makes the text to paste, /flow report adds Flow's own checks.",
 } })

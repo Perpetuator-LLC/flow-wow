@@ -980,11 +980,16 @@ function N:Collect(gathered)
     -- "Only the dungeon run" (Dungeons.lua): just the prepared run's steps. Here
     -- with the ticks, before the blocked steps are set apart, so a blocked
     -- step of another kind isn't listed either.
-    if ns.dungeons and ns.dungeons.FilterOnly then list = ns.dungeons:FilterOnly(list) end
+    -- (26.52.3: professions mode, ProfFocus.lua, is the route in their place: both wait as they are.)
+    local PF = ns.profFocus
+    local profsOnly = PF and PF.On()
+    if ns.dungeons and ns.dungeons.FilterOnly and not profsOnly then list = ns.dungeons:FilterOnly(list) end
     -- "(D)" on dungeon steps (Dungeons.lua).
     if ns.dungeons and ns.dungeons.Tag then pcall(ns.dungeons.Tag, list) end
     -- A custom route: only the quest lines you picked (Focus.lua).
-    if ns.focus and ns.focus.Filter then
+    if profsOnly then
+        list = PF.Filter(list)
+    elseif ns.focus and ns.focus.Filter then
         local okF, cut = pcall(ns.focus.Filter, list)
         if okF and type(cut) == "table" then list = cut
         elseif not okF then ns:Log("nav", "custom route: " .. tostring(cut)) end
@@ -1060,7 +1065,7 @@ function N:Collect(gathered)
     list = kept
     -- "Just <name>'s" quests (PartyHelp.lua): only theirs, and yours where
     -- they need the same thing.
-    if ns.partyHelp then list = ns.partyHelp:FilterGoals(list) end
+    if ns.partyHelp and not profsOnly then list = ns.partyHelp:FilterGoals(list) end
     -- Inside a dungeon: only its quests (Dungeons.lua).
     if ns.dungeons then list = ns.dungeons:FilterInside(list) end
     -- Steps you hid (right-click on the map) stay out of the route; they're
@@ -1237,6 +1242,7 @@ end
 -- does their steps: at a forge step the key no longer made the bars.)
 function N:ProfPointerOn()
     local cfg = ns.db.nav
+    if ns.profFocus and ns.profFocus.On() then return false end   -- (professions mode: they are the route)
     return cfg.profArrow == true and self:Includes("professions")
 end
 
@@ -2252,7 +2258,7 @@ end
 -- the main one), "beside" (their own faint arrow, down and to the right).
 function N.ProfMode()
     local cfg = ns.db and ns.db.nav or {}
-    if cfg.profArrow ~= true then return "route" end
+    if cfg.profArrow ~= true or (ns.profFocus and ns.profFocus.On()) then return "route" end
     if cfg.profMinimap == true then return "minimap" end   -- (0.35.632: off the route, no arrow of their own)
     -- (0.35.975: "echo", one more way, only when you chose it; a saved "beside" stays "beside".)
     if cfg.profArrowEcho == true then return "echo" end
@@ -2571,6 +2577,9 @@ end
 function N:Includes(kind)
     local def = ns:Get("routeKind", kind)
     if def and def.group and not self:GroupOn(def.group) then return false end
+    -- (26.52.3) Professions mode: professions and their training on, quests off, the rest by your usual ticks.
+    local mode = ns.profFocus and ns.profFocus.Kind(def)
+    if mode ~= nil then return mode end
     if customTick(kind) then return ns.focus.KindOn(kind) end
     local saved = ns.db.nav.kinds and ns.db.nav.kinds[kind]
     if saved ~= nil then return saved end
@@ -3620,7 +3629,7 @@ local function arrowLines(f, oneLine)
     add("sub", f.sub, nil, cap)
     if f.prof and f.prof:IsShown() and not f.prof.side then add("prof", f.prof.text, nil, 260) end   -- (0.35.586: beside it: its words go with it)
     -- The lines other parts of Flow hang on the arrow: buttons with a .text.
-    for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus } }) do
+    for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus }, { "profMode", ns.profFocus } }) do
         local t = pair[2] and pair[2].toggle
         if t and t.text then add(pair[1], t, t.text) end
     end
@@ -5108,6 +5117,8 @@ function N:Select(key)
         end
         return
     end
+    -- (26.52.3) In professions mode a step of its route just goes first: your custom route waits as it is.
+    if ns.profFocus and ns.profFocus.TakePick(self, key) then return true end
     local tour
     if key and key:find("^pickup:") then tour = self:PickupKeys() end
     self.selection = key and { first = key, tour = tour } or nil

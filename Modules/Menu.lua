@@ -671,10 +671,16 @@ function Menu.KindItems()
         items[#items + 1] = { text = F.Text(titles), custom = true, checked = true, disabled = true,
             tip = "Your custom route's quest lines are on the route in place of the quest kinds below. The other ticks are the errands done on the way; they're kept apart from your usual route's. To leave: Clear your custom route, at the top." }
     end
+    -- (26.52.3) In professions mode (ProfFocus.lua) the quest kinds are off until you stop it; your ticks are kept.
+    local PF = ns.profFocus
+    local profsOnly = PF and PF.On()
     local groupDone = {}
     for _, k in ipairs(nav.Kinds()) do
         local key, def = k.key, k.def
-        if def.group then
+        if profsOnly and key ~= "professions" and PF.KindOf(def) ~= nil then
+            items[#items + 1] = { text = def.label .. " (professions mode instead)", kind = key, disabled = true, checked = nav:Includes(key),
+                tip = "Professions mode is on: the route is the professions you ticked and their training. Your usual tick here comes back when you stop it." }
+        elseif def.group then
             -- (0.35.807) A group of kinds (Flight paths: the ones to learn, flights on the route): its tick,
             -- then its kinds under it, all where the first of them comes.
             if not groupDone[def.group] then
@@ -684,25 +690,7 @@ function Menu.KindItems()
         elseif custom and F.Replaces(key) then
             items[#items + 1] = { text = def.label .. " (your custom route instead)", kind = key, disabled = true, checked = false,
                 tip = "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
-        elseif key == "professions" then
-            -- (0.35.632) Professions: a heading with its four ways under it, the same four as the
-            -- profession arrow's own menu. It was a tick with three ways, and "On the minimap only" (in
-            -- the small arrow's menu) unticked it: "it unchecks profession, so I don't think it'll show
-            -- it at all." Every way shows them; choosing one turns Professions on.
-            -- (0.35.635) And a tick again: "I should be able to completely turn them off ... if any of
-            -- those 4 are selected, then it's on." Off: not on the route, the minimap or the map.
-            items[#items + 1] = { text = def.label, tip = (def.tip or "") .. " Untick to turn profession steps off entirely: not on the route, the minimap or the map.",
-                kind = key, stay = true, checked = nav:Includes(key),
-                refresh = function(it) it.checked = nav:Includes(key) end,
-                func = function() nav:SetKind(key, not nav:Includes(key)) end }
-            for _, m in ipairs(nav.PROF_WAYS) do
-                local function sub(it) it.checked = nav.ProfShow() == m.mode end
-                local it = { text = m.text, radio = true, stay = true, minor = true, indent = true, tip = m.tip, profMode = m.mode,
-                    func = function() nav:SetProfShow(m.mode) end, refresh = sub }
-                sub(it)
-                items[#items + 1] = it
-            end
-        else
+        elseif key ~= "professions" then   -- (professions: a section of their own, Menu.ProfessionItems)
             items[#items + 1] = { text = def.label, tip = def.tip, kind = key, stay = true,
                 checked = nav:Includes(key),
                 refresh = function(it) it.checked = nav:Includes(key) end,
@@ -715,6 +703,41 @@ function Menu.KindItems()
     return items
 end
 
+-- Professions, a section of its own right after Route (26.52.3): professions mode (ProfFocus.lua: which ones
+-- take over the route), then how profession steps fit into your usual route: a tick and its ways.
+function Menu.ProfessionItems()
+    local nav, PF = ns.nav, ns.profFocus
+    local items = {}
+    if PF then
+        local ok, mode = pcall(PF.MenuItems)
+        if ok then items = mode else ns:Log("menu", "professions mode's rows failed: " .. tostring(mode)) end
+    end
+    items[#items + 1] = { rule = true }
+    items[#items + 1] = { text = "On your usual route", disabled = true, caption = true }
+    -- (0.35.632) A heading with its four ways under it, the same four as the profession arrow's own menu.
+    -- It was a tick with three ways, and "On the minimap only" (in the small arrow's menu) unticked it:
+    -- "it unchecks profession, so I don't think it'll show it at all." Every way shows them; choosing one
+    -- turns Professions on. (0.35.635) And a tick again: "I should be able to completely turn them off ...
+    -- if any of those 4 are selected, then it's on." Off: not on the route, the minimap or the map.
+    -- (In professions mode they are the route, so these are greyed; your choice is kept.)
+    local function off(it) it.disabled = PF and PF.On() or nil end
+    local def = ns:Get("routeKind", "professions")
+    local function tick(it) it.checked = nav:Includes("professions"); off(it) end
+    local head = { text = def.label, tip = (def.tip or "") .. " Untick to turn profession steps off entirely: not on the route, the minimap or the map.",
+        kind = "professions", stay = true, refresh = tick,
+        func = function() nav:SetKind("professions", not nav:Includes("professions")) end }
+    tick(head)
+    items[#items + 1] = head
+    for _, m in ipairs(nav.PROF_WAYS) do
+        local function sub(it) it.checked = nav.ProfShow() == m.mode; off(it) end
+        local it = { text = m.text, radio = true, stay = true, minor = true, indent = true, tip = m.tip, profMode = m.mode,
+            func = function() nav:SetProfShow(m.mode) end, refresh = sub }
+        sub(it)
+        items[#items + 1] = it
+    end
+    return items
+end
+
 -- The Flow menu: the entries every Flow menu shares (the arrow, the Flow
 -- Tracker, a step on the map, the Flow Router's Route button). One section
 -- for each thing you'd come here to do, always in this order (0.35.182:
@@ -722,6 +745,7 @@ end
 --
 --   Order                 how the route is sorted
 --   Route includes        which kinds of steps are on it; unhide what you hid
+--   Professions           professions mode (the route is only them), and how they fit your usual route
 --   Go to the nearest...  repair, vendor, flight master, inn, mailbox, bank
 --   Waypoint              set one, follow someone, clear it
 --   Dungeons              (when a run fits your level)
@@ -735,7 +759,7 @@ end
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Custom route", "Order", "Route", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
+Menu.SECTIONS = { "Professions mode", "Custom route", "Order", "Route", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "Steps", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
@@ -909,6 +933,8 @@ function Menu:RouteItemsRaw()
         return {}
     end
 
+    -- (26.52.3) In professions mode: the way out first, as a custom route has.
+    section("Professions mode", safe(ns.profFocus and ns.profFocus.StopItems))
     -- Order (the default first).
     -- On a custom route: one click out of it, above everything else (0.35.358:
     -- "I just have to go down to it and hover it").
@@ -973,6 +999,7 @@ function Menu:RouteItemsRaw()
     includes[#includes + 1] = { text = string.format("Unhide all steps (%d)", nHidden), disabled = nHidden == 0,
         func = function() ns.commands.nav("unhide") end }
     section("Route", includes)
+    section("Professions", safe(Menu.ProfessionItems))
     -- How far above you a quest may be (0.35.379, QuestData.lua).
     -- (0.35.643: "Quests", was "Quest levels"; a grey heading inside says what its choices are.)
     local quests = { { text = "How far above you a quest may be", disabled = true, caption = true } }

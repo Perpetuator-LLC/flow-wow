@@ -99,16 +99,26 @@ function LP.Choice()
         table.sort(ls)
         custom = table.concat(ls, ",")
     end
-    return { order = tostring(order), custom = custom, pick = N and N.selection and N.selection.first or nil }
+    -- (26.52.3) Professions mode and what's ticked in it: turning it on, off or over to another is yours.
+    local PF, profs = ns.profFocus, nil
+    if PF and PF.On() then
+        local ps = {}
+        for _, p in ipairs(PF.Plan()) do ps[#ps + 1] = p.name end
+        profs = table.concat(ps, ",") .. (PF.Buying() and "+buy" or "")
+    end
+    return { order = tostring(order), custom = custom, pick = N and N.selection and N.selection.first or nil, profs = profs }
 end
 -- Pure: the choice as one string (RouteWatch compares it over a trip).
 function LP.ChoiceKey(c)
     if type(c) ~= "table" then return nil end
-    return string.format("%s|%s|%s", tostring(c.order), tostring(c.custom), tostring(c.pick))
+    return string.format("%s|%s|%s", tostring(c.order), tostring(c.custom), tostring(c.pick)) .. (c.profs and ("|professions:" .. c.profs) or "")
 end
 -- Pure: what you changed between two choices, in words, or nil (nothing, or not known: a record from before 0.35.927).
 function LP.ChoiceWords(was, now)
     if type(was) ~= "table" or type(now) ~= "table" then return nil end
+    if was.profs ~= now.profs then
+        return now.profs and (was.profs and "you changed what professions mode raises" or "you turned professions mode on") or "you stopped professions mode"
+    end
     if was.custom ~= now.custom then
         if (now.custom or "") == "" then return "you cleared your custom route" end
         if (was.custom or "") == "" then return "you made a custom route" end
@@ -374,8 +384,8 @@ function LP.Lines()
         -- (0.35.931) What you chose for the route then and now: a change here is yours, not a broken promise.
         local function words(c)
             if type(c) ~= "table" then return "not saved (before 0.35.931)" end
-            return string.format("order %s, custom route %s%s", tostring(c.order), (c.custom or "") == "" and "off" or c.custom,
-                c.pick and (", your pick " .. tostring(c.pick)) or "")
+            return string.format("order %s, custom route %s%s%s", tostring(c.order), (c.custom or "") == "" and "off" or c.custom,
+                c.pick and (", your pick " .. tostring(c.pick)) or "", c.profs and (", professions mode " .. c.profs) or "")
         end
         out[#out + 1] = string.format("  your route at logout: %s; now: %s", words(r.choice), words(LP.Choice()))
     else

@@ -298,7 +298,8 @@ function X:Context()
     local goal = choice and choice.goal
     local prof = X.GoalProf(goal)
     local pole = X.IsPole(equipped(MAIN))
-    local atFish = prof == "Fishing" and near(goal, p, FISH_NEAR) or false
+    -- (26.52.3: "any water in Durotar" is wherever you stand: no pole on your key until you're at some.)
+    local atFish = prof == "Fishing" and not goal.anywhere and near(goal, p, FISH_NEAR) or false
     local spot = ns.db.actions.fishedAt
     -- The game said "didn't land in fishable water" here: no water in front
     -- of you. Off a fishing step that means stop offering Fishing (weapons

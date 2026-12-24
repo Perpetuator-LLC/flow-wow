@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Professions mode** (26.52.3, not checked in game yet): in the Flow menu, Professions, tick Fishing, any others or
+  All my professions, and your whole route is raising them, up to 300, with no quests until you stop it: the nearest water
+  your skill can fish, the trainer when you can train, what to gather, make and (if you tick it) buy. A violet bar under
+  the Flow Tracker says it's on. And your usual route now tells you when a profession can be trained.
 - **Flow Buffs, your way** (26.52.2, not checked in game yet): right-click a buff for how many to show (4 to 32, or all),
   a list or icons in rows and how many to a row, the list's width, the icon size, which way it grows, your debuffs with
   your buffs or apart, and sort by time left; it changes at once, in a fight too, and the same options are in Flow Settings.
@@ -354,6 +358,15 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
   has no dungeons (WoW: Forever), Flow looks for each dungeon's picture in the game's own files once a
   version and shows what it finds, every floor whose picture is whole (up to 20); the diagnostics say which it found, and for a dungeon without one, the names it tried.
+- **Professions mode** (26.52.3, not checked in game yet): the Flow menu's Professions section, right after Route. Tick one
+  profession, several or All, and the route is a plan to raise them and nothing else, for this character, until you stop
+  it (the bar under the Flow Tracker, the top of the Flow menu, `/flow prof focus off`). Steps go where the profession
+  needs, whatever your level, marked "(High Level Area)" when a zone is well above you. When one is capped until a
+  level, Flow tells you. Your custom route and your usual ticks wait untouched. Below it in the same section: how
+  profession steps fit into your usual route (off, or on the minimap only, the route, a needle, a small arrow, an echo).
+- **Where to fish** (26.52.3, not checked in game yet): the nearest water your Fishing can fish, by travel time. Flow
+  remembers each place you catch something, for all your characters; before that it goes by where fishing trainers stand
+  (said to be a guess) or names a zone where any water does.
 - **Flow Crafting Plan**: your crafting professions in the order to work on them, each step set
   against what you've saved in your bags and bank: ready, ready in part, short, or a recipe to
   learn first (the "Crafting plan" button in Flow Professions, `/flow craftplan`). A recipe to learn says who

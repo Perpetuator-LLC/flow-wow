@@ -90,7 +90,12 @@ function PC.Old(prof)
 end
 
 -- The choice in use.
+-- (26.52.3) A profession professions mode is raising now (ProfFocus.lua) goes by the mode's own
+-- "Buy what it needs", and its materials are kept, whatever you chose here; your choice is back after.
 function PC.Of(prof)
+    local PF = ns.profFocus
+    local mode = PF and PF.Choice(prof)
+    if mode then return mode end
     local pr = db()
     local saved = pr and pr.choice and pr.choice[prof]
     if saved == PC.ASGO or saved == PC.FAST or saved == PC.NOTNOW then return saved end
@@ -107,6 +112,8 @@ function PC.AnyFast(names)
         for _, n in ipairs(names) do if PC.IsFast(n) then return true end end
         return false
     end
+    local PF = ns.profFocus
+    if PF and PF.On() then return PF.Buying() end
     local pr = db()
     for _, m in pairs(pr and pr.choice or {}) do if m == PC.FAST then return true end end
     return false

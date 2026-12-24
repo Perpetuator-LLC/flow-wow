@@ -130,6 +130,11 @@ function D:Snapshot(reason, spread)
         { "craft bank", function() if ns.craftBank then for _, l in ipairs(ns.craftBank.Lines()) do print(l) end end end },   -- (26.51.28: CraftBank.lua)
         { "kept worth selling", function() if ns.keptWorth then for _, l in ipairs(ns.keptWorth.Lines()) do print(l) end end end },   -- (26.51.10: KeptWorth.lua)
         { "prof plan", function() c.professions("plan") end },
+        { "professions mode", function()   -- (26.52.3: ProfFocus.lua, FishSpots.lua)
+            for _, m in ipairs({ ns.profFocus or false, ns.fishSpots or false }) do
+                if m then for _, l in ipairs(m.Lines()) do print(l) end end
+            end
+        end },
         { "profession choices", function() if ns.profChoice and ns.profChoice.DiagLines then for _, l in ipairs(ns.profChoice.DiagLines()) do print(l) end end end },   -- (0.35.1040: ProfChoice.lua)
         { "held materials", function() if ns.heldMats then for _, l in ipairs(ns.heldMats.Lines()) do print(l) end end end },   -- (0.35.952: HeldMats.lua)
         { "skills", function() if c.skills then c.skills("") end end },

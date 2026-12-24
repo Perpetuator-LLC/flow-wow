@@ -1,7 +1,34 @@
 # Professions in one place, with modes (proposal)
 
-Written 2026-12-20, against 26.51.24. **Nothing here is built.** It's for the maintainer to approve,
-change or turn down before any code is written.
+Written 2026-12-20, against 26.51.24. **Decided by the maintainer on 2026-12-23; the first part is built
+(26.52.3).** Where the rest of this page says otherwise, the next section wins.
+
+## Decided (2026-12-23)
+
+Two separate things, not four modes of one:
+
+- **Professions on your usual route:** today's options stay as they are (Profession steps on or off; on the
+  minimap only, the route, a needle, a small arrow, an echo). They fit professions in beside your quests.
+- **Professions mode:** a takeover. The whole route is a professions plan: no quests, no class trainer, no
+  dungeon run. "Get my Fishing up right now: where is the closest?"
+
+| Question (§8) | Decided |
+|---|---|
+| One pick, or several? | **Tick which ones**, with "All my professions" on top. |
+| Quests while it's on | None. |
+| How far | It stays on **until you stop it**, and goes to 300. When a profession can't go higher (a cap that needs a character level), Flow says so plainly: in chat once, and on the bar. |
+| The ways profession steps show | They stay, as part of the usual route. |
+| Per character or shared | **Per character**: characters have different professions. |
+| Training | Part of it. The Trainers tick also has profession training now, on the usual route. |
+| Buying | A tick, **Buy what it needs**. |
+| The custom route | The mode **isn't** a custom route: the route itself is the professions plan, in violet, and says so. A custom route waits untouched and is back when you stop. |
+| Dangerous zones | Go where the profession needs, whatever your level, and say **(High Level Area)**. Only a real block (a cap until level N) holds it back. |
+
+Built in 26.52.3: the mode, its menu section, Fishing's nearest water, training, the cap notice. Still to do,
+from the phases in §7: one training step for a whole city (2), points per hour and where to skin (3), pairs
+planned together (4).
+
+---
 
 What the maintainer asked for, in short:
 
@@ -383,7 +410,7 @@ fish, and the route tells them when to go to Thunder Bluff.
 
 ## 8. Risks and questions for the maintainer
 
-**To decide before building:**
+**Asked before building (answered at the top of this page):**
 
 1. **One mode with a focus pick** (proposed), or a mode per profession?
 2. **Quests while focusing:** off the route (proposed, as you said: "don't tell me to go do my

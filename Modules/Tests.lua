@@ -8798,7 +8798,8 @@ ns:Register("test", "route kinds: one tick per kind of step", function(t)
     t:eq(N.KindOf({ key = "pickup:6", level = 12, provider = "pickups" }, 20), "lowQuests", "one 8 levels under you: low-level")
     t:eq(N.KindOf({ key = "train:class", provider = "errands" }, 20), "training", "class trainer")
     t:eq(N.KindOf({ key = "weapon:Staves", provider = "weaponskill" }, 20), "training", "weapon master")
-    t:eq(N.KindOf({ key = "train:Mining", provider = "errands" }, 20), "professions", "profession trainer")
+    t:eq(N.KindOf({ key = "train:Mining", provider = "errands" }, 20), "training", "profession trainer: with the trainers (26.52.3; it was with the profession steps, off by default)")
+    t:eq(N.KindOf({ key = "learnheld:Cooking", provider = "skillplan" }, 20), "training", "recipes you hold the materials for too")
     t:eq(N.KindOf({ key = "skill:Fishing", provider = "skillplan" }, 20), "professions", "skill-up step")
     t:eq(N.KindOf({ key = "repair", provider = "repair" }, 20), "town", "repair")
     t:eq(N.KindOf({ key = "run:WC", provider = "dungeon" }, 20), nil, "a dungeon run you prepared: always on")
@@ -8838,6 +8839,7 @@ ns:Register("test", "click: route menu ticks stay open; select all, clear all", 
     with(N, "Collect", function() end, function()
         ns.db.nav.kinds = {}
         local items = M.KindItems()
+        for _, it in ipairs(M.ProfessionItems()) do items[#items + 1] = it end   -- (26.52.3: a section of their own)
         local by = {}
         for _, it in ipairs(items) do
             if it.kind or it.text then by[it.kind or it.text] = it end   -- (a line across has neither)
@@ -20072,6 +20074,7 @@ ns:Register("test", "click: Route includes on a custom route has its own ticks, 
     with(N, "Collect", function() end, function()
         with(F, "KindsOn", function() return true end, function()
             local items = M.KindItems()
+            for _, it in ipairs(M.ProfessionItems()) do items[#items + 1] = it end
             local by, first
             by = {}
             for _, it in ipairs(items) do

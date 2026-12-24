@@ -279,7 +279,8 @@ function ns.theme:UpdateRoute()
     local mode = ns.db and ns.db.nav and ns.db.nav.sorter or (ns.xpValue and ns.xpValue.DEFAULT) or "distance"
     if mode == "selected" then mode = "custom" end   -- (its older name)
     local obj = ns.Get and ns:Get("routeObjective", mode)
-    set(self, "route", p.modes[mode] or (obj and obj.color) or p.modes.xp)
+    local PF = ns.profFocus   -- (professions mode: the professions' violet)
+    set(self, "route", (PF and PF.On() and self.profPointer) or p.modes[mode] or (obj and obj.color) or p.modes.xp)
     self.current = self.route  -- older name
 end
 

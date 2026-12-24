@@ -244,10 +244,10 @@ ns:Register("test", "click: the echo is one more way, off until chosen: its menu
         t:ok(ok and cfg.profArrowEcho == nil and N.ProfShow() == "under", "the needle again: the echo off, nothing of it saved")
         t:eq(#N.EchoMenuItems(), 0, "and out of the main arrow's menu")
         -- The Flow menu's Route, Profession steps.
-        local okK, kinds = pcall(M.KindItems)
+        local okK, kinds = pcall(M.ProfessionItems)
         local way
         for _, it in ipairs(okK and kinds or {}) do if it.profMode == "echo" then way = it end end
-        t:ok(way ~= nil and way.text == LABEL and way.radio, "Route, Profession steps: the echo is a choice there")
+        t:ok(way ~= nil and way.text == LABEL and way.radio, "Professions, Profession steps: the echo is a choice there")
         if way then
             t:ok(pcall(way.func) and N.ProfShow() == "echo", "a click there chooses it")
         end

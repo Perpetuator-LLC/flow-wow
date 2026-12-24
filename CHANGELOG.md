@@ -1,5 +1,32 @@
 # Changelog
 
+## 26.52.3
+
+- **Professions mode: your whole route is your professions, until you stop it** (not checked in game yet). "Go get my
+  fishing up right now, where is the closest to get my next level." In the Flow menu's new **Professions** section, tick
+  Fishing (or any others, or **All my professions**) and the route is only that: no quests, no class trainer, no dungeon
+  run. It takes each one to 300 if you leave it on, its training included.
+  - **You can see it's on:** the route turns violet, a bar under the Flow Tracker says "Professions mode: Fishing 87/150"
+    (click it to stop, right-click for which ones), a line under the arrow says the same, and the Flow Router's title too.
+  - **When one can't go higher, Flow says so** once in chat and on the bar: "Fishing can't go any higher yet: it's capped
+    at 150 until you're level 20 (then Expert Fishing)." It stays on until you stop it.
+  - **It goes where the profession needs, whatever your level**, and marks the step "(High Level Area)" when that zone is
+    well above you.
+  - **Buy what it needs:** a tick; off, you gather and loot the materials. Your choice for each profession in Flow
+    Professions comes back when you stop.
+  - **Your custom route and your usual ticks wait as they were.** Each character has its own. `/flow prof focus fishing`,
+    `all`, `buy` or `off` does the same.
+  - Skinning has training only so far: Flow has no plan for where to skin yet, and says so.
+- **Where to fish** (not checked in game yet): the nearest water your skill can fish, by travel time. Flow knew one fishing
+  spot in the whole game (Elwynn's lake), so the Horde had none. It now goes by the skill each zone's water asks for,
+  remembers every place you catch something (for all your characters), and until then goes by where fishing trainers
+  stand, marked as a guess, or names a zone where any water does.
+- **The route tells you when you can train a profession** (not checked in game yet): Journeyman Cooking, once you can learn
+  and pay for it, now goes with the **Trainers** tick, on by default. It was a profession step, off by default, so nothing
+  sent you to Thunder Bluff for it. With profession steps shown on the minimap only or on an arrow of their own, it shows there.
+- **Professions have a section of their own in the Flow menu**, right after Route: professions mode, then how profession
+  steps fit into your usual route (the tick and its five ways, moved from Route).
+
 ## 26.52.2
 
 - **Flow Buffs, your way: right-click a buff for its options** (not checked in game yet). "It would be nice to RMB on

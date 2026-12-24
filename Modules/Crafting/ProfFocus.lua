@@ -1,0 +1,512 @@
+-- Professions mode: the whole route is your professions, until you stop it (26.52.3).
+--
+-- "The very impetus was to go get my fishing up right now, where is the closest to get my next level - this
+-- mode is no quests. Focus stays on until the user wants to stop, take them to 300 if they leave it on,
+-- unless there is a level cap, then tell them." And: "the profession options are part of flow route and
+-- integrating professions into the route, vs this mode is let's just take over."
+--
+-- So two things, kept apart:
+--   Profession steps on your usual route   the routeKind "professions" and its five ways (Nav.lua
+--                                          N.PROF_WAYS): unchanged, for fitting them in beside quests.
+--   Professions mode (here)                 the professions you tick are the route: their training, gathering,
+--                                          making and buying, the errands and travel they need, nothing else.
+--
+-- It isn't a custom route: your custom route's lines (Focus.lua) and a dungeon run wait untouched and are
+-- back when you stop. The route is violet, a bar under the Flow Tracker and a line under the arrow say it's on.
+--
+-- How it hooks in: SP:Targets (SkillPlan.lua) aims the ticked professions at 300, ns:ActiveProfessionPlan
+-- lists them, N:Includes answers for the kinds (a routeKind's `profMode`: true always on, false off; the
+-- quest kinds are off; the rest by your usual ticks), and N:Collect cuts the list with PF.Filter.
+-- Where a profession is worked comes from the "profSpots" registry (FishSpots.lua registers Fishing).
+--
+-- Saved per character: ns.db.prof.focus = { on, all, picks = { [profession] = true }, buy, said }.
+
+local _, ns = ...
+local PF = {}
+ns.profFocus = PF
+
+PF.TARGET = 300
+PF.HIGH = 3            -- a zone whose lowest level is more than this above yours is said to be high
+PF.HIGH_TEXT = " (High Level Area)"
+PF.SECONDARY = { Cooking = true, ["First Aid"] = true, Fishing = true }   -- (anyone can learn these)
+
+local function state()
+    local pr = ns.db and ns.db.prof
+    if not pr then return {} end
+    if type(pr.focus) ~= "table" then pr.focus = {} end
+    pr.focus.picks = pr.focus.picks or {}
+    return pr.focus
+end
+PF.State = state
+
+-- Is it on? (Not while a self-test runs, unless the test is about it: the others are about the usual route.)
+function PF.On()
+    if ns.tests and ns.tests.running and not PF.testing then return false end
+    return state().on == true
+end
+
+-- Every profession the menu offers: the ones you have, then Cooking, First Aid and Fishing you don't.
+--   have: ns.api.Professions(); names: every profession's name, in order
+-- Pure. -> { { name, rank, max, unsure, have } }
+function PF.KnownOf(have, names)
+    local by, out = {}, {}
+    for _, p in ipairs(have or {}) do if not p.other then by[p.name] = p end end
+    for _, n in ipairs(names) do
+        local p = by[n]
+        if p then out[#out + 1] = { name = n, rank = p.rank, max = p.max, unsure = p.unsure, have = true } end
+    end
+    for _, n in ipairs(names) do
+        if not by[n] and PF.SECONDARY[n] then out[#out + 1] = { name = n } end
+    end
+    return out
+end
+function PF.Known() return PF.KnownOf(ns.api.Professions(), ns.api.PROFESSION_NAMES) end
+
+-- Pure: is this one of the known (PF.KnownOf) being levelled? All: the ones you have.
+function PF.Wants(s, p) return (s.all and p.have or s.picks and s.picks[p.name]) and true or false end
+
+-- Is this profession being levelled by the mode now?
+function PF.Picked(prof)
+    if not (prof and PF.On()) then return false end
+    local s = state()
+    local have = ns.api.Skill(prof) ~= nil
+    if s.all then return have end
+    return s.picks[prof] == true and (have or PF.SECONDARY[prof] == true)
+end
+-- The ones being levelled: PF.Known's rows.
+function PF.List()
+    local out = {}
+    if not PF.On() then return out end
+    local s = state()
+    for _, p in ipairs(PF.Known()) do if PF.Wants(s, p) then out[#out + 1] = p end end
+    return out
+end
+-- In place of your profession plan while it's on (Professions.lua, ns:ActiveProfessionPlan).
+function PF.Plan()
+    local out = {}
+    for _, p in ipairs(PF.List()) do out[#out + 1] = { name = p.name } end
+    return out
+end
+
+-- "Buy what it needs". Until you choose: on when one of the ticked professions is on "Level it fast" already.
+function PF.Buying()
+    local s = state()
+    if s.buy ~= nil then return s.buy end
+    -- (Asked for every material in your bags: only your saved choices are looked through.)
+    for prof, m in pairs(ns.db and ns.db.prof and ns.db.prof.choice or {}) do
+        if m == ns.profChoice.FAST and ((s.all and ns.api.Skill(prof) ~= nil) or (s.picks and s.picks[prof])) then return true end
+    end
+    return false
+end
+-- What ProfChoice.lua goes by for a profession being levelled now: buy, or gather; nil: not one of them.
+function PF.Choice(prof)
+    if not PF.Picked(prof) then return nil end
+    local PC = ns.profChoice
+    return (PF.Buying() and not PC.GATHER[prof]) and PC.FAST or PC.ASGO
+end
+
+-------------------------------------------------------------------------------
+-- What it can do for each profession now
+-------------------------------------------------------------------------------
+-- Pure. prof: the name; p: PF.Known's row; tier: SP.Tier's next tier (nil: none); guide: Flow can plan it;
+-- level: yours. -> { kind, short, text, stuck }
+--   learn, unsure, done, capped, train, noplan, go. stuck: nothing it can do for this one now.
+function PF.StatusOf(prof, p, tier, guide, level)
+    if not p.rank then return { kind = "learn", short = "to learn", text = prof .. ": learn it at a trainer." } end
+    if p.unsure then
+        return { kind = "unsure", stuck = true, short = "skill not readable",
+                 text = prof .. ": the game doesn't tell Flow your skill, so it can't be planned." }
+    end
+    local at = string.format("%d/%d", p.rank, p.max or 0)
+    if p.rank >= PF.TARGET then
+        return { kind = "done", stuck = true, short = at .. ", done", text = string.format("%s is at %d: as high as it goes.", prof, p.rank) }
+    end
+    if p.rank >= (p.max or 0) and tier and not tier.ready then
+        local needs = (tier.level or 0) > (level or 0)
+        return { kind = "capped", stuck = true,
+                 short = at .. (needs and string.format(", capped until level %d", tier.level) or ", capped"),
+                 text = needs and string.format("%s can't go any higher yet: it's capped at %d until you're level %d (then %s %s).", prof, p.max, tier.level, tostring(tier.name), prof)
+                     or string.format("%s can't go any higher yet: it's capped at %d, and %s %s couldn't be learned%s.", prof, p.max, tostring(tier.name), prof,
+                         tier.wait and (" (" .. tier.wait .. ")") or "") }
+    end
+    if tier and tier.ready and (p.rank >= (p.max or 0) or not guide) then
+        return { kind = "train", short = at .. ", train " .. tostring(tier.name), text = string.format("%s: learn %s %s next.", prof, tostring(tier.name), prof) }
+    end
+    if not guide then
+        return { kind = "noplan", stuck = true, short = at .. ", no plan yet",
+                 text = string.format("%s: Flow can't plan where to raise it yet. It tells you when to train.", prof) }
+    end
+    return { kind = "go", short = at, text = string.format("%s %s", prof, at) }
+end
+-- -> { { name, status } } for what's being levelled
+function PF.Statuses()
+    local out, SP = {}, ns.skillPlan
+    local level = UnitLevel("player")
+    for _, p in ipairs(PF.List()) do
+        local tier
+        if p.rank and SP then
+            local ok, t = pcall(function() return SP.Tier(p.name, p.rank, p.max, level, SP.TierSeen(p.name, p.max)) end)
+            tier = ok and t or nil
+        end
+        out[#out + 1] = { name = p.name, status = PF.StatusOf(p.name, p, tier, ns:Get("profGuide", p.name) ~= nil, level) }
+    end
+    return out
+end
+-- Pure: nothing left it can do (or nothing ticked that you have)?
+function PF.AllStuck(list)
+    for _, e in ipairs(list) do if not e.status.stuck then return false end end
+    return true
+end
+
+-- Pure: what to say in chat, once each. said: { [profession or "*"] = what was said }, brought up to date.
+function PF.News(list, said)
+    local out = {}
+    for _, e in ipairs(list) do
+        local st = e.status
+        local key = st.stuck and (st.kind .. ":" .. st.short:gsub("^%d+/", "")) or nil
+        if key and said[e.name] ~= key then out[#out + 1] = st.text end
+        said[e.name] = key
+    end
+    local all = #list > 0 and PF.AllStuck(list)
+    if all and not said["*"] then
+        out[#out + 1] = "Professions mode has nothing more it can raise right now. It stays on until you stop it (x stop, under the Flow Tracker)."
+    end
+    said["*"] = all or nil
+    return out
+end
+
+-- Pure: "Fishing 87/150, Cooking 40/75 + 2 more".
+function PF.Words(list, max)
+    if #list == 0 then return "nothing ticked that you have" end
+    local bits = {}
+    for i = 1, math.min(max or 2, #list) do bits[i] = list[i].name .. " " .. list[i].status.short end
+    return table.concat(bits, ", ") .. (#list > #bits and string.format(" + %d more", #list - #bits) or "")
+end
+function PF.BarText(max) return "Professions mode: " .. PF.Words(PF.Statuses(), max) end
+-- For an empty route (Flow Tracker, Flow Router): why there's nothing. nil when the mode is off.
+function PF.EmptyText()
+    if not PF.On() then return nil end
+    local list = PF.Statuses()
+    for _, e in ipairs(list) do if e.status.stuck then return "Professions mode: " .. e.status.text end end
+    return "Professions mode: no step Flow can place right now (the locked ones say why)."
+end
+
+-------------------------------------------------------------------------------
+-- The route
+-------------------------------------------------------------------------------
+-- N:Includes while it's on: true / false, or nil for your usual tick. def: the routeKind.
+function PF.Kind(def)
+    if not PF.On() then return nil end
+    return PF.KindOf(def)
+end
+-- Pure.
+function PF.KindOf(def)
+    if not def then return nil end
+    if def.profMode ~= nil then return def.profMode end
+    if def.custom == "lines" then return false end   -- (the quest kinds)
+    return nil
+end
+
+-- Pure: which profession a step is for, or nil when it doesn't say.
+function PF.ProfOf(g)
+    local key = type(g.key) == "string" and g.key or ""
+    return key:match("^train:(.+)$") or key:match("^learnheld:(.+)$") or key:match("^trainerlist:(.+)$")
+        or key:match("^learn:([^:]+):") or g.prof
+end
+-- Pure: does this step belong on the professions route? picked(prof) -> bool
+-- (goal.routeKind is set by then: N.FilterKinds.)
+function PF.Keep(g, picked)
+    local kind = g.routeKind
+    if not kind then return false end        -- (a dungeon run, a party's steps)
+    if kind ~= "professions" and kind ~= "training" then return true end   -- (travel, the bank, repairs: by their ticks)
+    if g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" then return false end
+    if type(g.profs) == "table" then         -- (an auction buy: for any of them)
+        for _, p in ipairs(g.profs) do if picked(p) then return true end end
+        return false
+    end
+    -- (A gathering step for a craft's materials names the gathering skill: the plan made it for a ticked craft.)
+    if g.provider == "skillplan" then return true end
+    local prof = PF.ProfOf(g)
+    return prof == nil or picked(prof)
+end
+
+-- Pure: is a zone from level `min` well above yours?
+function PF.IsHigh(min, level) return type(min) == "number" and type(level) == "number" and min > level + PF.HIGH end
+-- Says "(High Level Area)" on a step whose nearest spot is in one. Goals are kept between gatherings, so its
+-- own words are kept beside it and it's never said twice.
+local function markHigh(g, me, level)
+    if g.anywhere or g.provider == "craftbuy" or type(g.text) ~= "string" then return end
+    local N, ZL = ns.nav, ns.mapZoneLevels
+    if g.markedText ~= g.text then g.plainText = g.text end
+    local best, map
+    for _, pt in ipairs(g.points or {}) do
+        local cont, wx, wy = pt.cont, pt.wx, pt.wy
+        if not wx then cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y) end
+        if wx and cont == me.cont then
+            local d = (wx - me.wx) ^ 2 + (wy - me.wy) ^ 2
+            if not best or d < best then best, map = d, pt.map end
+        end
+    end
+    local min = map and ZL.Levels(N.ZoneOf(map))
+    g.highArea = PF.IsHigh(min, level) or nil
+    g.text = g.plainText .. (g.highArea and PF.HIGH_TEXT or "")
+    g.markedText = g.text
+end
+
+-- N:Collect's cut while it's on.
+function PF.Filter(list)
+    local out = {}
+    PF.all = list   -- (every step before the cut, for Flow Quest Log: Focus.lua F.SetAside)
+    for _, g in ipairs(list) do if PF.Keep(g, PF.Picked) then out[#out + 1] = g end end
+    local me = ns.nav:PlayerPos()
+    if me and me.wx and ns.mapZoneLevels then
+        local level = UnitLevel("player")
+        for _, g in ipairs(out) do
+            if g.routeKind == "professions" or g.routeKind == "training" then pcall(markHigh, g, me, level) end
+        end
+    end
+    PF.kept, PF.of = #out, #list
+    return out
+end
+
+-- A step you pick while it's on (N:Select): first on this route, not a line of your custom route.
+-- -> true when it was one of this route's steps, or clearing your pick: nothing more to do.
+function PF.TakePick(nav, key)
+    if not PF.On() then return false end
+    if key == nil then
+        nav.selection, ns.db.nav.selectedKey, nav.planDirty = nil, nil, true
+        return true
+    end
+    for _, g in ipairs(nav:Goals() or {}) do
+        if g.key == key then nav:PutFirst(key); return true end
+    end
+    return false
+end
+
+-------------------------------------------------------------------------------
+-- On, off, and which ones
+-------------------------------------------------------------------------------
+local function changed(why)
+    ns:Log("nav", "professions mode: " .. why)
+    if ns.professions and ns.professions.Changed then ns.professions.Changed() end   -- (what's kept for them)
+    if ns.profChoice and ns.profChoice.ForgetPlans then ns.profChoice.ForgetPlans() end
+    if ns.fishSpots then ns.fishSpots.Forget() end
+    ns.theme:UpdateRoute()
+    if ns.nav then
+        ns.nav.planDirty = true
+        ns.nav.RequestCollect("professions mode: " .. why)
+    end
+    PF.UpdateBar()
+    PF.UpdateArrowLine()
+end
+
+function PF.Stop()
+    local s = state()
+    if not s.on then return end
+    s.on, s.said = false, nil
+    local F = ns.focus
+    ns:Print("Professions mode is off. Back to " .. ((F and F.Active and F.Active()) and "your custom route." or "your usual route."))
+    changed("stopped")
+end
+
+-- names: a list, or "all".
+function PF.Start(names)
+    local s = state()
+    local was = s.on
+    s.on, s.said = true, {}
+    s.all = names == "all"
+    s.picks = {}
+    if not s.all then for _, n in ipairs(names) do s.picks[n] = true end end
+    if not was then
+        ns:Print("Professions mode is on: " .. PF.Words(PF.Statuses(), 4)
+            .. ". Your route is only this, no quests, until you stop it (x stop, under the Flow Tracker).")
+    end
+    changed("started")
+end
+
+-- A profession's tick: off -> it alone is levelled; on -> added or taken out; the last one out stops it.
+function PF.Toggle(prof)
+    local s = state()
+    if not s.on then return PF.Start({ prof }) end
+    if s.all then
+        s.all, s.picks = false, {}
+        for _, p in ipairs(PF.Known()) do if p.have then s.picks[p.name] = true end end
+        -- (One you don't have yet, ticked beside All: it joins them.)
+    end
+    s.picks[prof] = (not s.picks[prof]) or nil
+    if not next(s.picks) then return PF.Stop() end
+    changed((s.picks[prof] and "added " or "took out ") .. prof)
+end
+function PF.ToggleAll()
+    local s = state()
+    if s.on and s.all then return PF.Stop() end
+    PF.Start("all")
+end
+function PF.SetBuy(on)
+    state().buy = on and true or false
+    changed("buy what it needs: " .. (on and "on" or "off"))
+end
+
+-------------------------------------------------------------------------------
+-- The menu: Professions, right after Route (Menu.lua)
+-------------------------------------------------------------------------------
+-- Pure: a row's words beside the profession's name.
+function PF.RowText(p)
+    if not p.have then return p.name .. " (not learned yet)" end
+    if p.unsure then return p.name .. " (skill not readable)" end
+    return string.format("%s  %d of %d", p.name, p.rank or 0, p.max or 0)
+end
+function PF.MenuItems()
+    local items = { { text = "Professions mode: only these, no quests", disabled = true, caption = true } }
+    local function on() return PF.On() end
+    items[#items + 1] = { text = "All my professions", stay = true, profFocus = "all",
+        checked = on() and state().all == true,
+        tip = "Your whole route becomes a plan to raise every profession you have: training, gathering, making. No quests until you stop it.",
+        refresh = function(it) it.checked = on() and state().all == true end,
+        func = PF.ToggleAll }
+    for _, p in ipairs(PF.Known()) do
+        items[#items + 1] = { text = PF.RowText(p), stay = true, minor = true, indent = true, profFocus = p.name,
+            checked = PF.Picked(p.name),
+            tip = "Tick it to raise " .. p.name .. " now: the nearest place for your next points, and its training, up to 300. Your whole route is this until you stop it. Tick more to raise them together.",
+            refresh = function(it) it.checked = PF.Picked(p.name) end,
+            func = function() PF.Toggle(p.name) end }
+    end
+    items[#items + 1] = { text = "Buy what it needs", stay = true, profFocus = "buy", checked = PF.Buying(),
+        tip = "On: materials Flow can price at the auction house are bought there, as steps with their price (the route waits until you can pay). Off: you gather or loot them. In professions mode only.",
+        refresh = function(it) it.checked = PF.Buying() end,
+        func = function() PF.SetBuy(not PF.Buying()) end }
+    return items
+end
+-- The way out, on top of the menu while it's on (as a custom route has).
+function PF.StopItems()
+    if not PF.On() then return {} end
+    return { { text = "|cffff8080Stop professions mode|r (back to your usual route)", profFocus = "stop", func = PF.Stop } }
+end
+
+-------------------------------------------------------------------------------
+-- Saying it's on: a bar under the Flow Tracker, a line under the arrow
+-------------------------------------------------------------------------------
+local function tooltip(self)
+    ns.Tip(self, "ANCHOR_BOTTOMLEFT")
+    local c = ns.theme.profPointer
+    GameTooltip:AddLine("Professions mode", c[1], c[2], c[3])
+    for _, e in ipairs(PF.Statuses()) do GameTooltip:AddLine("- " .. e.status.text, 1, 1, 1, true) end
+    GameTooltip:AddLine("Your route is only this, no quests, until you stop it. Your usual route and your custom route wait as they were.", 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine("Click: stop it. Right-click: which professions.", 1, 0.82, 0, true)
+    GameTooltip:Show()
+end
+local function openMenu()
+    local items = PF.MenuItems()
+    table.insert(items, 1, { title = true, text = "Professions" })
+    items[#items + 1] = { sep = true }
+    for _, it in ipairs(PF.StopItems()) do items[#items + 1] = it end
+    ns.menu:Open(items)
+end
+PF.OpenMenu = openMenu
+
+function PF.UpdateBar()
+    local tracker = _G.FlowTracker
+    if not tracker then return end
+    local bar = PF.bar
+    local on = PF.On()
+    if not bar then
+        if not on then return end
+        bar = CreateFrame("Button", "FlowProfessionsModeBar", tracker)
+        bar:SetHeight(16)   -- (placed by ns.routeTracker.Hang, where the custom route's bar goes: only one of them shows)
+        bar.bg = bar:CreateTexture(nil, "BACKGROUND")
+        bar.bg:SetAllPoints()
+        local c = ns.theme.BAR
+        bar.bg:SetColorTexture(c[1], c[2], c[3], c[4])
+        bar.hl = bar:CreateTexture(nil, "HIGHLIGHT")
+        bar.hl:SetAllPoints(); bar.hl:SetColorTexture(1, 1, 1, 0.1)
+        bar.x = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        bar.x:SetPoint("RIGHT", -5, 0)
+        bar.x:SetText("|cffff8080x stop|r")
+        bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        bar.text:SetPoint("LEFT", 6, 0); bar.text:SetPoint("RIGHT", bar.x, "LEFT", -6, 0)
+        bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
+        local v = ns.theme.profPointer
+        bar.text:SetTextColor(v[1], v[2], v[3])
+        bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        bar:SetScript("OnClick", function(_, button) if button == "RightButton" then openMenu() else PF.Stop() end end)
+        bar:SetScript("OnEnter", tooltip)
+        bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        PF.bar = bar
+        ns.routeTracker.Hang(bar, 9)
+    end
+    if on then bar.text:SetText(PF.BarText(2)) end
+    bar:SetShown(on)
+end
+
+function PF.UpdateArrowLine()
+    local arrow = _G.FlowNavArrow
+    if not arrow then return end
+    if not PF.On() then
+        if PF.toggle then PF.toggle:Hide() end
+        return
+    end
+    if not PF.toggle then
+        local t = CreateFrame("Button", nil, arrow)
+        t:SetSize(260, 16)
+        t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        t.text:SetAllPoints()
+        local v = ns.theme.profPointer
+        t.text:SetTextColor(v[1], v[2], v[3])
+        t:SetScript("OnClick", openMenu)
+        PF.toggle = t
+    end
+    -- (Where it sits: with the arrow's other lines, by length. Nav.lua N.LayoutLines.)
+    if PF.toggle:GetNumPoints() == 0 then PF.toggle:SetPoint("TOP", arrow, "BOTTOM", 0, -66) end
+    PF.toggle.text:SetText(PF.BarText(1) .. "  |cff888888(click: change)|r")
+    PF.toggle:Show()
+end
+
+-- The bar's numbers, the route's colour (a self-test may have set the usual one), and what can't go on.
+function PF.Watch()
+    if PF.On() then
+        ns.theme:UpdateRoute()
+        local s = state()
+        s.said = s.said or {}
+        for _, line in ipairs(PF.News(PF.Statuses(), s.said)) do ns:Print(line) end
+    end
+    PF.UpdateBar()
+    PF.UpdateArrowLine()
+end
+ns:OnLoad(function()
+    ns.perf.Every(2, "professions mode (every 2 s)", function() pcall(PF.Watch) end, { calm = true })
+end)
+
+-------------------------------------------------------------------------------
+-- /flow prof focus <profession>... | all | buy | off, and the diagnostics
+-------------------------------------------------------------------------------
+-- Pure: what a command asks for. -> "off", "all", "buy", { names }, or nil
+function PF.Parse(arg, names)
+    local a = (arg or ""):lower()
+    if a:find("%f[%a]off%f[%A]") or a:find("%f[%a]stop%f[%A]") then return "off" end
+    if a:find("%f[%a]buy%f[%A]") then return "buy" end
+    if a:find("%f[%a]all%f[%A]") then return "all" end
+    local out = {}
+    for _, n in ipairs(names) do if a:find(n:lower(), 1, true) then out[#out + 1] = n end end
+    return #out > 0 and out or nil
+end
+function PF.Command(arg)
+    local what = PF.Parse(arg, ns.api.PROFESSION_NAMES)
+    if what == "off" then
+        if PF.On() then PF.Stop() else ns:Print("Professions mode is off already.") end
+    elseif what == "buy" then
+        PF.SetBuy(not PF.Buying())
+        ns:Print("Professions mode: buy what it needs: " .. (PF.Buying() and "on" or "off"))
+    elseif what then PF.Start(what)
+    else
+        for _, l in ipairs(PF.Lines()) do ns:Print(l) end
+        ns:Print("/flow prof focus fishing (or any, several, or all) | buy | off")
+    end
+end
+function PF.Lines()
+    local s = state()
+    if not PF.On() then return { "professions mode: off" } end
+    local out = { string.format("professions mode: on (%s; buy what it needs: %s); the last gathering kept %d of %d step(s)",
+        s.all and "all" or "picked", PF.Buying() and "on" or "off", PF.kept or 0, PF.of or 0) }
+    for _, e in ipairs(PF.Statuses()) do out[#out + 1] = "  " .. e.status.kind .. ": " .. e.status.text end
+    return out
+end

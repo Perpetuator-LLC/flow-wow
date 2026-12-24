@@ -761,6 +761,7 @@ end)
 ns.commands.professions = function(arg)
     arg = (arg or ""):lower()
     if arg:find("^plan") then return ns.skillPlan:Explain() end
+    if arg:find("^focus") and ns.profFocus then return ns.profFocus.Command(arg) end
     if arg:find("^remind") then
         if not P:ShowReminder() then ns:Print("professions: nothing to learn or train right now.") end
         return
@@ -775,8 +776,10 @@ ns:Register("menuWindow", "professions", { label = "Professions", title = "Flow 
 
 -- (0.35.1025) The plan without the professions you chose "Not now" for (ProfChoice.lua): no
 -- trainer, skill-up or crafting steps for them until you choose again.
+-- (26.52.3) In professions mode (ProfFocus.lua): the ones ticked there.
 function ns:ActiveProfessionPlan()
-    local PC = ns.profChoice
+    local PC, PF = ns.profChoice, ns.profFocus
+    if PF and PF.On() then return PF.Plan() end
     local plan = ns:ProfessionPlan() or {}
     if not (PC and PC.Active) then return plan end
     return PC.Active(plan)

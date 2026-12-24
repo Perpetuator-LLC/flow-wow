@@ -1651,7 +1651,7 @@ ns:Register("test", "click: the arrow's menu in groups, choices as round radio b
         -- (0.35.632: "arrow probably doesn't need those profession steps. Those can just go into the route options.")
         t:eq(at.prof, nil, "no Profession steps heading in the arrow's menu")
         t:eq(at.small, nil, "nor the small arrow's own (its own menu has them)")
-        t:ok(at.label and at.ways == 5 and at.firstWay == at.label + 1, "under Route, the Profession steps tick: its ways right under it (0.35.975: the echo the fifth)")
+        t:ok(at.label and at.ways == 5 and at.firstWay == at.label + 1, "under Professions, the Profession steps tick: its ways right under it (0.35.975: the echo the fifth)")
         t:ok(at.firstWay and got[at.firstWay].indent and got[at.firstWay].radio, "indented radio buttons")
         t:eq(at.faint, nil, "the faint arrow's words aren't here twice (Show its step's name)")
     end

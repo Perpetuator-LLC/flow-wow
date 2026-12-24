@@ -124,7 +124,9 @@ function QR.Verdict(i)
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
     -- (0.35.950) A custom route in force sets every other step aside (Focus.lua): that's why it isn't on
     -- your route, not your zones. "Your route is one step" with 29 quests in the log read as nothing to do.
-    local aside = i.aside and ("; your custom route (" .. tostring(i.aside) .. ") leaves it out") or ""
+    local by, back
+    if i.aside then by, back = ns.focus.AsideBy(i.aside) end
+    local aside = by and ("; " .. by .. " leaves it out") or ""
     if i.complete or i.parked then
         return "later", (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked .. QR.ToWords(i) .. aside
     end
@@ -142,7 +144,7 @@ function QR.Verdict(i)
     if i.heldAt then return "later", string.format("until level %d (or in a group)", i.heldAt) end
     if away then return "later", "in " .. contName(i.cont) end
     if i.held then return "later", tostring(i.held) end
-    if i.aside then return "later", "set aside by your custom route (" .. tostring(i.aside) .. "): clear it and it's back" end
+    if by then return "later", "set aside by " .. by .. ": " .. back .. " and it's back" end
     if i.steps == 0 then return "later", "Flow can't place it: your quest log says how" end
     return "later", "not on your route now (outside your zones?)"
 end

@@ -1895,6 +1895,10 @@ ns:Register("navGoal", "errands", {
         local A = ns.api
         -- "Professions" (the route menu, /flow nav professions on|off).
         local includeProfs = ns.nav:Includes("professions")
+        -- (26.52.3) The next tier of a profession you have goes with the Trainers tick (on by default), not
+        -- only with Profession steps (off by default): "it needs to tell me to go to Thunder Bluff to level
+        -- up my professions". Learning a new one still waits for Profession steps.
+        local includeTraining = ns.nav:Includes("training")
 
         local out = {}
         -- The next tier of a profession you have: on the route from 25 below
@@ -1903,12 +1907,12 @@ ns:Register("navGoal", "errands", {
         -- professions planned here so there's one "train:" step each.
         local SP = ns.skillPlan
         local level = UnitLevel("player")
-        for _, p in ipairs(includeProfs and ns:ActiveProfessionPlan() or {}) do
+        for _, p in ipairs((includeProfs or includeTraining) and ns:ActiveProfessionPlan() or {}) do
             local rank = A.Skill(p.name)
-            if not rank then
+            if not rank and includeProfs then
                 for _, npc in ipairs(ns.places:TrainersFor(p.name)) do wanted[#wanted + 1] = npc end
                 goals[#goals + 1] = { profession = p.name, optional = p.optional, why = "Learn " .. p.name }
-            elseif SP and SP.TierGoal then
+            elseif rank and SP and SP.TierGoal then
                 local ok, tg = pcall(SP.TierGoal, p.name, level, p.optional)
                 if ok and tg and tg.points and #tg.points > 0 then
                     tg.details = tg.details or {}
@@ -2179,15 +2183,22 @@ local function learnStep(g)
     return type(g) == "table" and g.provider == "skillplan" and type(g.key) == "string" and g.key:find("^learn:") ~= nil
 end
 ns.nav.LearnStep = learnStep
-ns:Register("routeKind", "training", { order = 40, default = true,
-    label = "Trainers: class, weapon skills, riding, recipes", short = "training",
+-- (26.52.3) And a profession's own training: its next tier (train:<prof>), recipes you hold the materials for
+-- (learnheld:), a trainer whose list Flow hasn't read (trainerlist:).
+local function profTraining(g)
+    return type(g.key) == "string" and ((g.provider == "errands" and g.key:find("^train:") ~= nil)
+        or (g.provider == "skillplan" and (g.key:find("^train:") or g.key:find("^learnheld:") or g.key:find("^trainerlist:")) ~= nil))
+end
+ns:Register("routeKind", "training", { order = 40, default = true, profMode = true,
+    label = "Trainers: class, weapon skills, riding, professions", short = "training",
     tip = "Your class trainer when spells are waiting, a weapon master when a weapon in your bags would be an upgrade, riding, "
+        .. "the next step of a profession you have (Journeyman Cooking, once you can learn and pay it), "
         .. "and a recipe your profession plan needs from a trainer (Silk Bandage for First Aid).",
-    match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) end })
+    match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) or profTraining(g) end })
 
-ns:Register("routeKind", "professions", { order = 50, default = false, custom = false, withDungeon = false,   -- (0.35.586: nodes only by default)
+ns:Register("routeKind", "professions", { order = 50, default = false, custom = false, withDungeon = false, profMode = true,   -- (0.35.586: nodes only by default)
     label = "Profession steps", short = "professions",   -- (0.35.773: "Professions" is the window, Menu.lua)
-    tip = "Profession trainers, and gathering, fishing and crafting stops when a skill is behind your level. "
+    tip = "Learning a profession you planned, and gathering, fishing and crafting stops when a skill is behind your level. "
         .. "Off (the usual since 0.35.586): herbs and ore near you show on the minimap and in the Flow Tracker, and the route doesn't go for them. "
         .. "On: on the route with everything else, or on their own faint arrow (the line below), under the main one or beside it.",
     match = function(g) return g.provider == "skillplan" or g.provider == "craftbuy" or (g.provider == "errands" and g.key ~= "train:class") end })

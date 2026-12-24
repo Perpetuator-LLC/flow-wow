@@ -291,6 +291,9 @@ list to walk through.
 
 ## Professions
 
+- **26.52.3** Professions mode: tick which professions (or all) and the whole route is raising them, to 300, no quests, until you stop it; a cap or a high level area is said plainly; Buy what it needs is a tick (not checked in game). *The Flow menu, Professions; the violet bar under the Flow Tracker stops it; `/flow prof focus fishing|all|buy|off`*
+- **26.52.3** Where to fish: the nearest water your skill can fish, learned from your own catches (not checked in game). *Professions mode, Fishing*
+- **26.52.3** A profession's next tier (Journeyman Cooking) is a route step under the Trainers tick, on by default (not checked in game). *The Flow menu, Route, Trainers*
 - **0.35.1040** A profession's choice says more: Level it fast says how much gold you're short; the diagnostics list each profession's choice (not checked in game). *Flow Professions; `/flow profchoice <profession> plan`*
 - **0.35.1026** Level it fast: the cheapest way up from your skill, in order (learn, buy, make), with each thing's price at the cheaper of a vendor and the auction house and the total; the route buys for the whole path (not checked in game). *Flow Professions, point at a profession's Fast button; `/flow profchoice alchemy plan`*
 - **0.35.1025** What to do with each profession, one choice: Level it as I go (keep its materials, nothing bought), Level it fast (buy what's needed at the auction house, as route steps) or Not now (sell its materials, no steps); it replaced "sell all" and "keep for", which could contradict (not checked in game). *Flow Professions, the button on each profession's row; the profession arrow's right-click menu; `/flow profchoice`*

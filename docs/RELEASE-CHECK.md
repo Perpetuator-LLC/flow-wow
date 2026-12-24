@@ -27,8 +27,24 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.2; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.3; unchecked)
 
+- [ ] (26.52.3) With a custom route or some quests on your route, open the Flow menu, **Professions** (right after Route) and
+  tick Fishing. **See:** the menu stays open with Fishing ticked; chat says professions mode is on; within a few seconds
+  the route has no quests, only fishing (and a pole, a lure or a trainer if you need one); the route and the arrow's line
+  are violet; the bar under the Flow Tracker says "Professions mode: Fishing 87/150" with your numbers; the Flow Router's
+  title says "Professions mode (no quests)".
+- [ ] (26.52.3) Do that in a zone whose water is too hard for you (Thousand Needles asks for 130). **See:** the arrow leads to
+  water you can fish, and the step's details say what the water here asks for. Fish anywhere and catch one thing:
+  `/reload`, and the diagnostics' "professions mode" says 1 fishing spot learned.
+- [ ] (26.52.3) Tick Cooking too, then All, then untick one. **See:** the bar follows. Tick Buy what it needs: auction house
+  steps for a craft's materials appear, with prices. Right-click the bar: the same ticks.
+- [ ] (26.52.3) With a profession at its cap and your level too low for the next tier. **See:** one chat line saying it can't
+  go higher until which level, and the same on the bar; not again after a `/reload`.
+- [ ] (26.52.3) Click the bar. **See:** professions mode is off, and your custom route or your quests are back as they were.
+  "--- broken promises" has nothing from switching it on or off. Another character: the mode is off there.
+- [ ] (26.52.3) With Profession steps off and Trainers on, and a profession whose next tier you can learn (skill 50 of 75).
+  **See:** "Train Journeyman ..." on your usual route, once you can pay for it.
 - [ ] (26.52.2) Tick Flow Buffs (`/flow buffs on`), then right-click one of your buffs. **See:** a menu named Flow Buffs:
   Show Flow Buffs, Sort by time left, Move in Flow Edit Mode, Open Flow Settings for Flow Buffs, then How many buffs,
   Look, Icons per row, List width, Icon size, Grow, Debuffs, How many debuffs. Pick 4, then Icons, 6 per row, size 32,

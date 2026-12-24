@@ -91,9 +91,9 @@ ns:Register("test", "professions: a step you picked is read from the custom rout
     t:ok(ok and not keys["sfk"] and not keys[6], "a quest line or a dungeon run isn't a picked step")
 end)
 
--- The radio under Route > Profession steps, clicked on a custom route: it ticks Profession steps for
+-- The radio under Professions > Profession steps, clicked on a custom route: it ticks Profession steps for
 -- the custom route (its own ticks) and must still keep them off the main route.
-ns:Register("test", "click: Route > Profession steps > On the minimap only, on a custom route", function(t)
+ns:Register("test", "click: Professions > Profession steps > On the minimap only, on a custom route", function(t)
     local N, M, F = ns.nav, ns.menu, ns.focus
     local cfg = ns.db.nav
     local arrow, side, mini, focusKinds, kinds = cfg.profArrow, cfg.profArrowSide, cfg.profMinimap, cfg.focusKinds, cfg.kinds
@@ -104,8 +104,8 @@ ns:Register("test", "click: Route > Profession steps > On the minimap only, on a
             with(F, "Active", function() return true end, function()
                 with(F, "kindsPaused", nil, function()
                     with(F, "Sets", function() return {}, {}, { "Hate the Hatefury" } end, function()
-                        local ok, items = pcall(M.KindItems)
-                        t:ok(ok, "the Route menu builds on a custom route")
+                        local ok, items = pcall(M.ProfessionItems)
+                        t:ok(ok, "the Professions menu builds on a custom route")
                         local radio
                         for _, it in ipairs(ok and items or {}) do if it.profMode == "minimap" then radio = it end end
                         t:ok(radio ~= nil and radio.radio, "On the minimap only is a radio under Profession steps")

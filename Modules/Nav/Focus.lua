@@ -330,12 +330,22 @@ function F.IdsOf(line)
 end
 
 function F.Custom() return ns.xpValue and ns.xpValue.IsCustom and ns.xpValue:IsCustom() or false end
-function F.Active() return #lines() > 0 and F.Custom() end
+-- (26.52.3: in professions mode, ProfFocus.lua, it waits: its lines are kept and back when you stop.)
+function F.Active() return #lines() > 0 and F.Custom() and not (ns.profFocus and ns.profFocus.On()) end
 -- (0.35.950) Every step as it was before your custom route's cut, while the custom route is in force
 -- (not waiting), and the route's words ("Gnomeregan + Cure Poison"); nil otherwise. Flow Quest Log and
 -- the tidy list (Quests/Tidy.lua) say from it where a quest the custom route leaves out stands: with
 -- one dungeon run as the whole route, 27 quests read "not on your route now (outside your zones?)".
+-- (26.52.3: professions mode, ProfFocus.lua, sets quests aside the same way. F.AsideBy: which one it was, in
+-- words, and what brings them back.)
+F.PROFS = "professions mode"
+function F.AsideBy(words)
+    if words == F.PROFS then return F.PROFS, "stop it" end
+    return "your custom route (" .. tostring(words) .. ")", "clear it"
+end
 function F.SetAside()
+    local PF = ns.profFocus
+    if PF and PF.On() and type(PF.all) == "table" then return PF.all, F.PROFS end
     if not (F.Active() and not F.idle and type(F.all) == "table") then return nil end
     local titles = {}
     for _, l in ipairs(lines()) do titles[#titles + 1] = tostring(l.title or "a step") end
@@ -939,8 +949,8 @@ ns:OnLoad(function(saved)
         local select = N.Select
         function N:Select(key)
             local following = ns.party and ns.party.Following and ns.party:Following()
-            select(self, key)
-            if following then return end
+            local kept = select(self, key)
+            if following or kept then return end   -- (kept: professions mode took the pick)
             if key and key:find("^cross:") then
                 -- (A crossing is picked for the line that needs it: Crossings.lua adds that line.)
                 F.UpdateBar()
@@ -948,7 +958,9 @@ ns:OnLoad(function(saved)
                 local text
                 for _, g in ipairs(self:Goals() or {}) do if g.key == key then text = g.text or g.title end end
                 local title = F.AddKey(key, text)
-                if title then ns:Print("Custom route: " .. tostring(title) .. ". Its steps are your route now, with the errands ticked under Route includes; click the bar under the Flow Tracker to clear it.") end
+                if title and ns.profFocus and ns.profFocus.On() then
+                    ns:Print("Custom route: " .. tostring(title) .. ". It waits until you stop professions mode (x stop, under the Flow Tracker).")
+                elseif title then ns:Print("Custom route: " .. tostring(title) .. ". Its steps are your route now, with the errands ticked under Route includes; click the bar under the Flow Tracker to clear it.") end
             else
                 F.Clear("your pick was cleared")
             end
