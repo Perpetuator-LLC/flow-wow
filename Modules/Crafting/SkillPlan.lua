@@ -1610,7 +1610,9 @@ function SP.BankNote(seenAt, now)
     return "Your bank as Flow last saw it (open it to update)."
 end
 
-local function planProfession(prof, t, out)
+-- pause (26.52.41): N.Sliced's, called between its pieces (nil: all in one go).
+local function planProfession(prof, t, out, pause)
+    pause = pause or function() end
     local g = ns:Get("profGuide", prof)
     local rank, max, unsure = A.Skill(prof)
     local label = why(t, prof, rank or 0)
@@ -1961,7 +1963,9 @@ local function planProfession(prof, t, out)
                   blockedBy = #tpts == 0 and ("no known " .. prof .. " trainer") or nil })
         end
     end
+    pause()
     crafts, order, reaches, spans = simulate(prof, steps, heldRank, t.target)
+    pause()
 
     -- Learn recipes the plan uses that your profession window doesn't list.
     for _, s in ipairs(order) do
@@ -1976,6 +1980,7 @@ local function planProfession(prof, t, out)
                   text = string.format("Learn %s (%s)", s.recipe, who),
                   blockedBy = #pts == 0 and (s.trainer and ("Flow doesn't know where " .. who .. " stands") or ("no known " .. who)) or nil })
         end
+        pause()
     end
 
     -- Craft what you can now (bags, bank, smelting); the rest is gathered.
@@ -2208,6 +2213,7 @@ local function planProfession(prof, t, out)
     -- Still short: group by where it comes from: one step per node type / mob group.
     local nodes = {}
     for id, n in pairs(raw) do
+        pause()
         watched[id] = true
         local s = src(id)
         local name = itemName(id)
@@ -2311,6 +2317,7 @@ local function planProfession(prof, t, out)
         end
     end
     for node, nd in pairs(nodes) do
+        pause()
         local s = nd.src
         local gr = A.Skill(s.gather)
         local pts, onMap = objectPoints(s.objects)
@@ -2378,8 +2385,7 @@ simulate = timedLook("simulate", simulate)
 -- step for what two professions want). "gather: skillplan" took 55 ms in one frame (Cooking and First Aid
 -- together): the route's spread-out gathering now gives it a frame a profession (provider.slices, Nav.lua).
 local function gatherBegin()
-    wipe(handled)
-    wipe(watched)
+    handled, watched = {}, {}   -- (new ones, not emptied: a gathering that waits for its next frame keeps its own)
     SP.lastTargets = SP:Targets()   -- (fishing feeds cooking: SP.PlannedCatch)
     SP.lastFromFish = 0
     SP.lastUpgrades = {}
@@ -2392,15 +2398,39 @@ local function gatherBegin()
 end
 -- (Each profession's time is listed under "gather: skillplan" in /flow perf, so a slow gather says which
 -- profession costs; and its lookups, SP.LOOKS.)
-local function gatherOne(prof, t, out)
+local function timedPart(prof, fn)
     local clock, addPart = debugprofilestop, ns.perf and ns.perf.AddPart
     wipe(lookMs)
     local t0 = clock and addPart and clock()
-    local ok, err = pcall(planProfession, prof, t, out)
-    if not ok then ns:Log("skillplan", prof .. ": " .. tostring(err)) end
+    local ok, res = pcall(fn)
+    if not ok then ns:Log("skillplan", prof .. ": " .. tostring(res)) end
     if t0 then
         addPart("gather: skillplan", prof, clock() - t0)
         for kind, ms in pairs(lookMs) do addPart("gather: skillplan", prof .. ": " .. (SP.LOOKS[kind] or kind), ms) end
+    end
+    return not ok or res
+end
+local function gatherOne(prof, t, out)
+    timedPart(prof, function() planProfession(prof, t, out) return true end)
+end
+-- (26.52.41) One profession over as many frames as it needs: Cooking alone took 36 ms, more than two frames at 60 a
+-- second. What it works out along the way is this gathering's own: a gathering in one go in between (N:Collect) starts
+-- fresh, and this one goes on with its own.
+local KEEPS = { "lastTargets", "lastFromFish", "lastUpgrades", "lastWaiting", "buyLater" }
+local function gatherSliced(prof, t, out)
+    local step = ns.nav.Sliced(function(pause) planProfession(prof, t, out, pause) end)
+    local mine
+    local function keep()
+        mine = { handled = handled, watched = watched }
+        for _, k in ipairs(KEEPS) do mine[k] = SP[k] end
+    end
+    keep()
+    return function()
+        handled, watched = mine.handled, mine.watched
+        for _, k in ipairs(KEEPS) do SP[k] = mine[k] end
+        local done = timedPart(prof, step)
+        keep()
+        return done
     end
 end
 local function gatherEnd(out)
@@ -2422,17 +2452,22 @@ local function gatherEnd(out)
     return kept
 end
 -- Pure but for the three above: a gathering a piece at a time. -> step() -> done, the steps (when done)
+-- one may return a step of its own (-> true when that profession is done): it's called once a frame until then.
 function SP.Slices(begin, one, finish)
-    local out, profs, k
+    local out, profs, k, part
     return function()
         if not out then
             out, profs, k = begin()
             k = 0
             if #profs > 0 then return false end
         end
-        k = k + 1
-        local e = profs[k]
-        if e then one(e.prof, e.t, out) end
+        if not part then
+            k = k + 1
+            local e = profs[k]
+            part = e and one(e.prof, e.t, out) or nil
+        end
+        if part and not part() then return false end
+        part = nil
         if k < #profs then return false end
         return true, finish(out)
     end
@@ -2444,7 +2479,7 @@ ns:Register("navGoal", "skillplan", {
         for _, e in ipairs(profs) do gatherOne(e.prof, e.t, out) end
         return gatherEnd(out)
     end,
-    slices = function() return SP.Slices(gatherBegin, gatherOne, gatherEnd) end,
+    slices = function() return SP.Slices(gatherBegin, gatherSliced, gatherEnd) end,
 })
 
 -- Re-plan when an item the plan counts changes (ore mined, bar smelted...).

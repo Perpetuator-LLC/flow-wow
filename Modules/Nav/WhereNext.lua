@@ -72,6 +72,54 @@ function W.Add(zones, zoneId, quest, xp)
     return z
 end
 
+-- What you can take now (26.52.41). "Desolace: 16 to pick up" and "Thousand Needles: 7 to pick up", with not one of
+-- them on the route: the count went by level and race alone. Of the 16, eight waited for an earlier part, three were
+-- above the player's limit, two were escorts they had hidden, one was the other side of a quest of theirs, one only led
+-- to a quest they'd done, and one is found, not given. Now each is asked why it can't be taken (Q:WhyNot, as Flow
+-- Quest Log's Zones view does), again after every quest you take, hand in or drop, a few a frame.
+-- Pure: one quest's kind. q: { id, raw, level, giver }; o = { taken(id), whyNot(raw) -> code, ceiling (the highest quest
+-- level you take), hidden(id), rival(id) }
+-- -> "take", "after" (another quest or something else first), "level", "hidden", "found" (no one gives it), "not" (not
+--    for you), nil (in your log, or done)
+W.NEVER = { outgrown = true, gone = true, race = true, class = true, crumb = true, exclusive = true, offered = true }
+function W.Kind(q, o)
+    if o.taken(q.id) then return nil end
+    local code = o.whyNot(q.raw)
+    if code and W.NEVER[code] then return "not" end
+    if o.hidden(q.id) then return "hidden" end
+    if o.rival(q.id) then return "not" end
+    if code == "high" then return "level" elseif code then return "after" end
+    if (q.level or 0) > o.ceiling then return "level" end
+    return q.giver and "take" or "found"
+end
+-- Pure: a zone's tally from its quests' kinds. list: { { level, xp, class, kind } } -> what to put on the tally
+function W.Count(list)
+    local c = { take = 0, later = 0, quests = 0, xp = 0, class = 0, kinds = {} }
+    for _, q in ipairs(list or {}) do
+        local k = q.kind
+        if k then
+            c.kinds[k] = (c.kinds[k] or 0) + 1
+            if k == "take" or k == "after" or k == "level" then
+                if k == "take" then c.take = c.take + 1 else c.later = c.later + 1 end
+                c.quests, c.xp, c.class = c.quests + 1, c.xp + (q.xp or 0), c.class + (q.class and 1 or 0)
+                c.min, c.max = math.min(c.min or q.level, q.level), math.max(c.max or q.level, q.level)
+            end
+        end
+    end
+    return c
+end
+-- Pure: how many quests of a zone you can take now (until they've been asked: all at your level). z: its tally or nil
+function W.Take(z) return z and (z.take or z.quests) or 0 end
+-- Pure: why the others aren't counted, in words, or nil.
+function W.OtherWords(kinds)
+    local parts = {}
+    local function say(k, one, many) local n = kinds and kinds[k] or 0 if n > 0 then parts[#parts + 1] = n .. " " .. (n == 1 and one or many) end end
+    say("hidden", "you hid", "you hid")
+    say("not", "not for you (it leads to a quest you've done, or its other side is yours)", "not for you (they lead to a quest you've done, or their other side is yours)")
+    say("found", "you find, not take from someone", "you find, not take from someone")
+    return #parts > 0 and ("Not counted: " .. table.concat(parts, ", ")) or nil
+end
+
 -- Pure: the tallies as a list, the most XP first; at least `least` quests.
 function W.Rank(zones, least)
     local out = {}
@@ -98,6 +146,7 @@ end
 function W.Line(z)
     local levels = z.min == z.max and string.format("level %d", z.min) or string.format("levels %d-%d", z.min, z.max)
     local parts = { string.format("%s: %d quest%s, %s, about %s XP", tostring(z.name), z.quests, z.quests == 1 and "" or "s", levels, W.Short(z.xp)) }
+    if z.take then parts[#parts + 1] = string.format("%d to take now", z.take) end
     if z.class > 0 then parts[#parts + 1] = string.format("%d for your class", z.class) end
     if z.gather then parts[#parts + 1] = z.gather end
     if z.away then parts[#parts + 1] = "on another continent" end
@@ -201,7 +250,7 @@ function W.Suggest(list, max)
     local scored = {}
     for _, z in ipairs(list or {}) do
         z.suggested, z.why = nil, nil
-        if (z.quests or 0) >= W.SUGGEST_MIN then
+        if (z.quests or 0) >= W.SUGGEST_MIN and W.Take(z) > 0 then   -- (26.52.41: one with something to start on)
             local s = z.xp or 0
             local tight = z.biggest and z.quests > 0 and z.biggest / z.quests >= 0.5
             local close = z.spacing and z.spacing <= W.CLOSE_YD
@@ -233,7 +282,18 @@ function W.TipLines(z)
     local out = {}
     if not z then return out end
     local levels = z.min == z.max and string.format("level %d", z.min) or string.format("levels %d-%d", z.min, z.max)
-    out[#out + 1] = string.format("To pick up: %d quest%s, %s, about %s XP", z.quests, z.quests == 1 and "" or "s", levels, W.Short(z.xp))
+    if not z.take then
+        out[#out + 1] = string.format("To pick up: %d quest%s, %s, about %s XP", z.quests, z.quests == 1 and "" or "s", levels, W.Short(z.xp))
+    else
+        out[#out + 1] = z.take > 0 and string.format("To pick up now: %d quest%s", z.take, z.take == 1 and "" or "s") or "Nothing to pick up now"
+        local k, later = z.kinds or {}, {}
+        if (k.after or 0) > 0 then later[#later + 1] = string.format("%d after another quest or something else you need first", k.after) end
+        if (k.level or 0) > 0 then later[#later + 1] = string.format("%d from a higher level", k.level) end
+        if #later > 0 then out[#out + 1] = "Later: " .. table.concat(later, ", ") end
+        local other = W.OtherWords(k)
+        if other then out[#out + 1] = other end
+        if z.quests > 0 then out[#out + 1] = string.format("In all: %s, about %s XP", levels, W.Short(z.xp)) end
+    end
     if (z.places or 0) > 0 then
         out[#out + 1] = z.places == 1 and "Quest givers: all in one place"
             or string.format("Quest givers: in %d places, %d at the biggest", z.places, z.biggest or 0)
@@ -361,13 +421,72 @@ local function finish(zones)
         end
     end
     W.Suggest(list)
-    W.zones, W.byUi = list, byUi
-    -- The Zones list in an open menu reads it next time; a note for the log.
-    local names = {}
-    for _, z in ipairs(list) do if z.suggested then names[#names + 1] = tostring(z.name) end end
-    ns:Log("route", string.format("zones for level %s: %d with quests; suggested %s", tostring(W.forLevel), #list,
-        #names > 0 and table.concat(names, ", ") or "none"))
+    W.zones, W.byUi, W.ofLevel = list, byUi, byUi
+    W.stale, W.said = true, nil
+    W.Recount()
 end
+
+-- (26.52.41) What each zone's quests are to you now: a few a frame, out of a fight, all put on the tallies at the end.
+W.RECOUNT = 40       -- quests asked a frame
+W.OLD = 120          -- seconds before it's asked again by itself (a quest hidden or unhidden)
+W.stale, W.recounting, W.countedAt = false, false, 0
+-- What Flow knows of a quest now (W.Kind's o).
+local function askNow()
+    local Q, RV = ns.quests, ns.rivals
+    local okR, rivals = pcall(function() return RV and RV.Now() end)
+    local hidden = ns.db.nav.hidden or {}
+    return {
+        ceiling = (UnitLevel("player") or 0) + Q.HardAbove() - 1,
+        taken = function(id) return Q:InLog(id) or Q:IsCompleted(id) end,
+        whyNot = function(raw) return (Q:WhyNot(raw)) end,
+        hidden = function(id) return hidden["pickup:" .. id] and true or false end,
+        rival = function(id)
+            local ok, words = pcall(function() return okR and rivals and RV.OfferWords(id, nil, rivals) end)
+            return ok and words and true or false
+        end,
+    }
+end
+function W.Recount()
+    if W.recounting or not W.stale then return end
+    W.recounting, W.stale = true, false
+    local list, o, zi, qi = W.zones, nil, 1, 0
+    local kinds = {}
+    local function step()
+        if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, step) return end
+        if W.zones ~= list then W.recounting = false W.stale = true return end   -- (another level's zones came)
+        local ok, err = pcall(function()
+            o = o or askNow()
+            for _ = 1, W.RECOUNT do
+                qi = qi + 1
+                while list[zi] and qi > #(list[zi].list or {}) do zi, qi = zi + 1, 1 end
+                local q = list[zi] and list[zi].list[qi]
+                if not q then return end
+                kinds[q] = W.Kind(q, o) or false
+            end
+        end)
+        if ok and list[zi] then C_Timer.After(0, step) return end
+        W.recounting, W.countedAt = false, GetTime()
+        if not ok then ns:Log("route", "zones: " .. tostring(err)) return end
+        for _, z in ipairs(list) do
+            for _, q in ipairs(z.list or {}) do q.kind = kinds[q] or nil end
+            for k, v in pairs(W.Count(z.list)) do z[k] = v end
+        end
+        W.Suggest(list)
+        -- (A zone with nothing now or later isn't one with quests for you: the list says what's left at any level.)
+        local by = {}
+        for ui, z in pairs(W.ofLevel or {}) do if z.quests > 0 then by[ui] = z end end
+        W.byUi = by
+        if not W.said then
+            W.said = true
+            local names = {}
+            for _, z in ipairs(list) do if z.suggested then names[#names + 1] = tostring(z.name) end end
+            ns:Log("route", string.format("zones for level %s: %d with quests; suggested %s", tostring(W.forLevel), #list,
+                #names > 0 and table.concat(names, ", ") or "none"))
+        end
+    end
+    C_Timer.After(0, step)
+end
+for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do ns:On(ev, function() W.stale = true end) end
 
 -------------------------------------------------------------------------------
 -- Every zone (0.35.523). "I don't see a clear way to switch what we're viewing
@@ -483,7 +602,11 @@ function W.Scan(force)
                 and not Q:IsCompleted(id) and (Q.ForMe == nil or Q.ForMe(q.raw)) and Q:Offered(id, q.raw) then
                 local xp = X and X.Worth and X.Worth(id, q.level, level) or 0
                 local raw = q.raw or {}
-                local z = W.Add(zones, q.zoneId, { level = q.level, classOnly = type(raw.requiredClasses) == "number" and raw.requiredClasses ~= 0 }, xp)
+                local mine = type(raw.requiredClasses) == "number" and raw.requiredClasses ~= 0
+                local z = W.Add(zones, q.zoneId, { level = q.level, classOnly = mine }, xp)
+                z.list = z.list or {}
+                z.list[#z.list + 1] = { id = id, name = q.name, raw = raw, level = q.level, xp = xp, class = mine,
+                                        giver = ((q.starter and q.starter.spawns) or q.dropItem) and true or false }
                 pcall(looksAt, z, q)
             end
             -- (0.35.523) Every zone, whatever its levels: the Zones list's "Every zone, by continent".
@@ -505,6 +628,10 @@ end
 -- ({ [zone] = tally }); starts a look when it's for another level.
 function W.ByZone()
     if W.forLevel ~= UnitLevel("player") then pcall(W.Scan) end
+    if #W.zones > 0 and not W.scanning then
+        if GetTime() - W.countedAt > W.OLD then W.stale = true end
+        W.Recount()
+    end
     return W.byUi or {}
 end
 
@@ -522,6 +649,13 @@ function W.Lines()
         if (z.places or 0) > 0 or sp then
             out[#out + 1] = string.format("      quest givers in %d place(s)%s%s", z.places or 0,
                 sp and ("; mobs " .. sp) or "", (z.elites or 0) > 0 and string.format("; %d elite", z.elites) or "")
+        end
+        -- (26.52.41) What's to be had now by name, and why the others aren't.
+        if z.kinds then
+            local now = {}
+            for _, q in ipairs(z.list or {}) do if q.kind == "take" and #now < 6 then now[#now + 1] = tostring(q.name) end end
+            out[#out + 1] = string.format("      now: %s; after another quest %d, a higher level %d, hidden %d, not for you %d, found %d",
+                #now > 0 and table.concat(now, ", ") or "none", z.kinds.after or 0, z.kinds.level or 0, z.kinds.hidden or 0, z.kinds["not"] or 0, z.kinds.found or 0)
         end
     end
     out[#out + 1] = "  Pick the zones you want in the Flow Router (Route, Zones). Not judged: terrain or the trip there."

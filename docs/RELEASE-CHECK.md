@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.40; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.41; unchecked)
 
+- [ ] (26.52.41) Flow Router, Route, Zones, a few seconds after a `/reload`. **See:** each zone's "to pick up" is quests you can
+  really take; "N more after other quests or levels" for the rest; the tooltip adds up. Take one of them: the number drops by
+  one the next time you open the list.
+- [ ] (26.52.41) Run, jump and stop about on a dock with a crossing on your route, then step onto the docked boat and wait.
+  **See:** the route doesn't change until the boat has left; then "After you arrive at ...". `/reload` on the other side and
+  read the diagnostics. **See:** "on a flight" lists the ride's seconds, yards and speed.
+- [ ] (26.52.41) With Stone Tokens (or another quest for "friendly" mobs), target one of its mobs. **See:** the diagnostics'
+  "quest mobs' sides" has the game's answer; the step has no "isn't sure" line if you can attack it.
+- [ ] (26.52.41) Play with Cooking or First Aid on the route, then `/flow perf`. **See:** "gather: skillplan" at worst well
+  under 50 ms, the same profession steps as before.
 - [ ] (26.52.40) With steps waiting across the sea, point at the crossing step. **See:** if an inn near where you'd land has
   several of your steps round it, its details end with "Set your hearthstone in ... when you get there: N of your steps are
   round it." No such line for a town you're only passing.

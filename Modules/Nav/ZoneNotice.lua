@@ -70,7 +70,7 @@ function Z.Wanted(here, on, choice, dismissed, busy, accepted, custom)
     if not here or on or busy or not choice or dismissed == here then return false end
     if accepted == false or custom then return false end
     local r, w = choice.route, choice.where
-    return ((r and r.steps or 0) > 0) or ((w and w.quests or 0) > 0)
+    return ((r and r.steps or 0) > 0) or ns.whereNext.Take(w) > 0
 end
 
 -- Pure: the note's two lines.
@@ -79,8 +79,9 @@ function Z.Words(choice)
     local parts = {}
     local r, w = choice and choice.route, choice and choice.where
     if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s of yours here", r.steps, r.steps == 1 and "" or "s") end
-    if w and w.quests > 0 then
-        parts[#parts + 1] = string.format("%d quest%s to pick up, %s", w.quests, w.quests == 1 and "" or "s",
+    local take = ns.whereNext.Take(w)
+    if take > 0 then
+        parts[#parts + 1] = string.format("%d quest%s to pick up, %s", take, take == 1 and "" or "s",
             w.min == w.max and ("level " .. w.min) or string.format("levels %d-%d", w.min, w.max))
     end
     if w and w.suggested then parts[#parts + 1] = "suggested for your level" end

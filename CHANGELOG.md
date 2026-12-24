@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.41
+
+Not checked in game yet:
+
+- **"16 to pick up" means sixteen you can take now.** The Zones list counted every quest around your level, so Desolace
+  said 16 and Thousand Needles 7 with none of them to be had. The ones that wait are said apart ("1 step, 11 more after
+  other quests or levels"), and the zone's tooltip says why: after another quest, from a higher level, ones you hid, ones
+  that aren't for you. A zone with nothing to start on isn't "suggested", and a picked one is "done for now" until there is.
+- **By a boat or zeppelin, Flow thinks you're aboard only once it has left** with you on it: carried 5 seconds and 60 yards
+  away from the dock. Jumping off a ledge by Ratchet's dock was enough before, and the route was planned from Booty Bay for
+  half a minute.
+- **Mobs the quest data calls friendly:** Flow now goes by their faction. Stone Tokens' Dalaran mobs are the Horde's enemies,
+  so that step was right. Where nothing tells, the step says Flow isn't sure you can attack them, and pointing at one
+  settles it.
+- **Less of a hitch from your professions' plan:** a slow one (Cooking) is worked out over several frames, with the same steps.
+
 ## 26.52.40
 
 **Hearthstone suggestions** (not checked in game yet). "Should I put it in TB when I get there since heading to STV afterwards?"

@@ -444,6 +444,27 @@ A source too slow for one frame also gives `slices = fn() -> step`, where `step(
 calls it once a frame until done (26.51.32; the skill plan does a profession a frame, `SP.Slices`; `N.Sliced(fn)` stops any gathering between its pieces: the pickups, 26.52.17; the Well Fed food, 26.52.36). `collect` stays
 for the gathering in one go (`N:Collect()`, commands, tests) and must give the same goals.
 
+### Zones worth questing in
+
+`Modules/Nav/WhereNext.lua` (`ns.whereNext`) looks through the quest data once a level (`W.Scan`) and keeps each zone's quests
+(`z.list`). `W.Recount` then asks each one what it is to you now (`W.Kind`: take, after, level, hidden, found, not), 40 a frame,
+again after a quest is taken, dropped or handed in and every `W.OLD` seconds (26.52.41). `W.Take(z)` is what "to pick up" means
+everywhere (the Zones list, `N.ZoneWork`'s done for now, the zone note); `z.later` is said apart; `z.quests` and `z.xp` are both
+together and rank the suggestions. `/flow where` names what's to be had now and counts the rest by reason.
+
+### Aboard a boat or zeppelin
+
+The game doesn't say it. `AP.Tick` (`Modules/Nav/AloftPlan.lua`, once a second) adds up the seconds you're carried without moving
+or falling yourself, that second or the one before, into a run (`AP.RunStep`); `AP.HasLeft` (26.52.41) makes it a crossing after
+`AP.LEFT_SECS` and `AP.LEFT_YARDS` away from the boarding place it began by. Each run is in the log and under "on a flight" in the
+diagnostics with its seconds, yards and speed.
+
+### Mobs the quest data calls friendly
+
+`Modules/Quests/MobSides.lua` (`ns.mobSides`, 26.52.41): `MS.Of(npc)` -> "fight", "no" or "unsure", from the game's own answer once
+one was seen (`ns.db.quests.sides[side]`), else its faction template's enemies (Questie's `factionTemplate`), else the data's
+"friendly to". `MS.StepLine(mobs)` is the line on a step whose mobs may not be attackable, and watches for one coming into view.
+
 ### Dungeon runs
 
 (26.52.39) A quest with something in several wings makes an entry a wing (`D.WingsFor` says what each has, `D.WingEntries`

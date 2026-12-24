@@ -623,7 +623,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   any step for a quest done inside a dungeon.
 - **Your questing zones**: you pick them, Flow doesn't. The Flow Router's Zones section (Route)
   lists your zones and every zone with quests for your level, each with its levels and how many
-  steps or quests to pick up ("Ashenvale: levels 18-24, 22 to pick up - suggested"). Hover one
+  steps, quests to pick up now and quests for later ("Ashenvale 18-30: 5 to pick up, 12 more after other quests or levels"). Hover one
   for what it holds: your steps there, quests to pick up and their XP, where the quest givers
   stand (all in one place, or spread over several), how far apart the quests' mobs are, mob
   levels, elite quests, class quests and what you could gather. A few are marked "suggested"

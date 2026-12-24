@@ -1819,7 +1819,7 @@ function N.ZoneWork(picked, summary, where, keep, nameOf, isCity)
         local s, w = byZone[zone], where and where[zone]
         local city = isCity and isCity(zone) or false
         local now = s and (s.now or 0) or 0
-        local pickup = (not city) and w and (w.quests or 0) or 0
+        local pickup = (not city) and ns.whereNext.Take(w) or 0   -- (26.52.41: what you can take now, not what waits for another quest)
         local row = { zone = zone, name = (s and s.name) or (w and w.name) or (nameOf and nameOf(zone)) or tostring(zone),
                       now = now, pickup = pickup, steps = s and s.steps or 0, work = now + pickup, city = city or nil }
         row.done = row.work == 0 and zone ~= keep and (where ~= nil or city)
@@ -2038,8 +2038,13 @@ function N.ZoneChoiceText(c)
         end
     else
         if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s", r.steps, r.steps == 1 and "" or "s") end
-        if w and w.quests > 0 then parts[#parts + 1] = string.format("%d to pick up", w.quests) end
+        local take = ns.whereNext.Take(w)
+        if take > 0 then parts[#parts + 1] = string.format("%d to pick up", take) end
         if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d left, none at your level now", e.quests) end
+    end
+    -- (26.52.41) "Desolace: 16 to pick up", with none you could take: the ones that wait are said apart.
+    if w and (w.later or 0) > 0 then
+        parts[#parts + 1] = string.format("%d %safter other quests or levels", w.later, #parts > 0 and "more " or "")
     end
     local text = tostring(c.name) .. ((lo and hi and lo <= hi) and (" " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))) or "")
     if #parts > 0 then text = text .. ": " .. table.concat(parts, ", ") end
@@ -2057,7 +2062,7 @@ function N.ZoneChoiceTip(c)
     if c.range then lines[#lines + 1] = string.format("The zone: levels %d-%d", c.range[1], c.range[2]) end
     if w and w.suggested then lines[#lines + 1] = "|cffffd100Suggested: " .. tostring(w.why) .. "|r" end
     if c.done then
-        lines[#lines + 1] = "Done for now: nothing here at your level. It stays picked, and comes back by itself when there's a quest here for your level."
+        lines[#lines + 1] = "Done for now: nothing here you can do at your level. It stays picked, and comes back by itself when there's a quest here for you."
     end
     -- (0.35.744) What "left" means: quests you haven't done there, at any level, none you can pick up now
     -- (too low or high, or waiting on another quest first).

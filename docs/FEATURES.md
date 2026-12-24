@@ -101,6 +101,8 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.41** A zone's "to pick up" counts what you can take now; what waits for other quests or levels is said apart, with why in its tooltip (not checked in game yet). *Flow Router, Route, Zones; `/flow where`*
+- **26.52.41** By a boat or zeppelin, the route plans from the other side only once it has left with you aboard (not checked in game yet). *Just happens*
 - **26.52.40** Hearthstone suggestions: the inn that saves you the most travelling over the steps ahead, on the crossing's details when it's across the sea and as a step when you're there; a tick of its own (not checked in game yet). *The route menu; Flow Settings, Finding your way; `/flow hearth on|off`*
 - **26.52.39** A zeppelin, boat or cast to another continent, and the flight to it, waits for the steps near you and in your picked zones; one far step doesn't hold up a boat many steps wait for; its details say why (not checked in game yet). *Just happens; the crossing step's card*
 - **26.52.39** Quests for dungeons across the sea that are given close by are steps before you cross; those further off are named on the crossing (not checked in game yet). *Just happens; the crossing step's card*
@@ -192,6 +194,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.41** A step whose mobs the quest data calls friendly says when Flow isn't sure you can attack them; pointing at one settles it (not checked in game yet). *The step's card*
 - **26.52.37** Flow Quest Log groups your quests by where you do them next: the continent, then the zone or the dungeon, each heading with its count; a click folds it, kept for this character (not checked in game). *Flow Quest Log, Your quests; the Quest header for a flat list*
 - **26.52.26** Flow Quest Text: a quest's whole text, what to do with your progress and its rewards, beside Flow Quest Log; it follows the row you click and stays as you left it (not checked in game). *Text on a quest's row in Flow Quest Log; "Open in Flow Quest Log" on a step's card*
 - **26.52.22** The step card's "Open in Flow Quest Log" reads "Open in WoW's quest log" while Ctrl is held: a Ctrl+click opens the game's log on the quest's full text; in a fight it says which key does (not checked in game). *Click a quest's step (map, Flow Router, Flow Tracker): the links at the card's foot*

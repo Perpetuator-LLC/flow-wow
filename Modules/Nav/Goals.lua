@@ -361,6 +361,7 @@ local function questGoals(db, q, goals, opts)
                                 local n = call(db, "GetNPC", npcId)
                                 local f = n and n.friendlyToFaction
                                 if not (f and f ~= "") then return false end
+                                if ns.mobSides and ns.mobSides.Of(npcId) == "fight" then return false end   -- (26.52.41: "friendly" in the data only)
                                 return not friendlyTo or friendlyTo(f, mine) and true or false
                             end)
                     end
@@ -529,6 +530,11 @@ local function questGoals(db, q, goals, opts)
                             if opts.who then d[#d + 1] = opts.who .. "'s quest: you're helping them (kill credit is shared in a party)." end
                             if #givers > 0 then d[#d + 1] = "You get it from " .. ns.quests.AndList(givers) .. ": talk to them." end
                             if od.Type == "killcredit" then d[#d + 1] = ns.quests.WorkLine(toolName, what) end
+                            -- (26.52.41) Mobs the data calls friendly: can they be fought at all? (MobSides.lua)
+                            if ns.mobSides and #mobs > 0 and (verb == "Collect" or (verb == "Kill" and tostring(obj.text or ""):find("slain", 1, true))) then
+                                local okM, line = pcall(ns.mobSides.StepLine, mobs)
+                                if okM and line then d[#d + 1] = line end
+                            end
                             if held and not elite and ns.projection and ns.projection.Taken(q.id) then
                                 d[#d + 1] = string.format("Picked up ahead (Pick up quests I'll grow into): its steps open at level %d.", held)
                             elseif held then d[#d + 1] = string.format("%s Held off the route until level %d, or until you're in a group (setting: Hold hard and elite quests while solo). Some are fine solo: your call, and it counts if you do it.",

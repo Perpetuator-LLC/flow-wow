@@ -236,6 +236,7 @@ function D:Snapshot(reason, spread)
         { "tidy", function() if ns.tidy and ns.tidy.Lines then for _, l in ipairs(ns.tidy.Lines()) do print(l) end end end },   -- (0.35.950: Tidy.lua)
         { "quest text", function() if ns.questText then for _, l in ipairs(ns.questText.Lines()) do print(l) end end end },   -- (26.52.26: QuestText.lua)
         { "rival quests", function() if ns.rivals and ns.rivals.Lines then for _, l in ipairs(ns.rivals.Lines()) do print(l) end end end },   -- (0.35.844: Rivals.lua)
+        { "quest mobs' sides", function() if ns.mobSides then for _, l in ipairs(ns.mobSides.Lines()) do print(l) end end end },   -- (26.52.41: MobSides.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },
         { "quest journal", function() if c.journal then c.journal("25") end end },
