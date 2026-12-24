@@ -933,7 +933,11 @@ end)
 
 -- (26.52.54) Your line went out or came in: buttons 2 to 4 look again at the next frame, as button 1 does (E.Poke).
 -- A press in the quarter second between would cast again and lose the line.
+-- (26.52.55) So too when a fight ends, you target something else or a corpse is emptied: looting and skinning are theirs
+-- now, and the press right after a kill was for the step before. Out of a fight only: in one their keys can't change.
+X.POKE_ON = { "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "LOOT_CLOSED" }
 function X.Poke()
+    if InCombatLockdown() then return end
     X.pokeNow = true
     if ns.buffButton then ns.buffButton.pokeNow = true end
     if ns.buttonPlan then ns.buttonPlan.Invalidate() end
@@ -941,6 +945,7 @@ end
 for _, event in ipairs({ "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
     ns:On(event, function(unit) if unit == "player" then X.Poke() end end)
 end
+for _, event in ipairs(X.POKE_ON) do ns:On(event, function() X.Poke() end) end
 
 -- (0.35.584) Holding a modifier: the big icon becomes what that press casts, as on the target and
 -- self buttons ("when I hold the modifiers, I do not see the icon updating"). Only the picture

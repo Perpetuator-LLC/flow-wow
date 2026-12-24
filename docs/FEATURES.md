@@ -23,7 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
-- **26.52.54** Everything out in the world is on the button with that job: reeling in, gathering, looting and a window's buttons too, not only spells and items; while your line is out its key only reels in (not checked in game yet). *A button's right-click menu, "Out in the world"*
+- **26.52.54** Everything out in the world is on the button with that job: looting, skinning, gathering, reeling in and a window's buttons too, not only spells and items; while your line is out its key only reels in (not checked in game yet). *A button's right-click menu, "Out in the world"*
 - **26.51.11** Flow Look's key targets a mob by its whole name (Flow learns it the first time it sees one), and `/flow look` opens the Flow Look window: the mob (Pick: your step's, your target, ones seen), the spell, the key, and two steps that make its macro and put the key on it in the game's own key bindings; a line and a sound when your target is someone else's (not checked in game yet). *`/flow look`; Flow Look's right-click, "Set up its macro and key"*
 - **26.52.25** Food, drink, bandages and the campfire leave the buttons while you move; a modifier with nothing on it does nothing; a buff keeps its own press while it's on the key; the diagnostics list the last 40 presses of buttons 2 to 4 (not checked in game yet). *Just happens*
 - **0.35.1047** A button whose only job is Flow Look's key gets nothing of Flow's on its Shift, Ctrl, Alt and Ctrl + Shift, so no small icons beside it (a press you gave a spell stays) (not checked in game yet). *Flow Buttons, the job "Flow Look's key"*

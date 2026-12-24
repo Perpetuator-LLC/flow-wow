@@ -1414,7 +1414,7 @@ local function build(parent, filing, only)
     end)
     addRow("key", "professions", function()
         _, y = check(f, y, "Flow key does fishing and gathering steps", "(/flow action)",
-            "Out of combat at a fishing or gathering step, the key equips your pole, puts on a lure, casts and reels in; at veins and herbs it gathers.",
+            "Out of combat at a fishing or gathering step, the key equips your pole, puts on a lure, casts and reels in; at veins and herbs it gathers. It's the key of the button with \"Out in the world\".",
             function() return ns.db.actions.enabled ~= false end,
             function(on) ns.db.actions.enabled = on end)
     end)

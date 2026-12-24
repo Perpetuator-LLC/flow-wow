@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.55
+
+Not checked in game yet:
+
+- **Looting and skinning your kills are ready on their button at once.** They're part of "Out in the world" since 26.52.54, on
+  whichever button has that job. Buttons 2 to 4 now look again the moment a fight ends, you target something else or a corpse is
+  emptied, as button 1 does; before, a press within a quarter second of the kill could still do the step from before.
+- The job's note in a button's menu names what it brings: looting and skinning, herbs and ore, fishing and reeling in, quest items and
+  other things to use, clams and crates, crafting, better gear, a dead friend to raise.
+
 ## 26.52.54
 
 Not checked in game yet:

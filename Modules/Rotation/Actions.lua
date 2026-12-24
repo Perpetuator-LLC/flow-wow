@@ -1378,7 +1378,7 @@ end })
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "loot", topic = "gear.loot", label = "The Flow key skins a looted corpse",
         note = "(and gathers from one, where a profession can)",
-        tip = "After you've looted a kill, with its corpse still targeted: when the game says it's skinnable and you have Skinning (and the skill for it), the key skins it. The same for corpses Herbalism, Mining or Engineering gather from, on game versions that have those.",
+        tip = "After you've looted a kill, with its corpse still targeted: when the game says it's skinnable and you have Skinning (and the skill for it), the key skins it. The same for corpses Herbalism, Mining or Engineering gather from, on game versions that have those. It's the key of the button with \"Out in the world\".",
         get = function() return ns.db.actions.skin ~= false end,
         set = function(on) ns.db.actions.skin = on and true or false end }
     ns.settings:AddCheck{ group = "group", topic = "party", label = "The Flow key resurrects a dead friend you target",
@@ -1667,7 +1667,7 @@ ns.commands.action = function(arg)
     local loot = arg:match("^loot%s+(o[nf]f?)$")
     if loot == "on" or loot == "off" then
         ns.db.actions.loot = (loot == "on")
-        ns:Print("Flow key loots your kills: " .. loot)
+        ns:Print(string.format("Flow key loots your kills: %s (button %d, by \"Out in the world\")", loot, ns.stepPress.Owner("world")))
         return
     end
     if arg == "on" or arg == "off" then

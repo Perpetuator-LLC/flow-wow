@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.54; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.55; unchecked)
 
+- [ ] (26.52.55) With Out in the world on F: kill a beast and, with it still targeted, press F twice. **See:** the first press loots, the
+  second skins, both from the moment the fight ends, also with a buff due; Q shows neither. The same at a herb or a vein: F.
 - [ ] (26.52.54) Q and E Fight, R heals, F Cures, Buffs, Rest and Out in the world. `/reload`, at water with your pole on and a lure in
   your bags: press F for each step. **See:** the lure goes on, F casts, then says "Press when the bobber splashes" and reels in; Q shows
   none of it. Let Thorns run out with your line out: F still reels in, and offers Thorns no sooner than you stop fishing.

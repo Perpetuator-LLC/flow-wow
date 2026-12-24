@@ -249,7 +249,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Set up your buttons on the buttons themselves** (0.35.843): right-click any Flow button (out of a
   fight). Its menu ticks its jobs: Fight (attacks, interrupts, stuns, roots: anything you use in a
   fight), Heal yourself, Heal your group, Cures, Buffs, Rest (eat, drink, bandage) and Out in the world
-  (your route's things to use, gathering, looting, fishing, reeling in too). Any job on any button; one job on two buttons splits
+  (your route's things to use, looting and skinning, gathering, fishing and reeling in). Any job on any button; one job on two buttons splits
   its spells, the easiest press first: button 1's key, button 2's key, then each one's Shift, Ctrl,
   Ctrl + Shift and Alt (rare ones like Rebirth or a potion on the last two). A tick, off at first, keeps a job
   on one button instead ("A job is on one button only", 0.35.977: ticking it on another button moves it there;

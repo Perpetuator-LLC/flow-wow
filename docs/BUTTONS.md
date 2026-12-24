@@ -72,7 +72,7 @@ done:
 | Rest: food, drink, a bandage | Rest | hurt or low on mana after a fight (Flow's estimate: health is hidden on Forever) |
 | A buff of yours that's off, a group buff someone lacks | Buffs | the buff is missing and you can cast it |
 | A cure | Cures | a debuff on you (or a friend you target) that you can remove |
-| The route's thing | Out in the world | at a step that needs a press: an item, a spell, reeling in, gathering, looting, a window's button (the key of the button with the job; 26.52.54) |
+| The route's thing | Out in the world | at a step that needs a press: an item, a spell, reeling in, looting, skinning, gathering, a window's button (the key of the button with the job; 26.52.54) |
 | A profession window to open ("Open your Cooking window") | Out in the world | the step is first: "Press to open Cooking" (0.35.1029, `craft:window`); the key goes back once the window is open |
 
 Since 26.52.25 (not checked in game yet):

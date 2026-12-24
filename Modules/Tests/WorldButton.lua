@@ -96,6 +96,52 @@ ns:Register("test", "world button: every kind of step is on the button with Out 
     end
 end)
 
+-- "move looting to F too - all of the things, skinning etc": Flow's own steps for a kill, not stand-ins.
+ns:Register("test", "world button: looting and skinning your kills are F's too, and every Flow Action has a button job", function(t)
+    local X = ns.actions
+    ns:Each("action", function(key, a)
+        t:ok(a.job == nil or ns:Get("buttonJob", a.job) ~= nil, tostring(key) .. " names a job there is: " .. tostring(a.job))
+    end)
+    if InCombatLockdown() or UnitIsDeadOrGhost("player") or ns.db.actions.enabled == false then return end
+    local loot, skin = ns:Get("action", "loot:corpse"), ns:Get("action", "gather:corpse")
+    local dead = { dead = true, guid = "Creature-0-0-0-0-1-FlowTest", name = "Boar", hasLoot = true }
+    local ctx = { lootTarget = dead, corpseLines = { X.CORPSE_LINES[1].text }, corpseRed = {}, hasProf = function() return true end, inRange = true }
+    local cands = { { step = { spell = "Thorns", kind = "buff", unit = "player" }, kind = "buff", score = 75, due = true, from = "buff", now = "soft" } }
+    local function ask(what, verb)
+        with(ns.db.actions, "loot", true, function() with(ns.db.actions, "skin", true, function()
+            local at
+            with(X, "Context", function() return ctx end, function()
+                for b = 1, 4 do
+                    with(ns.stepPress, "Owner", function() return 4 end, function()
+                        local s = X:Current(b)
+                        if s and s.label and s.label:find(verb, 1, true) then
+                            at = (at and at .. "," or "") .. b
+                            t:eq(ns.stepPress.Command(s), "INTERACTTARGET", what .. ": the key is the game's Interact")
+                            t:ok(s.urgent, what .. ": before a buff that's due")
+                        end
+                    end)
+                end
+            end)
+            t:eq(at, "4", what .. ": button 4 and no other")
+        end) end)
+    end
+    if loot and skin then
+        ask("looting", "Loot Boar")
+        dead.hasLoot = false
+        ask("skinning", "Skin Boar")
+    end
+    set(MINE, KEYS, { world = { type = "interact", label = "Loot Boar", urgent = true }, cands = cands }, function(on)
+        t:ok(on(4) and on(4).label == "Loot Boar" and on(1) == nil, "Thorns due after the kill: F loots first, Q nothing")
+    end)
+    local tip = ns:Get("buttonJob", "world") and ns:Get("buttonJob", "world").tip or ""
+    for _, word in ipairs({ "looting", "skinning", "herbs", "ore", "reeling in", "quest items", "things to use" }) do t:ok(tip:find(word, 1, true) ~= nil, "the job's tip names " .. word) end
+    -- Buttons 2 to 4 look again at once when a fight ends, a target changes, a corpse is emptied.
+    with(ns.extraButtons, "pokeNow", nil, function() with(ns.buffButton, "pokeNow", nil, function()
+        ns.extraButtons.Poke()
+        t:ok(ns.extraButtons.pokeNow == true and ns.buffButton.pokeNow == true, "the press right after a kill is for the corpse")
+    end) end)
+end)
+
 ns:Register("test", "world button: your line is out: F reels in, whatever is due, and Q shows nothing of it", function(t)
     if InCombatLockdown() or UnitIsDeadOrGhost("player") or ns.db.actions.enabled == false then return end
     local BP, X, SP = ns.buttonPlan, ns.extraButtons, ns.stepPress
