@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.38
+
+From the diagnostics of 24 December (not checked in game yet):
+
+- **The arrow** no longer turns onto a trail for the last few yards when the trail is as good as straight, and then back: it
+  did that beside Thunder Bluff's flight master. A short trail that goes round to a door is still followed.
+- **A new step** isn't led along the last step's trail for its first second.
+- **Smoother:** who sells what your professions need is read from the quest data once a session, not at every look at your
+  route.
+- Flow Problems says which part of a slow moment was the slowest, and a change of the arrow's way says why it was straight to
+  begin with.
+
 ## 26.52.37
 
 - **Flow Quest Log groups your quests by where you do them next** (not checked in game yet). The game's quest log puts most

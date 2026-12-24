@@ -300,16 +300,32 @@ local function recordPrices()
 end
 ns:On("MERCHANT_SHOW", function() C_Timer.After(0.3, function() pcall(recordPrices) end) end)
 
-local function vendorPoints(itemId)
+-- Who sells an item, by Questie: { { name, spawns, faction } }. (26.52.38) Read once a session: Questie builds an
+-- item and every one of its sellers anew each time it's asked, dozens for a common spice, and the plan asked at
+-- every gather ("First Aid: sellers' places", 11 of its 22 ms). Kept only once Questie has everything, and what
+-- depends on you (your side, your map, your continent) is still worked out each time.
+SP.sellers = {}
+function SP.SellersOf(itemId)
+    local kept = SP.sellers[itemId]
+    if kept then return kept end
+    local out = {}
     local item = ns.quests:QuestieGet("GetItem", itemId)
+    for _, id in ipairs(item and item.vendors or {}) do
+        local npc = ns.quests:QuestieGet("GetNPC", id)
+        if npc and npc.spawns then out[#out + 1] = { name = npc.name, spawns = npc.spawns, faction = npc.friendlyToFaction } end
+    end
+    local questie = ns:Get("questSource", "questie")
+    if item and questie and questie.available() then SP.sellers[itemId] = out end
+    return out
+end
+local function vendorPoints(itemId)
     local spawns, names = {}, {}
     local mine = UnitFactionGroup and UnitFactionGroup("player")
     local friendly = ns.places and ns.places.FriendlyTo
-    for _, id in ipairs(item and item.vendors or {}) do
-        local npc = ns.quests:QuestieGet("GetNPC", id)
+    for _, npc in ipairs(SP.SellersOf(itemId)) do
         -- Only vendors who'll sell to you: the other faction's would send you
         -- across the world to someone who attacks you.
-        if npc and npc.spawns and not (friendly and not friendly(npc.friendlyToFaction, mine)) then
+        if not (friendly and not friendly(npc.faction, mine)) then
             spawns[#spawns + 1] = npc.spawns; names[#names + 1] = npc.name
         end
     end

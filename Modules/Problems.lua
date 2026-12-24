@@ -204,6 +204,7 @@ function P.LinesOf(l)
         out[#out + 1] = string.format("  %s x%d  %s: %s  (v%s, last %s)", e.kind, e.count or 1, e.where, e.text, tostring(e.version),
             date("%d %b %H:%M", e.last or 0))
         if e.chain then out[#out + 1] = "      called through: " .. tostring(e.chain) end
+        if e.slow then out[#out + 1] = "      its slowest part, the last time: " .. tostring(e.slow) end
     end
     return out
 end

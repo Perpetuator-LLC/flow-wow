@@ -251,7 +251,11 @@ function P.Watch(stats)
         local step = P.HitchStep(st.max)
         if step and (st.noted or 0) < step and not name:find("^test") and not P.ONCE[name] then
             st.noted = step
-            pcall(ns.problems.Note, "perf", name, "one run took " .. step .. " ms or more (a hitch you can see)")
+            local ok, e = pcall(ns.problems.Note, "perf", name, "one run took " .. step .. " ms or more (a hitch you can see)")
+            -- (26.52.38) And its slowest part, on the entry: "gather: skillplan" x18 outlived the session whose
+            -- /flow perf could still say which profession it was.
+            local part, ms = P.WorstPart(st)
+            if ok and e then e.slow = part and string.format("%s, %.0f ms of %.0f", part, ms, st.max or 0) or nil end
         end
     end
 end

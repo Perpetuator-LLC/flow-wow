@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.37; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.38; unchecked)
 
+- [ ] (26.52.38) Walk up to a flight master inside a building or a town (Thunder Bluff's) that your route flies from. **See:** the
+  arrow stays on them for the last yards. Play an evening, then `/reload` and read the diagnostics. **See:** "arrow" under
+  "--- problems" is still x125, and a new "perf" line there names its slowest part.
 - [ ] (26.52.37) `/flow questlog`. **See:** your quests under headings, the continent you're on first and your zone first in
   it, each with its count; a finished quest under the zone it's handed in; a dungeon's under the dungeon with "entrance in
   ..."; no quest under a zone only because you took it there. The headings' words fit, and rows and headings line up.

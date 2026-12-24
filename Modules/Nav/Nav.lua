@@ -6320,6 +6320,16 @@ function N.NextWay(was, key, how, now)
     return { key = key, how = how, at = now }
 end
 function N.WayOf() return wayOf end
+-- (26.52.38) Pure: is this trail no use to someone already going straight? One that would be walked in less than
+-- the hold (N.TRAIL_SHORT yards) and is about as long as straight says nothing straight doesn't, and it ends in
+-- seconds, so the arrow went straight, along it, and straight again: "Fly from Thunder Bluff to Ratchet: direct:
+-- the trail ends here (after path: a trail you've walked)", at the flight master, 24 Dec 08:50. A step indoors has
+-- neither the hold nor the margin above, so nothing else stopped it there. A short trail that goes round something
+-- (a door on the other side) is clearly longer than straight, and is still taken.
+N.TRAIL_SHORT, N.TRAIL_SAME = 90, 1.25
+function N.TrailTellsNothing(trail, direct, how)
+    return how == "direct" and trail < N.TRAIL_SHORT and trail <= direct * N.TRAIL_SAME + SPACING
+end
 local function steerTo(p, pt, direct, key, inside)
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
     if not inside and N.CloseEnough(direct, nearKey == key) then
@@ -6334,6 +6344,11 @@ local function steerTo(p, pt, direct, key, inside)
     -- once (the 1 s wait for a new one below would still have read it). N.NetworkChanged drops it first;
     -- this is for a network replaced without telling. A trail from another continent goes the same way.
     if staleWhy == "continent" then route = nil   -- (its numbers are another continent's points)
+    elseif staleWhy == "step" then
+        -- (26.52.38) The last step's trail isn't this one's: for up to a second, until the look below, the arrow
+        -- led along it, and at its end said "the trail ends here" of a step it never went to.
+        route = nil
+        N.howWhy = "a new step: a trail is looked for in a moment"
     elseif staleWhy == "network" then
         ns:Log("nav", string.format("a trail to %s dropped: continent %s's network was replaced unannounced (last change: %s)",
             tostring(key), tostring(p.cont), tostring(N.netWhy[p.cont] or "none since the reload")))
@@ -6364,6 +6379,8 @@ local function steerTo(p, pt, direct, key, inside)
                 take, takeWhy = N.TakeTrail(trail, direct, inside, sure, had, mine and wayOf.how ~= "path",
                     (mine and wayOf.at > -math.huge) and (now - wayOf.at) or nil)
             end
+            local nothing = take and not had and N.TrailTellsNothing(trail, direct, mine and wayOf.how or nil)
+            if nothing then take = false end
             local leads = true
             if take and not had and not inside and not sure then
                 local g, pts = graph(p.cont), {}
@@ -6376,6 +6393,8 @@ local function steerTo(p, pt, direct, key, inside)
             elseif take then
                 trailOff.key, trailOff.till = key, now + N.TRAIL_OFF_SECS
                 N.howWhy = "the trail led off at a wide angle"
+            elseif nothing then
+                N.howWhy = "a short trail, no different from straight"
             elseif nodes and takeWhy == "held" then
                 N.howWhy = string.format("kept straight: the way changed under %d s ago", N.WAY_HOLD)
             elseif nodes then

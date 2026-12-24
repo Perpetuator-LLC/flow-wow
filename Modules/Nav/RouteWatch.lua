@@ -264,11 +264,14 @@ function RW.HowCounts(onTaxi) return not onTaxi end
 -- "direct: no trail near you (after path: a trail you've walked; about 200 yd away)". A record that
 -- said only "direct: no trail near you x1" (Zeppelin to Undercity, 12 Dec 17:47) couldn't tell a
 -- trail lost beside you from one flown over aboard the zeppelin.
-function RW.FlipWhy(how, why, wasHow, wasWhy, yards)
+-- (26.52.38) firstWhy: why it went the way it's back to, the time before: "direct: the trail ends here (after
+-- path: ...)" couldn't say what had made it straight to begin with, which is half of a flip.
+function RW.FlipWhy(how, why, wasHow, wasWhy, yards, firstWhy)
     if not why then return nil end
     local s = tostring(how) .. ": " .. tostring(why)
     local bits = {}
     if wasHow then bits[#bits + 1] = "after " .. tostring(wasHow) .. (wasWhy and (": " .. tostring(wasWhy)) or "") end
+    if firstWhy and firstWhy ~= why then bits[#bits + 1] = "before that " .. tostring(how) .. ": " .. tostring(firstWhy) end
     if type(yards) == "number" then bits[#bits + 1] = string.format("about %d yd away", math.floor(yards / 100 + 0.5) * 100) end
     return #bits > 0 and (s .. " (" .. table.concat(bits, "; ") .. ")") or s
 end
@@ -286,7 +289,7 @@ function RW.NoteHow(key, text, how, now, why, target, yards, pt)
     if c == "flip" then
         RW.howFlips = RW.howFlips + 1
         -- (0.35.723) Kept in the record itself, by step and pair: the log line scrolled out of the 60 kept.
-        pcall(RW.NoteHowFlip, text or key, lastHow.how, how, time(), RW.FlipWhy(how, why, lastHow.how, lastHow.why, yards))
+        pcall(RW.NoteHowFlip, text or key, lastHow.how, how, time(), RW.FlipWhy(how, why, lastHow.how, lastHow.why, yards, lastHow.prevWhy))
         local pair = key .. ":" .. table.concat({ tostring(lastHow.how), tostring(how) }, "/")
         if not howLogged[pair] then
             howLogged[pair] = true
@@ -294,7 +297,8 @@ function RW.NoteHow(key, text, how, now, why, target, yards, pt)
             if ns.problems and ns.problems.Note then ns.problems.Note("route", "arrow", "the arrow's way for one step flipped back and forth (see the log)") end
         end
     end
-    lastHow = { key = key, how = how, prev = c ~= "new" and lastHow.how or nil, at = now, target = target, why = why,
+    lastHow = { key = key, how = how, prev = c ~= "new" and lastHow.how or nil, prevWhy = c ~= "new" and lastHow.why or nil,
+        at = now, target = target, why = why,
         pt = type(pt) == "table" and { wx = pt.wx, wy = pt.wy } or nil }
     return c
 end
