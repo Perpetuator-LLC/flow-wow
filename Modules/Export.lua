@@ -138,7 +138,8 @@ function X.Lines()
             { "order", ns.xpValue and ns.xpValue.Mode and ns.xpValue:Mode() },
             { "zonefirst", ns.db.nav.zoneFirst ~= false }, { "areafirst", ns.db.nav.areaFirst == true },
             { "zonesfirst", ns.db.nav.zonesFirst == true },
-            { "zones", ns.db.nav.zonesOn and N.ZoneNames and N.ZoneNames(ns.db.nav.zonesOn) or "not picked yet" },
+            { "zones", N.ZonesSel and N.ZonesSel() and N.ZoneNames and N.ZoneNames(N.ZonesSel()) or "not picked yet" },
+            { "mode", ns.routeMode.Ask("title") },
             -- (26.51.21: the picked zones done for now, N.ZoneWork)
             { "zonesdone", N.zoneWork and N.ZoneNames and N.ZoneNames(N.DoneZones and N.DoneZones(N.zoneWork) or {}) or nil },
             { "trails", N.TrailsOn and N.TrailsOn() }, { "note", N.zoneNote },

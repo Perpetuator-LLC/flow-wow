@@ -151,7 +151,10 @@ X.DEFAULT = "distance"
 local function known(m) return m and ns:Get("routeObjective", m) ~= nil end
 function X:Mode()
     local m = ns.db.nav.sorter or X.DEFAULT
-    return m == "selected" and "custom" or m
+    m = m == "selected" and "custom" or m
+    -- (26.52.51: while a route mode is on, Flow Plan, your custom route waits: its steps go in your last order.)
+    if m == "custom" and ns.routeMode.On() then return self:Base() end
+    return m
 end
 function X:IsCustom() return self:Mode() == "custom" end
 function X:Base()

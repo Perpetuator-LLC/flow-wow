@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.51
+
+Not checked in game yet:
+
+- **The route follows Flow Plan.** Press **Start this plan** (`/flow plan`), and your route is the first stop's quests and nothing else
+  of yours: it stays there until the stop is done, then goes on to the next. Errands, trainers and flight paths ride along by the
+  ticks of a custom route, and a step you pick still goes first.
+- **It says which stop you're on**: "Stop 2 of 4: Undercity", under the Flow Tracker, under the arrow and in the Flow Router. Click it to
+  skip the stop, call it done, pause the plan or stop it. The window has the same buttons, and Skip on every stop.
+- **Nothing of yours is changed.** Your zones, dungeon runs and custom route wait as they are, and are back when the plan ends, is
+  paused or stopped, also after a `/reload` or a logout. A zone or a run you tick yourself meanwhile is ticked in both.
+- **A stop is done when its quests say so**: handed in, finished or dropped. If what's left there can't be done now, Flow says so
+  and goes on, and those quests wait under Later with a Put back button. A dungeon with quests left is never called done for you.
+- **"Only for this plan"** picks up no other quests, and says that's why when you ask about one. "Anything on the way" picks up quests at
+  the stop you're on, and does them with the plan. "Accept everything" and quests you take yourself work as always.
+- **The later stops are worked out again** as quests are done, taken or dropped; the one you're on doesn't move.
+- Without a plan, or with it paused, your route is what it was.
+
 ## 26.52.50
 
 Not checked in game yet:

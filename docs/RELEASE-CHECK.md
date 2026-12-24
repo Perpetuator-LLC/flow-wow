@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.50; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.51; unchecked)
 
+- [ ] (26.52.51) Note your ticked zones, dungeon runs and custom route. `/flow plan`, Start this plan. **See:** the route is the first
+  stop's quests and errands only; "Stop 1 of n: ..." under the Flow Tracker, under the arrow and in the Flow Router's Route box; for a
+  stop across the sea, the zeppelin or boat comes up within a few seconds.
+- [ ] (26.52.51) Hand in the last quest of a stop. **See:** within about 15 seconds "Done at ...", and the next stop; not before, and
+  never while you ride a zeppelin or fly.
+- [ ] (26.52.51) `/reload` with a plan on. **See:** the same stop. Then stop the plan (click the line, Stop your plan). **See:** your
+  zones, runs and custom route as you noted them.
+- [ ] (26.52.51) With a plan on, click ^ on another step in the Flow Router; tick a zone in the Flow menu; Pause, then Go on. **See:** the
+  step first, then the plan again; the zone ticked in Flow Plan too; your usual route while it's paused.
+- [ ] (26.52.51) A dungeon stop: go in, come out with a quest left. **See:** Flow doesn't call it done; Done on the line does.
 - [ ] (26.52.50) `/reload` in Mulgore near Thunder Bluff, with a step in the city (the bank) and the hearthstone at Freewind Post.
   **See:** no "Fly from Freewind Post to Thunder Bluff"; the arrow leads along your trail to the lift. The step's walk in read-diag:
   "your trails lead into the city". The log has "Thunder Bluff: your trails lead in on foot".

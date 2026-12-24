@@ -1677,7 +1677,10 @@ function D:Best()
     return best
 end
 
-function D:Prepared() return ns.db.nav.dungeonRun and ns.db.nav.dungeonRun.key end
+-- (26.52.51) The runs on your route now: a route mode's (Flow Plan, RouteMode.lua) while one is on, else those you
+-- prepared. Every reader asks here; only what you prepare by hand writes nav.dungeonRun.
+function D.RunRec() return ns.routeMode.Ask("runs") or ns.db.nav.dungeonRun end
+function D:Prepared() local rec = D.RunRec() return rec and rec.key end
 
 -- Several runs at once (0.35.476). "Just like we have the zones, I think
 -- dungeons should be selectable. It seems like you can only have one or the
@@ -1725,7 +1728,7 @@ function D.WithoutRun(rec, key)
     also[nextKey] = nil
     return { key = nextKey, dungeon = v.dungeon, name = v.name, also = also }
 end
-function D:PreparedKeys() return D.KeysOf(ns.db.nav.dungeonRun) end
+function D:PreparedKeys() return D.KeysOf(D.RunRec()) end
 function D:IsPrepared(key)
     if key == nil then return false end
     for _, k in ipairs(self:PreparedKeys()) do if k == key then return true end end
@@ -1734,7 +1737,8 @@ end
 -- Takes one run off your route; the others stay.
 function D:Unprepare(key)
     ns.db.nav.dungeonRun = D.WithoutRun(ns.db.nav.dungeonRun, key)
-    if not self:Prepared() then ns.db.nav.dungeonOnly = nil end
+    if not ns.db.nav.dungeonRun.key then ns.db.nav.dungeonOnly = nil end
+    ns.routeMode.Ask("setRun", key, false)   -- (a run you tick by hand while a route mode is on: in both)
     if ns.nav and ns.nav.Collect then ns.nav:Collect() end
 end
 
@@ -1742,6 +1746,7 @@ function D:Prepare(key)
     local run = self:Run(key)
     if not run then return end
     ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
+    ns.routeMode.Ask("setRun", key, true)
     if run.empty then
         ns:Print(string.format("%s: no quests for you there; the route takes you to its entrance%s.", run.name,
             run.where and (" (" .. run.where .. ")") or ""))
@@ -1761,6 +1766,8 @@ end
 function D:Cancel()
     ns.db.nav.dungeonRun = {}
     ns.db.nav.dungeonOnly = nil
+    local mode = ns.routeMode.On()
+    if mode then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
     if ns.nav and ns.nav.Collect then ns.nav:Collect() end
 end
 
@@ -2059,7 +2066,7 @@ end
 -- (with their unlock and on-the-way quests), your waypoint and the party's.
 -------------------------------------------------------------------------------
 
-function D:RunOnly() return ns.db.nav.dungeonOnly == true and self:Prepared() ~= nil end
+function D:RunOnly() return ns.db.nav.dungeonOnly == true and self:Prepared() ~= nil and not ns.routeMode.On() end
 
 -- Route: Dungeon run for `key` (else the run you prepared, else the best
 -- one); false turns it off (the run stays prepared).
@@ -2086,7 +2093,7 @@ end
 function D:RouteItem()
     if not self:Available() then return nil end
     local key = self:Prepared()
-    local name = key and ns.db.nav.dungeonRun.name
+    local name = key and D.RunRec().name
     if not name then
         local best = self:Best()
         name = best and best.name
@@ -2203,7 +2210,7 @@ function D:AwayHint(goals, cont, faction)
     local away = self:AwayGoals(goals, cont)
     if #away == 0 then return nil end
     local to = away[1].cont
-    local run = ns.db.nav.dungeonRun
+    local run = D.RunRec()
     return string.format("%s: %d step%s in %s", (run and run.name) or "Dungeon run", #away,
             #away > 1 and "s" or "", D.CONTINENTS[to] or "another continent"),
         D.TravelHint(to, faction) or "Travel there: they show on its map."
@@ -2683,7 +2690,7 @@ end
 function D:ModeItems()
     local key = self:Prepared()
     local run = key and self:Run(key)
-    local name = key and ns.db.nav.dungeonRun.name or "Dungeon run"
+    local name = key and D.RunRec().name or "Dungeon run"
     local items = { { title = true, text = name } }
     local function grey(text) return { text = "|cff999999" .. text .. "|r", disabled = true } end
     if run then
@@ -2745,7 +2752,7 @@ function D:RefreshToggle()
     local on = self:RunOnly()
     local c = ns.theme.user
     self.toggle.text:SetText(string.format("|cff%s%s|r  |cff888888(click: change)|r", on and c.hex or "ffffff",
-        D.ModeText(ns.db.nav.dungeonRun.name or "the run", on, have, total)))
+        D.ModeText(D.RunRec().name or "the run", on, have, total)))
     self.toggle:Show()
 end
 -- (0.35.796: timed in /flow perf; waits out fights.)
@@ -3271,7 +3278,7 @@ function D:MenuItems()
         if prepared then
             local n = #D:PreparedKeys()
             items[#items + 1] = { text = n > 1 and string.format("Clear all %d dungeon runs", n)
-                    or ("Clear the dungeon run (" .. tostring(ns.db.nav.dungeonRun.name or "the one on your route") .. ")"),
+                    or ("Clear the dungeon run (" .. tostring(D.RunRec().name or "the one on your route") .. ")"),
                 tip = "Takes every dungeon run off your route. One at a time: Off my route in that dungeon's menu.",
                 func = function() D:Cancel() end }
         end
@@ -3438,7 +3445,8 @@ local function finishRun()
     local minutes = (inn.left - inn.t) / 60
     times[inn.key] = D.LearnTime(times[inn.key], minutes)
     local run = ns.db.nav.dungeonRun
-    if run and run.dungeon == inn.key then ns.db.nav.dungeonRun = {}; ns.db.nav.dungeonOnly = nil end
+    -- (While a route mode is on its runs were the ones in force: yours waits as it is.)
+    if run and run.dungeon == inn.key and not ns.routeMode.On() then ns.db.nav.dungeonRun = {}; ns.db.nav.dungeonOnly = nil end
     ns.db.nav.dungeonIn = {}
     D.dirty = true
 end

@@ -221,6 +221,8 @@ local function yardsTo(goal)
     return ok and d or nil
 end
 
+F.YardsTo = yardsTo
+
 -- Pure: why nothing of your custom route can be done now, from its steps (nil: can't tell).
 --   money: your copper (nil: not known); coin(copper) -> words
 function F.IdleWhy(goals, money, coin)
@@ -335,7 +337,8 @@ end
 
 function F.Custom() return ns.xpValue and ns.xpValue.IsCustom and ns.xpValue:IsCustom() or false end
 -- (26.52.3: in professions mode, ProfFocus.lua, it waits: its lines are kept and back when you stop.)
-function F.Active() return #lines() > 0 and F.Custom() and not (ns.profFocus and ns.profFocus.On()) end
+-- (26.52.51: and while a route mode is on, RouteMode.lua: Flow Plan.)
+function F.Active() return #lines() > 0 and F.Custom() and not (ns.profFocus and ns.profFocus.On()) and not ns.routeMode.On() end
 -- (0.35.950) Every step as it was before your custom route's cut, while the custom route is in force
 -- (not waiting), and the route's words ("Gnomeregan + Cure Poison"); nil otherwise. Flow Quest Log and
 -- the tidy list (Quests/Tidy.lua) say from it where a quest the custom route leaves out stands: with
@@ -345,18 +348,22 @@ function F.Active() return #lines() > 0 and F.Custom() and not (ns.profFocus and
 F.PROFS = "professions mode"
 function F.AsideBy(words)
     if words == F.PROFS then return F.PROFS, "stop it" end
+    local who, how = ns.routeMode.Ask("asideBy", words)
+    if who then return who, how end
     return "your custom route (" .. tostring(words) .. ")", "clear it"
 end
 function F.SetAside()
     local PF = ns.profFocus
     if PF and PF.On() and type(PF.all) == "table" then return PF.all, F.PROFS end
+    if ns.routeMode.On() then return ns.routeMode.Ask("aside") end
     if not (F.Active() and not F.idle and type(F.all) == "table") then return nil end
     local titles = {}
     for _, l in ipairs(lines()) do titles[#titles + 1] = tostring(l.title or "a step") end
     return F.all, table.concat(titles, " + ")
 end
--- Are the custom route's own ticks in force? (kindsPaused: the self-tests of the usual ticks.)
-function F.KindsOn() return not F.kindsPaused and ns.db ~= nil and ns.db.nav ~= nil and F.Active() end
+-- Are the custom route's own ticks in force? (kindsPaused: the self-tests of the usual ticks.) (26.52.51: a route
+-- mode's too: which quests are on the route isn't up to the usual ticks there either.)
+function F.KindsOn() return not F.kindsPaused and ns.db ~= nil and ns.db.nav ~= nil and (F.Active() or ns.routeMode.On() ~= nil) end
 
 -- What the route keeps: the quests and the steps of every line; each line's titles.
 function F.Sets()

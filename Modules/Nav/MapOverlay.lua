@@ -2209,10 +2209,11 @@ local function buildList()
         local what = N.KindsSummary(function(k) return N:Includes(k) end)
         local D = ns.dungeons
         if D and D.RunOnly and D:RunOnly() then
-            what = "Dungeon run: " .. ((ns.db.nav.dungeonRun and ns.db.nav.dungeonRun.name) or "?")
+            what = "Dungeon run: " .. ((D.RunRec() and D.RunRec().name) or "?")
         end
         local PF = ns.profFocus
         if PF and PF.On() then what = PF.BarText(1) end
+        what = ns.routeMode.Ask("short") or ns.routeMode.Ask("title") or what
         self.text:SetText("|cffffd200Route:|r " .. what)
     end
     f.routeDrop = dd
@@ -2610,14 +2611,15 @@ local function updateList()
     local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
     local nBlocked = ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
     local profsOnly = ns.profFocus and ns.profFocus.On()
+    local modeTitle = ns.routeMode.Ask("title")   -- (Flow Plan: "Stop 2 of 4: Undercity")
     -- (0.35.861) An area's kills are one row (Areas.lua): counted, listed and numbered as one.
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     list.title:SetText(string.format("%s: %d steps, about %d yd%s%s",
-        following and "Party route" or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
+        following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         fold and #fold.rows or #plan, plan[#plan] and plan[#plan].cum or 0,
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or ""))
-    if #plan == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or "Nothing on this route right now. Try Route: Optimal (above).") end
+    if #plan == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
     -- The title can take two lines ("... (4 blocked, listed below)  Finish the
     -- Barrens first"): the rows start under it, with a little room (0.35.279:
     -- "it runs into the first line under it").

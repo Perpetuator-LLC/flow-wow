@@ -44,6 +44,7 @@ function OR.Reason(f)
     local yours = { quiet = true }
     if f.profs then return r("professions", "professions mode is on: quests wait", nil, yours) end
     if f.hidden then return r("hidden", "you took it off the route", nil, yours) end
+    if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Flow Plan)
     if f.custom then return r("custom", "you're on a custom route", nil, yours) end
     if f.held then return r("held", tostring(f.held)) end
     if f.repeatable then return r("repeatable", "a repeatable hand-in: those are yours to take", nil, yours) end
@@ -141,6 +142,7 @@ function OR.Facts(id, offer)
     f.unpicked = ns.dungeons and ns.dungeons.Unpicked and ns.dungeons:Unpicked(id) or nil
     f.profs = ns.profFocus and ns.profFocus.On() or false
     f.custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
+    f.mode = ns.routeMode.Ask("refuses", id)
     f.hidden = (hasKey(N.hiddenGoals, key) or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false
     local held = hasKey(N.blockedGoals, key)
     f.held = held and (held.blockedBy or "it waits") or nil

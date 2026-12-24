@@ -1064,7 +1064,12 @@ function N:Collect(gathered)
     -- Professions is unticked on a custom route, and that cut the very step
     -- the custom route was made of.)
     local pickedKeys
-    if customOn and FK.Sets then
+    local RM = ns.routeMode
+    local mode = RM.On()   -- (26.52.51: something else decides what's on the route: Flow Plan)
+    if mode then
+        local first = N.selection and N.selection.first
+        pickedKeys = first and { [first] = true } or nil
+    elseif customOn and FK.Sets then
         local okS, _, keys = pcall(FK.Sets)
         pickedKeys = okS and keys or nil
     end
@@ -1086,6 +1091,8 @@ function N:Collect(gathered)
     -- A custom route: only the quest lines you picked (Focus.lua).
     if profsOnly then
         list = PF.Filter(list)
+    elseif mode then
+        list = RM.Ask("filter", list) or list
     elseif ns.focus and ns.focus.Filter then
         local okF, cut = pcall(ns.focus.Filter, list)
         if okF and type(cut) == "table" then list = cut
@@ -1193,7 +1200,7 @@ function N:Collect(gathered)
             return pcall(N.ZoneFilter, shown, function(zone) return sel ~= nil and not sel[zone] and not N.IsCity(zone) end,
                 function(g) return N.GoalZone(g) end, N.ZoneNameOf)
         end
-        local sel = ns.db.nav.zonesOn
+        local sel = N.ZonesSel()
         local okZ, summary, keptZ, leftOut = filter(sel)
         -- This character's first zones: the one it's in, and those where the
         -- quests in its log are (N.FirstZones). After that, only what you pick.
@@ -1241,7 +1248,7 @@ function N:Collect(gathered)
     -- (0.35.778) A city's quests by kind: class quests, riders while you're there anyway, the rest off (N.CityRiders).
     -- (0.35.789) Every city, picked or not; a chain's or breadcrumb's only when it leads into one of your zones.
     do
-        local sel = ns.db.nav.zonesOn
+        local sel = N.ZonesSel()
         local function mine(z) return not N.IsCity(z) and (sel == nil or sel[z] == true) end
         local okC, keptC, outC = pcall(N.CityRiders, shown, N.IsCity, N.GoalZone, mine, N.CityQuestLeadsTo, N.ZoneNameOf)
         if okC then shown, N.cityLeftOut = keptC, outC end
@@ -1731,10 +1738,13 @@ ns:PerCharacter("nav.zonesOn")
 -- gives you is decided by the zones you did pick (N.CityRiders), it isn't in the zone lists, and no note
 -- asks you to quest there. A city ticked before this is simply no longer read.
 function N.IsCity(zone) return zone ~= nil and ns:Get("walledMap", zone) ~= nil end
+-- (26.52.51) The zones that count as picked now: a route mode's (Flow Plan, RouteMode.lua) while one is on, else
+-- yours. Every reader asks here; only what you pick by hand writes nav.zonesOn. nil: not picked yet.
+function N.ZonesSel() return ns.routeMode.Ask("zones") or ns.db.nav.zonesOn end
 -- Is this zone one of yours? (Not picked yet: every zone, as before. A city: always.)
 function N.ZoneOn(zone)
     if N.IsCity(zone) then return true end
-    local sel = ns.db.nav.zonesOn
+    local sel = N.ZonesSel()
     return sel == nil or sel[zone] == true
 end
 -- Pure: a character's first zones: the one it's in and those where quests
@@ -1763,8 +1773,11 @@ local function zonesChanged(why)
 end
 function N.SetZoneOn(zone, on)
     if not zone then return end
-    if not ns.db.nav.zonesOn then ns.db.nav.zonesOn = N.SelectedZones() or {} end
-    ns.db.nav.zonesOn[zone] = on and true or nil
+    -- (While a route mode is on, what you tick by hand is changed in both: yours, and the mode's.)
+    local mode = ns.routeMode.On()
+    if not ns.db.nav.zonesOn and not mode then ns.db.nav.zonesOn = N.SelectedZones() or {} end
+    if ns.db.nav.zonesOn then ns.db.nav.zonesOn[zone] = on and true or nil end
+    if mode then ns.routeMode.Ask("setZone", zone, on and true or false) end
     N.zonePick = on and { zone = zone, at = GetTime() } or nil   -- (26.52.17: N.NotePicked)
     zonesChanged(on and "a zone picked" or "a zone left out")
 end
@@ -1805,7 +1818,7 @@ end
 -- The zones ticked: { [zone] = true }. Not picked yet: every zone with
 -- quest steps (the summary), as the route has them.
 function N.SelectedZones(summary)
-    local sel, out = ns.db.nav.zonesOn, {}
+    local sel, out = N.ZonesSel(), {}
     if sel then
         for zone in pairs(sel) do out[zone] = true end
         return out
@@ -2008,7 +2021,7 @@ function N.ZoneChoicesNow()
     local W = ns.whereNext
     local where = W and W.ByZone and W.ByZone() or {}
     local every = W and W.EveryByZone and W.EveryByZone() or {}
-    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, ns.db.nav.zonesOn, here, every, N.zoneWork), N.IsCity)
+    local list = N.NotCities(N.ZoneChoices(N.zoneSummary, where, N.ZonesSel(), here, every, N.zoneWork), N.IsCity)
     -- (0.35.744) Each row's own level range (the map's, MapZoneLevels.lua) and its continent.
     local ZL = ns.mapZoneLevels
     local mine = here and N.ContinentName(here)
@@ -2170,6 +2183,8 @@ function N.SelectZones(how)
         return false
     end
     ns.db.nav.zonesOn = N.ZonesOnFor(how, choices, here)
+    local mode = ns.routeMode.On()
+    if mode then ns:Print("Your own zones are changed. They count again when " .. tostring(mode.word) .. " ends: until then its zones do.") end
     zonesChanged("zones: select " .. tostring(how))
 end
 function N.ZoneLines()
@@ -3782,7 +3797,7 @@ local function arrowLines(f, oneLine)
     add("sub", f.sub, nil, cap)
     if f.prof and f.prof:IsShown() and not f.prof.side then add("prof", f.prof.text, nil, 260) end   -- (0.35.586: beside it: its words go with it)
     -- The lines other parts of Flow hang on the arrow: buttons with a .text.
-    for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus }, { "profMode", ns.profFocus } }) do
+    for _, pair in ipairs({ { "party", ns.party }, { "partyHelp", ns.partyHelp }, { "dungeon", ns.dungeons }, { "custom", ns.focus }, { "profMode", ns.profFocus }, { "routeMode", ns.routeMode } }) do
         local t = pair[2] and pair[2].toggle
         if t and t.text then add(pair[1], t, t.text) end
     end
@@ -5271,6 +5286,7 @@ function N:Select(key)
     end
     -- (26.52.3) In professions mode a step of its route just goes first: your custom route waits as it is.
     if ns.profFocus and ns.profFocus.TakePick(self, key) then return true end
+    if ns.routeMode.Ask("pick", self, key, N.addingCustom) then return true end   -- (26.52.51: Flow Plan)
     local tour
     if key and key:find("^pickup:") then tour = self:PickupKeys() end
     self.selection = key and { first = key, tour = tour } or nil
@@ -5322,7 +5338,7 @@ function N:PutFirst(key, clear, text)
     pinnedKey = nil
     -- (On a custom route the pick may be a step outside its lines: Focus.lua F.WithPick keeps it, at the
     -- next gathering.)
-    if ns.focus and ns.focus.Active and ns.focus.Active() then N.RequestCollect("a step put first") end
+    if ns.routeMode.On() or (ns.focus and ns.focus.Active and ns.focus.Active()) then N.RequestCollect("a step put first") end
     if text then ns:Print(string.format("%s first, then %s as it was.", tostring(text), N.OrderWords())) end
     return "first"
 end
@@ -5375,8 +5391,14 @@ function N.CustomAdd(clear, add, why)
             ns:Print("Custom route cleared first.")
         end
     end
-    if type(add) == "function" then return add() end
-    return nil
+    if type(add) ~= "function" then return nil end
+    N.addingCustom = true   -- (a route mode tells this from a step picked to go first)
+    local lines, mode = #(ns.db.nav.focus or {}), ns.routeMode.On()
+    local ok, res = pcall(add)
+    N.addingCustom = nil
+    if not ok then error(res, 0) end
+    if mode and #(ns.db.nav.focus or {}) > lines then ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
+    return res
 end
 -- A step added the way its entry always did: its quest line joins your custom route and it goes first
 -- (N:Select, Focus.lua); a step across the sea leads with its zeppelin or boat (Crossings.lua).

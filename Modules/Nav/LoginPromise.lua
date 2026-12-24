@@ -106,18 +106,22 @@ function LP.Choice()
         for _, p in ipairs(PF.Plan()) do ps[#ps + 1] = p.name end
         profs = table.concat(ps, ",") .. (PF.Buying() and "+buy" or "")
     end
-    return { order = tostring(order), custom = custom, pick = N and N.selection and N.selection.first or nil, profs = profs }
+    return { order = tostring(order), custom = custom, pick = N and N.selection and N.selection.first or nil, profs = profs,
+        mode = ns.routeMode.Ask("choice") }   -- (26.52.51: Flow Plan: started, skipped, paused or stopped by you)
 end
 -- Pure: the choice as one string (RouteWatch compares it over a trip).
 function LP.ChoiceKey(c)
     if type(c) ~= "table" then return nil end
-    return string.format("%s|%s|%s", tostring(c.order), tostring(c.custom), tostring(c.pick)) .. (c.profs and ("|professions:" .. c.profs) or "")
+    return string.format("%s|%s|%s", tostring(c.order), tostring(c.custom), tostring(c.pick)) .. (c.profs and ("|professions:" .. c.profs) or "") .. (c.mode and ("|" .. c.mode) or "")
 end
 -- Pure: what you changed between two choices, in words, or nil (nothing, or not known: a record from before 0.35.927).
 function LP.ChoiceWords(was, now)
     if type(was) ~= "table" or type(now) ~= "table" then return nil end
     if was.profs ~= now.profs then
         return now.profs and (was.profs and "you changed what professions mode raises" or "you turned professions mode on") or "you stopped professions mode"
+    end
+    if was.mode ~= now.mode then
+        return now.mode and (was.mode and "you changed where your plan goes" or "you started your plan") or "your plan ended, or you paused it"
     end
     if was.custom ~= now.custom then
         if (now.custom or "") == "" then return "you cleared your custom route" end

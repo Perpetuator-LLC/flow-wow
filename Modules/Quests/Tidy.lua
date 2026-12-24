@@ -144,7 +144,7 @@ function T.Build(rows, held, ctx)
                 e.text = tostring(r.title) .. ": hand in" .. to
                     .. (to == "" and " (Flow has no place for its hand-in: your quest log says who)" or "")
                     .. (bank and ("; first take " .. bank .. " out of your bank") or "")
-                    .. ((r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or "your custom route") .. " leaves it out")
+                    .. ((r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or ns.routeMode.Ask("asideBy", r.aside) or "your custom route") .. " leaves it out")
                         or (r.standWhy and not r.onRoute and ("; " .. r.standWhy)) or "")
             elseif kind == "drop" then
                 e.frees = T.Frees(mine, ctx.bagSlots and ctx.bagSlots[r.id])
@@ -218,6 +218,10 @@ function T.TextLines(b)
     local out = { T.Summary(b) }
     if b.aside == ns.focus.PROFS then
         out[#out + 1] = "  Professions mode is on: no quests on your route. Stop it (x stop, under the Flow Tracker) and they're back."
+    elseif b.aside and ns.routeMode.Ask("asideBy", b.aside) then
+        local who, how = ns.routeMode.Ask("asideBy", b.aside)
+        out[#out + 1] = string.format("  The route follows %s%s. To have the rest back, %s (the bar under the Flow Tracker).", who,
+            b.asideN and string.format(": %d other step(s) are set aside", b.asideN) or "", how)
     elseif b.aside then
         out[#out + 1] = string.format("  Your custom route (%s) is all your route shows%s. Clear it (the bar under the Flow Tracker, or /flow focus clear) and the rest is back.",
             tostring(b.aside), b.asideN and string.format(": %d other step(s) are set aside", b.asideN) or "")

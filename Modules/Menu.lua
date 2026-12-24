@@ -666,7 +666,11 @@ function Menu.KindItems()
     -- kinds are the custom route's own ticks (Focus.lua).
     local F = ns.focus
     local custom = F and F.KindsOn and F.KindsOn() or false
-    if custom then
+    local modeTitle = ns.routeMode.Ask("title")   -- (26.52.51: Flow Plan has its own quests; the ticks below are the errands on the way)
+    if modeTitle then
+        items[#items + 1] = { text = modeTitle, custom = true, checked = true, disabled = true,
+            tip = "Your plan's stop is on the route in place of the quest kinds below. The other ticks are the errands done on the way, the same as on a custom route. To leave: pause or stop your plan, at the top." }
+    elseif custom then
         local _, _, titles = F.Sets()
         items[#items + 1] = { text = F.Text(titles), custom = true, checked = true, disabled = true,
             tip = "Your custom route's quest lines are on the route in place of the quest kinds below. The other ticks are the errands done on the way; they're kept apart from your usual route's. To leave: Clear your custom route, at the top." }
@@ -688,8 +692,9 @@ function Menu.KindItems()
                 for _, it in ipairs(Menu.GroupItems(def.group)) do items[#items + 1] = it end
             end
         elseif custom and F.Replaces(key) then
-            items[#items + 1] = { text = def.label .. " (your custom route instead)", kind = key, disabled = true, checked = false,
-                tip = "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
+            items[#items + 1] = { text = def.label .. (modeTitle and " (your plan instead)" or " (your custom route instead)"), kind = key, disabled = true, checked = false,
+                tip = modeTitle and "While your plan runs its quests are the ones on your route. Your usual tick here comes back when it ends."
+                    or "On a custom route the quest lines you picked are the quests on your route. Your usual tick here comes back when you clear it." }
         elseif key ~= "professions" then   -- (professions: a section of their own, Menu.ProfessionItems)
             items[#items + 1] = { text = def.label, tip = def.tip, kind = key, stay = true,
                 checked = nav:Includes(key),
@@ -759,7 +764,7 @@ end
 -- Every entry is under a title (nothing loose at the bottom), and no entry
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
-Menu.SECTIONS = { "Professions mode", "Custom route", "Order", "Route", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
+Menu.SECTIONS = { "Professions mode", "Your plan", "Custom route", "Order", "Route", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
                   "Zones", "Steps", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
@@ -936,6 +941,7 @@ function Menu:RouteItemsRaw()
 
     -- (26.52.3) In professions mode: the way out first, as a custom route has.
     section("Professions mode", safe(ns.profFocus and ns.profFocus.StopItems))
+    section("Your plan", safe(ns.planRoute.MenuItems))   -- (26.52.51: only while one runs)
     -- Order (the default first).
     -- On a custom route: one click out of it, above everything else (0.35.358:
     -- "I just have to go down to it and hover it").

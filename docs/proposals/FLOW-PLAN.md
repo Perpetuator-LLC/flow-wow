@@ -70,7 +70,17 @@ in the first seconds after a login.
 - **Auto accept** by the route takes only quests that are steps, so "only for this plan" holds by itself.
   "Accept everything" and quests you take by hand are untouched.
 
-The core asks a new registry kind, `routeMode`, and never names Flow Plan.
+The core asks a new registry kind, `routeMode`, and never names Flow Plan (but for its section in the Flow menu).
+
+As built (26.52.51):
+
+- **Skip** and **Done** both go on to the next stop; what's left goes under Later with Put back. A skipped run or zone
+  is planned again when it's ticked anew.
+- **A dungeon with quests of yours left is never called done by Flow**: you may be on your way back in. Done is one click.
+- **Nothing left to do that can be done** for 45 seconds: Flow goes on and says why. Not while you're still on the way there
+  over the sea.
+- **"Finish the selected zones first"** and the city rules read the plan's zones as if they were yours.
+- **The errands** go by the custom route's own ticks, not a third set.
 
 ## The versions
 

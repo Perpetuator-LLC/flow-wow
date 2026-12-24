@@ -10,7 +10,7 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local PS, FP = ns.planStops, ns.flowPlan
+local PS, FP, PR = ns.planStops, ns.flowPlan, ns.planRoute
 local V = {}
 ns.planView = V
 
@@ -81,19 +81,26 @@ function V.Wishes(w, o)
 end
 
 -- Pure: the right list: the stops with their reasons, their quests when opened, and everything else's answer.
--- res: FP.result; o: { open, openKind, cur (the stop you're on), state = { [stop key] = "done" | "skipped" } }
--- -> { { stop, i, text } | { why } | { row, stop } | { kind, n, text } | { rest } | { say } }
+-- res: FP.result; o: { open, openKind, cur (the key of the stop the route is at), done = { { name, how } } (those behind you) }
+-- -> { { past } | { stop, i, text } | { why } | { row, stop } | { kind, n, text } | { rest } | { say } }
+V.HOW = { done = "done", skip = "skipped", stuck = "nothing more to do there for now" }
 function V.Lines(res, o)
     local out = {}
     local function add(l) out[#out + 1] = l end
     if not res then return { { say = "Working it out..." } } end
+    local before = o.done and #o.done or 0
+    for i, d in ipairs(o.done or {}) do
+        add({ past = d, text = string.format("%d.  %s: %s", i, tostring(d.name), V.HOW[d.how] or "done"),
+            tip = { tostring(d.name), "Behind you: " .. (V.HOW[d.how] or "done") .. ". What was left there is under Later." } })
+    end
     if res.empty then return { { say = "Tick what you want to do, on the left: the stops show here." } } end
-    if #res.stops == 0 then
+    if #res.stops == 0 and before == 0 then
         add({ say = res.quests == 0 and "Your quest log is empty: tick a dungeon or a zone." or "Nothing you ticked can be done right now. Each quest says why below." })
     end
     for i, s in ipairs(res.stops) do
         local words = PS.Words(s, { hearth = s.hearth })
-        add({ stop = s, i = i, text = string.format("%d.  %s%s|r  %s", i, V.GOLD, s.name, words),
+        local here = o.cur ~= nil and s.key == o.cur
+        add({ stop = s, i = i, cur = here or nil, text = string.format("%d.  %s%s|r  %s%s", i + before, V.GOLD, s.name, here and "|cff66dd66now:|r " or "", words),
             tip = { V.GOLD .. s.name .. "|r: " .. words, s.why, s.hearth and ("The inn at " .. tostring(s.hearth) .. " is the best home for your hearthstone among the steps ahead.") or nil } })
         add({ why = s.why, stop = s, tip = { V.GOLD .. s.name .. "|r: " .. words, s.why } })
         if o.open[s.key] then
@@ -234,6 +241,17 @@ local function build()
                     local e = self:GetParent().line
                     if e and e.rest then ns.questReview.AskDrop(e.rest.row) end
                 end)
+                b.skip = ns.theme.PanelButton(b, "Skip", 46, V.ROW_H - 1)
+                b.skip:SetPoint("RIGHT", 0, 0)
+                b.skip:SetScript("OnClick", function(self)
+                    local e = self:GetParent().line
+                    if e and e.stop then PR.Skip(e.stop) end
+                end)
+                b.skip:HookScript("OnEnter", function() V.ShowDetails(V.SKIP) end)
+                b.mark = ns.theme.PanelButton(b, "Done", 46, V.ROW_H - 1)
+                b.mark:SetPoint("RIGHT", b.skip, "LEFT", -3, 0)
+                b.mark:SetScript("OnClick", function() PR.Next("mark") end)
+                b.mark:HookScript("OnEnter", function() V.ShowDetails(V.MARK) end)
                 b.back = ns.theme.PanelButton(b, "Put back", 70, V.ROW_H - 1)
                 b.back:SetPoint("RIGHT", 0, 0)
                 b.back:SetScript("OnClick", function(self)
@@ -258,7 +276,14 @@ local function build()
     f.details:SetJustifyH("LEFT"); f.details:SetJustifyV("TOP")
     f.details:SetText(V.HINT)
     f.foot = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    f.foot:SetPoint("BOTTOMLEFT", 14, 14); f.foot:SetPoint("BOTTOMRIGHT", -14, 14)
+    -- (A plan that runs has two buttons here: what to do with it, and Stop.)
+    f.start = ns.theme.PanelButton(f, "Start this plan", 150, 22)
+    f.start:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.start:SetScript("OnClick", function() V.StartClick() end)
+    f.stop = ns.theme.PanelButton(f, "Stop", 60, 22)
+    f.stop:SetPoint("RIGHT", f.start, "LEFT", -4, 0)
+    f.stop:SetScript("OnClick", function() PR.Stop() end)
+    f.foot:SetPoint("BOTTOMLEFT", 14, 14); f.foot:SetPoint("RIGHT", f.stop, "LEFT", -8, 0)
     f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(false)
     f:Hide()
     return f
@@ -269,7 +294,7 @@ local function paintRow(b, line)
     if not line then b:Hide() return end
     b:Show()
     local tick = line.set ~= nil and not line.link
-    b.bg:SetShown(line.head ~= nil or line.kind ~= nil)
+    b.bg:SetShown(line.head ~= nil or line.kind ~= nil or line.cur ~= nil)
     b.box:SetShown(tick); b.check:SetShown(tick and line.on and not line.radio or false)
     local x = line.head and 6 or line.kind and 6 or 8
     if tick then
@@ -292,6 +317,9 @@ local function paintRow(b, line)
         b.drop:SetShown(line.rest ~= nil and line.rest.kind == "drop")
         b.back:SetShown(line.rest ~= nil and line.rest.skipped == true)
         if b.drop:IsShown() or b.back:IsShown() then wide = (b.drop:IsShown() and 52 or 70) + 6; b.right:SetText("") end
+        b.skip:SetShown(line.i ~= nil)
+        b.mark:SetShown(line.cur ~= nil)
+        if line.i then wide = line.cur and 101 or 52 end
     end
     b.text:ClearAllPoints()
     b.text:SetPoint("LEFT", x, 0); b.text:SetPoint("RIGHT", -wide, 0)
@@ -299,7 +327,7 @@ local function paintRow(b, line)
     if line.head or line.kind then text = V.GOLD .. text .. "|r"
     elseif line.why or line.say then text = V.GREY .. text .. "|r"
     elseif line.link then text = "|cff59b3ff" .. text .. "|r"
-    elseif line.stale then text = V.GREY .. text .. "|r" end
+    elseif line.stale or line.past then text = V.GREY .. text .. "|r" end
     b.text:SetText(text)
 end
 
@@ -321,11 +349,43 @@ function V.Paint()
     end
     f.rightTitle:SetText(V.Heading())
     f.foot:SetText(V.Foot())
+    local st = FP.State()
+    local n = FP.result and #FP.result.stops or 0
+    f.start:SetText(not st.on and "Start this plan" or st.paused and "Go on" or "Pause")
+    f.start:SetEnabled(st.on == true or n > 0)
+    f.stop:SetShown(st.on == true)
 end
--- (Version by version: PlanRoute.lua says more of these once the route can follow.)
-function V.Look() return { open = V.open, openKind = V.openKind } end
-function V.Heading() return "Your plan" .. (FP.Busy() and FP.result and (V.GREY .. "  working it out...|r") or "") end
-function V.Foot() return "A look ahead: your route isn't changed by it yet." end
+V.SKIP = { "Skip", "Leaves this stop out. Its quests go under Later, where you can put them back." }
+V.MARK = { "Done", "You're done here: on to the next stop. What's left goes under Later." }
+function V.Look()
+    local st = FP.State()
+    return { open = V.open, openKind = V.openKind, cur = st.on and not st.wait and st.cur and st.cur.key or nil, done = st.on and st.done or nil }
+end
+function V.Heading()
+    local st = FP.State()
+    local words = "Your plan"
+    if st.on and st.cur then words = st.paused and "Your plan, paused" or PR.Title() end
+    return words .. (FP.Busy() and FP.result and (V.GREY .. "  working it out...|r") or "")
+end
+function V.Foot()
+    local st = FP.State()
+    if st.on then
+        if st.paused then return "Your usual route is back until you go on." end
+        if not PR.On() then return "It waits: professions mode is on." end
+        return "The route follows it. Your own zones and runs come back when it ends."
+    end
+    if st.finished and not (FP.result and #FP.result.stops > 0) then return "Your plan is done: " .. plural(st.finished.n or 0, "stop", "stops") .. "." end
+    return "Start it and the route goes stop by stop. Your own zones and runs wait."
+end
+function V.StartClick()
+    local st = FP.State()
+    if not st.on then
+        local ok, why = PR.Start()
+        if not ok then ns:Print("Flow Plan: " .. tostring(why) .. ".") end
+    elseif st.paused then PR.GoOn()
+    else PR.Pause() end
+    V.Paint()
+end
 
 function V.Show()
     frame = frame or build()
@@ -354,10 +414,24 @@ ns.commands = ns.commands or {}
 ns.commands.plan = function(arg)
     arg = (arg or ""):lower()
     if arg == "why" then for _, l in ipairs(FP.Lines()) do print(l) end return end
+    local on = FP.State().on
+    if arg == "start" or arg == "go" then
+        if FP.State().paused then PR.GoOn()
+        elseif on then ns:Print("Flow Plan is on: " .. PR.Title() .. ".")
+        elseif FP.result and #FP.result.stops > 0 then PR.Start()
+        else V.Show(); ns:Print("Flow Plan: look at the stops first, then press Start this plan.") end
+        return
+    end
+    local act = ({ skip = function() PR.Next("skip") end, done = function() PR.Next("mark") end, pause = PR.Pause, stop = PR.Stop })[arg]
+    if act then
+        if on then act() else ns:Print("Flow Plan isn't started: /flow plan opens it.") end
+        return
+    end
     V.Toggle()
 end
 ns:Register("help", "plan", { order = 8, title = "Flow Plan", lines = {
     "/flow plan - tick what you want to do; Flow shows it as a few stops in order (the Flow menu, the Flow Router and Flow Quest Log open it too)",
+    "/flow plan start - the route follows the plan, stop by stop; skip or done go on to the next stop, pause and go, stop",
     "/flow plan why - the plan in chat: each stop, its quests, and why every other quest is left out",
 } })
 ns:Register("menuWindow", "plan", { label = "Plan", title = "Flow Plan", order = 33, tip = V.TIP, open = function() V.Toggle() end })

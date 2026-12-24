@@ -63,6 +63,8 @@ end
 -- Something ticked changed. why: for the log.
 function FP.Changed(why)
     ns:Log("plan", tostring(why))
+    FP.ticked = true   -- (PlanRoute.lua: a plan that runs goes by it at once)
+    ns.planRoute.Touch()
     FP.Soon(0)
     tell()
 end
@@ -73,14 +75,18 @@ end
 function FP.SetClean(on) FP.Want().clean = on and true or false; FP.Changed("clean up my quest log " .. (on and "on" or "off")) end
 function FP.SetFast(on) FP.Want().fast = on and true or false; FP.Changed("as fast as I can " .. (on and "on" or "off")) end
 function FP.SetNew(which) FP.Want().new = which == "any" and "any" or "plan"; FP.Changed("new quests: " .. FP.Want().new) end
+-- (Ticked or unticked again: a stop you went on from counts as not visited.)
+local function anew(field, key) local t = FP.State()[field] if t and key ~= nil then t[tostring(key)] = nil end end
 function FP.SetRun(key, on, name, dungeon)
     local D = ns.dungeons
     local run = D and D.Run and D:Run(key)
     FP.Want().runs[key] = on and { dungeon = run and run.dungeon or dungeon or tostring(key):match("^(.-):"), name = run and run.name or name or "?" } or nil
+    anew("ran", run and run.dungeon or dungeon)
     FP.Changed("run " .. tostring(name or run and run.name or key) .. (on and " ticked" or " unticked"))
 end
 function FP.SetZone(zone, on, name)
     FP.Want().zones[zone] = on and (name or ns.nav.ZoneNameOf(zone)) or nil
+    anew("looked", zone)
     FP.Changed("zone " .. tostring(name or zone) .. (on and " ticked" or " unticked"))
 end
 function FP.SetQuest(id, on, title)
@@ -91,6 +97,8 @@ end
 -- A quest you left out (its stop skipped) is back in.
 function FP.BringBack(id)
     FP.Out()[id] = nil
+    anew("late", id)
+    anew("ran", (FP.DungeonOf(id)))
     FP.Changed("quest " .. tostring(id) .. " back in the plan")
 end
 -- Pure: is anything ticked at all?
@@ -118,6 +126,7 @@ local function dungeonOf(id)
     local _, key = D.AreasOf(name)
     return key or name, name
 end
+FP.DungeonOf = dungeonOf
 -- PS.Read's lookups. me: where you are (the nearest of a dungeon's entrances is the one meant).
 function FP.Lookups(me)
     local N, D = ns.nav, ns.dungeons
@@ -320,8 +329,14 @@ function FP.Wanted()
     for _, fn in ipairs(FP.wants) do local ok, yes = pcall(fn) if ok and yes then return true end end
     return false
 end
--- What PS.Order holds on to (your own order; the stop you're on).
-function FP.Fixed() return {} end
+-- What PS.Order holds on to: FP.Fixed (PlanRoute.lua).
+
+-- Pure: the runs and zones whose stop you've been to, or went on from, aren't planned a second time. (A run's finished
+-- quests still are: handing them in is part of it.)
+function FP.LeaveOut(runs, looks, st)
+    for _, r in ipairs(runs) do r.been = st.ran and st.ran[tostring(r.dungeon)] or nil end
+    for i = #looks, 1, -1 do if st.looked and st.looked[tostring(looks[i].zone)] then table.remove(looks, i) end end
+end
 
 -- One plan, start to end. pause: N.Sliced's (nil: in one go, as the tests do).
 function FP.Work(pause)
@@ -334,10 +349,11 @@ function FP.Work(pause)
     if pause then pause() end
     local runs, missing = FP.Runs(w)
     local looks = FP.Looks(w, snap.me)
+    FP.LeaveOut(runs, looks, FP.State())
     if pause then pause() end
     local zones = {}
     for zone in pairs(w.zones) do zones["z:" .. tostring(zone)] = true end
-    local want = { clean = w.clean, fast = w.fast, new = w.new, zones = zones, quests = w.quests, runs = runs, looks = looks, out = FP.Out(),
+    local want = { clean = w.clean, fast = w.fast, new = w.new, zones = zones, quests = w.quests, runs = runs, looks = looks, out = FP.Out(), took = FP.State().took, late = FP.State().late,
         level = UnitLevel("player") }
     local res = FP.Build(snap, want, FP.KeptCost(), FP.Fixed(), pause)
     local D = ns.dungeons

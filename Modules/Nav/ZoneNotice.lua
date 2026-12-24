@@ -234,7 +234,7 @@ function Z.Check()
     end
     local settled = Z.Settled(GetTime() - (Z.enteredAt or GetTime()))
     local accepted = here ~= nil and Z.accepted[here] == true
-    local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
+    local custom = ns.routeMode.On() ~= nil or (ns.focus and ns.focus.Active and ns.focus.Active()) or false
     if (settled or accepted) and Z.Wanted(here, on, choice, Z.Declined(here) and here or nil, busy(), accepted, custom) then Z.Show(here, choice) else Z.Hide() end
 end
 

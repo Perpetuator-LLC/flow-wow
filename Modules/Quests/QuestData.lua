@@ -1032,7 +1032,7 @@ end
 -- quested in, and don't stand in, was never looked through: ticking it put no quests on the route until you got there.
 function Q:PickedAreas()
     local out = {}
-    for zone in pairs(ns.db and ns.db.nav and ns.db.nav.zonesOn or {}) do
+    for zone in pairs(ns.db and ns.db.nav and ns.nav and ns.nav.ZonesSel() or {}) do
         local area = areaOf(zone)
         if area then out[area] = true end
     end

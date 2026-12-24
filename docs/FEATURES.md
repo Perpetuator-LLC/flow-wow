@@ -101,6 +101,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.51** Your route follows Flow Plan, one stop at a time: "Stop 2 of 4: Undercity", with skip, done, pause and stop; your own zones, runs and custom route wait and come back (not checked in game yet). *Start this plan in Flow Plan; the line under the Flow Tracker or the arrow; the Flow menu, Your plan; `/flow plan start`, `skip`, `done`, `pause`, `go`, `stop`*
 - **26.52.49** Flow Plan: tick dungeons, zones, "Clean up my quest log" or "Level as fast as I can" and see it as a few stops in order, each with why; every other quest under Later or Could drop with its reason (not checked in game yet). *`/flow plan`; the Flow menu; Plan in the Flow Router; the button in Flow Quest Log*
 - **26.52.41** A zone's "to pick up" counts what you can take now; what waits for other quests or levels is said apart, with why in its tooltip (not checked in game yet). *Flow Router, Route, Zones; `/flow where`*
 - **26.52.41** By a boat or zeppelin, the route plans from the other side only once it has left with you aboard (not checked in game yet). *Just happens*

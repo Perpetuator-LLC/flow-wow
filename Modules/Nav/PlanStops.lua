@@ -55,7 +55,8 @@ PS.Count = count
 -- level (yours), out = { [id] = true } (left out by you: its stop skipped) }
 -- -> "quest" | "run" | "opens" | "zone" | "clean" | "fast", or nil and why not: "skipped", "held", "low" or "none"
 function PS.Chosen(q, want)
-    if want.out and want.out[q.id] then return nil, "skipped" end
+    if want.out and want.out[q.id] then return nil, want.out[q.id] == "stuck" and "stuck" or "skipped" end
+    if q.complete and want.late and want.late[tostring(q.id)] then return nil, "skipped" end   -- (its hand-in's stop, skipped)
     local ready = q.complete or q.doable
     if want.quests and want.quests[q.id] then
         if ready or (q.dungeon and want.dungeons and want.dungeons[q.dungeon]) then return "quest" end
@@ -69,6 +70,7 @@ function PS.Chosen(q, want)
     end
     if q.battleground or (q.dungeon and not q.complete) then return nil, "none" end
     if want.clean and (q.complete or q.word ~= "drop") then return "clean" end
+    if want.took and want.took[q.id] then return "took" end   -- (taken on the way, while the plan runs)
     if want.fast then
         if q.complete or (q.word ~= "drop" and (q.level or 0) > (want.level or 0) - PS.GREY) then return "fast" end
         return nil, "low"
@@ -216,9 +218,10 @@ end
 function PS.Pick(r, want)
     local jobs, places, by, out, notes = {}, {}, {}, {}, {}
     want.dungeons = {}
-    local runKey = {}
+    local runKey, been = {}, {}
     for _, run in ipairs(want.runs or {}) do
         want.dungeons[run.dungeon] = true
+        been[run.dungeon] = run.been
         runKey[run.dungeon] = "dungeon:" .. tostring(run.dungeon)
         for id in pairs(run.opens or {}) do if r.quests[id] then r.quests[id].opens = true end end
     end
@@ -236,9 +239,10 @@ function PS.Pick(r, want)
             word = f.word, battleground = f.battleground, opens = f.opens }
         by[id], out[id] = PS.Chosen(ask, want)
         if by[id] and not f.ready and not (f.dungeon and want.dungeons[f.dungeon]) then by[id], out[id] = nil, "held" end
+        if by[id] and f.dungeon and been[f.dungeon] and not f.complete then by[id], out[id] = nil, "been" end
     end
     for _, j in ipairs(r.jobs) do
-        if by[j.quest] then
+        if by[j.quest] and not (j.what == "hand" and want.late and want.late[tostring(j.quest)]) then
             local c = copy(j, PS.ASKED[by[j.quest]])
             local f = r.quests[j.quest]
             if f.dungeon and j.what == "do" and runKey[f.dungeon] then c.needs[runKey[f.dungeon]] = true end
@@ -262,12 +266,12 @@ function PS.Pick(r, want)
         local key = runKey[run.dungeon]
         local job = runs[key]
         if not job then
-            local p = r.DungeonPlace(run.dungeon, run.name)
+            local p = not run.been and r.DungeonPlace(run.dungeon, run.name)
             if p then
                 job = { key = key, what = "run", place = p.key, spot = p.spots[1], needs = {}, asked = true, title = run.name, runs = {} }
                 runs[key] = job
                 jobs[#jobs + 1] = job
-            else
+            elseif not run.been then
                 notes[#notes + 1] = "Flow doesn't know where " .. tostring(run.name) .. "'s entrance is, so it isn't in the plan."
             end
         end
@@ -312,7 +316,9 @@ function PS.Rest(r, by, out, far)
             rest[#rest + 1] = e
         elseif not by[id] then
             local why = out[id]
-            if why == "skipped" then e.why, e.skipped = "you skipped its stop", true
+            if why == "skipped" then e.why, e.skipped = "you went on from its stop without it", true
+            elseif why == "been" then e.why = "its run is behind you: tick " .. tostring(f.dungeonName) .. " again for another"
+            elseif why == "stuck" then e.why, e.skipped = "nothing more could be done for it at its stop", true
             elseif f.word == "drop" then e.kind, e.why = "drop", tostring(f.why)
             elseif f.dungeon and not f.complete then e.why = "for " .. tostring(f.dungeonName) .. ", which you haven't ticked"
             elseif why == "low" then e.why = "next to no XP at your level"
