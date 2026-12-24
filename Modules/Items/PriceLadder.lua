@@ -208,16 +208,19 @@ local function build()
     close:SetScript("OnClick", function() f:Hide() end)
     f.close = close
     f.boxes = {}
-    local labels = { { "n", "Stacks" }, { "size", "Each" }, { "lo", "From %" }, { "hi", "To %" } }
+    local labels = {
+        { "n", "Stacks", "How many stacks to post, 20 at most: one for each price." },
+        { "size", "Each", "How many in each stack." },
+        { "lo", "From %", "The first stack's price, as a share of the cheapest Flow saw." },
+        { "hi", "To %", "The last stack's price, as a share of the cheapest Flow saw. The others go up in even steps." },
+    }
     for k, d in ipairs(labels) do
         local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         t:SetPoint("TOPLEFT", 12 + (k - 1) * 70, -34)
         t:SetText(d[2])
-        local b = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-        b:SetSize(48, 18); b:SetAutoFocus(false); b:SetNumeric(true)
+        -- (26.52.32) Flow's own box (UI/TextBox.lua): Tab goes through the four ("this should be part of our standards").
+        local b = ns.ui.TextBox(f, { width = 48, height = 18, numeric = true, tip = d[3], onChange = function() LD.Preview() end })
         b:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 4, -2)
-        b:SetScript("OnTextChanged", function() LD.Preview() end)
-        b:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
         f.boxes[d[1]] = b
     end
     f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -285,7 +288,7 @@ function LD.Open(row)
     frame.defaults = LD.Defaults(row.have, okI and tonumber(maxStack) or nil)
     for k, b in pairs(frame.boxes) do
         local v = frame.defaults[k]
-        b:SetText(tostring((k == "lo" or k == "hi") and math.floor(v * 100 + 0.5) or v))
+        ns.ui.Put(b, (k == "lo" or k == "hi") and math.floor(v * 100 + 0.5) or v)
     end
     frame.stop:SetEnabled(LD.Get(row.id) ~= nil)
     frame:Show()

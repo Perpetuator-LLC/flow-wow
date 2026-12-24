@@ -332,6 +332,7 @@ list to walk through.
 - **26.51.2** Flow Auctions' Sell list scrolls with the mouse wheel ("Rows 1-10 of 18") (not checked in game). *Flow Auctions, Sell*
 - **0.35.1053** Post waits for a fresh price: one search at a time, the items Flow would post looked up first, a search with no answer asked once more; the diagnostics keep each visit (not checked in game). *Flow Auctions, Sell, Post; `tools\read-diag.ps1` "auction visit"*
 - **0.35.1038** Flow reads your own auctions at each visit: posts and ladder rungs say still up or seen sold before the mail. *`/flow posts`; Flow Prices; `/flow ladder`*
+- **26.52.32** Tab and Shift+Tab move through Flow Price Ladder's boxes; Escape puts back what was there (not checked in game). *Flow Auctions, Sell, a row's Ladder button*
 - **0.35.1027** Flow Price Ladder: post an item in stacks at stepped prices with one press a rung; the highest that sells becomes its price. *Flow Auctions, Sell, a row's Ladder button; `/flow ladder`*
 - **0.35.1015** Bind-on-equip greens worth listing (about 1.8x the vendor price, after the cut and deposit) are kept for the auction house, with a green "BoE" mark and a "list it" reason. *Your bags; Flow Auctions, Sell*
 - **0.35.1011** Flow Price Experiments (developer mode): are experiments running, each item's price and where it came from, the data behind it. *`/flow priceexp`*

@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.52.32
+
+- **Tab moves through Flow Price Ladder's boxes** (not checked in game yet): Stacks, Each, From %, To % and round again;
+  Shift+Tab goes back. The box you land in has its number selected, so you just type. Enter keeps what you typed, Escape
+  puts back what was there, and each box says what it's for when you point at it.
+- It's the first window on a text box of Flow's own that every window will share, so they all answer the same keys. The
+  others follow.
+
 ## 26.52.31
 
 - **Flow stops posting what doesn't sell.** It gives up on an item after 10 auctions in a row come back unsold, or
@@ -1370,7 +1378,6 @@ Fixes from the review of pull request 80. None of it is checked in game yet.
 
 - Two self-tests fixed: the Dev section of the Flow menu is in the menu's list of sections, and the bind-on-equip test's "too cheap to list" example is one that really is.
 
-
 ## 0.35.1020
 
 - **Flow Edit Mode's one options window; Grow: up, down, left, right** (not checked in game yet). "In WoW's Edit Mode,
@@ -1513,7 +1520,6 @@ Fixes from the review of pull request 80. None of it is checked in game yet.
   had been saved empty, so the ticks did nothing. Button 2's picture, timer and sweep are there before its first
   paint. Five self-tests brought up to date with later changes (the Meters tick, `/flow frames lock`, button 1's
   key, the poisons line, the click card).
-
 
 ## 0.35.1008
 
@@ -2665,7 +2671,6 @@ below say how each one ships; this is what the review changed.
     held". On unless you untick it.
   - Which of these was behind your pop-ups isn't known yet (the last snapshot had no offer in its log); the
     diagnostics now say how many offers each hold made, your answer, and why none is showing.
-
 
 ## 0.35.933
 

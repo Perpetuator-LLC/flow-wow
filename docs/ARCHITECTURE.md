@@ -466,6 +466,10 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
 
 ### UI helpers
 
+- `ns.ui.TextBox(parent, opts)` (`Modules/UI/TextBox.lua`, 26.52.32): the one-line box every Flow window uses. Enter and a
+  click away keep the text (`onCommit`), Escape puts back what was there (`U.Revert`), Tab and Shift+Tab go round the form
+  (`U.forms`: the boxes of one window in the order they're made, `opts.form` for a row, `U.TabOrder` for another order),
+  past hidden and disabled ones (`U.NextBox`, pure). `U.Put(box, text)` shows a value of Flow's: Escape goes back to it.
 - Flow Unit Frames (`Modules/UnitFrames.lua`, `ns.unitFrames`; pull request 77, review 0.35.981; off until
   ticked, `ns.db.screen.unitFrames == true`, and with it off nothing is made, registered or touched):
   `SecureUnitButtonTemplate` buttons for player, target, targettarget, pet and party1-4, made out of combat

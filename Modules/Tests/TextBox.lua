@@ -1,0 +1,166 @@
+-- Self-tests for Flow's own text box (Modules/UI/TextBox.lua, 26.52.32): the keys every box answers, Tab
+-- through a form, and that the windows with boxes use it.
+-- (The game lets only a box you can see take the keyboard, so the test forms are shown, but see-through.)
+
+local _, ns = ...
+
+local FOUR = { "n", "size", "lo", "hi" }
+
+-- A see-through window with four boxes, made once: a, b, c and d.
+local form, log
+local function testForm()
+    if not form then
+        form = CreateFrame("Frame", nil, UIParent)
+        form:SetSize(300, 40); form:SetPoint("CENTER"); form:SetAlpha(0)
+        form.boxes = {}
+        for i, key in ipairs({ "a", "b", "c", "d" }) do
+            local b = ns.ui.TextBox(form, { width = 50,
+                onCommit = function(_, text) log[#log + 1] = key .. " kept " .. text end,
+                onLeave = function(_, kept) log[#log + 1] = key .. (kept and " left" or " left as it was") end })
+            b:SetPoint("LEFT", (i - 1) * 60, 0)
+            form.boxes[key] = b
+        end
+    end
+    log = {}
+    for _, b in pairs(form.boxes) do b:Show(); b:Enable(); ns.ui.Put(b, "") end
+    form:Show()
+    return form.boxes
+end
+local function done()
+    for _, b in pairs(form.boxes) do b:ClearFocus() end
+    form:Hide()
+end
+local function press(b, key) return pcall(b:GetScript(key), b) end
+
+ns:Register("test", "textbox: the next box in a form, round and back, past the ones you can't type in", function(t)
+    local U = ns.ui
+    local list = { "a", "b", "c", "d" }
+    local all = function() return true end
+    t:eq(U.NextBox(list, "a", false, all), "b", "Tab: the next")
+    t:eq(U.NextBox(list, "d", false, all), "a", "from the last: the first")
+    t:eq(U.NextBox(list, "a", true, all), "d", "Shift+Tab from the first: the last")
+    t:eq(U.NextBox(list, "c", true, all), "b", "Shift+Tab: the one before")
+    local notB = function(x) return x ~= "b" end
+    t:eq(U.NextBox(list, "a", false, notB), "c", "one you can't type in is skipped")
+    t:eq(U.NextBox(list, "c", true, notB), "a", "and on the way back")
+    t:eq(U.NextBox(list, "a", false, function(x) return x == "a" end), nil, "no other to go to: nowhere")
+    t:eq(U.NextBox({ "a" }, "a", false, all), nil, "a box on its own: nowhere")
+    t:eq(U.NextBox(list, "x", false, all), nil, "a box that isn't in the form: nowhere")
+    t:eq(U.NextBox(nil, "a", false, all), nil, "no form: nowhere")
+end)
+
+ns:Register("test", "click: textbox: Tab, Shift+Tab, Enter and Escape in a form of four boxes", function(t)
+    local U = ns.ui
+    local b = testForm()
+    if not b.a:IsVisible() then done() return end   -- (the whole interface is hidden: no box takes the keyboard)
+    t:ok(not (b.a:HasFocus() or b.b:HasFocus() or b.c:HasFocus() or b.d:HasFocus()), "none takes the keyboard by itself")
+    t:ok(not b.a:IsAutoFocus(), "nor when it's shown")
+    b.a:SetFocus()
+    t:ok(press(b.a, "OnTabPressed") and (IsShiftKeyDown() or b.b:HasFocus()), "the Tab key goes to the next box")
+    b.a:SetFocus()
+    b.a:SetText("12")
+    log = {}
+    t:eq(U.Tab(b.a), b.b, "Tab from the first goes to the second")
+    t:ok(b.b:HasFocus() and not b.a:HasFocus(), "which has the keyboard now")
+    t:eq(table.concat(log, ", "), "a kept 12, a left", "what you typed is kept as you leave")
+    t:eq(U.Tab(b.b, true), b.a, "Shift+Tab goes back")
+    t:eq(U.Tab(b.a, true), b.d, "and round to the last")
+    b.b:Hide(); b.c:Disable()
+    t:eq(U.Tab(b.d), b.a, "round to the first")
+    t:eq(U.Tab(b.a), b.d, "a hidden box and one switched off are skipped")
+    b.a:Hide()
+    t:eq(U.Tab(b.d), nil, "no other box: Tab goes nowhere")
+    t:ok(b.d:HasFocus(), "and the cursor stays")
+    b.a:Show(); b.b:Show(); b.c:Enable()
+    -- Escape and Enter.
+    U.Put(b.c, "5")
+    b.c:SetFocus()
+    b.c:SetText("77")
+    log = {}
+    t:ok(press(b.c, "OnEscapePressed"), "Escape runs")
+    t:ok(b.c:GetText() == "5" and not b.c:HasFocus(), "Escape puts back what was there and leaves the box: " .. tostring(b.c:GetText()))
+    t:eq(table.concat(log, ", "), "c left as it was", "and nothing is kept")
+    b.c:SetFocus()
+    b.c:SetText("78")
+    log = {}
+    t:ok(press(b.c, "OnEnterPressed"), "Enter runs")
+    t:ok(b.c:GetText() == "78" and not b.c:HasFocus(), "Enter keeps it and leaves the box")
+    t:eq(log[1], "c kept 78", "kept")
+    -- A value of Flow's put in while you're in the box is what Escape goes back to.
+    b.c:SetFocus()
+    U.Put(b.c, "9"); b.c:SetText("10")
+    press(b.c, "OnEscapePressed")
+    t:eq(b.c:GetText(), "9", "Escape goes back to the newest value Flow put there")
+    -- Escape pressed while the box doesn't have the keyboard does nothing to its next use.
+    press(b.c, "OnEscapePressed")
+    b.c:SetFocus(); b.c:SetText("11")
+    press(b.c, "OnEnterPressed")
+    t:eq(b.c:GetText(), "11", "and an Escape from before never throws away what you type next")
+    done()
+end)
+
+ns:Register("test", "click: textbox: a search box's Escape empties it, then leaves; numbers, letters, tooltip and order", function(t)
+    local U = ns.ui
+    if not U._testRow then
+        U._testRow = CreateFrame("Frame", nil, UIParent)
+        U._testRow:SetSize(200, 30); U._testRow:SetPoint("CENTER"); U._testRow:SetAlpha(0)
+        local r = U._testRow
+        r.find = U.TextBox(r, { search = true, width = 60, tip = { "Find", "Type a name." } })
+        r.find:SetPoint("LEFT")
+        r.one = U.TextBox(r, { form = r, numeric = true, max = 3, width = 40, justify = "RIGHT", tip = "A number." })
+        r.one:SetPoint("LEFT", 70, 0)
+        r.two = U.TextBox(r, { form = r, width = 40 })
+        r.two:SetPoint("LEFT", 120, 0)
+    end
+    local r = U._testRow
+    r:Show()
+    t:eq(U.boxes[r.find], r, "a box's form is the outermost frame it's in")
+    t:ok(r.one:IsNumeric() and r.one:GetMaxLetters() == 3, "numbers only, three at most")
+    local left, right = r.one:GetTextInsets()
+    t:ok(left >= U.BOX_PAD and right >= U.BOX_PAD, "the text kept off its edges")
+    if r.find:IsVisible() then
+        r.find:SetFocus(); r.find:SetText("ore")
+        press(r.find, "OnEscapePressed")
+        t:ok(r.find:GetText() == "" and r.find:HasFocus(), "Escape in a search box: emptied first")
+        press(r.find, "OnEscapePressed")
+        t:ok(not r.find:HasFocus(), "and left the second time")
+    end
+    t:ok(press(r.one, "OnEnter") and GameTooltip:GetOwner() == r.one and GameTooltipTextLeft1:GetText() == "A number.", "its tooltip")
+    press(r.one, "OnLeave")
+    t:ok(press(r.find, "OnEnter") and (GameTooltip:NumLines() or 0) >= 2, "a tooltip with a title")
+    press(r.find, "OnLeave")
+    U.TabOrder(r, { r.two, r.find, r.one })
+    t:eq(U.NextBox(U.forms[r], r.two, false, function() return true end), r.find, "another order can be set")
+    U.TabOrder(r, { r.find, r.one, r.two })
+    r.find:ClearFocus()
+    r:Hide()
+end)
+
+ns:Register("test", "click: Flow Price Ladder: Tab and Shift+Tab go through its four boxes, Escape puts back Flow's number", function(t)
+    if InCombatLockdown() then return end
+    local LD, U = ns.priceLadder, ns.ui
+    local was = LD._Frame()
+    was = was and was:IsShown() and was.row or nil
+    LD.Open({ id = 999993, name = "Test Bloom", count = 200, have = 200, each = 99, seen = 100 })
+    local f = LD._Frame()
+    t:ok(f and f:IsShown(), "it opens")
+    if not f then return end
+    t:eq(#(U.forms[f] or {}), 4, "its four boxes are one form")
+    if f.boxes.n:IsVisible() then
+        f.boxes.n:SetFocus()
+        for i = 1, 4 do
+            local from, to = f.boxes[FOUR[i]], f.boxes[FOUR[i % 4 + 1]]
+            t:ok(U.Tab(from) == to and to:HasFocus(), "Tab from " .. FOUR[i] .. " to " .. FOUR[i % 4 + 1])
+        end
+        for i = 4, 1, -1 do
+            local from, to = f.boxes[FOUR[i % 4 + 1]], f.boxes[FOUR[i]]
+            t:ok(U.Tab(from, true) == to, "Shift+Tab back to " .. FOUR[i])
+        end
+        f.boxes.size:SetFocus(); f.boxes.size:SetText("7")
+        press(f.boxes.size, "OnEscapePressed")
+        t:eq(f.boxes.size:GetText(), "20", "Escape: Flow's 20 again")
+        for _, b in pairs(f.boxes) do b:ClearFocus() end
+    end
+    f:Hide()
+    if was then LD.Open(was) end
+end)
