@@ -218,6 +218,11 @@ function LP.SaveLogout(nav, now)
     nav.outAt = now
     local first, why, costly = LP.FirstNow()
     if first then nav.atLogout = LP.Record(first, why, costly, now, LP.Choice()) end
+    -- (26.52.17) And whether you were on your way there: a reload half way isn't a trip not begun (Beside.lua).
+    if first and nav.atLogout and ns.beside then
+        local okG, going = pcall(ns.beside.GoingNow, first.key)
+        nav.atLogout.going = okG and going or nil
+    end
     return nav.atLogout
 end
 ns:On("PLAYER_LOGOUT", function()
@@ -332,6 +337,11 @@ function LP.Weighed(result, p, now)
     local steady = kw and kw.code == "weighed" and PL.steady or nil
     if steady and steady.key ~= key then steady = nil end
     local lead = PL and PL.LeadsTo and PL.LeadsTo(s.goal)
+    -- (26.52.17) Steps beside you go before it, and it comes after them (Beside.lua): it kept its place.
+    if ns.beside and ns.routeWatch and ns.routeWatch.PutOff(PL and PL.beside, key, s.goal.key) then
+        LP.Finish(L, "kept", s.goal.text, "after the steps beside you", now)
+        return "kept"
+    end
     if s.goal.key == key or lead == key then
         -- Kept, or kept while a challenger settles (it may still win: watched until it's decided).
         if steady and steady.kept and steady.settling then L.state = "settling" return "settling" end

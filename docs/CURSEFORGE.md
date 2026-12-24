@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Quests beside you first, and why one isn't on your route:** quests right where you stand go before a step a long way off when leaving them would mean walking back; open a quest Flow left off and one line says why and what changes it; a zone you tick has its quests on the route within seconds (not checked in game yet).
 - **Professions mode:** tick Fishing, any other professions or all of them, and your whole route is raising them, with no quests until you stop it: the nearest water your skill can fish, the trainer when you can train, what to gather and make (not checked in game yet).
 - **Flow Buffs, your way:** right-click a buff for how many to show, a list or icons in rows, icons per row, the width, the icon size, which way it grows, your debuffs with your buffs or apart, and sort by time left; it changes at once, in a fight too (not checked in game yet).
 - **Flow windows in a fight:** every Flow window and right-click menu opens, moves and takes your changes while you're being hit; what the game locks then (a key, a button's set-up) is applied when the fight ends (not checked in game yet).
@@ -59,8 +60,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Your fight spells in order across your buttons,** each kind in its place, the next one ringed; choose what any
   press casts for any form and situation.
 - **A collect step names who drops it,** and the arrow, minimap and world map show every place its mob can be.
-- **Dungeons:** levels as the game gives them, Flow Dungeon Quests (how far you are with every dungeon), Flow
-  Dungeon Map in one press with each boss's drops judged for every spec you play.
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

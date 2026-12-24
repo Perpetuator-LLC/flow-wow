@@ -290,7 +290,7 @@ end
 -- when it's an Accept step of another quest.
 function AT.WrongWords(title, id, more, plan)
     if type(more) ~= "string" or more == "" then return nil end
-    local s = string.format("%s isn't on Flow's route: %s.", tostring(title or "This quest"), more)
+    local s = string.format("%s isn't on your route: %s.", tostring(title or "This quest"), more)
     local first = type(plan) == "table" and plan[1] and plan[1].goal or nil
     if type(first) == "table" and type(first.key) == "string" and first.key:find("^pickup:")
         and first.key ~= ("pickup:" .. tostring(id)) and type(first.text) == "string" then
@@ -298,7 +298,6 @@ function AT.WrongWords(title, id, more, plan)
     end
     return s
 end
-AT.warned = {}   -- quest (id or title) -> true: said once a session
 
 -- After an offer's quests were judged: "wait" asks again in a moment (the route first reads the game),
 -- "leave" says it's yours. since: when the wait began (nil: this is the first look). again(since): judge
@@ -307,15 +306,11 @@ AT.warned = {}   -- quest (id or title) -> true: said once a session
 local function settle(kind, page, verdict, title, why, since, again, id, level)
     local waited = since and (GetTime() - since) or 0
     if verdict == "leave" then
+        -- (26.52.17) The route's own reason (OffRoute.lua, which says it on the quest's page too), else what the quest data says.
+        local reason = ns.offRoute and ns.offRoute.Why(id, { level = level, title = title })
         local ok, more = pcall(AT.WhyOff, id, level)
-        if ok and more then why = why .. ": " .. more end
-        -- (0.35.870) On the page with the Accept button, say so before it's taken (once a quest a session).
-        local k = id or title
-        if kind == "detail" and ok and more and k and not AT.warned[k] then
-            local N = ns.nav
-            local okW, words = pcall(AT.WrongWords, title, id, more, N and N.plan)
-            if okW and words then AT.warned[k] = true; ns:Print(words) end
-        end
+        more = reason and ns.offRoute.Words(reason) or (ok and more) or nil
+        if more then why = why .. ": " .. more end
     end
     if not (since and verdict == "wait") then   -- (the first wait and the outcome, not every look between)
         note(kind, title, verdict, why .. (waited > 0 and string.format(", after %.1f s", waited) or ""))

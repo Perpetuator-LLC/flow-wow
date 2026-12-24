@@ -83,6 +83,7 @@ end
 --           route without it is clearly quicker (the costly margin) and that has settled
 --   challenger = function(key) -> may key take over the first step now? (the settling window,
 --           RouteSettle.lua RS.Challenger; nil key: none this plan)
+--   beside = what the steps beside you may go before (Beside.lua B.Opts); only the route's own plan sets it
 --   (set by P:Plan: after = the step a travel step asked first leads to: it comes straight after it)
 local OPT = {}
 
@@ -511,6 +512,16 @@ local function cost(p, order, limit)
         total = total + bd * (s.goal.weight or 1)
         if limit and total >= limit then return total end
         from = best
+    end
+    return total
+end
+
+-- The walk alone, without the weights (Beside.lua: what coming back costs).
+local function yardsOf(p, order)
+    local from, total = p, 0
+    for i = 1, #order do
+        local best, bd = nearest(from, order[i])
+        total, from = total + bd, best
     end
     return total
 end
@@ -1355,6 +1366,19 @@ function P:Plan(p, goals, opts)
             function(s) return s.goal and #(s.goal.points or NONE) == 1 and not s.goal.optional end,
             function(s) return s.near end)
         if okC and sooner ~= order and valid(sooner) then order = sooner end
+    end
+    -- (26.52.17) A long way off first, and steps beside you the plan would come back for: those first (Beside.lua).
+    if OPT.beside and ns.beside then
+        local o = OPT.beside
+        local okB, before, info = pcall(ns.beside.Order, order, {
+            yards = function(s) local _, d = nearest(p, s) return d end,
+            straight = function(s) local pt = nearest(p, s) return dist(p.wx, p.wy, pt.wx, pt.wy) end,
+            cost = function(list) return yardsOf(p, list) end,
+            leads = P.LeadsTo, going = o.going, hold = o.hold, active = o.active, tour = OPT.tour, here = OPT.here, away = OPT.away })
+        if not okB then ns:Log("nav", "beside: " .. tostring(before)) before, info = order, nil end
+        order, P.beside = before, info
+        if info and info.at == 1 then OPT.first, OPT.after = nil, nil end   -- (what was asked first comes after them)
+        planMark("steps beside you first")
     end
     local _, legs, pts = walk(p, order)
     -- One line a step, at its first visit; its later visits ride on it

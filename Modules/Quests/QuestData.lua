@@ -998,10 +998,9 @@ local dirty = true
 local running = false
 local BATCH = 150      -- quests checked per frame, so the game never freezes
 
--- Your zone as Questie's area id (nil if unknown). A sub-zone map (a town,
+-- A map as Questie's area id (nil if unknown). A sub-zone map (a town,
 -- a cave) falls back to the zone it's in.
-function Q:HereArea()
-    local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+local function areaOf(map)
     if not (map and QuestieLoader) then return nil end
     local ok, zdb = pcall(QuestieLoader.ImportModule, QuestieLoader, "ZoneDB")
     if not (ok and zdb and type(zdb.GetAreaIdByUiMapId) == "function") then return nil end
@@ -1016,14 +1015,29 @@ function Q:HereArea()
         map = info.parentMapID
     end
 end
+-- Your zone.
+function Q:HereArea()
+    return areaOf(C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player"))
+end
+-- (26.52.17) The zones you picked, as Questie's area ids: { [area] = true }. A zone you picked but haven't
+-- quested in, and don't stand in, was never looked through: ticking it put no quests on the route until you got there.
+function Q:PickedAreas()
+    local out = {}
+    for zone in pairs(ns.db and ns.db.nav and ns.db.nav.zonesOn or {}) do
+        local area = areaOf(zone)
+        if area then out[area] = true end
+    end
+    return out
+end
 
 -- Zones whose quests count for "Accept:" steps: where you've finished
--- quests, where the quests in your log are, and the zone you're standing in.
+-- quests, where the quests in your log are, the zone you're standing in, and the zones you picked.
 -- (Only the first used to count, so a brand-new character, who has finished
 -- nothing, got no pickups at all: no arrow to the first quest giver.)
 --   done, log : { [questId] = true };  get(id) -> { zoneId } or nil
 --   here      : your zone's area id;   yield : called every BATCH quests
-function Q.PickupZones(done, log, get, here, yield)
+--   picked    : { [area id] = true } the zones you picked (26.52.17)
+function Q.PickupZones(done, log, get, here, yield, picked)
     local zones, n = {}, 0
     for _, ids in ipairs({ done or {}, log or {} }) do
         for id in pairs(ids) do
@@ -1034,6 +1048,7 @@ function Q.PickupZones(done, log, get, here, yield)
         end
     end
     if here then zones[here] = true end
+    for area in pairs(picked or {}) do zones[area] = true end
     return zones
 end
 
@@ -1096,7 +1111,7 @@ local function scan(src)
     running = true
     local level = UnitLevel("player")
     local co = coroutine.create(function()
-        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield)
+        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield, Q:PickedAreas())
         -- The next part of a chain waits for the part before it, but only when
         -- that part is something you can do now (in your log, or on offer):
         -- Questie links optional lead-in quests the same way (nextQuestInChain),
@@ -1132,7 +1147,11 @@ local function scan(src)
             if i % BATCH == 0 then coroutine.yield() end
         end
         local before = #out
-        out = Q.WithoutBlocked(out, Q.ChainBlocked(out, prevOf, inLog))
+        local blocked = Q.ChainBlocked(out, prevOf, inLog)
+        out = Q.WithoutBlocked(out, blocked)
+        -- (26.52.17: what each one waits for, and the zones looked through: OffRoute.lua says why a quest isn't a step.)
+        Q.chainAfter, Q.scanZones = {}, zones
+        for id in pairs(blocked) do Q.chainAfter[id] = next(prevOf[id] or {}) end
         stats.chain, stats.kept = before - #out, #out
         Q.scanStats = stats
         table.sort(out, function(a, b) return (a.level or 0) > (b.level or 0) end)
@@ -1282,6 +1301,17 @@ end
 
 local function invalidate() dirty = true end
 function Q:MarkDirty() dirty = true end   -- (Events.lua: an event began or ended)
+-- (26.52.17) Pure: is a picked zone among those the last look didn't go through?
+function Q.NotLooked(picked, zones)
+    for area in pairs(picked or {}) do if not (zones and zones[area]) then return true end end
+    return false
+end
+-- The zones picked changed: a new one is looked through now, not at the next turn-in. -> a look is wanted
+function Q:ZonesPicked()
+    local new = Q.NotLooked(self:PickedAreas(), Q.scanZones)
+    if new then dirty = true end
+    return new
+end
 ns:On("QUEST_TURNED_IN", invalidate)
 ns:On("QUEST_ACCEPTED", invalidate)
 ns:On("PLAYER_LEVEL_UP", invalidate)
@@ -1348,7 +1378,7 @@ local function scanQuestItems()
         end
         local src = Q:Source()
         if not (src and src.label == "Questie") then return end
-        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield)
+        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield, Q:PickedAreas())
         for i, id in ipairs(src.allIds()) do
             if not completed[id] and not inLog[id] then
                 local q = Q:QuestieGet("GetQuest", id)

@@ -982,6 +982,30 @@ function N.SliceStep(key, step)
     return pcall(t, step)
 end
 
+-- (26.52.17) Pure but for the clock: a gathering that stops itself. fn(pause) does the work and calls
+-- pause(out, back) between its pieces, outside any pcall (Lua 5.1 can't stop inside one): once this frame has had
+-- its N.SLICE_MS it waits for the next, with out() run before the wait and back() after.
+-- -> step() -> done, the steps (when done)
+N.SLICE_MS = 5
+function N.Sliced(fn, ms, now)
+    now = now or debugprofilestop or function() return 0 end
+    local t0
+    local function pause(out, back)
+        if now() - t0 < (ms or N.SLICE_MS) then return end
+        if out then out() end
+        coroutine.yield()
+        if back then back() end
+    end
+    local co = coroutine.create(fn)
+    return function()
+        t0 = now()
+        local ok, res = coroutine.resume(co, pause)
+        if not ok then error(res, 0) end
+        if coroutine.status(co) == "dead" then return true, res end
+        return false
+    end
+end
+
 -- Every source in one go, then planned: what commands use. The routine
 -- refresh (collectSoon below) gathers one source per frame instead and
 -- hands the list in as `gathered`, so no one frame does all of it.
@@ -1696,6 +1720,7 @@ function N.ZoneNames(set)
 end
 local function zonesChanged(why)
     N.planDirty = true
+    if ns.quests and ns.quests.ZonesPicked then pcall(ns.quests.ZonesPicked, ns.quests) end   -- (26.52.17: a new one's quests are looked up now)
     if N.RequestCollect then N.RequestCollect(why) end
     if ns.zoneNotice and ns.zoneNotice.Check then pcall(ns.zoneNotice.Check) end
 end
@@ -1703,7 +1728,28 @@ function N.SetZoneOn(zone, on)
     if not zone then return end
     if not ns.db.nav.zonesOn then ns.db.nav.zonesOn = N.SelectedZones() or {} end
     ns.db.nav.zonesOn[zone] = on and true or nil
+    N.zonePick = on and { zone = zone, at = GetTime() } or nil   -- (26.52.17: N.NotePicked)
     zonesChanged(on and "a zone picked" or "a zone left out")
+end
+-- (26.52.17) A zone just picked puts its quests on the route within a few seconds: how long it took is logged,
+-- and one with none after N.PICK_WAIT seconds says so.
+N.PICK_WAIT = 15
+-- Pure: pick: { zone, at }; plan: the route; zoneOf(goal). -> how many of its steps are there; nil: wait
+function N.PickLanded(pick, plan, now, zoneOf, wait)
+    if type(pick) ~= "table" then return nil end
+    local n = 0
+    for _, s in ipairs(plan or {}) do
+        if s.goal and N.ZONE_PROVIDERS[s.goal.provider or ""] and zoneOf(s.goal) == pick.zone then n = n + 1 end
+    end
+    if n > 0 or now - (pick.at or now) >= (wait or N.PICK_WAIT) then return n end
+    return nil
+end
+function N.NotePicked(plan)
+    local pick = N.zonePick
+    local n = N.PickLanded(pick, plan, GetTime(), N.GoalZone)
+    if not n then return end
+    N.zonePick = nil
+    ns:Log("route", string.format("%s picked: %d of its quest steps on the route %.1f s later", tostring(N.ZoneNameOf(pick.zone)), n, GetTime() - pick.at))
 end
 function N.SetZoneOff(zone, off) N.SetZoneOn(zone, not off) end   -- (its older name)
 
@@ -5624,14 +5670,20 @@ function N:Options(sel)
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
         if okS and key and not (sel.tour and not sel.tour[key]) then first, by = key, "settling" end
     end
+    local asked = by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
+    local spent = first and N.trip and N.trip.key == first and first or nil
     -- (0.35.807) The flight to that step, when the route flies you there: the walk to the flight master
     -- goes first (FlightStep.lua). Also when nothing else is first but the flight's step was first before.
     if ns.flightStep and ns.flightStep.First then
         local prev = N.plan and N.plan[1] and N.plan[1].goal and N.plan[1].goal.key or nil
         -- (0.35.938: after a load, the step first at logout is the one a flight step may lead to, LP.Pending.)
+        if main and not loginKey and ns.beside then prev = ns.beside.KeepKey(prev, present) end   -- (26.52.17: a trip put off for a step on its way)
         if loginKey then prev = loginKey elseif loginWaits then prev = nil end
         local okF, fk = pcall(ns.flightStep.First, goals, first, by, prev)
-        if okF and fk then first, by = fk, "flight step" end
+        if okF and fk then
+            spent = spent and fk or nil
+            first, by = fk, "flight step"
+        end
     end
     if main and ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(first, by) end
     local tour
@@ -5734,7 +5786,9 @@ function N:Options(sel)
              kept = N.optionalKept,
              -- (0.35.852: a travel step Flow put first may be let go when clearly beaten; never your pick,
              -- a trip already spent, urgent, or frozen: Planner.lua OPT.release.)
-             release = (by == "flight step" or by == "arrived" or by == "settling") or nil }
+             release = (by == "flight step" or by == "arrived" or by == "settling") or nil,
+             -- (26.52.17) Steps beside you before a long way off (Beside.lua). Your party's shared route keeps its order.
+             beside = main and ns.beside and not (ns.party and ns.party:Following()) and ns.beside.Opts(asked, spent) or nil }
 end
 
 -- A plan as if you had picked this step (for previews on the map / advice list).
@@ -5855,6 +5909,12 @@ local function choose(p)
                 if okL then loginKey, loginCostly = k, c end
             end
             local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
+            local owedCostly
+            if ns.beside and not loginKey then
+                local there = {}
+                for _, g in ipairs(goals) do there[g.key] = true end
+                keepKey, owedCostly = ns.beside.KeepKey(keepKey, there)   -- (26.52.17: the trip put off for a step on its way)
+            end
             if opts and not opts.first and keepKey then
                 opts.keep = keepKey
                 -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
@@ -5864,8 +5924,10 @@ local function choose(p)
                     opts.keepCostly = okC and why or nil
                 end
                 if keepKey == loginKey then opts.keepCostly = opts.keepCostly or loginCostly end
+                if owedCostly then opts.keepCostly = opts.keepCostly or owedCostly end
             end
             if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
+            if ns.planner then ns.planner.beside = nil end   -- (this plan's: Beside.lua)
             arrowMark("choosing: the plan's options (zones, flights priced)")
             ok, result = pcall(ns.planner.Plan, ns.planner, pp, goals, opts)
             arrowMark("choosing: the plan (route: order steps)")
@@ -5882,6 +5944,8 @@ local function choose(p)
         -- (0.35.706: which steps came and went since the plan before, for the change's record.)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
+        if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result) end   -- (26.52.17)
+        if ok and result and N.zonePick then pcall(N.NotePicked, result) end   -- (26.52.17)
         if ok and result and result[1] then pcall(N.NoteFirst, result, pp) end
         -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)
         if ok and result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, pp, time()) end

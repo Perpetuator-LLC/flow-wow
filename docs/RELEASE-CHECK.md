@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.16; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.17; unchecked)
 
+- [ ] (26.52.17) With a step first that's over 800 yd away and not yet set out for, stand by a quest giver whose quest is on
+  your route (a camp with several is best). **See:** the quests beside you go first, then the far step. Then walk 150 yd
+  toward a far step with something left behind you: the arrow doesn't turn round. `/reload`: "--- route settling" has a
+  "beside you first" line, and "--- broken promises" has nothing new.
+- [ ] (26.52.17) Flow menu, Route, Zones: tick a zone at your level you haven't quested in. **See:** the Flow Tracker has its
+  quests within a few seconds; the log says "<zone> picked: N of its quest steps on the route X s later". Untick it.
+- [ ] (26.52.17) Open a quest at an NPC in a zone you haven't ticked (and didn't say no to). **See:** one chat line with why it
+  isn't on your route and what to type; open it again: nothing. `/reload`: "--- offered, not a step" lists it.
 - [ ] (26.52.16) Follow the arrow along a trail you've walked (its line says "a trail you've walked") on a continent where
   you've walked a lot, and keep going until the log in the diagnostics has "trails: joined walked tracks". **See:** no
   error ("Nav.lua:32 ... 'bx'"), the arrow keeps pointing, and the log has "a trail to ... dropped: continent ...'s

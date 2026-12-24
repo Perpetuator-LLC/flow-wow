@@ -24,6 +24,11 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Quests beside you first, and why one isn't on your route** (26.52.17, not checked in game yet): when the next step is a
+  long way off, quests right where you stand go before it if leaving them would mean walking back; a trip you're already on
+  isn't turned round. Open a quest Flow left off and one line says why and what changes it ("Mulgore isn't one of your
+  zones"), once a quest. A zone you tick has its quests on the route within seconds.
+
 - **Bags that stay clean** (26.52.11, not checked in game yet): Flow keeps a stack of your best potion of each kind,
   your best bandage (a stack with you, a stack in the bank), your best food and drink, and lets the weaker ones go;
   quest items no quest of yours needs, spare quest starters and reagents nothing of yours uses go too, and library

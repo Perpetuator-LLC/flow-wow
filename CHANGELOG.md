@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.17
+
+- **Quests beside you before a long way off** (not checked in game yet). "I got up here and there's at least 5 quests
+  that were never told to me to do." At a camp in Mulgore the route kept a hand-in 2,000 yards away first, with the
+  camp's own quests after it. Now steps within 200 yards of you go first when leaving them would mean walking back for
+  them. A trip you're already on isn't turned round for something behind you: only a step on your way goes before it, and
+  your trip is first again after it. A step you picked, or one you've arrived at, stays first as before.
+- **A zone you tick puts its quests on the route within seconds** (not checked in game yet), also when you haven't
+  quested there and aren't in it. Until now Flow didn't look through such a zone until you got there.
+- **Why a quest isn't on your route** (not checked in game yet): when you open a quest Flow left off, one line says why
+  and what changes it: "Defending the Dead (level 29) isn't on your route: Mulgore isn't one of your zones (/flow zones
+  on Mulgore)." Once for each quest, and never for one you hid, in professions mode, on a custom route, or in a zone you
+  said no to. The diagnostics keep every quest an NPC offered you that wasn't a step, with the reason.
+- Smoother: the quests to pick up are gathered over several frames when there are many (one gathering could take over
+  50 ms).
+
 ## 26.52.16
 
 - **No more error when Flow tidies your walked trails while the arrow follows one** (not checked in game yet). When

@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 26.52.16
+## Version: 26.52.17
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -286,6 +286,7 @@ Modules\Nav\QuestLine.lua
 Modules\Quests\QuestReview.lua
 Modules\Quests\ZoneQuests.lua
 Modules\Quests\HandIns.lua
+Modules\Quests\OffRoute.lua
 Modules\Quests\Tidy.lua
 Modules\Quests\QuestPlaces.lua
 Modules\Quests\QuestPick.lua
@@ -297,6 +298,7 @@ Modules\Nav\RouteWatch.lua
 Modules\Nav\Crossings.lua
 Modules\Nav\FlightStep.lua
 Modules\Nav\RouteSettle.lua
+Modules\Nav\Beside.lua
 Modules\Nav\AloftPlan.lua
 Modules\Nav\LoginPromise.lua
 Modules\Nav\Tracking.lua
@@ -406,6 +408,7 @@ Modules\Tests\BagMarks.lua
 Modules\Tests\QuestLevels.lua
 Modules\Tests\HoverList.lua
 Modules\Tests\RouteSettle.lua
+Modules\Tests\Beside.lua
 Modules\Tests\AloftPlan.lua
 Modules\Tests\LoginPromise.lua
 Modules\Tests\MarkTip.lua
@@ -466,6 +469,7 @@ Modules\Tests\BuffsDue.lua
 Modules\Tests\HitchParts.lua
 Modules\Tests\Tidy.lua
 Modules\Tests\HandIns.lua
+Modules\Tests\OffRoute.lua
 Modules\Tests\InsideHeld.lua
 Modules\Tests\HeldMats.lua
 Modules\Tests\TrainerEmpty.lua

@@ -190,5 +190,6 @@ function RS.Lines()
             th.released and ("let go, " .. tostring(th.freeText) .. " saves enough") or "kept",
             th.also and ("; also here: " .. tostring(th.also.text)) or "")
     end
+    if ns.beside then out[#out + 1] = ns.beside.Line() end   -- (26.52.17)
     return out
 end

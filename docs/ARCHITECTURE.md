@@ -433,7 +433,7 @@ A refresh reads one `navGoal` source per frame, then plans in the next (`collect
 `Modules/Nav/Nav.lua`), so no frame does all of it. The new steps replace the old in one step at
 the end. A change that arrives while it gathers, or a direct `N:Collect()`, makes it go once more.
 A source too slow for one frame also gives `slices = fn() -> step`, where `step()` -> done, its goals: the refresh
-calls it once a frame until done (26.51.32; the skill plan does a profession a frame, `SP.Slices`). `collect` stays
+calls it once a frame until done (26.51.32; the skill plan does a profession a frame, `SP.Slices`; `N.Sliced(fn)` stops any gathering between its pieces: the pickups, 26.52.17). `collect` stays
 for the gathering in one go (`N:Collect()`, commands, tests) and must give the same goals.
 
 ### Dungeon runs
@@ -605,6 +605,13 @@ two pairs is taken (limits or suggestion): unconfirmed on Forever. docs/DATA-SOU
   (`RW.Theme`), counted for good in `ns.db.nav.promises`, the diagnostics' "broken promises" section, and
   a problem entry. A zeppelin or boat taken for a step holds it first when you land (`C.ride`, `C.RideState`,
   `goal.landFor`, Crossings.lua `C.Tick` -> `N.Commit(key, "zeppelin" | "crossing")`).
+- Steps beside you (`Modules/Nav/Beside.lua`, `ns.beside`, 26.52.17): the last pass of `P:Plan`, on the route's own plan
+  only (`OPT.beside`, from `B.Opts` in `N:Options`). When the plan's first far step (`B.FAR`) has steps within `B.NEAR`
+  yards of you after it, those go before it if the unweighted walk is `B.SAVE` yards shorter (`B.Order`, pure). Under way
+  (`B.Going` from `RW.trip0`, a trip spent on it, or under way at the reload: `atLogout.going`) only steps adding `B.DETOUR`
+  yards may, and the trip is owed its place after them (`B.owed`, `B.KeepKey`: the step `choose` keeps). First steps in
+  `B.HOLDS` never move. `P.beside` says what was done, so RouteWatch (`RW.PutOff`) and LoginPromise don't read it as a
+  broken promise or a planner that ignored what was asked.
 - Settling and costly steps (`Modules/Nav/RouteSettle.lua`, `ns.routeSettle`, 0.35.852): a travel step first
   (`P.LeadsTo`: a flight or zeppelin step with `before`) has the step it leads to straight after it (`OPT.after`
   in `valid` and `greedy`, exempt from the zone, area and hub-pickup rules) and `FS.Target` reads that step,
@@ -1024,6 +1031,10 @@ took it (`H.STAGES`: your choice, a wait, no way, or a mistake, which goes on th
 own call and stage. `H.Stand` / `H.Now` say where a hand-in stands ("route", "wait", "you", "none"): Flow Quest Log's
 rows carry it (`stand`, `standWhy`, `over`), `H.CrossingLines` names those a crossing's step waits with, and `T.Advice`
 speaks only of "none", and of unfinished quests to drop only while `QR.LogFull` (`QR.ROOM` slots free or fewer).
+`Modules/Quests/OffRoute.lua` (`ns.offRoute`, 26.52.17): why an offered quest isn't a step. `OR.Reason` (pure, from
+`OR.Facts`) goes through the cuts in the route's own order; a new cut on pickups gets a reason there. Each offer that isn't a
+step is kept (`ns.db.quests.offRoute`, diagnostics "offered, not a step"), `OR.Say` is the one line on the quest's page
+(once a quest, `offRouteSaid`; `quiet` reasons are the player's own choice), and one with no reason is a problem entry.
 `Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
 `QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
 `QS.ROOM` log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`

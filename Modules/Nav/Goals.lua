@@ -1692,8 +1692,28 @@ local function addClassQuests(goals, steps, points)
 end
 ns.quests.AddClassQuests = addClassQuests   -- (tests)
 
-ns:Register("navGoal", "pickups", {
-    collect = function()
+-- (26.52.17) "gather: pickups: one run took 50 ms or more": 181 quests looked at in one frame. Now it stops between
+-- quests once a frame has had its share (N.Sliced), and its parts are timed (/flow perf), which they weren't.
+-- pause: N.Sliced's (nil: all in one go).
+local markPickups
+local pickupSteps
+do
+    function pickupSteps(pause)
+        local WG = ns.whoGives
+        markPickups = markPickups or ns.perf.Marker("gather: pickups")
+        markPickups()
+        -- While it waits for the next frame, what the last whole gather found of the givers stands.
+        local was, mine
+        local function setGivers(t)
+            if WG then WG.watch, WG.interest, WG.offerAt = t.watch, t.interest, t.offerAt end
+            if ns.giverEnds then ns.giverEnds.groups, ns.giverEnds.last = t.groups, t.last end
+        end
+        local function out() if mine then setGivers(was) end end
+        local function back() if mine then setGivers(mine) end end
+        local function part(name)
+            markPickups(name)
+            if pause then pause(out, back) markPickups() end
+        end
         local list = ns.quests:Missed()
         -- Quest log full: picking up more is pointless.
         if ns.quests.FreeSlots and ns.quests:FreeSlots() == 0 then return nil end
@@ -1748,15 +1768,18 @@ ns:Register("navGoal", "pickups", {
                 and not (ns.dungeons and ns.dungeons:Claims(q.id))
                 and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
         end
-        local WG = ns.whoGives
-        if WG then WG.watch, WG.interest, WG.offerAt = {}, {}, {} end
-        if ns.giverEnds then ns.giverEnds.groups, ns.giverEnds.last = {}, {} end
+        part("the list, and which are worth it")
+        was = { watch = WG and WG.watch, interest = WG and WG.interest, offerAt = WG and WG.offerAt,
+                groups = ns.giverEnds and ns.giverEnds.groups, last = ns.giverEnds and ns.giverEnds.last }
+        mine = { watch = {}, interest = {}, offerAt = {}, groups = {}, last = {} }
+        back()
         -- (0.35.870) Who walks each path, every level included: a caravan's other givers are named on its step.
         local companions
         if WG and WG.Companions then
             local okC, c = pcall(WG.Companions, ordinary)
             companions = okC and c or nil
         end
+        part("who walks each path")
         -- (26.51.7) An escort walked on the same path as one on your route, from its other end, comes onto the route
         -- one level past the limit: you're there with the group anyway (GiverEnds.lua GE.CycleMates).
         local mates = {}
@@ -1764,6 +1787,7 @@ ns:Register("navGoal", "pickups", {
             local okM, m = pcall(ns.giverEnds.CycleMates, ordinary, wantedBase, ceiling, ns.quests.IsEscortQuest)
             if okM and type(m) == "table" then mates = m end
         end
+        part("escorts on one path")
         local function wanted(q)
             if wantedBase(q) then return true end
             return mates[q.id] ~= nil and q.starter and q.starter.spawns
@@ -1836,6 +1860,7 @@ ns:Register("navGoal", "pickups", {
                 q = c
             end
             if wanted(q) then goals[#goals + 1] = pickupGoal(q) end
+            part("each quest's step")
         end
         -- (0.35.860) A quest its giver didn't offer when you talked is held, with
         -- who and when, not dropped without a word ("Flow sent me to accept
@@ -1849,11 +1874,12 @@ ns:Register("navGoal", "pickups", {
                     g.blockedShort = "not offered"
                     goals[#goals + 1] = g
                 end
+                part("quests their giver didn't offer")
             end
         end
         -- (26.51.7) Two escorts on one path, one at each end, both on the route: take them in one trip.
         if ns.giverEnds then pcall(ns.giverEnds.OneTrip, goals) end
-        if RP then RP.last, RP.skipped = {}, {} end
+        local stepsMade, skipped = {}, {}
         if RP and reps then
             local role = ns:LevelingRole()
             for _, grp in ipairs(repeats) do
@@ -1870,13 +1896,15 @@ ns:Register("navGoal", "pickups", {
                         function(id) local it = ns.quests:QuestieGet("GetItem", id) return it and it.name end)
                     if okG and step and #step.points > 0 then
                         goals[#goals + 1] = step
-                        RP.last[#RP.last + 1] = step
+                        stepsMade[#stepsMade + 1] = step
                     elseif okG then
-                        RP.skipped[#RP.skipped + 1] = tostring(grp.who)
+                        skipped[#skipped + 1] = tostring(grp.who)
                     end
                 end
+                part("repeatable hand-ins")
             end
         end
+        if RP then RP.last, RP.skipped = stepsMade, skipped end
         if ns.quests.ClassQuestSteps then
             local ok, steps = pcall(ns.quests.ClassQuestSteps, ns.quests)
             if ok then
@@ -1884,10 +1912,15 @@ ns:Register("navGoal", "pickups", {
                 addClassQuests(goals, steps, spawnPoints)
             end
         end
+        markPickups("your class's quests")
         -- (Nothing worked out yet and no class quest: no answer, as before.)
         if not list and #goals == 0 then return nil end
         return goals
-    end,
+    end
+end
+ns:Register("navGoal", "pickups", {
+    collect = function() return pickupSteps() end,
+    slices = function() return ns.nav.Sliced(pickupSteps) end,
 })
 
 -- Errands: trainers to visit. Professions you planned but haven't learned,

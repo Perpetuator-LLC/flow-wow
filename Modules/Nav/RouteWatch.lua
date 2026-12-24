@@ -329,6 +329,7 @@ function RW.MoreLine(e)
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
             .. ((e.waits and e.via) and (", but it waits for " .. tostring(e.via) .. ": that goes first") or "")
             .. ((e.waits and not e.via) and ", but it waits for another step: planned without it" or "")
+            .. (e.beside and ", after the steps beside you (Beside.lua)" or "")
             .. ((e.ignored and e.forcedAt) and string.format(", it was step %d of the plan", e.forcedAt) or "")
             .. ((e.ignored and e.forcedAt == false) and ", and it wasn't on the plan at all" or "")
     end
@@ -451,6 +452,12 @@ function RW.ChoiceChanged(start)
     if not (type(start) == "table" and start.choice and LPm and LPm.ChoiceKey) then return false end
     return start.choice ~= LPm.ChoiceKey(LPm.Choice())
 end
+-- (26.52.17) Pure: is the new first step one of the steps beside you put before the long way off you were sent
+-- on (Beside.lua, P.beside)? The trip comes after them, so it isn't turned away from.
+function RW.PutOff(info, oldKey, newKey)
+    if type(info) ~= "table" or not (oldKey and newKey) then return false end
+    return (info.key == oldKey or info.leads == oldKey) and info.set ~= nil and info.set[newKey] == true
+end
 -- Called from RW.Changed. old/new: N.NoteFirst's (old has onRoute, away, toNew/newToOld), e: the change.
 function RW.CheckPromise(old, new, e)
     local start = RW.trip0
@@ -460,7 +467,7 @@ function RW.CheckPromise(old, new, e)
     local wayTo = ns.nav and ns.nav.Goals and RW.WayTo(ns.nav:Goals(), new.key, old.key)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
-                onTheWay = wayTo or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
+                onTheWay = wayTo or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key) or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
                 -- (0.35.945: Take it, clicked on the quicker-way bar, is your pick too.)
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it" or e.took == "click" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
@@ -574,6 +581,8 @@ function RW.Changed(old, new, steps, why, now)
             e.via = PL.firstRefused.via   -- (0.35.909: or what it waits for goes first, P.ReadyDep)
         elseif PL and PL.travelHold and PL.travelHold.released and PL.travelHold.key == RW.forced.key then
             e.letGo = true   -- (0.35.852: a travel step let go, clearly beaten: Planner.lua, not a planner fault)
+        elseif RW.PutOff(PL and PL.beside, RW.forced.key, new.key) then
+            e.beside = true   -- (26.52.17: a step beside you, or on your way, goes first and it comes after: Beside.lua)
         elseif RW.forced.key ~= new.key then
             e.ignored = true
             -- (0.35.731) Where it went instead: step N of the plan, or not on it at all.
