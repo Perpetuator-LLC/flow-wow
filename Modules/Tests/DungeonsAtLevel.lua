@@ -111,8 +111,15 @@ ns:Register("test", "click: a dungeon with no quest for you is in the Dungeons m
     t:ok(place ~= nil, "and a line saying where that is")
     -- In the Dungeons menu itself (with Questie read): every run at your level, and this one.
     if not (D:Available() and D:Runs()) then t:ok(true, "(no Questie, or still reading: the menu itself isn't checked)") return end
+    -- (26.52.53) What's ticked is the test's own: a ticked dungeon whose quests are all done has a row too (26.52.52), so
+    -- with yours the count was off by as many as you had.
+    local over = D.NewRun(-928, "Test Cellar")
+    over.finished, over.done, over.list = true, 2, {}
+    local ticked = {}
     with(D, "dirty", false, function()
         local list = D:Runs()
+        with(D, "PreparedKeys", function() return ticked end, function()
+        with(D, "finished", { over }, function()
         with(D, "empty", { run }, function()
             local okM, menu = pcall(D.MenuItems, D)
             t:ok(okM, "the Dungeons section builds" .. (okM and "" or (": " .. tostring(menu))))
@@ -122,6 +129,22 @@ ns:Register("test", "click: a dungeon with no quest for you is in the Dungeons m
                 if it.run == run.key then mine = it end
             end
             t:eq(n, #list + 1, "every run at your level is a row (it stopped at 6), and the empty one")
+            local per = {}
+            for _, it in ipairs(okM and menu or {}) do if it.run then per[it.run] = (per[it.run] or 0) + 1 end end
+            for _, r in ipairs(list) do t:eq(per[r.key], 1, "one row for " .. tostring(r.name)) end
+            t:eq(per[over.key], nil, "a finished one that isn't ticked has none")
+            -- Ticked: the finished one gets its row, a run with quests for you keeps the one it has.
+            ticked = { over.key, run.key, list[1] and list[1].key }
+            local okT, more = pcall(D.MenuItems, D)
+            t:ok(okT, "it builds with some ticked" .. (okT and "" or (": " .. tostring(more))))
+            local m, stale = 0, nil
+            for _, it in ipairs(okT and more or {}) do
+                if it.run then m = m + 1 end
+                if it.run == over.key then stale = it end
+            end
+            t:eq(m, #list + 2, "one row more, for the ticked one you've finished")
+            t:ok(stale and stale.stale and stale.text:find(D.StaleText(over), 1, true) ~= nil, "which says its quests are all done")
+            ticked = {}
             t:ok(mine ~= nil, "the dungeon with no quest for you is a row")
             t:ok(D:Run(run.key) == run, "found by its key, so its menu and your route can use it")
             t:ok(D.Find(D:AtLevel(), "test halls") == run, "and by name (/flow dungeons test halls)")
@@ -130,6 +153,8 @@ ns:Register("test", "click: a dungeon with no quest for you is in the Dungeons m
             local okR, errR = pcall(D._runMenu, run)
             t:ok(okR and menuShown(), "its menu opens" .. (okR and "" or (": " .. tostring(errR))))
             closeMenu()
+        end)
+        end)
         end)
     end)
 end)

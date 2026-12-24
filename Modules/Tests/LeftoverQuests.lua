@@ -195,3 +195,49 @@ ns:Register("test", "click: the 'Sell a quest item you chose to sell' tick, both
     ns.db.sell.questChoiceKeeps = saved
     D:Invalidate()
 end)
+
+ns:Register("test", "leftovers: an item asked about before the quest data is in is looked up once it is (26.52.53)", function(t)
+    local L, Q = ns.leftovers, ns.quests
+    local questie = ns:Get("questSource", "questie")
+    local ready, ids, asked = false, {}, 0
+    local quests = { [-1] = { ObjectiveData = { { Type = "item", Id = IID } } }, [-2] = { requiredSourceItems = { IID } }, [-3] = { sourceItemId = IID + 1 } }
+    local function done() while L.scanning do L.scanning.step() end end
+    with(L, "scan", {}, function() with(L, "scanning", nil, function() with(L, "scanQueue", {}, function()
+    with(questie, "available", function() return ready end, function()
+    with(questie, "allIds", function() asked = asked + 1 return ids end, function()
+    with(Q, "QuestieGet", function(_, what, id) return what == "GetQuest" and quests[id] or nil end, function()
+        -- The bags' marks ask right after login, before Questie is ready.
+        L.StartScan(IID)
+        t:ok(L.scan[IID] == nil and L.scanning == nil, "Questie not ready: no answer kept")
+        ready = true
+        L.StartScan(IID)
+        t:ok(asked == 1 and L.scan[IID] == nil and L.scanning == nil, "ready, but no quests in it yet: no answer kept")
+        ids = { -1, -2, -3 }
+        L.StartScan(IID)
+        t:ok(L.scanning ~= nil and L.scan[IID] == nil, "the quests are in: looked through, no answer until it's done")
+        L.StartScan(IID + 1)
+        t:ok(L.scanQueue[IID + 1], "another item asked for meanwhile waits")
+        local first = L.scanning.step
+        done()
+        local found = L.scan[IID] or {}
+        t:ok(found[-1] and found[-2] and not found[-3], "both quests that use it")
+        t:ok(L.scan[IID + 1] and L.scan[IID + 1][-3], "and the other item's after it")
+        local was = asked
+        L.StartScan(IID)
+        t:eq(asked, was, "looked through once a session")
+        L.StartScan(IID + 2)
+        local i = L.scanning.i
+        first()
+        t:eq(L.scanning.i, i, "a look that's over doesn't move the next one along")
+        done()
+        t:ok(L.scan[IID + 2] and next(L.scan[IID + 2]) == nil, "an item no quest uses: none, and that is kept")
+    end) end) end) end) end) end)
+end)
+
+ns:Register("test", "leftovers: what upcoming quests ask for is read again once the quest data is in (26.52.53)", function(t)
+    local Q = ns.quests
+    t:eq(Q.ItemsDue(true, false, false), true, "a quest taken or handed in: read again")
+    t:eq(Q.ItemsDue(false, true, false), false, "read too early, the data still not in: wait")
+    t:eq(Q.ItemsDue(false, true, true), true, "read too early, and now it's in: again")
+    t:eq(Q.ItemsDue(false, false, true), false, "read with the data in: kept")
+end)

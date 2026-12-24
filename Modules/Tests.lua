@@ -22646,13 +22646,18 @@ ns:Register("test", "bags: what repeatable hand-ins take says what it buys, and 
         "Incantations from the Nether, Spells of Shadow (for The Power to Destroy...)", "a quest's things, by their own names")
     t:eq(QG.ItemNames({ { title = "Small Furry Paw", items = { "3 x Small Furry Paw" } } }, 3), "3 x Small Furry Paw", "a leftover: itself")
     t:eq(QG.ItemNames({ { title = "A", items = { "1 x a" } }, { title = "B", items = { "1 x b" } } }, 1), "a and 1 more", "more than fit: counted")
-    -- With the quest data: a Blood Shard is one of these (when Questie has loaded, and Flow has looked through every quest
-    -- for it: 26.52.15, before that the hand-ins found depend on when this test runs).
-    if ns.quests and ns.quests.QuestieGet and ns.quests:QuestieGet("GetQuest", 5046) and ns.leftovers and ns.leftovers.scan[5075] then
-        local related = ns.leftovers.Related(5075)
-        local ok, shard = pcall(R.ForItem, 5075, related, 25)
-        t:ok(ok, "Blood Shard: read from the quest data" .. (ok and "" or (": " .. tostring(shard))))
-        if ok and shard then t:ok(#shard.list >= 2, "more than one hand-in takes it: " .. #shard.list) end
+    -- With the quest data (when Questie has loaded): a Blood Shard is one of these. (26.52.53) Asked with Mangletooth's
+    -- six by their numbers, so it doesn't go by what has been looked through so far.
+    if ns.quests and ns.quests.QuestieGet and ns.quests:QuestieGet("GetQuest", 5046) then
+        local function check(related, what)
+            local ok, shard = pcall(R.ForItem, 5075, related, 25)
+            t:ok(ok, "Blood Shard: read from the quest data" .. (ok and "" or (": " .. tostring(shard))))
+            t:ok(ok and shard and #shard.list >= 2, what .. ": more than one hand-in takes it: " .. tostring(ok and shard and #shard.list))
+        end
+        check({ { id = 889 }, { id = 5042 }, { id = 5043 }, { id = 5044 }, { id = 5045 }, { id = 5046 } }, "Mangletooth's six")
+        -- (Flow's own look through every quest, when one is done. None found was passed over here before: it's the
+        -- fault itself, an empty look kept from before Questie was ready.)
+        if ns.leftovers and ns.leftovers.scan[5075] then check(ns.leftovers.Related(5075), "what Flow found by itself") end
     end
 end)
 

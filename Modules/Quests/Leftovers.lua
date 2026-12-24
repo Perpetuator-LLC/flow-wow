@@ -313,10 +313,10 @@ end
 -- The quests the quest data ties an item to.
 -- The quest data's own list for an item is often empty, so Flow also looks
 -- through every quest for the item (as something it gives you, needs or has
--- as an objective): a few hundred quests a frame, once per item, kept for
+-- as an objective): 150 quests a frame, once per item, kept for
 -- the session. L.scan[itemId] = { [questId] = true } when done.
 local needsAt, needsIds, needsTexts = -100, nil, nil   -- (L.LogNeeds, below)
-L.SCAN_CHUNK = 250
+L.SCAN_CHUNK = 150   -- (as many as the other looks through every quest, QuestData.lua)
 -- (26.52.15) An item asked for while a scan runs waits for a scan of its own (L.scanQueue), started when that one
 -- ends. It used to join the running scan part way round and saw only the quests after that point: a Blood Shard found
 -- one of Mangletooth's hand-ins, or none ("no quest Flow knows of does: sell it"), and so did the Sapphire of Aku'Mai,
@@ -333,23 +333,18 @@ function L.StartScan(itemId, more)
     if L.ScanJoin(itemId, L.scan, L.scanning, L.scanQueue) ~= "start" then return end
     local Q = ns.quests
     local src = Q and Q.Source and Q:Source()
-    if not (src and src.allIds) then
-        L.scan[itemId] = {}
-        for id in pairs(more or {}) do L.scan[id] = {} end
-        return
-    end
+    -- (26.52.53) Not ready (Questie takes some seconds after login) or empty: nothing is kept, and the next one to ask
+    -- looks again. "No quests" was kept for the session: the bags' marks ask about every item you carry right after
+    -- login, so whatever was in your bags then had "no quest Flow knows of" (a Blood Shard: "sell it").
+    if not (src and src.allIds) then return end
     local ok, ids = pcall(src.allIds)
-    if not ok or type(ids) ~= "table" then
-        L.scan[itemId] = {}
-        for id in pairs(more or {}) do L.scan[id] = {} end
-        return
-    end
+    if not ok or type(ids) ~= "table" or #ids == 0 then return end
     local wants = { [itemId] = {} }
     for id in pairs(more or {}) do if not L.scan[id] then wants[id] = {} end end
-    L.scanning = { ids = ids, i = 1, want = wants }
+    local sc = { ids = ids, i = 1, want = wants }
+    L.scanning = sc
     local function step()
-        local sc = L.scanning
-        if not sc then return end
+        if L.scanning ~= sc then return end   -- (over, or another one's turn)
         local last = math.min(#sc.ids, sc.i + L.SCAN_CHUNK - 1)
         for k = sc.i, last do
             local qid = sc.ids[k]
@@ -374,6 +369,7 @@ function L.StartScan(itemId, more)
             L.StartScan(first, more)
         end
     end
+    sc.step = step   -- (tests)
     C_Timer.After(0, step)
 end
 -- Pure: one list of quest ids from the quest data's own and the scan's.

@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.53
+
+Not checked in game yet:
+
+- **Quest items in your bags are matched to their quests.** Flow asked about everything you carry right after login, before Questie was
+  ready, took that for "no quest" and kept the answer until the next reload. So a Blood Shard said "no quest Flow knows of does: sell
+  it", when Mangletooth in Camp Taurajo takes it for a blessing of your choice. Now Flow asks again once Questie is ready, and until then
+  it keeps such an item. The same goes for things an upcoming quest will want.
+- For developers: the two self-tests that failed on 26.52.52. One had found the fault above; it now also fails when no hand-in is found
+  at all, which it used to pass over. The other counted the Dungeons menu's rows without the finished dungeons you still have ticked.
+
 ## 26.52.52
 
 Not checked in game yet:

@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.52; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.53; unchecked)
 
+- [ ] (26.52.53) With a Blood Shard in your bags, `/reload`, wait ten seconds, hover it. **See:** Flow keeps it and names Mangletooth with six
+  hand-ins, not "no quest Flow knows of". Then read-diag. **See:** "tested whole ... 0 failed", no new hitch in the first seconds.
 - [ ] (26.52.52) `/flow plan`: drag the third stop above the second by its name, then move it back with its arrows. **See:** its name goes
   with the mouse, a gold line where it lands, the order changes at once and stays after a second or two; a plain click still opens a stop.
 - [ ] (26.52.52) Drag the dungeon above the stop that opens its quest. **See:** it stops just after it, and an orange line says why.

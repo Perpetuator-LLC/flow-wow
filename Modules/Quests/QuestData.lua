@@ -1366,6 +1366,11 @@ end
 -------------------------------------------------------------------------------
 
 local questItems, qiDirty, qiRunning = {}, true, false
+-- (26.52.53) Looked through before the quest data was in (the bags ask right after login, Questie takes some seconds):
+-- only your log's items are in it, so it's done again once the data is there. It stayed that way until your next
+-- quest or level, and an upcoming quest's things read "no quest Flow knows of".
+Q.itemsEarly = false
+function Q.ItemsDue(dirty, early, ready) return (dirty or (early and ready)) and true or false end
 local UPCOMING_LEVELS = 3
 
 local function addItems(map, quest, id, inLog)
@@ -1396,6 +1401,7 @@ local function scanQuestItems()
             if q then addItems(map, q, id, true) end
         end
         local src = Q:Source()
+        Q.itemsEarly = not src
         if not (src and src.label == "Questie") then return end
         local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield, Q:PickedAreas())
         for i, id in ipairs(src.allIds()) do
@@ -1427,7 +1433,7 @@ local function scanQuestItems()
 end
 
 function Q:QuestItems()
-    if qiDirty and not qiRunning then
+    if not qiRunning and Q.ItemsDue(qiDirty, Q.itemsEarly, Q.itemsEarly and Q:Source() ~= nil) then
         qiDirty = false
         -- What your log asks for counts at once (0.35.340): the scan below
         -- takes a moment (longer in a fight), and until it ended a quest you
