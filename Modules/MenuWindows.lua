@@ -109,6 +109,7 @@ MW.SKIP = {
     ["Flow Dungeon Quests"] = "opens from the Flow Tracker's dungeon row",
     ["Flow Boss Drops"] = "opens from Flow Dungeon Map",
     ["Flow Quest Line"] = "one quest's chain: opens from a quest",
+    ["Flow Quest Text"] = "part of Flow Quest Log: Text on a quest's row (26.52.26)",
     ["Flow Spells"] = "comes up when you learn a spell",
     ["Flow Settings Import"] = "opens from Flow Settings",
     ["Flow Setup"] = "opens from Flow Settings",

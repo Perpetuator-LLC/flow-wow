@@ -1033,6 +1033,16 @@ under you, a battleground's while that route kind is off (`bgOff`) and a quest o
 names a custom route in force: `F.SetAside` (Focus.lua) hands `QR.Facts` every step as it was before the custom
 route's cut (`F.all`), so those quests keep their place and reason (`aside`); a quest with no step at all reads
 "Flow can't place it". `QR:Show(only, view, words)` takes the summary line for a subset.
+`Modules/Quests/QuestText.lua` (`ns.questText`, Flow Quest Text, 26.52.26) is a quest's text beside Flow Quest Log: a child
+of its window (it stacks, moves and closes with it), opened by a row's Text link (`QR.TextLink`, `QR.TextClick`), by
+`QR.Select`, and followed by `QR.RowClick`; `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s
+functions, which the tests replace. As Blizzard's own code for this client has it, `GetQuestLogQuestText` takes the
+quest's place in the log and `GetQuestLogRewardInfo` / `GetQuestLogChoiceInfo` its number, so nothing is selected;
+`QT.Read` selects the quest (and puts yours back) only when that gives nothing, once each time a quest is opened, never
+on an update. `QT.View` gathers, `QT.Blocks` (pure) says what's shown, `QT.Paint` draws only when that changed.
+`QT.SideFor` picks the side with room, clear of Flow Quest Line; with none, the log's clamp insets hold both on the
+screen. A quest not in your log: Questie's words, read as shown and never kept. Diagnostics "quest text" (`QT.Lines`):
+the call that gave it, lengths, why none; never the words.
 `Modules/Quests/Tidy.lua` (`ns.tidy`, `/flow tidy`, the Tidy up button `QR.TidyClick`, diagnostics "tidy") is the
 tidy list, built from those rows: `T.Kind` (handin, drop, stuck), `T.Held` (every quest item of a quest in your log
 that you own: bags by `ns.api.Count`, bank by `ns.db.bank.items`; the Banker's "parked" list names items flagged,

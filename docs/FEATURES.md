@@ -188,6 +188,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.26** Flow Quest Text: a quest's whole text, what to do with your progress and its rewards, beside Flow Quest Log; it follows the row you click and stays as you left it (not checked in game). *Text on a quest's row in Flow Quest Log; "Open in Flow Quest Log" on a step's card*
 - **26.52.22** The step card's "Open in Flow Quest Log" reads "Open in WoW's quest log" while Ctrl is held: a Ctrl+click opens the game's log on the quest's full text; in a fight it says which key does (not checked in game). *Click a quest's step (map, Flow Router, Flow Tracker): the links at the card's foot*
 - **26.52.17** Quests beside you before a long way off, when leaving them would mean coming back; a trip you're on isn't turned round (not checked in game). *Just happens*
 - **26.52.17** One line says why a quest you open isn't on your route and what changes it, once a quest; a zone you tick has its quests on the route within seconds (not checked in game). *At the quest giver; the Flow menu, Route, Zones*
@@ -462,6 +463,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Tracker | on screen; `/flow tracker on` | 0.22.0 |
 | Flow Router | the square button by the world map's quest log button | 0.33.1 |
 | Flow Quest Log | its tab on the world map; `/flow questlog` | 0.35.790 |
+| Flow Quest Text | Text on a quest's row in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests | `/flow dungeonwindow` | 0.35.850 |
 | Flow Dungeon Map | `/flow dungeonmap`; its key | 0.35.481 |

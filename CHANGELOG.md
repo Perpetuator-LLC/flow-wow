@@ -1,13 +1,33 @@
 # Changelog
 
+## 26.52.27
+
+- **Weapon stones, oils and poisons in Flow Buffs** (not checked in game yet). "Show weapon enchants in that list" (off until
+  you tick it, under "List my buffs and their time left") gives each weapon's stone, oil or poison a row, with the time
+  left and its charges.
+- **A thin ring for the minimap frame** (not checked in game yet): "Minimap frame is a thin ring", or `/flow nav frame ring`
+  and `/flow nav frame full`. One line round the map, and the letters and marker arrows ride it. The full frame stays the
+  default, and it needs Flow's minimap frame on.
+- **Shift+right-click the minimap** (off until you tick it; not checked in game yet) for a small Flow menu: the markers,
+  the frame and its style.
+- **Boss drops for your class only** (off until you tick it; not checked in game yet): with Flow Boss Drops on, drops for
+  your specs come first, what only another spec wants is faded, and what your class can't wear or wield is left out.
+- **Flow Boss Drops comes up when you target the boss in a fight too**, in case the game sends no boss event for it. Only
+  with the panel ticked on.
+  (Thanks, YourBIMpossible: pull request 80: the weapon enchants, the thin ring and the minimap menu, and the boss drops for
+  your class.)
+
 ## 26.52.26
 
-- **Weapon stones, oils and poisons in your buff list.** A new tick under "List my buffs and their time left" (off; not checked in game yet).
-- **Thin ring minimap frame.** A tick, or `/flow nav frame full` and `ring`; the letters and marker arrows ride the line (needs the minimap frame; not checked in game yet).
-- **Shift+right-click the minimap** for a small Flow menu of the marker, frame and style choices. A new tick, off (not checked in game yet).
-- **Boss drops: only your class's gear.** A new tick: your spec's drops first, other specs' faded, what your class can't use left out. Off; not tested in game.
-- **Boss drops also show when you target the boss** in a fight, in case the game sends no encounter event for it (with the boss drops panel on).
-  (Thanks, YourBIMpossible: pull request 80.)
+- **Read a quest in Flow Quest Log** (not checked in game yet). Its whole text now stands beside the list, in Flow Quest
+  Text: the title and level, what to do with your progress, everything the giver says, and the rewards (point at one for
+  its tooltip). Click **Text** on a quest's row, or "Open in Flow Quest Log" on a step's card, which opens it on that
+  quest's text at once. A long text scrolls.
+- While it's open it follows the row you click (Flow Quest Line opens as before), and your progress updates in it, in a
+  fight too. Its X, or Text again on the same quest, closes it; it stays as you left it, open or closed.
+- It stands right of the log, or left where there's no room or Flow Quest Line is in the way, and moves with the log.
+- For a quest you don't have (the Zones tab) the game has no text: you see what Questie says it asks, if you have
+  Questie, and the text once you take the quest.
 
 ## 26.52.25
 

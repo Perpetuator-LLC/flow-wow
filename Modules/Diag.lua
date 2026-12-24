@@ -232,6 +232,7 @@ function D:Snapshot(reason, spread)
         { "offered, not a step", function() if ns.offRoute then for _, l in ipairs(ns.offRoute.Lines()) do print(l) end end end },   -- (26.52.17: OffRoute.lua)
         { "shared quests", function() if ns.questShare and ns.questShare.Lines then for _, l in ipairs(ns.questShare.Lines()) do print(l) end end end },   -- (0.35.950: QuestShare.lua)
         { "tidy", function() if ns.tidy and ns.tidy.Lines then for _, l in ipairs(ns.tidy.Lines()) do print(l) end end end },   -- (0.35.950: Tidy.lua)
+        { "quest text", function() if ns.questText then for _, l in ipairs(ns.questText.Lines()) do print(l) end end end },   -- (26.52.26: QuestText.lua)
         { "rival quests", function() if ns.rivals and ns.rivals.Lines then for _, l in ipairs(ns.rivals.Lines()) do print(l) end end end },   -- (0.35.844: Rivals.lua)
         { "repeatables", function() if c.repeatables then c.repeatables("") end end },
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },

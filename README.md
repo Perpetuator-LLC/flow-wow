@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Read a quest in Flow Quest Log** (26.52.26, not checked in game yet): Text on a quest's row, or a step card's "Open in
+  Flow Quest Log", shows the giver's whole text, what to do with your progress and the rewards beside the list. It
+  follows the row you click and stays open until you close it.
+
 - **Quests beside you first, and why one isn't on your route** (26.52.17, not checked in game yet): when the next step is a
   long way off, quests right where you stand go before it if leaving them would mean walking back; a trip you're already on
   isn't turned round. Open a quest Flow left off and one line says why and what changes it ("Mulgore isn't one of your
@@ -732,7 +736,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   you left behind that could be dropped (`/flow questlog left`). Its tab is on the game's quest log;
   `/flow questlog`. A quest step's card opens it on that quest ("Open in Flow Quest Log"); hold Ctrl and the link
   reads "Open in WoW's quest log" and opens the game's own on the quest's full text (26.52.22, not checked in game
-  yet; in a fight it says which key to press). A Zone column
+  yet; in a fight it says which key to press). **Text** on a quest's row opens Flow Quest Text beside the list: the
+  quest's title and level, what to do with your progress, the giver's whole text and the rewards, long ones scrolling
+  (26.52.26, not checked in game yet). The step card's link opens it too, it follows the row you click, and it stays as
+  you left it, open or closed. For a quest you don't have it shows what Questie says it asks. A Zone column
   says where each quest is (or the dungeon it's for), and a header over each column (What, Log, Quest, Zone,
   Line, Lv) shows only the ones you tick: Show all starts ticked, ticking one shows only it, more ticks add to
   it, and Show all again shows everything (the menu stays open while you tick). Line says how far along its
