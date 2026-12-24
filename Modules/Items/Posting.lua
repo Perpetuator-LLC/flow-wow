@@ -42,7 +42,6 @@ function P.Gain(each, vendor, count, cut)
 end
 P.ROWS = 10
 P.ROW_STEP = 24   -- (0.35.543: a little room between rows; it was 22)
-P.BOX_PAD = 5     -- (0.35.543) space inside a box, either side of the number
 P.BOX_GAP = 9     -- (0.35.543) space between a coin and the next box
 P.DURATIONS = { { 1, "12 h" }, { 2, "24 h" }, { 3, "48 h" } }
 
@@ -796,28 +795,12 @@ local function build(parent)
     -- is kept when you press Enter, click away, or press a Post button (it was kept only
     -- on Enter: clicking Post threw it away, "it just resets everything"); Escape puts
     -- back what it was. Kept until you change it or empty the box.
-    local function box(r, w, tip, apply)
-        local b = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
-        b:SetSize(w, 18)
-        b:SetAutoFocus(false)
-        b:SetFontObject("GameFontHighlightSmall")
-        b:SetJustifyH("RIGHT")
-        -- (0.35.543: "a little padding or margin into the input fields": the number off the edge.)
-        b:SetTextInsets(P.BOX_PAD, P.BOX_PAD, 0, 0)
+    -- (26.52.33) That is the house rule now, in Flow's own box (UI/TextBox.lua). Tab stays in the row: form = r.
+    local function box(r, w, max, tip, apply)
+        local b = ns.ui.TextBox(r, { form = r, width = w, height = 18, numeric = true, max = max, justify = "RIGHT", tip = tip,
+            onCommit = function(self) P.Commit(r, self) end,
+            onLeave = function() P:Fill() end })
         b.flowApply = apply
-        b:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-        b:SetScript("OnEscapePressed", function(self) self.flowRevert = true; self:ClearFocus() end)
-        b:SetScript("OnEditFocusLost", function(self)
-            if self.flowRevert then self.flowRevert = nil
-            else P.Commit(r, self) end
-            P:Fill()
-        end)
-        b:SetScript("OnEnter", function(self)
-            ns.Tip(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         return b
     end
     local function button(r, w, label, tip, one)
@@ -855,14 +838,13 @@ local function build(parent)
                 row.row and money(row.row.each) or "?")
         end, false)
         r.post:SetPoint("RIGHT", r.one, "LEFT", -4, 0)
-        r.count = box(r, 34, "How many the Post button posts (Post 1 always posts one). Kept until you change it. Tab: to the gold.",
+        r.count = box(r, 34, nil, "How many the Post button posts (Post 1 always posts one). Kept until you change it. Tab: to the gold.",
             function(row, text)
                 local n = tonumber(text)
                 if not text:match("%S") then P.SetYours(row.id, false, nil)
                 elseif n and n >= 1 then P.SetYours(row.id, math.floor(n), nil)
                 elseif frame then frame.status:SetText("|cffff7070How many: a number, 1 or more.|r") end
             end)
-        r.count:SetNumeric(true)
         r.count:SetPoint("RIGHT", r.post, "LEFT", -12, 0)
         r.x = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         r.x:SetPoint("RIGHT", r.count, "LEFT", -9, 0)
@@ -886,27 +868,16 @@ local function build(parent)
             return t
         end
         r.copperIcon = coin(r.x, "Interface\\MoneyFrame\\UI-CopperIcon")
-        r.copper = box(r, 30, tip, function(row) applyPrice(row) end)
-        r.copper:SetNumeric(true); r.copper:SetMaxLetters(2)
+        r.copper = box(r, 30, 2, tip, function(row) applyPrice(row) end)
         r.copper:SetPoint("RIGHT", r.copperIcon, "LEFT", -3, 0)
         r.silverIcon = coin(r.copper, "Interface\\MoneyFrame\\UI-SilverIcon")
-        r.silver = box(r, 30, tip, function(row) applyPrice(row) end)
-        r.silver:SetNumeric(true); r.silver:SetMaxLetters(2)
+        r.silver = box(r, 30, 2, tip, function(row) applyPrice(row) end)
         r.silver:SetPoint("RIGHT", r.silverIcon, "LEFT", -3, 0)
         r.goldIcon = coin(r.silver, "Interface\\MoneyFrame\\UI-GoldIcon")
-        r.gold = box(r, 44, tip, function(row) applyPrice(row) end)
-        r.gold:SetNumeric(true); r.gold:SetMaxLetters(5)
+        r.gold = box(r, 44, 5, tip, function(row) applyPrice(row) end)
         r.gold:SetPoint("RIGHT", r.goldIcon, "LEFT", -3, 0)
         -- Tab through them: gold, silver, copper, how many (Shift + Tab: back).
-        local order = { r.gold, r.silver, r.copper, r.count }
-        for k, b in ipairs(order) do
-            b:SetScript("OnTabPressed", function(self)
-                local nextBox = order[((k - 1 + (IsShiftKeyDown() and -1 or 1)) % #order) + 1]
-                self:ClearFocus()
-                nextBox:SetFocus()
-                nextBox:HighlightText()
-            end)
-        end
+        ns.ui.TabOrder(r, { r.gold, r.silver, r.copper, r.count })
         r.price = r.gold   -- (the first price box: older callers and tests name it so)
         -- (0.35.1005) The item as the game shows it: its icon (click: its price chart and history, as Alt +
         -- click in the bags), its name in its quality's colour, the game's tooltip on hover, and while you
@@ -1366,7 +1337,7 @@ function P.ResetRow(r)
     local row = r and r.row
     if not (row and row.id) then return false end
     P.SetYours(row.id, nil, false)
-    for _, b in ipairs({ r.gold, r.silver, r.copper }) do if b and b:HasFocus() then b.flowRevert = true; b:ClearFocus() end end
+    for _, b in ipairs({ r.gold, r.silver, r.copper }) do ns.ui.Revert(b) end
     P:Fill()
     if frame then frame.status:SetText(string.format("%s: back to Flow's price%s.", tostring(row.name), row.flowEach and (" (" .. money(row.flowEach) .. ")") or "")) end
     return true

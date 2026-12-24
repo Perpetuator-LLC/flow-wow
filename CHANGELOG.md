@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.33
+
+Every box you type in, in every Flow window, is now the same box and answers the same keys (not checked in game yet): Tab
+and Shift+Tab go round a window's boxes, Enter keeps what you typed and leaves the box, a click elsewhere keeps it too, and
+Escape puts back what was there. What changes for you:
+
+- **Flow Batch:** Tab goes down the counts. Escape puts a count back (it used to keep what you'd just typed).
+- **Flow Look:** Tab goes between the mob and the key. In the key's box, Escape puts the key back and Enter leaves the box
+  (it did nothing).
+- **Flow Banker's and Flow Dungeon Quests' search:** Escape empties the search, and leaves the box when it's empty, as in
+  Flow Settings (it used to leave the words there). In Flow Dungeon Quests, Enter leaves the box.
+- **Flow Feedback, Flow Settings Import and Flow Chat's connect text** scroll with the cursor, and their text is as wide as
+  the window.
+- The letters are one size in every small box, with the same room at its edges.
+
+What stays, on purpose: Flow Auctions' price boxes (gold, silver, copper, how many, then round, within the row), Enter
+sending in Flow Chat and Escape leaving your message there, Enter going to the next match in Flow Settings' search, and
+Escape closing Flow Copy, Flow Settings Import, a boss's note and Flow Look from its first box.
+
 ## 26.52.32
 
 - **Tab moves through Flow Price Ladder's boxes** (not checked in game yet): Stacks, Each, From %, To % and round again;

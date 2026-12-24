@@ -1052,17 +1052,11 @@ local function build()
         f.rowButtons[i] = rb
     end
     -- "Auction prices": a small search, by any part of the name (0.35.221).
-    f.search = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    f.search:SetSize(120, 18)
+    f.search = ns.ui.TextBox(f, { search = true, width = 120, height = 18, max = 30, onChange = function(_, text) B.SetFilter(text) end })
     f.search:SetPoint("BOTTOMRIGHT", -12, 10)
-    f.search:SetAutoFocus(false)
-    f.search:SetMaxLetters(30)
     f.search.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.search.label:SetPoint("RIGHT", f.search, "LEFT", -8, 0)
     f.search.label:SetText("Search:")
-    f.search:SetScript("OnTextChanged", function(self) B.SetFilter(self:GetText()) end)
-    f.search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    f.search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     -- "To bank": the things in your bags, or every choice you've made (also
     -- for things you don't carry now).
     f.all = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")

@@ -215,24 +215,16 @@ local function buildBox(f)
     box.title:SetPoint("TOPLEFT", 6, -5)
     box.title:SetPoint("TOPRIGHT", -6, -5)
     box.title:SetJustifyH("LEFT")
-    box.edit = CreateFrame("EditBox", nil, box)
-    box.edit:SetMultiLine(true)
-    box.edit:SetAutoFocus(false)
-    box.edit:SetFontObject("GameFontHighlightSmall")
+    -- (Copying: the words stay as they are, whatever is typed, and stay selected. Escape closes it, as its hint
+    -- says: it opens with the cursor in the words. The small font: it's four lines at the foot of the list.)
+    box.edit = ns.ui.TextArea(box, { font = "GameFontHighlightSmall", max = 600,
+        readOnly = function() return box.mode == "copy" end,
+        onEscape = function() box:Hide() end })
     box.edit:SetPoint("TOPLEFT", 6, -20)
     box.edit:SetPoint("BOTTOMRIGHT", -6, 28)
-    box.edit:SetMaxLetters(600)
     box.edit.bg = box.edit:CreateTexture(nil, "BACKGROUND")
     box.edit.bg:SetPoint("TOPLEFT", -3, 3); box.edit.bg:SetPoint("BOTTOMRIGHT", 3, -3)
     box.edit.bg:SetColorTexture(0.12, 0.12, 0.14, 1)
-    box.edit:SetScript("OnEscapePressed", function() box:Hide() end)
-    -- (Copying: the words stay as they are, whatever is typed, and stay selected.)
-    box.edit:SetScript("OnTextChanged", function(self, user)
-        if user and box.mode == "copy" and self:GetText() ~= box.text then
-            self:SetText(box.text or "")
-            self:HighlightText()
-        end
-    end)
     box.save = button(box, "Save", 70)
     box.save:SetPoint("BOTTOMLEFT", 6, 5)
     box.save:SetScript("OnClick", function() BN.SaveBox(box) end)
@@ -267,7 +259,7 @@ function BN.OpenCopy(f, b)
     if not (box and b and b.note) then return nil end
     box.mode, box.boss, box.text = "copy", b.boss, b.note
     box.title:SetText((b.name or "Boss") .. ": press Ctrl+C to copy the note")
-    box.edit:SetText(b.note)
+    ns.ui.Put(box.edit, b.note)
     box.save:Hide(); box.reset:Hide()
     box.hint:SetText("Esc closes")
     box.hint:Show()
@@ -283,7 +275,7 @@ function BN.OpenEdit(f, b)
     if not (box and b and b.boss) then return nil end
     box.mode, box.boss, box.text = "edit", b.boss, b.note or ""
     box.title:SetText((b.name or "Boss") .. ": your note (kept for every character on this account)")
-    box.edit:SetText(b.note or "")
+    ns.ui.Put(box.edit, b.note)
     box.save:Show()
     box.reset:SetShown(b.source == "yours")
     box.hint:Hide()

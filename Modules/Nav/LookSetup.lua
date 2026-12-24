@@ -494,8 +494,13 @@ local function build()
     local function refresh() L.RefreshSetup(f) end
     -- The mob.
     label("Mob (a name, or part of one; commas for more):", 12, -34)
-    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    box:SetSize(280, 20); box:SetPoint("TOPLEFT", 18, -50); box:SetAutoFocus(false)
+    -- (Enter is Look and Escape is Close, not the house rule: the window opens with the cursor here, to type a name
+    -- and press one key.)
+    local box = ns.ui.TextBox(f, { width = 280,
+        onChange = function(_, _, user) if user then f.histFrom, f.histAt = nil, nil end; refresh() end,
+        onEnter = function() f.lookBtn:Click() end,
+        onEscape = function() f:Hide() end })
+    box:SetPoint("TOPLEFT", 18, -50)
     f.box = box
     local pickBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     pickBtn:SetSize(80, 22); pickBtn:SetPoint("LEFT", box, "RIGHT", 8, 0); pickBtn:SetText("Pick...")
@@ -518,8 +523,13 @@ local function build()
     f.spellBtn = spellBtn
     -- The key: type it ("F12", "ctrl-f"), or press it while the box has the cursor; Backspace clears it.
     label("Key:", 12, -162)
-    local keyBox = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    keyBox:SetSize(110, 20); keyBox:SetPoint("TOPLEFT", 66, -157); keyBox:SetAutoFocus(false)
+    local keyBox = ns.ui.TextBox(f, { width = 110,
+        onChange = function(self, text, user)
+            if user and self.bound and text ~= self.bound then self.bound = nil end
+            refresh()
+        end,
+        onLeave = function(self, kept) if not kept then self.bound = nil end end })
+    keyBox:SetPoint("TOPLEFT", 66, -157)
     f.keyBox = keyBox
     keyBox:SetScript("OnKeyDown", function(self, key)
         local bind = L.PressedKey(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
@@ -528,11 +538,6 @@ local function build()
         refresh()
     end)
     keyBox:SetScript("OnChar", function(self) if self.bound then self:SetText(self.bound) end end)
-    keyBox:SetScript("OnTextChanged", function(self, user)
-        if user and self.bound and self:GetText() ~= self.bound then self.bound = nil end
-        refresh()
-    end)
-    keyBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     -- Up and Down bring back names you looked for (0.35.748), as before.
     box:SetScript("OnKeyDown", function(self, key)
         if key ~= "UP" and key ~= "DOWN" then return end
@@ -541,8 +546,6 @@ local function build()
         local text, at = L.History(d.history, f.histFrom, f.histAt, key == "UP" and -1 or 1)
         if text then f.histAt = at; self:SetText(text); self:SetCursorPosition(#text) end
     end)
-    box:SetScript("OnTextChanged", function(_, user) if user then f.histFrom, f.histAt = nil, nil end; refresh() end)
-    box:SetScript("OnEscapePressed", function() f:Hide() end)
     -- The steps.
     label("Set up (one press then targets it and casts):", 12, -192, "GameFontNormalSmall")
     local function stepRow(y, n, onClick)
@@ -583,7 +586,6 @@ local function build()
     close:SetSize(90, 22); close:SetPoint("RIGHT", ok, "LEFT", -6, 0); close:SetText("Close")
     close:SetScript("OnClick", function() f:Hide() end)
     f.closeBtn = close
-    box:SetScript("OnEnterPressed", function() ok:Click() end)
     f:SetScript("OnHide", function(self) self.histFrom, self.histAt = nil, nil end)
     f:Hide()
     win = f
@@ -593,9 +595,9 @@ end
 function L.OpenAsk(keyFirst)
     local f = build()
     local d = db() or {}
-    f.box:SetText(table.concat(d.names or {}, ", "))
+    ns.ui.Put(f.box, table.concat(d.names or {}, ", "))
     f.exact:SetChecked(d.exact == true)
-    f.keyBox:SetText(d.key or ""); f.keyBox.bound = nil
+    ns.ui.Put(f.keyBox, d.key); f.keyBox.bound = nil
     f.spell = (type(d.spell) == "string" and d.spell ~= "") and d.spell or nil
     f:Show()
     L.RefreshSetup(f)

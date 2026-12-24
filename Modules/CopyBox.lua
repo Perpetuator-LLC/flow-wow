@@ -78,29 +78,9 @@ local function build()
     f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     f.scroll:SetPoint("TOPLEFT", 12, -(ns.theme.TITLE_H + 8))
     f.scroll:SetPoint("BOTTOMRIGHT", -32, 40)
-    f.edit = CreateFrame("EditBox", nil, f.scroll)
-    f.edit:SetMultiLine(true)
-    f.edit:SetAutoFocus(false)
-    f.edit:SetFontObject(ChatFontNormal)
-    f.edit:SetWidth(f.scroll:GetWidth() > 0 and f.scroll:GetWidth() or 550)
-    f.edit:SetMaxLetters(0)
-    f.scroll:SetScrollChild(f.edit)
-    f.scroll:SetScript("OnSizeChanged", function(self, w) if w and w > 0 then f.edit:SetWidth(w) end end)
-    -- Read-only: typing puts the text back (you can still select and copy).
-    f.edit:SetScript("OnTextChanged", function(self, user)
-        if user and f.text and self:GetText() ~= f.text then self:SetText(f.text); self:HighlightText() end
-    end)
-    f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
-    f.edit:SetScript("OnCursorChanged", function(self, _, y, _, h)
-        -- Keep the cursor in view while you select with the keyboard.
-        local top, view = f.scroll:GetVerticalScroll(), f.scroll:GetHeight()
-        y = -y
-        if y < top then f.scroll:SetVerticalScroll(y)
-        elseif y + h > top + view then f.scroll:SetVerticalScroll(y + h - view) end
-    end)
-    -- A click on the empty part of the box puts the cursor in it too.
-    f.scroll:EnableMouse(true)
-    f.scroll:SetScript("OnMouseDown", function() f.edit:SetFocus() end)
+    -- Read-only: typing puts the text back (you can still select and copy). Escape closes the window, as the hint
+    -- says: it opens with the cursor in the text.
+    f.edit = ns.ui.TextArea(f.scroll, { readOnly = true, onEscape = function() f:Hide() end })
 
     -- The web addresses in the text, one button each: click selects just
     -- that one, ready for Ctrl+C.
@@ -130,7 +110,7 @@ function C:Show(title, lines)
     box.linkBtn:SetText(#box.links > 0 and string.format("Select a web address (%d)", #box.links) or "No web addresses")
     box.linkBtn:SetEnabled(#box.links > 0)
     box:Show()
-    box.edit:SetText(text)
+    ns.ui.Put(box.edit, text)
     box.edit:SetCursorPosition(0)
     box.scroll:SetVerticalScroll(0)
     box.edit:SetFocus()

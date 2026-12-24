@@ -1860,11 +1860,14 @@ local function build(parent, filing, only)
     -- stays in reach after a jump; -40 puts its right edge over the
     -- child's (the scroll bar's 28 and the child's spare 12).
     if not only then   -- (a sub-page is short: no search; the main page searches them all)
-    local search = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
-    search:SetSize(170, 20)
+    -- (Enter goes to the next match, not out of the box: that's what you'd press it for here.)
+    local applySearch, nextMatch
+    local search = ns.ui.TextBox(parent, { search = true, width = 170, max = 40, tipSide = "ANCHOR_BOTTOM",
+        tip = { "Find a setting",
+            "Type the words for the setting you want: the rows that match turn gold, the rest dim, and the page goes to the best match. Enter goes to the next one." },
+        onChange = function() applySearch() end,
+        onEnter = function(self) nextMatch(self) end })
     search:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -40, -18)
-    search:SetAutoFocus(false)
-    search:SetMaxLetters(40)
     f.search = search
     local searchLabel = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     searchLabel:SetPoint("RIGHT", search, "LEFT", -8, 0)
@@ -1890,7 +1893,7 @@ local function build(parent, filing, only)
             searchCount:SetText("1 match")
         end
     end
-    local function applySearch()
+    function applySearch()   -- (declared above)
         local words = S.SearchWords(search:GetText())
         f.searchMatches = {}
         f.searchAt = 0
@@ -1917,22 +1920,11 @@ local function build(parent, filing, only)
         end
         searchJump(best or 1)
     end
-    search:SetScript("OnTextChanged", function() applySearch() end)
-    search:SetScript("OnEnterPressed", function(self)
+    function nextMatch(self)   -- (declared above)
         local n = #f.searchMatches
         if n == 0 then self:ClearFocus() return end
         searchJump(f.searchAt % n + 1)
-    end)
-    search:SetScript("OnEscapePressed", function(self)
-        if (self:GetText() or "") ~= "" then self:SetText("") else self:ClearFocus() end
-    end)
-    search:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Find a setting")
-        GameTooltip:AddLine("Type the words for the setting you want: the rows that match turn gold, the rest dim, and the page goes to the best match. Enter goes to the next one.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    search:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
     end   -- (not only)
 
     if not hasKeys then return f end

@@ -148,16 +148,7 @@ local function build()
     local scroll = CreateFrame("ScrollFrame", "FlowFeedbackScroll", f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -96)
     scroll:SetPoint("BOTTOMRIGHT", -32, 64)
-    local edit = CreateFrame("EditBox", nil, scroll)
-    edit:SetMultiLine(true)
-    edit:SetAutoFocus(false)
-    edit:SetFontObject(ChatFontNormal or GameFontHighlight)
-    edit:SetWidth(410)
-    edit:SetMaxLetters(FB.MAX_FIELD)
-    edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    scroll:SetScrollChild(edit)
-    scroll:EnableMouse(true)
-    scroll:SetScript("OnMouseDown", function() edit:SetFocus() end)
+    local edit = ns.ui.TextArea(scroll, { max = FB.MAX_FIELD })
     f.edit = edit
 
     -- (26.51.4) Where the text goes, said in the window itself: "drive people who have issues ... to file

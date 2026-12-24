@@ -17,6 +17,8 @@
 --
 -- A form is the window the box is in (its outermost frame): boxes join its Tab order as they're made.
 -- opts.form gives another (a row of a list keeps Tab in the row), ns.ui.TabOrder another order.
+--
+-- ns.ui.TextArea is the box of many lines: words to write, paste or copy.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -24,6 +26,7 @@ ns.ui = ns.ui or {}
 local U = ns.ui
 
 U.BOX_FONT = "GameFontHighlightSmall"
+U.AREA_FONT = "ChatFontNormal"   -- many lines: the size of the chat's, to read and write in
 U.BOX_H = 20
 U.BOX_PAD = 5   -- room inside a box, either side of the text (0.35.543)
 
@@ -183,6 +186,55 @@ function U.TextBox(parent, opts)
         b:SetScript("OnEnter", showTip)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
+    join(b, opts.form or U.FormOf(parent))
+    return b
+end
+
+-- Many lines: a click on the empty part of its scroll frame puts the cursor in it, its width follows the
+-- frame's, and the frame scrolls with the cursor.
+local function intoScroll(b, scroll)
+    local w = scroll:GetWidth() or 0
+    b:SetWidth(w > 0 and w or 400)
+    scroll:SetScrollChild(b)
+    scroll:HookScript("OnSizeChanged", function(_, wide) if wide and wide > 0 then b:SetWidth(wide) end end)
+    scroll:EnableMouse(true)
+    scroll:SetScript("OnMouseDown", function() b:SetFocus() end)
+    b:SetScript("OnCursorChanged", function(_, _, y, _, h)
+        local top, view = scroll:GetVerticalScroll(), scroll:GetHeight()
+        y = -y
+        if y < top then scroll:SetVerticalScroll(y)
+        elseif y + h > top + view then scroll:SetVerticalScroll(y + h - view) end
+    end)
+end
+
+-- A box of many lines. Enter is a new line, and Escape leaves the box with your words in it: a text you wrote
+-- isn't thrown away by one key. Tab goes on through the form, as from any box. parent: a scroll frame (above),
+-- or a frame you place it in. opts, all optional:
+--   max        the most letters (none: no end)
+--   font       U.AREA_FONT unless it's a small box in a small panel
+--   readOnly   to copy from: whatever is typed, the text U.Put gave it comes back, selected (or a function: now?)
+--   form, onChange(box, text, user), onEscape(box)   as for a one-line box
+function U.TextArea(parent, opts)
+    opts = opts or {}
+    local b = CreateFrame("EditBox", nil, parent)
+    b.flowOpts = opts
+    b:SetMultiLine(true)
+    b:SetAutoFocus(false)
+    b:SetFontObject(opts.font or U.AREA_FONT)
+    b:SetMaxLetters(opts.max or 0)
+    if parent.SetScrollChild then intoScroll(b, parent) end
+    b:SetScript("OnEscapePressed", opts.onEscape or function(self) self:ClearFocus() end)
+    b:SetScript("OnTabPressed", function(self) U.Tab(self, IsShiftKeyDown()) end)
+    b:SetScript("OnTextChanged", function(self, user)
+        local ro = opts.readOnly
+        if type(ro) == "function" then ro = ro(self) end
+        if ro and user and self:GetText() ~= self.flowWas then
+            self:SetText(self.flowWas or "")
+            self:HighlightText()
+        elseif opts.onChange then
+            opts.onChange(self, self:GetText() or "", user)
+        end
+    end)
     join(b, opts.form or U.FormOf(parent))
     return b
 end

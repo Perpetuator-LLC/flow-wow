@@ -28120,7 +28120,7 @@ ns:Register("test", "click: Flow Auctions' boxes have room inside and between th
     local r = f.rows[1]
     for _, key in ipairs({ "gold", "silver", "copper", "count" }) do
         local left, right = r[key]:GetTextInsets()
-        t:ok((left or 0) >= P.BOX_PAD and (right or 0) >= P.BOX_PAD, key .. " box: the number kept off its edges")
+        t:ok((left or 0) >= ns.ui.BOX_PAD and (right or 0) >= ns.ui.BOX_PAD, key .. " box: the number kept off its edges")
     end
     -- (0.35.545: within a pixel or two: the game rounds a size to whole screen pixels, and at a UI
     -- scale of 0.64 a 30-wide box reads back a little under 30.)

@@ -164,3 +164,163 @@ ns:Register("test", "click: Flow Price Ladder: Tab and Shift+Tab go through its 
     f:Hide()
     if was then LD.Open(was) end
 end)
+
+-------------------------------------------------------------------------------
+-- 26.52.33: every box of Flow's on it.
+-------------------------------------------------------------------------------
+local with = ns.tests.With
+
+ns:Register("test", "click: textbox: many lines: Escape keeps your words, a text to copy can't be changed", function(t)
+    local U = ns.ui
+    if not U._testArea then
+        local w = CreateFrame("Frame", nil, UIParent)
+        w:SetSize(200, 80); w:SetPoint("CENTER"); w:SetAlpha(0)
+        w.scroll = CreateFrame("ScrollFrame", nil, w)
+        w.scroll:SetPoint("TOPLEFT"); w.scroll:SetSize(180, 40)
+        w.write = U.TextArea(w.scroll, { max = 200 })
+        w.copy = U.TextArea(w, { readOnly = function() return w.lock end })
+        w.copy:SetPoint("BOTTOMLEFT"); w.copy:SetSize(180, 30)
+        U._testArea = w
+    end
+    local w = U._testArea
+    w.lock = true
+    w:Show()
+    t:ok(w.write:IsMultiLine() and not w.write:IsAutoFocus() and w.write:GetMaxLetters() == 200, "many lines, never taking the keyboard by itself")
+    t:ok(w.scroll:GetScrollChild() == w.write and math.abs(w.write:GetWidth() - w.scroll:GetWidth()) < 2, "as wide as its scroll frame")
+    if w.write:IsVisible() then
+        t:ok(pcall(w.scroll:GetScript("OnMouseDown"), w.scroll) and w.write:HasFocus(), "a click on the empty part puts the cursor in it")
+        w.write:SetText("one\ntwo")
+        press(w.write, "OnEscapePressed")
+        t:ok(w.write:GetText() == "one\ntwo" and not w.write:HasFocus(), "Escape leaves it, your words still there")
+        w.write:SetFocus()
+        t:eq(U.Tab(w.write), w.copy, "Tab goes on to the next box")
+    end
+    U.Put(w.copy, "copy me")
+    w.copy:SetText("copy meX")
+    pcall(w.copy:GetScript("OnTextChanged"), w.copy, true)
+    t:eq(w.copy:GetText(), "copy me", "to copy: what's typed is put back")
+    w.lock = false
+    w.copy:SetText("mine")
+    pcall(w.copy:GetScript("OnTextChanged"), w.copy, true)
+    t:eq(w.copy:GetText(), "mine", "to write in: it stays")
+    w.write:ClearFocus(); w.copy:ClearFocus()
+    w.write:SetText("")
+    w:Hide()
+end)
+
+ns:Register("test", "click: Flow Look: Tab goes from the mob to the key and back, Escape puts the key back", function(t)
+    if InCombatLockdown() then return end
+    local L, U = ns.look, ns.ui
+    local f = L.OpenAsk()
+    t:ok(f and f:IsShown(), "it opens")
+    if not f then return end
+    t:eq(#(U.forms[f] or {}), 2, "the mob and the key are one form")
+    if f.box:IsVisible() then
+        t:ok(f.box:HasFocus(), "the cursor in the mob's box")
+        t:eq(U.Tab(f.box), f.keyBox, "Tab: the key")
+        t:eq(U.Tab(f.keyBox), f.box, "Tab again: the mob")
+        t:eq(U.Tab(f.box, true), f.keyBox, "Shift+Tab: the key")
+        local was = f.keyBox:GetText()
+        f.keyBox:SetText("CTRL-F"); f.keyBox.bound = "CTRL-F"
+        press(f.keyBox, "OnEscapePressed")
+        t:ok(f.keyBox:GetText() == was and f.keyBox.bound == nil and f:IsShown(), "Escape in the key's box: the key from before, the window still open")
+        f.box:SetFocus()
+        press(f.box, "OnEscapePressed")
+        t:ok(not f:IsShown(), "Escape in the mob's box closes the window")
+    end
+    f:Hide()
+end)
+
+ns:Register("test", "click: Flow Batch: Tab goes down the counts, Escape puts one back, Enter keeps it", function(t)
+    local B, U = ns.craftBatch, ns.ui
+    local f = B.Frame()
+    local shown, picks = f:IsShown(), B.picks
+    local rows = { { recipe = "Test Rod", count = 5, reagents = {} }, { recipe = "Test Ring", count = 3, reagents = {} } }
+    local ok, err = pcall(with, B, "CurrentRows", function() return rows, "Testing", UIParent end, function()
+        B.picks = { ["Test Rod"] = 2, ["Test Ring"] = "all" }
+        f:Show()
+        B:Refresh()
+        local one, two = f.rows[1], f.rows[2]
+        t:ok(one and two and one.count:GetText() == "2" and two.count:GetText() == "", "two rows with their counts")
+        if not (one and one.count:IsVisible()) then return end
+        one.count:SetFocus()
+        one.count:SetText("4")
+        t:eq(U.Tab(one.count), two.count, "Tab: the row below")
+        t:eq(B.picks["Test Rod"], 4, "the count you typed is kept")
+        two.count:SetText("1")
+        press(two.count, "OnEscapePressed")
+        t:ok(B.picks["Test Ring"] == "all" and two.count:GetText() == "", "Escape: as it was")
+        two.count:SetFocus(); two.count:SetText("2")
+        press(two.count, "OnEnterPressed")
+        t:ok(B.picks["Test Ring"] == 2 and not two.count:HasFocus(), "Enter keeps it")
+    end)
+    t:ok(ok, "Flow Batch's rows work" .. (ok and "" or (": " .. tostring(err))))
+    B.picks = picks
+    f:Hide()
+    if shown then B:Open() end
+end)
+
+-- Every box in a Flow window, however deep.
+local function boxesIn(f, out, depth)
+    if depth > 12 then return out end
+    for _, c in ipairs({ f:GetChildren() }) do
+        if c:GetObjectType() == "EditBox" then out[#out + 1] = c end
+        boxesIn(c, out, depth + 1)
+    end
+    return out
+end
+
+ns:Register("test", "textbox: every box in a Flow window is Flow's own, and Tab goes round every form with more than one", function(t)
+    if InCombatLockdown() then return end
+    local U, W = ns.ui, ns.windows
+    -- The windows with boxes: one not made yet is opened once and closed; one you have is left alone.
+    local AC, P, LD, FB = ns.askClaude, ns.posting, ns.priceLadder, ns.feedback
+    for _, w in ipairs({
+        { LD._Frame, function() LD.Open({ id = 999993, name = "Test Bloom", count = 20, have = 20, each = 99, seen = 100 }) end },
+        { function() return _G.FlowLookAsk end, function() ns.look.OpenAsk() end },
+        { function() return AC.box end, function() AC:Open() end },
+        { FB.Window, function() FB.Open() end },
+        { ns.craftBatch._Frame, function() ns.craftBatch.Frame() end },
+    }) do
+        if not w[1]() then
+            local ok, err = pcall(w[2])
+            local f = w[1]()
+            t:ok(ok and f ~= nil, "a window with a box opens" .. (ok and "" or (": " .. tostring(err))))
+            if f then f:Hide() end
+        end
+    end
+    if not (P._Frame and P._Frame()) then
+        local putBack = ns.auctionHub.Keep()
+        pcall(P.Open, P)
+        putBack()
+    end
+    local n = 0
+    for _, f in ipairs(W.list) do
+        for _, b in ipairs(boxesIn(f, {}, 0)) do
+            n = n + 1
+            t:ok(U.boxes[b] ~= nil, "a box in " .. tostring(f:GetName() or "a Flow window") .. " is made by ns.ui (docs/UI.md)")
+        end
+    end
+    t:ok(n >= 6, "it looked at them: " .. n)
+    local all = function() return true end
+    local forms = 0
+    for form, list in pairs(U.forms) do
+        if #list > 1 then
+            forms = forms + 1
+            local name = tostring(form.GetName and form:GetName() or "a form")
+            for _, back in ipairs({ false, true }) do
+                local seen, at, count = {}, list[1], 0
+                while at and not seen[at] do seen[at] = true; count = count + 1; at = U.NextBox(list, at, back, all) end
+                t:ok(at == list[1] and count == #list, name .. ": " .. (back and "Shift+Tab" or "Tab") .. " goes through all " .. #list .. " and round")
+            end
+            for _, b in ipairs(list) do t:ok(b:GetScript("OnTabPressed") ~= nil, name .. ": each box answers Tab") end
+        end
+    end
+    t:ok(forms >= 4, "Flow Price Ladder, Flow Look, Flow Chat and Flow Auctions' rows among them: " .. forms)
+    local r = P._Frame and P._Frame() and P._Frame().rows[1]
+    if r then
+        local list = U.forms[r]
+        t:ok(list and #list == 4 and list[1] == r.gold and list[2] == r.silver and list[3] == r.copper and list[4] == r.count,
+            "a Flow Auctions row keeps its own order: gold, silver, copper, how many")
+    end
+end)

@@ -377,6 +377,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.52.33** Every text box in Flow answers the same keys: Tab and Shift+Tab go round a window's boxes, Enter keeps, Escape puts back what was there (not checked in game). *Any Flow window with a box to type in*
 - **26.52.19** Flow Unit Frames keep WoW's own frames out of sight, each only while Flow's stands in for it; the hide tick is in their right-click menu and Flow Edit Mode too (not checked in game). *Flow Edit Mode, right-click a unit frame's handle, "Hide the game's own player and target frames"*
 - **26.52.28** Flow Buffs: a row for the stone, oil or poison on each weapon, with its name, time left and charges (off until you tick it; not checked in game). *Right-click a buff: "Show weapon stones, oils and poisons"; or Flow Settings, Easy keys*
 - **26.52.18** The game's own tooltip for a buff or debuff in Flow Buffs (list or icons) and on Flow Unit Frames: what it does, its type, the time left counting down (not checked in game). *Point at one*

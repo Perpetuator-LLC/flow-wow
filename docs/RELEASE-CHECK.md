@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.32; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.33; unchecked)
 
+- [ ] (26.52.33) At a profession window, open Flow Batch: click the first count, type a number, press Tab, type another,
+  press Escape. **See:** Tab goes to the row below and the first number stays; Escape puts the second back.
+- [ ] (26.52.33) `/flow look`: press Tab. **See:** the cursor goes to the key and back to the mob. In the key's box press F11,
+  then Escape: the key from before. In the mob's box Escape closes the window, Enter is Look.
+- [ ] (26.52.33) Flow Auctions, Sell: click a row's gold, press Tab four times, change the silver and press Escape. **See:**
+  gold, silver, copper, how many, gold; Escape puts Flow's price back; Enter keeps yours ("your price").
+- [ ] (26.52.33) Search in Flow Banker (Auction prices), Flow Dungeon Quests and Flow Settings: type, then Escape twice.
+  **See:** the search empties, then your keys move your character. The words fit in every box, none cut at its edge.
+- [ ] (26.52.33) `/flow feedback`: write more lines than fit, then Escape. **See:** it scrolls with the cursor; Escape leaves
+  the box and your words stay. `/flow copy`: type a letter. **See:** the text doesn't change; Escape closes it.
 - [ ] (26.52.32) Flow Auctions, Sell: a row's **Ladder** button. Click the first box (Stacks) and press Tab four times, then
   Shift+Tab. **See:** Stacks, Each, From %, To %, Stacks again, then back to To %, each with its number selected, and the
   list of prices follows what you type. Type a number and press Escape. **See:** the number from before, and your keys

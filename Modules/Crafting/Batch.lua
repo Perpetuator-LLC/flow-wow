@@ -164,25 +164,19 @@ local function rowFor(i)
     r.label:SetPoint("LEFT", r.check, "RIGHT", 2, 0)
     r.label:SetPoint("RIGHT", r, "RIGHT", -52, 0)
     r.label:SetJustifyH("LEFT")
-    r.count = CreateFrame("EditBox", nil, r, "InputBoxTemplate")
-    r.count:SetSize(36, 16); r.count:SetPoint("RIGHT", -4, 0)
-    r.count:SetAutoFocus(false); r.count:SetNumeric(true); r.count:SetMaxLetters(4)
+    -- (26.52.33) Tab goes down the rows' counts: they are one form, the window's.
+    r.count = ns.ui.TextBox(r, { width = 36, height = 16, numeric = true, max = 4,
+        onCommit = function(_, text)
+            if r.recipe and B.picks[r.recipe] then B.picks[r.recipe] = B.ParseCount(text) or "all" end
+        end,
+        onLeave = function() B:Refresh() end })
+    r.count:SetPoint("RIGHT", -4, 0)
     r.check:SetScript("OnClick", function(self)
         if not r.recipe then return end
         if self:GetChecked() then B.picks[r.recipe] = B.ParseCount(r.count:GetText()) or "all"
         else B.picks[r.recipe] = nil end
         B:Refresh()
     end)
-    local function countChanged(self)
-        if r.recipe and B.picks[r.recipe] then B.picks[r.recipe] = B.ParseCount(self:GetText()) or "all" end
-        self:ClearFocus()
-        B:Refresh()
-    end
-    r.count:SetScript("OnEnterPressed", countChanged)
-    r.count:SetScript("OnEditFocusLost", function(self)
-        if r.recipe and B.picks[r.recipe] then B.picks[r.recipe] = B.ParseCount(self:GetText()) or "all" end
-    end)
-    r.count:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     r:EnableMouse(true)
     r:SetScript("OnEnter", function(self)
         if not self.row then return end

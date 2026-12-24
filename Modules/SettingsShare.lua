@@ -307,16 +307,11 @@ local function build()
     f.scroll:SetPoint("TOPLEFT", 12, -(top + 30))
     f.scroll:SetPoint("TOPRIGHT", -32, -(top + 30))
     f.scroll:SetHeight(60)
-    f.edit = CreateFrame("EditBox", nil, f.scroll)
-    f.edit:SetMultiLine(true)
-    f.edit:SetAutoFocus(false)
-    f.edit:SetFontObject(ChatFontNormal)
-    f.edit:SetWidth(460)
-    f.edit:SetMaxLetters(SS.MAX_BYTES + 1)
-    f.scroll:SetScrollChild(f.edit)
-    f.edit:SetScript("OnEscapePressed", function() f:Hide() end)
-    f.scroll:EnableMouse(true)
-    f.scroll:SetScript("OnMouseDown", function() f.edit:SetFocus() end)
+    -- (Escape closes the window, as Flow Copy's: it opens with the cursor here, and there's nothing of yours to
+    -- lose. The game may tell us of a change a moment later: only a text the preview hasn't seen counts.)
+    f.edit = ns.ui.TextArea(f.scroll, { max = SS.MAX_BYTES + 1,
+        onEscape = function() f:Hide() end,
+        onChange = function(_, text) if text ~= f.seen then SS.Preview(f, text) end end })
 
     -- What it would do: every change, every skipped name.
     f.list = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
@@ -340,11 +335,6 @@ local function build()
     f.apply:Disable()
     f.apply:SetScript("OnClick", function() SS.ApplyClick(f) end)
 
-    -- (The game may tell us of a change a moment later: only a text the preview hasn't seen counts.)
-    f.edit:SetScript("OnTextChanged", function(self)
-        local text = self:GetText()
-        if text ~= f.seen then SS.Preview(f, text) end
-    end)
     f:Hide()
     return f
 end
