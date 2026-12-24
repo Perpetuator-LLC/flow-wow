@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.25; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.26; unchecked)
 
+- [ ] (26.52.26) Click a quest's step in the Flow Router, then "Open in Flow Quest Log". **See:** Flow Quest Text beside the
+  log with that quest: title and level, what to do with your progress, the giver's whole text as in WoW's own log, the
+  rewards (point at one: its tooltip; a choice says "Choose one:"). Nothing runs past the panel; a long one scrolls. Click
+  other rows: Flow Quest Line opens as before and the text follows; Text on a row changes only the text, and on the lit
+  one closes it. Kill something a quest counts with it open: the count moves and your place in the text stays. Ctrl-drag
+  the log to each edge of the screen: the panel stays on it, changing sides. `/reload` and open the log: open or
+  closed as you left it. Zones tab, Text on a quest you don't have: what Questie says it asks. All of it in a fight too. WoW's own log
+  still has the quest selected that you left selected. `/reload`: "--- quest text" says "read by its place in the log".
 - [ ] (26.52.25) Button 2 with only Fight as its job, set to "Hide when there's nothing to do", no enemy targeted. **See:** it
   goes away; no faded Thorns. In the diagnostics "buttons up" says "hides with nothing to do" for button 2. Then give it
   Buffs with "Self button always shows my next buff" ticked: the next buff is back, and its menu says Always show.

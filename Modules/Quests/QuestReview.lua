@@ -498,7 +498,7 @@ QR.view = "log"                          -- "log": Your quests; "zones": Zones
 QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set = { [value] = true } }; nil: show all
 QR.zoneState = nil                       -- the Zones view's zones: { here = bool, set = { [zone] = true } }; nil: here
 QR.sortBy = { log = "what", zones = "what" }
-QR.WIDTH = 720
+QR.WIDTH = 750      -- (26.52.26: 30 more, for the Text link on each row)
 QR.DETAILS_H = 98    -- (0.35.950: a line more, what you hold of the quest)
 QR.onlyWords = nil   -- (0.35.950) the summary line while QR.only is set by another view (Tidy.lua); nil: the quests left behind
 QR.COLS = { "word", "log", "title", "zone", "badge", "level" }
@@ -520,6 +520,7 @@ QR.LOGS = { ready = "Ready to hand in", log = "In your log, not finished", other
 QR.LOG_ORDER = { "ready", "log", "other" }
 QR.SORTS = { { "what", "What to do" }, { "level", "Level" }, { "name", "Name" }, { "zone", "Zone" } }
 QR.MAP_LINK = "Map"
+QR.LINK = { 0.35, 0.7, 1 }   -- a link's colour (Map, Text)
 
 -- Pure: a word's text and colour, either view's.
 function QR.WordText(w)
@@ -824,7 +825,7 @@ function QR.DetailLines(r)
     -- (0.35.950) What you hold of it, bags and bank, and what dropping it frees (Tidy.lua).
     local okT, held = pcall(function() return ns.tidy and ns.tidy.RowLine and ns.tidy.RowLine(r) end)
     if okT and held then lines[#lines + 1] = "|cffd0c080" .. held .. "|r" end
-    lines[#lines + 1] = "|cff777777Click: Flow Quest Line." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
+    lines[#lines + 1] = "|cff777777Click: Flow Quest Line.  Text: read the quest." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
     return lines
 end
 function QR.ShowDetails(lines)
@@ -842,7 +843,7 @@ local function mapLink(parent, label)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     b.text:SetPoint("LEFT")
     b.text:SetText(label)
-    b.text:SetTextColor(0.35, 0.7, 1)
+    b.text:SetTextColor(QR.LINK[1], QR.LINK[2], QR.LINK[3])
     b:SetSize(math.max(20, b.text:GetStringWidth() + 2), 14)
     b:SetScript("OnEnter", function(self)
         self.text:SetTextColor(1, 1, 1)
@@ -851,7 +852,7 @@ local function mapLink(parent, label)
             pcall(ns.mapOpen.Arm, self, "map", nil, function() QR.AfterMap(self) end, nil, self.map)
         end
     end)
-    b:SetScript("OnLeave", function(self) self.text:SetTextColor(0.35, 0.7, 1) end)
+    b:SetScript("OnLeave", function(self) self.text:SetTextColor(QR.LINK[1], QR.LINK[2], QR.LINK[3]) end)
     b:SetScript("OnClick", function(self) QR.MapClick(self) end)
     return b
 end
@@ -874,14 +875,20 @@ local function rowEnter(self)
     if ns.questPlaces and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.questPlaces.Show, r.id) end
 end
 
--- The columns of a row (or of the header row), from the right: drop, map, level, line, zone; then what,
+-- A row clicked: Flow Quest Line on its quest. (QuestText.lua adds: the text panel, while it's open, follows.)
+function QR.RowClick(row)
+    if row and ns.questLine then ns.questLine:Show(row.id) end
+end
+
+-- The columns of a row (or of the header row), from the right: drop, map, text, level, line, zone; then what,
 -- log, and the quest.
 local function columns(b, make)
     b.word = make("word", 72, "LEFT", b, "LEFT", 2)
     b.logCol = make("log", 40, "LEFT", b.word, "RIGHT", 2)
     b.dropCol = make("drop", 44, "RIGHT", b, "RIGHT", 0)
     b.mapCol = make("map", 26, "RIGHT", b.dropCol, "LEFT", -4)
-    b.lv = make("level", 22, "RIGHT", b.mapCol, "LEFT", -4)
+    b.textCol = make("read", 26, "RIGHT", b.mapCol, "LEFT", -4)   -- (26.52.26: the quest's text, QuestText.lua)
+    b.lv = make("level", 22, "RIGHT", b.textCol, "LEFT", -4)
     b.badge = make("badge", 36, "RIGHT", b.lv, "LEFT", -4)
     b.zone = make("zone", 124, "RIGHT", b.badge, "LEFT", -6)
     b.text = make("title", nil, "LEFT", b.logCol, "RIGHT", 4)
@@ -961,7 +968,7 @@ local function build()
     hr.bg = hr:CreateTexture(nil, "BACKGROUND"); hr.bg:SetAllPoints(); hr.bg:SetColorTexture(1, 1, 1, 0.06)
     f.heads = {}
     columns(hr, function(col, w, point, rel, relPoint, x)
-        if col == "drop" or col == "map" then
+        if col == "drop" or col == "map" or col == "read" then
             local s = CreateFrame("Frame", nil, hr)
             s:SetSize(w, QR.ROW_H - 2); s:SetPoint(point, rel, relPoint, x, 0)
             return s
@@ -1012,6 +1019,12 @@ local function build()
                 b.mapLink = m
                 return m
             end
+            if col == "read" then
+                local l = QR.TextLink(b)
+                l:SetPoint(point, rel, relPoint, x, 0)
+                b.textLink = l
+                return l
+            end
             local font = (col == "word" or col == "badge") and "GameFontNormalSmall" or (col == "title" and "GameFontHighlightSmall") or "GameFontDisableSmall"
             local s = b:CreateFontString(nil, "OVERLAY", font)
             if w then s:SetWidth(w) end
@@ -1020,9 +1033,7 @@ local function build()
             s:SetWordWrap(false)
             return s
         end)
-        b:SetScript("OnClick", function(self)
-            if self.row and ns.questLine then ns.questLine:Show(self.row.id) end
-        end)
+        b:SetScript("OnClick", function(self) QR.RowClick(self.row) end)
         b:SetScript("OnEnter", rowEnter)
         b:Hide()
         f.rows[i] = b
@@ -1286,10 +1297,11 @@ end
 ns:Register("help", "questlog", { order = 9, title = "Flow Quest Log", lines = {
     "/flow questlog - every quest in your log: do now, later, for a run, or could drop (the Flow Quest Log tab on the game's quest log too)",
     "/flow questlog left - the quests you left on the last continent that you could drop",
+    "On a quest's row there: Text reads the whole quest beside the list, and follows the row you click; Map opens the map on its zone",
     "/flow questlog zones - every quest in the zone you're in (or the zones you pick): am I done here? Each with why it is or isn't on your route",
 } })
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
 ns:Register("menuWindow", "questlog", { label = "Quest Log", title = "Flow Quest Log", order = 35,
-    tip = "Flow Quest Log: your quests by zone, what each still needs, and which to drop.",
+    tip = "Flow Quest Log: your quests by zone, what each still needs, its whole text, and which to drop.",
     open = function() QR:Toggle() end })

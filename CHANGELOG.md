@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.26
+
+- **Read a quest in Flow Quest Log** (not checked in game yet). Its whole text now stands beside the list, in Flow Quest
+  Text: the title and level, what to do with your progress, everything the giver says, and the rewards (point at one for
+  its tooltip). Click **Text** on a quest's row, or "Open in Flow Quest Log" on a step's card, which opens it on that
+  quest's text at once. A long text scrolls.
+- While it's open it follows the row you click (Flow Quest Line opens as before), and your progress updates in it, in a
+  fight too. Its X, or Text again on the same quest, closes it; it stays as you left it, open or closed.
+- It stands right of the log, or left where there's no room or Flow Quest Line is in the way, and moves with the log.
+- For a quest you don't have (the Zones tab) the game has no text: you see what Questie says it asks, if you have
+  Questie, and the text once you take the quest.
+
 ## 26.52.25
 
 - **A modifier with nothing on it does nothing** (not checked in game yet). Shift, Ctrl, Alt or Ctrl + Shift with a
