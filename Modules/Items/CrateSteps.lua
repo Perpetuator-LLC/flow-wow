@@ -91,6 +91,13 @@ local function listOf(bundles, max)
     return table.concat(parts, ", ")
 end
 
+-- (26.52.11) Pure: what a crate step keeps for the route (RouteKeep.lua): { id, count, reason }, or nil with no item ID.
+function CS.Keeps(matId, bundle, crateName, questTitle)
+    if type(matId) ~= "number" or type(bundle) ~= "table" or not tonumber(bundle.n) then return nil end
+    return { id = matId, count = tonumber(bundle.n), reason = string.format("to fill %s for %s", tostring(crateName or "a Waylaid Crate"),
+        tostring(questTitle or "your quest")) }
+end
+
 -- Pure: one crate's steps, last first in `deps`: what the objective waits for.
 --   e: a crate of CR.Now ({ id, name, kind, bundles }); stock(name) -> bags, bank, itemID.
 --   -> steps, the key the objective waits for
@@ -113,8 +120,11 @@ function CS.CrateSteps(e, stock, questTitle)
     local b, bags, bank = CS.Nearest(e.bundles, stock)
     fill.text = string.format("Fill %s: %d %s", e.name, b.n, b.name)
     table.insert(fill.details, "It takes one of: " .. listOf(e.bundles) .. ". Your Flow key fills it.")
-    if bags >= b.n then return { fill }, fillKey end
     local _, _, matId = stock(b.name)
+    -- (26.52.11) What fills it is kept while the crate waits (RouteKeep.lua's goal.keeps): Flow Seller sold the 4 Wild
+    -- Steelbloom a Journeyman Herbs crate was waiting on, as "crafting material none of your professions use".
+    fill.keeps = CS.Keeps(matId, b, e.name, questTitle)
+    if bags >= b.n then return { fill }, fillKey end
     if bags + bank >= b.n then
         local key = "crate:bank:" .. e.id
         fill.deps = { key }
@@ -126,6 +136,7 @@ function CS.CrateSteps(e, stock, questTitle)
     local key = "crate:mats:" .. e.id
     fill.deps = { key }
     local have = bags + bank
+    local mats = CS.Keeps(matId, b, e.name, questTitle)
     -- (0.35.915) Where they come from, in the reason: the step has no place, so the route can't send you
     -- (route-check listed it as "CHECK: other reason"). CS.GET's words also tell route-check it's expected.
     return { { key = key, kind = "collect", anywhere = true, crate = e.id,
@@ -137,7 +148,7 @@ function CS.CrateSteps(e, stock, questTitle)
                 for _, o in ipairs(e.bundles) do if o ~= b then others[#others + 1] = o end end
                 return others
             end)(), 3)) or "", CS.GET),
-        blockedShort = "get materials" },
+        blockedShort = "get materials", keeps = mats },
         fill }, fillKey
 end
 

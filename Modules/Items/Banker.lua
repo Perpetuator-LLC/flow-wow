@@ -562,13 +562,16 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
                 and spare > 0 then
                 out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
                                   action = v.action, reason = v.reason, bank = true, mine = v.rule == "yourChoice" or nil }
-            elseif item and v.action == "keep" and v.rule == "professionMaterial" and type(v.keepCount) == "number"
-                and #(v.reasons or {}) <= 1 and count > v.keepCount and not B.NOT_OUT[item.classID or 0] then
+            elseif item and v.action == "keep" and (v.rule == "professionMaterial" or v.bankOver) and type(v.keepCount) == "number"
+                and (#(v.reasons or {}) <= 1 or (v.bankOver and ns.disposition.KeepTotal(v) ~= nil))
+                and count > v.keepCount and not B.NOT_OUT[item.classID or 0] then
                 -- More than your professions need (0.35.457, KeepAmount.lua): the
                 -- bank keeps that many, the rest comes out to be sold.
+                -- (26.52.11) The same for a rule that keeps a stack of the best (BagSweep.lua, v.bankOver): 62 Silk
+                -- Bandages in the bank keep 20 there; 42 come out to be sold.
                 local over = count - v.keepCount
-                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = over, take = over, action = "ah", bank = true,
-                                  reason = string.format("more than your professions need (%d kept, %s)", v.keepCount, tostring(v.reason)) }
+                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = over, take = over, action = v.bankOver and "sell" or "ah", bank = true,
+                                  reason = string.format("%s (%d kept, %s)", v.keepWords or "more than your professions need", v.keepCount, tostring(v.reason)) }
             end
         end
     end

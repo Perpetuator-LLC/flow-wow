@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.52.11
+
+- **Bags that stay clean** (not checked in game yet). Flow keeps the best potion of each kind you can use (healing,
+  mana, each elixir), a stack of it, and lets the weaker ones of that kind go once you hold a few of the best: sold, or
+  posted when the auction house pays. The same for bandages (a stack of your best with you and a stack in the bank;
+  Flow Banker takes the rest out to sell, and Wool goes once you make Silk) and for food and drink (a stack of the food
+  that heals most and of the drink that gives most mana back; the Well Fed dish Flow picked for you is kept as before).
+  Each reason names the better one: "a weaker potion of its kind: you have Greater Healing Potion (4)".
+- **Quest items no quest of yours needs go.** One whose quest isn't in your log or on your route, or that no quest Flow
+  knows of uses, is sold, posted, or marked to drop when vendors won't take it (Flow drops nothing itself). Something
+  that begins a quest keeps one copy, and all of it goes once you've done that quest. A reagent nothing of yours uses
+  (Fish Oil, Shiny Fish Scales without Alchemy) goes too.
+- **Library books are a step**: "Turn in 6 library books to Owen Thadd" (Garion Wendell for the Alliance), the only
+  place they go.
+- Each of these is a tick in Flow Settings, Loot and selling; your own keep or sell choice still wins over all of them.
+- **A blue Flow can't tell is soulbound is no longer vendored** as "not better than your gear for any role": a rare
+  mailed to you by a friend was sold for a few silver. Gear that may still trade goes to the auction house when it pays.
+- **Flow Auctions stops posting what came back unsold 10 times**, even at a deposit of nothing (it had posted one
+  quest item 35 times): it's marked for a vendor.
+- **A Waylaid Crate keeps what fills it**: Flow Seller had sold the 4 Wild Steelbloom a crate was waiting on.
+- The diagnostics have a "--- bag sweep" section: the best of each kind, and Flow's verdict on every item in your bank.
+
 ## 26.52.10
 
 - **The route plans without a hitch with many steps across the sea** (not checked in game yet). With 33 steps in the

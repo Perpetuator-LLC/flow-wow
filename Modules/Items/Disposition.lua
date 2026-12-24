@@ -217,7 +217,7 @@ local function verdictFor(item, key, mark)
             -- top-right corner picks one of them by KeepCorner.lua's order, and the tooltip's Flow Seller
             -- block lists them all, in the rules' own words.
             v.whys = { { rule = e.key, action = v.action, reason = v.reason, icon = v.icon, icons = v.icons, role = v.role,
-                keepCount = v.keepCount, inBags = v.inBags } }
+                keepCount = v.keepCount, inBags = v.inBags, bagKeep = v.bagKeep, keepWords = v.keepWords } }
             if v.action == "keep" and v.reason and not GENERIC[e.key] then
                 local reasons, seen = { v.reason }, { [v.reason] = true }
                 for j = idx + 1, #list do
@@ -229,7 +229,7 @@ local function verdictFor(item, key, mark)
                             reasons[#reasons + 1] = w.reason
                             seen[w.reason] = true
                             v.whys[#v.whys + 1] = { rule = e2.key, action = "keep", reason = w.reason, icon = w.icon, icons = w.icons, role = w.role,
-                                keepCount = w.keepCount, inBags = w.inBags }
+                                keepCount = w.keepCount, inBags = w.inBags, bagKeep = w.bagKeep, keepWords = w.keepWords }
                             v.icon = v.icon or w.icon
                         end
                     end
@@ -940,20 +940,27 @@ end
 -- (v.keepCount, D.KeepAmount: your bank counts) and a quest you're on (the number it asks for, kept in your bags:
 -- a quest counts only your bags). -> keep (bank counts), inBags, the words for what's over them; nil when any
 -- reason keeps it all (a class quest, a quest coming up, a tool, a quest item the game won't let you sell).
+-- (26.52.11, BagSweep.lua) A reason that only says what a thing is (D.PLAIN_KEEP: "a potion: for when a fight goes
+-- wrong") keeps no amount of its own: beside one that has an amount it doesn't keep all of it. A why's bagKeep is how
+-- many stay in your bags on top of its keepCount (the bank's: "a stack with you, a stack in the bank"), and its
+-- keepWords say what the copies over it are more than ("more than the stack of your best potion Flow keeps").
+D.PLAIN_KEEP = { consumablePurpose = true }
 function D.KeepTotal(v)
     if type(v) ~= "table" or v.action ~= "keep" then return nil end
-    local keep, inBags, quest, prof, any = 0, 0, false, false, false
+    local keep, inBags, quest, prof, any, own = 0, 0, false, false, false, nil
     for _, w in ipairs(v.whys or {}) do
-        if w.action == "keep" then
+        if w.action == "keep" and not (D.PLAIN_KEEP[w.rule or ""] and type(w.keepCount) ~= "number") then
             if type(w.keepCount) ~= "number" then return nil end
             if w.inBags then inBags = inBags + w.keepCount else keep = keep + w.keepCount end
+            if type(w.bagKeep) == "number" then inBags = inBags + w.bagKeep end
             if w.rule == "questNeeds" then quest = true else prof = true end
+            own = own or w.keepWords
             any = true
         end
     end
     if not any then return nil end
     local words = (quest and prof) and "more than your quests and professions need"
-        or quest and "more than your quests need" or nil
+        or quest and "more than your quests need" or own or nil
     return keep, inBags, words
 end
 
@@ -1094,6 +1101,8 @@ local function auctionOrVendor(i, what)
     return D.AuctionOrVendor(price, i.sellPrice, what, D.VendorUnpriced(),
         ns.auction and ns.auction.Money or nil, D.Cut(), { at = at, own = own })
 end
+-- (26.52.11) For rules in other files (BagSweep.lua): something tradeable that goes, the auction house or a vendor.
+D.SaleOf = auctionOrVendor
 
 -- Ammunition (arrows, bullets) for a class that can't shoot it.
 D.SHOOTS = { HUNTER = true, WARRIOR = true, ROGUE = true }
@@ -1643,19 +1652,29 @@ end)
 
 -- Unneeded gear: disenchant if you can, auction if it's worth more there,
 -- otherwise vendor.
+-- (26.52.11) Pure: may this gear still be traded? Only a known "soulbound" says no. "I could have sworn that Z sent me
+-- a blue item, and that blue item probably should have been sold on the auction house, not vendored": Flow Seller sold a
+-- Bleeding Crescent (blue) with "not better than your gear for any role", the words of the last branch below, which
+-- the rule reached because the bound state read nil (not known), and nil was taken as soulbound. A thing mailed to you
+-- by another player was tradeable when it was sent: unknown now goes the tradeable way, to the auction house when it
+-- pays and never to a vendor unseen for a rare.
+function D.MayTrade(bound) return bound ~= true end
 reg("unneededGear", 50, function(i)
     if ns.api.Skill("Enchanting") and i.quality >= 2 then
         return { action = "de", reason = "you can disenchant it" }
     end
-    if i.bound == false and i.quality >= 3 and not D:AuctionPrice(i.link) then
+    local trades = D.MayTrade(i.bound)
+    if trades and i.quality >= 3 and not D:AuctionPrice(i.link) then
         -- Rare or better, tradeable, and no price known: never to a vendor
         -- unseen (a blue drop can be worth far more than its vendor price).
         local p = D.PriceFacts(nil, i.sellPrice, D.Cut(), nil, true)
         return { action = "ah", ahCandidate = true, price = p,
-                 reason = "tradeable rare gear; " .. D.PriceReason(p, ns.auction and ns.auction.Money or nil) }
+                 reason = (i.bound == nil and "rare gear that may still trade (Flow can't tell if it's soulbound); " or "tradeable rare gear; ")
+                     .. D.PriceReason(p, ns.auction and ns.auction.Money or nil) }
     end
-    if i.bound == false and i.quality >= 2 then
-        return auctionOrVendor(i, "tradeable gear that's no better than yours for any role")
+    if trades and i.quality >= 2 then
+        return auctionOrVendor(i, i.bound == nil and "gear that's no better than yours for any role (it may still trade)"
+            or "tradeable gear that's no better than yours for any role")
     end
     return { action = "sell", reason = "not better than your gear for any role" }
 end)

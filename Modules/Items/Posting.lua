@@ -140,9 +140,14 @@ function P.Parse(msg, soldFmt, expiredFmt)
 end
 
 -- Has Flow given up on this item at the auction house? -> true, why.
+-- (26.52.11) Also once it came back unsold P.MAX_UNSOLD times in a row (P.GivesUp), whatever the deposits: an
+-- Eggscilloscope Prototype came back 35 times and a Craftsman's Writ 28, each deposit 0c, so the deposits never
+-- "ate the gain" and Flow posted them again at every visit while they sat in your bags.
+P.MAX_UNSOLD = 10
+function P.GivesUp(rec) return type(rec) == "table" and (rec.gaveUp == true or (tonumber(rec.expired) or 0) >= P.MAX_UNSOLD) end
 function P.GaveUp(id)
     local rec = id and ns.db and ns.db.ah and ns.db.ah.posts and ns.db.ah.posts[id]
-    if not (rec and rec.gaveUp) then return false end
+    if not P.GivesUp(rec) then return false end
     local money = ns.Money
     return true, string.format("didn't sell at auction %d time(s) (deposits %s)", rec.expired or 0, money(rec.lost or 0))
 end
@@ -162,7 +167,7 @@ function P.Note(rec, what, deposit, gain, now)
     elseif what == "expired" then
         rec.expired = (rec.expired or 0) + 1
         rec.lost = (rec.lost or 0) + (rec.lastDeposit or 0)
-        if rec.lastGain and rec.lost >= rec.lastGain then rec.gaveUp = true end
+        if (rec.lastGain and rec.lost >= rec.lastGain) or rec.expired >= P.MAX_UNSOLD then rec.gaveUp = true end
     elseif what == "sold" then
         rec.expired, rec.lost, rec.gaveUp = 0, 0, nil
         if now and rec.postedAt then
@@ -716,7 +721,7 @@ function P.OnSaleLine(msg)
                     name, math.floor((rec.lastSoldIn or 0) / 60), math.floor(P.RaiseOf(rec) * 100 + 0.5)))
             end
             if rec.gaveUp then
-                ns:Print(string.format("%s didn't sell at auction (%d time(s)): the deposits now cost more than it would earn over a vendor. Flow marks it to sell to a vendor.", name, rec.expired or 0))
+                ns:Print(string.format("%s didn't sell at auction (%d time(s)): Flow stops posting it and marks it to sell to a vendor.", name, rec.expired or 0))
                 if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
             end
         end

@@ -24,6 +24,11 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Bags that stay clean** (26.52.11, not checked in game yet): Flow keeps a stack of your best potion of each kind,
+  your best bandage (a stack with you, a stack in the bank), your best food and drink, and lets the weaker ones go;
+  quest items no quest of yours needs, spare quest starters and reagents nothing of yours uses go too, and library
+  books become a step to the librarian. Each is a tick under Loot and selling; your own keep or sell choice still wins.
+
 - **See Flow read prices, and post at this visit's** (26.52.9, not checked in game yet): at the auction house a bar shows
   at once how far Flow is reading prices, your bags' things to post first (green), then the market; each Sell row in Flow
   Auctions says "reading price..." with Post greyed until its price is read, then shows it. Chat says when Flow skips a

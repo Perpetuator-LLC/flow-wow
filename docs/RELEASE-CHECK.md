@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.10; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.11; unchecked)
 
+- [ ] (26.52.11) With several healing and mana potions, Wool and Silk bandages and three kinds of food in your bags, hold Ctrl
+  over each. **See:** the best of each kind says "the best potion of its kind you can use (Flow keeps 5)" (or bandage, food,
+  drink); the weaker ones say "a weaker potion of its kind: you have Greater Healing Potion (4)" and are marked to sell or
+  post. At the bank, Flow Banker's take-out list has the Silk Bandages over 20, and the Wool ones. A quest item for a quest
+  you dropped is marked to sell or drop; a Craftsman's Writ keeps one. `/reload`, then the diagnostics' "--- bag sweep"
+  lists each kind's best and every bank item's verdict. Untick "Keep only your best potion of each kind" (Loot and
+  selling): the potions are kept again.
+- [ ] (26.52.11) Carry a library book ("a fine addition to any library's collection"). **See:** a route step "Turn in N
+  library books to Owen Thadd" (Alliance: Garion Wendell), "place not known" until you've talked to him once.
 - [ ] (26.52.10) Play half an hour with quests on two continents, then `/reload`. **See:** in the diagnostics' "--- perf",
   "route: order steps" says "walks between maps since the reload: N asked, M worked out" with M far under N (it was 7,891
   and 7,314), and "--- problems" has no new "route: order steps" hitch; the self-tests have 0 failed.

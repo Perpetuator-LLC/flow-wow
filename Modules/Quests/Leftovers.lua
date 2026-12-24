@@ -253,17 +253,36 @@ function L.GoneText(q)
     if q.gone == "dropped" then return "for " .. name .. ", which you dropped" end
     if q.gone == "over" then return string.format("for %s, and %s is over", name, tostring(q.event or "its holiday")) end
     if q.gone == "past" then return "for " .. name .. ", which you can't take any more" end
+    if q.gone == L.OFF_ROUTE then
+        return string.format("for %s%s, which isn't in your log or on your route", name, q.level and string.format(" (level %d)", q.level) or "")
+    end
     if q.gone == "outgrown" then
         return string.format("for %s%s, which you've outgrown", name, q.level and string.format(" (level %d)", q.level) or "")
     end
     return "left over from a quest you've done (" .. name .. ")"
 end
 
-function L.Advice(related, price, level)
+-- (26.52.11) opts (nil: as before): letGo = true lets go of what's left over that Flow kept "to be safe" (the bags'
+-- sweep: "I have tons of items from quests that I don't think we need"; the setting "Keep quest items Flow sees no
+-- use for", BagSweep.lua):
+--   * a quest you haven't done whose pickup isn't on your route (q.onRoute == false) doesn't keep it: it reads as
+--     closed ("which isn't on your route");
+--   * an item no quest uses at all goes by its worth: sold when a vendor pays, the auction house when that pays
+--     (opts.ah, at least L.AH_LEAST), else marked to drop when you need the room.
+-- (0.35.270, Sunscale Feathers: Flow said "destroy" of something a quest you got next used. Only once the look
+-- through every quest is done, and the quests coming up (Q:QuestItems) are part of what's related: L.Related.)
+L.OFF_ROUTE = "offroute"
+function L.Advice(related, price, level, opts)
     local open, closed
+    local letGo = type(opts) == "table" and opts.letGo
     for _, q in ipairs(related or {}) do
-        if not q.done and not q.gone and (not open or (q.level or 99) < (open.level or 99)) then open = q end
-        if q.gone and not closed then closed = q end
+        local gone = q.gone
+        if letGo and not q.done and not gone and q.onRoute == false then
+            gone = L.OFF_ROUTE
+            q = { name = q.name, level = q.level, gone = gone }
+        end
+        if not q.done and not gone and (not open or (q.level or 99) < (open.level or 99)) then open = q end
+        if gone and not closed then closed = q end
     end
     if open and level and open.level and open.level - level >= L.FAR_LEVELS and (price or 0) > 0 then
         return "sell", string.format("its quest (%s, level %d) is %d levels away, and it's found again then: sell it",
@@ -277,6 +296,13 @@ function L.Advice(related, price, level)
     -- destroy (0.35.270: it said "destroy" of Sunscale Feathers, which a quest
     -- you get next uses). Kept, and it says to read the item first.
     if #(related or {}) == 0 then
+        if letGo then
+            local why = "no quest in your log uses it, and no quest Flow knows of does"
+            if (price or 0) > 0 then return "sell", why .. ": sell it" end
+            local ah = tonumber(opts.ah)
+            if ah and ah >= L.AH_LEAST then return "ah", string.format("%s; about %s each at the auction house", why, (opts.coin or tostring)(ah)) end
+            return "destroy", why .. ", and it's worth nothing: drop it when you need the room (read its tooltip first)"
+        end
         return "keep", "no quest in your log uses it, and Flow knows no quest for it: read its tooltip before you let it go"
     end
     local why = closed and L.GoneText(closed) or "left over from a quest you've done"
@@ -350,12 +376,42 @@ function L.GoneNow(qid, raw)
     return L.Gone(qid, raw, UnitLevel and UnitLevel("player") or nil, dropped, offered, over, whyNot)
 end
 
+-- (26.52.11) Pure: is a quest on your route? keys: the keys of every step Flow knows (on the route, locked or hidden);
+-- nil: Flow can't tell (no route yet), and then it counts as on it. A step of the quest's own ("pickup:123", "123:1",
+-- "123:done") counts.
+function L.OnRoute(qid, keys)
+    if type(keys) ~= "table" or type(qid) ~= "number" then return nil end
+    local q = tostring(qid)
+    return keys["pickup:" .. q] or keys[q .. ":done"] or keys[q .. ":1"] or keys[q] or false
+end
+-- The keys of every step Flow knows now (nil: none: no route built yet).
+function L.RouteKeys()
+    local N = ns.nav
+    local ok, goals = pcall(function() return N and N.Goals and N:Goals() end)
+    if not (ok and type(goals) == "table" and #goals > 0) then return nil end
+    local keys = {}
+    for _, g in ipairs(goals) do
+        if type(g) == "table" and type(g.key) == "string" then
+            keys[g.key] = true
+            local q = g.key:match("^(%d+):")
+            if q then keys[q] = true end
+        end
+    end
+    return keys
+end
+
 function L.Related(itemId)
     local Q = ns.quests
     local out = {}
     local item = Q and Q.QuestieGet and Q:QuestieGet("GetItem", itemId)
     if not L.scan[itemId] then pcall(L.StartScan, itemId) end
     local ids = L.MergeIds(item and item.relatedQuests, L.scan[itemId])
+    -- (26.52.11) A quest coming up that Flow's quest list ties it to (Q:QuestItems, the bags' questNeeds rule) is
+    -- related too: 3 Shellfish read "Flow knows no quest for it" here and "for an upcoming quest: Fish in a Bucket" there.
+    local okN, needs = pcall(function() return Q and Q.QuestItems and Q:QuestItems() end)
+    local need = okN and type(needs) == "table" and needs[itemId] or nil
+    if need and type(need.questID) == "number" then ids = L.MergeIds(ids, { [need.questID] = true }) end
+    local routeKeys = L.RouteKeys()
     for _, qid in pairs(ids) do
         if type(qid) == "number" then
             local raw = Q:QuestieGet("GetQuest", qid)
@@ -365,6 +421,7 @@ function L.Related(itemId)
                 local okG, gone, event = pcall(L.GoneNow, qid, raw)
                 if okG and gone then entry.gone, entry.event = gone, event end
             end
+            if not entry.done then entry.onRoute = L.OnRoute(qid, routeKeys) end
             if not entry.done and Q.ChainNow then
                 local okC, state, first = pcall(Q.ChainNow, Q, qid)
                 if okC then
@@ -513,7 +570,14 @@ function L.For(id, name, price)
         local okU, use = pcall(R.ForItem, id, related, price)
         if okU and use then return "keep", use.text, use end
     end
-    local what, why = L.Advice(related, price, UnitLevel and UnitLevel("player") or nil)
+    -- (26.52.11) The bags' sweep lets go of what Flow kept "to be safe" (L.Advice's opts; the setting in BagSweep.lua).
+    local opts
+    local BS = ns.bagSweep
+    if BS and BS.LetGoQuestItems and BS.LetGoQuestItems() then
+        local okA, ah = pcall(function() return ns.auction and ns.auction.Price and ns.auction:Price(id) end)
+        opts = { letGo = true, ah = okA and ah or nil, coin = ns.auction and ns.auction.Money or ns.Money }
+    end
+    local what, why = L.Advice(related, price, UnitLevel and UnitLevel("player") or nil, opts)
     -- (0.35.652) A leftover the auction house pays clearly more for goes there, not to a vendor: "it sold
     -- all of my Shredder operating manuals, and those things I think we're actually selling for almost a gold.
     -- And they just sold for 62 copper each."
@@ -554,6 +618,14 @@ ns:Register("disposition", "leftover", { order = 1.5, check = function(i)
     end
     local ok, what, why, use = pcall(L.For, i.id, i.name, i.sellPrice)
     if not ok or not what then return nil end
+    -- (26.52.11) A leftover bought to resell through Flow Trader (2 Shellfish): back on the auction house, as the resale
+    -- rule says (until Flow Auctions gives up on it). That rule comes after the plain "quest item: keep".
+    local LG, PO = ns.ledger, ns.posting
+    local held = LG and LG.Holding and i.name and LG.Holding(i.name)
+    if held and ns.disposition.ResaleVerdict then
+        local v = ns.disposition.ResaleVerdict(held, PO and PO.GaveUp and PO.GaveUp(i.id) or false)
+        if v then return v end
+    end
     if what ~= "keep" and L.ProfessionKeeps(i, ns:Get("disposition", "professionMaterial")) then return nil end
     -- (0.35.722) Only a repeatable hand-in uses it now: the blue repeatable mark (QuestIcons.lua).
     local QI = ns.questIcons
