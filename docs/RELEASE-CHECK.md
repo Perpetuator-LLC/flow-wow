@@ -27,7 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.35; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.36; unchecked)
+
+- [ ] (26.52.36) With a step that says "Buy ... at the auction house", open Flow Auctions there, the Buy page. **See:** its
+  top line says "Your route has you buy ... here", the item is in the rows, and each press of its button changes the
+  button's words; no error with `/console scriptErrors 1`.
+- [ ] (26.52.36) `/reload`, wait a minute, `/flow perf`. **See:** "bags: the route's keep list" and "gather: xpbonus" both
+  stay well under 50 ms at worst, and your bag icons come up as before.
+- [ ] (26.52.36) Flow Settings, "On their windows". **See:** "Minimap frame is a thin ring" and "Shift+right-click the
+  minimap" under Flow Router, "Boss drops: only what your class can use" under Flow Dungeon Map.
 
 - [ ] (26.52.35) Flow Auctions, Sell, something you hold 4 of: **Ladder**, 4 stacks of 1. **See:** the window says "Uses all
   4."; with 2 stacks, "Leaves 2 in your bags.". Start it, then press Post four times, as fast as it lets you. **See:** each

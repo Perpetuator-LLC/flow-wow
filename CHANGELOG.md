@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.36
+
+- **Flow Auctions' Buy page draws again when your route has something to buy** (not checked in game yet). Since 26.52.30
+  it stopped halfway whenever a step sent you to buy something: the page kept its old line, rows and buttons, and each
+  press of Buy did its work and then failed with an error. A self-test for that button found it.
+- **Less of a hitch from the Well Fed food Flow picks.** The first look after a login or a `/reload` asked the game about
+  every item Flow has a price for, all in one frame (50 ms). Now it's a few milliseconds a frame, for your route and for
+  what Flow keeps in your bags, with the same food picked. Your bags' verdicts wait those few frames, and nothing is sold
+  or posted before the list is whole.
+- The settings for the minimap's thin ring and its Shift+right-click menu are under Flow Router in Flow Settings, and
+  "Boss drops: only what your class can use" is under Flow Dungeon Map.
+
 ## 26.52.35
 
 - **A post counts only once the auction house has taken it** (not checked in game yet). "I'll say I want to do 4 stacks

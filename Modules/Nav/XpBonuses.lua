@@ -155,11 +155,15 @@ end
 
 -- Your Cooking recipes: { { name, item, can, fed, reagents, where } }. where (26.51.28): what of the materials
 -- for `can` is in your bank, in words ("the Raw Brilliant Smallfish is in your bank"; nil: all in your bags).
-function XB.Recipes()
-    local known = ns.recipes and ns.recipes:Known("Cooking")
+-- pause (26.52.36): N.Sliced's, called between them (nil: in one go).
+function XB.Recipes(pause)
+    local known = ns.recipes and ns.recipes:Known("Cooking") or {}
     local CB = ns.craftBank
-    local out = {}
-    for name, r in pairs(known or {}) do
+    local out, names = {}, {}
+    for name in pairs(known) do names[#names + 1] = name end   -- (a list of its own: a recipe may be learned between two pieces)
+    for _, name in ipairs(names) do
+        local r = known[name]
+        if pause then pause() end
         if type(r) == "table" and r.item then
             local can = ns.heldMats and ns.heldMats.Can and (ns.heldMats.Can(r, have)) or 0
             local e = { name = name, item = r.item, can = can or 0, fed = XB.Feeds(r.item), reagents = r.reagents }
@@ -238,24 +242,42 @@ local function needLevel(id)
     return ok and tonumber(req) or nil
 end
 local buyCache, buyAt = nil, -999
-function XB.Buys(now)
+XB.BUYS_PIECE = 16   -- items looked at between two looks at the clock
+-- (26.52.36) pause: N.Sliced's (nil: in one go). The first look of a session asks the game about each of some 7,900
+-- priced items, 50 ms in one frame ("bags: the route's keep list", 24 Dec 08:42); with it, a few ms a frame.
+function XB.Buys(now, pause)
     now = now or GetTime()
     if buyCache and now - buyAt < 60 then return buyCache end
     local out = {}
-    for id, price in pairs(ns.db.prices or {}) do
-        if type(id) == "number" and type(price) == "number" and isFood(id) and XB.Feeds(id) then
-            out[#out + 1] = { id = id, name = A.ItemInfo and A.ItemInfo(id) or nil, price = price, from = "vendor", level = needLevel(id) }
+    local function look(prices, from)
+        -- (Its items first, as a list of their own: a price may be learned between two pieces. What's known not to be
+        -- food is left out here.)
+        local ids = {}
+        for id, price in pairs(prices) do
+            if type(id) == "number" and type(price) == "number" and foodMemo[id] ~= false then ids[#ids + 1] = id end
+        end
+        for i, id in ipairs(ids) do
+            if pause and (i % XB.BUYS_PIECE == 0 or isFood(id)) then pause() end   -- (a food's tooltip is read next)
+            local price = prices[id]
+            if type(price) == "number" and isFood(id) and XB.Feeds(id) then
+                out[#out + 1] = { id = id, name = A.ItemInfo and A.ItemInfo(id) or nil, price = price, from = from, level = needLevel(id) }
+            end
         end
     end
+    look(ns.db.prices or {}, "vendor")
     local AH = ns.auction
     local okL, list = pcall(function() return AH and AH.LatestPrices and AH.LatestPrices() end)
-    for id, price in pairs(okL and type(list) == "table" and list or {}) do
-        if type(id) == "number" and type(price) == "number" and isFood(id) and XB.Feeds(id) then
-            out[#out + 1] = { id = id, name = A.ItemInfo and A.ItemInfo(id) or nil, price = price, from = "ah", level = needLevel(id) }
-        end
-    end
+    look(okL and type(list) == "table" and list or {}, "ah")
     buyCache, buyAt = out, now
     return out
+end
+-- (Tests: the kept list out of the way for fn, and back.)
+function XB._FreshBuys(fn)
+    local c, at = buyCache, buyAt
+    buyCache, buyAt = nil, -999
+    local ok, err = pcall(fn, function() buyCache, buyAt = nil, -999 end)
+    buyCache, buyAt = c, at
+    if not ok then error(err, 0) end
 end
 
 -- (26.52.30) Well Fed food in your mailbox or bought and on its way: { { id, name, n } }.
@@ -277,9 +299,13 @@ function XB.MailFoods()
     return out
 end
 
-function XB.Choice()
+-- pause (26.52.36): N.Sliced's, for a caller that works a piece a frame (never inside a pcall of its own: Lua 5.1
+-- can't stop there). What's slow comes first, your bags last, so they're of the frame the choice is made in.
+function XB.Choice(pause)
     local AH = ns.auction
-    local c = BN.FoodChoice({ level = A.Safe(UnitLevel("player")), max = XB.MAX_LEVEL, foods = XB.Foods(), recipes = XB.Recipes(), buys = XB.Buys(),
+    local buys = XB.Buys(nil, pause)
+    local recipes = XB.Recipes(pause)
+    local c = BN.FoodChoice({ level = A.Safe(UnitLevel("player")), max = XB.MAX_LEVEL, foods = XB.Foods(), recipes = recipes, buys = buys,
         mail = XB.MailFoods(), hold = ns.db.boons.dish, atHouse = AH and AH.IsOpen and AH.IsOpen() or false })
     if c.kind == "buy" and not (ns.tests and ns.tests.running) then ns.db.boons.dish = c.buy.id end
     return c
@@ -396,37 +422,58 @@ function XB.CookGoal(choice, effect, points, campfire)
     }, choice.count, effect)
 end
 
+-- The steps for a choice, which is kept as the last one made.
+local function stepsFor(choice)
+    XB.lastChoice, XB.lastChoiceAt = choice, GetTime()
+    local effect = BN.EffectNow("wellFed")
+    if choice.kind == "buy" or choice.kind == "mail" then
+        local pts, names
+        if choice.buy.from == "ah" then pts = auctionPoints() else pts, names = vendorPoints(choice.buy.id) end
+        local b = XB.BuyGoal(choice, effect, pts, names)
+        return b and { b } or nil
+    end
+    local pts, camp = firePoints()
+    local g = XB.CookGoal(choice, effect, pts, camp)
+    return g and { g } or nil
+end
 ns:Register("navGoal", "xpbonus", {
     collect = function()
         if not XB.On() then return nil end
         local okC, choice = pcall(XB.Choice)
-        if not okC then return nil end
-        XB.lastChoice, XB.lastChoiceAt = choice, GetTime()
-        local effect = BN.EffectNow("wellFed")
-        if choice.kind == "buy" or choice.kind == "mail" then
-            local pts, names
-            if choice.buy.from == "ah" then pts = auctionPoints() else pts, names = vendorPoints(choice.buy.id) end
-            local b = XB.BuyGoal(choice, effect, pts, names)
-            return b and { b } or nil
-        end
-        local pts, camp = firePoints()
-        local g = XB.CookGoal(choice, effect, pts, camp)
-        return g and { g } or nil
+        return okC and stepsFor(choice) or nil
+    end,
+    -- (26.52.36) The route's own refresh takes it a piece a frame, with the same steps.
+    slices = function()
+        if not XB.On() then return nil end
+        return ns.nav.Sliced(function(pause) return stepsFor(XB.Choice(pause)) end)
     end,
 })
 
 -- (26.52.4) The dish kept (Items/RouteKeep.lua): the choice the route last made, or made again when that's
 -- over a minute old (the verdicts ask often; the choice reads recipes and prices).
-ns:Register("routeKeep", "xpbonus", { wants = function()
-    if not XB.On() then return nil end
-    local now = GetTime()
-    if not XB.lastChoice or now - (XB.lastChoiceAt or -999) > 60 then
-        local ok, c = pcall(XB.Choice)
-        if ok then XB.lastChoice, XB.lastChoiceAt = c, now end
-    end
+local function choiceOld() return not XB.lastChoice or GetTime() - (XB.lastChoiceAt or -999) > 60 end
+local function keepWants()
     local RK = ns.routeKeep
     return XB.KeepWants(XB.lastChoice, BN.EffectNow("wellFed"), RK and RK.FOOD or 20)
-end })
+end
+ns:Register("routeKeep", "xpbonus", {
+    wants = function()
+        if not XB.On() then return nil end
+        if choiceOld() then
+            local ok, c = pcall(XB.Choice)
+            if ok then XB.lastChoice, XB.lastChoiceAt = c, GetTime() end
+        end
+        return keepWants()
+    end,
+    -- (26.52.36) A choice to make again is made a piece a frame (RouteKeep.lua RK.Step), with the same answer.
+    slices = function()
+        if not XB.On() or not choiceOld() then return nil end
+        return ns.nav.Sliced(function(pause)
+            XB.lastChoice, XB.lastChoiceAt = XB.Choice(pause), GetTime()
+            return keepWants()
+        end, ns.routeKeep and ns.routeKeep.SLICE_MS)
+    end,
+})
 
 -------------------------------------------------------------------------------
 -- The sleeping bag, kept up quietly

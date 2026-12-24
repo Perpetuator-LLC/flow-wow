@@ -41,7 +41,7 @@ home("Show Questie's tracker", "tracker"); home("Show WoW's quest tracker", "tra
 -- The world map and the minimap (Flow Router lives on the world map).
 for _, p in ipairs({ "Dungeons button on the world map", "Dungeons button on the minimap", "Flight masters on the world map",
     "World map:", "Show the paths you've walked", "Draw the walked paths", "Zone info when hovering", "Clean map",
-    "Minimap frame marker", "The minimap shows what your next step" }) do home(p, "map") end
+    "Minimap frame", "Shift+right-click the minimap", "The minimap shows what your next step" }) do home(p, "map") end
 -- Bars.
 for _, p in ipairs({ "Flow Top Bar", "Fold the game's bag buttons", "Hide the game's XP and reputation" }) do home(p, "infobar") end
 for _, p in ipairs({ "Flow Unit Frames", "Hide the game's own player and target", "Lock Flow Unit Frames" }) do home(p, "unitframes") end
@@ -53,7 +53,7 @@ for _, p in ipairs({ "Flow Seller under", "Open a vendor's shop", "Sell a quest 
     "Keep materials for Skinning" }) do home(p, "seller") end
 for _, p in ipairs({ "Look up what you sell again", "Make money at the auction house", "Alt + click an item",
     "Flow Trader:", "Offer the auction house for a quest" }) do home(p, "auctions") end
-for _, p in ipairs({ "Drop chances on Flow Dungeon Map", "Show a boss's drops" }) do home(p, "dungeonmap") end
+for _, p in ipairs({ "Drop chances on Flow Dungeon Map", "Show a boss's drops", "Boss drops:" }) do home(p, "dungeonmap") end
 home("Say which quests you could drop", "questlog")
 
 -- What stays in Flow Settings, and why.

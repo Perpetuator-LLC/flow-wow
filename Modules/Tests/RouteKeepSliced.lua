@@ -179,3 +179,103 @@ ns:Register("test", "auctions: the Sell list's refresh waits for the bags to be 
     end)
     P.refreshWaiting, P.refreshDue = nil, nil
 end)
+
+-- (26.52.36) "bags: the route's keep list: one run took 50 ms or more" (24 Dec 08:42): one source, the Well Fed food
+-- pick, asking the game about every priced item in one go.
+ns:Register("test", "route keep: a slow source gives a piece a frame, and nothing is judged on half of it", function(t)
+    local RK, D = ns.routeKeep, ns.disposition
+    local clock = { t = 0 }
+    local function now() return clock.t end
+    local WANTS = { { id = 7003, count = 1, reason = "a cook step's dish" } }
+    local asked = 0
+    local function sliced(pieces, failsAt)
+        return { key = "test slow", src = {
+            wants = function() asked = asked + 1 return WANTS end,
+            slices = function()
+                local n = 0
+                return function()
+                    n = n + 1
+                    clock.t = clock.t + 5
+                    if n == failsAt then error("a test's piece") end
+                    if n < pieces then return false end
+                    return true, WANTS
+                end
+            end } }
+    end
+    keepingLists(function()
+        local err = RK.lastErr
+        local old = { [7001] = { n = 3, reason = "the dish the route wanted" } }
+        local function begin(s)
+            RK.TestState({ last = old, lastAt = GetTime() - 10, lastKey = D.keyGen, lastRoute = RK.Route() })
+            return RK.Start(GetTime(), { s, src("test after", nil, 0, clock) })
+        end
+        local b = begin(sliced(3))
+        t:eq(RK.Step(4, now), false, "the first piece took the frame's share")
+        t:eq(b.i, 1, "the source isn't done")
+        t:ok(RK.Wants()[7001] ~= nil and RK.Wants()[7003] == nil, "meanwhile the last whole list holds")
+        t:eq(RK.Step(4, now), false, "the second")
+        RK.Step(4, now)
+        t:eq(b.i, 2, "the third ends it")
+        t:ok(RK.Wants()[7003] ~= nil, "and what it wants is kept")
+        t:eq(RK.Step(4, now), true, "then the next source, and the list is whole")
+        t:ok(RK.Wants()[7003] ~= nil and RK.Wants()[7001] == nil, "the new list alone")
+        t:eq(asked, 0, "it was never asked whole")
+        -- Before something leaves your bags: all the pieces at once.
+        begin(sliced(5))
+        RK.Step(4, now)
+        local whole = RK.Settle()
+        t:ok(RK.TestState().build == nil and whole[7003] ~= nil and whole[7001] == nil, "a sale finishes every piece first")
+        -- A piece that fails: the source asked whole, the same answer.
+        begin(sliced(3, 2))
+        RK.Step(math.huge, now)
+        t:eq(asked, 1, "a piece failed: asked whole, once")
+        t:ok(RK.Wants()[7003] ~= nil, "with its answer")
+        t:ok(tostring(RK.lastErr):find("a test's piece", 1, true) ~= nil, "and the diagnostics say why")
+        RK.lastErr = err
+        -- No list at all yet (after a /reload): the bags' round of verdicts waits; one item asked for doesn't.
+        RK.TestState({ last = old, lastAt = GetTime(), lastKey = D.keyGen, lastRoute = RK.Route() })
+        t:eq(RK.FirstWait(), false, "a list is there: no wait")
+        RK.TestState({ lastAt = -100, lastKey = -1 })
+        RK.Start(GetTime(), { sliced(3) })
+        t:eq(RK.FirstWait(), true, "none yet: the round of verdicts waits")
+        t:ok(RK.Wants()[7003] ~= nil, "a verdict asked for by itself has it made whole")
+        t:eq(RK.FirstWait(), false, "and the wait is over")
+    end)
+end)
+
+ns:Register("test", "route keep: the Well Fed food pick gathers in pieces, with the same answer as in one go", function(t)
+    local XB, N = ns.xpBonus, ns.nav
+    local src = ns:Get("routeKeep", "xpbonus")
+    local goal = ns:Get("navGoal", "xpbonus")
+    t:ok(src and type(src.slices) == "function" and goal and type(goal.slices) == "function", "both sides give pieces")
+    local function sorted(list)
+        local out = {}
+        for _, b in ipairs(list or {}) do out[#out + 1] = b.from .. ":" .. b.id .. ":" .. b.price end
+        table.sort(out)
+        return table.concat(out, "|")
+    end
+    -- A clock that has always run out: it stops at every look.
+    local tick = 0
+    local function late() tick = tick + 10 return tick end
+    local function run(fn)
+        local step, n = N.Sliced(fn, 1, late), 0
+        while n < 20000 do
+            n = n + 1
+            local done, res = step()
+            if done then return res, n end
+        end
+    end
+    XB._FreshBuys(function(forget)
+        local whole = XB.Buys()
+        forget()
+        local pieces, n = run(function(pause) return XB.Buys(nil, pause) end)
+        t:eq(sorted(pieces), sorted(whole), "the same food to buy")
+        t:ok(#whole == 0 or n > 1, "in " .. tostring(n) .. " pieces")
+        local function said(c) return table.concat({ tostring(c.kind), tostring(c.count), tostring(c.have), tostring(c.buy and c.buy.id), tostring(c.recipe and c.recipe.name) }, " ") end
+        local a = XB.Choice()
+        forget()
+        local b = run(function(pause) return XB.Choice(pause) end)
+        t:ok(b ~= nil, "the choice in pieces is made")
+        t:eq(b and said(b), said(a), "and is the same choice")
+    end)
+end)

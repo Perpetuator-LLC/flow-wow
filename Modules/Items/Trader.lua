@@ -1234,7 +1234,10 @@ function T:Fill()
     local route = 0
     for _, r in ipairs(rows) do if r.kind == "route" then route = route + 1 end end
     if route > 0 then
-        f.note:SetText(string.format("Your route has you buy %s here: each press of its button does the next step: look it up, ask the price, pay.%s", T.NeedWords(T.FilterRows(rows, "route")),
+        -- (26.52.36) T.FilterRows' first answer alone: its second, the counts, was taken for how many to name, an
+        -- error that stopped the page drawing whenever the route had something to buy (26.52.30).
+        local needs = T.FilterRows(rows, "route")
+        f.note:SetText(string.format("Your route has you buy %s here: each press of its button does the next step: look it up, ask the price, pay.%s", T.NeedWords(needs),
             n > route and string.format(" Below: %d deal(s) from Flow's last read.", n - route) or ""))
     elseif not T.readAt then
         f.note:SetText("No full read of the auction house yet this session. Flow reads every listing when you open it (at most every 15 minutes); /flow ah scan asks now.")

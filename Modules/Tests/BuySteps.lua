@@ -176,6 +176,38 @@ ns:Register("test", "buy steps: every step Flow makes that buys something says w
     t:ok(okL and #lines >= 3, "its diagnostics lines are made: " .. tostring(okL and #lines or lines))
 end)
 
+-- (26.52.36) With anything to buy for the route, the page's own words failed (T.FilterRows' second answer was taken for
+-- how many to name), so it stopped drawing: the click test below was the first to say so.
+ns:Register("test", "buy steps: the Buy page draws with something to buy for the route, and names it", function(t)
+    local H, T = ns.auctionHub, ns.trader
+    local row = T.RouteNeeds({ codStep() }, extra({}))[1]
+    local deal = { kind = "vendor", id = 7001, name = "A test's deal", qty = 1, count = 1, cost = 10, limit = 20, gain = 10 }
+    local words = T.NeedWords((T.FilterRows({ row, deal }, "route")))
+    t:eq(words, "9 Rockscale Cod", "pure: the route's rows alone, in words")
+    if InCombatLockdown() or T.IsOpen() then return end
+    local putBack = H.Keep()
+    local job = T.job
+    T.job = nil
+    swaps({
+        { ns.buySteps, "Goals", function() return { codStep() } end },
+        { T, "ExtraOf", function(id) return extra({})(id) end },
+        { T, "Rows", function() return { row } end },
+        { T, "Filter", function() return "all" end },
+    }, function()
+        local okS, errS = pcall(H.Show, H, "buy")
+        t:ok(okS, "the Buy view opens: " .. tostring(errS))
+        local f = T.frame
+        t:ok(f ~= nil, "its page is there")
+        if not f then return end
+        local ok, err = pcall(T.Fill, T)
+        t:ok(ok, "it draws: " .. tostring(err))
+        t:ok(tostring(f.note:GetText()):find("buy 9 Rockscale Cod here", 1, true) ~= nil, "its line names it: " .. tostring(f.note:GetText()))
+        t:ok(f.rows[1]:IsShown() and f.rows[1].deal == row, "and its row is on the page")
+    end)
+    T.job = job
+    putBack()
+end)
+
 ns:Register("test", "click: buy steps: at the auction house, Buy for my route names the 9 Rockscale Cod and buys no more", function(t)
     local H, T, P = ns.auctionHub, ns.trader, ns.posting
     if InCombatLockdown() or T.IsOpen() then return end   -- (at an auction house a press would really buy)
@@ -202,11 +234,14 @@ ns:Register("test", "click: buy steps: at the auction house, Buy for my route na
         local words = tostring(f.next:GetText())
         t:ok(f.next:IsEnabled() and words:find("^Buy 9 ") ~= nil, "it can be pressed and says how many: " .. words)
         t:ok(tostring(f.lines[3]:GetText()):find("9 Rockscale Cod", 1, true) ~= nil, "the Summary names it: " .. tostring(f.lines[3]:GetText()))
-        local okC = pcall(f.next:GetScript("OnClick"), f.next)
-        t:ok(okC and searched[1] == COD, "a press looks the cod up")
+        local okC, err = pcall(f.next:GetScript("OnClick"), f.next)
+        t:ok(okC, "a press runs: " .. tostring(err))
+        t:eq(searched[1], COD, "and looks the cod up (searched: " .. table.concat(searched, ", ") .. "; it says: " .. tostring(f.status:GetText()) .. ")")
         t:eq(T.job and T.job.max, 9, "for nine at most")
-        T._Results({ { unit = 1, qty = 40 } }, true)
-        pcall(f.next:GetScript("OnClick"), f.next)
+        local okR, errR = pcall(T._Results, { { unit = 1, qty = 40 } }, true)
+        t:ok(okR, "the answer is read: " .. tostring(errR))
+        okC, err = pcall(f.next:GetScript("OnClick"), f.next)
+        t:ok(okC, "the next press runs: " .. tostring(err))
         t:ok(quotes[1] and quotes[1][1] == COD and quotes[1][2] == 9, "the next press asks the price of nine; paying is another press")
         -- Bought: the row goes at once.
         T.job, held[COD] = nil, { coming = 9 }

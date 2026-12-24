@@ -546,7 +546,10 @@ do
     local step = ns.perf.Wrap(D.WARM_PERF, function() D.WarmStep() end)
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function()
-        if warm.pending or warm.i <= warm.n or warm.waiting[1] then step() end
+        if not (warm.pending or warm.i <= warm.n or warm.waiting[1]) then return end
+        local RK = ns.routeKeep
+        if RK and RK.FirstWait and RK.FirstWait() then return end   -- (26.52.36: the route's first keep list is on its way)
+        step()
     end)
 end
 

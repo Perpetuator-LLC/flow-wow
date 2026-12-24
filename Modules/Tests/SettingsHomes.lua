@@ -11,6 +11,20 @@ ns:Register("test", "settings: every setting has a window or a reason to be gene
     end
     t:eq(#missing, 0, "no window and no reason: " .. table.concat(missing, "; "))
     t:eq(#badHome, 0, "a window Flow doesn't know (add it to S.HOMES): " .. table.concat(badHome, "; "))
+    -- (26.52.36) A home never hangs on "(not checked in game yet)", which goes once it's checked.
+    local moved = {}
+    for _, def in ipairs(S.extraChecks) do
+        local label = tostring(def.label)
+        local plain = label:gsub("%s*%(not [^)]-yet%)%s*$", "")
+        if plain ~= label then
+            local d = { label = plain, window = def.window, general = def.general }
+            if S.Home(d) ~= S.Home(def) or S.General(d) ~= S.General(def) then moved[#moved + 1] = label end
+        end
+    end
+    t:eq(#moved, 0, "the same home without its \"(not checked in game yet)\": " .. table.concat(moved, "; "))
+    t:eq(S.Home({ label = "Minimap frame is a thin ring" }), "map", "the minimap's frame: with the maps")
+    t:eq(S.Home({ label = "Shift+right-click the minimap for Flow's minimap options" }), "map", "and its menu")
+    t:eq(S.Home({ label = "Boss drops: only what your class can use, other specs faded" }), "dungeonmap", "a boss's drops: Flow Dungeon Map")
     t:eq(S.Home({ label = "x", window = { "tracker", "arrow" } }), "tracker", "several windows: the first is its home")
     t:eq(S.Home({ label = "Self button beside Flow's icon", general = "it is" }), nil, "a reason given on the tick keeps it general")
     t:eq(S.General({ label = "Show Questie's tracker" }), nil, "a tick with a window isn't general")

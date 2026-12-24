@@ -213,14 +213,19 @@ function RK.Same(a, b)
     return true
 end
 
+-- A source's answer with its name on each line.
+local function named(key, list)
+    if type(list) ~= "table" then return nil end
+    for _, w in ipairs(list) do
+        if type(w) == "table" then w.from = w.from or key end
+    end
+    return list
+end
 -- One source asked. -> its list, or nil
 local function ask(key, src)
     local ok, list = pcall(src.wants)
     if ok and type(list) == "table" then
-        for _, w in ipairs(list) do
-            if type(w) == "table" then w.from = w.from or key end
-        end
-        return list
+        return named(key, list)
     elseif not ok then
         RK.lastErr = key .. ": " .. tostring(list)
     end
@@ -255,7 +260,16 @@ local function finish(b)
     return new
 end
 
--- The build under way, budget ms of it (math.huge: all that's left), always at least one source.
+-- (26.52.36) A source too slow for one frame gives slices = fn() -> step (nil: ask its wants), step() -> done, its
+-- list: a piece a call (Nav.lua N.Sliced), the next one once the budget lets it. "xpbonus" took 50 ms in one go on 24
+-- Dec 08:42. A piece that fails: the source is asked whole.
+local function pieceOf(src)
+    if type(src.slices) ~= "function" then return false end
+    local ok, step = pcall(src.slices)
+    return ok and type(step) == "function" and step or false
+end
+
+-- The build under way, budget ms of it (math.huge: all that's left), always at least one source or a piece of one.
 -- clock: for the tests. -> true when it's done
 function RK.Step(budget, clock)
     local b = build
@@ -265,10 +279,21 @@ function RK.Step(budget, clock)
     mark()
     while b.i <= #b.srcs do
         local s = b.srcs[b.i]
-        b.i = b.i + 1
-        local list = ask(s.key, s.src)
+        if b.piece == nil then b.piece = pieceOf(s.src) end
+        local done, list = true, nil
+        if b.piece then
+            local ok, d, found = pcall(b.piece)
+            if not ok then list = ask(s.key, s.src); RK.lastErr = s.key .. ": " .. tostring(d)
+            elseif d then list = named(s.key, found)
+            else done = false end
+        else
+            list = ask(s.key, s.src)
+        end
         mark(s.key)
-        if list then b.lists[#b.lists + 1] = list end
+        if done then
+            b.i, b.piece = b.i + 1, nil
+            if list then b.lists[#b.lists + 1] = list end
+        end
         if clock() - t0 >= (budget or RK.SLICE_MS) then break end
     end
     if b.i > #b.srcs then
@@ -311,6 +336,19 @@ function RK.Wants(fresh)
     if not build and lastRoute == RK.Route() and RK.MemoFresh(true, lastAt, lastKey, now, keyNow(), RK.CACHE) then return last end
     local b = RK.Start(now)
     return b.either or last
+end
+
+-- (26.52.36) No whole list yet (after a login or a /reload)? The first verdict had it made there and then, in one
+-- frame: there was nothing to go by. Now the bags' own round of verdicts (Disposition.lua) waits for it, a few
+-- frames, while it's built a share a frame. One item asked for by itself (a tooltip, a sale) still has it made at
+-- once, so nothing is ever judged without it. RK.FIRST_FRAMES: never longer than this. -> wait
+RK.FIRST_FRAMES = 300
+local firstWaited = 0
+function RK.FirstWait()
+    if last or firstWaited >= RK.FIRST_FRAMES then return false end
+    firstWaited = firstWaited + 1
+    RK.Start()
+    return true
 end
 
 -- (For the self-tests: the lists as they stand, and back.)
