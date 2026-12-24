@@ -234,6 +234,23 @@ function FS.CandAfter(cand, wanted, ready)
     return cand
 end
 
+-- (26.52.12) Pure: why a wanted flight isn't on the route yet, in words. cand: FS.cand ({ key, since, v });
+-- ready: it goes up now; v: the plan's number now; pending: RS.pending (another step waiting to go first).
+-- The flight is looked at only when the route's steps are gathered (an event, a fight's end, or a quiet minute).
+function FS.WaitWords(cand, ready, now, v, pending)
+    if ready or type(cand) ~= "table" then return "goes up" end
+    local RS = ns.routeSettle
+    local secs = RS and RS.TRAVEL_SETTLE or 8
+    if type(pending) == "table" and pending.key ~= cand.key then
+        return string.format("waits: %s is waiting to go first", tostring(pending.key))
+    end
+    if (now or 0) - (cand.since or 0) < secs then
+        return string.format("waits to settle: its step must lead the route %d s (the next look is at the next gather)", secs)
+    end
+    if (v or 0) <= (cand.v or 0) then return "waits for a later plan of the route" end
+    return "waits"
+end
+
 -- The step now, or nil. me: N:PlayerPos().
 function FS.Step(me)
     local N, T = ns.nav, ns.transit
@@ -279,6 +296,16 @@ function FS.Step(me)
         local ready
         ready, FS.cand = RS.TravelReady(FS.cand, target.goal.key, now, N.planVersion, RS.pending)
         FS.cand = FS.CandAfter(FS.cand, true, ready)
+        -- (26.52.12) Said in the log: a flight wanted and why it isn't up yet, once a reason; and when it goes up.
+        -- From 23:10:35 to 23:14:02 the quickest way to Earthen Echo's turn-in was the flight from Splintertree
+        -- Post, and no flight step came: the saved data couldn't say whether it waited to settle or was never asked.
+        local why = FS.WaitWords(FS.cand, ready, now, N.planVersion, RS.pending)
+        if FS.cand and FS.cand.said ~= why then
+            FS.cand.said = why
+            ns:Log("nav", string.format("flight step: %s to %s for %s: %s", tostring(fly.from), tostring(fly.to), tostring(target.goal.key), why))
+        elseif ready then
+            ns:Log("nav", string.format("flight step: %s to %s for %s goes up", tostring(fly.from), tostring(fly.to), tostring(target.goal.key)))
+        end
         if not ready then
             FS.current = nil
             if FS.cand and not FS.cand.asked and C_Timer and N.RequestCollect then

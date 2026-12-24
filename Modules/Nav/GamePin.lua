@@ -112,18 +112,37 @@ function GP.Pin()
     return { map = pt.uiMapID, x = x, y = y }
 end
 
+-- (26.52.12) Pure: the spot the game's pin goes on: the first leg of the way the arrow leads, as the arrow and
+-- the map's dotted line show it. cur: the arrow's step ({ point, waypoint, follow }); ride, fly: the arrow's
+-- way to someone who carries you or to a flight master or zeppelin tower (N.ride, N.fly: each with .point
+-- { cont, wx, wy }); spotMap(cont, wx, wy) -> map, x, y. -> { map, x, y, leg = "step" | "flight" | "ride" } or nil.
+-- By Splintertree Post at 23:10 the arrow's line said "fly from Splintertree Post to Thunder Bluff" and the arrow
+-- led to the flight master, but the pin stayed on the turn-in in Thunder Bluff, so the game drew its own
+-- marker and line there: "the path is telling me to run all the way back to Thunder Bluff".
+function GP.LegSpot(cur, ride, fly, spotMap)
+    if not (cur and cur.point) or cur.waypoint or cur.follow then return nil end
+    local lead, leg = nil, nil
+    if type(ride) == "table" and type(ride.point) == "table" and ride.point.wx then lead, leg = ride.point, "ride"
+    elseif type(fly) == "table" and type(fly.point) == "table" and fly.point.wx then lead, leg = fly.point, "flight" end
+    if lead and spotMap then
+        local map, x, y = spotMap(lead.cont, lead.wx, lead.wy)
+        if map and x then return { map = map, x = x, y = y, leg = leg } end
+    end
+    local pt = cur.point
+    if pt.map and pt.x then return { map = pt.map, x = pt.x, y = pt.y, leg = "step" } end
+    return nil
+end
+
 -- Once a second.
 function GP.Tick()
     if not (C_Map and C_Map.SetUserWaypoint and C_Map.ClearUserWaypoint and UiMapPoint) then return "none" end
     local N = ns.nav
     local cur = N and N.current
-    local step
-    if cur and cur.point and cur.point.map and cur.point.x and not cur.waypoint and not cur.follow then
-        step = { map = cur.point.map, x = cur.point.x, y = cur.point.y }
-    end
+    local you = playerMap()
+    local step = GP.LegSpot(cur, N and N.ride, N and N.fly,
+        N and N.SpotMap and you and function(c, x, y) return N.SpotMap(c, x, y, you) end or nil)
     local what = GP.Decide(GP.On(), step, GP.Pin(), ours())
     -- (A pin just set is tracked by the lines below: asked only for one that was there.)
-    local you = playerMap()
     local same = GP.SameMap(step and step.map, you)
     local tracking = what == "keep" and GP.Tracking() or nil
     GP.shown = GP.Drawn(what, GP.On(), step ~= nil, tracking, same)
@@ -149,7 +168,9 @@ function GP.Tick()
         if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
         GP.sets = (GP.sets or 0) + 1
         if GP.sets <= 12 then   -- (a roaming step's nearest spot moves as you do: not a line for each)
-            ns:Log("nav", string.format("game pin: set on your step at map %s %.1f, %.1f", tostring(step.map), step.x * 100, step.y * 100))
+            ns:Log("nav", string.format("game pin: set on %s at map %s %.1f, %.1f",
+                step.leg == "flight" and "the flight master the arrow leads to" or step.leg == "ride" and "who carries you" or "your step",
+                tostring(step.map), step.x * 100, step.y * 100))
         end
     elseif what == "clear" then
         C_Map.ClearUserWaypoint()

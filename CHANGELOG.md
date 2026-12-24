@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.14
+
+- **The game's own pin goes where the arrow leads** (not checked in game yet). By Splintertree Post the arrow said "fly
+  from Splintertree Post to Thunder Bluff" and led to the flight master, but the game's pin stayed on the turn-in in
+  Thunder Bluff. So the game drew its own marker and line there, and it looked like the way was to run all the way to
+  Thunder Bluff. The pin now goes on the flight master (or the zeppelin tower, or the one who carries you) while the
+  arrow leads there, and on the step itself once you walk straight to it.
+- For the diagnostics: the log says what the arrow said, where it led and by which way, each time that changes ("arrow
+  says: ..."), and why a flight the route wants isn't a step yet (waiting to settle, waiting for a later plan, or
+  another step waiting to go first).
+
 ## 26.52.13
 
 - **A finished quest is always handed in, whatever its XP** (not checked in game yet). "It says tidy up your quest log.

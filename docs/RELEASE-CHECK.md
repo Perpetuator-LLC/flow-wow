@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.13; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.14; unchecked)
+
+- [ ] (26.52.14) With the arrow leading to a flight master for a step beyond it (a turn-in in Thunder Bluff from
+  Ashenvale), open the world map and look at the minimap. **See:** the game's own pin and its marker are on that flight
+  master, not on the turn-in. `/reload`: the diagnostics' log has "game pin: set on the flight master the arrow leads to"
+  and "arrow says: ..." lines with the arrow's two lines, "to fly" and "way: fly ... to ...".
 
 - [ ] (26.52.13) On one continent, with finished quests to hand in on the other. **See:** the zeppelin's or boat's step
   card starts "5 finished quests to hand in there:" and names them; `/flow tidy` and Flow Quest Log's Tidy up say each

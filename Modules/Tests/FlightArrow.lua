@@ -166,3 +166,60 @@ ns:Register("test", "route: a flight step first and the arrow elsewhere for 5 s 
     t:ok(notes[1] and notes[1][1] == "route" and tostring(notes[1][3]):find("another step", 1, true) ~= nil, "a route problem that says where the arrow went")
     t:ok(notes[1] and not tostring(notes[1][3]):find("Freewind", 1, true), "its words name no place (the log has them)")
 end)
+
+ns:Register("test", "route: the game's pin goes on the arrow's first leg, the flight master when it leads to one (GP.LegSpot)", function(t)
+    local GP = ns.gamePin
+    local cur = { point = { map = 1412, x = 0.334, y = 0.226, cont = 1, wx = -1280, wy = 140 } }
+    local fly = { kind = "fly", from = "Splintertree Post, Ashenvale", point = { cont = 1, wx = 2380, wy = -1880 } }
+    local function spotMap(c, wx, wy)
+        if c == 1 and wx == 2380 and wy == -1880 then return 1440, 0.73, 0.61 end
+        return nil
+    end
+    local s = GP.LegSpot(cur, nil, fly, spotMap)
+    t:ok(s and s.map == 1440 and s.x == 0.73 and s.leg == "flight", "the arrow leads to a flight master: the pin is on it, not on Thunder Bluff")
+    s = GP.LegSpot(cur, nil, nil, spotMap)
+    t:ok(s and s.map == 1412 and s.leg == "step", "on foot: the pin is on the step")
+    s = GP.LegSpot(cur, { point = { cont = 1, wx = 2380, wy = -1880 } }, nil, spotMap)
+    t:ok(s and s.leg == "ride", "someone who carries you: the pin is on them")
+    s = GP.LegSpot(cur, nil, { point = { cont = 1, wx = 5, wy = 5 } }, spotMap)
+    t:ok(s and s.leg == "step", "a flight master's spot with no map: the step, as before")
+    t:ok(GP.LegSpot({ point = cur.point, waypoint = true }, nil, fly, spotMap) == nil, "your own waypoint: not Flow's pin")
+    t:ok(GP.LegSpot(nil, nil, fly, spotMap) == nil, "no step: no pin")
+end)
+
+ns:Register("test", "route: what the arrow says, where it leads and by which way is one log line as it changes (N.ArrowSaid)", function(t)
+    local N = ns.nav
+    local fly = { kind = "fly", from = "Splintertree Post, Ashenvale", to = "Thunder Bluff, Mulgore" }
+    local hearth = { kind = "hearth", hops = { { kind = "hearth", name = "Freewind Post" } } }
+    local a = N.ArrowSaid("Muln Earthfury: turn in", "512 yd to the flight master: fly from Splintertree Post, Ashenvale to Thunder Bluff, Mulgore",
+        "fly", fly, hearth, { kind = "hearth" })
+    t:ok(a:find("to fly", 1, true) and a:find("way: fly Splintertree Post, Ashenvale to Thunder Bluff, Mulgore", 1, true), "the target and the way")
+    t:ok(a:find("offered: hearthstone to Freewind Post", 1, true) and a:find("in the arrow's place: hearth", 1, true), "the cast offered, and the icon")
+    t:ok(not a:find("512", 1, true) and a:find("# yd to the flight master", 1, true), "no numbers: a step closer isn't a change")
+    local b = N.ArrowSaid("Muln Earthfury: turn in", "498 yd to the flight master: fly from Splintertree Post, Ashenvale to Thunder Bluff, Mulgore",
+        "fly", fly, hearth, { kind = "hearth" })
+    t:eq(a, b, "the same words a few yards on")
+    local c = N.ArrowSaid("Muln Earthfury: turn in", "3781 yd (trail, 4336 yd walk). Quicker: hearthstone to Freewind Post", "step", nil, hearth, nil)
+    t:ok(c ~= a and c:find("way: on foot", 1, true) and not c:find("trail", 1, true), "on foot, with the aside taken out")
+    -- Logged once a change, and a flicker only where it settles.
+    local kept = N.arrowSaid
+    N.arrowSaid = { n = 0, at = -math.huge }
+    local ok, err = pcall(function()
+        t:ok(N.NoteArrowSaid("98823:done", a, 100), "the first: logged")
+        t:ok(not N.NoteArrowSaid("98823:done", b, 101), "the same: not again")
+        t:ok(not N.NoteArrowSaid("98823:done", c, 101), "changed within " .. N.SAID_SECS .. " s for the same step: not yet")
+        t:ok(N.NoteArrowSaid("98823:done", c, 100 + N.SAID_SECS), "where it settled: logged")
+        t:ok(N.NoteArrowSaid("fly:x>y", a, 100 + N.SAID_SECS), "another step: logged at once")
+    end)
+    N.arrowSaid = kept
+    t:ok(ok, "ran" .. (ok and "" or (": " .. tostring(err))))
+end)
+
+ns:Register("test", "route: a wanted flight says why it isn't on the route yet (FS.WaitWords)", function(t)
+    local FS, RS = ns.flightStep, ns.routeSettle
+    local cand = { key = "98823:done", since = 100, v = 5 }
+    t:ok(FS.WaitWords(cand, false, 100, 5, nil):find("settle", 1, true) ~= nil, "just wanted: waits to settle")
+    t:ok(FS.WaitWords(cand, false, 100 + RS.TRAVEL_SETTLE, 5, nil):find("later plan", 1, true) ~= nil, "settled, no new plan yet: waits for one")
+    t:ok(FS.WaitWords(cand, false, 100 + RS.TRAVEL_SETTLE, 6, { key = "cross:0" }):find("cross:0", 1, true) ~= nil, "another step waiting to go first: named")
+    t:eq(FS.WaitWords(cand, true, 200, 9, nil), "goes up", "ready: goes up")
+end)

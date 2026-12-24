@@ -6103,6 +6103,40 @@ function N.ArrowWay(goal, way, foot)
     if not flightStep and ns.transit and ns.transit.CastFirst and ns.transit.CastFirst(way) and leads(foot) then return foot, way end
     return nil, way
 end
+-- (26.52.12) Pure: what the arrow says, where it leads and by which way, in one line, with the numbers and the
+-- bracketed asides taken out (they change with every step you take). text, sub: the arrow's two lines; target:
+-- N.ArrowTarget's answer; fly: N.fly; jump: N.jump; icon: N.travelAct (the hearthstone or a spell in the arrow's place).
+-- Twice a player read "Splintertree Post" above the arrow where the saved data had no step from there: the
+-- diagnostics couldn't say what was on screen. Now the log can.
+function N.ArrowSaid(text, sub, target, fly, jump, icon)
+    local function plain(s)
+        return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%b()", ""):gsub("%d[%d,%.]*", "#"):gsub("%s+", " "))
+    end
+    local T = ns.transit
+    local way = (type(fly) == "table" and string.format("%s %s to %s", fly.kind == "ride" and tostring(fly.name or "zeppelin") or "fly",
+            tostring(fly.from), tostring(fly.to)))
+        or "on foot"
+    if type(jump) == "table" and T and T.Say then way = way .. "; offered: " .. T.Say(jump) end
+    return string.format("\"%s\" / \"%s\" | to %s | way: %s%s", plain(text), plain(sub), tostring(target), way,
+        type(icon) == "table" and (" | in the arrow's place: " .. tostring(icon.kind)) or "")
+end
+-- Logged when it changes (at most once in N.SAID_SECS for the same step, so a flicker shows as where it settled).
+N.SAID_SECS, N.SAID_MAX = 3, 400
+N.arrowSaid = { n = 0, at = -math.huge }
+function N.NoteArrowSaid(key, said, now)
+    local st = N.arrowSaid
+    if said == st.said then return false end
+    if st.key == key and now - st.at < N.SAID_SECS then return false end
+    st.said, st.key, st.at, st.n = said, key, now, st.n + 1
+    if st.n > N.SAID_MAX then return false end
+    ns:Log("nav", "arrow says: " .. said)
+    return true
+end
+-- From update(): the arrow as it stands now. frame: the arrow's; key: its step.
+function N.SayNow(frame, key)
+    return N.NoteArrowSaid(key, N.ArrowSaid(frame.text:GetText(), frame.sub:GetText(), N.ArrowTarget(N.ride, N.fly, N.via),
+        N.fly, N.jump, N.travelAct), GetTime())
+end
 -- (0.35.936) Pure: what the arrow leads to for the step: someone who carries you ("ride"), a flight
 -- master ("fly"), the first gate on the way (by its place), or the step itself.
 function N.ArrowTarget(ride, fly, via)
@@ -8243,6 +8277,8 @@ local function update()
     -- place, the arrow small beside it (TravelIcon.lua).
     if N.ShowTravel then pcall(N.ShowTravel, frame, g.key, choice.point, choice.d) end
     mark("travel icon")
+    -- (26.52.12) What the arrow says, where it leads and by which way, logged as it changes.
+    pcall(N.SayNow, frame, g.key)
     -- Right on the spot (on a spawn spot, or at the step itself): the pillars
     -- run a wave.
     if frame.arrow.SetWave then
