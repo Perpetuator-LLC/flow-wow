@@ -268,6 +268,36 @@ function L.Holding(name)
     return L.HoldingOf(holdingRows, name)
 end
 
+-- (26.52.31) Pure: what came back unsold since its last sale, by name, from the ledger's entries (the letters in
+-- your mail): { [name] = { n = auctions back, lost = their deposits } }. Posting.lua gives up on an item by these
+-- too: on Forever the game's chat line for an expired auction never came, so its own count stayed 0 for every
+-- item (24 Dec: no record had one), while a Craftsman's Writ had come back 28 times by mail.
+function L.BackSinceOf(entries)
+    local out = {}
+    for _, e in ipairs(entries or {}) do
+        if type(e) == "table" and type(e.name) == "string" then
+            if e.kind == "sale" then out[e.name] = nil
+            elseif e.kind == "expired" then
+                local b = out[e.name] or { n = 0, lost = 0 }
+                b.n, b.lost = b.n + 1, b.lost + (tonumber(e.deposit) or 0)
+                out[e.name] = b
+            end
+        end
+    end
+    return out
+end
+local backAt, backRows
+-- What came back unsold of one item since its last sale. -> auctions, deposits lost (0, 0: none)
+function L.BackSince(name)
+    local entries = ns.db and ns.db.ledger and ns.db.ledger.entries
+    if type(name) ~= "string" or type(entries) ~= "table" or #entries == 0 then return 0, 0 end
+    local last = entries[#entries]
+    local sig = tostring(entries) .. ":" .. #entries .. ":" .. tostring(last and last.t)
+    if backAt ~= sig then backAt, backRows = sig, L.BackSinceOf(entries) end
+    local b = backRows[name]
+    return b and b.n or 0, b and b.lost or 0
+end
+
 -- Flow Trader bought something.
 -- resale (0.35.529): the price each it was bought to be resold at (Flow Trader's deal).
 function L.Bought(id, name, qty, cost, resale)

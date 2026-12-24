@@ -1101,11 +1101,14 @@ end
 -- wherever it shows: ah (copper; nil: none seen), vendor, need (D.AuctionNeed), at (when Flow read the
 -- price; nil: not known), own (false: Auctionator's), worth (D.WorthAuction's answer), held (no price,
 -- and held for the auction house by the setting).
+-- (26.52.31) A price seen of 0c (p.zero) is known, not missing: it isn't held for the auction house, and the reason
+-- says what was seen.
 function D.PriceFacts(ahPrice, vendorPrice, cut, seen, held)
     local ah = type(ahPrice) == "number" and ahPrice > 0 and ahPrice or nil
+    local zero = type(ahPrice) == "number" and ahPrice < 1 or nil
     seen = type(seen) == "table" and seen or {}
-    return { ah = ah, vendor = math.max(0, tonumber(vendorPrice) or 0), need = D.AuctionNeed(vendorPrice, cut),
-             at = seen.at, own = seen.own, worth = D.WorthAuction(ah, vendorPrice, cut), held = (not ah and held) or nil }
+    return { ah = ah, zero = zero, vendor = math.max(0, tonumber(vendorPrice) or 0), need = D.AuctionNeed(vendorPrice, cut),
+             at = seen.at, own = seen.own, worth = D.WorthAuction(ah, vendorPrice, cut), held = (not ah and not zero and held) or nil }
 end
 local function ago(seconds)
     local AH = ns.auction
@@ -1129,6 +1132,7 @@ end
 function D.PriceReason(p, money)
     if type(p) ~= "table" then return nil end
     if not p.ah then
+        if p.zero then return "the auction house's cheapest is " .. coins(money, 0) .. ": worth nothing there; " .. vendorWords(p, money) end
         if p.held then return "no auction price seen yet (" .. vendorWords(p, money) .. "): check the auction house before vendoring" end
         return "no auction price seen yet: " .. vendorWords(p, money)
     end
@@ -1142,6 +1146,7 @@ function D.PriceWords(p, now, money)
     if type(p) ~= "table" then return nil end
     local vendor = vendorWords(p, money)
     if not p.ah then
+        if p.zero then return "The auction house's cheapest is " .. coins(money, 0) .. ": worth nothing there. " .. vendor:sub(1, 1):upper() .. vendor:sub(2) .. "." end
         if p.held then return "No auction price seen yet (" .. vendor .. "): check the auction house before vendoring." end
         return "No auction price seen yet: " .. vendor .. "."
     end
@@ -1268,6 +1273,18 @@ end
 -- With no price seen, it's held for the auction house and says it's looked up there first (no price made up).
 function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper, check)
     money = money or ns.Money
+    -- (26.52.31) Given up on at the auction house (unsold: Posting.lua P.GaveUp's words): to a vendor, as for loot
+    -- (auctionOrVendor), and marked to drop where vendors refuse it (refusedGuard). It only said so in the reason and
+    -- went on marking it for the auction house: a Craftsman's Writ back unsold 28 times was still "Auction house".
+    if unsold then
+        return { action = "sell", ahCandidate = true, reason = string.format("%s; %s: to a vendor", what, unsold) }
+    end
+    -- (26.52.31) A price Flow has seen of nothing (0c): known, and worth nothing there. It said "no auction price
+    -- known yet" under a tooltip that showed the 0c, and kept it for the auction house.
+    if type(ahPrice) == "number" and ahPrice < 1 then
+        return { action = "sell", ahCandidate = true, reason = string.format("%s; the auction house's cheapest is %s: worth nothing there, to a vendor",
+            what, money(0)) }
+    end
     if noCopper and type(ahPrice) == "number" and ahPrice > 0 and ahPrice < 100 then
         return { action = "sell", noPost = true, reason = string.format("%s; worth %s each, and this auction house takes no price under a silver: to a vendor",
             what, money(math.floor(ahPrice))) }

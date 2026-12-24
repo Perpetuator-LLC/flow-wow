@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.31
+
+- **Flow stops posting what doesn't sell.** It gives up on an item after 10 auctions in a row come back unsold, or
+  once the deposits lost eat what it would earn over a vendor. It counted only the game's chat line for an expired
+  auction, which never came on Forever, so it never gave up: a Craftsman's Writ came back 28 times by mail and was still
+  marked "Auction house". It now counts the auction house's letters in your mail too. Something given up on goes to a
+  vendor, or, when vendors refuse it, is marked to drop ("drop it when you need the room").
+- **A price of 0c is known, not missing.** "No auction price known yet" showed under a tooltip that had the 0c price.
+  Now it says "the auction house's cheapest is 0c: worth nothing there". A look-up that works out under a copper each
+  is no longer kept as a price, and each look-up's line in the visit log says what the game sent (unit, buyout, bid,
+  quantity). Some non-stacking items' look-ups came back far under the whole list's cheapest (a Shredder Operating
+  Manual page 47c against 4.25s); the cause isn't known yet, and those lines will tell.
+- **Flow Auctions' Sell page has one line at the top** that can't run over the rows; point at it for the whole
+  explanation. Not checked in game yet.
+
 ## 26.52.30
 
 - **What your route sends you to buy is on Flow Auctions' list, every time** (not checked in game yet). "Flow is telling

@@ -123,6 +123,24 @@ between sessions. (Started 2026-12-02.)
   2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
   quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
 
+## Giving up never happened on Forever (24 Dec 2026, 26.52.31)
+
+A Craftsman's Writ: Tranquil Mechanical Yeti, bought by Flow Trader to resell, had come back unsold 28 times by mail
+(the ledger's "28 back unsold"), was refused by a vendor twice, and was seen at 0c. Flow still marked the spares
+"Auction house". Three causes:
+- **The give-up count was empty.** `P.Note(rec, "expired")` is fed by the game's chat line for an expired auction.
+  No record in the saved data had a single expiry, so that line doesn't come on Forever. `P.GaveUp` now also counts
+  the ledger's "expired" letters since the last sale (`L.BackSince`).
+- **Given up only changed the words.** `D.MaterialVerdict` added "(didn't sell ...)" to the reason and still answered
+  "ah". It now answers "sell", and `refusedGuard` turns that into "drop it when you need the room" for something
+  vendors refuse. (The 19 Nov rule "crafting materials never go to a vendor" predates any price data; 26.51.2 had
+  already sent unpaying materials to a vendor.)
+- **0c read as "no price".** `ahPrice > 0` was the test for "known". A price under a copper is now "worth nothing there".
+
+Open question: several non-stacking items' search answers came back far under the whole list's cheapest
+(Shredder Operating Manual - Page 12: 47c against 4.25s; Skinning Knife: 13c against 1.99s; the Writ: 0c against
+10c). Each answer's line now carries the row the game sent (`AH.RowWords`); read those before changing `AH.UnitFrom`.
+
 ## A stutter at every price read (23 Dec 2026, 26.52.29)
 
 Each answer a read brings forgets the bag verdicts (`keep` in Auction.lua), so that "auction it or sell it" follows the

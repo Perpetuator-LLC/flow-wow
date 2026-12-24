@@ -561,12 +561,26 @@ AH.STEP, AH.TIMEOUT, AH.CHUNK, AH.FULL_EVERY = 0.3, 4, 400, 900
 
 -- Pure: the price of one, from a search result row (a commodity's
 -- { unitPrice }, or an item's { buyoutAmount, quantity }); nil: no buyout.
+-- (26.52.31) Under a copper each isn't a price (the game takes whole copper): nil, and the answer's line says what
+-- the game sent (AH.RowWords). On 24 Dec a Craftsman's Writ's search answered "0c" where the whole list's cheapest was
+-- 10c, a Shredder Operating Manual page 47c (4.25s) and a Skinning Knife 13c (1.99s): which of the row's numbers
+-- made those isn't known yet.
 function AH.UnitFrom(row)
     if type(row) ~= "table" then return nil end
-    if type(row.unitPrice) == "number" and row.unitPrice > 0 then return row.unitPrice end
-    local buyout, n = row.buyoutAmount, row.quantity or 1
-    if type(buyout) == "number" and buyout > 0 and type(n) == "number" and n > 0 then return buyout / n end
-    return nil
+    local unit
+    if type(row.unitPrice) == "number" and row.unitPrice > 0 then unit = row.unitPrice
+    else
+        local buyout, n = row.buyoutAmount, row.quantity or 1
+        if type(buyout) == "number" and buyout > 0 and type(n) == "number" and n > 0 then unit = buyout / n end
+    end
+    if unit and unit < 1 then return nil end
+    return unit
+end
+-- Pure: what the game's answer row said, for the visit's line: "unit 10, buyout -, bid -, quantity 1".
+function AH.RowWords(row)
+    if type(row) ~= "table" then return "no row" end
+    local function n(x) return type(x) == "number" and tostring(x) or "-" end
+    return string.format("unit %s, buyout %s, bid %s, quantity %s", n(row.unitPrice), n(row.buyoutAmount), n(row.bidAmount), n(row.quantity))
 end
 -- Pure: the cheapest per item from a full list. rows: { { id, count, buyout } }.
 function AH.Cheapest(rows, into)
@@ -1077,7 +1091,7 @@ function AH.Answer(id, row)
     end
     AH.looked[id] = time()
     count(inFlight and "answered" or "other")
-    local price = unit and AH.Money(unit) or "nothing listed"
+    local price = (unit and AH.Money(unit) or "nothing listed") .. " (" .. AH.RowWords(row) .. ")"
     if inFlight then
         AH.Note(string.format("answer: %s (%s) %s, %.1f s after asking", label(item), item.kind or "?", price, GetTime() - (one.at or GetTime())), item.kind ~= "post")
         one.id, one.item = nil, nil

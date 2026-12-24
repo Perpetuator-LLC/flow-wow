@@ -308,7 +308,7 @@ ns:Register("test", "click: the Sell page's wheel shows the rows past the first 
         t:eq(pf.rows[1].row and pf.rows[1].row.id, 990101, "the first row first")
         local note = pf.note:GetText() or ""
         t:ok(note:find("Rows 1-10 of 18", 1, true) ~= nil, "the note says there are more: " .. note)
-        t:ok(note:find("has no price yet (Raptor Hide)", 1, true) ~= nil, "and what has no price yet")
+        t:ok((pf.noteFull or ""):find("has no price yet (Raptor Hide)", 1, true) ~= nil and note:find("1 with no price yet", 1, true) ~= nil, "and what has no price yet (named when you point at the line)")
         local wheel = pf:GetScript("OnMouseWheel")
         t:ok(wheel ~= nil, "the page takes the mouse wheel")
         if not wheel then return end

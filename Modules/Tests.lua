@@ -1274,8 +1274,10 @@ ns:Register("test", "bags: sell decisions", function(t)
     if ns.posting then
         with(ns.posting, "GaveUp", function() return true, "didn't sell at auction 3 time(s)" end, function()
             v = rule("unusedMaterial", { id = 999106, classID = 7, subclassID = 99, quality = 1, sellPrice = 10 })
-            t:ok(v and v.action == "ah" and v.reason:find("didn't sell", 1, true) ~= nil,
-                 "one that keeps coming back unsold: still not vendored, and it says so")
+            -- (26.52.31) Given up at the auction house (10 back unsold in a row, or the deposits ate the gain): to a vendor,
+            -- as Posting.lua says ("it becomes sell"). Until then it only said so and stayed "auction house".
+            t:ok(v and v.action == "sell" and v.reason:find("didn't sell", 1, true) ~= nil,
+                 "one that keeps coming back unsold: to a vendor, and it says so")
         end)
     end
     local money = function(c) return c .. "c" end

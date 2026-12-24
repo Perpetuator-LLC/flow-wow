@@ -18,7 +18,8 @@
 -- Once the deposits lost on an item reach what the auction house would have
 -- earned over the vendor, Flow stops marking it for the auction house: it
 -- becomes "sell", with the reason "didn't sell at auction N times (deposits
--- ...)". A sale ("A buyer has been found...") wipes the count.
+-- ...)". A sale ("A buyer has been found...") wipes the count. (26.52.31: also after P.MAX_UNSOLD back in a row, and
+-- counted from the auction house's letters in your mail too, L.BackSince: the chat line never came on Forever.)
 --
 -- Nothing is posted without your click. /flow auctions lists it all.
 
@@ -144,12 +145,26 @@ end
 -- Eggscilloscope Prototype came back 35 times and a Craftsman's Writ 28, each deposit 0c, so the deposits never
 -- "ate the gain" and Flow posted them again at every visit while they sat in your bags.
 P.MAX_UNSOLD = 10
-function P.GivesUp(rec) return type(rec) == "table" and (rec.gaveUp == true or (tonumber(rec.expired) or 0) >= P.MAX_UNSOLD) end
+-- (26.52.31) back, lost: what the ledger has come back unsold since the last sale (Ledger.lua L.BackSince: the
+-- letters in your mail). Counted with the record's own: on Forever the record's count stayed 0 for every item.
+function P.GivesUp(rec, back, lost)
+    rec = type(rec) == "table" and rec or {}
+    if rec.gaveUp == true then return true end
+    if math.max(tonumber(rec.expired) or 0, tonumber(back) or 0) >= P.MAX_UNSOLD then return true end
+    local gone = math.max(tonumber(rec.lost) or 0, tonumber(lost) or 0)
+    return rec.lastGain ~= nil and (tonumber(back) or 0) > 0 and gone >= rec.lastGain or false
+end
 function P.GaveUp(id)
     local rec = id and ns.db and ns.db.ah and ns.db.ah.posts and ns.db.ah.posts[id]
-    if not P.GivesUp(rec) then return false end
+    local back, lost = 0, 0
+    local L = ns.ledger
+    local name = id and L and L.BackSince and ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id)
+    if name then back, lost = L.BackSince(name) end
+    if not P.GivesUp(rec, back, lost) then return false end
+    rec = type(rec) == "table" and rec or {}
     local money = ns.Money
-    return true, string.format("didn't sell at auction %d time(s) (deposits %s)", rec.expired or 0, money(rec.lost or 0))
+    return true, string.format("didn't sell at auction %d time(s) (deposits %s)", math.max(rec.expired or 0, back),
+        money(math.max(rec.lost or 0, lost)))
 end
 
 -- Pure: one more outcome on an item's record. gain: what the auction house
@@ -762,6 +777,20 @@ local function build(parent)
     f.note:SetPoint("TOPLEFT", 10, -4)
     f.note:SetPoint("TOPRIGHT", -10, -4)
     f.note:SetJustifyH("LEFT")
+    -- (26.52.31) One line that can't wrap into the rows below ("flow auctioneer, sell, has text run over": three lines
+    -- over the first row on 24 Dec), the whole of it when you point at it (f.noteFull, P.ShortNote).
+    f.note:SetWordWrap(false)
+    f.noteHit = CreateFrame("Frame", nil, f)
+    f.noteHit:SetPoint("TOPLEFT", f.note, "TOPLEFT")
+    f.noteHit:SetPoint("BOTTOMRIGHT", f.note, "BOTTOMRIGHT")
+    f.noteHit:EnableMouse(true)
+    f.noteHit:SetScript("OnEnter", function(self)
+        if not f.noteFull or f.noteFull == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(f.noteFull, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.noteHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.rows = {}
     -- (0.35.537) A box for the price each and one for how many; 0.35.539: what you type
     -- is kept when you press Enter, click away, or press a Post button (it was kept only
@@ -989,7 +1018,7 @@ function P:Fill()
         if states[row.id] == "ok" then P.shown[row.id] = row.each else P.shownReading[row.id] = true end
     end
     for _, u in ipairs(unpriced) do P.shownReading[u.id] = true end
-    f.note:SetText((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
+    f.noteFull = ((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
             .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
         or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s%s", #list,
             math.floor(P.Cut() * 100 + 0.5),
@@ -998,6 +1027,7 @@ function P:Fill()
             P.ReadingText(reading),
             P.MoreText(P.offset, #list, P.ROWS)))
         .. P.UnpricedText(unpriced))
+    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced, P.MoreText(P.offset, #list, P.ROWS)))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
@@ -1069,6 +1099,18 @@ function P.States(list)
     return out, n
 end
 -- Pure: the note's words for rows still reading (" 3 reading their price here: Post waits for it.", or "").
+-- (26.52.31) Pure: the Sell page's one line (the whole of it shows when you point at it: f.noteFull). n: rows to
+-- post; skipped: left for a vendor; reading: rows reading their price; unpriced: marked with no price yet; more:
+-- P.MoreText's words.
+function P.ShortNote(n, skipped, reading, unpriced, more)
+    local parts = {}
+    if (n or 0) > 0 then parts[1] = string.format("%d to post, a little under the cheapest Flow saw.", n)
+    else parts[1] = "Nothing in your bags for the auction house." end
+    if (reading or 0) > 0 then parts[#parts + 1] = string.format("%d reading %s price.", reading, reading == 1 and "its" or "their") end
+    if (unpriced or 0) > 0 then parts[#parts + 1] = string.format("%d with no price yet: Flow looks %s up first.", unpriced, unpriced == 1 and "it" or "them") end
+    if (skipped or 0) > 0 then parts[#parts + 1] = string.format("%d left for a vendor.", skipped) end
+    return table.concat(parts, " ") .. (more or "") .. " Point here for more."
+end
 function P.ReadingText(n)
     if (n or 0) <= 0 then return "" end
     return string.format(" %d reading %s price at this visit: %s Post waits for it.", n, n == 1 and "its" or "their", n == 1 and "its" or "their")

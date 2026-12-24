@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.30; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.31; unchecked)
+
+- [ ] (26.52.31) Point at a Craftsman's Writ you have spares of (or anything that came back unsold 10 times by mail).
+  **See:** its Flow Seller line says "didn't sell at auction N time(s) ... to a vendor", or, when a vendor refused it,
+  "drop it when you need the room"; never "no auction price known yet" when the tooltip shows a price (0c says "worth
+  nothing there"). In Flow Auctions, Sell: one line at the top, nothing over the first row; point at it for the whole
+  text. After a visit the log's "answer:" lines end with "(unit ..., buyout ..., bid ..., quantity ...)".
 
 - [ ] (26.52.30) With Get my XP bonuses ticked and fewer than 5 Well Fed dishes, follow "Buy 9 ... (Well Fed ...)" to an
   auctioneer (point at the step first: it says Flow Auctions buys it). **See:** Flow Auctions opens by itself on Buy with
