@@ -201,6 +201,74 @@ function D.AllReasons(item)
     return out
 end
 
+-------------------------------------------------------------------------------
+-- (26.52.15) What a vendor won't take is never offered to one. Flow Seller tried a Craftsman's Writ three times
+-- in two minutes ("didn't leave your bags within 1.5 s ... 1 didn't go"): it has a vendor price of 1c, but it stays
+-- in your bags at a vendor. An item that stays put D.REFUSE_TRIES times (Vendor.lua's V.GaveUp) is kept in
+-- ns.db.sell.refused; a sale of it clears that. Its "sell" becomes the auction house when it can be posted, else
+-- marked to drop, with the reason. The diagnostics' "--- bag sweep" lists them.
+-------------------------------------------------------------------------------
+D.REFUSE_TRIES = 2
+D.REFUSED_WORDS = "a vendor won't take it (it stayed in your bags when Flow sold it)"
+-- The record of an item vendors refused often enough, or nil.
+function D.Refused(id)
+    local list = id and ns.db and ns.db.sell and ns.db.sell.refused
+    local r = type(list) == "table" and list[id] or nil
+    if type(r) == "table" and (tonumber(r.n) or 0) >= D.REFUSE_TRIES then return r end
+    return nil
+end
+-- One more time it stayed in your bags at a vendor. -> its record
+function D.NoteRefused(id, name, now)
+    if type(id) ~= "number" or not ns.db then return nil end
+    ns.db.sell = ns.db.sell or {}
+    ns.db.sell.refused = ns.db.sell.refused or {}
+    local r = ns.db.sell.refused[id] or {}
+    r.n, r.at, r.name = (tonumber(r.n) or 0) + 1, now or (time and time()) or 0, name or r.name
+    ns.db.sell.refused[id] = r
+    if D.Invalidate then D:Invalidate() end
+    return r
+end
+-- It sold after all: tried again from now on.
+function D.ClearRefused(id)
+    local list = id and ns.db and ns.db.sell and ns.db.sell.refused
+    if type(list) == "table" and list[id] then
+        list[id] = nil
+        if D.Invalidate then D:Invalidate() end
+    end
+end
+-- Pure: the verdict for something vendors refused. v: the rules' verdict; refused: it's on the list; canPost: the
+-- auction house can still take it (not soulbound, Flow Auctions hasn't given up on it, a price is known).
+function D.RefusedVerdict(v, refused, canPost)
+    if not refused or type(v) ~= "table" or v.action ~= "sell" then return v end
+    local w = {}
+    for k, x in pairs(v) do w[k] = x end
+    w.refused = true
+    if canPost then
+        w.action, w.reason = "ah", string.format("%s; %s: the auction house instead", tostring(v.reason), D.REFUSED_WORDS)
+    else
+        w.action, w.destroy = "keep", true
+        w.reason = string.format("%s; %s, and it doesn't sell at the auction house either: drop it when you need the room",
+            tostring(v.reason), D.REFUSED_WORDS)
+    end
+    w.whys = { { rule = v.rule, action = w.action, reason = w.reason } }
+    return w
+end
+-- What's done instead of a vendor for an item vendors refused: "ah", "drop", or nil (not refused).
+function D.InsteadOfVendor(item)
+    if type(item) ~= "table" or not item.id or not D.Refused(item.id) then return nil end
+    if item.bound then return "drop" end
+    local P = ns.posting
+    if P and P.GaveUp and P.GaveUp(item.id) then return "drop" end
+    local ok, ah = pcall(function() return D.AuctionQuote and D:AuctionQuote(item.link) end)
+    return (ok and tonumber(ah) and ah > 0) and "ah" or "drop"
+end
+local function refusedGuard(v, item)
+    if type(v) ~= "table" or v.action ~= "sell" then return v end
+    local how = D.InsteadOfVendor(item)
+    if not how then return v end
+    return D.RefusedVerdict(v, true, how == "ah")
+end
+
 -- The rules' verdict for a described item (kept under `key`). mark: the timing marker of
 -- "bags: deciding an item" (D:Decide's own; nil from elsewhere): each rule's time is a part.
 local function verdictFor(item, key, mark)
@@ -237,6 +305,7 @@ local function verdictFor(item, key, mark)
                 v.reasons = reasons
                 v.reason = table.concat(reasons, "; ")
             end
+            v = refusedGuard(v, item)
             cache[key] = v
             return v
         end
@@ -289,6 +358,7 @@ decideNew = function(self, bag, slot, link, key)
             local w = D.SurplusVerdict(keep + inBags, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice, item.name, ahAt), words)
             w.item = item
             if type(spare) == "table" and spare.n and spare.of and spare.n < spare.of then w.spare = spare.n end
+            w = refusedGuard(w, item)
             cache[key] = w
             return w
         end

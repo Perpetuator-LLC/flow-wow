@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.14; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.15; unchecked)
 
+- [ ] (26.52.15) Carry a spare Craftsman's Writ and sell at a vendor with Flow Seller. **See:** if it stays in your bags, Flow
+  tries it at most once more, on a later sale, then never again: hold Ctrl over it, it says "a vendor won't take it ... drop it when you need
+  the room" (or the auction house). After a `/reload`, "--- bag sweep" in the diagnostics lists it, and Flow Banker's
+  take-out list has no writ. A Blood Shard says what Mangletooth's hand-ins buy, not "no quest Flow knows of".
 - [ ] (26.52.14) With the arrow leading to a flight master for a step beyond it (a turn-in in Thunder Bluff from
   Ashenvale), open the world map and look at the minimap. **See:** the game's own pin and its marker are on that flight
   master, not on the turn-in. `/reload`: the diagnostics' log has "game pin: set on the flight master the arrow leads to"

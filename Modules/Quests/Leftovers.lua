@@ -317,16 +317,36 @@ end
 -- the session. L.scan[itemId] = { [questId] = true } when done.
 local needsAt, needsIds, needsTexts = -100, nil, nil   -- (L.LogNeeds, below)
 L.SCAN_CHUNK = 250
-L.scan, L.scanning = {}, nil
-function L.StartScan(itemId)
-    if L.scan[itemId] or (L.scanning and L.scanning.want[itemId]) then return end
+-- (26.52.15) An item asked for while a scan runs waits for a scan of its own (L.scanQueue), started when that one
+-- ends. It used to join the running scan part way round and saw only the quests after that point: a Blood Shard found
+-- one of Mangletooth's hand-ins, or none ("no quest Flow knows of does: sell it"), and so did the Sapphire of Aku'Mai,
+-- once 26.52.11's bank verdicts asked for many items at once.
+L.scan, L.scanning, L.scanQueue = {}, nil, {}
+-- Pure: where an item asked for goes. -> "done" (scanned, or being scanned from the start), "queued" (a scan is part
+-- way round: it waits for the next), "start"
+function L.ScanJoin(itemId, scan, scanning, queue)
+    if scan[itemId] or (scanning and scanning.want[itemId]) then return "done" end
+    if scanning then queue[itemId] = true; return "queued" end
+    return "start"
+end
+function L.StartScan(itemId, more)
+    if L.ScanJoin(itemId, L.scan, L.scanning, L.scanQueue) ~= "start" then return end
     local Q = ns.quests
     local src = Q and Q.Source and Q:Source()
-    if not (src and src.allIds) then L.scan[itemId] = {} return end
-    if L.scanning then L.scanning.want[itemId] = {} return end
+    if not (src and src.allIds) then
+        L.scan[itemId] = {}
+        for id in pairs(more or {}) do L.scan[id] = {} end
+        return
+    end
     local ok, ids = pcall(src.allIds)
-    if not ok or type(ids) ~= "table" then L.scan[itemId] = {} return end
-    L.scanning = { ids = ids, i = 1, want = { [itemId] = {} } }
+    if not ok or type(ids) ~= "table" then
+        L.scan[itemId] = {}
+        for id in pairs(more or {}) do L.scan[id] = {} end
+        return
+    end
+    local wants = { [itemId] = {} }
+    for id in pairs(more or {}) do if not L.scan[id] then wants[id] = {} end end
+    L.scanning = { ids = ids, i = 1, want = wants }
     local function step()
         local sc = L.scanning
         if not sc then return end
@@ -344,6 +364,15 @@ function L.StartScan(itemId)
         L.scanning = nil
         needsAt = -100
         if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
+        -- The items that asked meanwhile: one scan for all of them.
+        local more = L.scanQueue
+        L.scanQueue = {}
+        for id in pairs(more) do if L.scan[id] then more[id] = nil end end
+        local first = next(more)
+        if first then
+            more[first] = nil
+            L.StartScan(first, more)
+        end
     end
     C_Timer.After(0, step)
 end

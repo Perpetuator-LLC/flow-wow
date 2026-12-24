@@ -230,3 +230,65 @@ ns:Register("test", "bag sweep: library books are a step to the librarian; the t
     end
     t:eq(found, 5, "five ticks in Flow Settings")
 end)
+
+-- 26.52.15: what a vendor won't take; quest-data scans asked for while one runs.
+
+ns:Register("test", "bag sweep: an item asked for while the quest data is looked through waits for a whole look of its own", function(t)
+    local L = ns.leftovers
+    local scan, queue = { [1] = {} }, {}
+    t:eq(L.ScanJoin(1, scan, nil, queue), "done", "looked through already")
+    t:eq(L.ScanJoin(2, scan, nil, queue), "start", "nothing running: a look starts")
+    local running = { want = { [3] = {} } }
+    t:eq(L.ScanJoin(3, scan, running, queue), "done", "in the look under way from its start")
+    t:eq(L.ScanJoin(4, scan, running, queue), "queued", "a look part way round: it waits")
+    t:ok(queue[4] and not running.want[4], "queued, not joined part way (it would miss the quests already passed)")
+    local R = ns.repeatables
+    t:ok(R.UseKey(5075, { { id = 5046 } }, 25) ~= R.UseKey(5075, { { id = 5046 }, { id = 5047 } }, 25),
+        "what hand-ins take is kept apart for each set of quests: a look with fewer doesn't answer for more")
+    t:eq(R.UseKey(5075, { { id = 2 }, { id = 1 } }, 25), R.UseKey(5075, { { id = 1 }, { id = 2 } }, 25), "the order doesn't matter")
+end)
+
+ns:Register("test", "bag sweep: what a vendor won't take is never offered to one: the auction house, or marked to drop", function(t)
+    local D, V, B = ns.disposition, ns.vendor, ns.banker
+    local sell = { action = "sell", reason = "more than the one copy its quest takes", rule = "questStarter" }
+    t:eq(D.RefusedVerdict(sell, false, true), sell, "not refused: as it was")
+    t:eq(D.RefusedVerdict({ action = "ah", reason = "x" }, true, false).action, "ah", "only a sale to a vendor changes")
+    local ah = D.RefusedVerdict(sell, true, true)
+    t:ok(ah.action == "ah" and ah.reason:find("a vendor won't take it", 1, true), "it can be posted: the auction house, said why")
+    local drop = D.RefusedVerdict(sell, true, false)
+    t:ok(drop.action == "keep" and drop.destroy and drop.reason:find("drop it when you need the room", 1, true), "it can't: marked to drop")
+    t:eq(sell.action, "sell", "the rules' own verdict isn't changed")
+    -- The record: twice in your bags at a vendor (V.GaveUp), then never offered again; a sale clears it.
+    local ID = 999960
+    ns.db.sell = ns.db.sell or {}
+    local hadList = ns.db.sell.refused
+    ns.db.sell.refused = hadList or {}
+    local was = ns.db.sell.refused[ID]
+    local ok, err = pcall(function()
+        ns.db.sell.refused[ID] = nil
+        V.GaveUp({ id = ID, link = "|cffffffff|Hitem:" .. ID .. "::::|h[Flow Test Writ]|h|r" })
+        t:eq(D.Refused(ID), nil, "once: may have been the game being slow, tried again")
+        V.GaveUp({ id = ID, link = "|cffffffff|Hitem:" .. ID .. "::::|h[Flow Test Writ]|h|r" })
+        local r = D.Refused(ID)
+        t:ok(r and r.n == 2 and r.name == "Flow Test Writ", "twice: refused, by name")
+        t:eq(D.InsteadOfVendor({ id = ID, bound = true }), "drop", "soulbound: marked to drop")
+        t:eq(D.InsteadOfVendor({ id = ID }), "drop", "no auction price: marked to drop")
+        t:eq(D.InsteadOfVendor({ id = ID + 1 }), nil, "another item: not refused")
+        -- Flow Banker doesn't take the bank's spare copies out for a vendor.
+        local rows = B.TakeOutRows({ [ID] = 4 }, function()
+            return { action = "keep", rule = "questStarter", bankOver = true, keepCount = 1, reason = "it begins a quest",
+                keepWords = "more than the one copy its quest takes", reasons = { "it begins a quest" },
+                whys = { { rule = "questStarter", action = "keep", keepCount = 1 } }, item = { id = ID, name = "Flow Test Writ", classID = 0 } }
+        end)
+        t:eq(#rows, 0, "no row to take out: nobody buys it")
+        D.ClearRefused(ID)
+        t:eq(D.Refused(ID), nil, "it sold after all: cleared")
+    end)
+    ns.db.sell.refused[ID] = was
+    if hadList == nil and next(ns.db.sell.refused) == nil then ns.db.sell.refused = nil end
+    D:Invalidate()
+    t:ok(ok, "ran: " .. tostring(err))
+    -- The bank step counts only what someone buys.
+    local bought = B.Bought({ { action = "sell" }, { action = "destroy" }, { action = "ah" } })
+    t:eq(#bought, 2, "what's only marked to drop doesn't send you to the bank")
+end)

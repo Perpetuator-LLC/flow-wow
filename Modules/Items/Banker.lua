@@ -570,8 +570,17 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
                 -- (26.52.11) The same for a rule that keeps a stack of the best (BagSweep.lua, v.bankOver): 62 Silk
                 -- Bandages in the bank keep 20 there; 42 come out to be sold.
                 local over = count - v.keepCount
-                out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = over, take = over, action = v.bankOver and "sell" or "ah", bank = true,
-                                  reason = string.format("%s (%d kept, %s)", v.keepWords or "more than your professions need", v.keepCount, tostring(v.reason)) }
+                -- (26.52.15) Not taken out for a vendor that won't take it (D.InsteadOfVendor): the auction house
+                -- when it can be posted, else it stays where it is.
+                local act = v.bankOver and "sell" or "ah"
+                if act == "sell" then
+                    local how = ns.disposition.InsteadOfVendor and ns.disposition.InsteadOfVendor(item)
+                    if how == "ah" then act = "ah" elseif how == "drop" then act = nil end
+                end
+                if act then
+                    out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = over, take = over, action = act, bank = true,
+                                      reason = string.format("%s (%d kept, %s)", v.keepWords or "more than your professions need", v.keepCount, tostring(v.reason)) }
+                end
             end
         end
     end
@@ -645,6 +654,13 @@ end
 function B.NotForAuction(rows)
     local out = {}
     for _, r in ipairs(rows or {}) do if r.action ~= "ah" then out[#out + 1] = r end end
+    return out
+end
+-- (26.52.15) Pure: the rows someone buys: what's only marked to drop (a Sapphire of Aku'Mai) isn't a reason to send
+-- you to the bank ("Bank: take 9 thing(s) out to sell" counted it). Flow Banker's list still shows it.
+function B.Bought(rows)
+    local out = {}
+    for _, r in ipairs(rows or {}) do if r.action ~= "destroy" then out[#out + 1] = r end end
     return out
 end
 -- Pure: how many slots of things to sell may come out with `free` bag slots.
@@ -2225,6 +2241,7 @@ ns:Register("navGoal", "banker", {
         if not (S and S.All) or bankOpen then return nil end
         local stacks, free, take = B.BagLook(now)
         if stacks == nil then return nil end   -- (the first look is under way: the route asks again after it)
+        take = B.Bought(take)
         local other = #B.NotForAuction(take)
         local forAuction = #take - other
         local room = B.Room(free)

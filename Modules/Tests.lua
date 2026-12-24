@@ -22615,8 +22615,9 @@ ns:Register("test", "bags: what repeatable hand-ins take says what it buys, and 
         "Incantations from the Nether, Spells of Shadow (for The Power to Destroy...)", "a quest's things, by their own names")
     t:eq(QG.ItemNames({ { title = "Small Furry Paw", items = { "3 x Small Furry Paw" } } }, 3), "3 x Small Furry Paw", "a leftover: itself")
     t:eq(QG.ItemNames({ { title = "A", items = { "1 x a" } }, { title = "B", items = { "1 x b" } } }, 1), "a and 1 more", "more than fit: counted")
-    -- With the quest data: a Blood Shard is one of these (when Questie has loaded).
-    if ns.quests and ns.quests.QuestieGet and ns.quests:QuestieGet("GetQuest", 5046) and ns.leftovers then
+    -- With the quest data: a Blood Shard is one of these (when Questie has loaded, and Flow has looked through every quest
+    -- for it: 26.52.15, before that the hand-ins found depend on when this test runs).
+    if ns.quests and ns.quests.QuestieGet and ns.quests:QuestieGet("GetQuest", 5046) and ns.leftovers and ns.leftovers.scan[5075] then
         local related = ns.leftovers.Related(5075)
         local ok, shard = pcall(R.ForItem, 5075, related, 25)
         t:ok(ok, "Blood Shard: read from the quest data" .. (ok and "" or (": " .. tostring(shard))))

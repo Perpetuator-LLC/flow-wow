@@ -201,9 +201,18 @@ end
 -- The repeatable quests that take an item, from the quests the quest data
 -- ties it to. related: { { id } } (Leftovers.lua's L.Related).
 local uses = {}
+-- (26.52.15) Kept for 20 s for the same item, the same quests and the same price (R.UseKey): kept by the item alone, a
+-- call made while the quest data was still being looked through answered the next one, with fewer hand-ins.
+function R.UseKey(itemId, related, price)
+    local ids = {}
+    for _, e in ipairs(related or {}) do ids[#ids + 1] = tostring(type(e) == "table" and e.id or e) end
+    table.sort(ids)
+    return tostring(itemId) .. ":" .. table.concat(ids, ",") .. ":" .. tostring(price)
+end
 function R.ForItem(itemId, related, price)
     local now = GetTime and GetTime() or 0
-    local kept = uses[itemId]
+    local key = R.UseKey(itemId, related, price)
+    local kept = uses[key]
     if kept and now - kept.at < 20 then return kept.use or nil end
     local Q = ns.quests
     local quests, point
@@ -234,7 +243,7 @@ function R.ForItem(itemId, related, price)
         use = R.ItemUse(quests, ns.LevelingRole and ns:LevelingRole() or nil, function(id) return ns:Get("repeatBuff", id) end, where, price)
         if use then use.point = point end
     end
-    uses[itemId] = { at = now, use = use or false }
+    uses[key] = { at = now, use = use or false }
     return use
 end
 

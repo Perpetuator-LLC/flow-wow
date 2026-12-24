@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.15
+
+- **What a vendor won't take is no longer offered to one** (not checked in game yet). Flow Seller tried to sell a
+  Craftsman's Writ again and again: it stayed in your bags each time. Once something stays put twice at a vendor, Flow
+  stops offering it there: it goes to the auction house when it can be posted, or is marked to drop when you need the
+  room, and the reason says so. Flow Banker no longer takes such things out of your bank, and the route's bank step
+  counts only what someone buys (not what's only marked to drop). The diagnostics' "--- bag sweep" lists them.
+- **Quest items are matched to their quests again**: with many items to judge at once (26.52.11's bank verdicts), some
+  were looked up part way through Flow's look through the quest data and found too few quests. A Blood Shard read "no
+  quest Flow knows of: sell it" instead of what Mangletooth's hand-ins buy, and the Sapphire of Aku'Mai "no quest" too.
+  Each now waits for a whole look of its own.
+
 ## 26.52.14
 
 - **The game's own pin goes where the arrow leads** (not checked in game yet). By Splintertree Post the arrow said "fly

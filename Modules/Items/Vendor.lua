@@ -233,6 +233,21 @@ function V.LinkAt(bag, slot)
 end
 function V.UseItem(bag, slot) useItem(bag, slot) end
 
+-- (26.52.15) Something that stayed in your bags at a vendor: logged, and noted (D.NoteRefused). Once it has stayed
+-- put D.REFUSE_TRIES times it isn't offered to a vendor again (the auction house, or marked to drop). -> its record
+function V.GaveUp(e)
+    ns:Log("sell", "didn't leave your bags within " .. V.WAIT .. " s, went on: " .. tostring(e and e.link))
+    local D = ns.disposition
+    local id = e and (tonumber(e.id) or (type(e.link) == "string" and tonumber(e.link:match("item:(%d+)"))))
+    if not (D and D.NoteRefused and id) then return nil end
+    local name = type(e.link) == "string" and e.link:match("%[(.-)%]") or nil
+    local r = D.NoteRefused(id, name)
+    if r and r.n >= (D.REFUSE_TRIES or 2) then
+        ns:Log("sell", string.format("a vendor won't take %s (stayed in your bags %d times): Flow stops offering it to vendors", tostring(name or id), r.n))
+    end
+    return r
+end
+
 local running            -- the sale under way, or nil
 local finish             -- (below: says what went, tidies the bags)
 local runner = CreateFrame("Frame")
@@ -249,13 +264,14 @@ ns.perf.SetOnUpdate(runner, function(self, dt)
     for _ = 1, 4 do
         local what, e = V.Step(q, GetTime(), V.LinkAt, V.UseItem)
         if what == "sold" then
+            if ns.disposition and ns.disposition.ClearRefused then ns.disposition.ClearRefused(e.id) end
             if e.junk then junkSold = junkSold + 1
             else
                 sold[#sold + 1] = { link = e.link, id = e.id, price = e.price, diffs = e.diffs }
                 while #sold > BATCH do table.remove(sold, 1) end  -- older ones left the buyback tab
             end
         elseif what == "gave up" then
-            ns:Log("sell", "didn't leave your bags within " .. V.WAIT .. " s, went on: " .. tostring(e.link))
+            V.GaveUp(e)
         end
         if what == "done" then running = nil; self:Hide(); finish(q) return end
         if what ~= "sold" and what ~= "skipped" then break end

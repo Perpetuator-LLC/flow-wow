@@ -438,6 +438,14 @@ function BS.Lines()
         end
         out[#out + 1] = string.format("  %s: best %s; %s", k, best and tostring(best.name) or "none", table.concat(parts, "; "))
     end
+    -- (26.52.15) What vendors wouldn't take (D.NoteRefused): never offered to one again.
+    local refused = ns.db and ns.db.sell and ns.db.sell.refused
+    for id, r in pairs(type(refused) == "table" and refused or {}) do
+        if type(r) == "table" then
+            out[#out + 1] = string.format("  a vendor didn't take %s [%s]: %d time(s), last %s%s", tostring(r.name or "?"), tostring(id), tonumber(r.n) or 0,
+                r.at and date("%d %b %H:%M", r.at) or "?", D.Refused(id) and " (not offered to a vendor again)" or " (tried once more)")
+        end
+    end
     local items = ns.db and ns.db.bank and ns.db.bank.items
     local ids = {}
     for id, n in pairs(type(items) == "table" and items or {}) do
