@@ -25,10 +25,9 @@
 -- Moved like Flow's buttons and the cooldown row: in edit mode (right-click a
 -- Flow button, Edit buttons), each frame has a handle to drag and to resize
 -- with the mouse wheel (ns:MoveHandle, edit = true); never in a fight.
--- The game's own frames go while Flow's stand in for them (a second tick, on
--- at first): see-through and not clickable, kept so, and put back as they were
--- (Modules/Fade.lua, which says why not Hide()). Only what Flow has a frame
--- for: the party frames stay while Flow's are off (UF.StockPlan).
+-- The game's own frames are left alone unless the second tick is on (off at
+-- first): then they are made see-through and not clickable (not hidden, not
+-- taken apart, no events taken from them), and put back as they were.
 --
 -- /flow frames: on | off | reset | scale <0.5-2> |
 --   text <both|percent|current|none> | game hide|show
@@ -47,14 +46,9 @@ UF.ICON = 16            -- an aura icon's size
 UF.EVERY = 0.1          -- seconds between reads of the cast bars
 UF.SLOW = 5             -- every this many of those: the range, and the target's target (the game sends no events for it)
 UF.TEXT_MODES = { "both", "percent", "current", "none" }
--- The game's own frames that these stand in for, by Flow's kind. Not every client has every one: Forever's party
--- is PartyFrame, with CompactPartyFrame in it (its "raid-style" look); the numbered ones are older clients'.
-UF.STOCK_OF = { player = { "PlayerFrame" }, target = { "TargetFrame" }, targettarget = { "TargetFrameToT" }, pet = { "PetFrame" },
-    party = { "PartyFrame", "CompactPartyFrame", "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" } }
--- What sits in those and Flow has nothing for yet: it stays (combo points round the target's portrait, totems,
--- a druid's mana in a form, how happy the pet is).
-UF.EXTRAS = { "ComboFrame", "ComboPointPlayerFrame", "TotemFrame", "AlternatePowerBar", "PetFrameHappiness" }
-UF.HIDE_LABEL = "Hide the game's own player and target frames"
+-- The game's own frames that these stand in for. Not every client has every one.
+UF.STOCK = { "PlayerFrame", "TargetFrame", "TargetFrameToT", "PetFrame", "PartyFrame",
+    "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4" }
 -- What each frame is called on its handle and while its unit isn't there (edit mode).
 UF.LABELS = { player = "You", target = "Your target", targettarget = "Target's target", pet = "Your pet",
     party1 = "Party 1", party2 = "Party 2", party3 = "Party 3", party4 = "Party 4" }
@@ -107,33 +101,12 @@ function UF.Standing(buttons, flowEdit) return (buttons or flowEdit) and true or
 function UF.EditingNow()
     return UF.Standing(ns.ButtonsEditing and ns.ButtonsEditing(), ns.editMode ~= nil and ns.editMode.active == true)
 end
--- Pure: which of the game's frames go and which stay. stands: kind -> true when Flow's own frame of that kind
--- stands. A frame goes only for one of Flow's: nobody is left without any. The rest are named too, since one may
--- sit in a frame that goes (the target's target in the target's, the pet in yours). -> go, stay
-function UF.StockPlan(stands)
-    local go, stay = {}, {}
-    for _, k in ipairs(UF.KINDS) do
-        for _, name in ipairs(UF.STOCK_OF[k[1]]) do
-            local list = stands[k[1]] and go or stay
-            list[#list + 1] = name
-        end
-    end
-    for _, name in ipairs(UF.EXTRAS) do stay[#stay + 1] = name end
-    return go, stay
-end
--- Pure: what turning Flow Unit Frames on says: the first time, where WoW's own went and how to have them back;
--- in a fight, that all of it waits. nil: nothing to say.
-function UF.OnWords(first, fight, hides)
-    local out = {}
-    if first and hides then
-        out[1] = "Flow Unit Frames are on, so WoW's own are hidden. To have those back too, untick \"" .. UF.HIDE_LABEL
-            .. "\": Flow Settings, or right-click a frame's handle in Flow Edit Mode."
-    end
-    if fight then
-        out[#out + 1] = hides and "You're in a fight: Flow's frames come, and WoW's go, when it's over."
-            or "You're in a fight: Flow Unit Frames come when it's over."
-    end
-    return #out > 0 and table.concat(out, " ") or nil
+-- Pure: what to do with one of the game's frames: "hide" (and remember how it was), "restore" or nil (leave it).
+-- hide: they should be out of the way now; changed: Flow changed this one earlier.
+function UF.StockStep(hide, changed)
+    if hide and not changed then return "hide" end
+    if not hide and changed then return "restore" end
+    return nil
 end
 function UF.TextMode()
     local v = ns.db and ns.db.screen and ns.db.screen.unitFrameText
@@ -698,25 +671,30 @@ local function place(unit, f)
     f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
 end
 
--- The game's own frames that Flow's stand in for: away while asked, and kept away (Modules/Fade.lua: one way for
--- all of Flow). stands: kind -> true. Called out of a fight only (UF.Apply).
-local asked = false
-local function stock(hide, stands)
-    if not hide and not asked then return end   -- (with the tick off nothing of the game's is ever touched)
-    asked = hide
-    local go, stay = UF.StockPlan(hide and stands or {})
-    UF.FadeGame(go, hide, stay)
-end
--- Everything that hides the game's unit frames goes through this one name (the tests stand in for it).
-function UF.FadeGame(go, on, stay) if ns.fade then return ns.fade.Set("unitFrames", go, on, { deep = true, keep = stay }) end end
-
--- One frame's part of UF.Apply. An error in it is noted and the rest goes on: until 26.52.19 an error in any one
--- frame ended UF.Apply before it reached the game's frames, which then stayed.
-local function guarded(unit, fn)
-    local ok, err = ns.problems.Call(fn)
-    if ok then return end
-    ns.problems.Caught(err)
-    ns:Log("unitframes", unit .. ": " .. tostring(err))
+-- The game's own frames: see-through and not clickable while asked (and back, each as it was). Only the
+-- ones Flow changed are put back, so with the tick off nothing of the game's is ever touched. Called out
+-- of a fight only (UF.Apply): switching a secure frame's mouse is not allowed in one.
+local stockWas = {}   -- name -> { alpha, mouse } before Flow changed it
+local function stock(hide)
+    for _, name in ipairs(UF.STOCK) do
+        local g = _G[name]
+        local step = UF.StockStep(hide, stockWas[name] ~= nil)
+        if step == "hide" and type(g) == "table" and g.SetAlpha then
+            local okA, a = pcall(g.GetAlpha, g)
+            local okM, m = pcall(g.IsMouseEnabled, g)
+            a = okA and safe(a) or nil
+            stockWas[name] = { alpha = finite(a) and a or 1, mouse = not (okM and safe(m) == false) }
+            pcall(g.SetAlpha, g, 0)
+            if g.EnableMouse then pcall(g.EnableMouse, g, false) end
+        elseif step == "restore" then
+            local was = stockWas[name]
+            stockWas[name] = nil
+            if type(g) == "table" and g.SetAlpha then
+                pcall(g.SetAlpha, g, was.alpha)
+                if g.EnableMouse then pcall(g.EnableMouse, g, was.mouse) end
+            end
+        end
+    end
 end
 
 -- Everything that follows the switches: made on first use, placed, shown or put away. Waits out a fight.
@@ -727,7 +705,7 @@ function UF.Apply(noEdit)
     if not ns.db then return end
     local on = UF.Enabled()
     if on and not built then
-        for _, unit in ipairs(UF.UNITS) do guarded(unit, function()
+        for _, unit in ipairs(UF.UNITS) do
             local f = build(unit)
             frames[unit] = f
             if ns.MoveHandle then
@@ -737,16 +715,14 @@ function UF.Apply(noEdit)
                     menu = function() return UF.OpenMenu(unit) end,
                     save = function() return savedFor(unit, true) end })
             end
-        end) end
+        end
         built = true
     end
-    local stands = {}
     if built then
         local editing = (on and not noEdit and UF.EditingNow()) and true or false
         UF.editing = editing
-        for _, unit in ipairs(UF.UNITS) do guarded(unit, function()
+        for _, unit in ipairs(UF.UNITS) do
             local f = frames[unit]
-            if not f then return end
             local show = on and UF.Shows(unit)   -- (a kind you switched off stands nowhere, edit mode too)
             listen(f, show)
             if show then
@@ -759,13 +735,12 @@ function UF.Apply(noEdit)
                     -- The game shows and hides it with its unit, in a fight too.
                     RegisterUnitWatch(f)
                 end
-                stands[UF.SizeKey(unit)] = true
                 updateAll(f)
             else
                 UnregisterUnitWatch(f)
                 f:Hide()
             end
-        end) end
+        end
         if on then
             if not UF.watch then UF.watch = CreateFrame("Frame") end
             ns.perf.SetOnUpdate(UF.watch, tick)
@@ -775,7 +750,7 @@ function UF.Apply(noEdit)
         -- (The handles follow the frames: up in edit mode, away with it.)
         if movers.player and ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
     end
-    stock(on and UF.StockHidden(), stands)
+    stock(on and UF.StockHidden())
 end
 
 -------------------------------------------------------------------------------
@@ -835,13 +810,6 @@ function UF.MenuRows(unit)
                 func = function() UF.SetShows(k[1], not UF.Shows(k[1])) end }
         end)
     end
-    -- (26.52.19: here too, not only in Flow Settings; Flow Edit Mode's options window draws these same rows.)
-    add(function()
-        return { kind = "hidegame", text = UF.HIDE_LABEL, stay = true, checked = UF.StockHidden(),
-            refresh = function(it) it.checked = UF.StockHidden() end,
-            tip = "WoW's own frames go only for the ones ticked above; the others stay. Unticked, all of them are back as they were.",
-            func = function() UF.SetStockHidden(not UF.StockHidden()) end }
-    end)
     add(function() return { title = true, text = "Health shows" } end)
     for _, m in ipairs(UF.TEXT_MODES) do
         add(function()
@@ -928,7 +896,6 @@ ns.commands.frames = function(arg)
     if word == "on" or word == "off" then
         d.unitFrames = (word == "on")
         say = "Flow Unit Frames " .. word
-        if word == "on" then UF.SayOn(false) end   -- (the fight is said below)
     elseif word == "reset" then
         d.unitFramePlaces = nil
         say = "Flow Unit Frames back in their first places"
@@ -985,9 +952,9 @@ if ns.settings and ns.settings.AddCheck then
         set = function(on) UF.SetEnabled(on) end,
     })
     ns.settings:AddCheck({
-        group = "screen", topic = "general.windows", label = UF.HIDE_LABEL, synonyms = SYN,
+        group = "screen", topic = "general.windows", label = "Hide the game's own player and target frames", synonyms = SYN,
         note = "(not checked in game yet)",
-        tip = "While Flow Unit Frames are on, the game's own player, target, target's target, pet and party frames are out of sight and not clickable, each only while Flow's own stands in for it. Combo points, totems, a druid's mana in a form and the pet's happiness stay: Flow has none of its own. Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
+        tip = "While Flow Unit Frames are on, the game's own player, target, pet and party frames are made see-through and not clickable (never hidden: they are secure frames). Untick, or switch Flow Unit Frames off, and they are back as they were. In a fight it waits for the fight to end. On at first; not checked in game yet.",
         get = function() return UF.StockHidden() end,
         set = function(on) UF.SetStockHidden(on) end,
     })
@@ -1004,18 +971,7 @@ end
 -- at once (after the fight, if you're in one: UF.Apply waits).
 function UF.SetEnabled(on)
     db().unitFrames = on and true or false
-    if on then UF.SayOn(InCombatLockdown()) end
     UF.Apply()
-end
--- One short chat line as they come on (UF.OnWords): where WoW's own went, once; and that it waits for a fight.
--- (The self-tests click this switch too: nothing is said, or used up, for them.)
-function UF.Testing() return ns.tests ~= nil and ns.tests.running == true end
-function UF.SayOn(fight)
-    if UF.Testing() then return end
-    local d, hides = db(), UF.StockHidden()
-    local words = UF.OnWords(not d.unitFrameTold, fight and true or false, hides)
-    if hides then d.unitFrameTold = true end
-    if words then ns:Print(words) end
 end
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua). In a fight too (26.51.47): the tick is saved
 -- at once and the frames, secure, follow as the fight ends (UF.Apply waits).
@@ -1025,34 +981,7 @@ ns:Register("menuWindow", "unitframes", { label = "Unit Frames", title = "Flow U
 -- The second tick: saved (false only when unticked: on at first), then the game's frames follow (after a fight).
 function UF.SetStockHidden(on)
     db().unitFrameHideGame = on and true or false
-    if UF.Enabled() and InCombatLockdown() and not UF.Testing() then
-        ns:Print("You're in a fight: WoW's own frames " .. (on and "go" or "come back") .. " when it's over.")
-    end
     UF.Apply()
 end
--- Every one of the game's frames these may hide, in order.
-UF.STOCK = {}
-for _, k in ipairs(UF.KINDS) do for _, name in ipairs(UF.STOCK_OF[k[1]]) do UF.STOCK[#UF.STOCK + 1] = name end end
--- For the taint test: the game's unit frames Flow has out of sight now, by name.
-function UF.StockChanged()
-    local mine, out = {}, {}
-    for _, name in ipairs(UF.STOCK) do mine[name] = true end
-    for _, name in ipairs(ns.fade and ns.fade.Changed() or {}) do if mine[name] then out[#out + 1] = name end end
-    return out
-end
--- The diagnostics (with Flow Top Bar's, "unit frames:"): is it asked for, and a line for each of the game's frames:
--- there or not, its alpha and mouse now, hidden by Flow or not, how often the game put it back, any refused call.
--- The cast bar is only looked at: Flow hides it only where the game has it locked to its player frame.
-function UF.Lines()
-    local out = { string.format("game's unit frames: hide %s, Flow's made %s, waiting for a fight to end %s",
-        tostring(UF.StockHidden()), tostring(UF.Built()), tostring(UF.pending)) }
-    local none = {}
-    local function say(name)
-        if type(_G[name]) == "table" then out[#out + 1] = "  " .. ns.fade.Say(name) else none[#none + 1] = name end
-    end
-    for _, name in ipairs(UF.STOCK) do say(name) end
-    for _, name in ipairs(UF.EXTRAS) do say(name) end
-    say("PlayerCastingBarFrame")
-    if #none > 0 then out[#out + 1] = "  not on this client: " .. table.concat(none, ", ") end
-    return out
-end
+-- For the taint test: the game's frames Flow made see-through, by name.
+function UF.StockChanged() local out = {} for k in pairs(stockWas) do out[#out + 1] = k end table.sort(out) return out end

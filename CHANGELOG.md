@@ -2,20 +2,12 @@
 
 ## 26.52.19
 
-- **Flow Unit Frames: WoW's own frames go, and stay gone** (not checked in game yet). "When I show the unit frames for
-  flow, it doesn't seem to hide the wow unit frames." Flow made them see-through once and never looked again, and an
-  error in any one of Flow's frames would have stopped it before it got that far. Now a frame the game shows again is put away in the same
-  moment, in a fight too, and checked every second. Which of these you ran into isn't known yet: the diagnostics
-  now say it for each frame.
-- **Only what Flow has a frame for goes.** Turn Flow's party, pet or target's target frame off and WoW's own stays. Combo
-  points, totems, a druid's mana in a form and the pet's happiness stay too: Flow has none of its own. WoW's raid-style
-  party frames now count as party frames.
-- **Nothing invisible takes your clicks**: the game's party members, and the buffs on its target frame, are no longer
-  clickable while they're hidden.
-- The first time you turn Flow Unit Frames on, one chat line says WoW's own are hidden and where to bring them back;
-  turned on in a fight, that they follow when it's over. "Hide the game's own player and target frames" is now also in
-  the frames' right-click menu and in Flow Edit Mode's options window.
-- What Flow Top Bar hides (the bag buttons, the XP and reputation bars) is kept away the same way.
+- **Quests beside you first, after a reload too** (not checked in game yet). At the camp in Mulgore the far hand-in was
+  first when the player reloaded, and stayed first after it. The step first at logout still keeps its place in the route,
+  but the steps beside you go before it, as in 26.52.17.
+- **A trip you're on stays yours over a reload**: Flow keeps whether you were on your way, and a trip put off for a step you
+  passed, so a reload half way doesn't turn you round. The same once a step on your way is done. Walk 100 yards away from
+  the trip and it no longer counts as under way.
 
 ## 26.52.18
 

@@ -222,6 +222,7 @@ function LP.SaveLogout(nav, now)
     if first and nav.atLogout and ns.beside then
         local okG, going = pcall(ns.beside.GoingNow, first.key)
         nav.atLogout.going = okG and going or nil
+        nav.atLogout.owed = ns.beside.OwedNow()   -- (26.52.19: a trip put off for a step on its way)
     end
     return nav.atLogout
 end

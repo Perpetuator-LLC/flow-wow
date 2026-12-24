@@ -5862,6 +5862,12 @@ end
 N.ARROW_ROW = "arrow + minimap (2/s)"
 local arrowMark = ns.perf.Marker(N.ARROW_ROW)
 
+local function keysOf(list)
+    local out = {}
+    for _, g in ipairs(list or {}) do out[g.key] = true end
+    return out
+end
+
 local function choose(p)
     -- "Do it where you stand" steps (e.g. crafting with no station) follow you.
     for _, goal in ipairs(goals) do
@@ -5911,8 +5917,7 @@ local function choose(p)
             local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
             local owedCostly
             if ns.beside and not loginKey then
-                local there = {}
-                for _, g in ipairs(goals) do there[g.key] = true end
+                local there = keysOf(goals)
                 keepKey, owedCostly = ns.beside.KeepKey(keepKey, there)   -- (26.52.17: the trip put off for a step on its way)
             end
             if opts and not opts.first and keepKey then
@@ -5944,7 +5949,7 @@ local function choose(p)
         -- (0.35.706: which steps came and went since the plan before, for the change's record.)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
-        if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result) end   -- (26.52.17)
+        if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)) end   -- (26.52.17)
         if ok and result and N.zonePick then pcall(N.NotePicked, result) end   -- (26.52.17)
         if ok and result and result[1] then pcall(N.NoteFirst, result, pp) end
         -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)

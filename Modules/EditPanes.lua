@@ -185,8 +185,7 @@ function P.Fill()
         o.size:SetText(string.format("Size: %d%%", math.floor(s * 100 + 0.5)))
     end
     for _, r in ipairs(o.rows) do r:Hide(); r.label:Hide() end
-    local items = {}   -- (26.52.19: a menu's divider is no row here; it was drawn as a tick that said "nil")
-    for _, it in ipairs(def and def.rows and def.rows() or {}) do if not it.sep then items[#items + 1] = it end end
+    local items = def and def.rows and def.rows() or {}
     local y = (grow or plain) and -76 or -46
     for i, it in ipairs(items) do
         local r = tickRow(o, i)

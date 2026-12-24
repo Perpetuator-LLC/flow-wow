@@ -19,6 +19,9 @@
 -- adds B.DETOUR yards at most goes before it, never one behind you, and the trip is first again after it
 -- (B.owed). A travel step under way (a flight, a zeppelin) is left alone. So is a first step you picked, one
 -- you've arrived at, one that's urgent, and one that's frozen.
+--
+-- (26.52.19) All of it holds over a reload: the step first at logout is only the one to keep, so steps beside you go
+-- before it, and a trip you were on (or one put off for a step on its way) is saved with it (LoginPromise.lua).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -217,13 +220,32 @@ end
 -- First steps nothing goes before: N:Options' words for why a step is first.
 B.HOLDS = { ["you picked it"] = true, frozen = true, urgent = true, arrived = true }
 
+-- (26.52.19) A trip known to be under way though its start isn't measured any more: you were on it when you
+-- reloaded, or it leads again after a step on its way. RW.trip0 begins afresh at both, and half way there would look
+-- like not having left. B.under: { key, leads (the step a flight leads to), near = { [key] = the nearest you've
+-- been since } }. Walk B.WENT yards away from it again and it isn't under way: a camp you went to is beside you.
+function B.Under(u, key, yards)
+    if not (type(u) == "table" and key and (key == u.key or key == u.leads)) then return false end
+    if not yards then return true end
+    u.near = u.near or {}
+    u.near[key] = math.min(u.near[key] or yards, yards)
+    return yards < u.near[key] + B.WENT
+end
+-- Just loaded, and a step isn't on the route yet: the game hands over its quests a few at a time, so the first
+-- plans say nothing about the trip. present: the route's keys (nil: not known, taken as there).
+B.FRESH = 90   -- seconds (as LP.WAIT)
+local function notYet(present, now, key, leads)
+    local since = B.loadedAt and (now or time()) - B.loadedAt
+    return since ~= nil and since >= 0 and since <= B.FRESH and present ~= nil and not present[key] and not (leads and present[leads])
+end
+
 -- From N:Options, for OPT.beside in Planner.lua. by: why the plan's first step is asked first (before a
 -- flight step took its place); spent: the step your hearthstone or a flight was used for, or nil.
 function B.Opts(by, spent)
-    local owed, login = B.owed and B.owed.key, B.login
+    local owed = B.owed and B.owed.key
     return { hold = B.HOLDS[by or ""] or false, active = B.active and B.active.set or nil,
         going = function(key, yards)
-            return key ~= nil and (key == spent or key == owed or key == login)
+            return key ~= nil and (key == spent or key == owed or B.Under(B.under, key, yards))
                 or B.Going(ns.routeWatch and ns.routeWatch.trip0, key, yards, time())
         end }
 end
@@ -233,13 +255,15 @@ end
 function B.KeepKey(key, present, now)
     local owed = B.owed
     if not owed then return key, nil end
+    if notYet(present, now, owed.key) then return key, nil end
     if not (present and present[owed.key]) or (now or time()) - (owed.at or 0) > B.OWED_SECS then B.owed = nil return key, nil end
     for k in pairs(owed.set) do if present[k] then return key, nil end end
     return owed.key, "a trip under way"
 end
 
--- After each plan of the route's own: what goes first now, and what's owed. info: P.beside; result: the plan.
-function B.After(info, result, now)
+-- After each plan of the route's own: what goes first now, and what's owed. info: P.beside; result: the plan;
+-- present: the route's keys.
+function B.After(info, result, now, present)
     local firstKey = type(result) == "table" and result[1] and result[1].goal and result[1].goal.key or nil
     if info then
         local was = B.active
@@ -252,31 +276,50 @@ function B.After(info, result, now)
             owed.at = now or time()
             B.owed = owed
         end
-    elseif B.owed and firstKey and not B.owed.set[firstKey] then
-        B.owed = nil   -- (the trip leads again, or something else was put first by its own rule)
+    elseif B.owed and firstKey and not B.owed.set[firstKey] and not notYet(present, now, B.owed.key) then
+        -- The trip leads again (still under way), or something else was put first by its own rule.
+        if firstKey == B.owed.key then B.under = { key = firstKey } end
+        B.owed = nil
     end
-    -- (The trip you were on when you reloaded, until another step leads.)
-    if B.login and firstKey and firstKey ~= B.login and not (info and info.key == B.login) then B.login = nil end
+    -- (A trip under way, until another step leads.)
+    local u = B.under
+    if u and firstKey and firstKey ~= u.key and firstKey ~= u.leads and not (info and (info.key == u.key or info.key == u.leads))
+        and not (B.owed and B.owed.key == u.key) and not notYet(present, now, u.key, u.leads) then
+        B.under = nil
+    end
     B.active = info
 end
 
--- At logout: is the trip to the first step under way? (Kept with the step, LoginPromise.lua: after a reload the
--- trip is measured from where you stand, and half way there would look like not having left.)
+-- At logout: is the trip to the first step under way? (Kept with the step, LoginPromise.lua.)
 function B.GoingNow(key)
     local N, RW = ns.nav, ns.routeWatch
     local s, p = N and N.plan and N.plan[1], N and N.PlayerPos and N:PlayerPos()
     if not (key and s and s.goal and s.goal.key == key and s.point and p and p.wx and s.point.wx and s.point.cont == p.cont) then return false end
-    if B.login == key or (B.owed and B.owed.key == key) then return true end
-    return B.Going(RW and RW.trip0, key, dist(p.wx, p.wy, s.point.wx, s.point.wy), time())
+    local yards = dist(p.wx, p.wy, s.point.wx, s.point.wy)
+    return (B.owed and B.owed.key == key) or B.Under(B.under, key, yards) or B.Going(RW and RW.trip0, key, yards, time())
 end
-ns:OnLoad(function(saved)
-    local rec = type(saved.nav) == "table" and saved.nav.atLogout
-    B.login = type(rec) == "table" and rec.going and rec.key or nil
-end)
+-- At logout: the trip put off for steps on its way, to be owed its place after the load too.
+function B.OwedNow(now)
+    local owed = B.owed
+    if not owed or (now or time()) - (owed.at or 0) > B.OWED_SECS then return nil end
+    local set = {}
+    for k in pairs(owed.set) do set[k] = true end
+    return { key = owed.key, set = set }
+end
+-- At load. rec: the logout's record (LoginPromise.lua: key, leads, going, owed); time away doesn't count.
+function B.Load(rec, now)
+    rec = type(rec) == "table" and rec or NONE
+    B.loadedAt, B.active = now, nil
+    B.under = rec.going and rec.key and { key = rec.key, leads = rec.leads } or nil
+    local owed = rec.owed
+    B.owed = type(owed) == "table" and owed.key and type(owed.set) == "table" and { key = owed.key, set = owed.set, at = now } or nil
+end
+ns:OnLoad(function(saved) B.Load(type(saved.nav) == "table" and saved.nav.atLogout or nil, time()) end)
 
 -- The diagnostics' line (RouteSettle.lua, "--- route settling").
 function B.Line()
     local s = "  beside you first: " .. (B.active and B.Words(B.active) or "nothing")
     if B.owed then s = s .. "; owed its place after: " .. tostring(B.owed.key) end
+    if B.under then s = s .. "; under way: " .. tostring(B.under.key) end
     return s
 end

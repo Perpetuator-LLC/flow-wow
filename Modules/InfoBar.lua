@@ -2052,7 +2052,6 @@ function IB.Lines()
         for _, k in ipairs(uf.KINDS or {}) do shows[#shows + 1] = k[1] .. (uf.Shows(k[1]) and " on" or " off") end
         out[#out + 1] = string.format("unit frames: on %s, locked %s, text %s, %s", tostring(uf.Enabled()), tostring(uf.Locked()),
             uf.TextMode(), table.concat(shows, ", "))
-        for _, l in ipairs(uf.Lines()) do out[#out + 1] = l end   -- (26.52.19: how the game's own stand)
     end
     return out
 end

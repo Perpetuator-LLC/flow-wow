@@ -20,10 +20,10 @@ end
 -- What the planner keeps between plans, put back after.
 local function quietly(fn)
     local P, B = ns.planner, ns.beside
-    local steady, hold, beside, active, owed, login = P.steady, P.travelHold, P.beside, B.active, B.owed, B.login
-    B.active, B.owed, B.login = nil, nil, nil
+    local steady, hold, beside, active, owed, under, loaded = P.steady, P.travelHold, P.beside, B.active, B.owed, B.under, B.loadedAt
+    B.active, B.owed, B.under, B.loadedAt = nil, nil, nil, nil
     local ok, err = pcall(fn)
-    P.steady, P.travelHold, P.beside, B.active, B.owed, B.login = steady, hold, beside, active, owed, login
+    P.steady, P.travelHold, P.beside, B.active, B.owed, B.under, B.loadedAt = steady, hold, beside, active, owed, under, loaded
     if not ok then error(err, 0) end
 end
 -- One plan with "far" asked first (as when it only just became first). going: that trip is under way.
@@ -92,13 +92,92 @@ ns:Register("test", "beside: under way is told from where the trip began, and th
     t:ok(not B.Going(trip, "other", 0, 400) and not B.Going(nil, "far", 0, 400), "another step's trip, or none: no")
     quietly(function()
         t:ok(B.Opts("trip", "far").going("far", 2000), "you used your hearthstone or a flight for it: under way wherever you stand")
-        B.login = "far"
+        B.under = { key = "far" }
         t:ok(B.Opts(nil, nil).going("far", 2000), "under way when you reloaded: still")
         B.After(nil, { { goal = { key = "other" } } }, 100)
-        t:eq(B.login, nil, "until another step leads")
+        t:eq(B.under, nil, "until another step leads")
     end)
     local info = { key = "fly:A>B", leads = "land", set = { campA = true } }
     t:ok(RW.PutOff(info, "fly:A>B", "campA") and RW.PutOff(info, "land", "campA"), "a step beside you before the trip: the trip is only put off")
     t:ok(not RW.PutOff(info, "land", "other") and not RW.PutOff(info, "other", "campA") and not RW.PutOff(nil, "land", "campA"), "any other change is weighed as before")
     t:ok(pcall(B.Line), "the diagnostics' line")
+end)
+
+-- (26.52.19) The save of 23 Dec 23:38: at the camp, "Test of Lore" 2,277 yd off was first at logout (held: settling)
+-- and "kept first" after the reload, and the plan came 2,326 yd back for the camp's three quests. The change saved
+-- 2,003 yd of 10,304: not the 40% a costly first step asks for.
+local function campPlan(more)
+    local goals = { goal("far", 2277), goal("campA", 40), goal("campB", -60), goal("campC", 90),
+                    goal("other", 0, { points = { { cont = 0, wx = 0, wy = 5700 } } }) }
+    local opts = { areaFirst = false, keep = "far", keepCostly = "it's a long walk out of the zone" }
+    for k, v in pairs(more or {}) do opts[k] = v end
+    return ns.planner:Plan(ME, goals, opts), goals
+end
+
+ns:Register("test", "beside: after a reload, the step first at logout doesn't go before the steps beside you", function(t)
+    local B, LP, RW, P = ns.beside, ns.loginPromise, ns.routeWatch, ns.planner
+    local with = ns.tests.With
+    local login, keepWhy, promises, now, logins = LP.login, P.keepWhy, ns.db.nav.promises, RW.promisesNow, ns.db.nav.logins
+    ns.db.nav.promises, RW.promisesNow, ns.db.nav.logins = {}, {}, nil
+    local ok, err = pcall(quietly, function()
+        with(ns, "Log", function() end, function() with(RW, "recordInTests", true, function() with(RW, "trip0", { key = "far", yards = 2277, t = time() }, function()
+            t:eq(keys(campPlan()):sub(1, 4), "far,", "without the rule: kept first after the reload, as in the save")
+            -- What the login rule asks of the plan, and what the logout saved: not under way.
+            local rec = { key = "far", text = "far", why = "settling", costly = "it's a long walk out of the zone" }
+            B.Load(rec, 1000)
+            LP.login = { rec = rec, at = 1000, away = 9, state = "waiting" }
+            local _, goals = campPlan()
+            local key, costly = LP.KeepNow(goals, 1005)
+            t:eq(key, "far", "the login rule keeps the far step")
+            local plan1 = campPlan({ keep = key, keepCostly = costly, beside = B.Opts(nil, nil) })
+            local got = keys(plan1)
+            t:ok(got:find("^camp%u,camp%u,camp%u,far,other$") ~= nil, "the camp's three first, then the far step: " .. got)
+            t:eq(LP.Weighed(plan1, ME, 1006), "kept", "the login rule: it kept its place, after the steps beside you")
+            t:eq(#RW.promisesNow, 0, "no broken promise")
+            -- And while a step that only just became first is held (the minute after): the same.
+            got = keys(plan(goals, false, { beside = B.Opts("settling", nil) }))
+            t:ok(got:find("^camp%u,camp%u,camp%u,far") ~= nil, "held as only just first: the camp still goes first: " .. got)
+            -- The other way: you were on your way there when you reloaded.
+            B.Load({ key = "far", going = true }, 1000)
+            local function back() return { goal("far", 2277), goal("behind", -100) } end
+            t:eq(keys(plan(back(), false, { beside = B.Opts(nil, nil) })), "far,behind",
+                "under way at the reload: not turned round for a step behind you")
+            B.Load({ key = "far" }, 1000)
+            t:eq(keys(plan(back(), false, { beside = B.Opts(nil, nil) })), "behind,far", "not under way: the step beside you first")
+        end) end) end)
+    end)
+    LP.login, P.keepWhy, ns.db.nav.promises, RW.promisesNow, ns.db.nav.logins = login, keepWhy, promises, now, logins
+    if not ok then error(err, 0) end
+end)
+
+ns:Register("test", "beside: a trip under way is kept over a reload, though the quests come in a few at a time", function(t)
+    local B = ns.beside
+    local function lead(key) return { { goal = { key = key } } } end
+    quietly(function() ns.tests.With(ns, "Log", function() end, function()
+        local going = function(key, yards) return B.Opts(nil, nil).going(key, yards) end
+        B.Load({ key = "tfar", going = true }, 1000)
+        B.After(nil, lead("early"), 1002, { early = true })
+        t:ok(going("tfar", 1200), "the first plan hasn't got it yet: still under way")
+        t:ok(not going("tfar", 1350), "150 yd further from it than you were: you've left that trip")
+        B.After(nil, lead("early"), 1010, { early = true, tfar = true })
+        t:ok(not going("tfar", 1200), "it's there and another step leads: over")
+        B.Load({ key = "tfly", leads = "tland", going = true }, 1000)
+        t:ok(going("tfly", 300) and going("tland", 3000), "on your way to a flight: the step it leads to is under way too")
+        B.Load({ key = "tfar" }, 1000)
+        t:ok(not going("tfar", 1200), "not on your way at logout: not after it")
+        -- Put off for a step on its way, then a reload.
+        B.Load(nil, 900)
+        B.owed = { key = "tfar", set = { tahead = true }, at = 950 }
+        local rec = { key = "tahead", owed = B.OwedNow(960) }
+        t:ok(rec.owed and rec.owed.key == "tfar" and rec.owed.set.tahead, "the logout saves the trip that was put off")
+        t:eq(B.OwedNow(950 + B.OWED_SECS + 1), nil, "not one put off long ago")
+        B.Load(rec, 90000)
+        B.After(nil, lead("early"), 90002, { early = true })
+        t:eq(B.KeepKey("early", { early = true }, 90003), "early", "neither is there yet: nothing asked")
+        t:eq(B.KeepKey("tahead", { tahead = true, tfar = true }, 90005), "tahead", "the step on the way still goes first")
+        local key, costly = B.KeepKey("tahead", { tfar = true, behind = true }, 90020)
+        t:ok(key == "tfar" and costly ~= nil, "done: the trip has its place back")
+        B.After(nil, lead("tfar"), 90021, { tfar = true, behind = true })
+        t:ok(B.owed == nil and going("tfar", 1100), "it leads again: nothing owed, and still under way")
+    end) end)
 end)
