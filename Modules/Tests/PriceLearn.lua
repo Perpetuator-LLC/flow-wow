@@ -75,6 +75,12 @@ ns:Register("test", "auction prices learned: other items teach a new one, by its
     for i = 1, 20 do rungs[i] = post(1, 1, 200 + i % 5, false) end
     local _, seen = LN.Chances(LN.Evidence(rungs, DAY), 1, "many")
     t:near(seen[6], 1, 0.001, "one result")
+    -- A ladder with one sale and four back at one step: every cheaper step has a whole sale to its name.
+    local mixed = { post(1, 1, 139, true) }
+    for i = 1, 4 do mixed[#mixed + 1] = post(1, 1, 139 + i, false) end
+    local ladder, behind = LN.Chances(LN.Evidence(mixed, DAY), 1, "many")
+    t:near(behind[3], 1, 0.001, "one result for the cheaper step")
+    t:ok(ladder[3] > LN.PRIOR[3] and ladder[4] < LN.PRIOR[4], "it reads better, the ladder's own step worse")
     -- Never worth less than a vendor pays, less the deposits.
     t:ok(LN.Worth(100, 0, 2, 50) >= 48, "nothing sells: a vendor's price is left")
 end)
@@ -166,6 +172,12 @@ ns:Register("test", "post log: what comes back is the dearest left, not the olde
     t:ok(again[2].out == "sold" and again[5].out == "expired", "the 74c sold, the 1.31s came back")
     t:ok(not PL.Replay(again, { { t = 5, kind = "sale" } }), "a ledger that starts after the posts: left alone")
     t:eq(again[2].out, "sold", "nothing changed")
+    -- A sale goes to the post at its very price, not to an older one a copper off.
+    local two = { PL.Make(1, { t = 0, name = "Light Leather", id = 2318, qty = 20, each = 37 }), PL.Make(2, { t = 10 * h, name = "Light Leather", id = 2318, qty = 2, each = 38 }) }
+    PL.Sold(two, "Light Leather", 2, 38, 20 * h)
+    t:ok(two[2].out == "sold" and two[1].sold == 0, "2 at 38c: the 38c post sold, the old 37c one untouched")
+    PL.Sold(two, "Light Leather", 20, 37.4, 20 * h)
+    t:eq(two[1].out, "sold", "a letter's rounded price still finds its post")
     -- The sale notice carries the auction's number.
     list[3].aid = 77
     t:eq(PL.SoldNotice(list, 11 * h, 4, 77), list[3], "sold: the post with that number")

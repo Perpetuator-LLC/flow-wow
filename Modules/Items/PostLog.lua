@@ -120,11 +120,21 @@ end
 
 -- A sale letter: `qty` at `unit` each onto the open posts of that item at that price (within 1c), oldest
 -- first. -> the posts it covered, and how many it couldn't place (a post Flow didn't see).
+-- (26.52.70) The very price before one a copper off: Light Leather sold at 38c on 25 Dec went onto a 37c post of 11 Dec.
 function PL.Sold(list, name, qty, unit, t)
-    local need, touched = qty or 0, {}
-    for _, p in ipairs(list or {}) do
+    local need, touched, fits = qty or 0, {}, {}
+    for i, p in ipairs(list or {}) do
+        local gap = p.name == name and open(p) and (p.t or 0) <= (t or 0) and p.each and unit and math.abs(p.each - unit)
+        if gap and gap <= 1 then fits[#fits + 1] = { p = p, i = i, off = gap >= 0.5 } end
+    end
+    table.sort(fits, function(a, b)
+        if a.off ~= b.off then return b.off end
+        return a.i < b.i
+    end)
+    for _, c in ipairs(fits) do
         if need <= 0 then break end
-        if p.name == name and open(p) and (p.t or 0) <= (t or 0) and p.each and unit and math.abs(p.each - unit) <= 1 then
+        local p = c.p
+        if left(p) > 0 then
             local take = math.min(need, left(p))
             if take > 0 then
                 p.sold, need = (p.sold or 0) + take, need - take
@@ -306,11 +316,13 @@ end
 -------------------------------------------------------------------------------
 -- Following the ledger and the game
 -------------------------------------------------------------------------------
--- (26.52.69) Once a character: the letters read so far, matched by the better rules (PL.Replay).
+-- (26.52.69) Once a character: the letters read so far, matched by the better rules (PL.Replay). Again when the rules
+-- change: PL.RULES goes up by one.
+PL.RULES = 2
 function PL.ReplayOnce()
     local s = store()
-    if s.replayed then return end
-    s.replayed = true
+    if s.replayed == PL.RULES then return end
+    s.replayed = PL.RULES
     local entries = ns.db.ledger and ns.db.ledger.entries
     if PL.Replay(s.list, entries) then ns:Log("ah", string.format("post log: %d posts matched to their letters again (26.52.69)", #s.list)) end
 end

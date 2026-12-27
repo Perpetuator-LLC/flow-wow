@@ -104,28 +104,34 @@ function LN.Evidence(list, now)
             local k = p.id .. ":" .. step .. ":" .. math.floor(p.t / 3600)
             local g = groups[k]
             if not g then
-                g = { id = p.id, step = step, t = p.t, kind = LN.Kind(p.bk), r = 0, n = 0 }
+                g = { id = p.id, step = step, t = p.t, kind = LN.Kind(p.bk), r = 0, n = 0, hi = 0, lo = 0 }
                 groups[k] = g
                 order[#order + 1] = g
             end
             g.r, g.n = g.r + r, g.n + 1
+            g.hi, g.lo = math.max(g.hi, r), math.max(g.lo, 1 - r)
         end
     end
-    local function add(into, key, step, r, w, t)
+    -- (hi, lo: of several at one step, the best and the worst. Light Leather at 38c sold and at 40c to 47c came back, all
+    -- one step: that step sold a fifth of the time, and every cheaper one has a whole sale to its name.)
+    local function add(into, key, g, w)
+        local step, r, t = g.step, g.r / g.n, g.t
         local e = into[key]
-        if not e then e = { s = {}, f = {}, n = 0, at = {}, run = {} }; into[key] = e end
+        if not e then e = { s = {}, f = {}, hi = {}, lo = {}, n = 0, at = {}, run = {} }; into[key] = e end
         e.at[step] = math.max(e.at[step] or 0, t)
         -- (Results come oldest first: a sale ends the run at its step and every one under it.)
-        if r >= 0.5 then for i = 1, step do e.run[i] = 0 end else e.run[step] = (e.run[step] or 0) + 1 end
+        if g.hi >= 0.5 then for i = 1, step do e.run[i] = 0 end else e.run[step] = (e.run[step] or 0) + 1 end
         e.s[step] = (e.s[step] or 0) + r * w
         e.f[step] = (e.f[step] or 0) + (1 - r) * w
+        e.hi[step] = (e.hi[step] or 0) + g.hi * w
+        e.lo[step] = (e.lo[step] or 0) + g.lo * w
         e.n = e.n + 1
     end
     table.sort(order, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.step < b.step end)
     for _, g in ipairs(order) do
         local w = 0.5 ^ (math.max(0, (now or g.t) - g.t) / LN.HALF)
-        add(ev.items, g.id, g.step, g.r / g.n, w, g.t)
-        add(ev.kinds, g.kind, g.step, g.r / g.n, w, g.t)
+        add(ev.items, g.id, g, w)
+        add(ev.kinds, g.kind, g, w)
     end
     return ev
 end
@@ -133,8 +139,9 @@ end
 local function say(e, step)
     local s, f = 0, 0
     if e then
-        for i = step, #LN.STEPS do s = s + (e.s[i] or 0) end
-        for i = 1, step do f = f + (e.f[i] or 0) end
+        s, f = e.s[step] or 0, e.f[step] or 0
+        for i = step + 1, #LN.STEPS do s = s + (e.hi[i] or 0) end
+        for i = 1, step - 1 do f = f + (e.lo[i] or 0) end
     end
     return s, f
 end

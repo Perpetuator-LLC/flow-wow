@@ -131,6 +131,9 @@ cheapest from the start; `Modules/Items/PriceLearn.lua` decides from the posts n
   could be higher, not proof of it: hardly anything had been posted between that and the middle price.
 - **Well over it hasn't sold in big markets.** Medium Leather (12,000 listed, cheapest 82c, middle 99c): 74c, 82c, 84c and 94c sold; 1.12s, 1.31s and
   1.47s came back. In thin ones it has: patterns and a manual page at 3 to 20 times the cheapest (3 of 4 results).
+- **Two ladders of 25 Dec, read 27 Dec.** Light Leather (22,000 listed, cheapest 31c, middle 39c), 2 at each: 28c, 30c, 33c, 35c and 38c sold; 40c, 42c, 45c,
+  47c and 50c came back. Raw Longjaw Mud Snapper (2,400 listed, cheapest 4c, middle 5c): 4c sold, all 19 rungs from 5c to 23c came back. With Medium
+  Leather above: in a big market it sells up to just under the middle price and stops there. That can be a fifth over the cheapest.
 - **An auction posted for "24 h" can be back within 10 hours.** 12 Medium Leather, 6 Bloodbelly Fish and 3 Greater Mystic Essence posted 23 Dec
   22:32 were in the mail by 08:26, count and deposit the same. Perhaps "24 h" is classic's 8 here. Each post keeps how long the house
   gives it now (`p.life`, `OW.Lives`): read it before trusting the 12/24/48 on the buttons, or changing the length Flow posts for.

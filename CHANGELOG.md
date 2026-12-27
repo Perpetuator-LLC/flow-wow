@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.52.70
+
+Not checked in game yet:
+
+- **A sale is matched to the post at its very price.** Light Leather that sold at 38c was counted for an older post at 37c, so Flow didn't learn
+  that 38c sells. Your past letters are matched again once more.
+- A ladder with one rung sold and dearer ones back counts as a whole sale for every cheaper price.
+
 ## 26.52.69
 
 Not checked in game yet:
