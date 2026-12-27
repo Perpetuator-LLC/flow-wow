@@ -407,54 +407,91 @@ ns:Register("test", "look key: several kinds: the nearest free one's goes first,
     t:eq(L.Who({ axe, doc, head }), axe .. " +2", "several in few words")
 end)
 
-ns:Register("test", "look key: another key shows at once by the button, set up in the window or not (the F12 report)", function(t)
+ns:Register("test", "look key: its key is lent while it looks for something, and yours again after (the mouse button 5 report)", function(t)
     local L = ns.look
-    local shown, bound
+    local shown, bound, clears = nil, {}, 0
     local b = { keyText = { SetText = function(_, s) shown = s end }, GetName = function() return "FlowLookButton" end }
-    local game = { clear = function() bound = {} end, macro = function(_, key) bound[#bound + 1] = key end, click = function(_, key) bound[#bound + 1] = key end }
-    local on = {}   -- (what the game's key bindings have on each key)
-    local d = { names = { "Plains Creeper" }, key = "F12", macro = true, boundKey = "F12" }
-    withAll({ { ns.db, "look", d }, { L, "KeyAction", function(k) return on[k] or "" end } }, function()
-        on.F12 = "MACRO " .. L.MACRO
+    local game = { clear = function() bound, clears = {}, clears + 1 end, macro = function(_, key) bound[#bound + 1] = key end, click = function(_, key) bound[#bound + 1] = key end }
+    local function grey(key) return "|cff808080" .. L.KeyText(key) .. "|r" end
+    local owner
+    local d = { names = { "Plains Creeper" }, key = "BUTTON5", macro = true, lent = true }
+    withAll({ { ns.db, "look", d }, { L, "KeyAction", function() return "ACTIONBUTTON3" end }, { L, "KeyOwner", function() return owner, false end }, { L, "keyRests", nil } }, function()
+        t:ok(L.BindKeys(b, nil, true, true, game), "a mob to look for")
+        t:ok(bound[1] == "BUTTON5" and shown == L.KeyText("BUTTON5"), "the key is Flow Look's, though the action bar has it, set up in the window or not")
+        t:ok(not L.BindKeys(b, nil, true, true, game), "nothing changed: nothing bound again")
+        t:ok(L.BindKeys(b, nil, false, true, game), "nothing to look for")
+        t:ok(#bound == 0 and shown == grey("BUTTON5"), "it's the action bar's again, its text grey")
         L.BindKeys(b, nil, true, true, game)
-        t:eq(shown, L.KeyText("F12"), "set up: F12")
-        d.key, d.boundKey, on.F12, on.BUTTON4 = "BUTTON4", "BUTTON4", "", "MACRO " .. L.MACRO
-        t:ok(not L.BindKeys(b, nil, true, true, game), "nothing of Flow's own to bind: the game has the key")
-        t:eq(shown, L.KeyText("BUTTON4"), "and the text is the new key at once, no reload")
-        -- A key chosen that does something else, not taken yet: the one that works is shown.
-        d.key, on.F11 = "F11", "TOGGLEBACKPACK"
-        L.BindKeys(b, nil, true, true, game)
-        t:eq(shown, L.KeyText("BUTTON4"), "F11 is still the bag: the key that targets is shown")
-        -- Not set up: Flow's own key over the game's, and with nothing to look for too.
-        d.macro, d.key = nil, "F12"
-        t:ok(L.BindKeys(b, nil, true, true, game) and bound[1] == "F12" and shown == L.KeyText("F12"), "not set up: bound and shown")
+        t:eq(bound[1], "BUTTON5", "looking again: taken again")
+        -- Another key shows at once (the F12 report).
         d.key = "F9"
-        t:ok(L.BindKeys(b, nil, true, true, game) and bound[1] == "F9" and shown == L.KeyText("F9"), "another: both change")
+        t:ok(L.BindKeys(b, nil, true, true, game) and bound[1] == "F9" and #bound == 1 and shown == L.KeyText("F9"), "another key: both change")
+        -- In a dungeon, with what was set outside.
+        L.keyRests = true
+        t:ok(L.BindKeys(b, nil, true, true, game) and #bound == 0 and shown == grey("F9"), "yours in here")
+        L.keyRests = nil
+        L.BindKeys(b, nil, true, true, game)
+        t:eq(bound[1], "F9", "one in sight: Flow Look's")
+        owner = "button 2"
+        L.BindKeys(b, nil, true, true, game)
+        t:eq(#bound, 0, "a key of another Flow button stays that button's")
+        owner = nil
         L.BindKeys(b, nil, false, true, game)
         d.key = "F8"
         L.BindKeys(b, nil, false, true, game)
-        t:eq(shown, L.KeyText("F8"), "nothing to look for: still the new key")
+        t:eq(shown, grey("F8"), "nothing to look for: still the new key")
         t:ok(L.MenuItems(d) ~= nil and L.BarState().key == "F8", "Flow Top Bar's too")
     end)
-    t:eq(L.KeyShown({ key = "F12" }, true, function() return false end, "SHIFT-F"), "SHIFT-F", "set in the game's own Key Bindings: that one")
-    t:eq(L.KeyShown({ key = "F12" }, true, function() return false end), "F12", "none works yet: the one you chose")
+    t:eq(L.KeyShown({ key = "F12" }, "SHIFT-F"), "F12", "the one you chose")
+    t:eq(L.KeyShown({}, "SHIFT-F"), "SHIFT-F", "none chosen: one you put on the macro in the game's own Key Bindings")
 end)
 
-ns:Register("test", "look key: /flow look key moves the macro to the new key when it's set up, after a fight", function(t)
+ns:Register("test", "look key: in a dungeon the key is yours, unless you set it in there or one is in sight", function(t)
+    local L = ns.look
+    t:ok(not L.Rests("", "", false), "outside: Flow Look's")
+    t:ok(L.Rests("", "189", false), "set outside, now in a dungeon: yours")
+    t:ok(not L.Rests("", "189", true), "one in sight: Flow Look's")
+    t:ok(not L.Rests("189", "189", false), "set in there: Flow Look's")
+    t:ok(L.Rests("189", "30", false), "set in another one: yours")
+    t:ok(not L.Rests("189", "", false), "back outside: Flow Look's")
+    t:ok(L.InSight({ { dead = true }, { tapped = true } }) and not L.InSight({ { dead = true } }) and not L.InSight(nil), "a corpse isn't one in sight")
+    t:eq(L.BegunAt(nil, nil, { "A" }, false, "189"), "189", "set in there")
+    t:eq(L.BegunAt("A,B", "", { "B" }, false, "189"), "", "one done with in there: still set outside")
+    t:eq(L.BegunAt("A", "", { "A", "B" }, false, "189"), "189", "one added in there: set there")
+    t:eq(L.BegunAt("A", "", { "A" }, false, "189"), "", "the same: as it was")
+    t:eq(L.BegunAt(nil, nil, { "A" }, true, "189"), "", "your step's own mob: never set in there, so the key is yours until one shows")
+    t:eq(L.BegunAt("A:step", "", { "A" }, false, "189"), "189", "the step's mob, then chosen by you in there")
+    t:eq(type(L.Place()), "string", "the place is read")
+    t:ok(L.KeyHow(true, nil):find("Flow Look", 1, true) and L.KeyHow(false):find("yours", 1, true) and L.KeyHow(true, true):find("yours", 1, true), "whose it is, in words")
+end)
+
+ns:Register("test", "look key: one an older version put in the game's key bindings is looked at once", function(t)
+    local L = ns.look
+    if InCombatLockdown() then return end
+    local said = 0
+    -- (A key the game has on something else: nothing of the game's is touched, so this runs in the game too.)
+    local d = { key = "BUTTON5", macro = true, boundKey = "BUTTON5" }
+    withAll({ { ns.db, "look", d }, { L, "KeyAction", function() return "ACTIONBUTTON3" end }, { ns, "Print", function() said = said + 1 end } }, function()
+        t:eq(L.GiveBack(), nil, "you put something else on it since: left alone")
+        t:ok(d.lent == true and d.boundKey == nil and said == 0, "done with, and nothing said")
+        d.boundKey = "BUTTON5"
+        t:eq(L.GiveBack(), nil, "only once")
+        t:eq(d.boundKey, "BUTTON5", "not looked at again")
+    end)
+end)
+
+ns:Register("test", "look key: /flow look key sets the new key up, after a fight", function(t)
     local L, AC = ns.look, ns.afterCombat
     if InCombatLockdown() or AC.Waiting(L.KEY_JOB) then return end
-    local moved, d = {}, { names = { "Plains Creeper" }, exact = true, key = "F12", macro = true, boundKey = "F12" }
-    withAll({ { ns.db, "look", d }, { L, "SafeApply", function() return true end }, { L, "KeyAction", function() return "" end },
+    local set, d = {}, { names = { "Plains Creeper" }, exact = true, key = "F12", macro = true }
+    withAll({ { ns.db, "look", d }, { L, "SafeApply", function() set[#set + 1] = d.key; return true end }, { L, "KeyAction", function() return "" end },
         { L, "KeyOwner", function() return nil, false end }, { L, "WriteMacro", function() return true end }, { ns, "Print", function() end },
-        { L, "BindMacroKey", function(key) moved[#moved + 1] = key; d.boundKey = key; return true end } }, function()
+        { L, "GiveBack", function() end } }, function()
         L.SetKey("F9", false)
-        t:ok(d.key == "F9" and moved[1] == "F9", "put on the macro in the game's bindings")
+        t:ok(d.key == "F9" and set[1] == "F9", "at once")
         L.SetKey("F8", true)
-        t:ok(d.key == "F8" and #moved == 1 and AC.Waiting(L.KEY_JOB), "in a fight: as it ends")
+        t:ok(d.key == "F8" and #set == 1 and AC.Waiting(L.KEY_JOB), "in a fight: as it ends")
         AC.RunOne(L.KEY_JOB)
-        t:eq(moved[2], "F8", "then")
-        d.macro = nil
-        L.SetKey("F7", false)
-        t:ok(d.key == "F7" and #moved == 2, "not set up: Flow's own key, the game's bindings untouched")
+        t:eq(set[2], "F8", "then")
     end)
 end)

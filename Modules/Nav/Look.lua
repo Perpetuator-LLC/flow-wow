@@ -493,24 +493,23 @@ function L.TipRows(names, key, mode, full)
     return rows
 end
 -- Pure (26.52.93): what else the key does, or nil. key: Flow Look's; action: what the game's key bindings have on it;
--- words: that in words; setup: the key is meant to be on the macro in those bindings (LookSetup.lua). Without the
--- set-up Flow lays the key over the game's while it looks for something; with it, the key is only what they say.
-function L.KeyTaken(key, action, words, setup)
-    if type(key) ~= "string" or key == "" then return nil end
-    if action == "MACRO " .. L.MACRO then return nil end
+-- words: that in words; rests: it's given back in here (L.Rests). Flow only ever lays its key over the game's, while it
+-- looks for something (26.52.103): "flow look will take over when it's active, and then when it's not active, it'll go back".
+function L.KeyTaken(key, action, words, rests)
+    if type(key) ~= "string" or key == "" or action == "MACRO " .. L.MACRO then return nil end
     key = L.KeyWords(key)
-    if type(action) ~= "string" or action == "" then
-        return setup and string.format("%s isn't on the macro yet: /flow look, step 2.", key) or nil
+    local own = type(action) == "string" and action ~= "" and (words or action) or nil
+    if rests then
+        return string.format("In here %s %s until one shows: what Flow Look looks for was set before you came in.", key, own and ("does " .. own) or "is left alone")
     end
-    if setup then return string.format("%s does %s, not Flow Look: /flow look, step 2 puts it on the macro.", key, words or action) end
-    return string.format("%s is also %s: it's Flow Look's only while Flow Look looks for something.", key, words or action)
+    return own and string.format("%s is Flow Look's while it looks for something. The rest of the time: %s.", key, own) or nil
 end
 -- The same for the key it has now.
 function L.KeyNote()
     local d = db()
     if not (d and d.key and L.KeyAction) then return nil end
     local action = L.KeyAction(d.key)
-    return L.KeyTaken(d.key, action, L.ActionNow(action), L.SetupOn())
+    return L.KeyTaken(d.key, action, L.ActionNow(action), L.keyRests)
 end
 -- The tooltip (again when Ctrl goes down or up over it).
 function L.Tip(owner)
@@ -851,32 +850,64 @@ function L.SafeApply()
     end
     return ok
 end
--- Pure (26.52.100): the key that presses Flow Look now, for every place that shows one. d: its saved data; setup: its key is
--- on the macro in the game's own key bindings (LookSetup.lua); on(key): is it on the macro there; other: a key the game
--- has on the macro, set in its own Key Bindings. The one you chose, unless only another one runs the macro.
-function L.KeyShown(d, setup, on, other)
-    d = d or {}
-    local key = type(d.key) == "string" and d.key ~= "" and d.key or nil
-    if not setup or (key and on(key)) then return key end
-    if d.boundKey and on(d.boundKey) then return d.boundKey end
-    if type(other) == "string" and other ~= "" then return other end
-    return key
+-- Pure (26.52.100): the key that presses Flow Look, for every place that shows one. d: its saved data; other: a key the game
+-- has on the macro, set in its own Key Bindings (it works with none set here).
+function L.KeyShown(d, other)
+    local key = type(d) == "table" and d.key or nil
+    if type(key) == "string" and key ~= "" then return key end
+    return type(other) == "string" and other ~= "" and other or nil
 end
 -- d: its saved data (nil: read).
 function L.KeyNow(d)
     local other
-    if L.SetupOn() and GetBindingKey then
+    if GetBindingKey then
         local ok, k = pcall(GetBindingKey, "MACRO " .. L.MACRO)
         other = ok and A.Safe(k) or nil
     end
-    return L.KeyShown(d or db(), L.SetupOn(), function(k) return L.KeyAction(k) == "MACRO " .. L.MACRO end, other)
+    return L.KeyShown(d or db(), other)
 end
--- The key's text beside the button. b: the button (the tests' own).
-function L.PaintKey(b)
+-- The key's text beside the button: grey while the key is your own (nothing to look for, or L.Rests). b: the button (the
+-- tests' own); live: it's Flow Look's now (nil: as last told).
+function L.PaintKey(b, live)
     b = b or btn
-    if b and b.keyText then b.keyText:SetText(L.KeyText(L.KeyNow())) end
+    if not (b and b.keyText) then return end
+    if live ~= nil then b.keyLive = live end
+    local text = L.KeyText(L.KeyNow())
+    b.keyText:SetText((b.keyLive or text == "") and text or ("|cff808080" .. text .. "|r"))
 end
 ns:On("UPDATE_BINDINGS", function() L.PaintKey() end)
+-- Pure (26.52.103): is the key left to you though it looks for something? "Let's say I'm in a dungeon, that could be a really nice
+-- hotkey for me to pop a pot or something like that, or an interrupt": in a dungeon, a battleground or a raid (place: which;
+-- "" outside), when what it looks for was set somewhere else (begun) and no live one is in sight.
+function L.Rests(begun, place, inSight)
+    return place ~= nil and place ~= "" and begun ~= place and not inSight
+end
+-- Pure: where what it looks for was set. was: the names before (a list as text, nil: none); begun: where those were; names: now;
+-- fromStep: your step names them, not you. Only a name of yours that's new counts as set here: the step's own mob changes by
+-- itself, and one done with and gone from the list sets nothing.
+function L.BegunAt(was, begun, names, fromStep, place)
+    if fromStep then return "" end
+    if was == nil or begun == nil then return place end
+    for _, n in ipairs(names) do
+        if not ("," .. was .. ","):find("," .. n .. ",", 1, true) then return place end
+    end
+    return begun
+end
+-- Which dungeon, battleground or raid you're in; "" outside.
+function L.Place()
+    if not IsInInstance then return "" end
+    local ok, inside, kind = pcall(IsInInstance)
+    if not ok or not A.Safe(inside) or A.Safe(kind) == "none" then return "" end
+    local okI, id = pcall(function() return (select(8, GetInstanceInfo())) end)
+    return tostring(okI and A.Safe(id) or "inside")
+end
+-- Is a live one in sight? cands: L.Candidates'.
+function L.InSight(cands)
+    for _, c in ipairs(cands or {}) do if not c.dead then return true end end
+    return false
+end
+-- (Through a dungeon's door the key changes hands: a moment later, once the game knows where you are.)
+ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer and C_Timer.After then C_Timer.After(1, function() L.Ask() end) end end)
 -- Binds the keys (L.KeyPlan) on the button b, when what they should do changed. game: the game's binding functions
 -- { clear, macro, click } (the tests pass their own). -> true when it bound anything anew
 local GAME = {
@@ -887,17 +918,16 @@ local GAME = {
 function L.BindKeys(b, host, hasNames, macroOk, game)
     game = game or GAME
     local d = db()
-    -- (Said each time, before anything below can leave: with the set-up on, or nothing to look for, another key changes
-    -- nothing here, and the old one stayed on the screen until a reload.)
-    L.PaintKey(b)
+    -- (Said each time, before anything below can leave: with nothing to look for, another key changes nothing here, and the
+    -- old one stayed on the screen until a reload.)
+    L.PaintKey(b, hasNames and not L.keyRests)
     local J, X = ns.buttons, ns.extraButtons
-    -- (26.51.11) Set up in the Flow Look window: its key is bound to the macro for real (the game's own key
-    -- bindings, LookSetup.lua), so Flow puts nothing over it. "If I had a macro, it wouldn't take that": Flow's
-    -- override came before a macro of yours on the same key.
-    local setup = L.SetupOn()
-    local plan, sig = L.KeyPlan((not setup) and d and d.key or nil, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk)
-    sig = (sig or "") .. (setup and ":setup" or "")
-    if sig == "" then sig = nil end
+    -- (26.52.103) Its own key is laid over the game's while it looks for something, never written into the game's key
+    -- bindings (from 26.51.11 the window did that, and what the key did before was gone for good). A key of another Flow
+    -- button stays that button's.
+    local own = d and not L.keyRests and d.key or nil
+    if own and L.KeyOwner and L.KeyOwner(own) then own = nil end
+    local plan, sig = L.KeyPlan(own, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk)
     -- (An idle key is kept on the host button's own frame, once it's built; until then on this one.)
     local hostName = host and X and X.FrameName and X.FrameName(host) or nil
     if sig then sig = sig .. (host and ("@" .. tostring(hostName or host)) or "") end
@@ -927,8 +957,9 @@ function L.Apply()
     -- (The job "Flow Look's key") With a button 3 or 4 that has it and a key, that button stands in: this
     -- small one is put away (its key and the macro stay), and the host's own keys run the macro too.
     local host = L.Host()
-    if #names == 0 then L.watch = nil end
     if #names == 0 then
+        L.watch, L.keyRests = nil, nil
+        if d then d.lookedFor, d.begun = nil, nil end
         -- (0.35.746) "/flow look should open it": shown with nothing to look for yet, it does nothing
         -- when pressed and says to right-click it; "/flow look off" puts it away.
         if not (d and d.shown) or host then
@@ -970,6 +1001,13 @@ function L.Apply()
     local cands, other = L.Candidates(names, exact, spell)
     local raw = L.PickMob(cands, L.fightBegins and other, nil, L.lastPick and (L.lastPick.unit or L.lastPick.first or L.lastPick.try))
     local pick = L.PlateOff(raw, L.PlatesOn())
+    -- (26.52.103) Where what it looks for was set (kept over a reload), and whether the key is yours in here.
+    local place = L.Place()
+    if d then
+        d.begun = L.BegunAt(d.lookedFor, d.begun, names, fromStep, place)
+        d.lookedFor = (not fromStep) and table.concat(names, ",") or L.watched
+    end
+    L.keyRests = L.Rests(d and d.begun, place, L.InSight(cands)) or nil
     L.lastPick = pick
     L.watch = { names = names, exact = exact, unit = unit, target = taken, tag = tag, tagHow = tagHow, spell = spell, pick = raw }
     -- (26.51.11) "shadowstalker" typed, "Hatefury Shadowstalker" in sight: the game's /target found nothing in
@@ -1315,8 +1353,7 @@ ns.commands.look = function(arg)
     elseif what == "key" then
         L.SetKey(v)
         local note = L.KeyNote()
-        -- (Set up, and that key still does something else: only that is true.)
-        ns:Print("Flow Look: " .. ((note and L.SetupOn()) and note or (v .. " presses its button." .. (note and (" " .. note) or ""))))
+        ns:Print("Flow Look: " .. (note or (L.KeyWords(v) .. " is its key while it looks for something.")))
     elseif what == "watch" then
         if eye then eye.Typed(v) end
         d.names, d.shown = v, true

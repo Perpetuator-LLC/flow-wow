@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.102; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.103; unchecked)
 
+- [ ] (26.52.103) With Flow Look's key set up before (mouse button 5): `/reload`, wait 10 seconds. **See:** one line in the chat that the key is Flow Look's only while it looks. In the game's key
+  bindings put mouse button 5 on an action button with a potion. With nothing to look for, press it: the potion. Click an eye: Flow Look's key text turns from grey to white, a
+  press targets. Eye off: the potion again. **See too:** no `/reload` in between, and after one it's the same; "Blocked actions" is empty.
+- [ ] (26.52.103) With an eye on a mob outside, walk into a dungeon. **See:** the key's text is grey and the key does your action bar's; outside again it's Flow Look's. In the dungeon, set a
+  mob in `/flow look`. **See:** the key is Flow Look's in there.
 - [ ] (26.52.102) On a quest for several kinds of mob in one place, finish one kind with more of them in sight, in a fight too. **See:** its count and its dot go together, at once; the other
   kinds keep theirs, and so does the finished kind if another step needs it.
 - [ ] (26.52.102) Type a name in `/flow look`, then click an eye on the Flow Tracker, open `/flow look` again and change only the key. Finish that mob's count. **See:** Flow Look goes back to the
@@ -63,8 +68,8 @@ master. Parts 1 to 4 are the ones that must pass.
   and read "--- look". **See:** "presses that cast nothing, kept over reloads" with those presses and the macro's lines; they're still there after another `/reload`.
 - [ ] (26.52.99) `/flow look` with the key set up. **See:** both steps still ticked, with mobs in sight too; "Blocked actions" is empty after a few fights.
 - [ ] (26.52.97) `/flow look`, pick a mob, click the Key box. **See:** "Press a key or a mouse button for Flow Look" over the window. Press a mouse side
-  button over it. **See:** the box says "mouse button 4"; if it did nothing before, both steps ticked at once, and pressing it targets the mob.
-- [ ] (26.52.97) Click the box again and press F12 (on the bag). **See:** step 2 says what F12 does now, with Bind it; F12 still opens the bag until you click that.
+  button over it. **See:** the box says "mouse button 4", both steps ticked at once, and pressing it targets the mob.
+- [ ] (26.52.97, 26.52.103) Click the box again and press F12 (on the bag). **See:** step 2 says F12 is Flow Look's while it looks, and the bag the rest of the time; both are so.
 - [ ] (26.52.97) Click the box and press Escape. **See:** only the waiting ends, the window stays, the key is as it was. Right-click the box: no key.
 - [ ] (26.52.96) With a step whose area is on the minimap, point at it. **See:** a tooltip with a coloured square, the quest, the thing and its count, "from" the mobs,
   "Step 1: where the arrow leads"; the area brighter. Move off the area, then off the minimap. **See:** the tooltip goes and the area is as it was, at once.

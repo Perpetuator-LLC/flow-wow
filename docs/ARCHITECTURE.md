@@ -1774,11 +1774,11 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **Flow Look** prefers the quest you selected (the game's tracked quest, else Questie's focus:
   `L.SelectedQuest`, the choice pure in `L.SelectedFrom`) over the route's step, any count.
 - **The Flow Look window** (`Modules/Nav/LookSetup.lua`, 26.51.11) sets up a real macro ("Flow Look", this
-  character's; `L.SetupWant`, under 255 characters) and binds its key in the game's own key bindings
-  (`L.BindMacroKey`: `SetBindingMacro`, `SaveBindings`, out of a fight), in two steps (`L.MacroStep`, `L.KeyStep`).
-  Since 26.52.97 the key is pressed, not typed (`L.AskKey`, an overlay; `L.MouseKey`, `L.KeyWords`), and `L.KeyDo` (pure) says whether
-  `L.PutKey` makes the macro and binds at once: only a key that does nothing yet; `L.DoStep2` is the click that takes one in use.
-  With it set up (`ns.db.look.macro`), `L.Apply` puts no override on its key; the lines are the same ones either way (below), so
+  character's; `L.SetupWant`, under 255 characters) and its key, in two steps (`L.MacroStep`, `L.KeyStep`). The key is pressed, not typed
+  (`L.AskKey`, an overlay; `L.MouseKey`, `L.KeyWords`); `L.KeyDo` (pure) says whether `L.PutKey` makes the macro. (26.52.103) The key is **lent**: `L.BindKeys` lays it
+  over the game's bindings (an override, out of a fight) only while there's something to look for, so the action bar's own key is back the moment there isn't. Never
+  `SetBinding` it: from 26.51.11 to 26.52.102 it was written there and what it did before was lost; `L.GiveBack` takes such a one off, once a character (`ns.db.look.lent`).
+  In an instance `L.Rests` (pure) leaves it to the player when the names were set elsewhere (`ns.db.look.begun`) and no live one is in sight. The lines are the same ones either way (below), so
   the window counts the macro as done when it's what the key wrote last (`L.IsKept`). A part of a name is swapped for the whole name
   seen (`L.Learn`, kept in `ns.db.look.full`; `L.MacroEntries`): the game's `/target` doesn't find a mob by part of its name. Flow Top
   Bar's `look` item is registered there.
@@ -1803,5 +1803,5 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   Flow Router only has `E.MenuItems`. (26.52.100) An eye is a switch: `E.Next` never touches the others unless Ctrl is held, `E.Adopt` keeps those lit by a typed name
   or the step's mob lit, `E.QuestItems` is the menu's "Every mob of ...". Several kinds: `L.PickMob` gives the `kind` of the nearest free one (`L.NearOf`: the game says
   only 10 or 28 yards), `L.KeyBody` puts it first, so what a full macro leaves out (`L.macroDropped`, `L.NoRoom`) is never the one in sight.
-  Which key to show anywhere: `L.KeyNow` (`L.KeyShown`, pure), never `d.key`; `L.PaintKey` writes it by the button. The macro and the key go through `ns.AfterCombat`. `L.AlertHow` (pure, Look.lua) decides what a mob
+  Which key to show anywhere: `L.KeyNow` (`L.KeyShown`, pure), never `d.key`; `L.PaintKey` writes it by the button, grey while the key is the player's own. The macro and the key go through `ns.AfterCombat`. `L.AlertHow` (pure, Look.lua) decides what a mob
   in view is worth saying, `L.KeyTaken` what else its key does.

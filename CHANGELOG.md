@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.103
+
+Not checked in game yet:
+
+- **Flow Look borrows its key and gives it back.** "I want that to be my flow look when I'm running around looking for a mob. But then when I'm not, and then let's say I'm in a
+  dungeon, that could be a really nice hotkey for me to pop a pot or something like that, or an interrupt." Pick any key in the Flow Look window, also one your action bar
+  has. While Flow Look looks for something the key is Flow Look's; the moment it doesn't, the key does what your action bar says again. Nothing to set up or switch.
+  - In a dungeon, a raid or a battleground the key is your own too when what Flow Look looks for was set before you came in, until one of them is in sight. Set it in
+    there and it's Flow Look's at once.
+  - The key's text by Flow Look's button is grey while the key is yours. The window and the tooltips say what it does the rest of the time; Bind it is gone.
+  - The game lets no add-on change a key in a fight: whoever has it as the fight begins keeps it until the fight ends.
+- **If you set the key up before this version, put your spell or potion on it once more.** The window used to write Flow Look into the game's own key bindings, and what the
+  key did before was lost. Flow takes itself off there, once, and says so in the chat; then bind the key to your action bar in the game's key bindings.
+
+
 ## 26.52.102
 
 Not checked in game yet:
