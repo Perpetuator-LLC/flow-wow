@@ -13,6 +13,7 @@
     N  a creature seen to give no reputation in a number of kills
     G  where a quest giver who walks a path offered a quest, or had none on offer (quest, NPC number, map spot)
     A  the strongest enemy that attacked an escort (quest, its level, its name)
+    B  a quest an NPC offered though the quest data puts another before it (two quest numbers)
     D  a dungeon's levels as the game's group finder listed them (area number, wing, lowest, highest)
     W  how long a group that walks a path takes to come round, and from one end to the other (NPC number, seconds)
   Nothing about the player.
@@ -88,7 +89,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -156,6 +157,11 @@ foreach ($l in $lines) {
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$lv) -or $lv -lt 1 -or $lv -gt 90 `
             -or ($f[3] -ne '' -and -not (Test-Name $f[3]))) { $bad++; continue }
         if (-not $inFoes.ContainsKey("$quest") -or $inFoes["$quest"].hi -lt $lv) { $inFoes["$quest"] = @{ quest = $quest; hi = $lv; name = $f[3] } }
+    } elseif ($f[0] -eq 'B' -and $f.Count -eq 3) {
+        # A quest offered without the one the data puts before it (LeadIns.lua): two quest numbers.
+        $quest = 0; $before = 0
+        if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$before) -or $before -le 0 -or $before -eq $quest) { $bad++; continue }
+        $inLead["$quest|$before"] = @{ quest = $quest; before = $before }
     } elseif ($f[0] -eq 'W' -and ($f.Count -eq 4 -or $f.Count -eq 6)) {
         # How long a walking group takes to come round, and from one end to the other, in seconds; 0 = not known (Flow 26.51.7, GiverEnds.lua).
         # Flow 26.51.26 (WalkerLog.lua) adds two when known: seconds until they came back by the other way, and the way they offer their quest.
@@ -196,7 +202,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -225,6 +231,11 @@ if (Test-Path $Out) {
         $m = [regex]::Match($l, '^\s*-- X\|([A-Za-z]+)\|([\d.]+)\|(all|kills|quests)\|(\d+)\s*$')
         if ($m.Success) {
             $xp[$m.Groups[1].Value] = @{ key = $m.Groups[1].Value; pct = [double]::Parse($m.Groups[2].Value, $inv); on = $m.Groups[3].Value; secs = [int]$m.Groups[4].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- B\|(\d+)\|(\d+)\s*$')
+        if ($m.Success) {
+            $lead[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ quest = [int]$m.Groups[1].Value; before = [int]$m.Groups[2].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- A\|(\d+)\|(\d+)\|(.*?)\s*$')
@@ -356,6 +367,7 @@ foreach ($key in $inFoes.Keys) {
     if (-not $foes.ContainsKey($key)) { $foes[$key] = $n; $added++ }
     elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
 }
+foreach ($key in $inLead.Keys) { if (-not $lead.ContainsKey($key)) { $lead[$key] = $inLead[$key]; $added++ } }
 # An XP buff's text: the game's latest word wins.
 foreach ($key in $inXp.Keys) {
     $x = $inXp[$key]
@@ -427,6 +439,8 @@ $noneKeys = @($none.Keys | Sort-Object { [int]$_ })
 foreach ($key in $noneKeys) { $r = $none[$key]; [void]$sb.AppendLine(('-- N|{0}|{1}|{2}' -f $r.npc, $r.kills, $r.name)) }
 $foeKeys = @($foes.Keys | Sort-Object { [int]$_ })
 foreach ($key in $foeKeys) { $e = $foes[$key]; [void]$sb.AppendLine(('-- A|{0}|{1}|{2}' -f $e.quest, $e.hi, $e.name)) }
+$leadKeys = @($lead.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) })
+foreach ($key in $leadKeys) { [void]$sb.AppendLine("-- B|$key") }
 $walkKeys = @($walk.Keys | Sort-Object { [int]$_ })
 foreach ($key in $walkKeys) {
     $e = $walk[$key]
@@ -525,6 +539,12 @@ foreach ($key in $foeKeys) {
     $e = $foes[$key]
     $namePart = $(if ($e.name) { ", name = `"$($e.name)`"" } else { '' })
     [void]$sb.AppendLine(('        [{0}] = {{ hi = {1}{2} }},' -f $e.quest, $e.hi, $namePart))
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    notNeeded = {')
+foreach ($quest in @($lead.Values | ForEach-Object { $_.quest } | Sort-Object -Unique)) {
+    $befores = @($leadKeys | Where-Object { $lead[$_].quest -eq $quest } | ForEach-Object { $lead[$_].before }) -join ', '
+    [void]$sb.AppendLine("        [$quest] = { $befores },")
 }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    walkers = {')

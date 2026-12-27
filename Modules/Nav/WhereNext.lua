@@ -79,7 +79,7 @@ end
 -- to a quest they'd done, and one is found, not given. Now each is asked why it can't be taken (Q:WhyNot, as Flow
 -- Quest Log's Zones view does), again after every quest you take, hand in or drop, a few a frame.
 -- Pure: one quest's kind. q: { id, raw, level, giver }; o = { taken(id), whyNot(raw) -> code, ceiling (the highest quest
--- level you take), unpicked(id) (optional: it's for a dungeon that isn't one of your runs: D:Unpicked), fits(id) (optional: a dungeon's answer about its quest's level, D.Fits: true, false or nil), hidden(id), rival(id) }
+-- level you take), unpicked(id) (optional: it's for a dungeon that isn't one of your runs: D:Unpicked), fits(id) (optional: a dungeon's answer about its quest's level, D.Fits: true, false or nil), hidden(id), rival(id), leadIn(id) (optional: the lead-in it waits for: LeadIns.lua) }
 -- -> "take", "dungeon" (for a dungeon you haven't picked: 26.52.44), "after" (another quest or something else first), "level", "hidden", "found" (no one gives it), "not" (not
 --    for you), nil (in your log, or done)
 W.NEVER = { outgrown = true, gone = true, race = true, class = true, crumb = true, exclusive = true, offered = true }
@@ -94,6 +94,7 @@ function W.Kind(q, o)
     local fits = o.fits and o.fits(q.id)
     if fits == nil then fits = (q.level or 0) <= o.ceiling end
     if not fits then return "level" end
+    if o.leadIn and o.leadIn(q.id) then return "after" end
     return q.giver and "take" or "found"
 end
 -- Pure: a zone's tally from its quests' kinds. list: { { level, xp, class, kind } } -> what to put on the tally
@@ -452,6 +453,7 @@ function W.AskNow()
             local ok, words = pcall(function() return okR and rivals and RV.OfferWords(id, nil, rivals) end)
             return ok and words and true or false
         end,
+        leadIn = function(id) return ns.leadIns and ns.leadIns.Hold(id) or nil end,
     }
 end
 function W.Recount()

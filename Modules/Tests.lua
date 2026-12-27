@@ -4967,10 +4967,9 @@ ns:Register("test", "quests: Flow Quest Log's Zones view says why each quest of 
     local picked = ZQ.Pick(index, { [10] = true, [20] = true })
     t:eq(#picked, 2, "each quest once")
     t:eq(picked[1].listZone, 10, "under its own zone, not its giver's")
-    -- A quest after one you can take says so.
-    local rows = ZQ.MarkChains({ { id = 1, title = "Part One", word = "open", why = "not on your route now", next = 2 },
-                                 { id = 2, title = "Part Two", word = "open", why = "not on your route now" } })
-    t:eq(rows[2].why, "after Part One", "part two waits for part one")
+    -- A quest that waits for the one leading to it says so, and isn't counted as one to pick up (LeadIns.lua decides).
+    word, why = w({ chainAfter = "Part One", chainWhy = "it's given and handed in beside it" })
+    t:ok(word == "needs" and why == "after Part One", "part two waits for part one: " .. tostring(why))
     -- The zone column: the dungeon, else the zone, else where its first step is.
     local function uiOf(a) return a == 400 and 1441 or nil end
     local function zoneOfMap(m) return m == 1443 and 1443 or nil end
@@ -6101,17 +6100,7 @@ ns:Register("test", "trainers and pickups: your faction, your level, chains in o
     t:ok(not P.FriendlyTo("A", "Horde"), "no Alliance trainer for a tauren")
     t:ok(P.FriendlyTo(nil, "Horde"), "unknown: counts as friendly")
     t:ok(#P:TrainersFor("Herbalism") >= 4, "Horde Herbalism trainers listed too")
-    local Q = ns.quests
-    local kept = Q.WithoutBlocked({ { id = 752 }, { id = 753 }, { id = 747 } }, { [753] = true })
-    t:eq(#kept, 2, "part 2 of a chain waits for part 1")
-    t:eq(kept[2].id, 747, "the rest stay")
-    -- Only a part you can do now holds the next one back: an optional lead-in
-    -- you'll never get (not offered, not in your log) doesn't hide the quest.
-    local prevOf = { [753] = { [752] = true }, [747] = { [9999] = true } }
-    local blocked = Q.ChainBlocked({ { id = 752 }, { id = 753 }, { id = 747 } }, prevOf, {})
-    t:ok(blocked[753], "part 2 waits while part 1 is on offer")
-    t:ok(not blocked[747], "a lead-in that isn't on offer doesn't hide the quest")
-    t:ok(Q.ChainBlocked({ { id = 753 } }, prevOf, { [752] = true })[753], "waits while part 1 is in your log")
+    -- (Which part of a chain goes first: Tests/LeadIns.lua.)
 end)
 
 ns:Register("test", "follow: by name, typed or picked, even if the game hides the unit", function(t)

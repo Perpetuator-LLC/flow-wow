@@ -31,6 +31,27 @@ local function readFailed(index, questID)
     end)
     return ok and failed == true
 end
+-- The quests you're on that the game's list leaves out (a folded heading, one just taken: QuestData.lua Q.Unlisted),
+-- asked for by their numbers. out: the list so far; o (tests) = { ids, isOn(id), title(id), complete(id), objectives(id) }
+function ns.quests.AddUnlisted(out, o)
+    local C = C_QuestLog
+    o = o or { ids = ns.quests:LogIds(), isOn = ns.quests.IsOnQuest,
+        title = function(id) return C.GetTitleForQuestID and ns.api.Safe(C.GetTitleForQuestID(id)) end,
+        complete = function(id) return C.IsComplete and C.IsComplete(id) or false end,
+        objectives = function(id) return C.GetQuestObjectives(id) end }
+    local has, more = {}, {}
+    for _, q in ipairs(out) do has[q.id] = true end
+    for id in pairs(o.ids or {}) do if not has[id] and o.isOn(id) then more[#more + 1] = id end end
+    table.sort(more)
+    for _, id in ipairs(more) do
+        local raw = ns.quests:QuestieGet("GetQuest", id)
+        local q = { id = id, title = o.title(id) or (raw and raw.name) or ("quest " .. id), level = raw and raw.level, complete = o.complete(id), failed = false,
+            objectives = {}, unlisted = true }
+        for _, ob in ipairs(o.objectives(id) or {}) do q.objectives[#q.objectives + 1] = { text = ob.text, finished = ob.finished, type = ob.type } end
+        out[#out + 1] = q
+    end
+    return out
+end
 -- Your quest log: { { id, title, complete, failed, header, objectives = { {text, finished} } } }
 -- header: the log's heading the quest stands under (its zone or dungeon, as the game files it; 0.35.916).
 local function questLog()
@@ -50,6 +71,7 @@ local function questLog()
                 out[#out + 1] = q
             end
         end
+        ns.quests.AddUnlisted(out)
     elseif GetNumQuestLogEntries then
         for i = 1, GetNumQuestLogEntries() do
             local title, qLevel, _, isHeader, _, isComplete, _, id = GetQuestLogTitle(i)
@@ -1891,6 +1913,11 @@ do
             end
             -- (0.35.869) An escort waits until you're near what attacked it (EscortFoes.lua).
             if g.escortQuest and ns.escortFoes then pcall(ns.escortFoes.Hold, g, q.id) end
+            -- A quest that only leads here, and what you'd miss by taking this one first (LeadIns.lua).
+            if ns.leadIns then
+                local okL, lines = pcall(ns.leadIns.StepLines, q.id)
+                for _, l in ipairs(okL and lines or {}) do g.details[#g.details + 1] = l end
+            end
             -- (0.35.778) What kind of quest it is, for a city's quests (Nav.lua N.CityRiders).
             if ns.nav and ns.nav.QuestKind then g.questKind = ns.nav.QuestKind(q.raw) end
             return g

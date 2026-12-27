@@ -19,6 +19,9 @@ ns:Register("test", "zones: \"to pick up\" is what you can take now; the rest is
     t:eq(kind(6), "hidden", "you hid it")
     t:eq(kind(1, 35, false), "found", "nobody gives it")
     t:eq(kind(9), nil, "in your log or done: not counted at all")
+    o.leadIn = function(id) return id == 1 and { by = 10 } or nil end
+    t:eq(kind(1), "after", "the quest that leads to it goes first: not to pick up yet, as the route says")
+    o.leadIn = nil
     local list = {}
     for k, n in pairs({ after = 8, level = 3, hidden = 2, ["not"] = 2, found = 1 }) do
         for _ = 1, n do list[#list + 1] = { level = 35, xp = 100, kind = k } end

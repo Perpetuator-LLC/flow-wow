@@ -9280,8 +9280,8 @@ ns.commands.nav = function(arg)
         elseif st.failed then
             print("  quests to pick up: scan failed: " .. st.failed)
         else
-            print(string.format("  quests to pick up: %d kept (%d not done, %d here, %d too high level, %d not for you, %d wait for an earlier part)",
-                st.kept or 0, st.scanned or 0, st.here or 0, st.level or 0, st.notDoable or 0, st.chain or 0))
+            print(string.format("  quests to pick up: %d kept (%d not done, %d here, %d too high level, %d not for you, %d taken since, or wait for a lead-in)",
+                #(ns.quests:Missed() or {}), st.scanned or 0, st.here or 0, st.level or 0, st.notDoable or 0, (st.kept or 0) - #(ns.quests:Missed() or {})))
         end
         local missing = {}
         for name in pairs(ns.places.missing or {}) do missing[#missing + 1] = name end

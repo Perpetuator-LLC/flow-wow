@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.86; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.87; unchecked)
 
+- [ ] (26.52.87) In a zone with a quest that a quest from another zone leads to (Arathi Highlands: Sigil of Strom, with Trollbane at Grom'gol not done), with the
+  zone ticked. **See:** "Accept: Sigil of Strom" is a step while you're in the zone, and its card says "Trollbane, from Nimboya in Stranglethorn Vale, leads here".
+  Talk to its giver. **See:** auto accept takes it (with Flow's route ticked). "--- lead-ins" in the diagnostics lists each such quest, held or free, with yards.
+- [ ] (26.52.87) A new tauren in Mulgore: **See:** A Humble Task's first part is the step, not the second.
+- [ ] (26.52.87) Take a quest, fold its heading in the game's quest log, `/reload`. **See:** its steps stay on your route. Drop a quest: `/flow journal` says it
+  "left your log without a hand-in".
 - [ ] (26.52.86) With a "Fly from ..." step first, talk to that flight master, close the window, type `/flow transit`. **See:** its lines down to "last choice", no error.
 - [ ] (26.52.84) With Blood in the Streets (or any quest far off) in your log and many quests to pick up around, look at the end of the route in the Flow Router
   half a minute after a login. **See:** that quest is on it, after your zones' steps. Then `/reload` and `tools\route-check.ps1`. **See:** no line says

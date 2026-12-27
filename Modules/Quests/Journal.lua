@@ -11,7 +11,7 @@
 -- not when or in what order, and Flow recorded nothing either. So the journey
 -- so far can't be rebuilt. From this version on, Flow keeps a journal, for
 -- this character:
---   * every quest accepted and handed in, and every level gained;
+--   * every quest accepted and handed in, every one that left your log without a hand-in, and every level gained;
 --   * when, where (map and spot), at what level, and the XP a hand-in gave;
 --   * what Flow's route had as its next step at that moment, and where on
 --     the route the thing you did stood (1 = it was the next step; nothing =
@@ -49,11 +49,11 @@ function J.Add(list, e, max)
 end
 
 -- Pure: what the journal says, from its events ({ e = "a" | "d" | "l", t, q, xp, rank }).
--- -> { accepted, done, levels, next (hand-ins that were the route's next step),
+-- ("x": it left your log without a hand-in) -> { accepted, done, left, levels, next (hand-ins that were the route's next step),
 --      near (in its first three), off (not on the route), xp, hours (first to last),
 --      held (average minutes from accepting a quest to handing it in), pairs }
 function J.Summary(list)
-    local s = { accepted = 0, done = 0, levels = 0, next = 0, near = 0, off = 0, xp = 0, hours = 0, held = nil, pairs = 0 }
+    local s = { accepted = 0, done = 0, left = 0, levels = 0, next = 0, near = 0, off = 0, xp = 0, hours = 0, held = nil, pairs = 0 }
     local took, sum = {}, 0
     for _, e in ipairs(list or {}) do
         if e.e == "a" then
@@ -69,6 +69,9 @@ function J.Summary(list)
                 sum, s.pairs = sum + (e.t - took[e.q]), s.pairs + 1
                 took[e.q] = nil
             end
+        elseif e.e == "x" then
+            s.left = s.left + 1
+            if e.q then took[e.q] = nil end
         elseif e.e == "l" then
             s.levels = s.levels + 1
         end
@@ -165,10 +168,35 @@ ns:On("QUEST_TURNED_IN", function(questID, xp)
     pcall(J.Note, "d", type(id) == "number" and id or nil, type(gained) == "number" and gained or nil)
 end)
 ns:On("PLAYER_LEVEL_UP", function() pcall(J.Note, "l", nil, nil) end)
+-- A quest that left your log: dropped, or failed out. (The game says so at a hand-in too, before or after it says
+-- that: looked at J.LEFT_WAIT seconds later.) The save of 27 December said "took Sigil of Strom" 24 seconds before a
+-- list of your quests without it, and nothing could say where it had gone.
+J.LEFT_WAIT = 3
+-- Pure: did it leave without a hand-in? events: the journal's; at: when it left; on: you're on it again; done: the game
+-- counts it done.
+function J.LeftOnly(events, id, at, on, done)
+    if on or done then return false end
+    for i = #events, math.max(1, #events - 20), -1 do
+        local e = events[i]
+        if e.q == id and e.e == "d" and math.abs((e.t or 0) - at) <= 2 * J.LEFT_WAIT then return false end
+    end
+    return true
+end
+ns:On("QUEST_REMOVED", function(questID)
+    local id, at = ns.api.Safe(questID), time()
+    if type(id) ~= "number" then return end
+    C_Timer.After(J.LEFT_WAIT, function()
+        local Q = ns.quests
+        if not J.LeftOnly(list(), id, at, Q.IsOnQuest(id), Q:IsCompleted(id)) then return end
+        local ok, e = pcall(J.Note, "x", id)
+        droppedAt = -100
+        ns:Log("quests", "left your log without a hand-in: " .. tostring(ok and e and e.n or id) .. " (" .. id .. ")")
+    end)
+end)
 ns:OnLoad(function(saved) saved.journal = saved.journal or {} end)
 ns:PerCharacter("journal")
 
-local WORD = { a = "took", d = "handed in", l = "level" }
+local WORD = { a = "took", d = "handed in", l = "level", x = "left your log without a hand-in:" }
 -- Pure: " (a level 35 quest, by Flow)" for a quest taken; "" for anything else or nothing known.
 function J.Took(e)
     if type(e) ~= "table" or e.e ~= "a" then return "" end
@@ -180,7 +208,7 @@ end
 function J.Lines(n)
     local l = (ns.db and ns.db.journal) or {}
     local s = J.Summary(l)
-    local out = { string.format("quest journal: %d event(s): %d taken, %d handed in, %d level(s), over %.1f h", #l, s.accepted, s.done, s.levels, s.hours) }
+    local out = { string.format("quest journal: %d event(s): %d taken, %d handed in, %d left without a hand-in, %d level(s), over %.1f h", #l, s.accepted, s.done, s.left, s.levels, s.hours) }
     if s.done > 0 then
         out[#out + 1] = string.format("  hand-ins: %d were the route's next step, %d in its first three, %d not on the route at all; %d XP from them", s.next, s.near, s.off, s.xp)
     end
@@ -193,6 +221,8 @@ function J.Lines(n)
             e.rank and ("step " .. e.rank .. " of " .. tostring(e.steps or "?")) or (e.e == "l" and "" or "not on the route"),
             e.xp and (", " .. e.xp .. " XP") or "", e.next and ("; the route's next: " .. tostring(e.next)) or "")
     end
+    -- (Quests you're on that the game's own list doesn't show, QuestData.lua: Flow counts them all the same.)
+    for id in pairs(ns.quests and ns.quests.unlisted or {}) do out[#out + 1] = "  in your log, not in the game's list (a folded heading?): quest " .. id end
     if #l == 0 then out[#out + 1] = "  nothing yet: it starts with the next quest you take or hand in" end
     return out
 end

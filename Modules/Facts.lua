@@ -33,6 +33,9 @@
 --   profLacks  a recipe a profession trainer's whole list didn't have, by the skill it
 --            was read at (Crafting/RecipeSources.lua, 0.35.1049)
 --
+--   notNeeded  a quest an NPC offered though a quest the data puts before it wasn't done: that one isn't
+--            needed first (Quests/LeadIns.lua)
+--
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
 -- you or your characters. Flow uses them at once: the advice follows what
@@ -262,7 +265,7 @@ local shared
 function F.Shared()
     if shared then return shared end
     shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {},
-               profLacks = {}, walkers = {} }
+               profLacks = {}, walkers = {}, notNeeded = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
             for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
@@ -297,6 +300,10 @@ function F.Shared()
             for index, pts in pairs(by) do shared.spots[quest][index] = pts end
         end
         F.SharedRep(shared, data)
+        for quest, list in pairs(type(data.notNeeded) == "table" and data.notNeeded or {}) do   -- (LeadIns.lua)
+            shared.notNeeded[quest] = shared.notNeeded[quest] or {}
+            for _, before in ipairs(type(list) == "table" and list or {}) do shared.notNeeded[quest][before] = true end
+        end
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
         -- (26.51.7) How long a walking group takes to come round (GiverEnds.lua).
@@ -525,6 +532,12 @@ function F.ShareLines(facts, spots, boons)
             lines[#lines + 1] = string.format("A|%d|%d|%s", quest, tonumber(e.hi), e.name or "")
         end
     end
+    -- "B|quest|before": an NPC offered the quest without the one before it (LeadIns.lua).
+    for quest, list in pairs(facts and facts.notNeeded or {}) do
+        for before in pairs(type(list) == "table" and list or {}) do
+            if type(quest) == "number" and type(before) == "number" then lines[#lines + 1] = string.format("B|%d|%d", quest, before) end
+        end
+    end
     for quest, g in pairs(facts and facts.givers or {}) do
         if type(quest) == "number" and type(g) == "table" and type(g.n) == "number" then
             for kind, said in pairs({ yes = 1, no = 0 }) do
@@ -576,6 +589,7 @@ function F.Lines()
     out[#out + 1] = string.format("  reputation a kill: %d creature(s) of yours, %d came with Flow (/flow rep)", n(own.rep), n(sh.rep))
     out[#out + 1] = string.format("  where givers who walk a path offer their quests: %d quest(s) of yours, %d came with Flow", n(own.givers), n(sh.givers))
     out[#out + 1] = string.format("  walking groups' times round: %d of yours, %d came with Flow", n(own.walkers), n(sh.walkers))
+    out[#out + 1] = string.format("  quests offered without the one before them: %d of yours, %d came with Flow", n(own.notNeeded), n(sh.notNeeded))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do
             out[#out + 1] = string.format("  %s: no trainer had %s up to level %d", class, name, lv)

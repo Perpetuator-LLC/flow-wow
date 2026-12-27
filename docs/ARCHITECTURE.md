@@ -1312,6 +1312,16 @@ took it (`H.STAGES`: your choice, a wait, no way, or a mistake, which goes on th
 own call and stage. `H.Stand` / `H.Now` say where a hand-in stands ("route", "wait", "you", "none"): Flow Quest Log's
 rows carry it (`stand`, `standWhy`, `over`), `H.CrossingLines` names those a crossing's step waits with, and `T.Advice`
 speaks only of "none", and of unfinished quests to drop only while `QR.LogFull` (`QR.ROOM` slots free or fewer).
+`Modules/Quests/LeadIns.lua` (`ns.leadIns`, 26.52.87): whether a quest waits for the one that leads to it. The quest data's
+"next quest in the chain" is no requirement (that's `Q:WhyNot`'s "needs"); the scan keeps who leads to whom in `Q.prevOf` and
+holds nothing back itself. `L.Hold(id)` is the one answer (`Q:Missed`, `OR.Facts`, `ZQ.Row`, `W.Kind` and ZonesLeft's `L.Kind` ask it), kept
+`L.KEEP` seconds; `L.Judge` (pure) decides from `L.Facts`: beside (`L.BESIDE`), `L.DETOUR` yards more by `FP.KeptCost`, before it
+on the plan, or in your log and handed in there; and only a lead-in that would be a step of yours (`L.IsStep`). One let go stays so
+(`ns.db.quests.leadFreed`, per character). `L.Offered`, from every offer (also `AT.Facts`, before it decides), frees a quest at once
+and writes `ns.db.facts.notNeeded` (shared as "B" lines), which `Q:WhyNot` goes by: `L.NotNeeded`. It never undoes a lead-in's
+going first where that's cheap, on another character. Diagnostics "lead-ins" (`L.Lines`).
+A lead-in whose next quest you're on or past is gone (`Q:WhyNot` "crumb", `Q.Past`). `Q.Unlisted` and `Q.AddUnlisted` add the quests
+you're on that the game's list leaves out; Journal.lua's "x" event is one that left your log without a hand-in (`J.LeftOnly`).
 `Modules/Quests/OffRoute.lua` (`ns.offRoute`, 26.52.17): why an offered quest isn't a step. `OR.Reason` (pure, from
 `OR.Facts`) goes through the cuts in the route's own order; a new cut on pickups gets a reason there. Each offer that isn't a
 step is kept (`ns.db.quests.offRoute`, diagnostics "offered, not a step"), `OR.Say` is the one line on the quest's page

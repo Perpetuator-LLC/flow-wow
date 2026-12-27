@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.87
+
+Not checked in game yet:
+
+- **A quest isn't kept back for a lead-in on the other side of the world.** Zengu in Hammerfall offered Sigil of Strom, and Flow left it: "it
+  comes after Trollbane, which you can do first". Trollbane is given at Grom'gol, across the sea, and all it does is send you to Zengu. Flow
+  now tells a quest the next one needs from one that only leads to it. A lead-in goes first when that costs you little: it's given and handed
+  in beside the next quest, it's little out of your way, the route passes its giver first, or it's in your log and handed in there. Otherwise
+  both are steps of their own, and you finish the zone you're in.
+- **When its giver offers a quest, that settles it.** Whatever Flow's quest data puts before it isn't needed: it's a step at once, and auto
+  accept takes it by your own settings. Flow remembers it for all your characters, and shares it (two quest numbers) if you share your Flow places.
+- **The step says what you'd miss.** "Trollbane, from Nimboya in Stranglethorn Vale, leads here: 925 XP if you do it first." The XP is only
+  named when it's known. Once you take the later quest, its lead-in leaves your route at once.
+- **One answer everywhere.** The route, "where next", Flow Quest Log's Zones view and the zones' counts all say the same of such a quest.
+- **A quest you just took can't be missed.** Quests under a heading you folded in the game's quest log count too, on your route and in the
+  diagnostics. The quest journal (`/flow journal`) also writes down a quest that left your log without being handed in.
+
 ## 26.52.86
 
 Not checked in game yet:

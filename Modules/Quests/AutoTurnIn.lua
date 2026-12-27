@@ -194,6 +194,8 @@ end
 -- The facts for AT.Decide, from the game and Flow's route.
 function AT.Facts(id, title, fromItem, waited)
     local N = ns.nav
+    -- (A quest that waited for its lead-in, offered now: it waits for nothing, and the route is behind: LeadIns.lua.)
+    if ns.leadIns then pcall(ns.leadIns.OfferedHere, id) end
     local rival
     if type(id) == "number" and ns.rivals and ns.rivals.OfferWords then
         local ok, words = pcall(ns.rivals.OfferWords, id, title)
@@ -479,8 +481,9 @@ local function greetingNew(since)
     local page = AT.page
     local list = {}
     for i = 1, GetNumAvailableQuests() or 0 do
-        local trivial, frequency, repeatable
-        if GetAvailableQuestInfo then trivial, frequency, repeatable = GetAvailableQuestInfo(i) end
+        local trivial, frequency, repeatable, _, number
+        if GetAvailableQuestInfo then trivial, frequency, repeatable, _, number = GetAvailableQuestInfo(i) end
+        if ns.leadIns and type(number) == "number" then pcall(ns.leadIns.OfferedHere, number) end   -- (where the client says which quest it is)
         list[#list + 1] = { id = i, title = GetAvailableTitle(i), trivial = trivial,
                             repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
     end

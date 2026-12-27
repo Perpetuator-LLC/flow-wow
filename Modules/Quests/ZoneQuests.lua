@@ -61,7 +61,7 @@ ZQ.FROM_WHY = { high = "high", outgrown = "past", gone = "over", race = "notyou"
 -- Pure: a quest's word, its reason in a few words, and the whole reason (the tooltip). i = {
 --   inLog, logWord, logWhy (Flow Quest Log's), done, why, whyText (Q:WhyNot, Q.WhyText), dungeon,
 --   onRoute, held, heldLong, heldAt, hidden, zoneOn (false: not one of your zones), zoneName,
---   logFull, level, myLevel, ceiling, floor, newOn, lowOn, noGiver, dropItem, chainAfter (a name),
+--   logFull, level, myLevel, ceiling, floor, newOn, lowOn, noGiver, dropItem, chainAfter (the name of the lead-in it waits for, and chainWhy: LeadIns.lua),
 --   unpicked (D:Unpicked's words: a dungeon that isn't one of your runs: 26.52.44), notLooked (not among the quests Flow looks at), isGoal, fit (D.Fit's answer when a dungeon decides: 26.52.43) }
 function ZQ.Word(i)
     if type(i) ~= "table" then return "open", "Flow knows nothing of it", "Flow knows nothing of it." end
@@ -124,7 +124,8 @@ function ZQ.Word(i)
         return "open", "Flow doesn't know where its giver stands", "Flow doesn't know where its quest giver stands, so it can't send you."
     end
     if i.chainAfter then
-        return "open", "after " .. tostring(i.chainAfter), "It comes after " .. tostring(i.chainAfter) .. " in its quest line: Flow plans that one first."
+        return "needs", "after " .. tostring(i.chainAfter), "It comes after " .. tostring(i.chainAfter) .. " in its quest line: Flow plans that one first"
+            .. (i.chainWhy and (" (" .. i.chainWhy .. ")") or "") .. "."
     end
     if i.notLooked then
         return "open", "Flow hasn't looked at " .. zone .. " yet",
@@ -505,6 +506,8 @@ function ZQ.Row(ent, c, src)
         else
             i.dropItem = q.dropItem
         end
+        local lead = not i.why and ns.leadIns and ns.leadIns.Hold(id)   -- (the one answer about a lead-in: LeadIns.lua)
+        if lead then i.chainAfter, i.chainWhy = lead.name, lead.words end
         if c.missed and not c.missed[id] then i.notLooked = true end
     end
     local word, why, long = ZQ.Word(i)
@@ -522,26 +525,7 @@ function ZQ.Row(ent, c, src)
     return { id = id, title = q.name or ("quest " .. id), word = word, why = why, long = long, more = more, level = q.level,
         minLevel = q.minLevel, inLog = i.inLog or nil, zone = i.dungeon and ("d:" .. i.dungeon) or zone,
         zoneName = i.dungeon or i.zoneName, listZone = ent.listZone, badge = badge, line = line, lineFirst = lineFirst,
-        complete = f and f.complete, places = places, map = zone, next = raw.nextQuestInChain }
-end
-
--- Pure: a quest that waits for an earlier part you can take now (or have): its reason says so.
--- rows: ZQ.Row's; an earlier part is one whose `next` is this quest and is in your log or open to take.
-function ZQ.MarkChains(rows)
-    local before = {}
-    for _, r in ipairs(rows) do
-        if r.next and r.next ~= 0 and (r.inLog or r.word == "pick" or r.word == "open" or r.word == "held") then
-            before[r.next] = r
-        end
-    end
-    for _, r in ipairs(rows) do
-        local b = before[r.id]
-        if b and not r.inLog and r.word == "open" and (r.why == "not on your route now" or r.why:find("^Flow hasn't looked")) then
-            r.why = "after " .. tostring(b.title)
-            r.long = "It comes after " .. tostring(b.title) .. (b.inLog and ", which is in your log" or ", which you can take") .. ": Flow plans that one first."
-        end
-    end
-    return rows
+        complete = f and f.complete, places = places, map = zone }
 end
 
 -- Starts sorting the quests of `zones` ({ [zone] = true }); done() when the rows are in ZQ.result.
@@ -572,7 +556,6 @@ function ZQ.Start(zones, done)
             end
             k = last + 1
             if k <= #list then C_Timer.After(0, step) return end
-            ZQ.MarkChains(rows)
             ZQ.Sort(rows)
             ZQ.result = { rows = rows, counts = ZQ.Counts(rows), zones = zones, at = GetTime() }
             ZQ.dirty, ZQ.working = false, false

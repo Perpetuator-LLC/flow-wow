@@ -73,6 +73,8 @@ function L.Kind(q, top, o)
     local fits = o.fits and o.fits(q.id)
     if (q.level or 0) > o.ceiling and fits ~= true then return "high" end
     if (q.level or 0) < o.floor and fits ~= true then return "low" end
+    local lead = o.leadIn and o.leadIn(q.id)
+    if lead then return "after", o.opener(q, "lead", lead.by) end
     return q.giver and "take" or "found"
 end
 -- Pure: does the game's reason name something you could still get ("needs Alchemy 1")?

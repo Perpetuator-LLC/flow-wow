@@ -30,7 +30,7 @@ OR.POLL = 0.25
 -- f = { step (it is one), profs, custom, hidden, held (words), repeatable, logFull, level, myLevel, above,
 --       fit (D.Fit's answer when a dungeon decides about its level), why (Q:WhyNot's code), whyText,
 --       unpicked (D:Unpicked's answer: for a dungeon that isn't one of your runs), known (in the quest data), giver (its place is known), run (a dungeon run it's part of), handOver, floor, lowOn, newOn, zoneOn, zoneName, declined, cityQuest,
---       scanning, looked (its zone was looked through), after (an earlier part's name), missed (Flow has it
+--       scanning, looked (its zone was looked through), after (the name of the lead-in it waits for, and afterWhy: LeadIns.lua), missed (Flow has it
 --       among the quests to pick up), doable (false: Questie says no) }
 -- -> nil (a step), or { code, words, how (what changes it), quiet (your own choice, or said elsewhere),
 --    once (said once a session, not once a quest) }
@@ -88,7 +88,7 @@ function OR.Reason(f)
     end
     if f.scanning then return r("looking", "Flow is still looking through the quest data", nil, yours) end
     if f.looked == false then return r("zoneNotLooked", "Flow hasn't looked through " .. zone .. "'s quests") end
-    if f.after then return r("after", "it comes after " .. tostring(f.after) .. ", which you can do first") end
+    if f.after then return r("after", "it comes after " .. tostring(f.after) .. ", which you can do first" .. (f.afterWhy and (": " .. f.afterWhy) or "")) end
     if f.doable == false then return r("questie", "Questie says you can't take it yet") end
     return r("cause", "Flow can't say why", nil, { quiet = true, bug = true })
 end
@@ -173,11 +173,8 @@ function OR.Facts(id, offer)
         f.run = ns.dungeons and ns.dungeons:Claims(id) and (ns.dungeons.Of(id) or "dungeon") or nil
         f.handOver = Q.handOver and Q.handOver[id] and true or false
         if Q.scanZones then f.looked = Q.InPickupZone(q, Q.scanZones) end
-        local after = Q.chainAfter and Q.chainAfter[id]
-        if after then
-            local raw = Q:QuestieGet("GetQuest", after)
-            f.after = raw and raw.name or ("quest " .. after)
-        end
+        local lead = ns.leadIns and ns.leadIns.Hold(id)   -- (the one answer about a lead-in: LeadIns.lua)
+        if lead then f.after, f.afterWhy = lead.name, lead.words end
         if src.doable then
             local okD, doable = pcall(src.doable, id, q.raw)
             if okD then f.doable = doable end

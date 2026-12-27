@@ -40,6 +40,8 @@ ns:Register("test", "offered quests: why one isn't a step, and what changes it",
     t:eq(code({ cityQuest = true }), "city", "a city's")
     t:eq(code({ looked = false }), "zoneNotLooked", "its zone wasn't looked through")
     t:eq(code({ after = "Part One" }), "after", "an earlier part first")
+    t:eq(OR.Words(OR.Reason(facts({ after = "Part One", afterWhy = "little out of your way" }))),
+        "it comes after Part One, which you can do first: little out of your way", "and why that one goes first")
     t:eq(code({ doable = false }), "questie", "Questie's word")
     t:eq(code({ why = "needs", whyText = "after Part One" }), "data:needs", "offered though the quest data says no")
     -- What you chose yourself says nothing.

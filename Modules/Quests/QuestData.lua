@@ -114,14 +114,56 @@ local function loadCompleted()
     end
 end
 
-local function loadLog()
-    wipe(inLog)
-    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
-        for i = 1, C_QuestLog.GetNumQuestLogEntries() do
-            local info = C_QuestLog.GetInfo(i)
-            if info and not info.isHeader and info.questID then inLog[info.questID] = true end
+-- The game's list leaves quests out: those under a heading you folded in the quest log, and one taken a moment ago.
+-- "Took Sigil of Strom" at 14:29:34, and the diagnostics of 14:29:58 hadn't it among your quests. So each quest Flow
+-- knows you had or took is asked for by its number too.
+-- Pure: the ones to add. listed: { [id] = true } the game's list; known: { set, ... } the ones to ask about;
+-- isOn(id) -> are you on it? -> { [id] = true }
+function Q.Unlisted(listed, known, isOn)
+    local out = {}
+    for _, set in ipairs(known) do
+        for id in pairs(set) do
+            if not listed[id] and not out[id] and isOn(id) then out[id] = true end
         end
-    elseif GetNumQuestLogEntries then
+    end
+    return out
+end
+function Q.IsOnQuest(id)
+    if not (C_QuestLog and C_QuestLog.IsOnQuest) then return false end
+    local ok, on = pcall(C_QuestLog.IsOnQuest, id)
+    return ok and ns.api.Safe(on) == true
+end
+local accepted = {}          -- { [id] = true }: taken since the reload
+local journalAt, journalHas = nil, {}
+-- The quests the journal last saw taken: asked when the game counts more quests than it lists (a heading folded since
+-- before the reload). The journal is long: not more than twice a minute.
+local function fromJournal()
+    if journalAt and GetTime() - journalAt < 30 then return journalHas end
+    journalAt = GetTime()
+    local J = ns.journal
+    journalHas = J and ns.db and ns.db.journal and J.Dropped(ns.db.journal, function(id) return inLog[id] end, function(id) return completed[id] end) or {}
+    return journalHas
+end
+Q.unlisted = {}
+
+local function loadLog()
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries and C_QuestLog.GetInfo then
+        local had, listed, n = {}, {}, 0
+        for id in pairs(inLog) do had[id] = true end
+        local rows, total = C_QuestLog.GetNumQuestLogEntries()
+        for i = 1, rows do
+            local info = C_QuestLog.GetInfo(i)
+            if info and not info.isHeader and info.questID then listed[info.questID] = true; n = n + 1 end
+        end
+        wipe(inLog)
+        for id in pairs(listed) do inLog[id] = true end
+        local more = type(total) == "number" and total > n and fromJournal() or {}
+        Q.unlisted = Q.Unlisted(listed, { had, accepted, more }, Q.IsOnQuest)
+        for id in pairs(Q.unlisted) do inLog[id] = true end
+        return
+    end
+    wipe(inLog)
+    if GetNumQuestLogEntries then
         for i = 1, GetNumQuestLogEntries() do
             local _, _, _, isHeader, _, _, _, id = GetQuestLogTitle(i)
             if not isHeader and id then inLog[id] = true end
@@ -144,6 +186,25 @@ function Q:CompletedIds() return completed end
 ns:On("PLAYER_LOGIN", function() loadCompleted(); loadLog() end)
 ns:On("QUEST_LOG_UPDATE", loadLog)
 ns:On("QUEST_TURNED_IN", function(id) if id then completed[id] = true end end)
+-- (The quest's number is the last one the game gives: old and new clients differ.)
+function Q.IdOf(...)
+    local id
+    for i = 1, select("#", ...) do
+        local v = ns.api.Safe((select(i, ...)))
+        if type(v) == "number" and v > 0 then id = v end
+    end
+    return id
+end
+ns:On("QUEST_ACCEPTED", function(...)
+    local id = Q.IdOf(...)
+    if not id then return end
+    accepted[id] = true
+    if Q.IsOnQuest(id) then inLog[id] = true end   -- (the game's list comes a moment later)
+end)
+ns:On("QUEST_REMOVED", function(id)
+    id = ns.api.Safe(id)
+    if type(id) == "number" and not Q.IsOnQuest(id) then accepted[id], inLog[id] = nil, nil end
+end)
 
 -------------------------------------------------------------------------------
 -- Questie + QuestieDB (optional). Questie's internals aren't a stable API,
@@ -428,6 +489,7 @@ ns:Register("questSource", "questie", {
         if q and not Q:Available(q, levelSlack) then return false end
         local db = questieDB()
         if type(db.IsDoable) ~= "function" then return nil end
+        if ns.leadIns and ns.leadIns.AnyWaived(id) then return true end   -- (an NPC offers it without the part Questie waits for)
         local ok, r = pcall(db.IsDoable, id)
         if ok and r == false then return false end
         return true
@@ -695,6 +757,11 @@ end
 --   high (level), outgrown (level), gone, race, class, needs (quest), parent (quest), crumb (quest),
 --   crumbOn (quest), offered, exclusive (quest), eligible
 -- (0.35.867) ignoreOffered: leave out "its giver didn't offer it" (the held step names what else you lack).
+-- A part before it that an NPC has shown isn't needed (LeadIns.lua) holds nothing back.
+local function waived(id, before)
+    local L = ns.leadIns
+    return L ~= nil and L.NotNeeded(id, before)
+end
 function Q:WhyNot(q, levelSlack, ignoreOffered)
     local level = UnitLevel("player")
     if (q.requiredLevel or 0) > level + (levelSlack or 0) then return "high", q.requiredLevel end
@@ -711,12 +778,12 @@ function Q:WhyNot(q, levelSlack, ignoreOffered)
             and band(q.requiredClasses, 2 ^ (classID - 1)) == 0 then return "class" end
     end
     for _, pre in ipairs(q.preQuestGroup or {}) do
-        if not done(pre) then return "needs", pre end
+        if not done(pre) and not waived(id, pre) then return "needs", pre end
     end
     local single = q.preQuestSingle or {}
     if #single > 0 then
         local any = false
-        for _, pre in ipairs(single) do if done(pre) then any = true break end end
+        for _, pre in ipairs(single) do if done(pre) or waived(id, pre) then any = true break end end
         if not any then return "needs", single[1] end
     end
     -- A part of a bigger quest: only while that quest is in your log.
@@ -726,9 +793,13 @@ function Q:WhyNot(q, levelSlack, ignoreOffered)
     -- or past that quest.
     local crumbFor = tonumber(q.breadcrumbForQuestId)
     if crumbFor and crumbFor > 0 and (done(crumbFor) or inLog[crumbFor]) then return "crumb", crumbFor end
+    -- Nor any quest whose next part you're on or past: it's gone then ("makes this quest unavailable once active or
+    -- completed", as the quest data has it, and as Questie reads it).
+    local nextId = tonumber(q.nextQuestInChain)
+    if nextId and nextId > 0 and nextId ~= id and (done(nextId) or inLog[nextId]) then return "crumb", nextId end
     -- The quest a breadcrumb points at: not while the breadcrumb is in your log.
     for _, crumb in ipairs(type(q.breadcrumbs) == "table" and q.breadcrumbs or {}) do
-        if inLog[crumb] then return "crumbOn", crumb end
+        if inLog[crumb] and not waived(id, crumb) then return "crumbOn", crumb end
     end
     if not ignoreOffered and not Q:Offered(id, q) then return "offered" end  -- events, NPCs that don't offer it
     for _, ex in ipairs(q.exclusiveTo or {}) do
@@ -752,7 +823,7 @@ function Q.WhyText(code, arg, level, nameOf)
     if code == "class" then return "for another class" end
     if code == "needs" then return "after " .. name(arg) end
     if code == "parent" then return "only while " .. name(arg) .. " is in your log" end
-    if code == "crumb" then return "it only leads to " .. name(arg) .. ", which you're on or past" end
+    if code == "crumb" then return "it leads to " .. name(arg) .. ", which you're on or past" end
     if code == "crumbOn" then return "hand in " .. name(arg) .. " first: it leads here" end
     if code == "offered" then return "not offered now: an event that's over, or its giver didn't offer it" end
     if code == "exclusive" then return "you took " .. name(arg) .. " instead" end
@@ -1078,27 +1149,16 @@ function Q.InPickupZone(q, zones)
     return (q.starter and q.starter.zoneId and zones[q.starter.zoneId]) and true or false
 end
 
--- Which candidates wait for an earlier part: the part before is in your log
--- or on offer too (in `list`). prevOf: { [next id] = { [id before] = true } }
--- (several quests can lead to the same next part: one per faction, say).
-function Q.ChainBlocked(list, prevOf, inLogNow)
-    local offered = {}
-    for _, q in ipairs(list) do offered[q.id] = true end
-    local blocked = {}
-    for _, q in ipairs(list) do
-        for before in pairs(prevOf[q.id] or {}) do
-            if offered[before] or inLogNow[before] then blocked[q.id] = true end
-        end
+-- The quest a quest leads to, for you: Questie's answer (a chain split by class or race has a part for each), else the
+-- quest data's. nil: none.
+function Q.NextOf(id, raw)
+    local db = questieDB()
+    if db and type(db.GetNextQuestInChain) == "function" then
+        local ok, n = pcall(db.GetNextQuestInChain, id)
+        if ok and type(n) == "number" and n > 0 then return n end
     end
-    return blocked
-end
-
--- Drop quests that are the next part of a chain you haven't finished.
--- list: { { id } }, blocked: { [id] = true }
-function Q.WithoutBlocked(list, blocked)
-    local out = {}
-    for _, q in ipairs(list) do if not blocked[q.id] then out[#out + 1] = q end end
-    return out
+    local n = raw and tonumber(raw.nextQuestInChain)
+    return n and n > 0 and n or nil
 end
 
 -- (0.35.939) The next part of a chain you're in the middle of isn't a "low-level quest". The sleeping bag
@@ -1131,26 +1191,23 @@ local function scan(src)
     local level = UnitLevel("player")
     local co = coroutine.create(function()
         local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield, Q:PickedAreas())
-        -- The next part of a chain waits for the part before it, but only when
-        -- that part is something you can do now (in your log, or on offer):
-        -- Questie links optional lead-in quests the same way (nextQuestInChain),
-        -- and blocking on any quest not done hid real quests behind ones you'd
-        -- never get. ("A Humble Task" part 2 showed before part 1.)
+        -- What leads to each quest. Whether one waits for it is asked as things are then, not here: where you are
+        -- and what your route does first decide it (LeadIns.lua, L.Hold).
         local prevOf = {}   -- next part -> the parts before it
         local function link(nextId, id)
-            if not (nextId and nextId ~= 0) then return end
+            if not nextId or nextId == id then return end
             prevOf[nextId] = prevOf[nextId] or {}
             prevOf[nextId][id] = true
         end
         for id in pairs(inLog) do
             local raw = Q:QuestieGet("GetQuest", id)
-            link(raw and raw.nextQuestInChain, id)
+            link(raw and Q.NextOf(id, raw), id)
         end
         local out, stats = {}, { scanned = 0, here = 0, level = 0, notDoable = 0 }
         for i, id in ipairs(src.allIds()) do
             if not completed[id] and not inLog[id] then
                 local q = src.get(id)
-                link(q and q.raw and q.raw.nextQuestInChain, id)
+                if q and q.raw and (tonumber(q.raw.nextQuestInChain) or 0) > 0 then link(Q.NextOf(id, q.raw), id) end
                 stats.scanned = stats.scanned + 1
                 -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan):
                 -- with "Get my XP bonuses" ticked its quests count wherever they are (Nav/XpBonuses.lua).
@@ -1165,13 +1222,10 @@ local function scan(src)
             end
             if i % BATCH == 0 then coroutine.yield() end
         end
-        local before = #out
-        local blocked = Q.ChainBlocked(out, prevOf, inLog)
-        out = Q.WithoutBlocked(out, blocked)
-        -- (26.52.17: what each one waits for, and the zones looked through: OffRoute.lua says why a quest isn't a step.)
-        Q.chainAfter, Q.scanZones = {}, zones
-        for id in pairs(blocked) do Q.chainAfter[id] = next(prevOf[id] or {}) end
-        stats.chain, stats.kept = before - #out, #out
+        -- (26.52.17: the zones looked through: OffRoute.lua says why a quest isn't a step.)
+        Q.prevOf, Q.scanZones = prevOf, zones
+        if ns.leadIns then ns.leadIns.Forget() end
+        stats.kept = #out
         Q.scanStats = stats
         table.sort(out, function(a, b) return (a.level or 0) > (b.level or 0) end)
         return out
@@ -1214,12 +1268,36 @@ function Q:Missed()
         scan(src)
     end
     if not missedCache then return nil end
-    local out = {}
+    local out, L = {}, ns.leadIns
     for _, q in ipairs(missedCache) do
-        -- (Also: a quest its giver just didn't offer goes at once.)
-        if not inLog[q.id] and not completed[q.id] and Q:Offered(q.id, q.raw) then out[#out + 1] = q end
+        -- (Also: a quest its giver just didn't offer goes at once, and one whose next part you took.)
+        if not inLog[q.id] and not completed[q.id] and Q:Offered(q.id, q.raw) and not Q.Past(q.raw)
+            and not (L and L.Hold(q.id)) then out[#out + 1] = q end
     end
     return out
+end
+-- Is a quest gone because you're on or past the one it leads to?
+function Q.Past(raw)
+    local n = type(raw) == "table" and tonumber(raw.nextQuestInChain) or 0
+    return n > 0 and n ~= (raw.Id or raw.id) and (inLog[n] or completed[n]) and true or false
+end
+-- The whole of the last look, the ones that wait for a lead-in too (LeadIns.lua asks of them).
+function Q:MissedAll() return missedCache or {} end
+function Q:MissedRaw(id)
+    for _, q in ipairs(missedCache or {}) do
+        if q.id == id then return not inLog[id] and not completed[id] and Q:Offered(id, q.raw) and q or nil end
+    end
+    return nil
+end
+-- A quest an NPC offers though the look left it out (a part before it wasn't done): among them now. -> added?
+function Q:AddMissed(id)
+    if not missedCache then return false end
+    for _, q in ipairs(missedCache) do if q.id == id then return false end end
+    local src = self:Source()
+    local ok, q = pcall(function() return src and src.get(id) end)
+    if not (ok and type(q) == "table") or not Q:Available(q.raw or {}) then return false end
+    missedCache[#missedCache + 1] = q
+    return true
 end
 
 function Q:MissedScanning() return running end
@@ -1344,6 +1422,7 @@ function Q:ZonesPicked()
 end
 ns:On("QUEST_TURNED_IN", invalidate)
 ns:On("QUEST_ACCEPTED", invalidate)
+ns:On("QUEST_REMOVED", invalidate)   -- (one dropped, or its lead-in, can be taken again)
 ns:On("PLAYER_LEVEL_UP", invalidate)
 ns:On("ZONE_CHANGED_NEW_AREA", invalidate)   -- a new zone's quest givers count while you're there
 
