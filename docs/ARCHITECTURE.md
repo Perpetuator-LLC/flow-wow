@@ -1368,11 +1368,21 @@ quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (the
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them
 ("art:<floor>" for a floor) where the game's map list has none.
 `Modules/Nav/DungeonWindow.lua` (`ns.dungeonWindow`, Flow Dungeon Quests, pull request 48, 0.35.850) lists every dungeon
-(`D:Catalog`) and one dungeon's quests (`D:QuestList`) grouped by what each is for you (`DW.GroupRows`), with Show on map
-and a button to Flow Dungeon Map on the same dungeon (and Flow Dungeon Map has "Quests..." back: `DM:OpenQuests`).
+(`D:Catalog`) and one dungeon's quests (`D:QuestList`) grouped by what each is for you (`DW.GroupRows`), with a waypoint to its
+entrance. (26.52.74) Part of Flow Dungeon Map's window: `DW.Attach(f)` puts the dungeons in `f.left` and the quests in
+`f.questPanel`; `DM:Open(name, tab)` is the one way in ("quests" or "bosses", nil keeps the tab), and each draw calls
+`DW.Follow(name)`, so the picture, bosses and quests are always of one dungeon. `DM.Layout` (pure) folds the list, then scales.
+`Modules/Nav/DungeonWings.lua` (`ns.dungeonWings`, 26.52.74): a wing's name to its dungeon and wing (`DG.Split`), wing and floor of the
+picture (`DG.FloorFor`, `DG.WingOfFloor`: only dungeons whose floors are known to be wings), and the wing you're in by the small area's
+name, learned from bosses met in any language (`ns.db.nav.wingZones`, `npcWing`).
+`Modules/Nav/DungeonPoint.lua` (`ns.dungeonPoint`, 26.52.74): pointing at a row turns the picture to its floor (`DP.Enter`, `DP.Leave`),
+a click keeps it (`DP.Keep`), a mark lights its row (`DP.OnMark`), and `DP.Say` (pure) words it without claiming a spot nobody gives.
+`D.QuestParts(id)` (Dungeons.lua) is who gives a quest, where each thing it needs is and who takes it, inside or out, read from Questie;
+`DQ.PartLines` words it, and `D.DoneIn(id)` is the dungeon it's done in (false: given in one, done outside), used by the
+Flow Tracker's dungeon group, the map's next quest and the route's "inside a dungeon" reason.
 (0.35.933, phase 1 of the Flow Journey proposal) Each dungeon on the left has its whole count (`DW.WholeCounts`, `DW.LeftLine`:
 "2 of 4 done" of its quests for you, in your log, to get; a few dungeons a pass, `DW.COUNT_PASS`, kept per `D.gen`), a tick when
-it's on your route and a map icon (`DW:DungeonOnMap`, DungeonFocus.lua's opener); the picked one says this trip's run on its own
+it's on your route; a click turns the whole window to it (`DW:DungeonOnMap`); the picked one says this trip's run on its own
 line (`DW.RunText` over `DW.RunsOf`) and has the menu's three route choices (`D.MODES` through `DW:SetMode` -> `D:SetRunMode`).
 `Modules/Nav/DungeonNow.lua` (`ns.dungeonNow`, 26.52.73) is the one answer to "which dungeon now", for every dungeon window, button and
 key opened without a name (`N.Order`: the one you're in, the first on the route, one with quests left, a finished one last; `N.Key`,

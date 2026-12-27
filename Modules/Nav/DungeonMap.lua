@@ -14,6 +14,12 @@
 -- /flow dungeonmap opens it for the dungeon you're in, else the run on your
 -- route; /flow dungeonmap <name> for any other. A dungeon's menu has it too.
 --
+-- (26.52.74) One window with Flow Dungeon Quests: "There's the quest part, there's the map part, and it'd be nice if
+-- these things were kind of integrated." The dungeons are listed at the left (it folds away), the picture stands in the
+-- middle, and the right side is a tab: the picked dungeon's quests (DungeonWindow.lua) or its bosses and their drops
+-- (DungeonBosses.lua). One pick (DM:Open) changes all of it. A dungeon in wings opens on the wing you're in or that
+-- comes next (DungeonWings.lua); pointing at a boss or quest turns the picture to its floor (DungeonPoint.lua).
+--
 -- Flow only READS the game's map data (C_Map.GetMapInfo, GetMapArtLayers,
 -- GetMapArtLayerTextures, GetMapGroupMembersInfo; C_EncounterJournal
 -- .GetEncountersOnMap). It never opens or turns the game's world map: that
@@ -35,7 +41,7 @@ DM.SCAN_TO = 3000                 -- map numbers looked through for a dungeon's 
 DM.DUNGEON = 4                    -- the game's map kind for a dungeon (Enum.UIMapType.Dungeon)
 DM.PIN = 22
 DM.FLOORS = 21                    -- floor buttons (0.35.818: was 8; Karazhan's picture has 17 floors)
-DM.FLOOR_W, DM.FLOOR_GAP = 72, 2  -- a floor button's width at most, and the gap between two
+DM.FLOOR_W, DM.FLOOR_GAP = 130, 2 -- a floor button's width at most (26.52.74: a name such as "Zaetar's Grave"), and the gap between two
 
 -- Pure: (0.35.818) the floor buttons' width and whether they say just the number, so `n` of them
 -- fit in one row of `room`: "Floor 1" at 72 wide, "12" when there are too many for that.
@@ -45,7 +51,20 @@ function DM.FloorLayout(n, room)
     local w = math.min(DM.FLOOR_W, math.floor((room - (n - 1) * DM.FLOOR_GAP) / n))
     return w, w < 60
 end
-DM.SIDE_W = 470                   -- the boss list at the right (DungeonBosses.lua; 0.35.874: wider, for its tables)
+DM.SIDE_W = 470                   -- the right side: the quests, or the boss list (0.35.874: wider, for its tables)
+DM.LIST_W = 240                   -- the dungeons at the left (DungeonWindow.lua)
+DM.SIDE_X = DM.MAX_W + 20         -- where the right side starts, from the picture's left edge
+DM.FLOOR_Y, DM.CANVAS_Y = 72, 96  -- how far down the floor buttons and the picture are
+DM.BASE_H = DM.MAX_H + 124
+-- Pure: how the window fits a screen: is the dungeon list open, how wide the window is, and its scale. want: your own
+-- choice (nil: open where there's room for it). A screen too small even without the list gets a smaller window.
+function DM.Layout(screenW, screenH, want)
+    local base = DM.SIDE_X + DM.SIDE_W
+    local list = want
+    if list == nil then list = screenW >= base + DM.LIST_W + 20 end
+    local w = base + (list and DM.LIST_W or 0)
+    return list, w, math.max(0.5, math.min(1, (screenW - 10) / w, (screenH - 10) / DM.BASE_H))
+end
 
 -------------------------------------------------------------------------------
 -- Pure parts
@@ -166,7 +185,7 @@ function DM.Note(name, m, inside, pos)
     -- (0.35.793) A picture from the game's own files (DungeonArt.lua): no bosses or position come with it.
     if type(m) == "table" and m.art then
         -- (0.35.819) The bosses are listed at the right (DungeonBosses.lua): the game says where none stands.
-        return string.format("The game's own picture of %s, from its files. The game doesn't say where its bosses stand or where you are, so they're listed at the right, not marked.", name)
+        return "The game's own picture, from its files. Bosses are listed at the right: point at one for its floor."
     end
     if not (m and m.map) then
         -- (0.35.638) Asked of every map the game has: WoW: Forever has no dungeon maps at all, so
@@ -299,10 +318,34 @@ end
 -------------------------------------------------------------------------------
 local frame
 
+-- Which way the right side is turned: "quests" or "bosses".
+function DM:SetTab(tab)
+    local f = frame
+    if not f then return end
+    f.tab = tab
+    f.questPanel:SetShown(tab == "quests")
+    f.bossScroll:SetShown(tab == "bosses")
+    for _, b in ipairs({ f.bossSpec or false, f.bossUpOnly or false }) do if b then b:SetShown(tab == "bosses") end end
+    for key, b in pairs({ quests = f.questsButton, bosses = f.mapButton }) do
+        if key == tab then b:LockHighlight() else b:UnlockHighlight() end
+    end
+end
+-- The dungeon list open or folded, and the window as wide as that needs, smaller on a small screen.
+function DM:FitScreen()
+    local f = frame
+    if not f then return end
+    local list, w, scale = DM.Layout(UIParent:GetWidth(), UIParent:GetHeight(), ns.db.nav.dungeonList)
+    f.left:SetShown(list)
+    f.mid:SetPoint("TOPLEFT", f, "TOPLEFT", list and DM.LIST_W or 0, 0)
+    f:SetWidth(w)
+    f:SetScale(scale)
+    f.listButton:SetText(list and "Hide the list" or "Show the list")
+    f.pick:SetShown(not list)
+end
+
 local function build()
     local f = CreateFrame("Frame", "FlowDungeonMap", UIParent)
-    f:SetSize(DM.MAX_W + 20 + DM.SIDE_W, DM.MAX_H + 118)
-    f:SetFrameStrata("DIALOG")
+    f:SetSize(DM.SIDE_X + DM.SIDE_W, DM.BASE_H)
     f:SetPoint("CENTER", 0, 20)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
@@ -319,43 +362,59 @@ local function build()
     close:SetScript("OnClick", function() f:Hide() end)   -- (our own: the game's handler can't close an add-on window in a fight)
     f.closeButton = close
 
-    f.name = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    -- The three parts: the dungeons (f.left), the picture and the right side (in f.mid, which moves over when the list
+    -- folds), the quests or the bosses.
+    f.left = CreateFrame("Frame", nil, f)
+    f.left:SetPoint("TOPLEFT"); f.left:SetPoint("BOTTOMLEFT")
+    f.left:SetWidth(DM.LIST_W)
+    f.mid = CreateFrame("Frame", nil, f)
+    f.mid:SetPoint("TOPLEFT"); f.mid:SetPoint("BOTTOMRIGHT")
+    f.questPanel = CreateFrame("Frame", nil, f.mid)
+    f.questPanel:SetPoint("TOPLEFT", DM.SIDE_X, -50)
+    f.questPanel:SetPoint("BOTTOMRIGHT")
+
+    f.name = f.mid:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.name:SetPoint("TOPLEFT", 10, -30)
-    f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 10, -48)
-    f.note:SetPoint("TOPRIGHT", -10, -48)
+    f.name:SetWidth(DM.MAX_W - 212)
+    f.name:SetJustifyH("LEFT")
+    f.name:SetWordWrap(false)
+    f.note = f.mid:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.note:SetPoint("TOPLEFT", 10, -46)
+    f.note:SetWidth(DM.MAX_W)
     f.note:SetJustifyH("LEFT")
+    if f.note.SetMaxLines then f.note:SetMaxLines(2) end
 
     -- (0.35.494: "I'm not in a dungeon, it just opens the UI, but it says no
     -- dungeon. It should let me have a menu of all the dungeons so I can pick
     -- the one I want to look at.")
-    local pick = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    pick:SetSize(96, 20)
-    pick:SetPoint("TOPRIGHT", -28, -26)
-    pick:SetText("Dungeons...")
-    pick:SetScript("OnClick", function() DM:OpenPicker() end)
-    f.pick = pick
-    -- (0.35.851) This dungeon's quests, in Flow Dungeon Quests (DungeonWindow.lua, pull request 48).
-    local quests = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    quests:SetSize(80, 20)
-    quests:SetPoint("RIGHT", pick, "LEFT", -6, 0)
-    quests:SetText("Quests...")
-    quests:SetScript("OnClick", function() DM:OpenQuests() end)
-    quests:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Flow Dungeon Quests")
-        GameTooltip:AddLine("Every quest Flow knows for this dungeon: what you have, what to pick up before you go, what starts inside.", 1, 1, 1, true)
-        GameTooltip:Show()
+    -- (26.52.74: only while the list at the left is folded away.)
+    f.listButton = ns.theme.PanelButton(f.mid, "Hide the list", 96, 20)
+    f.listButton:SetPoint("TOPRIGHT", f.mid, "TOPLEFT", DM.MAX_W + 10, -26)
+    f.listButton:SetScript("OnClick", function()
+        ns.db.nav.dungeonList = not f.left:IsShown()
+        DM:FitScreen()
     end)
-    quests:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    f.questsButton = quests
+    ns.TipOnHover(f.listButton, function() return { "The dungeons at the left", "Folds the list away, or opens it again. The window takes less room without it." } end)
+    f.pick = ns.theme.PanelButton(f.mid, "Dungeons...", 96, 20)
+    f.pick:SetPoint("RIGHT", f.listButton, "LEFT", -6, 0)
+    f.pick:SetScript("OnClick", function() DM:OpenPicker() end)
+
+    -- The right side's two tabs.
+    f.questsButton = ns.theme.PanelButton(f.mid, "Quests", 150, 22)
+    f.questsButton:SetPoint("TOPLEFT", DM.SIDE_X, -26)
+    f.questsButton:SetScript("OnClick", function() DM:SetTab("quests") end)
+    ns.TipOnHover(f.questsButton, function() return { "Flow Dungeon Quests", "Every quest Flow knows for this dungeon: what you have, what to pick up before you go, what starts inside." } end)
+    f.mapButton = ns.theme.PanelButton(f.mid, "Bosses and loot", 150, 22)
+    f.mapButton:SetPoint("LEFT", f.questsButton, "RIGHT", 4, 0)
+    f.mapButton:SetScript("OnClick", function() DM:SetTab("bosses") end)
+    ns.TipOnHover(f.mapButton, function() return { "Bosses and loot", "This dungeon's bosses, what to know about each and what it drops for you." } end)
 
     -- The floors: one button each, the one shown lit.
     f.floors = {}
     for i = 1, DM.FLOORS do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        local b = CreateFrame("Button", nil, f.mid, "UIPanelButtonTemplate")
         b:SetSize(DM.FLOOR_W, 20)
-        b:SetPoint("TOPLEFT", 10 + (i - 1) * (DM.FLOOR_W + DM.FLOOR_GAP), -66)
+        b:SetPoint("TOPLEFT", 10 + (i - 1) * (DM.FLOOR_W + DM.FLOOR_GAP), -DM.FLOOR_Y)
         b:SetScript("OnClick", function(self)
             if self.map then DM:ShowMap(f.dungeon, self.map) end
         end)
@@ -371,13 +430,13 @@ local function build()
         f.floors[i] = b
     end
 
-    f.canvas = CreateFrame("Frame", nil, f)
-    f.canvas:SetPoint("TOP", f, "TOPLEFT", 10 + DM.MAX_W / 2, -90)   -- (centred left of the boss list)
+    f.canvas = CreateFrame("Frame", nil, f.mid)
+    f.canvas:SetPoint("TOP", f.mid, "TOPLEFT", 10 + DM.MAX_W / 2, -DM.CANVAS_Y)   -- (centred left of the right side)
     f.canvas:SetSize(DM.MAX_W, DM.MAX_H)
     -- (0.35.819) The bosses and what each drops, in a list at the right (DungeonBosses.lua).
-    f.bossScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    f.bossScroll:SetPoint("TOPLEFT", f, "TOPLEFT", DM.MAX_W + 20, -94)   -- (0.35.874: under the "For:" bar)
-    f.bossScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -30, 8)
+    f.bossScroll = CreateFrame("ScrollFrame", nil, f.mid, "UIPanelScrollFrameTemplate")
+    f.bossScroll:SetPoint("TOPLEFT", f.mid, "TOPLEFT", DM.SIDE_X, -80)   -- (0.35.874: under the "For:" bar)
+    f.bossScroll:SetPoint("BOTTOMRIGHT", f.mid, "BOTTOMRIGHT", -30, 8)
     f.bossList = CreateFrame("Frame", nil, f.bossScroll)
     f.bossList:SetSize(DM.SIDE_W - 30, 1)
     f.bossScroll:SetScrollChild(f.bossList)
@@ -392,10 +451,11 @@ local function build()
     f.me:SetSize(10, 10)
     f.me:SetColorTexture(1, 0.82, 0.1, 1)
     f.me:Hide()
-    f.bosses = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.bosses = f.mid:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.bosses:SetPoint("BOTTOMLEFT", 10, 8)
-    f.bosses:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", DM.MAX_W + 10, 8)
+    f.bosses:SetPoint("BOTTOMRIGHT", f.mid, "BOTTOMLEFT", DM.MAX_W + 10, 8)
     f.bosses:SetJustifyH("LEFT")
+    if ns.dungeonWindow then ns.dungeonWindow.Attach(f) end   -- (the list at the left, the quests at the right)
 
     -- You, a few times a second while it's open.
     local acc = 0
@@ -421,8 +481,9 @@ local function pin(f, i)
         ns.Tip(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(self.boss or "Boss")
         GameTooltip:Show()
+        ns.dungeonPoint.OnMark({ kind = "boss", name = self.boss })
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide(); ns.dungeonPoint.OffMark() end)
     f.pins[i] = b
     return b
 end
@@ -462,23 +523,16 @@ function DM.MapOrArt(name, map, art)
     return m
 end
 
--- Draws one map of a dungeon (a floor).
-function DM:ShowMap(name, map)
-    frame = frame or build()
-    local f = frame
-    local m = DM.MapOrArt(name, map)
-    if m and m.art and type(map) ~= "string" then map = m.floors[1] and m.floors[1].map or "art" end
-    local inName, inMap = DM.Inside()
-    local inside = inName ~= nil and inName == name
-    local posX = (inside and inMap) and DM.PlayerOn(inMap) or nil
-    f.dungeon, f.shown = name, map
-    f.name:SetText(name and (name .. ((m and m.name and m.name ~= name) and (": " .. m.name) or "")) or "No dungeon")
-    f.note:SetText(name and DM.Note(name, m, inside, posX ~= nil) or DM.PICK_NOTE)
+-- The picture of one floor, and its button lit: all that changes when pointing at a row turns the map.
+local function drawPicture(f, m, map)
+    f.shown = map
     for _, t in ipairs(f.tiles) do t:Hide() end
     for _, b in ipairs(f.pins) do b:Hide() end
-    for _, d in ipairs(f.dots or {}) do d:Hide() end
     f.me:Hide()
-    f.drawW, f.drawH, f.walk = nil, nil, nil
+    f.drawW, f.drawH = nil, nil
+    for _, b in ipairs(f.floors) do
+        if b.map ~= nil and b.map == map then b:LockHighlight() else b:UnlockHighlight() end
+    end
     if DM.HasArt(m) then
         local cols = DM.Grid(m.w, m.h, m.tileW, m.tileH)
         local scale = DM.Fit(m.w, m.h, DM.MAX_W, DM.MAX_H)
@@ -503,6 +557,52 @@ function DM:ShowMap(name, map)
             p:Show()
         end
     end
+end
+
+-- (26.52.74) Another floor of the picture shown, the rest of the window as it is ("art:<floor>" only). DM.TurnBack: the
+-- floor it was on. -> did it turn?
+function DM.Turn(map)
+    local f = frame
+    if not (f and f:IsShown() and type(map) == "string") or f.shown == map then return false end
+    local m = DM.MapOrArt(f.dungeon, map)
+    if not DM.HasArt(m) then return false end
+    drawPicture(f, m, map)
+    return true
+end
+function DM.TurnBack() return DM.Turn(frame and frame.kept) end
+
+-- Draws one map of a dungeon (a floor). name: a dungeon's or a wing's; map: a floor of it, or nil for the one to start
+-- on (the wing named, else the one you're in or that comes next on your route).
+function DM:ShowMap(name, map)
+    frame = frame or build()
+    local f, DG = frame, ns.dungeonWings
+    if not f:IsShown() then DM:FitScreen(); DM:SetTab("bosses") end
+    local okS, base, key, wing = pcall(DG.Split, name)
+    if not okS then ns:Log("dungeon", "wings: " .. tostring(base)) base = nil end
+    if base then
+        name = base
+        if type(map) == "string" then wing = DG.WingOfFloor(key, tonumber(map:match("(%d+)$"))) or wing
+        else wing = wing or DG.WingHere(key) end
+    end
+    local m = DM.MapOrArt(name, map)
+    if m and m.art and type(map) ~= "string" then
+        map = m.floors[1] and m.floors[1].map or "art"
+        local fl = base and DG.FloorFor(key, { wing })
+        for _, x in ipairs(m.floors) do if fl and x.map == "art:" .. fl then map = x.map end end
+        m = DM.MapOrArt(name, map)
+        wing = wing or (base and DG.WingOfFloor(key, tonumber(map:match("(%d+)$"))))
+    end
+    local inName, inMap = DM.Inside()
+    local inside = inName ~= nil and inName == name
+    local posX = (inside and inMap) and DM.PlayerOn(inMap) or nil
+    f.dungeon, f.key, f.wing, f.kept = name, key, base and wing or nil, map
+    f.nFloors = m and math.max(1, #m.floors) or 0
+    f.name:SetText(name and (name .. (f.wing and (": " .. f.wing) or (m and m.name and m.name ~= name) and (": " .. m.name) or "")) or "No dungeon")
+    f.note:SetText(name and DM.Note(name, m, inside, posX ~= nil) or DM.PICK_NOTE)
+    for _, d in ipairs(f.dots or {}) do d:Hide() end
+    f.walk = nil
+    ns.dungeonPoint.Clear(f)
+    drawPicture(f, DM.HasArt(m) and m or nil, map)
     -- (0.35.692) No picture from the game: Flow's plan of it (DungeonPlan.lua), bosses in order and your
     -- quests inside, with the guide under it.
     local planned, guide = false, nil
@@ -536,7 +636,7 @@ function DM:ShowMap(name, map)
     f.instead:SetText(none and DM.InsteadText(name, DM.QuestsHere(name)) or "")
     f.bosses:SetText((guide and #guide > 0 and table.concat(guide, "\n")) or (m and DM.BossLine(m.bosses)) or "")
     -- (The guide can run to several lines: the window grows to hold them.)
-    f:SetHeight(DM.MAX_H + 118 + math.max(0, (f.bosses:GetStringHeight() or 0) - 14))
+    f:SetHeight(DM.BASE_H + math.max(0, (f.bosses:GetStringHeight() or 0) - 14))
     -- The floors (when there's more than one).
     local floors = m and m.floors or {}
     local bw, short = DM.FloorLayout(#floors)
@@ -547,10 +647,10 @@ function DM:ShowMap(name, map)
         if fl then
             b:SetWidth(bw)
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", 10 + (i - 1) * (bw + DM.FLOOR_GAP), -66)
+            b:SetPoint("TOPLEFT", 10 + (i - 1) * (bw + DM.FLOOR_GAP), -DM.FLOOR_Y)
             local label = fl.name and fl.name ~= "" and fl.name or ("Floor " .. i)
             b:SetText(short and (label:match("(%d+)$") or tostring(i)) or label)
-            b.tipName = short and label or nil
+            b.tipName = (short or #label * 6 + 20 > bw) and label or nil
             if fl.map == map then b:LockHighlight() else b:UnlockHighlight() end
         end
     end
@@ -566,7 +666,14 @@ function DM:ShowMap(name, map)
         local okF, err = pcall(DM.DrawFocus, f, name)
         if not okF then ns:Log("dungeon", "focus: " .. tostring(err)) end
     end
-    f:Show()
+    pcall(ns.dungeonPoint.ScrollToWing, f)
+    -- (26.52.74) The list at the left and the quests on the same dungeon.
+    if ns.dungeonWindow then
+        local okQ, err = pcall(ns.dungeonWindow.Follow, name)
+        if not okQ then ns:Log("dungeon", "quests: " .. tostring(err)) end
+    end
+    -- (Shown, or brought forward when it's open and refilled from another window: Windows.lua.)
+    if f:IsShown() then ns.windows.Refilled(f) else f:Show() end
     pcall(DM.PlaceMe)
 end
 
@@ -586,7 +693,7 @@ function DM.InsteadText(name, rows, icon)
     else
         out[#out + 1] = "Its quests: " .. ns.dungeonQuests.Tally(rows)
         for i, r in ipairs(rows) do
-            if i > DM.INSTEAD_MAX then out[#out + 1] = string.format("|cff888888and %d more: Quests...|r", #rows - DM.INSTEAD_MAX) break end
+            if i > DM.INSTEAD_MAX then out[#out + 1] = string.format("|cff888888and %d more: Quests, at the right|r", #rows - DM.INSTEAD_MAX) break end
             out[#out + 1] = icon(r.kind) .. tostring(r.name or "?") .. (r.level and ("  |cff888888" .. r.level .. "|r") or "")
         end
     end
@@ -609,7 +716,7 @@ function DM.QuestsHere(name)
     return rows
 end
 
-DM.PICK_NOTE = "You're not in a dungeon and none is on your route. Pick one: the Dungeons button, or right-click the world map's Flow button."
+DM.PICK_NOTE = "You're not in a dungeon and none is on your route. Pick one at the left (or with the Dungeons button)."
 -- Every dungeon to pick from: Questie's, and any you've been inside.
 function DM.AllNames()
     local out, seen = {}, {}
@@ -660,20 +767,20 @@ function DM:OpenPicker()
     if not (ns.menu and ns.menu.Open) then return end
     local ok, groups = pcall(ns.dungeonNow.GroupsNow)
     if not ok then ns:Log("dungeon", "the list of dungeons: " .. tostring(groups)) groups = {} end
-    ns.menu:Open(DM.PickItems(groups, frame and frame.dungeon, function(n) DM:Show(n) end), { fightOK = true })
+    ns.menu:Open(DM.PickItems(groups, frame and frame.dungeon, function(n) DM:Open(n) end), { fightOK = true })
 end
-function DM:Show(asked)
+-- The window on a dungeon or a wing (none named: the one it's about now), its right side on tab ("quests", "bosses";
+-- nil: as it is). Every way in comes through here.
+function DM:Open(asked, tab)
     local inName = DM.Inside()
     if inName then pcall(DM.Learn) end
     local name = DM.Pick(asked, inName, DM.RunNames())
     DM:ShowMap(name, DM.MapFor(name))
-    -- Nothing to show: the list, at once.
-    if not name and C_Timer and C_Timer.After then C_Timer.After(0.05, function() pcall(DM.OpenPicker, DM) end) end
+    if tab then DM:SetTab(tab) end
+    -- Nothing to show and the list folded away: the menu of dungeons, at once.
+    if not name and not frame.left:IsShown() and C_Timer and C_Timer.After then C_Timer.After(0.05, function() pcall(DM.OpenPicker, DM) end) end
 end
--- "Quests...": the dungeon shown here, in Flow Dungeon Quests.
-function DM:OpenQuests()
-    if ns.dungeonWindow and ns.dungeonWindow.Show then ns.dungeonWindow:Show(frame and frame.dungeon or nil) end
-end
+function DM:Show(asked) DM:Open(asked, "bosses") end
 function DM:Toggle(asked)
     if frame and frame:IsShown() and not (asked and asked ~= "") then frame:Hide() return end
     DM:Show(asked)
@@ -783,6 +890,8 @@ function DM.Lines()
     for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
     local okB, bossLines = pcall(function() return DM.BossLines and DM.BossLines() or {} end)
     for _, l in ipairs(okB and bossLines or { "  bosses and loot: couldn't say (" .. tostring(bossLines) .. ")" }) do out[#out + 1] = l end
+    local okW, wings = pcall(ns.dungeonWings.Lines)
+    for _, l in ipairs(okW and wings or { "  wings: couldn't say (" .. tostring(wings) .. ")" }) do out[#out + 1] = l end
     local onRoute = {}
     for _, run in ipairs(DM.RunNames()) do onRoute[run] = true; out[#out + 1] = "  on your route: " .. DM.RunLine(run, artFor) end
     -- (0.35.818) And the other runs at your level (the Flow menu's Dungeons), each with its picture or the names tried.
@@ -818,7 +927,8 @@ end
 ns:Register("help", "dungeonmap", { order = 39, title = "Flow Dungeon Map", lines = {
     "Right-click the Flow button on the world map (top left): Open Flow Dungeon Map, or pick any dungeon.",
     "/flow dungeonmap - the game's map of the dungeon you're in (or the run on your route), each floor on a button, with the bosses the game places on it as skulls.",
-    "/flow dungeonmap <name> shows another dungeon's. A dungeon's menu (the arrow's menu, Dungeons) has it too. The window's Dungeons button lists every dungeon.",
+    "/flow dungeonmap <name> shows another dungeon's, or a wing's (Scarlet Monastery Library). The list at its left has every dungeon: one click changes the picture, the quests and the bosses. \"Hide the list\" folds it away.",
+    "Point at a boss, a drop or a quest at the right: the picture turns to its floor, where Flow knows it, and says so underneath. Click to keep it there. No exact spots: the game doesn't say where anything stands inside.",
     "You're marked only when the game says where you are inside; many dungeons don't. /flow dungeonmap print lists what the game has.",
     "A dungeon the game has no picture of is drawn from where you've walked in it, more each run. /flow dungeonmap forget <name> starts one again.",
 } })

@@ -81,7 +81,7 @@ ns:Register("test", "windows: two Flow windows' parts never interleave, whicheve
     t:eq(W.StrataFor("FULLSCREEN_DIALOG"), "FULLSCREEN_DIALOG", "a full-screen overlay keeps its own")
     t:eq(W.StrataFor("MEDIUM", "DIALOG"), "DIALOG", "asked for: that one")
     -- MEDIUM is also "nobody set it": kept only for the windows named as under the game's on purpose.
-    t:eq(W.StrataFor("MEDIUM", nil, "FlowDungeonWindow"), W.STRATA, "a window that set no strata joins the others")
+    t:eq(W.StrataFor("MEDIUM", nil, "FlowSomeWindow"), W.STRATA, "a window that set no strata joins the others")
     t:eq(W.StrataFor("MEDIUM"), W.STRATA, "one with no name too")
     t:eq(W.StrataFor("MEDIUM", "MEDIUM", "FlowSomething"), "MEDIUM", "MEDIUM asked for when it's registered: kept")
     t:eq(W.StrataFor("LOW", nil, "FlowSomething"), "LOW", "LOW is never by chance: kept")
@@ -95,37 +95,6 @@ ns:Register("test", "windows: two Flow windows' parts never interleave, whicheve
     pairDone(a, b)
 end)
 
--- Review of pull request 74: "the map covered the quests window with no way to raise it." Flow Dungeon Quests
--- set no strata (so MEDIUM, which was kept), Flow Dungeon Map DIALOG: a click raises a window only among those
--- of its own strata. Neither sets one for this now: the windows' rule puts both in W.STRATA.
-ns:Register("test", "click: Flow Dungeon Map and Flow Dungeon Quests are on one layer, and the one clicked comes in front", function(t)
-    local W, DM, DW = ns.windows, ns.dungeonMap, ns.dungeonWindow
-    if InCombatLockdown() or not (DM and DW) then return end
-    noClick()
-    local m0, q0 = DM._Frame(), DW._Frame()
-    local mapWas, questsWas = m0 and m0:IsShown(), q0 and q0:IsShown()
-    local okQ, errQ = pcall(DW.Show, DW)
-    t:ok(okQ, "Flow Dungeon Quests opens" .. (okQ and "" or (": " .. tostring(errQ))))
-    -- (ShowMap, not Show: with no run to show, Show opens the list of dungeons a moment later.)
-    local okM, errM = true, nil
-    if not mapWas then okM, errM = pcall(DM.ShowMap, DM, m0 and m0.dungeon or nil, nil) end
-    t:ok(okM, "Flow Dungeon Map opens" .. (okM and "" or (": " .. tostring(errM))))
-    local map, quests = DM._Frame(), DW._Frame()
-    t:ok(map and W.known[map] and quests and W.known[quests], "both are Flow windows")
-    if map and quests then
-        t:eq(quests:GetFrameStrata(), map:GetFrameStrata(), "both on one strata")
-        t:eq(quests:GetFrameStrata(), W.STRATA, "the one every Flow window you open lives in")
-        if map:IsShown() and quests:IsShown() then
-            W.OnMouseDown({ quests })
-            t:ok(W.Above(quests, map), "Flow Dungeon Quests clicked: wholly in front of the map")
-            W.OnMouseDown({ map })
-            t:ok(W.Above(map, quests), "Flow Dungeon Map clicked: wholly in front of the quests")
-        end
-    end
-    noClick()
-    if map and not mapWas then map:Hide() end
-    if quests and not questsWas then quests:Hide() end
-end)
 
 ns:Register("test", "click: clicking a Flow window, or any row of it, brings it above the other", function(t)
     local W = ns.windows

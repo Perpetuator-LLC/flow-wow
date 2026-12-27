@@ -252,6 +252,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.52.74** Flow Dungeon Map and Flow Dungeon Quests in one window; wings named; pointing at a boss, drop or quest turns the picture to its floor; a quest given inside and done outside says where (not checked in game yet). *The map button on the Flow Tracker in a dungeon; `/flow dungeonmap [name or wing]`, `/flow dungeonwindow [name]`*
 - **26.52.73** Flow Dungeon Map and Flow Dungeon Quests open on the dungeon you're going to, and picking another is a short list: yours, near your level, the rest (not checked in game yet). *Right-click the Flow Tracker, Dungeons; "Dungeons..." on Flow Dungeon Map*
 - **26.52.43** A dungeon's quest goes by the dungeon's levels, not your Quest levels limit. Since 26.52.44 only a dungeon you've picked brings its quests onto the route (not checked in game yet). *Flow Router, Dungeons; why a quest is left: the chat line when you open it, or Flow Quest Log, Zones*
 - **26.52.39** A quest over several wings is under each of them, with what that wing has for it; a finished part handed in outside opens the next one before you go in (not checked in game yet). *The route menu, Dungeons; Flow Dungeon Quests; `/flow dungeons`*
@@ -499,7 +500,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Quest Text | Text on a quest's row in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
 | Flow Plan | `/flow plan`; the Flow menu; Plan in Flow Router; the button in Flow Quest Log | 26.52.49 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
-| Flow Dungeon Quests | `/flow dungeonwindow` | 0.35.850 |
+| Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |
 | Flow Dungeon Map | `/flow dungeonmap`; its key | 0.35.481 |
 | Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |

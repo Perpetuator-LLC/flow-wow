@@ -70,11 +70,17 @@ ns:Register("test", "click: Flow Dungeon Quests, Flow Dungeon Map and its key op
         with(N, "Runs", function() return { graveyard } end, function()
         with(DM, "Inside", function() return nil end, function()
         with(D, "Current", function() return nil end, function()
+        with(ns.dungeonWings, "Split", function(name)
+            if name == graveyard.name then return "Scarlet Monastery", 796, "Graveyard" end
+            if name == "Scarlet Monastery" or name == "Gnomeregan" then return name, name == "Gnomeregan" and 721 or 796 end
+        end, function()
             DM:Show()
-            t:eq(DM._Frame().dungeon, graveyard.name, "the map")
-            DM._Frame():Hide()
+            local f = DM._Frame()
+            t:ok(f.dungeon == "Scarlet Monastery" and f.wing == "Graveyard", "the map, on that wing")
+            f:Hide()
             DF.Toggle()
-            t:eq(DM._Frame().dungeon, graveyard.name, "its key and the Flow Tracker's button")
+            t:ok(f.dungeon == "Scarlet Monastery" and f.wing == "Graveyard", "its key and the Flow Tracker's button")
+            f:Hide()
             DW.selected = 721
             with(D, "Available", function() return true end, function()
             with(D, "Catalog", function() return { { key = 721, name = "Gnomeregan" }, { key = 796, name = "Scarlet Monastery" } } end, function()
@@ -83,8 +89,9 @@ ns:Register("test", "click: Flow Dungeon Quests, Flow Dungeon Map and its key op
                 t:eq(DW.selected, 796, "the quests, though another was looked at before")
                 DW:Show("gnomer")
                 t:eq(DW.selected, 721, "one asked for by name")
+                t:eq(f.dungeon, "Gnomeregan", "and the picture with it")
             end) end) end)
-        end) end) end)
+        end) end) end) end)
     end)
     DW.selected, DF.asked = picked, asked
     if DM._Frame() and not mapWas then DM._Frame():Hide() end

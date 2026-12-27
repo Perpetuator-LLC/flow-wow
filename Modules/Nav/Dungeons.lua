@@ -58,10 +58,11 @@ D.WING = {
 -- Wings told apart by their bosses (Questie files every creature in these
 -- under the one dungeon). A quest that targets a boss, or an item a boss
 -- drops, is that boss's wing; any other creature goes to the wing whose
--- boss levels it fits. { name, title (the run's name), bosses = { npc ids } }
+-- boss levels it fits. { name, title (the run's name), bosses = { npc ids }, people = { npc ids: who gives a
+-- quest in there; Flow learns the others as you meet them, DungeonWings.lua } }
 D.WINGS = {
     [796] = {   -- Scarlet Monastery
-        { name = "Graveyard", bosses = { 3983, 4543, 6488, 6489, 6490 } },
+        { name = "Graveyard", bosses = { 3983, 4543, 6488, 6489, 6490 }, people = { 3981 } },
         { name = "Library", bosses = { 3974, 6487 } },
         { name = "Armory", bosses = { 3975 } },
         { name = "Cathedral", bosses = { 4542, 3976, 3977 } },
@@ -912,14 +913,20 @@ local function wingsFor(id, q, d, inLog)
     local wings = wingsOf(d)
     if wings then
         local objectives = {}
+        -- (26.52.74) What stands only outside the dungeon says nothing of its wings: Vorrel's Revenge asks for a ring
+        -- Nancy Vishas has in Alterac Mountains, and her level put it in the Graveyard "by its mobs' levels".
+        local function add(cs, n)
+            local who = npc(n)
+            if not D.DoneOutside({ who and who.spawns or {} }, d.areas) then cs[#cs + 1] = creature(n) end
+        end
         for _, o in ipairs(q.ObjectiveData or {}) do
             local cs, item = {}, nil
             if o.Type == "monster" and o.Id then
-                cs[1] = creature(o.Id)
+                add(cs, o.Id)
             elseif o.Type == "killcredit" then
-                for _, n in ipairs(o.IdList or {}) do cs[#cs + 1] = creature(n) end
+                for _, n in ipairs(o.IdList or {}) do add(cs, n) end
             elseif o.Type == "item" and o.Id then
-                for _, n in ipairs(droppers(o.Id)) do cs[#cs + 1] = creature(n) end
+                for _, n in ipairs(droppers(o.Id)) do add(cs, n) end
                 local it = ns.quests:QuestieGet("GetItem", o.Id)
                 item = it and it.name or "its item"
             end
@@ -1248,6 +1255,87 @@ local function levelsFor(p, top, d)
     end
     if not lo then lo, hi = dungeonRange(d) end
     return lo, hi
+end
+-- (26.52.74) The dungeon a quest of your log is done in: its name, or false when everything it asks for is outside
+-- (Vorrel's Revenge: given in Scarlet Monastery, done in Alterac Mountains), or nil (no dungeon's).
+function D.DoneIn(id)
+    local name = D.Of(id)
+    if not name or not quest(id) then return name end
+    return dungeonFor(id) and name or false
+end
+-- (26.52.74) A dungeon's wings by name, whatever tells them apart (their bosses, or their own doors):
+-- { { name, title = the run's name } }, or nil.
+function D.WingNames(key)
+    local d = dungeons and dungeons[key]
+    local out, seen = {}, {}
+    local function add(name, title)
+        if not seen[name] then seen[name] = true; out[#out + 1] = { name = name, title = title or (d.name .. " " .. name) } end
+    end
+    if not d then return nil end
+    for _, w in ipairs(wingsOf(d) or {}) do add(w.name, w.title) end
+    if #out == 0 then
+        for w in pairs(d.wingEntrance or {}) do add(w) end
+        table.sort(out, function(a, b) return a.name < b.name end)
+    end
+    return #out > 1 and out or nil
+end
+-- The wing a creature or person stands in, or nil: a boss or a person Flow knows (D.WINGS), else the area Questie
+-- files it under (Dire Maul).
+function D.WingOfNpc(key, id)
+    for _, w in ipairs(D.WINGS[key] or {}) do
+        for _, list in ipairs({ w.bosses, w.people or {} }) do
+            for _, n in ipairs(list) do if n == id then return w.name end end
+        end
+    end
+    local who = npc(id)
+    for area in pairs(who and who.spawns or {}) do if D.WING[area] then return D.WING[area] end end
+    return nil
+end
+-- (26.52.74) Who a quest starts with, what it needs and where that is, and who takes it: read from Questie as it's
+-- asked. "I'm supposed to get the wedding ring from Vorrel, and we saw him down here, but we don't know how we
+-- actually get the ring." -> { giver = place, item = the thing that starts it, drops = { places },
+--   needs = { { what, from = { places } } }, ender = place }, a place { id, name, inside, wing, zone, elite }, or nil
+function D.QuestParts(id)
+    local q, top = quest(id), dungeonOfId[id]
+    local d = top and dungeons and dungeons[top]
+    if not q then return nil end
+    local function place(n, isObject)
+        local who
+        if isObject then who = ns.quests:QuestieGet("GetObject", n) else who = npc(n) end
+        if type(who) ~= "table" then return nil end
+        local p = { id = not isObject and n or nil, name = who.name, elite = (tonumber(who.rank) or 0) >= 1 or nil }
+        local zone
+        for area in pairs(who.spawns or {}) do
+            if d and d.areas[area] then p.inside = true elseif not zone or area < zone then zone = area end
+        end
+        if p.inside then p.wing = p.id and ns.dungeonWings and ns.dungeonWings.WingOf(top, p.id) or nil
+        elseif zone then p.zone = ns.quests:ZoneName(zone) end
+        return p.name and p or nil
+    end
+    local function dropped(item)
+        local out = {}
+        for _, n in ipairs(droppers(item)) do out[#out + 1] = place(n) end
+        local it = ns.quests:QuestieGet("GetItem", item)
+        for _, n in ipairs(it and it.objectDrops or {}) do out[#out + 1] = place(n, true) end
+        return out, it and it.name or nil
+    end
+    local parts = { needs = {} }
+    local s = q.Starts or {}
+    if s.NPC and s.NPC[1] then parts.giver = place(s.NPC[1])
+    elseif s.GameObject and s.GameObject[1] then parts.giver = place(s.GameObject[1], true)
+    elseif s.Item and s.Item[1] then parts.drops, parts.item = dropped(s.Item[1]) end
+    for _, o in ipairs(q.ObjectiveData or {}) do
+        local from, what = {}, nil
+        if o.Type == "monster" and o.Id then from[1] = place(o.Id)
+        elseif o.Type == "object" and o.Id then from[1] = place(o.Id, true)
+        elseif o.Type == "killcredit" then for _, n in ipairs(o.IdList or {}) do from[#from + 1] = place(n) end
+        elseif o.Type == "item" and o.Id then from, what = dropped(o.Id) end
+        if what or #from > 0 then parts.needs[#parts.needs + 1] = { what = what, from = from } end
+    end
+    local fin = ns.quests.FinisherOf(q)
+    if fin.NPC and fin.NPC[1] then parts.ender = place(fin.NPC[1])
+    elseif fin.GameObject and fin.GameObject[1] then parts.ender = place(fin.GameObject[1], true) end
+    return parts
 end
 -- D.FitOf for a quest at your level (level: another's), or nil when no dungeon decides.
 function D.Fit(id, level)
@@ -3346,12 +3434,12 @@ function D:MenuItems()
     -- horizontal [rule] should be below them." (They stood after every dungeon from 0.35.495.)
     if ns.dungeonMap then
         items[#items + 1] = { text = "Flow Dungeon Map", map = true,
-            tipLines = { "Flow Dungeon Map", "The inside of a dungeon, with its bosses and what they drop: the one you're in, else the next one on your route, or pick any from its Dungeons button." },
+            tipLines = { "Flow Dungeon Map", "A dungeon's picture, its bosses and what they drop, and its quests: the one you're in, else the next one on your route. Every other dungeon is at the left." },
             func = function() ns.dungeonMap:Show() end }
     end
     if ns.dungeonWindow then
         items[#items + 1] = { text = "Flow Dungeon Quests", dungeonWindow = true,
-            tipLines = { "Flow Dungeon Quests", "Every dungeon, and every quest Flow knows for the one you pick: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
+            tipLines = { "Flow Dungeon Quests", "The quests' side of Flow Dungeon Map: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
             func = function() ns.dungeonWindow:Show() end }
     end
     items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,

@@ -116,7 +116,11 @@ function DA.MapOf(found, floor)
     floor = floor or found.floors and found.floors[1] or nil
     local m = { name = found.name, w = DA.W, h = DA.H, tileW = DA.TILE, tileH = DA.TILE, textures = {}, bosses = {}, floors = {}, art = true }
     for t = 1, DA.TILES do m.textures[t] = DA.Path(found.base, floor, t) end
-    for i, fl in ipairs(found.floors or {}) do m.floors[i] = { map = "art:" .. fl, name = "Floor " .. fl } end
+    -- (26.52.74: by the name the game's map table gives the floor, "Library", where Flow knows it.)
+    local DG = ns.dungeonWings
+    for i, fl in ipairs(found.floors or {}) do
+        m.floors[i] = { map = "art:" .. fl, name = DG and DG.FloorName(found.base, fl) or ("Floor " .. fl) }
+    end
     return m
 end
 

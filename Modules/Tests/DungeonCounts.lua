@@ -52,14 +52,14 @@ ns:Register("test", "dungeons: Flow Dungeon Quests' whole count, this run's line
     t:eq(DW.ModeOf({ "with", "only" }), "only", "the custom route is the dungeon: only")
 end)
 
-ns:Register("test", "click: Flow Dungeon Quests' map icon and its three route choices", function(t)
-    local DW, D, DF = ns.dungeonWindow, ns.dungeons, ns.dungeonFocus
+ns:Register("test", "click: Flow Dungeon Quests' dungeons and its three route choices", function(t)
+    local DW, D, DM = ns.dungeonWindow, ns.dungeons, ns.dungeonMap
     if not (DW and D) then t:ok(false, "Flow Dungeon Quests loaded") return end
     if InCombatLockdown() then return end
     local had = DW._Frame() and DW._Frame():IsShown()
     local runWas, selWas = DW.run, DW.selected
     local runFn, setFn = D.Run, D.SetRunMode
-    local dfShow = DF and DF.Show
+    local open = DM.Open
     local shown, calls = nil, {}
     local runs = {
         ["test:a"] = { key = "test:a", dungeon = "test", name = "Test Dungeon" },
@@ -67,26 +67,25 @@ ns:Register("test", "click: Flow Dungeon Quests' map icon and its three route ch
     }
     local fake = { dungeon = "test", name = "Test Dungeon", list = {}, runKeys = { "test:a", "test:b" } }
     local ok, err = pcall(function()
-        if DF then DF.Show = function(name) shown = name return true end end
         D.Run = function(self, key) if runs[key] then return runs[key] end return runFn(self, key) end
         D.SetRunMode = function(_, run, mode) calls[#calls + 1] = run.key .. "=" .. mode end
         DW:Show()
         local f = DW._Frame()
         t:ok(f and #f.modes == 3, "three route choices")
+        DM.Open = function(_, name) shown = name end
 
-        -- The map icon on a dungeon on the left (or its call, without Questie).
-        local left
-        for _, b in ipairs(f and f.listRows or {}) do if b:IsShown() and b.mapIcon then left = b break end end
-        if left and DF then
-            local ran, why = pcall(left.mapIcon:GetScript("OnClick"), left.mapIcon, "LeftButton")
-            t:ok(ran, "click: the map icon runs" .. (ran and "" or (": " .. tostring(why))))
-            t:eq(shown, left.dungeonName, "and opens Flow Dungeon Map on that dungeon")
+        -- A dungeon on the left (or its call, without Questie).
+        local left = f and f.listRows[1]
+        if left and left:IsShown() then
+            local ran, why = pcall(left:GetScript("OnClick"), left, "LeftButton")
+            t:ok(ran, "click: a dungeon runs" .. (ran and "" or (": " .. tostring(why))))
+            t:eq(shown, left.dungeonName, "and turns the whole window to it")
             local tip = pcall(left:GetScript("OnEnter"), left)
             GameTooltip:Hide()
             t:ok(tip, "pointing at a dungeon shows its counts")
-        elseif DF then
-            t:ok(DW:DungeonOnMap("Test Dungeon"), "the map icon's call")
-            t:eq(shown, "Test Dungeon", "opens Flow Dungeon Map on it")
+        else
+            t:ok(DW:DungeonOnMap("Test Dungeon"), "a dungeon's call")
+            t:eq(shown, "Test Dungeon", "turns the whole window to it")
         end
         t:eq(DW:DungeonOnMap(nil), false, "no dungeon: nothing opens")
 
@@ -109,7 +108,7 @@ ns:Register("test", "click: Flow Dungeon Quests' map icon and its three route ch
         t:eq(#calls, 0, "and nothing changes")
     end)
     D.Run, D.SetRunMode = runFn, setFn
-    if DF then DF.Show = dfShow end
+    DM.Open = open
     DW.run, DW.selected = runWas, selWas
     if DW._Frame() and not had then DW._Frame():Hide() end
     t:ok(ok, "no error: " .. tostring(err))

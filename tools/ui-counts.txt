@@ -21,8 +21,8 @@ button Modules\MacroIcons.lua 1
 button Modules\Nav\BetterRoute.lua 1
 button Modules\Nav\BossNotes.lua 1
 button Modules\Nav\DungeonBosses.lua 2
-button Modules\Nav\DungeonMap.lua 3
-button Modules\Nav\DungeonWindow.lua 3
+button Modules\Nav\DungeonMap.lua 1
+button Modules\Nav\DungeonWindow.lua 1
 button Modules\Nav\LookSetup.lua 5
 button Modules\Nav\QuestLine.lua 1
 button Modules\Nav\ZoneNotice.lua 2
@@ -59,7 +59,6 @@ close Modules\Items\PriceChart.lua 1
 close Modules\Items\PriceExperiments.lua 1
 close Modules\Items\PriceLadder.lua 1
 close Modules\Nav\DungeonMap.lua 1
-close Modules\Nav\DungeonWindow.lua 1
 close Modules\Nav\Nav.lua 2
 close Modules\Nav\PlanView.lua 1
 close Modules\Nav\QuestLine.lua 1

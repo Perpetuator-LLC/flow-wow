@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **One dungeon window** (26.52.74, not checked in game yet): Flow Dungeon Map has every dungeon at the left, its picture in the middle, and its
+  quests or its bosses and loot at the right. Point at a boss or quest and the picture turns to its wing. A quest you take inside and
+  finish outside says who has what you need, and where.
 - **Prices that learn** (26.52.69, not checked in game yet): Flow Auctions asks what has earned you most, by what sold and what came
   back, instead of always going under the cheapest. A few of each stack go up a little dearer to find out if buyers pay it, and when a
   price stops working Flow comes down by itself. Point at a row's icon for why; `/flow pricing` for all of it.
@@ -402,17 +405,17 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the Flow Tracker's title bar and on the dungeon's line (or your key: "Flow Dungeon Map" in Flow Key Bindings,
   `/flow bind`, or the game's Key Bindings under Flow) opens Flow Dungeon Map, and again closes it, in a fight too.
   It opens on your next quest there: a bar across the map says what's left and the boss that drops it or that it
-  asks you to kill, when Flow knows; its marks and that boss are lit. Map on a quest in Flow Dungeon Quests, or
+  asks you to kill, when Flow knows; its marks and that boss are lit. Boss on a quest in Flow Dungeon Quests, or
   Shift-click on its line in the Flow Tracker, shows that one.
 - **Flow's windows in a fight** (0.35.916): the Flow Tracker's rows, Flow Dungeon Quests and Flow Dungeon Map
   open, scroll and click in a fight. Right-click menus still wait until the fight is over (said in the tooltip);
   "Flow's menus open in a fight" (On your screen) lets the windows' menus open in one. The buttons' never do.
-- **Flow Dungeon Quests**: every dungeon on the left, and every quest Flow knows for the one you pick: in
+- **Flow Dungeon Quests**, part of Flow Dungeon Map's window (26.52.74): every dungeon on the left, and every quest Flow knows for the one you pick: in
   your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
   leave without it), later, not for you. Each dungeon says how far you are with it ("2 of 4 done", how many
-  are in your log, how many you could get now) and has a map icon that opens Flow Dungeon Map on it; the one
+  are in your log, how many you could get now); the one
   you pick says this run's count on its own line and has the three route choices (Off my route, With my
-  questing, Clear custom route, add this dungeon). Show on map, and Flow Dungeon Map for its inside
+  questing, Clear custom route, add this dungeon), and a waypoint to its entrance
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
   It also shows this visit and your runs (0.35.972): the bosses you've beaten this visit, your last run there
   and how long your runs take; nothing for a dungeon you've never run. A Flow Dungeon Map tab stands on the

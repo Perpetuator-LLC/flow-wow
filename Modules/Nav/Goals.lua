@@ -1104,7 +1104,7 @@ function ns.quests.Unplaced(g, questID, index, m, learned, dungeon, brought)
         table.insert(g.details, "Flow's quest data has no place for this: the arrow goes where it was done before.")
         return "learned"
     end
-    if dungeon == nil then dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(questID) end
+    if dungeon == nil then dungeon = ns.dungeons and ns.dungeons.DoneIn and ns.dungeons.DoneIn(questID) end   -- (26.52.74: false for one given in a dungeon and done outside)
     local text = (m and m.text or ""):lower()
     if dungeon then
         g.blockedBy = "Inside " .. dungeon .. ": a dungeon, so it isn't on your route. The dungeon run (Flow menu, Dungeons) brings you there."

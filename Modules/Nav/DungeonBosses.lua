@@ -533,6 +533,11 @@ function DB.InstanceOf(name)
     if ns.dungeons and ns.dungeons.AreasOf then
         local ok, a = pcall(ns.dungeons.AreasOf, name)
         areas = ok and a or nil
+        -- (26.52.74: a wing by its own name, "Scarlet Monastery Library": its dungeon's.)
+        if not areas and ns.dungeonWings then
+            local okW, base = pcall(ns.dungeonWings.Split, name)
+            if okW and base and base ~= name then return DB.InstanceOf(base) end
+        end
     end
     return DB.InstanceFor(ns.BossLootData, name, { learned = store().inst, areas = areas, journalName = DB.JournalInstance })
 end
@@ -714,7 +719,31 @@ function DB.Build(name, role, want)
             out.bosses[#out.bosses + 1] = entry
         end
     end
+    local okW, err = pcall(DB.ByWing, out, name)
+    if not okW then ns:Log("dungeon", "bosses by wing: " .. tostring(err)) end
     return out
+end
+-- (26.52.74) A dungeon in wings: each boss's wing (entry.wing), the bosses wing by wing in the wings' own order, those of
+-- no wing Flow knows last. built.wings: the wings' names. wingOf(npcs), names: stand in (tests).
+function DB.ByWing(built, name, wingOf, names)
+    if not wingOf then
+        local DG = ns.dungeonWings
+        local base, key = DG.Split(name)
+        local list = base and ns.dungeons.WingNames(key)
+        if not list then return built end
+        names = {}
+        for i, w in ipairs(list) do names[i] = w.name end
+        wingOf = function(npcs) return DG.WingOfAny(key, npcs) end
+    end
+    local at, rank = {}, {}
+    for i, w in ipairs(names) do at[w] = i end
+    for i, b in ipairs(built.bosses) do
+        b.wing = wingOf(b.boss and b.boss.npcs)
+        rank[b] = (at[b.wing or ""] or 99) * 1000 + i
+    end
+    table.sort(built.bosses, function(a, b) return rank[a] < rank[b] end)
+    built.wings = names
+    return built
 end
 
 -- Pure: the list's lines, top to bottom: { kind = "head"|"boss"|"note"|"cols"|"item"|"none", text, ... }.
@@ -729,10 +758,14 @@ function DB.Lines(built, dungeon, opts)
     end
     local met = 0
     for _, b in ipairs(built.bosses) do if b.place then met = met + 1 end end
-    out[#out + 1] = { kind = "head", text = met == 0 and "Bosses, as the loot list has them (Flow learns the order as you beat them):"
+    out[#out + 1] = { kind = "head", text = built.wings and string.format("Bosses, wing by wing (you've beaten %d of %d):", met, #built.bosses)
+        or met == 0 and "Bosses, as the loot list has them (Flow learns the order as you beat them):"
         or string.format("Bosses, in the order you beat them (%d of %d learned):", met, #built.bosses) }
     for n, b in ipairs(built.bosses) do
-        if met > 0 and n == met + 1 then out[#out + 1] = { kind = "head", text = "Not beaten yet:" } end
+        local before = n > 1 and built.bosses[n - 1].wing
+        if built.wings then
+            if n == 1 or b.wing ~= before then out[#out + 1] = { kind = "wing", text = b.wing or "Wing not known", wing = b.wing } end
+        elseif met > 0 and n == met + 1 then out[#out + 1] = { kind = "head", text = "Not beaten yet:" } end
         out[#out + 1] = { kind = "boss", text = string.format("%d. %s", n, b.name or "A boss Flow can't name yet"), boss = b }
         if b.note then out[#out + 1] = { kind = "note", text = b.note, boss = b, yours = b.noteSource == "yours" } end
         local shown = {}
@@ -750,7 +783,7 @@ function DB.Lines(built, dungeon, opts)
 end
 
 -- Pure: each kind of line's height (a note's and a heading's follow their words, measured when drawn).
-DB.LINE_H = { boss = 22, cols = 14, item = 18, none = 16, head = 18, note = 16 }
+DB.LINE_H = { boss = 22, cols = 14, item = 18, none = 16, head = 18, note = 16, wing = 22 }
 
 local function roleLabel() return DB.ViewName() end
 local function tipName() return DB.TipName() end
@@ -815,9 +848,13 @@ local function line(f, i)
     end)
     r.copy:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.send:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r:SetScript("OnEnter", function(self) DB.Tip(self) end)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.52.74: pointing at a boss or one of its drops turns the picture to its floor; a click keeps it there.)
+    r:SetScript("OnEnter", function(self) DB.Tip(self); ns.dungeonPoint.Enter(self, ns.dungeonPoint.OfBoss(self)) end)
+    r:SetScript("OnLeave", function(self) GameTooltip:Hide(); ns.dungeonPoint.Leave(self) end)
     r:SetScript("OnClick", function(self, button)
+        if button ~= "RightButton" and not self.isNote and not (IsModifiedClick and IsModifiedClick("CHATLINK")) then
+            ns.dungeonPoint.Keep(ns.dungeonPoint.OfBoss(self))
+        end
         -- (Right-click a boss or its note: copy, say, edit. Left-click a note: copy it.)
         if self.boss and ns.bossNotes and (button == "RightButton" or self.isNote) then
             if button == "RightButton" then ns.bossNotes.OpenMenu(f, self.boss) else DB.CopyNote(self) end
@@ -856,9 +893,13 @@ function DB.Tip(row)
         ns.TipLine(tip, row.boss.noteSource == "yours" and "Your own note (kept for every character on this account)."
             or "Flow's own short summary, written for Flow: what to know to beat it.", 0.7, 0.7, 0.7)
         ns.TipLine(tip, "Click: copy it. Right-click: say it in your group's chat, or edit it.", 0.4, 0.8, 1)
+    elseif row.wing then
+        tip:AddLine(row.wing)
+        tip:AddLine("Click: its floor on the picture.", 0.4, 0.8, 1, true)
     elseif row.boss then
         local b = row.boss
         tip:AddLine(b.name or "A boss Flow can't name yet")
+        if b.wing then tip:AddLine("In " .. ns.dungeonWings.Words({ b.wing }) .. ". Flow knows the wing, not the exact spot: the game doesn't say where anything stands inside.", 1, 1, 1, true) end
         if b.place then tip:AddLine("You've beaten it, on average as boss number " .. string.format("%.1f", b.place) .. " of a run.", 1, 1, 1, true)
         else tip:AddLine("Not beaten yet: Flow learns where it comes in a run when you beat it.", 1, 1, 1, true) end
         if b.source == "questie" then tip:AddLine("Its name is from Questie; the game will say it when you meet it.", 0.7, 0.7, 0.7, true) end
@@ -905,10 +946,12 @@ function DB.Draw(f, name)
     local drops = DB.DropsOn()
     local channel = ns.bossNotes and ns.bossNotes.ChannelNow()
     local good = ns.theme.good
-    local y = 0
+    local y, at = 0, nil
     for i, l in ipairs(lines) do
         local r = line(f, i)
-        r.item, r.boss, r.isNote, r.isCols = nil, nil, nil, nil
+        r.item, r.boss, r.isNote, r.isCols, r.wing = nil, nil, nil, nil, nil
+        if l.kind == "boss" then at = l.boss elseif l.kind == "wing" or l.kind == "head" then at = nil end
+        r.at = at   -- (the boss a line belongs to: its drops too)
         r.icon:SetTexCoord(0, 1, 0, 1)
         r.icon:Hide(); r.bg:Hide()
         r.slot:SetText(""); r.drop:SetText(""); r.up:SetText("")
@@ -967,6 +1010,12 @@ function DB.Draw(f, name)
             r.slot:SetText("|cff888888Slot|r")
             if drops then r.drop:SetText("|cff888888Drop|r") end
             r.up:SetText("|cff888888Upgrade|r")
+        elseif l.kind == "wing" then
+            r.wing = l.wing
+            anchorText(r, 4, false)
+            r.text:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+            r.text:SetText("|cffff9040" .. l.text .. "|r")
+            r.bg:SetColorTexture(1, 0.55, 0.15, l.wing ~= nil and l.wing == f.wing and 0.22 or 0.08); r.bg:Show()
         elseif l.kind == "head" then
             anchorText(r, 2, true, width)
             r.text:SetText("|cffaaaaaa" .. l.text .. "|r")
@@ -1041,7 +1090,7 @@ function DB.Controls(f)
         f.bossUpOnly:SetChecked(view().upOnly == true)
         return
     end
-    local spec = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    local spec = CreateFrame("Button", nil, f.mid, "UIPanelButtonTemplate")
     spec:SetSize(220, 20)
     spec:SetPoint("BOTTOMLEFT", f.bossScroll, "TOPLEFT", 0, 4)
     spec:SetScript("OnClick", function()
@@ -1057,7 +1106,7 @@ function DB.Controls(f)
     end)
     spec:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.bossSpec = spec
-    local up = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+    local up = CreateFrame("CheckButton", nil, f.mid, "UICheckButtonTemplate")
     up:SetSize(22, 22)
     up:SetPoint("LEFT", spec, "RIGHT", 10, 0)
     up.label = up:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

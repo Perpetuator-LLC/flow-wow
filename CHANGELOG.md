@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.74
+
+Not checked in game yet:
+
+- **Flow Dungeon Map and Flow Dungeon Quests are one window.** Every dungeon is at the left (search, levels, how far you are, a tick when it's
+  on your route), its picture in the middle, and at the right two tabs: Quests, and Bosses and loot. Click a dungeon once and all of it changes.
+  "Hide the list" folds the dungeons away; on a smaller screen they start folded. Every way in still works and opens the tab it's about.
+- **Scarlet Monastery says which wing.** The floor buttons read Graveyard, Library, Armory and Cathedral, the bosses stand wing by wing, and
+  each quest names its wing, the shown wing's quests first. "Scarlet Monastery Library" opens on the Library's floor, not the first. The same for
+  Dire Maul and Stratholme.
+- **Point at a boss, a drop or a quest to see where it is.** The picture turns to its floor and a line says so; click to keep it there, click
+  again to let go. Neither the game nor Questie gives the spot of nearly any boss inside a dungeon, so it says "somewhere on this floor" and
+  never makes one up. Where the map does have a mark, the mark lights up, and pointing at a mark lights its row.
+- **A quest that starts inside and is done outside says so.** Vorrel's Revenge: you take it from Vorrel Sengutz in the Graveyard, the ring is on
+  Nancy Vishas (elite) in the Alterac Mountains, and Monika Sengutz takes it. It said only "It starts inside the dungeon". Once it's in your log it's
+  no longer counted as something to finish in the dungeon.
+
 ## 26.52.73
 
 Not checked in game yet:

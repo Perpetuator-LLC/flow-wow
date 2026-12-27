@@ -45,11 +45,13 @@ DT.Plain = plain
 -------------------------------------------------------------------------------
 
 -- Pure: is a quest of your log done in this dungeon? q: an entry of ns.quests.Log; name: the dungeon's;
--- dungeonOf(id) -> the dungeon Flow files the quest under (or nil). Flow's data first, else the log's heading.
+-- dungeonOf(id) -> the dungeon it's done in, nil (not known), or false (given in one, done outside: D.DoneIn).
+-- Flow's data first, else the log's heading.
 function DT.Belongs(q, name, dungeonOf)
     local want = plain(name)
     if want == "" or type(q) ~= "table" then return false end
     local d = dungeonOf and q.id and dungeonOf(q.id)
+    if d == false then return false end
     if d and plain(d) == want then return true end
     return q.header ~= nil and plain(q.header) == want
 end
@@ -272,7 +274,7 @@ function DT.Collect(max)
     local DB, F = ns.dungeonBosses, ns.bossFight
     local role = DB and DB.ViewRole and DB.ViewRole() or "dps"
     local rows, title = DT.Rows(name, log, {
-        dungeonOf = ns.dungeons and ns.dungeons.Of,
+        dungeonOf = ns.dungeons and ns.dungeons.DoneIn,   -- (26.52.74: not one given in here and done outside)
         built = DT.Built(name, n), killed = killed, killedNames = names, role = role, max = max,
         rowText = F and F.RowText,
         tipLines = DB and DB.TipLines and function(r) return DB.TipLines(r, DB.TipName and DB.TipName() or nil) end,   -- (0.35.962: several specs ticked: each named)
@@ -330,7 +332,7 @@ end
 local function moved()
     local ghost = UnitIsDeadOrGhost and ns.api and ns.api.Safe and ns.api.Safe(UnitIsDeadOrGhost("player")) == true or false
     local okL, log = pcall(ns.quests and ns.quests.Log or function() return {} end)
-    local was, lines = DT.Moved(DT.Inside(), ghost, okL and log or {}, ns.dungeons and ns.dungeons.Of)
+    local was, lines = DT.Moved(DT.Inside(), ghost, okL and log or {}, ns.dungeons and ns.dungeons.DoneIn)
     if not was then return end
     ns:Print(string.format("you left %s with %s of its quests not done:", was, #lines == 1 and "one" or tostring(#lines)))
     for _, l in ipairs(lines) do print("  " .. l) end

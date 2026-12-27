@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **One dungeon window:** Flow Dungeon Map has every dungeon at the left, its picture in the middle, and its quests or its bosses and loot at the right. Point at a boss or quest and the picture turns to its wing; a quest you take inside and finish outside says who has what you need, and where (not checked in game yet).
 - **Hand in before you leave:** the route no longer flies you out of a camp with finished quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes straight after (not checked in game yet).
 - **Why it's here:** every step's card and tooltip says why it's on your route and names each choice of yours it matches: a dungeon run, your zones, your quest log, your plan. A step outside your zones says so, and how to change it (not checked in game yet).
 - **Flow Buttons, a tab for each button:** its jobs with Flow's own marked, each job's options right under it, what each press casts, its keys and when it shows, and a reset for that button alone; one more tab for how many, where they go and how they look (not checked in game yet).
@@ -58,8 +59,7 @@ each marked "not checked in game yet": reports are very welcome.
   one sold leaves after the cut and the deposit must beat a vendor (not checked in game yet).
 - **Flow Price Ladder:** post a herb in stacks at stepped prices, one press each, and Flow learns the price it
   sells at. Bind-on-equip greens go to the auction house when it pays (not checked in game yet).
-- **Buttons 2 to 4 change with your form in a fight,** and a swing timer runs along every press (not checked in
-  game yet).
+
 - **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,
   cooldowns, buffs, unit frames, tracker, arrow, meters); Ctrl + wheel sizes it; click one for its options.
 - **Flow Top Bar:** XP and reputation strips, one bag button, the minimap in the bar with mail, calendar, add-on
@@ -94,7 +94,7 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
 - Flow Quest Log, Flow Quest Line, quest items kept or banked until they're needed.
 
 **Dungeons**
-- Flow Dungeon Quests, Flow Dungeon Map (floors, bosses in order, loot judged for your spec),
+- Flow Dungeon Map: every dungeon in one window, with its picture, quests, bosses in order and loot judged for your spec,
   a dungeon run put on your route with its quests picked up first.
 
 **Gear, bags and the bank**

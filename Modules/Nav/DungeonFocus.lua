@@ -15,7 +15,7 @@
 --     others dimmed; the boss where it's done is lit in the boss list at the right (and ringed on the
 --     plan), when Flow knows it: the boss that drops what it needs (the boss list's quest drops) or
 --     that it asks you to kill (Questie's objectives).
---   * A quest picked elsewhere (its Map button in Flow Dungeon Quests, Shift-click on its line in the
+--   * A quest picked elsewhere (its Boss button in Flow Dungeon Quests, Shift-click on its line in the
 --     Flow Tracker) opens the map on that one instead.
 --
 -- Everything here is Flow's own plain frames: no secure frame, no Blizzard panel, so it works in a
@@ -126,7 +126,7 @@ function DF.FocusFor(name)
         if not q and a.id then q, inLog = { id = a.id, title = a.title }, false end
     end
     if not q then
-        q = DF.Next(name, list, ns.dungeons and ns.dungeons.Of)
+        q = DF.Next(name, list, ns.dungeons and ns.dungeons.DoneIn)
         inLog = q ~= nil
     end
     if not q then return nil end
@@ -323,5 +323,5 @@ ns:Register("bindKey", "dungeonMap", { order = 10, cmd = DF.BINDING, label = "Fl
 
 ns:Register("help", "dungeonfocus", { order = 42, title = "Flow Dungeon Map in a dungeon", lines = {
     "Inside a dungeon: the map button on the Flow Tracker (or your key: Flow Key Bindings, /flow bind) opens Flow Dungeon Map on your next quest there, "
-        .. "its marks and its boss lit; again closes it. Works in a fight. Map on a quest of Flow Dungeon Quests shows that one.",
+        .. "its marks and its boss lit; again closes it. Works in a fight. Boss on a quest of Flow Dungeon Quests shows that one.",
 } })

@@ -22073,32 +22073,34 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
     end
 end)
 
--- 0.35.851: Flow Dungeon Quests and Flow Dungeon Map open each other on the same dungeon.
-ns:Register("test", "click: Flow Dungeon Quests and Flow Dungeon Map link to each other", function(t)
+-- 0.35.851: Flow Dungeon Quests and Flow Dungeon Map opened each other; 26.52.74: they're two sides of one window.
+ns:Register("test", "click: Flow Dungeon Quests and the bosses are two tabs of one window", function(t)
     local DW, DM = ns.dungeonWindow, ns.dungeonMap
-    if not (DW and DM) then t:ok(false, "both windows loaded") return end
+    if not (DW and DM) then t:ok(false, "both parts loaded") return end
     if InCombatLockdown() then return end
-    local mapShown, questsShown
-    local wasMapShow, wasQuestsShow = DM.Show, DW.Show
-    local hadQuests = DW._Frame() and DW._Frame():IsShown()
-    local selWas = DW.selected
-    DM.Show = function(_, name) mapShown = name or "(none)" end
+    local f0 = DM._Frame()
+    local had, was, selWas = f0 and f0:IsShown(), f0 and { f0.dungeon, f0.shown, f0.tab }, DW.selected
     local ok, err = pcall(function()
-        DW.run = { name = "The Deadmines", runKeys = {}, list = {} }
-        wasQuestsShow(DW)
-        local f = DW._Frame()
-        t:ok(f and f.mapButton, "Flow Dungeon Quests has a Flow Dungeon Map button")
-        if f and f.mapButton then
-            DW.run = { name = "The Deadmines", runKeys = {}, list = {} }
-            local ran, why = pcall(f.mapButton:GetScript("OnClick"), f.mapButton)
-            t:ok(ran, "click: it runs" .. (ran and "" or (": " .. tostring(why))))
-            t:eq(mapShown, "The Deadmines", "and opens Flow Dungeon Map on that dungeon")
+        if f0 then f0:Hide() end
+        DW:Show("The Deadmines")
+        local f = DM._Frame()
+        t:ok(f and f:IsShown() and DW._Frame() == f, "one window")
+        t:ok(f.tab == "quests" and f.questPanel:IsShown() and not f.bossScroll:IsShown(), "/flow dungeonwindow: the quests")
+        for _, c in ipairs({ { f.mapButton, "bosses" }, { f.questsButton, "quests" }, { f.mapButton, "bosses" } }) do
+            local ran, why = pcall(c[1]:GetScript("OnClick"), c[1])
+            t:ok(ran, "click: a tab runs" .. (ran and "" or (": " .. tostring(why))))
+            t:eq(f.tab, c[2], "and turns the right side")
         end
+        t:ok(f.bossScroll:IsShown() and f.bossSpec:IsShown() and not f.questPanel:IsShown(), "the bosses with their bar, not the quests")
+        f:Hide()
+        DM:Show("The Deadmines")
+        t:eq(f.tab, "bosses", "/flow dungeonmap: the bosses")
         -- Its own rows: a dungeon on the left, a folded group's heading, a quest (its giver on your waypoint).
-        local left = f and f.listRows[2]
+        local left = f.listRows[2]
         if left and left:IsShown() then
             local ran = pcall(left:GetScript("OnClick"), left)
             t:ok(ran and DW.selected == left.key, "click: a dungeon on the left is picked")
+            t:eq(f.dungeon, left.dungeonName, "and the picture and the bosses are on it too")
         end
         for _, h in ipairs(f and f.headers or {}) do
             if h:IsShown() and h.groupId then
@@ -22120,26 +22122,11 @@ ns:Register("test", "click: Flow Dungeon Quests and Flow Dungeon Map link to eac
                 break
             end
         end
-        if f and not hadQuests then f:Hide() end
     end)
-    DM.Show = wasMapShow
     DW.selected = selWas
-    t:ok(ok, "the window opened" .. (ok and "" or (": " .. tostring(err))))
-    DW.Show = function(_, name) questsShown = name or "(none)" end
-    local ok2, err2 = pcall(function()
-        local had = DM._Frame() and DM._Frame():IsShown()
-        DM:ShowMap("The Deadmines", nil)
-        local m = DM._Frame()
-        t:ok(m and m.questsButton, "Flow Dungeon Map has a Quests button")
-        if m and m.questsButton then
-            local ran, why = pcall(m.questsButton:GetScript("OnClick"), m.questsButton)
-            t:ok(ran, "click: it runs" .. (ran and "" or (": " .. tostring(why))))
-            t:eq(questsShown, "The Deadmines", "and opens Flow Dungeon Quests on the dungeon shown")
-        end
-        if m and not had then m:Hide() end
-    end)
-    DW.Show = wasQuestsShow
-    t:ok(ok2, "the map opened" .. (ok2 and "" or (": " .. tostring(err2))))
+    local f = DM._Frame()
+    if had then pcall(DM.ShowMap, DM, was[1], was[2]); DM:SetTab(was[3]) elseif f then f:Hide() end
+    t:ok(ok, "no error" .. (ok and "" or (": " .. tostring(err))))
 end)
 
 ns:Register("test", "click: a dungeon's three choices and its quest rows", function(t)

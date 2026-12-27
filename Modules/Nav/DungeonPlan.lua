@@ -275,8 +275,9 @@ local function mark(f, i)
         GameTooltip:AddLine(self.title or "?")
         if self.sub then GameTooltip:AddLine(self.sub, 1, 1, 1, true) end
         GameTooltip:Show()
+        ns.dungeonPoint.OnMark(self.point)   -- (26.52.74: its row at the right lit)
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide(); ns.dungeonPoint.OffMark() end)
     f.planMarks[i] = b
     return b
 end

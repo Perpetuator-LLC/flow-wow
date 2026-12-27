@@ -66,9 +66,76 @@ function DQ.Kind(e, complete, level, above)
     return "later"
 end
 
+-- (26.52.74) Pure: who gives a quest, where each thing it needs is, and who takes it, in lines. "We just went here to do
+-- [Vorrel's Revenge] ... I'm like supposed to get the wedding ring from Vorrel, and we saw him down here, but we don't
+-- know how we actually get the ring": he gives the quest in the Graveyard, the ring is on Nancy Vishas in Alterac
+-- Mountains, and Flow only said "It starts inside the dungeon". parts: D.QuestParts.
+-- -> lines, and where it's done when none of it is in the dungeon ("Nancy Vishas, Alterac Mountains"; else nil)
+function DQ.PartLines(parts)
+    if not parts then return {}, nil end
+    local DG, out = ns.dungeonWings, {}
+    local function at(p)
+        if p.inside then return p.wing and (", in " .. DG.Words({ p.wing })) or ", in here" end
+        return p.zone and (", " .. p.zone) or ""
+    end
+    local function names(list)
+        local said, seen, more = {}, {}, 0
+        for _, p in ipairs(list) do
+            local text = p.name .. (p.elite and " (elite)" or "") .. at(p)
+            if not seen[text] then
+                seen[text] = true
+                if #said < 2 then said[#said + 1] = text else more = more + 1 end
+            end
+        end
+        return table.concat(said, "; ") .. (more > 0 and string.format("; and %d more", more) or "")
+    end
+    if parts.giver then
+        out[1] = (parts.giver.inside and "You take it in there, from " or "From ") .. parts.giver.name .. (parts.giver.inside and not parts.giver.wing and "" or at(parts.giver)) .. "."
+    elseif parts.item then
+        out[1] = "It starts from " .. parts.item .. (#(parts.drops or {}) > 0 and (": " .. names(parts.drops)) or "") .. "."
+    end
+    local outside, inside = {}, false
+    for _, n in ipairs(parts.needs or {}) do
+        local here, away = {}, {}
+        for _, p in ipairs(n.from) do table.insert(p.inside and here or away, p) end
+        local what = n.what and (n.what .. ": ") or ""
+        if #here > 0 then
+            inside = true
+            out[#out + 1] = what .. names(here) .. "."
+        elseif #away > 0 then
+            for _, p in ipairs(away) do outside[#outside + 1] = p end
+            out[#out + 1] = what .. "not in here: " .. names(away) .. "."
+        end
+    end
+    if parts.ender then out[#out + 1] = "Then hand it in to " .. parts.ender.name .. at(parts.ender) .. "." end
+    local first = not inside and outside[1] or nil
+    return out, first and (first.name .. at(first)) or nil
+end
+-- A quest's, read from Questie once each time the runs are worked out. -> lines, elsewhere, parts
+local read, readGen = {}, nil
+function DQ.Parts(id)
+    local gen = ns.dungeons.gen or 0
+    if readGen ~= gen then read, readGen = {}, gen end
+    if read[id] == nil then
+        local ok, parts = pcall(ns.dungeons.QuestParts, id)
+        if not ok then ns:Log("dungeon", "quest " .. tostring(id) .. "'s parts: " .. tostring(parts)) parts = nil end
+        read[id] = parts or false
+    end
+    local lines, away = DQ.PartLines(read[id] or nil)
+    return lines, away, read[id] or nil
+end
+
 -- Pure: the next thing to do for it, in a line or two.
 --   who: { giver, zone, item } (D.QuestInfo of the quest); stepInfo(id) -> the same for a quest of its chain
-function DQ.Next(e, kind, who, stepInfo, level)
+--   lines, away: DQ.PartLines' (optional)
+function DQ.Next(e, kind, who, stepInfo, level, lines, away)
+    if lines and #lines > 0 and (kind == "on" or (kind == "inside" and e.state ~= "followup") or (away and kind ~= "done")) then
+        local out = DQ.Next(e, kind, who, stepInfo, level)
+        if kind == "on" then out = { away and "In your quest log: what it asks for is outside the dungeon." or "In your quest log: do it in here." }
+        elseif kind == "inside" then out = { "It starts inside the dungeon: nothing to do before you go in." } end
+        for _, l in ipairs(lines) do out[#out + 1] = l end
+        return out
+    end
     who = who or {}
     local from = who.giver and (who.giver .. (who.zone and (", " .. who.zone) or "")) or (who.item and "an item that starts it") or "its giver"
     if kind == "done" then return { "You've handed it in." } end
@@ -211,7 +278,8 @@ function DQ.Rows(run)
                         DQ.WORDS[kind] or "" }
         local asks = D.QuestText and D.QuestText(e.id)
         if asks and asks ~= "" then lines[#lines + 1] = asks end
-        for _, l in ipairs(DQ.Next(e, kind, who, D.QuestInfo, level)) do lines[#lines + 1] = l end
+        local parts, away = DQ.Parts(e.id)
+        for _, l in ipairs(DQ.Next(e, kind, who, D.QuestInfo, level, parts, away)) do lines[#lines + 1] = l end
         local gives = D.GivesLine(e.gives, e.others)
         if gives then lines[#lines + 1] = gives .. "." end   -- (26.52.39: a quest over several wings)
         -- Where to go for it: its giver, or the giver of the first quest of its chain you don't have.

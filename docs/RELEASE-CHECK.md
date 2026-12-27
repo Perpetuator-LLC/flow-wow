@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.73; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.74; unchecked)
 
+- [ ] (26.52.74) `/flow dungeonmap Scarlet Monastery Library`. **See:** one window on the Library's floor: dungeons at the left, floor buttons named
+  after the wings, bosses wing by wing with the Library's in view. Point at Herod. **See:** the Armory's floor and "somewhere on this floor"; point away: the
+  Library again. Click him, point elsewhere. **See:** the Armory stays; click him again to let go.
+- [ ] (26.52.74) Same window, Quests, point at Vorrel's Revenge. **See:** Vorrel Sengutz in the Graveyard, Nancy Vishas in the Alterac Mountains marked elite, and
+  Monika Sengutz to hand it in. With it in your log, leave the dungeon. **See:** a step for Nancy Vishas in Flow Router (or held, with why, while you're alone).
+- [ ] (26.52.74) "Hide the list", then "Show the list"; click another dungeon. **See:** picture, bosses and quests all change. Do it once in a fight.
 - [ ] (26.52.73) Outside a dungeon, with a run on your route: right-click the Flow Tracker, Dungeons. **See:** Flow Dungeon Map, Flow Dungeon Quests
   and Suggest dungeons, a line, then the dungeons. Click the first two. **See:** both on the dungeon whose entrance comes first on your route.
 - [ ] (26.52.73) Flow Dungeon Map, "Dungeons...". **See:** a short list, yours first; "All the others, A to Z" pops out, fits the screen and scrolls
@@ -889,7 +895,7 @@ master. Parts 1 to 4 are the ones that must pass.
   among them the new ones (HelpAdvice, OneButtonJobs, ArrowEcho, MinimapFrame, InfoBar, UnitFrames,
   YourBuffs, MacroIconSearch, SettingsShare, Shortfall, OneChoice, DungeonRuns, Windows); on a new
   level 1 character too. `/flow help`, `/flow rot`, `/flow tracker`: no line with letters missing.
-- [ ] P2. **(0.35.966, on by itself)** Open Flow Dungeon Map and Flow Dungeon Quests; click each. **See:** the
+- [ ] P2. **(0.35.966; one window since 26.52.74, so skip)** Open Flow Dungeon Map and Flow Dungeon Quests; click each. **See:** the
   one clicked comes in front. Flow Buttons and Flow Feedback open above the game's windows.
 - [ ] P3. **(0.35.967)** Untick "Flow Improvements: the ! button and its list in chat", `/reload`. **See:** no
   ! button, nothing listed in chat at login; `/flow advice` still lists. Tick it again.

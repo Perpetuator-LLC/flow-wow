@@ -12,28 +12,27 @@
 -- and the next step are Flow's own words (DungeonQuests.lua, D.QuestInfo).
 -- The key badge stays as it is; this is the standing place it never had.
 --
--- It opens only when asked: the Dungeons section of the arrow's menu, its
--- button on Flow Dungeon Map, or /flow dungeonwindow. Nothing opens itself,
+-- It opens only when asked: the Dungeons section of the arrow's menu, the
+-- Quests tab of Flow Dungeon Map, or /flow dungeonwindow. Nothing opens itself,
 -- and only the route choices change your route.
 --
 -- (0.35.933) "Blackfathom Deeps: 7 of 8 done ... I'm looking at it: how do I
 -- view the dungeon? ... pick dungeons to fold into my journey" (the player,
 -- of Questie's My Journey; phase 1 of the Flow Journey proposal).
 -- Each dungeon on the left has its whole count ("2 of 4 done · 1 in log · 2
--- to get": DW.WholeCounts, its quests for you), a tick when it's on your
--- route, and a map icon that opens Flow Dungeon Map on it (DungeonFocus.lua's
--- opener, 0.35.928). The picked one says its whole count on the top line and
+-- to get": DW.WholeCounts, its quests for you) and a tick when it's on your
+-- route. The picked one says its whole count on the top line and
 -- this trip's run on a line of its own (DW.RunText, D.Counts), and has the
 -- three choices of its menu (D.MODES through D:SetRunMode): Off my route,
 -- With my questing ("Plan the run" until 0.35.933), Clear custom route, add
 -- this dungeon. The counts are a few dungeons a pass (DW.COUNT_PASS), never
 -- in a fight, kept until the runs are worked out again (D.gen).
 --
--- (0.35.851) Beside Flow Dungeon Map, not a tab of it: the map is the inside
--- of one dungeon (its picture, bosses and loot); this is the list of every
--- dungeon's quests and what to do about each. They share no rows, so each
--- has a button that opens the other on the same dungeon (DW:OpenMap here,
--- "Quests..." there).
+-- (26.52.74) Part of Flow Dungeon Map now, one window: the dungeons at its left, the quests at its right, the picked
+-- dungeon's picture between them. From 0.35.851 it was a window of its own beside the map ("they share no rows"), each
+-- with a button that opened the other, and to see one dungeon you picked it twice: "There's the quest part, there's the
+-- map part, and it'd be nice if these things were kind of integrated." DW.Attach puts both parts in the map's window;
+-- picking a dungeon goes through DM:Open, which calls DW.Follow, so the picture, the bosses and the quests never differ.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -74,7 +73,8 @@ DW.NEXT = {
 }
 
 -- The rows of the window, grouped: { { id, title, folded, rows } } in
--- DW.GROUPS order, each group's rows by level, then name.
+-- DW.GROUPS order, each group's rows by level, then name; those of the wing
+-- shown (row.here) before the others (26.52.74).
 function DW.GroupRows(rows)
     local groups, at = {}, {}
     for i, g in ipairs(DW.GROUPS) do
@@ -88,6 +88,7 @@ function DW.GroupRows(rows)
     end
     for _, g in ipairs(groups) do
         table.sort(g.rows, function(a, b)
+            if (a.here or false) ~= (b.here or false) then return a.here == true end
             local la, lb = a.level or 0, b.level or 0
             if la ~= lb then return la < lb end
             return tostring(a.name) < tostring(b.name)
@@ -118,7 +119,9 @@ end
 function DW.SubLine(p)
     if type(p) ~= "table" then return nil end
     local bits = {}
-    if p.wing then bits[#bits + 1] = p.wing end
+    if p.wing then bits[#bits + 1] = p.here and ("|cffffd200" .. p.wing .. "|r") or p.wing end
+    -- (26.52.74: given in here, done outside: that first, or you'd look for it in here.)
+    if p.elsewhere then bits[#bits + 1] = "done outside: " .. p.elsewhere end
     if p.chain then bits[#bits + 1] = p.chain end
     if p.note then bits[#bits + 1] = p.note end
     if p.giver then
@@ -322,12 +325,15 @@ function DW.RowsFor(run)
                 .. (e.level and string.format(" (level %d)", e.level) or ""), DQ.WORDS[kind] or "" }
             local asks = D.QuestText and D.QuestText(e.id)
             if asks and asks ~= "" then lines[#lines + 1] = asks end
-            for _, l in ipairs(DQ.Next(e, kind, who, D.QuestInfo, level)) do lines[#lines + 1] = l end
+            local partLines, away, parts = DQ.Parts(e.id)
+            for _, l in ipairs(DQ.Next(e, kind, who, D.QuestInfo, level, partLines, away)) do lines[#lines + 1] = l end
             if point then lines[#lines + 1] = "Click: your waypoint goes to who gives "
                 .. (goFor == e.id and "it." or "the first of those.") end
             local row = { id = e.id, name = e.name or who.name, level = e.level, state = e.state, kind = kind,
-                icon = DQ.ICONS[kind], wing = e.wing, giver = who.giver, zone = who.zone, item = who.item,
+                icon = DQ.ICONS[kind], wing = away and parts.giver and parts.giver.wing or e.wing, elsewhere = away,
+                giver = who.giver, zone = who.zone, item = who.item,
                 chain = D.ChainOf(e.id), note = DW.NoteOf(e), lines = lines, point = point, pointNote = pointNote }
+            for w in tostring(row.wing or ""):gmatch("[^,]+") do if run.wingShown and w:match("^%s*(.-)%s*$") == run.wingShown then row.here = true end end
             row.sub = DW.SubLine(row)
             rows[#rows + 1] = row
         end
@@ -346,45 +352,29 @@ DW.openGroups = {}     -- folded groups the player has opened, by group id
 DW.shownGen = nil      -- what the window last drew, to redraw on a change
 -- (0.35.933) The left list is wider for each dungeon's counts, and the right side starts after it.
 DW.LEFT_W = 200        -- a dungeon's row on the left
-DW.RIGHT_X = 256       -- where the right side starts
+DW.RIGHT_X = 0         -- where the quests start in their part of the window
 DW.LEFT_ROW_H = 32     -- name and levels, then the counts
 DW.COUNT_PASS = 6      -- dungeons counted a pass (D:QuestList each), so opening the window doesn't hitch
 DW.counts = {}         -- [dungeon key] = { gen, c }: the left list's counts, until the runs are worked out again
--- The map icon on each dungeon: the game's own world-map picture.
-DW.MAP_ICON = "Interface\\WorldMap\\WorldMap-Icon"
 DW.ON_ROUTE_ICON = "Interface\\RaidFrame\\ReadyCheck-Ready"
 
-local function build()
-    local f = CreateFrame("Frame", "FlowDungeonWindow", UIParent)
-    f:SetSize(DW.RIGHT_X + 466, 490)
-    f:SetPoint("CENTER", 0, 20)
-    f.bg = f:CreateTexture(nil, "BACKGROUND")
-    f.bg:SetAllPoints()
-    ns.theme:PaintGround(f.bg, 0.94)   -- (the panels' ground, either skin)
-    f.head = ns.theme:TitleBar(f, "Flow Dungeon Quests", "Interface\\Icons\\INV_Misc_Map_01")
-    f:EnableMouse(true)
-    ns.db.nav = ns.db.nav or {}
-    local p = ns.db.nav.dungeonWindowPoint
-    if p then f:ClearAllPoints(); f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) end
-    ns:MakeMovable(f, ns.PointIn(function() return ns.db.nav end, "dungeonWindowPoint"), true)
-    tinsert(UISpecialFrames, "FlowDungeonWindow")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-    close:SetScript("OnClick", function() f:Hide() end)
-    f.closeButton = close
-
+-- The two parts, made in Flow Dungeon Map's window (f, DungeonMap.lua) as it's built: f.left holds the dungeons,
+-- f.questPanel the picked one's quests. Their fields are the window's own (f.listRows, f.rows, f.summary...).
+function DW.Attach(f)
+    frame = f
+    local left, right = f.left, f.questPanel
     -- The left: a search box, then the dungeons.
-    f.searchLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.searchLabel = left:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.searchLabel:SetPoint("TOPLEFT", 10, -32)
     f.searchLabel:SetText("Dungeons")
-    f.search = ns.ui.TextBox(f, { search = true, width = DW.LEFT_W + 4, onChange = function(_, text)
+    f.search = ns.ui.TextBox(left, { search = true, width = DW.LEFT_W + 4, onChange = function(_, text)
         DW.searchText = text
         DW:Refresh()
     end })
     f.search:SetPoint("TOPLEFT", 14, -50)
-    f.listScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    f.listScroll = CreateFrame("ScrollFrame", nil, left, "UIPanelScrollFrameTemplate")
     f.listScroll:SetPoint("TOPLEFT", 10, -78)
-    f.listScroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", DW.LEFT_W + 30, 10)
+    f.listScroll:SetPoint("BOTTOMRIGHT", left, "BOTTOMLEFT", DW.LEFT_W + 30, 10)
     f.listChild = CreateFrame("Frame", nil, f.listScroll)
     f.listChild:SetSize(DW.LEFT_W, 100)
     f.listScroll:SetScrollChild(f.listChild)
@@ -392,28 +382,28 @@ local function build()
 
     -- The right: the picked dungeon's name and whole count, its tally, this run, the route choices, its quests.
     local x = DW.RIGHT_X
-    f.summary = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.summary:SetPoint("TOPLEFT", x, -32)
-    f.summary:SetPoint("TOPRIGHT", -12, -32)
+    f.summary = right:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.summary:SetPoint("TOPLEFT", x, -4)
+    f.summary:SetPoint("TOPRIGHT", -12, -4)
     f.summary:SetJustifyH("LEFT")
     f.summary:SetWordWrap(false)
-    f.tally = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.tally:SetPoint("TOPLEFT", x, -50)
-    f.tally:SetPoint("TOPRIGHT", -12, -50)
+    f.tally = right:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.tally:SetPoint("TOPLEFT", x, -22)
+    f.tally:SetPoint("TOPRIGHT", -12, -22)
     f.tally:SetJustifyH("LEFT")
     f.tally:SetWordWrap(false)
     -- (0.35.933) This trip's run, on its own line under the whole dungeon's count.
-    f.runLine = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.runLine:SetPoint("TOPLEFT", x, -64)
-    f.runLine:SetPoint("TOPRIGHT", -12, -64)
+    f.runLine = right:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.runLine:SetPoint("TOPLEFT", x, -36)
+    f.runLine:SetPoint("TOPRIGHT", -12, -36)
     f.runLine:SetJustifyH("LEFT")
     f.runLine:SetWordWrap(false)
     -- (0.35.933) The dungeon on your route: the three choices of its menu (D.MODES), one of them ticked.
     f.modes = {}
     for i, m in ipairs(ns.dungeons and ns.dungeons.MODES or {}) do
-        local b = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
+        local b = CreateFrame("CheckButton", nil, right, "UICheckButtonTemplate")
         b:SetSize(20, 20)
-        if i == 1 then b:SetPoint("TOPLEFT", x - 3, -76) else b:SetPoint("LEFT", f.modes[i - 1].label, "RIGHT", 10, 0) end
+        if i == 1 then b:SetPoint("TOPLEFT", x - 3, -48) else b:SetPoint("LEFT", f.modes[i - 1].label, "RIGHT", 10, 0) end
         b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         b.label:SetPoint("LEFT", b, "RIGHT", 1, 0)
         b.label:SetText(m.text)
@@ -437,11 +427,11 @@ local function build()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         f.modes[i] = b
     end
-    f.questScroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    f.questScroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
     -- This visit and your runs here, under the route choices: as many lines as there are, a long list
     -- of bosses wrapped, and the quests start under them (DW.VisitText, showVisit). A width of its own,
     -- so its height is known before the window is first laid out.
-    f.visit = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.visit = right:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.visit:SetPoint("TOPLEFT", x, -DW.QUESTS_Y)
     f.visit:SetWidth(466 - 12)
     f.visit:SetJustifyH("LEFT")
@@ -455,36 +445,20 @@ local function build()
     f.headers, f.rows = {}, {}
 
     -- The pathing: the entrance on your arrow. (0.35.933: "Plan the run" is "With my questing" above now.)
-    f.showMap = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.showMap:SetSize(140, 22)
+    f.showMap = ns.theme.PanelButton(right, "Waypoint to its entrance", 180, 22)
     f.showMap:SetPoint("BOTTOMLEFT", x, 14)
-    f.showMap:SetText("Show on map")
     f.showMap:SetScript("OnClick", function() DW:ShowOnMap() end)
-    -- The same dungeon's inside: Flow Dungeon Map.
-    f.mapButton = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.mapButton:SetSize(140, 22)
-    f.mapButton:SetPoint("LEFT", f.showMap, "RIGHT", 8, 0)
-    f.mapButton:SetText("Flow Dungeon Map")
-    f.mapButton:SetScript("OnClick", function() DW:OpenMap() end)
-    f.mapButton:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Flow Dungeon Map")
-        GameTooltip:AddLine("The inside of this dungeon: the game's map of it (or Flow's plan), its bosses and their loot.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    f.mapButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ns.TipOnHover(f.showMap, function() return { "Waypoint to its entrance", "Your arrow points at this dungeon's entrance, out in the world." } end)
 
     -- Stay current while it's open: a run prepared elsewhere, a quest
     -- handed in, the index finishing.
     local acc = 0
-    ns.perf.SetOnUpdate(f, function(_, dt)
+    ns.perf.SetOnUpdate(f.mid, function(_, dt)
         acc = acc + dt
         if acc < 1 then return end
         acc = 0
         if DW:Signature() ~= DW.shownGen then DW:Refresh() end
     end)
-    f:Hide()
-    return f
 end
 
 -- What the window's contents turn on: the runs' generation, the dirty
@@ -520,11 +494,11 @@ local function leftRow(f, i)
     b.onRoute:Hide()
     b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.name:SetPoint("TOPLEFT", 4, -3)
-    b.name:SetWidth(DW.LEFT_W - 72)
+    b.name:SetWidth(DW.LEFT_W - 50)
     b.name:SetJustifyH("LEFT")
     b.name:SetWordWrap(false)
     b.range = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    b.range:SetPoint("TOPRIGHT", -24, -3)
+    b.range:SetPoint("TOPRIGHT", -4, -3)
     -- (0.35.933) Its whole count: "2 of 4 done · 1 in log · 2 to get".
     b.counts = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.counts:SetPoint("TOPLEFT", 4, -17)
@@ -532,24 +506,10 @@ local function leftRow(f, i)
     b.counts:SetJustifyH("LEFT")
     b.counts:SetWordWrap(false)
     b.counts:SetTextColor(0.65, 0.65, 0.65)
-    -- (0.35.933) The map icon: Flow Dungeon Map on this dungeon, without picking it first (0.35.928's opener).
-    b.mapIcon = CreateFrame("Button", nil, b)
-    b.mapIcon:SetSize(18, 18)
-    b.mapIcon:SetPoint("TOPRIGHT", -3, -1)
-    b.mapIcon:SetNormalTexture(DW.MAP_ICON)
-    b.mapIcon:SetHighlightTexture(DW.MAP_ICON, "ADD")
-    b.mapIcon:SetScript("OnClick", function(self) DW:DungeonOnMap(self:GetParent().dungeonName) end)
-    b.mapIcon:SetScript("OnEnter", function(self)
-        ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Flow Dungeon Map", 1, 0.82, 0)
-        GameTooltip:AddLine("The inside of " .. tostring(self:GetParent().dungeonName or "this dungeon")
-            .. ": its map, its bosses and their loot, on the quest you need next there. Works in a fight.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    b.mapIcon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.52.74: a click changes the whole window, picture and bosses too. The map icon each had is gone with that.)
     b:SetScript("OnClick", function(self)
         DW.selected = self.key
-        DW:Refresh()
+        DW:DungeonOnMap(self.dungeonName)
     end)
     b:SetScript("OnEnter", function(self)
         if not self.c then return end
@@ -611,24 +571,27 @@ local function questRow(f, i)
     b.mapBtn = CreateFrame("Button", nil, b, "UIPanelButtonTemplate")
     b.mapBtn:SetSize(46, 16)
     b.mapBtn:SetPoint("BOTTOMRIGHT", -4, 2)
-    b.mapBtn:SetText("Map")
+    b.mapBtn:SetText("Boss")
     b.mapBtn:SetScript("OnClick", function(self) DW:QuestOnMap(self:GetParent().row) end)
     b.mapBtn:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Flow Dungeon Map, on this quest")
-        GameTooltip:AddLine("Its marks lit on the dungeon's plan, and the boss where it's done when Flow knows it. Works in a fight.", 1, 1, 1, true)
+        GameTooltip:AddLine("The bosses, on this quest")
+        GameTooltip:AddLine("Turns the right side to the bosses, with the one where this quest is done lit when Flow knows it. Works in a fight.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     b.mapBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.52.74: pointing at a quest turns the picture to its floor; a click keeps it there.)
     b:SetScript("OnEnter", function(self)
         if not self.row then return end
+        ns.dungeonPoint.Enter(self, ns.dungeonPoint.OfQuest(self.row))
         ns.Tip(self, "ANCHOR_RIGHT")
         for _, l in ipairs(self.row.lines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function(self) GameTooltip:Hide(); ns.dungeonPoint.Leave(self) end)
     b:SetScript("OnClick", function(self)
         local r = self.row
+        ns.dungeonPoint.Keep(ns.dungeonPoint.OfQuest(r))
         if r and r.point and ns.waypoint then
             local note = r.pointNote
             if not note then note = r.name end
@@ -679,12 +642,12 @@ function DW:SetMode(mode)
     return true
 end
 
--- (0.35.933) The map icon on a dungeon: Flow Dungeon Map on it, through 0.35.928's opener (on your next quest there).
+-- A dungeon clicked at the left: the whole window on it (the right side stays on the tab it's on).
 function DW:DungeonOnMap(name)
     if not name then return false end
-    if ns.dungeonFocus and ns.dungeonFocus.Show then return ns.dungeonFocus.Show(name) end
-    if ns.dungeonMap and ns.dungeonMap.Show then ns.dungeonMap:Show(name) return true end
-    return false
+    ns.dungeonFocus.asked = nil   -- (on your next quest there, not one picked in another)
+    ns.dungeonMap:Open(name)
+    return true
 end
 
 -- Your log's finished quests: { [id] = true }.
@@ -741,9 +704,25 @@ local function showModes(f, mode, enabled)
     end
 end
 
+-- (26.52.74) The dungeon the map shows, for the list and the quests: DungeonMap.lua calls it after each draw. name: its
+-- name (nil: none). A dungeon with no quests isn't in the list: then none is picked, and it says so.
+function DW.Follow(name)
+    DW.follow = name or false
+    DW:Refresh()
+end
+local function following(catalog)
+    local name = DW.follow
+    if name == nil then return end
+    DW.follow, DW.missing = nil, nil
+    if not name then DW.selected, DW.missing = nil, "" return end
+    local plain = ns.dungeons.Plain
+    for _, d in ipairs(catalog) do if plain(d.name) == plain(name) then DW.selected = d.key return end end
+    DW.selected, DW.missing = nil, name
+end
+
 function DW:Refresh()
-    local f = frame or build()
-    frame = f
+    local f = frame
+    if not f then return end   -- (not opened yet: Flow Dungeon Map builds it)
     local D, DQ = ns.dungeons, ns.dungeonQuests
     DW.shownGen = DW:Signature()
     f.runLine:SetText("")
@@ -767,13 +746,15 @@ function DW:Refresh()
         return
     end
     -- The pick: the one asked for or clicked, else the dungeon it's about now (DungeonNow.lua, 26.52.73), else the first.
+    following(catalog)
     local picked
     for _, d in ipairs(catalog) do if d.key == DW.selected then picked = d break end end
-    if not picked then
+    local none = not picked and DW.missing
+    if not picked and not none then
         local key = ns.dungeonNow.Key()
         for _, d in ipairs(catalog) do if d.key == key then picked = d break end end
     end
-    if not picked then picked = catalog[1] end
+    if not picked and not none then picked = catalog[1] end
     if picked then DW.selected = picked.key end
 
     -- The left list, as filtered.
@@ -808,8 +789,12 @@ function DW:Refresh()
     f.listChild:SetSize(DW.LEFT_W, math.max(y, 100))
     if uncounted then countLater() end
     if not picked then
-        f.summary:SetText("No dungeon picked.")
-        f.tally:SetText("Pick a dungeon on the left.")
+        f.summary:SetText(none and none ~= "" and none or "No dungeon picked.")
+        f.tally:SetText(none and none ~= "" and "Flow knows no quests here." or "Pick a dungeon on the left.")
+        for _, b in ipairs(f.headers) do b:Hide() end
+        for _, b in ipairs(f.rows) do b:Hide() end
+        DW.run = nil
+        f.showMap:Disable()
         showModes(f, nil, false)
         showVisit(f, "")
         return
@@ -825,6 +810,7 @@ function DW:Refresh()
         return
     end
     DW.run = run
+    run.wingShown = f.wing   -- (its quests first, their wing in gold)
     local rows = DW.RowsFor(run)
     -- (0.35.933) The whole dungeon's count on the top line, this trip's run on its own line under the tally.
     f.summary:SetText(DW.SummaryText(run.name, DQ and DQ.Levels(run.list), DW.WholeCounts(run.list, fin, level)))
@@ -905,12 +891,6 @@ function DW:ShowOnMap()
     end
 end
 
--- "Flow Dungeon Map": the picked dungeon's inside, in the other window.
-function DW:OpenMap()
-    local run = DW.run
-    if ns.dungeonFocus then return ns.dungeonFocus.Show(run and run.name or nil) end   -- (on your next quest there, 0.35.928)
-    if ns.dungeonMap and ns.dungeonMap.Show then ns.dungeonMap:Show(run and run.name or nil) end
-end
 
 -- (0.35.928) A quest's Map button: Flow Dungeon Map on the picked dungeon, on that quest.
 function DW:QuestOnMap(row)
@@ -921,33 +901,32 @@ function DW:QuestOnMap(row)
     return true
 end
 
+-- Flow Dungeon Map's window, turned to the quests. arg: a dungeon's name, a part of one, or a wing's.
 function DW:Show(arg)
-    local f = frame or build()
-    frame = f
+    local D, name = ns.dungeons, nil
     if type(arg) == "string" and arg ~= "" then
-        local D = ns.dungeons
-        local catalog = D and D:Catalog()
-        if catalog then
-            local want = arg:lower()
-            for _, d in ipairs(catalog) do
-                if tostring(d.name):lower():find(want, 1, true) then DW.selected = d.key break end
-            end
+        name = ns.dungeonWings.Split(arg) and arg or nil
+        for _, d in ipairs(not name and D:Catalog() or {}) do
+            if tostring(d.name):lower():find(arg:lower(), 1, true) then name = d.name break end
         end
-    elseif not f:IsShown() then
-        -- (26.52.73) Opened with none named: the dungeon it's about now, as Flow Dungeon Map (the last one looked at
-        -- stays when there's none).
-        DW.selected = ns.dungeonNow.Key() or DW.selected
+    elseif frame and frame:IsShown() then
+        ns.dungeonMap:SetTab("quests")
+        DW:Refresh()
+        ns.windows.Refilled(frame)
+        return
     end
-    DW:Refresh()
-    -- (Shown, or brought forward when it's open and refilled from another window: Windows.lua.)
-    if f:IsShown() and ns.windows then ns.windows.Refilled(f) else f:Show() end
+    -- (26.52.73) None named: the dungeon it's about now, as Flow Dungeon Map (the last one looked at when there's none).
+    if not name and not ns.dungeonNow.Key() then
+        for _, d in ipairs(D:Catalog() or {}) do if d.key == DW.selected then name = d.name end end
+    end
+    ns.dungeonMap:Open(name, "quests")
 end
 DW._Frame = function() return frame end
 
 ns.commands.dungeonwindow = function(arg) DW:Show(arg) end
 ns:Register("help", "dungeonwindow", { order = 40, title = "Flow Dungeon Quests", lines = {
-    "/flow dungeonwindow [name] - every dungeon's quests: in your log, to pick up before you go, starting inside, later. "
-        .. "Each dungeon's whole count (2 of 4 done, in your log, to get) and a map icon for Flow Dungeon Map; for the one "
-        .. "picked, this run's count, Off my route / With my questing / Clear custom route, add this dungeon, "
-        .. "Show on map, and Flow Dungeon Map for its inside.",
+    "/flow dungeonwindow [name] - the Quests side of Flow Dungeon Map: a dungeon's quests in your log, to pick up before you "
+        .. "go, starting inside, later. At the left, each dungeon's whole count (2 of 4 done, in your log, to get); for the one "
+        .. "picked, this run's count, Off my route / With my questing / Clear custom route, add this dungeon, and a "
+        .. "waypoint to its entrance.",
 } })
