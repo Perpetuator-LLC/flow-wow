@@ -801,7 +801,7 @@ function FM.MenuItems()
         add("Stay in " .. z.name .. " until it's done", function() if S().pin then FM.Unpin() else FM.Pin(z.zone, z.name) end end,
             "Only this zone, until nothing is left there that you can do.", { checked = s.pin == z.zone, stay = true, refresh = function(it) it.checked = S().pin == z.zone end })
         add("Choose the zone yourself", function() C_Timer.After(0.05, function() ns.menu:Open(FM.ZoneItems()) end) end, "The zones it weighed, the best first, each with what it's worth.", { opens = true })
-        add("What's parked, and why", function() ns.questReview:Show() end,
+        add("What's parked, and why", function() ns.questHere.ShowAll() end,
             "Flow Quest Log: every quest you have, with why it waits or that nothing needs it.")
     end
     add("Turn Focus off", FM.Stop, "Your own zones, dungeon runs and route are back.")

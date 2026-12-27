@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.90; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.91; unchecked)
 
+- [ ] (26.52.91) In a zone where you have quests, `/flow questlog`. **See:** "This zone (its name)" ticked, only its quests, "12 here, 18 elsewhere: show all"
+  under the count. Click that, then the tick, then the tick again: all, the zone's, all. Nothing overlaps from the tabs down to the headers.
+- [ ] (26.52.91) Leave it open and ride into the next zone, then into a city with none of your quests. **See:** the tick's name and the list follow; in the city
+  every quest, and "no quests here, showing all".
+- [ ] (26.52.91) Click "Worth dropping". **See:** only quests that say why they could go, from every zone, each with Drop (which asks). Click it again: the zone's
+  quests, as before. With none to drop it's grey: "Worth dropping: none".
+- [ ] (26.52.91) Zones tab, untick This zone. **See:** a line for each of your questing zones within a few seconds and no stutter; the Zone header's menu ticks
+  "All your questing zones". Then a step's "Open in Flow Quest Log" for a quest in another zone: it's there, lit, This zone off.
 - [ ] (26.52.90) Hold Ctrl over a beast near your level. **See:** "Skinning: needs N, you have M" with how likely a point is, in its colour, and "Dropped for you" once you've
   looted one. Let go. **See:** both gone. Over a player, a pet, a critter and a town guard: neither.
 - [ ] (26.52.90) Kill, loot and skin three of a kind alone, with auto-loot on. **See:** with Ctrl, "too few to say yet (3 looted)" and "Skinned by you: too few to say yet (3)":
@@ -322,7 +330,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.37) Click a zone's heading, then its continent's, then `/reload` and open it again. **See:** both still folded, the
   + and - right, the counts the same. The wheel goes past headings and quests alike.
 - [ ] (26.52.37) With that zone folded, click a step of a quest in it and "Open in Flow Quest Log". **See:** its headings open, the
-  quest is in view and lit. Then Tidy up: everything open; Show every quest: folded as you left it.
+  quest is in view and lit. Then `/flow tidy`: everything open; Show every quest: folded as you left it.
 - [ ] (26.52.37) The Quest header: Level. **See:** one flat list. "Where you do them next (grouped)" brings the headings back.
   In the What header tick only "Do now". **See:** no heading without a quest.
 
@@ -465,7 +473,7 @@ master. Parts 1 to 4 are the ones that must pass.
   and "arrow says: ..." lines with the arrow's two lines, "to fly" and "way: fly ... to ...".
 
 - [ ] (26.52.13) On one continent, with finished quests to hand in on the other. **See:** the zeppelin's or boat's step
-  card starts "5 finished quests to hand in there:" and names them; `/flow tidy` and Flow Quest Log's Tidy up say each
+  card starts "5 finished quests to hand in there:" and names them; `/flow tidy` says each
   "waits for your crossing"; Flow Improvements has no line about them. With more than 5 quest log slots free it has no
   line about quests to drop either; with 5 or fewer, "Your quest log is nearly full (3 free). N unfinished quests you
   could drop: ..." with each one's reason (an elite one: "elite, until level 43"), none of them a finished one. Click
@@ -968,7 +976,7 @@ master. Parts 1 to 4 are the ones that must pass.
   that button's key (the big icon), its own spell back once you've eaten. Stand in a city with a buff
   due and don't press: the button goes away after 30 seconds and comes back at a fight. Right-click
   button 3, "Always show": it stays.
-- [ ] N2. **(0.35.950)** Flow Quest Log, **Tidy up** (or `/flow tidy`). **See:** Ready to hand in, Flow
+- [ ] N2. **(0.35.950)** `/flow tidy`. **See:** Flow Quest Log on Ready to hand in, Flow
   can't place, Could drop (Drop still asks first) and every quest thing you hold, bags and bank.
 - [ ] N3. **(0.35.950)** In a group, have someone share several quests. **See:** only the ones on your
   route or about your level in your zones are taken; one chat line says which were left and why.

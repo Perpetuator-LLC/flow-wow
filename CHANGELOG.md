@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.91
+
+Not checked in game yet:
+
+- **Flow Quest Log opens on the zone you're in.** "This zone" is ticked at the top each time you open it, and it follows you into the next zone.
+  It lists the quests with a step here, those handed in here, and those for a dungeon whose entrance is here. One click unticks it and shows
+  every zone; another brings it back. It's the Zone header's own choice, so picking zones there unticks it.
+- **Nothing goes missing.** A line under the count says "12 here, 18 elsewhere: show all", and a click on it does. Where you have no quests at
+  all, in a city say, every quest is listed and the tick says why.
+- **"Worth dropping (3)"**, beside it: only the quests Flow would drop, from every zone, each with its reason and its Drop button, which still asks
+  first. Untick it and the list is as it was. With none to drop it's grey and says so. It takes the place of the Tidy up button; `/flow tidy` still
+  has the whole list, with what's ready to hand in and what Flow can't place.
+- **The Zones tab** has both ticks too. Unticking "This zone" there shows all your questing zones, not every quest in the game, which would be a list
+  of thousands.
+- **Links still show their quest:** opened from a step, a chat line or Flow Improvements on quests that are somewhere else, the log shows them.
+- The Zone header counts a quest in every zone it has a step in, not only the next one.
+
 ## 26.52.90
 
 Not checked in game yet:

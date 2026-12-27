@@ -1313,6 +1313,16 @@ own. `QR.Select` opens the headings its quest is under (`GR.Reveal`).
 the headings) or flat. In Your quests a row's word is `QR.What`, `GR.KindOf`'s kinds as the headings count them ("Hand
 in"), and `GR.TotalWords` says the line at the top from the same counts; `row.word` stays `QR.Verdict`'s (Tidy, the Zones
 view). `GR.Reason` is the reason less what the headings say; the details keep it whole.
+`Modules/Quests/QuestHere.lua` (`ns.questHere`, 26.52.91) is the two ticks at the window's top. The zone filter is one of three:
+this zone (`QR.hereOn`, set each time `QR:Show` opens it, off with `only`), the zones picked in the Zone header
+(`QR.filters.log.zone`, or `QR.zoneState` in the Zones view), or all; a pick clears `hereOn`, `QH.SetHere` clears the picks. Which
+zones a quest is in is `row.zones` (`GR.Zones`: its steps, its hand-in, its dungeon and that one's entrance; where it was taken when no
+place is known), and the header's values count by it too. `QH.Keep` (pure) gives the rows and the split "12 here, 18 elsewhere"; the
+other headers filter what's left (`QR.Passes`). `QH.Follow` looks again at a zone change while the window is open. In the Zones view
+"all" is `QH.Mine` (your questing zones and this one): every quest would be thousands of rows, sorted again at every quest taken.
+Worth dropping (`QH.SetDrop`) is the What filter "Could drop" over `QR.Rows` in either view, with the zones, the What picks and `only`
+put aside in `QR.dropWas` and given back by `QH.EndDrop`. Diagnostics "quest log" (`QH.Lines`). A test that opens the window gets it
+with no tick on (`ns.tests.QuestLogAside` turns `QH.OPENS_HERE` off).
 `Modules/Quests/QuestText.lua` (`ns.questText`, Flow Quest Text, 26.52.26) is a quest's text beside Flow Quest Log: a child
 of its window (it stacks, moves and closes with it), opened by a row's Text link (`QR.TextLink`, `QR.TextClick`), by
 `QR.Select`, and followed by `QR.RowClick`; `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s
@@ -1323,7 +1333,7 @@ on an update. `QT.View` gathers, `QT.Blocks` (pure) says what's shown, `QT.Paint
 `QT.SideFor` picks the side with room, clear of Flow Quest Line; with none, the log's clamp insets hold both on the
 screen. A quest not in your log: Questie's words, read as shown and never kept. Diagnostics "quest text" (`QT.Lines`):
 the call that gave it, lengths, why none; never the words.
-`Modules/Quests/Tidy.lua` (`ns.tidy`, `/flow tidy`, the Tidy up button `QR.TidyClick`, diagnostics "tidy") is the
+`Modules/Quests/Tidy.lua` (`ns.tidy`, `/flow tidy`, diagnostics "tidy") is the
 tidy list, built from those rows: `T.Kind` (handin, drop, stuck), `T.Held` (every quest item of a quest in your log
 that you own: bags by `ns.api.Count`, bank by `ns.db.bank.items`; the Banker's "parked" list names items flagged,
 owned or not), `T.Frees`, `T.Build` / `T.TextLines` (pure), `T.RowLine` (Flow Quest Log's details panel), `T.Open`,

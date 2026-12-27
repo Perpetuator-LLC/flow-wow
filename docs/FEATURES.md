@@ -213,6 +213,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.91** Flow Quest Log opens on the zone you're in: one click on "This zone" shows every zone, and "Worth dropping (3)" only the quests Flow would drop, wherever they are; what's elsewhere is always counted (not checked in game yet). *The two ticks at the top of Flow Quest Log*
 - **26.52.90** Hold Ctrl over a mob: the skill it needs to be skinned, how likely a point is, and what its kind has dropped for you, from your own skinning and looting (not checked in game yet). *Hold Ctrl and point at a mob*
 - **26.52.87** A quest waits for the one that leads to it only when that one is near or on your way; offered by its giver, it waits for nothing, and its step says what you'd miss (not checked in game yet). *Just happens; "--- lead-ins" in the diagnostics*
 - **26.52.77** The yellow "!" over a mob that drops something starting a quest is only there when it's worth killing for: a known chance of 2 in 100 or better, or few kinds of mob that drop it; the tooltip says what, which quest and how likely, and a rare one says so quietly (not checked in game). *Point at the mob, hold Ctrl; `/flow quest` lists them with since when*
@@ -223,10 +224,10 @@ list to walk through.
 - **26.52.66** Finished quests are handed in at the camp you're about to leave, by flight, boat, spell or on foot, and nearly full bags sold there, before the trip; the trip is next straight after (not checked in game). *Just happens; the step's card says why*
 - **26.52.17** Quests beside you before a long way off, when leaving them would mean coming back; a trip you're on isn't turned round (not checked in game). *Just happens*
 - **26.52.17** One line says why a quest you open isn't on your route and what changes it, once a quest; a zone you tick has its quests on the route within seconds (not checked in game). *At the quest giver; the Flow menu, Route, Zones*
-- **26.52.13** A finished quest is always handed in, whatever its XP; those that wait for a crossing are named on its step and in Tidy up, and quests to drop are a line of their own once your quest log is nearly full. *The Tidy up button in Flow Quest Log; `/flow tidy`*
+- **26.52.13** A finished quest is always handed in, whatever its XP; those that wait for a crossing are named on its step and in Tidy up, and quests to drop are a line of their own once your quest log is nearly full. *`/flow tidy`; the ones to drop: "Worth dropping" in Flow Quest Log*
 - **26.51.26** Quest givers who walk a road (a caravan): Flow keeps when and where you saw them, moving or standing and which way; their step says where they offer it, which way they were heading, when last seen and how long until they came back by; a failed escort says why, when Flow can tell, and where it's offered again. Nothing about a reset nobody saw. *Just happens; diagnostics "escorts and givers"*
 - **26.51.7** Walking groups (a caravan): each quest's step names its end of the path, says when you've found them at the other end and what's offered there, and when they're next at its end once Flow has seen them go round; two escorts on one path in one trip. *Just happens; diagnostics "escorts and givers"*
-- **0.35.950** Tidy up: one list of what is ready to hand in, what Flow cannot place, what you could drop and every quest thing you hold. *The Tidy up button in Flow Quest Log; `/flow tidy`*
+- **0.35.950** Tidy up: one list of what is ready to hand in, what Flow cannot place, what you could drop and every quest thing you hold. *`/flow tidy`; the ones to drop: "Worth dropping" in Flow Quest Log*
 - **0.35.950** Quests your party shares are chosen, not all taken. *Flow Settings, In a group: "Accept everything my party shares"; `/flow questshare all`*
 - **0.35.939** The bonuses worth a detour, as the game itself states them. *`/flow boons`*
 - **0.35.908** "You're Hired!" and other crate quests: a step for each crate, with where its missing materials come from. *Just happens*

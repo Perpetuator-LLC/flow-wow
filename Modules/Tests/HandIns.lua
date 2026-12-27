@@ -178,26 +178,26 @@ ns:Register("test", "tidy: finished quests behind a crossing are named there, an
     t:ok(#adv == 1 and adv[1].text == "1 finished quest with no way onto your route: Rig Wars (Flow doesn't know where it's handed in).", "said with the reason, that one alone: " .. tostring(adv[1] and adv[1].text))
 end)
 
-ns:Register("test", "click: Flow Improvements' quest log lines open Flow Quest Log on the list", function(t)
+ns:Register("test", "click: Flow Improvements' quest log lines open Flow Quest Log on the list", ns.tests.QuestLogAside(function(t)
     local QR, T = ns.questReview, ns.tidy
     if InCombatLockdown() then return end
-    local wasOnly, wasWords, wasView = QR.only, QR.onlyWords, QR.view
-    local frame = QR._Frame()
-    local wasShown = frame and frame:IsShown()
     local b = snapshot(3)
     b.handin[1].stand = "none"
     local adv = T.Advice(b)
     t:eq(#adv, 2, "a line for the finished one, a line for those to drop")
-    for _, a in ipairs(adv) do
-        if QR._Frame() then QR._Frame():Hide() end
-        local ok, err = pcall(a.onClick)
-        t:ok(ok and QR._Frame() and QR._Frame():IsShown(), a.what .. ": its click opens Flow Quest Log" .. (ok and "" or (": " .. tostring(err))))
-        t:ok(type(QR.only) == "table" and tostring(QR.onlyWords):find("^Tidy up: ") ~= nil, a.what .. ": on the quests to tidy: " .. tostring(QR.onlyWords))
-    end
-    local f = QR._Frame()
-    if f and not wasShown then f:Hide() end
-    QR.only, QR.onlyWords, QR.view = wasOnly, wasWords, wasView
-    if wasShown then pcall(QR.Refresh) end
+    ns.tests.With(QR, "Rows", function() return { { id = 987001, title = "A Test Quest", word = "drop", inLog = true } } end, function()
+        for _, a in ipairs(adv) do
+            if QR._Frame() then QR._Frame():Hide() end
+            t:runs(a.what .. ": its click", a.onClick)
+            t:ok(QR._Frame() and QR._Frame():IsShown(), a.what .. ": opens Flow Quest Log")
+            if a.what == "tidydrop" then   -- (26.52.91)
+                t:ok(QR.dropOn and QR.only == nil, "on the ones to drop: its Worth dropping tick")
+            else
+                t:ok(type(QR.only) == "table" and tostring(QR.onlyWords):find("^Tidy up: ") ~= nil, "on the quests to tidy: " .. tostring(QR.onlyWords))
+            end
+        end
+    end)
+    if QR._Frame() then QR._Frame():Hide() end
     -- Your own quests: every finished one says where it stands, and none is one to drop.
     local okR, rows = pcall(QR.Rows)
     t:ok(okR, "your own quest log is read" .. (okR and "" or (": " .. tostring(rows))))
@@ -206,4 +206,4 @@ ns:Register("test", "click: Flow Improvements' quest log lines open Flow Quest L
             t:ok(r.word ~= "drop" and r.stand ~= nil, tostring(r.title) .. ": " .. tostring(r.stand) .. ", " .. tostring(r.why))
         end
     end
-end)
+end))

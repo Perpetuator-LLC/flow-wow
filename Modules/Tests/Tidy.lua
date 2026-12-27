@@ -208,16 +208,12 @@ ns:Register("test", "tidy: one list of what to hand in, what Flow can't place, w
     t:ok(pcall(T.RowLine, { id = 987654398, inLog = true, word = "drop" }), "a row's line of what you hold runs")
 end)
 
-ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to tidy, and Show every quest goes back", ns.tests.QuestLogAside(function(t)
+ns:Register("test", "click: /flow tidy shows only the quests to tidy in Flow Quest Log, and Show every quest goes back", ns.tests.QuestLogAside(function(t)
     local QR, T = ns.questReview, ns.tidy
     if InCombatLockdown() or not (QR and T) then return end
-    local wasOnly, wasWords, wasView = QR.only, QR.onlyWords, QR.view
-    local f = QR:Show()
-    local open = f and f:IsShown()
-    t:ok(open and f.tidy and f.tidy:IsShown(), "Flow Quest Log has a Tidy up button on Your quests")
-    if not (open and f.tidy) then return end
-    local ok, err = pcall(f.tidy:GetScript("OnClick"), f.tidy, "LeftButton")
-    t:ok(ok, "its click runs" .. (ok and "" or (": " .. tostring(err))))
+    t:runs("Flow Quest Log opens on them", T.Open)
+    local f = QR._Frame()
+    if not (f and f:IsShown()) then return end
     t:ok(type(QR.only) == "table", "and the window shows only the quests to tidy")
     t:ok(type(QR.onlyWords) == "string" and QR.onlyWords:find("Tidy up", 1, true) ~= nil, "under a line that says so: " .. tostring(QR.onlyWords))
     t:ok(f.sum:GetText() == QR.onlyWords, "the line on screen is that line")
@@ -227,8 +223,6 @@ ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to t
         if not QR.only[r.id] then t:ok(false, "a quest not on the list is shown: " .. tostring(r.title)) end
     end
     t:ok(f.all:IsShown(), "Show every quest is there to go back (" .. shown .. " shown)")
-    t:ok(pcall(f.tidy:GetScript("OnEnter"), f.tidy), "pointing at the button says what it does")
-    pcall(f.tidy:GetScript("OnLeave"), f.tidy)
     local ok2 = pcall(f.all:GetScript("OnClick"), f.all, "LeftButton")
     t:ok(ok2 and QR.only == nil and QR.onlyWords == nil, "Show every quest shows them all again")
     -- A row you point at says what you hold of it (the panel's lines run for every row shown).
@@ -241,5 +235,4 @@ ns:Register("test", "click: Tidy up in Flow Quest Log shows only the quests to t
     local ok3 = pcall(adv[1].onClick)
     t:ok(ok3 and f:IsShown() and type(QR.only) == "table", "the Flow Improvements line opens Flow Quest Log on the list")
     f:Hide()
-    QR.only, QR.onlyWords, QR.view = wasOnly, wasWords, wasView
 end))

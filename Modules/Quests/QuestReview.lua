@@ -31,6 +31,8 @@
 --
 -- (26.52.37) Your quests stand under headings, by where each one's next step is (QuestGroups.lua).
 --
+-- (26.52.91) It opens on the zone you're in: two ticks at the top, This zone and Worth dropping (QuestHere.lua).
+--
 -- Leaving a continent (a zeppelin, a boat, the hearthstone): when you come out
 -- on another continent, Flow says which quests you left behind could be dropped,
 -- and the line opens Flow Quest Log on them. Setting: Quests, "Say which quests
@@ -390,6 +392,10 @@ function QR.Facts()
         if not f.place.unknown then f.zone, f.zoneName = f.place.zone, f.place.name end
         local okO, others = pcall(GR.Others, f.stepList, f.place, lookups)
         f.others = okO and others or nil
+        -- (26.52.91) Every zone it's in; one with no place known: where it was taken, as the Zone column says.
+        local okS, zones = pcall(GR.Zones, f.stepList, f.place, lookups)
+        f.zones = okS and zones or {}
+        if f.place.unknown then f.zones[f.zone or "?"] = f.zones[f.zone or "?"] or { name = f.zoneName } end
         f.stepMap = f.stepMap or f.anyMap   -- (its Map link)
     end
     for _, f in pairs(facts) do
@@ -465,7 +471,7 @@ function QR.Rows()
         rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, more = more, level = f.level, cont = f.cont,
             badge = badge, line = f.line, lineFirst = f.lineFirst, complete = f.complete, inLog = true,
             zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap,
-            place = f.place, at = f.at, others = f.others, zoneBy = f.zoneBy, header = f.header, eventOver = f.eventOver,   -- (26.52.37)
+            place = f.place, at = f.at, others = f.others, zones = f.zones, zoneBy = f.zoneBy, header = f.header, eventOver = f.eventOver,   -- (26.52.37)
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
             deliver = f.deliver, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
@@ -528,8 +534,8 @@ end
 -- (0.35.811) Every header's menu works one way: "Show all" starts ticked;
 -- ticking a value shows only it (Show all unticks itself); each further tick
 -- adds to it; Show all ticked again shows everything, and unticked again shows
--- only what's ticked. In Zones, the Zone header is the same with "The zone
--- you're in" as its Show all. What you point at is said in the panel at the
+-- only what's ticked. The Zone header has "This zone" over it, the tick at the
+-- window's top (QuestHere.lua); in Zones its Show all is your questing zones. What you point at is said in the panel at the
 -- window's foot, not a tooltip (a tooltip grew over the world map).
 -- (26.52.37) Your quests are grouped by where you do them next, under headings that fold (QuestGroups.lua).
 -- The Quest header's other sorts give the flat list.
@@ -540,7 +546,7 @@ QR.only = nil   -- { [questID] = true }: just these (the quests left on a contin
 QR.DUNGEONS_TIP = "Flow Dungeon Map: the dungeon you're in, else the next one on your route, with its quests. Every other dungeon is at its left."
 QR.view = "log"                          -- "log": Your quests; "zones": Zones
 QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set = { [value] = true } }; nil: show all
-QR.zoneState = nil                       -- the Zones view's zones: { here = bool, set = { [zone] = true } }; nil: here
+QR.zoneState = nil                       -- the zones picked in the Zones view, the same way; nil: all of yours. (Neither counts while QR.hereOn)
 QR.DEFAULT_SORT = { log = "place", zones = "what" }
 QR.sortBy = { log = "place", zones = "what" }
 QR.onlyFolds = nil   -- (26.52.37) what's folded while only some quests are shown (GR.Folds)
@@ -651,23 +657,25 @@ function QR.Filtered(view, col)
     if view == "zones" and col == "zone" then return not QR.AllOn(QR.zoneState) end
     return not QR.AllOn(QR.filters[view][col])
 end
--- Does a row pass every column's filter? (In Zones, the Zone header picks the zones instead.)
+-- Does a row pass every column's filter? (The Zone header's goes with the ticks: QH.Keep. In Zones it picks the zones.)
 function QR.Passes(row, view, my)
     for _, col in ipairs(QR.COLS) do
-        if col ~= "title" and not (view == "zones" and col == "zone") and not QR.IsShown(view, col, QR.ValueOf(row, col, my, view)) then
+        if col ~= "title" and col ~= "zone" and not QR.IsShown(view, col, QR.ValueOf(row, col, my, view)) then
             return false
         end
     end
     return true
 end
--- The values a column offers: { value, text, n }, from every row (not only those shown).
+-- The values a column offers: { value, text, n }, from every row (not only those shown). A quest is counted in every
+-- zone it's in (26.52.91).
 function QR.Values(rows, col, my)
     local n, names = {}, {}
     for _, r in ipairs(rows or {}) do
-        local v = QR.ValueOf(r, col, my, QR.view)
-        if v ~= nil then
-            n[v] = (n[v] or 0) + 1
-            if col == "zone" then names[v] = names[v] or r.zoneName end
+        if col == "zone" then
+            for v, z in pairs(ns.questHere.ZonesOf(r)) do n[v], names[v] = (n[v] or 0) + 1, names[v] or z.name end
+        else
+            local v = QR.ValueOf(r, col, my, QR.view)
+            if v ~= nil then n[v] = (n[v] or 0) + 1 end
         end
     end
     local order
@@ -689,31 +697,44 @@ function QR.Values(rows, col, my)
     end
     return out
 end
+-- (26.52.91) A zone picked, or Show all: "This zone" is off. A pick under What: "Worth dropping" is.
+local function picked(view, col)
+    QR.offset = 0
+    if col == "zone" then ns.questHere.Picked() end
+    if col == "word" and QR.dropOn then
+        ns.questHere.EndDrop(view)
+        pcall(QR.Refresh)
+    end
+end
 function QR.PickFilter(view, col, v)
     QR.filters[view][col] = QR.PickValue(QR.filters[view][col], v)
-    QR.offset = 0
+    picked(view, col)
 end
 function QR.PickFilterAll(view, col)
-    QR.filters[view][col] = QR.PickAll(QR.filters[view][col])
-    QR.offset = 0
+    if not (col == "zone" and QR.hereOn) then QR.filters[view][col] = QR.PickAll(QR.filters[view][col]) end   -- (from This zone: all)
+    picked(view, col)
 end
 
--- The Zones view's zones: those picked, or the one you're in.
-function QR.ZonesNow()
-    local st = QR.zoneState
-    if not QR.AllOn(st) then return st.set end
-    local here = ns.zoneQuests.Here()
-    return here and { [here] = true } or {}
-end
+-- The Zones view's zones: the one you're in, those picked, or all of yours (QuestHere.lua).
+function QR.ZonesNow() return (ns.questHere.Zones()) end
 function QR.PickZone(zone)
     QR.zoneState = QR.PickValue(QR.zoneState, zone)
-    QR.offset = 0
+    picked("zones", "zone")
     pcall(QR.Refresh)
 end
-function QR.PickHere()
-    QR.zoneState = QR.PickAll(QR.zoneState)
-    QR.offset = 0
+function QR.PickZoneAll()
+    if not QR.hereOn then QR.zoneState = QR.PickAll(QR.zoneState) end
+    picked("zones", "zone")
     pcall(QR.Refresh)
+end
+function QR.PickHere() ns.questHere.SetHere(not QR.hereOn) end
+-- The headers' own row for the tick at the top.
+local function hereItem()
+    local here = ns.questHere.Now()
+    return { text = "This zone" .. (here and (" (" .. here.name .. ")") or ""), stay = true, here = true, checked = QR.hereOn,
+        tip = "The tick at the top: the zone you're in, wherever you go. Tick a zone below to look at it instead.",
+        func = QR.PickHere,
+        refresh = function(it) it.checked = QR.hereOn end }
 end
 -- Pure: the same zones?
 function QR.SameZones(a, b)
@@ -728,7 +749,7 @@ local function byName(set)
     return out
 end
 
--- The Zone header's menu in Zones: "The zone you're in" (its Show all), your questing zones and those ticked,
+-- The Zone header's menu in Zones: this zone, all your questing zones (its Show all), each of them and those ticked,
 -- then every zone with quests, by continent (each continent a row that opens beside the menu).
 function QR.ZoneItems()
     local ZQ, N = ns.zoneQuests, ns.nav
@@ -736,11 +757,12 @@ function QR.ZoneItems()
     local mine = N and N.SelectedZones and N.SelectedZones() or {}
     local items = { { title = true, text = "Zones to look at",
         tipLines = { "Zones to look at", "Every quest Flow knows of in the zones you tick: in your log, to pick up, done, and why the others aren't on your route." } } }
-    items[#items + 1] = { text = "The zone you're in" .. (here and (" (" .. ZQ.NameOf(here) .. ")") or ""), stay = true, all = true,
-        checked = QR.AllOn(QR.zoneState),
-        tip = "Ticked: the zone you're in, wherever you go. Tick a zone below to look at it instead.",
-        func = QR.PickHere,
-        refresh = function(it) it.checked = QR.AllOn(QR.zoneState) end }
+    items[#items + 1] = hereItem()
+    local function all() return not QR.hereOn and QR.AllOn(QR.zoneState) end
+    items[#items + 1] = { text = "All your questing zones", stay = true, all = true, checked = all(),
+        tip = "Every quest of your questing zones and the one you're in. The same as unticking This zone at the top.",
+        func = QR.PickZoneAll,
+        refresh = function(it) it.checked = all() end }
     local seen = {}
     local function entry(list, zone)
         if not zone or seen[zone] then return end
@@ -820,10 +842,12 @@ function QR.HeaderItems(col)
     local view = QR.view
     local values = QR.Values(frame and frame.list or {}, col, UnitLevel("player"))
     local items = { { title = true, text = QR.HEADS[col], tipLines = { QR.HEADS[col], QR.HEAD_TIPS[col] } } }
+    if col == "zone" then items[#items + 1] = hereItem() end
+    local function all() return QR.AllOn(QR.filters[view][col]) and not (col == "zone" and QR.hereOn) end
     items[#items + 1] = { text = (view == "zones" and col == "word") and "Show all (but those never yours)" or "Show all",
-        stay = true, all = true, checked = QR.AllOn(QR.filters[view][col]),
+        stay = true, all = true, checked = all(),
         func = function() QR.PickFilterAll(view, col); QR.Paint() end,
-        refresh = function(it) it.checked = QR.AllOn(QR.filters[view][col]) end }
+        refresh = function(it) it.checked = all() end }
     for _, e in ipairs(values) do
         local v = e.value
         items[#items + 1] = { text = string.format("%s (%d)", e.text, e.n), stay = true, checked = QR.Ticked(QR.filters[view][col], v), value = v,
@@ -985,11 +1009,11 @@ end
 
 local VIEWS = {
     { "log", "Your quests", "The quests in your log, and what to do with each." },
-    { "zones", "Zones", "Every quest Flow knows of in a zone (the one you're in, or those you pick in the Zone header): "
+    { "zones", "Zones", "Every quest Flow knows of in a zone (the one you're in; untick This zone for all your questing zones, or pick some in the Zone header): "
         .. "in your log, to pick up, done, and why each of the others isn't on your route. Am I done here?" },
 }
 QR.ZONE_LINES = 3
-local TOP_ROWS = 108   -- where the rows start
+local TOP_ROWS = 132   -- where the rows start (26.52.91: 24 more, for the ticks)
 
 local function build()
     local f = CreateFrame("Frame", "FlowQuestLog", UIParent)
@@ -1029,16 +1053,18 @@ local function build()
     f.dungeons:SetPoint("TOPRIGHT", -10, -30)
     f.dungeons:SetScript("OnClick", function() ns.dungeonMap:Open(nil, "quests") end)
     f.dungeons:HookScript("OnEnter", function() QR.ShowDetails({ "|cffffffffDungeons|r", QR.DUNGEONS_TIP }) end)
+    -- The ticks (QuestHere.lua), and under the top lines what's elsewhere.
+    ns.questHere.Build(f)
     -- The top lines: Your quests' counts, or a line a zone with its Show on map link.
     f.sum = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.sum:SetPoint("TOPLEFT", 10, -56); f.sum:SetPoint("TOPRIGHT", -10, -56)
+    f.sum:SetPoint("TOPLEFT", 10, -80); f.sum:SetPoint("TOPRIGHT", -10, -80)
     f.sum:SetHeight(30)
     f.sum:SetJustifyH("LEFT"); f.sum:SetJustifyV("TOP")
     f.zoneLines = {}
     for i = 1, QR.ZONE_LINES do
         local z = CreateFrame("Frame", nil, f)
         z:SetHeight(11)
-        z:SetPoint("TOPLEFT", 10, -54 - (i - 1) * 11); z:SetPoint("TOPRIGHT", -10, -54 - (i - 1) * 11)
+        z:SetPoint("TOPLEFT", 10, -78 - (i - 1) * 11); z:SetPoint("TOPRIGHT", -10, -78 - (i - 1) * 11)
         z.map = mapLink(z, "Show on map")
         z.map:SetPoint("RIGHT", 0, 0)
         z.text = z:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1050,7 +1076,7 @@ local function build()
     -- The headers: click one to show only some of its values.
     local hr = CreateFrame("Frame", nil, f)
     hr:SetHeight(QR.ROW_H)
-    hr:SetPoint("TOPLEFT", 8, -88); hr:SetPoint("TOPRIGHT", -8, -88)
+    hr:SetPoint("TOPLEFT", 8, -112); hr:SetPoint("TOPRIGHT", -8, -112)
     hr.bg = hr:CreateTexture(nil, "BACKGROUND"); hr.bg:SetAllPoints(); hr.bg:SetColorTexture(1, 1, 1, 0.06)
     f.heads = {}
     columns(hr, function(col, w, point, rel, relPoint, x)
@@ -1073,7 +1099,7 @@ local function build()
         h:SetScript("OnClick", function(self) QR.HeaderClick(self.col) end)
         h:SetScript("OnEnter", function(self)
             local tip = QR.HEAD_TIPS[self.col]
-            if QR.view == "zones" and self.col == "zone" then tip = "Click: the zones to look at (the zone you're in, unless you tick others)." end
+            if QR.view == "zones" and self.col == "zone" then tip = "Click: the zones to look at (the zone you're in, all your questing zones, or those you tick)." end
             if ns.questGroups.On() and self.col == "zone" then tip = "The headings: where each quest's next step is, or the dungeon it's for. Click: show only some zones." end
             QR.ShowDetails({ "|cffffffff" .. QR.HEADS[self.col] .. "|r", tip .. (QR.Filtered(QR.view, self.col) and "  |cffff8040Showing only some now.|r" or "") })
         end)
@@ -1148,17 +1174,9 @@ local function build()
     f.all:SetSize(140, 22)
     f.all:SetText("Show every quest")
     f.all:SetScript("OnClick", function() QR.only, QR.onlyWords = nil, nil; QR.Refresh() end)
-    -- (0.35.950) Tidy up: only the quests to hand in, to drop, and those Flow can't place (Tidy.lua).
-    f.tidy = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    f.tidy:SetSize(90, 22)
-    f.tidy:SetPoint("BOTTOMLEFT", 10, 10)
-    f.tidy:SetText("Tidy up")
-    f.tidy:SetScript("OnClick", function() QR.TidyClick() end)
-    f.tidy:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffTidy up|r", QR.TIDY_TIP }) end)
-    f.tidy:SetScript("OnLeave", function() QR.ShowDetails(QR.DETAILS_HINT) end)
     -- (26.52.49) Flow Plan: these quests as a few stops, in order (PlanView.lua).
     f.plan = ns.theme.PanelButton(f, "Flow Plan", 90, 22)
-    f.plan:SetPoint("LEFT", f.tidy, "RIGHT", 6, 0)
+    f.plan:SetPoint("BOTTOMLEFT", 10, 10)
     f.all:SetPoint("LEFT", f.plan, "RIGHT", 6, 0)
     f.plan:SetScript("OnClick", function() ns.planView.Show() end)
     f.plan:SetScript("OnEnter", function() QR.ShowDetails({ "|cffffffffFlow Plan|r", ns.planView.TIP }) end)
@@ -1174,7 +1192,7 @@ end
 function QR.ZoneLines(shown)
     local ZQ, N = ns.zoneQuests, ns.nav
     local zones = byName(QR.ZonesNow())
-    if #zones == 0 then return "Flow can't tell which zone you're in: pick one in the Zone header." end
+    if #zones == 0 then return "Flow can't tell which zone you're in, and you have no questing zones: pick one in the Zone header." end
     if ZQ.noData then return "Flow reads each zone's quests from Questie's quest data: with Questie on, this view fills in." end
     local r = ZQ.result
     if not (r and QR.SameZones(r.zones, QR.ZonesNow())) then
@@ -1209,10 +1227,16 @@ function QR.Paint()
     local f = frame
     if not f then return end
     local view, my = QR.view, UnitLevel("player")
-    local rows = {}
-    for _, r in ipairs(f.list or {}) do
-        if (view ~= "log" or not QR.only or QR.only[r.id]) and QR.Passes(r, view, my) then rows[#rows + 1] = r end
+    -- (26.52.91) Your own quests: those the ticks and the Zone header leave (QuestHere.lua). Then the other headers.
+    local QH, rows, here = ns.questHere, {}, nil
+    local kept, split = f.list or {}, {}
+    if view == "log" or QR.dropOn then
+        here = QH.Now()
+        local picks = QR.filters.log.zone
+        if view == "zones" then picks = QR.zoneState end
+        kept, split = QH.Keep(kept, { only = QR.only, drop = QR.dropOn, hereOn = QR.hereOn, here = here, picks = picks })
     end
+    for _, r in ipairs(kept) do if QR.Passes(r, view, my) then rows[#rows + 1] = r end end
     -- (26.52.37) f.shown: the quests, in the order they're listed (a folded heading's too); f.lines: what's on the
     -- list, headings and quests ({ group } | { row }).
     local GR = ns.questGroups
@@ -1230,7 +1254,10 @@ function QR.Paint()
         h.text:SetText((on and "|cffff8040" or "") .. QR.HEADS[col] .. (on and "|r" or ""))
     end
     for _, z in ipairs(f.zoneLines) do z:Hide() end
-    if view == "zones" then
+    QH.Paint(f, split, #rows)
+    if QR.dropOn then
+        f.sum:SetText(QH.DropLine(f.dropN or 0, #(f.list or {})))
+    elseif view == "zones" then
         local tops = QR.ZoneLines(rows)
         if type(tops) == "string" then
             f.sum:SetText(tops)
@@ -1248,11 +1275,9 @@ function QR.Paint()
         end
     else
         f.sum:SetText(QR.only and (QR.onlyWords or string.format("The quests you left behind that could be dropped: %d.", #rows))
-            or (GR.TotalWords(f.list or {})   -- (26.52.45: in the headings' own words and counts)
-                .. (#rows < #(f.list or {}) and string.format("\n|cff888888Showing %d (the headers choose).|r", #rows) or "")))
+            or GR.TotalWords(f.list or {}))   -- (26.52.45: in the headings' own words and counts)
     end
     f.all:SetShown(view == "log" and QR.only ~= nil)
-    f.tidy:SetShown(view == "log")
     f.plan:SetShown(view == "log")
     QR.offset = math.max(0, math.min(QR.offset or 0, #lines - QR.ROWS))
     f.more:SetText(#lines > QR.ROWS and string.format("%s%d-%d of %d: scroll for more", groups and "Lines " or "", QR.offset + 1,
@@ -1275,7 +1300,9 @@ function QR.Paint()
         elseif r then
             b.word:SetText(whatWords(r, view))
             b.logCol:SetText(QR.LogMark(r))
-            b.text:SetText(tostring(r.title) .. "  |cff888888" .. (tree and GR.Reason(r) or tostring(r.why)) .. "|r")
+            local reason, also = tree and GR.Reason(r) or tostring(r.why), split.n and QH.HereWords(r, here.key)
+            if also then reason = also .. (reason ~= "" and ("; " .. reason) or "") end   -- (its next step is elsewhere)
+            b.text:SetText(tostring(r.title) .. "  |cff888888" .. reason .. "|r")
             b.zone:SetText(GR.ZoneWords(r))
             b.zone:SetShown(not tree)
             local lc = r.line and QR.LINE_COLORS[r.line.state]
@@ -1293,7 +1320,11 @@ function QR.Paint()
 end
 function QR.Refresh()
     if not (frame and frame:IsShown()) then return end
-    if QR.view == "zones" then
+    local ok, mine = pcall(QR.Rows)
+    if not ok then ns:Log("quests", "quest log review failed: " .. tostring(mine)); mine = {} end
+    frame.dropN = ns.questHere.Drops(mine)   -- (the tick's count, in either view)
+    if QR.dropOn and frame.dropN == 0 then ns.questHere.EndDrop() end   -- (the last one dropped: as it was)
+    if QR.view == "zones" and not QR.dropOn then
         local ZQ = ns.zoneQuests
         local zones = QR.ZonesNow()
         local r = ZQ.result
@@ -1302,17 +1333,16 @@ function QR.Refresh()
         QR.Paint()
         if next(zones) then
             ZQ.Start(zones, function()
-                if frame:IsShown() and QR.view == "zones" and ZQ.result and QR.SameZones(ZQ.result.zones, QR.ZonesNow()) then
-                    frame.list = ZQ.result.rows
-                    QR.Paint()
-                end
+                if not (frame:IsShown() and QR.view == "zones" and not QR.dropOn and ZQ.result) then return end
+                -- (The first look through the quest data can say this zone has none: then it's your zones, sorted next.)
+                if not QR.SameZones(ZQ.result.zones, QR.ZonesNow()) then return QR.Refresh() end
+                frame.list = ZQ.result.rows
+                QR.Paint()
             end)
         end
         return
     end
-    local ok, rows = pcall(QR.Rows)
-    frame.list = ok and rows or {}
-    if not ok then ns:Log("quests", "quest log review failed: " .. tostring(rows)) end
+    frame.list = mine
     QR.Paint()
 end
 function QR.SetView(view)
@@ -1321,19 +1351,24 @@ function QR.SetView(view)
     if QR.view == "zones" then QR.only = nil end
     pcall(QR.Refresh)
 end
--- (0.35.950) The Tidy up button: the quests to hand in, to drop and those Flow can't place.
-QR.TIDY_TIP = "Shows only the quests ready to hand in (who takes them, and the crossing they wait for), the unfinished ones you could drop and the ones Flow can't place. Point at one: the panel says what you hold of it and what dropping it frees. Nothing is dropped by itself. /flow tidy prints the list, with every quest thing in your bags and bank."
-function QR.TidyClick()
-    if ns.tidy and ns.tidy.Open then return ns.tidy.Open() end
-end
+-- (26.52.91) It opens with This zone ticked; on certain quests, with it off and no header over them: they're always there.
 -- only: { [questID] = true } to show just those; words: the summary line over them (nil: "the quests you left behind").
 function QR:Show(only, view, words)
     frame = frame or build()
+    ns.questHere.Opened(only)
     QR.only, QR.offset, QR.onlyFolds = only, 0, nil
     QR.onlyWords = only and words or nil
     QR.view = (view == "zones") and "zones" or "log"
     frame:Show()
     QR.Refresh()
+    if only and QR.view == "log" then
+        local n = 0
+        for _, r in ipairs(frame.list or {}) do if only[r.id] then n = n + 1 end end
+        if #frame.shown < n then
+            QR.filters.log = {}
+            QR.Paint()
+        end
+    end
     return frame
 end
 function QR:Toggle()
@@ -1416,6 +1451,7 @@ ns.commands.questlog = function(arg)
 end
 ns:Register("help", "questlog", { order = 9, title = "Flow Quest Log", lines = {
     "/flow questlog - every quest in your log: do now, later, for a run, or could drop (the Flow Quest Log tab on the game's quest log too)",
+    "It opens on the zone you're in: untick This zone at the top for all of them. Worth dropping, beside it, shows only the ones Flow would drop",
     "Your quests there are grouped by where you do them next: click a heading to fold it, the Quest header for a flat list",
     "/flow questlog left - the quests you left on the last continent that you could drop",
     "On a quest's row there: Text reads the whole quest beside the list, and follows the row you click; Map opens the map on its zone",

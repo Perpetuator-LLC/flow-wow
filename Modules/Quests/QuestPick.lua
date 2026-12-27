@@ -51,6 +51,8 @@ function QR.Select(id)
         for _, r in ipairs(rows or {}) do if r.id == id then return true end end
         return false
     end
+    -- (26.52.91) A quest that isn't in this zone: with every zone, for this look.
+    if QR.hereOn and not has(f.shown) and has(f.list) then ns.questHere.SetHere(false) end
     if not has(f.shown) and has(f.list) and QR.filters then
         QR.filters.log = {}
         QR.Paint()

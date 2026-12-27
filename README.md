@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your quests here, and what to drop** (26.52.91, not checked in game yet): Flow Quest Log opens on the zone you're in; one click on "This
+  zone" shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are.
 - **Ctrl over a mob** (26.52.90, not checked in game yet): the skill it needs to be skinned and how likely a point is, and what its kind has dropped for you
   so far. It learns both from your own skinning and looting.
 - **A threat bar on every enemy** (26.52.88, not checked in game yet): under its health bar, and full means it's about to switch. Tanking, it shows
@@ -823,7 +825,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the lines you picked, planned together. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
-- **Tidy up** (0.35.950): Flow Quest Log's Tidy up button, or `/flow tidy`: the quests ready to hand in
+- **Tidy up** (0.35.950): `/flow tidy` (the ones to drop alone: Flow Quest Log's **Worth dropping** tick): the quests ready to hand in
   (who takes each, where, and what to take out of your bank first), the ones Flow can't place (with what
   your quest log says), the ones you could drop (why, and what dropping frees: the log slot, and the bag
   and bank slots its things hold) and every quest thing you hold in your bags and bank with the quest it
@@ -836,7 +838,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,
   and a chat line says which were left and why. "Accept everything my party shares" (Flow Settings, In
   a group; `/flow questshare all`) takes them all, as before.
-- **Flow Quest Log**: every quest in your log with one word for what to do with it: Do now (on your
+- **Flow Quest Log**: it opens on the zone you're in (26.52.91, not checked in game yet). **This zone**, ticked at the top, lists the
+  quests with a step here, handed in here, or for a dungeon whose entrance is here, and follows you into the next zone; untick it for
+  every zone. A line says how many are elsewhere ("12 here, 18 elsewhere"), and a click on it shows them. With none here (a city) all
+  are shown, and the tick says so. **Worth dropping (3)** beside it lists only the quests Flow would drop, from every zone, each with its
+  Drop button; untick it and the list is as it was. In the Zones tab unticking This zone shows all your questing zones. A link to a
+  quest somewhere else opens with every zone. The list: every quest in your log with one word for what to do with it: Do now (on your
   route), Later (held until a level, on the other continent, outside your zones; the reason says),
   Run (a dungeon's or a battleground's), or Could drop (it stands on its own and is held for your level
   or 4+ levels above you: it names who gives it again). A Drop button asks first, then abandons it;

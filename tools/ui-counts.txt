@@ -27,7 +27,7 @@ button Modules\Nav\LookSetup.lua 5
 button Modules\Nav\QuestLine.lua 1
 button Modules\Nav\ZoneNotice.lua 2
 button Modules\Professions.lua 3
-button Modules\Quests\QuestReview.lua 3
+button Modules\Quests\QuestReview.lua 2
 button Modules\Settings.lua 1
 button Modules\SettingsShare.lua 1
 button Modules\Share.lua 2

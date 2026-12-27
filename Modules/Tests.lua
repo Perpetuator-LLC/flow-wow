@@ -306,30 +306,37 @@ end
 -- (26.52.48) A test that opens Flow Quest Log: it starts with Flow Quest Text closed and not kept open, whatever
 -- you left, and both windows are as you left them after. Clearing your saved choice alone wasn't enough: the panel
 -- hangs on the log, so one that was up came back with it, and "opens without it" failed once you'd used it.
+-- (26.52.91) With no tick on at the top and no header filtering: This zone would leave a test's quests out wherever you
+-- stand. A test of the ticks sets ns.questHere.OPENS_HERE itself.
 -- fn: the test. -> the test to register.
-local LOG_KEPT = { "filters", "view", "sortBy", "only", "onlyWords", "onlyFolds", "offset", "picked" }
+local LOG_KEPT = { "filters", "view", "sortBy", "only", "onlyWords", "onlyFolds", "offset", "picked", "hereOn", "dropOn", "dropWas", "zoneState" }
 function ns.tests.QuestLogAside(fn)
     return function(t)
         local QR, QT, db = ns.questReview, ns.questText, ns.db.questReview
         local log, was, text = QR._Frame(), {}, { QT.id, QT.name, QT.level, QT.reads }
         local up = log ~= nil and log:IsShown()
+        local function back() for _, k in ipairs(LOG_KEPT) do QR[k] = was[k] end end
         for _, k in ipairs(LOG_KEPT) do was[k] = QR[k] end
         local ok, err
-        with(db, "text", db.text, function()
+        with(ns.questHere, "OPENS_HERE", false, function() with(db, "text", db.text, function()
+            QR.filters, QR.hereOn, QR.dropOn, QR.dropWas, QR.zoneState = { log = {}, zones = {} }, false, false, nil, nil
             QR.CloseText()
             QT.reads = {}
             ok, err = pcall(fn, t)
             pcall(QR.CloseText)
-        end)
-        for _, k in ipairs(LOG_KEPT) do QR[k] = was[k] end
+        end) end)
+        QR.filters, QR.dropOn, QR.dropWas = { log = {}, zones = {} }, false, nil
         QT.id, QT.name, QT.level, QT.reads = text[1], text[2], text[3], text[4]
         QT.Forget()
         log = QR._Frame()
         if up then
             pcall(QR.Show, QR, was.only, was.view, was.onlyWords)
-            QR.onlyFolds, QR.offset, QR.picked = was.onlyFolds, was.offset, was.picked
-            pcall(QR.Paint)
-        elseif log then log:Hide() end
+            back()
+            pcall(QR.Refresh)
+        else
+            back()
+            if log then log:Hide() end
+        end
         if not ok then error(err, 0) end
     end
 end
@@ -5068,14 +5075,14 @@ ns:Register("test", "click: Flow Quest Log's header menus stay open, tick the Sh
         t:ok(ok2 and QR.view == "zones", "the Zones tab switches to Zones")
         t:ok(pcall(f.heads.zone:GetScript("OnClick"), f.heads.zone, "LeftButton"), "Zones' Zone header opens its zones")
         local zi = ns.menu.items or {}
-        t:ok(zi[2] and zi[2].all and zi[2].checked, "\"The zone you're in\" starts ticked")
+        t:ok(zi[2] and zi[2].here and zi[3] and zi[3].all and zi[3].checked and not zi[2].checked, "This zone, and all your questing zones, which is ticked")
         ns.menu:Close()
         QR.PickZone(987654)
         t:ok(QR.ZonesNow()[987654] and not QR.AllOn(QR.zoneState), "a zone ticked: only it")
         local here = ZQ.Here()
-        t:ok(here == nil or not QR.ZonesNow()[here], "the zone you're in unticked itself")
+        t:ok(here == nil or not QR.ZonesNow()[here], "not the zone you're in")
         QR.PickHere()
-        t:ok(QR.AllOn(QR.zoneState), "the zone you're in again")
+        t:ok(QR.AllOn(QR.zoneState) and QR.hereOn and not QR.ZonesNow()[987654], "This zone: the one you picked is off")
         t:eq(QR.IsShown("zones", "word", "notyou"), false, "Not for you: hidden by Show all")
         f.list = { { id = 9, title = "Mine", word = "now", inLog = true, zone = 1, zoneName = "Z", map = 1441 } }
         QR.Paint()

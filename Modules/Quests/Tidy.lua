@@ -20,8 +20,8 @@
 --   could drop    unfinished ones only, with the reason, and what dropping frees
 --   quest things  every quest item you hold, in your bags and in your bank, with how many, and the
 --                 quest each waits for
--- Flow Quest Log's "Tidy up" button shows the first three (its Drop button asks first); /flow tidy
--- prints all four and opens it; the diagnostics carry the same lines ("--- tidy").
+-- /flow tidy prints all four and opens Flow Quest Log on the first three (its Drop button asks first); in the
+-- window itself those to drop are its "Worth dropping" tick (26.52.91, QuestHere.lua: it had a Tidy up button); the diagnostics carry the same lines ("--- tidy").
 -- Flow never abandons a quest or destroys a thing by itself.
 --
 -- (26.52.13) "It shows that I have 5 quests. It says that are finished ... 4 you could drop. Why would I drop
@@ -374,7 +374,7 @@ ns.commands.tidy = function()
     pcall(T.Open)   -- (26.51.47: Flow Quest Log opens in a fight too)
 end
 ns:Register("help", "tidy", { order = 9.5, title = "Tidy up your quests", lines = {
-    "/flow tidy - what to do about a full quest log: the quests ready to hand in and who takes them, the ones Flow can't place, the ones you could drop and what that frees, and every quest thing you hold (bags and bank) with the quest it waits for. Opens Flow Quest Log on them; its Tidy up button does the same.",
+    "/flow tidy - what to do about a full quest log: the quests ready to hand in and who takes them, the ones Flow can't place, the ones you could drop and what that frees, and every quest thing you hold (bags and bank) with the quest it waits for. Opens Flow Quest Log on them. The ones to drop alone: its Worth dropping tick.",
 } })
 
 -- Flow Improvements: a finished quest with no way onto your route, with the reason; and, while your quest log is
@@ -392,7 +392,7 @@ function T.Advice(b)
         out[#out + 1] = { importance = 35, improves = { "Quest log" }, what = "tidydrop",
             text = string.format("Your quest log is nearly full (%d free). %d unfinished quest%s you could drop: %s.", b.free, #b.drop,
                 #b.drop == 1 and "" or "s", T.NamesWhy(b.drop)),
-            openLabel = "Flow Quest Log on them", onClick = function() T.Open() end }
+            openLabel = "Flow Quest Log on them", onClick = function() ns.questHere.ShowDrop() end }
     end
     return out
 end

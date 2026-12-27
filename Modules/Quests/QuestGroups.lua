@@ -58,15 +58,15 @@ function GR.Steps(steps, finished)
 end
 
 -- Pure: where a quest is done next. f: { dungeon, complete, parked, deliver, workArea }; nxt: GR.Steps' first.
--- o: { zoneOfMap(map), uiOf(area), nameOf(zone), contOf(zone), entrance(dungeon) -> { name (its zone), cont } }
--- -> { key, name, zone, cont, dungeon (true), where (the entrance's zone) } or { key = "?", unknown = true }
+-- o: { zoneOfMap(map), uiOf(area), nameOf(zone), contOf(zone), entrance(dungeon) -> { name (its zone), zone, cont } }
+-- -> { key, name, zone, cont, dungeon (true), where (the entrance's zone), entrance (its map) } or { key = "?", unknown = true }
 function GR.Place(f, nxt, o)
     local finished = f.complete or f.parked
     local map = nxt and nxt.map or nil
     -- (A finished dungeon quest with no place for its hand-in: it's handed in inside, as Goals.lua says.)
     if f.dungeon and not (finished and map) then
         local e = o.entrance(f.dungeon) or {}
-        return { key = "d:" .. f.dungeon, name = f.dungeon, zone = "d:" .. f.dungeon, dungeon = true, where = e.name, cont = e.cont }
+        return { key = "d:" .. f.dungeon, name = f.dungeon, zone = "d:" .. f.dungeon, dungeon = true, where = e.name, entrance = e.zone, cont = e.cont }
     end
     -- An unfinished quest whose work Flow can't place: where it's handed in isn't where you go next.
     if map and nxt.hand and not (finished or f.deliver or nxt.at) then map = nil end
@@ -86,6 +86,28 @@ function GR.Others(steps, place, o)
         if zone and not seen[zone] then
             seen[zone] = true
             out[#out + 1] = o.nameOf(zone)
+        end
+    end
+    return out
+end
+
+-- (26.52.91) Pure: every zone a quest is in, for the Zone header and "This zone" (QuestHere.lua): where its steps are,
+-- the hand-in too, and for a dungeon's quest the dungeon and the zone of its entrance.
+-- -> { [zone] = { name, hand (nothing but its hand-in is there), entrance (its dungeon's is there) } }
+function GR.Zones(steps, place, o)
+    local out = {}
+    for _, s in ipairs(steps or {}) do
+        local zone = s.map and o.zoneOfMap(s.map) or nil
+        if zone then
+            out[zone] = out[zone] or { name = o.nameOf(zone), hand = true }
+            if not s.hand then out[zone].hand = nil end
+        end
+    end
+    if place and not place.unknown then
+        out[place.zone] = out[place.zone] or { name = place.name }
+        if place.entrance then
+            out[place.entrance] = out[place.entrance] or { name = place.where }
+            out[place.entrance].entrance = true
         end
     end
     return out
@@ -327,7 +349,7 @@ function GR.Lookups(pos)
         local e = key and D:EntranceFor(key, pos)
         if not e then return nil end
         local zone = o.zoneOfMap(e.map)
-        return { name = zone and ZQ.NameOf(zone) or nil, cont = (N:ToWorld(e.map, e.x, e.y)) }
+        return { name = zone and ZQ.NameOf(zone) or nil, zone = zone, cont = (N:ToWorld(e.map, e.x, e.y)) }
     end
     return o
 end

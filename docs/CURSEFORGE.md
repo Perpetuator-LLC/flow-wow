@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your quests here, and what to drop:** Flow Quest Log opens on the quests of the zone you're in, and one click shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are; it still asks before each (not checked in game yet).
 - **A threat bar on every enemy:** under its health bar, and full means the mob is about to switch. Tanking, you see how close the next player is to taking it, or how close you are to getting it back; otherwise how close you are to pulling it (not checked in game yet).
 - **Focus, one tick:** Flow picks the zone worth the most XP a minute at your level, finishes it before it leaves, and says why. Quests far below you are skipped unless your class, a dungeon you ticked or a profession needs them; the rest of your log says why it waits, or that it's safe to drop (not checked in game yet).
 - **Class training when it's worth the trip:** one row for all the spells waiting at your trainer, with which trainer is quickest there and back, by your travel spells and hearthstone too; not worth a trip, it joins your route when you pass one (not checked in game yet).
@@ -72,7 +73,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Flow Top Bar:** XP and reputation strips, one bag button, the minimap in the bar with mail, calendar, add-on
   buttons and coordinates, a clock in server or local time; Flow Unit Frames you set up from Flow Edit Mode (each off
   until you tick it; not checked in game yet).
-- **Settings as sub-pages:** under Flow in the game's Options > AddOns, a page for each subject (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 
