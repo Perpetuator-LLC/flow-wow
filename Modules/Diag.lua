@@ -221,6 +221,7 @@ function D:Snapshot(reason, spread)
         { "talents", function() c.talents("dump") end },
         { "spell reagents", function() if ns.spellReagents then for _, l in ipairs(ns.spellReagents.Lines()) do print(l) end end end },   -- (26.52.79: SpellReagents.lua: what each spell's tooltip says it takes)
         { "trainer", function() if ns.trainerAdvice and ns.trainerAdvice.Lines then for _, l in ipairs(ns.trainerAdvice.Lines()) do print(l) end end end },   -- (0.35.1032: Advisor/Builtins.lua)
+        { "class training", function() if ns.trainTrip then for _, l in ipairs(ns.trainTrip.Lines()) do print(l) end end end },   -- (26.52.82: Nav/TrainTrip.lua: every trainer weighed)
         { "mount", function() if ns.mounts and ns.mounts.Lines then for _, l in ipairs(ns.mounts.Lines()) do print(l) end end end },   -- (26.52.65: riding's price and where it's from, what the trainer listed: Nav/Mounts.lua)
         { "fights", function() c.fights("") end },
         { "choices", function() if c.choices then c.choices("") end end },

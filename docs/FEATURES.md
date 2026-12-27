@@ -105,6 +105,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.82** Class training as one row that opens to the spells, with the best trainer there and back (your travel spells and hearthstone counted); not worth a trip, it joins your route when you pass one (not checked in game yet). *Flow Improvements; `/flow training`*
 - **26.52.81** What's left in each zone you ticked, in words (far below you, above your level, waiting for which quest), and one row that unticks those with nothing for you now (not checked in game yet). *The Flow menu, Zones; `/flow zones`*
 - **26.52.63** "Why it's here:" on every step: each choice of yours it matches (a dungeon run and what the quest is to it, your pick, custom route, Flow Plan, class, zones, quest log, a profession, what set an errand off), outside your zones said plainly, and what changes it (not checked in game yet). *Click or point at a step; Ctrl for what changes it; also in Flow Quest Line and Flow Quest Text*
 - **26.52.52** Flow Plan's stops in your own order, a dungeon, zone or quest found by name, and a quiet line for a tick with nothing left for you (not checked in game yet). *Flow Plan: drag a stop or use its arrows, Flow's order puts them back; the Find box; Flow Router, Route, Dungeons*

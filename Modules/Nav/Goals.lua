@@ -2094,24 +2094,22 @@ ns:Register("navGoal", "errands", {
         for _, c in ipairs(costs) do total = total + c end
         local coin = ns.Money
         if waiting > 0 then
-            local _, class = UnitClass("player")
-            local names = ns.db.trainer and ns.db.trainer.npc and { ns.db.trainer.npc }
-                or ns.places:TrainersFor("class:" .. class)
-            if ns.quests.NPCsByName then ns.quests:NPCsByName(names) end
-            local points = {}
-            for _, n in ipairs(names) do
-                for _, pt in ipairs(ns.places:Points(n)) do points[#points + 1] = pt end
-            end
-            if #points > 0 then
+            -- (26.52.82) Every trainer of your class you can use, not only the last one: a druid whose last was Turak in
+            -- Thunder Bluff was never sent to Loganaar, a Teleport: Moonglade away. TrainTrip.lua weighs the trips: worth
+            -- one, the step is at that trainer; not worth one, it's optional, at whichever you pass.
+            local okT, trip = pcall(ns.trainTrip.Step)
+            trip = okT and trip or nil
+            if trip then
+                local names, points = trip.names, trip.points
                 local text = string.format("Train %d spell(s) at your class trainer", waiting)
                 if not unknownCost and canPay < waiting and canPay > 0 then
                     text = string.format("Train %d of %d spell(s) at your class trainer (money for %d)", canPay, waiting, canPay)
                 end
                 out[#out + 1] = {
-                    -- A milestone: new ranks make every fight after it faster, so it
-                    -- always makes the route and costs half as much "distance" as a
-                    -- quest step. It still fits around the quests on the way there.
-                    key = "train:class", weight = 0.5, milestone = true, points = points,
+                    -- A milestone when it's worth a trip: new ranks make every fight after it
+                    -- faster, so it always makes the route and costs half as much "distance"
+                    -- as a quest step. It still fits around the quests on the way there.
+                    key = "train:class", weight = 0.5, milestone = trip.trip, optional = not trip.trip or nil, detour = trip.detour, points = points,
                     npcs = names,
                     title = "Class training",
                     because = string.format("%d spell%s wait%s at your class trainer.", waiting, waiting == 1 and "" or "s", waiting == 1 and "s" or ""),
@@ -2122,6 +2120,7 @@ ns:Register("navGoal", "errands", {
                                 #costs > 0 and ("Cost: " .. coin(total) .. (unknownCost and " plus spells Flow hasn't seen priced" or "")) or nil },
                 }
                 local g = out[#out]
+                g.details[#g.details + 1] = trip.line
                 -- The ones that wait: say so, and when a step on the route
                 -- teaches what they wait for (the Bear Form quest), train after
                 -- it so one trip does it all (soft: never blocks training).

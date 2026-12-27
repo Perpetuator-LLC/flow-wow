@@ -40,7 +40,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `fightType` | e.g. `boss`, `aoe`, `elite`, `normal` | `{ order, label, match = fn(info) }` | Rotation (per-type lists), profiler |
 | `metric` | e.g. `dps`, `hps`, `tps`, `dtps` | `{ label, role, higherBetter, value = fn(fight) }` | Profiler: what a "good fight" means per role |
 | `fightProbe` | any | `{ start, tick, finish, events = { EVENT = fn(fight, ...) } }` | Profiler: what gets recorded per fight. `choices` (`Modules/Fight/Choices.lua`) sets each cast beside the target button's advice at that moment (`advice` / `key` / `own`), with the situation as tags (`C.Tags`) and the choice kept on its fight (`fight.own`), so `/flow choices` (and the diagnostics) show what you do differently, when, and what it did to kill speed (`C.Outcome`). Rotation rules are changed from that report, reason first |
-| `advisor` | any | `{ check = fn() -> { {importance, text, improves}, ... } }` (26.52.76: `menu = fn` for a right-click on its row, `tips = { lines }` for its tooltip) | Advice button, `/flow advice` |
+| `advisor` | any | `{ check = fn() -> { {importance, text, improves}, ... } }` (26.52.76: `menu = fn` for a right-click on its row, `tips = { lines }` for its tooltip; 26.52.82: `rows = fn(list, hidden)` turns the advice into the rows shown, `sub = { advice }` on a row opens under it) | Advice button, `/flow advice` |
 | `gearAnalyzer` | any | `fn(item) -> bonus{dps,heal,tank}, notes` | Gear scores, quest reward badges |
 | `profGuide` | profession name | `{ kind = "craft"|"gather", tool, steps = { {recipe, item, learn, yellow, green, grey, mats, station} }, nodes }` | Skill planner (`Modules/Crafting/SkillPlan.lua`) |
 | `itemSource` | item ID | `{ name, gather, objects, node, skill, yield }` or `{ smelt = {from, n, skill} }` or `{ drops = {npc names} }` or `{ vendor = true }` | Skill planner: where materials come from |
@@ -1066,6 +1066,12 @@ A crossing can be a cast: `C.Casts(me)` (the hearthstone when ready and bound ac
 `C.BestCast` / `C.CastWins` against `C.Best`'s ride; the step then carries `goal.cast`, which `N.ShowTravel` shows and the
 Flow key casts. `ns.quests.HardAbove()` (the Flow menu's Quests section, `ns.db.nav.questsAbove`) is how far above the player
 a quest may be; `H.Offer(..., picked)` gives no hearth step in a zone that isn't ticked.
+
+**Is a trip to your class trainer worth it** (26.52.82, `Modules/Nav/TrainTrip.lua`, `ns.trainTrip`). `TT.Look(pause)` weighs every trainer
+of your class (`TT.Trainers`) a piece a frame: the way there and back to your next step by `W.CostFn`, travel spells and the hearthstone with
+its cooldown (`TT.Round`, pure), against `TT.Allowed` for the spells you use (`ns.spellUse`) and can pay. `TT.Judge` says "trip", "hearth" (once
+it's ready) or "pass". `TT.Step` gives the errands' `train:class` step its points: a milestone at one trainer for a trip, else optional at any.
+`TT.Rows` is the "trainer" advisor's `rows`; its `check` still gives one line a spell, which the step counts. `/flow training`.
 
 **Where your hearthstone is worth most** (26.52.40, `Modules/Nav/HearthWhere.lua`, `ns.hearthWhere`). For every inn you can
 use with a step of yours within `W.ROUND` yards, and your home: over the steps ahead (the route's, and those that only wait

@@ -6,6 +6,8 @@
 -- Add an advisor:
 --   ns:Register("advisor", "key", { check = function() return { advice, ... } end })
 -- (26.52.76) advice.menu = function: a right-click on its row; advice.tips = { lines } for its tooltip.
+-- (26.52.82) An advisor's rows(list, hidden) turns its advice into the rows shown (Nav/TrainTrip.lua: the spells to train
+-- as one row); advice.sub = { advice, ... }: a click on the row opens those under it (each with short = its words there).
 -- advice = { importance = 0-100, text = "...", improves = { "DPS", ... } }
 
 local _, ns = ...
@@ -22,6 +24,11 @@ function Adv:Collect()
     local out = {}
     for key, a in ns:Each("advisor") do
         local ok, list = pcall(a.check)
+        if ok and a.rows then
+            -- (The list as it was when its rows can't be made.)
+            local okR, rows = pcall(a.rows, list, function(item) item.source = key; return self:IsHidden(item) end)
+            if okR then list = rows elseif ns.db.rotation.debug then ns:Debug("advisor " .. key .. " rows: " .. tostring(rows)) end
+        end
         if ok then
             for _, item in ipairs(list or {}) do
                 item.source = key
@@ -403,6 +410,7 @@ local function schedule()
         pcall(Adv.Refresh, Adv)
     end)
 end
+Adv.Schedule = schedule   -- (26.52.82: a part whose answer comes later, TrainTrip.lua)
 
 ns:OnLoad(function(saved)
     saved.advisor = Adv.Defaults(saved.advisor)   -- (on unless you turned it off)
@@ -589,11 +597,20 @@ function Adv.ShowItemLink(hyper, tries)
 end
 
 -- The rows on screen: your advice, then "Hidden (N)" and (opened) the hidden ones.
---   -> { { kind = "item" | "header" | "hidden", item } }, at most `max`
-function Adv.Rows(shown, hidden, open, max)
+--   -> { { kind = "item" | "sub" | "header" | "hidden", item } }, at most `max`
+-- opened (26.52.82): { [Adv.KeyOf(item)] = true }, the rows whose own list (item.sub) is open
+function Adv.Rows(shown, hidden, open, max, opened)
     local rows = {}
     local room = #hidden > 0 and max - 1 or max
-    for i = 1, math.min(#shown, room) do rows[#rows + 1] = { kind = "item", item = shown[i] } end
+    for _, item in ipairs(shown) do
+        if #rows >= room then break end
+        local isOpen = item.sub and opened and opened[Adv.KeyOf(item)] or nil
+        rows[#rows + 1] = { kind = "item", item = item, open = isOpen }
+        for _, s in ipairs(isOpen and item.sub or {}) do
+            if #rows >= room then break end
+            rows[#rows + 1] = { kind = "sub", item = s }
+        end
+    end
     if #hidden > 0 then
         rows[#rows + 1] = { kind = "header", count = #hidden, open = open }
         if open then
@@ -715,13 +732,15 @@ local function buildPanel()
             else
                 GameTooltip:AddLine(row.item.text, 1, 1, 1, true)
                 local ur, ug, ub, utip = Adv.Color(row.item)
-                if utip and row.kind ~= "hidden" then GameTooltip:AddLine(utip, ur, ug, ub, true) end
+                if utip and row.kind == "item" then GameTooltip:AddLine(utip, ur, ug, ub, true) end
                 for _, l in ipairs(row.item.tips or {}) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
                 if row.item.improves then GameTooltip:AddLine("Improves: " .. table.concat(row.item.improves, ", "), 0.7, 0.7, 0.7) end
                 local _, opens = Adv.LinkOf(row.item, goalFor)
                 if row.kind == "hidden" then
                     GameTooltip:AddLine("Click to bring it back.", 1, 0.65, 0)
-                elseif opens then
+                elseif row.item.sub then
+                    GameTooltip:AddLine(row.open and "Click to fold the list away." or "Click for the list.", 1, 0.65, 0)
+                elseif opens and row.kind ~= "sub" then
                     local kindR = Adv.LinkOf(row.item, goalFor)
                     local gR = kindR == "goal" and goalFor(row.item.goalKey) or nil
                     GameTooltip:AddLine((kindR == "goal" and Adv.LinkState(gR) == "add") and "Click: add to my custom route (and open the step). Ctrl+click: set as my custom route (clears it first)."
@@ -745,7 +764,13 @@ local function buildPanel()
                 Adv:FillPanel()
             elseif row.kind == "hidden" then
                 Adv:Unhide(row.item)
-            elseif Adv.LinkOf(row.item, goalFor) then
+            elseif row.item.sub then
+                f.opened = f.opened or {}
+                local key = Adv.KeyOf(row.item)
+                f.opened[key] = not f.opened[key] or nil
+                GameTooltip:Hide()
+                Adv:FillPanel()
+            elseif row.kind ~= "sub" and Adv.LinkOf(row.item, goalFor) then
                 Adv.Open(row.item, self)   -- (hiding is the row's own icon now)
             end
         end)
@@ -771,7 +796,7 @@ end
 function Adv:FillPanel()
     if not (panel and panel:IsShown()) then return end
     local shown, hidden = self:Shown()
-    local rows = Adv.Rows(shown, hidden, panel.hiddenOpen, ROWS)
+    local rows = Adv.Rows(shown, hidden, panel.hiddenOpen, ROWS, panel.opened)
     local pickup = 0
     for i = 1, ROWS do
         local r, row = panel.rows[i], rows[i]
@@ -787,6 +812,8 @@ function Adv:FillPanel()
                     local c = ns.theme and ns.theme.changed
                     label = string.format("|cff%s!%d|r %s", c and c.hex or "0072B2", pickup, label)
                 end
+                if row.item.sub and row.kind == "item" then label = (row.open and "- " or "+ ") .. label end
+                if row.kind == "sub" then label = "      |cffbbbbbb" .. tostring(row.item.short or label) .. "|r" end
                 if row.kind == "hidden" then label = "|cff888888" .. label:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r" end
             end
             -- Its colour says how pressing it is (white, yellow, red). Set on the
@@ -795,7 +822,7 @@ function Adv:FillPanel()
             else r.text:SetTextColor(1, 1, 1) end
             r.urgency = row.kind == "item" and Adv.Urgency(row.item) or nil
             r.text:SetText(label)
-            r.link:SetShown(row.kind ~= "header" and Adv.LinkOf(row.item, goalFor) ~= nil)
+            r.link:SetShown(row.kind ~= "header" and row.kind ~= "sub" and Adv.LinkOf(row.item, goalFor) ~= nil)
             r.hide:SetShown(row.kind ~= "header")
             r.hide.tex:SetTexture(row.kind == "hidden" and SHOW_ICON or HIDE_ICON)
             r:Show()

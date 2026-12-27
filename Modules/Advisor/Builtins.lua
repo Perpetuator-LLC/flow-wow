@@ -144,6 +144,8 @@ end
 local CATEGORY_WORDS = { available = true, unavailable = true, used = true }
 
 ns:Register("advisor", "trainer", {
+    -- (26.52.82) Shown as one row that opens to the spells, with where the trainer is and whether it's worth a trip.
+    rows = function(list, hidden) return ns.trainTrip.Rows(list, hidden) end,
     check = function()
         local out, listed = {}, {}
         local level = UnitLevel("player")
@@ -194,7 +196,7 @@ ns:Register("advisor", "trainer", {
                     text = string.format("Train %s%s at your class trainer", s.name,
                         s.sub ~= "" and (" (" .. s.sub .. ")") or ""),
                     improves = info and info.improves or { "Stronger rank" },
-                    goalKey = "train:class",
+                    goalKey = "train:class", name = s.name,
                     cost = s.cost,  -- copper, from your last visit (route skips it until you can pay)
                 }
                 listed[s.name] = true
@@ -246,6 +248,7 @@ ns:Register("advisor", "trainer", {
                     text = string.format("Get %s (level %d%s)", s.spell, s.level,
                         questText and (", class quest: " .. questText) or (s.note and (", " .. s.note) or ", class trainer")),
                     improves = s.improves,
+                    name = s.spell,
                     goalKey = (not s.note and "train:class") or questKey,   -- (its link: the step on your route)
                 }
             end

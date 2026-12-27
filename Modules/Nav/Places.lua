@@ -32,13 +32,13 @@ ns:Register("trainerNames", "alliance-elwynn", {
 ns:Register("trainerNames", "druid", {
     ["class:DRUID"] = { "Mardant Strongoak", "Kal", "Denatharion", "Fylerian Nightwing",
                         "Mathrengyl Bearwalker", "Gart Mistrunner", "Gennia Runetotem",
-                        "Turak Runetotem", "Sheal Runetotem" },
+                        "Turak Runetotem", "Sheal Runetotem", "Loganaar" },   -- (Loganaar: Moonglade, either faction, 26.52.82)
 })
 ns:Register("npcIds", "druid", {
     ["Mardant Strongoak"] = 3597, ["Kal"] = 3602, ["Denatharion"] = 4218,
     ["Fylerian Nightwing"] = 4219, ["Mathrengyl Bearwalker"] = 4217,
     ["Gart Mistrunner"] = 3060, ["Gennia Runetotem"] = 3064,
-    ["Turak Runetotem"] = 3033, ["Sheal Runetotem"] = 3034,
+    ["Turak Runetotem"] = 3033, ["Sheal Runetotem"] = 3034, ["Loganaar"] = 12042,
 })
 
 -- Horde profession trainers (Thunder Bluff, Orgrimmar, Undercity), so a

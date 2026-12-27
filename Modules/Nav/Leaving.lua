@@ -22,6 +22,7 @@ L.MAX = 6   -- lines at most
 -- Pure: is an improvement about training or a profession?
 function L.Counts(item)
     if type(item) ~= "table" or type(item.text) ~= "string" then return false end
+    if item.away then return false end   -- (26.52.82: class training that isn't worth a trip, or not yet: nothing to do here)
     for _, what in ipairs(item.improves or {}) do
         if what == "Professions" then return true end
     end

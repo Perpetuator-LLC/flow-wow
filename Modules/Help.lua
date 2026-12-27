@@ -34,6 +34,7 @@ local topics = {
         "Waypoint: Ctrl- or Alt-click the world map, or /flow way <x> <y> [note]; /flow way clear",
         "/flow nav include all, none, or <kind> on / off - what the route includes (the route menu's ticks); /flow nav quests, optimal and complete still work",
         "/flow nav professions on|off - trainer and skill-up steps; /flow nav why - what the route is made of",
+        "/flow training - the spells waiting at your class trainer: each trainer weighed, the way there and back, and whether it's worth a trip",
         "/flow reagents - what each of your spells takes at the rank you have (Rebirth's seed), and what you carry of it",
         "/flow prof plan - how Flow plans to raise your professions (what to make, materials, where from)",
         "/flow test [name] - run Flow's self-tests (a developer install also runs them at a /reload, once a version)",

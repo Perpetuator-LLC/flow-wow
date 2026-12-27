@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.81; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.82; unchecked)
 
+- [ ] (26.52.82) With spells to train, open Flow Improvements. **See:** one row, "N spells to train at your class trainer, about ...", with a place. Click it.
+  **See:** the spells under it, those you use first. Click again. **See:** folded away.
+- [ ] (26.52.82) As a druid with Teleport: Moonglade and the hearthstone ready, type /flow training. **See:** Loganaar and the Thunder Bluff trainers, each
+  with minutes there and back, and Moonglade chosen when it's quickest. When the row says it's a trip, the route has the step at that trainer.
+- [ ] (26.52.82) At a "Set hearthstone" step in a city without your class's trainer, open its card. **See:** "Undercity has no druid trainer: yours are in ...".
 - [ ] (26.52.81) Right-click the Flow Tracker, Dungeons. **See:** a box at the left of each dungeon, empty when it's off. Click one. **See:** it ticks and the
   menu stays. Ctrl + click a name. **See:** the same. Click a name. **See:** that dungeon's own menu; "< Dungeons" goes back.
 - [ ] (26.52.81) In the same section point at "Only those I have quests for". **See:** which it unticks and which stay. Click it. **See:** those boxes empty.

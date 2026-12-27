@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Class training when it's worth the trip** (26.52.82, not checked in game yet): one row for all the spells waiting, with the best trainer, the way
+  there and back and the minutes. Not worth a trip, it stays quiet and joins your route when you pass a trainer.
 - **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, "On the map"
   for how many zones zoomed out and steps zoomed in, what's really left in each zone you ticked, and a Flow Dungeon Map tab on the world map.
 - **Reagents by the rank you have** (26.52.79, not checked in game yet): Flow reads what each spell takes from the spell itself. The seed your

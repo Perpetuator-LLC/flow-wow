@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Class training when it's worth the trip:** one row for all the spells waiting at your trainer, with which trainer is quickest there and back, by your travel spells and hearthstone too; not worth a trip, it joins your route when you pass one (not checked in game yet).
 - **The Flow menu says what a click does:** a box to tick on each dungeon's row, "On the map" for how many zones show zoomed out and how many steps zoomed in, what's really left in each zone you ticked with one row to untick the finished ones, and Flow Dungeon Map one click from the world map (not checked in game yet).
 - **Reagents by the rank you have:** Flow reads what each spell takes from the spell itself, sells the seed your Rebirth has outgrown, keeps the one it takes now, and says what to buy and from whom when you have none (not checked in game yet).
 - **A "!" you can trust:** a yellow "!" over a mob means it drops something that starts a quest, and only when that's likely enough to kill for; its tooltip says what, which quest and how likely (not checked in game yet).

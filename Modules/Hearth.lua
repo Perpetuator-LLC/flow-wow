@@ -485,6 +485,9 @@ local function hearthStep(now)
     local been = inn.zone == zone or (H.offered and H.offered.key == e.key and H.offered.been) or nil
     H.offered = { key = e.key, zone = inn.zone, sig = sig, round = e.round, been = been }
     local details = W.CardLines(e, best.home, now.bind, N.RUN_SPEED, N.FormatSeconds)
+    -- (26.52.82) "I don't think that there's a trainer for druids in Undercity": said before you choose it.
+    local okC, city = pcall(function() return ns.trainTrip.InnLine(inn, e.inn.spot.map) end)
+    if okC and city then details[#details + 1] = city end
     details[#details + 1] = "To set it: talk to the innkeeper and choose \"Make this inn your home\"."
     details[#details + 1] = "Leave without setting it and it isn't suggested again for now. \"" .. H.LABEL .. "\" in the route menu turns these off."
     return { {

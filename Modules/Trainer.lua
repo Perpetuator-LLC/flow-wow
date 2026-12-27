@@ -291,5 +291,11 @@ end)
 ns:On("TRAINER_UPDATE", function() pcall(record, false); pcall(TR.ReadTier) end)
 
 ns:On("PLAYER_LEVEL_UP", function(level)
-    ns:Print(string.format("level %d! Visit your class trainer: you may have new spells or ranks to learn.", level))
+    -- (26.52.82) Not "visit your trainer" after every level: how many there are, when Flow has read the trainer's list.
+    local n = ns.trainTrip.NewAt(level, ns.db.trainer.services)
+    if n > 0 then
+        ns:Print(string.format("level %d! %d new spell%s or rank%s at your class trainer. Flow Improvements says when it's worth the trip.", level, n, n == 1 and "" or "s", n == 1 and "" or "s"))
+    elseif not ns.db.trainer.seenAt then
+        ns:Print(string.format("level %d! Your class trainer may have new spells or ranks for you.", level))
+    end
 end)

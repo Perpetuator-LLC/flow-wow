@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.82
+
+Not checked in game yet:
+
+- **One row for the spells waiting at your class trainer**, not one a spell after every level: "5 spells to train at your class trainer, about
+  1g 20s". Click it for the list, the ones you use in fights first, each with its price. Its link icon still opens the step.
+- **It says where, how and when.** Flow weighs every trainer of your class it knows, there and back, with your travel spells and your hearthstone's
+  cooldown: "Moonglade and back in about 6 min (Teleport: Moonglade there, your hearthstone back)". Until now only the trainer you
+  used last was considered, so a druid was sent to Thunder Bluff and never to Loganaar in Moonglade.
+- **No trip that isn't worth it.** What counts is the spells you use in fights and can pay for, against the minutes out of your way; while you save for
+  riding a dear trip has to be shorter. Not worth one, the row is low and quiet ("Thunder Bluff, when you're next there") and the training
+  joins your route when you pass a trainer.
+- **Choosing an inn:** the "Set hearthstone" step in a city says when your class has no trainer there.
+- A new level's line in chat says how many spells it brings, and nothing when it brings none. `/flow training` shows every trainer weighed.
+
 ## 26.52.81
 
 Not checked in game yet:
