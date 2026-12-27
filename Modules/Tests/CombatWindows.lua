@@ -69,28 +69,92 @@ ns:Register("test", "click: the Flow menu's Windows: Flow Settings, Flow Buttons
     t:ok(items[1] and not items[1].disabled, "the Flow menu's Flow Edit Mode row can be clicked in a fight")
 end)
 
-ns:Register("test", "click: Flow Settings opens in a fight (26.51.47), said in its record", function(t)
+-- (26.52.78) taint.log, 27 Dec: "An action was blocked in combat because of taint from Flow - OpenSettingsPanel()",
+-- from a window's cog menu. In a fight every way in opens the page in Flow's own window; the game's Options are
+-- asked for only out of one. S.GameOpen is Flow's own: the game's function is never stood in for.
+ns:Register("test", "taint: in a fight Flow Settings opens in Flow's own window and never asks for the game's Options", function(t)
     local S = ns.settings
-    local asked
-    if not (Settings and Settings.OpenToCategory) then t:ok(true, "(this client opens its Options another way: not tested)") return end
-    local wasLast, wasCog = S.lastOpen, ns.db.settings and ns.db.settings.cogLast
+    local asked = 0
+    ns.db.settings = ns.db.settings or {}
+    local wasLast, wasCog = S.lastOpen, ns.db.settings.cogLast
+    local had = S.OwnWindow() and S.OwnWindow():IsShown()
     local ok, err = pcall(function()
-        with(S, "GameOpen", function(id) asked = id return true end, function()
-            with(S, "ShowPage", function() return nil end, function()
-                with(S, "ShowSub", function() return nil end, function()
-                    local opened = S:Open(nil, true)
-                    if asked == nil and not opened then t:ok(true, "(this client has no add-on options page)") return end
-                    t:ok(opened == true, "in a fight it opens")
-                    t:ok(asked ~= nil, "the game's Options were asked for")
-                    t:eq(S.lastOpen and S.lastOpen.fight, true, "and the record says it was in a fight")
-                    S:Open(nil, false)
-                    t:eq(S.lastOpen and S.lastOpen.fight, nil, "out of one it says nothing of a fight")
-                end)
-            end)
+        with(S, "GameOpen", function() asked = asked + 1 return true end, function()
+            t:ok(S:Open(nil, true) == true, "in a fight it opens")
+            local win = S.OwnWindow()
+            t:ok(win ~= nil and win:IsShown(), "in a window of Flow's own")
+            t:eq(S.lastOpen and S.lastOpen.fight, true, "and the record says it was in a fight")
+            local page = S.ShowPage(S.Filing())
+            t:ok(S.InOwn() and page ~= nil and page ~= _G.FlowSettings, "with a page of its own: the one in the game's Options is left alone")
+            t:ok(page and #page.checks > 0 and page.search ~= nil and page.keyValue ~= nil, "the whole page: the keys, the search and the ticks")
+            for _, at in ipairs({ "suggest", S.COG_PAGE, "general" }) do
+                t:ok(S:Open(at, true) == true and S.SectionTop(S.ShowPage(at == "general" and "subject" or S.Filing()), at) ~= nil, "at " .. at .. ": that part is on it")
+            end
+            t:ok(S:OpenFor("tracker", true) == true, "a window's cog, in a fight: its own part")
+            local rec = ns.db.settings.cogLast or {}
+            t:ok(rec.fight == true and rec.how == "Flow's own window" and rec.top ~= nil, "said in the cog's record: " .. tostring(rec.how))
+            t:eq(asked, 0, "the game's Options were never asked for")
+            -- The fight over: the game's Options again, and one Flow Settings at a time.
+            if Settings and Settings.OpenToCategory and S._Build() then
+                S:Open(nil, false)
+                t:eq(asked, 1, "out of a fight: the game's Options")
+                t:eq(S.lastOpen and S.lastOpen.fight, nil, "and nothing said of a fight")
+                t:ok(not win:IsShown() and not S.InOwn(), "Flow's own window closes then")
+            end
         end)
     end)
-    S.lastOpen = wasLast
-    if ns.db.settings then ns.db.settings.cogLast = wasCog end
+    S.lastOpen, ns.db.settings.cogLast = wasLast, wasCog
+    if not had then S.CloseOwn() end
+    t:ok(not S.InOwn() or had, "closed: the page in the game's Options is the one in use again")
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "taint: the diagnostics say whose the borders are that Flow wrote on (taint.log's Backdrop lines)", function(t)
+    local D = ns.diag
+    t:eq(D.BackdropText({ name = "FlowBatch", from = "Flow/Modules/Crafting/Batch.lua:206", at = "table: 00ff" }),
+        "  FlowBatch: made by Flow/Modules/Crafting/Batch.lua:206 <00ff>", "a frame, where it was made, and its address as taint.log writes it")
+    t:eq(D.BackdropText({}), "  no name: made by unknown <?>", "nothing known: said")
+    local ok, lines = pcall(D.BackdropLines)
+    t:ok(ok and type(lines) == "table" and #lines >= 1, "they can be listed: " .. tostring(ok and lines[1] or lines))
+end)
+
+ns:Register("test", "click: a tick in Flow's own settings window does what it does in the game's Options", function(t)
+    local S, AC, M = ns.settings, ns.afterCombat, ns.menu
+    ns.db.settings = ns.db.settings or {}
+    local was, wasLast = ns.db.settings.menusInFight, S.lastOpen
+    local had = S.OwnWindow() and S.OwnWindow():IsShown()
+    local key
+    local ok, err = pcall(function()
+        S:Open(nil, true)
+        local page, box = S.ShowPage(S.Filing()), nil
+        for _, c in ipairs(page.checks) do
+            if (c.label:GetText() or ""):find("Flow's menus open in a fight", 1, true) == 1 then box = c end
+        end
+        t:ok(box ~= nil, "the tick is there")
+        if not box then return end
+        local on = M.InFightOn()
+        with(AC, "Locked", function() return true end, function()
+            box:SetChecked(not on)
+            box:GetScript("OnClick")(box)
+        end)
+        key = AC.lastKey
+        t:eq(M.InFightOn(), not on, "clicked: set at once")
+        t:eq(page.status:GetText(), AC.NOTE, "this window's page says what waits for the fight's end")
+        S.OwnWindow().close:GetScript("OnClick")(S.OwnWindow().close)
+        t:ok(not S.OwnWindow():IsShown() and not S.InOwn(), "its X closes it")
+        local main = S._Build()
+        if main then
+            S.Refresh()
+            for _, c in ipairs(main.checks) do
+                if (c.label:GetText() or ""):find("Flow's menus open in a fight", 1, true) == 1 then
+                    t:eq(c:GetChecked() and true or false, not on, "the page in the game's Options shows the same")
+                end
+            end
+        end
+    end)
+    ns.db.settings.menusInFight, S.lastOpen = was, wasLast
+    if key then AC.Drop(key) end
+    if not had then S.CloseOwn() end
     t:ok(ok, "no error: " .. tostring(err))
 end)
 

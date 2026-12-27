@@ -655,8 +655,14 @@ local function button(parent, text, width)
     return b
 end
 
--- Every tick box and value on the page shows the current state.
-local function refresh()
+-- (26.52.78) Flow's own window for this page (Modules/SettingsWindow.lua), used in a fight, when the game won't
+-- let an add-on open its Options: { body = the frame its pages hang on, pages = by filing, on = shown now }.
+-- Its pages are built apart from the ones in the game's Options (never moved from there: that frame is the
+-- game's), from the same rows and the same get and set, so both always say the same.
+local own
+
+-- Every tick box and value on one page shows the current state.
+local function fill(frame)
     if not frame then return end
     if frame.keyValue then   -- (only the page that has the keys)
         frame.keyValue:SetText(label(ns.db.cast.key))
@@ -711,6 +717,11 @@ local function refresh()
             s.value:SetText(s.fmt(v))
         end
     end
+end
+-- The page in use, and the others in sight (the game's Options may be open beside Flow's own window).
+local function refresh()
+    fill(frame)
+    for _, p in ipairs(own and S.PagesInSight() or {}) do if p ~= frame then fill(p) end end
 end
 
 local function stopCapture(msg)
@@ -919,7 +930,7 @@ local function check(f, y, text, note, tip, get, set)
         -- (26.51.47) In a fight too. What a setting changes on Flow's buttons or keys the game takes only
         -- after it: the setting is set again then, so nothing it skipped in the fight is lost.
         if ns.afterCombat.Held("setting:" .. text, function() pcall(set, on) end) then
-            frame.status:SetText(ns.afterCombat.NOTE)
+            (f.status or frame.status):SetText(ns.afterCombat.NOTE)
         end
         refresh()
     end)
@@ -1026,19 +1037,19 @@ local pages = {}
 -- The sub-pages (S.SUBPAGES), by id: each its own scrolling page on its own
 -- canvas; `only` (build's third argument) is the sub-page's entry.
 local subPages = {}
-local function build(parent, filing, only)
+local function build(parent, filing, only, into)   -- (into: the table a main page is kept in; `pages` unless given)
     filing = (only or filing == "subject") and "subject" or "use"
     local other = filing == "subject" and "use" or "subject"   -- (the search finds a row by both: buildingAlso)
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 0, -4)
     scroll:SetPoint("BOTTOMRIGHT", -28, 4)
-    local f = CreateFrame("Frame", (not only) and "FlowSettings" or nil, scroll)   -- (the global name is the main page's)
+    local f = CreateFrame("Frame", (not only and not into) and "FlowSettings" or nil, scroll)   -- (the global name is the main page's, in the game's Options)
     f:SetSize(WIDTH, 900)
     scroll:SetScrollChild(f)
     f.scroll = scroll
     f.filing = filing
     f.onParent = { scroll }   -- (what hangs on the canvas itself: shown and hidden with the page)
-    if only then subPages[only.id] = f else pages[filing] = f end
+    if only then subPages[only.id] = f else (into or pages)[filing] = f end
     frame = f
     f.checks = {}
     f.choices = {}
@@ -1979,6 +1990,7 @@ local function build(parent, filing, only)
     -- (f.slot: which key is being set, 1 or 2.)
     -- (26.51.47: in a fight too; the key is bound as the fight ends, ns.buttons.SetKey.)
     local function startCapture(slot)
+        frame = f   -- (the page clicked: stopCapture and choose write on it)
         f.slot = slot
         f.confirm:Hide(); f.unbind:Hide(); f.another:Hide()
         f.status:SetText("")
@@ -2096,14 +2108,17 @@ function S._BuildSub(id)
 end
 
 -- Shows the page filed by `filing` (built the first time), and hides the
--- other. In a fight too (26.51.47: it makes plain frames, which the game allows). -> the page, or nil.
-function S.ShowPage(filing)
+-- other. In a fight too (26.51.47: it makes plain frames, which the game allows). In Flow's own window while
+-- that is up (26.52.78), else in the game's Options; options = true: there whatever is up. -> the page, or nil.
+function S.ShowPage(filing, options)
     filing = filing == "subject" and "subject" or "use"
-    if not canvas then return nil end
-    if not pages[filing] then
-        build(canvas, filing)
+    local at, set = canvas, pages
+    if own and own.on and not options then at, set = own.body, own.pages end
+    if not at then return nil end
+    if not set[filing] then
+        build(at, filing, nil, set ~= pages and set or nil)
     end
-    for k, p in pairs(pages) do
+    for k, p in pairs(set) do
         for _, bit in ipairs(p.onParent) do
             if k == filing then
                 if bit ~= p.capture then bit:Show() end
@@ -2112,22 +2127,47 @@ function S.ShowPage(filing)
             end
         end
     end
-    frame = pages[filing]
+    frame = set[filing]
     return frame
 end
+-- (26.52.78) Flow's own window for the page: body, the frame its pages hang on (SettingsWindow.lua makes it once).
+function S.UseBody(body) own = own or { body = body, pages = {} } end
+-- The page stands in Flow's own window (on) or in the game's Options again (off). -> the page in use, or nil.
+function S.StandInOwn(on)
+    if not own then return nil end
+    own.on = on and true or false
+    if on then return S.ShowPage(S.Filing()) end
+    for _, p in pairs(own.pages) do   -- (a key being picked there: no more, it would hold the keyboard when shown again)
+        p.capturing = false
+        if p.capture then p.capture:Hide() end
+    end
+    frame = pages[S.Filing()] or frame
+    return frame
+end
+-- Is Flow's own window the one in use?
+function S.InOwn() return own ~= nil and own.on == true end
+-- Every built page that can be seen now, wherever it stands.
+function S.PagesInSight()
+    local out = {}
+    for _, set in ipairs({ pages, subPages, own and own.pages }) do
+        for _, p in pairs(set) do if p:IsVisible() then out[#out + 1] = p end end
+    end
+    return out
+end
+S.Refresh = refresh
 
 -- Files the page by use or by subject (S.FILINGS), and shows it so.
 function S.SetFiling(v)
     if v ~= "subject" and v ~= "use" then return end
     ns.db.settings = ns.db.settings or {}
     ns.db.settings.filing = (v == "subject") and "subject" or nil
-    if canvas and frame then S.ShowPage(v); refresh() end
+    if frame then S.ShowPage(v); refresh() end
 end
 
 -- (Tests) builds the page without opening it, so its rows can be checked:
 -- filed as you have it, or by `filing`.
 function S._Build(filing)
-    if canvas then S.ShowPage(filing or S.Filing()) end
+    if canvas then S.ShowPage(filing or S.Filing(), true) end
     return frame
 end
 
@@ -2136,7 +2176,7 @@ local function register()
     canvas.name = "Flow"
     canvas:SetSize(WIDTH + 40, 600)
     canvas:SetScript("OnShow", function(self)
-        S.ShowPage(S.Filing())
+        S.ShowPage(S.Filing(), true)
         refresh()
     end)
     if Settings and Settings.RegisterCanvasLayoutCategory then
@@ -2168,16 +2208,27 @@ end
 
 -- The game's own call that opens its Options at a page (its own function, so a self-test can stand in for it,
 -- never for the game's). -> true when it ran.
-function S.GameOpen(id) return pcall(Settings.OpenToCategory, id) and true or false end
+-- (26.52.78) Never in a fight, whoever asks: it runs the game's protected OpenSettingsPanel, blocked then.
+function S.GameOpen(id)
+    if InCombatLockdown() then return false end
+    return pcall(Settings.OpenToCategory, id) and true or false
+end
 
 -- Opens Flow's page in the game's Options. `section` "suggest" scrolls to
 -- the suggested WoW settings. Returns false if this client has no page.
--- (26.51.47) In a fight too: "let's just allow all flow windows to be open in combat". The game's Options
--- open in a fight from its own menu; whether they open from Flow then without a blocked action isn't known
--- yet: S.lastOpen.fight says it was in one, and the problems list (Problems.lua) would show such a block.
+-- (26.51.47) In a fight too: "let's just allow all flow windows to be open in combat".
+-- (26.52.78) But never through the game's Options then: OpenToCategory runs the game's protected
+-- OpenSettingsPanel, and taint.log had it blocked, Flow blamed (27 Dec). In a fight the same page opens in a
+-- window of Flow's own (S.OpenOwn, SettingsWindow.lua), which asks nothing of the game's.
 -- fight: stands in for the game's lockdown (the self-tests).
 function S:Open(section, fight)
     if fight == nil then fight = InCombatLockdown() and true or false end
+    if fight then
+        local ok = S.OpenOwn and S.OpenOwn(section) and true or false
+        S.lastOpen = { section = section, sub = false, how = "Flow's own window", ok = ok, fight = true }
+        return ok
+    end
+    if S.CloseOwn then S.CloseOwn() end   -- (left open since the fight: one Flow Settings at a time)
     local opened = false
     local target = section and subCategory[section] or nil   -- (a sub-page: "suggest", or a topic's key)
     local how, id = "none", nil
@@ -2192,7 +2243,7 @@ function S:Open(section, fight)
         pcall(InterfaceOptionsFrame_OpenToCategory, canvas)  -- (older clients need it twice)
     end
     -- (26.51.6) What was asked of the game, for the diagnostics' "settings cog" lines (S.CogLines).
-    S.lastOpen = { section = section, sub = target ~= nil, how = how, id = id, ok = opened and true or false, fight = fight or nil }
+    S.lastOpen = { section = section, sub = target ~= nil, how = how, id = id, ok = opened and true or false }
     if not opened then return false end
     if target then S.ShowSub(section) elseif canvas then S.ShowPage(S.Filing()) end
     refresh()
@@ -2275,22 +2326,25 @@ function S.Glow(page, window)
     return true
 end
 -- The page a window's settings open on: the "On their windows" sub-page where this client lists sub-pages,
--- else the main page. -> the page and its name. Out of a fight only (it may build the page).
+-- else the main page. -> the page and its name.
 function S.CogPage()
+    if S.InOwn() then return S.ShowPage(S.Filing()), "Flow's own window" end   -- (26.52.78: in a fight)
     if subCanvas[S.COG_PAGE] and subCategory[S.COG_PAGE] then
         return S.ShowSub(S.COG_PAGE), "On their windows"
     end
     if canvas then return S.ShowPage(S.Filing()), "the main page" end
     return nil, "none"
 end
-function S:OpenFor(window)
+-- fight: stands in for the game's lockdown (the self-tests).
+function S:OpenFor(window, fight)
     local h = S.HOMES[window]
     local rec = { window = window, title = h and h.title or tostring(window), at = time() }
     ns.db.settings = ns.db.settings or {}
     ns.db.settings.cogLast = rec
-    rec.fight = InCombatLockdown() and true or nil   -- (26.51.47: opened in a fight too; said in the diagnostics)
+    if fight == nil then fight = InCombatLockdown() end
+    rec.fight = fight and true or nil   -- (26.51.47: opened in a fight too; said in the diagnostics)
     S.lastOpen = nil
-    if not self:Open(S.COG_PAGE) then
+    if not self:Open(S.COG_PAGE, fight and true or false) then
         rec.shown = "nothing: this client has no add-on options page"
         ns:Print("this client has no add-on options page")
         return false

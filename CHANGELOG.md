@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.52.78
+
+Not checked in game yet:
+
+- **Flow Settings opens in a fight again, in a window of its own.** The game doesn't let an add-on open its Options in a fight, so a click on a
+  window's cog did nothing then, and the game said Flow was blocked. In a fight you now get the same page in a Flow window, at the part you asked
+  for: every setting, the search and the keys. What the game holds back until the fight ends is still set then, and the page says so. Out of a
+  fight it opens in the game's Options as before.
+
 ## 26.52.77
 
 Not checked in game yet:

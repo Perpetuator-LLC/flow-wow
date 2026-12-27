@@ -68,6 +68,7 @@ close Modules\Quests\QuestReview.lua 1
 close Modules\Quests\QuestText.lua 1
 close Modules\SettingsShare.lua 1
 close Modules\Setup.lua 1
+close Modules\SettingsWindow.lua 1
 close Modules\Talents.lua 1
 close Modules\Whispers.lua 1
 tick Modules\Crafting\Batch.lua 1

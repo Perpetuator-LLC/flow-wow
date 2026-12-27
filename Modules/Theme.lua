@@ -225,7 +225,7 @@ function ns.theme:TitleBar(parent, title, icon, frameType)
             ns.Tip(b, "ANCHOR_RIGHT", GameTooltip)
             GameTooltip:SetText(title .. ": its settings")
             -- (26.51.6) The page and the part it opens at (S:OpenFor): its settings, not the general page.
-            GameTooltip:AddLine("Opens Options > AddOns > Flow > On their windows, at " .. title .. "'s settings.", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine("Opens Options > AddOns > Flow > On their windows, at " .. title .. "'s settings. In a fight: Flow Settings, in a window of its own.", 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         cog:SetScript("OnLeave", function() GameTooltip:Hide() end)

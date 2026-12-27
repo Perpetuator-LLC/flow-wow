@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.77; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.78; unchecked)
 
+- [ ] (26.52.78) In a fight, click a Flow window's cog (Flow Tracker's), then `/flow settings`. **See:** Flow Settings in a window of its own, at
+  that window's part; its ticks work; Escape and its X close it. After the fight click the cog again. **See:** the game's Options, the window gone.
+  `/reload`: "Blocked actions" is empty, and "--- settings cog" ends "in a fight" for the one clicked in it.
 - [ ] (26.52.77) In the Alterac Mountains, by the ogres or the Syndicate. **See:** no yellow "!" over them, and no "quest drop: Pendant of Myzrael" in the
   Flow Tracker. Point at one. **See:** a grey line "Can drop Pendant of Myzrael (starts Crystal in the Mountains), rarely"; with Ctrl, from how many kinds.
 - [ ] (26.52.77) `/flow quest`. **See:** a "quest drop" line for each such quest: marked or too rare, how likely, and since when it counts and why.

@@ -121,6 +121,41 @@ function D.ScreenLines()
     return out
 end
 
+-- (26.52.78) taint.log, 27 Dec: "Execution tainted by Flow while reading field BottomRightCorner (<table: 000001d0...>)
+-- - Backdrop.lua:230 SetupTextureCoordinates()". It names a table, not a frame. A frame Flow gives a border by the
+-- game's BackdropTemplate has its corners written by Flow, and the game reads them when that frame changes size:
+-- nothing to mend then. On a frame of the game's own it would be. So: every frame whose corner Flow wrote, where it was
+-- made and its address, to match that line with.
+-- Pure: one frame's line. f: { name, from (the file that made it), at (tostring of it) }.
+function D.BackdropText(f)
+    local at = tostring(f.at or "?"):gsub("^table: ", "")
+    return string.format("  %s: made by %s <%s>", tostring(f.name or "no name"), tostring(f.from or "unknown"), at)
+end
+D.BACKDROP_MAX = 40
+function D.BackdropLines()
+    if not (EnumerateFrames and issecurevariable) then return { "this client can't list its frames" } end
+    local out, seen, hits = {}, 0, 0
+    local f = EnumerateFrames()
+    while f and seen < 60000 do
+        seen = seen + 1
+        local okF, forbidden = pcall(f.IsForbidden, f)
+        if okF and not forbidden and rawget(f, "BottomRightCorner") ~= nil then
+            local secure, by = issecurevariable(f, "BottomRightCorner")
+            if not secure and by == "Flow" then
+                hits = hits + 1
+                if hits <= D.BACKDROP_MAX then
+                    local okN, name = pcall(function() return f:GetDebugName() end)
+                    local okS, from = pcall(function() return f:GetSourceLocation() end)
+                    out[#out + 1] = D.BackdropText({ name = okN and name or nil, from = okS and from or nil, at = tostring(f) })
+                end
+            end
+        end
+        f = EnumerateFrames(f)
+    end
+    table.insert(out, 1, string.format("%d frame(s) looked at; %d with a border corner Flow wrote (made by Flow's own files: harmless; by a file of the game's: a taint to mend)", seen, hits))
+    return out
+end
+
 function D:Snapshot(reason, spread)
     local d = db()
     if not d then return end
@@ -219,6 +254,7 @@ function D:Snapshot(reason, spread)
         { "quests ahead", function() if ns.projection then for _, l in ipairs(ns.projection.Lines()) do print(l) end end end },   -- (0.35.821: Projection.lua)
         { "xp bonuses", function() if ns.boons then for _, l in ipairs(ns.boons.Lines()) do print(l) end end end },   -- (0.35.939: Boons.lua)
         { "settings cog", function() if ns.settings and ns.settings.CogLines then for _, l in ipairs(ns.settings.CogLines()) do print(l) end end end },   -- (26.51.6: Settings.lua S:OpenFor)
+        { "borders", function() for _, l in ipairs(D.BackdropLines()) do print(l) end end },   -- (26.52.78: for taint.log's Backdrop lines)
         { "top bar", function() if ns.infoBar and ns.infoBar.Lines then for _, l in ipairs(ns.infoBar.Lines()) do print(l) end end end },   -- (0.35.1051: InfoBar.lua)
         { "broken promises", function() if ns.routeWatch and ns.routeWatch.PromiseLines then for _, l in ipairs(ns.routeWatch.PromiseLines()) do print(l) end end end },   -- (0.35.775)
         { "logout and login", function() if ns.loginPromise and ns.loginPromise.Lines then for _, l in ipairs(ns.loginPromise.Lines()) do print(l) end end end },   -- (0.35.927: LoginPromise.lua)
@@ -478,7 +514,7 @@ local function context()
     local bits = {}
     if InCombatLockdown() then bits[#bits + 1] = "in combat" end
     for _, name in ipairs({ "GameMenuFrame", "SettingsPanel", "WorldMapFrame", "QuestLogFrame",
-                            "FlowStopCard", "FlowNavPanel", "FlowSetup", "FlowSettings" }) do
+                            "FlowStopCard", "FlowNavPanel", "FlowSetup", "FlowSettings", "FlowSettingsWindow" }) do
         local f = _G[name]
         if f and f.IsShown and f:IsShown() then bits[#bits + 1] = name .. " open" end
     end

@@ -1527,6 +1527,11 @@ add a line to SettingsHomes.lua (or `window =` / `general =` on the AddCheck). F
 `build()`, `addRow`) take a home with `homeRow(key)` right after them (0.35.1044: the arrow's look, the map and minimap rows,
 Flow Seller's auto-sell): drawn under "On their windows" too; the keys, the route rules and the suggestions stay.
 
+**In a fight** (26.52.78) Flow Settings opens in a window of Flow's own (`S.OpenOwn`, Modules/SettingsWindow.lua): the game's Options
+can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected `OpenSettingsPanel`; blocked 27 Dec). `S:Open` and
+`S:OpenFor` choose by the fight, and `S.GameOpen`, the only caller of `OpenToCategory`, refuses in one. The window has pages of its own
+(`S.UseBody`, `S.StandInOwn`), built by the same `build()`: the page on the game's canvas is never moved.
+
 ## Versions, problem reports and releases (26.51.1, 26.51.4)
 
 - **Versions** are YY.WW.patch from 26.51.1 (it followed 0.35.1053): the year, the ISO week, and a count of changes

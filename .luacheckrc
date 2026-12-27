@@ -24,7 +24,7 @@ ignore = {
 read_globals = {
     "bit", "date", "time", "tinsert", "tremove", "wipe", "strsplit", "strtrim", "strjoin",
     "strlower", "strupper", "format", "floor", "ceil", "max", "min", "abs", "sqrt",
-    "issecretvalue", "issecret", "issecurevariable", "hooksecurefunc", "debugprofilestop",
+    "issecretvalue", "issecret", "issecurevariable", "EnumerateFrames", "hooksecurefunc", "debugprofilestop",
     "getprinthandler", "setprinthandler", "geterrorhandler", "seterrorhandler", "securecall",
     "debugstack", "tContains", "hash_SlashCmdList",
 }
