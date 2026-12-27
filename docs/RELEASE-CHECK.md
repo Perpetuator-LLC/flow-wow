@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.63; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.64; unchecked)
 
+- [ ] (26.52.64) Open the world map with the Flow Router beside it, profession steps on the minimap only, and a route whose title takes two
+  lines ("... Finishing The Barrens, Desolace and Thunder Bluff first"). **See:** the professions line clear under the title, the steps clear
+  under it; the same with a waypoint set (its line comes first); the last row clear of "Rows 1-20 of 31".
+- [ ] (26.52.64) Point at that line. **See:** the route goes and the herbs' (or ore's) spots show in the hover colour, the nearest named,
+  where the minimap's pointer goes too; the tooltip says how far, which zone and your skill. Move down to the steps: no flash of the route
+  in between. Move off: the route is back.
+- [ ] (26.52.64) Open another zone's map and point at it, then click it (with no profession step). **See:** the tooltip says which zone to
+  open; after the click a banner says it too, and that zone's map shows the spot for 20 seconds.
+- [ ] (26.52.64) With the map open, point at the professions line in the Flow Tracker. **See:** the same place on the map. The zone note at
+  the tracker's foot stands inside it when it takes two lines.
 - [ ] (26.52.63) With a dungeon run ticked, click a step for it in a zone you haven't picked. **See:** near the top of the card, "Why it's
   here: ... isn't one of your zones. It's for ..., a dungeon run you picked", what the quest is to it, and how to change it; the dungeon
   named once. Point at the row: the same words. Its (D) or quest line badge, then Text in Flow Quest Log: the same again.

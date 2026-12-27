@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.64
+
+Not checked in game yet:
+
+- **The Flow Router's professions line no longer lies on the text above it**: "the professions thing in the flow route is kind of hovering
+  over the text a little bit". When the title took two lines or more, only the steps moved down. Now your waypoint's line, the professions'
+  line and the steps each start under the one before, however long the title is.
+- **Point at the professions line and the map shows where to go**: "it'd be really nice if on the map it showed the area that the little arrow
+  is pointing to and like the place I should go to do the professions". The map shows that place alone, as it does for a step you point at. For
+  herbs and ore that's every spot Flow knows near you of the kinds the line names, the one to go to first named; for a step, its
+  area and its spot. Move the mouse off the line and the map is as it was.
+- **Its tooltip names the place**: what, how far, which zone, your skill, why, and the profession step after it. On another map it says which zone
+  to open.
+- **A click with no profession step to open** keeps the nearest herb or vein on the map for 20 seconds. With a step, it opens the step as before.
+- **The line, the map and the arrow always mean the same place.** With a profession step far off and a herb near, the line named the step
+  while the minimap pointed to the herb. The line names the herb now, and its tooltip the step that comes after.
+- **The Flow Tracker's line does the same** while the world map is open, and the note under its steps ("Finishing The Barrens first, then the
+  next zone") no longer hangs out of the tracker when it takes two lines.
+
 ## 26.52.63
 
 Not checked in game yet:

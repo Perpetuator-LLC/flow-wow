@@ -656,6 +656,14 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `HL.New(name, clear)` gives a list `Enter(row)` / `Leave(row)`, and `clear()` (back to your step)
   runs only `HL.GRACE` (0.15 s) after a leave with no other row entered. A new list that does something
   on hover uses both; the self-test "hover list: neighbouring rows' mouse areas touch" checks the lists.
+- The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof)` says where your
+  waypoint's line, the professions' line and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
+  `updateList` asks once the title has its final words. A new standing line goes in there, never at a height of its own.
+- `ns.profTarget` (`Modules/Nav/ProfTarget.lua`, 26.52.64): where your professions send you now, one answer for the
+  profession arrow and the minimap's pointer (`updateProf`), the Flow Router's professions line, its tooltip and the map.
+  `PT.Now()` -> `{ kind = "node" | "step" | "here", goal, point, d, spot, next, pointer }` or nil; `PT.Pick` is the rule,
+  pure. `PT.Stop(T)` is what the map draws for it: a plan entry that isn't on the route. `M.HoverProf(line)` shows it
+  while a line is pointed at (`M.KeepProf` follows a new target), `M.HoldProf()` after a click.
 - `ns:MoveHandle(button, opts)` (`Modules/MoveHandle.lua`): for secure buttons (the Flow key),
   which can't be dragged themselves or moved in a fight: a handle over the button while Ctrl is
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.

@@ -8437,19 +8437,16 @@ local function updateProf(p)
     local aim = N.aim
     aim.profX, aim.profPin = nil, nil
     if ns.minimapPin and ns.minimapPin.UpdateProf then
-        local pt = choice and not choice.goal.anywhere and choice.point or nil
-        local goal, color = choice and choice.goal, nil
+        -- (26.52.64) Where, from ProfTarget.lua: the place the Flow Router's line names and the map shows.
         -- (0.35.619) On the minimap only: its pointer goes to the nearest herb or ore that still raises
         -- your skill, in the profession's colour ("maybe it's a profession arrow on the minimap too,
         -- showing where the next one is").
         -- (0.35.640: with a profession step too, when its herb is near: the ring of dots goes on that herb,
         -- not on the step's middle, "the black circle's masking it on one that's not there".)
-        if N.ProfShow() == "minimap" and ns.nearby and ns.nearby.NearYou then
-            local okN, near = pcall(ns.nearby.NearYou, choice and 300 or 900, 1)
-            local s = okN and near and near[1] and near[1].spot
-            if s then
-                pt, goal, color = { wx = s.wx, wy = s.wy, cont = s.cont }, (ns.markTip and ns.markTip.NodeGoal(s) or { key = "nearby:" .. s.name, text = s.name }), ns.nearby.COLOR[s.prof]
-            end
+        local pt, goal, color
+        local okT, T = pcall(ns.profTarget.Now, choice or false)
+        if okT and T and T.pointer then
+            pt, goal, color = T.point, T.goal, T.spot and ns.nearby.COLOR[T.spot.prof] or nil
         end
         -- (0.35.698) On the minimap only there's no arrow: no violet ring on a spot in view.
         pcall(ns.minimapPin.UpdateProf, ns.minimapPin, p, pt, goal, color, N.ProfMode() == "minimap")
@@ -8503,6 +8500,7 @@ local function updateProf(p)
     end
     holder:Show()
 end
+N._updateProf = updateProf   -- (tests)
 
 local function update()
     local cfg = ns.db.nav

@@ -30,6 +30,10 @@ function RT.NearbyAbove() return not (ns.db and ns.db.tracker and ns.db.tracker.
 -- It just like is touching".)
 RT.NEARBY_PAD = 4
 function RT.NearbyTop(shown, above) return (shown and above) and (17 + RT.NEARBY_PAD) or 0 end
+-- Pure: the room the zone's note takes under the steps, from its words' height: they can take two lines
+-- (26.52.64: the second one hung out under the tracker).
+RT.NOTE_ROOM = 15
+function RT.NoteRoom(height) return math.max(RT.NOTE_ROOM, math.ceil(tonumber(height) or 0) + 3) end
 -- (0.35.632) Pure: the words for the next profession step, or nil. choice: Nav's N.profChoice.
 function RT.ProfLine(choice)
     local g = choice and choice.goal
@@ -483,7 +487,8 @@ local function build()
     nb:SetHeight(16)
     nb.text = nb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     nb.text:SetAllPoints(); nb.text:SetJustifyH("LEFT"); nb.text:SetWordWrap(false)
-    nb:SetScript("OnEnter", function(self)
+    ns.hoverList.Cover(nb, 17, 16)
+    function nb:Tip()
         ns.Tip(self, "ANCHOR_LEFT")
         local d = self.drop
         if d then
@@ -492,21 +497,32 @@ local function build()
                 d.item, d.mob or "mobs here", d.quest or "?"), 1, 1, 1, true)
             GameTooltip:AddLine(" ")
         end
-        local pc = self.prof
-        if pc and pc.goal then
-            GameTooltip:AddLine("Your next profession step")
-            GameTooltip:AddLine(string.format("%s, %d yd. Off the route (Professions: on the minimap only): the minimap points to it.", tostring(pc.goal.text or pc.goal.key), math.floor((pc.d or 0) + 0.5)), 1, 1, 1, true)
+        -- (26.52.64) Where your professions send you now, as in the Flow Router (ProfTarget.lua).
+        local T, stop = ns.mapOverlay.ProfPointed()
+        if T then
+            ns.profTarget.Fill(GameTooltip, T, ns.profTarget.About(T, stop, ns.mapOverlay.OffShownMap(T.point)))
             GameTooltip:AddLine(" ")
         end
-        GameTooltip:AddLine("Your professions, while you're here")
+        if #(self.counts or {}) > 0 then GameTooltip:AddLine("Your professions, while you're here") end
         for _, e in ipairs(self.counts or {}) do
             GameTooltip:AddDoubleLine(string.format("|T%s:14:14|t %s", ns.nearby.ICON[e.prof] or "", e.name),
                 string.format("%d spot(s)%s", e.n, e.skillUp and ", raises your skill" or ""), 1, 1, 1, 0.8, 0.8, 0.8)
         end
-        GameTooltip:AddLine("Where they spawn within " .. ns.nearby.RADIUS .. " yd of you and your next step: the tan (ore) and green (herb) clouds on the minimap. Not a step of its own.", 0.8, 0.8, 0.8, true)
+        if #(self.counts or {}) > 0 then
+            GameTooltip:AddLine("Where they spawn within " .. ns.nearby.RADIUS .. " yd of you and your next step: the rings on the minimap. Not a step of its own.", 0.8, 0.8, 0.8, true)
+        end
         GameTooltip:Show()
+    end
+    -- (26.52.64) Pointing at it: the world map, when it's open, shows the place, as the Flow Router's line does.
+    nb:SetScript("OnEnter", function(self)
+        hover:Enter(self)
+        ns.mapOverlay.HoverProf(self)
+        self:Tip()
     end)
-    nb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    nb:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
+        hover:Leave(self)
+    end)
     nb:Hide()
     f.nearby = nb
     -- "Finishing Elwynn Forest first": the route stays in this zone until its
@@ -795,7 +811,6 @@ function RT:Refresh()
     if line then
         nb.text:SetText(line)
         nb.counts, nb.drop = counts, drop
-        nb.prof = profText and profChoice or nil
         nb:ClearAllPoints()
         local y = top > 0 and (-4 - RT.NEARBY_PAD) or (-4 - shown * 17)
         nb:SetPoint("TOPLEFT", 8, y)
@@ -812,7 +827,7 @@ function RT:Refresh()
         frame.zone:SetPoint("TOPLEFT", 8, -4 - shown * 17 - extra)   -- (above or under: the same height in all)
         frame.zone:SetPoint("TOPRIGHT", -6, -4 - shown * 17 - extra)
         frame.zone:Show()
-        extra = extra + 15
+        extra = extra + RT.NoteRoom(frame.zone:GetStringHeight())
     else
         frame.zone:Hide()
     end

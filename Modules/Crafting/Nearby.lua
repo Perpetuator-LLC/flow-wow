@@ -121,7 +121,7 @@ function NB.Spots(map, ranks)
                                         local cont, wx, wy = ns.nav:ToWorld(map, c[1] / 100, c[2] / 100)
                                         if wx then
                                             spots[#spots + 1] = { name = name, prof = n.prof, skill = n.skill,
-                                                                  cont = cont, wx = wx, wy = wy }
+                                                                  cont = cont, wx = wx, wy = wy, map = map }
                                         end
                                     end
                                 end
@@ -141,7 +141,7 @@ function NB.Spots(map, ranks)
                 for _, s in ipairs(GS.Points({ name }, map)) do
                     local cont, wx, wy = ns.nav:ToWorld(map, s.x, s.y)
                     if wx and #spots < 1600 then
-                        spots[#spots + 1] = { name = name, prof = n.prof, skill = n.skill, cont = cont, wx = wx, wy = wy, learned = true }
+                        spots[#spots + 1] = { name = name, prof = n.prof, skill = n.skill, cont = cont, wx = wx, wy = wy, map = map, learned = true }
                     end
                 end
             end

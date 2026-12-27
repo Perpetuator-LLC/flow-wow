@@ -33,6 +33,10 @@ local previewKey, hoverKey
 -- (drawSolo). Pointing at a pin on the map itself doesn't: the pins stay.
 local hoverSolo = false
 local focusKey, focusUntil = nil, 0   -- a step opened from the tracker / arrow menu
+-- (26.52.64) A step that isn't on the route, shown while its line in a list is pointed at (alone, as a row's
+-- step is) or held by a click (over the route): where your professions send you (ProfTarget.lua). A plan entry
+-- ({ goal, point }), found by its goal's key.
+local offStop
 
 local function theme() return ns.theme end
 
@@ -240,6 +244,12 @@ local function stepTip(self)
     GameTooltip:Show()
 end
 M._stepTip = stepTip   -- (tests)
+-- A herb's or vein's mark isn't a step: nothing to open or hide, only how profession steps show. -> true: it was one.
+function M.NodeClick(goal, button)
+    if not (goal and goal.nearby) then return false end
+    if button == "RightButton" then ns.nav.OpenProfMenu() end
+    return true
+end
 -- top: the step under your mouse (bigger, in the hover colour, on top).
 -- Pure: a checkpoint's label without its quest level ("3 [9]" -> "3"), plain or coloured (QuestLevels.lua).
 function M.ShortLabel(label)
@@ -317,6 +327,7 @@ local function pin(c, x, y, label, color, stop, top, target)
                 M.Share(self)
                 return
             end
+            if M.NodeClick(g, button) then return end
             if button == "RightButton" then
                 local items = {
                     { title = true, text = g.text or g.title or "This step" },
@@ -739,6 +750,7 @@ local function blobLeave(self)
 end
 local function blobClick(self, button)
     local g = self.goal
+    if M.NodeClick(g, button) then return end
     if button == "RightButton" then
         local items = {
             { title = true, text = g.text or g.title or "This step" },
@@ -799,6 +811,8 @@ M._hull, M._clusters = hull, clusters  -- (tests)
 -- (0.35.986) For MobSpots.lua: the frame its pins sit on, and the map's own lines and positions.
 M.Host = function() return host end
 M._line, M._toMapRaw = line, toMapRaw
+M._OffStop = function() return offStop end   -- (tests)
+M._Pins = function() return pins, nPins end
 
 -- The patch the route actually goes to: the group holding the point nearest
 -- the route's spot for this step (all of them when there's no route spot).
@@ -1076,6 +1090,19 @@ local function drawSolo(c, mapID, plan, at, T)
         end
     end
 end
+-- (26.52.64) A step that isn't on the route (offStop), over whatever else is drawn: its area, its spots, and the
+-- one to go to first as the hovered step's point, named.
+local function drawOff(c, mapID, s, T)
+    local g = s.goal
+    if not trailOn() then drawArea(c, mapID, g, T.hover, true, "", s.point, true) end
+    if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, s, T.hover, M) end
+    local x, y = toMap(s.point, mapID)
+    if not x then return end
+    local kind = ns.theme.kinds[ns.nav:StopKind(g)]
+    local icon = g.nearby and ns.nearby.ICON[g.nearby.prof] or kind and kind.icon
+    pin(c, x, y, (icon and string.format("|T%s:12:12|t ", icon) or "") .. tostring(g.text or g.title or ""), T.hover, s, true)
+    pins[nPins].order = nil   -- (no number on the route: no trail to brighten)
+end
 -- Pure: how much lower the Router's rows start when its title wraps: the
 -- height past one line, and a little room under it.
 M.TITLE_LINE, M.TITLE_PAD = 13, 4
@@ -1083,6 +1110,29 @@ function M.TitleExtra(height, line)
     line = line or M.TITLE_LINE
     if type(height) ~= "number" or height <= line * 1.4 then return 0 end
     return math.ceil(height - line) + M.TITLE_PAD
+end
+-- Pure: where everything under the Router's title goes, each under the one before (26.52.64: "the professions
+-- thing in the flow route is kind of hovering over the text ... I thought we had something in there that would
+-- move it down if the text got too long above it". Only the rows moved down: your waypoint's line and the
+-- professions' stood at a fixed height, on the title's second line).
+--   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there
+--   -> { wp, prof (nil: not there), rows } as offsets from the Router's top
+M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
+function M.HeadLayout(titleHeight, wp, prof)
+    local out = {}
+    local y = M.TITLE_TOP + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
+    if wp then out.wp = -y; y = y + M.ROW_H end
+    if prof then
+        y = y + M.PROF_PAD
+        out.prof = -y
+        y = y + M.ROW_H
+    end
+    out.rows = -y
+    return out
+end
+-- Pure: how many rows there's room for under that, in a Router this tall.
+function M.HeadFit(height, head, most)
+    return math.max(0, math.min(most, math.floor(((height or 0) + head.rows - 6) / M.ROW_H)))
 end
 
 -- Draws one route as a dotted trail through round points, starting at you.
@@ -1428,6 +1478,7 @@ M.WaypointPin = function() return wpPin end
 local list
 local MAX_ROWS = 26
 local ROW_H = 18
+M.ROW_H, M.MAX_ROWS = ROW_H, MAX_ROWS
 
 local function collapsed() return ns.db.nav.mapListCollapsed == true end
 
@@ -1933,48 +1984,60 @@ function M.MakeProfRow(f)
     w.text:SetPoint("RIGHT", w.leg, "LEFT", -6, 0)
     w.text:SetJustifyH("LEFT"); w.text:SetWordWrap(false)
     w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    -- Left: opens your profession step; with none, the nearest herb or vein stays on the map a while, as a
+    -- step opened from the Flow Tracker does. Right: the menu.
     w:SetScript("OnClick", function(_, button)
         local N = ns.nav
         if button == "RightButton" then
             if N.OpenProfMenu then N.OpenProfMenu() end
         elseif N.profChoice and N.profChoice.goal then
             N:OpenStop(N.profChoice.goal)
+        else
+            M.HoldProf()
         end
     end)
-    w:SetScript("OnEnter", function(self)
+    -- (26.52.64) Pointing at it: the map shows the place it's about (M.HoverProf), and the tooltip says it in words.
+    function w:Tip()
+        local T, stop = M.ProfPointed()
+        local o = ns.profTarget.About(T, stop, M.OffShownMap(T and T.point))
+        local step = T and (T.next or T.kind ~= "node")
+        o.click = (step and "Click: open your profession step. " or T and "Click: keep it on the map a while. " or "")
+            .. "Right-click: how profession steps show."
         ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Your professions, on the side")
-        GameTooltip:AddLine("Not a step on the route: what you can gather near you that still raises your skill. "
-            .. (ns.nav.ProfShow() == "minimap" and "They're marked on your minimap, its pointer at the nearest."
-                or "The profession arrow points at the nearest."), 1, 1, 1, true)
-        GameTooltip:AddLine("Right-click: how profession steps show.", 0.8, 0.8, 0.8, true)
+        ns.profTarget.Fill(GameTooltip, T, o)
         GameTooltip:Show()
+    end
+    ns.hoverList.Cover(w, ROW_H, ROW_H - 2)
+    w:SetScript("OnEnter", function(self)
+        M.hover:Enter(self)
+        M.HoverProf(self)
+        self:Tip()
     end)
-    w:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    w:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
+        M.hover:Leave(self)
+    end)
+    -- (26.52.64: the words are the place the profession arrow or the minimap's pointer goes to, ProfTarget.lua.
+    -- With a step far off and a herb near, the line named the step while the pointer went to the herb.)
     function w:Update()
-        local N, NB = ns.nav, ns.nearby
-        local mode = N.ProfShow and N.ProfShow() or "route"
-        if mode == "route" or mode == "off" or not NB then self:Hide() return false end   -- (0.35.635: off: nowhere)
-        local okN, near = pcall(NB.NearYou, 900, 40)
-        near = okN and near or {}
-        local names, seen, ranks = {}, {}, {}
-        for _, e in ipairs(near) do
-            if not seen[e.spot.name] then seen[e.spot.name] = true; names[#names + 1] = e.spot.name end
+        local NB, PT = ns.nearby, ns.profTarget
+        local T, near = PT.Now()
+        if not T then self:Hide() return false end   -- (0.35.635: off: nowhere; and nothing to go to)
+        local g, c = T.goal, theme().profSide
+        if T.kind == "node" then
+            local prof = T.spot.prof
+            c = NB.COLOR[prof]
+            self.icon:SetTexture(NB.ICON[prof])
+            local rank = ns.api.Skill(prof)
+            self.text:SetText(M.ProfLine(PT.Names(near), { [prof] = (rank or 0) > 0 and rank or nil }))
+        else
+            local prof = g.prof or tostring(g.key):match("^train:(.+)$") or tostring(g.key):match("^skill:(.+)$")
+            local kind = theme().kinds[ns.nav:StopKind(g)]
+            self.icon:SetTexture(prof and ns.disposition and ns.disposition.PROF_ICON[prof] or kind and kind.icon or NB.ICON.Herbalism)
+            self.text:SetText(M.ProfLine(nil, nil, g.text or g.title or "Your next profession step"))
         end
-        local prof = near[1] and near[1].spot.prof
-        for _, p in ipairs({ "Herbalism", "Mining" }) do
-            local rank = ns.api and ns.api.Skill and ns.api.Skill(p)
-            if rank and seen and prof and p == prof then ranks[p] = rank end
-        end
-        local step = N.profChoice and N.profChoice.goal and (N.profChoice.goal.text or N.profChoice.goal.title) or nil
-        local text = M.ProfLine(names, ranks, step)
-        if not text then self:Hide() return false end
-        local c = (prof and NB.COLOR[prof]) or { 0.35, 0.9, 0.4 }
         self.bg:SetColorTexture(c[1], c[2], c[3], 0.12)
-        self.icon:SetTexture(prof and NB.ICON[prof] or "Interface\\Icons\\Trade_Herbalism")
-        self.text:SetText(text)
-        local d = (N.profChoice and N.profChoice.d) or (near[1] and near[1].d)
-        self.leg:SetText(d and string.format("%d yd", math.floor(d)) or "")
+        self.leg:SetText(T.kind == "here" and "here" or T.d and string.format("%d yd", math.floor(T.d)) or "")
         self:Show()
         return true
     end
@@ -2247,8 +2310,8 @@ local function buildList()
     end
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.title:SetPoint("TOPLEFT", 8, -84)
-    f.title:SetPoint("TOPRIGHT", -8, -84)
+    f.title:SetPoint("TOPLEFT", 8, -M.TITLE_TOP)
+    f.title:SetPoint("TOPRIGHT", -8, -M.TITLE_TOP)
     f.title:SetJustifyH("LEFT")
 
     -- Your own waypoint (Waypoint.lua), when you've set one: a green line
@@ -2587,27 +2650,6 @@ local function updateList()
         if list.more then list.more:Hide() end
         return
     end
-    -- Your waypoint's line, then the route rows under it.
-    local wpShown = list.wp:Update()
-    -- (0.35.623) Then your professions' line, if they're on the side, and the route rows under both.
-    local profShown = false
-    if list.profRow then
-        local okR, shownP = pcall(list.profRow.Update, list.profRow)
-        profShown = okR and shownP or false
-        list.profRow:ClearAllPoints()
-        -- (0.35.649: a little room above it: the route's title above runs to two lines and touched it.)
-        local pad = profShown and M.PROF_PAD or 0
-        list.profRow:SetPoint("TOPLEFT", 8, -102 - pad - (wpShown and ROW_H or 0))
-        list.profRow:SetPoint("TOPRIGHT", -8, -102 - pad - (wpShown and ROW_H or 0))
-    end
-    local standing = (wpShown and 1 or 0) + (profShown and 1 or 0)
-    local top = -102 - (profShown and M.PROF_PAD or 0) - standing * ROW_H
-    for i = 1, MAX_ROWS do
-        local r = list.rows[i]
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 8, top - (i - 1) * ROW_H)
-        r:SetPoint("TOPRIGHT", -8, top - (i - 1) * ROW_H)
-    end
     local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
     local nBlocked = ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
     local profsOnly = ns.profFocus and ns.profFocus.On()
@@ -2620,20 +2662,30 @@ local function updateList()
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or ""))
     if #plan == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
-    -- The title can take two lines ("... (4 blocked, listed below)  Finish the
-    -- Barrens first"): the rows start under it, with a little room (0.35.279:
-    -- "it runs into the first line under it").
-    local extra = M.TitleExtra(list.title:GetStringHeight(), M.TITLE_LINE)
-    if extra > 0 then
-        for i = 1, MAX_ROWS do
-            local r = list.rows[i]
-            r:ClearAllPoints()
-            r:SetPoint("TOPLEFT", 8, top - extra - (i - 1) * ROW_H)
-            r:SetPoint("TOPRIGHT", -8, top - extra - (i - 1) * ROW_H)
-        end
+    -- A dungeon run's steps on another continent (not on the route): where they are.
+    local away = awayStops()
+    if #plan == 0 and #away > 0 then
+        list.title:SetText(string.format("Nothing on this continent. %s",
+            ns.dungeons.TravelHint(away[1].cont, UnitFactionGroup("player")) or ""))
     end
+    -- The title has its words now, and it can take two lines or more ("... (4 blocked, listed below)  Finish the
+    -- Barrens first"): your waypoint's line, your professions' (0.35.623) and the rows go under it, one under
+    -- another (0.35.279: "it runs into the first line under it").
+    local wpShown = list.wp:Update()
+    local okR, profShown = pcall(list.profRow.Update, list.profRow)
+    if not okR then M.NoteError("the professions' line", profShown); list.profRow:Hide() end
+    local head = M.HeadLayout(list.title:GetStringHeight(), wpShown, okR and profShown)
+    local function put(r, y)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 8, y)
+        r:SetPoint("TOPRIGHT", -8, y)
+    end
+    if head.wp then put(list.wp, head.wp) end
+    if head.prof then put(list.profRow, head.prof) end
+    for i = 1, MAX_ROWS do put(list.rows[i], head.rows - (i - 1) * ROW_H) end
+    M.listHead = head   -- (tests)
     local labels = ns.nav:PlanLabels(plan)
-    local fit = math.min(MAX_ROWS, math.floor((list:GetHeight() - 108 - extra - standing * ROW_H) / ROW_H))
+    local fit = M.HeadFit(list:GetHeight(), head, MAX_ROWS)
     -- Route steps first, then blocked steps (lock + reason), then (if
     -- ticked) hidden steps, greyed out.
     local blocked = ns.nav.blockedGoals or {}
@@ -2646,14 +2698,7 @@ local function updateList()
     for _, e in ipairs(M.RouteEntries(plan, fold)) do entries[#entries + 1] = e end
     local nRoute = #entries
     for _, e in ipairs(M.FoldBlocked(blocked, M.openFolds)) do entries[#entries + 1] = e end
-    -- A dungeon run's steps on another continent (not on the route): where they are.
-    local away = awayStops()
     for _, a in ipairs(away) do entries[#entries + 1] = { away = a } end
-    if #plan == 0 and #away > 0 then
-        local to = away[1].cont
-        list.title:SetText(string.format("Nothing on this continent. %s",
-            ns.dungeons.TravelHint(to, UnitFactionGroup("player")) or ""))
-    end
     for _, h in ipairs(hiddenGoals) do entries[#entries + 1] = { hidden = h } end
     -- More than fits: the last row's place is the line that says so, and the wheel scrolls.
     if not list.more then
@@ -2753,6 +2798,7 @@ end
 -- when it's open, lights that step the way pointing at it in the Flow Router
 -- does. nil: none.
 function M.Hover(key)
+    M.LeaveProf()
     if hoverKey == key then return end
     hoverKey, hoverSolo = key, key ~= nil
     if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
@@ -2763,15 +2809,70 @@ function M._PreviewKey() return previewKey end
 -- The mouse has left the Flow Router's rows (and the grace has run out,
 -- HoverList.lua): the map goes back to the step you're heading to.
 function M.HoverClear()
+    M.LeaveProf()
     if hoverKey == nil and previewKey == nil then return end
     hoverKey, hoverSolo, previewKey = nil, false, nil
     pcall(M.Redraw, M)
+end
+
+-- (26.52.64) Pointing at the professions' line, here or in the Flow Tracker: the map shows the place it's about,
+-- alone, as it shows a row's step: "it'd be really nice if on the map it showed the area that the little arrow is
+-- pointing to". What that is comes from ProfTarget.lua, worked out when the mouse arrives and again only when
+-- the target is another one (M.KeepProf, on the map's tick).
+-- owner: the line pointed at; its Tip() writes its tooltip. T: the target, when it's known.
+M.profHover = nil   -- { owner, key, sig, T, stop } while the line is pointed at
+function M.HoverProf(owner, T)
+    local PT = ns.profTarget
+    T = T or PT.Now()
+    local stop = PT.Stop(T)
+    local key = stop and stop.goal.key or nil
+    M.profHover = { owner = owner, key = key, sig = PT.Sig(T), T = T, stop = stop }
+    if stop then offStop = stop end
+    hoverKey, hoverSolo, previewKey = key, key ~= nil, nil
+    if M.MapOpen() then pcall(M.Redraw, M) end
+    return T, stop
+end
+-- What the pointed-at line is about: its target and what the map shows for it.
+function M.ProfPointed()
+    local h = M.profHover
+    if h then return h.T, h.stop end
+end
+-- The line isn't pointed at any more (what a click holds stays until its time is up).
+function M.LeaveProf()
+    M.profHover = nil
+    if offStop and not (focusKey == offStop.goal.key and GetTime() < focusUntil) then offStop = nil end
+end
+-- The target moved on under the mouse (you walked, a herb was picked): the map and the tooltip follow. -> true: it did.
+function M.KeepProf()
+    local h = M.profHover
+    if not h or hoverKey ~= h.key then return false end
+    local T = ns.profTarget.Now()
+    if ns.profTarget.Sig(T) == h.sig then return false end
+    M.HoverProf(h.owner, T)
+    if h.owner and h.owner.Tip and GameTooltip:IsOwned(h.owner) then h.owner:Tip() end
+    return true
+end
+-- A click on the line with no step to open: its place stays on the map for M.HOLD seconds, the route with it; on
+-- another map, the banner says where.
+M.HOLD = 20
+function M.HoldProf()
+    local stop = ns.profTarget.Stop((ns.profTarget.Now()))
+    if not stop then return false end
+    offStop = stop
+    M:Focus(stop.goal.key, M.HOLD)
+    return true
+end
+-- Is this spot off the map that's open? (nil: no map open, or no spot.)
+function M.OffShownMap(pt)
+    if not (pt and M.MapOpen()) then return nil end
+    return toMap(pt, WorldMapFrame:GetMapID()) == nil
 end
 
 -- The step you point at: under the mouse, opened from the tracker, or previewed.
 local function pointedKey()
     return hoverKey or (focusKey and GetTime() < focusUntil and focusKey) or previewKey or nil
 end
+M._PointedKey = function() return pointedKey() end   -- (tests)
 
 -- What the map drawing depends on, apart from where you stand: the map and
 -- its zoom, the route (each step, its spot, its text and how many spawns it
@@ -3103,7 +3204,11 @@ local function fullDraw()
         for i = #plan, 2, -1 do if plan[i].goal.key ~= pointed then order[#order + 1] = i end end
         if plan[1] and plan[1].goal.key ~= pointed then order[#order + 1] = 1 end
         for i, s in ipairs(plan) do if s.goal.key == pointed then order[#order + 1] = i end end
-        local soloAt = M.SoloAt(plan, hoverSolo and not previewKey and hoverKey or nil)
+        -- (26.52.64) Your professions' place, which isn't on the route: alone while its line is pointed at, over
+        -- the route while a click holds it.
+        local off = offStop and not previewKey and pointed == offStop.goal.key and offStop or nil
+        local offAlone = off ~= nil and hoverSolo and hoverKey == pointed
+        local soloAt = not off and M.SoloAt(plan, hoverSolo and not previewKey and hoverKey or nil) or nil
         -- Your own waypoint is set: the map shows it alone, without Flow's route
         -- ("it gets super confusing ... should we hide Flow's objectives when
         -- one is selected? we are showing so much", 0.35.210). Pointing at a
@@ -3113,8 +3218,8 @@ local function fullDraw()
         -- Far out (a continent, the world): one mark a zone instead of every step.
         local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
         local overview = M.IsOverview(info and info.mapType, M.OverviewOn(), Enum and Enum.UIMapType and Enum.UIMapType.Continent)
-            and not wayOnly and not previewKey and not soloAt
-        if overview then order = {} end
+            and not wayOnly and not previewKey and not soloAt and not offAlone
+        if overview or offAlone then order = {} end
         if trailOn() then order = {} end   -- (the clean-trail look draws no area patches)
         for _, i in ipairs(order) do
             local g = plan[i].goal
@@ -3142,6 +3247,7 @@ local function fullDraw()
             -- doesn't jump).
             drawRoute(c, mapID, ns.nav.plan, T.proposed, true, 0.95, true)
             drawRoute(c, mapID, ns.nav:PlanFor(previewKey), T.proposed, false, 0.95)
+        elseif offAlone then   -- (drawn below)
         elseif soloAt then
             drawSolo(c, mapID, plan, soloAt, T)
         elseif overview then
@@ -3151,7 +3257,7 @@ local function fullDraw()
             drawRoute(c, mapID, ns.nav.plan, T.route, true)
         end
         if wayOnly then   -- (drawn above)
-        elseif soloAt then
+        elseif soloAt or offAlone then
             if wpPin then wpPin:Hide() end
             if profPin then profPin:Hide() end
         elseif overview then
@@ -3162,6 +3268,7 @@ local function fullDraw()
             drawProf(c, mapID)
             drawWaypoint(c, mapID)
         end
+        if off then drawOff(c, mapID, off, T) end
     else
         if wpPin then wpPin:Hide() end
         if profPin then profPin:Hide() end
@@ -3193,6 +3300,7 @@ local function keepUp()
     local c = canvas()
     if not (c and WorldMapFrame:IsShown() and ns.nav and ns.db.nav.mapRoute ~= false) then return false end
     local mapID = WorldMapFrame:GetMapID()
+    M.KeepProf()
     if not host or changed(last, c, mapID, pointedKey()) then return true end
     local moved = followPlayer(links, c, mapID)
     -- The arrow's colour changed (orange to green as you close in): the step's
@@ -3238,14 +3346,22 @@ end
 -- the step is, across the top of the map, for as long as it's highlighted:
 -- "This step is in The Barrens: right-click the map to zoom out, then click
 -- The Barrens." Pure: the words, or nil when the step is on the map shown.
-function M.ElsewhereText(zone, onThisMap)
+-- what: a place that isn't on the route, by name ("Kingsblood").
+function M.ElsewhereText(zone, onThisMap, what)
     if onThisMap then return nil end
+    if what then
+        return zone and string.format("%s is in %s: right-click the map to zoom out, then click %s.", what, zone, zone)
+            or (what .. " isn't on this map: right-click the map to zoom out and find it.")
+    end
     if not zone then return "This step isn't on this map: right-click the map to zoom out and find it." end
     return string.format("This step is in %s: click \"Show on map\" again (or right-click the map) to zoom out, then click %s.", zone, zone)
 end
 -- The step with this key and its zone's name, from the route and what Flow can't place.
 local function stepOf(key)
     if not key then return nil end
+    if offStop and offStop.goal.key == key then
+        return offStop.point, offStop.goal.nearby and offStop.goal.nearby.name or offStop.goal.text
+    end
     for _, s in ipairs(ns.nav.plan or {}) do
         if s.goal and s.goal.key == key then return s.point or (s.goal.points and s.goal.points[1]) end
     end
@@ -3253,13 +3369,13 @@ local function stepOf(key)
 end
 function M.Banner(mapID)
     local key = (focusKey and GetTime() < focusUntil and focusKey) or nil
-    local pt = stepOf(key)
+    local pt, what = stepOf(key)
     local text
     if pt then
         local x = toMap(pt, mapID)
         local zone = pt.map and ns.nav.ZoneOf and ns.nav.ZoneOf(pt.map)
         local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
-        text = M.ElsewhereText(info and info.name or nil, x ~= nil)
+        text = M.ElsewhereText(info and info.name or nil, x ~= nil, what)
     end
     if not text then
         if M.banner then M.banner:Hide() end
