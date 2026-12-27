@@ -2292,6 +2292,7 @@ local function planProfession(prof, t, out, pause)
                   -- profession's icon over their nameplates, and a line in their
                   -- tooltip (QuestMarks.lua, 0.35.319).
                   prof = prof, loot = table.concat(names, " or "), have = have, need = have + n,
+                  farm = ids,   -- (26.52.92: the item numbers, for how long one takes from each mob: KillCost.lua)
                   -- Progress like a quest objective: what you carry / what the plan uses.
                   text = string.format("Loot %s %s (~%d kills)", table.concat(names, " or "), ns.Progress(have, have + n), kills),
                   details = details,

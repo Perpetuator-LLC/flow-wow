@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **How long a drop takes you** (26.52.92, not checked in game yet): hold Ctrl over a mob your quest needs something from. Each mob that drops it says its
+  chance, your time a kill and so how long one takes, the quickest first; the step says which to go for when it matters.
 - **Your quests here, and what to drop** (26.52.91, not checked in game yet): Flow Quest Log opens on the zone you're in; one click on "This
   zone" shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are.
 - **Ctrl over a mob** (26.52.90, not checked in game yet): the skill it needs to be skinned and how likely a point is, and what its kind has dropped for you
@@ -920,6 +922,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.
 - **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",
   the quest data's chance for that very mob; hold Ctrl for what your looting has shown and which other mobs drop it.
+- **How long a drop takes you from each mob**: under Ctrl, each mob that drops it says its chance, your time a kill (the fight, then looting and
+  healing up) and so how long one takes: "14 s a kill, about 35 s each". The quickest stands first, and "fastest for you" appears once
+  your kills tell them apart. The step then says how long what's left takes from each. `/flow speed` has the numbers.
 - **What a mob is worth to you**: hold Ctrl over one for the skill it needs to be skinned, how likely a point is at your
   skill and when that ends, and what its kind has dropped for you, best first, with its skin's loot apart. From your own
   skinning and looting (corpses you loot alone); what's still assumed says "probably" and "about".

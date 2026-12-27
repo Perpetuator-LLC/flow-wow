@@ -21,6 +21,8 @@
 --   l     { [itemID] = how many of those had it }, at most DL.MAX_ITEMS; junk: had something grey;
 --         gear: had armor or a weapon (hundreds of different ones: one number)
 --   s, k  the same for its skin: corpses skinned (or picked, mined), and what they gave
+--   t     { [itemID] = { corpses, how many } }: a quest's item counted only while you needed it (26.52.92).
+--         `n` has every corpse, also from before you took the quest, when it couldn't drop: its share came out low.
 --   g     the profession that gathers from it, no: emptied corpses with nothing to skin (SkinLog.lua)
 -- A corpse is read once, as soon as its loot is there (LOOT_READY, before auto-loot or Flow's junk filter
 -- takes it) and by its GUID, so opening the window again adds nothing.
@@ -47,6 +49,18 @@ function DL.Note(store, mob, items)
     e.n = e.n + 1
     for id, c in pairs(items or {}) do e.items[id] = (e.items[id] or 0) + c end
     return e
+end
+
+-- Pure: one corpse looted while you needed these of it, before it's counted above. needed: { itemID }; items:
+-- { [itemID] = count }. What was counted before this was kept starts it off, where it had dropped at all.
+function DL.NoteTry(e, needed, items)
+    for _, id in ipairs(needed or {}) do
+        e.t = e.t or {}
+        local had = e.items and e.items[id] or 0
+        local t = e.t[id] or { had > 0 and e.n or 0, had }
+        e.t[id] = t
+        t[1], t[2] = t[1] + 1, t[2] + (items and items[id] or 0)
+    end
 end
 
 -- Pure: keeps the store small: the mobs looted least go first.
@@ -160,9 +174,10 @@ function DL.Tally(store, itemID, droppers, whole)
             if had or kept < DL.MAX_ITEMS then looted, got = looted + (e.a or 0), got + (had or 0) end
         elseif e and not names[mob] then
             names[mob] = true
-            looted = looted + (e.n or 0)
+            local try = e.t and e.t[itemID]   -- (only the corpses that could have had it)
+            looted = looted + (try and try[1] or e.n or 0)
             for id, c in pairs(e.items or {}) do
-                if id == itemID then got = got + c else others = others + c end
+                if id == itemID then got = got + (try and try[2] or c) else others = others + c end
             end
         end
     end
@@ -223,7 +238,7 @@ function DL.ByCorpse(slots)
 end
 -- Pure: one loot window into the log. o: at (now), nameOf(guid) -> the dead mob's name or nil, skinning(guid, at)
 -- -> profession or nil (this is its skin), alone (nobody else could have looted), done / skins (the GUIDs counted
--- before). -> corpses counted, skins counted
+-- before), needs(mob) -> { itemID } you still need of it (may be nil). -> corpses counted, skins counted
 function DL.Take(store, corpses, o)
     local n, s = 0, 0
     for guid, items in pairs(corpses) do
@@ -238,6 +253,10 @@ function DL.Take(store, corpses, o)
             o.done[guid] = true
             local quest = {}
             for id, it in pairs(items) do if it.c == 12 then quest[id] = it.n end end
+            if o.needs then
+                store[mob] = store[mob] or { n = 0, items = {} }
+                DL.NoteTry(store[mob], o.needs(mob), quest)
+            end
             local e = DL.Note(store, mob, quest)
             if e and o.alone then DL.NoteAll(e, items) end
             n = n + 1
@@ -246,6 +265,14 @@ function DL.Take(store, corpses, o)
     return n, s
 end
 
+-- The quest items on your route this mob drops, still needed.
+local function needs(mob)
+    local out = {}
+    for _, g in ipairs(ns.dropTip.StepsFor(ns.nav and ns.nav.Goals and ns.nav:Goals(), mob)) do
+        if questItem(g.item) then out[#out + 1] = g.item end
+    end
+    return out
+end
 local skins = {}   -- corpses whose skin is counted this session
 -- (A corpse out of sight in an area loot: its name from others of its number.)
 local byNpc = {}
@@ -284,7 +311,8 @@ function DL.OnLoot(event)
     local corpses = DL.ByCorpse(slots)
     if count == 0 and type(target) == "string" then corpses[target] = {} end   -- (opened on nothing)
     if not next(corpses) then return end
-    DL.Take(log(), corpses, { at = GetTime(), nameOf = nameOf, skinning = ns.skinLog.Skinning, done = done, skins = skins,
+    if ns.killCost then pcall(ns.killCost.Looted, corpses) end   -- (KillCost.lua: that mob died, and looting it is its time)
+    DL.Take(log(), corpses, { at = GetTime(), nameOf = nameOf, skinning = ns.skinLog.Skinning, done = done, skins = skins, needs = needs,
         alone = not (IsInGroup and IsInGroup()) })
     if math.random(20) == 1 then DL.Trim(log(), DL.MAX_MOBS) end
 end

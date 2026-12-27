@@ -435,7 +435,14 @@ ns:Register("test", "threat on nameplates: a badge behind the number, coloured b
     t:ok(f:GetWidth() >= 14, "as wide as its words")
     f:Hide()
     -- (0.35.729: any line: a "last error" line comes before it when there was one.)
-    t:ok(table.concat(P.Lines(), "\n"):find("the badge:", 1, true) ~= nil, "the diagnostics say what the badge copies")
+    -- (26.52.92: said while the badge is what you see. The bar is the default since 26.52.88: this asks for the badge itself.)
+    local cfg = ns.db.plateThreat
+    local was, lines = cfg.badge, nil
+    cfg.badge = true
+    local okL, err = pcall(function() lines = P.Lines() end)
+    cfg.badge = was
+    t:ok(okL, "the diagnostics' lines: " .. tostring(err))
+    t:ok(okL and table.concat(lines, "\n"):find("the badge:", 1, true) ~= nil, "the diagnostics say what the badge copies")
     -- (0.35.729) A width the game hides: no arithmetic on it, room for three digits.
     t:ok(type(P.HIDDEN_WIDTH) == "number" and P.HIDDEN_WIDTH >= 14, "a hidden number gets a set width")
 end)

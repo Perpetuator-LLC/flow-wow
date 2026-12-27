@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.91; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.92; unchecked)
 
+- [ ] (26.52.92) With a quest for something two kinds of mob drop, hold Ctrl over one. **See:** each with its chance, "N s a kill, about M each", the
+  quickest first, and "too few kills to tell yet" or "fastest for you". In a fight: the chances only.
+- [ ] (26.52.92) Alone, kill, loot and heal up after six of them, walking between, then `/reload`, and read "--- speed" in the diagnostics. **See:** "6 fight(s)
+  counted, 6 with the time afterwards", seconds afterwards and walking that look right, few "not seen to die", and "started walking" above 0.
+- [ ] (26.52.92) Once one is "fastest for you", point at the step. **See:** one line: "7 to go: about ... from ..., about ... from ...".
 - [ ] (26.52.91) In a zone where you have quests, `/flow questlog`. **See:** "This zone (its name)" ticked, only its quests, "12 here, 18 elsewhere: show all"
   under the count. Click that, then the tick, then the tick again: all, the zone's, all. Nothing overlaps from the tabs down to the headers.
 - [ ] (26.52.91) Leave it open and ride into the next zone, then into a city with none of your quests. **See:** the tick's name and the list follow; in the city

@@ -38,12 +38,15 @@ ns:Register("fightProbe", "speedLevel", {
 })
 
 -- Pure: does a fight count? One mob, killed, long enough, its level known, you within SPAN of `level`.
+-- (26.52.92) f.kills: how many of its kind were seen to die, by any sign (KillCost.lua): `killed`, your target lying
+-- dead as the fight ended, missed two in three.
 function S.Counts(f, level)
-    if type(f) ~= "table" or not f.killed or not f.targetLevel then return false end
+    if type(f) ~= "table" or not (f.killed or f.kills) or not f.targetLevel then return false end
     if (f.maxAttackers or 1) > 1 then return false end
     if type(f.duration) ~= "number" or f.duration < S.MIN_SECS then return false end
     return math.abs((f.level or level or 0) - (level or 0)) <= S.SPAN
 end
+local function secsOf(f) return f.duration / math.max(1, f.kills or 1) end
 local function nameOf(f)
     local n = f.targetName or f.target
     return type(n) == "string" and n or nil
@@ -56,7 +59,7 @@ function S.ByMob(fights, level)
         if name and S.Counts(f, level) then
             local r = by[name]
             if not r then r = { name = name, n = 0, total = 0 }; by[name] = r; out[#out + 1] = r end
-            r.n, r.total = r.n + 1, r.total + f.duration
+            r.n, r.total = r.n + 1, r.total + secsOf(f)
             r.level, r.gap = f.targetLevel, f.targetLevel - (f.level or level or 0)
         end
     end
@@ -72,7 +75,7 @@ function S.ByGap(fights, level)
             local gap = f.targetLevel - (f.level or level or 0)
             local r = by[gap]
             if not r then r = { gap = gap, n = 0, total = 0 }; by[gap] = r; out[#out + 1] = r end
-            r.n, r.total = r.n + 1, r.total + f.duration
+            r.n, r.total = r.n + 1, r.total + secsOf(f)
         end
     end
     for _, r in ipairs(out) do r.secs = r.total / r.n; r.total = nil end
@@ -95,17 +98,18 @@ function S.Lines()
         level, withLevel, #fights) }
     if #gaps == 0 then
         out[#out + 1] = "  nothing to tell yet: each fight from now on keeps its mob's level"
-        return out
+    else
+        local parts = {}
+        for _, g in ipairs(gaps) do parts[#parts + 1] = string.format("%s: %d s (%d)", S.GapText(g.gap), math.floor(g.secs + 0.5), g.n) end
+        out[#out + 1] = "  by the mob's level against yours: " .. table.concat(parts, ", ")
     end
-    local parts = {}
-    for _, g in ipairs(gaps) do parts[#parts + 1] = string.format("%s: %d s (%d)", S.GapText(g.gap), math.floor(g.secs + 0.5), g.n) end
-    out[#out + 1] = "  by the mob's level against yours: " .. table.concat(parts, ", ")
     for i = 1, math.min(S.SHOW, #mobs) do
         local m = mobs[i]
         out[#out + 1] = string.format("  %s (%d, %s): %d s a kill, %d fight%s", m.name, m.level, S.GapText(m.gap),
             math.floor(m.secs + 0.5), m.n, m.n == 1 and "" or "s")
     end
     if #mobs > S.SHOW then out[#out + 1] = string.format("  and %d more", #mobs - S.SHOW) end
+    if ns.killCost then for _, l in ipairs(ns.killCost.Lines()) do out[#out + 1] = l end end   -- (26.52.92)
     return out
 end
 ns.commands.speed = function()
@@ -113,4 +117,5 @@ ns.commands.speed = function()
 end
 ns:Register("help", "speed", { order = 61, title = "How fast you kill", lines = {
     "/flow speed: your time per kill for each mob near your level, and by how many levels it was above you.",
+    "Then what each kind costs you with the looting and healing up after it, and how long a drop you need now takes from each mob.",
 } })

@@ -1465,6 +1465,13 @@ spell has asked for. Its advisor and its navGoal `spellReagents` (optional) are 
 `SU.Of(spell)` -> "fights" (cast lately), "keys" (your rotation), "bars" or nil: ask it before suggesting anything for a spell.
 `Modules/Items/LockedBox.lua` (`ns.lockedBox`, 26.52.79): the lock on a box is the game's "Locked" line in its bag slot's tooltip
 (`LB.Read`), never slot info's `isLocked` (the slot is busy). The `lockedBox` disposition says what opens it; `LB.Pressed` watches a press of "Open".
+`Modules/Fight/KillCost.lua` (`ns.killCost`, 26.52.92) is what a kill costs you and so how long a drop takes. A `fightProbe` notes the mobs in the fight; `K.Judge`
+says whether it counts and how many died (any of: your target dead, its XP line, its corpse looted, which `DL.OnLoot` tells it). Then a window (`K.Open`,
+`K.Step`, fed by movement, cast and loot events, no timer) splits the time till the next pull into the mob's (`rest`), the walk and idling. `ns.db.killCost[mob]`
+(per character) is running sums by the mob's level, faded by `K.AGE` a level you gain, capped at `K.KEEP` kills and `K.MAX_MOBS` kinds; `K.Seed` starts it from
+the profiler's fights. `K.Chance` blends the quest data's chance (worth `K.PRIOR` corpses) with your looting, `K.Rank` sorts droppers by a kill's time over that,
+and `K.Verdict` names a fastest only when the gap beats chance. Shown by `DT.ListLines` (Ctrl), the stepNote `killCost` and `/flow speed`; **it changes no route**.
+`ns.db.dropLog[mob].t[item]` counts only corpses looted while the item was needed, and `DL.Tally` goes by it.
 `Modules/Quests/MobTip.lua` (`ns.mobTip`, 26.52.90) adds the Ctrl lines on a mob's tooltip. `Modules/Quests/SkinLog.lua` (`ns.skinLog`) has the skill a mob
 needs (`S.Need`, a rule by level), the words (`S.Line`) and your record, `ns.db.skins[profession]` (shared): `d[over] = { tries, points }`, `over` your
 skill less what it needed, `c` the colours the game wrote a corpse's line in, `least`. `S.STEPS` is an assumption, used until `S.ENOUGH` tries near your

@@ -10,7 +10,8 @@
 --     Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it
 -- (the quest data's chance for this very mob). Holding Ctrl (Flow's key for more) adds what your own
 -- looting has shown ("Your looting: 5 of them, none dropped it yet") and which other mobs drop the
--- item. Pressing or letting go of Ctrl over it redraws it (Modules/UnitTip.lua, the one hook).
+-- item, each with its chance, your time a kill and so how long one takes from it (26.52.92, KillCost.lua).
+-- Pressing or letting go of Ctrl over it redraws it (Modules/UnitTip.lua, the one hook).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -51,36 +52,47 @@ function DT.Progress(g)
     local text = tostring(g.text or "")
     return text:match("(%d+ %-> %d+)") or text:match("(%d+/%d+)")
 end
--- Pure (0.35.758): one line for each mob that drops it, the best chance first (then the lowest level):
--- "  Scorpid Reaver (31-32): 12%, your 2 of 16". droppers: { { name, min, max, rate } } (Goals.lua);
--- tallyOf(name) -> { looted, got } or nil. With several, the best chance and the lowest level are marked.
-function DT.DropperLines(droppers, tallyOf)
-    local list = {}
-    for _, m in ipairs(droppers or {}) do if m.name then list[#list + 1] = m end end
+-- Pure (0.35.758): one line for each mob that drops it:
+-- "  Highland Strider (30-31): 40%, your 8 of 20, 14 s a kill, about 35 s each (fastest for you, best chance)".
+-- list: K.Rank's (KillCost.lua): the quickest first where the times are known, then the best chance, then the lowest level.
+-- The chance is the quest data's, moved toward your own looting as that grows. (26.52.92) "Fastest for you" stands
+-- beside the other two marks, and only when the numbers tell; a mark every line would have isn't written.
+function DT.ListLines(list)
+    local K = ns.killCost
     if #list == 0 then return {} end
-    table.sort(list, function(a, b)
-        local ra, rb = a.rate or -1, b.rate or -1
-        if ra ~= rb then return ra > rb end
-        return (a.min or 99) < (b.min or 99)
-    end)
-    local lowest
-    for _, m in ipairs(list) do if m.min and (not lowest or m.min < lowest) then lowest = m.min end end
-    local out = { "  Dropped by, best chance first:" }
+    local lowest, best, levels, chances = nil, nil, {}, {}
+    local nLevels, nChances = 0, 0
+    for _, m in ipairs(list) do
+        if m.min and (not lowest or m.min < lowest) then lowest = m.min end
+        if m.chance and (not best or m.chance > best) then best = m.chance end
+        if m.min and not levels[m.min] then levels[m.min] = true; nLevels = nLevels + 1 end
+        local c = m.chance or 0
+        if not chances[c] then chances[c] = true; nChances = nChances + 1 end
+    end
+    local verdict = K.Verdict(list)
+    local out = { list[1].each and "  Dropped by, quickest first:" or "  Dropped by, best chance first:" }
     for i, m in ipairs(list) do
         if i > DT.OTHERS + 2 then out[#out + 1] = string.format("  and %d more", #list - i + 1); break end
         local lv = m.min and ((m.max and m.max > m.min) and string.format(" (%d-%d)", m.min, m.max) or string.format(" (%d)", m.min)) or ""
         local marks = {}
-        if #list > 1 and i == 1 and m.rate then marks[#marks + 1] = "best chance" end
-        if #list > 1 and m.min and m.min == lowest then marks[#marks + 1] = "lowest level" end
-        local t = tallyOf and tallyOf(m.name)
-        local yours = t and string.format(", your %d of %d", t.got, t.looted) or ""
-        out[#out + 1] = string.format("    %s%s: %s%s%s", m.name, lv, DT.Pct(m.rate), yours, #marks > 0 and (" (" .. table.concat(marks, ", ") .. ")") or "")
+        if i == 1 and verdict == "win" then marks[#marks + 1] = "fastest for you" end
+        if nChances > 1 and m.chance and m.chance == best then marks[#marks + 1] = "best chance" end
+        if nLevels > 1 and m.min == lowest then marks[#marks + 1] = "lowest level" end
+        local t = m.tally
+        out[#out + 1] = string.format("    %s%s: %s%s%s%s", m.name, lv, DT.Pct(m.chance and math.min(100, m.chance * 100)),
+            t and string.format(", your %d of %d", t.got, t.looted) or "", K.Words(m), #marks > 0 and (" (" .. table.concat(marks, ", ") .. ")") or "")
     end
+    for _, l in ipairs(K.Under(list, verdict)) do out[#out + 1] = "  " .. l end
     return out
 end
+-- droppers: { { name, min, max, rate } } (Goals.lua); tallyOf(name) -> { looted, got } or nil; killOf(m) -> K.Kill's
+-- or nil (no times: in a fight).
+function DT.DropperLines(droppers, tallyOf, killOf)
+    return DT.ListLines(ns.killCost.Rank(droppers, { tally = tallyOf, kill = killOf }))
+end
 -- Pure: the rows. steps: DT.StepsFor's; rateOf(itemId, npcId); npcId: this mob's; full: Ctrl held;
--- tally(itemId, droppers) -> { looted, got } or nil (your looting); nameOf(itemId).
-function DT.Rows(steps, rateOf, npcId, full, tally, nameOf)
+-- tally(itemId, droppers) -> { looted, got } or nil (your looting); nameOf(itemId); killOf(m): DT.DropperLines'.
+function DT.Rows(steps, rateOf, npcId, full, tally, nameOf, killOf)
     local rows = {}
     for _, g in ipairs(steps or {}) do
         local item = (nameOf and nameOf(g.item)) or g.target or ("item " .. tostring(g.item))
@@ -97,7 +109,7 @@ function DT.Rows(steps, rateOf, npcId, full, tally, nameOf)
             -- what your looting of each has shown: "the different levels of those mobs probably have
             -- different drop rates. If it doesn't matter, I want to pick the lowest. If it does, the one
             -- that gives me the highest drop rate."
-            for _, line in ipairs(DT.DropperLines(g.droppers, tally and function(name) return tally(g.item, { name }) end or nil)) do
+            for _, line in ipairs(DT.DropperLines(g.droppers, tally and function(name) return tally(g.item, { name }) end or nil, killOf)) do
                 rows[#rows + 1] = line
             end
             if not g.droppers then
@@ -124,7 +136,28 @@ local function tally(itemId, droppers)
     local DL = ns.dropLog
     return DL and DL.Tally and ns.db and ns.db.dropLog and DL.Tally(ns.db.dropLog, itemId, droppers, not DL.Counts(itemId)) or nil
 end
+DT.Tally = tally   -- (KillCost.lua)
 local function nameOf(id) return A.ItemInfo and (A.ItemInfo(id)) or nil end
+
+-- (26.52.92) What a profession's plan has you loot from this mob (SkillPlan.lua's farm steps): with Ctrl, the same list of
+-- who drops it, once there's anything to say of any. goals: lists of steps; listOf(goal) -> K.Rank's or nil. -> rows
+function DT.FarmRows(goals, name, listOf)
+    local rows, seen = {}, {}
+    for _, of in ipairs(goals) do
+        for _, g in ipairs(of) do
+            local mine = false
+            for _, n in ipairs(g.farm and not seen[g.key] and g.npcs or {}) do if n == name then mine = true end end
+            local list = mine and listOf(g) or nil
+            if list and list[1] and list[1].chance then
+                seen[g.key] = true
+                rows[#rows + 1] = string.format("Flow: %s (%s%s)", tostring(g.loot), tostring(g.prof or "your plan"),
+                    g.need and string.format(", %d/%d", g.have or 0, g.need) or "")
+                for _, l in ipairs(DT.ListLines(list)) do rows[#rows + 1] = l end
+            end
+        end
+    end
+    return rows
+end
 
 local unitOf = ns.TipUnit
 function DT.Add(tt)
@@ -134,8 +167,12 @@ function DT.Add(tt)
     local npcId = DT.NpcId(A.Safe(UnitGUID(unit)))
     local goals = ns.nav and ns.nav.Goals and ns.nav:Goals() or {}
     local steps = DT.StepsFor(goals, name)
-    if #steps == 0 then return false end
-    for i, r in ipairs(DT.Rows(steps, rateOf, npcId, IsControlKeyDown and IsControlKeyDown() or false, tally, nameOf)) do
+    local full, K = IsControlKeyDown and IsControlKeyDown() or false, ns.killCost
+    local now = full and not K.Busy()   -- (the times: never in a fight)
+    local rows = DT.Rows(steps, rateOf, npcId, full, tally, nameOf, now and K.Killer() or nil)
+    if now then for _, r in ipairs(DT.FarmRows({ goals, ns.nav and ns.nav.alongGoals or {} }, name, K.ListFor)) do rows[#rows + 1] = r end end
+    if #rows == 0 then return false end
+    for i, r in ipairs(rows) do
         if i == 1 or r:find("^Flow:") then tt:AddLine(r, 1, 0.82, 0.25) else tt:AddLine(r, 0.75, 0.75, 0.75) end
     end
     tt:Show()

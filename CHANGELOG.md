@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.92
+
+Not checked in game yet:
+
+- **How long a drop takes you from each mob, not only its chance.** Hold Ctrl over a mob your quest needs something from and each mob that drops it
+  says so: "Highland Strider (30-31): 31%, your 8 of 20, 14 s a kill, about 45 s each". The quickest stands first. "Fastest for you" stands beside
+  "best chance" and "lowest level", and only once the numbers tell the mobs apart; until then it says there are too few kills to tell.
+- **A kill's time is the whole of it:** the fight, with whatever the mob does to draw it out, then looting, skinning, healing up, eating and drinking
+  until you're off again. The walk to the next one is kept apart, but a mob isn't called fastest when the walks say otherwise. Only what you
+  do alone, out in the world and against one kind of mob counts, a pull of several shares its time, and old kills count for less as you level.
+  It starts from the fights Flow already had, as fighting time only, and says so.
+- **The chance leans on your own looting as it grows,** corpse by corpse, from the quest data's. From now on a quest's item is counted only on corpses
+  you loot while you still need it: ones from before you had the quest made your own count look worse than it was.
+- **Your step says which mob to go for** when the difference is real: "7 to go: about 6 min from Highland Striders, about 12 min from Highland
+  Thrashers". The route itself doesn't change. What a profession's plan has you loot gets the same list and line.
+- `/flow speed` and the diagnostics have it all: per mob the fight, the time afterwards, the walk and what you looted, and the time a drop for
+  what you need now. More of your kills count there too: Flow used to miss about two in three.
+- Fixed: the self-test of the threat badge failed now that the bar is the default.
+
 ## 26.52.91
 
 Not checked in game yet:

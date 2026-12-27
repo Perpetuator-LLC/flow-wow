@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **How long a drop takes you.** Hold Ctrl over a mob your quest needs something from: each mob that drops it says its chance, your time a kill and so how long one takes, the quickest first (not checked in game yet).
 - **Your quests here, and what to drop:** Flow Quest Log opens on the quests of the zone you're in, and one click shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are; it still asks before each (not checked in game yet).
 - **A threat bar on every enemy:** under its health bar, and full means the mob is about to switch. Tanking, you see how close the next player is to taking it, or how close you are to getting it back; otherwise how close you are to pulling it (not checked in game yet).
 - **Focus, one tick:** Flow picks the zone worth the most XP a minute at your level, finishes it before it leaves, and says why. Quests far below you are skipped unless your class, a dungeon you ticked or a profession needs them; the rest of your log says why it waits, or that it's safe to drop (not checked in game yet).
