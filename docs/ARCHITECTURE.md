@@ -417,6 +417,30 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    flight map while no map had a route to it). The diagnostics' "flight routes" count the pairs
    by rule and name the flight paths nothing joins (`FN.Alone`).
 
+### What the route's name promises
+
+The name on the route (Shortest, Most XP, Custom route) tells the player who decided its order. It must always be true.
+
+- **Shortest and Most XP are Flow's own answers.** The same steps, place and settings give the same route, and the step you're
+  already on your way to stays first. *Why:* a name that isn't true makes the player doubt the whole route, and nobody can check
+  or fix an order that a forgotten click has bent.
+- **No click reorders one while it keeps that name.** Ticking zones and kinds or hiding a step changes what there is to plan,
+  not who plans it. Putting a step first is the player's order, so the route says Custom route from that click on. *Why:* it's
+  their route now; it should say so, and say how to undo it.
+- **A click adds and keeps the rest.** The ^ and every "Add to my custom route" put the step at the top and everything else stays
+  after it. *Why:* "add" must not throw things away.
+- **Ctrl+click clears first**, and the words change to "Set as my custom route (clears it first)" while Ctrl is held. *Why:*
+  starting over is useful, but only when it's asked for and said beforehand.
+- **When the player's change is done, or undone, the usual order comes back**, with nothing held over from it. *Why:* they asked
+  for one thing first, not for a new way to travel.
+
+**In the code:** `F.State()` (`Modules/Nav/Focus.lua`) is the one place that says which kind it is: `"first"`, `"lines"` or nil (exactly
+what the order or the mode gives). Ask it, never the saved fields. Anything new that lets the player reorder the route goes through
+`N.CustomAdd` (`Nav.lua`), so it gets the name, the bar and the way back with it. Clicks and undoing are told under `Modules/Nav/Focus.lua` below.
+
+**The tests that guard it:** "up arrow: ..." in `Modules/Tests/UpArrow.lua` (the state after each click, several clicks, done and undone) and
+"custom route: a click keeps what's on the route ..." and "click: every Add to my custom route ..." in `Modules/Tests/CustomAdd.lua`.
+
 ### Route weights
 
 The planner (`Modules/Nav/Planner.lua`) minimises sum(distance x weight). A step's weight is

@@ -83,7 +83,8 @@ Once your pull request is merged or closed, before starting new work, bring your
 
 The same handful of things come up in most pull requests. A minute on each saves a round of
 fixes after the merge (the full list, with the version each one bit in, is in
-[docs/MERGING.md](docs/MERGING.md)):
+[docs/MERGING.md](docs/MERGING.md)). Changing how something already works? See
+[Decisions that are settled, and why](#decisions-that-are-settled-and-why) first.
 
 - **Items through `ns.api`**: `ns.api.Count(id)`, `ns.api.ItemInfo(id)`, never the bare
   `GetItemCount` / `GetItemInfo` (gone or moved on Forever). Match an item by ID **or** name.
@@ -124,6 +125,31 @@ fixes after the merge (the full list, with the version each one bit in, is in
   named "Flow <Name>".
 - **Skill numbers and item facts are checked**, not remembered: wrong data sends the route to
   the wrong place.
+
+## Decisions that are settled, and why
+
+Some things look like loose ends and are choices. Here they are with their reasons, so you can build on them.
+
+- **The route's name is always true.** Shortest and Most XP are Flow's own answers: the same steps, place and settings give the
+  same route. Any change of order by hand makes it a Custom route. A click adds and keeps the rest, Ctrl+click clears first, and once
+  the player's change is done the usual order comes back. If the name can be wrong, the player can't trust the route at all.
+  ([What the route's name promises](docs/ARCHITECTURE.md#what-the-routes-name-promises))
+- **The route stays with the step you went for** until it's done, unless something clearly better or urgent comes up. Being turned
+  round halfway costs the player the walk and their trust. ([CLAUDE.md, "Broken promises"](CLAUDE.md))
+- **A behaviour people disagree on becomes a setting.** What's there was chosen, so it stays the default; yours comes beside it, and
+  nobody's saved choice is rewritten. ([MERGING.md, the review list](docs/MERGING.md#what-review-keeps-finding))
+- **New and untested things start off**, and say "(not checked in game yet)". Nobody should find a bug in something they never
+  turned on. ([the same list](docs/MERGING.md#what-review-keeps-finding))
+- **Flow is quiet.** Features are optional and nothing nags: the route should just be right. ([CLAUDE.md, "Style"](CLAUDE.md#style))
+- **Extend by registering, don't edit the core.** A new class, step or advisor is a file of its own, so two people's work doesn't
+  collide. ([CLAUDE.md, "The one design rule"](CLAUDE.md#the-one-design-rule))
+- **No data copied from other add-ons.** Flow reads Questie while the game runs; that's the arrangement. The one exception is
+  listed with its licence, and another would be asked about first. ([CLAUDE.md, "Data rules"](CLAUDE.md#data-rules))
+- **Windows are built from Flow's own parts**, so Tab, Escape and Enter do the same in every one. ([docs/UI.md](docs/UI.md#house-rules))
+
+**Think one of these is wrong?** It may be. Open an idea with [the issue form](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose)
+and say what it gets wrong for you, before you build the change. A pull request that changes one without that will be asked to split
+that part out until it's settled; the rest of your work stays in the one pull request.
 
 ## Reporting a bug or an idea
 
