@@ -547,6 +547,11 @@ function PR.Verdict(secs, looks, all, dungeon)
     return secs >= PR.STUCK_SECS and "stuck" or nil
 end
 
+-- Where nothing is judged: in a dungeon, and on a flight. (26.52.67: functions of their own, so the self-tests can say
+-- where you are. One failed for being run while you flew.)
+function PR.Inside() return IsInInstance ~= nil and (IsInInstance()) and true or false end
+function PR.OnTaxi() return UnitOnTaxi ~= nil and ns.rotation ~= nil and ns.rotation.Yes(UnitOnTaxi("player"), false) and true or false end
+
 function PR.Tick()
     local s, N = S(), ns.nav
     if not PR.On() or not N then return end
@@ -563,10 +568,10 @@ function PR.Tick()
     if cur.dungeon and inn and inn.key == cur.dungeon and (not inn.left or inn.left >= (cur.at or 0)) then
         cur.been, cur.out = true, inn.left and true or nil
     end
-    if IsInInstance and IsInInstance() then return end
+    if PR.Inside() then return end
     local okH, at = pcall(ns.questGroups.Here)
     if okH and at and at.zone and cur.has[at.zone] then cur.here = true end
-    if UnitOnTaxi and ns.rotation and ns.rotation.Yes(UnitOnTaxi("player"), false) then return end
+    if PR.OnTaxi() then return end
     -- The stop just left has something to do after all (a quest that follows, taken where it was handed in).
     local prev = s.prev
     if prev then

@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.52.67
+
+- **A self-test of Flow Plan no longer fails when you reload in flight or in a dungeon.** It looked at where you really were, and Flow rightly
+  doesn't judge a stop of your plan there. Nothing changes in play.
+
 ## 26.52.66
 
 Not checked in game yet:

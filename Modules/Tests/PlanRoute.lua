@@ -31,8 +31,10 @@ local function follow(fn)
         with(FP, "Soon", function() end, function()
         with(FP, "Start", function() end, function()
         with(FP, "DungeonOf", function(id) return DUN[id] end, function()
+        with(PR, "Inside", function() return false end, function()   -- (wherever you really are)
+        with(PR, "OnTaxi", function() return false end, function()
         with(ns, "Print", function(_, s) said[#said + 1] = tostring(s) end, function() fn(ns.db.plan, said, nav) end)
-        end) end) end) end) end)
+        end) end) end) end) end) end) end)
     end)
     for _, k in ipairs(KEPT) do nav[k] = was[k] end
     N.selection, ns.db.plan, FP.result, FP.ticked, PR.testing = pick, db, result, nil, nil
@@ -198,6 +200,25 @@ ns:Register("test", "plan route: a stop done, one skipped, one that can't be don
         PR.Took({ stops = {}, by = {} })
         t:ok(not st.on and st.finished.n == total and said[#said]:find("Your plan is done", 1, true), "then it's done")
         t:ok(ns.nav.ZoneOn(1413) and ns.nav.selection.first == "77:1", "and yours are back")
+    end)
+end)
+
+ns:Register("test", "plan route: on a flight or in a dungeon no stop is judged", function(t)
+    follow(function(st)
+        PR.Start()
+        PR.loadedAt = GetTime() - 1000
+        local function look(where)
+            PR.mine, PR.none = {}, nil
+            if where then with(PR, where, function() return true end, PR.Tick) else PR.Tick() end
+            return PR.none ~= nil
+        end
+        with(ns.nav, "PlayerPos", function() return { cont = 1, wx = 0, wy = 0, map = 1412 } end, function()
+        with(ns.nav, "Goals", function() return {} end, function()
+            t:ok(not look("OnTaxi"), "not on a flight")
+            t:ok(not look("Inside"), "nor in a dungeon")
+            t:ok(look(nil), "on the ground it is")
+        end) end)
+        t:eq(st.cur.name, "Mulgore", "and one look doesn't move you on")
     end)
 end)
 
