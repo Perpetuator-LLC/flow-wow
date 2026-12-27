@@ -1368,6 +1368,10 @@ game (account): `ns.db.crates.shop` (MERCHANT_SHOW, what costs Merchant's Favor 
 quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (the bags before and after a fill), `.info`,
 `.favorId`. `Modules/Items/KeptWorth.lua` (`ns.keptWorth`) is the advisor `keptWorthSelling`: kept-for-what-it-is items
 (`KW.RULES`) the auction house pays at least `KW.TIMES` a vendor for; never a sale.
+`Modules/Quests/DropChance.lua` (`ns.dropChance`, 26.52.77) is the one rule for "is an item that starts a quest worth killing this mob for"
+(`DC.Judge`: your own looting, else `Q.DropRate`, else how many kinds of mob and zones `Q:DropInfo` counted, else worth it). The nameplate's "!"
+(`ns.questMarks.DropMark`), its tooltip (`AddDropLines`) and the tracker's line (`Q:DropNear`) all ask it. `ns.db.quests.dropSince` (per character)
+keeps when each such quest came on the list and which zone let it in.
 `Modules/Items/SellNotWear.lua` (`ns.sellNotWear`, 26.52.76) is an upgrade the player would rather sell. Two values of the per-character
 choice (`D.SetChoice`, `ns.db.sell.mine`): "list" (sell it at the auction house, don't wear it) and "wear"; `ns.db.sell.listed` keeps
 when, and `SN.Settle` ends a choice once the thing is sold, worn or gone. The rule `sellOrWear` (order 9.5, before `equip`) holds

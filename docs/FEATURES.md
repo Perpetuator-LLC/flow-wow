@@ -206,6 +206,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.77** The yellow "!" over a mob that drops something starting a quest is only there when it's worth killing for: a known chance of 2 in 100 or better, or few kinds of mob that drop it; the tooltip says what, which quest and how likely, and a rare one says so quietly (not checked in game). *Point at the mob, hold Ctrl; `/flow quest` lists them with since when*
 - **26.52.41** A step whose mobs the quest data calls friendly says when Flow isn't sure you can attack them; pointing at one settles it (not checked in game yet). *The step's card*
 - **26.52.37** Flow Quest Log groups your quests by where you do them next: the continent, then the zone or the dungeon, each heading with its count and its quests in from it (26.52.45); a click folds it, kept for this character (not checked in game). *Flow Quest Log, Your quests; the Quest header for a flat list*
 - **26.52.26** Flow Quest Text: a quest's whole text, what to do with your progress and its rewards, beside Flow Quest Log; it follows the row you click and stays as you left it (not checked in game). *Text on a quest's row in Flow Quest Log; "Open in Flow Quest Log" on a step's card*

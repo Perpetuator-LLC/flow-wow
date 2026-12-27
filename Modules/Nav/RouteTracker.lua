@@ -495,6 +495,7 @@ local function build()
             GameTooltip:AddLine("Quest drop around here")
             GameTooltip:AddLine(string.format("%s, from %s, starts the quest %s. Kill them and loot it; their nameplates show a yellow !.",
                 d.item, d.mob or "mobs here", d.quest or "?"), 1, 1, 1, true)
+            if d.words then GameTooltip:AddLine("How likely: " .. d.words .. ".", 0.75, 0.75, 0.75, true) end
             GameTooltip:AddLine(" ")
         end
         -- (26.52.64) Where your professions send you now, as in the Flow Router (ProfTarget.lua).

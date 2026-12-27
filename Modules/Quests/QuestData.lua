@@ -1246,27 +1246,37 @@ end
 -- and minimap, which buries the map. Flow says it once instead: a line in
 -- the Flow Tracker when those mobs are near you, and a "!" on their
 -- nameplates (QuestMarks.lua); Flow's setup suggestions offer to turn
--- Questie's drop markers off.
+-- Questie's drop markers off. (26.52.77) Only for a drop likely enough to be
+-- worth killing for: DropChance.lua.
 -------------------------------------------------------------------------------
 
-local dropCache = {}   -- quest id -> { item, mobs = { names }, spawns = { tables } } or false
+-- quest id -> { item, itemId, mobs = { names }, spawns = { tables }, list = { { id, name, rate, spawns } }, objects = { spawns },
+--   kinds, zones = how many kinds of mob drop it and over how many zones, many = Questie: too many sources } or false
+local dropCache = {}
 function Q:DropInfo(q)
     if not (q and q.dropItem) then return nil end
     local c = dropCache[q.id]
     if c ~= nil then return c or nil end
     local item = self:QuestieGet("GetItem", q.dropItem)
     if not item then dropCache[q.id] = false return nil end
-    local info = { item = item.name or "an item", mobs = {}, spawns = {} }
+    local info = { item = item.name or "an item", itemId = q.dropItem, mobs = {}, spawns = {}, list = {}, objects = {}, kinds = 0, zones = 0,
+        many = Q.TooManySources(q.dropItem) or nil }
+    local names, zones = {}, {}
     for _, npcId in ipairs(item.npcDrops or {}) do
         local npc = self:QuestieGet("GetNPC", npcId)
         if npc and npc.name then
             info.mobs[#info.mobs + 1] = npc.name
             if npc.spawns then info.spawns[#info.spawns + 1] = npc.spawns end
+            info.list[#info.list + 1] = { id = npcId, name = npc.name, spawns = npc.spawns, rate = Q.DropRate(questieDB(), q.dropItem, npcId) }
+            if not names[npc.name] then names[npc.name] = true; info.kinds = info.kinds + 1 end
+            for zone in pairs(type(npc.spawns) == "table" and npc.spawns or {}) do
+                if not zones[zone] then zones[zone] = true; info.zones = info.zones + 1 end
+            end
         end
     end
     for _, objId in ipairs(item.objectDrops or {}) do
         local o = self:QuestieGet("GetObject", objId)
-        if o and o.spawns then info.spawns[#info.spawns + 1] = o.spawns end
+        if o and o.spawns then info.spawns[#info.spawns + 1] = o.spawns; info.objects[#info.objects + 1] = o.spawns end
     end
     dropCache[q.id] = info
     return info
@@ -1289,16 +1299,17 @@ function Q:Drops()
 end
 
 -- The nearest drop-started quest whose mobs are within `radius` of any centre
--- ({ cont, wx, wy }), or nil: { item, mob, quest }.
+-- ({ cont, wx, wy }), or nil: { item, mob, quest, words = how likely }. Only mobs worth killing for it (26.52.77).
 local dropPoints = {}   -- "questId:map" -> world points
 function Q:DropNear(map, centres, radius)
     local best, bestD
     for _, d in ipairs(self:Drops()) do
-        local key = d.quest.id .. ":" .. tostring(map)
+        local near = ns.dropChance.Near(d.info)
+        local key = d.quest.id .. ":" .. tostring(map) .. ":" .. #near.mobs
         local pts = dropPoints[key]
         if not pts then
             pts = {}
-            for _, pt in ipairs((Q.SpreadPoints(d.info.spawns, 60, { map = map, onlyMap = true }))) do
+            for _, pt in ipairs(#near.mobs > 0 and Q.SpreadPoints(near.spawns, 60, { map = map, onlyMap = true }) or {}) do
                 local cont, wx, wy = ns.nav:ToWorld(pt.map, pt.x, pt.y)
                 if wx then pts[#pts + 1] = { cont = cont, wx = wx, wy = wy } end
             end
@@ -1309,7 +1320,7 @@ function Q:DropNear(map, centres, radius)
                 if c.cont == pt.cont then
                     local dd = (pt.wx - c.wx) ^ 2 + (pt.wy - c.wy) ^ 2
                     if dd <= radius * radius and (not bestD or dd < bestD) then
-                        best, bestD = { item = d.info.item, mob = d.info.mobs[1], quest = d.quest.name }, dd
+                        best, bestD = { item = d.info.item, mob = near.mobs[1].name, words = near.mobs[1].words, quest = d.quest.name }, dd
                     end
                 end
             end

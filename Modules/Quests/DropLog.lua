@@ -94,6 +94,7 @@ local function questItem(id)
     local ok, _, _, _, _, _, classID = pcall(C_Item.GetItemInfoInstant, id)
     return ok and classID == 12
 end
+DL.Counts = questItem   -- (26.52.77: a drop of anything else isn't in the log, so "none had it" can't be said of it)
 function DL.OnLoot()
     if not (UnitExists("target") and UnitIsDead("target")) then return end
     local mob = ns.api.Safe(UnitName("target"))

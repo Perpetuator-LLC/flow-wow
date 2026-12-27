@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.77
+
+Not checked in game yet:
+
+- **The yellow "!" is only over mobs worth killing for it.** It means the mob can drop an item that starts a quest you could take. In the
+  Alterac Mountains it stood over whole camps for the Pendant of Myzrael (Crystal in the Mountains), which hundreds of kinds of mob
+  can drop, each hardly ever. Now a mob is marked when the chance is known and 2 in 100 or better, or when only a few kinds of mob drop
+  it; a named one keeps its mark. The Flow Tracker's "quest drop" line follows the same rule.
+- **Point at a marked mob and its tooltip says what the "!" is for**: what it drops, which quest that starts and how likely it is, as far as
+  that's known. One that isn't worth it says quietly "Can drop Pendant of Myzrael (starts Crystal in the Mountains), rarely"; hold Ctrl for why.
+- **The diagnostics say what's marked and since when.** A quest counts once you pick its zone, quest there or stand in it, so a "!" could turn up
+  over mobs you'd killed for days with nothing to say why.
+
 ## 26.52.76
 
 Not checked in game yet:

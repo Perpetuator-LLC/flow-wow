@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A "!" you can trust** (26.52.77, not checked in game yet): the yellow "!" over a mob means it drops something that starts a quest, and now only
+  when that's likely enough to kill for. Point at the mob for what, which quest and how likely.
 - **An upgrade you'd rather sell** (26.52.76, not checked in game yet): "Sell it, don't wear it" on a right-click in Flow Improvements, and it's
   listed on the auction house instead of put on. An upgrade worth 5g or more to you (2g while you save for riding) waits for that choice by itself.
 - **The pouch, the keyring, and the cooldowns' own menu** (26.52.75, not checked in game yet): Flow Top Bar's bag slots have your

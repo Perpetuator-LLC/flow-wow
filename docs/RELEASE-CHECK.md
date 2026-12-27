@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.76; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.77; unchecked)
 
+- [ ] (26.52.77) In the Alterac Mountains, by the ogres or the Syndicate. **See:** no yellow "!" over them, and no "quest drop: Pendant of Myzrael" in the
+  Flow Tracker. Point at one. **See:** a grey line "Can drop Pendant of Myzrael (starts Crystal in the Mountains), rarely"; with Ctrl, from how many kinds.
+- [ ] (26.52.77) `/flow quest`. **See:** a "quest drop" line for each such quest: marked or too rare, how likely, and since when it counts and why.
 - [ ] (26.52.76) With an upgrade in your bags that isn't bound and lists for 10g or more: click the ! button. **See:** one row, its gain "or about ...g
   at the auction house"; the Flow key doesn't offer it. Right-click the row, "Sell it, don't wear it". **See:** the row says it goes to the
   auction house, the bag mark is the auctioneer's, and Flow Auctions, Sell lists it. Right-click it there, "Wear it after all". **See:** the Flow key offers it.

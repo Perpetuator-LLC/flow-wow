@@ -22,9 +22,10 @@ local _, ns = ...
 local ICON = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_%d"
 local KIND_ICON = { kill = 8, item = 3, talk = 1, use = 2 }   -- (use, 0.35.832: no item icon known) (the route step's NPC gets Flow's (o): targetMark)
 -- A yellow "!": this mob drops an item that starts a quest you can take
--- (instead of Questie's "!" at every spawn on the map: QuestData.lua).
+-- (instead of Questie's "!" at every spawn on the map: QuestData.lua), often
+-- enough to be worth killing it for (26.52.77: DropChance.lua).
 local KIND_TEXTURE = { drop = "Interface\\GossipFrame\\AvailableQuestIcon" }
-local dropStarts = {}  -- [lower mob name] = item name
+local dropStarts = {}  -- [lower mob name] = { { item, quest, worth, words } }, the ones worth it first (DropChance.lua)
 
 local kills = {}       -- [lower mob name] = { "3/10", ... } (one per quest)
 local uses = {}        -- (0.35.832) [lower mob name] = { { label = "0/5", icon = the item's } }: used on, not killed
@@ -314,7 +315,7 @@ local function classify(unit)
     -- (The NPC your current route step is about gets Flow's (o) on top: targetOf.)
 
     -- It drops an item that starts a quest you can take: a yellow "!".
-    if dropStarts[lname] then marks[#marks + 1] = { kind = "drop" } end
+    if ns.questMarks.DropMark(lname) then marks[#marks + 1] = { kind = "drop" } end
 
     -- Modern clients can tell us directly (no count available).
     if #marks == 0 and C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest
@@ -523,11 +524,34 @@ ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     if plate and plate.FlowQuestMark then plate.FlowQuestMark:Hide() end
 end)
 -- Mobs that drop a quest-starting item you could use (QuestData.lua).
+-- (Looked at again when the quests change, else once a minute: a world drop has hundreds of mobs, and the quest log
+-- changes with every kill.)
+local dropsKey, dropsAt = nil, 0
 local function readDrops()
-    wipe(dropStarts)
     local ok, list = pcall(ns.quests.Drops, ns.quests)
-    for _, d in ipairs(ok and list or {}) do
-        for _, mob in ipairs(d.info.mobs) do dropStarts[mob:lower()] = d.info.item end
+    local ids = {}
+    for i, d in ipairs(ok and list or {}) do ids[i] = d.quest.id end
+    local key = table.concat(ids, ",")
+    if key == dropsKey and GetTime() - dropsAt < 60 then return end
+    dropsKey, dropsAt = key, GetTime()
+    wipe(dropStarts)
+    if not ok then return end
+    for mob, e in pairs(ns.dropChance.Marks(list)) do dropStarts[mob] = e end
+    ns.dropChance.Note(list)
+end
+ns.questMarks._readDrops = function() dropsKey = nil; readDrops() end   -- (tests)
+-- Does this mob get the "!"? lname: its name in lower case.
+function ns.questMarks.DropMark(lname)
+    local list = dropStarts[lname]
+    return list and list[1].worth and true or false
+end
+-- (26.52.77) Its tooltip: what the "!" means, what drops, which quest and how likely; a rare one only says it can.
+function ns.questMarks.AddDropLines(tt, name, full)
+    for _, e in ipairs(dropStarts[name:lower()] or {}) do
+        for _, l in ipairs(ns.dropChance.TipLines(e, full)) do
+            if l.quiet then tt:AddLine(l.text, 0.6, 0.6, 0.6, true)
+            else tt:AddLine(string.format("|T%s:14:14|t %s", ns.dropChance.ICON, l.text), 1, 0.82, 0.25, true) end
+        end
     end
 end
 ns.questMarks = ns.questMarks or {}
@@ -581,6 +605,9 @@ function ns.questMarks.Lines()
         add(string.format("  for %s: %s drops %s (%s)", tostring(pm.prof), mob, tostring(pm.loot),
             (pm.have and pm.need) and (pm.have .. "/" .. pm.need) or "?"))
     end
+    -- (26.52.77) What starts from a drop: is it marked, how likely, since when and why ("that wasn't there before").
+    local okD, drops = pcall(ns.quests.Drops, ns.quests)
+    for _, l in ipairs(okD and ns.dropChance.Lines(drops, db().dropSince) or {}) do add(l) end
     -- What Flow learned from your own looting, for the items you need now.
     for mob, list in pairs(db().drops or {}) do
         for item in pairs(list) do
@@ -655,6 +682,7 @@ local function addProfLine(tt)
     if not unit or ns.api.Safe(UnitIsPlayer(unit)) then return end
     local name = ns.api.Safe(UnitName(unit))
     if type(name) ~= "string" then return end
+    ns.questMarks.AddDropLines(tt, name, IsControlKeyDown and IsControlKeyDown() or false)
     local pm = profMobsNow()[name:lower()]
     if not pm then return end
     tt:AddLine(string.format("|T%s:14:14|t %s", pm.icon, ns.questMarks.TipLine(pm)), 1, 0.82, 0.25)
