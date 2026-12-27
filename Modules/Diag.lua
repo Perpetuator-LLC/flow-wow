@@ -251,6 +251,7 @@ function D:Snapshot(reason, spread)
         { "escorts and givers", function() if c.escorts then c.escorts("") end end },   -- (0.35.860: Escorts.lua, WhoGives.lua)
         { "transit", function() if c.transit then c.transit("") end end },
         { "drops seen", function() if ns.dropLog then for _, l in ipairs(ns.dropLog.Lines()) do print(l) end end end },   -- (0.35.646: DropLog.lua)
+        { "skinning", function() if ns.skinLog then for _, l in ipairs(ns.skinLog.Lines()) do print(l) end end end },   -- (SkinLog.lua)
         { "quicker way", function() if ns.betterRoute then for _, l in ipairs(ns.betterRoute.Lines()) do print(l) end end end },   -- (0.35.636: BetterRoute.lua)
         { "route changes", function() if ns.routeWatch then for _, l in ipairs(ns.routeWatch.Lines()) do print(l) end end end },   -- (0.35.704: RouteWatch.lua)
         { "quests ahead", function() if ns.projection then for _, l in ipairs(ns.projection.Lines()) do print(l) end end end },   -- (0.35.821: Projection.lua)

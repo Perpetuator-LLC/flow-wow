@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.89; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.90; unchecked)
 
+- [ ] (26.52.90) Hold Ctrl over a beast near your level. **See:** "Skinning: needs N, you have M" with how likely a point is, in its colour, and "Dropped for you" once you've
+  looted one. Let go. **See:** both gone. Over a player, a pet, a critter and a town guard: neither.
+- [ ] (26.52.90) Kill, loot and skin three of a kind alone, with auto-loot on. **See:** with Ctrl, "too few to say yet (3 looted)" and "Skinned by you: too few to say yet (3)":
+  three, not six. Loot one more in a group. **See:** still 3 looted.
+- [ ] (26.52.90) Point at a looted corpse before you skin it, with Ctrl. Then `/reload` and read "--- skinning" in the diagnostics. **See:** the corpse's own words with their
+  colour, and a count of your points per tries that matches what you saw in chat.
+- [ ] (26.52.90) Point at a quest mob without Ctrl. **See:** the same lines as before, each once.
 - [ ] (26.52.89) Open Flow Improvements with Apothecary Gloves (or any "+N" profession gear) in your bags. **See:** no "Hold ... until" row for them. Hover them and
   hold Ctrl. **See:** "Keep: +2 Herbalism while you wear it" under the score when they're no better for any role, and no "Sell".
 - [ ] (26.52.88) `/flow threat sample`. **See:** Flow Threat Bars: eight sample enemies, tanking at the left, not at the right, each bar one colour from its left

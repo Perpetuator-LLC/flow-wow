@@ -1293,20 +1293,23 @@ function X.TargetInReach()
     return near and true or false
 end
 
--- A unit's tooltip, as lines and which of them are red. nil: this client can't say.
+-- A unit's tooltip, as lines, which of them are red, and each line's colour ({ r, g, b }). nil: this client can't say.
 local function unitLines(unit)
     local T = C_TooltipInfo
     if not (T and T.GetUnit) then return nil end
     local ok, data = pcall(T.GetUnit, unit)
     if not (ok and data and data.lines) then return nil end
-    local out, red = {}, {}
+    local out, red, colors = {}, {}, {}
     for i, l in ipairs(data.lines) do
         out[i] = A.Safe(l.leftText) or ""
         local c = l.leftColor
-        red[i] = type(c) == "table" and (c.r or 0) > 0.9 and (c.g or 1) < 0.25 and (c.b or 1) < 0.25 or false
+        if type(c) == "table" then colors[i] = { A.Safe(c.r), A.Safe(c.g), A.Safe(c.b) } end
+        local r, g, b = unpack(colors[i] or {}, 1, 3)
+        red[i] = (r or 0) > 0.9 and (g or 1) < 0.25 and (b or 1) < 0.25
     end
-    return out, red
+    return out, red, colors
 end
+X.UnitLines = unitLines   -- (SkinLog.lua reads a corpse's with it)
 local function hasProf(prof)
     local rank, _, unsure = A.Skill(prof)
     return (rank or 0) > 0 or unsure == true

@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.90
+
+Not checked in game yet:
+
+- **Hold Ctrl over a mob to see what skinning it does for you.** "Skinning: needs 185, you have 201: probably a point nearly every time
+  (orange); less often from about 210, none from about 285". When your skill is too low it says what it needs and what you have; at your cap
+  it says to train first. Gear with +skill counts toward being able to skin it, not toward the point.
+- **It learns from your own skinning.** How often a mob gives a point is an assumption at first, so it says "probably" and "about". After ten
+  skinnings around your skill it says what really happened: "you got a point 5 of 10 times around this skill". All your characters share it.
+- **It goes by the game on what can be skinned.** Until the game has marked such a corpse, a beast reads "if it can be skinned". One you've
+  emptied three times with nothing to skin gets no line. Corpses you pick herbs from or mine work the same, once the game has shown one.
+- **And what it has dropped for you.** "Dropped for you (87 looted): Raptor Flesh 22% (you need it), Wool Cloth 41%, grey junk 60%": what your
+  route collects first, then what brings the most, with skinning's own loot on a line of its own. Counting starts now. Under ten looted it
+  says it's too few to say. Only corpses you loot alone count; in a group somebody else may have had a share.
+- Nothing new shows without Ctrl, and none of it on players, pets, critters or anyone friendly.
+- **Everything Flow says on a mob's tooltip now comes in one fixed order:** quests first, then reputation, then these.
+- "Your looting: none dropped it yet" was also said of quest items Flow never counted, such as meat that isn't a quest's own item. It goes by
+  the new count for those now.
+
 ## 26.52.89
 
 Not checked in game yet:

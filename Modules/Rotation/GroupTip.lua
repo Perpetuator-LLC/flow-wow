@@ -96,19 +96,7 @@ local function addLines(tt, unit)
 end
 T._addLines = addLines   -- (tests)
 
-local unitOf = ns.TipUnit
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-        if tt ~= GameTooltip then return end
-        local unit = unitOf(tt)
-        if unit then pcall(addLines, tt, unit) end
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tt)
-        local unit = unitOf(tt)
-        if unit then pcall(addLines, tt, unit) end
-    end)
-end
+ns:Register("unitTipPart", "groupBuffs", { order = 30, write = addLines })   -- (UnitTip.lua)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({

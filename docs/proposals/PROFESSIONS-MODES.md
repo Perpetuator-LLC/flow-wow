@@ -321,7 +321,7 @@ In "Only tell me when I'm near" it's a hint when you're in the city; in Plan and
 3. **Skinnable beasts by level.** Skinning's skill follows the beast's level (level x 5), and Questie
    knows mobs and their levels, but whether a mob can be skinned isn't in Flow's data.
 4. **Cloth by mob.** Which humanoids drop which cloth (for First Aid and Tailoring): `DropLog.lua` only
-   records quest items.
+   recorded quest items; since 26.52.90 it counts all loot of the corpses you loot alone.
 
 ### How the plan is made
 

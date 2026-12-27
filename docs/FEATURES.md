@@ -213,6 +213,7 @@ list to walk through.
 
 ## Quests
 
+- **26.52.90** Hold Ctrl over a mob: the skill it needs to be skinned, how likely a point is, and what its kind has dropped for you, from your own skinning and looting (not checked in game yet). *Hold Ctrl and point at a mob*
 - **26.52.87** A quest waits for the one that leads to it only when that one is near or on your way; offered by its giver, it waits for nothing, and its step says what you'd miss (not checked in game yet). *Just happens; "--- lead-ins" in the diagnostics*
 - **26.52.77** The yellow "!" over a mob that drops something starting a quest is only there when it's worth killing for: a known chance of 2 in 100 or better, or few kinds of mob that drop it; the tooltip says what, which quest and how likely, and a rare one says so quietly (not checked in game). *Point at the mob, hold Ctrl; `/flow quest` lists them with since when*
 - **26.52.41** A step whose mobs the quest data calls friendly says when Flow isn't sure you can attack them; pointing at one settles it (not checked in game yet). *The step's card*
@@ -493,6 +494,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.52.90** "--- skinning": your points per tries, the game's colours and the last corpses' own words; "--- drops seen" has all your loot and how much is kept. *The diagnostics*
 - **26.52.84** "--- off the route": every step Flow knows of that isn't on the route, with its reason; one with none is a problem entry. *`tools\read-diag.ps1`, `tools\route-check.ps1`*
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
 - **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*

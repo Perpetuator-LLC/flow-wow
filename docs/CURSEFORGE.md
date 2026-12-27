@@ -97,7 +97,7 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
 **Quests**
 - Accepts the quests on your route and turns in finished ones (two ticks on the quest window).
 - Marks on nameplates: kill, drops what you need, talk. A mob's tooltip says what it drops for
-  your quests and how often.
+  your quests and how often; with Ctrl, what skinning it gives you and what it has dropped for you.
 - Flow Quest Log, Flow Quest Line, quest items kept or banked until they're needed.
 
 **Dungeons**

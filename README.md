@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Ctrl over a mob** (26.52.90, not checked in game yet): the skill it needs to be skinned and how likely a point is, and what its kind has dropped for you
+  so far. It learns both from your own skinning and looting.
 - **A threat bar on every enemy** (26.52.88, not checked in game yet): under its health bar, and full means it's about to switch. Tanking, it shows
   how close the next player is to taking the mob, or how close you are to getting it back; otherwise how close you are to pulling it.
   `/flow threat sample` shows each one.
@@ -911,6 +913,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.
 - **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",
   the quest data's chance for that very mob; hold Ctrl for what your looting has shown and which other mobs drop it.
+- **What a mob is worth to you**: hold Ctrl over one for the skill it needs to be skinned, how likely a point is at your
+  skill and when that ends, and what its kind has dropped for you, best first, with its skin's loot apart. From your own
+  skinning and looting (corpses you loot alone); what's still assumed says "probably" and "about".
 - **Reputation a kill**: a creature that counts for a step on your route says what a kill gives and costs
   ("Flow: a kill gives +5 Gelkis Clan Centaur, -25 Magram Clan Centaur"); a reputation step's tooltip with Ctrl
   lists every kind with its levels and amounts, says whether they all give the same, and about how many more

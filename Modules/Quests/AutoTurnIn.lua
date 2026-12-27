@@ -640,11 +640,4 @@ local function addTip(tt)
     if line then tt:AddLine(line, 0.6, 0.8, 1, true) end
 end
 AT._addTip = addTip   -- (tests)
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-        if tt ~= GameTooltip then return end
-        pcall(addTip, tt)
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tt) pcall(addTip, tt) end)
-end
+ns:Register("unitTipPart", "autoTurnIn", { order = 20, write = addTip })   -- (UnitTip.lua)

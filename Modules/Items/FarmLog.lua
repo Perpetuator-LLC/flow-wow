@@ -186,7 +186,7 @@ local lastActive, lastX, lastY
 local castAt = 0         -- when a gathering profession last finished a cast
 local kindsSaid = {}
 
--- Is that spell one of your gathering professions' own (Skinning on a corpse)?
+-- Is that spell one of your gathering professions' own (Skinning on a corpse)? -> the profession, or false.
 local function gatherCast(spellID)
     local name
     if C_Spell and C_Spell.GetSpellName then
@@ -198,10 +198,11 @@ local function gatherCast(spellID)
     end
     if type(name) ~= "string" then return false end
     for _, p in ipairs(A.Professions and A.Professions() or {}) do
-        if type(p) == "table" and p.name == name then return true end
+        if type(p) == "table" and p.name == name then return p.name end
     end
     return false
 end
+F.GatherCast = gatherCast   -- (SkinLog.lua)
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if unit ~= "player" then return end
     local ok, is = pcall(gatherCast, spellID)

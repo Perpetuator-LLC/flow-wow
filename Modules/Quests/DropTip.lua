@@ -10,7 +10,7 @@
 --     Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it
 -- (the quest data's chance for this very mob). Holding Ctrl (Flow's key for more) adds what your own
 -- looting has shown ("Your looting: 5 of them, none dropped it yet") and which other mobs drop the
--- item. Pressing or letting go of Ctrl over it redraws it.
+-- item. Pressing or letting go of Ctrl over it redraws it (Modules/UnitTip.lua, the one hook).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -122,7 +122,7 @@ end
 local function rateOf(itemId, npcId) return ns.quests and ns.quests.DropRate and ns.quests.DropRate(questieDB(), itemId, npcId) or nil end
 local function tally(itemId, droppers)
     local DL = ns.dropLog
-    return DL and DL.Tally and ns.db and ns.db.dropLog and DL.Tally(ns.db.dropLog, itemId, droppers) or nil
+    return DL and DL.Tally and ns.db and ns.db.dropLog and DL.Tally(ns.db.dropLog, itemId, droppers, not DL.Counts(itemId)) or nil
 end
 local function nameOf(id) return A.ItemInfo and (A.ItemInfo(id)) or nil end
 
@@ -141,17 +141,4 @@ function DT.Add(tt)
     tt:Show()
     return true
 end
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-        if tt ~= GameTooltip then return end
-        pcall(DT.Add, tt)
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tt) pcall(DT.Add, tt) end)
-end
--- Ctrl pressed or let go over a mob: its tooltip again, with or without the details.
-ns:On("MODIFIER_STATE_CHANGED", function(key)
-    if key ~= "LCTRL" and key ~= "RCTRL" then return end
-    if not (GameTooltip and GameTooltip:IsShown() and unitOf(GameTooltip)) then return end
-    if GameTooltip.RefreshData then pcall(GameTooltip.RefreshData, GameTooltip) end
-end)
+ns:Register("unitTipPart", "questDrops", { order = 40, write = function(tt) return DT.Add(tt) end })   -- (UnitTip.lua)

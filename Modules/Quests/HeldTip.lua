@@ -93,11 +93,4 @@ function HT.Add(tt)
     tt:Show()
     return true
 end
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-        if tt ~= GameTooltip then return end
-        pcall(HT.Add, tt)
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tt) pcall(HT.Add, tt) end)
-end
+ns:Register("unitTipPart", "held", { order = 50, write = function(tt) return HT.Add(tt) end })   -- (UnitTip.lua)

@@ -687,13 +687,6 @@ local function addProfLine(tt)
     if not pm then return end
     tt:AddLine(string.format("|T%s:14:14|t %s", pm.icon, ns.questMarks.TipLine(pm)), 1, 0.82, 0.25)
 end
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-        if tt ~= GameTooltip then return end
-        pcall(addProfLine, tt)
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tt) pcall(addProfLine, tt) end)
-end
+ns:Register("unitTipPart", "questMarks", { order = 10, write = addProfLine })   -- (UnitTip.lua)
 ns.questMarks._addProfLine = addProfLine   -- (tests)
 ns.questMarks._routeNames = routeNames

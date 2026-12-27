@@ -332,7 +332,7 @@ walk the book afresh instead of the cached `E:KnownSpells()`. Known-by-id: `know
 `Hearth.lua:293`, `Boons.lua:343,500` (`A.ItemCooldownRaw`). Action-bar scans `for slot = 1, 120`: `NewSpell.lua:31,520`,
 `ClickSlots.lua:63`, `Advisor/Builtins.lua:263` (`A.BarSpells`). **Risk:** medium, low, low.
 
-### M13. Unit-tooltip hooks: six
+### M13. Unit-tooltip hooks: six (merged, 26.52.90: `Modules/UnitTip.lua`, `unitTipPart`)
 
 The same `TooltipDataProcessor` / `OnTooltipSetUnit` pair in `QuestMarks.lua:669`, `Quests/AutoTurnIn.lua:640`,
 `Quests/DropTip.lua:150`, `Quests/HeldTip.lua:102`, `Quests/RepKill.lua:611`, `Rotation/GroupTip.lua:106`. One hook and

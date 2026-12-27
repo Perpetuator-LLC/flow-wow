@@ -602,14 +602,7 @@ function RK.AddTip(tt)
     tt:Show()
     return true
 end
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
-        if tt ~= GameTooltip then return end
-        pcall(RK.AddTip, tt)
-    end)
-elseif GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tt) pcall(RK.AddTip, tt) end)
-end
+ns:Register("unitTipPart", "repKill", { order = 60, write = function(tt) return RK.AddTip(tt) end })   -- (UnitTip.lua)
 
 -------------------------------------------------------------------------------
 -- /flow rep
