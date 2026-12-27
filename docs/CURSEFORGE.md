@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Hand in before you leave:** the route no longer flies you out of a camp with finished quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes straight after (not checked in game yet).
 - **Why it's here:** every step's card and tooltip says why it's on your route and names each choice of yours it matches: a dungeon run, your zones, your quest log, your plan. A step outside your zones says so, and how to change it (not checked in game yet).
 - **Flow Buttons, a tab for each button:** its jobs with Flow's own marked, each job's options right under it, what each press casts, its keys and when it shows, and a reset for that button alone; one more tab for how many, where they go and how they look (not checked in game yet).
 - **Flow Plan:** tick what you want to do (dungeons, zones, tidying up your quest log, levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go. Start it and your route goes one stop at a time, until you skip, pause or stop it. Drag the stops into your own order, and find a dungeon, zone or quest by name (not checked in game yet).

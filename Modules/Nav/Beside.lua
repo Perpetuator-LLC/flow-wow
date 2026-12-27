@@ -22,6 +22,20 @@
 --
 -- (26.52.20) All of it holds over a reload: the step first at logout is only the one to keep, so steps beside you go
 -- before it, and a trip you were on (or one put off for a step on its way) is saved with it (LoginPromise.lua).
+--
+-- (26.52.66) And the camp you LEAVE FROM (B.Camp). "It's telling me to fly from Tarren Mill to Hammerfall, but I have
+-- quests to turn in here ... I just don't know why it thinks the optimal path is to have me fly away with all these
+-- quests to turn in here and just not turn them in while I'm here." The rule above looks around you, and the camp was
+-- 900 yd off when the order was made; in the camp the flight was "arrived" and then "frozen", and nothing went before it.
+-- Now, wherever the plan begins a long way (B.FAR), it looks at the place the way leaves from: a flight step's or a
+-- zeppelin's spot, else the flight master or tower the way goes through, else where you stand. A finished quest's
+-- hand-in within a short walk of it (B.CAMP) goes before the trip, if leaving it means coming back (B.BACK) and stopping
+-- there adds B.STOP at most; so does the merchant while your bags are nearly full, whether or not one comes later; and,
+-- for a trip not begun, a quest to pick up or an errand the plan has there anyway.
+--   * A trip under way lets the hand-ins and the merchant in too, and so does a travel step you've only arrived at or
+--     stand beside: that's the place you leave from, not the thing you came for. Never your own pick, an urgent step,
+--     an open flight map or the step's NPC you're talking to.
+--   * The trip is owed its place straight after them (B.owed), and its flight step stays on the route (B.TripFor).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -40,6 +54,14 @@ B.DETOUR = 100      -- yards a step may add to a trip under way
 B.MOST = 8          -- visits moved at most
 B.VISITS = 600      -- yards: the further groups of a step whose nearest group is beside you
 B.OWED_SECS = 900   -- a trip put off for a step on the way is owed its place this long
+B.CAMP = 300        -- yards: a step this near the place you leave from is in its camp
+B.CAMP_STAY = 400   -- ...and stays so, once it goes before the trip
+B.STOP = 600        -- yards stopping there may add to the trip: there and back, a short walk
+B.STOP_STAY = 800
+B.BACK = 100        -- yards coming back for it must cost; less, and the plan passes it again anyway
+B.BACK_STAY = 50
+B.LEAVES = 2        -- long ways looked at: the one you set out on, and the next
+B.LOOK = 700        -- yards: a hand-in this near the place, but not in reach, is told in the diagnostics
 
 local dist = ns.api.Dist
 local NONE = {}
@@ -84,7 +106,7 @@ local function join(a, b, c)
     return out
 end
 
--- Pure: the order with the steps beside you before the first far one, and what was done; or the same order
+-- Pure: the order with the steps beside you before the first far one (B.FAR), and what was done; or the same order
 -- and nil. order: visits ({ key, goal }).
 --   o.yards(s)     you to its nearest spot, as the planner prices the way; o.straight(s): in a straight line
 --   o.cost(list)   the walk from you through a list of visits, in yards, unweighted
@@ -92,7 +114,7 @@ end
 --   o.going(key, yards)  is that trip under way?
 --   o.hold         the plan's first step stays first, whatever it is
 --   o.tour, o.here, o.away  the planner's sets; o.active: { [key] = true } moved in the last plan
-function B.Order(order, o)
+function B.Around(order, o)
     local tour, active = o.tour or NONE, o.active or NONE
     -- The first far step. (One neither near nor far before it: this isn't a trip leaving from here.)
     local k, last
@@ -205,10 +227,207 @@ function B.Order(order, o)
     return new, info
 end
 
+-------------------------------------------------------------------------------
+-- (26.52.66) The camp you leave from
+-------------------------------------------------------------------------------
+-- Pure: what a step is to a camp you're about to leave: "handin" (finished, nothing left but to hand it in), "bags" (it
+-- empties them, and they're nearly full), "errand" (a quest to pick up, something at a mailbox), or nil.
+function B.CampKind(goal)
+    if goal.anywhere then return nil end
+    if goal.finished then return "handin" end
+    if goal.emptiesBags then return "bags" end
+    local key = tostring(goal.key or "")
+    if key:find("^pickup:") or goal.mailbox then return "errand" end
+    return nil
+end
+
+-- Pure: yards in a straight line from a place to a step's nearest spot, or nil.
+local function straightTo(from, s)
+    local best
+    for _, pt in ipairs(s.points or s.goal.points or NONE) do
+        if pt.wx and (pt.cont == from.cont or not (pt.cont and from.cont)) then
+            local d = dist(from.wx, from.wy, pt.wx, pt.wy)
+            if not best or d < best then best = d end
+        end
+    end
+    return best
+end
+
+-- One long way: order[k] is where it begins (a travel step, or the far step itself), order[last] the step it leads to;
+-- from: where the step before leaves you. -> the new order or nil, info, and what was looked at (the diagnostics)
+local function campAt(order, k, last, from, place, o)
+    local far, active = order[k], o.active or NONE
+    local travel, first = isTravel(far.goal, o.leads), k == 1
+    local going = first and o.going and o.going(far.key, o.straight(far)) or false
+    local soft = first and o.held ~= nil and travel   -- (arrived at the flight master, or standing by them)
+    local rec = { key = far.key, text = far.goal.text or far.key, at = k, going = going and true or false, steps = {},
+                  place = place and (place.title or place.name) or nil, yards = place and dist(from.wx, from.wy, place.wx, place.wy) or 0 }
+    local held = first and o.hold and not soft
+    local cand, kinds, away, about = {}, {}, {}, {}
+    local hereLeft = false
+    if o.away and o.here then for i = k, #order do if o.here[order[i].key] then hereLeft = true end end end
+    for i = last + 1, #order do
+        local s = order[i]
+        local kind = (s.visit or 1) == 1 and B.CampKind(s.goal) or nil
+        if kind == "errand" and (going or soft or (hereLeft and o.away[s.key] and not (o.tour and o.tour[s.key]))) then kind = nil end
+        if kind and not kinds[s.key] then
+            local there = place and straightTo(place, s)
+            local mine = straightTo(from, s)
+            local near = there and there <= (active[s.key] and B.CAMP_STAY or B.CAMP)
+            if not near and mine and mine <= (active[s.key] and B.STAY or B.NEAR) then
+                local _, walk = o.leg(from, s)   -- (as the plan prices the way: not up a cliff)
+                near = walk <= (active[s.key] and B.STAY or B.NEAR)
+            end
+            local d = math.min(there or math.huge, mine or math.huge)
+            if near or (kind == "handin" and d <= B.LOOK) then
+                kinds[s.key], away[s.key] = kind, d
+                local e = { key = s.key, text = s.goal.text or s.key, yards = d, why = "too far from it" }
+                rec.steps[#rec.steps + 1], about[s.key] = e, e
+                if held then e.why = "the trip stays first: " .. tostring(o.by or "held") elseif near then cand[s.key] = true end
+            end
+        end
+    end
+    local function drop(key, why) if cand[key] then cand[key] = nil; about[key].why = why end end
+    local function ready()
+        readyOnly(order, k, cand)
+        for key, e in pairs(about) do if e.why == "too far from it" and kinds[key] and e.near and not cand[key] then e.why = "waits for another step" end end
+    end
+    for key in pairs(cand) do about[key].near = true end
+    ready()
+    if not next(cand) then return nil, nil, rec end
+    -- The nearest B.MOST of them.
+    local function farthest()
+        local worst
+        for key in pairs(cand) do
+            if not worst or away[key] > away[worst] or (away[key] == away[worst] and key > worst) then worst = key end
+        end
+        return worst
+    end
+    local n = 0
+    for _ in pairs(cand) do n = n + 1 end
+    while n > B.MOST do drop(farthest(), "enough others there"); n = n - 1 end
+    ready()
+
+    local function split(set)
+        local taken, rest = {}, {}
+        for i, s in ipairs(order) do
+            if i > last and set[s.key] then taken[#taken + 1] = s else rest[#rest + 1] = s end
+        end
+        return taken, rest
+    end
+    -- What coming back for them costs. (The merchant asks only for a short stop: full bags lose loot all the way.)
+    local base, stay = o.cost(order), false
+    for key in pairs(cand) do if active[key] then stay = true end end
+    local owedBack = {}
+    for key in pairs(cand) do if kinds[key] ~= "bags" then owedBack[key] = true end end
+    if next(owedBack) then
+        local _, rest = split(owedBack)
+        rec.back = base - o.cost(rest)
+        if rec.back < (stay and B.BACK_STAY or B.BACK) then
+            for key in pairs(owedBack) do drop(key, "the plan passes it again anyway") end
+            ready()
+        end
+    end
+    -- What stopping costs, with fewer and fewer of them until it's a short walk.
+    while next(cand) do
+        local taken, rest = split(cand)
+        -- From where the way there leaves you, nearest to nearest, each after what it waits for.
+        local group, at = {}, from
+        while #taken > 0 do
+            local waiting, best, bestD = {}, 1, nil
+            for _, s in ipairs(taken) do waiting[s.key] = true end
+            for i, s in ipairs(taken) do
+                local free = true
+                for _, dep in ipairs(s.goal.deps or NONE) do if waiting[dep] and dep ~= s.key then free = false end end
+                if free then
+                    local _, d = o.leg(at, s)
+                    if not bestD or d < bestD then best, bestD = i, d end
+                end
+            end
+            local s = table.remove(taken, best)
+            at = o.leg(at, s)
+            group[#group + 1] = s
+        end
+        local new = {}
+        for i = 1, k - 1 do new[i] = rest[i] end
+        for _, s in ipairs(group) do new[#new + 1] = s end
+        for i = k, #rest do new[#new + 1] = rest[i] end
+        local cost = o.cost(new)
+        rec.stop = cost - o.cost(rest)
+        if rec.stop <= (stay and B.STOP_STAY or B.STOP) then
+            local info = { key = far.key, text = rec.text, leads = o.leads and o.leads(far.goal) or nil, going = rec.going, camp = true, place = not travel and rec.place or nil,
+                           saves = base - cost, back = rec.back, stop = rec.stop, first = new[1].key, set = {}, texts = {}, at = k }
+            for _, s in ipairs(group) do
+                info.set[s.key] = true
+                info.texts[#info.texts + 1] = s.goal.text or s.key
+                about[s.key].why = "first"
+            end
+            return new, info, rec
+        end
+        drop(farthest(), "stopping there is too long a walk")
+        ready()
+    end
+    return nil, nil, rec
+end
+
+-- Pure: the order with the steps of the camp you leave from before the long way out of it; or the same order and nil.
+-- o as for B.Order, and:
+--   o.me                 you; o.leg(from, s) -> a step's nearest spot from there, and how far (the plan's own answer)
+--   o.leave(from, pt, d) the flight master or tower the way from there to pt goes through ({ cont, wx, wy, name }), or nil
+--   o.held               the first step is held only because you're at its flight master or tower: why
+-- -> order, info (as B.Order's; camp = true), the ways looked at ({ { key, text, place, yards, steps, back, stop } })
+function B.Camp(order, o)
+    local looked = {}
+    if not (o.leg and o.me and o.me.wx) then return order, nil, looked end
+    local from, i = o.me, 1
+    while i <= #order and #looked < B.LEAVES do
+        local s = order[i]
+        local pt, d = o.leg(from, s)
+        if not (pt and pt.wx) then break end
+        local start, travel = from.lands or from, isTravel(s.goal, o.leads)
+        local last, place = i, nil
+        if travel then
+            place = { cont = pt.cont, wx = pt.wx, wy = pt.wy, title = "its own spot" }
+            local to = o.leads and o.leads(s.goal)
+            if to and order[i + 1] and order[i + 1].key == to then last = i + 1 end
+        end
+        if last < #order and (travel or dist(start.wx, start.wy, pt.wx, pt.wy) >= B.FAR) then
+            if not travel and o.leave then place = o.leave(from, pt, d) end
+            local new, info, rec = campAt(order, i, last, start, place, o)
+            looked[#looked + 1] = rec
+            if new then return new, info, looked end
+        end
+        from = pt
+        if last > i then from = o.leg(from, order[last]) or from end
+        i = last + 1
+    end
+    return order, nil, looked
+end
+
+-- Pure: both rules, what's beside you first (B.Around), then the camp you leave from. -> order, info, the ways looked at
+function B.Order(order, o)
+    local new, info = B.Around(order, o)
+    local out, camp, looked = B.Camp(new, o)
+    if not camp then return new, info, looked end
+    if not info then return out, camp, looked end
+    if camp.key == info.key then   -- (both before the same trip: one record of it)
+        for _, text in ipairs(info.texts) do table.insert(camp.texts, text) end
+        for key in pairs(info.set) do camp.set[key] = true end
+        camp.at, camp.saves = info.at, camp.saves + info.saves
+        return out, camp, looked
+    end
+    return out, info, looked
+end
+
 -- Pure: one line of what was done, for the log and the diagnostics.
 function B.Words(info)
     if type(info) ~= "table" then return nil end
     local n = #(info.texts or NONE)
+    if info.camp then
+        return string.format("%s%s before %s: where you leave from%s (%d yd to stop there%s)", tostring(n > 0 and info.texts[1] or "?"),
+            n > 1 and string.format(" and %d more", n - 1) or "", tostring(info.text or info.key), info.place and (", " .. tostring(info.place)) or "",
+            math.floor((info.stop or 0) + 0.5), info.back and string.format(", %d to come back", math.floor(info.back + 0.5)) or "")
+    end
     return string.format("%s%s before %s: %s (%d yd less walking than coming back)", tostring(n > 0 and info.texts[1] or "?"),
         n > 1 and string.format(" and %d more", n - 1) or "", tostring(info.text or info.key),
         info.going and "on your way there" or "beside you", math.floor((info.saves or 0) + 0.5))
@@ -242,8 +461,12 @@ end
 -- From N:Options, for OPT.beside in Planner.lua. by: why the plan's first step is asked first (before a
 -- flight step took its place); spent: the step your hearthstone or a flight was used for, or nil.
 function B.Opts(by, spent)
-    local owed = B.owed and B.owed.key
-    return { hold = B.HOLDS[by or ""] or false, active = B.active and B.active.set or nil,
+    local owed = B.owed and B.owed.going ~= false and B.owed.key
+    -- (26.52.66) Held only because you're within reach of it, or stand at it: a travel step's own spot is where you
+    -- leave from, so the camp's finished hand-ins still go before it (B.Camp).
+    local RS = ns.routeSettle
+    local held = (by == "arrived" and "arrived") or (by == "frozen" and RS and RS.frozen and RS.frozen.why == RS.AT_IT and RS.AT_IT) or nil
+    return { hold = B.HOLDS[by or ""] or false, held = held, by = by, active = B.active and B.active.set or B.owed and B.owed.set or nil,
         going = function(key, yards)
             return key ~= nil and (key == spent or key == owed or B.Under(B.under, key, yards))
                 or B.Going(ns.routeWatch and ns.routeWatch.trip0, key, yards, time())
@@ -255,10 +478,20 @@ end
 function B.KeepKey(key, present, now)
     local owed = B.owed
     if not owed then return key, nil end
-    if notYet(present, now, owed.key) then return key, nil end
-    if not (present and present[owed.key]) or (now or time()) - (owed.at or 0) > B.OWED_SECS then B.owed = nil return key, nil end
+    if notYet(present, now, owed.key, owed.leads) then return key, nil end
+    -- (26.52.66: its flight step came or went meanwhile: the step it leads to is the trip.)
+    local trip = present and (present[owed.key] and owed.key or owed.leads and present[owed.leads] and owed.leads) or nil
+    if not trip or (now or time()) - (owed.at or 0) > B.OWED_SECS then B.owed = nil return key, nil end
     for k in pairs(owed.set) do if present[k] then return key, nil end end
-    return owed.key, "a trip under way"
+    return trip, owed.going ~= false and "a trip under way" or nil
+end
+
+-- (26.52.66) The step the trip is for while the steps that go before it lead the route, for its flight step
+-- (FlightStep.lua FS.Target); nil: `first` isn't one of them.
+function B.TripFor(first)
+    local owed = B.owed
+    if not (owed and first and owed.set[first]) then return nil end
+    return owed.leads or owed.key
 end
 
 -- After each plan of the route's own: what goes first now, and what's owed. info: P.beside; result: the plan;
@@ -270,15 +503,21 @@ function B.After(info, result, now, present)
         if not (was and was.key == info.key and was.first == info.first and #was.texts == #info.texts) then
             ns:Log("nav", "beside: " .. tostring(B.Words(info)))
         end
-        if info.going then
-            local owed = B.owed and B.owed.key == info.key and B.owed or { key = info.key, set = {} }
+        -- (26.52.66: a camp's steps too, begun or not: the trip was first and is the promised next one. Not when the
+        -- camp is that of a later way: nothing was first that isn't now.)
+        if info.going or (info.camp and info.set[firstKey]) then
+            local was2 = B.owed
+            local same = was2 and (was2.key == info.key or was2.leads == info.key or was2.key == info.leads)
+            local owed = same and was2 or { set = {}, going = false }
+            owed.key, owed.leads, owed.text, owed.camp = info.key, info.leads, info.text, info.camp
+            owed.going = owed.going ~= false or info.going
             for k in pairs(info.set) do owed.set[k] = true end
             owed.at = now or time()
             B.owed = owed
         end
-    elseif B.owed and firstKey and not B.owed.set[firstKey] and not notYet(present, now, B.owed.key) then
+    elseif B.owed and firstKey and not B.owed.set[firstKey] and not notYet(present, now, B.owed.key, B.owed.leads) then
         -- The trip leads again (still under way), or something else was put first by its own rule.
-        if firstKey == B.owed.key then B.under = { key = firstKey } end
+        if firstKey == B.owed.key and B.owed.going ~= false then B.under = { key = firstKey, leads = B.owed.leads } end
         B.owed = nil
     end
     -- (A trip under way, until another step leads.)
@@ -304,7 +543,7 @@ function B.OwedNow(now)
     if not owed or (now or time()) - (owed.at or 0) > B.OWED_SECS then return nil end
     local set = {}
     for k in pairs(owed.set) do set[k] = true end
-    return { key = owed.key, set = set }
+    return { key = owed.key, set = set, leads = owed.leads, going = owed.going ~= false }
 end
 -- At load. rec: the logout's record (LoginPromise.lua: key, leads, going, owed); time away doesn't count.
 function B.Load(rec, now)
@@ -312,9 +551,57 @@ function B.Load(rec, now)
     B.loadedAt, B.active = now, nil
     B.under = rec.going and rec.key and { key = rec.key, leads = rec.leads } or nil
     local owed = rec.owed
-    B.owed = type(owed) == "table" and owed.key and type(owed.set) == "table" and { key = owed.key, set = owed.set, at = now } or nil
+    B.owed = type(owed) == "table" and owed.key and type(owed.set) == "table" and { key = owed.key, set = owed.set, leads = owed.leads, going = owed.going ~= false, at = now } or nil
 end
 ns:OnLoad(function(saved) B.Load(type(saved.nav) == "table" and saved.nav.atLogout or nil, time()) end)
+
+-- (26.52.66) Pure: the long ways the last plan looked at, in words: the place each leaves from, the finished hand-ins and
+-- other quick steps there, and why each does or doesn't go first. -> { lines }
+function B.CampLines(looked)
+    local out = {}
+    for _, r in ipairs(looked or NONE) do
+        local parts = {}
+        for i, e in ipairs(r.steps) do
+            if i > B.MOST then parts[#parts + 1] = string.format("and %d more", #r.steps - B.MOST) break end
+            parts[#parts + 1] = string.format("%s, %d yd: %s", tostring(e.text), math.floor(e.yards + 0.5), tostring(e.why))
+        end
+        out[#out + 1] = string.format("leaving for %s%s from %s: %s%s", tostring(r.text), r.at > 1 and string.format(" (step %d)", r.at) or "",
+            r.place and string.format("%s, %d yd from %s", tostring(r.place), math.floor(r.yards + 0.5), r.at > 1 and "the step before" or "you")
+                or r.at > 1 and "the step before" or "where you stand",
+            #parts > 0 and table.concat(parts, "; ") or "nothing to hand in there",
+            (r.back or r.stop) and string.format(" [%s%s%s]", r.back and string.format("%d yd to come back", math.floor(r.back + 0.5)) or "",
+                r.back and r.stop and ", " or "", r.stop and string.format("%d to stop there", math.floor(r.stop + 0.5)) or "") or "")
+    end
+    return out
+end
+-- After each plan: the ways looked at, in the log when what's said of the steps there changed (not as the yards do).
+local campSaid
+function B.NoteCamp(looked)
+    local sig, any = {}, false
+    for _, r in ipairs(looked or NONE) do
+        for _, e in ipairs(r.steps) do any = true; sig[#sig + 1] = tostring(r.key) .. ">" .. e.key .. "=" .. e.why end
+    end
+    table.sort(sig)
+    sig = table.concat(sig, "|")
+    if sig == campSaid then return false end
+    campSaid = sig
+    if any then for _, line in ipairs(B.CampLines(looked)) do ns:Log("nav", "camp: " .. line) end end
+    return any
+end
+
+-- (26.52.66) Pure: the card's line of a step that goes before a trip. key: the step; info: B.active; owed: B.owed
+function B.CardLine(key, info, owed)
+    for _, x in ipairs({ info or NONE, owed or NONE }) do
+        if x.set and x.set[key] and x.text then
+            return string.format("Before \"%s\": %s, and leaving it means coming back.", tostring(x.text), x.camp and "it's where you leave from" or x.going and "it's on your way" or "it's beside you")
+        end
+    end
+    return nil
+end
+ns:Register("stepNote", "beside", { order = 6, lines = function(goal)
+    local line = B.CardLine(goal.key, B.active, B.owed)
+    return line and { line } or nil
+end })
 
 -- The diagnostics' line (RouteSettle.lua, "--- route settling").
 function B.Line()

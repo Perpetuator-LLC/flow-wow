@@ -21,7 +21,8 @@
 --   * Replacing a costly first step (a flight, a crossing, your hearthstone, a dungeon, a long walk out
 --     of the zone) must save much more: RS.COSTLY_FRAC and RS.COSTLY_YARDS, not 15% and 200 yd.
 --   * Frozen: while the flight map is open, you're talking to the step's NPC, or you stand at a travel
---     step's flight master or tower, the step stays first. Only your own pick changes it.
+--     step's flight master or tower, the step stays first. Only your own pick changes it. (26.52.66: and, while
+--     you only stand there, a finished quest to hand in beside it: Beside.lua. Talking, or the map open: nothing.)
 --   * Settling: a new first step the planner prefers is shown only once it has won RS.CONFIRM_PLANS
 --     plans in a row, or kept winning RS.CONFIRM_SECS: a step that wins once and loses again never shows.
 --   * Also here: a step near you that a travel step put off is named on the travel step's card ("Also
@@ -37,6 +38,7 @@ RS.CONFIRM_PLANS = 3   -- a new first step shows once it has won this many plans
 RS.CONFIRM_SECS = 20   -- ...or kept winning (two plans at least) this long
 RS.PLAN_GAP = 1        -- seconds: plans closer than this (a burst of changes) count as one
 RS.FREEZE_YARDS = 40   -- this near a travel step's flight master or tower, it's frozen
+RS.AT_IT = "you're at it"   -- (why it's frozen, when that's only where you stand: Beside.lua lets finished hand-ins there go first)
 RS.LONG_WALK = 1500    -- yards: a first step this far off, in another zone, is a long walk out of the zone
 RS.ALSO_YARDS = 600    -- a step this near you, put off by a travel step, is named on its card
 
@@ -151,7 +153,7 @@ function RS.Frozen(goal, point, p, ui)
     end
     if travel and type(p) == "table" and type(point) == "table" and p.wx and point.wx and p.cont == point.cont
         and dist(p.wx, p.wy, point.wx, point.wy) <= RS.FREEZE_YARDS then
-        return "you're at it"
+        return RS.AT_IT
     end
     return nil
 end
@@ -190,6 +192,9 @@ function RS.Lines()
             th.released and ("let go, " .. tostring(th.freeText) .. " saves enough") or "kept",
             th.also and ("; also here: " .. tostring(th.also.text)) or "")
     end
-    if ns.beside then out[#out + 1] = ns.beside.Line() end   -- (26.52.17)
+    if ns.beside then
+        out[#out + 1] = ns.beside.Line()   -- (26.52.17)
+        for _, line in ipairs(ns.beside.CampLines(ns.beside.camp)) do out[#out + 1] = "  camp: " .. line end   -- (26.52.66)
+    end
     return out
 end

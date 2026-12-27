@@ -6038,7 +6038,7 @@ local function choose(p)
         -- (0.35.706: which steps came and went since the plan before, for the change's record.)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
-        if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)) end   -- (26.52.17)
+        if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)); pcall(ns.beside.NoteCamp, ns.beside.camp) end   -- (26.52.17)
         if ok and result and N.zonePick then pcall(N.NotePicked, result) end   -- (26.52.17)
         if ok and result and result[1] then pcall(N.NoteFirst, result, pp) end
         -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)

@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.66
+
+Not checked in game yet:
+
+- **The route hands in your finished quests before it takes you out of a camp**: "it's telling me to fly from Tarren Mill to Hammerfall, but I
+  have quests to turn in here ... I just don't know why it thinks the optimal path is to have me fly away with all these quests to turn in
+  here and just not turn them in while I'm here." For every camp, by flight, zeppelin, boat, spell or on foot: a finished quest's hand-in a short
+  walk from where you leave goes before the trip, when leaving it would mean coming back. It's in that order from the start, before you reach the camp.
+- **On your way already, or standing at the flight master: the same.** The trip isn't dropped: it stays on the list and is next as soon as they're
+  handed in. A step you picked yourself, an open flight map and a flight master you're talking to still stay first.
+- **Nearly full bags are sold there too**, when a merchant you know stands in that camp, not at the end of the trip. Quests the route means to pick
+  up there are taken before you set out as well.
+- **The step's card says so**: "Before "Fly from Tarren Mill to Hammerfall": it's where you leave from, and leaving it means coming back."
+- **Why it happened**: the walk to a flight master was counted in a straight line, over the hills, where the walk to the quest givers beside it went
+  round by the pass. So flying out of the camp looked 700 yards shorter than stopping in it. Both go by the pass now, which can change
+  other routes with a flight in them. And once you were near the flight master, nothing was let in before the flight.
+- For a report: the diagnostics now list the hand-ins near the place each long trip leaves from, and why each was or wasn't put first.
+
 ## 26.52.65
 
 Not checked in game yet:

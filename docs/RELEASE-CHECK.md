@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.65; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.66; unchecked)
 
+- [ ] (26.52.66) With two or more finished quests to hand in at one camp with a flight master, and a next step you'd fly to, walk toward the
+  camp. **See:** the hand-ins first from well before you arrive, then "Fly from ... to ...", then its step; a hand-in's card says
+  "Before "...": it's where you leave from, and leaving it means coming back."
+- [ ] (26.52.66) Hand them in one by one, walking about the camp. **See:** the first step never changes while you walk to it; the flight
+  stays on the Flow Router's list behind them and is first after the last one. `/reload`: no new broken promise, and the diagnostics'
+  "route settling" has "camp:" lines naming each hand-in there and why.
+- [ ] (26.52.66) Pick the flight yourself, or open the flight map, with a hand-in left there. **See:** the flight stays first.
+- [ ] (26.52.66) The same with 3 bag slots free or fewer, something to sell and a merchant you've met in that camp. **See:** the merchant
+  there, not in the city at the trip's end.
 - [ ] (26.52.65) From level 35 to 39 without riding, open Flow Improvements. **See:** "Save for your mount at level 40: about 100g (you have
   40.2g), 59.8g to go", and your best zone this week when one made 1g an hour or more over half an hour; one line, no hitch as you loot.
 - [ ] (26.52.65) Open your race's riding trainer (any level; Kar Stormsinger in Bloodhoof Village for a tauren), close it, `/reload`, then

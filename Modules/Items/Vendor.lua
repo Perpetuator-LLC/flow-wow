@@ -1246,6 +1246,7 @@ ns:Register("navGoal", "merchant", {
         -- planned even with a detour. Otherwise only when you pass a merchant.
         local full = free <= 1
         return { {
+            emptiesBags = free <= 3 or nil,   -- (26.52.66: sold in the camp you're leaving, not at the end of the trip: Beside.lua)
             key = "merchant", optional = not full or nil, weight = full and 0.8 or 1.2, points = points,
             urgentYards = full and 500 or nil,   -- (0.35.624: first while your bags are full, once a merchant is within 500 yd: not a hearthstone trip to sell one item)
             title = "Merchant",

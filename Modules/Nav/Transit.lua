@@ -705,6 +705,19 @@ function T.Through(fromA, toB, D)
     return best, bx, by
 end
 
+-- (26.52.66) A place of the travel graph as a spot with its map, for the walk to it (Gates.lua G.PlanWalk keeps the
+-- walks by the spot): one spot a place, kept. near: a map on the same continent. Its map stays unknown when the game can't say.
+local placeSpots = {}
+function T.PlaceSpot(m, near)
+    local s = placeSpots[m.name]
+    if not (s and s.cont == m.cont and s.wx == m.wx and s.wy == m.wy) then
+        s = { cont = m.cont, wx = m.wx, wy = m.wy, map = m.map }
+        placeSpots[m.name] = s
+    end
+    if not s.map and ns.gates and ns.gates.MapOf then s.map = ns.gates.MapOf(s, near) end
+    return s
+end
+
 -- The planner's answer for one plan (Planner: air): the trip from spot a to
 -- spot b by flights and travel spells, as the yards you'd run in that time;
 -- nil when you know nothing to travel by. The places are solved once; each
@@ -727,6 +740,22 @@ function T.PlanCost()
         if j.from == "any" and index[j.to] then casts[#casts + 1] = { i = index[j.to], sec = j.sec, cast = true } end
     end
     local from, to = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+    -- (26.52.66) The walk to a flight master, and on from one, goes by the ways between zones, as every other walk of the
+    -- plan does. It was the straight line: from the Alterac side of the hills Tarren Mill's flight master was 840 yd
+    -- off and the quest givers beside him 1,551 (the pass), so flying out from there looked 700 yd shorter than stopping.
+    local walk = ns.gates and ns.gates.PlanWalk and ns.gates.PlanWalk() or nil
+    local function byWays(pt, s, list, onward)
+        if not (walk and pt.map) or s.region then return end
+        for _, e in ipairs(list) do
+            local m = not e.cast and places[e.i] or nil
+            local at = m and not m.walled and T.PlaceSpot(m, pt.map) or nil
+            if at and at.map and at.map ~= pt.map then
+                local ok, yards
+                if onward then ok, yards = pcall(walk, at, pt) else ok, yards = pcall(walk, pt, at) end
+                if ok and type(yards) == "number" then e.sec = math.max(e.sec, yards / speed) end
+            end
+        end
+    end
     local function spot(pt) return { cont = pt.cont, wx = pt.wx, wy = pt.wy, region = regionOf(pt.map) } end
     return function(a, b)
         if not (a and b and a.wx and b.wx) then return nil end
@@ -734,6 +763,7 @@ function T.PlanCost()
         if not fa then
             local s = spot(a)
             fa = T.Nearest(places, function(m) return (not m.landing) and walkIn(s, m) or nil end, speed, T.NEAR)
+            byWays(a, s, fa, false)
             for _, c in ipairs(casts) do fa[#fa + 1] = c end
             from[a] = fa
         end
@@ -741,13 +771,16 @@ function T.PlanCost()
         if not tb then
             local s = spot(b)
             tb = T.Nearest(places, function(m) return walkOut(m, s) end, speed, T.NEAR)
+            byWays(b, s, tb, true)
             to[b] = tb
         end
         local sec, x, y = T.Through(fa, tb, D)
         if not sec then return nil end
         -- (0.35.943) Also the first and last place of the way (a flight master's name; "@spell:..." for a
         -- cast, "@ride:..." for a zeppelin tower), for the words of a way on (T.OnwardWords).
-        return sec * speed, x and places[x.i] and places[x.i].name or nil, y and places[y.i] and places[y.i].name or nil
+        -- (26.52.66: and the first place itself, nil for a cast: where you leave from, Beside.lua.)
+        return sec * speed, x and places[x.i] and places[x.i].name or nil, y and places[y.i] and places[y.i].name or nil,
+            x and not x.cast and places[x.i] or nil
     end
 end
 

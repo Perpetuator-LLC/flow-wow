@@ -1380,13 +1380,21 @@ function P:Plan(p, goals, opts)
     -- (26.52.17) A long way off first, and steps beside you the plan would come back for: those first (Beside.lua).
     if OPT.beside and ns.beside then
         local o = OPT.beside
-        local okB, before, info = pcall(ns.beside.Order, order, {
+        local okB, before, info, camp = pcall(ns.beside.Order, order, {
+            -- (26.52.66) Where a trip leaves from: the first flight master or tower of its way, when that's how it goes.
+            me = p, leg = nearest,
+            leave = function(from, pt, d)
+                if not OPT.air then return nil end
+                local okA, t, _, _, place = pcall(OPT.air, from.lands or from, pt)
+                if okA and type(t) == "number" and type(place) == "table" and place.wx and not place.landing and t <= d * 1.5 then return place end
+                return nil
+            end,
             yards = function(s) local _, d = nearest(p, s) return d end,
             straight = function(s) local pt = nearest(p, s) return dist(p.wx, p.wy, pt.wx, pt.wy) end,
             cost = function(list) return yardsOf(p, list) end,
-            leads = P.LeadsTo, going = o.going, hold = o.hold, active = o.active, tour = OPT.tour, here = OPT.here, away = OPT.away })
+            leads = P.LeadsTo, going = o.going, hold = o.hold, held = o.held, by = o.by, active = o.active, tour = OPT.tour, here = OPT.here, away = OPT.away })
         if not okB then ns:Log("nav", "beside: " .. tostring(before)) before, info = order, nil end
-        order, P.beside = before, info
+        order, P.beside, ns.beside.camp = before, info, okB and camp or nil
         if info and info.at == 1 then OPT.first, OPT.after = nil, nil end   -- (what was asked first comes after them)
         planMark("steps beside you first")
     end

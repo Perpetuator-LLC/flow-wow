@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Hand in before you leave** (26.52.66, not checked in game yet): the route no longer flies you out of a camp with finished
+  quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes
+  straight after. Your own pick and an open flight map still stay first.
 - **Why it's here** (26.52.63, not checked in game yet): every step's card and tooltip says why it's on your route and names
   each choice of yours it matches (a dungeon run, your zones, your quest log, Flow Plan ...). A step outside your zones says so,
   and how to change it. Click or point at a step.

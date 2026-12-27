@@ -391,8 +391,9 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    joins the city's flight master to ground outside the city's map, one way or the other (`G.TrailOut`, respecting `Drops.lua`;
    the answer is kept until the network changes). Then `via.walked` is set, the walk is the straight line and `G.CITY_EXIT`
    instead of the guess, and the arrow follows the trail whatever its length (`N.mustTrail`, `N.TrailToAny`).
-   A spot with only world yards is placed on its zone by `N.SpotMap`. Still straight: the planner's walks
-   to and from flight masters (`T.PlanCost`). A flight's seconds (`N.FlightSeconds`) are what it took last time, else its
+   A spot with only world yards is placed on its zone by `N.SpotMap`. The planner's walks
+   to and from flight masters (`T.PlanCost`) go by the same ways since 26.52.66 (straight before, so a
+   flight out of a camp over the hills was priced below a stop in it). A flight's seconds (`N.FlightSeconds`) are what it took last time, else its
    yards along the stops the game flies (`Modules/Nav/FlightNet.lua`, 0.35.625: read from each
    flight map you open, `ns.db.flightRoutes` per character and `ns.db.flightHops` for the account),
    at the speed your flights have gone. The world map draws the same routes (`MapFlights.lua`).
@@ -736,8 +737,18 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   yards of you after it, those go before it if the unweighted walk is `B.SAVE` yards shorter (`B.Order`, pure). Under way
   (`B.Going` from `RW.trip0`, a trip spent on it, or `B.under`: kept over a reload and after a step on its way, 26.52.20) only steps adding `B.DETOUR`
   yards may, and the trip is owed its place after them (`B.owed`, `B.KeepKey`: the step `choose` keeps; both saved in `atLogout`, `B.Load`). First steps in
-  `B.HOLDS` never move. `P.beside` says what was done, so RouteWatch (`RW.PutOff`) and LoginPromise don't read it as a
+  `B.HOLDS` never move, but for the camp below. `P.beside` says what was done, so RouteWatch (`RW.PutOff`) and LoginPromise don't read it as a
   broken promise or a planner that ignored what was asked.
+- The camp you leave from (`B.Camp`, same file, pure, 26.52.66): run after the rule above, for the first `B.LEAVES` long ways
+  (`B.FAR`) of the plan. Each leaves from a place: a travel step's own spot, else the first flight master or tower of the
+  way (`OPT.air`'s fourth answer), else where the step before leaves you. Within `B.CAMP` yards of it, finished hand-ins
+  (`goal.finished`) go before the way when coming back for them costs `B.BACK` yards (the whole walk with and without them) and
+  stopping adds `B.STOP` at most; so does a step with `goal.emptiesBags` (the merchant, 3 free slots or fewer) whatever comes
+  later; and, for a trip not begun, pickups and mailbox steps. The `_STAY` numbers are for steps already first, so nothing flickers.
+  A travel step held only because you've arrived near it or stand at it (`o.held`, `RS.AT_IT`) doesn't hold them back; your
+  pick, urgent, an open flight map and talking to its NPC do. The trip is owed its place whether begun or not (`owed.going`),
+  and `FS.Target` asks `B.TripFor`, so its flight step stays on the route behind them. The diagnostics' "camp:" lines
+  (`B.CampLines`, also logged when they change) name each hand-in there and why it was or wasn't put first; `B.CardLine` is the card's.
 - Settling and costly steps (`Modules/Nav/RouteSettle.lua`, `ns.routeSettle`, 0.35.852): a travel step first
   (`P.LeadsTo`: a flight or zeppelin step with `before`) has the step it leads to straight after it (`OPT.after`
   in `valid` and `greedy`, exempt from the zone, area and hub-pickup rules) and `FS.Target` reads that step,

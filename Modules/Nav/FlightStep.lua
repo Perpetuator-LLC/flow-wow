@@ -111,9 +111,11 @@ end
 -- (0.35.852) While a flight or zeppelin step leads the plan, the step it was made for, wherever the plan
 -- puts it: before, the flight's step was read again from whatever came second, so a quest near the flight
 -- master took Thunder Bluff's place and the flight step left the route as you stood there.
+-- (26.52.66) And while steps of the camp you leave from go before the trip (Beside.lua), the step the trip is for: the
+-- flight stays on the route after them, where it left it as soon as a hand-in led the plan.
 function FS.Target(plan)
     local first = plan and plan[1] and plan[1].goal
-    local leads = first and ns.planner and ns.planner.LeadsTo(first)
+    local leads = first and (ns.planner and ns.planner.LeadsTo(first) or ns.beside and ns.beside.TripFor(first.key)) or nil
     if leads then
         for _, e in ipairs(plan) do
             if e.goal and e.goal.key == leads then return e end
