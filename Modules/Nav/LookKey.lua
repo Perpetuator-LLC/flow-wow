@@ -1,0 +1,381 @@
+-------------------------------------------------------------------------------
+-- Flow - Nav/LookKey.lua
+-- What Flow Look's key does: the macro's lines for what's in sight, asking again as you move, and why a press cast
+-- nothing (26.52.99).
+--
+-- "I saw another mob, so I ran towards it until I got really close to it, and then the flow look switched to it,
+-- targeted it, but then when I was trying to keep hitting the hotkey, it would not cast the Faerie Fire."
+-- No record was left of those presses, so what follows closes every way the key could end up doing nothing:
+--   * the game lets Flow write a macro only out of a fight, and with every mob in sight taken or too far the macro was
+--     just the press being counted. A fight that began then left the key dead until it ended. Now each state's lines
+--     work in a fight too (L.KeyBody), and they're written once more as a fight begins, with what you have targeted then;
+--   * nothing looked again while only the distance changed: running up to a free mob kept "none in range" on the key.
+--     Now Flow looks four times a second while one of them is in sight (L.Watch);
+--   * the spell was left out when it couldn't be cast at that moment, and "Faerie Fire (Feral)" was written in a way
+--     the game reads as a rank;
+--   * the macro was rewritten in the middle of its own press, as it changed your target (L.Ask waits for the press).
+-- What a macro can't ask is "is it someone else's". Out of a fight Flow looks between presses and leaves those alone;
+-- in a fight the key casts on the live enemy you have targeted, whoever tagged it.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local A = ns.api
+local L = ns.look
+if not L then return end
+
+local function db() return ns.db and ns.db.look end
+
+-------------------------------------------------------------------------------
+-- The spell
+-------------------------------------------------------------------------------
+-- Tag spells the game lets you cast only in some forms: another one goes with them in the macro for the rest, so
+-- changing form in a fight never leaves the key with a spell that form can't cast.
+L.FORMS_OF = { ["Faerie Fire (Feral)"] = { ["Bear Form"] = true, ["Dire Bear Form"] = true, ["Cat Form"] = true } }
+-- Pure: the macro's words for "in one of those forms" ("form:1/3"), from the forms you have now (their numbers move as
+-- you learn more). stances: A.StanceSpells(). nil: a spell of every form, or you have none of them.
+function L.FormCond(spell, stances)
+    local forms = L.FORMS_OF[spell]
+    if not forms then return nil end
+    local at = {}
+    for _, s in ipairs(stances or {}) do if forms[s.name] then at[#at + 1] = tostring(s.index) end end
+    return #at > 0 and ("form:" .. table.concat(at, "/")) or nil
+end
+-- Pure: what the macro casts for a tag spell. -> { spell, inForm, cond } (inForm: cast instead while cond holds) or nil
+function L.TagInfo(spell, knows, stances)
+    if type(spell) ~= "string" or spell == "" then return nil end
+    local listed = false
+    for _, s in ipairs(L.TAG) do if s == spell then listed = true end end
+    if not (listed and knows) then return { spell = spell } end
+    local formed, plain
+    for _, s in ipairs(L.TAG) do
+        if knows(s) then
+            if L.FORMS_OF[s] then formed = formed or s else plain = plain or s end
+        end
+    end
+    if not L.FORMS_OF[spell] then plain = spell end
+    local cond = formed and L.FormCond(formed, stances)
+    if cond and plain then return { spell = plain, inForm = formed, cond = cond } end
+    return { spell = spell }
+end
+-- What the game says of a spell on a unit: true in range, false not, nil when it won't say or the spell can't go on it.
+local function rawRange(spell, unit)
+    if C_Spell and C_Spell.IsSpellInRange then return C_Spell.IsSpellInRange(spell, unit) end
+    if IsSpellInRange then return IsSpellInRange(spell, unit) end
+end
+function L.RangeOf(spell, unit)
+    if not (spell and unit) then return nil end
+    local ok, r = pcall(rawRange, spell, unit)
+    r = ok and A.Safe(r) or nil
+    if r == nil then return nil end
+    return r == true or r == 1
+end
+local function knowsTag(s)
+    local E = ns.rotation
+    return E ~= nil and E.Knows ~= nil and E:Knows(s) == true
+end
+L.KnowsTag = knowsTag
+local function usableTag(s)
+    local E = ns.rotation
+    local ok, can, noPower = pcall(A.Usable, s)
+    return ok and (E and E.Yes and E.Yes(can, false) or can == true or noPower == true) or false
+end
+local function anyTag() return true end
+local reachUnit
+local function reachTag(s) return L.RangeOf(s, reachUnit) end
+-- The spell for the key now, and how it was chosen: "tag" (the first you can cast), "pull" (your class's pull spell),
+-- "later" (one you know but can't cast this moment: written all the same, the game says why), nil (none at all: your
+-- attack). unit: the mob it's for (nil: none seen); a spell the game says can't go on it (Exorcism on a beast) is
+-- passed over for one that can.
+function L.TagNow(unit)
+    reachUnit = unit
+    local spell = L.PickTag(knowsTag, usableTag, unit and reachTag or nil)
+    if spell then return spell, "tag" end
+    local pull = L.PullSpell()
+    if pull and usableTag(pull) then return pull, "pull" end
+    spell = L.PickTag(knowsTag, anyTag)
+    if spell then return spell, "later" end
+    return pull, pull and "later" or nil
+end
+
+-------------------------------------------------------------------------------
+-- The macro's lines
+-------------------------------------------------------------------------------
+-- Pure: the line that tags. only: "combat," (in a fight only) or "". info: L.TagInfo's, or nil: your attack instead,
+-- so a class with nothing to throw still starts on the mob.
+function L.CastLine(only, info)
+    local spell = info and info.spell
+    if not spell or spell == "Attack" or spell == "Auto Attack" then return "/startattack [" .. only .. "harm,nodead]" end
+    if info.inForm and info.cond then
+        return "/cast [" .. only .. info.cond .. ",harm,nodead] " .. L.MacroSpell(info.inForm) .. "; [" .. only .. "harm,nodead] " .. L.MacroSpell(spell)
+    end
+    return "/cast [" .. only .. "harm,nodead] " .. L.MacroSpell(spell)
+end
+-- Pure: the names as one text: tells whether the macro was written for what you look for now.
+function L.EntriesKey(entries)
+    local out = {}
+    for i, e in ipairs(entries or {}) do out[i] = (e.whole and "=" or "~") .. tostring(e.name) end
+    return table.concat(out, ",")
+end
+-- Pure: the macro for a pick (L.PickMob, L.PlateOff). entries: { { name, whole } } (L.MacroEntries); info: L.TagInfo's;
+-- opts: exact (the client has /targetexact), show (#showtooltip first: the Flow Look window's macro).
+-- -> body (nil: nobody to look for), names left out to fit, fits.
+--
+--             out of a fight                                       in a fight, whatever it was written for
+--   keep      the tag on your target, never cleared                a live enemy targeted: the tag on it.
+--   look      your target cleared, the name found and tagged;      Nobody, or a corpse: the name found and
+--             not found: your old target back                      tagged.
+--   plate     the same, by the nameplate Flow picked               leave (as the fight began you had someone
+--   none      nothing: all in sight are taken, dead or too far     else's, or another mob): the name first,
+--                                                                  and with none about what you have.
+-- look's own: careful: one in sight is someone else's: no tag in the press that finds one, the next one tags it if it's
+-- free. first / try: the free one's nameplate, before the name (which could find the taken one) or after it (when it
+-- found a corpse or nobody). Only where the name alone comes to nothing: whether the game takes a nameplate here isn't
+-- checked on Forever, and if it doesn't, the name is looked for as ever. blind: you have a taken or dead one and Flow
+-- sees no nameplates: looked for from there, or the key would wait until you let go of it.
+function L.KeyBody(pick, entries, info, opts)
+    opts = opts or {}
+    local how = pick and pick.how or "look"
+    local careful, leave = pick and pick.careful, pick and pick.leave
+    local list = {}
+    for _, e in ipairs(entries or {}) do
+        local name = L.CleanName(e.name)
+        if name ~= "" then list[#list + 1] = { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target " } end
+    end
+    if #list == 0 then return nil, {}, false end
+    local hold = how == "none"
+    -- What each name's line asks first. plate: only in a fight, when Flow knows of one the name shouldn't find.
+    local plate = how == "plate" and pick.unit or how == "look" and pick.first or nil
+    local fightOnly = hold or (how == "plate" and (careful or leave))
+    local ask
+    if leave then ask = fightOnly and "[combat] " or plate and "[combat][noexists] " or ""
+    else ask = fightOnly and "[combat,noexists] " or "[noexists] " end
+    local clear = hold and "/cleartarget [combat,dead][combat,noharm]"
+        or (how == "keep" or pick and pick.blind) and "/cleartarget [dead][noharm]"
+        or "/cleartarget [nocombat][dead][noharm]"
+    local cast = L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info)
+    local function build(n, o)
+        local lines = {}
+        if o.show then lines[#lines + 1] = "#showtooltip" end
+        if o.click then lines[#lines + 1] = L.CLICK_LINE end
+        lines[#lines + 1] = clear
+        if plate then lines[#lines + 1] = "/target [nocombat] " .. tostring(plate) end
+        if leave then
+            -- (Looked for whoever you have: the last one found is the one you end up with, so the first choice goes last.)
+            for i = n, 1, -1 do lines[#lines + 1] = list[i].cmd .. ask .. list[i].name end
+        else
+            for i = 1, n do lines[#lines + 1] = list[i].cmd .. ask .. list[i].name end
+        end
+        if pick and pick.try and o.try then lines[#lines + 1] = "/target [nocombat,dead][nocombat,noexists] " .. pick.try end
+        lines[#lines + 1] = cast
+        if o.back then lines[#lines + 1] = hold and "/targetlasttarget [combat,noexists]" or "/targetlasttarget [noexists]" end
+        return table.concat(lines, "\n")
+    end
+    -- Too long for a macro: the least needed goes first, the first name and the tag never.
+    local o = { show = opts.show and info ~= nil and info.spell ~= nil, click = true, back = true, try = true }
+    local n, dropped = #list, {}
+    local body = build(n, o)
+    for _, part in ipairs({ "back", "try", "show" }) do
+        if #body > L.MACRO_MAX then o[part] = false; body = build(n, o) end
+    end
+    while #body > L.MACRO_MAX and n > 1 do
+        table.insert(dropped, 1, list[n].name)
+        n = n - 1
+        body = build(n, o)
+    end
+    if #body > L.MACRO_MAX then o.click = false; body = build(n, o) end
+    return body, dropped, #body <= L.MACRO_MAX
+end
+
+-------------------------------------------------------------------------------
+-- Asking again
+-------------------------------------------------------------------------------
+-- The key's macro runs line by line, and the lines that change your target tell Flow of it at once: writing the macro
+-- then would change it under the game's feet. A change asked for during a press is made a moment after it.
+function L.Ask()
+    if InCombatLockdown() then return false end
+    if L.pressing then L.applyDue = true return false end
+    return L.SafeApply()
+end
+function L.PressBegins()
+    if L.pressing or not (C_Timer and C_Timer.After) then return end
+    L.pressing = true
+    C_Timer.After(0, function()
+        L.pressing = nil
+        if L.applyDue then L.applyDue = nil; L.Ask() end
+    end)
+end
+-- Pure: would another pick write other lines? a, b: L.PickMob's.
+function L.SamePick(a, b)
+    if not (a and b) then return a == b end
+    return a.how == b.how and a.unit == b.unit and (a.leave and true or false) == (b.leave and true or false)
+        and (a.careful and true or false) == (b.careful and true or false) and (a.blind and true or false) == (b.blind and true or false)
+end
+L.WATCH_SECS = 0.25
+L.RETRY_SECS = 2
+local pool, poolPick = { spare = {} }, { skipped = {} }
+-- One look at who's in sight, as Flow knows them from their nameplates and your target: nothing is made anew, and the
+-- macro is written only when it would be another one. -> true when it asked for that
+function L.Watch()
+    if InCombatLockdown() then return false end
+    local w = L.watch
+    if not w then return false end
+    local now = GetTime()
+    -- The macro was changed somewhere else, or the game didn't take the last lines.
+    if L.macrosChanged or (L.macroMissed and now - L.macroMissed >= L.RETRY_SECS) then
+        L.macrosChanged, L.macroMissed = nil, nil
+        L.Ask()
+        return true
+    end
+    if next(L.plates) == nil and not w.target then return false end
+    if L.tagDirty then
+        L.tagDirty = nil
+        local spell, how = L.TagNow(w.unit)
+        if spell ~= w.tag or how ~= w.tagHow then L.Ask() return true end
+    end
+    local cands = L.Candidates(w.names, w.exact, w.spell, pool)
+    local pick = L.PickMob(cands, false, poolPick)
+    if L.SamePick(pick, w.pick) then return false end
+    L.Ask()
+    return true
+end
+ns:On("SPELL_UPDATE_USABLE", function() L.tagDirty = true end)
+ns:On("UPDATE_MACROS", function() L.macrosChanged = true end)
+-- The last moment the game lets Flow write the macro: with whoever you have targeted as the fight begins.
+ns:On("PLAYER_REGEN_DISABLED", function()
+    if InCombatLockdown() or not L.watch then return end
+    L.fightBegins = true
+    L.SafeApply()
+    L.fightBegins = nil
+end)
+
+-------------------------------------------------------------------------------
+-- Why a press cast nothing
+-------------------------------------------------------------------------------
+-- Pure. f: what was so at the press and just after it:
+--   cast, failed (sent, but the game took it back), err (the game's words), fight, stale (the macro is still for other
+--   names), has (a target), match (one of the names), enemy, dead, taken, range (nil: not known), cooldown (seconds),
+--   power (false: not enough), spell, tagHow, inForm, new (this press found it), how, skipped (the pick's), sinceCast
+--   (seconds since the key last cast something).
+-- -> a short name for the reason, in words; nil when it cast, or nothing was to be cast.
+L.JUST_CAST = 1.6   -- seconds: a press right after a cast waits for the game's own pause, and needs no reason
+function L.WhyNot(f)
+    if f.cast and not f.failed then return nil end
+    if f.sinceCast and f.sinceCast < L.JUST_CAST then return nil end
+    local on = f.has and (f.match or (f.fight and f.enemy))
+    if f.fight and f.stale and not (on and f.enemy and not f.dead) then return "wait", "waiting for the fight to end" end
+    if not on then
+        local s = f.skipped or {}
+        if not f.fight and f.how == "none" then
+            if (s.range or 0) > 0 then return "range", "out of range" end
+            if (s.tapped or 0) > 0 then return "taken", "someone else's" end
+            if (s.dead or 0) > 0 then return "dead", "dead" end
+        end
+        return "nobody", "none in reach"
+    end
+    if f.dead then return "dead", "dead" end
+    if not f.enemy then return nil end   -- (someone you came to talk to)
+    if f.taken and not f.fight then return "taken", "someone else's" end
+    if not f.spell then return "nospell", "no tag spell: it starts your attack" end
+    if f.range == false then return "range", "out of range" end
+    if (f.cooldown or 0) > 0 then return "cooldown", string.format("not ready (%d s)", math.ceil(f.cooldown)) end
+    if f.power == false then return "power", "not enough power" end
+    if f.tagHow == "later" then
+        return "form", f.inForm and "no tag spell in this form" or (f.spell .. " can't be cast now")
+    end
+    if f.err then return "game", f.err end
+    if f.taken then return "taken", "someone else's" end
+    if f.new then return "again", "press again" end
+    return "unknown", "the game didn't say why"
+end
+-- The same for a press (L.StartPress's record), read now.
+function L.PressFacts(c)
+    local w = L.watch or {}
+    local function ask(fn, ...)
+        local ok, v = pcall(fn, ...)
+        if ok then return A.Safe(v) end
+    end
+    local names, exact, fromStep = L.Names()
+    local name = ask(UnitName, "target")
+    local spell = w.spell
+    local noPower
+    if spell then
+        local okU, _, np = pcall(A.Usable, spell)
+        noPower = okU and np == true
+    end
+    local okC, cd = pcall(A.Cooldown, spell or "")
+    local form = A.Form()
+    return {
+        cast = c.cast, failed = c.failed, err = c.err, fight = c.combat,
+        stale = L.macroNames ~= L.EntriesKey((L.MacroEntries(names, exact, fromStep, (db() or {}).full))),
+        has = name ~= nil, match = L.Match(name, names, exact) ~= nil, enemy = ask(UnitCanAttack, "player", "target") ~= false,
+        dead = ask(UnitIsDead, "target") == true, taken = ask(UnitIsTapDenied, "target") == true,
+        range = L.RangeOf(spell, "target"), cooldown = (okC and spell) and cd or 0, power = not noPower, spell = spell,
+        tagHow = w.tagHow, inForm = form ~= nil, form = form, new = c.match ~= true, how = c.how, skipped = c.skipped,
+        sinceCast = L.lastCastAt and c.t - L.lastCastAt or nil,
+    }
+end
+-- -> the reason, in words, and what was read
+function L.PressWhy(c)
+    local ok, f = pcall(L.PressFacts, c)
+    if not ok then return "unknown", "the game didn't say why", {} end
+    local why, words = L.WhyNot(f)
+    return why, words, f
+end
+
+-------------------------------------------------------------------------------
+-- The presses that cast nothing, kept
+-------------------------------------------------------------------------------
+-- In this character's saved data (ns.db.look.misses; "look" is per character: Look.lua), so a report the next day
+-- still has them. The same thing again is one line with a count. Never who your target was: only whether it was one
+-- of the names you look for.
+L.KEEP_MISSES = 12
+-- Pure: a miss put into the list, newest last. -> the entry kept
+function L.AddMiss(list, e)
+    local sig = table.concat({ tostring(e.v), tostring(e.why), tostring(e.fight), tostring(e.form), tostring(e.state), tostring(e.range),
+        tostring(e.pick), tostring(e.macro), tostring(e.spell), tostring(e.err) }, "|")
+    for i, old in ipairs(list) do
+        if old.sig == sig then
+            old.n, old.last = (old.n or 1) + 1, e.at
+            table.remove(list, i)
+            list[#list + 1] = old
+            return old
+        end
+    end
+    e.sig, e.n = sig, 1
+    list[#list + 1] = e
+    while #list > L.KEEP_MISSES do table.remove(list, 1) end
+    return e
+end
+-- Pure: your target in a word.
+function L.StateWord(f)
+    if not f.has then return "none" end
+    local s = f.dead and "dead" or f.taken and "taken" or (f.enemy and "free" or "friendly")
+    return f.match and s or (s .. ", not one looked for")
+end
+function L.MissLine(e)
+    return string.format("  %s%s (v%s): %s; %s, %s; target %s; range %s; picked %s; spell %s; the game said %s; its lines: %s",
+        tostring(e.at), (e.n or 1) > 1 and string.format(" to %s, %d times", tostring(e.last), e.n) or "", tostring(e.v), tostring(e.words or e.why),
+        e.fight and "in a fight" or "out of a fight", tostring(e.form or "no form"), tostring(e.state),
+        e.range == nil and "not known" or (e.range and "in" or "out"), tostring(e.pick), tostring(e.spell or "none"),
+        e.err and ("\"" .. tostring(e.err) .. "\"") or "nothing", tostring(e.macro))
+end
+local function version()
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = pcall(function() return meta and meta("Flow", "Version") end)
+    return ok and v or "?"
+end
+-- A press is over: kept when it cast nothing and should have. -> the entry, or nil
+function L.NoteMiss(c, why, words, f)
+    local d = db()
+    if not (d and why) then return nil end
+    d.misses = d.misses or {}
+    return L.AddMiss(d.misses, { at = date("%d %b %H:%M:%S"), v = version(), why = why, words = words, fight = c.combat and true or false,
+        form = f.form, state = L.StateWord(f), range = f.range, pick = c.pick, macro = tostring(c.lines or "none"):gsub("\n", " / "),
+        spell = f.spell, err = c.err })
+end
+function L.MissLines()
+    local list = (db() or {}).misses or {}
+    local out = { string.format("  presses that cast nothing, kept over reloads (%d): %s", #list, #list == 0 and "none" or "the newest first") }
+    for i = #list, 1, -1 do out[#out + 1] = "  " .. L.MissLine(list[i]) end
+    return out
+end

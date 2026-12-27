@@ -105,6 +105,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.99** Flow Look's key works in a fight whatever came before it, is ready as soon as a free mob is in range, still leaves someone else's alone out of a fight, and says why a press cast nothing (not checked in game yet). *Flow Look's key; the words under its button*
 - **26.52.97** Flow Look's key is pressed, not typed: click the Key box, then a key, a mouse button or the wheel; a free one is set at once with its macro, one in use says what it does and waits for Bind it (not checked in game yet). *`/flow look`, Key; right-click it: no key*
 - **26.52.94** An eye beside a step's mobs, common or named, or a walking quest giver on the Flow Tracker: click and Flow Look's key targets them, with a sound when a named one shows, until the step is done; again: stop, and your own names come back; Ctrl or Shift + click: one more. Flow Look also says when the mob is someone else's, and what else its key does (not checked in game yet). *The eye at a row's right end; off in Flow Settings, Finding your way*
 - **26.52.95** A quest whose mobs or items are all over a zone is done on the way to the steps with one place; the arrow leads to what's left of it afterwards, before its hand-in (not checked in game yet). *"On the way: ..." in the Flow Tracker, the arrow's panel and the Flow Router; click it to go there now; Flow Settings, Finding your way, "Lead me to spread-out quests too"*
@@ -505,6 +506,7 @@ list to walk through.
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
 - **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 
+- **26.52.99** Flow Look's presses that cast nothing, kept over a reload, with why, the macro's lines and what the game said. *`tools\read-diag.ps1`, "--- look"*
 - **0.35.1035** Flow Look's presses in the diagnostics: your target after, and "range not known" where the game hides it. *`tools\read-diag.ps1`*
 - **0.35.1034** Whether drop chances are known: how many droppers an item's tooltip found and how many came with a chance. *The diagnostics log*
 - **0.35.775** Broken promises: each time the route turned away from a step you were heading to, sorted by cause. *The diagnostics*

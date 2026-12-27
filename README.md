@@ -977,8 +977,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Where next**: `/flow where` lists the same zones in chat, the most XP first.
 - **Flow Look** (`/flow look`, then right-click it for a name, exact or a part of it, and its key): watch for a rare, a boss or a quest NPC. When its
   nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
-  arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it, then casts your pull
-  spell on it (Flow can't set raid marks: /tm 8 in a macro of yours can). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
+  arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it and casts your tag
+  spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and a press that casts nothing says why; Flow can't set raid marks: /tm 8 in a macro of yours can). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
   **The mob your step names** (off until you tick it, Flow Settings, Finding your way, or its right-click menu): when the
   step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
   typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).

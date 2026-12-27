@@ -1737,14 +1737,22 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **Flow Look** prefers the quest you selected (the game's tracked quest, else Questie's focus:
   `L.SelectedQuest`, the choice pure in `L.SelectedFrom`) over the route's step, any count.
 - **The Flow Look window** (`Modules/Nav/LookSetup.lua`, 26.51.11) sets up a real macro ("Flow Look", this
-  character's; `L.SetupBody`, under 255 characters) and binds its key in the game's own key bindings
+  character's; `L.SetupWant`, under 255 characters) and binds its key in the game's own key bindings
   (`L.BindMacroKey`: `SetBindingMacro`, `SaveBindings`, out of a fight), in two steps (`L.MacroStep`, `L.KeyStep`).
   Since 26.52.97 the key is pressed, not typed (`L.AskKey`, an overlay; `L.MouseKey`, `L.KeyWords`), and `L.KeyDo` (pure) says whether
   `L.PutKey` makes the macro and binds at once: only a key that does nothing yet; `L.DoStep2` is the click that takes one in use.
-  With it set up (`ns.db.look.macro`), `L.Apply` writes the set-up's lines instead of the pick's and puts no
-  override on its key. A part of a name is swapped for the whole name seen (`L.Learn`, kept in `ns.db.look.full`;
-  `L.Resolved` for the old macro too): the game's `/target` doesn't find a mob by part of its name. Flow Top
+  With it set up (`ns.db.look.macro`), `L.Apply` puts no override on its key; the lines are the same ones either way (below), so
+  the window counts the macro as done when it's what the key wrote last (`L.IsKept`). A part of a name is swapped for the whole name
+  seen (`L.Learn`, kept in `ns.db.look.full`; `L.MacroEntries`): the game's `/target` doesn't find a mob by part of its name. Flow Top
   Bar's `look` item is registered there.
+- **Flow Look's key is never a dead end** (`Modules/Nav/LookKey.lua`, 26.52.99). A macro can be written only out of a fight, so `L.KeyBody` (pure) writes for
+  each pick (`L.PickMob`: keep, look, plate, none) lines that also work in a fight, with `[combat]`: a live enemy targeted gets the tag, else the name is
+  found; the table above it says what each does. A macro can't ask "someone else's": out of a fight the pick does (`careful`, `none`), in one the key casts on
+  whoever you have. A nameplate goes in as `first` or `try` only where the name alone comes to nothing. `L.Watch` looks every `L.WATCH_SECS` at who's in sight
+  (range, tags; no new tables: `L.Candidates` and `L.PickMob` fill theirs again) and calls `L.Ask` only when `L.SamePick` says the lines would differ;
+  `L.Ask` never writes during a press (the macro is running), and `PLAYER_REGEN_DISABLED` writes a last time. `L.TagNow` picks the spell ("later": known, not
+  castable this moment, written all the same), `L.TagInfo` adds one for the other forms. `L.WhyNot` (pure) says why a press cast nothing; `L.NoteMiss` keeps
+  it in `ns.db.look.misses` (per character, `L.KEEP_MISSES`, the same one counted, never a name). The tests play the macro's lines against a field of mobs.
 - **The eyes on the Flow Tracker** (`Modules/Nav/LookEye.lua`, 26.52.93, `ns.lookEye`): `E.Spec` (pure) says who a step is about and whether
   they're common mobs, watched without a sound (`E.Quiet`, 26.52.94; `E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
   makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,

@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.97; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.99; unchecked)
 
+- [ ] (26.52.99) With an eye on common mobs and other players about, target one someone else tagged and press Flow Look's key a few times. **See:** nothing cast; under its
+  button "someone else's". Then run to a free one, pressing on. **See:** it's targeted and tagged as soon as it's in range, no pause close up.
+- [ ] (26.52.99) The same, but let a mob attack you on the way (stand by the taken one, or pull with a hit). **See:** in the fight the key casts your tag spell on the live enemy
+  you have targeted; with none targeted it finds one of the names and tags it.
+- [ ] (26.52.99) Kill one, and with its corpse at your feet and another in range, press. **See:** the live one is tagged (this and the taken one nearest use a nameplate in the macro:
+  if they fail, the "--- look" lines after a `/reload` say so).
+- [ ] (26.52.99) Press while too far, right after a cast, and in a form that casts no tag spell. **See:** "out of range", nothing, "no tag spell in this form"; no chat lines. `/reload`
+  and read "--- look". **See:** "presses that cast nothing, kept over reloads" with those presses and the macro's lines; they're still there after another `/reload`.
+- [ ] (26.52.99) `/flow look` with the key set up. **See:** both steps still ticked, with mobs in sight too; "Blocked actions" is empty after a few fights.
 - [ ] (26.52.97) `/flow look`, pick a mob, click the Key box. **See:** "Press a key or a mouse button for Flow Look" over the window. Press a mouse side
   button over it. **See:** the box says "mouse button 4"; if it did nothing before, both steps ticked at once, and pressing it targets the mob.
 - [ ] (26.52.97) Click the box again and press F12 (on the bag). **See:** step 2 says what F12 does now, with Bind it; F12 still opens the bag until you click that.

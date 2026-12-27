@@ -3589,8 +3589,8 @@ ns:Register("test", "Flow Look: the mob your step names: which steps qualify, an
     names = L.Watching({ names = {} }, nil)
     t:eq(#names, 0, "no step mob, none typed: nothing")
     -- Its key's macro for the step's mob: an exact target, then the tag in the same press.
-    local body = L.MacroBody("both", { "Hogger" }, true, "Moonfire")
-    t:ok(body:find("/targetexact Hogger", 1, true) and body:find("/cast [@target,harm,nodead] Moonfire", 1, true), "the macro targets it exactly and tags it")
+    local body = L.KeyBody({ how = "look" }, { { name = "Hogger", whole = true } }, { spell = "Moonfire" }, { exact = true })
+    t:ok(body:find("/targetexact [noexists] Hogger", 1, true) and body:find("/cast [harm,nodead] Moonfire", 1, true), "the macro targets it exactly and tags it")
     t:ok(_G.FlowTargetButton == nil, "no second button: Flow Look is the one")
 end)
 

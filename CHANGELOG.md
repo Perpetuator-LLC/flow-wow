@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.99
+
+Not checked in game yet:
+
+- **Flow Look's key no longer gets stuck.** "I ran towards it until I got really close to it ... but then when I was trying to keep hitting the hotkey, it
+  would not cast the Faerie Fire." There was no record of those presses, so the cause isn't proven. What was found and fixed is every way the key could do nothing:
+  - With every mob in sight taken or too far, the key was set to do nothing, and if a fight began then, it did nothing until the fight was over. Now it works in a
+    fight whatever came before: it tags the live enemy you have targeted, or finds one if you have none.
+  - Running up to a free mob didn't wake the key up. Flow now looks four times a second while one is in sight, so it's ready as soon as the mob is in range.
+  - With a taken one or a corpse nearest, the game's search kept finding that one. Flow now asks for the free one it sees.
+  - With enemy nameplates off, a taken target held the key until you let go of it.
+  - The names of several mobs could make the macro too long, and its end, the spell, was lost.
+  - Faerie Fire (Feral) was written in a way the game doesn't cast, and changing form in a fight could leave a spell that form can't cast.
+- **Someone else's mob is still left alone out of a fight,** now also with the key set up in the Flow Look window, which used to tag it. In a fight the key can't
+  tell: it casts on the live enemy you have targeted, whoever tagged it.
+- **A press that casts nothing says why** under Flow Look's button: out of range, not ready, someone else's, no tag spell in this form, waiting for the fight to end.
+- **Those presses are kept over a `/reload`** for the diagnostics, so the next one that goes wrong explains itself. No player's name is in them.
+- A class with no tag spell starts its attack instead. A paladin's key doesn't try Exorcism on a mob it can't go on.
+
 ## 26.52.98
 
 - One of Flow's self-tests failed whenever a button's key was set to loot, skin or gather at a reload. The button was right (it showed "Skin

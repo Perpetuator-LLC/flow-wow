@@ -10,11 +10,10 @@
 -- macro's /target shadowstalker targeted nothing in 21 presses with one in view. Flow matches a part of a name;
 -- the game's /target doesn't find it by that part. So:
 --   * the whole name Flow sees (a nameplate, the minimap's mark, your target) goes into the macro (L.Learn,
---     L.Resolved), for every way Flow Look runs;
---   * the window sets up the macro the player asked for: "#showtooltip", "/cleartarget [dead][help]",
---     "/targetexact <mob>" (each mob, the first wins), "/cast [harm,nodead] <spell>". Its lines are the same
---     whatever you're targeting, so a press in a fight does the same as one out of it (the game lets Flow change
---     a macro only out of a fight). Flow rewrites it, between fights, only when the mob or the spell changes;
+--     L.MacroEntries), for every way Flow Look runs;
+--   * the window sets up the macro the player asked for: "#showtooltip", the target by its whole name, "/cast
+--     [harm,nodead] <spell>". Since 26.52.99 its lines are the key's own (L.KeyBody, LookKey.lua), written between
+--     fights for what's in sight and good in a fight too: one text for every state tagged someone else's mob;
 --   * the key is put on that macro in the game's own key bindings (SetBindingMacro, saved), not over it as an
 --     override: "if I had a macro, it wouldn't take that."
 -- A macro can't tell a mob someone else tagged: Flow says so (a line and a sound) when your target is one.
@@ -31,7 +30,7 @@ L.EYE_OPEN = "Interface\\Icons\\INV_Misc_Eye_01"
 L.EYE_SHUT = "Interface\\Icons\\Spell_Nature_Sleep"
 L.READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
 L.NOT_READY = "Interface\\RaidFrame\\ReadyCheck-NotReady"
-L.CLICK_LINE = "/click FlowLookButton"
+L.CLICK_LINE = "/click FlowLookButton"   -- (the press is counted on Flow Look's button)
 
 local function db() return ns.db and ns.db.look end
 
@@ -50,43 +49,6 @@ function L.MacroSpell(spell)
     local s = L.CleanName(spell)
     if s:find("%)$") then s = s .. "()" end
     return s
-end
--- The macro: entries { { name, whole } } in the order to prefer (the first wins); spell (nil: no cast);
--- opts.exact: the client has /targetexact; opts.click: count the press on Flow Look's button (dropped first
--- when it doesn't fit). -> body, dropped (names left out to fit), fits (false: not even one name fits)
-function L.SetupBody(entries, spell, opts)
-    opts = opts or {}
-    local list = {}
-    for _, e in ipairs(entries or {}) do
-        local name = type(e) == "table" and e.name or e
-        local whole = type(e) ~= "table" or e.whole ~= false
-        name = L.CleanName(name)
-        if name ~= "" then list[#list + 1] = { name = name, whole = whole } end
-    end
-    local cast = (type(spell) == "string" and L.CleanName(spell) ~= "") and L.MacroSpell(spell) or nil
-    local function build(n, click)
-        local lines = {}
-        if cast then lines[#lines + 1] = "#showtooltip" end
-        if click then lines[#lines + 1] = L.CLICK_LINE end
-        lines[#lines + 1] = "/cleartarget [dead][help]"
-        -- The last /target that finds one is the one you have: the first choice goes last.
-        for i = n, 1, -1 do
-            local e = list[i]
-            lines[#lines + 1] = ((e.whole and opts.exact) and "/targetexact " or "/target ") .. e.name
-        end
-        if cast then lines[#lines + 1] = "/cast [harm,nodead] " .. cast end
-        return table.concat(lines, "\n")
-    end
-    local dropped = {}
-    local n = #list
-    local body = build(n, opts.click == true)
-    if #body > L.MACRO_MAX then body = build(n, false) end
-    while #body > L.MACRO_MAX and n > 1 do
-        table.insert(dropped, 1, list[n].name)
-        n = n - 1
-        body = build(n, false)
-    end
-    return body, dropped, #body <= L.MACRO_MAX and n > 0
 end
 -- Pure: are two macro texts the same (the game may give back a line break more or less at the end)?
 function L.SameBody(a, b)
@@ -243,18 +205,9 @@ function L.Learn(part, seen)
     local new = L.LearnFull(d.full, part, seen)
     if new then
         ns:Log("look", "whole name for " .. part .. ": " .. tostring(seen))
-        if not InCombatLockdown() and L.SafeApply then L.SafeApply() end
+        L.Ask()
     end
     return new
-end
--- Names for the old macro (not set up): parts swapped for the whole names seen. -> names, exact
-function L.Resolved(names, exact, fromStep)
-    local d = db() or {}
-    local entries = L.MacroEntries(names, exact, fromStep, d.full)
-    local out, whole = {}, true
-    for _, e in ipairs(entries) do out[#out + 1] = e.name; whole = whole and e.whole end
-    if #out == 0 then return names, exact end
-    return out, (exact or whole) and true or false
 end
 -- The spell: the one you picked, else the tag spell Flow picks now (tag).
 function L.SpellFor(d, tag)
@@ -262,27 +215,27 @@ function L.SpellFor(d, tag)
     if type(d.spell) == "string" and d.spell ~= "" then return d.spell end
     return tag
 end
--- The tag spell Flow would pick now (L.TagSpell, else the pull spell, as Look.lua does).
+-- The spell Flow would pick now, as the key does.
 function L.AutoSpell()
-    local s = L.TagSpell and L.TagSpell()
-    if s then return s end
-    local E = ns.rotation
-    local def = E and E.Definition and E:Definition()
-    local ok, spell = pcall(function() return def and def.pullLock and def.pullLock(nil, E) end)
-    return ok and spell or nil
+    return (L.TagNow(L.watch and L.watch.unit))
 end
--- The set-up's lines for what it watches. -> body, info { entries, unseen, dropped, fits, spell }
+-- The macro for what it would look for, with none in sight yet (the window's lines; the key's own follow what's in
+-- sight: L.Apply). -> body, info { entries, unseen, dropped, fits, spell }
 function L.SetupWant(names, exact, fromStep, tag, spellChoice)
     local d = db() or {}
     local entries, unseen = L.MacroEntries(names, exact, fromStep, d.full)
     if #entries == 0 then return nil, { entries = entries, unseen = unseen, dropped = {} } end
-    local spell = (type(spellChoice) == "string" and spellChoice ~= "") and spellChoice or tag
-    local body, dropped, fits = L.SetupBody(entries, spell, { exact = L.HasTargetExact(), click = true })
+    local yours = type(spellChoice) == "string" and spellChoice ~= ""
+    local spell = yours and spellChoice or tag
+    local info = (not yours and spell) and L.TagInfo(spell, L.KnowsTag, A.StanceSpells()) or (spell and { spell = spell } or nil)
+    local body, dropped, fits = L.KeyBody({ how = "look" }, entries, info, { exact = L.HasTargetExact(), show = true })
     return body, { entries = entries, unseen = unseen, dropped = dropped, fits = fits, spell = spell }
 end
-function L.SetupBodyNow(names, exact, fromStep, tag)
-    local d = db() or {}
-    return (L.SetupWant(names, exact, fromStep, tag, d.spell))
+-- Is the macro (its lines now: have) the one the key wrote last, for these mobs and this spell? (Its lines follow what's
+-- in sight, so they needn't be the window's word for word.)
+function L.IsKept(have, entries, spell)
+    return have ~= nil and L.macroBody ~= nil and L.macroNames == L.EntriesKey(entries) and L.macroSpell == spell
+        and (L.SameBody(have, L.macroBody) or L.macroOdd == L.macroBody)
 end
 -- The macro named L.MACRO now. -> index (0: none), its lines (nil: none), this character's (true) or the account's
 function L.MacroNow()
@@ -306,9 +259,9 @@ function L.MacroWord()
     local _, have = L.MacroNow()
     if not have then return "missing" end
     local names, exact, fromStep = L.Names()
-    local want = L.SetupBodyNow(names, exact, fromStep, L.AutoSpell())
-    if not want then return "up to date" end
-    return (L.SameBody(have, want) or L.macroOdd == want) and "up to date" or "out of date"
+    local entries = L.MacroEntries(names, exact, fromStep, (db() or {}).full)
+    if #entries == 0 then return "up to date" end
+    return L.IsKept(have, entries, L.macroSpell) and "up to date" or "out of date"
 end
 
 -------------------------------------------------------------------------------
@@ -403,9 +356,11 @@ function L.SaveForm(f)
     end
     L.SafeApply()
 end
--- The macro's lines now (as `body` when the game only keeps them a little differently), and whose it is.
-local function macroFor(body)
+-- The macro's lines now (as `body` when they're the key's own for the same mobs and spell, or the game only keeps them
+-- a little differently), and whose it is. info: L.SetupWant's.
+local function macroFor(body, info)
     local _, have, perChar = L.MacroNow()
+    if body and info and L.IsKept(have, info.entries, info.spell) then have = body end
     if have and L.macroOdd ~= nil and L.macroOdd == body then have = body end
     return have, perChar
 end
@@ -442,7 +397,7 @@ function L.RefreshSetup(f)
     end
     f.mobNote:SetText(mob)
     f.spellBtn:SetText(form.spell or ("Flow picks (now: " .. tostring(L.AutoSpell() or "none") .. ")"))
-    local have, perChar = macroFor(body)
+    local have, perChar = macroFor(body, info)
     paintStep(f.step1, L.MacroStep(body, have, perChar, combat))
     local action = L.KeyAction(form.key)
     local owner, host = L.KeyOwner(form.key)
@@ -525,8 +480,8 @@ function L.PutKey(f, opts)
     opts = opts or {}
     local form = L.Form(f)
     if not (form and form.key) then return { why = "none" } end
-    local body = formWant(form)
-    local plan = L.KeyDo({ body = body, have = (macroFor(body)), action = L.KeyAction(form.key), owner = (L.KeyOwner(form.key)),
+    local body, info = formWant(form)
+    local plan = L.KeyDo({ body = body, have = (macroFor(body, info)), action = L.KeyAction(form.key), owner = (L.KeyOwner(form.key)),
         force = opts.force, made = opts.made })
     if not plan.bind then return plan end
     local err

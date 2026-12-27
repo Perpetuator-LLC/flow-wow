@@ -17,36 +17,41 @@ end
 ns:Register("test", "Flow Look: the macro's lines for one mob, several, too long, and odd characters", function(t)
     local L = ns.look
     local one = { { name = "Hatefury Shadowstalker", whole = true } }
-    local body, dropped, fits = L.SetupBody(one, "Faerie Fire", { exact = true })
-    t:eq(body, "#showtooltip\n/cleartarget [dead][help]\n/targetexact Hatefury Shadowstalker\n/cast [harm,nodead] Faerie Fire", "one mob: the lines asked for")
+    local ff = { spell = "Faerie Fire" }
+    local function lines(entries, info, opts) return L.KeyBody({ how = "look" }, entries, info, opts) end
+    local body, dropped, fits = lines(one, ff, { exact = true, show = true })
+    t:eq(body, "#showtooltip\n/click FlowLookButton\n/cleartarget [nocombat][dead][noharm]\n/targetexact [noexists] Hatefury Shadowstalker\n"
+        .. "/cast [harm,nodead] Faerie Fire\n/targetlasttarget [noexists]", "one mob: the lines asked for, the press counted on Flow Look's button")
     t:ok(fits and #dropped == 0, "it fits")
-    body = L.SetupBody(one, "Faerie Fire", { exact = true, click = true })
-    t:ok(body:find("#showtooltip\n/click FlowLookButton\n/cleartarget", 1, true) == 1, "the press counted on Flow Look's button, after #showtooltip")
-    t:ok(L.SetupBody(one, "Faerie Fire", { exact = false }):find("\n/target Hatefury Shadowstalker\n", 1, true) ~= nil, "no /targetexact on the client: /target")
-    t:eq(L.SetupBody(one, nil, { exact = true }), "/cleartarget [dead][help]\n/targetexact Hatefury Shadowstalker", "no spell: no #showtooltip, no /cast")
-    -- Several: the first choice goes last, so it's the one you end up with when both are in reach.
-    body = L.SetupBody({ { name = "Rak'shiri", whole = true }, { name = "Echeyakee", whole = true } }, "Moonfire", { exact = true })
-    t:ok(body:find("/targetexact Echeyakee\n/targetexact Rak'shiri\n/cast [harm,nodead] Moonfire", 1, true) ~= nil, "several: one line each, the first choice last: " .. body)
-    t:ok(body:find("/targetexact Rak'shiri", 1, true) ~= nil, "an apostrophe stays")
+    t:ok(lines(one, ff, { exact = false }):find("\n/target [noexists] Hatefury Shadowstalker\n", 1, true) ~= nil, "no /targetexact on the client: /target")
+    body = lines(one, nil, { exact = true, show = true })
+    t:ok(not body:find("#showtooltip", 1, true) and not body:find("/cast", 1, true) and body:find("/startattack [harm,nodead]", 1, true), "no spell: no #showtooltip, no /cast, your attack")
+    -- Several: each only when none before it was found, so the first choice wins.
+    body = lines({ { name = "Rak'shiri", whole = true }, { name = "Echeyakee", whole = true } }, { spell = "Moonfire" }, { exact = true })
+    t:ok(body:find("/targetexact [noexists] Rak'shiri\n/targetexact [noexists] Echeyakee\n/cast [harm,nodead] Moonfire", 1, true) ~= nil, "several: one line each, the first choice first: " .. body)
     -- A part of a name not seen yet: /target, whatever the client has.
-    t:ok(L.SetupBody({ { name = "rak", whole = false } }, nil, { exact = true }):find("/target rak", 1, true) ~= nil, "a part: /target")
-    -- Too long: the press line goes first, then the last choices; the first stays.
+    t:ok(lines({ { name = "rak", whole = false } }, nil, { exact = true }):find("/target [noexists] rak", 1, true) ~= nil, "a part: /target")
+    -- Too long: your old target back goes first, then #showtooltip, then the last choices; the first and the tag stay.
     local many = {}
     for i = 1, 12 do many[i] = { name = "Very Long Mob Name Number " .. i, whole = true } end
-    body, dropped, fits = L.SetupBody(many, "Faerie Fire (Feral)", { exact = true, click = true })
-    t:ok(#body <= L.MACRO_MAX, "never over 255 characters (" .. #body .. ")")
-    t:ok(fits and #dropped > 0, "fits, with some left out")
-    t:ok(not body:find("/click", 1, true), "the press line went first")
-    t:ok(body:find("/targetexact Very Long Mob Name Number 1\n/cast", 1, true) ~= nil, "the first choice is kept")
-    t:eq(dropped[#dropped], "Very Long Mob Name Number 12", "the last choice left out")
-    local _, _, huge = L.SetupBody({ { name = string.rep("x", 300), whole = true } }, "Faerie Fire", {})
+    for _, how in ipairs({ "look", "keep", "none", "plate" }) do
+        body, dropped, fits = L.KeyBody({ how = how, unit = "nameplate12", careful = true }, many, { spell = "Faerie Fire (Feral)" }, { exact = true, show = true })
+        t:ok(#body <= L.MACRO_MAX, how .. ": never over 255 characters (" .. #body .. ")")
+        t:ok(fits and #dropped > 0, how .. ": fits, with some left out")
+        t:ok(L.IsOurs(body), how .. ": the press is still counted")
+        t:ok(body:find("Very Long Mob Name Number 1\n", 1, true) ~= nil, how .. ": the first choice is kept")
+        t:ok(body:find("Faerie Fire (Feral)()", 1, true) ~= nil, how .. ": and the tag, its brackets as the game reads them")
+        t:eq(dropped[#dropped], "Very Long Mob Name Number 12", how .. ": the last choice left out")
+    end
+    local _, _, huge = lines({ { name = string.rep("x", 300), whole = true } }, ff, {})
     t:ok(huge == false, "one name too long for any macro: doesn't fit")
     -- Odd characters: never a new line, a condition or a second command from a name.
     t:eq(L.CleanName("Evil;\n/run Bad[x]"), "Evil /run Bad x", "line breaks, ; [ ] taken out")
-    body = L.SetupBody({ "Evil;\n/run X", "" }, nil, { exact = true })
-    local lines = 0
-    for _ in body:gmatch("[^\n]+") do lines = lines + 1 end
-    t:eq(lines, 2, "one /targetexact line for it, an empty name dropped: " .. body)
+    body = lines({ { name = "Evil;\n/run X" }, { name = "" } }, nil, { exact = true })
+    local n = 0
+    for _ in body:gmatch("[^\n]+") do n = n + 1 end
+    t:eq(n, 5, "one /target line for it, an empty name dropped: " .. body)
+    t:eq(L.KeyBody({ how = "look" }, {}, ff), nil, "nobody to look for: no macro")
     t:eq(L.MacroSpell("Faerie Fire (Feral)"), "Faerie Fire (Feral)()", "a spell ending in brackets gets () so the game doesn't read a rank")
     t:eq(L.MacroSpell("Moonfire"), "Moonfire", "a plain spell as it is")
     t:ok(L.SameBody("a\nb\n", "a\nb") and not L.SameBody("a", "b"), "a line break at the end doesn't count")
@@ -67,27 +72,14 @@ ns:Register("test", "Flow Look: a part of a name becomes the whole name seen (th
     t:eq(e[1].name, "Hatefury Shadowstalker", "the whole name goes into the macro")
     t:ok(e[1].whole and not e[2].whole, "whole, and the part not seen yet stays a part")
     t:eq(unseen[1], "rak", "and is named as not seen")
-    local body = L.SetupBody(e, "Faerie Fire", { exact = true })
-    t:ok(body:find("/target rak\n/targetexact Hatefury Shadowstalker\n", 1, true) ~= nil, "the whole name with /targetexact, the part with /target: " .. body)
+    local body = L.KeyBody({ how = "look" }, e, { spell = "Faerie Fire" }, { exact = true })
+    t:ok(body:find("/targetexact [noexists] Hatefury Shadowstalker\n/target [noexists] rak\n", 1, true) ~= nil, "the whole name with /targetexact, the part with /target: " .. body)
     e = L.MacroEntries({ "Echeyakee" }, true, false, full)
     t:ok(e[1].name == "Echeyakee" and e[1].whole, "Exact name only: as typed, whole")
     e = L.MacroEntries({ "Hogger" }, false, true, full)
     t:ok(e[1].whole, "the step's mob: its whole name")
     e = L.MacroEntries({ "Hogger", "hogger" }, true, false, full)
     t:eq(#e, 1, "the same name twice: once")
-    -- The old macro (not set up) gets the whole names too.
-    local d = ns.db.look
-    local was = d.full
-    d.full = { shadowstalker = { "Hatefury Shadowstalker" } }
-    local ok, err = pcall(function()
-        local names, exact = L.Resolved({ "shadowstalker" }, false, false)
-        t:eq(names[1], "Hatefury Shadowstalker", "the old macro: the whole name")
-        t:ok(exact, "and /targetexact")
-        local mb = L.PickBody({ how = "look" }, names, exact, "Faerie Fire")
-        t:ok(mb:find("/targetexact Hatefury Shadowstalker", 1, true) ~= nil, "its lines: " .. mb)
-    end)
-    d.full = was
-    t:ok(ok, "resolved" .. (ok and "" or (": " .. tostring(err))))
 end)
 
 ns:Register("test", "Flow Look: the set-up's two steps say done, or what the button will do", function(t)
