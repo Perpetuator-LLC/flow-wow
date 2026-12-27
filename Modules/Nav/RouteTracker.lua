@@ -441,6 +441,7 @@ local function build()
                     items[#items + 1] = { text = badge.kind == "dungeon" and "Its dungeon's quests" or ("Its quest line (" .. badge.text .. ")"),
                         func = function() ns.questLine.Open(badge, g) end }
                 end
+                if ns.lookEye then items[#items + 1] = ns.lookEye.MenuItem(g, self.members) end   -- (26.52.93: a common mob too)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
@@ -778,11 +779,17 @@ function RT:Refresh()
         local okI, res = pcall(ns.questItems.Layout, ns.questItems, frame.rows, open)
         if okI and type(res) == "table" then items = res end
     end
+    -- (26.52.93) The eye that sets Flow Look to a named mob, left of the item's icon (LookEye.lua).
+    local eyes = {}
+    if ns.lookEye then
+        local okE, res = pcall(ns.lookEye.Layout, frame.rows, open and not group, items)
+        if okE and type(res) == "table" then eyes = res end
+    end
     for i = 1, ROWS do
         local r = frame.rows[i]
         -- (A group row's button, 0.35.928: the text stops short of it, as of a quest's item.)
         local btn = r.btn and r.btn:IsShown() and (r.btn:GetWidth() + 4) or 0
-        r.open:SetPoint("RIGHT", items[i] and -(RT.ITEM_ROOM) or -btn, 0)
+        r.open:SetPoint("RIGHT", (items[i] and -(RT.ITEM_ROOM) or -btn) - (eyes[i] or 0), 0)
     end
     -- "Nearby: Iron Deposit x3 +skill" under the steps (not part of the rail).
     local line, counts, drop

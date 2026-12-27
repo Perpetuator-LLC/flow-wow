@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **An eye beside a named mob** (26.52.93, not checked in game yet): click the eye on its row in the Flow Tracker and Flow Look watches for that
+  mob: a sound when it shows, and its key targets it. Click again to stop; Ctrl or Shift + click watches for more than one.
 - **How long a drop takes you** (26.52.92, not checked in game yet): hold Ctrl over a mob your quest needs something from. Each mob that drops it says its
   chance, your time a kill and so how long one takes, the quickest first; the step says which to go for when it matters.
 - **Your quests here, and what to drop** (26.52.91, not checked in game yet): Flow Quest Log opens on the zone you're in; one click on "This
@@ -976,6 +978,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   **The mob your step names** (off until you tick it, Flow Settings, Finding your way, or its right-click menu): when the
   step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
   typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).
+  **The eye on the Flow Tracker** (26.52.93, not checked in game yet): a step for a named mob, a rare, a boss or a quest giver who
+  walks about has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: stop, and names you
+  typed yourself come back; Ctrl or Shift + click: one more. A common mob's row has it in its right-click menu.
 - **Your own waypoint** (Ctrl or Alt-click the map, `/way 45.2 63.1`, or "Point the arrow
   here") isn't a step on the route: the arrow turns green and points there along a green line
   on the map, then goes back to the route when you arrive or clear it.

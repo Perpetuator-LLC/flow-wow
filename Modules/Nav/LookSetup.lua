@@ -185,6 +185,11 @@ function L.ActionWords(action, names)
     local named = type(names) == "table" and names[action] or nil
     return type(named) == "string" and named or action
 end
+-- A binding's action in the game's own words for it now ("TOGGLEBACKPACK" -> "Toggle Backpack").
+function L.ActionNow(action)
+    if type(action) ~= "string" or action == "" then return "nothing" end
+    return L.ActionWords(action, { [action] = _G["BINDING_NAME_" .. action] })
+end
 -- Pure: say "someone else's" for a target? isMatch: it's one Flow Look looks for; tapped, dead: the game's
 -- word; guid, lastGuid: this target and the last one warned about. -> true to warn (once a mob).
 function L.TagWarn(isMatch, tapped, dead, guid, lastGuid)
@@ -343,7 +348,14 @@ function L.SaveForm(f)
     local d = db()
     local form = L.Form(f)
     if not (d and form) then return end
-    d.names, d.exact, d.key, d.spell = form.names, form.exact, form.key, form.spell
+    -- (26.52.93) The names an eye on the Flow Tracker set, left as they are, stay the eye's (LookEye.lua): only its
+    -- key or spell was changed here. Other names end it.
+    local eye = ns.lookEye
+    if not (eye and eye.Keeps(form.names)) then
+        if eye then eye.Forget("other names in the Flow Look window") end
+        d.names = form.names
+    end
+    d.exact, d.key, d.spell = form.exact, form.key, form.spell
     d.shown = true
     if #d.names > 0 then
         d.history = L.AddHistory(d.history, table.concat(d.names, ", "))
@@ -389,7 +401,7 @@ function L.RefreshSetup(f)
     if have and L.macroOdd ~= nil and L.macroOdd == body then have = body end   -- (the game keeps it a little differently)
     paintStep(f.step1, L.MacroStep(body, have, perChar, combat))
     local action = L.KeyAction(form.key)
-    paintStep(f.step2, L.KeyStep(form.key, action, have ~= nil, L.ActionWords(action), combat))
+    paintStep(f.step2, L.KeyStep(form.key, action, have ~= nil, L.ActionNow(action), combat))
     f.want = body
     f.lines:SetText(body and body:gsub("\n", "  |  ") or "")
     if combat then f.combat:SetText("In a fight: the game lets Flow change a macro or a key only after it.") else f.combat:SetText("") end
@@ -604,6 +616,15 @@ function L.OpenAsk(keyFirst)
     if keyFirst then f.keyBox:SetFocus() else f.box:SetFocus() end
     return f
 end
+-- (26.52.93) What it looks for was set elsewhere (the Flow Tracker's eye): the open window shows it.
+function L.RefillNames()
+    if not (win and win:IsShown()) then return false end
+    local d = db() or {}
+    ns.ui.Put(win.box, table.concat(d.names or {}, ", "))
+    win.exact:SetChecked(d.exact == true)
+    L.RefreshSetup(win)
+    return true
+end
 -- Kept in step: a macro or a binding changed, a fight began or ended.
 for _, ev in ipairs({ "UPDATE_MACROS", "UPDATE_BINDINGS", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     ns:On(ev, function() if win and win:IsShown() then pcall(L.RefreshSetup, win) end end)
@@ -641,7 +662,7 @@ function L.SetupLines()
     local key = d.key
     local out = { string.format("  set up in the Flow Look window: %s; its macro: %s%s; spell %s; key %s: %s (saved in %s)",
         L.SetupOn() and "yes" or "no", have and "there" or "none", have and (perChar and " (this character's)" or " (the account's)") or "",
-        tostring(d.spell or "Flow picks"), tostring(key or "none"), L.ActionWords(L.KeyAction(key)),
+        tostring(d.spell or "Flow picks"), tostring(key or "none"), L.ActionNow(L.KeyAction(key)),
         L.bindSet == 1 and "the account's bindings" or (L.bindSet == 2 and "this character's bindings" or "not bound by Flow this session")) }
     out[#out + 1] = string.format("  /targetexact on this client: %s; the macro now: %s; someone else's targets warned about: %d%s",
         L.HasTargetExact() and "yes" or "no", tostring(L.MacroWord() or "not set up"), L.seen.taggedTargets or 0,
@@ -665,7 +686,7 @@ function L.BarState()
         local entries = L.MacroEntries(names, exact, fromStep, d.full)
         for _, e in ipairs(entries) do who[#who + 1] = e.name end
     end
-    return { looking = #names > 0, who = who, key = d.key, macro = L.MacroWord(), step = fromStep }
+    return { looking = #names > 0, who = who, key = d.key, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote() }
 end
 ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = L.EYE_OPEN, order = 68, alias = { "flowlook" },
     timed = true,
@@ -680,6 +701,7 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
         if type(v) ~= "table" then return {} end
         local out = {}
         out[#out + 1] = (type(v.key) == "string" and v.key ~= "") and ("Key: " .. v.key) or "No key yet"
+        if v.taken then out[#out + 1] = v.taken end
         if v.macro then out[#out + 1] = "Its macro: " .. v.macro end
         return out
     end,

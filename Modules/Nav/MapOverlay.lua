@@ -2475,6 +2475,7 @@ local function buildList()
                 if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
                 if lineItem then table.insert(items, 5, lineItem) end
+                if ns.lookEye then items[#items + 1] = ns.lookEye.MenuItem(g, self.members) end   -- (26.52.93: Flow Look)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end

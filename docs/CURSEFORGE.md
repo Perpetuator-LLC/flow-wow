@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **An eye beside a named mob:** click it on the Flow Tracker and Flow Look watches for that mob, with a sound when it shows and a key that targets it. Click again to stop, Ctrl + click to watch for more than one (not checked in game yet).
 - **How long a drop takes you.** Hold Ctrl over a mob your quest needs something from: each mob that drops it says its chance, your time a kill and so how long one takes, the quickest first (not checked in game yet).
 - **Your quests here, and what to drop:** Flow Quest Log opens on the quests of the zone you're in, and one click shows them all. "Worth dropping (3)" beside it lists only the quests Flow would drop, wherever they are; it still asks before each (not checked in game yet).
 - **A threat bar on every enemy:** under its health bar, and full means the mob is about to switch. Tanking, you see how close the next player is to taking it, or how close you are to getting it back; otherwise how close you are to pulling it (not checked in game yet).

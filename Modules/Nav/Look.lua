@@ -296,15 +296,51 @@ end
 -------------------------------------------------------------------------------
 -- Alerts
 -------------------------------------------------------------------------------
-local lastAlert = {}
+local lastAlert = {}   -- [name] = { at, guid, how = "here" | "taken", dead }
+-- Pure (26.52.93): what a match in view is worth saying. last: the last alert of that name; guid, dead, tapped: this
+-- one. -> "here", "taken" (someone else tagged it) or nil. Once in L.ALERT_AGAIN seconds, but not when that one has
+-- died since (the next one is what you're waiting for), nor when it was someone else's and this one is free.
+function L.AlertHow(last, now, guid, dead, tapped)
+    if dead then return nil end   -- (a corpse isn't news)
+    local how = tapped and "taken" or "here"
+    if not last or L.ShouldAlert(last.at, now) then return how end
+    if how == "here" and last.how == "taken" then return how end
+    if last.dead and guid ~= nil and last.guid ~= guid then return how end
+    return nil
+end
+-- The game's word on a unit: its GUID (nil: hidden), dead, someone else's.
+local function unitFacts(unit)
+    if not unit then return nil, false, false end
+    local okG, guid = pcall(UnitGUID, unit)
+    local okD, dead = pcall(UnitIsDead, unit)
+    local okT, tapped = pcall(UnitIsTapDenied, unit)
+    return okG and A.Safe(guid) or nil, okD and A.Safe(dead) == true, okT and A.Safe(tapped) == true
+end
+-- One you were told of died: the next of that name is told at once.
+function L.NoteDead(unit)
+    local name = unit and L.plates[unit]
+    local last = name and lastAlert[name]
+    if not last or last.dead then return end
+    local guid, dead = unitFacts(unit)
+    if dead and guid ~= nil and guid == last.guid then last.dead = true end
+end
 -- (0.35.854) quiet: the mob your step names. The route already takes you there: no sound, no flash,
 -- no line in chat and no waypoint, only the button saying it's in sight.
-local function alert(name, where, map, x, y, quiet)
+-- unit: the one seen (nil: the minimap's mark).
+local function alert(name, where, map, x, y, quiet, unit)
     L.lastSeenAt = GetTime()   -- (presses while it's in view: the diagnostics)
     local now = GetTime()
     if quiet then return false end
-    if not L.ShouldAlert(lastAlert[name], now) then return false end
-    lastAlert[name] = now
+    local guid, dead, tapped = unitFacts(unit)
+    local how = L.AlertHow(lastAlert[name], now, guid, dead, tapped)
+    if not how then return false end
+    lastAlert[name] = { at = now, guid = guid, how = how }
+    if how == "taken" then
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT.IG_QUEST_FAILED) or 847)
+        ns:Print(string.format("Flow Look: %s is here, but someone else has tagged it.", name))
+        ns:Log("look", "seen: " .. tostring(name) .. " by " .. tostring(where) .. ", someone else's")
+        return true
+    end
     pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
     if FlashClientIcon then pcall(FlashClientIcon) end
     ns:Print(string.format("Flow Look: %s is here%s. Press Flow Look's button to target it.", name, where and (" (" .. where .. ")") or ""))
@@ -361,11 +397,21 @@ function L.SeePlate(unit, where)
         if unit:find("^nameplate") then L.plates[unit] = name end
         -- (26.51.11) A part of a name ("shadowstalker"): the whole name seen goes into the macro (LookSetup.lua).
         if L.Learn then pcall(L.Learn, hit, name) end
-        alert(name, where or "its nameplate", nil, nil, nil, fromStep)
+        alert(name, where or "its nameplate", nil, nil, nil, fromStep, unit)
         if not InCombatLockdown() then L.SafeApply() end
     end
+    return name ~= nil and name ~= UNKNOWNOBJECT   -- (false: the game hasn't its name yet)
 end
-ns:On("NAME_PLATE_UNIT_ADDED", function(unit) L.SeePlate(unit) end)
+-- (26.52.93) A mob that comes back beside you gets its nameplate in the same moment, sometimes before the game has
+-- its name: looked at once more half a second later, and when the game says it has the name.
+ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
+    if L.SeePlate(unit) == false and C_Timer and C_Timer.After then
+        C_Timer.After(0.5, function() if not L.plates[unit] then pcall(L.SeePlate, unit) end end)
+    end
+end)
+ns:On("UNIT_NAME_UPDATE", function(unit)
+    if type(unit) == "string" and unit:find("^nameplate") and not L.plates[unit] then L.SeePlate(unit) end
+end)
 -- Every nameplate on screen now (a name just set; the ones already there never "appear").
 function L.ScanPlates()
     if not (C_NamePlate and C_NamePlate.GetNamePlates) then return 0 end
@@ -379,6 +425,7 @@ function L.ScanPlates()
 end
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     if unit and L.plates[unit] then
+        pcall(L.NoteDead, unit)
         L.plates[unit] = nil
         if not InCombatLockdown() then L.SafeApply() end
     end
@@ -408,6 +455,11 @@ local function vignettes()
     end
 end
 L._Vignettes = vignettes
+-- Other names to look for: the nameplates kept were the old names' ones; what's in sight now is looked at again.
+function L.Rescan()
+    wipe(L.plates)
+    pcall(L._Vignettes); pcall(L.ScanPlates)
+end
 ns:On("VIGNETTE_MINIMAP_UPDATED", function() pcall(vignettes) end)
 ns:On("VIGNETTES_UPDATED", function() pcall(vignettes) end)
 
@@ -438,6 +490,25 @@ function L.TipRows(names, key, mode, full)
     rows[#rows + 1] = "/flow look key <KEY> for a key; /flow look off to stop."
     return rows
 end
+-- Pure (26.52.93): what else the key does, or nil. key: Flow Look's; action: what the game's key bindings have on it;
+-- words: that in words; setup: the key is meant to be on the macro in those bindings (LookSetup.lua). Without the
+-- set-up Flow lays the key over the game's while it looks for something; with it, the key is only what they say.
+function L.KeyTaken(key, action, words, setup)
+    if type(key) ~= "string" or key == "" then return nil end
+    if action == "MACRO " .. L.MACRO then return nil end
+    if type(action) ~= "string" or action == "" then
+        return setup and string.format("%s isn't on the macro yet: /flow look, step 2.", key) or nil
+    end
+    if setup then return string.format("%s does %s, not Flow Look: /flow look, step 2 puts it on the macro.", key, words or action) end
+    return string.format("%s is also %s: it's Flow Look's only while Flow Look looks for something.", key, words or action)
+end
+-- The same for the key it has now.
+function L.KeyNote()
+    local d = db()
+    if not (d and d.key and L.KeyAction) then return nil end
+    local action = L.KeyAction(d.key)
+    return L.KeyTaken(d.key, action, L.ActionNow(action), L.SetupOn())
+end
 -- The tooltip (again when Ctrl goes down or up over it).
 function L.Tip(owner)
     local d = db() or {}
@@ -448,6 +519,8 @@ function L.Tip(owner)
     for i, r in ipairs(L.TipRows(names, d.key, mode, IsControlKeyDown and IsControlKeyDown() or false)) do
         if i == 1 then GameTooltip:AddLine(r, 1, 0.82, 0) else GameTooltip:AddLine(r, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, i == 2 and 1 or 0.75, true) end
     end
+    local taken = L.KeyNote()
+    if taken then GameTooltip:AddLine(taken, 1, 0.6, 0.3, true) end
     GameTooltip:Show()
 end
 ns:On("MODIFIER_STATE_CHANGED", function(key)
@@ -1106,7 +1179,7 @@ ns:On("PLAYER_TARGET_CHANGED", function()
     local okT, tname = pcall(UnitName, "target")
     tname = okT and A.Safe(tname) or nil
     if L.Match(tname, names, exact) then
-        alert(tname, "your target", nil, nil, nil, fromStep)   -- (0.35.753: targeting it yourself says so too, once in 30 s)
+        alert(tname, "your target", nil, nil, nil, fromStep, "target")   -- (0.35.753: targeting it yourself says so too, once in 30 s)
         if L.Learn then pcall(L.Learn, L.Match(tname, names, exact), tname) end   -- (26.51.11: the whole name, for the macro)
         if L.pressedAt and GetTime() - L.pressedAt < 1 then L.seen.targeted = L.seen.targeted + 1 end
         -- (0.35.743) No skull from Flow: on Forever a raid mark set from add-on code is blocked ("has been
@@ -1138,19 +1211,25 @@ ns.commands.look = function(arg)
     local d = db()
     if not d then return end
     local what, v = L.Command(arg)
+    -- (26.52.93) What the Flow Tracker's eye set (LookEye.lua) ends with any of these; "stop" puts your own names back.
+    local eye = ns.lookEye
+    local wasEye = eye and what ~= "key" and what ~= "list" and eye.Drop("/flow look " .. what) or false
     if what == "off" then
         d.names, d.shown, d.step = {}, nil, nil
         ns:Print("Flow Look: put away, and it no longer watches for the mob your step names. /flow look brings it back.")
+    elseif what == "stop" and wasEye and #(d.names or {}) > 0 then
+        ns:Print("Flow Look: looking for your own names again: " .. table.concat(d.names, ", ") .. ".")
+        L.Rescan()
     elseif what == "stop" then
         d.names = {}
         ns:Print("Flow Look: looking for nothing now. Right-click it to look for a name.")
     elseif what == "key" then
         d.key = v
-        ns:Print("Flow Look: " .. v .. " presses its button.")
+        ns:Print("Flow Look: " .. v .. " presses its button." .. (L.KeyNote() and (" " .. L.KeyNote()) or ""))
     elseif what == "watch" then
         d.names, d.shown = v, true
         ns:Print("Flow Look: looking for " .. table.concat(v, ", ") .. ". A sound when one shows; its button targets it" .. (d.key and (", or press " .. d.key) or "") .. ".")
-        pcall(vignettes); pcall(L.ScanPlates)
+        L.Rescan()
     else
         -- (0.35.746) "/flow look" on its own opens it: the button, and the Flow Look window.
         -- (26.51.11) "/flow look opens a set-up window": always, whatever it looks for (Nav/LookSetup.lua).
@@ -1181,6 +1260,10 @@ function L.Lines()
         local okS, more = pcall(L.SetupLines)
         if okS and type(more) == "table" then for _, l in ipairs(more) do out[#out + 1] = l end end
     end
+    if ns.lookEye then
+        local okE, more = pcall(ns.lookEye.Lines)
+        if okE and type(more) == "table" then for _, l in ipairs(more) do out[#out + 1] = l end end
+    end
     for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     return out
 end
@@ -1189,6 +1272,7 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
     "/flow look: opens the Flow Look window: the mob (a part of its name is enough, or Pick: your step's, your target, ones seen), the spell, the key, and two steps: make its macro, put the key on it.",
     "Right-click its button: look for a name (Exact name only; Up brings back names you looked for), its key, the set-up, stop.",
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
+    "The eye beside a named mob on the Flow Tracker sets it with a click; a click again stops, Ctrl or Shift + click adds one.",
     "Spam its button: it targets the name, then casts your pull spell on it. Ctrl + drag moves it. /flow look off puts it away.",
 } })
 
@@ -1254,7 +1338,10 @@ end
 
 -- (0.35.761) A mob in sight became someone else's (or dead): one press stops tagging until it's gone.
 ns:On("UNIT_FLAGS", function(unit)
-    if unit and L.plates[unit] and not InCombatLockdown() then L.SafeApply() end
+    if unit and L.plates[unit] then
+        pcall(L.NoteDead, unit)
+        if not InCombatLockdown() then L.SafeApply() end
+    end
 end)
 
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).

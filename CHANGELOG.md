@@ -1,5 +1,26 @@
 # Changelog
 
+## 26.52.93
+
+Not checked in game yet:
+
+- **An eye beside a named mob on the Flow Tracker: click it and Flow Look watches for that mob.** "It would be really nice if the flow tracker,
+  when it had like kill Marcel, kill Fardel, kill Kenata ... had like a little look icon and I could click that." You're told with a sound when
+  it shows, and Flow Look's key targets it. The eye is bright while Flow Look looks for that mob, however you set it, and faded when it doesn't.
+  A quest item's icon keeps its place at the row's end, with the eye to its left.
+- **Click again to stop, click another eye to go to that one instead, Ctrl or Shift + click to watch for more than one.** Names you typed yourself
+  are put aside and come back when you stop. Right-click an eye for Flow Look's menu.
+- **Which steps have one:** a named mob, a rare, a boss, or a quest giver who walks about. A common mob has none, but its row's right-click menu,
+  in the Flow Router too, has "Watch for ... (Flow Look)".
+- **It stops by itself** when the step is done or its quest leaves your log; others you added go on. Waiting for the mob to come back isn't done,
+  and a `/reload` keeps it.
+- **In a fight** the watching changes at once; the macro and the key follow when the fight ends, and the tooltip says so.
+- **Flow Look tells you of a mob that comes back right beside you,** even when the last one died seconds ago, or its name comes a moment after its
+  nameplate. When someone else has tagged it, it says that, with another sound, and again if it's free after all.
+- **A key that does something else says so:** Flow Look's tooltip, its window and Flow Top Bar name what the game has on that key ("F12 does Toggle
+  Backpack, not Flow Look").
+- Flow Settings, Finding your way: "An eye beside named mobs on the Flow Tracker" turns the eyes off.
+
 ## 26.52.92
 
 Not checked in game yet:

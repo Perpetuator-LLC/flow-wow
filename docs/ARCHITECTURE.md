@@ -1707,3 +1707,10 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   override on its key. A part of a name is swapped for the whole name seen (`L.Learn`, kept in `ns.db.look.full`;
   `L.Resolved` for the old macro too): the game's `/target` doesn't find a mob by part of its name. Flow Top
   Bar's `look` item is registered there.
+- **The eyes on the Flow Tracker** (`Modules/Nav/LookEye.lua`, 26.52.93, `ns.lookEye`): `E.Spec` (pure) says who a step is about and whether
+  it gets an eye (`E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
+  makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,
+  `wrote`); its names go into `ns.db.look.names` like typed ones, so everything else reads one state, and `E.Track()` is nil as soon as
+  those are changed elsewhere. `/flow look` and the window end it through `E.Drop` and `E.Forget`. `RT:Refresh` calls `E.Layout`; the
+  Flow Router only has `E.MenuItem`. The macro and the key go through `ns.AfterCombat`. `L.AlertHow` (pure, Look.lua) decides what a mob
+  in view is worth saying, `L.KeyTaken` what else its key does.

@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.92; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.93; unchecked)
 
+- [ ] (26.52.93) With To Steal From Thieves (or any quest for a named mob) on the Flow Tracker, look at its row. **See:** a faded eye at the row's
+  end, left of a quest item's icon if it has one, over no text; none on a row for spiders or raptors. Point at it: what a click does, and the key.
+- [ ] (26.52.93) Click it. **See:** the eye bright; Flow Top Bar's Look item and the `/flow look` window name the mob. Click it again: all go back.
+  With `/flow look spider` typed first: "spider" is back after the second click.
+- [ ] (26.52.93) Click one eye, then Ctrl + click another. **See:** both bright. Loot the first mob's item. **See:** its eye gone, the other still bright.
+- [ ] (26.52.93) Wait beside the mob's spot for it to come back. **See:** a sound and a chat line as it appears, or "someone else has tagged it".
+- [ ] (26.52.93) Click an eye in a fight. **See:** no error, the eye bright at once; after the fight the macro "Flow Look" names the mob.
+- [ ] (26.52.93) With Flow Look's key on F12 and F12 still on the bag, point at the eye. **See:** what F12 does now, and where to change it.
 - [ ] (26.52.92) With a quest for something two kinds of mob drop, hold Ctrl over one. **See:** each with its chance, "N s a kill, about M each", the
   quickest first, and "too few kills to tell yet" or "fastest for you". In a fight: the chances only.
 - [ ] (26.52.92) Alone, kill, loot and heal up after six of them, walking between, then `/reload`, and read "--- speed" in the diagnostics. **See:** "6 fight(s)
