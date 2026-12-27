@@ -76,6 +76,7 @@ ns:Register("navGoal", "weaponskill", {
                     key = "weaponskill:" .. sub, kind = "classtrainer", points = points, npcs = names,
                     optional = true, weight = 1.2, cost = TRAIN_COST,
                     text = string.format("Learn %s (weapon master) to use %s", w.skill or "the skill", w.item),
+                    because = string.format("You have %s, an upgrade once you've learned %s.", w.item, w.skill or "its weapon skill"),
                     details = { string.format("%s is an upgrade for you (+%d) once you've trained %s.",
                                     w.item, math.floor(w.diff + 0.5), w.skill or "its weapon skill"),
                                 "Weapon masters: " .. table.concat(names, ", ") .. ". About 10 silver." },

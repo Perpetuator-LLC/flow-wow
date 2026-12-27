@@ -2148,6 +2148,14 @@ function B.StepText(stacks, out)
     return string.format("Bank: put %d stack(s) away, take %d thing(s) out to sell", stacks, out)
 end
 
+-- Pure: why it's on the route, for its card (WhyHere.lua).
+function B.Because(stacks, out)
+    local a = (stacks or 0) > 0 and string.format("your bags hold %d stack%s Flow keeps for later", stacks, stacks == 1 and "" or "s") or nil
+    local b = (out or 0) > 0 and string.format("your bank holds %d thing%s to sell", out, out == 1 and "" or "s") or nil
+    local s = a and b and (a .. ", and " .. b) or a or b or "you pass a bank"
+    return s:sub(1, 1):upper() .. s:sub(2) .. "."
+end
+
 -- (0.35.796) What your bags say for the bank step: stacks to put away, slots
 -- free, things to take out and sell. Asking every rule about every bag slot
 -- was 40 ms in one frame, every time the route was gathered (every 30 s and
@@ -2258,7 +2266,7 @@ ns:Register("navGoal", "banker", {
         B.stepTurns = turns
         cache.goals = { {
             key = "bank", kind = "merchant", optional = true, weight = 1, points = points,
-            title = "Flow Banker", text = B.StepText(stacks, out),
+            title = "Flow Banker", text = B.StepText(stacks, out), because = B.Because(stacks, out),
             details = { "Things Flow keeps for later that nothing on your route uses now. At the banker, Flow Banker lists them: one click puts them in.",
                         out > 0 and "And things in your bank Flow would sell now (a material your skill has moved past): To sell, Take out. The Flow Seller sells them at the next vendor." or nil,
                         "Only on the route while a bank is close to the way you're going." },

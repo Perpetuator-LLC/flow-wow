@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.63
+
+Not checked in game yet:
+
+- **Every step says why it's on your route**: "when I click on a step, it doesn't show me why it's there ... Which of the things I have
+  selected does it currently match? Or maybe there's multiple". A step's card and tooltip have a line "Why it's here:" that names each
+  choice of yours it matches: a dungeon run you picked and what the quest is to it (its own, one that comes before it, one that leads to
+  it), your pick, your custom route, Flow Plan, your class, your zones, your quest log, a profession, or what set an errand off.
+- **A step outside your zones says so**, why it's there anyway, and how to change that: "Hillsbrad Foothills isn't one of your zones. It's
+  for City of Dalaran, a dungeon run you picked: it comes before Heart of Disruption, one of its quests." For other steps Ctrl says what
+  changes it.
+- **A flight, a zeppelin or a visit to the bank for a craft** names the step it leads to, and why that one is there.
+- **The same words** stand under each quest of an area's row, in Flow Quest Line and in Flow Quest Text.
+- **For developers:** `/flow nav why` and the export give each step's reasons, and a planned step with none is a problem entry. The
+  diagnostics' zones check no longer calls a right route wrong because of a finished quest's hand-in in one of your zones.
+
 ## 26.52.62
 
 - **Fixed:** an error at the auction house when the game sent a system message it hides from add-ons. Ten other places that read what the game

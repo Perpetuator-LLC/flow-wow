@@ -555,6 +555,10 @@ function C.ForPlan(goals, sel, first, by, main)
     return first, by, later, held
 end
 
+-- Why a crossing is on the route, for its card (WhyHere.lua). Pure.
+function C.Because(n, cont)
+    return string.format("%d step%s of your route %s in %s.", n, n == 1 and "" or "s", n == 1 and "waits" or "wait", C.NAMES[cont] or "another continent")
+end
 -- The step's words: "Zeppelin to Undercity (3 steps wait in the Eastern Kingdoms)".
 function C.Text(how, toName, n, continent)
     local ride = how == "boat" and "Boat" or "Zeppelin"
@@ -756,6 +760,7 @@ ns:Register("navGoal", "crossing", {
                     cast = { kind = ca.kind, spell = ca.spell, text = ca.kind == "hearth" and ("Use your hearthstone (" .. tostring(ca.name) .. ")") or ("Cast " .. tostring(ca.spell)) },
                     points = { { cont = me.cont, wx = me.wx, wy = me.wy, map = me.map, x = me.x, y = me.y } },
                     title = "Crossing", text = C.CastText(ca, n, C.NAMES[cont], C.ThenWords(byCast.on, flyWords)),
+                    whyFor = e.goals[1] and e.goals[1].key, because = C.Because(n, cont),
                     details = details, whenAt = #details, forQuests = C.QuestsOf(e.goals),
                     waits = n, waitsPicked = picksWait(e.goals, cont),
                 }
@@ -780,6 +785,7 @@ ns:Register("navGoal", "crossing", {
                                  x = (C.Share(best.from.x, best.from.y)), y = select(2, C.Share(best.from.x, best.from.y)) } },
                     title = "Crossing", text = C.Text(best.cr.how, best.to.name, n, C.NAMES[cont]),
                     landFor = C.NearestTo(e.goals, best.land),   -- (0.35.775: held first once you land there, C.Tick)
+                    whyFor = C.NearestTo(e.goals, best.land), because = C.Because(n, cont),
                     details = details, forQuests = C.QuestsOf(e.goals),
                 }
             end

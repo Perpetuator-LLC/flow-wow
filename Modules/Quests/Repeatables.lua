@@ -127,6 +127,8 @@ function R.Step(group, count, bank, role, buffOf, itemName)
         text = R.Text(group.who, #group.quests, best and { name = best.name, gives = bestDef and bestDef.gives } or nil,
             carried, banked, item and itemName(item) or nil),
         details = details, fetch = fetch, repeatable = true,
+        because = known and string.format("You %s what %s takes.", carried > 0 and "carry" or "have in your bank", tostring(group.who))
+            or string.format("%s has repeatable hand-ins, on your way.", tostring(group.who)),
     }
 end
 

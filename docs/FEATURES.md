@@ -104,6 +104,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.63** "Why it's here:" on every step: each choice of yours it matches (a dungeon run and what the quest is to it, your pick, custom route, Flow Plan, class, zones, quest log, a profession, what set an errand off), outside your zones said plainly, and what changes it (not checked in game yet). *Click or point at a step; Ctrl for what changes it; also in Flow Quest Line and Flow Quest Text*
 - **26.52.52** Flow Plan's stops in your own order, a dungeon, zone or quest found by name, and a quiet line for a tick with nothing left for you (not checked in game yet). *Flow Plan: drag a stop or use its arrows, Flow's order puts them back; the Find box; Flow Router, Route, Dungeons*
 - **26.52.51** Your route follows Flow Plan, one stop at a time: "Stop 2 of 4: Undercity", with skip, done, pause and stop; your own zones, runs and custom route wait and come back (not checked in game yet). *Start this plan in Flow Plan; the line under the Flow Tracker or the arrow; the Flow menu, Your plan; `/flow plan start`, `skip`, `done`, `pause`, `go`, `stop`*
 - **26.52.49** Flow Plan: tick dungeons, zones, "Clean up my quest log" or "Level as fast as I can" and see it as a few stops in order, each with why; every other quest under Later or Could drop with its reason (not checked in game yet). *`/flow plan`; the Flow menu; Plan in the Flow Router; the button in Flow Quest Log*

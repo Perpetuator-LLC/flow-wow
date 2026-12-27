@@ -1250,6 +1250,8 @@ ns:Register("navGoal", "merchant", {
             urgentYards = full and 500 or nil,   -- (0.35.624: first while your bags are full, once a merchant is within 500 yd: not a hearthstone trip to sell one item)
             title = "Merchant",
             text = string.format("%sSell %d item(s) (%s) at a merchant", full and "Bags full: " or "", count, money(value)),
+            because = full and "Your bags are full." or free <= 3 and string.format("Your bags are nearly full (%d free).", free)
+                or string.format("You carry enough to sell for a stop (%s).", money(value)),
             details = { free <= 3 and string.format("Your bags are nearly full (%d free).", free)
                             or "Enough to sell to be worth a short detour.",
                         full and "Full bags lose loot: planned even if it's a detour."

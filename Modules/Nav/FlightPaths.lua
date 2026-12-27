@@ -95,6 +95,7 @@ function FP.Goals(list, talked, known, here)
                     urgentYards = FP.URGENT,   -- (0.35.624: within reach, it's your next step: "it's not suggesting I get the flight path first")
                     npcs = { fm.name }, points = { { map = fm.map, x = fm.x, y = fm.y } },
                     title = "Flight path", text = "Learn the flight path: " .. fm.name,
+                    because = "You don't have this flight path yet, and it's near you.",
                     details = { "You don't have this flight path yet. Talk to " .. fm.name .. " once: it's free, and later trips through here are shorter for it.",
                                 "Only on the route while it's close to the way you're going anyway." },
                 }

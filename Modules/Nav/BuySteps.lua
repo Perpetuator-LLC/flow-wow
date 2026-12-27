@@ -200,6 +200,7 @@ function BS.QuestMail(quests, mailOf, points)
                     key = "mail:" .. o.itemId, provider = "questbuy", kind = "merchant", mailbox = true, icon = BS.MAIL_ICON,
                     optional = true, detour = BS.QUEST_DETOUR, weight = 1, points = points, item = o.itemId, title = q.title, level = q.level,
                     text = BS.MailText(n, o.name or BS.NameOf(o.itemId)) .. (q.title and (": " .. q.title) or ""),
+                    because = string.format("Your quest %s asks for it, and it's in your mail.", tostring(q.title or "in your log")),
                     details = { "Quest: " .. tostring(q.title or "?"), "You bought or were sent them: they're in your mail, and the quest counts them once they're in your bags." },
                 }
             end

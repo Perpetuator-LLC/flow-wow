@@ -390,7 +390,8 @@ function AR.FoldShort(members)
 end
 
 -- Pure: the tooltip's lines, { text, r, g, b } each. more: Ctrl held (each one's details).
-function AR.FoldLines(members, more)
+-- why(step, more) -> { lines } (26.52.63): why each quest is on the route, under its name (WhyHere.lua).
+function AR.FoldLines(members, more, why)
     local out = {}
     local function add(text, r, g, b) out[#out + 1] = { text, r or 0.85, g or 0.85, b or 0.85 } end
     local text = AR.FoldText(members)
@@ -405,6 +406,7 @@ function AR.FoldLines(members, more)
     for _, q in ipairs(order) do
         add(" ")
         add(q, 1, 0.82, 0.25)
+        for _, l in ipairs(why and why(byQuest[q][1], more) or {}) do add(l) end
         for _, g in ipairs(byQuest[q]) do
             local have, need, name = AR.Count(g)
             local done = have and need and have >= need
@@ -431,7 +433,7 @@ function AR.FillFold(tt, members, footer, head)
     local kind = ns.theme and ns.theme.kinds and ns.theme.kinds[(members[1] and members[1].kind) or "kill"]
     tt:AddLine((kind and string.format("|T%s:16:16|t ", kind.icon) or "") .. "In this area", 1, 0.82, 0.25)
     local more = N and N.MoreHeld and N.MoreHeld()
-    for i, l in ipairs(AR.FoldLines(members, more)) do tt:AddLine(l[1], l[2], l[3], l[4], i > 1) end
+    for i, l in ipairs(AR.FoldLines(members, more, ns.whyHere.For)) do tt:AddLine(l[1], l[2], l[3], l[4], i > 1) end
     if footer and N and N.FooterLines then
         tt:AddLine(" ")
         for _, hint in ipairs(N.FooterLines(footer)) do tt:AddLine(hint, 0.55, 0.55, 0.55, true) end

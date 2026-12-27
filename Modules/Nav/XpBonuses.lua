@@ -356,6 +356,7 @@ function XB.KeepWants(choice, effect, keep)
     return out
 end
 
+XB.BECAUSE = "\"Get my XP bonuses\" is on, and you're short of Well Fed food."   -- (why it's on the route: WhyHere.lua)
 -- Pure: the buying step for a choice (nil: none to buy). points, names: where and who (vendor or auctioneers).
 function XB.BuyGoal(choice, effect, points, names)
     if type(choice) ~= "table" or (choice.kind ~= "buy" and choice.kind ~= "mail") then return nil end
@@ -378,7 +379,7 @@ function XB.BuyGoal(choice, effect, points, names)
     end
     return XB.Worth({
         key = "xpbonus:buy:" .. tostring(b.id), kind = ah and "merchant" or "buy", weight = 0.6,
-        points = points or {}, npcs = names and #names > 0 and names or nil, cost = choice.cost, item = b.id,
+        points = points or {}, npcs = names and #names > 0 and names or nil, cost = choice.cost, item = b.id, because = XB.BECAUSE,
         keeps = { id = b.id, count = choice.count, reason = XB.KeepReason(effect) },
         -- (26.52.30) What it buys (BuySteps.lua): Flow Auctions lists it by this, and takes off what's in your mail.
         -- (kind "mail": it's all bought, so this step becomes the mailbox's.)
@@ -415,6 +416,7 @@ function XB.CookGoal(choice, effect, points, campfire)
     return XB.Worth({
         key = "xpbonus:cook:" .. tostring(r.name), kind = "craft", weight = 0.5,
         points = points or {}, anywhere = campfire or nil,
+        because = XB.BECAUSE,
         prof = "Cooking", recipe = r.name, makeCount = choice.count, planned = choice.count, station = "fire", reagents = r.reagents,
         keeps = r.item and { id = r.item, count = choice.count, reason = XB.KeepReason(effect) } or nil,
         title = "Well Fed", text = string.format("Cook %d %s (Well Fed: %s)", choice.count, tostring(r.name), BN.EffectText(effect)),

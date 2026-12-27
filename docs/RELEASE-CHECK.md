@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.60; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.63; unchecked)
 
+- [ ] (26.52.63) With a dungeon run ticked, click a step for it in a zone you haven't picked. **See:** near the top of the card, "Why it's
+  here: ... isn't one of your zones. It's for ..., a dungeon run you picked", what the quest is to it, and how to change it; the dungeon
+  named once. Point at the row: the same words. Its (D) or quest line badge, then Text in Flow Quest Log: the same again.
+- [ ] (26.52.63) Point at a quest step in one of your zones, a flight or zeppelin, a vendor and a trainer. **See:** the zone and "a quest in
+  your log"; the step it leads to and that one's reason; what set the errand off. Hold Ctrl: what changes it.
+- [ ] (26.52.63) Point at an area's row (several quests in one row). **See:** a "Why it's here:" under each quest's name; nothing cut off.
+- [ ] (26.52.63) `/reload`, then `tools\read-diag.ps1`. **See:** a "why:" under each step of the plan, "every planned step has a reason", no
+  "is on the route with no reason" under problems, and "zones check: the plan keeps to your zones" with a finished hand-in on the route.
 - [ ] (26.52.60) Open the world map as a window, zoom out to the Eastern Kingdoms and hover Tirisfal Glades. **See:** its card, just
   outside the map, ends with "Undercity: Fishing 1", green from Fishing 75. The same for Durotar (Orgrimmar) and Mulgore (Thunder Bluff).
 - [ ] (26.52.60) Point at Undercity there, then on Tirisfal's own map. **See:** the card is Undercity's; Ctrl lists its fish. Point at a pin

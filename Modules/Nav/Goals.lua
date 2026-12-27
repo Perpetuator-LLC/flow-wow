@@ -1999,6 +1999,7 @@ ns:Register("navGoal", "errands", {
                     key = "train:" .. g.profession, weight = g.optional and 1.4 or 1.0, optional = g.optional, points = points,
                     npcs = names,
                     title = g.why, text = g.why .. " (" .. table.concat(names, " / ") .. ")",
+                    because = string.format("%s is in your profession plan, and you haven't learned it.", g.profession),
                     details = { g.why .. " at " .. table.concat(names, " or ") .. ".",
                                 g.optional and "Optional, so the arrow only picks it when you're close by." or nil },
                 }
@@ -2049,6 +2050,7 @@ ns:Register("navGoal", "errands", {
                         out[#out + 1] = {
                             key = "skill:" .. p.name, prof = p.name, optional = true, weight = 1.5, points = points,
                             title = spot.text, text = string.format("%s (%s %d, aim for %d)", spot.text, p.name, rank, target),
+                            because = string.format("Your %s is behind your level: %d now, about %d is right.", p.name, rank, target),
                             details = details,
                             blockedBy = missing and ("needs a " .. missing) or nil,
                         }
@@ -2112,6 +2114,7 @@ ns:Register("navGoal", "errands", {
                     key = "train:class", weight = 0.5, milestone = true, points = points,
                     npcs = names,
                     title = "Class training",
+                    because = string.format("%d spell%s wait%s at your class trainer.", waiting, waiting == 1 and "" or "s", waiting == 1 and "s" or ""),
                     text = text,
                     -- Nothing affordable (and every cost known): the cheapest is what it takes.
                     cost = (not unknownCost and canPay == 0 and #costs > 0) and costs[1] or nil,

@@ -22388,6 +22388,9 @@ ns:Register("test", "route: the plan keeps to your zones (nearer steps outside t
     t:eq(P.ZoneFault({ "a", "b", "x" }, { a = true, b = true }, { x = true }), 0, "a step outside after all of yours: fine")
     t:eq(P.ZoneFault({ "a", "x", "y" }, { a = true, b = true }, { x = true, y = true }), 2, "two outside while one of yours is left off: wrong")
     t:eq(P.ZoneFault({ "x" }, nil, nil), 0, "no zones to keep to: nothing to check")
+    t:eq(P.ZoneFault({ "a:done", "x" }, { ["a:done"] = true }, { x = true }, { ["a:done"] = true }), 0, "a finished quest of your zones is on the plan: not one left off")
+    t:eq(P.ZoneFault({ "x:done" }, { b = true }, { ["x:done"] = true }, { ["x:done"] = true }), 0, "a finished one outside is planned wherever it is")
+    t:eq(P.ZoneFault({ "a:done", "x" }, { ["a:done"] = true, b = true }, { x = true }, { ["a:done"] = true }), 1, "one of yours left off is still a fault")
     -- A zone that's off never offers a quest to pick up; what's in your log stays.
     local list = { { key = "pickup:987654301", zone = "off" }, { key = "repeat:Someone", zone = "off" }, { key = "987654302:1", zone = "off" },
                    { key = "pickup:987654303", zone = "on" }, { key = "987654302:done", zone = "off" } }

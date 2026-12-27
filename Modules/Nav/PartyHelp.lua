@@ -369,6 +369,8 @@ ns:Register("navGoal", "partyhelp", {
             local id = tonumber(g.key:match("^help:(%d+):"))
             local whoText = table.concat(g.forNames, ", ")
             g.helping = whoText
+            g.because = { words = string.format("%s need%s it, and your route covers their quests now.", whoText, #g.forNames == 1 and "s" or ""),
+                how = "switch back to your own route, under the arrow" }
             -- QuestGoals wrote "<first name>: "; with more names, all of them.
             if #g.forNames > 1 then g.text = whoText .. g.text:sub(#g.forNames[1] + 1) end
             if H.DoneForYou(g.key, mine[id], ns.quests:IsCompleted(id)) then

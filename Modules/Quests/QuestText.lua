@@ -79,6 +79,13 @@ function E.select(id) return ask(C_QuestLog.SetSelectedQuest, id) end
 function E.fetch(id) if C_QuestLog and C_QuestLog.RequestLoadQuestByID then ask(C_QuestLog.RequestLoadQuestByID, id) end end
 function E.done(id) return QR.IsDone(id) end
 function E.name(id) return QR.QuestName(id) end
+-- (26.52.63) Why the quest's step is on your route, or nil when it has none (Nav/WhyHere.lua).
+function E.why(id)
+    local step = ns.whyHere.StepOf(id)
+    local reasons, f = {}, nil
+    if step then reasons, f = ns.whyHere.Of(step) end
+    return #reasons > 0 and ns.whyHere.Text(reasons, f) or nil
+end
 -- What Questie says it asks, or nil (read as it's shown; never kept).
 function E.asks(id) return ns.dungeons and ns.dungeons.QuestText and ns.dungeons.QuestText(id) or nil end
 
@@ -150,7 +157,7 @@ local kept = {}   -- the words of the quest shown: { id, desc, obj, way }; a lat
 function QT.View(id, env)
     env = env or QT.env
     local e = env.entry(id)
-    local v = { id = id, inLog = e ~= nil }
+    local v = { id = id, inLog = e ~= nil, route = env.why and env.why(id) or nil }
     if not e then
         v.title, v.level = env.name(id) or QT.name, QT.level
         v.done, v.asks = env.done(id) and true or false, words(env.asks(id))
@@ -186,6 +193,7 @@ function QT.Blocks(v)
     if v.level then sub[#sub + 1] = "Level " .. tostring(v.level) end
     if v.header then sub[#sub + 1] = tostring(v.header) end
     if #sub > 0 then add("small", table.concat(sub, ", ")) end
+    if v.route then add("head", "Why it's on your route"); add("text", v.route) end
     if not v.inLog then
         if v.asks then add("head", "What it asks"); add("text", v.asks) end
         add("small", v.done and "You've done this quest. The game keeps the text only of quests in your log."

@@ -785,6 +785,17 @@ local function why(t, prof, rank)
     return string.format("%s %d -> %d (%s)", prof, rank, t.target, t.mode and "professions mode" or "right for your level")
 end
 
+-- Pure: why a profession step is on the route, for its card (WhyHere.lua). t: SP:Targets' entry; rank: yours now.
+function SP.Because(t, prof, rank)
+    if t.quest then return string.format("Your quest %s asks for %s %d.", t.quest, prof, t.target) end
+    if t.mode then return string.format("You're levelling %s: professions mode is on.", prof) end
+    local now = type(rank) == "number" and string.format(" (you have %d)", rank) or ""
+    if t.aim == "cap" then return string.format("You're taking %s to its cap, %d%s.", prof, t.target, now) end
+    if t.zone and t.ahead then return string.format("Your %s is short of the %d that %s in %s takes%s.", prof, t.target, t.zone, t.ahead, now) end
+    if t.zone then return string.format("Your %s is short of the %d that %s here takes%s.", prof, t.target, t.zone, now) end
+    return string.format("It's for your %s: %d is right for your level%s.", prof, t.target, now)
+end
+
 local watched = {}  -- item IDs whose counts change the plan
 
 -- The next skill tier: how you learn it, and whether you can now.
@@ -904,7 +915,8 @@ function SP.TierGoal(prof, level, optional)
     -- (cost: what a trainer charges for this tier; the route waits until you can pay.
     -- A book or a quest has its own price or none.)
     local cost = tier.how == "trainer" and SP.TierCost(prof, max, ns.db and ns.db.prof and ns.db.prof.tierSeen) or nil
-    local base = { key = key, title = title, optional = optional, weight = optional and 1.4 or 1.0, cost = cost }
+    local base = { key = key, title = title, optional = optional, weight = optional and 1.4 or 1.0, cost = cost,
+        because = string.format("Your %s is at %d of %d, and %s raises the cap.", prof, rank, max, title) }
     local function goal(g)
         for k, v in pairs(base) do if g[k] == nil then g[k] = v end end
         return g
@@ -974,7 +986,7 @@ function SP:ToolGoal(prof)
     return {
         key = "buy:" .. g.tool, kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(g.tool),
         buys = SP.VendorBuys(g.tool, name),
-        title = prof, text = "Buy a " .. name,
+        title = prof, text = "Buy a " .. name, because = string.format("%s needs one, and you have none.", prof),
         details = { "Needed for " .. prof .. "." },
         blockedBy = #pts == 0 and ("Flow doesn't know who sells a " .. name .. " (try a trade supplies vendor)") or nil,
     }, name
@@ -998,6 +1010,7 @@ function SP:LureGoal(prof)
         key = "buy:" .. g.lure, kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(g.lure),
         buys = SP.VendorBuys(g.lure, name),
         title = prof, text = "Buy a " .. name .. " (lure)", optional = true, weight = 1.2,
+        because = string.format("Your %s is behind your level, and you carry no lure.", prof),
         details = { g.tip or ("Catches more while your " .. prof .. " skill is low."),
                     "Flow's key puts it on your pole when you're fishing." },
     }
@@ -1624,6 +1637,7 @@ local function planProfession(prof, t, out, pause)
         for k, v in pairs(base) do if goal[k] == nil then goal[k] = v end end
         goal.details = goal.details or {}
         table.insert(goal.details, 1, label)
+        if goal.because == nil then goal.because = SP.Because(t, prof, rank) end
         out[#out + 1] = goal
     end
 
@@ -2441,6 +2455,8 @@ local function gatherEnd(out)
         if seen[g.key] then
             -- Two professions want the same step (e.g. Copper Veins): one step, both reasons.
             for _, d in ipairs(g.details or {}) do table.insert(seen[g.key].details, d) end
+            local a, b = seen[g.key].because, g.because
+            if type(a) == "string" and type(b) == "string" and a ~= b then seen[g.key].because = a .. " " .. b end
         elseif #g.points > 0 or g.blockedBy then
             kept[#kept + 1] = g; seen[g.key] = g
         end

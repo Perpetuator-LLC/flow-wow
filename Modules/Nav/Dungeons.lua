@@ -250,7 +250,7 @@ function D.CutRuns(entries, level, floor)
             local list = (s == "ready" and run.ready) or (s == "pickup" and run.pickups)
                 or (s == "inside" and run.inside) or (s == "followup" and run.followups)
             if s == "unlock" then
-                run.unlocks[#run.unlocks + 1] = { id = e.id, steps = e.info }
+                run.unlocks[#run.unlocks + 1] = { id = e.id, name = e.name, steps = e.info }
                 local only = true
                 for _, st in ipairs(e.info or {}) do if not st.handIn then only = false end end
                 if only then run.opens[#run.opens + 1] = { id = e.id, name = e.name, steps = e.info } end
@@ -1794,9 +1794,11 @@ end
 -- sure I have all the quests now." name: the dungeon's; runs: its runs (D.CutRuns' shape, one a wing);
 -- nameOf(id) -> a quest's name.
 D.NOTE_MAX = 4   -- quests named on a line; the rest counted
-function D.StepNoteLines(name, runs, nameOf)
+-- (26.52.63) named: "Why it's here" on the same card names the dungeon already (WhyHere.lua): not a second time.
+function D.StepNoteLines(name, runs, nameOf, named)
     if not name then return {} end
-    local out = { "|cffffd200Dungeon:|r " .. name }
+    local out = {}
+    if not named then out[1] = "|cffffd200Dungeon:|r " .. name end
     if not (runs and #runs > 0) then return out end
     local function names(ids)
         local list = {}
@@ -1856,8 +1858,50 @@ ns:Register("stepNote", "dungeon", { order = 20, lines = function(goal)
     local top = D.TopOfGoal(goal)
     local d = top and dungeons and dungeons[top]
     if not d then return nil end
-    return D.StepNoteLines(d.name, D:RunsOf(top), function(id) local q = quest(id) return q and q.name end)
+    local named = false
+    for _, r in ipairs(D.WhyRuns(goal)) do if r.dungeon == top then named = true end end
+    return D.StepNoteLines(d.name, D:RunsOf(top), function(id) local q = quest(id) return q and q.name end, named)
 end })
+
+-- (26.52.63) What a quest is to a run, from the lists its steps are made of. Pure.
+-- -> "own" (one of its quests), "before" (it comes before one of them), "opens" (finished: handing it in opens one),
+--    "crumb" (it leads to one), or nil; and the quest it leads to: its number, its name when the run has it
+function D.RoleIn(run, id)
+    for _, q in ipairs(run.quests or {}) do if q == id then return "own" end end
+    for _, u in ipairs(run.opens or {}) do
+        for _, st in ipairs(u.steps or {}) do if st.id == id then return "opens", u.id, u.name end end
+    end
+    for _, u in ipairs(run.unlocks or {}) do
+        for _, st in ipairs(u.steps or {}) do if st.id == id then return "before", u.id, u.name end end
+    end
+    for _, st in ipairs(run.leadIns or {}) do if st.id == id then return "before", nil, st.unlocks end end
+    for _, b in ipairs(run.breadcrumbs or {}) do if b.id == id then return "crumb", nil, b.leadsTo end end
+    return nil
+end
+-- The runs on your route a step is for: { { name, wing, dungeon, role (D.RoleIn's, or "entrance"), other (a quest's name) } }.
+-- (Not one whose steps a custom route leaves out: D.OnRouteNow, as the source of the steps asks it.)
+function D.WhyRuns(goal)
+    local out, keys = {}, D:PreparedKeys()
+    if #keys == 0 or type(goal) ~= "table" or type(goal.key) ~= "string" then return out end
+    local F = ns.focus
+    local custom = F.Active()
+    local anyLine = custom and F.AnyDungeon() or false
+    local at, id = goal.key:match("^dungeon:(.+)$"), F.QuestOf(goal.key)
+    for _, key in ipairs(keys) do
+        local run = (at == nil and id or at == key) and D.OnRouteNow(custom, anyLine, anyLine and F.HasDungeon(key)) and D:Run(key) or nil
+        if run then
+            local role, other, name = "entrance", nil, nil
+            if not at then role, other, name = D.RoleIn(run, id) end
+            if role then
+                if other and not name then local q = quest(other); name = q and q.name or ("quest " .. tostring(other)) end
+                out[#out + 1] = { name = run.name, wing = run.wing, dungeon = run.dungeon, role = role, other = name }
+            end
+        end
+    end
+    -- (The step was made for a run whose lists have been worked out again since: what it was made for stands.)
+    if #out == 0 and goal.forRun then out[1] = goal.forRun end
+    return out
+end
 
 -- "(D)" on every dungeon step (0.35.521: "Can we have the dungeon steps have
 -- a (D) somewhere?"): a dungeon run's pickups and its entrance, and any step
@@ -2357,7 +2401,7 @@ ns:Register("navGoal", "dungeon", {
             local q = quest(s.id)
             local g = starterNPC(q)
             goals[#goals + 1] = dress({
-                key = "pickup:" .. s.id, weight = 1.0, level = q.level, npcs = g and g.name and { g.name } or nil, kind = "accept",
+                key = "pickup:" .. s.id, weight = 1.0, level = q.level, npcs = g and g.name and { g.name } or nil, kind = "accept", seaFor = s.run,
                 points = starterPoints(q), title = q.name, text = "Accept: " .. (q.name or "quest") .. " (for " .. s.run .. ")",
                 details = { string.format("Level %d quest from %s.", q.level or 0, g and g.name or "?"),
                             "It's for " .. s.run .. ", across the sea, and it's given on this side: take it before you cross." },
@@ -2373,7 +2417,7 @@ ns:Register("navGoal", "dungeon", {
         local run = D:Run(key)
         if run and D.OnRouteNow(custom, anyLine, anyLine and F.HasDungeon(key)) then
         local needed, unplaced = {}, {}
-        local function pickup(id, why, optional)
+        local function pickup(id, why, optional, role, other)
             local q = quest(id)
             if not q or ns.quests:InLog(id) then return end
             if taken[id] then
@@ -2398,15 +2442,16 @@ ns:Register("navGoal", "dungeon", {
                 key = "pickup:" .. id, weight = optional and 1.2 or 1.0, optional = optional or nil, level = q.level,
                 npcs = g and g.name and { g.name } or nil, kind = "accept", points = pts,
                 title = q.name, text = "Accept: " .. (q.name or "quest") .. " (" .. why .. ")",
+                -- (26.52.63: which run it's for is "Why it's here", WhyHere.lua.)
                 details = { string.format("Level %d quest from %s.", q.level or 0, g and g.name or "?"),
-                            optional and "Optional: only if you pass by. Skipping it never blocks the run."
-                                or ("For your " .. run.name .. " run.") },
+                            optional and "Optional: only if you pass by. Skipping it never blocks the run." or nil },
+                forRun = { name = run.name, wing = run.wing, dungeon = run.dungeon, role = role, other = other },
             }, id)
             taken[id] = true
             if not optional then needed[#needed + 1] = "pickup:" .. id end
         end
-        for _, id in ipairs(run.pickups) do pickup(id, "for " .. run.name) end
-        for _, st in ipairs(run.leadIns) do pickup(st.id, "unlocks " .. (st.unlocks or "a dungeon quest")) end
+        for _, id in ipairs(run.pickups) do pickup(id, "for " .. run.name, nil, "own") end
+        for _, st in ipairs(run.leadIns) do pickup(st.id, "unlocks " .. (st.unlocks or "a dungeon quest"), nil, "before", st.unlocks) end
         -- (26.52.39) A finished quest whose hand-in opens one of this run's: handed in before you go in.
         local soft, handIns = {}, {}
         for _, u in ipairs(run.opens or {}) do
@@ -2417,7 +2462,7 @@ ns:Register("navGoal", "dungeon", {
             handIns[#handIns + 1] = u.name
         end
         -- Breadcrumbs: picked up only on the way, never part of the chain.
-        for _, b in ipairs(run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true) end
+        for _, b in ipairs(run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true, "crumb", b.leadsTo) end
         -- The entrance, after the pickups (optional breadcrumbs don't hold
         -- it back), so the whole trip shows; not while you're in there or
         -- just came out. (It used to appear only once every pickup was in
@@ -2449,7 +2494,7 @@ ns:Register("navGoal", "dungeon", {
             goals[#goals + 1] = {
                 key = "dungeon:" .. run.key, weight = 0.8, kind = "waypoint", points = { run.entrance },
                 title = run.name, text = "Enter " .. run.name, deps = #needed > 0 and needed or nil, softDeps = next(soft) and soft or nil,
-                details = details,
+                details = details, forRun = { name = run.name, wing = run.wing, dungeon = run.dungeon, role = "entrance" },
             }
         end
         end

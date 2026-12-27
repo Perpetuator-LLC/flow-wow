@@ -1614,6 +1614,8 @@ ns:Register("navGoal", "auctionhouse", {
             key = "auctionhouse", kind = "merchant", optional = not must or nil, weight = (must and near) and 0.8 or 1.2, points = points,
             title = "Flow Auctions",
             text = P.TripText(stacks, value, must, ns.auction and ns.auction.Money or nil),
+            because = string.format(must and "Your bags are full, and %d stack%s in them sell best at the auction house."
+                or "%d stack%s in your bags sell best at the auction house.", stacks, stacks == 1 and "" or "s"),
             details = { "Things in your bags Flow would put on the auction house (materials your professions don't need, and what's over what they do need).",
                         "At the auctioneer, the Flow Auctions tab lists them with the price it would ask: one click posts each.",
                         must and "Your bags are full: planned even if it's a detour." or "Only planned when an auction house is roughly on your way." },

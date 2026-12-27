@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Why it's here** (26.52.63, not checked in game yet): every step's card and tooltip says why it's on your route and names
+  each choice of yours it matches (a dungeon run, your zones, your quest log, Flow Plan ...). A step outside your zones says so,
+  and how to change it. Click or point at a step.
 - **Flow Buttons, a tab for each button** (26.52.57, not checked in game yet): its jobs with Flow's own marked, each job's options
   under it, what each press casts, its keys and when it shows, with a reset for that button; and *All buttons* for how many, where
   they go and how they look. The long right-click menu is a short one. Right-click a Flow button, or `/flow jobs`.
@@ -642,6 +645,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   waiting, selling and repairs, your bank), and "Ask my group in chat who has its quests" says
   one line in party chat. Every dungeon step ends in "(D)": a run's pickups and entrance, and
   any step for a quest done inside a dungeon.
+- **Why a step is on your route**: "Why it's here:" on a step's card and tooltip names every choice of yours it matches,
+  the strongest first: "Hillsbrad Foothills isn't one of your zones. It's for City of Dalaran, a dungeon run you picked: it comes
+  before Heart of Disruption, one of its quests." An errand says what set it off ("Your bags are full."), and a flight or zeppelin
+  names the step it leads to. Ctrl says what changes it; for a step outside your zones that's there without Ctrl. An area's row
+  says it for each quest, and Flow Quest Line and Flow Quest Text say the same words. (26.52.63, not checked in game yet)
 - **Your questing zones**: you pick them, Flow doesn't. The Flow Router's Zones section (Route)
   lists your zones and every zone with quests for your level, each with its levels and how many
   steps, quests to pick up now and quests for later ("Ashenvale 18-30: 5 to pick up, 12 more after other quests or levels"). Hover one

@@ -340,6 +340,7 @@ function CP.BuyGoals(rows, points, nameOf, money, optional)
             -- (26.52.4) What you buy for the plan is kept for it (Items/RouteKeep.lua).
             keeps = { id = r.id, count = r.need, reason = "bought for your crafting plan (" .. table.concat(r.profs or {}, " and ") .. ")" },
             title = "Flow Crafting Plan",
+            because = string.format("Your crafting plan for %s is short of it.", table.concat(r.profs or {}, " and ")),
             text = words(r.need, r.cost),
             details = { string.format("For %s: the next step of your crafting plan is short of it.", table.concat(r.profs or {}, " and ")),
                         string.format("About %s each when Flow last looked. The price there changes, so look before you buy.", money(math.floor(r.price or 0))),

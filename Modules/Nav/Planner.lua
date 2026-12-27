@@ -479,12 +479,15 @@ end
 -- Pure: is the plan against your zones? How many of its steps wait for your
 -- zones (away) while a step of your zones (here) isn't on it at all.
 --   planKeys: { key, ... } the plan in order; here, away: { [key] = true }
-function P.ZoneFault(planKeys, here, away)
+--   finished: { [key] = true } the hand-ins of finished quests: planned wherever they are, so never a step that
+--   should have waited. (26.52.63) They were left out of planKeys, and one in your zones then read as "not on the
+--   plan": "WRONG: 10 step(s) outside your zones are planned" of a route that was right.
+function P.ZoneFault(planKeys, here, away, finished)
     if not (here and away) then return 0 end
     local on, waiting = {}, 0
     for _, k in ipairs(planKeys or {}) do
         on[k] = true
-        if away[k] then waiting = waiting + 1 end
+        if away[k] and not (finished and finished[k]) then waiting = waiting + 1 end
     end
     if waiting == 0 then return 0 end
     for k in pairs(here) do

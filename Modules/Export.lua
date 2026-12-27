@@ -187,6 +187,8 @@ function X.Lines()
                 if okA and cont ~= nil then fields[#fields + 1] = { "away", cont } end
             end
             spot(fields, pt)
+            -- (26.52.63) Why it's on the route, as its card says it (WhyHere.lua).
+            if at then fields[#fields + 1] = { "why", (ns.whyHere.Plain(g)) } end
             fields[#fields + 1] = { "text", g.text or g.title }
             add("goal", fields)
         end

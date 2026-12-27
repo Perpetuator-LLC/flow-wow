@@ -51,6 +51,8 @@ function QB.Steps(quests, priceOf, points, text, coin, extraOf)
                     -- (26.52.4) What you buy for it is kept until it's handed in (Items/RouteKeep.lua).
                     keeps = o.itemId and { id = o.itemId, count = questLeft, reason = "bought for the quest " .. tostring(q.title or "in your log") } or nil,
                     text = text(left, name, cost) .. (q.title and (": " .. q.title) or ""),
+                    because = { words = string.format("Your quest %s asks for it, and Flow has seen it at the auction house.", tostring(q.title or "in your log")),
+                        how = "untick \"Offer the auction house for a quest's materials\" in Flow Settings" },
                     details = {
                         "Quest: " .. (q.title or "?"),
                         string.format("Instead of collecting them: %s was about %s each at the auction house when Flow last looked.", name, coin(math.floor(price))),

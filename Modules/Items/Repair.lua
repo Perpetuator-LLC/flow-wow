@@ -194,6 +194,8 @@ ns:Register("navGoal", "repair", {
             urgentYards = R.UrgentYards(st.pct),
             title = "Repair",
             text = string.format("Repair: %s (worn gear at %d%%)", near.name, math.floor(st.pct * 100 + 0.5)),
+            because = string.format("Something you wear is down to %d%% durability; Flow warns under %d%%.", math.floor(st.pct * 100 + 0.5),
+                math.floor(R.Threshold() * 100 + 0.5)),
             details = { "Something you wear is nearly broken: a broken item gives you nothing.",
                         "Right-click this step on the map to hide it." },
         } }

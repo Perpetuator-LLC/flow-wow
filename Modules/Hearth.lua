@@ -491,6 +491,7 @@ local function hearthStep(now)
         key = "hearth:" .. e.key, weight = 1.1, points = ns.places:Points(inn.name),
         title = "Set hearthstone",
         text = string.format("Set hearthstone: %s (%s)", inn.name, inn.town),
+        because = "For the steps ahead of you, this inn saves more travelling than the one your hearthstone is set to.",
         details = details,
     } }
 end

@@ -17,6 +17,7 @@
 --     word = "your plan",  title = fn() -> "Stop 2 of 4: Undercity",  short = fn() -> the same for a narrow place,
 --     empty = fn() -> words for an empty route,
 --     refuses = fn(quest) -> why a quest given here isn't on the route, or nil,
+--     why = fn(step) -> words, or nil: why the mode has it on the route (WhyHere.lua),
 --     choice = fn() -> string,      -- changes when YOU change it (LoginPromise.lua, RouteWatch.lua)
 --     idle = fn() -> words, or nil, -- it's waiting: the bar says so
 --     menu = fn() -> menu entries,  tip = fn() -> lines (the bar's tooltip) })

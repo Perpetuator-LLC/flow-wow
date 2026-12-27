@@ -1628,13 +1628,16 @@ function N.CityRiders(list, isCity, zoneOf, mine, leadsTo, nameOf)
     for _, g in ipairs(list or {}) do
         local key = type(g.key) == "string" and g.key or ""
         local z = key:find("^pickup:") and zoneOf(g) or nil
+        g.cityInto, g.cityAlong = nil, nil   -- (26.52.63: which rule let it on, for "Why it's here", WhyHere.lua)
         if z and isCity(z) and not (g.classQuest or g.questKind == "class") and g.provider ~= "dungeon" then
             local kind = g.questKind or ""
             local into = (kind == "breadcrumb" or kind == "chain") and N.LeadsInto(leadsTo(g), mine, isCity) or nil
             if kind == "breadcrumb" and into then
-                N.TagRule(g, "leads to " .. tostring(nameOf and nameOf(into) or into))
+                g.cityInto = tostring(nameOf and nameOf(into) or into)
+                N.TagRule(g, "leads to " .. g.cityInto)
                 kept[#kept + 1] = g
             elseif ((kind == "chain" and into) or kind == "profession") and reason[z] then
+                g.cityInto, g.cityAlong = into and tostring(nameOf and nameOf(into) or into) or nil, true
                 N.TagRule(g, "while you're here")
                 kept[#kept + 1] = g
             else
@@ -5856,8 +5859,10 @@ function N:Options(sel)
     end
     -- (0.35.424: a trip is priced over every flight master and travel spell you
     -- know, Transit.lua, not by the flight masters nearest its two ends.)
-    N.planHere, N.planAway = here, away   -- (the zones check in /flow nav why)
-    if main then N.lastTour = tour end    -- (0.35.852: this hub's pickups, for a broken promise's record)
+    if main then
+        N.planHere, N.planAway = here, away   -- (the zones check in /flow nav why; 26.52.63: a preview's sets replaced the route's)
+        N.lastTour = tour                     -- (0.35.852: this hub's pickups, for a broken promise's record)
+    end
     local okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end)
     return { first = first, tour = tour, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
@@ -9224,10 +9229,13 @@ ns.commands.nav = function(arg)
         print("  plan: " .. (N.plan and #N.plan or 0) .. " stop(s)")
         -- (0.35.427) Does the plan keep to your zones? Said here so a snapshot shows it.
         do
-            local keys = {}
+            local keys, finished = {}, {}
             -- (26.52.13: a finished quest's hand-in is planned wherever it is: not a fault.)
-            for _, s in ipairs(N.plan or {}) do keys[#keys + 1] = s.goal and not s.goal.finished and s.goal.key or nil end
-            local fault = ns.planner.ZoneFault(keys, N.planHere, N.planAway)
+            for _, s in ipairs(N.plan or {}) do
+                keys[#keys + 1] = s.goal.key
+                if s.goal.finished then finished[s.goal.key] = true end
+            end
+            local fault = ns.planner.ZoneFault(keys, N.planHere, N.planAway, finished)
             print("  zones check: " .. (fault > 0 and string.format("WRONG: %d step(s) outside your zones are planned while steps inside them are left off", fault)
                 or "the plan keeps to your zones"))
         end
@@ -9241,10 +9249,18 @@ ns.commands.nav = function(arg)
         for _ in pairs(cfg.hidden or {}) do nHidden = nHidden + 1 end
         if nHidden > 0 then print(string.format("  hidden by you: %d stop(s) (/flow nav unhide)", nHidden)) end
         local labels = N:PlanLabels(N.plan or {})
+        local noWhy = {}
         for i, s in ipairs(N.plan or {}) do
-            if i > 25 then print("  ...") break end
-            print(string.format("  %s %s  +%d yd  [%s]", labels[i], s.goal.text or s.goal.title or "?", s.leg or 0, s.goal.key))
+            -- (26.52.63) Why each step is there, as its card says it (WhyHere.lua).
+            local why, reasons = ns.whyHere.Plain(s.goal)
+            if reasons == 0 then noWhy[#noWhy + 1] = tostring(s.goal.key) end
+            if i <= 25 then
+                print(string.format("  %s %s  +%d yd  [%s]", labels[i], s.goal.text or s.goal.title or "?", s.leg or 0, s.goal.key))
+                print("      why: " .. why)
+            elseif i == 26 then print("  ...") end
         end
+        print("  why it's here: " .. (#noWhy > 0 and string.format("%d planned step(s) with no reason: %s", #noWhy, table.concat(noWhy, ", "))
+            or "every planned step has a reason"))
         local p = N:PlayerPos()
         if p then print(string.format("  you: map %d at %.1f, %.1f", p.map, p.x * 100, p.y * 100)) end
         -- Objectives in your log that didn't make this plan (it takes the 14

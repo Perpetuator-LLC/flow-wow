@@ -331,6 +331,7 @@ function CS.Apply(list)
                 for _, s in ipairs(plan.steps) do
                     if not present[s.key] and not added[s.key] then
                         added[s.key] = true
+                        s.because = string.format("Your quest %s counts the crates you fill.", tostring(g.title or "in your log"))
                         list[#list + 1] = placed(s)
                     end
                 end

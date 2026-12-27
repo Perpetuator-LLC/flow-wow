@@ -153,6 +153,18 @@ function PR.Filter(list)
     return out
 end
 
+-- (26.52.63) Why a step is on the route, for its card (WhyHere.lua); nil: not for the plan (an errand on the way).
+function PR.Why(g)
+    local id = PS.QuestOf(g.key)
+    if id and ns.flowPlan.Wants(id) then return "You added its quest to your plan." end
+    if PR.mine and PR.mine[g.key] then
+        local c = id and context()
+        if c and not (c.quests[id] or c.plan[id]) then return "Your plan takes quests you can pick up on the way." end
+        return string.format("It's part of your plan (%s).", PR.Title())
+    end
+    return id and "It's one of your plan's quests." or nil
+end
+
 -- The zones and runs that count as picked: every stop's still ahead.
 function PR.Zones()
     if not PR.zones then
@@ -654,7 +666,7 @@ ns:Register("routeMode", "plan", {
     setRun = function(key, on) FP.SetRun(key, on) end,
     aside = function() if type(PR.all) == "table" then return PR.all, PR.WORD end end,
     asideBy = function(words) if words == PR.WORD then return PR.WORD, "pause or stop it" end end,
-    title = PR.Title, empty = PR.Empty,
+    title = PR.Title, empty = PR.Empty, why = PR.Why,
     short = function() local s = S() return s.wait and PR.Title() or string.format("Stop %d of %d: %s", PR.At(), PR.Total(), PR.Short(tostring(s.cur.name))) end, menu = function() local out = PR.MenuItems() table.insert(out, 1, { title = true, text = "Your plan" }) return out end, tip = PR.Tip,
     idle = function()
         local s = S()

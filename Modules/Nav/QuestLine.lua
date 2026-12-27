@@ -239,12 +239,19 @@ local function build()
     f.sum:SetPoint("TOPLEFT", 10, -32)
     f.sum:SetPoint("TOPRIGHT", -10, -32)
     f.sum:SetJustifyH("LEFT")
+    -- (26.52.63) Why the quest's step is on the route (WhyHere.lua): the rows start under it, the window as tall as it needs.
+    f.why = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.why:SetPoint("TOPLEFT", 10, -50)
+    f.why:SetPoint("TOPRIGHT", -10, -50)
+    f.why:SetJustifyH("LEFT")
+    f.list = CreateFrame("Frame", nil, f)
+    f.list:SetHeight(1)
     f.rows = {}
     for i = 1, QL.ROWS do
         local b = CreateFrame("Button", nil, f)
         b:SetHeight(QL.ROW_H - 1)
-        b:SetPoint("TOPLEFT", 8, -52 - (i - 1) * QL.ROW_H)
-        b:SetPoint("TOPRIGHT", -8, -52 - (i - 1) * QL.ROW_H)
+        b:SetPoint("TOPLEFT", f.list, "TOPLEFT", 8, -(i - 1) * QL.ROW_H)
+        b:SetPoint("TOPRIGHT", f.list, "TOPRIGHT", -8, -(i - 1) * QL.ROW_H)
         ns.hoverList.Cover(b, QL.ROW_H, QL.ROW_H - 1)   -- (no gap between rows to point at: HoverList.lua)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.08)
         b.sel = b:CreateTexture(nil, "BACKGROUND"); b.sel:SetAllPoints(); b.sel:SetColorTexture(1, 0.82, 0, 0.16)
@@ -298,6 +305,14 @@ local function paint()
     local mine = v.rows[v.at]
     f.sum:SetText(string.format("%s: part %d of %d. %d left%s.", tostring(mine and mine.name or "This quest"), v.at, #v.rows, left,
         first and (", next to take: " .. tostring(first.name)) or ""))
+    local step = ns.whyHere.StepOf(v.quest, v.key)
+    local why = step and ns.whyHere.For(step, true) or nil
+    f.why:SetText(why and table.concat(why, "\n") or "")
+    local h = why and math.ceil(f.why:GetStringHeight() or 0) + 8 or 0
+    f.list:ClearAllPoints()
+    f.list:SetPoint("TOPLEFT", 0, -52 - h)
+    f.list:SetPoint("TOPRIGHT", 0, -52 - h)
+    f:SetHeight(96 + QL.ROWS * QL.ROW_H + h)
     QL.offset = math.max(0, math.min(QL.offset, #v.rows - QL.ROWS))
     for i = 1, QL.ROWS do
         local b, r = f.rows[i], v.rows[i + QL.offset]

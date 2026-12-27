@@ -396,6 +396,7 @@ BS.LIBRARIAN = { Horde = "Owen Thadd", Alliance = "Garion Wendell" }
 function BS.BookStep(n, who, where, points)
     if (n or 0) < 1 or not who then return nil end
     local g = { key = "books:turnin", title = "Library books", weight = 0.8,
+        because = { words = string.format("You carry %d library book%s, and only %s takes them.", n, n == 1 and "" or "s", who) },
         text = string.format("Turn in %d library book%s to %s", n, n == 1 and "" or "s", who),
         details = { string.format("%s (%s) takes library books: every 10, 20 and 25 turned in earns a reward.", who, tostring(where or "your faction's librarian")),
             "Vendors won't buy them, so this is the only place they go." } }

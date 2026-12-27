@@ -132,6 +132,7 @@ ns:Register("navGoal", "mount", {
             key = "mount:" .. step, kind = "classtrainer", milestone = true, weight = 0.3,
             points = points, npcs = who and { who } or nil,
             title = "Mount", text = text, cost = cost,
+            because = step == "riding" and "Your level lets you learn riding." or "You can ride and have no mount yet.",
             -- (26.52.30) A vendor's, so never on Flow Auctions' list (BuySteps.lua). Its item isn't known by number.
             buys = step == "mount" and { item = 0, name = data.what or "a mount", need = 1, price = cost, from = "vendor" } or nil,
             details = details,

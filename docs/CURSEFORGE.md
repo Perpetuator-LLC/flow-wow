@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Why it's here:** every step's card and tooltip says why it's on your route and names each choice of yours it matches: a dungeon run, your zones, your quest log, your plan. A step outside your zones says so, and how to change it (not checked in game yet).
 - **Flow Buttons, a tab for each button:** its jobs with Flow's own marked, each job's options right under it, what each press casts, its keys and when it shows, and a reset for that button alone; one more tab for how many, where they go and how they look (not checked in game yet).
 - **Flow Plan:** tick what you want to do (dungeons, zones, tidying up your quest log, levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go. Start it and your route goes one stop at a time, until you skip, pause or stop it. Drag the stops into your own order, and find a dungeon, zone or quest by name (not checked in game yet).
 - **Hearthstone suggestions:** Flow works out which inn saves you the most travelling for the steps ahead of you, and says so on the boat's or zeppelin's step, or with a step when you're there; one tick in the route menu turns it off (not checked in game yet).
@@ -63,8 +64,6 @@ each marked "not checked in game yet": reports are very welcome.
   buttons and coordinates, a clock in server or local time; Flow Unit Frames you set up from Flow Edit Mode (each off
   until you tick it; not checked in game yet).
 - **Settings as sub-pages:** under Flow in the game's Options > AddOns, a page for each subject (not checked in game yet).
-- **A bank that's sometimes an auctioneer:** bank steps go on to a real bank; right-click a bank, trainer or repair
-  step for "Not here: use another" (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

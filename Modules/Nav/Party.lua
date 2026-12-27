@@ -350,6 +350,7 @@ ns:Register("navGoal", "party", {
                 key = key, weight = 0.5, level = s.level,
                 points = { { map = s.map, x = s.x, y = s.y } },
                 title = s.label, text = "Party: " .. (s.label or "step " .. i),
+                because = { words = "It's on the party route you follow.", how = "switch back to your own route, under the arrow" },
                 details = { "Party route step " .. i .. " of " .. #state.stops .. ".",
                             "Anyone following it can move it, add steps, or reach it to clear it." },
                 deps = prev and { prev } or nil,
