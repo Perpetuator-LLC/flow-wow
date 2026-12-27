@@ -29,7 +29,7 @@ end)
 
 ns:On("PLAYER_ENTERING_WORLD", function()
     if ns.db.log.auto and not isLogging() then
-        C_Timer.After(3, function() pcall(setLogging, true) end)
+        ns.perf.After(3, function() pcall(setLogging, true) end)
     end
 end)
 

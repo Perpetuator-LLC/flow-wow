@@ -505,6 +505,8 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.52.104** What a `/reload` costs, part by part, for the last ten, and whose the long frames after it were. *"--- reload", `tools\read-diag.ps1`*
+- **26.52.104** `/flow test` does what's left of a version's self-tests and says first how long it takes; a reload runs 1.5 s of them at most. *`/flow test [all | reload | name]`*
 - **26.52.90** "--- skinning": your points per tries, the game's colours and the last corpses' own words; "--- drops seen" has all your loot and how much is kept. *The diagnostics*
 - **26.52.84** "--- off the route": every step Flow knows of that isn't on the route, with its reason; one with none is a problem entry. *`tools\read-diag.ps1`, `tools\route-check.ps1`*
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*

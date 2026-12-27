@@ -6,6 +6,7 @@
 
 local _, ns = ...
 if ns.loadClock and debugprofilestop then ns.loadClock.files = debugprofilestop() end
-ns:On("PLAYER_ENTERING_WORLD", function()
+ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if ns.loadClock and debugprofilestop and not ns.loadClock.world then ns.loadClock.world = debugprofilestop() end
+    if ns.reloadTime then ns.reloadTime.World(isLogin, isReload) end   -- (26.52.104)
 end)

@@ -2179,7 +2179,7 @@ local function onEnter()
     end
 end
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
-    ns:On(ev, function() if C_Timer then C_Timer.After(4, onEnter) end end)
+    ns:On(ev, function() if C_Timer then ns.perf.After(4, onEnter) end end)
 end
 ns.commands.dungeon = function()
     local ok, lines, here = pcall(D.HereLines)
@@ -3692,7 +3692,7 @@ local function dirty() D.dirty = true end
 ns:On("PLAYER_XP_UPDATE", onXP)
 ns:On("PLAYER_ENTERING_WORLD", function()
     onXP()
-    C_Timer.After(5, function() buildIndex(); finishRun(); onZone() end)
+    ns.perf.After(5, function() buildIndex(); finishRun(); onZone() end)
 end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() finishRun(); onZone() end)
 ns:On("QUEST_LOG_UPDATE", dirty)

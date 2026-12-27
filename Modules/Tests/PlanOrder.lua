@@ -8,9 +8,8 @@ local PS, FP, PR, V, F, U = ns.planStops, ns.flowPlan, ns.planRoute, ns.planView
 local case = FP._case
 
 -- The player's case, a copy of its own list of stops each time (moving one changes the list).
-local made
 local function theirPlan()
-    made = made or case.plan(case.theirs(), case.wants())
+    local made = case.kept()
     local res = {}
     for k, v in pairs(made) do res[k] = v end
     res.stops = {}

@@ -8,8 +8,7 @@ local case = FP._case
 
 local DUN = { [1159] = "sm", [1049] = "sm", [1048] = "sm", [2842] = "gno", [2841] = "gno" }
 local KEPT = { "zonesOn", "dungeonRun", "dungeonOnly", "selectedKey", "sorter", "baseSorter", "focus", "dungeonIn" }
-local res   -- the player's case, worked out once
-local function theirPlan() res = res or case.plan(case.theirs(), case.wants()); return res end
+local theirPlan = case.kept   -- the player's case, worked out once
 
 -- fn(state, said, nav) with a plan of the test's own that may run, and made-up zones, runs, picks and a custom route of
 -- yours. Nothing is gathered or printed; everything is put back, also after an error.

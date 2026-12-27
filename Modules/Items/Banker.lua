@@ -1161,6 +1161,10 @@ local function nameOf(id)
     return nil
 end
 
+local function byName(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.id < b.id
+end
 -- Pure: the bank's rows, by name. items: { [itemID] = count }; name(id) ->
 -- its name or nil. -> { { id, name, count } }.
 function B.BankRows(items, name)
@@ -1170,10 +1174,7 @@ function B.BankRows(items, name)
             out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = c }
         end
     end
-    table.sort(out, function(a, b)
-        if a.name ~= b.name then return a.name < b.name end
-        return a.id < b.id
-    end)
+    table.sort(out, byName)
     return out
 end
 
@@ -1185,11 +1186,49 @@ function B.PriceRows(prices, name)
             out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), price = e.price, at = e.at }
         end
     end
-    table.sort(out, function(a, b)
-        if a.name ~= b.name then return a.name < b.name end
-        return a.id < b.id
-    end)
+    table.sort(out, byName)
     return out
+end
+-- (26.52.104) The same rows, kept between fills. With the 7,900 items a few scans know, every letter typed in the
+-- search named, sorted and wrote out all of them again: a tenth of a second a letter (and the three slowest
+-- self-tests at a reload). An item's name is asked for until the game has it, and the order made again only when a
+-- name or an item came or went; prices and times are read again every time.
+-- kept: the caller's table, {} at first. now: seconds. -> rows (as B.PriceRows), whether they were put in order again
+B.NAME_AGAIN = 30   -- seconds before an item without a name is asked for again
+function B.KeptPriceRows(kept, prices, name, now)
+    prices = prices or {}
+    local has, rows, fresh = kept.has or {}, kept.rows or {}, false
+    kept.has, kept.rows, kept.asked = has, rows, kept.asked or {}
+    local n = 0
+    for id, e in pairs(prices) do
+        if type(id) == "number" and type(e) == "table" and tonumber(e.price) then
+            n = n + 1
+            local r = has[id]
+            if not r then
+                r = { id = id, name = "item " .. id, unnamed = true }
+                has[id], rows[#rows + 1], fresh = r, r, true
+            end
+            r.price, r.at = e.price, e.at
+            if r.unnamed and now - (kept.asked[id] or -B.NAME_AGAIN) >= B.NAME_AGAIN then
+                kept.asked[id] = now
+                local got = name and name(id)
+                if got then r.name, r.unnamed, kept.asked[id], fresh = got, nil, nil, true end
+            end
+        end
+    end
+    if n < #rows then   -- (some are gone)
+        for i = #rows, 1, -1 do
+            local id = rows[i].id
+            local e = prices[id]
+            if not (type(e) == "table" and tonumber(e.price)) then has[id] = nil; table.remove(rows, i) end
+        end
+    end
+    if fresh then table.sort(rows, byName) end
+    return rows, fresh
+end
+-- Pure: one price's line. Written for the lines you see, not for all of them.
+function B.PriceLine(r, now, money)
+    return string.format("%s  |cffffd100%s|r each  |cff999999(%s)|r", r.name, money(r.price), B.Ago(now - (r.at or 0)))
 end
 
 -- Pure: the lines for a window of `rows` lines over `n` things, starting
@@ -1342,7 +1381,7 @@ ns:On("PLAYER_LOGIN", function()
     end
 end)
 
--- What a view shows now: the line above the list, and its lines of text.
+-- What a view shows now: the line above the list, and its lines (text; of the prices, their rows).
 function B.ViewLines(view)
     local now = time()
     B.lineIds, B.lineRows = nil, nil   -- (lines to click: auction prices and Find (Flow Prices), To sell (keep it), Summary)
@@ -1362,21 +1401,19 @@ function B.ViewLines(view)
             local ok, p = pcall(AH.Prices, AH)
             if ok and type(p) == "table" then prices = p end
         end
-        local all = B.PriceRows(prices, nameOf)
+        B.priceKept = B.priceKept or {}
+        local all = B.KeptPriceRows(B.priceKept, prices, nameOf, GetTime())
         local rows = B.Filter(all, B.filter)
         B.lineIds = {}
         for i, r in ipairs(rows) do B.lineIds[i] = r.id end
-        local out = {}
-        for _, r in ipairs(rows) do
-            out[#out + 1] = string.format("%s  |cffffd100%s|r each  |cff999999(%s)|r", r.name, AH.Money(r.price), B.Ago(now - (r.at or 0)))
-        end
+        -- (The rows themselves: B:Fill writes the ones on screen, B.PriceLine.)
         if #all == 0 then
-            return "No auction prices yet: Flow reads them when you open the auction house.", out
+            return "No auction prices yet: Flow reads them when you open the auction house.", rows
         end
         if #rows < #all then
-            return string.format("%d of %d item(s) with \"%s\" in the name (the cheapest buyout Flow last saw):", #rows, #all, tostring(B.filter)), out
+            return string.format("%d of %d item(s) with \"%s\" in the name (the cheapest buyout Flow last saw):", #rows, #all, tostring(B.filter)), rows
         end
-        return string.format("The cheapest buyout Flow last saw, for %d item(s). Search below.", #rows), out
+        return string.format("The cheapest buyout Flow last saw, for %d item(s). Search below.", #rows), rows
     elseif view == "find" then
         local rows, seen = B.Find(B.filter)
         local out = {}
@@ -1709,6 +1746,7 @@ function B:Fill()
     for i = 1, B.ROWS do
         local at = first + i - 1
         local text = at <= last and lines[at] or ""
+        if type(text) == "table" then text = B.PriceLine(text, time(), ns.auction.Money) end   -- (a price's row)
         if i == B.ROWS and below > 0 then
             text = string.format("|cff999999... and %d more (scroll)|r", below + 1)
         end

@@ -591,7 +591,7 @@ local function scheduleCheck()
 end
 ns:On("PLAYER_ENTERING_WORLD", function()
     knownNames, checkPending = nil, true
-    C_Timer.After(3, checkNew)
+    ns.perf.After(3, checkNew)
 end)
 ns:On("SPELLS_CHANGED", function() if knownNames then scheduleCheck() end end)
 ns:On("LEARNED_SPELL_IN_SKILL_LINE", scheduleCheck)

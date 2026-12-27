@@ -156,6 +156,30 @@ function D.BackdropLines()
     return out
 end
 
+-- (26.52.104) What a reload needn't wait for. Counting every point you ever walked by zone was 80 ms of each one, for
+-- an answer that hardly moves in a session. key: its name; fn() -> the answer. While leaving, the one worked out
+-- earlier this session (the diagnostics after login do) is given, with when. -> the answer, "16:22:36" or nil
+local once = {}
+function D.Once(key, fn, leaving)
+    if leaving == nil then leaving = ns.loggingOut end
+    local e = once[key]
+    if leaving and e then return e[1], e[2] end
+    local got = fn()
+    once[key] = { got, date("%H:%M:%S") }
+    return got, nil
+end
+-- And on a release, a section that took this long after login is kept as it was read then: a player's reload isn't
+-- the place for it. A developer install reads all of them again: Claude works from those.
+D.HEAVY = 15   -- ms
+D.FRESH = { problems = true, tests = true, reload = true }   -- (always as they are now)
+D.heavy = {}   -- { [section] = { lines, at, ms } }
+-- Pure: a section's kept lines, saying so.
+function D.KeptLines(e)
+    local out = { string.format("(read at %s, soon after login: it takes %.0f ms, and a reload shouldn't wait for it. /flow dump reads it now.)", e.at, e.ms) }
+    for _, l in ipairs(e.lines) do out[#out + 1] = l end
+    return out
+end
+
 function D:Snapshot(reason, spread)
     local d = db()
     if not d then return end
@@ -394,7 +418,7 @@ function D:Snapshot(reason, spread)
         -- (Your quests, skills and the route, for tools\route-check.ps1.)
         { "export", function() if c.export then c.export("dump") end end },
         { "flow action", function() c.action("") end },
-        { "perf", function() c.perf(spread and "quick" or "") end },   -- (at logout: the full figures, memory kept after clean-up too)
+        { "perf", function() c.perf("quick") end },   -- (26.52.104: at logout too; /flow perf says what memory is kept)
         { "tests", function()
             -- After login: the run from 8 s after login, not a second one.
             local r = spread and ns.lastTestRun
@@ -420,6 +444,8 @@ function D:Snapshot(reason, spread)
                 print("tests: not run " .. (spread and "after login" or "(only a developer install runs them at reload)") .. ". /flow test runs them.")
             end
         end },
+        -- (26.52.104: last, so it can say what this very reload has cost so far. ReloadTime.lua.)
+        { "reload", function() for _, l in ipairs(ns.reloadTime.Lines()) do print(l) end end },
     }
     local i, total, slowName, slowMs = 0, 0, nil, 0
     local function step()
@@ -437,7 +463,8 @@ function D:Snapshot(reason, spread)
         end
         D.took = total
         local t0 = clock and clock()
-        local lines = capture(chk[2])
+        local was = ns.loggingOut and not dev and D.heavy[chk[1]] or nil
+        local lines = was and D.KeptLines(was) or capture(chk[2])
         -- (The game stopped the self-tests in the middle of tidying up after one: again.)
         if chk[1] == "tests" and ns.testRun then
             if ns.testRun.Settle() then lines[#lines + 1] = ns.testRun.Top() end
@@ -446,6 +473,8 @@ function D:Snapshot(reason, spread)
         local ms = t0 and (clock() - t0) or 0
         total = total + ms
         if ms > slowMs then slowName, slowMs = chk[1], ms end
+        if not spread then ns.reloadTime.Section(chk[1], ms)
+        elseif not dev and ms >= D.HEAVY and not D.FRESH[chk[1]] then D.heavy[chk[1]] = { lines = lines, at = date("%H:%M:%S"), ms = ms } end
         out[#out + 1] = string.format("--- %s (%.1f ms)", chk[1], ms)
         for _, l in ipairs(lines) do out[#out + 1] = l end
         if spread then C_Timer.After(0, step) end

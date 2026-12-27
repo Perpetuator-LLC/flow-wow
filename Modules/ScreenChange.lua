@@ -207,7 +207,7 @@ local entered
 ns:On("PLAYER_ENTERING_WORLD", function()
     if entered then return end
     entered = true
-    C_Timer.After(1, function() pcall(SC.PutBack, "after login") end)
+    ns.perf.After(1, function() pcall(SC.PutBack, "after login") end)
 end)
 -- The screen or the UI scale changed while the game ran.
 local pending

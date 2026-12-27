@@ -41,13 +41,17 @@ end
 ns:Register("test", "tests: a run stops by itself in time, and the next one carries on until all are done", function(t)
     local R = ns.testRun
     local w = made(10, 100, { [7] = function(tt) tt:ok(false, "the seventh fails") end })
-    local st = R.New("1.2.3", 10)
+    local st = R.New("1.2.3", 10, R.Sign(w.list))
     t:eq(w.go(st, { most = 350 }), "more", "350 ms for tests of 100: it stops before the end")
     t:eq(st.i, 4, "having done what fitted")
     t:ok(st.passed == 4 and st.failed == 0 and st.checks == 4 and st.now == nil, "their results kept")
     t:ok(R.Fits(st, "1.2.3", w.list), "the kept run can be carried on")
     t:ok(not R.Fits(st, "1.2.4", w.list), "not by another version")
-    t:ok(not R.Fits(st, "1.2.3", made(11, 1).list), "nor with other tests")
+    t:ok(not R.Fits(st, "1.2.3", made(11, 1).list), "nor with more tests")
+    local other = made(10, 1).list
+    t:ok(R.Fits(st, "1.2.3", other), "the same names: the same tests")
+    other[3], other[4] = other[4], other[3]
+    t:ok(not R.Fits(st, "1.2.3", other), "in another order they aren't the ones ticked off")
     t:eq(w.go(st, { most = 1000, till = 1000, since = 700 }), "more", "what the diagnostics took before counts too")
     t:eq(st.i, 7, "three more")
     t:eq(w.go(st, { most = 1000, till = 1000, since = 5000 }), "more", "already late")
@@ -58,6 +62,7 @@ ns:Register("test", "tests: a run stops by itself in time, and the next one carr
     t:ok(st.out[1] == "FAIL made-up: 7" and st.out[2] == "    the seventh fails", "the failure and its words kept over the parts")
     t:eq(st.ms, 1000, "the time added up")
     t:ok(R.MOST < R.UNTIL and R.UNTIL < R.DOUBT and R.DOUBT < 19000, "Flow stops well before the game did (19.5 s of tests, 22 s in all)")
+    t:ok(R.MOST <= 1500, "and long before you'd notice: 1.5 s of a reload at most")
 end)
 
 ns:Register("test", "tests: a test the game stops isn't a failure, keeps what was done, and goes first next time", function(t)
@@ -109,12 +114,13 @@ ns:Register("test", "tests: a run the game stops outside any test, or that nothi
     t:eq(st.passed, 4, "all four")
     -- Stopped just after a test was counted: it isn't run or counted twice.
     st = R.New("1.2.3", 4)
-    R.Count(st, "made-up: 1", { passed = 1, failed = 0, checks = 1, out = {} }, 5)
-    st.now = "made-up: 1"
+    R.Count(st, 1, "made-up: 1", { passed = 1, failed = 0, checks = 1, out = {} }, 5)
+    st.now, st.nowAt = "made-up: 1", 1
     t:eq(R.Cut(st, 1), nil, "already counted")
     t:ok(st.i == 1 and st.passed == 1 and not next(st.cuts), "left as it was")
     t:eq(R.LeftOver(st, "1.2.3"), nil, "a run that stopped by itself is nothing to report")
-    t:eq(R.LeftOver(st, "1.2.4"), "never whole", "a version left before it was tested whole is")
+    t:eq(R.LeftOver(st, "1.2.4"), "older", "another version's is dropped: its results say nothing about this one")
+    t:eq(R.LeftOver({ version = "1.2.3", i = 4 }, "1.2.3"), "older", "and so is one kept the way it was before 26.52.104")
     t:eq(R.LeftOver(nil, "1.2.4"), nil, "no run: nothing")
 end)
 
@@ -180,7 +186,9 @@ ns:Register("test", "tests: a run that isn't whole says so, and is due again", f
     st.i, st.passed, st.failed, st.checks, st.parts = 1400, 1399, 1, 20000, 1
     t:eq(R.Num(2124), "2,124", "a comma in thousands"); t:eq(R.Num(400), "400", "none under"); t:eq(R.Num(1234567), "1,234,567", "two")
     local text = table.concat(R.Lines(st, false), "\n")
-    t:ok(text:find("1,400 of 2,124 so far, the rest at your next reload", 1, true) ~= nil, "so far: " .. text)
+    t:ok(text:find("1,400 of 2,124 so far (1,399 passed, 1 failed); the other 724, a few at each reload, or now with /flow test", 1, true) ~= nil, "so far: " .. text)
+    st.leftMs = 9800
+    t:ok(R.SoFar(st):find("the other 724, about 9.8 s of slower ones", 1, true) ~= nil, "and what the rest should take")
     t:ok(not text:find("tests: %d+ passed"), "never as if it were whole")
     t:ok(table.concat(R.Lines(st, true), "\n"):find("tests: 1399 passed, 1 failed (20000 checks)", 1, true) == 1, "whole: as it always read")
     local passed = { version = "1.2.3", passed = 2124, failed = 0, at = "24 Dec 10:00" }
@@ -192,7 +200,102 @@ ns:Register("test", "tests: a run that isn't whole says so, and is due again", f
     top = R.TopLine(st, nil, "1.2.3")
     t:ok(top:find("the game stopped a run at 24 Dec 09:48 after 19.5 s, in \"click: x\"", 1, true) ~= nil, "and which test the game stopped: " .. top)
     t:ok(R.TopLine(nil, passed, "1.2.3"):find("tested whole at 24 Dec 10:00: 2,124 passed, 0 failed", 1, true) ~= nil, "whole")
-    t:ok(R.TopLine(nil, passed, "1.2.4"):find("hasn't been tested yet", 1, true) ~= nil, "a new version")
+    t:ok(R.TopLine(nil, passed, "1.2.4"):find("hasn't been tested yet (the last one tested whole: 1.2.3, 24 Dec 10:00)", 1, true) ~= nil, "a new version")
+    top = R.TopLine(R.New("1.2.4", 2124), passed, "1.2.4")
+    t:ok(top:find("NOT WHOLE", 1, true) and top:find("the last one tested whole: 1.2.3", 1, true), "and a new one begun: " .. top)
     t:ok(R.PaceText(3, 1.5):find("2.0 times the best", 1, true) ~= nil, "a slow moment can be told from slow tests")
     t:eq(R.PaceText(3, nil), nil, "nothing to go by: nothing")
+end)
+
+-- What the tests of a run ran, by number, in order.
+local function ranBy(w) return table.concat(w.ran, " ") end
+
+ns:Register("test", "tests: what failed goes first, then the quick ones, then the slow ones in turn", function(t)
+    local R = ns.testRun
+    local w = made(8, 10)
+    w.list[5][1] = "click: made-up, never timed"
+    local st = R.New("1.2.3", 8, R.Sign(w.list))
+    local slow = { ["made-up: 1"] = { 300, 4 }, ["made-up: 2"] = { 40, 6 }, ["made-up: 3"] = { 200, 4 } }
+    local function order(failing) return table.concat(R.Queue(w.list, st, slow, failing), " ") end
+    t:eq(order(), "4 6 7 8 5 3 1 2", "quick as listed; a click test never timed; then the longest since run, the cheaper first")
+    t:eq(order({ ["made-up: 1"] = true, ["made-up: 7"] = true }), "1 7 4 6 8 5 3 2", "failed when they last ran: first, slow or not")
+    st.cuts["made-up: 2"] = 1
+    t:eq(order({ ["made-up: 7"] = true }), "2 7 4 6 8 5 3 1", "stopped by the game: before those")
+    st.done[4], st.done[7], st.cuts = true, true, {}
+    t:eq(order(), "6 8 5 3 1 2", "done: not again")
+end)
+
+ns:Register("test", "tests: a slow test that no longer fits waits, and one that does goes instead", function(t)
+    local R = ns.testRun
+    local w = made(4, 100)
+    local st = R.New("1.2.3", 4, R.Sign(w.list))
+    local slow = { ["made-up: 2"] = { 600, 1 }, ["made-up: 3"] = { 100, 2 } }
+    local noted = {}
+    local o = { most = 500, used = 150, slow = slow, note = function(name, ms) noted[#noted + 1] = name .. " " .. ms end }
+    t:eq(w.go(st, o), "more", "one is left")
+    t:eq(ranBy(w), "1 4 3", "600 ms don't fit in what's left of 500: the 100 do")
+    t:eq(noted[3], "made-up: 3 100", "each one's time is noted")
+    t:eq(R.LeftMs(w.list, st, slow), 600, "what's left should take")
+    t:eq(w.go(st, { most = 500, slow = slow }), "done", "next time it goes first, whatever it takes")
+    t:eq(st.i, 4, "all done")
+    st = R.New("1.2.3", 4, R.Sign(w.list))
+    w.go(st, { most = 500, used = 500 })
+    t:eq(st.i, 1, "what goes round the tests counts: one all the same")
+end)
+
+ns:Register("test", "tests: what failed is tried again alone, and one that passes then is said by name", function(t)
+    local R = ns.testRun
+    local w = made(5, 10, { [2] = function(tt, ww) tt:ok(ww.fixed, "the moment was wrong") end, [4] = function(tt) tt:ok(false, "really broken") end })
+    local st = R.New("1.2.3", 5, R.Sign(w.list))
+    t:eq(w.go(st), "done", "all run")
+    t:ok(st.failed == 2 and #st.failing == 2, "two failed")
+    w.fixed, w.ran = true, {}
+    local o = { clock = function() return w.now end, one = w.one, most = 1000 }
+    t:eq(R.Again(st, w.list, o), 2, "both tried again")
+    t:eq(ranBy(w), "2 4", "and only those")
+    t:ok(st.passed == 4 and st.failed == 1 and #st.failing == 1 and st.failing[1] == "made-up: 4", "one passes now")
+    t:eq(table.concat(st.out, "|"), "FAIL made-up: 4|    really broken", "the other's words stay, once")
+    local line = R.Lines(st, true)[1]
+    t:ok(line:find("tests: 4 passed, 1 failed (5 checks) (1 of them only when tried again: made-up: 2)", 1, true) == 1, "never as if it had passed at once: " .. line)
+    o.used, w.ran = 5000, {}
+    R.Again(st, w.list, o)
+    t:eq(ranBy(w), "4", "one at least, however late")
+    st.failing = { "made-up: gone" }
+    t:eq(R.Again(st, w.list, o), 0, "a test that's gone is left as it was")
+    t:eq(st.failed, 1, "still told")
+    t:eq(table.concat(R.Without({ "FAIL a", "    x", "FAIL b", "    y" }, "a"), "|"), "FAIL b|    y", "one test's lines taken out")
+end)
+
+ns:Register("test", "tests: a version tested whole with a failure tries only that one at the next reload", function(t)
+    if InCombatLockdown() then return end
+    local R, db = ns.testRun, ns.db
+    local w = made(3, 10)
+    local version = ns.tests.Version()
+    local T = { last = { version = version, at = "1 Jan 10:00", passed = 2, failed = 1, checks = 3, ms = 30, out = { "FAIL made-up: 2", "    x" }, failing = { "made-up: 2" } } }
+    local out = {}
+    -- (This test may itself be in a run, typed or not: its marks are left as they were.)
+    with(R, "open", nil, function() with(R, "typed", nil, function() with(ns, "lastTestRun", nil, function()
+    with(db, "tests", T, function()
+        with(R, "List", function() return w.list end, function()
+        with(R, "Keeper", function() return function() end end, function()
+        with(ns.tests, "RunOne", w.one, function()
+        with(ns.reloadTime, "out", nil, function()
+        with(R, "Gone", function() return false end, function()
+        with(R, "Say", function(l) out[#out + 1] = l end, function()
+            t:ok(ns.tests.Due(T.last, version), "due: it had a failure")
+            R.AtLogout(0)
+            t:eq(ranBy(w), "2", "that one, alone")
+            t:ok(T.last.failed == 0 and T.last.passed == 3 and T.run == nil, "it's whole and nothing fails")
+            t:ok((out[1] or ""):find("tests: 3 passed, 0 failed", 1, true) == 1, "and said so: " .. tostring(out[1]))
+            t:ok(not ns.tests.Due(T.last, version), "not again")
+            -- Asked for: the whole of it, in parts.
+            T.forceNext, w.ran, out = true, {}, {}
+            t:ok(ns.tests.Due(T.last, version, T.forceNext), "asked for: due")
+            R.AtLogout(0)
+            t:eq(ranBy(w), "1 2 3", "every one")
+            t:ok(T.run == nil and T.last.passed == 3, "a whole run")
+            t:ok(T.turn == 2 and next(T.failing) == nil, "what's known of them kept over versions")
+        end) end) end) end) end) end)
+    end)
+    end) end) end)
 end)

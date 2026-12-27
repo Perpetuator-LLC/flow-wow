@@ -190,7 +190,7 @@ ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if entered then return end
     entered = true
     -- (A moment later: after the game's own lines at login, so they stay together at the bottom.)
-    C_Timer.After(3, function() pcall(W.Replay, isLogin and not isReload) end)
+    ns.perf.After(3, function() pcall(W.Replay, isLogin and not isReload) end)
 end)
 
 -------------------------------------------------------------------------------

@@ -119,9 +119,9 @@ if ns.menu then ns.menu.DevItems = DM.Items end
 
 local function run(cmd, arg) return function() local fn = ns.commands[cmd]; if fn then fn(arg) end end end
 ns:Register("devItem", "tests", { label = "Run the self-tests", order = 10, open = run("test", ""),
-    tip = "/flow test: every self-test now, the results in chat and in the diagnostics." })
+    tip = "/flow test: the self-tests this version has left, now, while you play. It says how long that takes first. Whole before a release." })
 ns:Register("devItem", "testsReload", { label = "Self-tests at the next /reload", order = 11, open = run("test", "reload"),
-    tip = "/flow test reload: run them at the next reload even if this version passed." })
+    tip = "/flow test reload: begin a new run at the next reload even if this version passed. A reload does 1.5 s of it at most." })
 ns:Register("devItem", "testsLogin", { label = "Self-tests after login", order = 12,
     tip = "/flow test login on|off: also 8 s after login (they make the first seconds stutter).",
     get = function() return ns.tests and ns.tests.AtLogin() end,

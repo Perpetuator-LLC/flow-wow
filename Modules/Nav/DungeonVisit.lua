@@ -181,7 +181,7 @@ function V.OnEncounterEnd(encName, success)
     end
 end
 
-ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then C_Timer.After(6, V.OnEnter) else V.OnEnter() end end)
+ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then ns.perf.After(6, V.OnEnter) else V.OnEnter() end end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() if C_Timer then C_Timer.After(6, V.OnEnter) end end)
 ns:On("LOOT_OPENED", function() if here() then pcall(V.Seen, here()) end end)
 -- (The event may not exist on this client; ns:On on an unknown event is guarded.)

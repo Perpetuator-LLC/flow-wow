@@ -1153,7 +1153,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     end
 end)
 ns:On("PLAYER_REGEN_ENABLED", function() if pending then X.Refresh() end end)
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, function() pcall(X.Refresh) end) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(0.5, function() pcall(X.Refresh) end) end)
 
 X._Buttons = function() return btns end   -- (tests)
 X._Asking = function(on) asking = on end    -- (tests)

@@ -376,6 +376,75 @@ function PS.Any(place, byPlace, index, done)
     return false
 end
 
+-- Pure: the search's own walk of an order (PS.Order, `quick`): order, limit -> its cost, or nil. Must come to what
+-- PS.Order's walk does ("plan order: the quick walk..." tests it). nil when two jobs go by one key.
+function PS.Quick(jobs, places, spots, me, way, total)
+    local at, num = {}, {}   -- the jobs at each place; a place's number
+    for i, p in ipairs(places) do at[i], num[p] = {}, i end
+    local byKey, place, worth, needs, opens = {}, {}, {}, {}, {}
+    for i, j in ipairs(jobs) do
+        if byKey[j.key] then return nil end
+        byKey[j.key] = i
+        place[i], worth[i], needs[i], opens[i] = num[j.place], j.what == "run" and PS.RUN or 1, 0, {}
+        at[place[i]][#at[place[i]] + 1] = i
+    end
+    for i, j in ipairs(jobs) do
+        for need in pairs(j.needs or {}) do
+            local k = byKey[need]
+            if k then needs[i] = needs[i] + 1; opens[k][#opens[k] + 1] = i end
+        end
+    end
+    local cont, legs, count = {}, { [0] = {} }, #places
+    for i, p in ipairs(places) do
+        cont[i], legs[0][i], legs[i] = spots[p].cont, way[me][p], {}
+        for k, q in ipairs(places) do legs[i][k] = way[p][q] end
+    end
+    local off, left, ready = total * PS.MORE, {}, {}   -- left: what a job still waits for (-1: done)
+    return function(order, limit)
+        for p = 1, count do ready[p] = 0 end
+        for i = 1, #jobs do
+            left[i] = needs[i]
+            if left[i] == 0 then ready[place[i]] = ready[place[i]] + 1 end
+        end
+        local here, side, sum, n = 0, me.cont, 0, 0
+        local function go(p)
+            if cont[p] ~= side then
+                for q = 1, count do if cont[q] == side and ready[q] > 0 then sum = sum + PS.BACK break end end
+            end
+            sum = sum + legs[here][p] * (1 + PS.SOON * (total - n) / total)
+            while ready[p] > 0 do
+                for _, i in ipairs(at[p]) do
+                    if left[i] == 0 then
+                        left[i], ready[p], n = -1, ready[p] - 1, n + worth[i]
+                        for _, k in ipairs(opens[i]) do
+                            left[k] = left[k] - 1
+                            if left[k] == 0 then ready[place[k]] = ready[place[k]] + 1 end
+                        end
+                    end
+                end
+            end
+            here, side = p, cont[p]
+            return limit and sum - off >= limit
+        end
+        for _, name in ipairs(order) do
+            local p = num[name]
+            if p and p ~= here and ready[p] > 0 and go(p) then return nil end
+        end
+        for _ = 1, PS.MOST do
+            local best, yd
+            for p = 1, count do
+                if p ~= here and ready[p] > 0 then
+                    local d = legs[here][p] + (cont[p] ~= side and PS.BACK or 0)
+                    if not best or d < yd then best, yd = p, d end
+                end
+            end
+            if not best then break end
+            if go(best) then return nil end
+        end
+        return sum - n * PS.MORE
+    end
+end
+
 -- Pure but for `pause` (N.Sliced's, or nil): the places in the order to go to them. An order is walked (`walk`): places
 -- with nothing to do are passed over, and what's left at the end is gone to nearest first; so any order can be tried.
 -- The shortest is looked for by moving one place, or changing two round, until nothing helps.
@@ -441,6 +510,10 @@ function PS.Order(jobs, spots, me, cost, o, pause)
         end
         return visits, sum - n * PS.MORE, keep and done
     end
+    -- (26.52.104) Only what an order comes to, for the search: a plan of 28 quests tries thousands. The same walk,
+    -- with how much is ready at each place counted instead of looked up, and given up as soon as it can't come out
+    -- under `limit`: a leg only ever adds, and at most everything there is to do comes off. -> the cost, or nil (given up)
+    local quick = PS.Quick(jobs, places, spots, me, way, total) or function(order) return (select(2, walk(order))) end
     local function orderOf(visits)
         local out = {}
         for i, v in ipairs(visits) do out[i] = v.place end
@@ -470,10 +543,9 @@ function PS.Order(jobs, spots, me, cost, o, pause)
     end
     local best, bestCost
     local function better(order)
-        local visits, sum = walk(with(order))
+        local sum = quick(with(order), bestCost and bestCost - 1)
         if pause then pause() end
-        if not bestCost or sum < bestCost - 1 then best, bestCost = order, sum return visits end
-        return nil
+        if sum and (not bestCost or sum < bestCost - 1) then best, bestCost = order, sum end
     end
     local function improve(order)
         local cur = order
@@ -482,12 +554,14 @@ function PS.Order(jobs, spots, me, cost, o, pause)
             local n = #cur
             for i = 1, n do
                 for k = 1, n do
-                    if i ~= k then
+                    -- (One place back is the same as the one before it moved one on: tried already. So is two
+                    -- neighbours changed round.)
+                    if i ~= k and k ~= i - 1 then
                         local moved = {}
                         for x, p in ipairs(cur) do if x ~= i then moved[#moved + 1] = p end end
                         table.insert(moved, k, cur[i])
                         better(moved)
-                        if k > i then
+                        if k > i + 1 then
                             local swapped = {}
                             for x, p in ipairs(cur) do swapped[x] = p end
                             swapped[i], swapped[k] = cur[k], cur[i]

@@ -234,7 +234,7 @@ ns:On("PLAYER_LOGIN", function()
             if url and CC.IsUrl(url) and ns.copyBox then ns.copyBox:Show("web address", url) end
         end)
     end
-    C_Timer.After(1, function() pcall(syncButton) end)
+    ns.perf.After(1, function() pcall(syncButton) end)
 end)
 
 -- Chat commands: /flow chat copy [n] (the stamps word is in Modules/Chat.lua).

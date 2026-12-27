@@ -86,7 +86,8 @@ end
 function ns.tests.SlowestText(list)
     if not list or #list == 0 then return nil end
     local bits = {}
-    for _, e in ipairs(list) do bits[#bits + 1] = string.format("%s %.0f ms", tostring(e[1]):sub(1, 60), e[2]) end
+    -- (26.52.104) With what it set off in Flow that cost most, where that's known (TestRun.lua R.WHY).
+    for _, e in ipairs(list) do bits[#bits + 1] = string.format("%s %.0f ms%s", tostring(e[1]):sub(1, 60), e[2], e[3] and " (" .. e[3] .. ")" or "") end
     local text = "slowest tests: " .. table.concat(bits, "; ")
     -- (0.35.947) Then by area, and what forgetting the verdicts cost.
     local areas = ns.tests.AreasText and ns.tests.AreasText(list.areas)
@@ -98,18 +99,26 @@ end
 -- (0.35.947) Where a run's time went, beyond its slowest few: 12 tests were 3.5 s of 8.5 s on 0.35.945 and
 -- the other 5 s (1469 tests) had no name. By area (a test's name up to its first colon), and what the
 -- tests that forgot the verdicts on your bags cost together.
--- Pure: times { [name] = ms } -> { { area, ms, tests }... } the most first, at most n
-function ns.tests.Areas(times, n)
-    local by, list = {}, {}
-    for name, ms in pairs(times or {}) do
-        local area = tostring(name):match("^([^:]+):") or "(no area)"
-        local e = by[area]
-        if not e then e = { area, 0, 0 }; by[area] = e; list[#list + 1] = e end
-        e[2], e[3] = e[2] + ms, e[3] + 1
-    end
+-- One test's time into the tally of its area. by: { [area] = { area, ms, tests } }
+function ns.tests.AddArea(by, name, ms)
+    local area = tostring(name):match("^([^:]+):") or "(no area)"
+    local e = by[area]
+    if not e then e = { area, 0, 0 }; by[area] = e end
+    e[2], e[3] = e[2] + ms, e[3] + 1
+end
+-- Pure: that tally -> { { area, ms, tests }... } the most first, at most n
+function ns.tests.AreaList(by, n)
+    local list = {}
+    for _, e in pairs(by) do list[#list + 1] = e end
     table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
     for i = #list, (n or 10) + 1, -1 do list[i] = nil end
     return list
+end
+-- Pure: the same from times { [name] = ms }
+function ns.tests.Areas(times, n)
+    local by = {}
+    for name, ms in pairs(times or {}) do ns.tests.AddArea(by, name, ms) end
+    return ns.tests.AreaList(by, n)
 end
 -- Pure: "by area (tests in it): click 3100 ms (212); banker 900 ms (31)", or nil.
 function ns.tests.AreasText(list)

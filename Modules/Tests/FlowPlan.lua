@@ -140,6 +140,7 @@ FP._case = { log = newLog, theirs = theirs, wants = wants, plan = plan, names = 
 
 local kept   -- the case's plan, worked out once for the tests below
 local function theCase() kept = kept or plan(theirs(), wants()); return kept end
+FP._case.kept = theCase   -- (26.52.104: PlanOrder.lua and PlanRoute.lua worked the same one out again)
 
 -------------------------------------------------------------------------------
 -- The stops

@@ -219,7 +219,7 @@ ns:On("QUEST_ACCEPTED", function()
     if C_Timer then C_Timer.After(1, function() pcall(noteTimers) end) else pcall(noteTimers) end
 end)
 ns:On("PLAYER_ENTERING_WORLD", function()
-    if C_Timer then C_Timer.After(5, function() pcall(noteTimers) end) end
+    if C_Timer then ns.perf.After(5, function() pcall(noteTimers) end) end
 end)
 
 -------------------------------------------------------------------------------

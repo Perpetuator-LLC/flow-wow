@@ -86,7 +86,7 @@ function EF.ApplySizes()
         end
     end
 end
-ns:On("PLAYER_LOGIN", function() C_Timer.After(3, function() EF.ApplySizes() end) end)
+ns:On("PLAYER_LOGIN", function() ns.perf.After(3, function() EF.ApplySizes() end) end)
 
 -- (0.35.1037) For the diagnostics ("flow edit mode"): each element, its handle, the size kept here and the size it
 -- has now. A size here that differs from the frame's means something else sizes it too (its own setting): a

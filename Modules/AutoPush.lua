@@ -92,7 +92,7 @@ ns:On("SPELL_PUSHED_TO_ACTIONBAR", function(spellID, slot)
     AP:Refresh()
 end)
 
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, function() pcall(AP.Refresh, AP) end) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(3, function() pcall(AP.Refresh, AP) end) end)
 
 ns.commands.autoplace = function(arg)
     if (arg or ""):lower() == "forget" then

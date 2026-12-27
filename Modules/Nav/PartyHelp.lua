@@ -705,7 +705,7 @@ local function onRoster()
 end
 
 ns:On("GROUP_ROSTER_UPDATE", function() C_Timer.After(1, onRoster) end)
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, onRoster) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(3, onRoster) end)
 ns:On("QUEST_LOG_UPDATE", soon)
 ns:On("QUEST_ACCEPTED", soon)
 ns:On("QUEST_TURNED_IN", soon)

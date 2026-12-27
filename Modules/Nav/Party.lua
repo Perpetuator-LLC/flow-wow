@@ -472,7 +472,7 @@ end
 
 ns:On("GROUP_ROSTER_UPDATE", onRoster)
 ns:On("PARTY_MEMBERS_CHANGED", onRoster)  -- older clients
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(2, onRoster) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(2, onRoster) end)
 ns:On("QUEST_ACCEPTED", function() P:SendQuests() end)
 ns:On("QUEST_TURNED_IN", function() P:SendQuests() end)
 

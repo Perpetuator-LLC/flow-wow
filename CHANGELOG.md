@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.104
+
+Not checked in game yet:
+
+- **A `/reload` is seconds shorter while Flow is being worked on.** "The slash reloads are taking a very long time. It makes me wonder if we're just writing so much
+  stuff to disk that it's taking forever." It wasn't the disk: of the 8.2 seconds Flow took as you left, 7.4 were its own self-tests, which ran at nearly every reload because nearly every reload
+  brings a new version. A reload now runs 1.5 seconds of them at most: what failed last time, then all the quick ones, then the slow ones in turn.
+  - `/flow test` does the rest while you play, and says first how long it takes. `/flow test all` runs every one again. A release still needs a whole run.
+  - One that failed is tried again by itself at the next reload, not all of them, and it's named when it passes only then.
+  - This part is for developer installs only: a release never ran the tests by itself.
+- **For everyone, a reload is a little shorter too**: Flow no longer cleans up every add-on's memory as you leave (0.2 s with many add-ons), and what it writes down for a bug report is taken
+  from just after you logged in where it takes long.
+- **Flow Banker's Prices** no longer stops for a moment at every letter you type in the search. It named, sorted and wrote out every price it knows, thousands of them, each time; now it writes the lines you see.
+- **Flow Plan** looks through the possible orders of your stops about four times faster. The order it picks is the same.
+- **After login**, three jobs no longer start in the same instant (a freeze of about a sixth of a second, 8 seconds in).
+- **The diagnostics say where a reload's time goes** ("--- reload"): the last ten, what Flow does as you leave, what the game does, what loading takes, and for each long freeze after it how much was Flow's and,
+  where the game can say, which add-on's.
+
 ## 26.52.103
 
 Not checked in game yet:
@@ -14,7 +32,6 @@ Not checked in game yet:
 - **If you set the key up before this version, put your spell or potion on it once more.** The window used to write Flow Look into the game's own key bindings, and what the
   key did before was lost. Flow takes itself off there, once, and says so in the chat; then bind the key to your action bar in the game's key bindings.
 
-
 ## 26.52.102
 
 Not checked in game yet:
@@ -28,7 +45,6 @@ Not checked in game yet:
 - **A mob an eye on the Flow Tracker set is never kept as a name you typed.** Flow Look had "Witherbark Axe Thrower" down as your own name, so it would have gone back
   to looking for them after the last eye went off, all ten done. Flow now remembers which names an eye set, also when you save the Flow Look window with them still
   in it, and drops each when its step is done. One kept by mistake before this version is cleared the same way. A name you type or pick yourself stays until you change it.
-
 
 ## 26.52.101
 

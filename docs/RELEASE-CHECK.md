@@ -20,14 +20,20 @@ master. Parts 1 to 4 are the ones that must pass.
 ## 0. Before you start (5 minutes)
 
 - [ ] 1. `/reload`, then `/reload` again, then outside the game:
-  `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`. **See:** the self-tests ran on
-  this version with 0 failed; "Blocked actions" is empty; "--- problems" has nothing new;
+  `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`. **See:** this version was tested whole
+  (`/flow test` first: a reload runs only a part) with 0 failed; "Blocked actions" is empty; "--- problems" has nothing new;
   "--- broken promises" has no theme that grew.
 - [ ] 2. `/console scriptErrors 1` and leave it on for the evening. **See:** no error window
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.103; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.104; unchecked)
+
+- [ ] (26.52.104) `/reload` three times, a minute apart, then read-diag. **See:** each is seconds shorter than before; "--- reload" (the last section) has two or three lines, each with
+  its parts, none "?" on the newest; "leaving" is about 2 s with self-tests; the long frames say how much was Flow's.
+- [ ] (26.52.104) Type `/flow test`. **See:** it says how many are left and about how long, you can go on playing, and it ends with "is tested whole". `/reload`, read-diag:
+  the third line says "tested whole ... 0 failed".
+- [ ] (26.52.104) `/flow banker`, Prices, and type a name in the search. **See:** the list follows each letter at once, with the right prices and names, in order.
 
 - [ ] (26.52.103) With Flow Look's key set up before (mouse button 5): `/reload`, wait 10 seconds. **See:** one line in the chat that the key is Flow Look's only while it looks. In the game's key
   bindings put mouse button 5 on an action button with a potion. With nothing to look for, press it: the potion. Click an eye: Flow Look's key text turns from grey to white, a

@@ -37,7 +37,7 @@ local topics = {
         "/flow training - the spells waiting at your class trainer: each trainer weighed, the way there and back, and whether it's worth a trip",
         "/flow reagents - what each of your spells takes at the rank you have (Rebirth's seed), and what you carry of it",
         "/flow prof plan - how Flow plans to raise your professions (what to make, materials, where from)",
-        "/flow test [name] - run Flow's self-tests (a developer install also runs them at a /reload, once a version)",
+        "/flow test [name | all] - run Flow's self-tests: what this version has left, those with a name, or all again (a developer install also runs some at each /reload)",
         "/flow copy - what Flow said in chat lately, in a box you can copy from (web addresses too)",
         "/flow nav xp on|off - most XP first, or the shortest path (default); hover a quest step for its XP",
         "/flow nav steps 1|3|5|10|all - how many of your next steps the map and Flow Tracker show (also in the arrow menu)",

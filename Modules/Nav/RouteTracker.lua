@@ -176,7 +176,7 @@ ns:On("PLAYER_ENTERING_WORLD", function()
         RT.ApplyGameTracker(f)
     end
     hide()
-    C_Timer.After(3, hide)
+    ns.perf.After(3, hide)
 end)
 
 -- Open ("flow") or fold ("none") the Flow Tracker. Questie's tracker is left
@@ -871,7 +871,7 @@ ns:OnLoad(function(saved)
 end)
 
 ns:On("PLAYER_ENTERING_WORLD", function()
-    C_Timer.After(4, function()
+    ns.perf.After(4, function()
         frame = frame or build()
         -- First run (or Questie added later): Flow open (Questie's left as it is).
         if not db().init then

@@ -1408,7 +1408,7 @@ end
 
 ns:OnLoad(function(saved) saved.questReview = saved.questReview or {} end)
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(5, function()
+    ns.perf.After(5, function()
         local N = ns.nav
         local pos = N and N.PlayerPos and N:PlayerPos()
         QR.lastCont = pos and pos.cont   -- (where you logged in: no "you left" for that)

@@ -6,8 +6,15 @@
 -- faster tests alone.
 --
 --   * What a run has found is kept as it goes (ns.db.tests.run), a test at a time.
---   * It stops by itself long before the game would (R.MOST, R.UNTIL), and the rest runs at the next
---     /reload or logout, until this version has been tested whole. "tests: N passed" is only said then.
+--   * It stops by itself long before the game would (R.MOST, R.UNTIL), and more of the rest runs at each
+--     /reload or logout after it, until this version has been tested whole. "tests: N passed" is only said then.
+--   * (26.52.104) "The slash reloads are taking a very long time": 8 s of tests at the first reload of a version
+--     and 7 at the second, with a new version at nearly every reload. Now R.MOST is what a reload can bear, and
+--     what it buys is chosen (R.Queue): what failed before, then all the quick ones (nine in ten of them take
+--     under a second together), then the slow ones in turn, the longest since run first, over versions too. A
+--     whole run is typed: /flow test does what's left while you play and says first how long it will take.
+--     A result is never carried to another version: nothing here can know which code a test goes through.
+--   * What failed is tried again at the next reload, not the whole run (R.Again).
 --   * A test the game cut off isn't counted as failed: it's tried again, first, next time. Cut off twice,
 --     it takes too long, and that's a failure.
 --   * What a test had stood in for when it was cut off (or failed with an error) is put back: Flow's saved
@@ -19,7 +26,10 @@ local _, ns = ...
 local R = {}
 ns.testRun = R
 
-R.MOST = 8000      -- ms of self-tests in one reload
+R.MOST = 1500      -- ms of self-tests in one reload, with what goes round them (R.Keeper)
+R.SLOW = 3         -- ms: a test that took this long waits its turn, after the quick ones
+R.SHOW = 20        -- ms: a test's time is kept by name from here (its area's always)
+R.WHY = 50         -- ms: and what it set off in Flow, the dearest of it
 R.UNTIL = 12000    -- ms since the diagnostics began (the game has stopped one at about 22 s)
 R.DOUBT = 15000    -- ms: a test that fails later than this may have been stopped, not wrong: tried again
 R.FRAME = 50       -- ms a frame when typed by hand
@@ -37,71 +47,160 @@ end
 -------------------------------------------------------------------------------
 -- A run, kept as it goes
 -------------------------------------------------------------------------------
--- st: { version, total, i (the last test done), last (its name), now (the test it's in), passed, failed,
---       checks, out, ms, times = { [name] = ms }, forgot, forgotMs, parts, cuts = { [name] = times cut off },
---       cut = { name, ms, at } (the last time the game stopped it), pace, rows (R.AddRows) }
-function R.New(version, total)
-    return { version = version, total = total, i = 0, passed = 0, failed = 0, checks = 0, out = {}, ms = 0,
-             times = {}, forgot = 0, forgotMs = 0, parts = 0, cuts = {} }
+-- st: { version, total, sign (R.Sign of its list), i (how many are done), done = { [number in the list] = true },
+--       last (the last one's name), now, nowAt (the test it's in, and its number), passed, failed, checks, out, ms,
+--       failing = { names }, again = { [name] = true } (failed, and passed when tried again),
+--       times = { [name] = ms } (the slow ones), areas (ns.tests.AddArea), why = { [name] = the dearest it set off },
+--       forgot, forgotMs, parts, cuts = { [name] = times cut off }, cut = { name, ms, at } (the last time the game
+--       stopped it), pace, rows (R.AddRows), leftMs (what's left should take) }
+function R.New(version, total, sign)
+    return { version = version, total = total, sign = sign, i = 0, done = {}, passed = 0, failed = 0, checks = 0, out = {}, ms = 0,
+             failing = {}, times = {}, areas = {}, why = {}, forgot = 0, forgotMs = 0, parts = 0, cuts = {} }
 end
--- Pure: can this kept run be carried on with this list? (Same version, same tests up to where it is.)
+-- Pure: a number for a list of tests, another for another list or order (tests are marked done by their place in it).
+function R.Sign(list)
+    local h = #list
+    for _, e in ipairs(list) do
+        local s = e[1]
+        local n = #s
+        h = (h * 31 + n * 7 + s:byte(1) + 3 * s:byte(n) + 5 * s:byte(math.floor((n + 1) / 2))) % 2147483647
+    end
+    return h
+end
+-- Pure: can this kept run be carried on with this list? (Same version, same tests in the same order.)
 function R.Fits(st, version, list)
-    if type(st) ~= "table" or st.version ~= version or st.total ~= #list then return false end
-    local i = tonumber(st.i) or 0
-    if i > #list then return false end
-    return i == 0 or (list[i] ~= nil and list[i][1] == st.last)
+    return type(st) == "table" and st.version == version and st.total == #list and type(st.done) == "table" and st.sign == R.Sign(list)
 end
--- One test's result into the run. The place it has got to comes first: stopped in here, it isn't run twice.
-function R.Count(st, name, one, ms)
-    st.i, st.last = st.i + 1, name
+-- One test's result into the run (at: its number in the list).
+function R.Count(st, at, name, one, ms)
+    st.done[at], st.i, st.last = true, st.i + 1, name
     st.passed, st.failed, st.checks = st.passed + one.passed, st.failed + one.failed, st.checks + one.checks
     st.ms = st.ms + ms
-    st.times[name] = math.floor(ms * 10 + 0.5) / 10
+    ns.tests.AddArea(st.areas, name, ms)
+    if ms >= R.SHOW then st.times[name] = math.floor(ms * 10 + 0.5) / 10 end
     if one.forgotNow then st.forgot, st.forgotMs = st.forgot + 1, st.forgotMs + ms end
+    if one.failed > 0 then st.failing[#st.failing + 1] = name end
     for _, l in ipairs(one.out) do
         if #st.out < R.OUT_KEEP then st.out[#st.out + 1] = l end
     end
-    st.now = nil
+    st.now, st.nowAt = nil, nil
 end
 -- Pure: do a failed test's lines say the game stopped it?
 function R.WasCut(out)
     for _, l in ipairs(out or {}) do if tostring(l):find(R.CUT, 1, true) then return true end end
     return false
 end
--- Runs tests from where the run is. list: { { name, fn } }.
--- o: { clock, one(name, fn, tally) -> ok, most (ms), till (ms since the script began), since (ms gone when
---      this began), mend (after a test that ended in an error) }
--- -> "done", "more" (stopped by itself) or "cut" (st.now is the test the game stopped)
+-- Pure: the numbers of the tests still to do, in the order they're run. One the game stopped goes first, then
+-- those that failed when they last ran, then the quick ones as they're listed, then the slow ones: the longest
+-- since it ran first, and of those the cheapest. A click test never timed counts as slow (they open windows).
+-- slow: { [name] = { ms, turn } }; failing: { [name] = true }; both may be nil
+function R.Queue(list, st, slow, failing)
+    local first, quick, late = {}, {}, {}
+    slow, failing = slow or {}, failing or {}
+    local order = {}
+    for i, e in ipairs(list) do
+        local name = e[1]
+        if not st.done[i] then
+            if st.cuts[name] then order[#order + 1] = i
+            elseif failing[name] then first[#first + 1] = i
+            elseif slow[name] or name:sub(1, 6) == "click:" then late[#late + 1] = i
+            else quick[#quick + 1] = i end
+        end
+    end
+    table.sort(late, function(a, b)
+        local x, y = slow[list[a][1]], slow[list[b][1]]
+        local tx, ty = x and x[2] or 0, y and y[2] or 0
+        if tx ~= ty then return tx < ty end
+        local mx, my = x and x[1] or 0, y and y[1] or 0
+        if mx ~= my then return mx < my end
+        return a < b
+    end)
+    for _, part in ipairs({ first, quick, late }) do for _, i in ipairs(part) do order[#order + 1] = i end end
+    return order
+end
+-- Runs the tests still to do. list: { { name, fn } }.
+-- o: { clock, one(name, fn, tally) -> ok, most (ms), used (ms of them gone before this began), till (ms since the
+--      script began), since (ms gone when this began), mend (after a test that ended in an error), queue
+--      (R.Queue's), slow (with it, a test known to take longer than what's left waits, for one that fits),
+--      note(name, ms, failed) (after each), tick (Perf.lua P.Tick) }
+-- -> "done", "more" (stopped by itself) or "cut" (st.now is the test the game stopped); how many it ran
 function R.Go(list, st, o)
-    local clock, since = o.clock, o.since or 0
+    local clock, since, used = o.clock, o.since or 0, o.used or 0
     local began, ran = clock(), 0
-    while st.i < #list do
+    for _, i in ipairs(o.queue or R.Queue(list, st, o.slow)) do
+        local e = list[i]
         local gone = clock() - began
         -- (One test at least, however late it is: or a slow reload would never get further.)
-        if ran > 0 and (gone >= o.most or (o.till and since + gone >= o.till)) then return "more" end
-        local e = list[st.i + 1]
-        st.now = e[1]
-        local one = { passed = 0, failed = 0, checks = 0, out = {} }
-        local t0 = clock()
-        local ok = o.one(e[1], e[2], one)
-        local t1 = clock()
-        if one.failed > 0 and (R.WasCut(one.out) or since + (t1 - began) >= R.DOUBT) then return "cut" end
-        R.Count(st, e[1], one, t1 - t0)
-        ran = ran + 1
-        if ok == false and o.mend then o.mend() end
+        if ran > 0 and (used + gone >= o.most or (o.till and since + gone >= o.till)) then return "more", ran end
+        local guess = o.slow and o.slow[e[1]]
+        if not st.done[i] and not (ran > 0 and guess and used + gone + guess[1] > o.most) then
+            st.now, st.nowAt = e[1], i
+            local one = { passed = 0, failed = 0, checks = 0, out = {} }
+            if o.tick then o.tick() end
+            local t0 = clock()
+            local ok = o.one(e[1], e[2], one)
+            local t1 = clock()
+            if one.failed > 0 and (R.WasCut(one.out) or since + (t1 - began) >= R.DOUBT) then return "cut", ran end
+            R.Count(st, i, e[1], one, t1 - t0)
+            ran = ran + 1
+            if o.tick and t1 - t0 >= R.WHY then
+                local _, row, ms = o.tick()
+                if row then st.why[e[1]] = string.format("%s %.0f", row, ms) end
+            end
+            if o.note then o.note(e[1], t1 - t0, one.failed > 0) end
+            if ok == false and o.mend then o.mend() end
+        end
     end
-    return "done"
+    return st.i >= #list and "done" or "more", ran
+end
+-- Pure: a failed test's lines out of a run's. -> the rest
+function R.Without(out, name)
+    local kept, skip = {}, false
+    for _, l in ipairs(out) do
+        if l:sub(1, 5) == "FAIL " then skip = l == "FAIL " .. name end
+        if not skip then kept[#kept + 1] = l end
+    end
+    return kept
+end
+-- Those that failed, once more: it may have been the moment (a flight, a fight), and a whole run again would be
+-- ten reloads. What passes now counts as passed, and stays named: res.again. What doesn't says why it didn't now.
+-- res: a run, or the kept result of a whole one; list, o: as R.Go's. -> how many were tried
+function R.Again(res, list, o)
+    local by, began, tried, still = {}, o.clock(), 0, {}
+    for _, e in ipairs(list) do by[e[1]] = e[2] end
+    for _, name in ipairs(res.failing or {}) do
+        local fn, stays = by[name], true
+        if fn and (tried == 0 or (o.used or 0) + o.clock() - began < o.most) then
+            tried = tried + 1
+            local one = { passed = 0, failed = 0, checks = 0, out = {} }
+            local ok = o.one(name, fn, one)
+            if one.failed == 0 then
+                stays = false
+                res.passed, res.failed, res.out = res.passed + 1, res.failed - 1, R.Without(res.out, name)
+                res.again = res.again or {}
+                res.again[name] = true
+                if o.note then o.note(name, nil, false) end
+            elseif not R.WasCut(one.out) then
+                res.out = R.Without(res.out, name)
+                for _, l in ipairs(one.out) do res.out[#res.out + 1] = l end
+            end
+            if ok == false and o.mend then o.mend() end
+        end
+        if stays then still[#still + 1] = name end
+    end
+    res.failing = still
+    return tried
 end
 -- The game stopped the run: the test it was in goes first next time, or has failed when this isn't the
 -- first time. -> its name, or nil when the run wasn't in one
 function R.Cut(st, ms)
-    local name = st.now
-    st.now = nil
-    if not name or name == st.last then return nil end
+    local name, at = st.now, st.nowAt
+    st.now, st.nowAt = nil, nil
+    if not name or not at or st.done[at] then return nil end
     st.cuts[name] = (st.cuts[name] or 0) + 1
     st.cut = { name = name, ms = ms, at = date("%d %b %H:%M") }
     if st.cuts[name] >= R.CUTS then
-        R.Count(st, name, { passed = 0, failed = 1, checks = 0,
+        R.Count(st, at, name, { passed = 0, failed = 1, checks = 0,
             out = { "FAIL " .. name, string.format("    the game stopped it %d times: it takes too long", st.cuts[name]) } }, ms or 0)
     end
     return name
@@ -171,7 +270,7 @@ end
 -- As the session ends: a copy of the saved data and Flow's functions first. -> mend()
 -- (Not when typed by hand: that run goes on for seconds while you play, and a copy from its start would
 -- take back what you did since.) The diagnostics and the run itself are left alone: they're being written.
-R.LEAVE = { diag = true, tests = true }
+R.LEAVE = { diag = true, tests = true, reloads = true, reloadOut = true }
 function R.Keeper()
     local data, fns = R.Copy(ns.db, R.LEAVE), R.Functions(ns)
     return function()
@@ -227,23 +326,35 @@ function R.PaceText(now, best)
     if not (now and best) or best <= 0 then return nil end
     return string.format("the game's pace: a fixed bit of work took %.2f ms, %.1f times the best seen here (%.2f ms)", now, now / best, best)
 end
--- Pure: an unfinished run in one line. "1,400 of 2,124 so far, the rest at your next reload".
+-- Pure: an unfinished run in one line. "2,180 of 2,446 so far (2,180 passed, 0 failed); the other 266, about 9.8 s
+-- of slower ones, a few at each reload, or now with /flow test".
 function R.SoFar(st)
-    return string.format("%s of %s so far, the rest at your next reload (%s passed, %d failed)",
-        R.Num(st.i), R.Num(st.total), R.Num(st.passed), st.failed)
+    return string.format("%s of %s so far (%s passed, %d failed); the other %s%s, a few at each reload, or now with /flow test",
+        R.Num(st.i), R.Num(st.total), R.Num(st.passed), st.failed, R.Num(st.total - st.i),
+        (st.leftMs or 0) >= 100 and string.format(", about %.1f s of slower ones", st.leftMs / 1000) or "")
 end
--- Pure: the line near the top of the diagnostics. run: ns.db.tests.run; last: ns.db.tests.last
+-- Pure: " (2 of them only when tried again: a; b)", or "".
+function R.AgainText(again)
+    local names = {}
+    for name in pairs(again or {}) do names[#names + 1] = name end
+    if #names == 0 then return "" end
+    table.sort(names)
+    return string.format(" (%d of them only when tried again: %s)", #names, table.concat(names, "; "))
+end
+-- Pure: the line near the top of the diagnostics. run: ns.db.tests.run; last: ns.db.tests.last (the last whole one)
 function R.TopLine(run, last, version)
+    if type(last) == "table" and last.version == version and not (type(run) == "table" and run.version == version) then
+        return string.format("self-tests: Flow %s was tested whole at %s: %s passed, %d failed%s", tostring(version),
+            tostring(last.at), R.Num(last.passed), last.failed or 0, R.AgainText(last.again))
+    end
+    local whole = type(last) == "table" and last.version ~= version
+        and string.format(" (the last one tested whole: %s, %s)", tostring(last.version), tostring(last.at)) or ""
     if type(run) == "table" and run.version == version then
         local cut = run.cut and string.format("the game stopped a run at %s after %.1f s, in \"%s\". ",
             tostring(run.cut.at), (run.cut.ms or 0) / 1000, tostring(run.cut.name)) or ""
-        return "self-tests: NOT WHOLE yet for Flow " .. tostring(version) .. ": " .. cut .. R.SoFar(run)
+        return "self-tests: NOT WHOLE yet for Flow " .. tostring(version) .. ": " .. cut .. R.SoFar(run) .. whole
     end
-    if type(last) == "table" and last.version == version then
-        return string.format("self-tests: Flow %s was tested whole at %s: %s passed, %d failed", tostring(version),
-            tostring(last.at), R.Num(last.passed), last.failed or 0)
-    end
-    return "self-tests: Flow " .. tostring(version) .. " hasn't been tested yet"
+    return "self-tests: Flow " .. tostring(version) .. " hasn't been tested yet" .. whole
 end
 function R.Top()
     local T = ns.db and ns.db.tests or {}
@@ -253,7 +364,7 @@ end
 function R.Lines(st, whole, slowest)
     local lines = {}
     if whole then
-        lines[1] = string.format("tests: %d passed, %d failed (%d checks)", st.passed, st.failed, st.checks)
+        lines[1] = string.format("tests: %d passed, %d failed (%d checks)", st.passed, st.failed, st.checks) .. R.AgainText(st.again)
         if st.parts > 1 then lines[1] = lines[1] .. string.format(", in %d parts, %.1f s together", st.parts, st.ms / 1000) end
     else
         lines[1] = "tests " .. R.SoFar(st)
@@ -273,8 +384,9 @@ function R.Lines(st, whole, slowest)
 end
 function R.SlowestOf(st)
     local list = ns.tests.Slowest(st.times, ns.tests.SLOWEST)
+    for _, e in ipairs(list) do e[3] = st.why[e[1]] end
     -- (Carried on the list itself, so whoever keeps or prints the slowest has them too.)
-    list.areas = ns.tests.Areas(st.times, 10)
+    list.areas = ns.tests.AreaList(st.areas, 10)
     list.forgot, list.forgotMs = st.forgot, st.forgotMs
     return list
 end
@@ -293,21 +405,48 @@ function R.List(filter)
     end
     return list
 end
--- The kept run to carry on, or a new one (kept from now on). /flow test reload asks for a new one.
+-- The kept run to carry on, or a new one (kept from now on). /flow test reload and /flow test all ask for a new one.
 function R.Open(list)
     local T, version = ns.db.tests, ns.tests.Version()
-    if T.forceNext or not R.Fits(T.run, version, list) then T.run = R.New(version, #list) end
+    if T.forceNext or not R.Fits(T.run, version, list) then T.run = R.New(version, #list, R.Sign(list)) end
     T.forceNext = nil
     T.run.pace = R.Pace(clockNow)
     T.pace = math.min(T.pace or T.run.pace, T.run.pace)
     return T.run
 end
+-- What's known of each test from every run, whatever the version: T.slow = { [name] = { ms, turn } } (those of
+-- R.SLOW ms or more; turn: when it last ran), T.failing = { [name] = true } (failed when it last ran).
+function R.Known()
+    local T = ns.db.tests
+    T.turn, T.failing = (T.turn or 0) + 1, T.failing or {}
+    if not T.slow then
+        T.slow = {}
+        for _, e in ipairs(T.last and T.last.slowest or {}) do T.slow[e[1]] = { e[2], 0 } end
+    end
+    return T.slow, T.failing, function(name, ms, failed)
+        if ms then T.slow[name] = ms >= R.SLOW and { math.floor(ms + 0.5), T.turn } or nil end
+        T.failing[name] = failed and true or nil
+    end
+end
+-- Pure: what the tests still to do should take, by their last times (one never timed: a click test 15 ms, else 1).
+function R.LeftMs(list, st, slow)
+    local ms = 0
+    for i, e in ipairs(list) do if not st.done[i] then ms = ms + (slow[e[1]] and slow[e[1]][1] or e[1]:sub(1, 6) == "click:" and 15 or 1) end end
+    return ms
+end
 -- Whole: kept as the version's result. -> its slowest tests
-function R.Finish(st)
+function R.Finish(st, list)
     local slowest = R.SlowestOf(st)
     ns.tests.Keep(st.passed, st.failed, st.checks, st.out, st.ms, slowest)
-    ns.db.tests.last.parts = st.parts
-    ns.db.tests.run = nil
+    local T = ns.db.tests
+    T.last.parts, T.last.failing, T.last.again = st.parts, st.failing, st.again
+    T.run = nil
+    -- (Tests that are gone or were renamed.)
+    local here = {}
+    for _, e in ipairs(list) do here[e[1]] = true end
+    for _, known in ipairs({ T.slow or {}, T.failing or {} }) do
+        for name in pairs(known) do if not here[name] then known[name] = nil end end
+    end
     ns.lastTestRun = { at = date("%H:%M:%S"), passed = st.passed, failed = st.failed, checks = st.checks, out = st.out, ms = st.ms }
     return slowest
 end
@@ -318,26 +457,49 @@ function R.GameGone(money, xpMax) return money == 0 and xpMax == 0 end
 function R.Gone() return R.GameGone(ns.api.Safe(GetMoney()), ns.api.Safe(UnitXPMax("player"))) end
 R.GONE = "the game had already let go of the character (money, XP, bags and quests read as nothing)"
 
+-- One line of a part's result: into the diagnostics, which take what's printed.
+function R.Say(line) print(line) end
 -- The part a reload runs. since: ms the diagnostics have taken so far. Prints its lines (into the diagnostics).
 function R.AtLogout(since)
     -- (As by hand: tests open windows and set the key, which the game doesn't allow in a fight.)
     if InCombatLockdown() then print("tests: not run in a fight: at your next reload. " .. R.Top()) return end
     if R.Gone() then print("tests: not run, " .. R.GONE .. ": at your next reload. " .. R.Top()) return "gone" end
     R.typed = nil   -- (one typed by hand hands over: it's the same kept run)
-    local list = R.List()
-    local st = R.Open(list)
-    local began = clockNow()
+    local began, T, list = clockNow(), ns.db.tests, R.List()
+    -- (Whole already, and here again: only for what failed in it.)
+    local whole = not T.forceNext and not R.Fits(T.run, ns.tests.Version(), list) and T.last and T.last.version == ns.tests.Version()
+    local st = not whole and R.Open(list) or T.last
+    local slow, failing, note = R.Known()
     R.open = { st = st, mend = R.Keeper(), began = began }
-    st.parts = st.parts + 1
-    local perf = R.PerfNow()
-    local ok, how = pcall(R.Go, list, st, { clock = clockNow, one = ns.tests.RunOne, most = R.MOST, till = R.UNTIL,
-        since = since or 0, mend = R.open.mend })
-    st.rows = R.AddRows(st.rows or {}, perf, R.PerfNow())
-    if not ok or how == "cut" then R.Settle() end
+    local o = { clock = clockNow, one = ns.tests.RunOne, most = R.MOST, till = R.UNTIL, since = since or 0, mend = R.open.mend,
+                slow = slow, note = note, tick = ns.perf.Tick }
+    local ran, lines = 0
+    o.used = clockNow() - began
+    if (st.failed or 0) > 0 then
+        local ok, n = pcall(R.Again, st, list, o)
+        if ok then ran = n else R.open.mend() end
+        o.used = clockNow() - began
+    end
+    if whole then
+        lines = { string.format("tests: %d passed, %d failed (%d checks)%s, tested whole at %s; what had failed was tried again now", T.last.passed,
+            T.last.failed, T.last.checks, R.AgainText(T.last.again), tostring(T.last.at)) }
+        for _, l in ipairs(T.last.out) do lines[#lines + 1] = l end
+    else
+        st.parts = st.parts + 1
+        o.queue = R.Queue(list, st, slow, failing)
+        local before = st.i
+        local perf = R.PerfNow()
+        local ok, how = pcall(R.Go, list, st, o)
+        st.rows = R.AddRows(st.rows or {}, perf, R.PerfNow())
+        if not ok or how == "cut" then R.Settle() end
+        ran = ran + st.i - before
+        st.leftMs = R.LeftMs(list, st, slow)
+        local all = st.i >= #list
+        lines = R.Lines(st, all, all and R.Finish(st, list) or R.SlowestOf(st))
+    end
     R.open = nil
-    local whole = st.i >= #list
-    local slowest = whole and R.Finish(st) or R.SlowestOf(st)
-    for _, l in ipairs(R.Lines(st, whole, slowest)) do print(l) end
+    if ns.reloadTime then ns.reloadTime.Tests(ran, clockNow() - began) end
+    for _, l in ipairs(lines) do R.Say(l) end
 end
 -- After a run the game stopped, wherever in it: everything put back, and the test it was in noted.
 -- Called again by the diagnostics, in case the game stopped R.AtLogout itself.
@@ -352,59 +514,62 @@ function R.Settle()
     return true
 end
 
--- /flow test [name]: over frames. Whole runs carry on the kept one; a filtered one is only printed.
+-- /flow test [name]: over frames. Whole runs carry on the kept one ("all": from the start); a filtered one is only
+-- printed.
 function R.Typed(filter)
-    if R.typed then ns:Print("tests: already running, " .. R.SoFar(R.typed):gsub(", the rest.-%(", " (")) return end
+    if R.typed then ns:Print("tests: already running, " .. R.Num(R.typed.i) .. " of " .. R.Num(R.typed.total) .. " done.") return end
+    if filter and filter:lower() == "all" then ns.db.tests.forceNext, filter = true, nil end
     local list = R.List(filter)
     local kept = not filter or filter == ""
-    local st = kept and R.Open(list) or R.New(ns.tests.Version(), #list)
+    local st = kept and R.Open(list) or R.New(ns.tests.Version(), #list, R.Sign(list))
+    local slow, failing, note = R.Known()
     R.typed = st
     st.parts = st.parts + 1
-    local told
+    if kept then
+        ns:Print(string.format("tests: running %s%s, about %.0f s while the game goes on (it stutters; they wait for a fight to end).", R.Num(#list - st.i),
+            st.i > 0 and " more, the rest of this version's (/flow test all: every one again)" or "", math.max(1, R.LeftMs(list, st, slow) / 1000)))
+    end
+    if kept and st.failed > 0 then pcall(R.Again, st, list, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME, note = note }) end
+    local queue = R.Queue(list, st, slow, failing)
     local function step()
         if R.typed ~= st then return end
         -- (A fight: tests open windows and set the key, which the game doesn't allow in one. Wait.)
         if InCombatLockdown() then C_Timer.After(2, step) return end
         local began = clockNow()
-        local ok, how = pcall(R.Go, list, st, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME })
+        local ok, how = pcall(R.Go, list, st, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME, queue = queue, note = note, tick = ns.perf.Tick })
         if not ok or how == "cut" then
             R.MendLight()
             local name = R.Cut(st, clockNow() - began)
             if name then problem(name, "the game stopped the self-tests here before they were done") end
         end
-        if st.i < #list then
-            if not told then told = true; ns:Print("tests: running " .. R.Num(#list - st.i) .. " more, a few seconds (they wait for a fight to end).") end
-            C_Timer.After(0, step)
-            return
-        end
+        if st.i < #list then C_Timer.After(0, step) return end
         R.typed = nil
-        local slowest = kept and R.Finish(st) or R.SlowestOf(st)
+        local slowest = kept and R.Finish(st, list) or R.SlowestOf(st)
         local lines = R.Lines(st, true, slowest)
         for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else print(l) end end
+        if kept then ns:Print("Flow " .. ns.tests.Version() .. " is tested whole. /reload puts it in the diagnostics.") end
         -- A failure: open it in the copy window too, so it can be copied out.
         if st.failed > 0 and ns.copyBox then pcall(ns.copyBox.Show, ns.copyBox, "Flow self-tests: " .. st.failed .. " failed", lines) end
     end
     step()
 end
 
--- At login: a run the game stopped so hard that nothing after it ran, or one a new version left unfinished.
--- Pure but for the run: run, version -> "cut" | "never whole" | nil
+-- At login: a run the game stopped so hard that nothing after it ran, or an older version's.
+-- Pure but for the run: run, version -> "cut" | "older" | nil
 function R.LeftOver(run, version)
     if type(run) ~= "table" then return nil end
-    if run.version ~= version then return "never whole" end
+    if run.version ~= version or type(run.done) ~= "table" then return "older" end
     return run.now and "cut" or nil
 end
 ns:On("PLAYER_LOGIN", function()
     local T = ns.db.tests
-    local run, dev = T.run, ns.DevInstall()
-    local what = R.LeftOver(run, ns.tests.Version())
+    local what = R.LeftOver(T.run, ns.tests.Version())
     if what == "cut" then
-        local name = R.Cut(run)
-        if dev and name then problem(name, "the game stopped the self-tests here before they were done, and nothing after them ran") end
-    elseif what == "never whole" then
-        if dev and (run.i or 0) > 0 then
-            problem("Flow " .. tostring(run.version), string.format("never tested whole: %s of %s self-tests", R.Num(run.i), R.Num(run.total)))
-        end
+        local name = R.Cut(T.run)
+        if name and ns.DevInstall() then problem(name, "the game stopped the self-tests here before they were done, and nothing after them ran") end
+    elseif what == "older" then
+        -- (26.52.104) Not on the problems list any more: with a new version at nearly every reload it's the usual
+        -- thing. The top line says which version was the last tested whole; a release needs one (docs/PUBLISHING.md).
         T.run = nil
     end
 end)

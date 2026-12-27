@@ -37,6 +37,15 @@ function P.Guard(fn, ...)
     if P.XARGS then return xpcall(fn, onError, ...) end
     return pcall(fn, ...)
 end
+-- (26.52.104) All timed work since the last look, and the dearest row in it: how much of a long frame was
+-- Flow's (ns.loginFrames below reads it once a frame after login, and the self-tests at each slow one).
+local tick = { ms = 0, top = 0 }
+-- -> ms, the dearest row, its ms; and starts again
+function P.Tick()
+    local ms, name, top = tick.ms, tick.name, tick.top
+    tick.ms, tick.name, tick.top = 0, nil, 0
+    return ms, name, top
+end
 function P.Wrap(name, fn)
     if not clock then return fn end
     local st = P.stats[name] or { calls = 0, total = 0, max = 0, kb = 0 }
@@ -56,6 +65,8 @@ function P.Wrap(name, fn)
         local own, ownKb = ms - childMs[lvl], made - childKb[lvl]
         st.calls, st.total = st.calls + 1, st.total + own
         if own > st.max then st.max = own end
+        tick.ms = tick.ms + own
+        if own > tick.top then tick.top, tick.name = own, name end
         -- Memory it made (garbage to clean up later): the cleaner's work is
         -- CPU too, and a big number here is what swells "memory".
         if ownKb > 0 then st.kb = st.kb + ownKb end
@@ -178,6 +189,13 @@ end
 -- C_Timer.NewTicker(secs, fn, n), timed as "ticker <file:line>".
 function P.NewTicker(secs, fn, n)
     return C_Timer.NewTicker(secs, P.Deep("ticker " .. setBy(), fn), n)
+end
+
+-- C_Timer.After(secs, fn), timed as "after <file:line>" (26.52.104): what Flow puts off until a few seconds after
+-- login was in no row, so a long frame there could be anyone's.
+function P.After(secs, fn)
+    if not P.deep then return C_Timer.After(secs, fn) end
+    return C_Timer.After(secs, P.Deep("after " .. setBy(), fn))
 end
 
 -- Game events (Core.lua's ns:On hands them here while P.deep is on): one row
@@ -317,7 +335,8 @@ end
 
 -- Lines for /flow perf and the snapshot. `quick` (the snapshot) skips the
 -- full garbage clean-up and the second memory scan: a full clean-up walks
--- every addon's memory in one frame, a hitch you can feel.
+-- every addon's memory in one frame, a hitch you can feel. (26.52.104: at a reload too: with 377 MB of
+-- add-ons' memory it was 0.2 s of every one.)
 function P:Report(quick)
     local secs = math.max(GetTime() - (self.since or GetTime()), 1)
     local out, rows, sum = {}, {}, 0
@@ -460,12 +479,41 @@ ns:On("PLAYER_ENTERING_WORLD", function() liteAt = 0 end)
 -------------------------------------------------------------------------------
 local LF = { WATCH = 40, LONG = 0.15, SKIP = 1.5, KEEP = 5 }
 ns.loginFrames = LF
--- Pure: adds a long frame to the list (the longest KEEP are kept, longest first).
+-- Pure: adds a long frame to the list (the longest KEEP are kept, longest first). -> it
 function LF.Note(list, at, seconds, keep)
-    list[#list + 1] = { at = at, ms = seconds * 1000 }
+    local f = { at = at, ms = seconds * 1000 }
+    list[#list + 1] = f
     table.sort(list, function(a, b) return a.ms > b.ms end)
     for i = #list, (keep or LF.KEEP) + 1, -1 do list[i] = nil end
-    return list
+    return f
+end
+-- (26.52.104) Whose a long frame was. Flow's own timed work in it (with its dearest row), and where this client
+-- has the game's add-on profiler, what each add-on's Lua took in the frame before (its last whole one).
+-- Pure: f: { flow, row, rowMs, addons = { { name, ms }... } } -> the words, or nil when nothing was measured
+function LF.Why(f)
+    if not f.flow then return nil end
+    local text = string.format("Flow's timed work %.0f ms%s", f.flow, f.row and string.format(" (most: %s, %.0f)", f.row, f.rowMs) or "")
+    if not f.addons then return text .. "; other add-ons not known (the game's add-on profiler isn't here or is off)" end
+    local bits = {}
+    for i, a in ipairs(f.addons) do bits[i] = string.format("%s %.0f ms", a[1], a[2]) end
+    return text .. "; by the game's own count: " .. (#bits > 0 and table.concat(bits, ", ") or "no add-on over 10 ms")
+end
+-- -> { { name, ms }... } the three dearest add-ons of 10 ms or more in the last frame, or nil when the game can't say
+function LF.Addons()
+    local A, M = C_AddOnProfiler, Enum and Enum.AddOnProfilerMetric
+    if not (A and A.GetAddOnMetric and M and M.LastTime and C_AddOns and C_AddOns.GetNumAddOns) then return nil end
+    if A.IsEnabled and not A.IsEnabled() then return nil end
+    local out = {}
+    for i = 1, C_AddOns.GetNumAddOns() do
+        if C_AddOns.IsAddOnLoaded(i) then
+            local name = C_AddOns.GetAddOnInfo(i)
+            local ms = ns.api.Safe(A.GetAddOnMetric(name, M.LastTime))
+            if type(ms) == "number" and ms >= 10 then out[#out + 1] = { name, math.floor(ms + 0.5) } end
+        end
+    end
+    table.sort(out, function(a, b) return a[2] > b[2] end)
+    for i = #out, 4, -1 do out[i] = nil end
+    return out
 end
 -- Pure: the log's line.
 function LF.Text(list, count, watch)
@@ -476,16 +524,27 @@ function LF.Text(list, count, watch)
 end
 ns:On("PLAYER_LOGIN", function()
     local watcher, since, list, count = CreateFrame("Frame"), 0, {}, 0
+    LF.list, LF.count = list, 0   -- (so far: ReloadTime.lua keeps them when you leave sooner)
+    local was, wasRow, wasTop = 0, nil, 0
     watcher:SetScript("OnUpdate", function(self, dt)
         since = since + dt
+        -- (A frame's length is told in the next one, and Flow's work falls on either side of this look: the
+        -- dearer of the two.)
+        local ms, row, top = P.Tick()
         -- (The first frames after the loading screen are the game's own.)
         if since > LF.SKIP and dt >= LF.LONG then
             count = count + 1
-            LF.Note(list, since, dt)
+            LF.count = count
+            local f = LF.Note(list, since, dt)
+            if was > ms then f.flow, f.row, f.rowMs = was, wasRow, wasTop else f.flow, f.row, f.rowMs = ms, row, top end
+            local ok, addons = pcall(LF.Addons)
+            f.addons = ok and addons or nil
         end
+        was, wasRow, wasTop = ms, row, top
         if since >= LF.WATCH then
             self:SetScript("OnUpdate", nil)
             LF.last = LF.Text(list, count)
+            if ns.reloadTime then pcall(ns.reloadTime.Frames) end
             ns:Log("perf", LF.last)
         end
     end)

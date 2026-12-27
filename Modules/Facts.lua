@@ -606,7 +606,7 @@ end
 -- the spellbook is in, to know which spells you have), then your class's
 -- list put right. (Again after each trainer visit: TrainerRead.)
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(3, function()
+    ns.perf.After(3, function()
         local _, class = UnitClass("player")
         local ok, known = pcall(function() return ns.rotation and ns.rotation:KnownSpells() end)
         if ok and type(known) == "table" and next(known) and ns.db.facts then

@@ -208,11 +208,24 @@ end)
 
 -- Pure: how many points fall in each box. boxes: { { name, x0, x1, y0, y1 } },
 -- each(fn) calls fn(x, y) for every point. -> { [name] = count }
+-- (26.52.104) Boxes are looked up by the square a point is in: a continent has some 25 zones and you some 40,000
+-- points, a million comparisons in one frame. Each square knows the boxes that reach into it; the count is the same.
+W.SQUARE = 200   -- yards
 function W.InBoxes(boxes, each)
-    local out = {}
+    local out, squares, size, floor = {}, {}, W.SQUARE, math.floor
     for _, b in ipairs(boxes) do out[b[1]] = 0 end
     each(function(x, y)
-        for _, b in ipairs(boxes) do
+        local sx, sy = floor(x / size), floor(y / size)
+        local key = sx * 100000 + sy
+        local near = squares[key]
+        if not near then
+            near = {}
+            for _, b in ipairs(boxes) do
+                if b[2] <= (sx + 1) * size and b[3] >= sx * size and b[4] <= (sy + 1) * size and b[5] >= sy * size then near[#near + 1] = b end
+            end
+            squares[key] = near
+        end
+        for _, b in ipairs(near) do
             if x >= b[2] and x <= b[3] and y >= b[4] and y <= b[5] then out[b[1]] = out[b[1]] + 1 end
         end
     end)
@@ -258,8 +271,11 @@ function W.Lines()
     local okB, boxes, cont, contName = pcall(zoneBoxes)
     if okB and boxes and #boxes > 0 then
         local g = ns.db.nav.graphs and ns.db.nav.graphs[cont]
-        local net = W.InBoxes(boxes, function(fn) if g and g.x then for i = 1, #g.x do fn(g.x[i], g.y[i]) end end end)
-        local walked = W.InBoxes(boxes, function(fn) W.Each(cont, function(pts) for _, q in ipairs(pts) do fn(q[1], q[2]) end end) end)
+        local both, at = ns.diag.Once("walks " .. tostring(cont), function()
+            return { W.InBoxes(boxes, function(fn) if g and g.x then for i = 1, #g.x do fn(g.x[i], g.y[i]) end end end),
+                     W.InBoxes(boxes, function(fn) W.Each(cont, function(pts) for _, q in ipairs(pts) do fn(q[1], q[2]) end end) end) }
+        end)
+        local net, walked = both[1], both[2]
         table.sort(boxes, function(a, b) return (net[a[1]] or 0) > (net[b[1]] or 0) end)
         local parts = {}
         for _, b in ipairs(boxes) do
@@ -267,7 +283,7 @@ function W.Lines()
                 parts[#parts + 1] = string.format("%s %d/%d", b[1], net[b[1]] or 0, walked[b[1]] or 0)
             end
         end
-        out[#out + 1] = string.format("  %s by zone (trail network points / walk points; a zone's box overlaps its neighbours): %s", tostring(contName),
+        out[#out + 1] = string.format("  %s by zone (trail network points / walk points; a zone's box overlaps its neighbours%s): %s", tostring(contName), at and ("; counted at " .. at) or "",
             #parts > 0 and table.concat(parts, ", ") or "nothing")
     end
     return out

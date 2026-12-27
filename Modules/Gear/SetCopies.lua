@@ -184,7 +184,7 @@ function SC.Look(watching)
 end
 
 ns:On("EQUIPMENT_SETS_CHANGED", function() C_Timer.After(0.3, function() pcall(SC.Look, true) end) end)
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(3, function() pcall(SC.Look, false) end) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(3, function() pcall(SC.Look, false) end) end)
 
 -- Kept while a deleted set's copy is held (before "in your set", whatever its tick says).
 ns:Register("disposition", "deletedSet", { order = 14, check = function(i)

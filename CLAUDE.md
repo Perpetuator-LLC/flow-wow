@@ -46,13 +46,20 @@ registry first, or add one.
   Restore any saved data you change inside a test: the verdicts on your bags from before a test are put
   back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
-- Tests run at a `/reload` once a version (again after a failure, or after `/flow test reload`;
-  0.35.770: they had grown to 7.8 s of every reload) and with `/flow test`. (26.52.47) A reload runs at most 8 s of
-  them and the next one carries on, so a version may need two or more: the third line of the diagnostics says
-  "tested whole" or how far it is. Only "tests: N passed, 0 failed" is a whole run. The results are saved with the
+- Tests run at a `/reload` until a version has been tested whole, and with `/flow test`. (26.52.104) A reload runs at most
+  **1.5 s** of them (it was 8 s): what failed last time first, then all the quick ones, then as many of the slow ones as fit, the
+  longest since run first. So the first reload of a version tests most of it, and rarely all: the third line of the
+  diagnostics says "tested whole" or how far it is, what's left, and the last version that was whole. **For a whole run ask the
+  player to type `/flow test`**, then `/reload`: it does what's left while they play and says first how long it takes; a release needs one
+  (docs/PUBLISHING.md). To test what you changed, `/flow test <words of its test's name>`. What failed is tried again by
+  itself at the next reload, and one that passes then is named. Only "tests: N passed, 0 failed" is a whole run. The results are saved with the
   diagnostics snapshot, which you can read without asking the player to copy anything:
   `powershell -ExecutionPolicy Bypass -File tools\read-diag.ps1`. It finds the WoW folder and
   account by itself (override with `FLOW_WOW_DIR` / `FLOW_WOW_ACCOUNT`).
+- **Keep a reload short.** "--- reload" (the last section, `Modules/ReloadTime.lua`) has the last ten, part by part, with and without
+  tests, and whose the long frames after were. A test over 20 ms or a diagnostics section over 20 ms is on it or in "slowest tests":
+  make it cheaper when you're there. What Flow puts off after login goes through `ns.perf.After(secs, fn)`, so its frame has a name,
+  and not at a second another job begins at.
 - The saved file is written when the game reloads or logs out, so it shows the **previous**
   session. Ask the player to `/reload` (twice if you need the run that includes your change).
 - Useful in game: `/console scriptErrors 1`, `/flow api` (which APIs this client has),
@@ -340,7 +347,7 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 1. Code + a test in `Modules/Tests.lua`, or in its area's file under `Modules/Tests/` (listed in `Flow.toc`). For anything the player clicks (a button, a menu, a
    dropdown), add a **click test**: call its OnClick script in a `pcall` the way a click would,
    and check what should appear did (see "click:" tests). Self-tests run at a `/reload` and
-   logout on a developer install once a version (0.35.770) (with the diagnostics, in parts when they take over 8 s), never by themselves on a release, and
+   logout on a developer install until the version is tested whole (with the diagnostics, 1.5 s of them at most each time, 26.52.104), never by themselves on a release, and
    not after login unless `/flow test login on` (0.35.373: they are about 3 s of work and made
    the first seconds after login stutter). So a broken button shows in the next diagnostics.
    Anything that builds a menu goes through `ns.menu:RouteItems()`-style safe builders: one

@@ -218,11 +218,14 @@ local function check()
     elseif not first then
         ns:Log("repair", "gear repaired or swapped: warning off")
     end
-    if ns.nav and ns.nav.Collect and (st.warn or not first) then pcall(ns.nav.Collect, ns.nav) end
+    -- (26.52.104: from the next frames, one source a frame. It was gathered whole in this one.)
+    if ns.nav and ns.nav.RequestCollect and (st.warn or not first) then pcall(ns.nav.RequestCollect, "gear worn out or repaired") end
 end
 ns:On("UPDATE_INVENTORY_DURABILITY", check)
 ns:On("PLAYER_EQUIPMENT_CHANGED", check)
-ns:On("PLAYER_LOGIN", function() if C_Timer then C_Timer.After(8, check) end end)
+-- (26.52.104: not at 8 s, where three of Flow's jobs began in one frame: this, the look for upgrades and the
+-- trails' tidy. That frame was 153 to 170 ms.)
+ns:On("PLAYER_LOGIN", function() if C_Timer then ns.perf.After(9.5, check) end end)
 
 ns:Register("setupItem", "repairWarn", {
     order = 17.5, label = "Warn early when gear wears out",

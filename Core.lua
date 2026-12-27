@@ -9,7 +9,8 @@ ns.modules = {}
 -- (0.35.771) How long loading takes, for the diagnostics' "loading" line: this is the first file run;
 -- Modules/LoadEnd.lua (the last in Flow.toc) marks the end of the files, ADDON_LOADED the end of the
 -- game reading the saved data, and the first PLAYER_ENTERING_WORLD the world.
-ns.loadClock = { start = debugprofilestop and debugprofilestop() or nil }
+-- (26.52.104: t and time, to tell how long the game itself took between two sessions: ReloadTime.lua.)
+ns.loadClock = { start = debugprofilestop and debugprofilestop() or nil, t = (GetTimePreciseSec or GetTime)(), time = time() }
 
 -------------------------------------------------------------------------------
 -- Registries: the extension points. New classes, specs, fight types, metrics,
@@ -96,6 +97,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
             perf.deep = false
             ns.HandlerError("timing " .. event .. ", now off", err)
         end
+    elseif event == "PLAYER_LOGOUT" and ns.reloadTime then
+        ns.reloadTime.Leave(list, runOne, onWhere)   -- (26.52.104: the same, each timed)
     else
         for _, fn in ipairs(list) do runOne(fn, ...) end
     end
@@ -106,6 +109,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         local ok, err = pcall(ns.StoreCharacterData, ns, ns.db, ns.charDb)
         if not ok then print("|cffff5555Flow error|r (saving character data): " .. tostring(err)) end
     end
+    if event == "PLAYER_LOGOUT" and ns.reloadTime then pcall(ns.reloadTime.Left) end
 end)
 frame:RegisterEvent("PLAYER_LOGOUT")
 

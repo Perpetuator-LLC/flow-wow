@@ -440,7 +440,7 @@ for _, ev in ipairs({ "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "PLAYER_EQUIPMENT_CHA
 end
 
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(6, function()
+    ns.perf.After(6, function()
         pcall(Adv.Refresh, Adv)
         if #items > 0 then Adv:Print(3, true) end
     end)

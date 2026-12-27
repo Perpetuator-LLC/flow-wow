@@ -642,7 +642,7 @@ ns:On("QUEST_LOG_UPDATE", function()
     C_Timer.After(1, function() pending = false pcall(checkRuns) end)
 end)
 ns:On("PLAYER_ENTERING_WORLD", function()
-    if C_Timer and C_Timer.After then C_Timer.After(6, function() pcall(scanLog) end) end
+    if C_Timer and C_Timer.After then ns.perf.After(6, function() pcall(scanLog) end) end
 end)
 
 -------------------------------------------------------------------------------

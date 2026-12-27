@@ -420,7 +420,7 @@ ns:On("QUEST_TURNED_IN", function() turnedAt = GetTime(); L.Forget() end)
 for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }) do ns:On(ev, L.Forget) end
 -- What's done needs no note any more.
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(5, function()
+    ns.perf.After(5, function()
         for id in pairs(ns.db.quests.leadFreed) do if isDone(id) then ns.db.quests.leadFreed[id] = nil end end
     end)
 end)

@@ -277,15 +277,18 @@ end)
 function D.OneWay(tracks, cell, least)
     local dir, floor_ = {}, floor
     for _, pts in ipairs(tracks) do
-        local prev
+        local prev, pi, pj
         for _, q in ipairs(pts) do
             if not q[3] then
-                local k = floor_(q[1] / cell) .. ":" .. floor_(q[2] / cell)
-                if prev and k ~= prev then
-                    local e = prev .. ">" .. k
-                    dir[e] = (dir[e] or 0) + 1
+                local i, j = floor_(q[1] / cell), floor_(q[2] / cell)
+                if not prev or i ~= pi or j ~= pj then   -- (words only for a new square)
+                    local k = i .. ":" .. j
+                    if prev then
+                        local e = prev .. ">" .. k
+                        dir[e] = (dir[e] or 0) + 1
+                    end
+                    prev, pi, pj = k, i, j
                 end
-                prev = k
             else
                 prev = nil
             end
@@ -335,9 +338,12 @@ function D.Lines()
     local N, W = ns.nav, ns.walks
     local p = N and N.PlayerPos and N:PlayerPos()
     if p and p.cont and W and W.Each then
-        local tracks = {}
-        W.Each(p.cont, function(pts) tracks[#tracks + 1] = pts end)
-        local one, busy, top = D.OneWay(tracks, D.ONEWAY_CELL, D.ONEWAY_LEAST)
+        local got, at = ns.diag.Once("one way " .. tostring(p.cont), function()   -- (26.52.104)
+            local tracks = {}
+            W.Each(p.cont, function(pts) tracks[#tracks + 1] = pts end)
+            return { D.OneWay(tracks, D.ONEWAY_CELL, D.ONEWAY_LEAST) }
+        end)
+        local one, busy, top = got[1], got[2], got[3]
         local parts = {}
         for _, t in ipairs(top) do
             local a, b = t[1]:match("^(.-)>(.*)$")
@@ -346,8 +352,8 @@ function D.Lines()
             parts[#parts + 1] = string.format("%d,%d -> %d,%d x%d", (tonumber(ai) + 0.5) * D.ONEWAY_CELL, (tonumber(aj) + 0.5) * D.ONEWAY_CELL,
                 (tonumber(bi) + 0.5) * D.ONEWAY_CELL, (tonumber(bj) + 0.5) * D.ONEWAY_CELL, t[2])
         end
-        out[#out + 1] = string.format("  walked %d+ times one way and never back (continent %s, %d-yd squares): %d of %d stretches%s", D.ONEWAY_LEAST,
-            tostring(p.cont), D.ONEWAY_CELL, one, busy, #parts > 0 and (": " .. table.concat(parts, "; ")) or "")
+        out[#out + 1] = string.format("  walked %d+ times one way and never back (continent %s, %d-yd squares%s): %d of %d stretches%s", D.ONEWAY_LEAST,
+            tostring(p.cont), D.ONEWAY_CELL, at and ("; counted at " .. at) or "", one, busy, #parts > 0 and (": " .. table.concat(parts, "; ")) or "")
     end
     return out
 end

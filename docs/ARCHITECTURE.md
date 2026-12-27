@@ -49,6 +49,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | (perf) | `ns.perf.Every(secs, name, fn, { calm = true })` | a repeating background job, timed; `calm` waits out fights (`ns.InFight()`) | `/flow perf` |
 | (perf) | `ns.perf.Marker(name)` | `mark()` then `mark("part")`: a timed function's parts, time and memory | `/flow perf` "most in:" |
 | (perf) | `ns.perf.SetOnUpdate(frame, fn)`, `ns.perf.NewTicker(secs, fn)` | use these, not `frame:SetScript("OnUpdate", fn)` or `C_Timer.NewTicker`: timed by file and line while `/flow perf deep` is on (a developer install: always); game events (`ns:On`) are timed the same way | `/flow perf`, problems list (a run of 50 ms or more) |
+| (perf) | `ns.perf.After(secs, fn)` | `C_Timer.After`, timed as "after <file:line>": for what Flow puts off until after login (26.52.104) | `/flow perf`, "--- reload" |
 | (perf) | `ns.perf.Once(name, why)` | a row whose one long run is a single call into the game, once a session (the price history's file): said in `/flow perf` with the reason, not noted as a problem (0.35.949) | `/flow perf` "once took" |
 | (perf) | `ns.perf.Idle(name, changed)` | a job that ran three times in a row without changing anything goes on the problems list | `/flow problems` |
 | `weaponMaster` | NPC name | `{ skills = { [itemSubclassID] = true } }` | Weapon master steps when an upgrade needs a weapon skill (`Modules/Gear/WeaponSkills.lua`) |
@@ -1068,6 +1069,16 @@ still holds (`AH.Fold`: older copies of your faction merged into the realm the g
 histories thinned to `AH.HIST_MAX`). Without the FlowPrices add-on the history stays in `ns.db.ah.prices`, as before.
 The diagnostics' "loading" section times Flow's files, the saved data and setting up, and says where the history is.
 
+What a `/reload` costs (26.52.104, `Modules/ReloadTime.lua`, `ns.reloadTime`; diagnostics "--- reload", the last section): both halves of each
+of the last ten in one line. Leaving: Core.lua hands its `PLAYER_LOGOUT` handlers to `RT.Leave`, which runs and times each (the
+diagnostics' sections through `RT.Section`, the self-tests through `RT.Tests`) into `ns.db.reloadOut`, whole once `RT.Left` has closed it.
+Coming back: `RT.World` joins it with `ns.loadClock` (`RT.Join`) into `ns.db.reloads`; the time between Flow's last line and its first is the
+game's own (`RT.Gap`, by a clock that goes on through a reload, checked against the time of day). After: the long frames of the first 40 s
+(`ns.loginFrames`), each with Flow's timed work in it and the dearest row (`ns.perf.Tick`), and where the client has `C_AddOnProfiler`, each
+add-on's own time (`LF.Addons`). `RT.Averages` puts reloads with self-tests beside those without.
+To keep it short, a count that hardly moves in a session goes through `ns.diag.Once(key, fn)` (as you leave, the one from after login is
+given, with its time), and on a release every section that took `D.HEAVY` ms after login is kept as it was read then.
+
 How a visit's prices are looked up (0.35.1053, `Modules/Items/Auction.lua`): one chain of searches, one at a time
 (`nextSearch`; its state `nil` / "wait" / "asked" and a number every step carries, so a step from before is void and only
 an idle chain is started: `startChain`). The scan queues the bag items Flow would post first (`AH.PostFirst`,
@@ -1674,17 +1685,24 @@ A line said while a typed `/flow` command runs (`ns.inCommand`, Core.lua) is an 
 first minute after login that nobody typed for are counted (`DM.Saw`, from CopyBox.lua's `ns:Print`): the diagnostics'
 "developer mode" section names them, and on a release each is a problem record of kind `chatter` (0.35.1044).
 
-### Running the self-tests (26.52.47)
+### Running the self-tests (26.52.47, 26.52.104)
 
 `Modules/Tests.lua` has the harness (`T`, `ns.tests.RunOne`, `ns.tests.With`), `Modules/TestRun.lua` (`ns.testRun`) runs them.
 A test that opens Flow Quest Log is registered through `ns.tests.QuestLogAside(fn)` (26.52.48): Flow Quest Text closed at the start,
 both windows as the player left them after.
 
-- **Kept as it goes:** `ns.db.tests.run` is the run in hand (`R.New`): how many are done and the last one's name, the tally, the
-  failures, each test's time, and `now`, the test it's in. `R.Count` writes one test's result. `ns.db.tests.last` is only ever a whole run.
-- **At a reload or logout** (`R.AtLogout`, the last check of `D:Snapshot`): at most `R.MOST` ms of tests, and none started later than
-  `R.UNTIL` ms after the diagnostics began. The rest at the next one: `ns.tests.Due` is true while a run isn't whole. A kept run is only
-  carried on by the same version with the same tests up to where it is (`R.Fits`); `/flow test reload` starts a new one.
+- **Kept as it goes:** `ns.db.tests.run` is the run in hand (`R.New`): which tests are done (`done`, by their place in the list; `sign`, `R.Sign`,
+  says it's the same list), the tally, the failures, the slow tests' times, and `now`, the test it's in. `R.Count` writes one test's result.
+  `ns.db.tests.last` is only ever a whole run. Results are never carried to another version: which code a test goes through isn't known.
+- **In what order** (`R.Queue`): one the game stopped, those that failed when they last ran, the quick ones as listed, then the slow ones
+  (`R.SLOW` ms or more), the longest since run first. What's known of each is kept over versions (`R.Known`): `ns.db.tests.slow`
+  (`{ ms, turn }`) and `.failing`, so slow tests take turns even when no version stays long enough to be tested whole. A slow one that no
+  longer fits in the time left waits for one that does. The game can't read which files changed: `/flow test <words>` runs an area at once.
+- **What failed** is tried again alone at the next reload (`R.Again`), in a whole run's result too; one that passes then is counted as
+  passed and named ("1 of them only when tried again: ...").
+- **At a reload or logout** (`R.AtLogout`, the last check of `D:Snapshot`): at most `R.MOST` ms (1.5 s, 26.52.104; it was 8) of tests with what goes round them, and none
+  started later than `R.UNTIL` ms after the diagnostics began. More at the next one: `ns.tests.Due` is true while a run isn't whole. A kept run is only
+  carried on by the same version with the same tests (`R.Fits`); `/flow test reload` starts a new one.
 - **Not once the game has let go of the character** (26.52.62, `R.Gone`): at a logout, unlike a `/reload`, it can answer money, XP, bags and quests
   with nothing. The tests wait for the next reload, and the diagnostics' second line and `tools/route-check.ps1` say so.
 - **Stopped by the game** ("script ran too long", or a failure later than `R.DOUBT` ms, since a test sees a stopped click as a click that didn't
@@ -1692,9 +1710,10 @@ both windows as the player left them after.
   in case the game stopped the runner itself, and at the next login `R.LeftOver` finds a run nothing after survived.
 - **What a stopped or erroring test had changed is put back** (`R.Keeper`, made at the start of a run at logout): the saved data from a copy
   that remembers which table each was, Flow's own functions, everything stood in with `ns.tests.With` (`ns.tests.Unwind`), the verdicts.
-- **By hand** (`R.Typed`): `R.FRAME` ms a frame, no copy (you're playing meanwhile), waiting in a fight.
-- **Said:** `R.TopLine` is the diagnostics' third line on a developer install; a stopped run, or a version left before it was tested whole, is a
-  problem of kind "self-tests". The run's lines have the slowest tests, the time by area, what the tests set off by the rows of
+- **By hand** (`R.Typed`): the rest of the kept run (`/flow test all`: every one again) at `R.FRAME` ms a frame, no copy (you're playing
+  meanwhile), waiting in a fight; it says first how long it takes (`R.LeftMs`). This is how a version is tested whole before a release.
+- **Said:** `R.TopLine` is the diagnostics' third line on a developer install; a stopped run is a
+  problem of kind "self-tests" (a version left before it was tested whole no longer: the line names the last one that was). The run's lines have the slowest tests, the time by area, what the tests set off by the rows of
   `/flow perf` (`R.RowsText`), and the game's pace (`R.Pace`: a fixed bit of work beside the best time seen), which tells a slow moment from slow tests.
 
 ## Where a setting lives (0.35.1019)

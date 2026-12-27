@@ -53,6 +53,9 @@ authors.curseforge.com, in the project's settings.
 
 ## Cutting a release (each time)
 1. Walk through [RELEASE-CHECK.md](RELEASE-CHECK.md) in game; fix or note what fails.
+   **The version is tested whole:** reloads run only a part of the self-tests each (1.5 s at most, 26.52.104), so type `/flow test`, wait
+   for "is tested whole" (it says first how long it takes, some 15 s), then `/reload`, and `tools\read-diag.ps1`: its third line
+   must say "self-tests: Flow <this version> was tested whole ... 0 failed".
 2. The version is whatever `## Version:` in `Flow.toc` says now: YY.WW.patch (`26.51.4`), loosely, the
    year, the ISO week and a count within the week (CLAUDE.md, "Every change"). Don't renumber for a release.
 3. **Release notes:** [RELEASE-NOTES.md](RELEASE-NOTES.md) gets a section `## Since <the last release>`

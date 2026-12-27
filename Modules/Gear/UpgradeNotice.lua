@@ -215,7 +215,9 @@ for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT
 end
 ns:On("PLAYER_LOGIN", function()
     -- (After the login words: Advisor.lua says the top improvements at 6 s.)
-    C_Timer.After(8, function() pcall(U.RoleCheck); pcall(U.Look, "login") end)
+    -- (26.52.104: each in a frame of its own, and not in the one other jobs begin in, Repair.lua says which.)
+    ns.perf.After(8.3, function() pcall(U.RoleCheck) end)
+    ns.perf.After(8.8, function() pcall(U.Look, "login") end)
     local acc = 0
     local f = CreateFrame("Frame")
     ns.perf.SetOnUpdate(f, function(_, dt)

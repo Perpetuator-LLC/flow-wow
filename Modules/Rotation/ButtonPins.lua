@@ -183,7 +183,7 @@ local function adoptForms()
     local ok, n = pcall(ns.situations.Upgrade, store())
     if ok and (n or 0) > 0 then BP.Invalidate() end
 end
-ns:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(1, adoptForms) end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(1, adoptForms) end)
 ns:On("SPELLS_CHANGED", adoptForms)
 -- Pure: can this press be given a spell? Every one (0.35.996: button 1's key too. It follows Flow's pick
 -- unless you give it a spell, and any other press can be told to follow it: P.FollowsPick).

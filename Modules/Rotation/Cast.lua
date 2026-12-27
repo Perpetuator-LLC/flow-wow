@@ -1136,7 +1136,7 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     end
     if C_Timer then C_Timer.After(0.3, function() pcall(C.SetFormKeys) end) end
 end)
-ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then C_Timer.After(3, function() pcall(C.SetFormKeys) end) end end)
+ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then ns.perf.After(3, function() pcall(C.SetFormKeys) end) end end)
 ns:On("SPELLS_CHANGED", function() if not InCombatLockdown() then pcall(C.SetFormKeys) end end)
 
 -- /flow key test: what each form is given.

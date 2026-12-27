@@ -1560,7 +1560,8 @@ talk to Claude from inside the game and get updates by themselves:
   class; [docs/GEAR_PLAN.md](docs/GEAR_PLAN.md) covers gear scoring.
 - **Tests:** `Modules/Tests.lua` registers self-tests (`ns:Register("test", name, fn)`). There's
   no Lua interpreter here, so they run in game: `/flow test`, and with the diagnostics at a
-  `/reload` once a version, in parts when they take long (`tools/read-diag.ps1` prints them).
+  `/reload`, 1.5 s of them at most, until the version is tested whole (`tools/read-diag.ps1` prints them;
+  `/flow test` does the rest at once).
 - **Lint:** `tools/lint.ps1` checks the Lua before you `/reload` (luacheck with
   `.luacheckrc`, plus texture paths): missing `local`s, typos, values never used.
 - **Debugging:** `/console scriptErrors 1`, `/flow rot why` and `/flow api`.

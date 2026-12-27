@@ -468,7 +468,7 @@ local function check()
             AC:IsConnected() and "" or " Claude isn't connected: /si setup shows how."))
     end
 end
-ns:On("PLAYER_LOGIN", function() C_Timer.After(3, function() pcall(check) end) end)
+ns:On("PLAYER_LOGIN", function() ns.perf.After(3, function() pcall(check) end) end)
 
 ns:OnLoad(function(saved)
     saved.chat = saved.chat or {}
