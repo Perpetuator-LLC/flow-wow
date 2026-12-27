@@ -25,7 +25,11 @@ local PL = {}
 ns.postLog = PL
 
 PL.MAX = 1000
-PL.EXPIRE_MIN = 11 * 3600   -- an "expired" letter can't be for a post younger than the shortest auction
+-- (26.52.69) It was 11 h, the shortest auction as the game's buttons name it. On 23 Dec 12 Medium Leather, 6 Bloodbelly
+-- Fish and 3 Greater Mystic Essence posted for "24 h" were back unsold within 9.9 h (the letters' counts and deposits
+-- are those posts' own), so their letters were put on other posts, and what sold and what didn't was mixed up. How
+-- long an auction really has is read from the house's own list now (OwnedAuctions.lua, p.life).
+PL.EXPIRE_MIN = 7.5 * 3600   -- an "expired" letter can't be for a post younger than this
 
 ns:OnLoad(function(saved)
     saved.postLog = saved.postLog or {}
@@ -134,23 +138,56 @@ function PL.Sold(list, name, qty, unit, t)
     return touched, need
 end
 
--- A letter bringing `qty` back (kind "expired" or "cancelled"): onto the oldest open posts of that item
--- (an expired one only onto posts at least PL.EXPIRE_MIN old). -> the posts, how many it couldn't place.
+-- A letter bringing `qty` back (kind "expired" or "cancelled"): onto the open posts of that item (an expired one only
+-- onto posts old enough to have run out). -> the posts, how many it couldn't place.
+-- (26.52.69) Which: one with that very count left first, one the house's list hasn't shown sold, then the dearest
+-- (buyers take the cheapest first, so that's what is left), then the oldest. It was the oldest, whatever its price:
+-- of a ladder's rungs the cheap ones that had sold were marked as back.
+function PL.BackOrder(list, name, qty, kind, t)
+    local out = {}
+    for i, p in ipairs(list or {}) do
+        local least = math.min(PL.EXPIRE_MIN, p.life and p.life * 0.95 or PL.EXPIRE_MIN)
+        if p.name == name and open(p) and (p.t or 0) <= (t or 0) and (kind ~= "expired" or (t or 0) - (p.t or 0) >= least) then
+            out[#out + 1] = { p = p, i = i, exact = left(p) == qty, seen = p.soldSeen ~= nil }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.exact ~= b.exact then return a.exact end
+        if a.seen ~= b.seen then return b.seen end
+        if (a.p.each or 0) ~= (b.p.each or 0) then return (a.p.each or 0) > (b.p.each or 0) end
+        return a.i < b.i
+    end)
+    return out
+end
 function PL.Back(list, name, qty, kind, t)
     local need, touched = qty or 0, {}
-    for _, p in ipairs(list or {}) do
+    for _, c in ipairs(PL.BackOrder(list, name, qty, kind, t)) do
         if need <= 0 then break end
-        if p.name == name and open(p) and (kind ~= "expired" or (t or 0) - (p.t or 0) >= PL.EXPIRE_MIN) then
-            local take = math.min(need, left(p))
-            if take > 0 then
-                p.back, need = (p.back or 0) + take, need - take
-                p.backKind = kind
-                touched[#touched + 1] = p
-                settle(p, t)
-            end
+        local p = c.p
+        local take = math.min(need, left(p))
+        if take > 0 then
+            p.back, need = (p.back or 0) + take, need - take
+            p.backKind = kind
+            if kind == "expired" and (p.sold or 0) == 0 and left(p) <= 0 then p.soldSeen = nil end   -- (the letter knows better)
+            touched[#touched + 1] = p
+            settle(p, t)
         end
     end
     return touched, need
+end
+-- (26.52.69) Pure: every letter in the ledger put onto the posts again, from the start, by the rules above. Only when
+-- the ledger reaches back to before the first post (else a letter that has dropped out of it would be lost).
+-- -> true when it was done
+function PL.Replay(list, entries)
+    local first = list and list[1]
+    if not (first and entries and entries[1] and (entries[1].t or 0) <= (first.t or 0)) then return false end
+    for _, p in ipairs(list) do p.sold, p.back, p.backKind, p.out, p.outT, p.paidAt, p.merged = 0, 0, nil, nil, nil, nil, nil end
+    for _, e in ipairs(entries) do
+        local q = math.max(1, tonumber(e.qty) or 1)
+        if e.kind == "sale" and (tonumber(e.bid) or 0) > 0 then PL.Sold(list, e.name, q, e.bid / q, e.t)
+        elseif e.kind == "expired" or e.kind == "cancelled" then PL.Back(list, e.name, q, e.kind, e.t) end
+    end
+    return true
 end
 
 -- The game said "A buyer has been found for your auction of <name>": the post a buyer takes first is
@@ -269,6 +306,15 @@ end
 -------------------------------------------------------------------------------
 -- Following the ledger and the game
 -------------------------------------------------------------------------------
+-- (26.52.69) Once a character: the letters read so far, matched by the better rules (PL.Replay).
+function PL.ReplayOnce()
+    local s = store()
+    if s.replayed then return end
+    s.replayed = true
+    local entries = ns.db.ledger and ns.db.ledger.entries
+    if PL.Replay(s.list, entries) then ns:Log("ah", string.format("post log: %d posts matched to their letters again (26.52.69)", #s.list)) end
+end
+ns:On("PLAYER_LOGIN", function() pcall(PL.ReplayOnce) end)
 function PL.Add(e, src)
     if not (type(e) == "table" and e.name) then return nil end
     local s = store()
@@ -288,6 +334,7 @@ function PL.Add(e, src)
     local r = PL.Make(s.n, e, { house = AH and AH.House and AH.House() or nil, src = src, hours = d and ({ 12, 24, 48 })[d] or nil,
                                 priceAt = priceAt, book = book })
     if src == "flow" and P and P.postHow then r.how = P.postHow end   -- (0.35.1011: the price's source)
+    if src == "flow" and P and P.postPlan then r.plan = P.postPlan end   -- (26.52.69: "main" or "try", PriceLearn.lua)
     s.list[#s.list + 1] = r
     while #s.list > PL.MAX do table.remove(s.list, 1) end
     return r
@@ -388,6 +435,22 @@ function PL.Texts(...)
     end
     return out
 end
+-- (26.52.69) The notice that does come: 4 (sold), the item's name, the auction's number (26.52.35). The post with that
+-- number has a buyer, at this very moment. -> the post, or nil
+PL.SOLD_KIND = 4
+function PL.SoldNotice(list, now, kind, aid)
+    if kind ~= PL.SOLD_KIND or not tonumber(aid) then return nil end
+    for i = #list, 1, -1 do
+        local p = list[i]
+        if p.aid == tonumber(aid) and open(p) then
+            p.heard = p.heard or now
+            p.lines = (p.lines or 0) + 1
+            if ns.priceLearn then ns.priceLearn.Dirty() end
+            return p
+        end
+    end
+    return nil
+end
 function PL.Notice(event, ...)
     PL.noticed[event] = (PL.noticed[event] or 0) + 1
     if PL.noticed[event] <= 20 then
@@ -395,6 +458,7 @@ function PL.Notice(event, ...)
         for i = 1, select("#", ...) do parts[#parts + 1] = tostring(A.Safe(select(i, ...))) end
         ns:Log("ah", string.format("notice %s: %s", event, table.concat(parts, ", ")))
     end
+    if event == "AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION" then PL.SoldNotice(store().list, time(), A.Safe((...)), A.Safe((select(3, ...)))) end
     local P = ns.posting
     for _, text in ipairs(PL.Texts(...)) do
         if not (P and P.Parse) then return end

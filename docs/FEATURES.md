@@ -343,6 +343,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.52.69** Flow Auctions learns what to ask from your own sales: the price that has earned you most, a few of a stack a step dearer to find out, down when it stops selling. *Flow Auctions, Sell: point at a row's icon for why; `/flow pricing`; off in Flow Settings, Auctions and Prices*
 - **26.52.68** Alt + click an item in any of Flow's own lists for its price chart, as in your bags; it never posts, buys or sells (not checked in game). *Flow Auctions (Sell, Buy, Market, the bar's buttons), Flow Seller, Flow Banker, Flow Boss Drops, Flow Quest Text, Flow Batch, Flow Crafting Plan, Flow Improvements*
 - **26.52.35** A post counts only once the auction house has taken it: "Posting...", then "Posted", or "that one didn't go up. Press again."; Flow's look-ups wait while you post; Flow Price Ladder says how many it uses and what's left, and ends with "4 of 4 up." (not checked in game). *Flow Auctions, Sell, Post or Ladder; the game's own Sell page*
 - **26.52.30** Everything your route sends you to the auction house for is on Flow Auctions' list, by name and number ("Buy 9 [Rockscale Cod]"), XP-bonus food too; what you've bought comes off the step, which then sends you to the mailbox (not checked in game). *Flow Auctions, Summary or Buy, Buy for my route*

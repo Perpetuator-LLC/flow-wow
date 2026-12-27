@@ -1016,6 +1016,10 @@ through `P.Beats`; the bag marks through `P.Check(id, seen, vendor)` (the ask Po
 numbers in its reason, and one with no price says so and is looked up (`P.List`'s `unpriced`, `P.LookUnpriced`). The
 Sell page scrolls with the wheel (`P.offset`, `P.Scroll`, `P.MoreText`).
 
+(26.52.69) What Flow Auctions asks is learned: `Modules/Items/PriceLearn.lua` (`ns.priceLearn`) reads every post with its book and result
+(`ns.db.postLog`) into six price steps, and `P.List` asks `LN.Ask` for each row's price and count (`row.learn`; `p.plan` "main" or "try" on the post).
+How it decides: that file's head and docs/TRADING.md. `ns.db.ah.learn` false: `P.Price`, 1% under. `/flow pricing`; diagnostics "learned prices".
+
 (26.51.27) The cheapest listing alone no longer decides: `Modules/Items/SellEvidence.lua` (`ns.sellEvidence`) weighs it
 (`SE.Weigh`, pure) with what else Flow knows (`SE.Gather`): when it was seen, how deep it is (the last look's
 cheapest, units at it, units listed and deep price, kept in Flow's own data by `AuctionBook.lua` `B.Cheapest`, and

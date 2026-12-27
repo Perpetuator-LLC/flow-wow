@@ -154,10 +154,22 @@ function OW.MarkAll(posts, ladders, list, now)
         if not state then return end
         if state == "sold" then rec.soldSeen = rec.soldSeen or now else rec.upAt = now end
         marked = marked + 1
+        if ns.priceLearn then ns.priceLearn.Dirty() end   -- (26.52.69: what a post brought, for PriceLearn.lua)
     end
     for _, a in ipairs(all) do if not a.rec.out then mark(a.rec, got[a.rec]) end end
     for r, p in pairs(twins) do mark(r, got[p]) end
     return marked
+end
+-- (26.52.69) Pure: how long an auction really has: the time left of one still up plus the time since its post, by its
+-- number, kept with the post (p.life, seconds). What the game's "24 h" comes to on Forever isn't known (PostLog.lua).
+-- -> how many were read
+function OW.Lives(posts, list, now)
+    local byAid, n = {}, 0
+    for _, e in ipairs(list or {}) do if e.aid and e.status == "up" and e.left then byAid[e.aid] = e.left end end
+    for _, p in ipairs(posts or {}) do
+        if p.aid and byAid[p.aid] and not p.life then p.life = byAid[p.aid] + now - (p.t or now); n = n + 1 end
+    end
+    return n
 end
 -- Pure: "seen sold on the house 3.2 h after posting" / "still up 9.0 h after posting".
 function OW.Words(rec)
@@ -206,6 +218,7 @@ function OW.ReadNow()
     local now = time()
     local s = store()
     s.at, s.list = now, list
+    OW.Lives(ns.db.postLog and ns.db.postLog.list, list, now)
     local marked = OW.MarkAll(ns.db.postLog and ns.db.postLog.list, ns.db.ladders, list, now)
     local up, sold = OW.Counts(list)
     local line = string.format("owned: %d auction(s) read (%d up, %d sold), %d post(s) or rung(s) marked", n, up, sold, marked)

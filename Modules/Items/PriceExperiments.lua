@@ -7,8 +7,8 @@
 -- developer setting." Shown only in developer mode (ns.Dev, Core.lua; Flow Settings, More; /flow dev on).
 --
 -- What it says, read from the code and the saved data, not from hopes:
---   * the honest answer first: Flow runs no experiment by itself. It asks 1% under the cheapest listing it
---     last saw (Posting.lua P.Price), or your own price, or an experiment's planned price. The only rule that
+--   * the answer first: Flow learns prices by itself since 26.52.69 (PriceLearn.lua), by where they stand in the
+--     listings; your own price or an experiment's planned price wins. Before, the only rule that
 --     moves a price by itself (P.Raise: more after a sale within minutes of posting) waits for the game's
 --     "A buyer has been found" line; how often that was heard is counted here;
 --   * the experiments you started (/flow exp, Experiments.lua) with each item's posts and what came of them;
@@ -37,9 +37,9 @@ function PX.Answer(s)
         out[#out + 1] = string.format("Only the ones you start: %d experiment(s), %d still on, %d post(s) kept with them.",
             s.exps, s.active or 0, s.expPosts or 0)
     end
-    out[#out + 1] = "Flow itself never changes a price to learn from it. Each row asks 1% under the cheapest listing Flow last saw"
-        .. " (a silver under, in whole silver, where copper prices aren't taken), or your own price (typed in the row), or an"
-        .. " experiment's planned price. Only a Flow Price Ladder you start (a row's Ladder button, 0.35.1027) tries prices on purpose: stepped rungs, the highest sold becomes the price."
+    out[#out + 1] = "Besides those, Flow learns by itself (26.52.69, /flow pricing): each row asks the price that has earned you most, by what"
+        .. " sold and what came back, and a few of a stack go up a step dearer to find out. Your own price (typed in the row), an experiment's"
+        .. " and a Flow Price Ladder's rung still win. With learning off, or no fresh look at the item's listings: 1% under the cheapest."
     out[#out + 1] = string.format("The one rule that moves a price by itself, asking more after a sale within minutes of posting, waits for"
         .. " the game's \"A buyer has been found\" line: heard %d time(s) in %d post(s) kept; %d item(s) raised.",
         s.heard or 0, s.posts or 0, s.raised or 0)
@@ -125,6 +125,10 @@ function PX.Lines()
         local okS, st = pcall(function() return PL and PL.Stats and PL.Stats(row.id, now, now - 30 * 86400) end)
         for _, l in ipairs(PX.ItemLines(row, book, okS and st or nil, now, money)) do out[#out + 1] = "  " .. l end
     end
+    out[#out + 1] = " "
+    out[#out + 1] = "|cffffd100What Flow has learned to ask|r (/flow pricing)"
+    local okN, nl = pcall(function() return ns.priceLearn and ns.priceLearn.Lines() end)
+    for _, l in ipairs(okN and nl or {}) do out[#out + 1] = l end
     out[#out + 1] = " "
     out[#out + 1] = "|cffffd100Your auctions, as the house lists them|r (read at each visit: up, or sold and waiting for the mail)"
     local okO, ol = pcall(function() return ns.ownedAuctions and ns.ownedAuctions.Lines() end)

@@ -51,7 +51,7 @@ for _, p in ipairs({ "Flow Look watches", "Flow Look targets" }) do home(p, "loo
 for _, p in ipairs({ "Gear set icons on your bags", "\"Keep set for\" ticks", "A clear quality border" }) do home(p, "banker") end
 for _, p in ipairs({ "Flow Seller under", "Open a vendor's shop", "Sell a quest item you chose", "Sell what has no auction price",
     "Keep materials for Skinning" }) do home(p, "seller") end
-for _, p in ipairs({ "Look up what you sell again", "Make money at the auction house", "Alt + click an item",
+for _, p in ipairs({ "Look up what you sell again", "Learn what to ask from your own sales", "Make money at the auction house", "Alt + click an item",
     "Flow Trader:", "Offer the auction house for a quest" }) do home(p, "auctions") end
 for _, p in ipairs({ "Drop chances on Flow Dungeon Map", "Show a boss's drops", "Boss drops:" }) do home(p, "dungeonmap") end
 home("Say which quests you could drop", "questlog")

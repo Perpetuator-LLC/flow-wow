@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.68; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.69; unchecked)
 
+- [ ] (26.52.69) At the auction house, Flow Auctions, Sell, with a stack of 5 or more: press Post next until the list is empty. **See:** most of the
+  stack first, then a few at a dearer price with "(a try)" on the row; pointing at a row's icon says why in one or two sentences.
+- [ ] (26.52.69) Type your own price in a row. **See:** "(your price)", and it posts at that; the reset button brings Flow's back.
+- [ ] (26.52.69) `/flow pricing`. **See:** two lines of how often each step sells, then a line for each thing in your bags.
+- [ ] (26.52.69) Some days on, after your mail. **See:** what sold as a try is asked at that price now; what came back is asked less.
 - [ ] (26.52.68) At the auction house, Flow Auctions, Sell: Alt + click a row's name, its empty space and its Post button. **See:** Flow Prices
   with that item each time, and nothing posted. Then point at the row (its slot lights up in your bags), type in a price box, and post one
   with a plain click: all as before.

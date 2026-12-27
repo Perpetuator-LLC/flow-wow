@@ -144,11 +144,11 @@ end)
 
 -- (0.35.1011) "I'm not convinced you're really doing these pricing experiments: can I have a window that shows
 -- the pricing experiments and the data we're collecting? ... behind a developer setting."
-ns:Register("test", "price experiments: the answer says Flow runs none by itself and when the sale notice was never heard", function(t)
+ns:Register("test", "price experiments: the answer says what Flow learns by itself and when the sale notice was never heard", function(t)
     local PX, P, PL = ns.priceExperiments, ns.posting, ns.postLog
     local a = table.concat(PX.Answer({ exps = 0, posts = 78, heard = 0 }), " ")
     t:ok(a:find("None has been started") ~= nil, "no experiment: says so")
-    t:ok(a:find("never changes a price to learn") ~= nil, "says Flow varies no price on purpose")
+    t:ok(a:find("Flow learns by itself", 1, true) ~= nil, "says Flow tries prices itself (26.52.69)")
     t:ok(a:find("Never heard") ~= nil and a:find("0 time%(s%) in 78") ~= nil, "a sale notice never heard is called out: " .. a)
     local b = table.concat(PX.Answer({ exps = 4, active = 1, expPosts = 9, posts = 10, heard = 3 }), " ")
     t:ok(b:find("4 experiment") ~= nil and b:find("Never heard") == nil, "with experiments and notices heard")

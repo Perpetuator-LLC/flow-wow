@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Prices that learn** (26.52.69, not checked in game yet): Flow Auctions asks what has earned you most, by what sold and what came
+  back, instead of always going under the cheapest. A few of each stack go up a little dearer to find out if buyers pay it, and when a
+  price stops working Flow comes down by itself. Point at a row's icon for why; `/flow pricing` for all of it.
 - **Hand in before you leave** (26.52.66, not checked in game yet): the route no longer flies you out of a camp with finished
   quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes
   straight after. Your own pick and an open flight map still stay first.
@@ -572,6 +575,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
   one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Prices learned from your sales** (26.52.69): each row in Flow Auctions' Sell view asks the price that has earned you most after the
+  house's cut and lost deposits, read from where your posts stood in the listings and what became of them. The bulk of a stack goes up
+  first, then a few a step dearer ("a try"). Your own price always wins; off in Flow Settings, Auctions and Prices.
 - **Flow Price Ladder** (Flow Auctions, Sell, a row's Ladder button; `/flow ladder`): post an item in stacks at
   stepped prices, one press a rung; once all are back, the highest that sold becomes Flow's price for it. Flow
   also reads your own auctions at each visit, so a post shows "still up" or "seen sold" before the mail comes.

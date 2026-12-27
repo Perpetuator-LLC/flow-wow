@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.69
+
+Not checked in game yet:
+
+- **Flow Auctions learns what to ask from your own sales**, where it always asked 1% under the cheapest: "I want to maximize our profits ... if
+  something's working and we're doing great, then we keep doing more of it. And if it stops working, then we pivot." Each thing you sell is
+  asked at the price that has earned you most, going by what sold and what came back, counting the house's cut and lost deposits. Recent
+  sales count most, so when a price stops working Flow comes down by itself, and goes back up when buyers return.
+- **A few of each stack go up a little dearer, after the rest, to find out if buyers pay it** ("a try" on the row). It sold: Flow asks more next
+  time. It came back: it stays down, and tries again a few days later. Just keep pressing Post next.
+- **Point at a row's icon to see why it asks that price.** `/flow pricing` lists everything it has learned.
+- Your own price in the row still wins, and so does a running Flow Price Ladder; its rungs teach Flow like any other post, so a ladder's best
+  price no longer stands for good. To turn it off: Flow Settings, Auctions and Prices, "Learn what to ask from your own sales".
+- **What came back unsold is matched to the right post.** It went to the oldest post of that item, so a ladder's cheap rungs that had sold were
+  marked as back unsold, and auctions back within 11 hours were put on other posts. Your past letters are matched again once.
+
 ## 26.52.68
 
 Not checked in game yet:

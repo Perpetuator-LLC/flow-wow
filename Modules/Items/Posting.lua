@@ -414,6 +414,14 @@ function P.List(skipped, unpriced)
         -- none when it's held on your own sales with no current price (looked up first, never posted at an old one).
         local basis = P.BasisOf(r.ah, r.check)
         local each = (r.action == "ah" and basis) and P.Price(basis, nil, nil, P.AllowCopper(), P.Raise(r.id)) or nil   -- (0.35.653: and more for what sold at once)
+        -- (26.52.69) What this item's own sales say to ask (PriceLearn.lua); 1% under the cheapest when that can't tell.
+        local ask
+        if each and r.id and ns.priceLearn then
+            local okA, a = pcall(ns.priceLearn.Ask, r.id, { have = r.count or 1, vendor = r.sell or 0, cut = cut, pricedAt = r.ahAt,
+                most = function(p) return P.Few(r.count or 1, p, posts()[r.id]) end })
+            ask = okA and a or nil
+            if ask then each = ask.each end
+        end
         -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
         local raised
         if r.action == "ah" and ns.ledger and ns.ledger.Holding then
@@ -441,14 +449,15 @@ function P.List(skipped, unpriced)
             mine = held.price and { each = held.price } or nil
         end
         -- (0.35.1027) Flow Price Ladder (PriceLadder.lua): a running ladder posts its next rung; a settled one
-        -- gives the item its learned price (the highest rung that sold), unless yours or an experiment's stands.
+        -- says what it learned. (26.52.69) Its rungs are posts like any other to PriceLearn.lua, which prices the item from
+        -- then on: the ladder's one best price stood for good, whatever the market did after.
         local LDm = ns.priceLadder
         local rung, rungI, ladder, learnedText
         if LDm and r.id and not held then
             rung, rungI, ladder = LDm.NextRung(r.id)
-            local lp = LDm.LearnedPrice(r.id)
+            local lp = not ask and LDm.LearnedPrice(r.id)
             if lp and not rung and not (mine and mine.each) then each = lp end
-            if ladder and not rung then learnedText = LDm.LearnedText(ladder) end
+            if ladder and not rung and not ask then learnedText = LDm.LearnedText(ladder) end
             if rung then each, mine = rung.p, nil end
         end
         if unpriced and not each and r.action == "ah" and r.id and not r.bound then unpriced[#unpriced + 1] = { id = r.id, name = r.name } end
@@ -461,6 +470,11 @@ function P.List(skipped, unpriced)
             -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
             -- so changing your count or price never moves it to another line.
             row.flowValue = row.each * row.have
+            if ask and each == ask.each and not held and not rung and not (mine and mine.each) then   -- (not one a floor or a cap changed)
+                row.learn, row.count = ask, math.min(ask.count, row.have)
+                row.raise = nil
+                row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+            end
             P.WithYours(row, mine, cut)
             if rung then   -- (0.35.1027) a ladder's next rung: its price, its stack
                 row.rung, row.rungI, row.rungN = rung, rungI, #ladder.rungs
@@ -739,8 +753,9 @@ function P.Record(rec, n, sent)
     -- (0.35.1011) Where the price came from, kept with the post (PostLog.lua): Kingsblood went up at 1.69s seven
     -- times while the house said 2 to 3.5s, and nothing said it was a price kept in the row.
     P.postHow = P.HowOf(row)
+    P.postPlan = row.learn and row.learn.turn or nil
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, rec.id, rec.name, n, rec.each, deposit, row.vendor, "flow", sent) end
-    P.postHow = nil
+    P.postHow, P.postPlan = nil, nil
     if ns.experiments and ns.experiments.NotePost then pcall(ns.experiments.NotePost, rec.id, rec.name, n, rec.each, sent) end
     -- (0.35.1053) With the price it went by: whose, and how old Flow's was ("the price Post read, with its age").
     local AH, at = ns.auction, rec.seenAt
@@ -1036,7 +1051,9 @@ function P:Fill()
     for _, u in ipairs(unpriced) do P.shownReading[u.id] = true end
     f.noteFull = ((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
             .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
-        or string.format("%d thing(s) for the auction house, just under the cheapest Flow last saw; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s%s", #list,
+        or string.format("%d thing(s) for the auction house, %s; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s%s", #list,
+            (ns.priceLearn and ns.priceLearn.On()) and "at the price that has earned you most (point at a row's icon for why; a few of a stack go up dearer after the rest, to learn)"
+                or "just under the cheapest Flow last saw",
             math.floor(P.Cut() * 100 + 0.5),
             #skipped > 0 and string.format(" %d left for a vendor (it pays more).", #skipped) or "",
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or "",
@@ -1073,7 +1090,8 @@ function P:Fill()
             r.text:SetText(string.format("%s%s  %s%s", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
                 P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
-                    .. (row.rung and "  |cff66ff99(ladder)|r" or (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or "")))
+                    .. (row.rung and "  |cff66ff99(ladder)|r" or (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or
+                        (row.learn and row.learn.turn == "try" and "  |cff66ff99(a try)|r" or ""))))
                     .. (row.learned and ("  |cff66ff99" .. row.learned .. "|r") or "")))
             if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
             -- (0.35.541) The price in its three boxes; a box you're typing in is left alone.
@@ -1172,7 +1190,8 @@ end
 -- P.MoreText's words.
 function P.ShortNote(n, skipped, reading, unpriced, more)
     local parts = {}
-    if (n or 0) > 0 then parts[1] = string.format("%d to post, a little under the cheapest Flow saw.", n)
+    if (n or 0) > 0 then parts[1] = string.format((ns.priceLearn and ns.priceLearn.On()) and "%d to post, at what has earned you most."
+        or "%d to post, a little under the cheapest Flow saw.", n)
     else parts[1] = "Nothing in your bags for the auction house." end
     if (reading or 0) > 0 then parts[#parts + 1] = string.format("%d reading %s price.", reading, reading == 1 and "its" or "their") end
     if (unpriced or 0) > 0 then parts[#parts + 1] = string.format("%d with no price yet: Flow looks %s up first.", unpriced, unpriced == 1 and "it" or "them") end
@@ -1362,9 +1381,10 @@ end
 -- what it fetches empty against what filling it would cost.
 P.WHY_RULES = { waylaidCrate = true }
 -- Pure: the lines under the game's tooltip. lit: slots lit in the bags; why: the row's reason (P.WHY_RULES), or nil;
--- alt: Alt + click opens the chart (the setting).
-function P.HoverLines(lit, why, alt)
+-- alt: Alt + click opens the chart (the setting); price: why it asks what it asks (PriceLearn.lua LN.Why), or nil.
+function P.HoverLines(lit, why, alt, price)
     local out = {}
+    if type(price) == "string" and price ~= "" then out[#out + 1] = price end
     if type(why) == "string" and why ~= "" then out[#out + 1] = "Why it's listed: " .. why end
     out[#out + 1] = (lit or 0) > 0 and string.format("Lit up in your bags (%d slot%s).", lit, lit == 1 and "" or "s")
         or "Open your bags: Flow lights up each slot that holds it while you point here."
@@ -1380,7 +1400,7 @@ function P.HoverRow(r)
         if row.link then GameTooltip:SetHyperlink(row.link) else GameTooltip:SetItemByID(row.id) end
     end)
     if not ok then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
-    for _, l in ipairs(P.HoverLines(lit, row.why, ns.priceChart and ns.priceChart.ClickOn())) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
+    for _, l in ipairs(P.HoverLines(lit, row.why, ns.priceChart and ns.priceChart.ClickOn(), row.learn and row.learn.why)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
     GameTooltip:Show()
     r.flowLit = lit
 end
@@ -1412,7 +1432,8 @@ function P.ResetLines(row, now, money)
         return out
     end
     out[#out + 1] = string.format("Flow's price: %s each (yours: %s).", money(row.flowEach), money(row.each))
-    if row.seen then
+    if row.learn then out[#out + 1] = row.learn.why
+    elseif row.seen then
         local age = row.seenAt and now and (now - row.seenAt) or nil
         out[#out + 1] = string.format("Based on the cheapest listing Flow last saw: %s%s, asked %s.", money(row.seen),
             age and (", " .. ((ns.auction and ns.auction.Ago) and ns.auction.Ago(age) or (math.floor(age / 60) .. " min")) .. " ago") or "",

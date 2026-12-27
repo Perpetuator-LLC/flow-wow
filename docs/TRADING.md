@@ -123,6 +123,35 @@ between sessions. (Started 2026-12-02.)
   2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
   quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
 
+## Prices Flow learns by itself (27 Dec 2026, 26.52.69)
+
+"I expect you to be learning and improving ... should you be undercutting or not? I can't tell you that." Flow had asked 1% under the
+cheapest from the start; `Modules/Items/PriceLearn.lua` decides from the posts now. What 134 posts since 11 Dec said:
+- **Just under the cheapest nearly always sells, mostly within 20 minutes** (47 results sold, 3 back; posts at one price within the hour are one result). That is the sign of a price that
+  could be higher, not proof of it: hardly anything had been posted between that and the middle price.
+- **Well over it hasn't sold in big markets.** Medium Leather (12,000 listed, cheapest 82c, middle 99c): 74c, 82c, 84c and 94c sold; 1.12s, 1.31s and
+  1.47s came back. In thin ones it has: patterns and a manual page at 3 to 20 times the cheapest (3 of 4 results).
+- **An auction posted for "24 h" can be back within 10 hours.** 12 Medium Leather, 6 Bloodbelly Fish and 3 Greater Mystic Essence posted 23 Dec
+  22:32 were in the mail by 08:26, count and deposit the same. Perhaps "24 h" is classic's 8 here. Each post keeps how long the house
+  gives it now (`p.life`, `OW.Lives`): read it before trusting the 12/24/48 on the buttons, or changing the length Flow posts for.
+- **Letters were on the wrong posts** (oldest first; under 11 h refused), so a ladder's "learned" price could be a rung that hadn't sold. Now the very
+  count, not seen sold, dearest first (`PL.BackOrder`), and the old letters once again (`PL.Replay`).
+
+How it decides, in one place (the file's head says the same):
+- Six steps read from the item's listings (just under the cheapest, past the cheapest 10%, 25%, just under the middle price, 1.25 and 1.6 times it).
+  A sale counts for every step under it too, one back unsold for every step over it. Half-life 5 days; one item's posts at one step within
+  an hour are one result; an item with few leans on others of its kind (200 or more listed, or fewer), those on a first guess.
+- Worth of a step = price after the cut x how often it sells, what comes back worth 90% of that again less its deposit, or a vendor's price.
+- The bulk goes at the best step (a little-known chance read low), 20% (20 at most) at the next dearer one that might be better, or
+  whatever the next is when nothing dearer was tried for 3 days. No bulk at a step nothing is known about, nor at one that came back
+  unsold 4 times running, however well it sold before.
+- Tried in a made-up market, 60 days of 6 items, against 1% under every time: the same where only the cheapest sells, +11% where the cheapest
+  quarter sells too, about +40% where buyers go to the middle price, +23% when that ends halfway, +14% when it starts halfway. **A simulation, not
+  gold**: each post there sells or not by itself, where a real market fails in runs. With a 10-day half-life and no 3-day try it never noticed the market coming back.
+
+**Next, once there are a few weeks of posts:** compare the gold a unit of "main" and "try" posts by step (each post keeps `plan` and its book),
+the length to post for, and whether the hour or day matters.
+
 ## A post called isn't a post made (24 Dec 2026, 26.52.35)
 
 "Let's say I have 4 items, and I'll say I want to do 4 stacks of 1 each ... at the end, I still have 2 left." Flow counted
@@ -492,7 +521,7 @@ ours**. 1 at 1.00s and 4 at 1.47s sold between 10 and 13 Dec (letters read) whil
 buyer of many units sweeps every cheaper unit first, so a price above the cheapest sells only after those 1,700
 go (or a buyer takes that many at once). The 8 at 1.47s are a fair test of that; the post log will say.
 
-### What a real pricing experiment would need (proposed, not built)
+### What a real pricing experiment would need (built in 26.52.69: "Prices Flow learns by itself", above)
 
 1. **Hear sales.** Find which event carries "A buyer has been found" on Forever (the `[ah] notice` lines); without
    it there is no time-to-sell, only mailbox times.
