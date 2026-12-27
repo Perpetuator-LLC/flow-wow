@@ -13,10 +13,14 @@
 --                eyeball so I could click that and target those mobs". Those are watched without a sound: there's
 --                always another one, and a sound for each would be noise. The key is what they're for.
 --   Its look     Flow Look's own eye, bright while Flow Look looks for that mob, however that was set; else faded.
---   Click        watch for it; again: stop; another row's eye: that one instead. Ctrl or Shift + click adds it.
+--   Click        a switch (26.52.100): on, or off, the other eyes left alone. "Is there a way that if you click it, it toggles
+--                those individual ones on or off, such that I could have 3 on, and it would be targeting all 3 of those
+--                mobs at the same time?" Ctrl + click: only this one. A right click has one row for every mob of its quest.
+--   Several on   one macro looks for them all, one mob a press: the kind of the free one nearest you goes first
+--                (L.PickMob, L.KeyBody); a macro holds 255 characters, and the tooltip names who has no room now.
 --   One state    the names go where typed ones go (ns.db.look.names), so the window, Flow Top Bar, /flow look and the
 --                eyes always show the same. What you typed yourself is put aside (track.own) and comes back after.
---   It ends      when the step is done or its quest leaves your log; the others you added go on. A wait for it to
+--   It ends      when the step is done or its quest leaves your log; the others go on. A wait for it to
 --                come back isn't an end. Other names typed elsewhere end it too.
 -- The eye is a plain button beside the quest item's icon, never over it: it works in a fight. The macro and the key
 -- can't change in one: they follow as it ends.
@@ -144,7 +148,7 @@ end
 -- Pure: what's watched, and what a click makes of it
 -------------------------------------------------------------------------------
 function E.Join(names) return table.concat(names or {}, ", ") end
--- The names of a list of steps, each once, after your own (own: only when a Ctrl + click added to them).
+-- The names of a list of steps, each once, after your own (own: only when some of yours are looked for beside them).
 function E.Union(list, own)
     local out, seen = {}, {}
     local function add(n)
@@ -181,19 +185,39 @@ function E.Without(list, specs)
     end
     return out
 end
--- A click. state: E.State's; add: Ctrl or Shift held; hasOwn: names of your own are being looked for.
--- -> the new list, keepOwn (your own names stay among them), what it did ("stop" | "add" | "watch" | "unown")
-function E.Next(list, specs, state, add, hasOwn, keepOwn)
+-- A click. state: E.State's; only: Ctrl held; keepOwn: names of your own are looked for beside the eyes'.
+-- -> the new list, keepOwn, what it did ("only" | "stop" | "add" | "watch" (the first one) | "unown")
+function E.Next(list, specs, state, only, keepOwn)
+    local out = {}
+    if only then
+        for _, s in ipairs(specs or {}) do out[#out + 1] = s end
+        return out, nil, "only"
+    end
     if state == "own" then return list or {}, keepOwn, "unown" end
     if state == "eye" then return E.Without(list, specs), keepOwn, "stop" end
-    local out = {}
-    if add then for _, e in ipairs(E.Without(list, specs)) do out[#out + 1] = e end end
+    for _, e in ipairs(E.Without(list, specs)) do out[#out + 1] = e end
+    local more = #out > 0
     for _, s in ipairs(specs or {}) do out[#out + 1] = s end
-    if add then
-        local own = keepOwn or (hasOwn and #(list or {}) == 0) or nil
-        return out, own, (own or #out > #(specs or {})) and "add" or "watch"
+    return out, keepOwn, more and "add" or "watch"
+end
+-- The other steps whose eye is lit without an eye having set it (a name you typed, or the mob your step names): they
+-- become eyes of their own when a click changes the names, or it would put them out. all: every step; mine: the row
+-- clicked; lit(step) -> E.State's; -> list. (The step's own mob stays quiet: its setting is.)
+function E.Adopt(all, mine, lit)
+    local out, had = {}, {}
+    for _, s in ipairs(mine or {}) do had[s.key] = true end
+    for _, s in ipairs(all or {}) do
+        local how = not had[s.key] and lit(s) or nil
+        had[s.key] = true
+        if how == "own" then out[#out + 1] = s
+        elseif how == "step" then
+            local c = {}
+            for k, v in pairs(s) do c[k] = v end
+            c.common = true
+            out[#out + 1] = c
+        end
     end
-    return out, nil, "watch"
+    return out
 end
 -- Your own names without a row's: the ones typed that match its mobs go. -> the rest
 function E.DropOwn(names, exact, specs)
@@ -256,7 +280,7 @@ function E.For(goal)
             return E.Spec(goal, { need = need, npc = npcOf, byRate = ns.quests and ns.quests.ByRate, walks = walks })
         end)
         s = ok and r or false
-        if s then s.text = goal.text or goal.title end
+        if s then s.text, s.title = goal.text or goal.title, goal.title end
         specs[goal] = s
     end
     return s or nil
@@ -269,6 +293,25 @@ function E.RowSpecs(goal, members)
         if s then out[#out + 1] = s end
     end
     return #out > 0 and out or nil
+end
+-- Every step with someone to look for: the route's, and those done on the way.
+function E.All()
+    local N, out = ns.nav, {}
+    for _, list in ipairs({ N and N.Goals and N:Goals() or {}, N and N.alongGoals or {} }) do
+        for _, g in ipairs(list) do
+            local s = E.For(g)
+            if s then out[#out + 1] = s end
+        end
+    end
+    return out
+end
+-- Pure: the steps for the mobs of one quest. all: E.All()'s. -> list
+function E.OfQuest(all, quest)
+    local out, had = {}, {}
+    for _, s in ipairs(all or {}) do
+        if s.step.quest == quest and not s.friendly and not had[s.key] then had[s.key] = true; out[#out + 1] = s end
+    end
+    return out
 end
 
 -- What the eyes set now, or nil. Other names set anywhere else end it.
@@ -336,41 +379,73 @@ function E.Set(list, keepOwn)
     end
     E.Apply()
 end
--- An eye (or the menu's row) clicked. add: Ctrl or Shift. -> what it did
-function E.Click(rowSpecs, add)
+-- An eye (or a menu's row) clicked. only: Ctrl held. -> what it did
+function E.Click(rowSpecs, only)
     local d = db()
-    if not (d and rowSpecs) then return nil end
+    if not (d and rowSpecs and #rowSpecs > 0) then return nil end
     local tr = E.Track()
     local names, exact, fromStep = L.Names()
     local state = E.State(rowSpecs, names, exact, fromStep, tr)
-    local list, keepOwn, did = E.Next(tr and tr.list, rowSpecs, state, add, #(d.names or {}) > 0, tr and tr.keepOwn)
+    local list, keepOwn, did = E.Next(tr and tr.list, rowSpecs, state, only, tr and tr.keepOwn)
     local who = E.Join(E.NamesOf(rowSpecs))
     if did == "unown" then
         -- (You typed it yourself: Up in the window's box still has it.)
-        remember(d, tr and tr.own or d)
-        if tr then
-            tr.own.names = E.DropOwn(tr.own.names, tr.own.exact, rowSpecs)
-            E.Set(list, keepOwn)
-        else
-            d.names = E.DropOwn(d.names, d.exact, rowSpecs)
-            E.Apply()
-        end
+        local own = tr and tr.own or d
+        remember(d, own)
+        local rest = E.DropOwn(own.names, own.exact, rowSpecs)
+        -- (A part of a name can light more eyes than this one: the others stay.)
+        local others = E.Adopt(E.All(), rowSpecs, function(s)
+            local one = { s }
+            return E.State(one, names, exact, fromStep, tr) == "own" and not E.State(one, rest, own.exact) and "own" or nil
+        end)
+        own.names = rest
         E.Note("stopped, one you typed: " .. who)
+        if tr or #others > 0 then
+            for _, s in ipairs(others) do list[#list + 1] = s end
+            E.Set(E.Kept(list), keepOwn or (not tr and #rest > 0) or nil)
+        else E.Apply() end
         return did
     end
-    local kept = {}
-    for _, e in ipairs(list) do
-        kept[#kept + 1] = { key = e.key, step = e.step, names = e.names, text = e.text, common = e.common, friendly = e.friendly,
-            at = e.at or date("%H:%M:%S") }
+    if not only and not tr and did ~= "stop" then
+        -- (The first eye: those lit by your own names, or by your step, stay lit.)
+        local others = E.Adopt(E.All(), rowSpecs, function(s) return E.State({ s }, names, exact, fromStep, nil) end)
+        for i, s in ipairs(others) do table.insert(list, i, s) end
+        if #others > 0 then did = "add" end
+    elseif did == "stop" and keepOwn then
+        tr.own.names = E.DropOwn(tr.own.names, tr.own.exact, rowSpecs)   -- (yours for the same mob: off is off)
     end
-    E.Note((did == "stop" and "stopped: " or did == "add" and "added: " or "set: ") .. who .. " (" .. rowSpecs[1].key .. ")")
-    E.Set(kept, keepOwn)
+    E.Note((did == "stop" and "stopped: " or did == "add" and "added: " or did == "only" and "only: " or "set: ") .. who .. " (" .. rowSpecs[1].key .. ")")
+    E.Set(E.Kept(list), keepOwn)
     -- (No key yet: said once a session, and nothing opens by itself.)
     if did ~= "stop" and not E.saidKey and not E.HasKey() then
         E.saidKey = true
         ns:Print("Flow Look: watching for " .. who .. ". No key targets it yet: /flow look sets one up.")
     end
     return did
+end
+-- The list as it's saved: only what's needed of each step.
+function E.Kept(list)
+    local out = {}
+    for _, e in ipairs(list) do
+        out[#out + 1] = { key = e.key, step = e.step, names = e.names, text = e.text, common = e.common, friendly = e.friendly,
+            at = e.at or date("%H:%M:%S") }
+    end
+    return out
+end
+-- Every mob of a quest at once: the ones still off go on; all on already: all off. quest: E.OfQuest's. -> what it did
+function E.ClickQuest(quest)
+    local off = {}
+    for _, s in ipairs(quest) do if not E.IsOn(s) then off[#off + 1] = s end end
+    if #off > 0 then return E.Click(off) end
+    -- (One by one: an eye may have set one, and you another.)
+    for _, s in ipairs(quest) do if E.IsOn(s) then E.Click({ s }) end end
+    return "stop"
+end
+-- Is a step's eye on, by an eye or a name of yours?
+function E.IsOn(s)
+    local names, exact, fromStep = L.Names()
+    local how = E.State({ s }, names, exact, fromStep, E.Track())
+    return how == "eye" or how == "own"
 end
 -- Is there a key that runs Flow Look: its own, or that of the button with the job?
 function E.HasKey()
@@ -427,27 +502,29 @@ end
 -------------------------------------------------------------------------------
 -- The eye on a row
 -------------------------------------------------------------------------------
--- Pure: the tooltip. v: { who, state, others = { names }, own = { names } (put aside), key, keyNote, fight, platesOff,
--- friendly, common (ordinary mobs: no sound) }
+-- Pure: the tooltip. v: { who, state, on = { every name looked for now }, own = { names } (put aside), key, keyNote, fight,
+-- platesOff, friendly, common (ordinary mobs: no sound), noRoom = { names of this row the macro can't hold now } }
 function E.TipLines(v)
     local out = { "Flow Look: " .. v.who }
+    local on = v.on or {}
     if v.state == "eye" or v.state == "own" then
-        out[#out + 1] = v.common and "Looking for these, until this step is done. No sound: there's always another one. Click: stop."
-            or "Watching for it: a sound when it shows, and it keeps watching while you wait for it to come back. Click: stop."
-        if v.state == "eye" and #(v.own or {}) > 0 then out[#out + 1] = "After that it looks for your own again: " .. E.Join(v.own) .. "." end
+        out[#out + 1] = v.common and "On, until this step is done. No sound: there's always another one. Click: off."
+            or "On, until this step is done: a sound when it shows, and it keeps watching while you wait for it to come back. Click: off."
+    elseif v.state == "step" then
+        out[#out + 1] = "On quietly, as the mob your step names. Click: with the sound too."
     else
-        if v.state == "step" then
-            out[#out + 1] = "Flow Look watches for it quietly, as the mob your step names. Click: with the sound too."
-        else
-            out[#out + 1] = v.common and "Click: look for these, so Flow Look's key targets one, until this step is done."
-                or "Click: watch for it. A sound when it shows, until this step is done."
-        end
-        if #(v.others or {}) > 0 and v.state ~= "step" then
-            out[#out + 1] = "Watching now: " .. E.Join(v.others) .. ". Ctrl or Shift + click: this one too."
-        else
-            out[#out + 1] = "Ctrl or Shift + click: more than one."
-        end
+        out[#out + 1] = v.common and "Off. Click: on, so Flow Look's key targets one."
+            or "Off. Click: on, with a sound when it shows."
     end
+    out[#out + 1] = "A click leaves the other eyes as they are. Ctrl + click: only this one."
+    if #on > 0 then out[#out + 1] = "On now: " .. E.Join(on) .. "." end
+    if #on > 1 then
+        out[#out + 1] = "One press, one mob: one nobody has tagged, the nearest as far as the game tells Flow. In a fight: in the order it had as the fight began."
+    end
+    if #(v.noRoom or {}) > 0 then
+        out[#out + 1] = "No room in the key's macro for " .. E.Join(v.noRoom) .. " with so many on: it goes in once one is in sight, out of a fight."
+    end
+    if v.state == "eye" and #(v.own or {}) > 0 then out[#out + 1] = "With the last eye off it looks for your own again: " .. E.Join(v.own) .. "." end
     if v.key then out[#out + 1] = v.key .. (v.common and " targets one" or " targets it") .. " (the macro \"" .. L.MACRO .. "\")."
     else out[#out + 1] = "No key targets it yet. Right-click: set one." end
     if v.keyNote then out[#out + 1] = v.keyNote end
@@ -456,30 +533,30 @@ function E.TipLines(v)
             or "Enemy nameplates are off (V): Flow sees it come back only with those on."
     end
     if v.fight then out[#out + 1] = "In a fight: the watching changes now, the key's macro as the fight ends." end
-    out[#out + 1] = "Right-click: Flow Look's menu."
+    out[#out + 1] = "Right-click: every mob of its quest, and Flow Look's menu."
     return out
 end
 function E.Tip(rowSpecs)
-    local d = db() or {}
     local names, exact, fromStep = L.Names()
     local tr = E.Track()
-    local key = d.key
-    if not key or key == "" then
+    local key = L.KeyNow()
+    if not key then
         local J = ns.buttons
         key = L.HostKeys(L.Host(), J and J.KeyOf)[1]
     end
     local friendly, common = rowSpecs[1].friendly, true
     for _, s in ipairs(rowSpecs) do common = common and s.common == true end
     local cvar = GetCVar and A.Safe(GetCVar(friendly and "nameplateShowFriends" or "nameplateShowEnemies"))
-    return E.TipLines({ who = E.Join(E.NamesOf(rowSpecs)), state = E.State(rowSpecs, names, exact, fromStep, tr), others = names,
+    local mine, state = E.NamesOf(rowSpecs), E.State(rowSpecs, names, exact, fromStep, tr)
+    return E.TipLines({ who = E.Join(mine), state = state, on = names, noRoom = state and L.NoRoom(mine, L.macroDropped) or nil,
         own = tr and not tr.keepOwn and tr.own and tr.own.names or nil, key = key and L.KeyText(key) or nil, keyNote = L.KeyNote(),
         fight = InCombatLockdown() and true or false, platesOff = cvar == "0", friendly = friendly, common = common })
 end
 -- The eye's button of a row (RouteTracker.lua's plain button), its tooltip said again after a click.
 local function click(rowSpecs)
     return function(button, mb)
-        if mb == "RightButton" then L.Menu() return end
-        E.Click(rowSpecs, (IsControlKeyDown() or IsShiftKeyDown()) and true or false)
+        if mb == "RightButton" then L.Menu(E.QuestItems(rowSpecs)) return end
+        E.Click(rowSpecs, IsControlKeyDown() and true or false)
         local enter = button:GetScript("OnEnter")
         if enter and button:IsVisible() and button:IsMouseOver() then enter(button) end
     end
@@ -511,16 +588,38 @@ function E.Layout(rows, visible, items)
     end
     return out
 end
--- The row's right-click menu has the same, the Flow Router's too, which has no eyes. -> a menu entry, or nil
-function E.MenuItem(goal, members)
+-- Every mob of a quest, on or off with one click: a menu's row for each quest of a row with more than one step for mobs.
+-- all: E.All()'s (the tests pass their own). -> menu entries
+function E.QuestItems(rowSpecs, all)
+    local out, had = {}, {}
+    all = all or E.All()
+    for _, r in ipairs(rowSpecs or {}) do
+        local id = r.step.quest
+        if not had[id] then
+            had[id] = true
+            local list = E.OfQuest(all, id)
+            if #list > 1 then
+                local on = 0
+                for _, s in ipairs(list) do if E.IsOn(s) then on = on + 1 end end
+                out[#out + 1] = { text = string.format("Every mob of %s (%d of %d on)", tostring(list[1].title or "its quest"), on, #list), checked = on == #list,
+                    tip = "Flow Look: turns on the eye of each of them: " .. E.Join(E.NamesOf(list)) .. ". All on already: all off. Other eyes stay as they are.",
+                    func = function() E.ClickQuest(list) end }
+            end
+        end
+    end
+    return out
+end
+-- The row's right-click menu has the same, the Flow Router's too, which has no eyes. -> menu entries (none: {})
+function E.MenuItems(goal, members)
     local s = E.RowSpecs(goal, members)
-    if not s then return nil end
+    if not s then return {} end
+    local quests = E.QuestItems(s)
     if #s > 1 then s = { s[1] } end   -- (an area's one row: its first step's mobs, not a dozen names)
-    local names, exact, fromStep = L.Names()
-    local state = E.State(s, names, exact, fromStep, E.Track())
-    return { text = "Watch for " .. E.Join(s[1].names) .. " (Flow Look)", checked = state == "eye" or state == "own",
-        tip = "Flow Look: its key targets it, until this step is done, with a sound when a named one shows. Ctrl: add it to what it looks for now.",
-        func = function() E.Click(s, IsControlKeyDown() and true or false) end }
+    local out = { { text = "Watch for " .. E.Join(s[1].names) .. " (Flow Look)", checked = E.IsOn(s[1]),
+        tip = "Flow Look: its key targets it, until this step is done, with a sound when a named one shows. Ctrl: only this one.",
+        func = function() E.Click(s, IsControlKeyDown() and true or false) end } }
+    for _, it in ipairs(quests) do out[#out + 1] = it end
+    return out
 end
 
 -------------------------------------------------------------------------------
@@ -554,7 +653,7 @@ if ns.settings and ns.settings.AddCheck then
         label = "An eye beside mobs on the Flow Tracker",
         note = "(a click: Flow Look looks for them)",
         tip = "On a step for a mob, or someone who walks about: click the eye and Flow Look looks for it: its key targets it, "
-            .. "and a sound says when a named one shows. Click again to stop; Ctrl or Shift + click for more than one. "
+            .. "and a sound says when a named one shows. Click again: off. Several can be on at once; Ctrl + click: only that one. "
             .. "Off: no eyes; the step's right-click menu still has it.",
         get = function() return E.On() end,
         set = function(on)

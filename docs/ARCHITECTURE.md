@@ -1758,5 +1758,8 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,
   `wrote`); its names go into `ns.db.look.names` like typed ones, so everything else reads one state, and `E.Track()` is nil as soon as
   those are changed elsewhere. `/flow look` and the window end it through `E.Drop` and `E.Forget`. `RT:Refresh` calls `E.Layout`; the
-  Flow Router only has `E.MenuItem`. The macro and the key go through `ns.AfterCombat`. `L.AlertHow` (pure, Look.lua) decides what a mob
+  Flow Router only has `E.MenuItems`. (26.52.100) An eye is a switch: `E.Next` never touches the others unless Ctrl is held, `E.Adopt` keeps those lit by a typed name
+  or the step's mob lit, `E.QuestItems` is the menu's "Every mob of ...". Several kinds: `L.PickMob` gives the `kind` of the nearest free one (`L.NearOf`: the game says
+  only 10 or 28 yards), `L.KeyBody` puts it first, so what a full macro leaves out (`L.macroDropped`, `L.NoRoom`) is never the one in sight.
+  Which key to show anywhere: `L.KeyNow` (`L.KeyShown`, pure), never `d.key`; `L.PaintKey` writes it by the button. The macro and the key go through `ns.AfterCombat`. `L.AlertHow` (pure, Look.lua) decides what a mob
   in view is worth saying, `L.KeyTaken` what else its key does.

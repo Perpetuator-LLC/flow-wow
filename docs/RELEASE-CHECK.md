@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.99; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.100; unchecked)
 
+- [ ] (26.52.100) With a quest for three kinds of mob (Call to Arms: Witherbark Axe Thrower, Witch Doctor, Headhunter), click the three eyes on the Flow Tracker one after the
+  other. **See:** each lights and the others stay; the `/flow look` window and Flow Top Bar name all three. Click one again: only it goes off. Ctrl + click one: only it is on.
+- [ ] (26.52.100) Right-click an eye, then the step's row. **See:** "Every mob of Call to Arms (1 of 3 on)" in both menus; a click lights all three, another turns all three off.
+- [ ] (26.52.100) With all three on, stand near two kinds, one clearly nearer, and press the key. **See:** the nearer one targeted and tagged. Point at an eye: what's on, which one
+  a press takes, and who has no room in the macro, if anyone. Finish one kind's count. **See:** its eye goes, the other two stay lit.
+- [ ] (26.52.100) `/flow look`, change the key (F12 to mouse button 4). **See:** the text by Flow Look's button changes at once, no `/reload`; Flow Top Bar and the eye's tooltip too.
+  The same with `/flow look key F9`: F9 targets, the old key doesn't. Then change it in the game's own Key Bindings: the text follows.
 - [ ] (26.52.99) With an eye on common mobs and other players about, target one someone else tagged and press Flow Look's key a few times. **See:** nothing cast; under its
   button "someone else's". Then run to a free one, pressing on. **See:** it's targeted and tagged as soon as it's in range, no pause close up.
 - [ ] (26.52.99) The same, but let a mob attack you on the way (stand by the taken one, or pull with a hit). **See:** in the fight the key casts your tag spell on the live enemy
@@ -64,7 +71,7 @@ master. Parts 1 to 4 are the ones that must pass.
   end, left of a quest item's icon if it has one, over no text; none on a hand-in to someone who stands still. Point at it: what a click does, and the key.
 - [ ] (26.52.93) Click it. **See:** the eye bright; Flow Top Bar's Look item and the `/flow look` window name the mob. Click it again: all go back.
   With `/flow look spider` typed first: "spider" is back after the second click.
-- [ ] (26.52.93) Click one eye, then Ctrl + click another. **See:** both bright. Loot the first mob's item. **See:** its eye gone, the other still bright.
+- [ ] (26.52.93) Click one eye, then another. **See:** both bright. Loot the first mob's item. **See:** its eye gone, the other still bright.
 - [ ] (26.52.93) Wait beside the mob's spot for it to come back. **See:** a sound and a chat line as it appears, or "someone else has tagged it".
 - [ ] (26.52.93) Click an eye in a fight. **See:** no error, the eye bright at once; after the fight the macro "Flow Look" names the mob.
 - [ ] (26.52.93) With Flow Look's key on F12 and F12 still on the bag, point at the eye. **See:** what F12 does now, and where to change it.

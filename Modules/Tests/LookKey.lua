@@ -371,3 +371,90 @@ ns:Register("test", "look key: the presses that cast nothing are kept, the same 
     t:eq(L.StateWord({ has = true, match = true, taken = true, enemy = true }), "taken", "someone else's")
     t:eq(L.StateWord({}), "none", "nobody")
 end)
+
+ns:Register("test", "look key: several kinds: the nearest free one's goes first, and the macro never loses the one in sight", function(t)
+    local L = ns.look
+    local axe, doc, head = "Witherbark Axe Thrower", "Witherbark Witch Doctor", "Witherbark Headhunter"
+    local kinds = { { name = axe, whole = true }, { name = doc, whole = true }, { name = head, whole = true } }
+    local function first(p, info) local body, out = L.KeyBody(L.PlateOff(p, false), kinds, info or FF, { exact = true, show = true }); return body:match("/targetexact[^\n]- (Wither[^\n]+)"), body, out end
+    local p = L.PickMob({ { unit = "nameplate1", name = axe, near = 2, inRange = true }, { unit = "nameplate2", name = head, near = 1, inRange = true },
+        { unit = "nameplate3", name = doc, inRange = true } })
+    t:ok(p.kind == head and p.unit == "nameplate2", "within 10 yards beats within 28, whatever its nameplate's number")
+    t:eq((first(p)), head, "and it's the first the macro looks for")
+    p = L.PickMob({ { unit = "nameplate1", name = axe, near = 1, tapped = true }, { unit = "nameplate3", name = doc, inRange = true } })
+    t:eq((first(p)), doc, "someone else's never counts, however near")
+    t:eq((first(L.PickMob({ { unit = "nameplate3", name = doc, inRange = false } }))), doc, "only one too far: that kind first all the same")
+    t:eq((first(L.PickMob({}))), axe, "none in sight: the order they were turned on")
+    -- As near as each other: the one picked before stays, or the macro would be written again and again.
+    local two = { { unit = "nameplate1", name = axe, inRange = true }, { unit = "nameplate2", name = doc, inRange = true } }
+    t:eq(L.PickMob(two).kind, axe, "the first nameplate")
+    t:eq(L.PickMob(two, nil, nil, "nameplate2").kind, doc, "unless the other was picked before")
+    t:ok(not L.SamePick({ how = "look", kind = axe }, { how = "look", kind = doc }), "another kind: other lines")
+    -- Too many for one macro: those left out are named, and one of them goes in when it's in sight.
+    local cat = { spell = "Faerie Fire", inForm = "Faerie Fire (Feral)", cond = "form:1/3" }
+    local _, body, out = first(L.PickMob({}), cat)
+    t:ok(#body <= L.MACRO_MAX and #out > 0, "left out: " .. table.concat(out, ", "))
+    local gone = out[#out]
+    t:eq(table.concat(L.NoRoom({ gone }, out)), gone, "its eye says so")
+    t:eq(#L.NoRoom({ axe }, out), 0, "the first one's doesn't")
+    local got
+    got, body = first(L.PickMob({ { unit = "nameplate3", name = gone, inRange = true } }), cat)
+    t:ok(got == gone and #body <= L.MACRO_MAX, "in sight: it goes in, first")
+    -- One press: the mob found is the near free one, of any kind.
+    local w = { mobs = { { name = axe, at = 28, plate = "nameplate1" }, { name = head, at = 8, plate = "nameplate2" } } }
+    local _, on = press(w, select(2, first(L.PickMob({ { unit = "nameplate1", name = axe, near = 2, inRange = true }, { unit = "nameplate2", name = head, near = 1, inRange = true } }))))
+    t:ok(on == w.mobs[2], "the nearest is tagged")
+    t:eq(L.Who({ axe, doc, head }), axe .. " +2", "several in few words")
+end)
+
+ns:Register("test", "look key: another key shows at once by the button, set up in the window or not (the F12 report)", function(t)
+    local L = ns.look
+    local shown, bound
+    local b = { keyText = { SetText = function(_, s) shown = s end }, GetName = function() return "FlowLookButton" end }
+    local game = { clear = function() bound = {} end, macro = function(_, key) bound[#bound + 1] = key end, click = function(_, key) bound[#bound + 1] = key end }
+    local on = {}   -- (what the game's key bindings have on each key)
+    local d = { names = { "Plains Creeper" }, key = "F12", macro = true, boundKey = "F12" }
+    withAll({ { ns.db, "look", d }, { L, "KeyAction", function(k) return on[k] or "" end } }, function()
+        on.F12 = "MACRO " .. L.MACRO
+        L.BindKeys(b, nil, true, true, game)
+        t:eq(shown, L.KeyText("F12"), "set up: F12")
+        d.key, d.boundKey, on.F12, on.BUTTON4 = "BUTTON4", "BUTTON4", "", "MACRO " .. L.MACRO
+        t:ok(not L.BindKeys(b, nil, true, true, game), "nothing of Flow's own to bind: the game has the key")
+        t:eq(shown, L.KeyText("BUTTON4"), "and the text is the new key at once, no reload")
+        -- A key chosen that does something else, not taken yet: the one that works is shown.
+        d.key, on.F11 = "F11", "TOGGLEBACKPACK"
+        L.BindKeys(b, nil, true, true, game)
+        t:eq(shown, L.KeyText("BUTTON4"), "F11 is still the bag: the key that targets is shown")
+        -- Not set up: Flow's own key over the game's, and with nothing to look for too.
+        d.macro, d.key = nil, "F12"
+        t:ok(L.BindKeys(b, nil, true, true, game) and bound[1] == "F12" and shown == L.KeyText("F12"), "not set up: bound and shown")
+        d.key = "F9"
+        t:ok(L.BindKeys(b, nil, true, true, game) and bound[1] == "F9" and shown == L.KeyText("F9"), "another: both change")
+        L.BindKeys(b, nil, false, true, game)
+        d.key = "F8"
+        L.BindKeys(b, nil, false, true, game)
+        t:eq(shown, L.KeyText("F8"), "nothing to look for: still the new key")
+        t:ok(L.MenuItems(d) ~= nil and L.BarState().key == "F8", "Flow Top Bar's too")
+    end)
+    t:eq(L.KeyShown({ key = "F12" }, true, function() return false end, "SHIFT-F"), "SHIFT-F", "set in the game's own Key Bindings: that one")
+    t:eq(L.KeyShown({ key = "F12" }, true, function() return false end), "F12", "none works yet: the one you chose")
+end)
+
+ns:Register("test", "look key: /flow look key moves the macro to the new key when it's set up, after a fight", function(t)
+    local L, AC = ns.look, ns.afterCombat
+    if InCombatLockdown() or AC.Waiting(L.KEY_JOB) then return end
+    local moved, d = {}, { names = { "Plains Creeper" }, exact = true, key = "F12", macro = true, boundKey = "F12" }
+    withAll({ { ns.db, "look", d }, { L, "SafeApply", function() return true end }, { L, "KeyAction", function() return "" end },
+        { L, "KeyOwner", function() return nil, false end }, { L, "WriteMacro", function() return true end }, { ns, "Print", function() end },
+        { L, "BindMacroKey", function(key) moved[#moved + 1] = key; d.boundKey = key; return true end } }, function()
+        L.SetKey("F9", false)
+        t:ok(d.key == "F9" and moved[1] == "F9", "put on the macro in the game's bindings")
+        L.SetKey("F8", true)
+        t:ok(d.key == "F8" and #moved == 1 and AC.Waiting(L.KEY_JOB), "in a fight: as it ends")
+        AC.RunOne(L.KEY_JOB)
+        t:eq(moved[2], "F8", "then")
+        d.macro = nil
+        L.SetKey("F7", false)
+        t:ok(d.key == "F7" and #moved == 2, "not set up: Flow's own key, the game's bindings untouched")
+    end)
+end)

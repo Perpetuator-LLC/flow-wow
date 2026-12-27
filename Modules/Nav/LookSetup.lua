@@ -383,6 +383,8 @@ function L.RefreshSetup(f)
     local form = L.Form(f)
     local body, info, names, fromStep = formWant(form)
     local combat = InCombatLockdown() and true or false
+    local kept = L.IsKept(select(2, L.MacroNow()), info.entries or {}, info.spell)
+    local left = kept and L.macroDropped or info.dropped or {}
     -- The mob line: the whole names going into the macro, the parts not seen yet, the step's mob.
     local parts = {}
     for _, e in ipairs(info.entries or {}) do parts[#parts + 1] = e.name end
@@ -393,7 +395,8 @@ function L.RefreshSetup(f)
         if #(info.unseen or {}) > 0 then
             mob = mob .. ". Not seen yet: " .. table.concat(info.unseen, ", ") .. " (a part of a name: Flow puts in the whole name once it sees one, between fights)"
         end
-        if #(info.dropped or {}) > 0 then mob = mob .. ". Too long for one macro: left out " .. table.concat(info.dropped, ", ") end
+        -- (The key's own lines leave out others than these when one of them is in sight: L.KeyBody.)
+        if #left > 0 then mob = mob .. ". Too long for one macro: left out " .. table.concat(left, ", ") .. ", until one is in sight" end
     end
     f.mobNote:SetText(mob)
     f.spellBtn:SetText(form.spell or ("Flow picks (now: " .. tostring(L.AutoSpell() or "none") .. ")"))
@@ -475,10 +478,10 @@ function L.DoStep1(f)
     L.RefreshSetup(f)
     return ok
 end
--- Puts the window's key on the macro, as far as L.KeyDo says. opts: { force, made }. -> L.KeyDo's, with ok
+-- Puts the window's key on the macro, as far as L.KeyDo says. opts: { force, made, form (no window: L.SetKey) }. -> L.KeyDo's, with ok
 function L.PutKey(f, opts)
     opts = opts or {}
-    local form = L.Form(f)
+    local form = opts.form or L.Form(f)
     if not (form and form.key) then return { why = "none" } end
     local body, info = formWant(form)
     local plan = L.KeyDo({ body = body, have = (macroFor(body, info)), action = L.KeyAction(form.key), owner = (L.KeyOwner(form.key)),
@@ -512,6 +515,21 @@ function L.TakeKey(f, key, fight)
         L.RefreshSetup(f)
     end, fight)
     L.RefreshSetup(f)
+end
+-- (26.52.100) /flow look key: with the set-up on, the key is what the game's key bindings say, so it's put on the macro there
+-- as the window does (only its name was kept before, and the old key went on). In a fight: as the fight ends.
+function L.SetKey(key, fight)
+    local d = db()
+    if not d then return end
+    d.key = key
+    if win and win:IsShown() then win.key = key end
+    ns.AfterCombat(L.KEY_JOB, function()
+        local dd = db()
+        if not dd or dd.key ~= key then return end
+        if L.SetupOn() then L.PutKey(nil, { form = { names = dd.names or {}, exact = dd.exact, key = key, spell = dd.spell } }) end
+        L.SafeApply()
+        if win and win:IsShown() then L.RefreshSetup(win) end
+    end, fight)
 end
 function L.DoStep2(f)
     f = f or win
@@ -756,7 +774,7 @@ function L.BarState()
         local entries = L.MacroEntries(names, exact, fromStep, d.full)
         for _, e in ipairs(entries) do who[#who + 1] = e.name end
     end
-    return { looking = #names > 0, who = who, key = d.key, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote() }
+    return { looking = #names > 0, who = who, key = L.KeyNow(), noRoom = L.macroDropped, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote() }
 end
 ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = L.EYE_OPEN, order = 68, alias = { "flowlook" },
     timed = true,
@@ -773,6 +791,7 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
         out[#out + 1] = (type(v.key) == "string" and v.key ~= "") and ("Key: " .. v.key) or "No key yet"
         if v.taken then out[#out + 1] = v.taken end
         if v.macro then out[#out + 1] = "Its macro: " .. v.macro end
+        if #(v.noRoom or {}) > 0 then out[#out + 1] = "No room in the macro now for " .. table.concat(v.noRoom, ", ") .. ": it goes in once one is in sight, out of a fight." end
         return out
     end,
     click = function() L.OpenAsk() end,

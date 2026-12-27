@@ -69,6 +69,16 @@ function L.RangeOf(spell, unit)
     if r == nil then return nil end
     return r == true or r == 1
 end
+-- How near a mob is, as far as the game says: 1 (within about 10 yards), 2 (within 28), nil (further, or not said). Not in
+-- a fight: the game may refuse the question there, and nothing can change then.
+function L.NearOf(unit)
+    if not (unit and CheckInteractDistance) or InCombatLockdown() then return nil end
+    local ok, r = pcall(CheckInteractDistance, unit, 3)
+    if ok and A.Safe(r) then return 1 end
+    ok, r = pcall(CheckInteractDistance, unit, 4)
+    if ok and A.Safe(r) then return 2 end
+    return nil
+end
 local function knowsTag(s)
     local E = ns.rotation
     return E ~= nil and E.Knows ~= nil and E:Knows(s) == true
@@ -136,10 +146,16 @@ function L.KeyBody(pick, entries, info, opts)
     opts = opts or {}
     local how = pick and pick.how or "look"
     local careful, leave = pick and pick.careful, pick and pick.leave
-    local list = {}
+    local list, first = {}, false
     for _, e in ipairs(entries or {}) do
         local name = L.CleanName(e.name)
-        if name ~= "" then list[#list + 1] = { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target " } end
+        if name ~= "" then
+            local at = #list + 1
+            -- (The kind Flow picked goes first: the first name found is the one targeted, and when they don't all fit the
+            -- last ones are left out.)
+            if pick and not first and L.Match(pick.kind, { e.name }, e.whole) then at, first = 1, true end
+            table.insert(list, at, { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target " })
+        end
     end
     if #list == 0 then return nil, {}, false end
     local hold = how == "none"
@@ -186,6 +202,13 @@ function L.KeyBody(pick, entries, info, opts)
     return body, dropped, #body <= L.MACRO_MAX
 end
 
+-- Pure: which of these names the macro had no room for. dropped: L.KeyBody's. -> list
+function L.NoRoom(names, dropped)
+    local out = {}
+    for _, n in ipairs(dropped or {}) do if L.Match(n, names, true) then out[#out + 1] = n end end
+    return out
+end
+
 -------------------------------------------------------------------------------
 -- Asking again
 -------------------------------------------------------------------------------
@@ -207,7 +230,7 @@ end
 -- Pure: would another pick write other lines? a, b: L.PickMob's.
 function L.SamePick(a, b)
     if not (a and b) then return a == b end
-    return a.how == b.how and a.unit == b.unit and (a.leave and true or false) == (b.leave and true or false)
+    return a.how == b.how and a.unit == b.unit and a.kind == b.kind and (a.leave and true or false) == (b.leave and true or false)
         and (a.careful and true or false) == (b.careful and true or false) and (a.blind and true or false) == (b.blind and true or false)
 end
 L.WATCH_SECS = 0.25
@@ -233,7 +256,7 @@ function L.Watch()
         if spell ~= w.tag or how ~= w.tagHow then L.Ask() return true end
     end
     local cands = L.Candidates(w.names, w.exact, w.spell, pool)
-    local pick = L.PickMob(cands, false, poolPick)
+    local pick = L.PickMob(cands, false, poolPick, w.pick and w.pick.unit)
     if L.SamePick(pick, w.pick) then return false end
     L.Ask()
     return true

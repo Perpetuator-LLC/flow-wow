@@ -14,12 +14,12 @@ local function withAll(list, fn, i)
 end
 local function nop() end
 -- Flow Look with these saved settings, nothing of the game touched: no macro, no key, no frames, no chat line.
--- fn(d, said): d the settings, said the lines that would have been in chat.
-local function look(d, fn)
+-- steps: what the route has (E.All). fn(d, said): d the settings, said the lines that would have been in chat.
+local function look(d, fn, steps)
     local L, E, said = ns.look, ns.lookEye, {}
     d.names = d.names or {}
     local list = { { ns.db, "look", d }, { L, "SafeApply", nop }, { L, "Rescan", nop }, { L, "RefillNames", nop },
-        { L, "Host", function() return nil end }, { E, "events", {} }, { E, "goneAt", {} }, { E, "saidKey", false },
+        { L, "Host", function() return nil end }, { E, "All", function() return steps or {} end }, { E, "events", {} }, { E, "goneAt", {} }, { E, "saidKey", false },
         { ns, "Print", function(_, text) said[#said + 1] = tostring(text) end } }
     if ns.routeTracker then list[#list + 1] = { ns.routeTracker, "Refresh", nop } end
     if ns.infoBar then list[#list + 1] = { ns.infoBar, "Tick", nop } end
@@ -81,7 +81,7 @@ ns:Register("test", "look eye: an area's row has each of its steps; how far a pa
     t:eq(E.Reach(nil), 0, "no path")
 end)
 
-ns:Register("test", "click: the look eye starts, moves, adds and stops", function(t)
+ns:Register("test", "click: the look eyes are switches: on, off, three at once, Ctrl for only one", function(t)
     local E = ns.lookEye
     local m, k, f = { step(1, marcel) }, { step(2, kenata) }, { step(3, fardel) }
     look({}, function(d, said)
@@ -89,37 +89,36 @@ ns:Register("test", "click: the look eye starts, moves, adds and stops", functio
         t:eq(E.Join(d.names), marcel, "for that one")
         t:ok(d.exact == true, "by its whole name")
         t:eq(#said, 1, "no key: said once")
-        t:eq(E.Click(k), "watch", "a click on another")
-        t:eq(E.Join(d.names), kenata, "moves it")
+        t:eq(E.Click(k), "add", "a click on another")
+        t:eq(E.Join(d.names), marcel .. ", " .. kenata, "adds it, the first stays on")
         t:eq(#said, 1, "not said again")
-        t:eq(E.Click(m, true), "add", "Ctrl or Shift + click")
-        t:eq(E.Join(d.names), kenata .. ", " .. marcel, "adds")
-        E.Click(f, true)
-        t:eq(#d.names, 3, "a third")
+        E.Click(f)
+        t:eq(#d.names, 3, "three at once")
+        t:ok(E.IsOn(m[1]) and E.IsOn(k[1]) and E.IsOn(f[1]), "all three eyes lit")
         t:eq(E.Click(k), "stop", "a click on a lit one")
         t:eq(E.Join(d.names), marcel .. ", " .. fardel, "takes that one out, the others go on")
-        E.Click(m); E.Click(f)
-        t:eq(#d.names, 0, "the last one stopped: nothing")
+        t:eq(E.Click(k, true), "only", "Ctrl + click")
+        t:eq(E.Join(d.names), kenata, "only that one")
+        t:eq(E.Click(k, true), "only", "again")
+        t:eq(E.Join(d.names), kenata, "still only that one")
+        E.Click(k)
+        t:eq(#d.names, 0, "the last one off: nothing")
         t:ok(d.track == nil and not d.exact, "as it was")
     end)
 end)
 
-ns:Register("test", "click: the look eye gives your own names back", function(t)
+ns:Register("test", "click: the look eye gives your own names back when the last goes off", function(t)
     local E, L = ns.lookEye, ns.look
     local m, k = { step(1, marcel) }, { step(2, kenata) }
     look({ names = { "shadowstalker" }, key = "F12" }, function(d, said)
         E.Click(m)
         t:eq(E.Join(d.names), marcel, "yours put aside")
         t:eq(#said, 0, "a key is set: nothing said")
+        E.Click(k); E.Click(m)
+        t:eq(E.Join(d.names), kenata, "one still on: yours wait")
         E.Click(k)
-        E.Click(k)
-        t:eq(E.Join(d.names), "shadowstalker", "yours back when you stop")
+        t:eq(E.Join(d.names), "shadowstalker", "the last one off: yours back")
         t:ok(not d.exact, "and still a part of a name")
-        t:eq(E.Click(m, true), "add", "Ctrl + click with your own")
-        t:eq(E.Join(d.names), "shadowstalker, " .. marcel, "yours stay watched")
-        t:ok(L.Match("Hatefury Shadowstalker", d.names, d.exact) ~= nil, "a part of a name still counts")
-        E.Click(m)
-        t:eq(E.Join(d.names), "shadowstalker", "back to yours")
         -- /flow look stop: the same.
         E.Click(m)
         t:ok(E.Drop("test"), "ended by a command")
@@ -133,6 +132,48 @@ ns:Register("test", "click: the look eye gives your own names back", function(t)
         t:eq(E.Join(d.names), "Echeyakee", "only that one goes")
         t:ok(type(d.history) == "table" and #d.history > 0, "Up in the window's box still has them")
     end)
+    -- A part of a name you typed lights all three: each is still a switch of its own.
+    local f = { step(3, fardel) }
+    local all = { m[1], k[1], f[1] }
+    look({ names = { "Dabyrie", "Echeyakee" }, key = "F12" }, function(d)
+        t:ok(E.IsOn(m[1]) and E.IsOn(k[1]) and E.IsOn(f[1]), "\"Dabyrie\": all lit")
+        E.Click(m)
+        t:ok(not E.IsOn(m[1]) and E.IsOn(k[1]) and E.IsOn(f[1]), "one off: the others stay lit: " .. E.Join(d.names))
+        t:ok(L.Match("Echeyakee", d.names, d.exact) ~= nil, "and your other name is still looked for")
+    end, all)
+    look({ names = { marcel }, exact = true, key = "F12" }, function(d)
+        E.Click(k)
+        t:eq(E.Join(d.names), marcel .. ", " .. kenata, "another turned on: the one you typed stays lit")
+        E.Click(m); E.Click(k)
+        t:eq(E.Join(d.names), marcel, "both off: yours back")
+    end, all)
+    local quiet = E.Adopt(all, k, function() return "step" end)
+    t:ok(#quiet == 2 and quiet[1].common and not m[1].common, "the mob your step names stays on, quietly as it was")
+end)
+
+ns:Register("test", "click: the look eye's menu row turns on every mob of the quest, or all off", function(t)
+    local E, L = ns.lookEye, ns.look
+    local a, b, c = step(1, "Witherbark Axe Thrower"), step(2, "Witherbark Witch Doctor"), step(3, "Witherbark Headhunter")
+    for _, s in ipairs({ a, b, c }) do s.title = "Call to Arms" end
+    local other = { key = "7:1", step = E.StepOf("7:1"), names = { "Plains Creeper" } }
+    local giver = { key = "1164:done", step = E.StepOf("1164:done"), names = { "Old Walker" }, friendly = true }
+    look({ key = "F12" }, function(d)
+        E.Click({ other }); E.Click({ b })
+        local rows = E.QuestItems({ a })
+        t:eq(#rows, 1, "one row")
+        t:ok(rows[1].text:find("Call to Arms (1 of 3 on)", 1, true) ~= nil and not rows[1].checked, "the quest, and how many are on: " .. rows[1].text)
+        rows[1].func()
+        t:ok(E.IsOn(a) and E.IsOn(b) and E.IsOn(c) and E.IsOn(other), "all three on, and the other quest's stays")
+        t:ok(L.Match("Old Walker", d.names, true) == nil, "not whoever takes the quest in")
+        rows = E.QuestItems({ a })
+        t:ok(rows[1].checked, "all on: ticked")
+        rows[1].func()
+        t:eq(E.Join(d.names), "Plains Creeper", "again: all three off, the other stays")
+        t:eq(#E.QuestItems({ other }), 0, "a quest with one kind of mob: no row")
+        -- (In the menu of Flow Look, from the eye.)
+        local menu = L.MenuItems(d, E.QuestItems({ a }))
+        t:ok(menu[2].text:find("Every mob of Call to Arms", 1, true) ~= nil, "first in Flow Look's menu, from an eye")
+    end, { a, b, c, other, giver })
 end)
 
 ns:Register("test", "look eye: names set anywhere else end it, the window saved as it was doesn't", function(t)
@@ -157,7 +198,7 @@ ns:Register("test", "look eye: a step done or gone stops it, the wait for a mob 
     local g = { inLog = function(q) return inLog[q] == true end, finished = function(q, n) return finished[q .. ":" .. n] == true end,
         completed = function(q) return completed[q] == true end, has = function(i) return items[i] == true end }
     look({ names = { "Echeyakee" }, key = "F12" }, function(d)
-        E.Click({ step(1, marcel) }); E.Click({ step(2, kenata) }, true)
+        E.Click({ step(1, marcel) }); E.Click({ step(2, kenata) })
         t:eq(E.Check(g, 100, true), 0, "still to do")
         t:eq(E.Check(g, 5000, true), 0, "and still, however long it takes to come back")
         finished["1164:1"] = true
@@ -211,12 +252,14 @@ ns:Register("test", "look eye: what its tooltip says", function(t)
     local E = ns.lookEye
     local function all(v) return table.concat(E.TipLines(v), "\n") end
     local s = all({ who = marcel, key = "F12" })
-    t:ok(s:find("Click: watch for it", 1, true) and s:find("F12 targets it", 1, true) and s:find("Ctrl or Shift", 1, true), "shut: what a click does, the key: " .. s)
+    t:ok(s:find("Off. Click: on", 1, true) and s:find("F12 targets it", 1, true) and s:find("Ctrl + click: only this one", 1, true), "off: what a click does, the key: " .. s)
     s = all({ who = marcel, state = "eye", own = { "Echeyakee" }, fight = true })
-    t:ok(s:find("Click: stop", 1, true) and s:find("Echeyakee", 1, true), "open: stop, and yours come back")
+    t:ok(s:find("Click: off", 1, true) and s:find("Echeyakee", 1, true), "on: off, and yours come back")
     t:ok(s:find("No key targets it yet", 1, true) and s:find("as the fight ends", 1, true), "no key, and a fight")
-    s = all({ who = marcel, others = { kenata }, platesOff = true, keyNote = "F12 is also a bag" })
-    t:ok(s:find("Watching now: " .. kenata, 1, true) and s:find("nameplates are off", 1, true) and s:find("F12 is also a bag", 1, true), "what it watches now, and what's in the way")
+    s = all({ who = marcel, on = { kenata, fardel }, platesOff = true, keyNote = "F12 is also a bag" })
+    t:ok(s:find("On now: " .. kenata .. ", " .. fardel, 1, true) and s:find("nameplates are off", 1, true) and s:find("F12 is also a bag", 1, true), "what's on now, and what's in the way")
+    t:ok(s:find("One press, one mob", 1, true) ~= nil and not all({ who = marcel, on = { kenata } }):find("One press", 1, true), "several on: which one a press takes")
+    t:ok(s:find("No room", 1, true) == nil and all({ who = marcel, state = "eye", noRoom = { marcel } }):find("No room in the key's macro for " .. marcel, 1, true) ~= nil, "one the macro can't hold is said")
 end)
 
 ns:Register("test", "click: the look eye on a tracker's row, beside a quest item", function(t)
@@ -247,11 +290,11 @@ ns:Register("test", "click: the look eye on a tracker's row, beside a quest item
         local menus = 0
         with(L, "Menu", function() menus = menus + 1 end, function() b:GetScript("OnClick")(b, "RightButton") end)
         t:eq(menus, 1, "a right click: Flow Look's menu")
-        local it = E.MenuItem(goal)
+        local it = E.MenuItems(goal)[1]
         t:ok(it and it.checked, "the row's menu shows it ticked")
         t:runs("the menu's row clicked", it.func)
         t:eq(#d.names, 0, "stopped")
-        t:eq(E.MenuItem(none), nil, "nobody to look for: not in the menu")
+        t:eq(#E.MenuItems(none), 0, "nobody to look for: not in the menu")
         d.noEyes = true
         E.Layout(rows, true, {})
         t:ok(not b:IsShown(), "the setting off: no eyes")
@@ -300,14 +343,11 @@ ns:Register("test", "click: the look eye for common mobs, without a sound (the P
         t:eq(E.Click(s), "watch", "a click looks for both")
         t:eq(#d.names, 2, "both names")
         t:ok(E.Quiet(E.Track(), "Plains Creeper"), "one in view: no sound")
-        E.Click({ step(1, marcel) }, true)
+        E.Click({ step(1, marcel) })
         t:ok(not E.Quiet(E.Track(), marcel) and E.Quiet(E.Track(), "Giant Plains Creeper"), "a named one added: that one has it")
         t:ok(not E.Quiet(nil, "Plains Creeper"), "a name you typed always has it")
     end)
-    look({ names = { "creeper" } }, function()
-        E.Click(s, true)
-        t:ok(not E.Quiet(E.Track(), "Plains Creeper"), "your own name kept among them: with its sound")
-    end)
+    t:ok(not E.Quiet({ list = s, keepOwn = true, own = { names = { "creeper" } } }, "Plains Creeper"), "your own name kept among them: with its sound")
     local tip = table.concat(E.TipLines({ who = "Plains Creeper", key = "F12", common = true }), "\n")
     t:ok(tip:find("F12 targets one", 1, true) and not tip:find("sound when", 1, true), "its tooltip: " .. tip)
 end)

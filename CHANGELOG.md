@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.100
+
+Not checked in game yet:
+
+- **The eyes on the Flow Tracker are switches.** "Is there a way that if you click it, it toggles those individual ones on or off, such that I could have 3 on, and it
+  would be targeting all 3 of those mobs at the same time?" A click turns that row's mobs on or off and leaves the other eyes alone; Ctrl + click: only that one.
+  - Right-click an eye, or its step, for **"Every mob of Call to Arms (1 of 3 on)"**: all of them on, or all off when they are.
+  - One press takes one mob: one nobody has tagged, the nearest as far as the game tells Flow (within 10 yards, within 28, in your spell's range). In a fight the
+    key keeps the order it had as the fight began.
+  - A macro holds 255 characters. When not all names fit, the eye's tooltip says which one has no room; it goes in once one is in sight, out of a fight.
+  - A mob whose count is done goes off by itself and the rest stay on. Names you typed come back when the last eye goes off.
+- **A new key for Flow Look shows by its button at once.** "I had F12 bound to it, then ... changed my keybind to mouse button 4, and it was not updating, but the
+  cast was working ... I did a /reload, and that did update it." With the key set up in the Flow Look window, Flow skipped the text when only the key changed. The
+  button, its menu, Flow Top Bar and the eyes now show the key that really runs the macro, also one you set in the game's own Key Bindings.
+- `/flow look key F9` moves the macro to that key when it's set up in the window. Before, the old key went on working and the new one did nothing.
+
 ## 26.52.99
 
 Not checked in game yet:

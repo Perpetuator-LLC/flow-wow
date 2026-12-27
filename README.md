@@ -29,7 +29,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
   spiders that are everywhere come along: "On the way: Surgical Spidersilk 5/12". What's left of them comes last, before the hand-in.
 - **An eye beside your step's mobs** (26.52.94, not checked in game yet): click the eye on a row in the Flow Tracker and Flow Look's key targets those
-  mobs, with a sound when a named one shows. Click again to stop; Ctrl or Shift + click looks for more than one.
+  mobs, with a sound when a named one shows. Click again: off. Several can be on at once (26.52.100): one key then
+  targets the nearest free mob of any of them. Ctrl + click: only that one; right-click: every mob of its quest.
 - **How long a drop takes you** (26.52.92, not checked in game yet): hold Ctrl over a mob your quest needs something from. Each mob that drops it says its
   chance, your time a kill and so how long one takes, the quickest first; the step says which to go for when it matters.
 - **Your quests here, and what to drop** (26.52.91, not checked in game yet): Flow Quest Log opens on the zone you're in; one click on "This
@@ -983,8 +984,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
   typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).
   **The eye on the Flow Tracker** (26.52.93, not checked in game yet): a step for a mob, or a quest giver who
-  walks about, has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: stop, and names you
-  typed yourself come back; Ctrl or Shift + click: one more. Common mobs (26.52.94) make no sound.
+  walks about, has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: off. The eyes are
+  switches (26.52.100): several can be on, Ctrl + click is only that one, a right click has every mob of its quest; names you
+  typed yourself come back when the last goes off. Common mobs (26.52.94) make no sound.
 - **Your own waypoint** (Ctrl or Alt-click the map, `/way 45.2 63.1`, or "Point the arrow
   here") isn't a step on the route: the arrow turns green and points there along a green line
   on the map, then goes back to the route when you arrive or clear it.
