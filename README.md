@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A threat bar on every enemy** (26.52.88, not checked in game yet): under its health bar, and full means it's about to switch. Tanking, it shows
+  how close the next player is to taking the mob, or how close you are to getting it back; otherwise how close you are to pulling it.
+  `/flow threat sample` shows each one.
 - **Focus** (26.52.85, not checked in game yet): one tick and Flow picks the zone worth the most XP a minute at your level, finishes it before it
   leaves, skips quests far below you unless something needs them, and says why. Everything else in your log is parked with its reason, or
   safe to drop. The first row under Order in the Flow menu.
@@ -1211,10 +1214,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
     fights. So someone with high DPS who joins few fights stands out. Hover the meters for the full
     lines. A run survives a death, a `/reload` and a step outside (the same dungeon within 30
     minutes); the last 5 are kept, to pick from in the right-click menu. `/flow meters runs`.
-- **Your threat on enemy nameplates**: in a group, in a fight, a small number at the right of
-  each enemy's nameplate: your threat as a share of whoever it's attacking, coloured by where
-  you stand (tanking: green yours, orange losing it, red lost; otherwise green, yellow from
-  50%, red above 90%, flashing at 100%). `/flow threat on|off`.
+- **A threat bar on enemy nameplates**: in a group, in a fight, a bar under each enemy's health bar. Full means
+  the mob is about to switch. Tanking and it's on you: how close the next player is to taking it, and who (green,
+  yellow from 75%, red from 90%). Tanking and it isn't: how close you are to getting it back (blue in a red
+  border). Not tanking: how close you are to pulling it; flashing red when it's on you. Where the game hides
+  threat numbers (dungeons) the bars still fill, with no name. `/flow threat on|off`, `/flow threat sample` to see
+  each one, `/flow threat badge` for a small number at the side instead.
 - **How many you have**: every item's tooltip says how many you have, split between your bags
   and your bank.
 - **Your buffs on a player's tooltip**: hover a friendly player and see, for each buff you give

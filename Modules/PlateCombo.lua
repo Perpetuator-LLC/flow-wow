@@ -76,6 +76,7 @@ end
 --   uf: the nameplate's unit frame (or nil); shown(frame) -> is it showing
 --   -> frame, "cast" | "power" | "health" | "plate"
 PC.CAST_BARS = { "castBar", "CastBar", "castingBar", "CastingBar", "CastingBarFrame" }
+PC.POWER_BARS = { "powerBar", "PowerBar", "manabar", "ManaBar" }
 function PC.Under(plate, uf, shown)
     if type(uf) == "table" then
         -- While it casts, its cast bar comes out under the health bar, right
@@ -86,7 +87,7 @@ function PC.Under(plate, uf, shown)
             local c = uf[key]
             if c and shown(c) then return c, "cast" end
         end
-        for _, key in ipairs({ "powerBar", "PowerBar", "manabar", "ManaBar" }) do
+        for _, key in ipairs(PC.POWER_BARS) do
             local p = uf[key]
             if p and shown(p) then return p, "power" end
         end
@@ -187,11 +188,11 @@ local ticker
 PC.CAST_DROP = 13   -- a cast bar's height and its gap, when the bar itself isn't found
 -- Is your target casting or channelling? Told from how much the game hands
 -- back, never from the values (it may hide them).
-function PC.Casting()
-    for _, fn in ipairs({ UnitCastingInfo, UnitChannelInfo }) do
-        if fn and select("#", pcall(fn, "target")) > 3 then return true end
-    end
-    return false
+-- unit: another one (Flow's threat bars ask for every nameplate, 26.52.88); nil: your target.
+function PC.Casting(unit)
+    unit = unit or "target"
+    if UnitCastingInfo and select("#", pcall(UnitCastingInfo, unit)) > 3 then return true end
+    return (UnitChannelInfo and select("#", pcall(UnitChannelInfo, unit)) > 3) and true or false
 end
 -- Pure: another bar the nameplate shows, besides `under`. kids: its unit
 -- frame's children; isBar(frame) -> it's a status bar; shown(frame).
@@ -254,9 +255,53 @@ local function stop()
     PC.shown = false
 end
 
+local function callShown(frame) return frame:IsShown() end
 local function isShown(frame)
-    local ok, v = pcall(function() return frame:IsShown() end)
+    local ok, v = pcall(callShown, frame)
     return ok and v and true or false
+end
+local function heightOf(f)
+    local ok, h = pcall(f.GetHeight, f)
+    return ok and tonumber(A.Safe(h)) or 0
+end
+local function isBar(k) return k.GetObjectType and k:GetObjectType() == "StatusBar" end
+local function isText(r) return r.GetObjectType and r:GetObjectType() == "FontString" end
+local function otherBar(uf, under) return PC.OtherBar({ uf:GetChildren() }, under, isBar, isShown) end
+
+-- What a bar of Flow's hangs under on one nameplate, and how far below it (26.52.88: the threat bar hangs by
+-- the same rules, so this left PC.Update).
+--   -> frame, "cast" | "power" | "health" | "plate", how much further down, what was learned of the
+--      spell's name (while it casts), casting?
+function PC.Hang(plate, unit)
+    local uf = plate.UnitFrame
+    local okU, under, what = pcall(PC.Under, plate, uf, isShown)
+    if not okU then under, what = plate, "plate" end
+    local casting = PC.Casting(unit)
+    if not casting then return under, what, 0, nil, false end
+    local holder = type(uf) == "table" and uf.CastBarsContainer or nil
+    -- (0.35.511: on this game the cast bar lives in the nameplate's
+    -- CastBarsContainer, as the diagnostics showed: "hung under health,
+    -- stepped down 13 (no cast bar found); its parts: CastBarsContainer,
+    -- HealthBarsContainer, healthBar".)
+    if what ~= "cast" and type(uf) == "table" then
+        local okC, inBox = pcall(PC.InContainer, holder, isShown, heightOf)
+        if okC and inBox then under, what = inBox, "cast" end
+    end
+    if what ~= "cast" and type(uf) == "table" then
+        local okK, other = pcall(otherBar, uf, under)
+        if okK and other then under, what = other, "cast" end
+    end
+    -- (0.35.627) And under the spell's name, which sits under the cast bar.
+    local textH, textHow
+    local okT, text = pcall(PC.CastText, what == "cast" and under or holder, isText, isShown)
+    if okT and text then
+        local okH, h = pcall(text.GetStringHeight, text)
+        textH = okH and tonumber(A.Safe(h)) or nil
+        textHow = textH and string.format("its name %d high", math.floor(textH + 0.5)) or "its name found, height hidden"
+    else
+        textHow = "its name not found"
+    end
+    return under, what, PC.ExtraDrop(what, true) + PC.TextDrop(true, textH), textHow, true
 end
 
 -- Draws (or puts away) the bar for now.
@@ -276,39 +321,7 @@ function PC.Update()
     sections(bar, max)
     bar.fill:SetValue(points)
     bar.fill:SetStatusBarColor(PC.BarColor(_G.PowerBarColor))
-    local okU, under, what = pcall(PC.Under, plate, plate.UnitFrame, isShown)
-    if not okU then under, what = plate, "plate" end
-    local casting = PC.Casting()
-    -- (0.35.511: on this game the cast bar lives in the nameplate's
-    -- CastBarsContainer, as the diagnostics showed: "hung under health,
-    -- stepped down 13 (no cast bar found); its parts: CastBarsContainer,
-    -- HealthBarsContainer, healthBar".)
-    if casting and what ~= "cast" and type(plate.UnitFrame) == "table" then
-        local okC, inBox = pcall(PC.InContainer, plate.UnitFrame.CastBarsContainer, isShown,
-            function(f) local okH, h = pcall(f.GetHeight, f); return okH and tonumber(A.Safe(h)) or 0 end)
-        if okC and inBox then under, what = inBox, "cast" end
-    end
-    if casting and what ~= "cast" and type(plate.UnitFrame) == "table" then
-        local okK, other = pcall(function()
-            return PC.OtherBar({ plate.UnitFrame:GetChildren() }, under,
-                function(k) return k.GetObjectType and k:GetObjectType() == "StatusBar" end, isShown)
-        end)
-        if okK and other then under, what = other, "cast" end
-    end
-    -- (0.35.627) And under the spell's name, which sits under the cast bar.
-    local textH, textHow
-    if casting then
-        local okT, text = pcall(PC.CastText, what == "cast" and under or (type(plate.UnitFrame) == "table" and plate.UnitFrame.CastBarsContainer) or nil,
-            function(r) return r.GetObjectType and r:GetObjectType() == "FontString" end, isShown)
-        if okT and text then
-            local okH, h = pcall(text.GetStringHeight, text)
-            textH = okH and tonumber(A.Safe(h)) or nil
-            textHow = textH and string.format("its name %d high", math.floor(textH + 0.5)) or "its name found, height hidden"
-        else
-            textHow = "its name not found"
-        end
-    end
-    local drop = PC.ExtraDrop(what, casting) + PC.TextDrop(casting, textH)
+    local under, what, drop, textHow, casting = PC.Hang(plate, "target")
     if casting then
         -- (Kept for the diagnostics: what the nameplate was made of during a cast.)
         local c = PC.castSeen or { n = 0 }
@@ -321,6 +334,9 @@ function PC.Update()
             c.parts = okP and parts or nil
         end
     end
+    -- (26.52.88) Flow's threat bar sits right under the health bar (or the cast bar): the points go under it.
+    local threat = plate.FlowThreatBar
+    if threat and threat:IsShown() then under, what, drop = threat, "threat", 0 end
     if bar.under ~= under or bar.drop ~= drop then
         bar.under, PC.under, bar.drop = under, what, drop
         bar:SetParent(plate)

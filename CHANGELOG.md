@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.52.88
+
+Not checked in game yet:
+
+- **A threat bar under each enemy's health bar, and full always means it's about to switch.** It takes the place of the small number at the
+  side, which said 100% for as long as a mob was on you and never how close the next player was.
+  - **Tanking, it's on you:** how close the next player is to taking it, with their name. Green, yellow from 75%, red from 90%. Hit the reddest one.
+  - **Tanking, it's on someone else:** blue in a red border, filling as you get it back. A mob you haven't touched yet counts, at 0%.
+  - **Not tanking:** how close you are to pulling it. Green, yellow, red. When it's on you: flashing red, filling as the tank takes it back.
+- **In dungeons too, where the game hides threat numbers.** Flow may draw a hidden number there but not read it, so the bars look the same,
+  with no name and no figure for the others. If the game won't let Flow show whose the mob is, a tank gets two thin bars: yours above, the
+  others' below. One dungeon and a `/reload` will tell which; the diagnostics write it down.
+- **See each bar before you need it:** `/flow threat sample`, or Flow Edit Mode. A tick shows them the way they come in a dungeon.
+- **Every tank class counts as tanking:** a warrior in Defensive Stance and a paladin with Righteous Fury up, also with no role chosen. Before,
+  only the Tank role and Bear Form did.
+- **Pets are watched too:** a hunter's or warlock's pet in your party that's about to take a mob fills the bar like a player.
+- In a raid the bar shows your own threat only (asking about up to 39 others for every mob is too much), and "yours" while you hold a mob.
+- The bar is as wide as the health bar. It makes room for the cast bar and the spell's name, and your combo points sit under it.
+- Liked the number at the side better? "A small threat badge instead of the bar" in Flow Settings, On your screen, or `/flow threat badge`.
+
 ## 26.52.87
 
 Not checked in game yet:

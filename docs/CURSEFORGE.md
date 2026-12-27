@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A threat bar on every enemy:** under its health bar, and full means the mob is about to switch. Tanking, you see how close the next player is to taking it, or how close you are to getting it back; otherwise how close you are to pulling it (not checked in game yet).
 - **Focus, one tick:** Flow picks the zone worth the most XP a minute at your level, finishes it before it leaves, and says why. Quests far below you are skipped unless your class, a dungeon you ticked or a profession needs them; the rest of your log says why it waits, or that it's safe to drop (not checked in game yet).
 - **Class training when it's worth the trip:** one row for all the spells waiting at your trainer, with which trainer is quickest there and back, by your travel spells and hearthstone too; not worth a trip, it joins your route when you pass one (not checked in game yet).
 - **The Flow menu says what a click does:** a box to tick on each dungeon's row, "On the map" for how many zones show zoomed out and how many steps zoomed in, what's really left in each zone you ticked with one row to untick the finished ones, and Flow Dungeon Map one click from the world map (not checked in game yet).
@@ -82,7 +83,7 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
   your heal, your second attack and your potion.
 - A second button for buffs, food, drink and bandages between fights; up to four in all.
 - Out of a fight the key does your step's action: loot, skin, gather, fish, use a quest's item.
-- Flow Cooldowns (right-click an icon for its options), a threat badge and combo points on nameplates.
+- Flow Cooldowns (right-click an icon for its options), a threat bar and combo points on nameplates.
 
 **The route and the arrow**
 - Your whole trip in one order: objectives, hand-ins, pick-ups, trainers, vendors, flights,

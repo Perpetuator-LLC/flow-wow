@@ -940,6 +940,29 @@ Flow's own record (0.35.937, `Modules/MeterRuns.lua`, `ns.meterRuns`, saved per 
   instead of the list of its own it had until 0.35.991. `/flow meters run`, `/flow meters runs`; the diagnostics' "meters"
   section ends with every kept run (`R.Lines`).
 
+### The threat bar on nameplates (26.52.88)
+
+`Modules/PlateThreat.lua` (`ns.plateThreat`, P) decides when threat shows, whether you're tanking (`P.Tanking`: `E.UnitKind`'s tank, else
+`P.Holds`: Defensive Stance, Righteous Fury), and gathers the game's events into one look each `P.GAP`. `Modules/PlateThreatBar.lua` (`P.bar`, B)
+draws. `B.Read` turns one mob into a mode and shares; `B.Paint` draws them; `Modules/PlateThreatSample.lua` (`P.sample`) paints the same way
+from made-up ones (Flow Threat Bars). The four modes (`B.Mode`): `hold` and `onyou` are about the others (the highest of their scaled shares),
+`lost` and `pull` about you. Full is always where the mob turns.
+
+**Drawing what can't be read.** Threat is a secret value in dungeons: it may go to a widget, never be compared, added or tested.
+
+- *The highest of several*: a bar for each, 0 to 100, in one place. The longest shows.
+- *A colour by the value*: per share a yellow pair over the green bar and a red pair over that. The first of a pair is `P.EDGE` wide (full from
+  75, or 90, up) and covers the bar up to there; the second fills the rest. The joint stands on an unseen bar filled to 75, so nothing is measured.
+  By layers, any red covers any yellow and any yellow any green, and the longer one always has the higher colour: one bar, one colour.
+- *One of two pictures by a hidden yes or no*: two layers in one place, `SetAlphaFromBoolean` (or `C_CurveUtil.EvaluateColorValueFromBoolean` into
+  `SetAlpha`) with the answer on one and its opposite on the other. `B.Calibrate` tries both with a plain yes and no first; a refusal with a hidden
+  one is kept (`B.can`, `B.why`, a problem note) and the next of `B.WAYS` taken, down to two thin bars.
+
+Every game call goes through `B.Ask`, `B.AskState`, `B.AskTarget` and `B.Hidden`, which is what the tests stand in for. The diagnostics
+("threat") say which way was used and hold up to `B.SAMPLES` samples a fight of what each call answered. Where it hangs is `PC.Hang`
+(`Modules/PlateCombo.lua`), shared with the combo points, which hang under `plate.FlowThreatBar` when it shows. The badge at the side
+(`P.Read`, `P.PaintBadge`, `P.PaintHidden`) is a choice (`plateThreat.badge`), and what's left if the game won't fill a bar.
+
 ### Rotation adaptation (and its limits)
 
 - Rules marked `adaptive = true` that sit next to each other form a group of roughly equal

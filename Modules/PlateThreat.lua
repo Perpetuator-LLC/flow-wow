@@ -1,5 +1,10 @@
 -- Your threat on each enemy's nameplate.
 --
+-- (26.52.88) What shows is a bar under the health bar (PlateThreatBar.lua, P.bar), full when the mob is about to
+-- switch. This file keeps when it shows, whether you're tanking, the settings and the diagnostics; and the small
+-- badge at the side, which was all there was before and is a choice now (P.Badge). The rest of this heading is
+-- about the badge.
+--
 -- "Show my threat percentage on each enemy's nameplate so I know if I'm
 -- losing threat on one." (0.35.248)
 --
@@ -32,7 +37,8 @@ local function cfg() return ns.db.plateThreat end
 function P.On() return cfg().off ~= true end
 
 P.TICK = 0.5         -- seconds between looks while you're in a fight
-P.CHASERS_MAX = 5    -- ask who's behind you only in a group this small
+P.GAP = 0.1          -- (26.52.88) at most this often on the game's own events: a pull of eight sends dozens a second
+P.CHASERS_MAX = 9    -- ask who's behind you only in a group this small (four others, five pets)
 
 -- Raised a little (0.35.273: "they overlap the level"), and for anyone not
 -- tanking coloured by the share itself: "above 90% red, over 100% flashing
@@ -126,13 +132,34 @@ function P.Closest(others)
 end
 
 -- Are you the one meant to hold them? (A role of Tank, or a bear.)
+-- (26.52.88) Every tank class: E.UnitKind knew the role and Bear Form only, so a warrior or paladin who chose no
+-- role was taken for a damage dealer. A warrior in Defensive Stance and a paladin with Righteous Fury up hold too.
+-- Pure. kind: E.UnitKind's; form: the stance or form you're in; fury: Righteous Fury is up.
+function P.Holds(kind, class, form, fury)
+    if kind == "tank" then return true end
+    if kind == "healer" then return false end
+    if class == "WARRIOR" then return form == "Defensive Stance" end
+    if class == "PALADIN" then return fury and true or false end
+    return false
+end
+local function isFury(name) return name == "Righteous Fury" end
+P.HOLD_SECS = 1      -- how long an answer is good for (a change of form asks again at once)
+local holdAt, holdNow = nil, false
 function P.Tanking()
     local E = ns.rotation
     if not (E and E.UnitKind) then return false end
+    local now = GetTime()
+    if holdAt and now - holdAt < P.HOLD_SECS and now >= holdAt then return holdNow end
     local _, class = UnitClass("player")
+    class = A.Safe(class)
     local assigned = A.Safe(UnitGroupRolesAssigned and UnitGroupRolesAssigned("player")) or "NONE"
-    return E.UnitKind(A.Safe(class), assigned, A.Safe(UnitPowerType("player"))) == "tank"
+    local kind = E.UnitKind(class, assigned, A.Safe(UnitPowerType("player")))
+    local form = class == "WARRIOR" and A.Form() or nil
+    local fury = class == "PALADIN" and kind ~= "tank" and (A.Buff("player", isFury)) or false
+    holdAt, holdNow = now, P.Holds(kind, class, form, fury)
+    return holdNow
 end
+ns:On("UPDATE_SHAPESHIFT_FORM", function() holdAt = nil end)
 
 -- Shown at all? In a group, or with a pet (alone, everything is on you).
 function P.Wanted()
@@ -143,16 +170,19 @@ end
 
 local function isSecret(v) return issecretvalue ~= nil and issecretvalue(v) end
 
--- The others in your party (and your pet), for "who's behind you".
-local function others()
-    local out = {}
+-- The others in your party and everyone's pets, for "who's behind you" (26.52.88: a hunter's pet growls too).
+-- into: a list to fill again. In a raid: nobody (P.bar.Asks says why).
+local OTHERS = { "party1", "party2", "party3", "party4", "pet", "partypet1", "partypet2", "partypet3", "partypet4" }
+local function others(into)
+    local out = into or {}
+    wipe(out)
     if IsInRaid and IsInRaid() then return out end
-    for i = 1, 4 do
-        if UnitExists("party" .. i) then out[#out + 1] = "party" .. i end
+    for _, u in ipairs(OTHERS) do
+        if UnitExists(u) then out[#out + 1] = u end
     end
-    if UnitExists("pet") then out[#out + 1] = "pet" end
     return out
 end
+P.Others = others
 
 -- Pure: the share shown (0.35.520: "the threat on nameplates still shows
 -- 255%: we fixed the meter, fix the plates"). The same figure as Flow Meters
@@ -445,14 +475,31 @@ end
 local function hide(unit)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
     if plate and plate.FlowThreat then plate.FlowThreat:Hide() end
+    if plate and plate.FlowThreatBar then P.bar.Off(plate.FlowThreatBar) end
 end
 
+-- (26.52.88) The bar, unless you'd rather have the badge.
+function P.Badge() return cfg().badge == true end
+
 P.shown = 0
-local function update(unit, wanted, tank)
+local party = {}
+local function update(unit, wanted, tank, raid)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
     if not plate then return end
+    local attack = wanted and ns.rotation.Yes(UnitCanAttack("player", unit), false)
+    if not (attack and not P.Badge()) then
+        if plate.FlowThreatBar then P.bar.Off(plate.FlowThreatBar) end
+    else
+        local drawn = P.bar.Update(plate, unit, tank, party, raid)
+        if drawn ~= nil then
+            if plate.FlowThreat then plate.FlowThreat:Hide() end
+            if drawn then P.shown = P.shown + 1 end
+            return
+        end
+        -- (This game won't fill a bar from a hidden number: the badge, whose number it does show.)
+    end
     local r
-    if wanted and ns.rotation.Yes(UnitCanAttack("player", unit), false) then r = P.Read(unit, tank) end
+    if attack then r = P.Read(unit, tank) end
     if not r then
         if plate.FlowThreat then plate.FlowThreat:Hide() end
         return
@@ -479,10 +526,15 @@ end
 function P.UpdateAll()
     local wanted = P.Wanted()
     local tank = wanted and P.Tanking()
+    local raid = (IsInRaid and IsInRaid()) and true or false
+    others(party)
     P.shown = 0
     for unit in pairs(plates) do
-        local ok, err = pcall(update, unit, wanted, tank)
-        if not ok then P.lastError = tostring(err) end
+        local ok, err = pcall(update, unit, wanted, tank, raid)
+        if not ok and P.lastError ~= tostring(err) then
+            P.lastError = tostring(err)
+            if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", "nameplate", P.lastError) end
+        end
     end
 end
 
@@ -492,7 +544,19 @@ local function stop()
     for unit in pairs(plates) do pcall(hide, unit) end
     P.shown = 0
 end
+-- (26.52.88) The game's own events, gathered: one look for all that came in P.GAP.
+local waiting = false
+local function lookNow()
+    waiting = false
+    if ticker then P.UpdateAll() end
+end
+function P.Soon()
+    if waiting or not ticker then return end
+    waiting = true
+    C_Timer.After(P.GAP, lookNow)
+end
 ns:On("PLAYER_REGEN_DISABLED", function()
+    P.bar.FightStarts()
     if ticker or not P.Wanted() then return end
     P.UpdateAll()
     ticker = ns.perf.NewTicker(P.TICK, P.UpdateAll)
@@ -500,13 +564,18 @@ end)
 ns:On("PLAYER_REGEN_ENABLED", stop)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     plates[unit] = true
-    if ticker then pcall(update, unit, P.Wanted(), P.Tanking()) else pcall(hide, unit) end
+    pcall(hide, unit)   -- (nameplates are handed out again: nothing of the last mob's)
+    P.Soon()
 end)
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
     plates[unit] = nil
     pcall(hide, unit)
 end)
-ns:On("UNIT_THREAT_LIST_UPDATE", function() if ticker then P.UpdateAll() end end)
+for _, ev in ipairs({ "UNIT_THREAT_LIST_UPDATE",
+    -- (A cast bar comes and goes under the health bar: the threat bar makes room.)
+    "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+    ns:On(ev, P.Soon)
+end
 
 -------------------------------------------------------------------------------
 -- Settings, /flow threat, diagnostics
@@ -516,8 +585,8 @@ function P.Set(on)
     if not on then stop() end
 end
 -- (0.35.799) "It doesn't show the threat thing unless we're in a party ... a way to toggle it on
--- permanently in options." On your own too: every mob is on you, so it reads 100% on red (useful to
--- see the badge, and with a pet out it already shows). Ticked mid-fight, it starts at once.
+-- permanently in options." On your own too: every mob is yours (the badge reads 100% on red, the bar "yours");
+-- with a pet out it already shows. Ticked mid-fight, it starts at once.
 function P.Always() return cfg().always == true end
 function P.SetAlways(on)
     cfg().always = on and true or nil
@@ -529,24 +598,41 @@ function P.SetAlways(on)
     end
 end
 
+function P.SetBadge(on)
+    cfg().badge = on and true or nil
+    if ticker then P.UpdateAll() end
+end
+
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",
         label = "Your threat on enemy nameplates", editMode = true,
         note = "(in a group, in a fight)",
-        tip = "A small number on a badge at the right of each enemy's nameplate: your threat as a share of whoever it's attacking. "
-            .. "The badge warns you. Tanking: yellow when someone is closing on your threat, red when you're about to lose it or have lost it. "
-            .. "Otherwise: yellow when you're above the tank or from 75%, red from 90% (you're about to pull it). Enemy nameplates must be on (V).",
+        tip = "A bar under each enemy's health bar. Full means the mob is about to switch. "
+            .. "Tanking (a Tank role, Bear Form, Defensive Stance, Righteous Fury): green, yellow, then red as the next player gets close to taking it; "
+            .. "blue in a red border when it's on someone else, filling as you get it back. "
+            .. "Otherwise: your own threat, yellow from 75%, red from 90%; flashing red when it's on you. "
+            .. "To see each one: /flow threat sample, or Flow Edit Mode. Enemy nameplates must be on (V).",
         get = function() return P.On() end,
         set = function(on) P.Set(on) end,
     })
     ns.settings:AddCheck({
         group = "screen", topic = "combat.plates",
-        label = "Show the threat badge on your own too",
+        label = "Show threat on your own too",
         note = "(not only in a group)",
-        tip = "Alone, every mob you fight is on you, so the badge reads 100% on red. Handy to see how it looks; with a pet out it shows anyway.",
+        tip = "Alone, every mob you fight is yours and nobody can take it, so the bar stays empty and says \"yours\". With a pet out it shows anyway. "
+            .. "To see how the bar looks, /flow threat sample.",
         get = function() return P.Always() end,
         set = function(on) P.SetAlways(on) end,
+    })
+    ns.settings:AddCheck({
+        group = "screen", topic = "combat.plates",
+        label = "A small threat badge instead of the bar",
+        note = "(at the nameplate's side)",
+        tip = "The way it was before the bar: your own share as a number at the right of the nameplate, on a badge that turns yellow and red. "
+            .. "It says 100% for as long as a mob is on you, so it can't show how close the next player is while the game hides the numbers.",
+        get = function() return P.Badge() end,
+        set = function(on) P.SetBadge(on) end,
     })
 end
 
@@ -558,15 +644,17 @@ function P.Lines()
     out[#out + 1] = "  threat call: " .. (UnitDetailedThreatSituation and "there" or "missing")
         .. "; last number: " .. (P.lastState and (P.lastState .. (P.lastHidden and ", hidden by the game" or ", readable")) or "none yet")
     if P.lastError then out[#out + 1] = "  last error: " .. P.lastError end
+    out[#out + 1] = "  shown as: " .. (P.Badge() and "the badge at the side (your choice)" or P.secretBars == false and "the badge while numbers are hidden (bars refused)" or "the bar")
+    for _, l in ipairs(P.bar.Lines()) do out[#out + 1] = l end
     -- (0.35.717) What the badge behind the number copies.
     local L = P.levelLook
-    out[#out + 1] = "  the badge: " .. (L == nil and "not drawn yet"
+    if P.Badge() or L ~= nil then out[#out + 1] = "  the badge: " .. (L == nil and "not drawn yet"
         or L == false and "the plates' level number has no picture of its own found: Flow's dark badge"
-        or string.format("the level number's own picture (%s, from %s)", tostring(L.atlas or L.texture), tostring(L.from)))
+        or string.format("the level number's own picture (%s, from %s)", tostring(L.atlas or L.texture), tostring(L.from))) end
     -- (0.35.797) Hidden numbers coloured by bars: does the game allow it?
     out[#out + 1] = "  colour while the game hides the numbers: " .. (P.secretBars == nil and "not tried yet (no hidden number this session)"
-        or P.secretBars and "the bars fill (the badge turns yellow and red)"
-        or ("refused, the badge stays dark: " .. tostring(P.secretBarsWhy)))
+        or P.secretBars and "the bars fill"
+        or ("refused, only a dark badge with the number: " .. tostring(P.secretBarsWhy)))
     return out
 end
 ns.commands.threat = function(arg)
@@ -574,6 +662,8 @@ ns.commands.threat = function(arg)
     if arg == "on" or arg == "off" then P.Set(arg == "on") end
     local solo = arg:match("^solo%s+(o[nf]f?)$")
     if solo == "on" or solo == "off" then P.SetAlways(solo == "on") end
+    if arg == "badge" or arg == "bar" then P.SetBadge(arg == "badge") end
+    if arg == "sample" then P.sample.Toggle() return end
     for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
-    print("  /flow threat on|off   /flow threat solo on|off (on your own too: " .. (P.Always() and "on" or "off") .. ")")
+    print("  /flow threat on|off   /flow threat sample (see each bar)   /flow threat bar|badge   /flow threat solo on|off (on your own too: " .. (P.Always() and "on" or "off") .. ")")
 end

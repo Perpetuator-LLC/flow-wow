@@ -100,6 +100,7 @@ MW.SKIP = {
     ["Flow Price Experiments"] = "developer only: opens from the Flow menu's Dev section (0.35.1013)",
     ["Flow"] = "the quest accept bar: it comes up with a quest giver",
     ["Flow Copy"] = "a box for text another view hands it",
+    ["Flow Threat Bars"] = "samples: from Flow Edit Mode or /flow threat sample (26.52.88)",
     ["Flow Batch"] = "opens from a profession window",
     ["Flow Crafting Plan"] = "opens from Flow Professions",
     ["Flow Auctions"] = "only at the auction house (its button on the game's window)",

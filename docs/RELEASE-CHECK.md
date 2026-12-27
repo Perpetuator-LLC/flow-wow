@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.87; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.88; unchecked)
 
+- [ ] (26.52.88) `/flow threat sample`. **See:** Flow Threat Bars: eight sample enemies, tanking at the left, not at the right, each bar one colour from its left
+  end (no gap at three quarters), its words readable, the last one flashing. Tick "As in a dungeon". **See:** the same bars without names.
+- [ ] (26.52.88) Tank a dungeon in Bear Form. **See:** a bar under each enemy's health bar as wide as it, short and green while nobody is close, longer and yellow then
+  red as someone catches up; let one go to someone else: blue in a red border, filling as you hit it. Growl: green again. While one casts, the bar is under the cast
+  bar and the spell's name. Then `/reload` once and read "--- threat" in the diagnostics: which way "is it on you" was told, and the samples.
+- [ ] (26.52.88) The same dungeon as a cat. **See:** your own threat on each, yellow from 75%, red from 90%; pull one: flashing red. On your target: the combo points under the bar.
 - [ ] (26.52.87) In a zone with a quest that a quest from another zone leads to (Arathi Highlands: Sigil of Strom, with Trollbane at Grom'gol not done), with the
   zone ticked. **See:** "Accept: Sigil of Strom" is a step while you're in the zone, and its card says "Trollbane, from Nimboya in Stranglethorn Vale, leads here".
   Talk to its giver. **See:** auto accept takes it (with Flow's route ticked). "--- lead-ins" in the diagnostics lists each such quest, held or free, with yards.
@@ -1271,8 +1277,8 @@ master. Parts 1 to 4 are the ones that must pass.
   "Clickable web addresses in chat" (Flow Settings, On your screen). **See:** a Copy button that
   opens the chat's last lines as text; an address typed in chat is a link that opens a copy box;
   no taint or error on chat lines. If not, untick: both stay off for players.
-- [ ] 62. **(0.35.797 to 0.35.800)** In a group fight. **See:** the threat badge on nameplates as a
-  framed box that fits "100%", turning yellow then red; `/flow threat solo on` shows it alone.
+- [ ] 62. **(0.35.797 to 0.35.800)** `/flow threat badge`, in a group fight. **See:** the threat badge at the nameplate's side as a
+  framed box that fits "100%", turning yellow then red. `/flow threat bar` brings the bar back.
 - [ ] 63. **(0.35.746 to 0.35.761)** `/flow look`, give it a mob's name and a key, press the key
   near one. **See:** one press targets and tags it.
 

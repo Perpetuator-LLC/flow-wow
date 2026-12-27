@@ -399,6 +399,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.52.88** A threat bar under each enemy's health bar; full means it's about to switch. Tanking: how close the next player is, or how close you are to getting it back; otherwise how close you are to pulling it. *Just happens in a group; `/flow threat sample` shows each one, `/flow threat bar|badge`*
 - **0.35.993** Flow Meters' Taking part is a choice (off at first): "(4/6)" after each name in a run's lists, how many of its fights each person was in; no column of its own. *Right-click Flow Meters, Taking part (this run)*
 - **0.35.963** Flow Meters can be hidden: Hide under Show; the Meters tick is unticked exactly when they're hidden, and ticking brings them back. *Right-click Flow Meters; Flow menu, Flow windows, Meters; `/flow meters on|off`*
 - **0.35.797** Your threat on enemy nameplates, in colour, in a fight too; on your own if you like. *`/flow threat on|off`, `/flow threat solo on|off`*
