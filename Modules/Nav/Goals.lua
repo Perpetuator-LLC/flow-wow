@@ -2274,5 +2274,6 @@ ns:Register("routeKind", "professions", { order = 50, default = false, custom = 
 
 ns:Register("routeKind", "town", { order = 60, default = true,
     label = "Repair, selling (when needed)", short = "town errands",   -- (the hearthstone has a tick of its own: Hearth.lua)
-    tip = "A repairer when your gear is worn, a vendor when your bags fill, an auction house when they hold things to list.",
-    match = function(g) return g.provider == "repair" or g.provider == "merchant" or g.provider == "auctionhouse" end })
+    tip = "A repairer when your gear is worn, a vendor when your bags fill, an auction house when they hold things to list, "
+        .. "and a vendor you pass who sells what a spell of yours takes (Stranglethorn Seed for Rebirth).",
+    match = function(g) return g.provider == "repair" or g.provider == "merchant" or g.provider == "auctionhouse" or g.provider == "spellReagents" end })

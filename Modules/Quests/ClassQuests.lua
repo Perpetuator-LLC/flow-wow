@@ -109,7 +109,8 @@ function CQ.Now()
     local out = {}
     for _, q in ipairs(CQ.list) do
         out[#out + 1] = { id = q.id, name = q.name, level = q.level, minLevel = q.minLevel, starter = q.starter, pre = q.pre,
-                          done = Q.IsCompleted and Q:IsCompleted(q.id) and true or false, inLog = log[q.id] == true }
+                          done = Q.IsCompleted and Q:IsCompleted(q.id) and true or false, inLog = log[q.id] == true,
+                          teaches = CQ.Teaches(q.id) }
     end
     return out
 end
@@ -193,21 +194,48 @@ end
 -- all (not at the trainer, not a class quest, not a talent): it may be gone.
 -- So Flow asks the game, in order:
 --   * is it in your talent trees? Then it's a talent: Flow Talents.
---   * is there a class quest of yours you haven't done near the spell's
---     level (CQ.NEAR_BELOW under it up to CQ.NEAR_ABOVE over yours)? Then
---     that's likely it, and Improvements names those.
+--   * is there a class quest of yours you haven't done near the SPELL's
+--     level (CQ.NEAR_BELOW under it up to CQ.NEAR_ABOVE over it)? Then
+--     that's likely it, and Improvements names those. (26.52.79: it ran up to
+--     2 over the PLAYER's level, so at 38 the level 40 Wisdom of the
+--     Guardians was named for level 24 Tiger's Fury. A form's quest starts at
+--     the form's own level: every one of the druid's did, 10, 14, 16, 20.)
+--     Where the game says which spell a quest teaches (CQ.Teaches), that
+--     decides instead of the level, both ways.
 --   * neither: Flow doesn't advise it (nothing nags about a spell this game
 --     may not have); /flow classquests says so, and the diagnostics carry it.
 -------------------------------------------------------------------------------
 CQ.NEAR_BELOW, CQ.NEAR_ABOVE = 4, 2
--- Pure: the class quests near a spell's level, not done, not in your log.
-function CQ.Near(quests, spellLevel, level)
+-- The spells a quest teaches, when the game says: { [spell name] = true }, or nil (it doesn't say: the quest isn't
+-- loaded, it teaches nothing, or this client has no such call). The quest data has no such field (looked 26.52.79).
+function CQ.Teaches(id)
+    local QI = C_QuestInfoSystem
+    if not (QI and QI.GetQuestRewardSpells and QI.GetQuestRewardSpellInfo) then return nil end
+    local ok, ids = pcall(QI.GetQuestRewardSpells, id)
+    local out
+    for _, spell in ipairs(ok and type(ids) == "table" and ids or {}) do
+        local okI, info = pcall(QI.GetQuestRewardSpellInfo, id, spell)
+        local name = okI and type(info) == "table" and ns.api.Safe(info.name) or nil
+        if type(name) == "string" then
+            out = out or {}
+            out[name] = true
+        end
+    end
+    return out
+end
+-- Pure: can this class quest teach that spell? What the game says it teaches decides; when it says nothing, the
+-- quest must start round the spell's own level, and at one you've (nearly) reached.
+function CQ.CanTeach(q, spell, spellLevel, level)
+    if q.teaches and next(q.teaches) then return q.teaches[spell] == true end
+    local at = q.minLevel or q.level or 0
+    spellLevel = spellLevel or 0
+    return at >= spellLevel - CQ.NEAR_BELOW and at <= spellLevel + CQ.NEAR_ABOVE and at <= (level or 0) + CQ.NEAR_ABOVE
+end
+-- Pure: the class quests that may teach a spell, not done, not in your log.
+function CQ.Near(quests, spellLevel, level, spell)
     local out = {}
     for _, q in ipairs(quests or {}) do
-        local at = q.minLevel or q.level or 0
-        if not q.done and not q.inLog and at >= (spellLevel or 0) - CQ.NEAR_BELOW and at <= (level or 0) + CQ.NEAR_ABOVE then
-            out[#out + 1] = q
-        end
+        if not q.done and not q.inLog and CQ.CanTeach(q, spell, spellLevel, level) then out[#out + 1] = q end
     end
     table.sort(out, function(a, b)
         local la, lb = a.minLevel or a.level or 0, b.minLevel or b.level or 0
@@ -248,7 +276,7 @@ ns:Register("advisor", "classQuests", {
         local now, level = CQ.Now(), UnitLevel("player")
         local talents = CQ.TalentNames()
         for _, s in ipairs(orphans) do
-            local near = CQ.Near(now, s.level, level)
+            local near = CQ.Near(now, s.level, level, s.spell)
             local where = CQ.Where(s.spell, near, talents)
             if where == "talent" then
                 out[#out + 1] = { importance = 40, text = CQ.TalentText(s.spell), improves = s.improves }
@@ -265,6 +293,12 @@ ns:Register("advisor", "classQuests", {
     end,
 })
 
+local function names(set)
+    local out = {}
+    for name in pairs(set) do out[#out + 1] = name end
+    table.sort(out)
+    return table.concat(out, ", ")
+end
 function CQ.Lines()
     if not CQ.scanned then
         pcall(CQ.Scan)
@@ -276,16 +310,16 @@ function CQ.Lines()
     for _, q in ipairs(now) do
         out[#out + 1] = string.format("  [%d] %s (level %s, from %s)%s: %s%s", q.id, tostring(q.name), tostring(q.level or "?"),
             tostring(q.minLevel or "?"), q.starter and (", " .. q.starter) or "", q.done and "done" or (q.inLog and "in your log" or "not done"),
-            (q.pre and #q.pre > 0) and (" (after " .. table.concat(q.pre, ", ") .. ")") or "")
+            ((q.pre and #q.pre > 0) and (" (after " .. table.concat(q.pre, ", ") .. ")") or "") .. (q.teaches and ("; the game says it teaches " .. names(q.teaches)) or ""))
     end
     local ok, orphans = pcall(CQ.Orphans)
     local talents = CQ.TalentNames()
     for _, s in ipairs(ok and orphans or {}) do
-        local near = CQ.Near(now, s.level, UnitLevel("player"))
+        local near = CQ.Near(now, s.level, UnitLevel("player"), s.spell)
         local where = CQ.Where(s.spell, near, talents)
         out[#out + 1] = string.format("  not at the trainer, no quest known to Flow: %s (level %d in Flow's list): %s", s.spell, s.level or 0,
             where == "talent" and "it's in your talent trees"
-            or where == "quest" and ("class quests near its level: " .. #near)
+            or where == "quest" and ("class quests near its level: " .. #near .. ", the first " .. tostring(near[1].name))
             or "not in your talent trees, no class quest near its level: this game may not have it, so Flow doesn't advise it")
     end
     local _, token = UnitClass("player")

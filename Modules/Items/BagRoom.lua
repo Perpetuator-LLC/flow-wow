@@ -14,6 +14,8 @@
 --     it has nothing else to press, one a press, while there's a slot free
 --     for what comes out; Flow Improvements lists them. Early, while there's
 --     room: a dozen clams are a dozen slots, their meat is one stack.
+--     (26.52.79) Not a locked one, and not one a press did nothing to:
+--     LockedBox.lua.
 --   * Bags nearly full (BR.TIGHT free or fewer): Flow Improvements names the
 --     stacks worth least that Flow would part with anyway (to sell or for the
 --     auction house: outgrown food and drink, other classes' reagents, junk),
@@ -37,10 +39,13 @@ function BR.On() return not (ns.db and ns.db.sell and ns.db.sell.openOnKey == fa
 -------------------------------------------------------------------------------
 
 -- Pure: is a bag slot something to open? info: the game's slot info ({ hasLoot, isLocked });
--- lines: its tooltip lines ({ left }) when the game says nothing about loot (nil: not read).
-function BR.Openable(info, lines)
+-- lines: its tooltip lines ({ left }; nil: not read); word: the game's "Locked".
+-- (26.52.79: isLocked is the SLOT being busy, its item on the move; the lock on a box is in its words. An
+-- Iron Lockbox says it holds loot like a clam, so the key was set to open it.)
+function BR.Openable(info, lines, word)
+    if ns.lockedBox and ns.lockedBox.Lock(lines, word) then return false end
     if type(info) == "table" then
-        if info.isLocked then return false end    -- (a locked box: a rogue's, or a key's)
+        if info.isLocked then return false end
         if info.hasLoot == true then return true end
     end
     for _, l in ipairs(lines or {}) do
@@ -96,25 +101,29 @@ local function slotInfo(bag, slot)
     return ok and type(info) == "table" and info or nil
 end
 
--- Every bag slot: { id, name, count, open, link, bag, slot }
+-- Every bag slot: { id, name, count, open, locked (LockedBox.lua's lock), link, bag, slot }
 function BR.Slots()
     local out = {}
-    local D, G = ns.disposition, ns.gear
+    local D, G, LB = ns.disposition, ns.gear, ns.lockedBox
     if not (D and D.EachBagItem) then return out end
     D:EachBagItem(function(bag, slot, link)
         local id = tonumber(link:match("item:(%d+)"))
         local info = slotInfo(bag, slot)
-        local open
+        local open, locked
         if info and info.hasLoot ~= nil then
-            open = BR.Openable(info, nil)
+            -- (The slot's own words, read each time: once a rogue has opened its lock they change, its number doesn't.)
+            local lines = info.hasLoot == true and LB and LB.Lines(bag, slot, link) or nil
+            open = BR.Openable(info, lines, LOCKED)
+            locked = lines and LB.Lock(lines, LOCKED) or nil
         elseif id then
             if openCache[id] == nil then
                 local ok, lines = pcall(function() return G and G.TooltipLines and G:TooltipLines("item:" .. id) end)
-                openCache[id] = BR.Openable(info, ok and lines or nil)
+                openCache[id] = BR.Openable(nil, ok and lines or nil, LOCKED)
             end
             open = openCache[id] and not (info and info.isLocked)
         end
-        out[#out + 1] = { id = id, name = link:match("%[(.-)%]") or "?", count = info and info.stackCount or 1, open = open,
+        if id and LB and LB.dud[id] then open = false end   -- (a press on it did nothing)
+        out[#out + 1] = { id = id, name = link:match("%[(.-)%]") or "?", count = info and info.stackCount or 1, open = open, locked = locked,
                           link = link, bag = bag, slot = slot }
     end)
     return out
@@ -149,7 +158,8 @@ function BR.OpensNow()
     cache, cacheAt = BR.Opens(BR.Slots()), GetTime()
     return cache
 end
-for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "LOOT_CLOSED" }) do ns:On(ev, function() cacheAt = -10 end) end
+function BR.Forget() cacheAt = -10 end
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "LOOT_CLOSED" }) do ns:On(ev, BR.Forget) end
 
 ns:Register("action", "bag:open", { order = 2.5, get = function(ctx)
     if not BR.On() or ctx.fishing or UnitIsDeadOrGhost("player") then return nil end
@@ -159,6 +169,7 @@ ns:Register("action", "bag:open", { order = 2.5, get = function(ctx)
     if not first then return nil end
     local icon = ns.api and ns.api.ItemIcon and ns.api.ItemIcon(first.id)
     return { type = "item", item = "item:" .. first.id, icon = icon,
+             before = function() if ns.lockedBox then ns.lockedBox.Pressed(first.id, first.name) end end,
              label = string.format("Open %s%s", first.name, first.count > 1 and (" (" .. first.count .. ")") or "") }
 end })
 
@@ -177,6 +188,18 @@ ns:Register("advisor", "bagRoom", {
                 text = string.format("Open %s while there's room for what's inside%s", table.concat(names, ", "),
                     (f and f < 1) and ": free a slot first" or " (your Flow key opens them)"),
                 improves = { "Bags" } }
+        end
+        -- (26.52.79) A locked box: what it needs, once and low; yours to open: a little higher.
+        local D, said = ns.disposition, {}
+        for _, s in ipairs(BR.Slots()) do
+            if s.locked and s.id and not said[s.id] and D and D.Decide then
+                said[s.id] = true
+                local okV, v = pcall(D.Decide, D, s.bag, s.slot, s.link)
+                if okV and type(v) == "table" and v.rule == "lockedBox" and v.action == "keep" then
+                    out[#out + 1] = { importance = v.mine and 50 or 15, text = s.name .. " is " .. v.reason, improves = { "Bags" },
+                        hideAs = "locked box " .. s.id }
+                end
+            end
         end
         if f and f <= BR.TIGHT then
             local least = BR.LeastWorth(BR.Disposable(), ns.lootRoom and ns.lootRoom.Kept and ns.lootRoom.Kept() or {}, BR.SHOW)
@@ -206,6 +229,14 @@ function BR.Lines()
     local parts = {}
     for _, o in ipairs(opens) do parts[#parts + 1] = string.format("%d x %s [%d]", o.count, o.name, o.id) end
     out[#out + 1] = "  to open: " .. (#parts > 0 and table.concat(parts, ", ") or "nothing")
+    parts = {}
+    for _, s in ipairs(BR.Slots()) do
+        if s.locked then
+            parts[#parts + 1] = string.format("%s [%s]: \"%s\" -> %s", s.name, tostring(s.id), tostring(s.locked.text), (ns.lockedBox.Say(s.locked)))
+        end
+    end
+    for id in pairs(ns.lockedBox and ns.lockedBox.dud or {}) do parts[#parts + 1] = "a press did nothing on [" .. id .. "]" end
+    out[#out + 1] = string.format("  locked (the game's word \"%s\"): %s", tostring(LOCKED), #parts > 0 and table.concat(parts, "; ") or "nothing")
     local least = BR.LeastWorth(BR.Disposable(), ns.lootRoom and ns.lootRoom.Kept and ns.lootRoom.Kept() or {}, 5)
     parts = {}
     for _, it in ipairs(least) do parts[#parts + 1] = string.format("%s x%d (%dc, %s)", it.name, it.count or 1, it.worth or 0, tostring(it.action)) end

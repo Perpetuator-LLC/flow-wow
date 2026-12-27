@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Reagents by the rank you have:** Flow reads what each spell takes from the spell itself, sells the seed your Rebirth has outgrown, keeps the one it takes now, and says what to buy and from whom when you have none (not checked in game yet).
 - **A "!" you can trust:** a yellow "!" over a mob means it drops something that starts a quest, and only when that's likely enough to kill for; its tooltip says what, which quest and how likely (not checked in game yet).
 - **An upgrade you'd rather sell:** pick "Sell it, don't wear it" with a right-click in Flow Improvements and it goes on the auction house instead of on you; an upgrade worth real gold waits for that choice before a key press binds it (not checked in game yet).
 - **One dungeon window:** Flow Dungeon Map has every dungeon at the left, its picture in the middle, and its quests or its bosses and loot at the right. Point at a boss or quest and the picture turns to its wing; a quest you take inside and finish outside says who has what you need, and where (not checked in game yet).

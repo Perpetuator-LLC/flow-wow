@@ -204,12 +204,20 @@ ns:Register("advisor", "trainer", {
         -- 2. Guide data for spells you've never seen at a trainer yet.
         for _, s in ipairs(ns:Get("classSpells", classToken()) or {}) do
             local waitFor = s.needs and not known[s.needs] and s.needs or nil
+            -- (By the spell's own level, not yours: a trainer read at 17 that
+            -- had no Cure Poison (a level 14 spell in Flow's list) still has
+            -- none when you turn 18. 0.35.279: it was advised again at
+            -- every level until the next visit. 26.52.79: nor "after Cat Form" for one no trainer has.)
+            local lacks = not s.quest and not s.note
+                and (T.TrainerLacks(s.spell, ns.db.trainer.services, ns.db.trainer.seenAt, s.level)
+                     -- (or any trainer, on any of your characters or a player who shared: Facts.lua)
+                     or (ns.facts and ns.facts.NotTaught and ns.facts.NotTaught(classToken(), s.spell, s.level)))
             if s.level <= level and not known[s.spell] and not listed[s.spell]
                 and T.Gated(s.spell, talentNodes, known, factTalent(s.spell)) then
                 -- (0.35.1032) A talent's spell: quiet until the talent is yours.
                 listed[s.spell] = true
                 quiet[#quiet + 1] = s.spell
-            elseif s.level <= level and not known[s.spell] and not listed[s.spell] and waitFor then
+            elseif s.level <= level and not known[s.spell] and not listed[s.spell] and waitFor and not lacks then
                 out[#out + 1] = {
                     importance = 40,
                     text = string.format("%s: after %s", s.spell, waitFor),
@@ -220,14 +228,7 @@ ns:Register("advisor", "trainer", {
                     goalKey = T.PrereqKey(ns:Get("classSpells", classToken()), waitFor,
                         ns.quests and ns.quests.ClassQuestKey),
                 }
-            elseif s.level <= level and not known[s.spell] and not listed[s.spell] and not s.quest and not s.note
-                -- (By the spell's own level, not yours: a trainer read at 17 that
-                -- had no Cure Poison (a level 14 spell in Flow's list) still has
-                -- none when you turn 18. 0.35.279: it was advised again at
-                -- every level until the next visit.)
-                and (T.TrainerLacks(s.spell, ns.db.trainer.services, ns.db.trainer.seenAt, s.level)
-                     -- (or any trainer, on any of your characters or a player who shared: Facts.lua)
-                     or (ns.facts and ns.facts.NotTaught and ns.facts.NotTaught(classToken(), s.spell, s.level))) then
+            elseif s.level <= level and not known[s.spell] and not listed[s.spell] and lacks then
                 -- (Said once in the log, so the class list can be put right.)
                 T.lacksLogged = T.lacksLogged or {}
                 if not T.lacksLogged[s.spell] then

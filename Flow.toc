@@ -2,7 +2,7 @@
 ## Title: Flow (unfettered)
 ## Notes: Levelling companion: rotation and heal advice, route planner, gear and bag sorting, quest help.
 ## Author: Sooth
-## Version: 26.52.78
+## Version: 26.52.79
 ## X-License: GPL-3.0
 ## SavedVariables: FlowDB
 ## SavedVariablesPerCharacter: FlowCharDB
@@ -116,11 +116,13 @@ Modules\Items\Goals.lua
 Modules\Items\RouteKeep.lua
 Modules\Items\BagIcons.lua
 Modules\Items\BagPurpose.lua
+Modules\Items\SpellReagents.lua
 Modules\Items\BagSweep.lua
 Modules\Items\BagBorder.lua
 Modules\Items\Vendor.lua
 Modules\Items\LootFilter.lua
 Modules\Items\LootRoom.lua
+Modules\Items\LockedBox.lua
 Modules\Items\BagRoom.lua
 Modules\Items\Crates.lua
 Modules\Items\CrateSteps.lua
@@ -188,6 +190,7 @@ Modules\PlateThreat.lua
 Modules\PlateCombo.lua
 Modules\UnitFrames.lua
 Modules\Fight\Profiler.lua
+Modules\Rotation\SpellUse.lua
 Modules\Fight\Speed.lua
 Modules\Fight\Choices.lua
 Modules\CombatLogFile.lua
@@ -440,6 +443,8 @@ Modules\Tests\BagMarks.lua
 Modules\Tests\QuestLevels.lua
 Modules\Tests\QuestText.lua
 Modules\Tests\DropChance.lua
+Modules\Tests\LockedBox.lua
+Modules\Tests\SpellReagents.lua
 Modules\Tests\QuestGroups.lua
 Modules\Tests\HoverList.lua
 Modules\Tests\RouteSettle.lua

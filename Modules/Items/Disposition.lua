@@ -679,6 +679,7 @@ function D.UnsellableAdvice(lines, ahPrice, money)
     local use
     for _, l in ipairs(lines or {}) do
         local text = type(l.left) == "string" and l.left or ""
+        if text == (LOCKED or "Locked") then return "locked: it opens once its lock is picked (vendors won't buy it)" end   -- (26.52.79; LockedBox.lua says who)
         for _, w in ipairs(D.OPEN_WORDS) do
             if text:find(w, 1, true) then return "open it: right-click it in your bags (vendors won't buy it)" end
         end

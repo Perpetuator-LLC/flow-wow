@@ -2393,6 +2393,8 @@ end
 npcPoints = timedLook("npc", npcPoints)
 vendorPoints = timedLook("vendor", vendorPoints)
 objectPoints = timedLook("object", objectPoints)
+-- (26.52.79) Who sells it, for other parts of Flow: its sellers' spots on your continent, whether on this map, their names.
+function SP.VendorPoints(itemId) return vendorPoints(itemId) end
 simulate = timedLook("simulate", simulate)
 
 -- (26.51.32) The gathering in three kinds of piece: the start (what to raise), one profession, the end (one

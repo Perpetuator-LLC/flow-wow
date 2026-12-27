@@ -27578,6 +27578,16 @@ ns:Register("test", "class quests: a spell the trainer lacks: a talent, a quest 
     }
     local near = CQ.Near(quests, 24, 27)
     t:ok(#near == 1 and near[1].id == 4, "only a quest near the spell's level, not done: " .. #near)
+    near = CQ.Near(quests, 24, 38)
+    t:ok(#near == 1 and near[1].id == 4, "at 38 still only that: a level 40 quest doesn't teach a level 24 spell: " .. #near)
+    -- (26.52.79) Where the game says what a quest teaches, that decides, both ways.
+    quests[4].teaches, quests[5].teaches = { ["Dash"] = true }, { ["Tiger's Fury"] = true }
+    near = CQ.Near(quests, 24, 38, "Tiger's Fury")
+    t:ok(#near == 1 and near[1].id == 5, "the quest the game says teaches it, whatever its level")
+    t:eq(#CQ.Near(quests, 24, 38, "Rake"), 0, "one that teaches something else isn't named")
+    quests[4].teaches, quests[5].teaches = nil, nil
+    t:ok(pcall(CQ.Teaches, 1), "asking the game never errors")
+    near = CQ.Near(quests, 24, 27)
     t:eq(#CQ.Near(quests, 24, 18), 0, "nothing near yet at 18")
     t:eq(CQ.Where("Tiger's Fury", near, { ["Tiger's Fury"] = true }), "talent", "in your talent trees: a talent")
     t:eq(CQ.Where("Tiger's Fury", near, {}), "quest", "a quest near its level: that")
@@ -29446,7 +29456,8 @@ end)
 ns:Register("test", "bags: clams and crates opened early; the stacks worth least named when bags are tight", function(t)
     local BR = ns.bagRoom
     t:ok(BR.Openable({ hasLoot = true }), "the game says it holds loot: open it")
-    t:ok(not BR.Openable({ hasLoot = true, isLocked = true }), "a locked box: not")
+    t:ok(not BR.Openable({ hasLoot = true, isLocked = true }), "its slot busy (being moved): not now")
+    t:ok(not BR.Openable({ hasLoot = true }, { { left = "Iron Lockbox" }, { left = "Locked" }, { left = "Requires Pick Lock (70)" } }), "a locked box: not")
     t:ok(BR.Openable(nil, { { left = "Waylaid Crate" }, { left = "<Right Click to Open>" } }), "its words say open: open it")
     t:ok(not BR.Openable({ hasLoot = false }, nil), "plain things: not")
     local opens = BR.Opens({ { id = 5523, name = "Small Barnacled Clam", count = 3, open = true },

@@ -1368,6 +1368,13 @@ game (account): `ns.db.crates.shop` (MERCHANT_SHOW, what costs Merchant's Favor 
 quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (the bags before and after a fill), `.info`,
 `.favorId`. `Modules/Items/KeptWorth.lua` (`ns.keptWorth`) is the advisor `keptWorthSelling`: kept-for-what-it-is items
 (`KW.RULES`) the auction house pays at least `KW.TIMES` a vendor for; never a sale.
+`Modules/Items/SpellReagents.lua` (`ns.spellReagents`, 26.52.79) reads the "Reagents:" line of each class spell you know from its tooltip, a few a
+frame after login and when your spells change; no table of ranks. `SR.Of(name)` -> "now" / "past" / "later" and the words, asked first by the
+`ownClassReagent` rule (BagPurpose.lua); nil (the game doesn't say) leaves the old rule. `ns.db.spellReagents.asked` (per character) is what each
+spell has asked for. Its advisor and its navGoal `spellReagents` (optional) are what to buy. `Modules/Rotation/SpellUse.lua` (`ns.spellUse`):
+`SU.Of(spell)` -> "fights" (cast lately), "keys" (your rotation), "bars" or nil: ask it before suggesting anything for a spell.
+`Modules/Items/LockedBox.lua` (`ns.lockedBox`, 26.52.79): the lock on a box is the game's "Locked" line in its bag slot's tooltip
+(`LB.Read`), never slot info's `isLocked` (the slot is busy). The `lockedBox` disposition says what opens it; `LB.Pressed` watches a press of "Open".
 `Modules/Quests/DropChance.lua` (`ns.dropChance`, 26.52.77) is the one rule for "is an item that starts a quest worth killing this mob for"
 (`DC.Judge`: your own looting, else `Q.DropRate`, else how many kinds of mob and zones `Q:DropInfo` counted, else worth it). The nameplate's "!"
 (`ns.questMarks.DropMark`), its tooltip (`AddDropLines`) and the tracker's line (`Q:DropNear`) all ask it. `ns.db.quests.dropSince` (per character)

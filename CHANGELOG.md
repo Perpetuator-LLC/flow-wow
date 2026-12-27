@@ -1,5 +1,24 @@
 # Changelog
 
+## 26.52.79
+
+Not checked in game yet:
+
+- **A locked box isn't offered to open.** Your Flow key was set to an Iron Lockbox that can't be opened, and Flow Improvements said to open it.
+  Flow reads the lock from the box's own words now. Flow Improvements says once, low in the list, what it needs: "Iron Lockbox is locked: a
+  rogue with lockpicking 70 opens it; a vendor gives 87c as it is", or your own Pick Lock or key when you have one. It's kept in your bags,
+  or listed at the auction house when that clearly pays more than a vendor. Once a rogue has picked the lock, the key opens it.
+- **A press that opens nothing isn't offered again** until something in your bags changes, whatever the reason.
+- **Reagents go by the rank you have.** Maple Seed was kept for Rebirth although your Rebirth takes Stranglethorn Seed by now. Flow reads what
+  each of your spells takes from the spell itself, for every class: what it takes now is kept, what an earlier rank took is sold ("Rebirth now
+  takes Stranglethorn Seed"), and what a later rank takes stays. Where the game doesn't say, nothing changes.
+- **You're told when you have none of it.** With no reagent for a spell you use, Flow Improvements says what to buy, for how much and who sells
+  it, and the route stops at that vendor when you pass close by, never as a trip of its own. In your bank already: it says to take it out.
+  `/flow reagents` lists what each spell takes.
+- **A quest far above a spell's level isn't named for it any more.** At level 38 Flow said the level 40 Wisdom of the Guardians may teach Tiger's
+  Fury, a level 24 spell. Only a class quest round the spell's own level is named now, or the one the game itself says teaches it. With
+  neither, Flow stays quiet about a spell no trainer has.
+
 ## 26.52.78
 
 Not checked in game yet:

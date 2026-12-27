@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Reagents by the rank you have** (26.52.79, not checked in game yet): Flow reads what each spell takes from the spell itself. The seed your
+  Rebirth has outgrown is sold, the one it takes now is kept, and with none left you're told what to buy, for how much and from whom.
+- **Locked boxes** (26.52.79, not checked in game yet): your Flow key leaves them alone, and Flow says what opens each one.
 - **A "!" you can trust** (26.52.77, not checked in game yet): the yellow "!" over a mob means it drops something that starts a quest, and now only
   when that's likely enough to kill for. Point at the mob for what, which quest and how likely.
 - **An upgrade you'd rather sell** (26.52.76, not checked in game yet): "Sell it, don't wear it" on a right-click in Flow Improvements, and it's
@@ -1112,7 +1115,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   first; delivering it and handing the quest in wait until they're filled.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
   is free for what comes out; with nearly full bags Flow Improvements names the stacks worth least that
-  Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`.
+  Flow would part with anyway (outgrown food, other classes' reagents). `/flow bagroom`. A locked box isn't opened: Flow
+  says what opens it (your Pick Lock or key, else a rogue) and what it fetches as it is.
+- **Spell reagents by rank**: what each of your spells takes is read from its own tooltip, every class. The one it takes
+  now is kept, an outgrown one sold; with none left, a line in Flow Improvements and a stop when a vendor of it is on
+  your way. `/flow reagents`.
 - **Herbs and ore on the minimap**: a thin ring on each spot near you that you can gather (the game's own
   yellow dot shows inside when one is up; grey while too far to tell, `/flow nodes seen <yd>`); the one the
   profession pointer aims at gets a ring of eight violet dots.
@@ -1450,7 +1457,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow nodes seen`.
 - **Quests:** `/flow questlog` (`left`, `zones`), `/flow questline <quest number>`, `/flow accept`,
   `/flow turnin`, `/flow quest` (`plates`), `/flow missed`, `/flow leftovers`, `/flow questbags`,
-  `/flow tidy`, `/flow questitems`, `/flow questshare`, `/flow escorts`, `/flow repeatables`, `/flow classquests`,
+  `/flow tidy`, `/flow questitems`, `/flow questshare`, `/flow escorts`, `/flow repeatables`, `/flow classquests`, `/flow reagents`,
   `/flow rep`, `/flow boons`, `/flow journal`, `/flow spots`.
 - **Dungeons:** `/flow dungeonwindow` (Flow Dungeon Quests), `/flow dungeonmap`, `/flow dungeons`
   (`leave`, `back`, `off`), `/flow dungeon`.

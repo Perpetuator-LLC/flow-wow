@@ -75,6 +75,12 @@ function BP.ReagentText(spell, known)
 end
 ns:Register("disposition", "ownClassReagent", { order = 26.5, check = function(i)
     if not (i.name and not i.gear) then return nil end
+    -- (26.52.79) What the game's own tooltips say, for the ranks you have (SpellReagents.lua): Maple Seed was kept
+    -- for a Rebirth that takes Stranglethorn Seed by now. nil: it doesn't say, and the names below decide as before.
+    local SR = ns.spellReagents
+    local okR, kind, words, of = pcall(function() if SR and SR.Of then return SR.Of(i.name) end end)
+    if okR and kind == "past" then return D.SaleOf(i, words) end
+    if okR and kind then return { action = "keep", reason = words, icon = select(2, ns.api.SpellInfo(of)) or D.ICON_QUEST } end
     local classes = ns:Get("classReagent", i.name)
     local _, class = UnitClass("player")
     if not (classes and classes[class or ""]) then return nil end
