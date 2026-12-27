@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The pouch, the keyring, and the cooldowns' own menu** (26.52.75, not checked in game yet): Flow Top Bar's bag slots have your
+  profession pouch and keyring too. Right-click a cooldown icon for which way the row grows, its size and Flow Edit Mode, whose box now
+  lies exactly over the icons.
 - **One dungeon window** (26.52.74, not checked in game yet): Flow Dungeon Map has every dungeon at the left, its picture in the middle, and its
   quests or its bosses and loot at the right. Point at a boss or quest and the picture turns to its wing. A quest you take inside and
   finish outside says who has what you need, and where.
@@ -234,8 +237,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   stands by itself, wherever you drag it, with a face for each of your spells on a cooldown of its own,
   soonest ready first, with the seconds left (`/flow cooldowns`). A spell whose effect is on you (Prowl
   while you're hidden, Evasion while its buff is up) shows "on" with a green edge instead, chosen for
-  every class by what the spell is for (`/flow comingback` lists them). To move it when nothing is
-  cooling, right-click a Flow button and choose Edit buttons: it shows greyed, ready to drag. Point at a face for the spell's tooltip and the time left; clicks go through it. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
+  every class by what the spell is for (`/flow comingback` lists them). Right-click a face for its
+  options (26.52.75): show or hide, which way it grows, its size, Flow Edit Mode. To move it when nothing is
+  cooling, right-click a Flow button and choose Flow Edit Mode: it shows greyed, ready to drag. Point at a face for the spell's tooltip and the time left; left-clicks go through it. (Until 0.35.847 a second display, Spells coming back, hung beside button 1.)
 - **Which spells take you out of a form** (druid): Flow watches your casts and learns, for each
   spell, whether it kept you in Bear or Cat Form or took you out. The spell's tooltip says so
   ("Flow: takes you out of Bear Form", "Flow: keeps you in Bear Form and Cat Form", or not seen

@@ -50,7 +50,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Flow Look sets up its own macro and key:** `/flow look` picks the mob (by its whole name, learned when Flow sees it), the spell and the key, then makes the macro and binds the key in two steps; spam it and it targets and tags the rare the moment it's in reach. A Look item on Flow Top Bar
 - **Waylaid Crates, weighed in numbers:** sold empty unless a quest wants them or you'd spend the Merchant's Favor on recipes for your professions; then the cheapest are filled first, and the reason says what each costs (not checked in game yet).
 - **Kept things worth selling:** Flow Improvements names food and other things Flow keeps that the auction house pays well for, such as Deviate Fish; Flow never sells them for you (not checked in game yet).
-- **Flow Top Bar items with options of their own:** right-click any item; bag slots to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
+- **Flow Top Bar items with options of their own:** right-click any item; bag slots (your profession pouch and keyring too) to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet bag reminder on your route (not checked in game yet).
 - **One choice per profession:** Level it as I go, Level it fast (Flow plans what to learn, buy and make, and the
@@ -76,7 +76,7 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
   your heal, your second attack and your potion.
 - A second button for buffs, food, drink and bandages between fights; up to four in all.
 - Out of a fight the key does your step's action: loot, skin, gather, fish, use a quest's item.
-- Flow Cooldowns, a threat badge and combo points on nameplates.
+- Flow Cooldowns (right-click an icon for its options), a threat badge and combo points on nameplates.
 
 **The route and the arrow**
 - Your whole trip in one order: objectives, hand-ins, pick-ups, trainers, vendors, flights,

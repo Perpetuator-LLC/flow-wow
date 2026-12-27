@@ -18,6 +18,7 @@ S.HOMES.map          = { title = "Flow Router", order = 40 }          -- the wor
 S.HOMES.infobar      = { title = "Flow Top Bar", order = 50 }
 S.HOMES.unitframes   = { title = "Flow Unit Frames", order = 55 }
 S.HOMES.buffs        = { title = "Flow Buffs", order = 58 }
+S.HOMES.cooldowns    = { title = "Flow Cooldowns", order = 59 }
 S.HOMES.improvements = { title = "Flow Improvements", order = 60 }
 S.HOMES.look         = { title = "Flow Look", order = 65 }
 S.HOMES.banker       = { title = "Flow Banker", order = 70 }          -- your bags and the bank

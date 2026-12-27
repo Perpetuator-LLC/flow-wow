@@ -28,8 +28,8 @@
 -- flashes a face), but its seconds are the game's, not Flow's, until
 -- the fight ends and times can be read again.
 --
--- The faces are look-only: no mouse, nothing cast, nothing secure. Move
--- the row like Flow's other buttons: in edit mode (right-click a button, Flow Edit Mode), drag it.
+-- The faces are look-only: nothing cast, nothing secure. Move the row like
+-- Flow's other buttons: in edit mode (right-click a face or a button, Flow Edit Mode), drag it.
 --
 -- (0.35.847) The one cooldown display. "Spells coming back" (ComingBack.lua,
 -- a column that hung off button 1) showed the same waits a second time;
@@ -58,6 +58,15 @@
 -- is kept for the diagnostics (CD.Lines), so one that overstays shows there.
 -- And each face has a tooltip: the spell's own, and the time left. A face
 -- takes the mouse's hover only, never its clicks.
+--
+-- (26.52.75) "When there's 2 or 3, the area shoots off to the left, even though the buttons fill to the right." The
+-- row's frame was made as wide as its faces while it hung by its middle, and the first face sat in that middle: the
+-- box spread both ways, the faces one. The frame stays one face in size now (its place is the first face's, as it
+-- always was saved), and CD.box lies over exactly the faces that show, whichever way they grow. The move handle and
+-- the alignment lines go by the box (ns.BoxOver, ns.BoxOf: MoveHandle.lua).
+-- "If I right click on the cooldowns, it doesn't have the menu like the flow buffs do." It has: CD.MenuRows, the
+-- same rows in Flow Edit Mode's pane and in Flow Settings. A face takes the right button and passes the others on
+-- (ns.RightOnly).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -279,12 +288,13 @@ end
 
 local row, faces = nil, {}
 
--- (0.35.935) A face hears the mouse over it and lets every click through. -> "hover" (clicks pass), or
--- "all" on a client without the split (then a click on a face stops at it, as on any icon).
+-- (0.35.935) A face hears the mouse over it and lets clicks through; (26.52.75) but for the right button, which
+-- opens the row's options. -> ns.RightOnly's word ("right", "later" in a fight, "all").
 function CD.FaceMouse(f)
-    CD.mouse = ns.HoverOnly(f)
+    CD.mouse = ns.RightOnly(f)
     return CD.mouse
 end
+CD.MENU_HINT = "Right-click: Flow Cooldowns' options"
 -- A face's tooltip: the spell's own, then the time left (CD.TipLine). CD.lastTip: what it said (tests).
 function CD.Tip(face)
     if not (face and (face.spell or face.kind == "preview")) then return false end
@@ -302,6 +312,9 @@ function CD.Tip(face)
     local line = CD.TipLine(face.kind, left)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(line, 1, 0.82, 0, true)
+    if not (face.IsMouseClickEnabled and not face:IsMouseClickEnabled()) then   -- (not while a fight keeps the button from it)
+        GameTooltip:AddLine(CD.MENU_HINT, 0.6, 0.6, 0.6, true)
+    end
     CD.lastTip = { spell = face.spell, line = line, left = left }
     GameTooltip:Show()
     return true
@@ -326,13 +339,14 @@ local function buildFace(parent)
     f.timer:SetPoint("CENTER")
     f.timer:SetTextColor(1, 0.95, 0.7)
     ns.AddCooldown(f, f.timer)
-    -- (0.35.935) "If I hover over a cooldown there's no tooltip." The mouse's hover only: a click goes
-    -- through to the world, as it did when the faces took no mouse at all.
+    -- (0.35.935) "If I hover over a cooldown there's no tooltip." A left-click goes through to the world, as it
+    -- did when the faces took no mouse at all.
     f:SetScript("OnEnter", function(self) CD.hover = self; pcall(CD.Tip, self) end)
     f:SetScript("OnLeave", function(self)
         if CD.hover == self then CD.hover = nil end
         GameTooltip:Hide()
     end)
+    f:SetScript("OnMouseUp", function(_, button) if button == "RightButton" then CD.OpenMenu() end end)
     -- (0.35.938) After the scripts: on this client giving a frame an OnEnter turns its whole mouse on, clicks
     -- too (the self-test read a face as taking clicks; the world map's marks, which do this last, did not).
     CD.FaceMouse(f)
@@ -340,6 +354,11 @@ local function buildFace(parent)
     return f
 end
 
+-- Flow Edit Mode's window, when it shows this row's options, says what the menu or the wheel just changed.
+local function paneAgain()
+    local P = ns.editPanes
+    if P and P.selected == "cooldowns" and ns.FlowEditing and ns.FlowEditing() then pcall(P.Fill) end
+end
 -- (0.35.1020) Which way the row grows: Flow Edit Mode's Flow Cooldowns, "Grow". nil: by the half of the
 -- screen it's in (ns.GrowDefault "row").
 function CD.Grow() return ns.GrowOf(cfg().grow, CD.frame, "row") end
@@ -347,12 +366,33 @@ function CD.SetGrow(dir)
     if dir ~= nil and not ns.IsGrow(dir) then return false end
     cfg().grow = dir
     CD.Layout()
+    paneAgain()
     return true
+end
+-- (26.52.75) The size, by the menu, the pane and Flow Settings: the wheel's own way (the first face stays put).
+CD.SCALES = { 0.5, 0.75, 1, 1.25, 1.5, 2 }
+function CD.Scale() return ns.ClampScale(cfg().scale or 1) end
+function CD.SetScale(size)
+    if type(size) ~= "number" or not (CD.handle and CD.handle.ScaleTo) then return false end
+    return CD.handle:ScaleTo(size)
+end
+-- (26.52.75) The box over the first n faces: all you see of the row, and nothing more. -> the way it grows
+local boxed
+function CD.FitBox(n)
+    if not CD.box then return nil end
+    n = math.max(1, math.min(n or 1, CD.MAX_FACES))
+    local key = n .. (CD.dir or "right")
+    if boxed ~= key then
+        boxed = key
+        ns.BoxOver(CD.box, faces[1], faces[n], CD.dir)
+    end
+    return CD.dir
 end
 -- Each face hangs from the one before, the chosen way; the first sits on the row's own spot.
 function CD.Layout()
     if not CD.frame then return end
     local dir = CD.Grow()
+    CD.dir = dir
     local p, rp, x, y = ns.GrowChain(dir, CD.GAP)
     for i = 1, CD.MAX_FACES do
         local face = faces[i]
@@ -362,21 +402,25 @@ function CD.Layout()
             else face:SetPoint(p, faces[i - 1], rp, x, y) end
         end
     end
+    CD.FitBox(CD.standing)
 end
 
 local function build()
     local f = CreateFrame("Frame", "FlowCooldowns", UIParent)
-    f:SetSize(CD.SIZE, CD.SIZE)
+    f:SetSize(CD.SIZE, CD.SIZE)   -- (one face, however many stand: its place is the first one's)
     f:SetFrameStrata("MEDIUM")   -- (under the game's own windows, like Flow's icon)
     ns.RestorePlace(f, cfg(), 66, -160)   -- right of Flow's icon's home spot
     -- Put back with Flow's other buttons after login and when the screen or UI scale changes.
-    if ns.Placed then ns.Placed(f, function() ns.RestorePlace(f, cfg(), 66, -160) end) end
+    if ns.Placed then ns.Placed(f, function() ns.RestorePlace(f, cfg(), 66, -160); CD.Layout() end) end
     for i = 1, CD.MAX_FACES do faces[i] = buildFace(f) end
     CD.frame = f
+    CD.box = CreateFrame("Frame", nil, f)
+    f.FlowBox = CD.box
     CD.Layout()
     if ns.MoveHandle then
         CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end, edit = true, pane = "cooldowns",   -- (0.35.858: moved in edit mode)
-            onDone = function() CD.Layout() end })   -- (0.35.1020: moved to the other half, the way it grows by default follows)
+            menu = function() return CD.OpenMenu() end,
+            onDone = function() CD.Layout(); paneAgain() end })   -- (0.35.1020: moved to the other half, the way it grows by default follows)
     end
     f:Hide()
     return f
@@ -616,10 +660,11 @@ local function tick()
             if GameTooltip:IsOwned(hov) then GameTooltip:Hide() end
         end
     end
+    CD.standing = n
     if n == 0 then
         if row:IsShown() then row:Hide() end
     else
-        row:SetWidth(n * CD.SIZE + (n - 1) * CD.GAP)
+        CD.FitBox(n)
         if not row:IsShown() then
             row:Show()
             -- (Its drag handle comes with it: edit mode.)
@@ -690,7 +735,48 @@ function CD.SetOn(on)
     if on then cfg().enabled = true else cfg().enabled = false end
     rescanKnown()
     tick()
+    paneAgain()
 end
+
+-------------------------------------------------------------------------------
+-- (26.52.75) Its right-click menu; the same rows in Flow Edit Mode's pane and in Flow Settings, at Flow Cooldowns
+-------------------------------------------------------------------------------
+CD.NAME = "Flow Cooldowns"
+CD.CHOICES = { grow = "Grow", size = "Size" }
+function CD.MenuRows()
+    local C = CD.CHOICES
+    local parts = {
+        function() return { title = true, text = CD.NAME } end,
+        function()   -- (the same switch as "Cooldowns" in Flow Buttons and the Flow menu's Windows)
+            return { kind = "cooldowns", key = "shown", text = "Show the cooldown row", stay = true,
+                tip = "Untick to hide it. To show it again: the Flow menu, Windows, Cooldowns; or Flow Settings.",
+                checked = CD.On(),
+                refresh = function(it) it.checked = CD.On() end,
+                func = function() CD.SetOn(not CD.On()) end }
+        end,
+        function() return ns.editPanes.MoveRow("cooldowns") end,
+        function()
+            return { kind = "cooldowns", key = "settings", text = "Open Flow Settings for Flow Cooldowns", menuOnly = true,
+                tip = "Flow Settings, On their windows: Flow Cooldowns. The same options as this menu.",
+                func = function() ns.settings:OpenFor("cooldowns") end }
+        end,
+    }
+    for _, part in ipairs(ns.menu.GrowParts("cooldowns", C.grow, function() return cfg().grow end, CD.SetGrow,
+        "Away from the nearer side of your screen: right from the left half, left from the right half.")) do parts[#parts + 1] = part end
+    parts[#parts + 1] = function() return { title = true, text = C.size } end
+    for _, s in ipairs(CD.SCALES) do
+        parts[#parts + 1] = function()
+            return ns.menu.Radio("cooldowns", C.size, string.format("%d%%", s * 100), function() return math.abs(CD.Scale() - s) < 0.01 end,
+                function() CD.SetScale(s) end, "The first face stays where it is. In Flow Edit Mode, Ctrl + wheel over it gives the sizes between.")
+        end
+    end
+    return ns.menu.SafeRows(parts, "cooldowns")
+end
+function CD.OpenMenu()
+    return ns.menu:Open(CD.MenuRows(), { again = CD.MenuRows })
+end
+ns:Register("settingsSection", "cooldowns", { group = "key", topic = "combat", home = "cooldowns", title = CD.NAME,
+    build = function() return CD.MenuRows() end })
 -- The Flow menu, Windows (0.35.987: Modules/MenuWindows.lua).
 ns:Register("menuWindow", "cooldowns", { label = "Cooldowns", kind = "bar", order = 30,
     tip = "A row of faces for your spells on their own cooldown, soonest ready first. Untick: no row.",
@@ -707,13 +793,27 @@ if ns.settings and ns.settings.AddCheck then
             .. "game hides cooldown times from add-ons, so the game's own frame draws those faces and counts them "
             .. "down, the way Flow's icon already does: the faces stay up. When nothing is cooling, nothing stands. "
             .. "A spell whose effect is on you (Prowl while you're hidden, Evasion while its buff is up) shows \"on\" with a green edge. "
-            .. "Point at a face for the spell's tooltip and the time left; clicks go through it. "
-            .. "To move it: right-click a Flow button, Flow Edit Mode: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
+            .. "Point at a face for the spell's tooltip and the time left; right-click it for the row's options (left-clicks go through it). "
+            .. "To move it: right-click a face or a Flow button, Flow Edit Mode: it shows, greyed if nothing is cooling; drag it where you want it. Off: no row.",
         get = function() return CD.On() end,
         set = function(on) CD.SetOn(on) end,
     })
 end
 
+-- (26.52.75) The box against the faces, for the diagnostics: how it grows, and whether the two agree on the screen.
+function CD.BoxLine()
+    local n = math.max(1, CD.standing or 0)
+    local function rect(f) local l, b, w, h = f:GetRect(); return l and { l, b, l + w, b + h } or nil end
+    local first, last, box = faces[1] and rect(faces[1]), faces[n] and rect(faces[n]), CD.box and rect(CD.box)
+    local said = "can't be read"
+    if first and last and box then
+        local off = math.max(math.abs(math.min(first[1], last[1]) - box[1]), math.abs(math.min(first[2], last[2]) - box[2]),
+            math.abs(math.max(first[3], last[3]) - box[3]), math.abs(math.max(first[4], last[4]) - box[4]))
+        said = off < 0.5 and "over its faces" or string.format("OFF ITS FACES by %.1f", off)
+    end
+    return string.format("  grows %s (%s), size %d%%, its box over %d: %s", tostring(CD.dir), ns.IsGrow(cfg().grow) and "chosen" or "by its place",
+        math.floor(CD.Scale() * 100 + 0.5), n, said)
+end
 function CD.Lines()
     local state = "off (Flow Settings, Easy keys)"
     if CD.On() then state = "on" end
@@ -737,11 +837,8 @@ function CD.Lines()
     table.sort(marks)
     out[#out + 1] = "  casts marked for a fight (a face tried from the game's sweep): " .. (#marks > 0 and table.concat(marks, ", ") or "none")
     -- (0.35.938: as the face itself says now, not as it was set: a script given later turned clicks back on.)
-    local f1 = faces[1]
-    local clicks = f1 and f1.IsMouseClickEnabled and f1:IsMouseClickEnabled()
-    out[#out + 1] = "  a face takes: " .. ((CD.mouse == "hover" and not clicks) and "the mouse's hover only (clicks pass through)"
-        or (CD.mouse == "hover" and "hover AND CLICKS, though set to hover only (the face says it takes clicks)")
-        or "hover and clicks (this client can't split them)")
+    out[#out + 1] = "  a face takes: " .. ns.MouseWords(faces[1]) .. " (asked: " .. tostring(CD.mouse) .. ")"
+    out[#out + 1] = CD.BoxLine()
     out[#out + 1] = "  the game's own cooldown object for a hidden time: " .. ((C_Spell and C_Spell.GetSpellCooldownDuration) and "yes" or "no")
     if #CD.history > 0 then
         out[#out + 1] = "  stood lately (newest last):"
@@ -757,5 +854,6 @@ ns.commands.cooldowns = function()
 end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
-    "On unless you turn it off in Flow Settings (Easy keys), or in Flow Buttons (/flow jobs), How they look. To move it: right-click a Flow button, Flow Edit Mode.",
+    "On unless you turn it off in Flow Settings (Easy keys), or in Flow Buttons (/flow jobs), How they look. To move it: right-click a face or a Flow button, Flow Edit Mode.",
+    "Right-click a face for its options: which way it grows, its size, show or hide it.",
 } })

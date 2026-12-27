@@ -374,8 +374,8 @@ reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\
 -- Every bag at once (the backpack's own toggle when the game has no all-bags one); `keys`: the keyring.
 -- Bag windows aren't UI panels, so opening them from here taints nothing. -> what was called, or nil
 function IB.OpenBags(keys)
-    local order = keys and { "ToggleKeyRing" } or { "ToggleAllBags", "OpenAllBags", "ToggleBackpack" }
-    for _, name in ipairs(order) do
+    if keys then return (IB.OpenKeyring()) end   -- (26.52.75: it has more than one way in)
+    for _, name in ipairs({ "ToggleAllBags", "OpenAllBags", "ToggleBackpack" }) do
         local fn = _G[name]
         if type(fn) == "function" and pcall(fn) then return name end
     end
@@ -1964,7 +1964,7 @@ function IB.OpenAddonMenu() return ns.menu:Open(IB.AddonRows(), { again = IB.Add
 -- classic had and Forever may not: these lines say which are there, so a tick that does nothing
 -- (a bar that won't fade, a click that opens no bag) is told from the game, not guessed.
 -------------------------------------------------------------------------------
-IB.GAME_FUNCS = { "ToggleAllBags", "OpenAllBags", "ToggleBackpack", "ToggleKeyRing", "HasNewMail",
+IB.GAME_FUNCS = { "ToggleAllBags", "OpenAllBags", "ToggleBackpack", "ToggleKeyRing", "IsBagOpen", "HasNewMail",
     "GetLatestThreeSenders", "ChatFrame_OpenChat", "GetWatchedFactionInfo", "GetXPExhaustion", "ToggleCalendar",
     "ToggleGuildFrame", "ToggleFriendsFrame", "ToggleBag", "PutItemInBag", "PickupBagFromSlot", "CursorHasItem",
     "ContainerIDToInventoryID", "IsPlayerSpell" }
@@ -2034,6 +2034,9 @@ function IB.Lines()
         tostring(IB.BagSlotsOn()), strip and strip:IsShown() and "shown" or "not shown", hb and (hb:IsShown() and "shown" or "hidden") or "none",
         tostring(IB.HearthChoice()), hb and tostring(hb:GetAttribute("item") or hb:GetAttribute("spell")) or "-",
         tostring(ns.db and type(ns.db.repairCost) == "table" and ns.db.repairCost.rate or "unknown"))
+    out[#out + 1] = string.format("profession pouch: container %s, slot %s; %s", tostring(IB.POUCH), tostring(IB.POUCH and IB.BagInvSlot(IB.POUCH)),
+        not IB.POUCH and "this game has none" or IB.SlotLook(IB.POUCH) == IB.EMPTY_BAG and "empty" or "worn")
+    out[#out + 1] = IB.KeyringLine()
     local cal = C_Calendar and type(C_Calendar.GetNumPendingInvites) == "function"
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if mouseDownOK == nil then
@@ -2255,34 +2258,151 @@ end
 -- (26.51.5: "say show all bags or something like that, so that the user could now drag and drop bags into the
 -- bars and the keychain and their profession bag ... And then we could actually hide the entire bag bar")
 IB.BAG_SLOTS_LABEL = "Show bag slots"
+IB.KEYRING_LABEL = "Show the keyring"
+IB.OPEN_KEYRING_LABEL = "Open the keyring"
 IB.HIDE_BAG_BAR_LABEL = "Hide the game's bag bar"
 IB.SLOT_SIZE = 28
-IB.KEYRING = -2   -- the keyring's container number, as the game numbers it
+-- (26.52.75) "When we say that we want to show bag slots, it should show the profession pouch too. And maybe even
+-- the key ring." The keyring never stood here: Flow asked for ToggleKeyRing, which Forever hasn't got, and knew the
+-- keyring as container -2, classic's number, which on Forever is a bank tab. The game says its own number now
+-- (-1 there), and its own keyring button opens it with ToggleBag. Read from the game's own source for Forever.
+-- Pure: the keyring's container number: the game's constant, else its list of bags; classic's -2 only on a client
+-- that has no such list. nil: this game has none.
+function IB.KeyringBag(constant, bagIndex)
+    if type(constant) == "number" then return constant end
+    if type(bagIndex) == "table" then return type(bagIndex.Keyring) == "number" and bagIndex.Keyring or nil end
+    return -2
+end
+IB.KEYRING = IB.KeyringBag(_G.KEYRING_CONTAINER, _G.Enum and _G.Enum.BagIndex)
+-- Pure: the profession pouch's container number, or nil where the game has no such slot. hasSlot: its button is there.
+function IB.PouchBag(hasSlot, bagIndex, bagSlots)
+    if not hasSlot then return nil end
+    local n = type(bagIndex) == "table" and bagIndex.ReagentBag or nil
+    if type(n) == "number" then return n end
+    return (type(bagSlots) == "number" and bagSlots or 4) + 1   -- (the slot after the ordinary bags)
+end
+IB.POUCH = IB.PouchBag(type(_G.CharacterReagentBag0Slot) == "table", _G.Enum and _G.Enum.BagIndex, _G.NUM_BAG_SLOTS)
+-- Pure: may this slot's bag be taken off and put on (the four bags, the pouch; never the backpack or the keyring)?
+function IB.Swappable(bag, pouch)
+    if type(bag) ~= "number" then return false end
+    return (bag >= 1 and bag <= 4) or (pouch ~= nil and bag == pouch)
+end
+
+-- The keyring. Pure: has this game one to show? o = { toggle (ToggleKeyRing is there), bag (its container number),
+-- open (ToggleBag is there), button (its button is there), should (the game's own "show the keyring", nil: not said) }
+function IB.KeyringHere(o)
+    if o.toggle then return true end
+    if not (o.bag and o.open) then return false end
+    if o.should ~= nil then return o.should end
+    return o.button == true
+end
+function IB.HasKeyring()
+    local should
+    if C_ActionBar and type(C_ActionBar.ShouldShowKeyring) == "function" then
+        local ok, v = pcall(C_ActionBar.ShouldShowKeyring)
+        if ok and type(known(v)) == "boolean" then should = v end
+    end
+    return IB.KeyringHere({ toggle = type(_G.ToggleKeyRing) == "function", bag = IB.KEYRING,
+        open = type(_G.ToggleBag) == "function", button = type(_G.KeyRingButton) == "table", should = should })
+end
+-- The ways in, in order: { name, fn (nil: this game hasn't got it), arg }. Never a click on the game's own button.
+function IB.KeyringWays()
+    return { { "ToggleKeyRing", _G.ToggleKeyRing }, { "ToggleBag", IB.KEYRING and _G.ToggleBag or nil, IB.KEYRING } }
+end
+-- Is the keyring's window up? nil: the game can't be asked.
+function IB.KeyringUp()
+    local f = _G.IsBagOpen
+    if type(f) ~= "function" or not IB.KEYRING then return nil end
+    local ok, v = pcall(f, IB.KEYRING)
+    if not ok then return nil end
+    return known(v) and true or false
+end
+-- Has the game turned your keyring on? It does when you get your first key, and opens nothing before. nil: not said.
+function IB.KeyringOn()
+    local f = (C_CVar and C_CVar.GetCVarBool) or _G.GetCVarBool
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, "showKeyring")
+    v = ok and known(v)
+    if type(v) == "boolean" then return v end
+    return nil
+end
+IB.KEYRING_NO_KEY = "the game opens the keyring only once you have had a key, and it says you haven't yet."
+IB.KEYRING_FAILED = "the keyring didn't open. Your next /reload saves what was tried, for /flow feedback."
+IB.KEYRING_NONE = "this game gave Flow no way to open the keyring."
+-- Opens or closes the keyring; says so in words when nothing came of it. IB.keyringLast: what was tried, for the
+-- diagnostics. -> the way that worked (or that ran, where the game can't be asked), or nil
+function IB.OpenKeyring()
+    local rec = { at = date("%H:%M:%S"), on = IB.KeyringOn(), tried = {} }
+    IB.keyringLast = rec
+    local ran
+    for _, way in ipairs(IB.KeyringWays()) do
+        local name, fn, arg = way[1], way[2], way[3]
+        if type(fn) ~= "function" then
+            rec.tried[#rec.tried + 1] = name .. ": not in this game"
+        else
+            local before = IB.KeyringUp()
+            local ok, err = pcall(fn, arg)
+            local after = IB.KeyringUp()
+            rec.tried[#rec.tried + 1] = string.format("%s(%s): %s, its window %s before, %s after", name, tostring(arg or ""),
+                ok and "ran" or ("error " .. tostring(err)), IB.UpText(before), IB.UpText(after))
+            if ok and (before == nil or before ~= after) then return name, rec end
+            ran = ran or ok
+        end
+    end
+    ns:Print(IB.NAME .. ": " .. ((rec.on == false and IB.KEYRING_NO_KEY) or (ran and IB.KEYRING_FAILED) or IB.KEYRING_NONE))
+    return nil, rec
+end
+-- Pure: up, not up, or not known.
+function IB.UpText(v) if v == nil then return "can't tell" end return v and "up" or "not up" end
+function IB.KeyringLine()
+    local r = IB.keyringLast
+    return string.format("keyring: here %s, container %s, turned on by the game %s, on the strip %s, window now %s; %s",
+        IB.HasKeyring() and "yes" or "no", tostring(IB.KEYRING), IB.KeyringOn() == nil and "can't tell" or tostring(IB.KeyringOn()),
+        IB.KeyringShown() and "yes" or "no", IB.UpText(IB.KeyringUp()),
+        r and ("last tried at " .. r.at .. ": " .. table.concat(r.tried, "; ")) or "not opened from Flow this session")
+end
+-- On the strip unless you took it off (its menu, "Show the keyring").
+function IB.KeyringShown() return IB.BagSlotsOn() and saved().infoBarKeyring ~= false and IB.HasKeyring() end
+function IB.SetKeyringShown(on)
+    if on then db().infoBarKeyring = nil else db().infoBarKeyring = false end
+    if on and not IB.BagSlotsOn() then IB.SetBagSlots(true) return end   -- (it stands on the strip: that comes up with it)
+    pcall(IB.AfterLayout)
+end
 function IB.BagSlotsOn() return saved().infoBarBagSlots == true end
 function IB.SetBagSlots(on)
     db().infoBarBagSlots = on and true or nil
     if on and not IB.IsChosen("bags") then IB.SetItem("bags", true) return end
     pcall(IB.AfterLayout)
 end
--- Pure: the strip's slots: the backpack, the four bag slots, then the keyring when this game has one.
-function IB.StripBags(hasKeyring)
+-- Pure: the strip's slots: the backpack, the four bag slots, the profession pouch (its number, nil: none here),
+-- then the keyring (its number, nil: not shown).
+function IB.StripBags(pouch, keyring)
     local out = { 0, 1, 2, 3, 4 }
-    if hasKeyring then out[#out + 1] = IB.KEYRING end
+    if pouch then out[#out + 1] = pouch end
+    if keyring then out[#out + 1] = keyring end
     return out
 end
--- The equipment slot that holds bag n (1-4), asked of the game, else classic's (20-23).
+-- The equipment slot that holds a bag (1-4, the pouch), asked of the game: by the bag's number, then by the slot's own
+-- name (the pouch). Classic's 20-23 for the four bags only: the pouch's number isn't 19 + 5. nil: not known.
 function IB.BagInvSlot(bag)
+    if not IB.Swappable(bag, IB.POUCH) then return nil end
     local f = (C_Container and C_Container.ContainerIDToInventoryID) or _G.ContainerIDToInventoryID
     if type(f) == "function" then
         local ok, s = pcall(f, bag)
         s = ok and num(s) or nil
         if s then return s end
     end
+    if bag == IB.POUCH then
+        local g = _G.GetInventorySlotInfo
+        local ok, s
+        if type(g) == "function" then ok, s = pcall(g, "REAGENTBAG0SLOT") end
+        return ok and num(s) or nil
+    end
     return 19 + bag
 end
 -- Pure: what a left-click on a bag slot does: with a bag on the cursor, put it there; else open that bag.
 function IB.SlotClick(bag, hasCursor)
-    if hasCursor and bag and bag >= 1 and bag <= 4 then return "put" end
+    if hasCursor and IB.Swappable(bag, IB.POUCH) then return "put" end
     return "open"
 end
 -- The one place that touches the game's bags (tests stand in for this, never for a game function).
@@ -2291,11 +2411,12 @@ end
 function IB.BagCall(kind, bag)
     if kind == "open" then
         if bag == 0 then return IB.OpenBags(false) ~= nil end
-        if bag == IB.KEYRING then return IB.OpenBags(true) ~= nil end
+        if bag == IB.KEYRING then return IB.OpenKeyring() ~= nil end
         local fn = _G.ToggleBag
         return type(fn) == "function" and pcall(fn, bag) and true or false
     end
     local inv = IB.BagInvSlot(bag)
+    if not inv then return false end   -- (never a guessed slot: it could be one of your worn items)
     local fn
     if kind == "put" then fn = (C_Container and C_Container.PutItemInBag) or _G.PutItemInBag
     elseif kind == "pick" then fn = (C_Container and C_Container.PickupBagFromSlot) or _G.PickupBagFromSlot end
@@ -2322,8 +2443,9 @@ function IB.SlotLook(bag)
     if bag == 0 then return IB.BACKPACK_ICON, { "Backpack", "Click: open or close it" } end
     if bag == IB.KEYRING then return IB.KEYRING_ICON, { "Keyring", "Click: open or close it" } end
     local inv = IB.BagInvSlot(bag)
-    local tex = GetInventoryItemTexture and known(GetInventoryItemTexture("player", inv)) or nil
+    local tex = inv and GetInventoryItemTexture and known(GetInventoryItemTexture("player", inv)) or nil
     if tex then return tex, nil end
+    if bag == IB.POUCH then return IB.EMPTY_BAG, { "Empty profession pouch slot", "Drop a profession bag here to put it on (not in a fight)." } end
     return IB.EMPTY_BAG, { "Empty bag slot " .. bag, "Drop a bag here to put it on." }
 end
 local slotStrip
@@ -2334,13 +2456,15 @@ local function slotTip(self)
         ns.TipLines(tt, lines)
     else
         pcall(tt.SetInventoryItem, tt, "player", IB.BagInvSlot(self.bag))
-        tt:AddLine("Click: open it. Drag it off to swap it; drop a bag here to put it on (not in a fight).", 1, 0.82, 0, true)
+        tt:AddLine(self.bag == IB.POUCH and "Your profession pouch. Click: open it. Drag it off to swap it; drop a profession bag here to put it on (not in a fight)."
+            or "Click: open it. Drag it off to swap it; drop a bag here to put it on (not in a fight).", 1, 0.82, 0, true)
     end
     tt:Show()
 end
 local function buildSlotStrip()
     if slotStrip or not bar then return slotStrip end
     slotStrip = CreateFrame("Frame", "FlowInfoBarBagSlots", bar)
+    slotStrip:SetClampedToScreen(true)   -- (26.52.75: seven slots under an item near the right edge)
     slotStrip:SetFrameLevel(bar:GetFrameLevel() + 5)
     slotStrip.bg = slotStrip:CreateTexture(nil, "BACKGROUND")
     slotStrip.bg:SetAllPoints()
@@ -2367,8 +2491,8 @@ local function slotButton(i)
         GameTooltip:Hide()
         IB.BagAction(IB.SlotClick(self.bag, cursorHasItem()), self.bag)
     end)
-    b:SetScript("OnDragStart", function(self) if self.bag >= 1 and self.bag <= 4 then IB.BagAction("pick", self.bag) end end)
-    b:SetScript("OnReceiveDrag", function(self) if self.bag >= 1 and self.bag <= 4 then IB.BagAction("put", self.bag) end end)
+    b:SetScript("OnDragStart", function(self) if IB.Swappable(self.bag, IB.POUCH) then IB.BagAction("pick", self.bag) end end)
+    b:SetScript("OnReceiveDrag", function(self) if IB.Swappable(self.bag, IB.POUCH) then IB.BagAction("put", self.bag) end end)
     b:SetScript("OnEnter", function(self) pcall(slotTip, self) end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     slotStrip.buttons[i] = b
@@ -2384,7 +2508,7 @@ function IB.DrawBagSlots()
         return false
     end
     buildSlotStrip()
-    local list = IB.StripBags(type(_G.ToggleKeyRing) == "function")
+    local list = IB.StripBags(IB.POUCH, IB.KeyringShown() and IB.KEYRING or nil)
     local pad = 3
     for i, bag in ipairs(list) do
         local b = slotButton(i)
@@ -2543,7 +2667,17 @@ end
 addMenu("bags", {
     function()
         return tick("bagSlots", IB.BAG_SLOTS_LABEL, IB.BagSlotsOn, IB.SetBagSlots,
-            { tip = "A strip under this item with your backpack, your four bag slots and the keyring: click one to open it, drag a bag off a slot or onto one to swap it (not in a fight). " .. IB.NOT_CHECKED })
+            { tip = "A strip under this item with your backpack, your four bag slots, the profession pouch and the keyring: click one to open it, drag a bag off a slot or onto one to swap it (not in a fight). " .. IB.NOT_CHECKED })
+    end,
+    function()
+        if not IB.HasKeyring() then return nil end
+        return tick("keyring", IB.KEYRING_LABEL, IB.KeyringShown, IB.SetKeyringShown,
+            { tip = "The keyring at the end of the bag slots: click it to open or close your keys. Ticking it shows the bag slots too. " .. IB.NOT_CHECKED })
+    end,
+    function()
+        if not IB.HasKeyring() then return nil end
+        return { kind = "openKeyring", text = IB.OPEN_KEYRING_LABEL, func = function() IB.OpenKeyring() end,
+            tip = "Opens your keys, or closes them. Shift-click on this item does the same. " .. IB.NOT_CHECKED }
     end,
     function()
         return tick("fold", IB.HIDE_BAG_BAR_LABEL, IB.FoldOn, IB.SetFold,

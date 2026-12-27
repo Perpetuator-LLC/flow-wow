@@ -194,12 +194,12 @@ function G.Union(rects)
 end
 function G.GroupRect(target)
     local name = target and target.GetName and target:GetName()
-    if not name then return G.RectOf(target) end
+    if not name then return G.RectOf(ns.BoxOf(target)) end
     local BB, J = ns.buffButton, ns.buttons
     local docked = BB and BB.Docked and BB.Docked() and true or false
     local layout = J and J.Layout and J.Layout() or nil
     local count = J and J.Count and J.Count() or 2
-    local rects = { G.RectOf(target) }
+    local rects = { G.RectOf(ns.BoxOf(target)) }   -- (26.52.75: a row that grows: all that shows of it)
     if not rects[1] then return nil end
     for i, n in ipairs(G.GroupNames(name, docked, layout, count)) do
         if i > 1 then rects[#rects + 1] = G.RectOf(_G[n]) end

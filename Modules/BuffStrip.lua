@@ -618,6 +618,7 @@ function B.Start()
         if ns.Placed then ns.Placed(strip, B.Place) end
         if ns.MoveHandle then
             B.handle = ns:MoveHandle(strip, { name = "your buffs", save = place, edit = true, pane = "buffs",
+                menu = function() return B.OpenMenu() end,   -- (26.52.75: a right-click in Flow Edit Mode too)
                 onDone = function() B.Refresh() end })   -- (0.35.1020: the default way it grows follows its half)
         end
         driver = CreateFrame("Frame")
@@ -643,23 +644,8 @@ end
 -------------------------------------------------------------------------------
 -- Its right-click menu (26.52.1), the same rows in Flow Settings at Flow Buffs' part
 -------------------------------------------------------------------------------
--- Flow Edit Mode, with Flow Buffs' options in its window.
-function B.EditMode()
-    local E = ns.buttonEdit
-    if not E then return false end
-    if not E.active then E.Enter() end
-    if ns.editPanes and ns.editPanes.Select then pcall(ns.editPanes.Select, "buffs") end
-    return true
-end
-
--- One choice of a few: a radio row that stays open. `choice` names the group: Flow Settings draws the group
--- as one row of buttons (Settings.lua, drawSection).
-local function radio(choice, text, isOn, set, tip)
-    return { kind = "buffs", choice = choice, text = text, radio = true, stay = true, tip = tip,
-        checked = isOn() and true or false,
-        refresh = function(it) it.checked = isOn() and true or false end,
-        func = set }
-end
+-- One choice of a few (ns.menu.Radio).
+local function radio(choice, text, isOn, set, tip) return ns.menu.Radio("buffs", choice, text, isOn, set, tip) end
 local function optRadio(choice, key, value, text, tip)
     return function()
         return radio(choice, text, function() return B.Opt(key) == value end, function() B.SetOpt(key, value) end, tip)
@@ -696,10 +682,7 @@ function B.MenuRows()
                 refresh = function(it) it.checked = B.WeaponShown() end,
                 func = function() B.SetWeapons(not B.WeaponShown()) end }
         end,
-        function()
-            return { kind = "buffs", key = "edit", text = "Move in Flow Edit Mode", menuOnly = true,
-                tip = "Drag Flow Buffs where you want it; Ctrl + wheel sizes it.", func = B.EditMode }
-        end,
+        function() return ns.editPanes.MoveRow("buffs") end,
         function()
             return { kind = "buffs", key = "settings", text = "Open Flow Settings for Flow Buffs", menuOnly = true,
                 tip = "Flow Settings, On their windows: Flow Buffs. The same options as this menu.",
@@ -718,17 +701,8 @@ function B.MenuRows()
     for _, w in ipairs(B.WIDTHS) do parts[#parts + 1] = optRadio(C.width, "width", w[1], w[2], "How wide each row of the list is.") end
     parts[#parts + 1] = function() return { title = true, text = C.size } end
     for _, s in ipairs(B.SIZES) do parts[#parts + 1] = optRadio(C.size, "size", s, tostring(s)) end
-    parts[#parts + 1] = function() return { title = true, text = C.grow } end
-    for _, d in ipairs(ns.GROWS or {}) do
-        parts[#parts + 1] = function()
-            return radio(C.grow, d:sub(1, 1):upper() .. d:sub(2), function() return place().grow == d end, function() B.SetGrow(d) end,
-                "The same as Flow Edit Mode's Grow.")
-        end
-    end
-    parts[#parts + 1] = function()
-        return radio(C.grow, "By its place", function() return not ns.IsGrow(place().grow) end, function() B.SetGrow(nil) end,
-            "Up from the bottom half of your screen, down from the top half.")
-    end
+    for _, part in ipairs(ns.menu.GrowParts("buffs", C.grow, function() return place().grow end, B.SetGrow,
+        "Up from the bottom half of your screen, down from the top half.")) do parts[#parts + 1] = part end
     parts[#parts + 1] = function() return { title = true, text = C.debuffs } end
     for _, m in ipairs(B.DEBUFF_MODES) do
         parts[#parts + 1] = optRadio(C.debuffs, "debuffs", m[1], m[2], "Debuffs on you, with a red edge: mixed in with your buffs, or apart after them.")

@@ -39,7 +39,7 @@ ns:Register("test", "cooldowns: a face goes when its spell is ready (a cast's ma
     t:ok(lines:find("casts marked for a fight", 1, true) ~= nil and lines:find("stood lately", 1, true) ~= nil, "the diagnostics say what's marked and what stood")
 end)
 
-ns:Register("test", "hover: a face of Flow Cooldowns shows the spell's tooltip and the time left, and lets clicks through", function(t)
+ns:Register("test", "hover: a face of Flow Cooldowns shows the spell's tooltip and the time left, and lets left-clicks through", function(t)
     local CD = ns.cooldowns
     t:eq(CD.Words(260), "4 min 20 s", "minutes and seconds")
     t:eq(CD.Words(120), "2 min", "whole minutes")
@@ -53,9 +53,9 @@ ns:Register("test", "hover: a face of Flow Cooldowns shows the spell's tooltip a
     t:ok(face ~= nil, "the faces are built")
     if not face then return end
     t:ok(face:IsMouseEnabled() or (face.IsMouseMotionEnabled and face:IsMouseMotionEnabled()), "a face hears the mouse")
-    if face.IsMouseClickEnabled then
-        t:ok(not face:IsMouseClickEnabled(), "and lets a click through to the world")
-        t:eq(CD.mouse, "hover", "the diagnostics say so")
+    if face.ShouldButtonPassThrough and not InCombatLockdown() then   -- (26.52.75: the right button is its menu's)
+        t:ok(face:ShouldButtonPassThrough("LeftButton"), "and lets a left-click through to the world")
+        t:ok(not face:ShouldButtonPassThrough("RightButton"), "and keeps a right-click, for its options")
     end
     -- Point at one, the way the mouse would.
     local enter, leave = face:GetScript("OnEnter"), face:GetScript("OnLeave")

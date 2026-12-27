@@ -12,8 +12,10 @@
 -- Flow Buttons as it was; any other pane lies over it.
 --
 -- Registry "editPane": ns:Register("editPane", key, { name = "Flow Cooldowns", short = "Cooldowns", order,
---   grow = { get = fn, set = fn(dir) }   -- a "Grow: up / down / left / right" row
---   rows = fn -> menu items            -- the rest, drawn as ticks (a menu's items: title, text, checked, func)
+--   grow = { get = fn, set = fn(dir), choice = "Grow" }   -- a "Grow: up / down / left / right" row (choice: what `rows` calls it)
+--   rows = fn -> menu items            -- the rest, a menu's items (title, text, checked, func): a tick each, and (26.52.75)
+--                                         a run of radio rows with the same `choice` as one row of buttons, as in Flow
+--                                         Settings; menuOnly rows, its own name and a choice `grow` draws are left out
 --   note = "..." })
 -- An element with a handle but no pane of its own (Flow Tracker, the arrow, Flow Meters: EditFrames.lua) gets
 -- a plain one: its name, its size and Reset size.
@@ -28,15 +30,11 @@ P.ROW = 22
 
 ns:Register("editPane", "buttons", { name = "Flow Buttons", short = "Buttons", order = 1 })
 ns:Register("editPane", "cooldowns", { name = "Flow Cooldowns", short = "Cooldowns", order = 2,
-    note = "The spells you used that are cooling, beside Flow's buttons. Drag the row to move it; Ctrl + wheel sizes it.",
+    note = "The spells you used that are cooling, beside Flow's buttons. Drag the row to move it; Ctrl + wheel sizes it. Right-click a face, or the box here, for these options too.",
     grow = { get = function() return ns.cooldowns and ns.cooldowns.Grow() end,
              set = function(d) return ns.cooldowns and ns.cooldowns.SetGrow(d) end,
-             chosen = function() return ns.db.cooldowns and ns.db.cooldowns.grow end },
-    rows = function()
-        local CD = ns.cooldowns
-        if not CD then return {} end
-        return { { text = "Show the cooldown row", checked = CD.On(), func = function() CD.SetOn(not CD.On()) end } }
-    end })
+             chosen = function() return ns.db.cooldowns and ns.db.cooldowns.grow end, choice = "Grow" },
+    rows = function() return ns.cooldowns and ns.cooldowns.MenuRows() or {} end })
 ns:Register("editPane", "buffs", { name = "Flow Buffs", short = "Buffs", order = 3,
     note = "Your buffs, each with its time left. Drag the list to move it; Ctrl + wheel sizes it. Right-click a buff for how many, icons, their size and debuffs.",
     grow = { get = function() return ns.buffStrip and ns.buffStrip.Grow() end,
@@ -74,6 +72,43 @@ end
 local function nameOf(key)
     local fr = ns:Get("editFrame", key)
     return P.NameOf(key, { [key] = ns:Get("editPane", key) }, { [key] = fr })
+end
+
+-- Pure (26.52.75): a menu's items as a pane draws them: { { title = "..." }, { item = it }, { choice, items } }.
+-- Left out: dividers, rows only for the menu, the pane's own name, a choice the Grow row already draws, and a
+-- heading that only names the choice under it (its row of buttons says it).
+function P.PaneRows(items, name, growChoice)
+    local out = {}
+    for _, it in ipairs(items or {}) do
+        local last = out[#out]
+        local skip = it.sep or it.menuOnly or (it.title and it.text == name) or (it.choice and it.choice == growChoice)
+        if skip then   -- (nothing to draw)
+        elseif it.title then
+            out[#out + 1] = { title = tostring(it.text) }
+        elseif it.choice then
+            if last and last.title == it.choice then table.remove(out); last = nil end
+            if last and last.choice == it.choice then last.items[#last.items + 1] = it
+            else out[#out + 1] = { choice = it.choice, items = { it } } end
+        else
+            out[#out + 1] = { item = it }
+        end
+    end
+    for i = #out, 1, -1 do if out[i].title and out[i].title == growChoice then table.remove(out, i) end end
+    return out
+end
+
+-- (26.52.75) Flow Edit Mode with one element's options in its window, and the menu row that goes there: one for
+-- every bar's right-click menu.
+function P.Open(key)
+    local E = ns.buttonEdit
+    if not E then return false end
+    if not E.active then E.Enter() end
+    pcall(P.Select, key)
+    return true
+end
+function P.MoveRow(key)
+    return { kind = key, key = "edit", text = "Move in Flow Edit Mode", menuOnly = true,
+        tip = "Drag " .. nameOf(key) .. " where you want it; Ctrl + wheel sizes it.", func = function() return P.Open(key) end }
 end
 
 local function window() return ns.buttonsView and ns.buttonsView._Frame and ns.buttonsView._Frame() or nil end
@@ -127,7 +162,7 @@ function P.Attach()
     o.reset = small(o, "Reset size", 100)
     o.reset:SetPoint("LEFT", o.size, "RIGHT", 12, 0)
     o.reset:SetScript("OnClick", function() P.ResetSize() end)
-    o.rows = {}
+    o.rows, o.picks = {}, {}
     o.done = small(o, "Done", 80)
     o.done:SetPoint("BOTTOMRIGHT", -12, 8)
     o.done:SetScript("OnClick", function() if ns.buttonEdit then ns.buttonEdit.Leave() end end)
@@ -146,6 +181,40 @@ local function tickRow(o, i)
     r.title = o:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     o.rows[i] = r
     return r
+end
+
+-- (26.52.75) A choice of a few: its name and a button for each, the one in use lit, as Grow is.
+local function pickRow(o, i, y, run)
+    local r = o.picks[i]
+    if not r then
+        r = { buttons = {}, label = o:CreateFontString(nil, "OVERLAY", "GameFontNormal") }
+        o.picks[i] = r
+    end
+    r.label:ClearAllPoints()
+    r.label:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
+    r.label:SetText(run.choice)
+    r.label:Show()
+    local x = 70
+    for n, it in ipairs(run.items) do
+        local b = r.buttons[n]
+        if not b then
+            b = small(o, "", 60)
+            b:SetScript("OnClick", function(self)
+                if self.item and self.item.func then pcall(self.item.func, self.item) end
+                P.Fill()
+            end)
+            ns.TipOnHover(b, function() return { tostring(b.item and b.item.text or ""), b.item and b.item.tip or nil } end)
+            r.buttons[n] = b
+        end
+        b.item = it
+        b:SetText(tostring(it.text))
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", o, "TOPLEFT", x, y)
+        if it.checked then b:LockHighlight() else b:UnlockHighlight() end
+        b:Show()
+        x = x + 64
+    end
+    for n = #run.items + 1, #r.buttons do r.buttons[n]:Hide() end
 end
 
 -- Draw the selected pane (nothing to draw for Buttons: the window's own controls show).
@@ -182,17 +251,20 @@ function P.Fill()
         o.size:SetText(string.format("Size: %d%%", math.floor(s * 100 + 0.5)))
     end
     for _, r in ipairs(o.rows) do r:Hide(); r.title:Hide() end
-    local items = {}   -- (26.52.19: a menu's divider is no row here; it was drawn as a tick that said "nil")
-    for _, it in ipairs(def and def.rows and def.rows() or {}) do if not it.sep then items[#items + 1] = it end end
-    local y = (grow or plain) and -76 or -46
-    for i, it in ipairs(items) do
-        local r = tickRow(o, i)
+    for _, r in ipairs(o.picks) do r.label:Hide(); for _, b in ipairs(r.buttons) do b:Hide() end end
+    -- (26.52.19: a menu's divider is no row here; it was drawn as a tick that said "nil")
+    local y, picks = (grow or plain) and -76 or -46, 0
+    for i, run in ipairs(P.PaneRows(def and def.rows and def.rows() or {}, nameOf(key), grow and grow.choice)) do
+        local r, it = tickRow(o, i), run.item
         r.item = it
         r:ClearAllPoints()
-        if it.title then
+        if run.choice then
+            picks = picks + 1
+            pickRow(o, picks, y, run)
+        elseif run.title then
             r.title:ClearAllPoints()
             r.title:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
-            r.title:SetText(tostring(it.text))
+            r.title:SetText(run.title)
             r.title:Show()
         else
             r:SetPoint("TOPLEFT", o, "TOPLEFT", 10, y)

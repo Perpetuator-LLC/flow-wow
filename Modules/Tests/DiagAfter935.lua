@@ -190,13 +190,13 @@ ns:Register("test", "cooldowns: the record tells a spell that is on you from its
     CD.Note(hist, up, { Bash = { how = "duration", base = 60 } }, 100, "")
     CD.Note(hist, up, {}, 400, "")
     t:ok(hist[2]:find("LONGER THAN ITS COOLDOWN", 1, true) ~= nil, "five minutes for a one-minute spell: marked: " .. tostring(hist[2]))
-    -- The mouse: set after the hover scripts, so a face still lets clicks through.
+    -- The mouse: set after the hover scripts, so a face still lets left-clicks through (26.52.75: not the right one).
     local faces = CD._Faces and CD._Faces() or {}
     local face = faces[1]
-    if face and face.IsMouseClickEnabled and CD.mouse == "hover" then
-        t:ok(not face:IsMouseClickEnabled(), "a face with its hover scripts on lets a click through")
-        t:ok(table.concat(CD.Lines(), "\n"):find("the mouse's hover only", 1, true) ~= nil, "and the diagnostics say what the face itself says")
+    if face and face.ShouldButtonPassThrough and not InCombatLockdown() then
+        t:ok(face:ShouldButtonPassThrough("LeftButton"), "a face with its hover scripts on lets a left-click through")
     end
+    if face then t:ok(table.concat(CD.Lines(), "\n"):find(ns.MouseWords(face), 1, true) ~= nil, "and the diagnostics say what the face itself says") end
 end)
 
 -- 26.52.72: "The flow arrow is saying to go back to the bank and put 4 stacks away, but when I get there, the banker

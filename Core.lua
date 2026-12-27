@@ -459,6 +459,46 @@ function ns.HoverOnly(f)
     return "hover"
 end
 
+-- (26.52.75) A frame that hears the mouse over it and takes the right button alone, for its menu; the left button
+-- and the others go through to what's under it. The game refuses that in a fight: then it hears the hover only, and
+-- takes the right button when the fight ends. -> "right"; "later" (a fight); "all" on a client that can't pass a
+-- button on (then every click stops at it, as on any icon). Called after the frame's scripts are set, as HoverOnly.
+-- fight: stands in for the game's lockdown (tests).
+ns.PASSED_BUTTONS = { "LeftButton", "MiddleButton", "Button4", "Button5" }
+local rightLater = {}
+function ns.RightOnly(f, fight)
+    if not f.SetPassThroughButtons then
+        f:EnableMouse(true)
+        return "all"
+    end
+    if fight == nil then fight = InCombatLockdown() and true or false end
+    if fight then
+        rightLater[f] = true
+        ns.HoverOnly(f)
+        return "later"
+    end
+    rightLater[f] = nil
+    f:EnableMouse(true)
+    if f.SetMouseClickEnabled then f:SetMouseClickEnabled(true) end   -- (hover only until now, when a fight held it)
+    f:SetPassThroughButtons(unpack(ns.PASSED_BUTTONS))
+    return "right"
+end
+function ns.RightAfterFight()
+    for f in pairs(rightLater) do pcall(ns.RightOnly, f, false) end
+end
+ns:On("PLAYER_REGEN_ENABLED", function() ns.RightAfterFight() end)
+-- What a frame does with the mouse, as the frame itself says it (the diagnostics).
+function ns.MouseWords(f)
+    if not (f and f.IsMouseClickEnabled) then return "hover and clicks (this client can't split them)" end
+    if not f:IsMouseClickEnabled() then return "the mouse's hover only (clicks pass through)" end
+    if f.ShouldButtonPassThrough then
+        local ok, left = pcall(f.ShouldButtonPassThrough, f, "LeftButton")
+        local okR, right = pcall(f.ShouldButtonPassThrough, f, "RightButton")
+        if ok and okR and left and not right then return "the hover and the right button (a left-click passes through)" end
+    end
+    return "hover AND EVERY CLICK"
+end
+
 function ns.Tip(owner, anchor, tooltip)
     tooltip = tooltip or GameTooltip
     pcall(ns.WidenTip, tooltip)

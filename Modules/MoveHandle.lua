@@ -122,6 +122,18 @@ function ns.GrowChain(dir, gap)
     if dir == "down" then return "TOP", "BOTTOM", 0, -gap end
     return "LEFT", "RIGHT", gap, 0
 end
+-- (26.52.75) "When there's 2 or 3, the area shoots off to the left, even though the buttons fill to the right." A
+-- frame that grows by one thing at a time stays the size of the first, so its place never moves; what it holds has a
+-- box of its own (frame.FlowBox), and that is what the move handle covers and the alignment lines go by.
+-- Lays box over the first to the last of a chain that grows dir (any two shown regions; the same one twice for one).
+function ns.BoxOver(box, first, last, dir)
+    local back = dir == "left" or dir == "up"   -- (then the last is the upper or left one)
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", back and last or first, "TOPLEFT", 0, 0)
+    box:SetPoint("BOTTOMRIGHT", back and first or last, "BOTTOMRIGHT", 0, 0)
+end
+-- What you see of a frame: its box, else the frame itself.
+function ns.BoxOf(frame) return frame and frame.FlowBox or frame end
 -- The way something grows: chosen, else by where its frame is now.
 function ns.GrowOf(chosen, frame, shape)
     if ns.IsGrow(chosen) then return chosen end
@@ -236,7 +248,7 @@ function ns:MoveHandle(target, opts)
         local want = ns.HandleWanted(ns.MoveKeyFor(opts), locked(), target:IsShown(), opts.off and opts.off())
         if want then
             self:ClearAllPoints()
-            self:SetAllPoints(target)
+            self:SetAllPoints(ns.BoxOf(target))
             local under = opts.noteUnder and opts.noteUnder() or self
             self.noteUnder = under
             self.text:ClearAllPoints()
@@ -311,9 +323,15 @@ function ns:MoveHandle(target, opts)
     function h:ScaleBy(delta)
         if locked() then return end
         if opts.wheel and opts.wheel(delta) then self:Label() return end
+        self:ScaleTo(target:GetScale() + (delta > 0 and ns.SCALE_STEP or -ns.SCALE_STEP))
+    end
+    -- (26.52.75) To one size, its centre still on the screen: the wheel's notch, and a size picked in a menu (a plain
+    -- frame's in a fight too). -> true when it changed
+    function h:ScaleTo(size)
+        if InCombatLockdown() and target.IsProtected and target:IsProtected() then return false end
         local old = target:GetScale()
-        local new = ns.ClampScale(old + (delta > 0 and ns.SCALE_STEP or -ns.SCALE_STEP))
-        if new == old then return end
+        local new = ns.ClampScale(size)
+        if new == old then return false end
         local x, y = target:GetCenter()
         target:SetScale(new)
         for _, f in ipairs(opts.also and opts.also() or {}) do f:SetScale(new) end
@@ -323,6 +341,7 @@ function ns:MoveHandle(target, opts)
         end
         self:Save()
         self:Label()
+        return true
     end
 
     h:Paint(false)

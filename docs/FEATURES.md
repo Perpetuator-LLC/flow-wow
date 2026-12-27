@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.52.75** Flow Cooldowns: right-click an icon for its options (show or hide, which way it grows, size, Flow Edit Mode, its part of Flow Settings); its box in Flow Edit Mode covers exactly the icons, whichever way they grow (not checked in game yet). *Right-click a cooldown icon*
 - **26.52.57** Flow Buttons: a tab for each button (its jobs with "Flow suggests", each job's options, its presses, keys, when it shows, Reset to Flow's for it alone) and *All buttons* (how many, where they go, how they look, Reset every button). The right-click menu is short (not checked in game). *Right-click a Flow button, Set up this button; `/flow jobs`*
 - **26.52.56** One Heal job, and each Heal button's own choice of who its heals go on: a friendly target, else you, or whoever your mouse is over (not checked in game). *Right-click a Flow button; `/flow jobs`*
 - **26.52.54** Everything out in the world is on the button with that job: looting, skinning, gathering, reeling in and a window's buttons too, not only spells and items; while your line is out its key only reels in (not checked in game yet). *A button's right-click menu, "Out in the world"*
@@ -403,6 +404,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.52.75** Flow Top Bar's bag slots have the profession pouch and the keyring too; "Show the keyring" and "Open the keyring" in the bag item's menu (not checked in game yet). *Right-click the bag item, "Show bag slots"; Shift-click it for the keyring*
 - **26.52.33** Every text box in Flow answers the same keys: Tab and Shift+Tab go round a window's boxes, Enter keeps, Escape puts back what was there (not checked in game). *Any Flow window with a box to type in*
 - **26.52.19** Flow Unit Frames keep WoW's own frames out of sight, each only while Flow's stands in for it; the hide tick is in their right-click menu and Flow Edit Mode too (not checked in game). *Flow Edit Mode, right-click a unit frame's handle, "Hide the game's own player and target frames"*
 - **26.52.28** Flow Buffs: a row for the stone, oil or poison on each weapon, with its name, time left and charges (off until you tick it; not checked in game). *Right-click a buff: "Show weapon stones, oils and poisons"; or Flow Settings, Easy keys*
@@ -528,7 +530,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Top Bar | on screen, once ticked in Flow Settings; `/flow infobar on` | 0.35.979 |
 | Flow Unit Frames | on screen, once ticked in Flow Settings; `/flow frames on` | 0.35.980 |
 | Flow Buffs | on screen under your player frame, once ticked in Flow Settings; `/flow buffs on`; right-click a buff for its options (26.52.2) | 0.35.974 |
-| Flow Cooldowns | on screen, on unless turned off in Flow Settings, Easy keys ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches | 0.35.847 |
+| Flow Cooldowns | on screen, on unless turned off in Flow Settings, Easy keys ("Cooldowns in a row" until 0.35.996); `/flow cooldowns` says what it watches; right-click an icon for its options (26.52.75) | 0.35.847 |
 | Flow Chat | `/si` | 0.35.82 |
 | Flow Whispers | `/flow whispers` | 0.35.521 |
 | Flow Copy | `/flow copy` | 0.35.127 |

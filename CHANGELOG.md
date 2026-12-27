@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.75
+
+Not checked in game yet:
+
+- **The profession pouch is on Flow Top Bar's bag slots.** It stands after your four bags: click it to open it, drag a profession bag onto it to
+  put it on or off it to take it off (not in a fight). An empty one says so. A game version without that slot shows none.
+- **So is the keyring.** It was meant to be there from the start, but Flow asked for it in a way this game doesn't have. Click it at the end of
+  the bag slots, Shift-click the bag item, or right-click the bag item: "Open the keyring". "Show the keyring" in the same menu takes it off the
+  slots. The game opens a keyring only once you have had a key; if it won't open, Flow says so in the chat.
+- **Flow Cooldowns' box is where its icons are.** With two or three cooldowns the box you drag stretched to the left while the icons went right. It
+  covers exactly the icons now, whichever way they grow and at every size, and the first icon stays where you put it.
+- **Right-click a cooldown icon for its options**, as on Flow Buffs: show or hide the row, which way it grows, its size, "Move in Flow Edit Mode"
+  and its part of Flow Settings. The same choices stand in Flow Edit Mode's window and in Flow Settings, On their windows. A right-click on the box in
+  Flow Edit Mode opens the menu too, Flow Buffs' as well. Left-clicks still go through the icons to the world.
+
 ## 26.52.74
 
 Not checked in game yet:

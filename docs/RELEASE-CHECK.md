@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.74; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.75; unchecked)
 
+- [ ] (26.52.75) Flow Top Bar, right-click the bag item, "Show bag slots". **See:** the backpack, four bags, the profession pouch, the keyring. Click the
+  pouch. **See:** it opens. Out of a fight drag it off and back on. **See:** the slot empties, then shows it again; no "action blocked".
+- [ ] (26.52.75) Click the keyring on the strip, then Shift-click the bag item, then right-click it, "Open the keyring". **See:** your keys open and close
+  each time, or a line in the chat that says why not. Then `/reload`: "--- top bar" in the diagnostics has a "keyring:" line with what was tried.
+- [ ] (26.52.75) Flow Edit Mode with one, two and three cooldowns up. **See:** the box lies over exactly the icons; the first icon doesn't move as others come
+  and go. Try Grow: Up, Down, Left, Right, By its place, and Size 150%. **See:** the box goes with the icons each time.
+- [ ] (26.52.75) Out of Flow Edit Mode, right-click a cooldown icon. **See:** Flow Cooldowns' options. Left-click one with an enemy behind it. **See:** the click
+  goes through. Get one up in a fight you started right after a `/reload`. **See:** no error; the right-click works once the fight ends.
+- [ ] (26.52.75) In Flow Edit Mode right-click the box over the cooldowns, then the one over Flow Buffs. **See:** each one's own options.
 - [ ] (26.52.74) `/flow dungeonmap Scarlet Monastery Library`. **See:** one window on the Library's floor: dungeons at the left, floor buttons named
   after the wings, bosses wing by wing with the Library's in view. Point at Herod. **See:** the Armory's floor and "somewhere on this floor"; point away: the
   Library again. Click him, point elsewhere. **See:** the Armory stays; click him again to let go.

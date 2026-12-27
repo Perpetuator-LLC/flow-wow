@@ -1002,16 +1002,157 @@ ns:Register("test", "info bar: an item's own options come first in its menu, the
     t:ok(has("durability", "warnAt"), "durability: when to warn")
 end)
 
-ns:Register("test", "info bar: the bag slots strip: the backpack, four slots, the keyring; a click puts a bag on or opens it", function(t)
+ns:Register("test", "info bar: the bag slots strip: the backpack, four slots, the profession pouch, the keyring; a click puts a bag on or opens it", function(t)
     local IB = ns.infoBar
-    t:eq(table.concat(IB.StripBags(true), " "), "0 1 2 3 4 " .. IB.KEYRING, "with a keyring")
-    t:eq(#IB.StripBags(false), 5, "without one")
+    t:eq(table.concat(IB.StripBags(5, -1), " "), "0 1 2 3 4 5 -1", "with a pouch and a keyring")
+    t:eq(table.concat(IB.StripBags(nil, -2), " "), "0 1 2 3 4 -2", "a game with no pouch")
+    t:eq(#IB.StripBags(5, nil), 6, "the keyring not shown")
+    t:eq(#IB.StripBags(nil, nil), 5, "neither")
     t:eq(IB.SlotClick(2, true), "put", "a bag on the cursor goes into the slot")
     t:eq(IB.SlotClick(2, false), "open", "else the bag opens")
     t:eq(IB.SlotClick(0, true), "open", "the backpack can't be swapped")
     t:ok(type(IB.BagInvSlot(1)) == "number", "a bag slot's equipment slot")
     local icon, lines = IB.SlotLook(0)
     t:ok(icon and lines and lines[1] == "Backpack", "the backpack says what it is")
+end)
+
+-- 26.52.75: "it should show the profession pouch too. And maybe even the key ring".
+ns:Register("test", "info bar: the pouch's and the keyring's numbers are the game's own; only bags that come off are swapped", function(t)
+    local IB = ns.infoBar
+    t:eq(IB.KeyringBag(-1, { Keyring = -3 }), -1, "the keyring: the game's own constant")
+    t:eq(IB.KeyringBag(nil, { Keyring = -3 }), -3, "else its list of bags")
+    t:eq(IB.KeyringBag(nil, {}), nil, "a list with no keyring: this game has none")
+    t:eq(IB.KeyringBag(nil, nil), -2, "no list at all: classic's number")
+    t:eq(IB.PouchBag(false, { ReagentBag = 5 }, 4), nil, "no pouch slot in this game: none")
+    t:eq(IB.PouchBag(true, { ReagentBag = 7 }, 4), 7, "the game's number")
+    t:eq(IB.PouchBag(true, nil, 4), 5, "else the slot after the bags")
+    t:ok(IB.Swappable(1, 5) and IB.Swappable(4, nil) and IB.Swappable(5, 5), "the four bags and the pouch come off")
+    t:ok(not IB.Swappable(0, 5) and not IB.Swappable(5, nil) and not IB.Swappable(-1, 5) and not IB.Swappable(nil, 5), "nothing else does")
+    t:ok(IB.KeyringHere({ toggle = true }), "a keyring: a game with ToggleKeyRing")
+    t:ok(IB.KeyringHere({ bag = -1, open = true, button = true }), "or a keyring button and ToggleBag")
+    t:ok(not IB.KeyringHere({ bag = -1, open = true, button = true, should = false }), "not where the game says it shows none")
+    t:ok(not IB.KeyringHere({ open = true, button = true }), "nor without its number")
+    with(IB, "POUCH", 5, function()
+        t:eq(IB.SlotClick(5, true), "put", "a profession bag on the cursor goes into the pouch slot")
+        t:eq(IB.SlotClick(5, false), "open", "else the pouch opens")
+        t:eq(IB.SlotClick(IB.KEYRING, true), "open", "the keyring only opens")
+        with(IB, "BagInvSlot", function() return nil end, function()
+            t:ok(IB.BagCall("pick", 5) == false and IB.BagCall("put", 5) == false, "its slot not known: no guess, nothing moved")
+            local icon, lines = IB.SlotLook(5)
+            t:ok(icon == IB.EMPTY_BAG and lines and lines[1] == "Empty profession pouch slot", "empty: it says what it is")
+        end)
+        t:ok(IB.BagInvSlot(5) ~= 24, "never counted on from the four bags' numbers")
+    end)
+    t:eq(IB.BagInvSlot(0), nil, "the backpack has no slot to take it from")
+end)
+
+ns:Register("test", "info bar: the keyring opens by the first way that works, and says so in words when none does", function(t)
+    local IB = ns.infoBar
+    local had = IB.keyringLast
+    sandbox(function(_, calls)
+        local up, ran = false, {}
+        local function flips(name) return function(arg) ran[#ran + 1] = name .. tostring(arg or ""); up = not up end end
+        local function still(name) return function() ran[#ran + 1] = name end end
+        local function try(ways, on, asked)
+            ran, up = {}, false
+            local n = #calls.said
+            local way
+            with(IB, "KeyringWays", function() return ways end, function()
+                with(IB, "KeyringUp", asked or function() return up end, function()
+                    with(IB, "KeyringOn", function() return on end, function() way = IB.OpenKeyring() end)
+                end)
+            end)
+            return way, table.concat(ran, ","), calls.said[n + 1]
+        end
+        local way, did, said = try({ { "A", flips("A") }, { "B", flips("B"), -1 } }, true)
+        t:ok(way == "A" and did == "A" and not said, "the first worked: the second isn't called, nothing is said")
+        way, did = try({ { "A", nil }, { "B", flips("B"), -1 } }, true)
+        t:ok(way == "B" and did == "B-1", "not in this game: the next one, with the keyring's number")
+        t:ok(IB.keyringLast.tried[1]:find("not in this game", 1, true) and IB.keyringLast.tried[2]:find("up after", 1, true), "both on record")
+        way = try({ { "A", function() error("no") end }, { "B", flips("B"), -1 } }, true)
+        t:eq(way, "B", "one that errors: the next one")
+        way, did, said = try({ { "A", still("A") }, { "B", still("B"), -1 } }, false)
+        t:ok(way == nil and did == "A,B" and said and said:find("had a key", 1, true), "no key yet: it says why")
+        way, _, said = try({ { "A", still("A") } }, true)
+        t:ok(way == nil and said and said:find("didn't open", 1, true), "ran and nothing showed: it says so")
+        way, _, said = try({ { "A", nil } }, nil)
+        t:ok(way == nil and said and said:find("no way to open", 1, true), "no way in: it says so")
+        way, did, said = try({ { "A", still("A") }, { "B", still("B") } }, nil, function() return nil end)
+        t:ok(way == "A" and did == "A" and not said, "the game can't be asked: one call, never two (the second would close it)")
+        t:ok(IB.KeyringLine():find("last tried at", 1, true) ~= nil, "the diagnostics say what was tried")
+    end)
+    IB.keyringLast = had
+end)
+
+ns:Register("test", "click: the bag item's Show the keyring and Open the keyring; the pouch and the keyring on the strip", function(t)
+    local IB = ns.infoBar
+    if InCombatLockdown() then return end
+    local function secure(name)
+        if _G[name] == nil or not issecurevariable then return true end
+        return issecurevariable(name) and true or false
+    end
+    local function row(kind)
+        for _, r in ipairs(IB.ItemRows("bags")) do if r.kind == kind then return r end end
+        return nil
+    end
+    local function slot(bag)
+        local strip = IB.BagSlotStrip()
+        for _, b in ipairs(strip and strip.buttons or {}) do if b:IsShown() and b.bag == bag then return b end end
+        return nil
+    end
+    sandbox(function(d)
+        local done = {}
+        with(IB, "BagCall", function(kind, bag) done[#done + 1] = kind .. " " .. tostring(bag); return true end, function()
+        with(IB, "POUCH", 5, function() with(IB, "KEYRING", -1, function()
+            with(IB, "HasKeyring", function() return false end, function()
+                t:ok(row("keyring") == nil and row("openKeyring") == nil, "a game with no keyring: no rows for it")
+            end)
+            with(IB, "HasKeyring", function() return true end, function()
+                d.infoBar, d.infoBarMetrics = true, "bags clock"
+                t:ok(pcall(IB.Refresh), "the bar with the bag item")
+                local r = row("keyring")
+                t:ok(r and not r.checked and pcall(r.func) and IB.BagSlotsOn() and IB.KeyringShown(), "Show the keyring: the strip comes up with it")
+                local pouch, keys = slot(5), slot(-1)
+                t:ok(pouch and keys, "the pouch and the keyring are on the strip")
+                if pouch and keys then
+                    t:ok(pcall(pouch:GetScript("OnClick"), pouch, "LeftButton") and done[#done] == "open 5", "a click opens the pouch")
+                    t:ok(pcall(pouch:GetScript("OnReceiveDrag"), pouch) and done[#done] == "put 5", "a profession bag dropped on it goes on")
+                    t:ok(pcall(pouch:GetScript("OnDragStart"), pouch) and done[#done] == "pick 5", "dragged off: onto the cursor")
+                    t:ok(pcall(keys:GetScript("OnClick"), keys, "LeftButton") and done[#done] == "open -1", "a click opens the keyring")
+                    local n = #done
+                    t:ok(pcall(keys:GetScript("OnDragStart"), keys) and pcall(keys:GetScript("OnReceiveDrag"), keys) and #done == n, "the keyring can't be dragged off")
+                    for _, b in ipairs({ pouch, keys }) do
+                        t:ok(pcall(b:GetScript("OnEnter"), b) and pcall(b:GetScript("OnLeave"), b), "its tooltip")
+                    end
+                    -- A pouch put on or taken off: the strip is drawn again with what the game shows then.
+                    local empty, worn = IB.EMPTY_BAG, "Interface\\Icons\\INV_Misc_Bag_10"
+                    local look = worn
+                    with(IB, "SlotLook", function() return look, { "x" } end, function()
+                        local drew = {}
+                        with(pouch.icon or pouch, "SetTexture", function(_, tex) drew[#drew + 1] = tex end, function()
+                            IB.DrawBagSlots()
+                            look = empty
+                            IB.DrawBagSlots()
+                        end)
+                        t:ok(drew[1] == worn and drew[#drew] == empty, "put on, taken off: drawn as it is")
+                    end)
+                end
+                r = row("keyring")
+                t:ok(r and r.checked and pcall(r.func) and not IB.KeyringShown() and slot(-1) == nil and slot(5) ~= nil, "unticked: the keyring goes, the rest stays")
+                t:ok(d.infoBarKeyring == false, "and it's remembered")
+                local opened = 0
+                with(IB, "OpenKeyring", function() opened = opened + 1 return "ToggleBag" end, function()
+                    local o = row("openKeyring")
+                    t:ok(o and pcall(o.func) and opened == 1, "Open the keyring opens it, on the strip or not")
+                    t:eq(IB.OpenBags(true), "ToggleBag", "Shift-click on the item goes the same way")
+                    t:eq(opened, 2, "through the one function")
+                end)
+            end)
+        end) end)
+        end)
+    end)
+    t:ok(secure("ToggleBag") and secure("IsBagOpen") and secure("KeyRingButton") and secure("CharacterReagentBag0Slot") and secure("PutItemInBag"),
+        "the game's own functions and buttons are untouched")
 end)
 
 ns:Register("test", "click: the bag item's Show bag slots and Hide the game's bag bar; swaps only out of a fight; nothing tainted", function(t)

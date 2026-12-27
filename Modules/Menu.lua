@@ -924,6 +924,30 @@ function Menu.SettingsSections()
     return out
 end
 
+-- (26.52.1) One choice of a few: a radio row that stays open. `choice` names the group: Flow Settings and Flow Edit
+-- Mode's options draw the group as one row of buttons. (26.52.75: here from BuffStrip.lua, for every bar's menu.)
+function Menu.Radio(kind, choice, text, isOn, set, tip)
+    return { kind = kind, choice = choice, text = text, radio = true, stay = true, tip = tip,
+        checked = isOn() and true or false,
+        refresh = function(it) it.checked = isOn() and true or false end,
+        func = set }
+end
+-- (26.52.75) Which way a bar grows, as parts for Menu.SafeRows: its heading, up, down, left, right, by its place.
+-- get() -> the way you chose, or nil; set(dir or nil); auto: what "By its place" does, in words.
+function Menu.GrowParts(kind, choice, get, set, auto)
+    local parts = { function() return { title = true, text = choice } end }
+    for _, d in ipairs(ns.GROWS or {}) do
+        parts[#parts + 1] = function()
+            return Menu.Radio(kind, choice, d:sub(1, 1):upper() .. d:sub(2), function() return get() == d end, function() set(d) end,
+                "The same as Flow Edit Mode's Grow.")
+        end
+    end
+    parts[#parts + 1] = function()
+        return Menu.Radio(kind, choice, "By its place", function() return not ns.IsGrow(get()) end, function() set(nil) end, auto)
+    end
+    return parts
+end
+
 -- (26.52.1) Menu rows built one at a time: parts is a list of functions, each returning one row (or nil).
 -- One that fails is left out (and logged under `area`), so the menu still opens.
 function Menu.SafeRows(parts, area)
