@@ -11,6 +11,9 @@
 --   * let go outside the list, or press the right button, and nothing moves;
 --   * near the list's top or bottom it scrolls;
 --   * the key that moves windows still moves the window, also when you pull at a row.
+--   * (26.52.83) opts.across: the things stand beside each other, left to right (gear set icons on your bags); the line is upright;
+--   * (26.52.83) opts.still: that key moves no window here (the list stands on one of the game's windows).
+-- A thing made after the list was: ns.ui.DragRow(list, row).
 -- A window with it also has buttons that do the same: not everybody can drag.
 -------------------------------------------------------------------------------
 
@@ -59,6 +62,11 @@ local function spansOf(list, o)
     for _, r in ipairs(o.rows) do
         local item = r:IsShown() and o.item(r)
         local top, bottom = r:GetTop(), r:GetBottom()
+        -- (Across: the left edge is the "top", counted down to the right, so one rule does for both.)
+        if o.across then
+            local a, b = r:GetLeft(), r:GetRight()
+            top, bottom = a and -a, b and -b
+        end
         if item and top and bottom then out[#out + 1] = { item = item, top = top, bottom = bottom } end
     end
     return out
@@ -77,6 +85,10 @@ function U.DragLook(list)
     local left, right, top, bottom = list:GetLeft(), list:GetRight(), list:GetTop(), list:GetBottom()
     if not (left and top) then return nil end
     if x < left - U.DRAG_ASIDE or x > right + U.DRAG_ASIDE or y > top + U.DRAG_ASIDE or y < bottom - U.DRAG_ASIDE then return nil end
+    if d.o.across then
+        local to, at = U.DropAt(spansOf(list, d.o), -x, d.from)
+        return to, at and -at, nil
+    end
     local to, at = U.DropAt(spansOf(list, d.o), y, d.from)
     return to, at, y > top - U.DRAG_EDGE and -1 or y < bottom + U.DRAG_EDGE and 1 or nil
 end
@@ -93,8 +105,14 @@ local function follow(list, dt)
     g.line:SetShown(to ~= nil)
     if to then
         g.line:ClearAllPoints()
-        g.line:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", list:GetLeft() * k, at * k + 1)
-        g.line:SetWidth((list:GetRight() - list:GetLeft()) * k)
+        if d.o.across then
+            local bottom = list:GetBottom() or 0
+            g.line:SetPoint("BOTTOM", UIParent, "BOTTOMLEFT", at * k, bottom * k - 3)
+            g.line:SetSize(3, ((list:GetTop() or bottom) - bottom) * k + 6)
+        else
+            g.line:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", list:GetLeft() * k, at * k + 1)
+            g.line:SetSize((list:GetRight() - list:GetLeft()) * k, 2)
+        end
     end
     d.wait = (d.wait or 0) - (dt or 0)
     if edge and d.o.onScroll and d.wait <= 0 then d.wait = U.DRAG_SCROLL; d.o.onScroll(edge) end
@@ -131,31 +149,32 @@ function U.DragStop(list, no)
 end
 
 -- list: the frame the rows stand in; opts: above. Every row must be a button or take the mouse.
+function U.DragRow(list, row)
+    row:RegisterForDrag("LeftButton")
+    row:SetScript("OnDragStart", function(self)
+        if not list.flowDrag.o.still and ns.MoveKeyDown() then
+            local form = U.FormOf(list)
+            local fn = form:GetScript("OnDragStart")
+            list.flowDrag.window = fn and true or nil
+            if fn then fn(form) end
+            return
+        end
+        U.DragStart(list, self)
+    end)
+    row:SetScript("OnDragStop", function()
+        if list.flowDrag.window then
+            list.flowDrag.window = nil
+            local form = U.FormOf(list)
+            local fn = form:GetScript("OnDragStop")
+            if fn then fn(form) end
+            return
+        end
+        U.DragStop(list)
+    end)
+end
 function U.DragRows(list, opts)
     list.flowDrag = { o = opts, mouse = mouse }
-    for _, row in ipairs(opts.rows) do
-        row:RegisterForDrag("LeftButton")
-        row:SetScript("OnDragStart", function(self)
-            local form = U.FormOf(list)
-            if ns.MoveKeyDown() then
-                local fn = form:GetScript("OnDragStart")
-                list.flowDrag.window = fn and true or nil
-                if fn then fn(form) end
-                return
-            end
-            U.DragStart(list, self)
-        end)
-        row:SetScript("OnDragStop", function()
-            if list.flowDrag.window then
-                list.flowDrag.window = nil
-                local form = U.FormOf(list)
-                local fn = form:GetScript("OnDragStop")
-                if fn then fn(form) end
-                return
-            end
-            U.DragStop(list)
-        end)
-    end
+    for _, row in ipairs(opts.rows) do U.DragRow(list, row) end
     list:HookScript("OnHide", function() U.DragStop(list, true) end)
     return list
 end

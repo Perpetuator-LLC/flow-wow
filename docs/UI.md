@@ -167,6 +167,9 @@ ns.ui.DragRows(list, {                                -- list: the frame the row
 })
 ```
 
+`across = true` (26.52.83) for things beside each other, left to right: the line is upright (the gear set icons on your bags). `still = true`:
+the key that moves windows moves nothing here (the list stands on one of the game's windows). A thing made later: `ns.ui.DragRow(list, row)`.
+
 A click stays the row's own `OnClick`. Let go outside the list, or a right-click, moves nothing. **Always give buttons that do
 the same** (an arrow up and down): not everybody can drag. The key that moves windows still moves the window.
 

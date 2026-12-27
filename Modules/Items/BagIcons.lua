@@ -445,24 +445,45 @@ local lit = {}
 function B.IdOf(link)
     return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
 end
-function B.Highlight(id)
-    for b in pairs(lit) do if b.flowLight then b.flowLight:Hide() end end
+-- (26.52.83) `what` can also be bag slots, { ["bag:slot"] = true }: those are lit and the rest goes a little darker
+-- (the pieces a gear set's icon would put on: SetIcons.lua). That's for as long as the mouse is there:
+-- B.HighlightBack() ends it, and brings back an item that was lit before.
+B.DIM = 0.5
+local steady   -- the item lit until told otherwise
+function B.Highlight(what)
+    for b in pairs(lit) do
+        if b.flowLight then b.flowLight:Hide() end
+        if b.flowDim then b.flowDim:Hide() end
+    end
     wipe(lit)
-    if not id then return 0 end
+    local slots = type(what) == "table" and what or nil
+    if not slots then steady = what end
+    if not what or (slots and not next(slots)) then return 0 end
     local getLink = C_Container and C_Container.GetContainerItemLink or GetContainerItemLink
     local n = 0
     eachButton(function(button, bag, slot)
-        if B.IdOf(getLink and getLink(bag, slot)) == id then
+        local yes
+        if slots then yes = slots[tostring(bag) .. ":" .. tostring(slot)] else yes = B.IdOf(getLink and getLink(bag, slot)) == what end
+        if yes then
             if not button.flowLight then button.flowLight = border(button) end
             local c = B.LIGHT
             button.flowLight:SetVertexColor(c[1], c[2], c[3], c[4])
             button.flowLight:Show()
             lit[button] = true
             n = n + 1
+        elseif slots then
+            if not button.flowDim then
+                button.flowDim = button:CreateTexture(nil, "OVERLAY", nil, 6)
+                button.flowDim:SetAllPoints()
+                button.flowDim:SetColorTexture(0, 0, 0, B.DIM)
+            end
+            button.flowDim:Show()
+            lit[button] = true
         end
     end)
     return n
 end
+function B.HighlightBack() return B.Highlight(steady) end
 
 -------------------------------------------------------------------------------
 -- The bank (0.35.464). "All of the Flow icons for if the item should be

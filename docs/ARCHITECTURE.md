@@ -1061,6 +1061,14 @@ switches back. `SR.IconFor(name, game)` is the picture a set shows (yours, the d
 default for sets of that name: the one the player set (`ns.db.gear.setDefault`, shared), its recipe's, its spec's;
 `SR.SetDefault` / `SR.Reset` are the menu's "Make this the default" / "Reset to the default".
 `Modules/Gear/SetIcons.lua` draws the sets on the bag window; `Modules/Gear/KeepSets.lua` builds the specs' sets.
+(26.52.83) `Modules/Gear/SetChange.lua` (`ns.setChange`) is the one answer to "what would putting this set on change": `SX.Change(d)` (pure) plays
+the click through (the set's pieces, a two-hander and the off hand, then `K.Wants`' better pieces with `opts.skip` / `opts.worn`) and lists
+what differs from what you wear; `SX.Slots` gives the bag slots for `ns.bagIcons.Highlight({ ["bag:slot"] = true })`, `SX.Lines` the tooltip's.
+`Modules/Gear/SetOrder.lua` (`ns.setOrder`, `ns.db.gear.setOrder`, per character, by name): anything that lists sets sorts with `SO.Sort(list, SO.Saved())`.
+`Modules/Gear/SetEdit.lua` (`ns.setEdit`): the menu's edits. The game can only save what you're wearing, so `SE.SetSlot` puts the set on, saves
+it and puts your own gear back, and saves nothing unless every other piece is on. **Save over a set only through `SE.SaveInto(id, ignored)`**: it
+flags the slots the set leaves alone, which a bare `SaveEquipmentSet` would put back in. `SE.Busy()` says whether Flow is swapping gear;
+`SE.Carry(old, new)` moves what Flow keeps by a set's name.
 
 A crossing can be a cast: `C.Casts(me)` (the hearthstone when ready and bound across the sea, the known `travelSpell`s),
 `C.BestCast` / `C.CastWins` against `C.Best`'s ride; the step then carries `goal.cast`, which `N.ShowTravel` shows and the

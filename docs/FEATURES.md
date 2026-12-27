@@ -286,6 +286,8 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.52.83** A gear set's icon on your bags shows what it would put on: those pieces light up in your bags, and its tooltip lists what goes on, what it replaces and what isn't with you (not checked in game yet). *Point at the icon*
+- **26.52.83** Your gear sets in your own order, and edited from your bags: a slot left alone, what you're wearing put in, saved, renamed, deleted (not checked in game yet). *Drag a set's icon; right-click it*
 - **26.52.80** What an item's tooltip says is read again until it's whole, so gear for a profession always has that profession's picture in your bags (not checked in game yet). *Your bags; "kept gear's tooltips" in the diagnostics*
 - **26.52.76** Sell an upgrade instead of wearing it: nothing of Flow's puts it on and it's listed on the auction house, never sold to a vendor; one that isn't bound yet and would leave you 5g or more (2g while you save for riding) isn't put on until you choose (not checked in game). *Right-click its row in Flow Improvements or in Flow Auctions, Sell; Shift-click it in Flow Banker, Deposit; Flow Settings, Loot and selling: "Ask before wearing an upgrade worth real gold"*
 - **0.35.997** An item's tooltip says the creatures that drop it most, with their chance; hold Ctrl for every one, a line each with chance, rank and level, and how many stack on its own line (not checked in game). *Point at an item, hold Ctrl*

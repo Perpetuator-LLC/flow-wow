@@ -141,9 +141,25 @@ local function invalidate()
     if ns.bagIcons and ns.bagIcons.MarkDirty then pcall(ns.bagIcons.MarkDirty) end
 end
 
+-- Pure: the sets renamed since the copies were made (by the game's number for them): { { old, new } }.
+function SC.Renames(old, now)
+    local out = {}
+    for _, s in ipairs(now or {}) do
+        for name, c in pairs(old or {}) do
+            if s.name and name ~= s.name and c.id ~= nil and c.id == s.id and not c.gone and not old[s.name] then
+                out[#out + 1] = { old = name, new = s.name }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.old < b.old end)
+    return out
+end
+
 function SC.Look(watching)
     local now = SC.GameSets()
     if not now then return end
+    -- (26.52.83: renamed, here or in the game: its place, its picture and its spec go with the name.)
+    if ns.setEdit then for _, r in ipairs(SC.Renames(copies(), now)) do ns.setEdit.Carry(r.old, r.new) end end
     local list, deleted = SC.Update(copies(), now, watching, time and time() or 0)
     ns.db.gear.setCopies = list
     for _, name in ipairs(deleted) do
@@ -253,8 +269,7 @@ end
 function SC.Deleted()
     local out = {}
     for name, c in pairs(copies()) do if c.gone then out[#out + 1] = name end end
-    table.sort(out)
-    return out
+    return ns.setOrder.Sort(out, ns.setOrder.Saved())
 end
 
 -- The entries for a gear set icon's right-click menu (SetIcons.lua).
@@ -282,7 +297,7 @@ function SC.Lines()
     local out = { "Flow: copies of your gear sets (a deleted one can be restored):" }
     local names = {}
     for name in pairs(copies()) do names[#names + 1] = name end
-    table.sort(names)
+    ns.setOrder.Sort(names, ns.setOrder.Saved())
     for _, name in ipairs(names) do
         local c = copies()[name]
         local got = SC.Have(c, function(id) return ns.api.Count(id) end)

@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.82; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.83; unchecked)
 
 - [ ] (26.52.82) With spells to train, open Flow Improvements. **See:** one row, "N spells to train at your class trainer, about ...", with a place. Click it.
   **See:** the spells under it, those you use first. Click again. **See:** folded away.
@@ -44,6 +44,16 @@ master. Parts 1 to 4 are the ones that must pass.
   **See:** it named them, they're unticked, and your route keeps the quests in your log. `/flow zones` has a line under each ticked zone with the split.
 - [ ] (26.52.81) Open the world map. **See:** a Flow Dungeon Map tab left of Flow Quest Log's, windowed and maximized, over nothing of the map's. Click it twice.
   **See:** it opens on your next dungeon, then closes. In Flow Quest Log click Dungeons at the top right. **See:** the same window, on its quests.
+- [ ] (26.52.83) Bags open, wearing one gear set: point at another set's icon. **See:** the pieces it would put on have a yellow border, the rest is darker; the
+  tooltip lists each with what it replaces. Move away. **See:** all as before. Again with separate bag windows. Put one of its pieces in the bank first. **See:** "in your bank".
+- [ ] (26.52.83) Click it. **See:** the lights go out, the set goes on, and what went on is what the list said, the pieces marked "better than the set's" too.
+- [ ] (26.52.83) Drag an icon past another. **See:** its name goes with the mouse, a gold line shows where; it lands there, the bag window doesn't move, and the order is the
+  same after a `/reload`. Right-click it: Move left, Move right, Order by name.
+- [ ] (26.52.83) Right-click a set you're not wearing, Pieces, pick one, "Take it out: leave this slot alone". **See:** the set goes on for a moment, then your own gear is back;
+  Pieces says "left alone" for that slot; clicking the set leaves it be. Then "Put in what you're wearing". Rename it (its place and picture stay).
+  Delete one, then Deleted sets, Restore.
+- [ ] (26.52.83) The same menu, "Open the game's Equipment Manager". **See:** the character window. Use a trinket from it, in and out of a fight. **See:** no "action blocked";
+  "Blocked actions" is empty after a `/reload`.
 - [ ] (26.52.80) With Apothecary Gloves (or any "+N Herbalism / Mining / Skinning / Fishing" gear) in your bags and that profession learned: `/reload`,
   open your bags. **See:** the profession's picture in the slot's top-right corner, also when the piece is in a gear set. After another `/reload`,
   "kept gear's tooltips" in the diagnostics. **See:** a line for each kept piece, "whole", with its "Equip:" words.

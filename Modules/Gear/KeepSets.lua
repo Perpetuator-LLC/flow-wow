@@ -131,20 +131,38 @@ function K.Best(cands, min)
     return out
 end
 
--- What's in your bags that you can wear now and is better for this spec.
-function K.Wants(role)
+-- Pure (26.52.83): the slot a piece goes in: the weaker of its two, but never one the set leaves alone.
+-- -> slot, or nil when the set leaves all of its slots alone
+function K.SlotFor(slots, weaker, ignored)
+    if weaker and not (ignored and ignored[weaker]) then return weaker end
+    for _, s in ipairs(slots or {}) do if not (ignored and ignored[s]) then return s end end
+    return nil
+end
+-- What's in your bags that you can wear now and is better for this spec: { { link, loc, diff, empty, slot, bag, bagSlot, wornSlot } }.
+--   opts (26.52.83, SetChange.lua): skip(bag, slot) -> a thing that won't be in your bags; worn: { { link, slot } } things that will be
+function K.Wants(role, opts)
     local D, cands = ns.disposition, {}
     if not (D and D.EachBagItem) then return cands end
+    opts = opts or {}
     local level = UnitLevel("player") or 1
     local SN = ns.sellNotWear
-    D:EachBagItem(function(bag, slotNo, link)
+    local gs = G.sets:GameSet(role)
+    local ignored = gs and gs.ignored
+    local function look(link, bag, bagSlot, wornSlot)
         local ok, g = pcall(G.Compare, G, link)
         if ok and g and g.canUse and g.item and g.diffs and (g.item.minLevel or 0) <= level
-            and not (SN and SN.NotToWear(bag, slotNo, link)) then   -- (26.52.76: not one you sell, or Flow asks about first)
-            local empty = G.EmptySlot and G.EmptySlot(g.item, function(slot) return G:CompareLink(role, slot) end, function(l) return G:Describe(l) end) or false
-            cands[#cands + 1] = { link = link, loc = g.item.equipLoc, diff = g.diffs[role] or 0, empty = empty }
+            and not (bag and SN and SN.NotToWear(bag, bagSlot, link)) then   -- (26.52.76: not one you sell, or Flow asks about first)
+            local slot = K.SlotFor(g.item.slots, G:WeakerSlot(g.item, role), ignored)
+            if not slot then return end
+            local empty = G.EmptySlot and G.EmptySlot(g.item, function(s) return G:CompareLink(role, s) end, function(l) return G:Describe(l) end) or false
+            cands[#cands + 1] = { link = link, loc = g.item.equipLoc, diff = g.diffs[role] or 0, empty = empty,
+                slot = slot, id = tonumber(link:match("item:(%d+)")), bag = bag, bagSlot = bagSlot, wornSlot = wornSlot }
         end
+    end
+    D:EachBagItem(function(bag, slotNo, link)
+        if not (opts.skip and opts.skip(bag, slotNo)) then look(link, bag, slotNo) end
     end)
+    for _, w in ipairs(opts.worn or {}) do look(w.link, nil, nil, w.slot) end
     return K.Best(cands)
 end
 
@@ -179,7 +197,8 @@ function K.Save(role)
     local icon = specIcon or (GetInventoryItemTexture and (GetInventoryItemTexture("player", 5) or GetInventoryItemTexture("player", 16))) or 134400
     local id = has and has.id or (CE.GetEquipmentSetID and CE.GetEquipmentSetID(name)) or nil
     local ok, err
-    if id then ok, err = pcall(CE.SaveEquipmentSet, id)
+    -- (26.52.83: the slots it leaves alone stay left alone: a plain save would have put them all back in.)
+    if id then ok, err = ns.setEdit.SaveInto(id, (ns.setChange.Ignored(id)))
     else ok, err = pcall(CE.CreateEquipmentSet, name, icon) end
     if not ok then
         ns:Log("gear", string.format("saving the %s set failed: %s", name, tostring(err)))
@@ -223,7 +242,7 @@ function K:Build(role, done)
     ns:Log("gear", string.format("building the %s set: putting on %d piece(s)", role, #wants))
     for i, w in ipairs(wants) do
         C_Timer.After((i - 1) * K.STEP, function()
-            if K.building == role and not InCombatLockdown() then pcall(equip, w.link) end
+            if K.building == role and not InCombatLockdown() then pcall(equip, w.link, w.slot) end
         end)
     end
     C_Timer.After((#wants - 1) * K.STEP + K.SETTLE, function()
@@ -323,7 +342,7 @@ end
 -- and saves the spec's set. For right after its set went on. done(ok, text).
 function K:TopUp(role, done)
     done = done or function(_, text) if text then ns:Print(text) end end
-    if InCombatLockdown() or K.building or K.topping or (ns.setRecipes and ns.setRecipes.building) or not equip then return done(false) end
+    if InCombatLockdown() or ns.setEdit.Busy() or not equip then return done(false) end
     local wants = K.Wants(role)
     if #wants == 0 then return done(true) end     -- (nothing better: the set is as good as your bags allow)
     K.topping = role
@@ -331,7 +350,7 @@ function K:TopUp(role, done)
     for i, w in ipairs(wants) do
         links[#links + 1] = w.link
         C_Timer.After((i - 1) * K.STEP, function()
-            if K.topping == role and not InCombatLockdown() then pcall(equip, w.link) end
+            if K.topping == role and not InCombatLockdown() then pcall(equip, w.link, w.slot) end   -- (its slot: the weaker ring, as the tooltip said)
         end)
     end
     ns:Log("gear", string.format("topping up the %s set: putting on %d piece(s)", role, #wants))
@@ -466,7 +485,7 @@ ns:PerCharacter("gear.lastRole")
 
 function K.Follow()
     if not (ns.db and ns.db.gear) or InCombatLockdown() or not G.sets:HasEquipmentManager() then return end
-    local busy = K.building or K.topping or (ns.setRecipes and ns.setRecipes.building)
+    local busy = ns.setEdit.Busy()
     local on = K.SetOn()
     if on and not busy then ns.db.gear.onRole = K.RoleOfSet(on) end   -- (a set went on whole: that's where you are)
     local role = ns.db.gear.onRole

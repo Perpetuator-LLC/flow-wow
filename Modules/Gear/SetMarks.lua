@@ -55,7 +55,7 @@ function SM.GameSets()
             out[#out + 1] = { name = name, icon = icon, items = items }
         end
     end
-    return out
+    return ns.setOrder.Sort(out, ns.setOrder.Saved())   -- (26.52.83: your order)
 end
 
 -- Flow's own saved sets (/flow gear save <role>), used for a role the game has no set for.

@@ -28,6 +28,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   there and back and the minutes. Not worth a trip, it stays quiet and joins your route when you pass a trainer.
 - **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, "On the map"
   for how many zones zoomed out and steps zoomed in, what's really left in each zone you ticked, and a Flow Dungeon Map tab on the world map.
+- **Gear sets you can see and change from your bags** (26.52.83, not checked in game yet): point at a set's icon and what it would put on lights
+  up in your bags, with a list of what replaces what. Drag the icons into your order; right-click one for its pieces, name and more.
 - **Reagents by the rank you have** (26.52.79, not checked in game yet): Flow reads what each spell takes from the spell itself. The seed your
   Rebirth has outgrown is sold, the one it takes now is kept, and with none left you're told what to buy, for how much and from whom.
 - **Locked boxes** (26.52.79, not checked in game yet): your Flow key leaves them alone, and Flow says what opens each one.
@@ -1217,7 +1219,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow Banker puts away what waits for another continent or another quest, and offers it back when
   a quest here needs it.
 - **Gear set icons on your bags**: an icon for each of the game's equipment sets beside the Flow Banker
-  tab: hover for its name, click to put it on. The one you're wearing has a gold edge.
+  tab, click to put it on. The one you're wearing has a gold edge. Point at one (26.52.83, not checked in game yet) and the pieces
+  it would take from your bags light up, and its tooltip lists what goes on, what that replaces, and what's in your bank or gone.
+  Drag an icon to put your sets in another order. Right-click one to leave a slot alone or put in what you're wearing there, save
+  what you wear into the set, move, rename or delete it, or open the game's Equipment Manager.
 - **A deleted gear set can come back**: Flow keeps a copy of each of your sets. When one is
   deleted, its pieces aren't sold, auctioned or banked away while the copy is kept, and a gear set
   icon's right-click menu (Deleted sets) restores it in the game under its old name and picture, or

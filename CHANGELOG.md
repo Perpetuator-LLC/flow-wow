@@ -1,5 +1,27 @@
 # Changelog
 
+## 26.52.83
+
+Not checked in game yet:
+
+- **Point at a gear set's icon on your bags and see what it puts on.** The pieces it would take from your bags get a yellow border and the
+  rest goes a little darker, in the one big bag or in separate ones. It ends when the mouse goes away or you click. Only what isn't on you
+  yet is lit; of two rings the same, only the one that goes on.
+- **Its tooltip lists the changes**: each piece going on, with its picture and what it replaces; what comes off (a shield, when a staff goes
+  on); and a piece that's in your bank or gone. Something better in your bags that a click on a spec's set also puts on is marked "better than
+  the set's". With nothing to change it says so.
+- **Your order.** Drag an icon to another place (a gold line shows where), or right-click it: Move left, Move right, Order by name. Kept for
+  each character. A new set goes last and a renamed one keeps its place; wherever Flow lists your sets they stand in that order. The game's own
+  Equipment Manager keeps its own order: the game has no way to change that. The icons now read from left to right; they ran from
+  right to left.
+- **Edit a set from its icon's right-click menu.** It opened before, but had only "Put it on", its picture and the icons' size. Now: Pieces (leave a slot
+  alone, or put in what you're wearing there), Save what you wear into this set, Rename, Delete (both asked first; Flow keeps a copy of a
+  deleted one), and Open the game's Equipment Manager. Pictures and sizes are in their own pop-outs. The game changes no sets in a
+  fight, and the menu says so.
+- **A slot you've told a set to leave alone stays that way.** When Flow brought a spec's set up to date, it put those slots back in.
+  Flow no longer takes such a slot for an empty one to fill, either.
+- **A better ring goes on the finger with the weaker one** when a click on a set's icon tops the set up.
+
 ## 26.52.82
 
 Not checked in game yet:
