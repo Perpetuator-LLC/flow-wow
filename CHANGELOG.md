@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.71
+
+Not checked in game yet:
+
+- **The auction lengths say the hours you really get.** What was "24 h" is 8 hours on Forever: 21 of your auctions, read from the auction house's own
+  list, had 8.0 h each. The three are 2, 8 and 24 hours now, the first and last by classic's rule until Flow has seen one.
+- **Auto, a fourth button, is the usual**: Flow lists each thing for 24 hours where the dearer deposit is worth the time it buys, else for 8.
+  So a dearer price gets a whole day to find its buyer. Click a length to use it for everything; click Auto to go back.
+- **Something bought to resell no longer waits for ever at what you paid.** 3 Greater Mystic Essence bought at 28s each went up at 30s at every visit while
+  the market paid 23s to 25s. Come back twice, it goes up at what sells now.
+
 ## 26.52.70
 
 Not checked in game yet:

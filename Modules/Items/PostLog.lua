@@ -337,15 +337,16 @@ function PL.Add(e, src)
         local _, at = AH:Price(e.id)
         priceAt = at
     end
-    local d = P and P.Duration and src == "flow" and P.Duration() or nil
+    local d = P and P.Duration and src == "flow" and (P.postDur or P.Duration()) or nil
     local book
     if B and B.ForPost and e.id then
         local ok, bk = pcall(B.ForPost, e.id, tonumber(e.each), e.t)
         book = ok and bk or nil
     end
-    local r = PL.Make(s.n, e, { house = AH and AH.House and AH.House() or nil, src = src, hours = d and ({ 12, 24, 48 })[d] or nil,
+    local r = PL.Make(s.n, e, { house = AH and AH.House and AH.House() or nil, src = src, hours = d and P.HoursOf(d) or nil,
                                 priceAt = priceAt, book = book })
     if src == "flow" and P and P.postHow then r.how = P.postHow end   -- (0.35.1011: the price's source)
+    r.dur = d   -- (26.52.71: 1, 2 or 3: which of the lengths)
     if src == "flow" and P and P.postPlan then r.plan = P.postPlan end   -- (26.52.69: "main" or "try", PriceLearn.lua)
     s.list[#s.list + 1] = r
     while #s.list > PL.MAX do table.remove(s.list, 1) end

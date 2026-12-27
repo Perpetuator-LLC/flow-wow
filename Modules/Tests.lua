@@ -12744,7 +12744,9 @@ ns:Register("test", "click: Flow Auctions opens, lists, and posts nothing away f
     local okN = pcall(function() f.next:GetScript("OnClick")(f.next) end)
     t:ok(okN, "\"Post next\" runs without error there")
     local okD = pcall(function() f.durations[3]:GetScript("OnClick")(f.durations[3]) end)
-    t:ok(okD and P.Duration() == 3, "48 h on a click")
+    t:ok(okD and P.Duration() == 3, "the longest on a click")
+    okD = pcall(function() f.durations[4]:GetScript("OnClick")(f.durations[4]) end)
+    t:ok(okD and P.AutoLength() and P.Duration() == 2, "Auto on a click: Flow picks, 8 h where it can't tell (26.52.71)")
     ns.db.ah.duration = nil
     putBack()
 end)
@@ -27238,9 +27240,9 @@ end)
 ns:Register("test", "auctions: a Post button's tooltip says the fee", function(t)
     local P = ns.posting
     local coin = function(c) return c .. "c" end
-    t:ok(P.FeeLine(12, 3, coin):find("Fee (deposit): 12c for 48 h", 1, true) ~= nil, "48 hours, 12c")
+    t:ok(P.FeeLine(12, 3, coin):find("Fee (deposit): 12c for " .. P.HoursOf(3) .. " h", 1, true) ~= nil, "the longest, 12c")
     t:ok(P.FeeLine(12, 3, coin):find("back if it sells", 1, true) ~= nil, "and what happens to it")
-    t:ok(P.FeeLine(nil, 1, coin):find("for 12 h: the game says it at the auction house", 1, true) ~= nil, "not at the house: says where")
+    t:ok(P.FeeLine(nil, 1, coin):find("for " .. P.HoursOf(1) .. " h: the game says it at the auction house", 1, true) ~= nil, "not at the house: says where")
     t:eq(P.FeeFor(nil), nil, "no row: nothing")
 end)
 

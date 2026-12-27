@@ -43,7 +43,16 @@ end
 P.ROWS = 10
 P.ROW_STEP = 24   -- (0.35.543: a little room between rows; it was 22)
 P.BOX_GAP = 9     -- (0.35.543) space between a coin and the next box
-P.DURATIONS = { { 1, "12 h" }, { 2, "24 h" }, { 3, "48 h" } }
+-- (26.52.71) The three lengths in hours. The newer auction house's window calls them 12, 24 and 48; on Forever the
+-- middle one is 8: 21 auctions read on 27 Dec had 8.0 h from post to end, and ones posted at 22:32 were back by 08:26.
+-- 2, 8 and 24 were classic's, with these very deposits (a fifth of the vendor's price for 8). The other two aren't
+-- read yet: the house's own list says as soon as one is up (OwnedAuctions.lua OW.Lives, ns.db.ah.lives).
+P.HOURS = { 2, 8, 24 }
+P.DURATIONS = { { 1 }, { 2 }, { 3 }, { 0, "Auto" } }
+function P.HoursOf(d)
+    local seen = ns.db and ns.db.ah and ns.db.ah.lives and tonumber(ns.db.ah.lives[d])
+    return seen and math.max(1, math.floor(seen / 3600 + 0.5)) or P.HOURS[d] or P.HOURS[2]
+end
 
 ns:OnLoad(function(saved)
     saved.ah = saved.ah or {}
@@ -200,6 +209,16 @@ function P.Duration()
     local d = tonumber(ns.db.ah.duration)
     return (d == 1 or d == 3) and d or 2
 end
+-- (26.52.71) Auto (the usual): Flow picks each thing's length by what it earns (PriceLearn.lua LN.Length). A length you
+-- clicked holds for everything.
+function P.AutoLength()
+    local d = tonumber(ns.db.ah.duration)
+    return d == nil or d == 0
+end
+function P.DurationOf(row)
+    if P.AutoLength() and row and row.learn and row.learn.dur then return row.learn.dur end
+    return P.Duration()
+end
 
 -- Pure: is it worth posting at all? Only when the price Flow would ask, less
 -- the house's cut, beats the vendor (0.35.524: Long Tail Feather, Medium
@@ -216,6 +235,7 @@ end
 -- vendor's price a day: Bristlebark Boots 1.59s on 7.95s for 24 h), and that has to beat the vendor by a tenth
 -- and a copper (P.PAYS_X, P.PAYS_MORE). Anything less is the vendor's, in both places.
 P.DEPOSIT_DAY, P.PAYS_X, P.PAYS_MORE = 0.20, 1.10, 1
+-- (By the game's names for them: what P.DEPOSIT_DAY's share is reckoned in.)
 function P.Hours() return ({ 12, 24, 48 })[P.Duration()] or 24 end
 -- Pure: what one sold at `each` leaves after the cut and the deposit.
 function P.Net(each, vendor, cut, hours)
@@ -263,6 +283,7 @@ end
 -- (0.35.655) unsold: it has come back unsold since its last sale. Then the price the deal counted on
 -- is gone (the market moved), and only what it cost you holds: two Eggscilloscope Prototypes bought
 -- at 70s, when they went for 11g, came back unsold 5 times while the market fell to 2g.
+P.RESALE_BACK = 2
 function P.ResaleAsk(each, h, cut, min, unsold)
     if not h then return each, nil end
     local floor = 0
@@ -427,7 +448,12 @@ function P.List(skipped, unpriced)
         if r.action == "ah" and ns.ledger and ns.ledger.Holding then
             local okH, h = pcall(ns.ledger.Holding, r.name)
             local rec = r.id and posts()[r.id]
-            if okH and h then each, raised = P.ResaleAsk(each, h, cut, nil, rec and (rec.expired or 0) > 0) end
+            -- (26.52.71) What came back is read from the letters (rec.expired never counted on Forever), and after
+            -- P.RESALE_BACK times what you paid no longer holds the price: 3 Greater Mystic Essence bought at 28s each
+            -- went up at 30s five times while the market paid 23 to 25s. The gold is spent; what they fetch now isn't.
+            local back = ns.ledger.BackSince and ns.ledger.BackSince(r.name) or 0
+            back = math.max(back, rec and rec.expired or 0)
+            if okH and h and not (each and back >= P.RESALE_BACK) then each, raised = P.ResaleAsk(each, h, cut, nil, back > 0) end
         end
         -- (0.35.663) Something a vendor sells: asked at no more than half again that vendor's price
         -- (P.VendorCap). Rusted Chain Boots at 25s, which a vendor sells for far less, never sold.
@@ -509,8 +535,8 @@ function P.AtHouse() return open end
 function P.Deposit(row, loc, commodity)
     if not CA then return nil end
     local ok, d
-    if commodity and CA.CalculateCommodityDeposit then ok, d = pcall(CA.CalculateCommodityDeposit, row.id, P.Duration(), row.count)
-    elseif loc and CA.CalculateItemDeposit then ok, d = pcall(CA.CalculateItemDeposit, loc, P.Duration(), row.count) end
+    if commodity and CA.CalculateCommodityDeposit then ok, d = pcall(CA.CalculateCommodityDeposit, row.id, P.DurationOf(row), row.count)
+    elseif loc and CA.CalculateItemDeposit then ok, d = pcall(CA.CalculateItemDeposit, loc, P.DurationOf(row), row.count) end
     return ok and tonumber(d) or nil
 end
 
@@ -524,9 +550,9 @@ function P.FeeFor(row)
     if status == 0 then return nil end
     return P.Deposit(row, loc, status == 2)
 end
--- Pure: the fee line. deposit: copper (nil: unknown); duration: 1, 2, 3 (12, 24, 48 h); coin(copper) -> text.
+-- Pure: the fee line. deposit: copper (nil: unknown); duration: 1, 2, 3 (P.HoursOf); coin(copper) -> text.
 function P.FeeLine(deposit, duration, coin)
-    local hours = ({ 12, 24, 48 })[duration or 2] or 24
+    local hours = P.HoursOf(duration or 2)
     if not deposit then return string.format("Fee (deposit) for %d h: the game says it at the auction house.", hours) end
     return string.format("Fee (deposit): %s for %d h. You get it back if it sells; it's lost if it comes back unsold.", coin(deposit), hours)
 end
@@ -687,8 +713,8 @@ function P.Send(row)
     local commodity = status == 2
     local deposit = P.Deposit(row, loc, commodity)
     local function call(one, many)
-        if commodity then return pcall(many, loc, P.Duration(), row.count, row.each) end
-        return pcall(one, loc, P.Duration(), row.count, nil, row.each)
+        if commodity then return pcall(many, loc, P.DurationOf(row), row.count, row.each) end
+        return pcall(one, loc, P.DurationOf(row), row.count, nil, row.each)
     end
     -- (P.posting: Flow's own post. Experiments.lua follows the ones made in the game's window.)
     P.posting = true
@@ -754,8 +780,9 @@ function P.Record(rec, n, sent)
     -- times while the house said 2 to 3.5s, and nothing said it was a price kept in the row.
     P.postHow = P.HowOf(row)
     P.postPlan = row.learn and row.learn.turn or nil
+    P.postDur = P.DurationOf(row)
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, rec.id, rec.name, n, rec.each, deposit, row.vendor, "flow", sent) end
-    P.postHow, P.postPlan = nil, nil
+    P.postHow, P.postPlan, P.postDur = nil, nil, nil
     if ns.experiments and ns.experiments.NotePost then pcall(ns.experiments.NotePost, rec.id, rec.name, n, rec.each, sent) end
     -- (0.35.1053) With the price it went by: whose, and how old Flow's was ("the price Post read, with its age").
     local AH, at = ns.auction, rec.seenAt
@@ -763,7 +790,7 @@ function P.Record(rec, n, sent)
         or (at and AH and AH.Ago) and string.format("Flow's price, seen %s%s", AH.Ago(time() - at), (AH.LookedAt and AH.LookedAt(rec.id)) and ", looked up this visit" or "")
         or "Flow's price"
     note(string.format("posted %d x %s at %d each (%s, deposit %s, duration %d; %s)", n, tostring(rec.name), rec.each,
-        rec.commodity and "commodity" or "item", tostring(deposit), P.Duration(), by))
+        rec.commodity and "commodity" or "item", tostring(deposit), P.DurationOf(row), by))
 end
 -- Pure: what a decided post says in the window. rec: PostSent.lua's (qty, counted, said, late); rung: what the ladder
 -- says of it (PriceLadder.lua LD.UpWords; nil: not a rung); coin(copper) -> text. -> the words, went up (all of it)
@@ -868,7 +895,7 @@ local function build(parent)
             local row = r.row
             if row then
                 local okF, fee = pcall(P.FeeFor, one and P.ForPost(row, true) or row)
-                local line = P.FeeLine(okF and fee or nil, P.Duration(), money)
+                local line = P.FeeLine(okF and fee or nil, P.DurationOf(r.row), money)
                 if line then GameTooltip:AddLine(line, 0.85, 0.85, 0.6, true) end
             end
             GameTooltip:Show()
@@ -986,13 +1013,13 @@ local function build(parent)
         r.text:SetWordWrap(false)
         f.rows[i] = r
     end
-    -- How long: 12, 24 or 48 hours.
+    -- How long: one length for all, or Auto.
     f.durations = {}
     for i, d in ipairs(P.DURATIONS) do
         local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
         b:SetSize(46, 20)
         b:SetPoint("BOTTOMLEFT", 10 + (i - 1) * 50, 10)
-        b:SetText(d[2])
+        b:SetText(d[2] or (P.HoursOf(d[1]) .. " h"))
         b:SetScript("OnClick", function()
             ns.db.ah.duration = d[1]
             -- (26.51.2: the deposit counted in "worth posting" follows the length: the bag marks too.)
@@ -1112,7 +1139,8 @@ function P:Fill()
         end
     end
     for i, d in ipairs(P.DURATIONS) do
-        if d[1] == P.Duration() then f.durations[i]:LockHighlight() else f.durations[i]:UnlockHighlight() end
+        f.durations[i]:SetText(d[2] or (P.HoursOf(d[1]) .. " h"))
+        if d[1] == (P.AutoLength() and 0 or P.Duration()) then f.durations[i]:LockHighlight() else f.durations[i]:UnlockHighlight() end
     end
     f.liveRows = #list - reading
     f.next:SetEnabled(atHouse and f.liveRows > 0 and not waiting)

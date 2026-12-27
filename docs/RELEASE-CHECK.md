@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.69; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.71; unchecked)
 
+- [ ] (26.52.71) Flow Auctions, Sell, bottom left. **See:** "2 h", "8 h", "24 h" and "Auto", Auto lit; "Read prices" beside them, clear of "Post next".
+- [ ] (26.52.71) Post something cheap to list, on Auto. **See:** its Post button's tooltip says the fee for 24 h; the game's Auctions tab shows a day left.
 - [ ] (26.52.69) At the auction house, Flow Auctions, Sell, with a stack of 5 or more: press Post next until the list is empty. **See:** most of the
   stack first, then a few at a dearer price with "(a try)" on the row; pointing at a row's icon says why in one or two sentences.
 - [ ] (26.52.69) Type your own price in a row. **See:** "(your price)", and it posts at that; the reset button brings Flow's back.

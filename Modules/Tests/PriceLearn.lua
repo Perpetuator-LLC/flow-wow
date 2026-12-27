@@ -144,6 +144,43 @@ ns:Register("test", "auction prices learned: Flow Auctions asks it, your own pri
     t:ok(okL and #lines >= 3, "the diagnostics' lines build" .. (okL and "" or (": " .. tostring(lines))))
 end)
 
+ns:Register("test", "auction prices learned: how long to list, in the hours an auction really has", function(t)
+    local LN, P, L, B, D = ns.priceLearn, ns.posting, ns.ledger, ns.auctionBook, ns.disposition
+    t:eq(LN.Length(1000, 0.4, 1, 0), 3, "a small deposit: the longest, for a dear price's sake")
+    t:eq(LN.Length(80, 0.05, 30, 50), 2, "a deposit that eats the gain, and it hardly sells: the shorter")
+    local ah = ns.db.ah
+    local keep = { lives = ah.lives, dur = ah.duration, copper = ah.copper, learn = ah.learn, hold = L.Holding, back = L.BackSince, inv = rawget(D, "Inventory"), live = B.live[999982] }
+    local ok, err = pcall(function()
+        ah.lives = nil
+        t:eq(P.HoursOf(2), 8, "the middle length is 8 hours here")
+        ah.lives = { [3] = 47.98 * 3600 }
+        t:eq(P.HoursOf(3), 48, "what the house's list says goes before what Flow supposes")
+        ah.duration = nil
+        local row = { learn = { dur = 3 } }
+        t:eq(P.DurationOf(row), 3, "Auto: the row's own length")
+        t:eq(P.DurationOf({}), 2, "nothing learned for it: the middle one")
+        ah.duration = 1
+        t:eq(P.DurationOf(row), 1, "a length you picked holds for everything")
+        ah.duration = nil
+        -- Bought to resell: what it cost holds the price until it has come back twice.
+        ah.copper, ah.learn = true, true
+        local back = 0
+        L.Holding = function() return { left = 3, each = 2800 } end
+        L.BackSince = function() return back, 0 end
+        B.live[999982] = { at = time(), levels = {}, s = { mn = 2467, p10 = 2473, p25 = 2500, p50 = 2500, u = 700 }, complete = true }
+        D.Inventory = function() return { { id = 999982, name = "Test Essence", count = 3, action = "ah", ah = 2467, ahAt = time(), sell = 1 } } end
+        local r = P.List()[1]
+        t:ok(r and r.resale and r.each >= 2800, "never back: not under what it cost")
+        back = 2
+        r = P.List()[1]
+        t:ok(r and not r.resale and r.each < 2600 and r.learn ~= nil, "back twice: at what it fetches now (" .. tostring(r and r.each) .. ")")
+    end)
+    ah.lives, ah.duration, ah.copper, ah.learn = keep.lives, keep.dur, keep.copper, keep.learn
+    L.Holding, L.BackSince, D.Inventory, B.live[999982] = keep.hold, keep.back, keep.inv, keep.live
+    LN.Dirty()
+    t:ok(ok, "no error" .. (ok and "" or (": " .. tostring(err))))
+end)
+
 ns:Register("test", "post log: what comes back is the dearest left, not the oldest; the letters are matched again once", function(t)
     local PL = ns.postLog
     local h = 3600
@@ -184,7 +221,10 @@ ns:Register("test", "post log: what comes back is the dearest left, not the olde
     t:eq(list[3].heard, 11 * h, "at that moment")
     t:eq(PL.SoldNotice(list, 11 * h, 3, 77), nil, "another notice: nothing")
     -- How long an auction really has.
+    list[4].dur = 2
+    local lives = {}
     list[4].aid = 78
-    t:eq(ns.ownedAuctions.Lives(list, { { aid = 78, status = "up", left = 5 * h } }, 13 * h), 1, "one read")
+    t:eq(ns.ownedAuctions.Lives(list, { { aid = 78, status = "up", left = 5 * h } }, 13 * h, lives), 1, "one read")
+    t:eq(lives[2], 8 * h, "kept for that length")
     t:eq(list[4].life, 8 * h, "3 hours up and 5 left: 8 hours")
 end)

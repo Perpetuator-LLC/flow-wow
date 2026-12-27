@@ -191,7 +191,7 @@ function LD.Start(id, name, seen, opts)
     -- (26.52.35) No more rungs than what you hold makes, so the prices run evenly from the low one to the high one.
     if opts.have then opts = { n = LD.Plan(opts.have, opts.n, opts.size).n, size = opts.size, lo = opts.lo, hi = opts.hi } end
     local P = ns.posting
-    local hours = ({ 12, 24, 48 })[P and P.Duration and P.Duration() or 2] or 24
+    local hours = P and P.HoursOf and P.HoursOf(P.Duration()) or 8
     local l = LD.Make(name, seen, opts, time(), hours)
     if #l.rungs == 0 then return nil end
     store()[id] = l

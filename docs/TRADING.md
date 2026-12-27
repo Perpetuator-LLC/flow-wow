@@ -134,6 +134,11 @@ cheapest from the start; `Modules/Items/PriceLearn.lua` decides from the posts n
 - **Two ladders of 25 Dec, read 27 Dec.** Light Leather (22,000 listed, cheapest 31c, middle 39c), 2 at each: 28c, 30c, 33c, 35c and 38c sold; 40c, 42c, 45c,
   47c and 50c came back. Raw Longjaw Mud Snapper (2,400 listed, cheapest 4c, middle 5c): 4c sold, all 19 rungs from 5c to 23c came back. With Medium
   Leather above: in a big market it sells up to just under the middle price and stops there. That can be a fifth over the cheapest.
+- **Known since 27 Dec 12:12: the middle length ("24 h") is 8 hours.** 21 of 21 read on the house's list: 8.0 h. So the three are classic's 2, 8 and 24
+  (deposits a twentieth, a fifth and three fifths of the vendor price); 24 isn't read yet (`ns.db.ah.lives`). Everything before 26.52.71 was up for 8
+  hours, so a chance learned from it is a chance in 8 hours. Flow picks 8 or 24 for each thing (`LN.Length`), 24 reckoned as two goes at a buyer.
+- **First posts at learned prices (27 Dec 12:12, 24 posts).** Within 4 minutes: Citrine, Heavy Leather, Greater Healing Potion and Medium Leather just under
+  the cheapest, and 2 Briarthorn at 50c with the cheapest at 34c and 351 units under it (heard after 190 s).
 - **An auction posted for "24 h" can be back within 10 hours.** 12 Medium Leather, 6 Bloodbelly Fish and 3 Greater Mystic Essence posted 23 Dec
   22:32 were in the mail by 08:26, count and deposit the same. Perhaps "24 h" is classic's 8 here. Each post keeps how long the house
   gives it now (`p.life`, `OW.Lives`): read it before trusting the 12/24/48 on the buttons, or changing the length Flow posts for.

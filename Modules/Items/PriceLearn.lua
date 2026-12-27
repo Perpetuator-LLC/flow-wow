@@ -24,6 +24,8 @@
 --     One post says as much as a hundred units would, so learning costs a handful. A step that kept failing is
 --     tried again every LN.RETRY days all the same: else Flow would never notice that buyers are back.
 --
+--   * HOW LONG. 24 hours where the dearer deposit is worth the time it buys, else 8 (LN.Length), unless you picked one.
+--
 -- Your own price, a running ladder and an experiment's price still win, and nothing goes under a vendor's.
 -- /flow pricing: what it has learned, and what it would ask for each thing in your bags. In the diagnostics too.
 -- Off: Flow Settings, Auctions and Prices, "Learn what to ask from your own sales" (then 1% under, as before).
@@ -203,6 +205,14 @@ function LN.Plan(ev, id, o)
     end
     return plan
 end
+-- (26.52.71) How long to list for: 2 (8 h) or 3 (24 h, three times the deposit), whichever leaves more at this price.
+-- The time to 24 h is three times 8's, but the quiet hours too: it's taken for two goes at a buyer, not three.
+LN.LONG_GOES, LN.LONG_DEP = 2, 3
+function LN.Length(net, chance, dep, vendor)
+    local short = LN.Worth(net, chance, dep, vendor)
+    local long = LN.Worth(net, 1 - (1 - chance) ^ LN.LONG_GOES, dep * LN.LONG_DEP, vendor)
+    return long > short and 3 or 2
+end
 -- Which of the two goes up now, and how many. have: in your bags; o: { most (posted at once), mainQty (units of it
 -- posted at the main price this visit, nil: none), tried (a try went up this visit), lastSold (its last result was a
 -- sale) }. -> "main" | "try", count
@@ -270,7 +280,8 @@ function LN.Visit(list, id, since)
             if (p.t or 0) >= since then
                 if p.plan == "try" then o.tried = true elseif p.plan == "main" then o.mainQty = (o.mainQty or 0) + (p.qty or 1) end
             end
-            if not o.dep and p.dep then o.dep = p.dep / math.max(1, p.qty or 1) end
+            -- (Its deposit for the middle length: a long one's is LN.LONG_DEP times that.)
+            if not o.dep and p.dep and p.dur ~= 1 then o.dep = p.dep / math.max(1, p.qty or 1) / (p.dur == 3 and LN.LONG_DEP or 1) end
             if o.lastSold == nil then
                 local r = LN.Result(p)
                 if r then o.lastSold = r >= 0.5 end
@@ -294,6 +305,7 @@ function LN.Ask(id, o)
     v.most = o.most and o.most(plan.price) or nil
     local turn, count = LN.Turn(plan, o.have, v)
     local ask = { turn = turn, count = count, plan = plan, each = turn == "try" and plan.tryPrice or plan.price }
+    ask.dur = LN.Length(ask.each * (1 - (o.cut or 0.05)), plan.chances[turn == "try" and plan.tryStep or plan.step], v.dep or (o.vendor or 0) * 0.2, o.vendor or 0)
     ask.why = LN.Why(ask, ns.Money)
     return ask
 end
