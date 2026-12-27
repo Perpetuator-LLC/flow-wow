@@ -23,6 +23,8 @@ ns:Register("test", "auction sell: a row's name is in its quality's colour", fun
     t:eq(P.NameText({ name = "Kingsblood" }, colors), "Kingsblood", "no quality: the plain name")
     t:ok(#P.HoverLines(0) == 2 and P.HoverLines(0)[1]:find("Open your bags") ~= nil, "bags shut: says to open them")
     t:ok(P.HoverLines(2)[1]:find("2 slots") ~= nil, "lit: says how many slots")
+    t:ok(P.HoverLines(0, nil, true)[2]:find("Alt + click the row", 1, true) ~= nil, "Alt + click on the row is said")
+    t:ok(P.HoverLines(0, nil, false)[2]:find("Alt", 1, true) == nil, "and not with that click turned off")
 end)
 
 ns:Register("test", "click: Flow Auctions' Sell row lights the item in your bags and its icon opens the price chart", function(t)

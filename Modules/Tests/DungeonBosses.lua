@@ -157,6 +157,7 @@ ns:Register("test", "click: Flow Dungeon Map lists the bosses and their drops be
                     t:ok(pcall(itemRow:GetScript("OnEnter"), itemRow), "pointing at a drop runs")
                     t:ok(pcall(itemRow:GetScript("OnClick"), itemRow, "LeftButton"), "clicking one runs")
                     pcall(itemRow:GetScript("OnLeave"), itemRow)
+                    ns.tests.AltClicks(t, "a drop's line", itemRow, itemRow.item.id)
                 end
                 t:ok(f.note:GetText():find("listed at the right", 1, true), "the words say where the bosses are")
                 pcall(f.closeButton:GetScript("OnClick"), f.closeButton)

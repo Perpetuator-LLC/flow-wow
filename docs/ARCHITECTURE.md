@@ -566,6 +566,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   Every box of Flow's is one of the two, except the icon search on the game's macro window (`Modules/MacroIcons.lua`).
 - `ns.ui.Check(parent, opts)` (`Modules/UI/Check.lua`, 26.52.57): a tick, or with `radio` one of a few choices, with its words;
   `c:Put(words, width, on, tip, enabled)`. Flow Buttons and Flow Edit Mode's options use it.
+- `ns.priceChart.AltClick(region, itemOf)` (`Modules/Items/PriceChart.lua`, 26.52.68): Alt + click on a row, line or button of
+  Flow's that shows an item opens Flow Prices instead of the region's own click. `PC.WorksOn(owner, id)` says whether that click works on what a
+  tooltip belongs to (such a region, a bag slot, a row of the auction house's lists): the item tooltip's words go by it. `PC.Held()`
+  is the keys held, for tests to stand in for.
 - `ns.ui.DragRows(list, opts)` (`Modules/UI/DragRows.lua`, 26.52.52): rows you drag into another order. `U.DropAt` (pure) says
   where a thing let go lands; the name goes with the mouse and a line shows the place. Flow Plan's stops use it.
 - Flow Unit Frames (`Modules/UnitFrames.lua`, `ns.unitFrames`; pull request 77, review 0.35.981; off until

@@ -49,7 +49,7 @@ function B.Rows(known, bagsOf)
     local out = {}
     for name, r in pairs(known or {}) do
         local n = B.CanMake(r, bagsOf)
-        if n > 0 then out[#out + 1] = { recipe = name, count = n, reagents = r.reagents, diff = r.diff } end
+        if n > 0 then out[#out + 1] = { recipe = name, count = n, reagents = r.reagents, diff = r.diff, item = r.item } end
     end
     table.sort(out, function(a, b) return a.recipe < b.recipe end)
     return out
@@ -192,9 +192,12 @@ local function rowFor(i)
             GameTooltip:AddLine(string.format("%d x %s (you have %d)", self.row.reagents[id], name, A.Count(id) or 0), 0.8, 0.8, 0.8)
         end
         GameTooltip:AddLine("Leave the count empty for all you can make.", 0.6, 0.9, 1, true)
+        local hint = ns.priceChart.ClickHint(self)
+        if hint then GameTooltip:AddLine(hint, 0.6, 0.9, 1, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    ns.priceChart.AltClick(r, function(self) return self.row and self.row.item end)   -- (26.52.68: what the recipe makes)
     frame.rows[i] = r
     return r
 end
@@ -248,6 +251,7 @@ local function build()
 end
 
 function B._Frame() return frame end
+function B._Row(i) return rowFor(i) end   -- (tests)
 function B.Frame() return frame or build() end
 
 function B:Refresh()

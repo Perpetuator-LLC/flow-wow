@@ -962,6 +962,10 @@ local function build(parent)
             GameTooltip:Show()
         end)
         r.ladder:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- (26.52.68) Alt + click anywhere on the row: its price chart. On its buttons too, so it never posts.
+        for _, part in ipairs({ r, r.icon, r.one, r.post, r.reset, r.ladder }) do
+            ns.priceChart.AltClick(part, function() return r.row and r.row.id end)
+        end
         r.text:SetPoint("RIGHT", r.ladder, "LEFT", -4, 0)
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
@@ -1357,13 +1361,14 @@ end
 -- (26.51.10) Rules whose reason a Sell row's tooltip says, word for word: a Waylaid Crate's (CrateValue.lua),
 -- what it fetches empty against what filling it would cost.
 P.WHY_RULES = { waylaidCrate = true }
--- Pure: the lines under the game's tooltip. lit: slots lit in the bags; why: the row's reason (P.WHY_RULES), or nil.
-function P.HoverLines(lit, why)
+-- Pure: the lines under the game's tooltip. lit: slots lit in the bags; why: the row's reason (P.WHY_RULES), or nil;
+-- alt: Alt + click opens the chart (the setting).
+function P.HoverLines(lit, why, alt)
     local out = {}
     if type(why) == "string" and why ~= "" then out[#out + 1] = "Why it's listed: " .. why end
     out[#out + 1] = (lit or 0) > 0 and string.format("Lit up in your bags (%d slot%s).", lit, lit == 1 and "" or "s")
         or "Open your bags: Flow lights up each slot that holds it while you point here."
-    out[#out + 1] = "Click the icon: its price chart and history (Alt + click in your bags does the same)."
+    out[#out + 1] = (alt and "Alt + click the row, or click the icon" or "Click the icon") .. ": its price chart and history."
     return out
 end
 function P.HoverRow(r)
@@ -1375,7 +1380,7 @@ function P.HoverRow(r)
         if row.link then GameTooltip:SetHyperlink(row.link) else GameTooltip:SetItemByID(row.id) end
     end)
     if not ok then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
-    for _, l in ipairs(P.HoverLines(lit, row.why)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
+    for _, l in ipairs(P.HoverLines(lit, row.why, ns.priceChart and ns.priceChart.ClickOn())) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
     GameTooltip:Show()
     r.flowLit = lit
 end

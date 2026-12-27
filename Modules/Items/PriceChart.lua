@@ -13,7 +13,7 @@
 --   * a dot per scan: point at it for the price and when (0.35.1007: in the strip under the chart).
 --   * above: the price now, the lowest, highest and average Flow has seen,
 --     and how it moved from the first look to the last.
--- Open it with Alt + click on an item (bags, a chat link, the auction house),
+-- Open it with Alt + click on an item (bags, a chat link, the auction house, Flow's own lists),
 -- a click on a line of Flow Banker's "Auction prices", or /flow price <item>.
 -- It shows what Flow saw on this realm and faction, nothing else: an item
 -- nobody listed while you were there has no point for that visit.
@@ -498,11 +498,64 @@ function PC._Frame() return PC.frame end
 -- Alt + click on an item opens its chart (bags, chat links, the auction
 -- house: whatever hands the game a modified click on an item).
 function PC.ClickOn() return cfg().chartClick ~= false end
--- Pure: is this the click that opens the chart? Alt alone, on an item link.
-function PC.IsChartClick(link, alt, ctrl, shift, on)
-    if not on or not alt or ctrl or shift then return nil end
-    return type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+-- Pure: an item's number, from its number or its link (nil: not an item).
+function PC.ItemId(item)
+    if type(item) == "number" then return item end
+    return type(item) == "string" and tonumber(item:match("item:(%d+)")) or nil
 end
+-- Pure: is this the click that opens the chart? Alt alone, on an item (its link or number).
+function PC.IsChartClick(item, alt, ctrl, shift, on)
+    if not on or not alt or ctrl or shift then return nil end
+    return PC.ItemId(item)
+end
+-- The keys held at a click: Alt, Ctrl, Shift. (Of Flow's own, so a self-test can say what's held.)
+function PC.Held()
+    return IsAltKeyDown() and true or false, IsControlKeyDown() and true or false, IsShiftKeyDown() and true or false
+end
+
+-- Alt + click on an item in Flow's own windows (26.52.68). "I'd love to be able to alt-click on them and
+-- open up the price history for that item, and it doesn't work. Now I can go find it in my bags and then
+-- alt-click it." One rule for every list that shows an item (docs/UI.md):
+--   ns.priceChart.AltClick(region, itemOf)   itemOf(region) -> the item's number or link now, or nil
+-- region: a row or a button of Flow's, never a secure one. Call it after its own click is set: with Alt
+-- alone held the chart opens INSTEAD of what a click does there, so it can't also post, buy or sell. Any
+-- other click, a region that shows no item now, or the setting off: its own click, as before.
+function PC.AltClick(region, itemOf)
+    region.flowChartItem = itemOf
+    local script = region:GetObjectType() == "Button" and "OnClick" or "OnMouseUp"
+    local own = region:GetScript(script)
+    region:SetScript(script, function(self, button, ...)
+        if button == nil or button == "LeftButton" then
+            local alt, ctrl, shift = PC.Held()
+            local id = alt and PC.IsChartClick(itemOf(self), alt, ctrl, shift, PC.ClickOn())
+            if id then PC:Show(id) return end
+        end
+        if own then return own(self, button, ...) end
+    end)
+    return region
+end
+-- Does Alt + click open the chart on what a tooltip belongs to? A region of Flow's given PC.AltClick (and not
+-- greyed: a greyed button takes no clicks), a bag slot, or a row of the auction house's own lists. Anywhere
+-- else (an action button, one of Flow's secure ones) the tooltip doesn't promise it.
+function PC.WorksOn(owner, id)
+    if not (PC.ClickOn() and type(owner) == "table") then return false end
+    if owner.flowChartItem then
+        if owner.IsEnabled and not owner:IsEnabled() then return false end
+        local mine = PC.ItemId(owner.flowChartItem(owner))
+        return mine ~= nil and (id == nil or mine == id)
+    end
+    if owner.GetBagID and owner:GetBagID() ~= nil then return true end
+    local at = owner
+    for _ = 1, 4 do
+        if type(at) ~= "table" then return false end
+        if at.flowChartHook then return true end
+        at = at.GetParent and at:GetParent() or nil
+    end
+    return false
+end
+-- The words for a tooltip that isn't the item's own (that one says it under Ctrl: Auction.lua). nil: not there.
+PC.HINT_CLICK = "Alt + click: its price chart (Flow Prices)."
+function PC.ClickHint(owner) return PC.WorksOn(owner) and PC.HINT_CLICK or nil end
 if hooksecurefunc and type(HandleModifiedItemClick) == "function" then
     hooksecurefunc("HandleModifiedItemClick", function(link)
         local ok, id = pcall(PC.IsChartClick, link, IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown(), PC.ClickOn())
@@ -571,7 +624,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "loot", topic = "auctions",
         label = "Alt + click an item: its auction price chart",
         note = "(Flow Prices)",
-        tip = "Alt + click on an item in your bags, in chat or at the auction house opens Flow Prices: the cheapest buyout Flow saw "
+        tip = "Alt + click on an item in your bags, in chat, at the auction house or in one of Flow's own lists opens Flow Prices: the cheapest buyout Flow saw "
             .. "at each visit to the auction house, drawn over time. Also a click on a line of Flow Banker's Auction prices, and /flow price <item>.",
         get = function() return PC.ClickOn() end,
         set = function(on) cfg().chartClick = on and true or false end,
@@ -590,7 +643,7 @@ end
 
 ns:Register("help", "prices", { order = 57.5, title = "Flow Prices", lines = {
     "An item's auction price over time, as a chart: the cheapest buyout (each) Flow saw at each visit to the auction house.",
-    "Open it: Alt + click an item (bags, chat, auction house), click a line in Flow Banker's Auction prices, or /flow price <item>.",
+    "Open it: Alt + click an item (bags, chat, auction house, Flow's own lists), click a line in Flow Banker's Auction prices, or /flow price <item>.",
     "Time runs to scale: scans close together sit close together. Point at a dot or a mark: what it was shows in the strip under the chart.",
     "It only knows what Flow saw on this realm and faction while you had the auction house open.",
 } })

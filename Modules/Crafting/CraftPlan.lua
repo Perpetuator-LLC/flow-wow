@@ -290,8 +290,8 @@ end
 -- Pure: the list's lines.
 function CP.ShopLines(rows, name, money)
     money = money or ns.Money
-    local out = {}
-    if #(rows or {}) == 0 then return out end
+    local out, ids = {}, {}
+    if #(rows or {}) == 0 then return out, ids end
     out[#out + 1] = "|cff66ccffTo buy for the next steps|r  |cff999999(auction house, at the price Flow last saw)|r"
     for _, r in ipairs(rows) do
         local what = string.format("%d %s", r.need, tostring(name and name(r.id) or ("item " .. r.id)))
@@ -303,8 +303,9 @@ function CP.ShopLines(rows, name, money)
         else
             out[#out + 1] = string.format("   |cff999999No price:|r %s for %s (%s)", what, forWhom, tostring(r.why))
         end
+        ids[#out] = r.id
     end
-    return out
+    return out, ids
 end
 
 -- Your shopping list now.
@@ -420,7 +421,7 @@ local function build()
     f.note:SetPoint("TOPLEFT", 10, -30)
     f.note:SetPoint("TOPRIGHT", -10, -30)
     f.note:SetJustifyH("LEFT")
-    f.rows = {}
+    f.rows, f.hits = {}, {}
     for i = 1, CP.ROWS do
         local r = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         r:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -8 - (i - 1) * 15)
@@ -428,6 +429,23 @@ local function build()
         r:SetJustifyH("LEFT")
         r:SetWordWrap(false)
         f.rows[i] = r
+        -- (26.52.68) A line of the shopping list is one item: point at it for its tooltip, click (Alt or not) for its price chart.
+        local hit = CreateFrame("Button", nil, f)
+        hit:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 1); hit:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, -1)
+        hit.hl = hit:CreateTexture(nil, "HIGHLIGHT")
+        hit.hl:SetAllPoints(); hit.hl:SetColorTexture(1, 1, 1, 0.08)
+        hit:SetScript("OnClick", function(self) if self.id then ns.priceChart:Show(self.id) end end)
+        hit:SetScript("OnEnter", function(self)
+            if not self.id then return end
+            ns.Tip(self, "ANCHOR_RIGHT")
+            if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) end
+            GameTooltip:AddLine("Click: its price over time (Flow Prices)", 0.7, 0.7, 0.7, true)
+            GameTooltip:Show()
+        end)
+        hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        ns.priceChart.AltClick(hit, function(self) return self.id end)
+        hit:Hide()
+        f.hits[i] = hit
     end
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, delta) CP:Scroll(delta) end)
@@ -443,14 +461,21 @@ function CP:Fill()
     local lines, ready = CP.Lines(plans, itemName)
     -- What the next steps are short of, and what that costs (0.35.474).
     local okS, shop = pcall(CP.ShoppingNow, plans)
-    for _, l in ipairs(CP.ShopLines(okS and shop or {}, itemName, ns.auction and ns.auction.Money or nil)) do lines[#lines + 1] = l end
+    local buy, buyIds = CP.ShopLines(okS and shop or {}, itemName, ns.auction and ns.auction.Money or nil)
+    local before = #lines   -- (the shopping list's lines come after these)
+    for _, l in ipairs(buy) do lines[#lines + 1] = l end
     frame.note:SetText(CP.Note(#plans, ready))
     local maxOff = math.max(0, #lines - CP.ROWS)
     CP.offset = math.max(0, math.min(CP.offset or 0, maxOff))
     for i = 1, CP.ROWS do
         local text = lines[CP.offset + i] or ""
-        if i == CP.ROWS and CP.offset + i < #lines then text = string.format("|cff999999... and %d more (scroll)|r", #lines - CP.offset - i + 1) end
+        local id = buyIds[CP.offset + i - before]
+        if i == CP.ROWS and CP.offset + i < #lines then
+            text, id = string.format("|cff999999... and %d more (scroll)|r", #lines - CP.offset - i + 1), nil
+        end
         frame.rows[i]:SetText(text)
+        frame.hits[i].id = id
+        frame.hits[i]:SetShown(id ~= nil)
     end
 end
 function CP:Scroll(delta)
@@ -477,7 +502,7 @@ ns.commands.craftplan = function(arg)
         ns:Print("Flow Crafting Plan: " .. CP.Note(#plans, ready))
         for _, l in ipairs(lines) do print("  " .. l) end
         local okS, shop = pcall(CP.ShoppingNow, plans)
-        for _, l in ipairs(CP.ShopLines(okS and shop or {}, itemName, ns.auction and ns.auction.Money or nil)) do print("  " .. l) end
+        for _, l in ipairs((CP.ShopLines(okS and shop or {}, itemName, ns.auction and ns.auction.Money or nil))) do print("  " .. l) end
         return
     end
     CP:Toggle()

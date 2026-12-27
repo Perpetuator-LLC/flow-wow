@@ -267,6 +267,7 @@ ns:Register("test", "click: a quest's text fits its panel, very long or none, on
         item:GetScript("OnEnter")(item)
         t:ok(GameTooltip:IsShown(), "pointing at a reward shows its tooltip")
         item:GetScript("OnLeave")(item)
+        ns.tests.AltClicks(t, "a reward", item, 6948)
         -- Beside the log, part of its window, and on the screen.
         t:ok(p:GetLeft() >= f:GetRight() or p:GetRight() <= f:GetLeft(), "beside the log, not over it")
         t:ok(p:GetLeft() >= -1 and p:GetRight() <= UIParent:GetWidth() + 1, "on the screen")

@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.68
+
+Not checked in game yet:
+
+- **Alt + click an item in Flow's own windows for its price history**, as in your bags: "I alt-click on the things from like the flow auctions
+  sell tab ... and it doesn't work ... It's just annoying that I have to go find the item in my bags." It works on the whole row in Flow
+  Auctions' Sell and Market, on an item in Buy, on the bar's Post and Buy buttons, and in the Flow Seller, Flow Banker, Flow Boss Drops, Flow
+  Quest Text's rewards, Flow Batch, the crafting suggestions under the profession window, Flow Crafting Plan's shopping list and Flow Improvements.
+- **It only opens the chart.** Alt + click on Post, Buy, Sell or Buy back doesn't post, buy or sell. Before, it did, as a plain click does.
+  Every other click is as it was, and so are the price boxes.
+- **Flow Banker's Find, and Flow Crafting Plan's shopping list**: a line can be pointed at and clicked now, and opens that item's price chart.
+- In Flow Banker, Alt + click on something you once bought back or chose to keep still means "Flow may sell it again", as its tooltip says.
+- **The tooltip's "Alt + click it for its price chart" shows only where that works**: not on your action bars, and not with the setting off
+  (Flow Settings, "Alt + click an item: its auction price chart").
+
 ## 26.52.67
 
 - **A self-test of Flow Plan no longer fails when you reload in flight or in a dungeon.** It looked at where you really were, and Flow rightly

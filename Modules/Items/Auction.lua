@@ -1519,7 +1519,8 @@ end
 -- how it moved, what a vendor pays against it, and how to see the chart.
 --   price, at: the last look; points: the looks, oldest first; now: time(); vendor: copper a vendor
 --   pays (nil: none); coin(copper) -> text; stats(points), avgLine(points, now, coin), change(x): PriceChart's.
-function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, first, all)
+--   chart (26.52.68): Alt + click opens the chart where this tooltip is (PriceChart.lua PC.WorksOn).
+function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, first, all, chart)
     if not price then return {} end
     -- (0.35.647: the first line is AH.PriceLine's; when it was seen is under Ctrl. 0.35.652: then all you have.)
     local out = { first or string.format("Auction: %s each", coin(price)) }
@@ -1537,7 +1538,7 @@ function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, chang
         out[#out + 1] = string.format("  A vendor pays %s%s", coin(vendor),
             times >= 1.5 and string.format(" (the auction house %.0fx that)", times) or times < 1 and ": more than the auction house" or "")
     end
-    out[#out + 1] = "  Alt + click it for its price chart (Flow Prices)"
+    if chart then out[#out + 1] = "  Alt + click it for its price chart (Flow Prices)" end
     return out
 end
 local function addLines(tt, id)
@@ -1569,7 +1570,8 @@ local function addLines(tt, id)
     local icons = function(c) return ns.MoneyIcons(c, AH.COIN_SIZE) end
     local first = AH.PriceLine(price, stack, icons)
     local all = AH.AllLine(price, stack, bags, bank, icons)
-    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all)) do
+    local okC, chart = pcall(function() return PC and PC.WorksOn(owner, id) end)
+    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all, okC and okO and chart)) do
         if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
     -- (0.35.667) How many were listed at the last whole read, under Ctrl.

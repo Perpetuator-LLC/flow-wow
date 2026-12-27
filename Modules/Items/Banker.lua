@@ -1038,12 +1038,15 @@ local function build()
         rb.hl:SetAllPoints(); rb.hl:SetColorTexture(1, 1, 1, 0.08)
         rb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         rb:SetScript("OnClick", function(self, button) B:RowClick(self, button) end)
+        ns.priceChart.AltClick(rb, function(self) return self.id end)   -- (26.52.68: the chart, and nothing switched)
         rb:SetScript("OnEnter", function(self)
             if not self.id then return end
             ns.Tip(self, "ANCHOR_RIGHT")
             for n, l in ipairs(B.RowTip(B.view, self.row)) do
                 if n == 1 then GameTooltip:AddLine(l, 1, 1, 1, true) else GameTooltip:AddLine(l, 0.7, 0.7, 0.7, true) end
             end
+            local hint = (B.view == "sell" or B.view == "sum") and ns.priceChart.ClickHint(self)   -- (elsewhere any click opens it)
+            if hint then GameTooltip:AddLine(hint, 0.7, 0.7, 0.7, true) end
             GameTooltip:Show()
         end)
         rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1335,7 +1338,7 @@ end)
 -- What a view shows now: the line above the list, and its lines of text.
 function B.ViewLines(view)
     local now = time()
-    B.lineIds, B.lineRows = nil, nil   -- (lines to click: auction prices (Flow Prices) and To sell (keep it))
+    B.lineIds, B.lineRows = nil, nil   -- (lines to click: auction prices and Find (Flow Prices), To sell (keep it), Summary)
     if view == "bank" then
         local bank = ns.db.bank or {}
         local rows = B.BankRows(bank.items, nameOf)
@@ -1370,7 +1373,8 @@ function B.ViewLines(view)
     elseif view == "find" then
         local rows, seen = B.Find(B.filter)
         local out = {}
-        for _, r in ipairs(rows) do out[#out + 1] = B.FindLine(r) end
+        B.lineIds = {}   -- (26.52.68: a click on a line, Alt or not, opens its price chart)
+        for i, r in ipairs(rows) do out[#out + 1] = B.FindLine(r); B.lineIds[i] = r.id end
         local text = type(B.filter) == "string" and B.filter or ""
         if text:gsub("%s", "") == "" then
             return "Type part of a name below: Flow looks in your bags and your bank and says where each thing is.", out
@@ -1493,6 +1497,7 @@ local function makeCell(f, i)
     c:SetScript("OnLeave", function(self) if ns.tipQuiet == self then ns.tipQuiet = nil end; GameTooltip:Hide() end)
     c:SetScript("OnHide", function(self) if ns.tipQuiet == self then ns.tipQuiet = nil end end)
     c:SetScript("OnMouseUp", function(self, button) B:CellClick(self, button) end)
+    ns.priceChart.AltClick(c, B.CellChart)
     c:Hide()
     return c
 end
@@ -1560,6 +1565,13 @@ function B.WhyLines(cell)
         out[#out + 1] = "Shift-click: sell it at the next vendor (your choice; undo it in To sell)."
     end
     return out
+end
+-- (26.52.68) Pure: the item whose price chart Alt + click on a cell opens. nil where Alt-click already means
+-- "Flow may sell it again" (its tooltip says so): that click keeps its meaning.
+function B.CellChart(c)
+    local rule = c.cell and c.cell.rule
+    if rule == "neverSell" or rule == "yourChoice" then return nil end
+    return c.id
 end
 -- A click on a cell of that view: bank it or carry it; right-click: Flow's own choice.
 -- Alt-click on something you once bought back: Flow may sell it again.
@@ -1922,7 +1934,7 @@ function B:GoClick()
     return B:Deposit()
 end
 
--- A click on a line of "Auction prices": that item's price chart.
+-- A click on a line of "Auction prices" or "Find": that item's price chart.
 -- A click on a line of "To sell": keep it instead; on one you chose to sell,
 -- or a right-click: Flow's own choice again.
 function B:RowClick(rb, button)

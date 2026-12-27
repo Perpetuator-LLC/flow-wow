@@ -365,6 +365,7 @@ local function itemAt(p, n)
         b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
         b:SetScript("OnEnter", itemEnter)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        ns.priceChart.AltClick(b, function(self) return self.link end)   -- (26.52.68)
         p.items[n] = b
     end
     return b

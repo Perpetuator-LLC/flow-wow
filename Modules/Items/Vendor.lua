@@ -353,6 +353,10 @@ local function makeRow(parent)
     -- button put its own (large) fonts back on hover. Its own fonts are small now: white, yellow while
     -- pointed at, grey when it can't be pressed.
     V.SmallText(r.btn)
+    r.btn:SetScript("OnClick", function() if r.act then r.act() end end)   -- (r.act: what it does for the item shown, V:Refresh)
+    -- (26.52.68) Alt + click on the item or its button: its price chart, and nothing is sold or bought back.
+    ns.priceChart.AltClick(r, function() return r.link end)
+    ns.priceChart.AltClick(r.btn, function() return r.link end)
     -- Gear: the same spec badge as in your bags (Gear/SpecBadge.lua).
     r.specs = ns:SpecBadge(r, 9)
     r.specs:SetPoint("LEFT", r, "LEFT", 176, 0)
@@ -576,7 +580,7 @@ function V:Refresh()
             r.price:SetText(money(e.price))
             r.btn:SetText("Sell")
             r.btn:Show()
-            r.btn:SetScript("OnClick", function() sellOne(e); C_Timer.After(0.3, function() V:Refresh() end) end)
+            r.act = function() sellOne(e); C_Timer.After(0.3, function() V:Refresh() end) end
             r:Show()
             batchValue = batchValue + e.price
         else
@@ -610,7 +614,7 @@ function V:Refresh()
             if e.diffs then r.specs:Set(e.diffs) else r.specs:Hide() end
             r.price:SetText(money(e.price))
             r.btn:SetText("Buy back")
-            r.btn:SetScript("OnClick", function()
+            r.act = function()
                 local idx = buybackIndex(e.link)
                 if not idx then ns:Print("that item is no longer in the buyback tab") return end
                 -- The buyback hook remembers it and says so.
@@ -619,7 +623,7 @@ function V:Refresh()
                 for k, s in ipairs(sold) do if s == e then table.remove(sold, k) break end end
                 D:Invalidate()
                 C_Timer.After(0.3, function() V:Refresh() end)
-            end)
+            end
             r:Show()
         else
             r:Hide()

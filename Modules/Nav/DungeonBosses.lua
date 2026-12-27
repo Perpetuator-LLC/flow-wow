@@ -828,6 +828,7 @@ local function line(f, i)
             ChatEdit_InsertLink(self.item.link)
         end
     end)
+    ns.priceChart.AltClick(r, function(self) return self.item and self.item.id end)   -- (26.52.68)
     f.bossRows[i] = r
     return r
 end

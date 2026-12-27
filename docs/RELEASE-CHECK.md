@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.66; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.68; unchecked)
 
+- [ ] (26.52.68) At the auction house, Flow Auctions, Sell: Alt + click a row's name, its empty space and its Post button. **See:** Flow Prices
+  with that item each time, and nothing posted. Then point at the row (its slot lights up in your bags), type in a price box, and post one
+  with a plain click: all as before.
+- [ ] (26.52.68) Alt + click an item in Buy (its name, then its button), in Market, on Post next in the bar, in the Flow Seller at a vendor
+  (the name, then Sell) and in Flow Banker. **See:** its chart each time; nothing bought, sold or switched. On a Flow Banker cell whose
+  tooltip says "Alt-click: Flow may sell it again", that happens and no chart opens.
+- [ ] (26.52.68) Hold Ctrl over an item on an action bar, then over the same one in your bags. **See:** "Alt + click it for its price chart" only
+  in the bags. Untick "Alt + click an item: its auction price chart" in Flow Settings: the words and the click are gone everywhere.
 - [ ] (26.52.66) With two or more finished quests to hand in at one camp with a flight master, and a next step you'd fly to, walk toward the
   camp. **See:** the hand-ins first from well before you arrive, then "Fly from ... to ...", then its step; a hand-in's card says
   "Before "...": it's where you leave from, and leaving it means coming back."

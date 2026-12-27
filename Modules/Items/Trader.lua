@@ -1174,6 +1174,9 @@ local function build(parent)
         r.btn:SetScript("OnClick", function() T:Click(r.deal) end)
         r.btn:SetScript("OnEnter", tip)
         r.btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        -- (26.52.68) Alt + click on the item or its button: its price chart, and nothing is bought.
+        ns.priceChart.AltClick(r.hit, function() return r.deal and r.deal.id end)
+        ns.priceChart.AltClick(r.btn, function() return r.deal and r.deal.id end)
         r:Hide()
         f.rows[i] = r
     end

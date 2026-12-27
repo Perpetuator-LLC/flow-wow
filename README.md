@@ -1243,8 +1243,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Prices**: an item's auction price over time as a chart, time to scale, a dot for each
   visit to the auction house (hover for the price and when), with the averages of the last 7 and
   30 days and your own buys, posts and sales of it as coloured marks. Alt + click an item (bags,
-  chat, or a row of the auction house's own lists, the Auctions tab included), click a line of
-  Flow Banker's Auction prices, or `/flow price <item>`.
+  chat, a row of the auction house's own lists, the Auctions tab included, or any of Flow's own
+  lists), click a line of Flow Banker's Auction prices, or `/flow price <item>`.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
   posts each, and each row says what it earns over a vendor. Nothing is listed that a vendor
   would pay more for, after the house's cut. What keeps coming back unsold becomes a vendor item.

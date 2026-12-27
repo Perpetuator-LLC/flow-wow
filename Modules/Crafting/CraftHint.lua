@@ -391,6 +391,8 @@ local function upgradeTip(row)
     end
     if u.note then GameTooltip:AddLine(u.note, 0.8, 0.8, 0.8, true) end
     GameTooltip:AddLine("Click to show it in the profession window.", 0.6, 0.9, 1, true)
+    local hint = ns.priceChart.ClickHint(row)
+    if hint then GameTooltip:AddLine(hint, 0.6, 0.9, 1, true) end
     GameTooltip:Show()
 end
 
@@ -414,9 +416,12 @@ local function upRow(i)
             ns:Print("Couldn't find " .. self.u.recipe .. " in this profession window.")
         end
     end)
+    ns.priceChart.AltClick(row, function(self) return self.u and self.u.link end)   -- (26.52.68)
     panel.upRows[i] = row
     return row
 end
+
+H._UpRow = function(i) return upRow(i) end   -- (tests)
 
 -- Sizes the goal box to its text and material lines.
 local function layoutGoal(matLines)

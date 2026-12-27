@@ -500,6 +500,11 @@ function Adv.LinkOf(item, goalOf)
     if link then return "item", link end
 end
 
+-- (26.52.68) Pure: the item a row names in its words, as a link (nil: none, or a heading).
+function Adv.RowItem(row)
+    if not (row and row.kind ~= "header" and row.item) then return nil end
+    return tostring(row.item.text or ""):match("|Hitem:.-|h")
+end
 -- Pure: the link button's tooltip: what the click does first, as a heading,
 -- then the explanation on lines of its own (0.35.371: "it should just say at
 -- the very top, Add to custom route ... so people understand that these
@@ -720,6 +725,8 @@ local function buildPanel()
                     GameTooltip:AddLine((kindR == "goal" and Adv.LinkState(gR) == "add") and "Click: add to my custom route (and open the step). Ctrl+click: set as my custom route (clears it first)."
                         or ("Click to open " .. tostring(opens) .. "."), 1, 0.65, 0, true)
                 end
+                local hint = ns.priceChart.ClickHint(self)
+                if hint then GameTooltip:AddLine(hint, 1, 0.65, 0, true) end
             end
             GameTooltip:Show()
         end)
@@ -735,6 +742,7 @@ local function buildPanel()
                 Adv.Open(row.item, self)   -- (hiding is the row's own icon now)
             end
         end)
+        ns.priceChart.AltClick(r, function(self) return Adv.RowItem(self.row) end)   -- (26.52.68)
         f.rows[i] = r
     end
     -- (26.51.18) The link's tooltip follows Ctrl while you point at it: "Add to my custom route" or "Set as

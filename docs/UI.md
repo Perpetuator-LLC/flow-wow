@@ -25,6 +25,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
 | Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |
+| A row, line or button that shows an item | `ns.priceChart.AltClick(region, itemOf)`: Alt + click opens its price chart | `Modules/Items/PriceChart.lua` |
 | Rows to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |
 | A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
@@ -131,6 +132,22 @@ ns.hoverList.Cover(row, pitch, row:GetHeight())                          -- no g
 row:SetScript("OnEnter", function(self) hover:Enter(self); light(self.id) end)
 row:SetScript("OnLeave", function(self) hover:Leave(self) end)
 ```
+
+## Rows that show an item
+
+Alt + click on an item opens its price chart (Flow Prices), in the bags and in every list of Flow's. Any new list that shows one:
+
+```lua
+row:SetScript("OnClick", function(self) pick(self.item) end)              -- its own click first, if it has one
+ns.priceChart.AltClick(row, function(self) return self.item and self.item.id end)   -- the item's number or link now, or nil
+```
+
+- With Alt alone held the chart opens **instead of** the row's own click, so that click can't also post, buy or sell. Give it the
+  row's buttons that do such a thing too. With no item, another key held, or the player's setting off, the row's own click runs.
+- A click handler set again later (`SetScript` in a refill) takes it away: set the handler once and change what it calls.
+- An item's own tooltip then says so by itself, under Ctrl. A tooltip of your own words adds `ns.priceChart.ClickHint(row)` (nil when
+  it wouldn't work). A click test: `ns.tests.AltClicks(t, "a row", row, id, own)` (`Modules/Tests/ItemAltClick.lua`).
+- Never on a secure button. Where Alt + click already means something (some of Flow Banker's cells), `itemOf` gives nil.
 
 ## Rows you drag
 
