@@ -27,8 +27,19 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.95; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.96; unchecked)
 
+- [ ] (26.52.96) With a step whose area is on the minimap, point at it. **See:** a tooltip with a coloured square, the quest, the thing and its count, "from" the mobs,
+  "Step 1: where the arrow leads"; the area brighter. Move off the area, then off the minimap. **See:** the tooltip goes and the area is as it was, at once.
+- [ ] (26.52.96) The same at the nearest and the furthest zoom, with "Rotate minimap" on, and indoors. **See:** the tooltip comes just where the area is drawn.
+- [ ] (26.52.96) Point where two steps' areas lie over each other. **See:** both named, the arrow's first, the squares in the areas' two colours; Ctrl adds the details.
+  The Flow Tracker's and the Flow Router's step numbers have those colours too.
+- [ ] (26.52.96) In an area, point at a herb, a quest's dot, a player and a flight master on the minimap. **See:** the game's tooltip, Flow's right under it, nothing twice. Click to ping,
+  turn the wheel, right-click. **See:** all as before. Point at another add-on's minimap button in an area. **See:** only that button's tooltip.
+- [ ] (26.52.96) Point at a row of the Flow Tracker, then the Flow Router. **See:** that step's area bright on the minimap, the arrow's fainter. Then open the world map and point where
+  areas overlap (Steps on the map: all). **See:** each named; a click opens the first.
+- [ ] (26.52.96) `/reload` and read "--- areas pointed at" and "minimap areas" and "area tip" in `/flow perf`'s part of the diagnostics. **See:** the last few places you
+  pointed at and which tooltip said it; "minimap areas" no dearer than before (it was about 2 ms a second), "area tip" next to nothing; nothing under "Blocked actions".
 - [ ] (26.52.95) In a zone with a quest whose mobs are everywhere and two or more steps with one place (Arathi: Surgical Spidersilk and the Dabyries' farm). **See:** the arrow
   on a step with one place; right under it "On the way: Surgical Spidersilk 5/12 (Plains Creeper all around here)"; the spiders still marked. Walk through them: the arrow stays.
 - [ ] (26.52.95) Click that row. **See:** its card says why the arrow isn't going there yet and after which step it will. Open the arrow's panel. **See:** it's under "Along the way".

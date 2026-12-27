@@ -72,7 +72,8 @@ function PT.Points(list, names)
     for _, name in ipairs(names or {}) do want[name] = true end
     for _, e in ipairs(list or {}) do
         local s = e.spot
-        if want[s.name] then out[#out + 1] = { cont = s.cont, wx = s.wx, wy = s.wy, map = s.map } end
+        -- (spot: which herb or vein it is, for its mark's and its area's tooltip.)
+        if want[s.name] then out[#out + 1] = { cont = s.cont, wx = s.wx, wy = s.wy, map = s.map, spot = s } end
     end
     return out
 end

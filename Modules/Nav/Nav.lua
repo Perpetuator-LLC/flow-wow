@@ -149,6 +149,12 @@ function N:Offset(p, wx, wy)
     local dx, dy = wx - p.wx, wy - p.wy
     return dx * a.ex + dy * a.ey, dx * a.sx + dy * a.sy
 end
+-- And back: the world point that many yards east and south of the player (AreaTip.lua).
+function N.FromOffset(p, east, south)
+    local a = mapAxes(p.map)
+    if not a then return nil end
+    return p.wx + east * a.ex + south * a.sx, p.wy + east * a.ey + south * a.sy
+end
 
 local COMPASS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
 local function compass(b)
@@ -4325,14 +4331,18 @@ function N:StopColor(i, goal)
 end
 
 -- "icon number text" for lists: the number is in the route colour for the step the arrow
--- points at now, grey for the rest; the text takes the kind's colour.
+-- points at now, in its area's colour for one with an area (AreaColors.lua: as on the minimap and
+-- the map), grey for the rest; the text takes the kind's colour.
 -- members: the steps of an area's row (Areas.lua, AR.FoldOf), nil for a step's own row.
 function N:FormatStop(i, goal, label, members)
     -- (26.52.95) One done on the way to the others, not led to: said so, with no number of its own (Spread.lua).
     if ns.spread and ns.spread.IsAlong(goal.key) then
         local text, around = ns.spread.Words(goal, self:PlayerPos())
         local k = ns.theme.kinds[self:StopKind(goal)]
-        return string.format("%s|cff%s%s|r%s", k and k.icon and string.format("|T%s:13:13|t ", k.icon) or "", k and k.color.hex or "ffffff", text,
+        -- (A square in its area's colour, where another step has its number: AreaColors.lua.)
+        local area = ns.areaColors and ns.areaColors.Of(goal)
+        return string.format("%s%s|cff%s%s|r%s", k and k.icon and string.format("|T%s:13:13|t ", k.icon) or "",
+            area and (ns.areaTip.Swatch(area) .. " ") or "", k and k.color.hex or "ffffff", text,
             around and string.format(" |cff888888(%s)|r", around) or "")
     end
     local kindName = self:StopKind(goal)
@@ -4351,7 +4361,7 @@ function N:FormatStop(i, goal, label, members)
     -- Flow Tracker alike: both use this line). QuestIcons.lua.
     local QI = ns.questIcons
     if QI and select(2, pcall(QI.StepRepeats, goal)) == true then icon = QI.Inline(13) .. " " end
-    local numColor = (i == 1) and ns.theme.route.hex or "999999"
+    local numColor = (i == 1) and ns.theme.route.hex or (ns.areaColors and ns.areaColors.Hex(goal)) or "999999"
     local textColor = kind and kind.color.hex or "ffffff"
     -- A step in another zone, waiting until this zone is done: says where.
     local where = goal.awayZone and string.format(" |cff888888(%s, %s)|r", goal.awayZone, N.awayWords or "after this zone") or ""

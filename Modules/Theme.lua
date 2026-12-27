@@ -33,6 +33,9 @@ local PALETTES = {
         arrowMid  = rgb("FFD91A"),
         arrowNear = rgb("33F24D"),
         arrowHere = rgb("4DA6FF"),
+        -- The areas of the steps the arrow isn't on (AreaColors.lua picks from these): teal, yellow, pink,
+        -- white, copper. None is near the route's colours, the waypoint's green or the "you're in it" blue.
+        areas = { rgb("00D2BE"), rgb("FFE14D"), rgb("FF6EC7"), rgb("F2F2F2"), rgb("A8743A") },
     },
     colorblind = {
         modes    = { xp = rgb("CC79A7"), distance = rgb("0072B2"), custom = rgb("E69F00"), selected = rgb("E69F00") },
@@ -45,6 +48,7 @@ local PALETTES = {
         arrowMid  = rgb("F0E442"),  -- yellow
         arrowNear = rgb("009E73"),  -- bluish green
         arrowHere = rgb("56B4E9"),  -- sky blue
+        areas = { rgb("F0E442"), rgb("0072B2"), rgb("F2F2F2"), rgb("E69F00"), rgb("8C5A2B") },
     },
 }
 
@@ -290,7 +294,8 @@ end
 function ns.theme:UsePalette(name)
     local p = PALETTES[name] or PALETTES.standard
     self.palette = PALETTES[name] and name or "standard"
-    for k, c in pairs(p) do if k ~= "modes" then set(self, k, c) end end
+    for k, c in pairs(p) do if k ~= "modes" and k ~= "areas" then set(self, k, c) end end
+    self.areas = p.areas
     self:UpdateRoute()
 end
 ns.theme:UsePalette("standard")

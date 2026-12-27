@@ -706,17 +706,49 @@ local function blobRadius(c, mapID)
     local frac = (w and w > 0) and (AREA_YARDS / w) or 0.015
     return math.max(6, math.min(frac * c:GetWidth(), 60))
 end
--- Hovering a disc: every disc of that step lights up, and the tooltip says
--- which step it is and what you need there (Loot Stringy Wolf Meat 9/66).
-local function blobEnter(self)
+-- How solid an area's discs are, and its border: the one pointed at in a list (lit), the step the arrow
+-- leads to (plain), a later step (faint), any other while one is pointed at (dim). HOT: under the mouse.
+M.AREA_LEVELS = { lit = { 0.4, 0.9 }, plain = { 0.28, 0.9 }, faint = { 0.1, 0.6 }, dim = { 0.06, 0.35 } }
+M.AREA_HOT, M.AREA_FADE = 0.45, 0.5
+M.drawnAreas = {}   -- the steps whose areas are on the map now
+-- Lights the areas of these steps ({ step's entry }, n of them: AreaTip.lua) and fades the rest; n = 0: as they were.
+local function lightBlobs(found, n)
     for i = 1, nBlobs do
         local b = blobs[i]
-        if b.goal == self.goal then b.tex:SetVertexColor(b.color[1], b.color[2], b.color[3], 0.45) end
+        local on = false
+        for k = 1, n do
+            local e = found[k]
+            for j = 1, e.members and #e.members or 1 do
+                local g = e.members and e.members[j] or e.goal
+                on = on or g == b.goal or g.key == b.goal.key
+            end
+        end
+        b.tex:SetVertexColor(b.color[1], b.color[2], b.color[3], on and M.AREA_HOT or b.alpha * (n > 0 and M.AREA_FADE or 1))
     end
+end
+local onlyMe = { {} }
+-- Hovering a disc: every area under the mouse lights up, and the tooltip says
+-- which step it is and what you need there (Loot Stringy Wolf Meat 9/66);
+-- with several over each other, each one (AreaTip.lua).
+local function blobEnter(self)
+    local AT = ns.areaTip
+    local footer = "Click: open it. Right-click: menu."
+    local okU, found, _, n = pcall(AT.MapUnder, self)
+    if not okU or n == 0 then onlyMe[1].goal = self.goal; found, n = onlyMe, 1 end
+    lightBlobs(found, n)
+    self.under, self.first = M.UnderKey(found, n), nil
     ns.Tip(self, "ANCHOR_CURSOR")
+    M.WatchDisc(self)
+    if n > 1 then
+        local okF, first = pcall(AT.FillMap, GameTooltip, self, "Click: open the first. Right-click: its menu.")
+        if okF and first then
+            self.first = first
+            GameTooltip:Show()
+            return
+        end
+    end
     -- (0.35.856: its number, how far, why, and the other steps there: MarkTip.lua.)
     local MK = ns.markTip
-    local footer = "Click: open it. Right-click: menu."
     if not (MK and pcall(MK.Fill, GameTooltip, self.goal, { footer = footer, head = self.label and ("|cffffffff" .. self.label .. "|r") or nil })) then
         GameTooltip:ClearLines()
         GameTooltip:AddLine(string.format("|cffffffff%s|r  %s", self.label or "", self.goal.text or self.goal.title or ""), nil, nil, nil, true)
@@ -741,15 +773,34 @@ end
 ns:On("MODIFIER_STATE_CHANGED", function(key)
     if key == "LCTRL" or key == "RCTRL" then pcall(M.CtrlChanged) end
 end)
+-- What tells one set of areas under the mouse from another.
+function M.UnderKey(found, n)
+    local s = ""
+    for i = 1, n do s = s .. tostring(found[i].goal.key) .. ";" end
+    return s
+end
+-- The mouse moved on within a disc, onto or off another step's area: the tooltip follows.
+M.BLOB_LOOK = 0.15
+local blobWatch = CreateFrame("Frame")
+blobWatch:Hide()
+ns.perf.SetOnUpdate(blobWatch, function(self, elapsed)
+    self.wait = (self.wait or 0) - (elapsed or 0)
+    if self.wait > 0 then return end
+    self.wait = M.BLOB_LOOK
+    local b = self.disc
+    if not (b and b:IsVisible() and GameTooltip:IsOwned(b)) then self:Hide() return end
+    local ok, found, _, n = pcall(ns.areaTip.MapUnder, b)
+    if ok and n > 0 and M.UnderKey(found, n) ~= b.under then blobEnter(b) end
+end)
+function M.WatchDisc(b) blobWatch.disc = b; blobWatch:Show() end
 local function blobLeave(self)
-    for i = 1, nBlobs do
-        local b = blobs[i]
-        if b.goal == self.goal then b.tex:SetVertexColor(b.color[1], b.color[2], b.color[3], b.alpha) end
-    end
+    blobWatch:Hide()
+    lightBlobs(nil, 0)
+    self.under, self.first = nil, nil
     GameTooltip:Hide()
 end
 local function blobClick(self, button)
-    local g = self.goal
+    local g = self.first or self.goal
     if M.NodeClick(g, button) then return end
     if button == "RightButton" then
         local items = {
@@ -887,12 +938,16 @@ M._areaShape = areaShape   -- (tests)
 
 -- routePt: where the route goes for this step. Only that patch is drawn,
 -- unless allPatches (the step you point at: every place its mobs live).
-local function drawArea(c, mapID, goal, color, strong, label, routePt, allPatches)
+-- level: M.AREA_LEVELS. Its colour is the step's own (AreaColors.lua), as on the minimap.
+local function drawArea(c, mapID, goal, level, label, routePt, allPatches)
     if not (goal and goal.area and goal.points) then return end
+    local color, look = ns.areaColors.Of(goal), M.AREA_LEVELS[level]
+    local strong = level == "lit" or level == "plain"
     local s = areaShape(c, mapID, goal, routePt, allPatches)
     local r, w, h = s.r, s.w, s.h
-    local alpha = strong and 0.28 or 0.1
+    local alpha = look[1]
     local discs = s.discs
+    if #discs > 0 then M.drawnAreas[#M.drawnAreas + 1] = goal end
     for i = 1, #discs - 1, 2 do
         local x, y = discs[i], discs[i + 1]
         if nBlobs < 300 then
@@ -915,13 +970,13 @@ local function drawArea(c, mapID, goal, color, strong, label, routePt, allPatche
             b:SetSize(r * 2, r * 2)
             b:ClearAllPoints()
             b:SetPoint("CENTER", c, "TOPLEFT", x * w, -y * h)
-            b.tex:SetVertexColor(color[1], color[2], color[3], b:IsMouseOver() and 0.45 or alpha)
+            b.tex:SetVertexColor(color[1], color[2], color[3], b:IsMouseOver() and M.AREA_HOT or alpha)
             b:Show()
         end
     end
     local e = s.edges
     for i = 1, #e - 3, 4 do
-        line(c, e[i], e[i + 1], e[i + 2], e[i + 3], color, strong and 0.9 or 0.6)
+        line(c, e[i], e[i + 1], e[i + 2], e[i + 3], color, look[2])
     end
 end
 
@@ -1094,8 +1149,8 @@ end
 -- one to go to first as the hovered step's point, named.
 local function drawOff(c, mapID, s, T)
     local g = s.goal
-    if not trailOn() then drawArea(c, mapID, g, T.hover, true, "", s.point, true) end
-    if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, s, T.hover, M) end
+    if not trailOn() then drawArea(c, mapID, g, "lit", "", s.point, true) end
+    if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, s, ns.areaColors.Of(g) or T.hover, M) end
     local x, y = toMap(s.point, mapID)
     if not x then return end
     local kind = ns.theme.kinds[ns.nav:StopKind(g)]
@@ -2439,6 +2494,7 @@ local function buildList()
             if not (self.isHidden or self.blocked) then
                 hover:Enter(self)
                 hoverKey, hoverSolo, previewKey = self.key, true, nil   -- (a dot's preview, from this row or the last, goes)
+                if ns.minimapPin then ns.minimapPin:SetHover(g) end   -- (its area lights up on the minimap too, as from the Flow Tracker)
                 M:Redraw()
             end
         end)
@@ -2814,6 +2870,7 @@ function M._PreviewKey() return previewKey end
 -- HoverList.lua): the map goes back to the step you're heading to.
 function M.HoverClear()
     M.LeaveProf()
+    if ns.minimapPin then ns.minimapPin:SetHover(nil) end
     if hoverKey == nil and previewKey == nil then return end
     hoverKey, hoverSolo, previewKey = nil, false, nil
     pcall(M.Redraw, M)
@@ -3193,6 +3250,7 @@ local function fullDraw()
     nLines, nPins = 0, 0
     local oldBlobs = nBlobs
     nBlobs = 0
+    for i = #M.drawnAreas, 1, -1 do M.drawnAreas[i] = nil end
     if ns.mobSpots then ns.mobSpots.MapBegin() end   -- (0.35.986: its own pin pool, MobSpots.lua)
     local oldGroups = nGroups
     nGroups = 0
@@ -3206,8 +3264,8 @@ local function fullDraw()
         local plan = ns.nav.plan or {}
         local pointed = pointedKey()
         local labels = ns.nav:PlanLabels(plan)
-        -- Every area step gets its own bordered patch: faint, the next step
-        -- stronger, the one you point at in the hover colour. Drawn last = on top.
+        -- Every area step gets its own bordered patch, in its own colour: faint, the
+        -- next step stronger, the one you point at brighter and the rest dimmed. Drawn last = on top.
         local order = {}
         for i = #plan, 2, -1 do if plan[i].goal.key ~= pointed then order[#order + 1] = i end end
         if plan[1] and plan[1].goal.key ~= pointed then order[#order + 1] = 1 end
@@ -3237,13 +3295,13 @@ local function fullDraw()
             if M.FollowsYou(plan[i]) or wayOnly then   -- (follows you: nowhere to draw; or only your waypoint shows)
             elseif soloAt and i ~= soloAt then   -- (one step alone: only its area)
             elseif g.key == pointed then
-                drawArea(c, mapID, g, T.hover, true, labels[i], ns.nav.LeadSpot(plan[i]), true)
-                if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], T.hover, M) end   -- (0.35.986: every spot, a patrol's path)
+                drawArea(c, mapID, g, "lit", labels[i], ns.nav.LeadSpot(plan[i]), true)
+                if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], ns.areaColors.Of(g) or T.hover, M) end   -- (0.35.986: every spot, a patrol's path)
             elseif ns.nav:StopVisible(i, false) then
                 -- Your next step (the arrow's): every place its mobs live, as on
                 -- the minimap; later steps: the patch the route goes to.
-                drawArea(c, mapID, g, T.route, i == 1, labels[i], ns.nav.LeadSpot(plan[i]), i == 1)
-                if i == 1 and ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], T.route, M) end
+                drawArea(c, mapID, g, pointed and "dim" or (i == 1 and "plain" or "faint"), labels[i], ns.nav.LeadSpot(plan[i]), i == 1)
+                if i == 1 and ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], ns.areaColors.Of(g) or T.route, M) end
             end
         end
         if wayOnly then

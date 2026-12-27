@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Point at an area on the minimap** and Flow says what to look for there: the quest, the count, who drops it, and which step it is. Each step's area has its own colour, the same on the world map and in the lists (not checked in game yet).
 - **Quests spread over a whole zone are done on the way.** The arrow goes by the steps that have one place, and mobs that are everywhere come along: "On the way: Surgical Spidersilk 5/12". What's left of them comes last, before the hand-in (not checked in game yet).
 - **An eye beside your step's mobs:** click it on the Flow Tracker and Flow Look's key targets them, with a sound when a named one shows. Click again to stop, Ctrl + click to watch for more than one (not checked in game yet).
 - **How long a drop takes you.** Hold Ctrl over a mob your quest needs something from: each mob that drops it says its chance, your time a kill and so how long one takes, the quickest first (not checked in game yet).

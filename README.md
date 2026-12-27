@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Point at an area on the minimap** (26.52.96, not checked in game yet) and it says what to look for there: the quest, the count, who drops it, and
+  which step it is. Areas over each other are each named, in their own colours, which the world map, the Flow Tracker and the Flow Router share.
 - **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
   spiders that are everywhere come along: "On the way: Surgical Spidersilk 5/12". What's left of them comes last, before the hand-in.
 - **An eye beside your step's mobs** (26.52.94, not checked in game yet): click the eye on a row in the Flow Tracker and Flow Look's key targets those

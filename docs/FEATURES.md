@@ -192,6 +192,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **26.52.96** Point at a step's area and a tooltip says what to look for there, every one where several lie over each other; it lights up and the rest fade, and each step's area has its own colour, the same in the lists (not checked in game yet). *The minimap; the world map; Flow Settings, Finding your way, "Step areas on the minimap"*
 - **26.52.81** "On the map": how many zones it marks zoomed out, how many steps it draws zoomed in, and which of the two your open map is on (not checked in game yet). *The Flow menu, On the map; Flow Settings, Finding your way*
 - **26.52.81** A Flow Dungeon Map tab on top of the world map, beside Flow Quest Log's (not checked in game yet). *The world map; Dungeons in Flow Quest Log*
 - **26.52.64** Point at the professions line and the map shows where to go: the herb and ore spots it names, or the profession step's area, with how far, which zone and why in the tooltip; a click keeps a herb or vein there a while (not checked in game). *The Flow Router's professions line; the Flow Tracker's, with the map open*

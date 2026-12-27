@@ -1570,7 +1570,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             function(v) ns.db.nav.pathJoin = v end,
             function(v) return string.format("%d yd", v) end)
         _, y = check(f, y, "Step areas on the minimap", nil,
-            "The area of the step the arrow points at, on the minimap (and the step you hover in the Flow Tracker).",
+            "The area of the step the arrow points at, on the minimap (and the step you hover in the Flow Tracker). Point at the minimap over any step's area: it lights up, and a tooltip says what to look for there.",
             function() return ns.db.nav.minimapAreas ~= false end,
             function(on) ns.db.nav.minimapAreas = on; if ns.minimapPin then ns.minimapPin:Hide() end end)
         _, y = check(f, y, "Minimap frame", nil,

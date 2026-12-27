@@ -345,6 +345,12 @@ MK.Overlay("taxi", function(tt, owner)
 end)
 
 local added = {}   -- [tooltip] = true once Flow's lines are in (cleared with the tooltip)
+-- The step the lines Flow added to the game's own tooltip are about, while it's up (AreaTip.lua: not said twice).
+function MK.ToldStep(tt)
+    if not added[tt or GameTooltip] then return nil end
+    local what, goal = MK.PinIs()
+    return what == "step" and goal or nil
+end
 -- The game's tooltip just showed (or was refilled): Flow's lines, once, if it's one of Flow's marks.
 function MK.OnGameTip(tt)
     if added[tt] then return nil end

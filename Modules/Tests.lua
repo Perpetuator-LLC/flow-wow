@@ -3453,20 +3453,6 @@ ns:Register("test", "intro: FLOW sits above the pillars", function(t)
     if f.introText then t:ok(true, "intro text exists") end
 end)
 
-ns:Register("test", "minimap areas: one cloud, not a pile of circles", function(t)
-    local S = ns.minimapPin.Spans
-    -- Two overlapping circles: one span across both on the middle row.
-    local spans = S({ { -5, 0 }, { 5, 0 } }, 8, 0, 100)
-    t:eq(#spans, 1, "overlapping circles merge into one span")
-    t:near(spans[1][1], -13, 0.01, "left edge"); t:near(spans[1][2], 13, 0.01, "right edge")
-    -- Far apart: two spans.
-    t:eq(#S({ { -40, 0 }, { 40, 0 } }, 8, 0, 100), 2, "separate areas stay separate")
-    -- Clipped to the round minimap.
-    local c = S({ { 95, 0 } }, 10, 0, 100)
-    t:ok(c[1] and c[1][2] <= 100, "cut at the minimap's edge")
-    t:eq(#S({ { 0, 0 } }, 5, 50, 100), 0, "rows away from the circle: nothing")
-end)
-
 ns:Register("test", "gear: upgrades are things you can use (never a gun for a paladin)", function(t)
     local X = ns.actions
     for _, u in ipairs(X.FindUpgrades(true)) do
@@ -3518,14 +3504,6 @@ ns:Register("test", "arrow: pillars run a wave when you're on the spot", functio
     a:SetWave(false)
     t:eq(a:Wave(1), 0, "no wave off the spot")
     a:Hide()
-end)
-
-ns:Register("test", "minimap cloud: the fast span filler matches", function(t)
-    local P = ns.minimapPin
-    local out = {}
-    local c = P.SpansInto({ -5, 5, 40 }, { 0, 0, 0 }, 3, 8, 0, 100, out)
-    t:eq(c, 2, "two spans: the merged pair and the far one")
-    t:near(out[1], -13, 0.01, "first span starts"); t:near(out[2], 13, 0.01, "first span ends")
 end)
 
 ns:Register("test", "Flow button: cooldown timer text", function(t)

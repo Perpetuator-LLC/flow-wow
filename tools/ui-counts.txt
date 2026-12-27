@@ -39,7 +39,6 @@ tooltip Modules\Crafting\Batch.lua 1
 tooltip Modules\Crafting\CraftHint.lua 2
 tooltip Modules\Items\Posting.lua 1
 tooltip Modules\Nav\MapOpen.lua 1
-tooltip Modules\Nav\MobSpots.lua 1
 tooltip Modules\Nav\Nav.lua 1
 tooltip Modules\Nav\QuestItems.lua 2
 tooltip Modules\Nav\Waypoint.lua 1
@@ -68,8 +67,8 @@ close Modules\Professions.lua 1
 close Modules\Quests\QuestReview.lua 1
 close Modules\Quests\QuestText.lua 1
 close Modules\SettingsShare.lua 1
-close Modules\Setup.lua 1
 close Modules\SettingsWindow.lua 1
+close Modules\Setup.lua 1
 close Modules\Talents.lua 1
 close Modules\Whispers.lua 1
 tick Modules\Crafting\Batch.lua 1

@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.96
+
+Not checked in game yet:
+
+- **Point at an area on the minimap and Flow says what to look for there:** the quest, the thing and the count, who drops it, and which step it is:
+  "Silky Sutures: Surgical Spidersilk 9/12", "from Plains Creeper, Giant Plains Creeper", "Step 1: where the arrow leads". A crafting material says what it's
+  for, a patrol's line that the mob walks along it, a grey dot that you've looked there. Hold Ctrl for the rest.
+- **Areas over each other are all named,** the arrow's step first, each with a square in its area's colour. Every step with an area answers, also one that
+  isn't drawn until you point there: later steps, what you do on the way, and what's off the route now, with why.
+- **What you point at lights up and the rest fades,** and goes back when you leave. Pointing at a row in the Flow Tracker or the Flow Router does the same.
+- **Each step's area has a colour of its own:** the arrow's step the route's colour, every other one teal, yellow, pink, white or copper, never the same for
+  two near each other. It's the same on the minimap, on the world map and on the step's number in the Flow Tracker and the Flow Router. Pointing at an
+  area no longer turns it red.
+- **The world map does the same** where areas lie over each other: each one is named, and a click opens the first.
+- The minimap stays as it was to use: Flow asks where the cursor is instead of lying over it, so clicking, dragging and the wheel work as before. A tooltip of
+  the game's stays, with Flow's under it, and another add-on's button keeps its own.
+- An area on the minimap no longer changes shape as its far spots come into view, and fills the corners of a square minimap.
+
 ## 26.52.95
 
 Not checked in game yet:

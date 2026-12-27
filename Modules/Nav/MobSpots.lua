@@ -258,9 +258,12 @@ function MS.PathsOf(goal)
 end
 
 -- Been there without finding it (AreaHop's worked groups).
-local function been(goal)
+function MS.Been(goal, pt)
     local H = ns.areaHop
-    return function(pt) return H and H.Been and H.Been(goal.key, pt) or false end
+    return H and H.Been and goal and H.Been(goal.key, pt) or false
+end
+local function been(goal)
+    return function(pt) return MS.Been(goal, pt) end
 end
 
 -------------------------------------------------------------------------------
@@ -294,7 +297,7 @@ function MS.MapEnd()
     for i = nMapPins + 1, oldMapPins do if mapPins[i] then mapPins[i]:Hide() end end
 end
 
-local function mapPin(host, c, x, y, size, color, alpha, goal)
+local function mapPin(host, c, x, y, size, color, alpha, goal, pt)
     nMapPins = nMapPins + 1
     local f = mapPins[nMapPins]
     if not f then
@@ -308,15 +311,17 @@ local function mapPin(host, c, x, y, size, color, alpha, goal)
         f.ring:SetVertexColor(0, 0, 0, 0.8)
         f:SetScript("OnEnter", function(self)
             if not self.goal then return end
-            GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-            if self.goal.nearby and ns.markTip then ns.markTip.Fill(GameTooltip, self.goal)   -- (a herb or vein: ProfTarget.lua)
-            else ns.nav:FillTooltip(GameTooltip, self.goal) end
+            ns.Tip(self, "ANCHOR_CURSOR")
+            -- What to look for there, as the area round it says (AreaTip.lua); a herb or vein: that one's own lines.
+            local spot = self.pt and self.pt.spot or self.goal.nearby
+            if spot and ns.markTip then ns.markTip.Node(GameTooltip, spot)
+            elseif not (ns.areaTip and ns.areaTip.FillMap(GameTooltip, self)) then ns.nav:FillTooltip(GameTooltip, self.goal) end
             GameTooltip:Show()
         end)
         f:SetScript("OnLeave", function() GameTooltip:Hide() end)
         mapPins[nMapPins] = f
     end
-    f.goal = goal
+    f.goal, f.pt = goal, pt
     f:SetFrameStrata(host:GetFrameStrata())
     f:SetFrameLevel(host:GetFrameLevel() + 4)
     f:SetSize(size, size)
@@ -348,8 +353,8 @@ function MS.Map(c, mapID, goal, entry, color, M)
         if pin.kind ~= "lead" then
             local x, y = toMap(pin.pt, mapID)
             if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-                if pin.kind == "been" then mapPin(host, c, x, y, MS.SIZE_BEEN, dim, 0.55, goal)
-                else mapPin(host, c, x, y, MS.SIZE_OTHER, color, 0.95, goal) end
+                if pin.kind == "been" then mapPin(host, c, x, y, MS.SIZE_BEEN, dim, 0.55, goal, pin.pt)
+                else mapPin(host, c, x, y, MS.SIZE_OTHER, color, 0.95, goal, pin.pt) end
             end
         end
     end
@@ -444,18 +449,22 @@ local function miniPin(host, x, y, size, color, alpha)
     t:Show()
 end
 
--- p: you; goal; color; host: the minimap's area frame; toMini(p, wx, wy) -> x, y
-function MS.Mini(p, goal, color, host, toMini)
+-- p: you; goal; color; host: the minimap's area frame; toMini(p, wx, wy) -> x, y; level: as its cloud's
+-- (MinimapPin.lua, P.LEVELS: "dim" while another step's is pointed at)
+MS.DIM = 0.4
+function MS.Mini(p, goal, color, host, toMini, level)
     if not (p and goal and goal.area and goal.points and host and toMini and Minimap) then return end
     local radius = Minimap:GetWidth() / 2
+    local solid = level == "dim" and MS.DIM or 1
+    local square = ns.areaShapes.Square()
     local dim = ns.theme and (ns.theme.changed or ns.theme.muted) or { 0.6, 0.6, 0.6 }
     local lead = N.LeadSpot({ goal = goal, point = N.current and N.current.goal == goal and N.current.point or nil })
     for _, pin in ipairs((MS.Pins(goal.points, lead, been(goal)))) do
         local pt = pin.pt
         if pin.kind ~= "lead" and pt.wx and pt.cont == p.cont then
             local x, y = toMini(p, pt.wx, pt.wy)
-            if x and x * x + y * y <= (radius - 3) * (radius - 3) then
-                if pin.kind == "been" then miniPin(host, x, y, 5, dim, 0.6) else miniPin(host, x, y, 6, color, 0.95) end
+            if x and ns.areaShapes.InMap(x, y, radius - 3, square) then
+                if pin.kind == "been" then miniPin(host, x, y, 5, dim, 0.6 * solid) else miniPin(host, x, y, 6, color, 0.95 * solid) end
             end
         end
     end
@@ -467,7 +476,7 @@ function MS.Mini(p, goal, color, host, toMini)
                 local bx, by = toMini(p, b.wx, b.wy)
                 if ax and bx then
                     local x1, y1, x2, y2 = MS.ClipCircle(ax, ay, bx, by, radius - 2)
-                    if x1 then miniLine(host, x1, y1, x2, y2, color, 0.9) end
+                    if x1 then miniLine(host, x1, y1, x2, y2, color, 0.9 * solid) end
                 end
             end
         end

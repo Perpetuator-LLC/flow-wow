@@ -208,8 +208,7 @@ end
 local function toMiniWith(p, wx, wy, scale, c, s)
     local east, south = ns.nav:Offset(p, wx, wy)
     if not east then return nil end
-    local x, y = east * scale, -south * scale
-    if c ~= 1 or s ~= 0 then x, y = x * c - y * s, x * s + y * c end
+    local x, y = ns.areaShapes.ToMini(east, south, scale, c, s)
     return x, y, scale, east, south
 end
 local function toMini(p, wx, wy)
@@ -217,25 +216,30 @@ local function toMini(p, wx, wy)
     return toMiniWith(p, wx, wy, scale, c, s)
 end
 P.ToMini = toMini   -- (MinimapFrame.lua: the party and dungeon markers)
+P.View = view       -- (AreaTip.lua: from the cursor back to the world)
 
 -------------------------------------------------------------------------------
 -- Areas on the minimap: the same areas as the world map, as soft clouds
--- for the step the arrow points at, and, while you hover a row in
--- the Flow Tracker, for that step in the hover colour. So you can tell at a
+-- for the step the arrow points at, and, while you hover a row in the Flow
+-- Tracker or Flow Router, for that step too, brighter, with the arrow's dimmed.
+-- Pointing at the minimap itself lights the areas under the cursor the same way
+-- (AreaTip.lua). Each in its own colour (AreaColors.lua). So you can tell at a
 -- glance whether you're standing in this step's area, the next one's, or both.
 -------------------------------------------------------------------------------
 
 -- Drawn as one cloud like the game's own quest areas, not a pile of circles:
--- the outline of all the spawn circles together, filled row by row with thin
--- strips that never overlap (overlapping see-through circles pile up colour,
--- which is what made each circle show). A smaller core on top gives the
--- soft edge. Clipped to the round minimap.
-local AREA_YARDS = 45
+-- the outline of all the spawn circles together (AreaShapes.lua), filled row
+-- by row with thin strips that never overlap (overlapping see-through circles
+-- pile up colour, which is what made each circle show). A smaller core on top
+-- gives the soft edge. Clipped to the minimap, round or square.
 local ROW = 2                -- pixels per strip
-local CORE = 0.62            -- core radius, as a share of the area's
+P.STRIPS = 900               -- at most (all the clouds together)
 local discs, nDiscs = {}, 0  -- (the strips)
 local hoverGoal
 local areaHost
+-- How solid a cloud's edge and its middle are, each: the one pointed at (lit), the step the arrow leads to
+-- (plain), and that one while another is pointed at (dim).
+P.LEVELS = { lit = 0.27, plain = 0.17, dim = 0.08 }
 
 local function strip(x1, x2, y, color, alpha)
     nDiscs = nDiscs + 1
@@ -251,126 +255,38 @@ local function strip(x1, x2, y, color, alpha)
     t:Show()
 end
 
--- Where row `y` crosses the union of circles (centres in flat xs / ys, n of
--- them, radius r), clipped to the round minimap of `radius`. Writes the
--- merged spans into `out` as a flat list (a1, b1, a2, b2...) and returns
--- how many. Reuses its scratch lists: it runs for every row, several times
--- a second, and building little tables each time churned 1.3 MB a second.
-local lo_, hi_ = {}, {}
-function P.SpansInto(xs, ys, n, r, y, radius, out)
-    local m2 = radius * radius - y * y
-    if m2 <= 0 then return 0 end
-    local m = math.sqrt(m2)
-    local k = 0
+-- An outline in the world's yards, in the minimap's pixels now. The same list each time (its points are
+-- kept and moved): it's filled at once and done with.
+local placed, points_ = {}, {}
+local function place(poly, p, vs, vc, vsin)
+    local n = #poly
     for i = 1, n do
-        local dy = y - ys[i]
-        if dy > -r and dy < r then
-            local dx = math.sqrt(r * r - dy * dy)
-            local a = xs[i] - dx
-            -- insertion sort by start (few circles cross any one row)
-            local j = k
-            while j > 0 and lo_[j] > a do lo_[j + 1], hi_[j + 1] = lo_[j], hi_[j]; j = j - 1 end
-            lo_[j + 1], hi_[j + 1] = a, xs[i] + dx
-            k = k + 1
-        end
+        local x, y = toMiniWith(p, poly[i][1], poly[i][2], vs, vc, vsin)
+        if not x then return nil end
+        local q = points_[i]
+        if not q then q = {}; points_[i] = q end
+        q[1], q[2] = x, y
+        placed[i] = q
     end
-    local c = 0
-    local i = 1
-    while i <= k do
-        local a, b = lo_[i], hi_[i]
-        i = i + 1
-        while i <= k and lo_[i] <= b do
-            if hi_[i] > b then b = hi_[i] end
-            i = i + 1
-        end
-        if a < -m then a = -m end
-        if b > m then b = m end
-        if b > a then out[c * 2 + 1], out[c * 2 + 2] = a, b; c = c + 1 end
-    end
-    return c
+    for i = n + 1, #placed do placed[i] = nil end
+    return placed
 end
 
--- The same as a list of { x1, x2 } (tests, and anything that wants tables).
-function P.Spans(pts, r, y, radius)
-    local xs, ys = {}, {}
-    for i, q in ipairs(pts) do xs[i], ys[i] = q[1], q[2] end
-    local flat = {}
-    local c = P.SpansInto(xs, ys, #pts, r, y, radius, flat)
-    local out = {}
-    for i = 1, c do out[i] = { flat[i * 2 - 1], flat[i * 2] } end
-    return out
-end
-
-local xs_, ys_, spans_ = {}, {}, {}
--- yards: cloud radius around each spot (default the step areas' 45 yd;
--- profession nodes use a smaller one, Crafting/Nearby.lua).
-local function drawAreaMini(p, goal, color, strong, yards)
-    if not (goal and goal.area and goal.points) then return end
-    local radius = Minimap:GetWidth() / 2
-    local n, r = 0, nil
+-- One smooth outline per group of spawns (like the world map's areas), and a
+-- smaller copy of it on top for the soft edge. level: P.LEVELS.
+local function drawAreaMini(p, goal, color, level)
+    local patches = ns.areaShapes and ns.areaShapes.Patches(goal, p.cont)
+    if not patches then return end
+    local radius, square = Minimap:GetWidth() / 2, ns.areaShapes.Square()
     local vs, vc, vsin = view()
-    for _, pt in ipairs(goal.points) do
-        if pt.wx and pt.cont == p.cont then
-            local x, y, scale = toMiniWith(p, pt.wx, pt.wy, vs, vc, vsin)
-            if x then
-                r = r or math.max(3, (yards or AREA_YARDS) * scale)
-                if x * x + y * y < (radius + r) * (radius + r) then n = n + 1; xs_[n], ys_[n] = x, y end
-            end
+    local alpha = P.LEVELS[level] or P.LEVELS.plain
+    for _, patch in ipairs(patches) do
+        local x, y = toMiniWith(p, patch.x, patch.y, vs, vc, vsin)
+        local reach = patch.r * vs
+        if x and x > -radius - reach and x < radius + reach and y > -radius - reach and y < radius + reach then
+            P.FillShape(place(patch.edge, p, vs, vc, vsin), radius, color, alpha, square)
+            P.FillShape(place(patch.core, p, vs, vc, vsin), radius, color, alpha, square)
         end
-    end
-    if n == 0 then return end
-    local edgeA, coreA = strong and 0.17 or 0.1, strong and 0.17 or 0.1
-    -- (0.35.622) Herb and ore spots: a small soft disc each, that moves with the map. "The new herbalism
-    -- areas on the map jitter around and jump around as I move around ... Can we make that look smoother,
-    -- like it's part of the mini map?" One outline round each group (below) changed shape whenever a
-    -- spot came over the minimap's edge and joined a group.
-    if goal.separate then
-        for i = 1, n do
-            local ring = {}
-            for k = 0, 11 do
-                local a = k * math.pi / 6
-                ring[#ring + 1] = { xs_[i] + r * math.cos(a), ys_[i] + r * math.sin(a) }
-            end
-            P.FillShape(ring, radius, color, edgeA + coreA)   -- (one shape each: many spots stay in the strips' budget)
-        end
-        return
-    end
-    -- One smooth outline per group of spawns (like the world map's areas),
-    -- not a circle per spawn: the outline wrapped around all the spawn
-    -- circles of the group, filled row by row; a smaller copy of it on top
-    -- for the soft edge.
-    local M = ns.mapOverlay
-    if M and M._hull and M._clusters then
-        local pts = {}
-        for i = 1, n do pts[i] = { xs_[i], ys_[i] } end
-        for _, group in ipairs(M._clusters(pts, r * 3)) do
-            local ring = {}
-            for _, q in ipairs(group) do
-                for k = 0, 11 do
-                    local a = k * math.pi / 6
-                    ring[#ring + 1] = { q[1] + r * math.cos(a), q[2] + r * math.sin(a) }
-                end
-            end
-            local outline = M._hull(ring)
-            P.FillShape(outline, radius, color, edgeA)
-            P.FillShape(P.Shrink(outline, CORE), radius, color, coreA)
-        end
-        return
-    end
-    -- (Fallback without the map module: the outline of the circles.)
-    local lo, hi = math.huge, -math.huge
-    for i = 1, n do
-        if ys_[i] - r < lo then lo = ys_[i] - r end
-        if ys_[i] + r > hi then hi = ys_[i] + r end
-    end
-    lo, hi = math.max(lo, -radius), math.min(hi, radius)
-    local y = lo + ROW / 2
-    while y < hi and nDiscs < 900 do
-        local c = P.SpansInto(xs_, ys_, n, r, y, radius, spans_)
-        for i = 1, c do strip(spans_[i * 2 - 1], spans_[i * 2], y, color, edgeA) end
-        c = P.SpansInto(xs_, ys_, n, r * CORE, y, radius, spans_)
-        for i = 1, c do strip(spans_[i * 2 - 1], spans_[i * 2], y, color, coreA) end
-        y = y + ROW
     end
 end
 
@@ -404,8 +320,8 @@ function P.ShapeRow(poly, y)
     return lo, hi
 end
 
--- Fill a convex outline with strips, clipped to the round minimap.
-function P.FillShape(poly, radius, color, alpha)
+-- Fill a convex outline with strips, clipped to the minimap (round, unless square).
+function P.FillShape(poly, radius, color, alpha, square)
     if not poly or #poly < 3 then return end
     local lo, hi = math.huge, -math.huge
     for _, v in ipairs(poly) do
@@ -414,9 +330,9 @@ function P.FillShape(poly, radius, color, alpha)
     end
     lo, hi = math.max(lo, -radius), math.min(hi, radius)
     local y = lo + ROW / 2
-    while y < hi and nDiscs < 900 do
+    while y < hi and nDiscs < P.STRIPS do
         local a, b = P.ShapeRow(poly, y)
-        local m2 = radius * radius - y * y
+        local m2 = square and radius * radius or radius * radius - y * y
         if a and m2 > 0 then
             local m = math.sqrt(m2)
             a, b = math.max(a, -m), math.min(b, m)
@@ -439,7 +355,47 @@ local function signature(p, goal)
         math.floor((f or 0) * 20), Minimap:GetZoom() or 0, tostring(goal and goal.key),
         tostring(hoverGoal and hoverGoal.key), tostring(ns.db.nav.minimapAreas), Minimap:GetWidth())
         .. ":" .. tostring(ns.db.nav.nearbyNodes) .. ":" .. tostring(ns.nearby and ns.nearby.version)
-        .. ":" .. tostring(P.hereColor ~= nil)
+        .. ":" .. tostring(P.hereColor ~= nil) .. ":" .. tostring(ns.areaTip and ns.areaTip.version)
+end
+
+-- Pure: the same step? (A step is made again with each new route: by its key.)
+function P.SameStep(a, b) return a ~= nil and b ~= nil and (a == b or (a.key ~= nil and a.key == b.key)) end
+-- The colour a step's cloud has now: in the area of the arrow's step, it takes the arrow's colour (it stands
+-- in for the dot); else its own (AreaColors.lua).
+function P.CloudColor(goal)
+    if P.hereColor and P.SameStep(goal, P.lastGoal) then return P.hereColor end
+    return ns.areaColors and ns.areaColors.Of(goal) or ns.theme.route
+end
+
+-- Pure: which steps' areas are drawn, and how solid each. goal: the arrow's step; lit: the steps pointed at
+-- (in a list, or on the minimap itself), n of them. Those come first (they get the strips first).
+-- -> out: { { goal, level } }, how many (its rows are used again: only the first n count)
+function P.WhatToDraw(goal, lit, n, out)
+    out = out or {}
+    local k, seen = 0, false
+    local function add(g, level)
+        k = k + 1
+        out[k] = out[k] or {}
+        out[k].goal, out[k].level = g, level
+    end
+    for i = 1, n or 0 do
+        add(lit[i], "lit")
+        if P.SameStep(lit[i], goal) then seen = true end
+    end
+    if goal and not seen then add(goal, k > 0 and "dim" or "plain") end
+    return out, k
+end
+local toDraw, one_ = {}, {}
+-- The steps lit now: under the cursor on the minimap (AreaTip.lua), else the row pointed at in a list, with
+-- the steps that share its row.
+local function litNow()
+    local AT = ns.areaTip
+    if AT and (AT.nLit or 0) > 0 then return AT.lit, AT.nLit end
+    if not hoverGoal then return one_, 0 end
+    local row = ns.areas and ns.nav and ns.areas.MembersOf(ns.nav.plan, hoverGoal)
+    if row then return row, #row end
+    one_[1] = hoverGoal
+    return one_, 1
 end
 -- (0.35.619) "Profession steps on the minimap only ... a dot for them that's very clear that it's there.
 -- The user hovers it ... maybe the icon is on that area." The herbs and ore near you that still raise your
@@ -614,6 +570,10 @@ ns.perf.SetOnUpdate(follower, function()
     if ok and p then pcall(P.FollowNodes, p) end
 end)
 
+-- Are the areas on the minimap at all?
+function P.AreasOn()
+    return ns.db.nav.minimapPin ~= false and ns.db.nav.minimapAreas ~= false and not (ns.Lite and ns.Lite())
+end
 function P:UpdateAreas(p, goal, force)
     if not Minimap then return end
     if not force and GetTime() - lastAreas < 0.2 then return end
@@ -630,18 +590,19 @@ function P:UpdateAreas(p, goal, force)
     end
     local oldD = nDiscs
     nDiscs = 0
-    if ns.db.nav.minimapPin ~= false and ns.db.nav.minimapAreas ~= false and p and not (ns.Lite and ns.Lite()) then
-        if hoverGoal and hoverGoal ~= goal then drawAreaMini(p, hoverGoal, ns.theme.hover, true) end
-        -- In the area, the area takes the arrow's colour (it stands in for the dot).
-        drawAreaMini(p, goal, P.hereColor or ns.theme.route, hoverGoal == nil or hoverGoal == goal)
+    local n = 0
+    if P.AreasOn() and p then
+        local lit, nLit = litNow()
+        _, n = P.WhatToDraw(goal, lit, nLit, toDraw)
+        for i = 1, n do drawAreaMini(p, toDraw[i].goal, P.CloudColor(toDraw[i].goal), toDraw[i].level) end
     end
     -- (0.35.986) Every spot of the step as a pin, and a patrolling mob's path (MobSpots.lua).
     local MS = ns.mobSpots
     if MS then
         MS.MiniBegin()
-        if ns.db.nav.minimapPin ~= false and ns.db.nav.minimapAreas ~= false and p and not (ns.Lite and ns.Lite()) then
-            if hoverGoal and hoverGoal ~= goal then pcall(MS.Mini, p, hoverGoal, ns.theme.hover, areaHost, toMini) end
-            pcall(MS.Mini, p, goal, ns.theme.route, areaHost, toMini)
+        for i = 1, n do
+            local d = toDraw[i]
+            pcall(MS.Mini, p, d.goal, ns.areaColors.Of(d.goal) or ns.theme.route, areaHost, toMini, d.level)
         end
         MS.MiniEnd()
     end
@@ -653,8 +614,9 @@ function P:UpdateAreas(p, goal, force)
 end
 P.UpdateAreas = ns.perf.Wrap("minimap areas", P.UpdateAreas)   -- (/flow perf)
 
--- The Flow Tracker calls this while you hover one of its rows (nil = none).
+-- The Flow Tracker and the Flow Router call this while you hover one of their rows (nil = none).
 function P:SetHover(goal)
+    if goal == nil and hoverGoal == nil then return end
     hoverGoal = goal
     P.lastP = P.lastP or (ns.nav and ns.nav:PlayerPos())
     P:UpdateAreas(P.lastP, P.lastGoal, true)
@@ -666,7 +628,7 @@ end
 function P:Update(p, pt, goal, col, here)
     if not Minimap then return end
     if not pin then build() end
-    P.lastP, P.lastGoal = p, goal
+    P.lastP, P.lastGoal, P.hidden = p, goal, nil
     P.markedPt = nil   -- (where the step's marker points, once one is drawn: MinimapFrame.lua, one marker per target)
     P.hereColor = (here and col) or nil
     pcall(P.UpdateAreas, P, p, goal)
@@ -800,6 +762,7 @@ function P:Hide()
     if ns.minimapFrame then ns.minimapFrame:HideDot("step"); ns.minimapFrame:HideDot("prof") end
     P.hereColor = nil
     P.markedPt = nil
+    P.hidden = true   -- (until the next P:Update: nothing to point at, AreaTip.lua)
     lastSig = nil   -- draw again next time
     for i = 1, nDiscs do discs[i]:Hide() end
     for _, b in ipairs(nodeIcons) do b:Hide() end   -- (0.35.619)

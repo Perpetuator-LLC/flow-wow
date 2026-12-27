@@ -906,6 +906,17 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   Flow rings (TaxiMark.lua) keep the game's tooltip: a `GameTooltip` hook adds Flow's lines after its
   "Map Pin" (`MK.OnGameTip`; overlays on a game frame: `MK.Overlay(key, fn(tt, owner))`). A new mark uses
   these, not its own lines.
+- Step areas (26.52.96), three files. `Modules/Nav/AreaShapes.lua` (`ns.areaShapes`): a step's shape in the world's yards, worked out once and kept
+  (`SH.Patches(goal, cont)`), whether a place is in it (`SH.Hit`), and the minimap's pixels to yards and back (`SH.ToMini`, `SH.FromMini`).
+  `Modules/Nav/AreaColors.lua` (`ns.areaColors`): the one source of a step area's colour. `AC.Of(goal)`: the arrow's step the route's colour, any other one of
+  `ns.theme.areas` (a list in each palette, less those too like the route's: `AC.Usable`), kept for each step and never shared by steps within
+  `AC.NEAR` yards (`AC.Assign`); `AC.Hex` for a row's number (`N:FormatStop`). Draw an area or name it in a list with these, never `theme.route` or `theme.hover`.
+  `Modules/Nav/AreaTip.lua` (`ns.areaTip`): pointing at the minimap. No frame lies over it: a ticker asks whether the mouse is there (`AT.Wake`), and only then
+  a driver looks at which steps lie under the cursor (`AT.Look`, `AT.Steps` in order: the arrow's, the route's, on the way, your professions', off the route).
+  It says so in its own tooltip, `FlowAreaTip`, beside the game's when that's up; it never writes into `GameTooltip`, and is silent over any other frame
+  (`AT.Free`). `AT.lit` are the steps lit; `P.WhatToDraw` (MinimapPin.lua) turns those, or the row pointed at in a list, into levels (`P.LEVELS`:
+  lit, plain, dim), and the world map has its own (`M.AREA_LEVELS`), its discs calling `AT.FillMap`. Words: `AT.What`, `AT.From`, `AT.Role`, `AT.Lines`
+  (pure). A new way for a step to be on the route needs a role there. Diagnostics: "areas pointed at" (`AT.DiagLines`).
 - Menus (`Modules/Menu.lua`, `ns.menu:Open(items, opts)`): a row with `opens = true` opens a menu of
   its own, one level down. Every level below the first starts with "< <the level above>" and, two or
   more down, "<< <the first level>" (`Menu.BackRows`), in its folded sections' pop-outs too; going
