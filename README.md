@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, "On the map"
+  for how many zones zoomed out and steps zoomed in, what's really left in each zone you ticked, and a Flow Dungeon Map tab on the world map.
 - **Reagents by the rank you have** (26.52.79, not checked in game yet): Flow reads what each spell takes from the spell itself. The seed your
   Rebirth has outgrown is sold, the one it takes now is kept, and with none left you're told what to buy, for how much and from whom.
 - **Locked boxes** (26.52.79, not checked in game yet): your Flow key leaves them alone, and Flow says what opens each one.
@@ -430,7 +432,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
   It also shows this visit and your runs (0.35.972): the bosses you've beaten this visit, your last run there
   and how long your runs take; nothing for a dungeon you've never run. A Flow Dungeon Map tab stands on the
-  game's group finder (0.35.968).
+  game's group finder (0.35.968) and on the world map (26.52.81).
 - **Flow Dungeon Map**: the game's own map of a dungeon in a Flow window (`/flow dungeonmap`, the world map's Flow button menu, or a
   dungeon's menu): each floor on a button, the bosses the game places on it as skulls, and you when
   the game says where you are inside. It says in words what the game doesn't give. Where the map list
@@ -660,7 +662,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   how each compares to your questing XP per hour: every one, each with its level range and
   where its entrance is ("Tirisfal Glades, northeast of Brill"); a dungeon or wing at your level
   with no quest for you is listed too, says so, and can still go on your route (its entrance is
-  the step). Prepare a run and the pickups and short
+  the step). Each row has a box: click it (or Ctrl + click the row) to put the run on your route or take it off; click the name for
+  its menu. "Only those I have quests for" unticks the rest. Prepare a run and the pickups and short
   lead-in quests go on the route (plus any breadcrumb whose giver is next to one of those
   steps), then the entrance; inside, the route shows only that dungeon's quests. Wings are
   told apart by their bosses, and a quest with something in several wings is under each, saying what's there. In a group, "Share quests" shares the run quests party members
@@ -679,7 +682,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   says it for each quest, and Flow Quest Line and Flow Quest Text say the same words. (26.52.63, not checked in game yet)
 - **Your questing zones**: you pick them, Flow doesn't. The Flow Router's Zones section (Route)
   lists your zones and every zone with quests for your level, each with its levels and how many
-  steps, quests to pick up now and quests for later ("Ashenvale 18-30: 5 to pick up, 12 more after other quests or levels"). Hover one
+  steps, quests to pick up now and quests for later ("Ashenvale 18-30: 5 to pick up, 8 wait for another quest, 4 above your level"). Hover one
   for what it holds: your steps there, quests to pick up and their XP, where the quest givers
   stand (all in one place, or spread over several), how far apart the quests' mobs are, mob
   levels, elite quests, class quests and what you could gather. A few are marked "suggested"
@@ -691,7 +694,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   zones. Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
   zone only. With "Finish selected zones" (Order) on, an unticked zone isn't left out:
   its quests come after your zones'. `/flow zones` (`all`, `none`, `here`, `on <zone>`,
-  `off <zone>`, `first`). Cities aren't picked: from every city Flow brings in your class quests, a
+  `off <zone>`, `first`). A ticked zone with nothing for you now says what's left ("done: 3 left, all far below you"; its tooltip names
+  the quest that opens the waiting ones), and one row above them unticks all such zones. Cities aren't picked: from every city Flow brings in your class quests, a
   quest that leads into one of your zones ("leads to Hillsbrad Foothills"), and a chain's next part or
   a profession quest while you're there anyway. It accepts only those for you there.
 - **A note when you're in a zone you haven't picked**: a bar at the top of the screen, its edge
@@ -986,9 +990,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   (remembered; also `/flow map off` and `on`). Right-click it for a tick for each thing Flow draws
   (route, steps and quest areas; one mark a zone when zoomed out; clean trail; flight masters;
   paths you've walked; the zone info card) and to open Flow Dungeon Map, Flow Quest Log or Flow
-  Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`). Optional
-  **Dungeons buttons** (off until ticked, there or in Flow Settings, Finding your way): one under the Flow
-  button and one on the minimap's rim; click for Flow Dungeon Map, right-click to pick a dungeon.
+  Router. Any part of Flow that draws on the map adds its own tick (registry `mapLayer`). A Flow Dungeon Map
+  tab stands beside Flow Quest Log's on top of the map: one click opens it, another closes it. An optional **Dungeons button** (off until
+  ticked, there or in Flow Settings, Finding your way) goes on the minimap's rim; click for Flow Dungeon Map, right-click to pick a dungeon.
 - **Flight masters on the world map** (a tick in the Flow button's menu): green rings for the flight paths you have, light blue for the
   ones you don't have yet (free: talk to them once), and the flight your next step is quicker by
   in the route's colour, joined by a line. Hover one for who and what. Click one for where you
@@ -1024,9 +1028,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   your Flow key uses the item too.
   Its right-click menu (and Flow Settings) shows or hides the other two quest lists: Questie's
   tracker and WoW's own (which comes back at a /reload once Questie's is off).
-- **Steps**: the route plans up to 30 steps ahead. Choose how many the world map and
-  the Flow Tracker show: just the next step, the next 3, 5 or 10, or all of them (/flow settings,
-  the arrow's right-click menu, or `/flow nav steps 1|3|5|10|all`). The Flow Router always lists
+- **Steps**: the route plans up to 30 steps ahead. "On the map" in the arrow's right-click menu (and Flow Settings) says how much of it
+  the world map draws: zoomed out, a mark on your next zone, the next 3, 5 or 10, or all; zoomed in, and in the Flow Tracker, your next
+  step and its area, the next 3, 5 or 10, or all (`/flow nav steps 1|3|5|10|all`). The Flow Router always lists
   the whole route.
 - **Lite mode**: in dungeons, raids and boss fights Flow eases off route planning and map
   updates so it never adds lag; the rotation and the Flow key run as normal.

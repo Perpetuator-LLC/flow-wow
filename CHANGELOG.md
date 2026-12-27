@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.52.81
+
+Not checked in game yet:
+
+- **A dungeon's row in the Flow menu has a real box.** Right-click the Flow Router, the Flow Tracker or the arrow, Dungeons: click the box to
+  put a dungeon on your route or take it off, as many as you like, the menu stays open. Click the name for that dungeon's own menu, as its arrow
+  says. Ctrl + click anywhere on the row is the box too. A dungeon whose quests are all done comes off the same way.
+- **"Only those I have quests for"** under the dungeons unticks every one with no quest of yours in the log, and names them first when you point at it.
+- **"On the map" says what the map draws.** The choice of zones and the choice of steps stood in two places. Now they are together, under
+  "Zoomed out (a continent): how many zones" and "Zoomed in (a zone): how many steps". Point at one to read what you'll see; with the
+  world map open, the one your map is on says "your map now". The same two rows are in Flow Settings, Finding your way. What you chose before is kept.
+- **A zone you ticked says what's really left there.** "Mulgore: done: 1 left, far below you" or "3 wait for another quest, 2 above your level",
+  not "20 left, none at your level now". Quests you can never take, an event's, and level 60 ones only filed under a low zone aren't counted.
+  Point at the zone for which quest opens the waiting ones, where it is, and whether they're worth the XP.
+- **"Untick the 4 zones with nothing for you now"** stands above your zones when there are any. It names them and nothing is lost: quests in your
+  log stay there and finished ones are still handed in. Leaving them ticked does no harm either: they don't pull your route.
+- **Flow Dungeon Map is one click from the world map.** Its tab stands beside Flow Quest Log's, on top of the map, and opens on the dungeon you're in or
+  going to; click again to close it. It takes the place of the optional round Dungeons button under the Flow button. Flow Quest Log has a
+  Dungeons button too. (`/flow buttons` turns Flow's tabs off.)
+
 ## 26.52.80
 
 Not checked in game yet:

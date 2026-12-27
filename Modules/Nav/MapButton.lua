@@ -18,7 +18,7 @@
 --   Right-click: a menu with a tick for each thing Flow draws, and the Flow
 --     views that go with the map (Flow Dungeon Map, Flow Quest Log, Flow Router).
 -- The old switches' settings are the ticks' settings, so everyone keeps their
--- choices. No "Flow Dungeons" tab on top of the map: one button keeps it clean.
+-- choices.
 --
 -- Registries (add one from any file; the menu is built from them):
 --   ns:Register("mapLayer", "flights", {
@@ -46,10 +46,9 @@ ns.mapButton = MB
 -- Everything Flow draws on the world map: on unless switched off.
 function MB.AllOn() return not (ns.db and ns.db.nav and ns.db.nav.mapRoute == false) end
 
--- The Dungeons button (optional, off until you tick it in the Flow button's menu): its own round button under
--- the Flow one, for the dungeon maps, so they need no trip through the menu. nav.dungeonButton.
-function MB.DungeonButtonOn() return (ns.db and ns.db.nav and ns.db.nav.dungeonButton == true) or false end
--- The same button on the minimap's rim (optional too, off until ticked): nav.dungeonMinimap. Drag it with
+-- (26.52.81) The optional round Dungeons button under the Flow one is gone: the Flow Dungeon Map tab on top of the map
+-- is the same click, always there (GroupFinderTab.lua). Its setting, nav.dungeonButton, is no longer read.
+-- A Dungeons button on the minimap's rim (optional, off until ticked): nav.dungeonMinimap. Drag it with
 -- the move key held; where you drop it is kept (nav.dungeonMiniPoint).
 MB.MINI_ANGLE = 250
 function MB.DungeonMinimapOn() return (ns.db and ns.db.nav and ns.db.nav.dungeonMinimap == true) or false end
@@ -127,13 +126,6 @@ function MB.DungeonMinimap()
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     MB.miniButton = b
     return b
-end
-
-function MB.SetDungeonButton(on)
-    ns.db.nav.dungeonButton = on and true or false
-    if MB.dungeonButton then
-        if on then MB.dungeonButton:Show() else MB.dungeonButton:Hide() end
-    end
 end
 
 -- Pure: a registry kind's entries in menu order ({ key, def }); `list` for the tests.
@@ -245,13 +237,9 @@ function MB.MenuItems()
     end
     items[#items + 1] = { rule = true }
     items[#items + 1] = { text = "Dungeons button on the minimap", checked = MB.DungeonMinimapOn(), stay = true,
-        tip = "The same button on the minimap's rim. Hold the move key and drag to place it.",
+        tip = "A round button on the minimap's rim: click for Flow Dungeon Map, right-click to pick a dungeon. Hold the move key and drag to place it.",
         func = function() MB.SetDungeonMinimap(not MB.DungeonMinimapOn()) end,
         refresh = function(row) row.checked = MB.DungeonMinimapOn() end }
-    items[#items + 1] = { text = "Dungeons button on the map", checked = MB.DungeonButtonOn(), stay = true,
-        tip = "A round button of its own under this one: click for the dungeon map, right-click to pick a dungeon.",
-        func = function() MB.SetDungeonButton(not MB.DungeonButtonOn()) end,
-        refresh = function(row) row.checked = MB.DungeonButtonOn() end }
     return items
 end
 function MB.SafeMenuItems()
@@ -346,58 +334,15 @@ function MB.Button()
     return b
 end
 
--- The Dungeons button: the Flow button's look, a different picture (the dungeon key), under it.
+-- The minimap's Dungeons button: its picture (the dungeon key; the tabs that open Flow Dungeon Map have it too).
 MB.DUNGEON_ICON = "Interface\\AddOns\\Flow\\Modules\\Nav\\Art\\DungeonKey"
 -- Pure: its tooltip's lines.
 function MB.DungeonTipLines()
     return { "Flow Dungeons",
              "Click: the map of the dungeon you're in, or of your next run",
              "Right-click: pick a dungeon",
-             "(Optional: Flow button, right-click, \"Dungeons button on the map\")" }
+             "(Optional: Flow button, right-click, \"Dungeons button on the minimap\")" }
 end
-function MB.DungeonButton()
-    if MB.dungeonButton then return MB.dungeonButton end
-    if not WorldMapFrame then return nil end
-    local b = CreateFrame("Button", "FlowDungeonMapButton", WorldMapFrame)
-    b:SetSize(MB.SIZE, MB.SIZE)
-    b:SetFrameStrata("HIGH")
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b.round = true
-    b.icon = b:CreateTexture(nil, "ARTWORK")
-    ns.theme.RoundIcon(b.icon, MB.DUNGEON_ICON, MB.ROUND_MASK)
-    function b:Draw()
-        local look = ns.theme.ToggleLook(true, self:IsMouseOver(), ns.theme.route)
-        self.look = look
-        self.round = true
-        local MO = ns.mapOverlay
-        if MO and MO.PaintToggle then MO.PaintToggle(self, look) end
-        local s = (self:GetWidth() or MB.SIZE) * MB.ICON_SHARE
-        self.icon:ClearAllPoints()
-        if self.mmGround then self.icon:SetPoint("CENTER", self.mmGround, "CENTER", 0, 0)
-        else self.icon:SetPoint("CENTER") end
-        self.icon:SetSize(s, s)
-    end
-    b:SetScript("OnClick", function(_, mouse)
-        local DM = ns.dungeonMap
-        if not DM then return end
-        if mouse == "RightButton" then pcall(DM.OpenPicker, DM) else pcall(DM.Show, DM) end
-    end)
-    b:SetScript("OnEnter", function(self)
-        self:Draw()
-        ns.Tip(self, "ANCHOR_RIGHT")
-        for i, line in ipairs(MB.DungeonTipLines()) do
-            if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0)
-            else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
-        end
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function(self) self:Draw(); GameTooltip:Hide() end)
-    b:Hide()   -- (made hidden: MB.Tick shows it while the map is open and it is ticked)
-    MB.dungeonButton = b
-    pcall(b.Draw, b)
-    return b
-end
-
 -- While the map is open: the button in its place (again now and then: another add-on's buttons
 -- in the corner may come or go), and its look kept up with the route's colour.
 MB.PLACE_EVERY = 3
@@ -411,19 +356,6 @@ function MB.Tick()
     if (not b.placedAt or now - b.placedAt > MB.PLACE_EVERY) and M and M.PlaceCorner then
         b.placedAt = now
         pcall(M.PlaceCorner, b, 1)
-    end
-    -- The Dungeons button, if you ticked it: under the Flow one.
-    if MB.DungeonButtonOn() and not (InCombatLockdown() and not MB.dungeonButton) then
-        local d = MB.DungeonButton()
-        if d then
-            d:Show()
-            if (not d.placedAt or now - d.placedAt > MB.PLACE_EVERY) and M and M.PlaceCorner then
-                d.placedAt = now
-                pcall(M.PlaceCorner, d, 2)
-            end
-        end
-    elseif MB.dungeonButton and MB.dungeonButton:IsShown() then
-        MB.dungeonButton:Hide()
     end
     local ck = tostring(MB.AllOn()) .. ":" .. tostring(M and M.ColKey and M.ColKey(ns.theme.route))
     if b.ck ~= ck then b.ck = ck; pcall(b.Draw, b) end
@@ -455,20 +387,14 @@ function MB.Lines()
     end
     return { string.format("Flow button on the world map: %s; %s; %s", MB.AllOn() and "on" or "off (everything hidden)",
         table.concat(parts, ", "), where),
-        string.format("Dungeons button: on the map %s, on the minimap %s", MB.DungeonButtonOn() and "on" or "off", MB.DungeonMinimapOn() and "on" or "off") }
+        "Dungeons button on the minimap: " .. (MB.DungeonMinimapOn() and "on" or "off") }
 end
 
--- The two Dungeons buttons in Flow Settings too, beside the map's other ticks (the Flow button's menu has them
--- as well): both off until ticked.
+-- The minimap's Dungeons button in Flow Settings too, beside the map's other ticks: off until ticked.
 if ns.settings and ns.settings.AddCheck then
-    ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Dungeons button on the world map",
-        note = "(under the Flow button: click for Flow Dungeon Map)",
-        tip = "A round button of its own under the Flow button on the world map: click for the dungeon map, right-click to pick a dungeon. Also in the Flow button's right-click menu.",
-        get = function() return MB.DungeonButtonOn() end,
-        set = function(on) MB.SetDungeonButton(on) end }
     ns.settings:AddCheck{ group = "route", topic = "travel.map", label = "Dungeons button on the minimap",
         note = "(on the minimap's rim; hold the move key and drag to place it)",
-        tip = "The same Dungeons button on the minimap's rim: click for Flow Dungeon Map, right-click to pick a dungeon.",
+        tip = "A round button on the minimap's rim: click for Flow Dungeon Map, right-click to pick a dungeon.",
         get = function() return MB.DungeonMinimapOn() end,
         set = function(on) MB.SetDungeonMinimap(on) end }
 end

@@ -487,7 +487,8 @@ S.SYNONYMS = {
     ["Arrow colour by distance"] = { "color" },
     ["Arrow follows paths you've walked"] = { "roads", "tracks" },
     ["Finish a zone before leaving it"] = { "checklist", "complete zone", "stay" },
-    ["Steps"] = { "stops", "how many", "route" },
+    ["Map zoomed out: zones"] = { "continent", "how many", "marks" },
+    ["Map zoomed in: steps"] = { "stops", "how many", "route" },
     ["Show the route on the world map"] = { "trail", "line", "path", "dashes" },
     ["Path opacity"] = { "alpha", "faint", "strength" },
     ["Path moves along the route"] = { "dots", "drift", "animation", "animate" },
@@ -1531,17 +1532,22 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             "The route does this zone's quests before heading to the next zone. Quests too low (less XP) or 3+ levels above you don't hold you here, and a step just over the border or your class trainer can come any time. Waiting steps say \"(Westfall, after this zone)\".",
             function() return ns.db.nav.zoneFirst ~= false end,
             function(on) ns.db.nav.zoneFirst = on; if ns.nav then ns.nav.Ticked(); ns.nav.planDirty = true end end)
-        -- 0 = all (nil can't sit in the options list). (The old "Area" choice is one with "Next step" since 0.35.485.)
-        f.stopsRow, y = choices(f, y, "Steps",
-            "Which steps the world map and the Flow Tracker show: your next step with the other steps of its area (the usual), your next 3, 5 or 10, or all of them. The Flow Router always lists the whole route. Also in the arrow's right-click menu and /flow nav steps.",
-            { { "Next + its area", 1, 110 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", 0, 48 } },
-            function() return ns.nav:AreaMode() and 1 or ns.nav:StopsShown() or 0 end,
-            function(v) if v == "area" then ns.nav:SetArea(true) else ns.nav:SetStopsShown(v) end end)
     end)
     addRow("route", "travel.map", function()
         _, y = check(f, y, "Show the route on the world map", nil, nil,
             function() return ns.db.nav.mapLines ~= false end,
             function(on) ns.db.nav.mapLines = on end)
+        -- (26.52.81) How much of it, by how far out the map is: the menu's "On the map", in its words (OnTheMap.lua).
+        local OM = ns.onMap
+        f.zonesRow, y = choices(f, y, OM.OUT_ROW, OM.OUT_TIP .. " Also under On the map in the right-click menu of the arrow and the Flow Tracker.",
+            { { "Next zone", 1, 84 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", "all", 48 } },
+            function() return ns.mapOverlay.ZonesShown() or "all" end,
+            function(v) ns.mapOverlay.SetZonesShown(v) end)
+        -- 0 = all (nil can't sit in the options list). (The old "Area" choice is one with "Next step" since 0.35.485.)
+        f.stopsRow, y = choices(f, y, OM.IN_ROW, OM.IN_TIP .. " Also /flow nav steps.",
+            { { "Next + its area", 1, 110 }, { "3", 3 }, { "5", 5 }, { "10", 10 }, { "All", 0, 48 } },
+            function() return ns.nav:AreaMode() and 1 or ns.nav:StopsShown() or 0 end,
+            function(v) if v == "area" then ns.nav:SetArea(true) else ns.nav:SetStopsShown(v) end end)
         f.pathAlpha, y = slider(f, y, "Path opacity",
             "How strongly the dotted path between your steps is drawn on the world map. 50% is the usual look (the stretch to your next step a little stronger than the rest); 100% is solid, 10% barely there. Also /flow map opacity 10-100.",
             0.1, 1, 0.05,

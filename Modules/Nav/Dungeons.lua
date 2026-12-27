@@ -1848,11 +1848,11 @@ function D:IsPrepared(key)
     return false
 end
 -- Takes one run off your route; the others stay.
-function D:Unprepare(key)
+function D:Unprepare(key, more)
     ns.db.nav.dungeonRun = D.WithoutRun(ns.db.nav.dungeonRun, key)
     if not ns.db.nav.dungeonRun.key then ns.db.nav.dungeonOnly = nil end
     ns.routeMode.Ask("setRun", key, false)   -- (a run you tick by hand while a route mode is on: in both)
-    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if not more and ns.nav and ns.nav.Collect then ns.nav:Collect() end
 end
 
 function D:Prepare(key)
@@ -3190,7 +3190,8 @@ function D:RunMode(key)
     local F = ns.focus
     return D.ModeOf(self:IsPrepared(key), (self:RunOnly() and self:Prepared() == key) or (F and F.OnlyDungeon and F.OnlyDungeon(key)) or false)
 end
-function D:SetRunMode(run, mode)
+-- more: another change follows at once, so the route is gathered after the last one only.
+function D:SetRunMode(run, mode, more)
     local long = charData("dungeonLong")
     local wantLong = (mode == "only") or nil
     if long[run.dungeon] ~= wantLong then
@@ -3210,7 +3211,7 @@ function D:SetRunMode(run, mode)
     end
     if mode == "off" then
         leaveCustom()
-        if self:IsPrepared(run.key) then self:Unprepare(run.key) end
+        if self:IsPrepared(run.key) then self:Unprepare(run.key, more) end
     elseif mode == "only" then
         if F and F.SetDungeonOnly then
             ns.db.nav.dungeonOnly = nil
@@ -3366,12 +3367,13 @@ local function runRow(run)
     if not run.empty then lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour" end
     if levels then table.insert(lines, 2, "- level " .. levels .. D.FromWords(run.lo and run.levelsFrom)) end
     if where then table.insert(lines, 2, "- its entrance: " .. where) end
-    lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Click: its quests, one by one, and how it's on your route."
-        or (run.empty and "Click: its entrance, its map, and putting it on your route." or "Click: its quests, one by one, and putting it on your route.")
+    lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Its menu: its quests, one by one, and how it's on your route."
+        or (run.empty and "Its menu: its entrance and its map." or "Its menu: its quests, one by one, and its map.")
     return {
         text = D.RowText(run.name, where, levels, run.empty and D.EMPTY_TEXT or D.CountText(run), muted),
         tipLines = lines, zone = zone, empty = run.empty or nil,
         checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
+        tick = function() D:SetRunMode(run, D:IsPrepared(run.key) and "off" or "with") end,   -- (its box, or Ctrl + click: Menu.Tick)
         refresh = function(it) it.checked = D:IsPrepared(run.key) end,   -- (back here from its menu: its tick as it is now)
         func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
     }
@@ -3424,7 +3426,66 @@ function D.StaleRuns(keys, runOf)
     end
     return out
 end
-function D.StaleText(run) return tostring(run.name) .. ": ticked, but your quests there are all done" end
+-- (26.52.81) "I just want to turn off the ones that I have the quest on": the other way round, those stay. The ticked runs sorted by whether one of
+-- their quests is in your log. -> those with one, those without. Pure.
+function D.ByLog(keys, runOf)
+    local with, without = {}, {}
+    for _, key in ipairs(keys or {}) do
+        local run = runOf(key)
+        if run then
+            local into = #(run.ready or {}) > 0 and with or without
+            into[#into + 1] = run
+        end
+    end
+    return with, without
+end
+function D.Names(runs)
+    local out = {}
+    for _, run in ipairs(runs or {}) do out[#out + 1] = tostring(run.name) end
+    return table.concat(out, ", ")
+end
+D.KEEP_TEXT = "Only those I have quests for"
+-- Its row: greyed when there is none to untick. The menu stays, so you see which boxes went.
+function D:KeepItem()
+    local it = { text = D.KEEP_TEXT, keep = true, stay = true, func = function() D:KeepWithQuests() end }
+    it.refresh = function(row)
+        local with, without = D.ByLog(self:PreparedKeys(), function(key) return self:Run(key) end)
+        row.disabled = #without == 0 or nil
+        local lines = { D.KEEP_TEXT }
+        if #without == 0 then
+            lines[2] = #with == 0 and "No dungeon is ticked." or "Every ticked dungeon has a quest of yours in your log."
+        else
+            lines[2] = "Unticks: " .. D.Names(without) .. ". None of their quests is in your log."
+            if #with > 0 then lines[3] = "Stays: " .. D.Names(with) .. "." end
+            lines[#lines + 1] = "Nothing is lost: tick one again whenever you like."
+        end
+        row.tipLines = lines
+    end
+    it.refresh(it)
+    return it
+end
+-- Takes the ticked runs with no quest of yours in the log off your route, in one change. -> how many
+function D:KeepWithQuests()
+    local _, without = D.ByLog(self:PreparedKeys(), function(key) return self:Run(key) end)
+    for i, run in ipairs(without) do self:SetRunMode(run, "off", i < #without) end
+    return #without
+end
+
+function D.StaleText(run, off) return tostring(run.name) .. (off and ": your quests there are all done" or ": ticked, but your quests there are all done") end
+
+-- "Clear all 3 dungeon runs": greyed with none ticked (it stays, so a box ticked in this menu has its way back).
+function D:ClearItem()
+    local it = { clear = true, stay = true, tip = "Takes every dungeon off your route. One at a time: click its box.",
+        func = function() D:Cancel() end }
+    it.refresh = function(row)
+        local n = #D:PreparedKeys()
+        row.disabled = n == 0 or nil
+        row.text = n > 1 and string.format("Clear all %d dungeon runs", n)
+            or n == 1 and ("Clear the dungeon run (" .. tostring((D.RunRec() or {}).name or "the one on your route") .. ")") or "Clear all"
+    end
+    it.refresh(it)
+    return it
+end
 
 function D:MenuItems()
     if not self:Available() then return {} end
@@ -3452,7 +3513,6 @@ function D:MenuItems()
     elseif #list == 0 and #empty == 0 then
         items[#items + 1] = { text = muted("No dungeons at your level"), disabled = true }
     else
-        local prepared = self:Prepared()
         -- (0.35.929: every one. It stopped at 6: "I just don't see Scarlet Monastery in my
         -- list at all", with 10 at their level. Then each dungeon and wing at your level
         -- with no quest for you, which used to vanish: it says so, and still opens.)
@@ -3464,16 +3524,16 @@ function D:MenuItems()
         for _, run in ipairs(empty) do items[#items + 1] = runRow(run) end
         for _, run in ipairs(D.StaleRuns(self:PreparedKeys(), function(key) return self:Run(key) end)) do
             local row = runRow(run)
-            row.text, row.stale = muted(D.StaleText(run)), true
+            row.stale = true
+            row.refresh = function(it)
+                it.checked = self:IsPrepared(run.key)
+                it.text = muted(D.StaleText(run, not it.checked))
+            end
+            row.refresh(row)
             items[#items + 1] = row
         end
-        if prepared then
-            local n = #D:PreparedKeys()
-            items[#items + 1] = { text = n > 1 and string.format("Clear all %d dungeon runs", n)
-                    or ("Clear the dungeon run (" .. tostring(D.RunRec().name or "the one on your route") .. ")"),
-                tip = "Takes every dungeon run off your route. One at a time: Off my route in that dungeon's menu.",
-                func = function() D:Cancel() end }
-        end
+        items[#items + 1] = self:KeepItem()
+        items[#items + 1] = self:ClearItem()
     end
     -- (0.35.492) The dungeons below your level, in a menu of their own.
     if list then

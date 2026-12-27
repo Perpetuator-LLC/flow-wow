@@ -120,7 +120,8 @@ ns.menu:Open({
 ```
 
 `checked` alone is a tick, with `radio` one of a few choices; `disabled` greys a line; `right` is a right-click; `stay`
-keeps the menu open. A menu built from several places goes through a safe builder like `ns.menu:RouteItems()`: one failing
+keeps the menu open. A line that can be ticked and opens a menu of its own takes `opens = true`, `func` (its menu) and
+`tick` (on or off): it's drawn with a box to click, and Ctrl + click on the line ticks too (26.52.81). A menu built from several places goes through a safe builder like `ns.menu:RouteItems()`: one failing
 line mustn't stop it opening.
 
 A bar's right-click menu (Flow Buffs, Flow Cooldowns) is one list, `X.MenuRows()`, which its `editPane` and its `settingsSection`

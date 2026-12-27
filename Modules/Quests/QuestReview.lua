@@ -526,6 +526,7 @@ end
 local frame
 QR.offset = 0
 QR.only = nil   -- { [questID] = true }: just these (the quests left on a continent), or nil for all
+QR.DUNGEONS_TIP = "Flow Dungeon Map: the dungeon you're in, else the next one on your route, with its quests. Every other dungeon is at its left."
 QR.view = "log"                          -- "log": Your quests; "zones": Zones
 QR.filters = { log = {}, zones = {} }    -- [view][column] = { all = bool, set = { [value] = true } }; nil: show all
 QR.zoneState = nil                       -- the Zones view's zones: { here = bool, set = { [zone] = true } }; nil: here
@@ -1012,6 +1013,11 @@ local function build()
         t:SetScript("OnEnter", function(self) QR.ShowDetails({ "|cffffffff" .. self.label .. "|r", self.tip }) end)
         f.tabs[e[1]] = t
     end
+    -- (26.52.81) "Above the flow quest log, if we had the flow dungeon quests or flow dungeon map": one click there from here.
+    f.dungeons = ns.theme.PanelButton(f, "Dungeons", 90, 20)
+    f.dungeons:SetPoint("TOPRIGHT", -10, -30)
+    f.dungeons:SetScript("OnClick", function() ns.dungeonMap:Open(nil, "quests") end)
+    f.dungeons:HookScript("OnEnter", function() QR.ShowDetails({ "|cffffffffDungeons|r", QR.DUNGEONS_TIP }) end)
     -- The top lines: Your quests' counts, or a line a zone with its Show on map link.
     f.sum = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.sum:SetPoint("TOPLEFT", 10, -56); f.sum:SetPoint("TOPRIGHT", -10, -56)

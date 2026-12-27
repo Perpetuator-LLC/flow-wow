@@ -1,7 +1,8 @@
 -- A small context menu in Flow's own style (dark panel, accent edge).
 --   ns.menu:Open(items)   at the cursor
 -- items: { text, func, checked = bool|nil, radio = bool, disabled = bool, right = fn (a right-click),
---          title = bool, sep = true, stay = bool, tip = "...", refresh = fn }
+--          title = bool, sep = true, stay = bool, tip = "...", refresh = fn,
+--          opens = true (it opens a menu of its own), tick = fn (with checked: a box of its own, Menu.Tick) }
 -- The first section (the thing you clicked) is shown open; every later
 -- section is one row, and its entries pop out beside the menu when you
 -- point at the row or click it (Menu.Fold).
@@ -57,8 +58,30 @@ function Menu.Mark(it)
         if it.checked then return Menu.RADIO_ON end
         return it.disabled and Menu.RADIO_DIM or Menu.RADIO_OFF
     end
+    if Menu.HasBox(it) then return "" end   -- (a box drawn in its place)
     return it.checked and Menu.TICK or ""
 end
+
+-------------------------------------------------------------------------------
+-- A row that has a tick and opens a menu (26.52.81). "If you just click on it, then it opens the menu, and
+-- it's not intuitive because it looks like it's just going to do a checkbox." One kind of row for every such
+-- entry: `checked`, `opens`, `func` (its menu) and `tick` (turns it on or off). Its tick is a real box, drawn
+-- empty when it's off, and a click on the box is the tick: the menu stays. A click on its words opens its
+-- menu, as its arrow says. Ctrl + click anywhere on the row is the tick too.
+-------------------------------------------------------------------------------
+Menu.BOX = 18            -- the box
+Menu.BOX_ROOM = 30       -- from the row's left edge: a click here is on the box
+Menu.BOX_TIP = "The box, or Ctrl + click: on or off. Its name: its own menu."
+function Menu.HasBox(it) return type(it) == "table" and type(it.tick) == "function" and not it.disabled end
+-- The box clicked (or Ctrl + click): its tick, and the menu drawn again where it is.
+function Menu.Tick(it)
+    if not Menu.HasBox(it) then return false end
+    local ok, err = pcall(it.tick, it)
+    if not ok then ns:Print("menu: " .. tostring(err)) end
+    if frame and frame:IsShown() then Menu:Redraw() end
+    return ok
+end
+function Menu.CtrlHeld() return ns.nav and ns.nav.CtrlHeld and ns.nav.CtrlHeld() or false end
 
 -- One panel in Flow's menu look: the menu itself, or the pop-out beside it.
 local function panel(name)
@@ -141,6 +164,16 @@ local function row(parent, list, i)
     r.line:SetColorTexture(1, 1, 1, 0.15)
     list[i] = r
     return r
+end
+-- A row's box, made the first time the row needs one. Clicks and tooltip are the row's own, for its left end.
+local function boxOf(r)
+    if r.box then return r.box end
+    local b = ns.ui.Check(r, { onClick = function() if r.item then Menu.Tick(r.item) end end })
+    b:SetSize(Menu.BOX, Menu.BOX)
+    b:SetScript("OnEnter", function() r:LockHighlight(); local f = r:GetScript("OnEnter"); if f then f(r) end end)
+    b:SetScript("OnLeave", function() r:UnlockHighlight(); GameTooltip:Hide() end)
+    r.box = b
+    return b
 end
 
 function Menu:Close() if frame then frame:Hide() end end
@@ -342,13 +375,15 @@ end
 -- the widest menu: all of its words.
 function Menu.ShowTip(row, it, inFly)
     local cut = not (it.tip or it.tipLines) and row.text and row.text.IsTruncated and row.text:IsTruncated()
-    if not (cut or it.tip or it.tipLines) then return false end
+    local box = Menu.HasBox(it)
+    if not (cut or box or it.tip or it.tipLines) then return false end
     local flyShown = fly ~= nil and fly:IsShown()
     local flyOnRight = nil
     if fly and frame and fly:GetLeft() and frame:GetLeft() then flyOnRight = fly:GetLeft() > frame:GetLeft() end
     local tt = ns.Tip(row, Menu.TipWant(inFly, flyOnRight, flyShown))
     if cut then ns.TipLine(tt, Menu.Plain(it.text))
     else ns.TipLines(tt, it.tipLines, it.tip) end
+    if box then ns.TipLine(tt, Menu.BOX_TIP, 0.6, 0.6, 0.6) end
     tt:Show()
     return true
 end
@@ -405,6 +440,15 @@ layout = function(f, list, items, at)
         r.mark:ClearAllPoints(); r.mark:SetPoint("LEFT", 8 + ind, 0)
         r.text:ClearAllPoints(); r.text:SetPoint("LEFT", 24 + ind, 0); r.text:SetPoint("RIGHT", -18, 0)
         r.arrow:SetShown(it.section == true or it.opens == true)   -- (opens: the row opens a menu of its own)
+        local boxed = Menu.HasBox(it) and not isLine
+        if boxed then
+            local b = boxOf(r)
+            b:ClearAllPoints(); b:SetPoint("LEFT", 5 + ind, 0)
+            b:SetHitRectInsets(-5 - ind, -(Menu.BOX_ROOM - 5 - Menu.BOX), 0, 0)
+            b:SetChecked(it.checked and true or false)
+            r.text:SetPoint("LEFT", Menu.BOX_ROOM + ind, 0)
+        end
+        if r.box then r.box:SetShown(boxed) end
         r.hl:SetShown(not (isLine or it.title or it.disabled or it.label))
         if not isLine then
             if it.section then
@@ -419,7 +463,8 @@ layout = function(f, list, items, at)
             end
             r.mark:SetText(Menu.Mark(it))
             local okW, tw = pcall(r.text.GetUnboundedStringWidth or r.text.GetStringWidth, r.text)
-            if okW and type(tw) == "number" and tw + Menu.Indent(it) > widest then widest = tw + Menu.Indent(it) end
+            local pad = Menu.Indent(it) + (boxed and Menu.BOX_ROOM - 24 or 0)
+            if okW and type(tw) == "number" and tw + pad > widest then widest = tw + pad end
         end
         r.item = it
         r:SetScript("OnClick", function(self, mb)
@@ -591,6 +636,7 @@ end
 
 function Menu.Click(it)
     if it.sep or it.rule or it.title or it.disabled or it.section or it.label then return end   -- (label: a heading for the rows under it)
+    if Menu.HasBox(it) and Menu.CtrlHeld() then return Menu.Tick(it) end   -- (Ctrl + click anywhere on such a row: its box)
     if it.opens then Menu.Opening(it) end   -- (before the menu closes: which section it's in)
     if not it.stay then Menu:Close() end
     if it.func then
@@ -872,7 +918,8 @@ end
 --   Waypoint              set one, follow someone, clear it
 --   Dungeons              (when a run fits your level)
 --   Party                 (in a group)
---   Steps                 how many the map and the Flow Tracker show
+--   Zones                 which zones to quest in
+--   On the map            how much of the route it draws: zoomed out, how many zones; zoomed in, how many steps
 --   Arrow                 its look
 --   Keys                  binding them, listing them
 --   Extras                NPCs read aloud (text-to-speech)
@@ -882,7 +929,7 @@ end
 -- is in two places. A section with nothing in it is left out. The menu
 -- folds each section into one row (Menu.Fold).
 Menu.SECTIONS = { "Professions mode", "Your plan", "Custom route", "Order", "Route", "Professions", "Quests", "Nearest...", "Waypoint", "Dungeons", "Party",
-                  "Zones", "Steps", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
+                  "Zones", "On the map", "Windows", "Dev" }   -- (0.35.1013: Dev, on a developer install only)
 
 -- Flow's buttons (0.35.564: "all those options for the buttons should just move to the buttons"):
 -- everything about them is in Flow Buttons (26.52.57); here, the way there.
@@ -1108,7 +1155,8 @@ function Menu:RouteItemsRaw()
         -- (0.35.311: was "Finish the area you're in first", which stays in
         -- Flow Settings. The zones to finish are ticked under Zones below.)
         { text = "Finish selected zones", checked = nav.ZonesFirstOn(),
-          tip = "On: the route does the zones ticked under Zones (below) first; quests already in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked.",
+          tip = "On: the route does the zones ticked under Zones (below) first; quests already in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked. "
+            .. "A ticked zone with nothing at your level doesn't hold you or pull you there: it's done for now, and counts again when it has a quest you can do.",
           func = function() nav.SetZonesFirst(not nav.ZonesFirstOn()) end }
     -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
     for _, it in ipairs(safe(ns.planView and ns.planView.MenuItems)) do order[#order + 1] = it end
@@ -1220,36 +1268,15 @@ function Menu:RouteItemsRaw()
         section("Party", party)
     end
 
-    -- Which steps the map and the Flow Tracker show (the Flow Router always
-    -- lists them all): everything in this area, or your next N.
-    local shown, area = nav:StopsShown(), nav:AreaMode()
-    -- (The next step first: the default. 0.35.485: it and the old "All steps in
-    -- this area" are one choice now, Nav.lua N.NEXT_LABEL.)
-    local stops = {}
-    for _, n in ipairs(nav.STOP_CHOICES) do
-        stops[#stops + 1] = { text = nav:StopsShownLabel(n), radio = true, checked = (not area and shown == n) or (n == 1 and area),
-            tip = n == 1 and nav.NEXT_TIP or nil,
-            func = function() nav:SetStopsShown(n) end }
-    end
-    stops[#stops + 1] = { text = string.format("All steps (%d on the route now)", nav.plan and #nav.plan or 0),
-        radio = true, checked = not area and shown == nil, func = function() nav:SetStopsShown(nil) end }
-
+    -- (How many zones and steps the map draws: On the map, below. OnTheMap.lua)
     -- Your questing zones: a tick a zone, yours first, then the zones with
     -- quests for your level (WhereNext.lua), each with its levels and, in its
     -- tooltip, what it holds and how it levels. You pick; Flow suggests.
     local zones = safe(nav.ZoneMenuItems)
     if #zones == 0 then zones = { Menu.EmptyRow("Zones", Menu.WhyEmpty()) } end
-    -- (0.35.503) Under a rule: how many zones' marks the world map shows when zoomed out.
-    if ns.mapOverlay and ns.mapOverlay.ZoneShownItems then
-        local marks = safe(ns.mapOverlay.ZoneShownItems)
-        if #marks > 0 then
-            zones[#zones + 1] = { rule = true }
-            for _, it in ipairs(marks) do zones[#zones + 1] = it end
-        end
-    end
-    section("Zones", zones, "Your zones")
+    section("Zones", zones, "Your zones")   -- (26.52.81: only which zones to quest in)
 
-    section("Steps", stops)
+    section(ns.onMap.TITLE, safe(ns.onMap.Items))
 
     -- Flow's own windows. (The game's options page can't be opened in a fight.)
     -- (0.35.580: "get rid of the buttons menu item, and then under Flow windows, add a Flow

@@ -81,7 +81,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `mapLayer` | any | `{ order, label, tip, get = fn() -> bool, set = fn(on), under = "<mapLayer key>", refresh = fn() }` | (0.35.810) Something Flow draws on the world map, as a tick in the right-click menu of the one Flow button in the map's top left corner (`Modules/Nav/MapButton.lua`, `ns.mapButton`). A click on that button turns everything Flow draws there on or off (`MB.AllOn()`, saved as `ns.db.nav.mapRoute`, also `/flow map on|off`); a layer checks `ns.mapButton.AllOn()` (or `MB.Shows(key)`) before drawing, and `refresh` shows or hides what it drew when the switch flips. `under`: a choice indented under another tick, greyed while it's off. Ticking one while everything is hidden turns the switch back on. Registered: `route`, `overview`, `cleanTrail` (MapOverlay, MapTrail), `flights`, `paths`, `pathsClean`, `zones`, `zonesHere` |
 | `trackerGroup` | any | `{ order, rows = fn(max) -> rows, title, button }` | (0.35.916) A group that takes the Flow Tracker's place while `rows` returns any (nil gives it back to the route): `RT.Group` asks each in order (`Modules/Nav/RouteTracker.lua`). A row: `{ text, tip = { lines }, key = "<quest>:1" (its quest item sits on it), click = fn(row, button) }`; clicks are plain, so they work in a fight. `dungeon` (`Modules/Nav/DungeonTracker.lua`, `ns.dungeonTracker`): inside a dungeon, your quests done there (`ns.quests.Log`, `ns.dungeons.Of` or the log's heading), the next boss and drops for you (`DB.Build`), and a word when you leave with one not done. (0.35.928) `button = { icon, words, tip = lines or fn, click = fn(button, mouseButton) }` on the group puts a button on the tracker's title bar while it shows; on a row, beside its text (`RT.MakeButton` / `RT.SetButton`). The dungeon's: Flow Dungeon Map (`Modules/Nav/DungeonFocus.lua`) |
 | `bindKey` | any | `{ order, cmd, label, tip }` (cmd: a binding's name, such as CLICK FlowDungeonMapKey:LeftButton) | (0.35.928) A key of Flow's with no button on your bars: a button on the Flow Key Bindings panel (`/flow bind`, `Modules/BindMode.lua` `B.Keys`) to hover and press a key for, like a bar's. Add its `<Binding>` to `Bindings.xml` and its `BINDING_NAME_` too (the game's Key Bindings, under Flow). `dungeonMap` (`Modules/Nav/DungeonFocus.lua`) |
-| `mapView` | any | `{ order, label = "Flow <Name>", tip, open = fn() }` | A Flow view that goes with the world map: "Open <label>" in the same menu (`dungeonMap`, `dungeonList`, `questLog`, `router`). No tab or button of its own on the map: the one Flow button keeps it uncluttered |
+| `mapView` | any | `{ order, label = "Flow <Name>", tip, open = fn() }` | A Flow view that goes with the world map: "Open <label>" in the same menu (`dungeonMap`, `dungeonList`, `questLog`, `router`). A tab on top of the map is a `gameButton`: Flow Quest Log's and Flow Dungeon Map's (26.52.81) |
 | `noAutoAttack` | an enemy's name | `{ why }` | (None is registered yet.) An enemy the pull's "Start attacking" press is left out for (`E:EngageStep`, `Modules/Rotation/Engine.lua`): a boss whose shield hurts whoever hits it, one you mustn't wake. Everyone else: the first press at a new enemy, before the fight, turns auto attack on (the game's Start Attack), unless "Start auto attack at the pull" is off |
 | `bossNote` | a boss's creature number | `{ name = "Ghamoo-ra", text = "at most three sentences" }` | (0.35.874) Flow's own note under a boss on Flow Dungeon Map (`Modules/Nav/BossNotes.lua`, data in `BossNotesData.lua`): in Flow's words, never copied; shown only when `name` matches what the game calls that boss. A player's edit (right-click > Edit) is kept for the account and shown instead |
 | `walledMap` | uiMapID | `{ why, lift = true, zone = uiMapID }` | (`zone`: the zone it stands in; the world map's zone card names the city by it, `MapZoneLevels.lua` `ZL.CityOf`.) A map you can't walk into in a straight line: a city on a mesa or behind walls (`Modules/Nav/Gates.lua` registers the six capitals). A spot on it is its own region; into or out of it the arrow, the planner and the map's path go by a gate. A gate into one is learned only on the way in; with `lift = true` (Thunder Bluff) only when a lift carried you (you stood still as the map changed), not when the map flipped as you walked its rim |
@@ -461,6 +461,15 @@ for the gathering in one go (`N:Collect()`, commands, tests) and must give the s
 again after a quest is taken, dropped or handed in and every `W.OLD` seconds (26.52.41). `W.Take(z)` is what "to pick up" means
 everywhere (the Zones list, `N.ZoneWork`'s done for now, the zone note); `z.later` is said apart; `z.quests` and `z.xp` are both
 together and rank the suggestions. `/flow where` names what's to be had now and counts the rest by reason.
+
+`Modules/Nav/ZonesLeft.lua` (`ns.zonesLeft`, 26.52.81) asks the same of every quest not done in the zones you ticked, at any level, after
+`W.Recount` and as often: `L.Kind` (low, high, after with the quest to do first, take, found; need, hidden and dungeon said but not counted;
+never with why, `L.WHY`), `L.Sum` a zone into `L.by[zone]`, `L.Words` the row, `L.TipLines` the tooltip, `L.SplitText` the diagnostics' line
+under each ticked zone. A quest over `L.FILED` levels above its zone's top is only filed there. `N.UntickItem` is the row that unticks the
+zones `N.ZoneWork` calls done.
+
+`Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "On the map" and the words of its two rows in Flow Settings: how
+many zones a continent's map marks (`nav.zonesShown`, MapOverlay.lua) and how many steps a zone's map draws (`nav.stopsShown`, Nav.lua).
 
 ### Flow Plan
 
@@ -862,7 +871,9 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   back pops out the section you came from. A section's title can name itself for that row
   (`backText = "All dungeons"`). `opts.home = { name, section, build }`: where a menu opened by itself
   belongs (a dungeon's menu: `D.Home()`); `opts.again`: builds its items anew when you come back.
-  Don't add your own "< back" rows. (26.52.73) A panel with more rows than the screen has room for scrolls (`Menu.Room`,
+  Don't add your own "< back" rows. (26.52.81) A row that is ticked and opens a menu takes `tick = fn` beside `checked`, `opens` and `func`: its
+  tick is drawn as a box (`Menu.HasBox`), a click on the box or Ctrl + click on the row runs `tick` and the menu stays (`Menu.Tick`), a click on
+  the words runs `func`. (26.52.73) A panel with more rows than the screen has room for scrolls (`Menu.Room`,
   `Menu.View`, `Menu.ScrollBy`; strips at its ends say how many more), and keeps its place when it's drawn again or gone back to.
 - `ns.buttonTip` (`Modules/Rotation/ButtonTip.lua`): one tooltip for every Flow button. A button says
   what it casts (`BT.Register(b, fn)` -> `{ step, presses, key, locked, notes, more, menu }`); `BT.Show`
@@ -1595,7 +1606,7 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   clear frame of Flow's own that lies over the map only while Shift is held (`MinimapFrame.lua`, `M.CatchClicks`, 26.52.28).
 - **Settings as text** (`Modules/SettingsShare.lua`): an `AddCheck` row may carry a stable `id`; without
   one its label, trailing notes stripped (`SS.Bare`), is the key.
-- **The group finder's tab** is a `gameButton` (`Modules/Nav/GroupFinderTab.lua`).
+- **Flow Dungeon Map's tabs** on the group finder and the world map are `gameButton`s (`Modules/Nav/GroupFinderTab.lua`).
 - **Flow Look** prefers the quest you selected (the game's tracked quest, else Questie's focus:
   `L.SelectedQuest`, the choice pure in `L.SelectedFrom`) over the route's step, any count.
 - **The Flow Look window** (`Modules/Nav/LookSetup.lua`, 26.51.11) sets up a real macro ("Flow Look", this

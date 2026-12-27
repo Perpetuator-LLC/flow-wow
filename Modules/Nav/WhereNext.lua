@@ -281,12 +281,13 @@ function W.Suggest(list, max)
     return scored
 end
 
--- Pure: a zone's lines for the Zones list's tooltip.
-function W.TipLines(z)
+-- Pure: a zone's lines for the Zones list's tooltip. sorted: how many there are is said already (ZonesLeft.lua).
+function W.TipLines(z, sorted)
     local out = {}
     if not z then return out end
     local levels = z.min == z.max and string.format("level %d", z.min) or string.format("levels %d-%d", z.min, z.max)
-    if not z.take then
+    if sorted then   -- (only what the zone is like, below)
+    elseif not z.take then
         out[#out + 1] = string.format("To pick up: %d quest%s, %s, about %s XP", z.quests, z.quests == 1 and "" or "s", levels, W.Short(z.xp))
     else
         out[#out + 1] = z.take > 0 and string.format("To pick up now: %d quest%s", z.take, z.take == 1 and "" or "s") or "Nothing to pick up now"
@@ -435,7 +436,7 @@ W.RECOUNT = 40       -- quests asked a frame
 W.OLD = 120          -- seconds before it's asked again by itself (a quest hidden or unhidden)
 W.stale, W.recounting, W.countedAt = false, false, 0
 -- What Flow knows of a quest now (W.Kind's o).
-local function askNow()
+function W.AskNow()
     local Q, RV = ns.quests, ns.rivals
     local okR, rivals = pcall(function() return RV and RV.Now() end)
     local hidden = ns.db.nav.hidden or {}
@@ -461,7 +462,7 @@ function W.Recount()
         if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, step) return end
         if W.zones ~= list then W.recounting = false W.stale = true return end   -- (another level's zones came)
         local ok, err = pcall(function()
-            o = o or askNow()
+            o = o or W.AskNow()
             for _ = 1, W.RECOUNT do
                 qi = qi + 1
                 while list[zi] and qi > #(list[zi].list or {}) do zi, qi = zi + 1, 1 end
@@ -472,6 +473,7 @@ function W.Recount()
         end)
         if ok and list[zi] then C_Timer.After(0, step) return end
         W.recounting, W.countedAt = false, GetTime()
+        if ns.zonesLeft then ns.zonesLeft.Recount() end   -- (26.52.81: and what is left in the zones you ticked)
         if not ok then ns:Log("route", "zones: " .. tostring(err)) return end
         for _, z in ipairs(list) do
             for _, q in ipairs(z.list or {}) do q.kind = kinds[q] or nil end
@@ -504,7 +506,7 @@ for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do
 -- look through the quest data now also counts every zone with quests you
 -- haven't done, at any level, by continent.
 -------------------------------------------------------------------------------
-W.every = {}          -- { { zone (the route's map), name, min, max, quests, cont, contName } }
+W.every = {}          -- { { zone (the route's map), name, min, max, quests, ids, cont, contName } }
 W.EVERY_MIN = 3       -- quests a zone needs to be listed (one odd quest isn't a questing zone)
 W.CONTINENTS = { [0] = "Eastern Kingdoms", [1] = "Kalimdor" }
 
@@ -557,28 +559,37 @@ local function continentOf(map)
     return cont, name
 end
 
+-- (26.52.81) A quest far above its zone (a cloth donation at 60 in Mulgore) is only filed there: not counted. And each
+-- zone keeps its quests' numbers, for ZonesLeft.lua. tallies: { [zoneId] = { zone, ids, levels } }.
 function W.FinishEvery(tallies)
     local Q, N = ns.quests, ns.nav
+    local ZL, mine = ns.mapZoneLevels, UnitLevel("player")
     local byUi = {}
     for _, z in pairs(tallies or {}) do
-        if z.quests >= W.EVERY_MIN then
-            local map = Q.UiMapForArea and Q:UiMapForArea(z.zone)
-            local ui = map and N and N.ZoneOf and N.ZoneOf(map) or map
-            if ui then
-                local r = byUi[ui]
-                if not r then
-                    local cont, contName = continentOf(map)
-                    r = { zone = ui, name = (N.ZoneNameOf and N.ZoneNameOf(ui)) or Q:ZoneName(z.zone), quests = 0, cont = cont, contName = contName }
-                    byUi[ui] = r
+        local map = Q.UiMapForArea and Q:UiMapForArea(z.zone)
+        local ui = map and N and N.ZoneOf and N.ZoneOf(map) or map
+        if ui then
+            local r = byUi[ui]
+            if not r then
+                local cont, contName = continentOf(map)
+                r = { zone = ui, name = (N.ZoneNameOf and N.ZoneNameOf(ui)) or Q:ZoneName(z.zone), quests = 0, cont = cont, contName = contName }
+                byUi[ui] = r
+            end
+            local _, top = nil, nil
+            if ZL and ZL.Levels then _, top = ZL.Levels(ui) end
+            r.ids = r.ids or {}
+            for i, id in ipairs(z.ids) do
+                r.ids[#r.ids + 1] = id
+                local lv = z.levels[i]
+                if not ns.zonesLeft.Filed(lv, top, mine) then
+                    r.quests = r.quests + 1
+                    r.min, r.max = math.min(r.min or lv, lv), math.max(r.max or lv, lv)
                 end
-                r.quests = r.quests + z.quests
-                r.min = math.min(r.min or z.min, z.min)
-                r.max = math.max(r.max or z.max, z.max)
             end
         end
     end
     local list = {}
-    for _, r in pairs(byUi) do list[#list + 1] = r end
+    for _, r in pairs(byUi) do if r.quests >= W.EVERY_MIN then list[#list + 1] = r end end
     W.every, W.everyByUi = list, byUi
 end
 -- { [zone] = row } for every zone (starts a look when it's for another level).
@@ -625,7 +636,9 @@ function W.Scan(force)
             -- (0.35.523) Every zone, whatever its levels: the Zones list's "Every zone, by continent".
             if okQ and q and q.zoneId and W.Counts(q.level) and not log[id] and not Q:IsCompleted(id)
                 and (Q.ForMe == nil or Q.ForMe(q.raw)) then
-                W.Add(every, q.zoneId, { level = q.level }, 0)
+                local e = every[q.zoneId]
+                if not e then e = { zone = q.zoneId, ids = {}, levels = {} }; every[q.zoneId] = e end
+                e.ids[#e.ids + 1], e.levels[#e.levels + 1] = id, q.level
             end
         end
         i = last + 1
@@ -641,12 +654,13 @@ end
 -- ({ [zone] = tally }); starts a look when it's for another level.
 function W.ByZone()
     if W.forLevel ~= UnitLevel("player") then pcall(W.Scan) end
-    if #W.zones > 0 and not W.scanning then
+    if (#W.zones > 0 or next(W.everyByUi or {})) and not W.scanning then
         -- (26.52.44: or when you pick a dungeon or take one off: its quests count then, or don't.)
         local runs = ns.dungeons and table.concat(ns.dungeons:PreparedKeys(), "|") or ""
         if GetTime() - W.countedAt > W.OLD or runs ~= W.runsWere then W.stale, W.runsWere = true, runs end
         W.Recount()
     end
+    if not W.scanning and not W.recounting and ns.zonesLeft and not ns.zonesLeft.running and ns.zonesLeft.Missing() then ns.zonesLeft.Recount() end
     return W.byUi or {}
 end
 

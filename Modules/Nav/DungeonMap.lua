@@ -792,7 +792,8 @@ DM._Frame = function() return frame end
 -- top of the map? It just says dungeons or something like that." It opened only with /flow dungeonmap, then
 -- with a round button in the world map's corner. (0.35.810) "Make it one button, just Flow ... right-click
 -- ... open the dungeon map": two entries in the Flow button's right-click menu on the world map
--- (MapButton.lua). No tab of its own on top of the map: one Flow button keeps the map uncluttered.
+-- (MapButton.lua). (26.52.81) And a tab of its own on top of the map after all, beside Flow Quest Log's: "it's just
+-- one click" (GroupFinderTab.lua).
 -------------------------------------------------------------------------------
 ns:Register("mapView", "dungeonMap", {
     order = 10,

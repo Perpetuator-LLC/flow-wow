@@ -283,24 +283,6 @@ ns:Register("test", "theme: a round icon says which picture it shows, masked or 
     tex:SetTexture(nil); tex:Hide()
 end)
 
--- "Can we make a separate button on the map for dungeons instead of it being in the same Flow menu button? Make it optional."
-ns:Register("test", "map button: the Dungeons button is optional, off until ticked, and its menu row follows it", function(t)
-    local MB = ns.mapButton
-    with(ns.db.nav, "dungeonButton", nil, function()
-        t:ok(not MB.DungeonButtonOn(), "off by default")
-        local function row()
-            for _, it in ipairs(MB.MenuItems()) do if it.text == "Dungeons button on the map" then return it end end
-        end
-        local r = row()
-        t:ok(r ~= nil and r.checked == false and r.stay == true, "a tick in the Flow button's menu, unticked, keeping the menu open")
-        r.func()
-        t:ok(MB.DungeonButtonOn() and row().checked == true, "ticking turns it on")
-        MB.SetDungeonButton(false)
-        t:ok(not MB.DungeonButtonOn(), "and off again")
-    end)
-    t:ok(#MB.DungeonTipLines() >= 3, "its tooltip says what click and right-click do")
-end)
-
 ns:Register("test", "map button: the minimap Dungeons button is optional and off by default", function(t)
     local MB = ns.mapButton
     with(ns.db.nav, "dungeonMinimap", nil, function()
@@ -308,12 +290,13 @@ ns:Register("test", "map button: the minimap Dungeons button is optional and off
         local found
         for _, it in ipairs(MB.MenuItems()) do if it.text == "Dungeons button on the minimap" then found = it end end
         t:ok(found ~= nil and found.checked == false, "a tick in the Flow button's menu, unticked")
+        for _, it in ipairs(MB.MenuItems()) do t:ok(it.text ~= "Dungeons button on the map", "the one on the map is a tab now (26.52.81): " .. tostring(it.text)) end
     end)
 end)
 
--- (0.35.888, review of pull request 52) What a click on either Dungeons button does, a drag without the move key
--- keeps no place, and both are rows in Flow Settings beside the map's other ticks.
-ns:Register("test", "click: the Dungeons buttons open Flow Dungeon Map, right-click its picker; a drag without the move key keeps no place", function(t)
+-- (0.35.888, review of pull request 52) What a click on the Dungeons button does, a drag without the move key
+-- keeps no place, and it is a row in Flow Settings beside the map's other ticks. (26.52.81: the one on the map became a tab.)
+ns:Register("test", "click: the minimap's Dungeons button opens Flow Dungeon Map, right-click its picker; a drag without the move key keeps no place", function(t)
     local MB = ns.mapButton
     local shown, picked = 0, 0
     local fake = { Show = function() shown = shown + 1 end, OpenPicker = function() picked = picked + 1 end }
@@ -333,32 +316,13 @@ ns:Register("test", "click: the Dungeons buttons open Flow Dungeon Map, right-cl
             t:eq(ns.db.nav.dungeonMiniPoint, nil, "a drag without the move key keeps no place")
             if not wasShown then mini:Hide() end
         end)
-        local d = MB.DungeonButton()
-        if d then
-            local wasShown = d:IsShown()
-            local ok = pcall(d:GetScript("OnClick"), d, "LeftButton")
-            t:ok(ok and shown == 2, "map button, click: Flow Dungeon Map")
-            ok = pcall(d:GetScript("OnClick"), d, "RightButton")
-            t:ok(ok and picked == 2, "map button, right-click: the dungeon picker")
-            if not wasShown then d:Hide() end
-        end
     end)
     local rows = {}
     for _, row in ipairs(ns.settings.extraChecks or {}) do
-        if row.label == "Dungeons button on the world map" or row.label == "Dungeons button on the minimap" then rows[#rows + 1] = row end
+        if row.label == "Dungeons button on the minimap" then rows[#rows + 1] = row end
     end
-    t:eq(#rows, 2, "both are rows in Flow Settings")
+    t:eq(#rows, 1, "it is a row in Flow Settings")
     for _, row in ipairs(rows) do
         t:ok(row.group == "route" and row.topic == "travel.map", row.label .. ": in Finding your way, filed under the map")
     end
-    with(ns.db.nav, "dungeonButton", nil, function()
-        local row
-        for _, r in ipairs(rows) do if r.label == "Dungeons button on the world map" then row = r end end
-        if row then
-            t:ok(not row.get(), "the row reads off by default")
-            row.set(true)
-            t:ok(MB.DungeonButtonOn(), "ticking the row turns it on")
-            row.set(false)
-        end
-    end)
 end)

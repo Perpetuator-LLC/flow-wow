@@ -27,12 +27,12 @@ ns:Register("test", "zones: \"to pick up\" is what you can take now; the rest is
     t:ok(c.take == 0 and c.later == 11 and c.quests == 11 and c.xp == 1100, "none now, 11 later, the other five not at all")
     c.name = "Desolace"
     t:eq(N.ZoneChoiceText({ name = "Desolace", on = true, route = { steps = 1 }, where = c, range = { 30, 40 } }),
-        "Desolace 30-40: 1 step, 11 more after other quests or levels", "its row")
+        "Desolace 30-40: 1 step, 8 wait for another quest, 3 above your level", "its row")
     list[#list + 1] = { level = 34, xp = 100, kind = "take" }
     local d = W.Count(list)
     d.name = "Desolace"
     t:eq(N.ZoneChoiceText({ name = "Desolace", on = true, where = d, range = { 30, 40 } }),
-        "Desolace 30-40: 1 to pick up, 11 more after other quests or levels", "with one to be had")
+        "Desolace 30-40: 1 to pick up, 8 wait for another quest, 3 above your level", "with one to be had")
     local tip = table.concat(W.TipLines(c), "|")
     t:ok(tip:find("Nothing to pick up now", 1, true) and tip:find("Later: 8 after another quest", 1, true) and tip:find("3 from a higher level", 1, true)
         and tip:find("Not counted: 2 you hid", 1, true), "its tooltip says why: " .. tip)

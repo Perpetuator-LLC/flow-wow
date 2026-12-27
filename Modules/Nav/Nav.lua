@@ -1981,7 +1981,7 @@ function N.ZoneChoices(summary, where, selected, here, every, work)
     end
     for zone in pairs(selected or {}) do
         local e = every and every[zone]
-        if byZone[zone] or e then
+        if byZone[zone] or e or (work and work[zone]) then   -- (26.52.81: a ticked zone is always listed, or it couldn't be unticked)
             local c = row(zone, e and e.name or (N.ZoneNameOf and N.ZoneNameOf(zone)) or tostring(zone))
             c.every = e
         end
@@ -2031,6 +2031,7 @@ function N.ZoneChoicesNow()
     local level = UnitLevel and UnitLevel("player") or nil   -- (26.51.21: "12 above your level")
     for _, c in ipairs(list) do
         c.level = level
+        c.left = c.on and ns.zonesLeft.by[c.zone] or nil   -- (26.52.81: what's left there, sorted: ZonesLeft.lua)
         -- (0.35.959: the game's own range when it gives one, ZL.Levels.)
         local lo, hi = nil, nil
         if ZL and ZL.Levels then lo, hi = ZL.Levels(c.zone) end
@@ -2069,7 +2070,12 @@ function N.ZoneChoiceText(c)
         hi = math.max(w and w.max or 0, r and r.max or 0, e and e.max or 0)
     end
     local parts = {}
-    if c.done then
+    -- (26.52.81) Each of its quests asked: "Mulgore 1-10: done: 1 left, far below you". The steps you have there stay said.
+    local sorted = c.done and c.left or nil
+    if sorted then
+        parts[1] = ns.zonesLeft.Words(sorted)
+        if r and r.steps > 0 then parts[2] = string.format("%d step%s for later", r.steps, r.steps == 1 and "" or "s") end
+    elseif c.done then
         -- (26.51.21) A picked zone done for now (N.ZoneWork): "Ashenvale 18-30: done for now, 12 above your level".
         parts[#parts + 1] = "done for now"
         if r and r.steps > 0 then parts[#parts + 1] = string.format("%d step%s for later", r.steps, r.steps == 1 and "" or "s") end
@@ -2084,8 +2090,11 @@ function N.ZoneChoiceText(c)
         if e and (e.quests or 0) > 0 then parts[#parts + 1] = string.format("%d left, none at your level now", e.quests) end
     end
     -- (26.52.41) "Desolace: 16 to pick up", with none you could take: the ones that wait are said apart.
-    if w and (w.later or 0) > 0 then
-        parts[#parts + 1] = string.format("%d %safter other quests or levels", w.later, #parts > 0 and "more " or "")
+    if w and not sorted and (w.later or 0) > 0 then
+        local k = w.kinds or {}
+        local after, high = k.after or 0, k.level or 0
+        if after > 0 then parts[#parts + 1] = string.format("%d wait%s for another quest", after, after == 1 and "s" or "") end
+        if high > 0 then parts[#parts + 1] = string.format("%d above your level", high) end
     end
     local text = tostring(c.name) .. ((lo and hi and lo <= hi) and (" " .. (lo == hi and tostring(lo) or (lo .. "-" .. hi))) or "")
     if #parts > 0 then text = text .. ": " .. table.concat(parts, ", ") end
@@ -2103,11 +2112,15 @@ function N.ZoneChoiceTip(c)
     if c.range then lines[#lines + 1] = string.format("The zone: levels %d-%d", c.range[1], c.range[2]) end
     if w and w.suggested then lines[#lines + 1] = "|cffffd100Suggested: " .. tostring(w.why) .. "|r" end
     if c.done then
-        lines[#lines + 1] = "Done for now: nothing here you can do at your level. It stays picked, and comes back by itself when there's a quest here for you."
+        lines[#lines + 1] = "Done for now: nothing here you can do at your level, so it doesn't pull your route. It stays picked, and comes back by itself when there's a quest here for you."
     end
     -- (0.35.744) What "left" means: quests you haven't done there, at any level, none you can pick up now
     -- (too low or high, or waiting on another quest first).
     local e = (not (w or r)) and c.every or nil
+    if c.left then
+        for _, l in ipairs(ns.zonesLeft.TipLines(c.left, c.level and ns.xpValue.Estimate(c.level))) do lines[#lines + 1] = l end
+        e = nil
+    end
     if e and (e.quests or 0) > 0 then
         lines[#lines + 1] = string.format("%d quest%s you haven't done here (levels %s-%s): none to pick up at your level now (too high or low, or waiting on another quest).",
             e.quests, e.quests == 1 and "" or "s", tostring(e.min), tostring(e.max))
@@ -2125,8 +2138,8 @@ function N.ZoneChoiceTip(c)
     end
     local W = ns.whereNext
     if w and W and W.TipLines then
-        for _, l in ipairs(W.TipLines(w)) do lines[#lines + 1] = l end
-    elseif not w then
+        for _, l in ipairs(W.TipLines(w, c.left ~= nil)) do lines[#lines + 1] = l end
+    elseif not w and not c.left then
         lines[#lines + 1] = "No quests to pick up here for your level"
         if c.every and c.on then
             lines[#lines + 1] = N.AheadNote()
@@ -2197,7 +2210,10 @@ function N.ZoneLines()
         N.ZonesFirstOn() and "; finishing the picked zones first" or "") }
     -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
     if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
-    for _, c in ipairs(choices) do out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c) end
+    for _, c in ipairs(choices) do
+        out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c)
+        if c.left then out[#out + 1] = "        " .. ns.zonesLeft.SplitText(c.left) end   -- (26.52.81: which quests those are)
+    end
     out[#out + 1] = "  /flow zones on <zone> picks a zone; /flow zones off <zone> leaves it out; /flow zones all | none | here; /flow zones first (on or off)"
     return out
 end
@@ -2232,6 +2248,53 @@ ns.commands.zones = function(arg)
     end
     for i, l in ipairs(N.ZoneLines()) do if i == 1 then ns:Print(l) else print(l) end end
 end
+-- (26.52.81) "Should I just be turning these off when they say none at your level now?" One row for it, above the ticked
+-- zones: it unticks every one that's done for now (N.ZoneWork), in one change.
+-- Pure: those of `picked` that are done, by name: { { zone, name } }. work: N.ZoneWork's.
+function N.SpentZones(picked, work)
+    local out = {}
+    for zone in pairs(picked or {}) do
+        local row = work and work[zone]
+        if row and row.done and not row.city then out[#out + 1] = { zone = zone, name = tostring(row.name) } end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+function N.UntickSpent()
+    local spent = N.SpentZones(N.ZonesSel(), N.zoneWork)
+    if #spent == 0 then return 0 end
+    local mode = ns.routeMode.On()
+    for _, z in ipairs(spent) do
+        if ns.db.nav.zonesOn then ns.db.nav.zonesOn[z.zone] = nil end
+        if mode then ns.routeMode.Ask("setZone", z.zone, false) end   -- (as N.SetZoneOn: in both)
+    end
+    zonesChanged(#spent .. " zones done for now unticked")
+    return #spent
+end
+-- Pure: the row's words and its tooltip. first: "Finish selected zones" is on (then what's in your log in an unticked
+-- zone stays on the route; else it waits in your log, all but the finished ones: N.ZoneFilter).
+function N.UntickWords(spent, first)
+    local names = {}
+    for _, z in ipairs(spent) do names[#names + 1] = z.name end
+    local n = #spent
+    return n == 1 and "Untick the 1 zone with nothing for you now" or string.format("Untick the %d zones with nothing for you now", n), {
+        "Nothing for you now", table.concat(names, ", ") .. ".",
+        "Nothing is lost: quests in your log stay there, and " .. (first and "they stay on your route, after your ticked zones."
+            or "finished ones are still handed in on your route. One you haven't finished waits until its zone is ticked again."),
+        "Leaving them ticked does no harm either: they don't pull your route, and count again when there's something for you." }
+end
+function N.UntickItem()
+    local it = { stay = true, untick = true, func = function() N.UntickSpent() end }
+    it.refresh = function(row)
+        local spent = N.SpentZones(N.ZonesSel(), N.zoneWork)
+        row.disabled = #spent == 0 or nil
+        if #spent == 0 then row.text, row.tipLines = "Every ticked zone has something for you now", nil return end
+        row.text, row.tipLines = N.UntickWords(spent, N.ZonesFirstOn())
+    end
+    it.refresh(it)
+    if it.disabled then return nil end
+    return it
+end
 -- The Flow menu's entries: a tick a zone (your zones, then the suggested,
 -- then the rest, each with its levels and a tooltip of what it holds), then
 -- (under a line) the quick choices. ("Finish the selected zones first" is
@@ -2240,6 +2303,8 @@ function N.ZoneMenuItems()
     local items = {}
     local first = N.ZonesFirstOn()
     local choices, here = N.ZoneChoicesNow()
+    local spent = N.UntickItem()
+    if spent then items[1] = spent end
     -- (0.35.789) No cities here: they aren't picked (N.IsCity). A grey line under the zones says what a
     -- city gives you instead, for anyone looking for the Undercity.
     for _, c in ipairs(choices) do

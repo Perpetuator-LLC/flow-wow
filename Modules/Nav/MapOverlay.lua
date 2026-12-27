@@ -2990,16 +2990,20 @@ end
 -- Pure: a choice's words.
 function M.ZonesShownLabel(n)
     if n == nil then return "All zones" end
-    if n == 1 then return "Next zone and its steps" end
+    if n == 1 then return "Next zone" end
     return string.format("Next %d zones", n)
 end
--- The choices, for the Flow menu's Zones section (one choice, stays open).
+-- The choices, for the Flow menu (one choice, stays open): under "Zoomed out" in its section On the map (OnTheMap.lua).
 function M.ZoneShownItems()
     local items = {}
-    local tip = "On a continent's map (or the world's) the route is one numbered mark a zone, joined by lines. This is how many of them show: the zone your next step is in, the next few, or all."
+    local function what(n)
+        if n == 1 then return "One mark, on the zone of your next step." end
+        if n then return string.format("A mark on each of the %d zones you visit next.", n) end
+        return string.format("A mark on every zone of the route (%d at most).", M.OVERVIEW_MAX)
+    end
     local function add(n)
-        items[#items + 1] = { text = M.ZonesShownLabel(n), radio = true, stay = true, minor = true, zonesShown = n or "all",
-            tipLines = { "Zoomed out: " .. M.ZonesShownLabel(n), tip },
+        items[#items + 1] = { text = M.ZonesShownLabel(n), radio = true, stay = true, minor = true, indent = true, zonesShown = n or "all",
+            tipLines = { "Zoomed out: " .. M.ZonesShownLabel(n), what(n), ns.onMap.OUT_TIP },
             checked = M.ZonesShown() == n,
             refresh = function(it) it.checked = M.ZonesShown() == n end,
             func = function() M.SetZonesShown(n) end }

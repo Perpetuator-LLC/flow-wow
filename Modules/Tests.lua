@@ -4189,7 +4189,7 @@ ns:Register("test", "click: Steps on the map in the menu and on the settings pag
         t:eq(ns.nav:StopsShown(), nil, "All steps: all of them")
         local row
         for _, r in ipairs(ns.settings:Choices()) do
-            if r.label and r.label:GetText() == "Steps" then row = r end
+            if r.label and r.label:GetText() == ns.onMap.IN_ROW then row = r end
         end
         if not row then t:ok(true, "(settings page not built yet: open /flow settings once)") return end
         local function click(value)
@@ -10745,7 +10745,7 @@ ns:Register("test", "flow menu: clean sections in one order, nothing loose, noth
     t:eq(twice, nil, "no section and no entry twice")
     t:ok(titles[1] == "Order" or (titles[1] == "Custom route" and titles[2] == "Order"), "Order first (after the way out of a custom route, while you're on one)")
     t:ok(seen.Order and seen["Route"] and seen["Nearest..."] and seen["Waypoint"]
-        and seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
+        and seen["On the map"] and not seen["Steps"] and seen["Windows"] and not seen.Buttons, "the sections every Flow menu has (0.35.580: Buttons is one of the Windows)")
     t:ok(not seen.Arrow and not seen.Keys and not seen.Extras, "the arrow's look, the keys and the extras are in Flow Settings now")
     t:ok(texts["Settings"] and texts["Improvements"] and texts["Buttons"] and texts["Meters"], "Flow's windows are a click away, named without \"Flow\" (0.35.580)")
     local inSettings = {}
@@ -16367,16 +16367,16 @@ ns:Register("test", "where next: quests you could pick up are tallied by zone, t
 end)
 
 -------------------------------------------------------------------------------
--- 0.35.299: the menu's "Steps on the map" section is just "Steps".
+-- 0.35.299: the menu's "Steps on the map" section was just "Steps"; 26.52.81: it is "On the map", with the zones too.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "menu: the section for how many steps show is named Steps", function(t)
+ns:Register("test", "menu: the section for how much the map draws is named On the map", function(t)
     local has, old = false, false
     for _, name in ipairs(ns.menu.SECTIONS) do
-        if name == "Steps" then has = true end
-        if name == "Steps on the map" then old = true end
+        if name == "On the map" then has = true end
+        if name == "Steps on the map" or name == "Steps" then old = true end
     end
-    t:ok(has and not old, "Steps, not Steps on the map")
+    t:ok(has and not old, "On the map, not Steps")
     local ok, items = pcall(function() return ns.menu:RouteItems() end)
     t:ok(ok, "the menu builds")
     local longTitle = false
@@ -25125,7 +25125,7 @@ ns:Register("test", "steps on the map: the next step and its area are one choice
         if it.text == N.AREA_LABEL then areaItem = it end
     end
     t:ok(nextItem ~= nil and areaItem == nil, "the menu has the one choice, and no \"All steps in this area\"")
-    t:ok(nextItem and nextItem.checked and nextItem.tip == N.NEXT_TIP, "ticked by default, with its tooltip")
+    t:ok(nextItem and nextItem.checked and nextItem.tipLines and nextItem.tipLines[2] == N.NEXT_TIP, "ticked by default, with its tooltip")
     if nextItem then
         ns.db.nav.stopsShown = 5
         t:ok(pcall(nextItem.func), "clicking it runs")
@@ -25984,7 +25984,7 @@ end)
 -- the bar above the map.
 ns:Register("test", "click: zone marks can be limited, and the trail by a point you hover is brighter", function(t)
     local M = ns.mapOverlay
-    t:eq(M.ZonesShownLabel(1), "Next zone and its steps", "the first choice")
+    t:eq(M.ZonesShownLabel(1), "Next zone", "the first choice")
     t:eq(M.ZonesShownLabel(3), "Next 3 zones", "a few")
     t:eq(M.ZonesShownLabel(nil), "All zones", "all")
     with(ns.db.nav, "zonesShown", nil, function()
@@ -25997,7 +25997,7 @@ ns:Register("test", "click: zone marks can be limited, and the trail by a point 
         items[2].refresh(items[2]); items[1].refresh(items[1])
         t:ok(items[2].checked and not items[1].checked, "and the menu's dot moves")
     end)
-    -- The Flow menu's Zones section carries them, under a rule.
+    -- The Flow menu's section "On the map" carries them.
     local ok, raw = pcall(ns.menu.RouteItemsRaw, ns.menu)
     local found = 0
     for _, it in ipairs(ok and raw or {}) do if it.zonesShown then found = found + 1 end end

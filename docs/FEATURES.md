@@ -105,6 +105,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.81** What's left in each zone you ticked, in words (far below you, above your level, waiting for which quest), and one row that unticks those with nothing for you now (not checked in game yet). *The Flow menu, Zones; `/flow zones`*
 - **26.52.63** "Why it's here:" on every step: each choice of yours it matches (a dungeon run and what the quest is to it, your pick, custom route, Flow Plan, class, zones, quest log, a profession, what set an errand off), outside your zones said plainly, and what changes it (not checked in game yet). *Click or point at a step; Ctrl for what changes it; also in Flow Quest Line and Flow Quest Text*
 - **26.52.52** Flow Plan's stops in your own order, a dungeon, zone or quest found by name, and a quiet line for a tick with nothing left for you (not checked in game yet). *Flow Plan: drag a stop or use its arrows, Flow's order puts them back; the Find box; Flow Router, Route, Dungeons*
 - **26.52.51** Your route follows Flow Plan, one stop at a time: "Stop 2 of 4: Undercity", with skip, done, pause and stop; your own zones, runs and custom route wait and come back (not checked in game yet). *Start this plan in Flow Plan; the line under the Flow Tracker or the arrow; the Flow menu, Your plan; `/flow plan start`, `skip`, `done`, `pause`, `go`, `stop`*
@@ -185,6 +186,8 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **26.52.81** "On the map": how many zones it marks zoomed out, how many steps it draws zoomed in, and which of the two your open map is on (not checked in game yet). *The Flow menu, On the map; Flow Settings, Finding your way*
+- **26.52.81** A Flow Dungeon Map tab on top of the world map, beside Flow Quest Log's (not checked in game yet). *The world map; Dungeons in Flow Quest Log*
 - **26.52.64** Point at the professions line and the map shows where to go: the herb and ore spots it names, or the profession step's area, with how far, which zone and why in the tooltip; a click keeps a herb or vein there a while (not checked in game). *The Flow Router's professions line; the Flow Tracker's, with the map open*
 - **26.52.60** A city's fishing on the world map: on its zone's card, and on its own when you point at the city, on the continent's map or its zone's; the Fishing line is coloured by your skill, and a tooltip only takes the card away where they'd overlap (not checked in game). *Hover a zone or a city; hold Ctrl for the fish; Flow Settings, Finding your way*
 - **0.35.986** Every spot of the step you're on or point at, the checked ones greyed, a patrolling mob's path with the way it walks; near it the arrow says "On its path: 120 yd" (not checked in game). *Just happens; `/flow mob <npc id>`; diagnostics "area spots"*
@@ -192,7 +195,7 @@ list to walk through.
 - **26.52.28** The minimap frame as a thin ring, the letters and marker arrows on its line (off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame is a thin ring"; `/flow nav frame ring` or `full`*
 - **0.35.976** Markers in the minimap frame's groove: toward your step, your profession step, a party member, the entrance of a dungeon you prepared; dots or small arrows (each off until you tick it; not checked in game). *Flow Settings, Finding your way: "Minimap frame marker: ..."; `/flow nav markers dots` or `arrows`*
 - **0.35.959** A zone's level range is the game's own when it gives one. *Hover a zone*
-- **0.35.885** An optional Dungeons button on the world map and on the minimap. *Flow Settings, Finding your way*
+- **0.35.885** An optional Dungeons button on the minimap (the one on the world map is a tab since 26.52.81). *Flow Settings, Finding your way*
 - **0.35.882** The clean trail: still dashes, small numbered discs, a gold ring on the step you're heading to. *Flow Settings, Finding your way: "Clean trail on the world map"*
 - **0.35.856** Every mark Flow draws says what to do there (the minimap pin too). *Point at one*
 - **0.35.810** One round Flow button on the world map: click to hide or show all Flow draws, right-click for each layer and Flow's map views. *The map's top left corner*
@@ -254,6 +257,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.52.81** Each dungeon's row in the Flow menu has a box that puts it on your route or takes it off; its name opens its menu; "Only those I have quests for" unticks the rest (not checked in game yet). *The Flow menu, Dungeons; Ctrl + click a row*
 - **26.52.74** Flow Dungeon Map and Flow Dungeon Quests in one window; wings named; pointing at a boss, drop or quest turns the picture to its floor; a quest given inside and done outside says where (not checked in game yet). *The map button on the Flow Tracker in a dungeon; `/flow dungeonmap [name or wing]`, `/flow dungeonwindow [name]`*
 - **26.52.73** Flow Dungeon Map and Flow Dungeon Quests open on the dungeon you're going to, and picking another is a short list: yours, near your level, the rest (not checked in game yet). *Right-click the Flow Tracker, Dungeons; "Dungeons..." on Flow Dungeon Map*
 - **26.52.43** A dungeon's quest goes by the dungeon's levels, not your Quest levels limit. Since 26.52.44 only a dungeon you've picked brings its quests onto the route (not checked in game yet). *Flow Router, Dungeons; why a quest is left: the chat line when you open it, or Flow Quest Log, Zones*
@@ -509,7 +513,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Plan | `/flow plan`; the Flow menu; Plan in Flow Router; the button in Flow Quest Log | 26.52.49 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |
-| Flow Dungeon Map | `/flow dungeonmap`; its key | 0.35.481 |
+| Flow Dungeon Map | its tab on the world map; `/flow dungeonmap`; its key | 0.35.481 |
 | Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |
 | Flow Buttons | right-click a Flow button, Set up this button; `/flow jobs` | 0.35.554 |

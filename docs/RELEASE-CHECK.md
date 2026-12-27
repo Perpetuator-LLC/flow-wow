@@ -27,8 +27,18 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.80; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.81; unchecked)
 
+- [ ] (26.52.81) Right-click the Flow Tracker, Dungeons. **See:** a box at the left of each dungeon, empty when it's off. Click one. **See:** it ticks and the
+  menu stays. Ctrl + click a name. **See:** the same. Click a name. **See:** that dungeon's own menu; "< Dungeons" goes back.
+- [ ] (26.52.81) In the same section point at "Only those I have quests for". **See:** which it unticks and which stay. Click it. **See:** those boxes empty.
+- [ ] (26.52.81) Open the world map on a zone, right-click the Flow Tracker, On the map. **See:** two headings, "your map now" on the zoomed in one. Zoom the
+  map out to the continent and open it again. **See:** it's on the other. Pick 3 zones, then 5 steps. **See:** three marks zoomed out, five steps zoomed in.
+- [ ] (26.52.81) In the same menu, Zones. **See:** no map choices there; Mulgore and Ashenvale say "done: ... far below you" or what waits, not "20 left".
+  Point at Thousand Needles. **See:** which quest opens the waiting ones, and where. Point at "Untick the ... zones with nothing for you now", then click it.
+  **See:** it named them, they're unticked, and your route keeps the quests in your log. `/flow zones` has a line under each ticked zone with the split.
+- [ ] (26.52.81) Open the world map. **See:** a Flow Dungeon Map tab left of Flow Quest Log's, windowed and maximized, over nothing of the map's. Click it twice.
+  **See:** it opens on your next dungeon, then closes. In Flow Quest Log click Dungeons at the top right. **See:** the same window, on its quests.
 - [ ] (26.52.80) With Apothecary Gloves (or any "+N Herbalism / Mining / Skinning / Fishing" gear) in your bags and that profession learned: `/reload`,
   open your bags. **See:** the profession's picture in the slot's top-right corner, also when the piece is in a gear set. After another `/reload`,
   "kept gear's tooltips" in the diagnostics. **See:** a line for each kept piece, "whole", with its "Equip:" words.
