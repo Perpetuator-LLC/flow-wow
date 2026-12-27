@@ -45,6 +45,30 @@ ns:Register("test", "press shows: the picture is read from the key's attributes"
     t:ok(out[1] == nil and out[2] == shift and out[3] == nil and out[4].spell == "Cower", "the key replaced, the presses and holes kept")
 end)
 
+-- (26.52.98) What a button shows against what its key does, as show() judges it (X.KeyAgrees). A step the game does by
+-- a key of its own (loot, skin, gather, reel in, sit) is no spell and no item: nothing on the button's attributes says
+-- it, only the text the key was set to. This test asked the attributes alone and failed on "Skin Highland Strider".
+local function sees(btn)
+    local X = ns.extraButtons
+    local cast = X.AttrStep(btn)
+    return X.KeyAgrees(btn.flowStep, cast, btn.flowKeyText),
+        string.format("picture %s, key %s (set to %s)", ns.stepPress.Words(btn.flowStep), ns.stepPress.Words(cast), tostring(btn.flowKeyText))
+end
+
+ns:Register("test", "press shows: a key that loots, skins or gathers agrees with its picture", function(t)
+    local function button(step, set, attrs)
+        return { flowStep = step, flowKeyText = set, GetAttribute = function(_, n) return (attrs or {})[n] end }
+    end
+    local skin = { type = "interact", label = "Skin Highland Strider" }
+    local text = ns.stepPress.Text(skin)
+    t:ok((sees(button(skin, text))), "skinning, its key set to the game's Interact: agrees")
+    t:ok(not sees(button(skin, "-")), "skinning shown, its key set to nothing: a mismatch")
+    t:ok(not sees(button(skin, "Thorns@player", { type = "spell", spell = "Thorns" })), "skinning shown, the key still casts Thorns: a mismatch")
+    t:ok(not sees(button(nil, text, { type = "spell", spell = "Thorns" })), "nothing shown, the key casts Thorns: a mismatch")
+    t:ok((sees(button({ spell = "Thorns" }, "Thorns@player", { type = "spell", spell = "Thorns" }))), "a spell: read off the button, as before")
+    t:ok(not sees(button({ spell = "Thorns" }, "Thorns@player")), "a spell shown, nothing on the button: a mismatch")
+end)
+
 ns:Register("test", "press shows: every button on screen shows what its key casts", function(t)
     local X = ns.extraButtons
     if InCombatLockdown() then t:ok(true, "in a fight: not looked at") return end
@@ -52,9 +76,8 @@ ns:Register("test", "press shows: every button on screen shows what its key cast
     for b, btn in pairs(X._Buttons()) do
         if b ~= X.Host() and btn.flowText ~= nil then
             n = n + 1
-            t:ok(X.SameStep(btn.flowStep, X.AttrStep(btn)), "button " .. b .. ": picture " ..
-                tostring(btn.flowStep and (btn.flowStep.spell or btn.flowStep.item)) .. ", key " ..
-                tostring(X.AttrStep(btn) and (X.AttrStep(btn).spell or X.AttrStep(btn).item)))
+            local ok, words = sees(btn)
+            t:ok(ok, "button " .. b .. ": " .. words)
         end
     end
     t:ok(true, n .. " button(s) looked at")

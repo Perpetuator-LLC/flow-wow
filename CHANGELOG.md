@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.52.98
+
+- One of Flow's self-tests failed whenever a button's key was set to loot, skin or gather at a reload. The button was right (it showed "Skin
+  Highland Strider" and its key did that); the test only knew keys that cast a spell or use an item. Nothing changes for you.
+
 ## 26.52.97
 
 Not checked in game yet:
