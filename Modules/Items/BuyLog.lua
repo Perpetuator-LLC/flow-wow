@@ -288,7 +288,7 @@ local function ahOpen() return ns.auction and ns.auction.IsOpen and ns.auction.I
 -- that click's, and the button should have stopped it.
 function BL.GameError(msg)
     if not ahOpen() then return end
-    msg = ns.api and ns.api.Safe and ns.api.Safe(msg) or msg
+    msg = ns.api.Safe(msg)
     if type(msg) ~= "string" or msg == "" then return end
     local c = BL.lastClick
     local after = c and (GetTime() - c.at) or nil
@@ -307,14 +307,15 @@ function BL.Pattern(fmt)
     local p = fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
     return "^" .. p .. "$"
 end
-ns:On("CHAT_MSG_SYSTEM", function(msg)
-    msg = ns.api and ns.api.Safe and ns.api.Safe(msg) or msg
+function BL.SystemLine(msg)
+    msg = ns.api.Safe(msg)
     if type(msg) ~= "string" then return end
     for _, g in ipairs(SYSTEM) do
         local p = BL.Pattern(_G[g])
         if p and msg:find(p) then BL.Add("game", msg) return end
     end
-end)
+end
+ns:On("CHAT_MSG_SYSTEM", function(msg) BL.SystemLine(msg) end)
 ns:On("MAIL_CLOSED", function() C_Timer.After(0.6, function() pcall(BL.MailClosed) end) end)
 ns:On("AUCTION_HOUSE_SHOW", function() BL.Add("open", "the auction house opened") end)
 ns:On("AUCTION_HOUSE_CLOSED", function() BL.lastClick = nil; BL.Add("close", "the auction house closed") end)

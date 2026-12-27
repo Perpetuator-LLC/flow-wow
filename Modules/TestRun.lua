@@ -312,10 +312,17 @@ function R.Finish(st)
     return slowest
 end
 
+-- (26.52.62) Pure: has the game already let go of the character? At a logout (not at a /reload) it can answer every
+-- question with nothing: no money, no XP, no quests, no tooltip. On 25 Dec four tests failed, by all signs only for that.
+function R.GameGone(money, xpMax) return money == 0 and xpMax == 0 end
+function R.Gone() return R.GameGone(ns.api.Safe(GetMoney()), ns.api.Safe(UnitXPMax("player"))) end
+R.GONE = "the game had already let go of the character (money, XP, bags and quests read as nothing)"
+
 -- The part a reload runs. since: ms the diagnostics have taken so far. Prints its lines (into the diagnostics).
 function R.AtLogout(since)
     -- (As by hand: tests open windows and set the key, which the game doesn't allow in a fight.)
     if InCombatLockdown() then print("tests: not run in a fight: at your next reload. " .. R.Top()) return end
+    if R.Gone() then print("tests: not run, " .. R.GONE .. ": at your next reload. " .. R.Top()) return "gone" end
     R.typed = nil   -- (one typed by hand hands over: it's the same kept run)
     local list = R.List()
     local st = R.Open(list)

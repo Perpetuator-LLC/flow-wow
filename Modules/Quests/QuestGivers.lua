@@ -238,7 +238,7 @@ function QG.Talked(name)
 end
 local function onTalk()
     local name = UnitName and UnitName("npc")
-    name = ns.api and ns.api.Safe and ns.api.Safe(name) or name
+    name = ns.api.Safe(name)
     if type(name) == "string" then pcall(QG.Talked, name) end
 end
 for _, event in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW" }) do

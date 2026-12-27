@@ -132,6 +132,8 @@ function D:Snapshot(reason, spread)
                   "character " .. tostring(UnitName("player")) .. " (" .. tostring(class) .. ")"
                       .. ", version " .. (ns.Version and ns.Version() or "?") .. ", level " .. tostring(UnitLevel("player"))
                       .. ", zone " .. tostring(GetZoneText and GetZoneText()) }
+    -- (26.52.62: said, or a quest log of empty quests reads as quests not begun.)
+    if ns.testRun and ns.testRun.Gone() then out[2] = out[2] .. ", " .. ns.testRun.GONE end
     -- (26.52.47) Kept from the start as the session ends, and filled as it goes: the game stopped the self-tests in
     -- one, and had it gone further up than that, the whole snapshot would have been the one from before.
     local dev = D:IsDev()

@@ -75,6 +75,9 @@ $improve = @($rec | Where-Object { $_.kind -eq 'improve' })
 Write-Output ("=== Route check (export v{0}, Flow {1}) ===" -f $head.v, $head.flow)
 Write-Output ("{0}, level {1} {2}, {3}: at {4:N1}, {5:N1} on map {6}; order: {7}; {8}" -f `
     $you.name, $you.level, $you.class, $you.zone, (Num $you.x), (Num $you.y), $you.map, $opt.order, $opt.note)
+if ((Num $you.money) -eq 0 -and (Num $you.xpmax) -eq 0) {
+    Write-Output "NOTE: saved at a logout, after the game had let go of the character: quest progress, money and bags read as nothing. A /reload gives a true one."
+}
 Write-Output ("quests in your log: {0}; steps Flow knows: {1} ({2} on the route); hearthstone: {3}{4}" -f `
     $quests.Count, $goals.Count, $plan.Count, $you.hearth, $(if ((Num $you.hearthleft) -eq 0) { ' (ready)' } elseif ($null -ne (Num $you.hearthleft)) { " (ready in $([int]((Num $you.hearthleft) / 60)) min)" } else { '' }))
 

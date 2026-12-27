@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.52.62
+
+- **Fixed:** an error at the auction house when the game sent a system message it hides from add-ons. Ten other places that read what the game
+  may hide had the same mistake, and the code check now refuses it.
+- **For developers:** the self-tests wait for your next `/reload` when you log out and the game has already let go of your character. It answers
+  everything with nothing by then (no money, no quests), and four tests failed on 25 Dec, by all signs only for that. The diagnostics and the route check say so too.
+
 ## 26.52.61
 
 - **For developers:** the self-test of the self button's docking still looked for the layouts in the buttons' right-click menu. They moved to

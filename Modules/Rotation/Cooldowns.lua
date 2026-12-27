@@ -444,10 +444,10 @@ local function hasCD(spell)
     if v == nil then
         v = false
         local id = select(4, A.SpellInfo(spell))
-        id = ns.api.Safe and ns.api.Safe(id) or id
+        id = ns.api.Safe(id)
         if type(id) == "number" and GetSpellBaseCooldown then
             local ok, ms = pcall(GetSpellBaseCooldown, id)
-            v = ok and CD.HasOwnCooldown(ns.api.Safe and ns.api.Safe(ms) or ms) or false
+            v = ok and CD.HasOwnCooldown(ns.api.Safe(ms)) or false
         end
         ownCD[spell] = v
     end

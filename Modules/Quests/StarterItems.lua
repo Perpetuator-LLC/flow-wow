@@ -25,7 +25,7 @@ local _, ns = ...
 local SI = {}
 ns.starterItems = SI
 
-local Safe = function(x) return ns.api and ns.api.Safe and ns.api.Safe(x) or x end
+local Safe = function(x) return ns.api.Safe(x) end
 
 -- Pure: is the quest an item starts already taken (in your log) or done?
 --   quests: the quest IDs it starts (any source); active: the game said its quest is in your log;

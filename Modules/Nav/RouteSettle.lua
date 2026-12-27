@@ -125,7 +125,7 @@ local function npcName()
     if not UnitName then return nil end
     local ok, name = pcall(UnitName, "npc")
     if not ok then return nil end
-    name = ns.api and ns.api.Safe and ns.api.Safe(name) or name
+    name = ns.api.Safe(name)
     return type(name) == "string" and name or nil
 end
 ns:On("TAXIMAP_OPENED", function() RS.ui.taxi = true; RS.ui.talking = npcName() or RS.ui.talking end)

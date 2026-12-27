@@ -170,7 +170,7 @@ local function ask(fn)
     if type(fn) ~= "function" then return nil end
     local ok, v = pcall(fn)
     if not ok then return nil end
-    v = ns.api and ns.api.Safe and ns.api.Safe(v) or v
+    v = ns.api.Safe(v)
     if v == nil then return nil end
     return v and true or false
 end

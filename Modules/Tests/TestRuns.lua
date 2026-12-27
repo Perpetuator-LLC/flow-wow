@@ -157,6 +157,23 @@ ns:Register("test", "tests: values stood in are put back even when the test neve
     t:eq(box.v, 1, "and back to the first")
 end)
 
+ns:Register("test", "tests: not run once the game has let go of the character", function(t)
+    local R = ns.testRun
+    t:ok(R.GameGone(0, 0), "no money and no XP bar: gone (a logout)")
+    t:ok(not R.GameGone(0, 400), "a new character without a copper: still here")
+    t:ok(not R.GameGone(372448, 0), "the highest level, with money: still here")
+    t:ok(not R.GameGone(nil, nil), "hidden: not known to be gone")
+    if InCombatLockdown() then return end
+    local how, went = nil, false
+    with(R, "Gone", function() return true end, function()
+        with(R, "Open", function() went = true end, function()
+            how = R.AtLogout(0)
+        end)
+    end)
+    t:ok(not went, "no run is begun or carried on")
+    t:eq(how, "gone", "it waits for the next reload")
+end)
+
 ns:Register("test", "tests: a run that isn't whole says so, and is due again", function(t)
     local R, Due = ns.testRun, ns.tests.Due
     local st = R.New("1.2.3", 2124)

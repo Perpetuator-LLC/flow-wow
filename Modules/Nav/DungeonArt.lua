@@ -131,7 +131,7 @@ local function read(path)
     local id
     if probe.GetTextureFileID then
         local okI, v = pcall(probe.GetTextureFileID, probe)
-        if okI then id = ns.api and ns.api.Safe and ns.api.Safe(v) or v end
+        if okI then id = ns.api.Safe(v) end
     end
     local okG, got = pcall(probe.GetTexture, probe)
     pcall(probe.SetTexture, probe, nil)

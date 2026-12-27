@@ -166,7 +166,7 @@ function CC.Text(n)
     for i = math.max(1, total - n + 1), total do
         local ok, line = pcall(f.GetMessageInfo, f, i)
         if ok and type(line) == "string" then
-            local okS, safe = pcall(function() return ns.api and ns.api.Safe and ns.api.Safe(line) or line end)
+            local okS, safe = pcall(function() return ns.api.Safe(line) end)
             if okS and type(safe) == "string" then out[#out + 1] = CC.Plain(safe) end
         end
     end
@@ -228,7 +228,7 @@ ns:On("PLAYER_LOGIN", function()
     if hooksecurefunc then
         pcall(hooksecurefunc, "SetItemRef", function(link)
             if type(link) ~= "string" then return end
-            local okS, safe = pcall(function() return ns.api and ns.api.Safe and ns.api.Safe(link) or link end)
+            local okS, safe = pcall(function() return ns.api.Safe(link) end)
             if not okS or type(safe) ~= "string" then return end
             local url = safe:match("^" .. CC.KIND .. ":(.+)$")
             if url and CC.IsUrl(url) and ns.copyBox then ns.copyBox:Show("web address", url) end

@@ -232,6 +232,21 @@ foreach ($f in $luaFiles) {
 }
 if ($andor -eq 0) { "no 'and false or' / 'and nil or'" }
 
+# (26.52.62) `Safe(x) or x` gives a hidden value straight back: Safe says nil for it, and `or x` hands over the very
+# value the game won't let an add-on look at. A hidden system message at the auction house failed that way.
+$safeor = 0
+foreach ($f in $luaFiles) {
+    $rel = $f.FullName.Substring($root.Length + 1)
+    foreach ($s in (Select-String -Path $f.FullName -Pattern '\bSafe\(([\w.]+)\) or \1(?![\w.(])')) {
+        $code = ($s.Line -split '--', 2)[0]
+        if ($code -match '\bSafe\(([\w.]+)\) or \1(?![\w.(])') {
+            "{0}:{1}: 'Safe({2}) or {2}' hands a hidden value back: use ns.api.Safe({2}) alone: {3}" -f $rel, $s.LineNumber, $Matches[1], $s.Line.Trim()
+            $safeor = 1
+        }
+    }
+}
+if ($safeor -eq 0) { "no 'Safe(x) or x'" }
+
 # (0.35.920) A window is made toplevel only by Modules\Windows.lua, when it becomes a Flow window (its title
 # bar, or ns.windows.Register): a frame made toplevel by hand is raised by the game apart from the window
 # it's part of. Flow Auctions' bar and its Sell and Buy lists were three such windows, docked together:

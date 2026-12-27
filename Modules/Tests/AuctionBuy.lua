@@ -154,6 +154,16 @@ ns:Register("test", "auction buy: the buy log's checks catch a loop, a list that
     local p = BL.Pattern("You won an auction for %s")
     t:ok(p and ("You won an auction for Bloodbelly Fish"):find(p) ~= nil, "the game's 'won' line is known")
     t:ok(not ("Your auction of X sold"):find(p), "and nothing else")
+    -- (26.52.62) A line the game hides from add-ons is left alone, never looked into.
+    local line = tostring(_G.ERR_AUCTION_BID_PLACED or "")
+    local kept, hide = 0, true
+    swaps({ { ns.api, "Safe", function(v) if not hide then return v end end }, { BL, "Add", function() kept = kept + 1 end } }, function()
+        t:ok(pcall(BL.SystemLine, line), "a hidden line from the game: no error")
+        t:eq(kept, 0, "and it isn't looked into")
+        hide = false
+        BL.SystemLine(line)
+        if line ~= "" then t:eq(kept, 1, "one the game shows is kept") end
+    end)
     -- A search's answer in words: listings, the cheapest, what was picked.
     local words = T.AnswerWords({ { unit = 300, qty = 5 }, { unit = 320, qty = 3 } }, { qty = 2, cost = 600 }, 1047, 1.2)
     t:ok(words:find("2 listing(s), 8 listed", 1, true) and words:find("picked 2", 1, true), "an answer's line: " .. words)

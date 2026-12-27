@@ -1437,6 +1437,8 @@ both windows as the player left them after.
 - **At a reload or logout** (`R.AtLogout`, the last check of `D:Snapshot`): at most `R.MOST` ms of tests, and none started later than
   `R.UNTIL` ms after the diagnostics began. The rest at the next one: `ns.tests.Due` is true while a run isn't whole. A kept run is only
   carried on by the same version with the same tests up to where it is (`R.Fits`); `/flow test reload` starts a new one.
+- **Not once the game has let go of the character** (26.52.62, `R.Gone`): at a logout, unlike a `/reload`, it can answer money, XP, bags and quests
+  with nothing. The tests wait for the next reload, and the diagnostics' second line and `tools/route-check.ps1` say so.
 - **Stopped by the game** ("script ran too long", or a failure later than `R.DOUBT` ms, since a test sees a stopped click as a click that didn't
   work): the test isn't counted and goes first next time; stopped `R.CUTS` times, it has failed. `R.Settle` does it, called again by Diag.lua
   in case the game stopped the runner itself, and at the next login `R.LeftOver` finds a run nothing after survived.
