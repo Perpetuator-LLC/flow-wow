@@ -27,14 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.104; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.105; unchecked)
 
+- [ ] (26.52.105) With an eye on common mobs, press Flow Look's key with one far away (it's targeted, "out of range"), then run past another one. **See:** the button says "Closer: ..."; one press
+  targets the near one and casts your tag spell on it. `/reload` and read "--- look". **See:** that press says "switched to the closer one" (or "NOT the closer one": then the game takes no
+  nameplate in a macro and its search by name isn't by distance), and the far presses say "range out", not "range not known".
 - [ ] (26.52.104) `/reload` three times, a minute apart, then read-diag. **See:** each is seconds shorter than before; "--- reload" (the last section) has two or three lines, each with
   its parts, none "?" on the newest; "leaving" is about 2 s with self-tests; the long frames say how much was Flow's.
 - [ ] (26.52.104) Type `/flow test`. **See:** it says how many are left and about how long, you can go on playing, and it ends with "is tested whole". `/reload`, read-diag:
   the third line says "tested whole ... 0 failed".
 - [ ] (26.52.104) `/flow banker`, Prices, and type a name in the search. **See:** the list follows each letter at once, with the right prices and names, in order.
-
 - [ ] (26.52.103) With Flow Look's key set up before (mouse button 5): `/reload`, wait 10 seconds. **See:** one line in the chat that the key is Flow Look's only while it looks. In the game's key
   bindings put mouse button 5 on an action button with a potion. With nothing to look for, press it: the potion. Click an eye: Flow Look's key text turns from grey to white, a
   press targets. Eye off: the potion again. **See too:** no `/reload` in between, and after one it's the same; "Blocked actions" is empty.

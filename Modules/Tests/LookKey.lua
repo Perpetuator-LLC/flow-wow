@@ -83,7 +83,8 @@ local function pickNow(w, plates, begins)
         local named = m.name == "Plains Creeper"
         local isTarget = m == w.target
         if named and (isTarget or m.plate) then
-            cands[#cands + 1] = { unit = isTarget and "target" or m.plate, isTarget = isTarget, dead = m.dead == true, tapped = m.taken == true, inRange = m.at <= REACH }
+            cands[#cands + 1] = { unit = isTarget and "target" or m.plate, isTarget = isTarget, dead = m.dead == true, tapped = m.taken == true, inRange = m.at <= REACH,
+                near = m.at <= 10 and 1 or m.at <= 28 and 2 or nil }
         elseif isTarget and not named and not m.friendly and not m.dead then other = true end
     end
     local seen = false
@@ -223,11 +224,12 @@ ns:Register("test", "look key: out of a fight: free ones are tagged, taken and d
     local body = write(w, FF)
     far.at = 29
     t:ok(press(w, body) ~= nil, "in reach: the same macro tags it")
-    -- Your own live target is never flipped to another of that name.
-    local near = mob(2, { plate = "nameplate4" })
-    w = { mobs = { near, free }, target = free }
+    -- Your own live target is never flipped to another as near as it.
+    local near = mob(6, { plate = "nameplate4" })
+    local yours = mob(9, { plate = "nameplate5" })
+    w = { mobs = { near, yours }, target = yours }
     cast, on = press(w, write(w, FF))
-    t:ok(cast and on == free, "the one you have, not the nearest")
+    t:ok(cast and on == yours, "the one you have, not another about as near")
 end)
 
 ns:Register("test", "look key: a spell of some forms only brings another for the rest; one that can't go on the mob is passed over", function(t)
@@ -405,6 +407,67 @@ ns:Register("test", "look key: several kinds: the nearest free one's goes first,
     local _, on = press(w, select(2, first(L.PickMob({ { unit = "nameplate1", name = axe, near = 2, inRange = true }, { unit = "nameplate2", name = head, near = 1, inRange = true } }))))
     t:ok(on == w.mobs[2], "the nearest is tagged")
     t:eq(L.Who({ axe, doc, head }), axe .. " +2", "several in few words")
+end)
+
+ns:Register("test", "look key: a free one closer than your target takes the press (the far Headhunter report)", function(t)
+    local L = ns.look
+    for _, plates in ipairs({ false, true }) do
+        for _, deaf in ipairs({ false, true }) do
+            local how = (plates and "by nameplate" or "by name") .. (deaf and ", nameplates not taken" or "")
+            -- A far one targeted; you run round, and pass another.
+            local far, near = mob(45, { plate = "nameplate1" }), mob(40, { plate = "nameplate2" })
+            local w = { mobs = { far, near }, target = far, deaf = deaf }
+            t:eq(press(w, write(w, FF, plates)), nil, how .. ": both too far: nothing cast")
+            t:ok(w.target == far, how .. ": and yours stays")
+            near.at = 6
+            local cast, on = press(w, write(w, FF, plates))
+            t:ok(cast and on == near and w.target == near, how .. ": passing the other: it's targeted and tagged in one press")
+            cast, on = press(w, write(w, FF, plates))
+            t:ok(cast and on == near, how .. ": and it stays the one")
+            -- Taken or dead ones never count, however near.
+            w = { mobs = { mob(25, { plate = "nameplate1" }), mob(3, { taken = true, plate = "nameplate2" }), mob(2, { dead = true, plate = "nameplate3" }) }, deaf = deaf }
+            w.target = w.mobs[1]
+            cast, on = press(w, write(w, FF, plates))
+            t:ok(cast and on == w.mobs[1], how .. ": a taken one and a corpse nearer: yours")
+        end
+    end
+    -- In a fight the one you have is never let go of.
+    local far, near = mob(25, { plate = "nameplate1" }), mob(5, { plate = "nameplate2" })
+    local w = { mobs = { far, near }, target = far }
+    local body = write(w, FF, false, true)
+    w.fight = true
+    local _, on = press(w, body)
+    t:ok(on == far, "a fight began: the one you have")
+    -- What counts as closer.
+    local function pick(a, b, stay)
+        a.unit, a.isTarget, b.unit = "target", true, "nameplate7"
+        return L.PickMob({ a, b, stay = stay })
+    end
+    local p = pick({ inRange = false }, { inRange = true })
+    t:ok(p.closer and p.unit == "nameplate7", "in the spell's range against out of it")
+    t:ok(pick({ inRange = true }, { inRange = true, near = 2 }).closer, "within 28 yards against further")
+    t:ok(pick({ inRange = true, near = 2 }, { inRange = true, near = 1 }).closer, "within 10 against within 28")
+    t:eq(pick({ inRange = true, near = 2 }, { inRange = true, near = 2 }).how, "keep", "the same: yours")
+    t:eq(pick({ inRange = true }, {}).how, "keep", "the game doesn't say: yours")
+    t:eq(pick({ inRange = false }, {}).how, "keep", "nor then")
+    t:eq(pick({ inRange = false }, { inRange = true }, true).how, "keep", "the last switch ended on another: yours, for a moment")
+    t:ok(L.PickLine(p):find("closer than your target", 1, true) ~= nil and L.PickWords(L.PlateOff(p, false), "Witherbark Headhunter"):find("^Closer: ") ~= nil, "said")
+    t:ok(not L.SamePick({ how = "look", kind = "A" }, { how = "look", kind = "A", closer = true }), "other lines")
+    local was = L.stayUntil
+    L.SwitchDone(false, 100)
+    t:eq(L.stayUntil, 100 + L.STAY_SECS, "not the closer one: yours is kept a while")
+    L.SwitchDone(true, 101)
+    t:eq(L.stayUntil, nil, "there: nothing to wait for")
+    L.stayUntil = was
+end)
+
+ns:Register("test", "look key: out of range is an answer (every far press was kept as \"range not known\")", function(t)
+    local L = ns.look
+    t:eq(L.RangeSays(false), false, "false: out of range")
+    t:eq(L.RangeSays(0), false, "0 too")
+    t:eq(L.RangeSays(true), true, "true")
+    t:eq(L.RangeSays(1), true, "1")
+    t:eq(L.RangeSays(nil), nil, "nothing: not known")
 end)
 
 ns:Register("test", "look key: its key is lent while it looks for something, and yours again after (the mouse button 5 report)", function(t)

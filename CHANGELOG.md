@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.105
+
+Not checked in game yet:
+
+- **Flow Look's key goes to the closest one.** "I was passing another one. It was really close to me, and I should have switched targets to the closest one and then cast my Fairy Fire
+  ... But it kept the focus on the farther away mob." Each press now lets go of a far target for a free one that's closer, and tags it in the same press. The button says "Closer: ..."
+  before you press.
+  - Closer means what the game tells an add-on: within 10 yards, within 28, in your spell's range, or out of it. Of two in the same of those steps the one you have stays, so your
+    target doesn't jump to and fro. Dead ones and someone else's never count.
+  - In a fight the key keeps the one you're fighting: the game lets no add-on change it there.
+- **Flow knows when a mob is too far.** The game's "no, out of range" was read as "no answer", so Flow Look counted far mobs as if they might be in reach.
+
 ## 26.52.104
 
 Not checked in game yet:

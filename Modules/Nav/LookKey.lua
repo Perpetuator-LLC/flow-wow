@@ -62,12 +62,17 @@ local function rawRange(spell, unit)
     if C_Spell and C_Spell.IsSpellInRange then return C_Spell.IsSpellInRange(spell, unit) end
     if IsSpellInRange then return IsSpellInRange(spell, unit) end
 end
+-- Pure: the game's answer (true, false, 1, 0; nil: none) as true, false or nil. (26.52.105) "No" was read as no answer: every
+-- press the game refused with "Out of range." was kept as "range not known", so Flow never knew a mob was too far.
+function L.RangeSays(r)
+    if r == nil then return nil end
+    return r == true or r == 1
+end
 function L.RangeOf(spell, unit)
     if not (spell and unit) then return nil end
     local ok, r = pcall(rawRange, spell, unit)
-    r = ok and A.Safe(r) or nil
-    if r == nil then return nil end
-    return r == true or r == 1
+    if not ok then return nil end
+    return L.RangeSays(A.Safe(r))
 end
 -- How near a mob is, as far as the game says: 1 (within about 10 yards), 2 (within 28), nil (further, or not said). Not in
 -- a fight: the game may refuse the question there, and nothing can change then.
@@ -131,6 +136,7 @@ end
 -- -> body (nil: nobody to look for), names left out to fit, fits.
 --
 --             out of a fight                                       in a fight, whatever it was written for
+--   (keep with a free one closer is a plate or a look: closer, L.PickMob)
 --   keep      the tag on your target, never cleared                a live enemy targeted: the tag on it.
 --   look      your target cleared, the name found and tagged;      Nobody, or a corpse: the name found and
 --             not found: your old target back                      tagged.
@@ -230,7 +236,7 @@ end
 -- Pure: would another pick write other lines? a, b: L.PickMob's.
 function L.SamePick(a, b)
     if not (a and b) then return a == b end
-    return a.how == b.how and a.unit == b.unit and a.kind == b.kind and (a.leave and true or false) == (b.leave and true or false)
+    return a.how == b.how and a.unit == b.unit and a.kind == b.kind and (a.closer and true or false) == (b.closer and true or false) and (a.leave and true or false) == (b.leave and true or false)
         and (a.careful and true or false) == (b.careful and true or false) and (a.blind and true or false) == (b.blind and true or false)
 end
 L.WATCH_SECS = 0.25

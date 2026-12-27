@@ -1804,7 +1804,8 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **Flow Look's key is never a dead end** (`Modules/Nav/LookKey.lua`, 26.52.99). A macro can be written only out of a fight, so `L.KeyBody` (pure) writes for
   each pick (`L.PickMob`: keep, look, plate, none) lines that also work in a fight, with `[combat]`: a live enemy targeted gets the tag, else the name is
   found; the table above it says what each does. A macro can't ask "someone else's": out of a fight the pick does (`careful`, `none`), in one the key casts on
-  whoever you have. A nameplate goes in as `first` or `try` only where the name alone comes to nothing. `L.Watch` looks every `L.WATCH_SECS` at who's in sight
+  whoever you have. Your live free target is kept unless a free one is surely closer (`closer`, `L.Band`, 26.52.105: steps the game tells, never a guess); a press that was to
+  switch and didn't (`L.SwitchDone`) keeps yours `L.STAY_SECS`. A nameplate goes in as `first` or `try` only where the name alone comes to nothing or could find yours again. `L.Watch` looks every `L.WATCH_SECS` at who's in sight
   (range, tags; no new tables: `L.Candidates` and `L.PickMob` fill theirs again) and calls `L.Ask` only when `L.SamePick` says the lines would differ;
   `L.Ask` never writes during a press (the macro is running), and `PLAYER_REGEN_DISABLED` writes a last time. `L.TagNow` picks the spell ("later": known, not
   castable this moment, written all the same), `L.TagInfo` adds one for the other forms. `L.WhyNot` (pure) says why a press cast nothing; `L.NoteMiss` keeps

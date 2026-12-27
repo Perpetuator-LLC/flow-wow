@@ -105,6 +105,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.105** Flow Look's key goes to the closest one: a press lets go of a far target for a free one that's closer and tags it (not checked in game yet). *Flow Look's key*
 - **26.52.103** Flow Look borrows its key: any key, also one your action bar has, is Flow Look's while it looks for something and your own again when it doesn't, in a dungeon too (not checked in game yet). *`/flow look`, Key*
 - **26.52.102** A mob's dot over its nameplate goes the moment its count is full, unless another step needs it; a mob set by an eye never comes back as a name of yours (not checked in game yet). *Nameplates; the eyes on the Flow Tracker*
 - **26.52.101** The ^ on a step and every "Add to my custom route" are one action: the step goes to the top, the rest stays after it and the route says Custom route, back to Most XP or Shortest by itself once it's done; Ctrl+click (a line under the ^) makes the step and its quest line all of it (not checked in game yet). *Flow Router: a step's ^; right-click a step; the step card; Flow Improvements; the bar under the Flow Tracker undoes it*

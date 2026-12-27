@@ -595,6 +595,7 @@ function L.StartPress(b)
     L.current = { at = date("%H:%M:%S"), t = GetTime(), combat = InCombatLockdown() and true or false,
                   type = attr("type"), unit = attr("unit"), spell = attr("spell"), before = okT and A.Safe(tname) or nil,
                   pick = L.lastPick and L.PickLine(L.lastPick) or nil,
+                  closer = L.lastPick and L.lastPick.closer and (L.lastPick.unit or L.lastPick.first or L.lastPick.try) or nil,
                   how = L.lastPick and L.lastPick.how or nil, skipped = L.lastPick and L.lastPick.skipped or nil, lines = L.macroBody }
     local names, exact = L.Names()
     L.current.match = L.Match(L.current.before, names, exact) ~= nil
@@ -621,6 +622,12 @@ function L.FinishPress()
     local okG, g = pcall(UnitGUID, "target")
     g = okG and A.Safe(g) or nil
     c.another = (c.bguid ~= nil and g ~= nil and c.bguid ~= g and c.before == c.after) or nil
+    -- (26.52.105) It was to switch to a closer one: did it?
+    if c.closer and not c.combat then
+        local okU, same = pcall(UnitIsUnit, "target", c.closer)
+        c.switched = okU and A.Safe(same) == true
+        L.SwitchDone(c.switched, GetTime())
+    end
     -- (26.52.99) It cast nothing: why, kept over a reload (LookKey.lua).
     if c.cast and not c.failed then L.lastCastAt = c.t end
     local why, words, facts = L.PressWhy(c)
@@ -644,6 +651,7 @@ function L.PressLine(c)
         tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing") .. (c.pick and ("; picked " .. c.pick) or "")
         .. (c.afterState and ("; your target after: " .. c.afterState) or "")
         .. (c.another and "; another one of that name" or "")
+        .. (c.switched ~= nil and (c.switched and "; switched to the closer one" or "; NOT the closer one") or "")
         .. (c.why and ("; cast nothing: " .. c.why) or "")
         .. (c.macro and ("; macro " .. tostring(c.macro)) or "")
 end
@@ -673,7 +681,8 @@ L.MACRO = "Flow Look"
 -- cleared it and put it back, and the game's /target by name doesn't skip the dead or the tapped. Now
 -- Flow picks, out of a fight, among the matching mobs it can see (your target and their nameplates), and
 -- the macro does only what the pick says:
---   keep:  your target is a live one nobody else has: never cleared or flipped, the tag spell on it;
+--   keep:  your target is a live one nobody else has: never cleared or flipped, the tag spell on it, unless a free one is
+--          closer (26.52.105, below);
 --   plate: the first live free one in sight (in your tag spell's range when the game says): targeted by
 --          its nameplate, tagged in the same press only if it was found, your old target back if not;
 --   none:  the ones in sight are all dead, someone else's or out of range: the press changes nothing;
@@ -685,28 +694,34 @@ L.MACRO = "Flow Look"
 -- kind (26.52.100): the name of the one picked, the first the macro looks for when you look for several. The nearest free one:
 -- the game says only "within 10 yards", "within 28" and "in your spell's range" of a mob, so between two as near as that
 -- the one picked before stays (prev, its unit), or the first nameplate.
--- Pure. cands: { { unit, name, isTarget, dead, tapped, near (1, 2; nil: further or not known), inRange (false: out of range, nil: unknown) }, blind = true (only your
+-- closer (26.52.105): "I was passing another one. It was really close to me, and I should have switched targets to the closest
+-- one ... But it kept the focus on the farther away mob." Your own target gives way to a free one the game says is closer:
+-- within 10 yards against further, within 28 against further, or in your spell's range against out of it. Two in the same of
+-- those steps: yours stays (the game tells no more), so it never flips to and fro. stay: the last such press ended on
+-- another mob than the closer one (L.SwitchDone), so yours is kept a few seconds.
+-- Pure. cands: { { unit, name, isTarget, dead, tapped, near (1, 2; nil: further or not known), inRange (false: out of range, nil: unknown) }, stay, blind = true (only your
 -- target: Flow sees no nameplates, so there may be a free one it doesn't know of) }; into: a pick to fill again
--- -> { how = "keep"|"plate"|"none"|"look", unit = chosen, kind, skipped = { dead, tapped, range }, careful, leave }
+-- -> { how = "keep"|"plate"|"none"|"look", unit = chosen, kind, closer, skipped = { dead, tapped, range }, careful, leave }
 local NOBODY = {}
 L.FAR = 3
+-- Pure: how far one is, as far as the game says: 1, 2 (L.NearOf), 3 in the spell's range, 4 out of it, nil not said.
+function L.Band(c)
+    return c.near or (c.inRange == true and L.FAR) or (c.inRange == false and L.FAR + 1) or nil
+end
 function L.PickMob(cands, other, into, prev)
     local p = into or { skipped = {} }
     local s = p.skipped
     s.dead, s.tapped, s.range, s.unknown = 0, 0, 0, nil
     p.how, p.unit, p.careful, p.leave, p.blind = "look", nil, nil, other and true or nil, nil
-    p.kind = nil
-    local best, bestN, bestKind, far
+    p.kind, p.closer = nil, nil
+    local best, bestN, far, mine
     cands = cands or NOBODY
     for _, c in ipairs(cands) do
         if c.dead then s.dead = s.dead + 1
         elseif c.tapped then
             s.tapped = s.tapped + 1
             if c.isTarget then p.leave = true end
-        elseif c.isTarget then
-            -- (Your target, live and free, wins over any nameplate, wherever it stands in the list.)
-            p.how, p.unit, p.leave, p.kind = "keep", c.unit, nil, c.name
-            return p
+        elseif c.isTarget then mine = c
         elseif c.inRange == false then
             s.range = s.range + 1
             far = far or c.name
@@ -715,16 +730,31 @@ function L.PickMob(cands, other, into, prev)
             -- diagnostics tell whether "out of range" can ever be skipped on Forever.
             if c.inRange == nil then s.unknown = (s.unknown or 0) + 1 end
             local n = (c.near or L.FAR) * 1000 + (c.unit == prev and 0 or tonumber(tostring(c.unit):match("(%d+)$")) or 0)
-            if not best or n < bestN then best, bestN, bestKind = c.unit, n, c.name end
+            if not best or n < bestN then best, bestN = c, n end
         end
     end
+    if mine then
+        -- (Your target, live and free, wins over any nameplate that isn't surely closer, wherever it stands in the list.)
+        local at = best and not cands.stay and L.Band(best)
+        if not (at and at < (L.Band(mine) or L.FAR)) then
+            p.how, p.unit, p.leave, p.kind = "keep", mine.unit, nil, mine.name
+            return p
+        end
+        p.closer, p.leave = true, nil
+    end
     p.careful = s.tapped > 0 or nil
-    p.kind = bestKind or far
-    if best then p.how, p.unit = "plate", best
+    p.kind = best and best.name or far
+    if best then p.how, p.unit = "plate", best.unit
     -- (26.52.99) Only free ones, all too far: targeted all the same, and each press as you run up tries the tag.
     elseif cands[1] and cands.blind then p.blind = true
     elseif cands[1] and not (s.range > 0 and s.tapped == 0 and s.dead == 0) then p.how = "none" end
     return p
+end
+-- A press that should have gone to a closer one is over. there: you have that one now. Not: the game went by the name to
+-- another (or takes no nameplate in a macro), so yours is kept a while, or every press would let go of it and take it back.
+L.STAY_SECS = 3
+function L.SwitchDone(there, now)
+    L.stayUntil = (not there) and now + L.STAY_SECS or nil
 end
 -- Pure: the names in a few words, the first one meant and how many more: "Witherbark Headhunter +2". first: that one.
 function L.Who(names, first)
@@ -735,6 +765,7 @@ end
 function L.PickWords(pick, name, plateName, tag)
     local how = pick and pick.how or "look"
     if how == "keep" then return tag and ("Tag " .. tostring(plateName or name) .. ": " .. tag) or ("Got " .. tostring(plateName or name)) end
+    if pick and pick.closer then return "Closer: " .. tostring(pick.kind or name) end
     if how == "plate" then return (tag and "Target and tag " or "Target ") .. tostring(plateName or name) .. " (in sight)" end
     if how == "none" and pick and pick.skipped and (pick.skipped.range or 0) > 0 then return tostring(name) .. ": out of range" end
     if how == "none" then return "No live " .. tostring(name) .. " in range" end
@@ -749,6 +780,7 @@ function L.PickLine(pick)
         .. ((s.unknown or 0) > 0 and string.format("; range not known for %d", s.unknown) or "")
         .. (pick.careful and pick.how == "look" and "; careful: no tag before it's your target" or "")
         .. (pick.kind and "; first looked for: " .. tostring(pick.kind) or "")
+        .. (pick.closer and "; closer than your target" or "")
         .. (pick.leave and "; your target isn't one to tag" or "")
 end
 -- The matching mobs Flow can see now: your target and the nameplates it has seen with one of the names.
@@ -763,7 +795,7 @@ local function addCand(out, n, unit, isTarget, tag, name)
     local c = out.spare and out.spare[n] or {}
     if out.spare then out.spare[n] = c end
     c.unit, c.isTarget, c.dead, c.tapped = unit, isTarget, okD and A.Safe(dead) == true, okT and A.Safe(tapped) == true
-    c.name, c.near, c.inRange = name, not isTarget and L.NearOf(unit) or nil, L.RangeOf(tag, unit)
+    c.name, c.near, c.inRange = name, L.NearOf(unit), L.RangeOf(tag, unit)
     out[n] = c
     return n
 end
@@ -788,6 +820,7 @@ function L.Candidates(names, exact, tag, pool)
     end
     for i = #out, n + 1, -1 do out[i] = nil end
     out.blind = n == 1 and next(L.plates) == nil or nil
+    out.stay = L.stayUntil ~= nil and GetTime() < L.stayUntil or nil
     return out, other
 end
 -- Makes the macro, or rewrites it when its lines change (out of a fight: the game allows it only then).
@@ -1022,7 +1055,7 @@ function L.Apply()
     if macroOk and L.macroBody then L.macroNames, L.macroSpell, L.macroDropped = L.EntriesKey(entries), spell, dropped end
     tag = spell
     local mode = (pick.how == "keep" and tag) and "tag" or pick.how
-    local sig = mode .. ":" .. tostring(tag) .. ":" .. L.Who(names) .. ":" .. (fromStep and "step:" or "") .. tostring(pick.unit)
+    local sig = mode .. ":" .. tostring(tag) .. ":" .. L.Who(names) .. ":" .. (fromStep and "step:" or "") .. tostring(pick.unit) .. (pick.closer and (":closer:" .. tostring(pick.kind)) or "")
         .. ((pick.how == "none" and pick.skipped.range > 0) and ":far" or "")
     if sig ~= btn.sig then
         btn.sig = sig
@@ -1490,7 +1523,9 @@ function L.PlateOff(pick, plates)
     -- (26.52.99: that nameplate is still asked for where the name comes to nothing: L.KeyBody's first and try.)
     if pick and pick.how == "plate" and not plates then
         return { how = "look", skipped = pick.skipped, careful = pick.careful, leave = pick.leave, kind = pick.kind,
-            first = pick.careful and pick.unit or nil, try = not pick.careful and pick.unit or nil }
+            -- (A closer one than your target: its nameplate first too, as the name could find yours again.)
+            closer = pick.closer, first = (pick.careful or pick.closer) and pick.unit or nil,
+            try = not (pick.careful or pick.closer) and pick.unit or nil }
     end
     return pick
 end
@@ -1501,7 +1536,7 @@ if ns.settings and ns.settings.AddCheck then
         note = "(not tested)",
         tip = "Not tested in the game yet. On: Flow Look's key targets the live mob nobody else has that Flow picked "
             .. "among those in sight, by its nameplate. Off: it looks for it by name, and by its nameplate only "
-            .. "where the name would find a dead one, someone else's or nobody. Either way your live target is kept and nothing is cast on a dead one.",
+            .. "where the name would find a dead one, someone else's, nobody, or one further than another. Either way nothing is cast on a dead one.",
         get = function() return L.PlatesOn() end,
         set = function(on) local d = db(); if d then d.plates = on and true or nil end; if not InCombatLockdown() then L.SafeApply() end end,
     })

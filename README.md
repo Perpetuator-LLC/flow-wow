@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Look's key goes to the closest one** (26.52.105, not checked in game yet): a far mob targeted and another right beside you: the next press
+  switches to the near one and tags it.
 - **Flow Look borrows its key** (26.52.103, not checked in game yet): give it any key, also one your action bar has. While Flow Look looks for a mob
   the key targets it; when it doesn't, or in a dungeon with what you set outside, the key does what your action bar says.
 - **The ^ and "Add to my custom route" are one action** (26.52.101, not checked in game yet): a click puts the step at the top, everything else
