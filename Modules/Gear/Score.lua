@@ -112,6 +112,7 @@ local OFF = { INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true, INVTYPE_WEAPONOFFH
 G.MAIN_1H, G.OFF = MAIN_1H, OFF
 
 local partnerCache, partnerAt = {}, 0
+function G.ForgetPartners() partnerAt = -10 end   -- (26.52.76: a choice changed what may be worn)
 function G:BestPartner(item, role, bagItems)
     -- Bag scan cached for 2 s (bag icons ask once per item and role).
     local group = MAIN_1H[item.equipLoc] and "off" or "main"
@@ -123,9 +124,11 @@ function G:BestPartner(item, role, bagItems)
     local want = MAIN_1H[item.equipLoc] and OFF or (OFF[item.equipLoc] and MAIN_1H) or nil
     if not want then return nil end
     local best, bestLink
-    local function consider(link)
+    local SN = ns.sellNotWear
+    local function consider(link, bag, slot)
         local other = self:Describe(link)
-        if other and want[other.equipLoc] and self:CanUse(other) and (other.minLevel or 0) <= UnitLevel("player") then
+        if other and want[other.equipLoc] and self:CanUse(other) and (other.minLevel or 0) <= UnitLevel("player")
+            and not (bag and SN and SN.NotToWear(bag, slot, link)) then
             local s = (self:Score(other))[role]
             if not best or s > best then best, bestLink = s, link end
         end
@@ -133,7 +136,8 @@ function G:BestPartner(item, role, bagItems)
     if bagItems then
         for _, link in ipairs(bagItems) do consider(link) end
     elseif ns.disposition and ns.disposition.EachBagItem then
-        ns.disposition:EachBagItem(function(_, _, link) consider(link) end)
+        -- (26.52.76) Not one you're selling, nor one Flow asks you about first: you won't be wearing it.
+        ns.disposition:EachBagItem(function(bag, slot, link) consider(link, bag, slot) end)
     end
     if not bagItems then partnerCache[role .. group] = { best, bestLink } end
     return best, bestLink

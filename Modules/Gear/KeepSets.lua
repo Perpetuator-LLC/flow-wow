@@ -136,9 +136,11 @@ function K.Wants(role)
     local D, cands = ns.disposition, {}
     if not (D and D.EachBagItem) then return cands end
     local level = UnitLevel("player") or 1
-    D:EachBagItem(function(_, _, link)
+    local SN = ns.sellNotWear
+    D:EachBagItem(function(bag, slotNo, link)
         local ok, g = pcall(G.Compare, G, link)
-        if ok and g and g.canUse and g.item and g.diffs and (g.item.minLevel or 0) <= level then
+        if ok and g and g.canUse and g.item and g.diffs and (g.item.minLevel or 0) <= level
+            and not (SN and SN.NotToWear(bag, slotNo, link)) then   -- (26.52.76: not one you sell, or Flow asks about first)
             local empty = G.EmptySlot and G.EmptySlot(g.item, function(slot) return G:CompareLink(role, slot) end, function(l) return G:Describe(l) end) or false
             cands[#cands + 1] = { link = link, loc = g.item.equipLoc, diff = g.diffs[role] or 0, empty = empty }
         end

@@ -368,7 +368,8 @@ function B.PutCells(rows, needed, rules, waits, whys)
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, bank = bank and true or false, why = why,
                               mine = rules and rules[r.id] or nil,
                               -- (Why Flow keeps it at all, and by which rule: the tooltip says.)
-                              reason = r.reason, rule = r.rule, sell = r.sell, quality = r.quality }
+                              reason = r.reason, rule = r.rule, sell = r.sell, quality = r.quality,
+                              unbound = r.bound == false and (tostring(r.kind):find("^Weapon") or tostring(r.kind):find("^Armor")) and true or nil }
         end
     end
     table.sort(out, function(a, b)
@@ -477,11 +478,11 @@ function B.SellRows(rows)
                               mine = r.rule == "yourChoice" or nil, destroy = true, sell = r.sell, quality = r.quality }
         elseif type(r) == "table" and r.action ~= "quest" and r.action ~= "route" and r.action ~= "prof" and B.LEAVES[r.action or ""] then
             out[#out + 1] = { id = r.id, name = r.name, count = r.count or 1, stacks = r.stacks or 1, action = r.action, reason = r.reason,
-                              mine = r.rule == "yourChoice" or nil, sell = r.sell, quality = r.quality }
+                              mine = r.rule == "yourChoice" or nil, notWorn = r.listed, sell = r.sell, quality = r.quality }
         elseif type(r) == "table" and r.action == "keep" and B.KEPT_RULES[r.rule or ""] then
             kept[#kept + 1] = { id = r.id, name = r.name, count = r.count or 1, stacks = r.stacks or 1, action = "keep", kept = true,
                                 reason = B.KEPT_RULES[r.rule], mine = r.rule == "yourChoice" or nil, bought = r.rule == "neverSell" or nil,
-                                sell = r.sell, quality = r.quality }
+                                notWorn = r.listed, sell = r.sell, quality = r.quality }
         end
     end
     for _, r in ipairs(kept) do out[#out + 1] = r end
@@ -499,6 +500,12 @@ function B.ChoiceRows(mine, never, name)
             out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, mine = true, listed = true,
                               kept = what == "keep" or nil, action = what == "keep" and "keep" or "sell",
                               reason = what == "keep" and "your choice" or "you chose to sell it" }
+        elseif type(id) == "number" and (what == "list" or what == "wear") then   -- (26.52.76: SellNotWear.lua)
+            seen[id] = true
+            out[#out + 1] = { id = id, name = (name and name(id)) or ("item " .. id), count = 0, mine = true, listed = true,
+                              kept = what == "wear" or nil, notWorn = what == "list" or nil, wear = what == "wear" or nil,
+                              action = what == "wear" and "keep" or "ah",
+                              reason = what == "wear" and "you chose to wear it" or "you chose to sell it, not wear it" }
         end
     end
     for id in pairs(never or {}) do
@@ -558,10 +565,10 @@ function B.TakeOutRows(items, decide, rules, quest, route, prof)
             elseif item and v.destroy and v.rule == "leftover" and spare > 0 then
                 out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
                                   action = "destroy", reason = v.reason, bank = true }
-            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or v.rule == "leftover" or not B.NOT_OUT[item.classID or 0])
+            elseif item and (v.action == "sell" or v.action == "ah") and (v.resale or v.listed or v.rule == "leftover" or not B.NOT_OUT[item.classID or 0])
                 and spare > 0 then
                 out[#out + 1] = { id = id, name = item.name or ("item " .. id), count = spare, take = spare < count and spare or nil,
-                                  action = v.action, reason = v.reason, bank = true, mine = v.rule == "yourChoice" or nil }
+                                  action = v.action, reason = v.reason, bank = true, mine = v.rule == "yourChoice" or nil, notWorn = v.listed }
             elseif item and v.action == "keep" and (v.rule == "professionMaterial" or v.bankOver) and type(v.keepCount) == "number"
                 and (#(v.reasons or {}) <= 1 or (v.bankOver and ns.disposition.KeepTotal(v) ~= nil))
                 and count > v.keepCount and not B.NOT_OUT[item.classID or 0] then
@@ -1548,7 +1555,8 @@ function B.CellTip(cell)
     if short ~= "" then out[#out + 1] = { text = "Flow keeps it: " .. short .. ".", r = 1, g = 0.82, b = 0 } end
     local clicks = "Click: " .. (cell.bank and "keep it with you" or "put it in the bank") .. ". Right-click: Flow's choice."
     if cell.rule == "neverSell" or cell.rule == "yourChoice" then clicks = clicks .. " Alt-click: Flow may sell it again." end
-    if cell.id and ((cell.sell or 0) > 0 or cell.quality == 0) then clicks = clicks .. " Shift-click: sell it." end
+    if cell.id and cell.unbound then clicks = clicks .. " Shift-click: sell it at the auction house, don't wear it."
+    elseif cell.id and ((cell.sell or 0) > 0 or cell.quality == 0) then clicks = clicks .. " Shift-click: sell it." end
     out[#out + 1] = { text = clicks, r = 0.6, g = 0.6, b = 0.6 }
     return out
 end
@@ -1561,7 +1569,9 @@ function B.WhyLines(cell)
     elseif cell and cell.rule == "yourChoice" then
         out[#out + 1] = "Alt-click: Flow's own choice again."
     end
-    if cell and cell.id and ((cell.sell or 0) > 0 or cell.quality == 0) then
+    if cell and cell.id and cell.unbound then
+        out[#out + 1] = "Shift-click: sell it at the auction house, don't wear it (your choice; undo it in To sell)."
+    elseif cell and cell.id and ((cell.sell or 0) > 0 or cell.quality == 0) then
         out[#out + 1] = "Shift-click: sell it at the next vendor (your choice; undo it in To sell)."
     end
     return out
@@ -1580,6 +1590,13 @@ function B:CellClick(c, button, alt, shift)
     if not cell then return false end
     if alt == nil then alt = IsAltKeyDown and IsAltKeyDown() or false end
     if shift == nil then shift = IsShiftKeyDown and IsShiftKeyDown() or false end
+    -- (26.52.76) Gear that isn't bound yet: to the auction house, and not worn (SellNotWear.lua).
+    if shift and not alt and cell.unbound then
+        if not ns.disposition.SetChoice(cell.id, "list") then return false end
+        if not c.quiet then ns:Print(tostring(cell.name) .. ": Flow puts it on the auction house and won't have you wear it (your choice; undo it in To sell).") end
+        B:Fill()
+        return true
+    end
     -- Shift-click: sell it (your choice), when a vendor buys it.
     if shift and not alt then
         if not ((cell.sell or 0) > 0 or cell.quality == 0) then
@@ -1948,7 +1965,7 @@ function B:RowClick(rb, button)
         local row = rb.row or {}
         local D = ns.disposition
         local reset = button == "RightButton"
-        local want = B.NextSellChoice(row.kept, reset, row.destroy, row.mine, IsShiftKeyDown and IsShiftKeyDown() or false)
+        local want = B.NextSellChoice(row.kept, reset, row.destroy, row.mine, IsShiftKeyDown and IsShiftKeyDown() or false, row.notWorn, row.wear)
         -- (A thing no vendor buys can't be sold: back to Flow's own choice.)
         if want == "sell" and not row.listed and not ((row.sell or 0) > 0 or row.quality == 0) then want = nil end
         local changed = false
@@ -1965,8 +1982,11 @@ end
 -- your own choice. Left: keep it (a thing you chose to sell: undo that).
 -- (0.35.662) destroy: it's marked to destroy; mine: by you; shift: Shift held. A click on a marked one
 -- keeps it (Flow's mark) or takes your mark off; Shift-click on any other line marks it.
-function B.NextSellChoice(kept, reset, destroy, mine, shift)
+-- (26.52.76) notWorn: you chose to sell it, not wear it: a click wears it after all; wear: the other way round.
+function B.NextSellChoice(kept, reset, destroy, mine, shift, notWorn, wear)
     if reset then return nil end
+    if notWorn and mine and not shift then return "wear" end
+    if wear and not shift then return "list" end
     if destroy then
         if mine then return nil end   -- (your own mark: off again; `mine and nil or` would always give "keep")
         return "keep"
@@ -1992,6 +2012,12 @@ function B.RowTip(view, row)
         return { row.mine and "Marked to destroy: by you." or "Marked to destroy: Flow's mark (nothing uses it, no vendor buys it).",
                  "Flow never destroys it. Its border turns yellow as your bags fill, red when they're full: then let it go.",
                  row.mine and "Click: take the mark off." or "Click: keep it after all." }
+    end
+    if row and row.wear then
+        return { "Worn: your choice.", "Click: sell it at the auction house, don't wear it.", "Right-click: Flow's own choice." }
+    end
+    if row and row.mine and row.notWorn then
+        return { "To the auction house, not worn: your choice.", "Click: wear it after all.", "Right-click: Flow's own choice." }
     end
     if row and row.kept then
         return { row.bought and "Kept: you bought it back once." or "Kept: your choice.", "Click: sell it after all.", "Right-click: Flow's own choice." }

@@ -40,7 +40,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `fightType` | e.g. `boss`, `aoe`, `elite`, `normal` | `{ order, label, match = fn(info) }` | Rotation (per-type lists), profiler |
 | `metric` | e.g. `dps`, `hps`, `tps`, `dtps` | `{ label, role, higherBetter, value = fn(fight) }` | Profiler: what a "good fight" means per role |
 | `fightProbe` | any | `{ start, tick, finish, events = { EVENT = fn(fight, ...) } }` | Profiler: what gets recorded per fight. `choices` (`Modules/Fight/Choices.lua`) sets each cast beside the target button's advice at that moment (`advice` / `key` / `own`), with the situation as tags (`C.Tags`) and the choice kept on its fight (`fight.own`), so `/flow choices` (and the diagnostics) show what you do differently, when, and what it did to kill speed (`C.Outcome`). Rotation rules are changed from that report, reason first |
-| `advisor` | any | `{ check = fn() -> { {importance, text, improves}, ... } }` | Advice button, `/flow advice` |
+| `advisor` | any | `{ check = fn() -> { {importance, text, improves}, ... } }` (26.52.76: `menu = fn` for a right-click on its row, `tips = { lines }` for its tooltip) | Advice button, `/flow advice` |
 | `gearAnalyzer` | any | `fn(item) -> bonus{dps,heal,tank}, notes` | Gear scores, quest reward badges |
 | `profGuide` | profession name | `{ kind = "craft"|"gather", tool, steps = { {recipe, item, learn, yellow, green, grey, mats, station} }, nodes }` | Skill planner (`Modules/Crafting/SkillPlan.lua`) |
 | `itemSource` | item ID | `{ name, gather, objects, node, skill, yield }` or `{ smelt = {from, n, skill} }` or `{ drops = {npc names} }` or `{ vendor = true }` | Skill planner: where materials come from |
@@ -1368,6 +1368,13 @@ game (account): `ns.db.crates.shop` (MERCHANT_SHOW, what costs Merchant's Favor 
 quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (the bags before and after a fill), `.info`,
 `.favorId`. `Modules/Items/KeptWorth.lua` (`ns.keptWorth`) is the advisor `keptWorthSelling`: kept-for-what-it-is items
 (`KW.RULES`) the auction house pays at least `KW.TIMES` a vendor for; never a sale.
+`Modules/Items/SellNotWear.lua` (`ns.sellNotWear`, 26.52.76) is an upgrade the player would rather sell. Two values of the per-character
+choice (`D.SetChoice`, `ns.db.sell.mine`): "list" (sell it at the auction house, don't wear it) and "wear"; `ns.db.sell.listed` keeps
+when, and `SN.Settle` ends a choice once the thing is sold, worn or gone. The rule `sellOrWear` (order 9.5, before `equip`) holds
+an unbound upgrade a sale leaves `SN.Need` for (`v.held`; setting `ns.db.sell.askWear`), and the advisor of that name asks. **Whatever puts gear
+on or counts on it without `D:Decide` asks `SN.NotToWear(bag, slot, link)`** ("yours", "ask" or nil): the gear sets (`K.Wants`), the weapon
+after fishing (`X.BestWeapon`), a one-hander's partner (`G:BestPartner`), weapon training, the `gear` advisor. A new such place must too.
+Verdicts and inventory rows carry `listed`: Flow Seller's "make room" and BagRoom.lua leave those alone, and one makes the auction house trip worth it.
 `Modules/Nav/DungeonArt.lua` (`ns.dungeonArt`, 0.35.793) looks for each dungeon's picture in the game's files by name
 (`DA.Bases`, `DA.Path`: `Interface\WorldMap\<Name>\<Name><floor>_<tile>`), once a version, after working out how a missing
 file reads on this client (`DA.Calibrate`, `DA.Rule`); found ones are in `ns.db.dungeonArt.found` and `DM.MapOrArt` draws them

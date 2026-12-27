@@ -112,8 +112,11 @@ function U.Look(why)
         loginQuiet = false
         for _, u in ipairs(now) do U.said[u.id] = u.diff or 0 end
         if #now > 0 then note(string.format("at login: %d upgrade(s) in your bags (%s)", #now, now[1].name or "?")) end
+        if ns.sellNotWear then pcall(ns.sellNotWear.SayNew, true) end
     else
         U.Say(U.New(lastList, now), why)
+        -- (26.52.76) One worth real gold isn't put on: said apart, with the two choices.
+        if ns.sellNotWear then pcall(ns.sellNotWear.SayNew) end
     end
     lastList = now
 end

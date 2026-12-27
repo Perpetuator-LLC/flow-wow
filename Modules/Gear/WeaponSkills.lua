@@ -48,8 +48,11 @@ function W.Wanted()
     local want = {}
     if not (D and G and D.EachBagItem) then return want end
     local role, level = ns:LevelingRole(), UnitLevel("player")
-    D:EachBagItem(function(_, _, link)
+    local SN = ns.sellNotWear
+    D:EachBagItem(function(bag, slot, link)
         local ok, g = pcall(G.Compare, G, link)
+        -- (26.52.76) Not for one you chose to sell.
+        if ok and g and g.needsTraining and SN and SN.NotToWear(bag, slot, link) == "yours" then return end
         if ok and g and g.needsTraining and g.diffs and (g.diffs[role] or 0) >= 0.5
             and (g.item.minLevel or 0) <= level then
             local cur = want[g.subclassID]

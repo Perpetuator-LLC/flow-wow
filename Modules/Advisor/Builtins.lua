@@ -302,18 +302,13 @@ ns:Register("advisor", "bars", {
 -- Gear: upgrades sitting in your bags.
 -------------------------------------------------------------------------------
 
+-- (26.52.76) Not what you chose to sell, nor what Flow asks you about first (SellNotWear.lua has its own row for those).
 local function bagLinks()
-    local links = {}
-    local numSlots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
-    local linkOf = (C_Container and C_Container.GetContainerItemLink) or GetContainerItemLink
-    if not numSlots then return links end
-    for bag = 0, 4 do
-        for slot = 1, numSlots(bag) or 0 do
-            local link = linkOf(bag, slot)
-            if link then links[#links + 1] = link end
-        end
-    end
-    return links
+    local out, SN = {}, ns.sellNotWear
+    ns.disposition:EachBagItem(function(bag, slot, link)
+        if not SN.NotToWear(bag, slot, link) then out[#out + 1] = { link = link, bag = bag, slot = slot } end
+    end)
+    return out
 end
 
 ns:Register("advisor", "gear", {
@@ -325,15 +320,19 @@ ns:Register("advisor", "gear", {
         -- nothing to put in it isn't actionable; an item in your bags for an
         -- empty slot shows up below as an upgrade.)
         local XA = ns.actions
-        for _, link in ipairs(bagLinks()) do
+        for _, b in ipairs(bagLinks()) do
+            local link = b.link
             local c = ns.gear:Compare(link)
             -- (0.35.721) Not what Flow just had you take off for an upgrade (a swap loop, Actions.lua).
             local id = tonumber(link:match("item:(%d+)"))
             local looped = XA and XA.SwapLoop and XA.SwapLoop(XA.replaced, id, GetTime())
             if c and c.canUse and not looped and c.item.minLevel <= level and c.diffs[role] >= 0.5 then
+                local SN = ns.sellNotWear
+                local choose = ns.disposition:IsBound(b.bag, b.slot) == false and function() SN.OpenMenu(id, link:match("%[(.-)%]")) end or nil
                 out[#out + 1] = { importance = 90,
                     text = string.format("Equip %s from your bags (+%d %s score)", link,
                         c.diffs[role] + 0.5, ns.ROLE_LABEL[role]),
+                    menu = choose, tips = choose and { SN.MENU_HINT } or nil,   -- (not bound yet: you may rather sell it)
                     improves = { ns.ROLE_LABEL[role] } }
             end
         end

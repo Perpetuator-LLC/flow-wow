@@ -5,6 +5,7 @@
 --
 -- Add an advisor:
 --   ns:Register("advisor", "key", { check = function() return { advice, ... } end })
+-- (26.52.76) advice.menu = function: a right-click on its row; advice.tips = { lines } for its tooltip.
 -- advice = { importance = 0-100, text = "...", improves = { "DPS", ... } }
 
 local _, ns = ...
@@ -715,6 +716,7 @@ local function buildPanel()
                 GameTooltip:AddLine(row.item.text, 1, 1, 1, true)
                 local ur, ug, ub, utip = Adv.Color(row.item)
                 if utip and row.kind ~= "hidden" then GameTooltip:AddLine(utip, ur, ug, ub, true) end
+                for _, l in ipairs(row.item.tips or {}) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
                 if row.item.improves then GameTooltip:AddLine("Improves: " .. table.concat(row.item.improves, ", "), 0.7, 0.7, 0.7) end
                 local _, opens = Adv.LinkOf(row.item, goalFor)
                 if row.kind == "hidden" then
@@ -731,8 +733,13 @@ local function buildPanel()
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        r:SetScript("OnClick", function(self)
+        r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r:SetScript("OnClick", function(self, mouse)
             local row = self.row
+            if mouse == "RightButton" then   -- (26.52.76: its choices, for advice that has some)
+                if row and row.item and row.item.menu then GameTooltip:Hide(); pcall(row.item.menu) end
+                return
+            end
             if row.kind == "header" then
                 f.hiddenOpen = not f.hiddenOpen
                 Adv:FillPanel()

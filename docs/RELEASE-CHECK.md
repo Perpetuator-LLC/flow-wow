@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.75; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.76; unchecked)
+
+- [ ] (26.52.76) With an upgrade in your bags that isn't bound and lists for 10g or more: click the ! button. **See:** one row, its gain "or about ...g
+  at the auction house"; the Flow key doesn't offer it. Right-click the row, "Sell it, don't wear it". **See:** the row says it goes to the
+  auction house, the bag mark is the auctioneer's, and Flow Auctions, Sell lists it. Right-click it there, "Wear it after all". **See:** the Flow key offers it.
+- [ ] (26.52.76) Post one you chose to sell, and let it sell (or come back). **See:** back in your bags it's still to sell, not to wear; once sold, `/flow banker`,
+  Withdraw, Overrides no longer lists it.
 
 - [ ] (26.52.75) Flow Top Bar, right-click the bag item, "Show bag slots". **See:** the backpack, four bags, the profession pouch, the keyring. Click the
   pouch. **See:** it opens. Out of a fight drag it off and back on. **See:** the slot empties, then shows it again; no "action blocked".

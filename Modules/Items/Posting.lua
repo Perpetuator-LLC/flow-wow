@@ -679,7 +679,7 @@ function P:Post(row)
     -- (26.52.29) Never what the route keeps, judged on a whole keep list (Items/RouteKeep.lua RK.PostKeeps: the list
     -- is built a share a frame, and the Sell list may come from one half built). Your own "sell" choice still wins.
     local RK, D = ns.routeKeep, ns.disposition
-    local kept = RK and RK.PostKeeps and not (D and D.Choice and D.Choice(row.id) == "sell") and RK.PostKeeps(row.id, row.count)
+    local kept = RK and RK.PostKeeps and not (D and D.Choice and (D.Choice(row.id) == "sell" or D.Choice(row.id) == "list")) and RK.PostKeeps(row.id, row.count)
     if kept then
         note(string.format("post refused: %s, the route keeps it: %s", tostring(row.name), kept))
         return false, "the route keeps it: " .. kept
@@ -967,7 +967,11 @@ local function build(parent)
         r.icon:SetPoint("LEFT")
         r.icon.tex = r.icon:CreateTexture(nil, "ARTWORK")
         r.icon.tex:SetAllPoints()
-        r.icon:SetScript("OnClick", function() P.IconClick(r) end)
+        r.icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        r.icon:SetScript("OnClick", function(_, mouse)
+            if mouse == "RightButton" then P.ChoiceClick(r) else P.IconClick(r) end
+        end)
+        r:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then P.ChoiceClick(r) end end)
         r.icon:SetScript("OnEnter", function() P.HoverRow(r) end)
         r.icon:SetScript("OnLeave", function() P.LeaveRow(r) end)
         r:EnableMouse(true)
@@ -1407,7 +1411,8 @@ function P.LightRow(row)
 end
 -- (26.51.10) Rules whose reason a Sell row's tooltip says, word for word: a Waylaid Crate's (CrateValue.lua),
 -- what it fetches empty against what filling it would cost.
-P.WHY_RULES = { waylaidCrate = true }
+-- (26.52.76) And your own choice's.
+P.WHY_RULES = { waylaidCrate = true, yourChoice = true }
 -- Pure: the lines under the game's tooltip. lit: slots lit in the bags; why: the row's reason (P.WHY_RULES), or nil;
 -- alt: Alt + click opens the chart (the setting); price: why it asks what it asks (PriceLearn.lua LN.Why), or nil.
 function P.HoverLines(lit, why, alt, price)
@@ -1419,6 +1424,14 @@ function P.HoverLines(lit, why, alt, price)
     out[#out + 1] = (alt and "Alt + click the row, or click the icon" or "Click the icon") .. ": its price chart and history."
     return out
 end
+-- (26.52.76) A right-click on a row: sell it, or wear it after all, for gear that isn't bound (SellNotWear.lua).
+-- -> true when its menu opened
+function P.ChoiceClick(r)
+    local row, SN = r and r.row, ns.sellNotWear
+    if not (row and SN) then return false end
+    GameTooltip:Hide()
+    return SN.OpenMenu(row.id, row.name)
+end
 function P.HoverRow(r)
     local row = r and r.row
     if not row then return end
@@ -1429,6 +1442,7 @@ function P.HoverRow(r)
     end)
     if not ok then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
     for _, l in ipairs(P.HoverLines(lit, row.why, ns.priceChart and ns.priceChart.ClickOn(), row.learn and row.learn.why)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
+    if ns.sellNotWear and ns.sellNotWear.CanChoose(row.id) then GameTooltip:AddLine(ns.sellNotWear.MENU_HINT, 0.4, 0.8, 1, true) end
     GameTooltip:Show()
     r.flowLit = lit
 end
@@ -1609,23 +1623,25 @@ P.TRIP_STACKS = 6
 -- Pure: bag slots of things to list, and what they'd bring. rows: D.Inventory's.
 --   allowCopper: false once the game has refused a price under a silver:
 --   what's worth less than one each can't be listed, and isn't counted.
+-- (26.52.76) And how many of them you chose to sell, not wear (SellNotWear.lua).
 function P.ToList(rows, allowCopper)
-    local stacks, value = 0, 0
+    local stacks, value, chosen = 0, 0, 0
     for _, r in ipairs(rows or {}) do
         local cant = allowCopper == false and type(r) == "table" and type(r.ah) == "number" and r.ah < P.MIN
         if type(r) == "table" and r.action == "ah" and not r.bound and not cant then
             stacks = stacks + (r.stacks or 1)
+            if r.listed then chosen = chosen + 1 end
             value = value + (type(r.ah) == "number" and r.ah or 0) * (r.count or 1)
         end
     end
-    return stacks, math.floor(value)
+    return stacks, math.floor(value), chosen
 end
--- Pure: is the trip worth it? -> "must" (bags full), "worth", or nil.
-function P.WorthTrip(stacks, free, min)
+-- Pure: is the trip worth it? -> "must" (bags full), "worth", or nil. chosen: P.ToList's: one is enough.
+function P.WorthTrip(stacks, free, min, chosen)
     stacks = stacks or 0
     if stacks <= 0 then return nil end
     if free ~= nil and free <= 1 then return "must" end
-    if stacks >= (min or P.TRIP_STACKS) then return "worth" end
+    if stacks >= (min or P.TRIP_STACKS) or (chosen or 0) > 0 then return "worth" end
     if free ~= nil and free <= 3 then return "worth" end
     return nil
 end
@@ -1642,9 +1658,9 @@ ns:Register("navGoal", "auctionhouse", {
         if not (D and D.Inventory and S and S.All) then return nil end
         local ok, rows = pcall(D.Inventory, D)
         if not ok then return nil end
-        local stacks, value = P.ToList(rows, P.AllowCopper())
+        local stacks, value, chosen = P.ToList(rows, P.AllowCopper())
         local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
-        local worth = P.WorthTrip(stacks, free)
+        local worth = P.WorthTrip(stacks, free, nil, chosen)
         if not worth then return nil end
         local okA, auctioneers = pcall(S.All, S, "auction", 20)
         local okB, bankers = pcall(S.All, S, "bank", 20)

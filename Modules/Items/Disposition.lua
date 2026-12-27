@@ -579,13 +579,16 @@ function D.Choice(id)
     local mine = ns.db.sell and ns.db.sell.mine
     return mine and id and mine[id] or nil
 end
--- what: "sell", "keep", "destroy" (0.35.662: a flag only, Flow never destroys), or nil for Flow's own
+-- what: "sell", "keep", "destroy" (0.35.662: a flag only, Flow never destroys), "list" (26.52.76: sell it at the
+-- auction house, don't wear it), "wear" (wear it after all: both SellNotWear.lua), or nil for Flow's own
 -- choice. True when it changed.
+D.CHOICES = { sell = true, keep = true, destroy = true, list = true, wear = true }
 function D.SetChoice(id, what)
-    if not id or (what ~= nil and what ~= "sell" and what ~= "keep" and what ~= "destroy") then return false end
+    if not id or (what ~= nil and not D.CHOICES[what]) then return false end
     ns.db.sell.mine = ns.db.sell.mine or {}
     if ns.db.sell.mine[id] == what then return false end
     ns.db.sell.mine[id] = what
+    if ns.sellNotWear then ns.sellNotWear.Note(id, what) end
     D:Invalidate()
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
     return true
@@ -631,10 +634,16 @@ reg("yourChoice", 0.5, function(i)
     -- (0.35.829) That one flipped: the goals branch stopped every sell choice on a quest item, the
     -- 0.35.677 review sold it again. Both are a setting now (Loot and selling); selling is the default.
     if c == "sell" and i.classID == 12 and not D.SellQuestChoice() then return nil end
-    if c == "sell" or c == "destroy" then
+    if c == "sell" or c == "destroy" or c == "list" then
         local G = ns.itemGoals
         local held = G and G.Verdict and G.Verdict(i)
         if held then return held end
+    end
+    -- (26.52.76) "Sell it, don't wear it": to the auction house, never a vendor. Gear you chose to sell that isn't
+    -- bound goes there too when it clearly pays more.
+    if (c == "sell" or c == "list") and ns.sellNotWear then
+        local v = ns.sellNotWear.Verdict(i, c)
+        if v or c == "list" then return v end
     end
     return D.ChoiceVerdict(c, i.sellPrice, i.quality)
 end)
@@ -1834,7 +1843,7 @@ function D.InventoryRows(slots)
         if not r then
             r = { id = s.id, name = s.name, action = s.action, reason = s.reason, rule = s.rule, sell = s.sell,
                   quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, ahAt = s.ahAt, destroy = s.destroy, count = 0, stacks = 0,
-                  link = s.link, check = s.check }
+                  link = s.link, check = s.check, listed = s.listed }
             byKey[key] = r
             rows[#rows + 1] = r
         end
@@ -1934,6 +1943,7 @@ function D:Inventory()
             action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
             sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
             link = link,   -- (0.35.1005: Flow Auctions' Sell rows show the item as the game does)
+            listed = v and v.listed or nil,   -- (26.52.76: you chose to sell it, not wear it)
             check = v and v.check or nil,   -- (26.51.27: what the one rule went by, SellEvidence.lua; Flow Auctions asks from it)
         }
         slots[#slots].ah, slots[#slots].ahAt = self:AuctionQuote(link)

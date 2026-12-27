@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.76
+
+Not checked in game yet:
+
+- **An upgrade you'd rather sell.** Right-click its row in Flow Improvements (the ! button) and pick "Sell it, don't wear it": your Flow key,
+  the messages and your gear sets leave it alone, and it goes on the auction house through Flow Auctions, never to a vendor. One such thing
+  is enough for the route to take you past an auction house on your way. "Wear it after all" is in the same menu, on its row in Flow Auctions'
+  Sell list too. In Flow Banker: Shift-click it in Deposit, and click its line in Withdraw to undo it. The choice ends by itself once it's
+  sold, worn or gone; while it's posted it holds, so one that comes back unsold isn't put on.
+- **Flow asks before you wear real gold.** An upgrade that isn't bound to you yet and that a sale would leave 5g or more for (2g while you save
+  up for riding) isn't put on by your Flow key any more. Flow Improvements shows one row, "Ring: +12 DPS score, or about 16g at the auction
+  house", with both choices. The price is what somebody asks, not a sale, so one from a single listing or a week old counts as half. Cheaper
+  upgrades and anything already bound go on as before. Its tick is in Flow Settings, Loot and selling: "Ask before wearing an upgrade worth real gold".
+- **"Sell it" for gear that isn't bound means the auction house when that clearly pays more.** It went to the next vendor, whatever it fetched.
+
 ## 26.52.75
 
 Not checked in game yet:

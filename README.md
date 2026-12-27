@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **An upgrade you'd rather sell** (26.52.76, not checked in game yet): "Sell it, don't wear it" on a right-click in Flow Improvements, and it's
+  listed on the auction house instead of put on. An upgrade worth 5g or more to you (2g while you save for riding) waits for that choice by itself.
 - **The pouch, the keyring, and the cooldowns' own menu** (26.52.75, not checked in game yet): Flow Top Bar's bag slots have your
   profession pouch and keyring too. Right-click a cooldown icon for which way the row grows, its size and Flow Edit Mode, whose box now
   lies exactly over the icons.
@@ -588,6 +590,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Price Ladder** (Flow Auctions, Sell, a row's Ladder button; `/flow ladder`): post an item in stacks at
   stepped prices, one press a rung; once all are back, the highest that sold becomes Flow's price for it. Flow
   also reads your own auctions at each visit, so a post shows "still up" or "seen sold" before the mail comes.
+- **An upgrade you'd rather sell** (26.52.76, not checked in game yet): right-click its Flow Improvements row, or its row in Flow Auctions' Sell
+  list, for "Sell it, don't wear it" or "Wear it after all" (in Flow Banker, Shift-click it in Deposit). Sold means the auction house, never
+  a vendor, and nothing of Flow's puts it on meanwhile. Without a choice, an upgrade that isn't bound yet and would leave you 5g or more
+  after the cut (2g while you save for riding) isn't put on by a key press: Flow Improvements asks which.
 - **Bind-on-equip greens worth listing** are kept for the auction house (a green "BoE" mark, "list it") from
   about 1.8 times their vendor price after the cut and deposit, instead of going to a vendor.
 - **Flow Price Experiments** (developer mode, `/flow priceexp`): whether Flow is running pricing experiments

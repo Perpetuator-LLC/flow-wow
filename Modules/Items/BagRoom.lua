@@ -72,7 +72,7 @@ end
 function BR.LeastWorth(items, kept, n, max)
     local out = {}
     for _, it in ipairs(items or {}) do
-        local let = it.action == "sell" or it.action == "ah"
+        local let = (it.action == "sell" or it.action == "ah") and not it.listed   -- (26.52.76: not what you chose to sell at the auction house)
         if let and not it.quest and it.id and not (kept and kept[it.id]) and (it.worth or 0) <= (max or BR.MAX_WORTH) then
             out[#out + 1] = it
         end
@@ -133,7 +133,7 @@ function BR.Disposable()
             local each = (v.item and v.item.sellPrice) or 0
             local ah = D.AuctionPrice and D:AuctionPrice(s.link) or nil
             local worth = math.max(each, tonumber(ah) or 0) * (s.count or 1)
-            out[#out + 1] = { id = s.id, name = s.name, count = s.count, action = v.action, worth = worth,
+            out[#out + 1] = { id = s.id, name = s.name, count = s.count, action = v.action, worth = worth, listed = v.listed,
                               quest = v.item and v.item.classID == 12 or nil }
         end
     end

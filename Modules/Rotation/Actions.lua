@@ -1080,6 +1080,7 @@ function X.SetWeapon()
 end
 -- The best weapon in your bags for your role that you can use, or nil.
 local bestAt, bestId = -10, nil
+function X.ForgetBest() bestAt = -10 end   -- (26.52.76: a choice changed what may be worn)
 function X.BestWeapon()
     if GetTime() - bestAt < 2 then return bestId end
     bestAt, bestId = GetTime(), nil
@@ -1087,9 +1088,12 @@ function X.BestWeapon()
     if not (D and G and D.EachBagItem and G.Describe and G.Score) then return nil end
     local role = ns.LevelingRole and ns:LevelingRole() or "dps"
     local top
-    D:EachBagItem(function(_, _, link)
+    local SN = ns.sellNotWear
+    D:EachBagItem(function(bag, slot, link)
         local id = link and tonumber(link:match("item:(%d+)"))
         local item = id and not X.IsPole(id) and G:Describe(link)
+        -- (26.52.76) Not one you're selling, nor one Flow asks you about first: put on, it's bound.
+        if item and WEAPON[item.equipLoc] and SN and SN.NotToWear(bag, slot, link) then item = nil end
         if item and WEAPON[item.equipLoc] then
             local okC, g = pcall(G.Compare, G, link)
             if okC and g and g.canUse then

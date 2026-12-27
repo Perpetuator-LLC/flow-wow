@@ -102,7 +102,7 @@ function V:Candidates()
     D:EachBagItem(function(bag, slot, link)
         local v = D:Decide(bag, slot, link)
         if not v then return end
-        if v.action == "ah" and v.item.sellPrice > 0 and free and free <= V.TIGHT then
+        if v.action == "ah" and not v.listed and v.item.sellPrice > 0 and free and free <= V.TIGHT then   -- (26.52.76: listed is your choice, the auction house's)
             local count, locked = stackCount(bag, slot)
             count = v.spare or count   -- (26.51.44: only what's over what a quest or a profession keeps)
             local each = D.AuctionPrice and D:AuctionPrice(link) or nil

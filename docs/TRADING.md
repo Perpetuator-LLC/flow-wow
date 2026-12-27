@@ -160,6 +160,15 @@ How it decides, in one place (the file's head says the same):
 **Next, once there are a few weeks of posts:** compare the gold a unit of "main" and "try" posts by step (each post keeps `plan` and its book),
 the length to post for, and whether the hour or day matters.
 
+## An upgrade is worth its price too (27 Dec 2026, 26.52.76)
+
+A ring that was an upgrade also listed for about 16g, and one press of the Flow key would have bound it. `Modules/Items/SellNotWear.lua`: gear
+that isn't bound, and that a sale leaves 5g or more for (`SN.ASK`; 2g while saving for riding, `SN.ASK_SAVING`), waits for the player's choice.
+What a sale leaves is `D.BoeNet` (after the cut, the deposit counted as lost). The figure rests on a listing, which is only what somebody asks: with one
+unit listed at the last look (`ns.db.ah.cheap[..].u`) or a price over a week old it counts as half, so a lone 6g ask doesn't stop an upgrade and a
+lone 16g one still does. **Not known yet:** how often a single rare listing's price is paid. Each post keeps its book, so the ledger can tell
+after some weeks; then `SN.DOUBT` should be a measured number.
+
 ## A post called isn't a post made (24 Dec 2026, 26.52.35)
 
 "Let's say I have 4 items, and I'll say I want to do 4 stacks of 1 each ... at the end, I still have 2 left." Flow counted
