@@ -327,10 +327,11 @@ end
 -- (0.35.854) quiet: the mob your step names. The route already takes you there: no sound, no flash,
 -- no line in chat and no waypoint, only the button saying it's in sight.
 -- unit: the one seen (nil: the minimap's mark).
+-- (26.52.94) Nor for a common mob an eye on the Flow Tracker set (LookEye.lua).
 local function alert(name, where, map, x, y, quiet, unit)
     L.lastSeenAt = GetTime()   -- (presses while it's in view: the diagnostics)
     local now = GetTime()
-    if quiet then return false end
+    if quiet or (ns.lookEye and ns.lookEye.Quiet(ns.lookEye.Track(), name)) then return false end
     local guid, dead, tapped = unitFacts(unit)
     local how = L.AlertHow(lastAlert[name], now, guid, dead, tapped)
     if not how then return false end
@@ -1272,7 +1273,7 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
     "/flow look: opens the Flow Look window: the mob (a part of its name is enough, or Pick: your step's, your target, ones seen), the spell, the key, and two steps: make its macro, put the key on it.",
     "Right-click its button: look for a name (Exact name only; Up brings back names you looked for), its key, the set-up, stop.",
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
-    "The eye beside a named mob on the Flow Tracker sets it with a click; a click again stops, Ctrl or Shift + click adds one.",
+    "The eye beside a step's mobs on the Flow Tracker sets it with a click; a click again stops, Ctrl or Shift + click adds one.",
     "Spam its button: it targets the name, then casts your pull spell on it. Ctrl + drag moves it. /flow look off puts it away.",
 } })
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.52.94
+
+Not checked in game yet:
+
+- **The eye on the Flow Tracker is on every step for a mob, common ones too.** "I have to kill plains creepers or the giant creepers, and it would
+  be great if it showed the icon with the little eyeball so I could click that and target those mobs." Click it and Flow Look's key targets any of
+  the step's mobs until the step is done.
+- **Common mobs make no sound:** there's always another one. A named mob, a rare, a boss or a name you typed still has the sound and the chat line.
+
 ## 26.52.93
 
 Not checked in game yet:

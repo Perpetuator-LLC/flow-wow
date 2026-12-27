@@ -28,37 +28,37 @@ local function look(d, fn)
     withAll(list, function() fn(d, said) end)
 end
 local function mob(id, name, rank, spots) return { id = id, name = name, rank = rank or 0, spots = spots or 1 } end
-local function step(n, name) return { key = "1164:" .. n, step = ns.lookEye.StepOf("1164:" .. n), names = { name }, eye = true } end
+local function step(n, name) return { key = "1164:" .. n, step = ns.lookEye.StepOf("1164:" .. n), names = { name } } end
 local marcel, kenata, fardel = "Marcel Dabyrie", "Kenata Dabyrie", "Fardel Dabyrie"
 
-ns:Register("test", "look eye: which steps get one", function(t)
+ns:Register("test", "look eye: which steps get one, and which with a sound", function(t)
     local E = ns.lookEye
     local function spec(goal, o) return E.Spec(goal, o or {}) end
     -- The report: a head to loot from one named mob, seen at one or two spots, its rank common.
     local s = spec({ key = "1164:2", kind = "collect", droppers = { mob(1, marcel, 0, 2) } }, { need = 1 })
-    t:ok(s and s.eye and s.names[1] == marcel, "a named mob's head: an eye")
+    t:ok(s and not s.common and s.names[1] == marcel, "a named mob's head: with a sound")
     s = spec({ key = "9:1", kind = "kill", droppers = { mob(2, "Plains Creeper", 0, 40) } }, { need = 10 })
-    t:ok(s and not s.eye, "a common spider: only in the menu")
+    t:ok(s and s.common, "a common spider: an eye too, without a sound")
     s = spec({ key = "9:1", kind = "kill", droppers = { mob(2, "Rare Spider", 4, 20) } }, { need = 1 })
-    t:ok(s and s.eye, "a rare: an eye, however many spots")
+    t:ok(s and not s.common, "a rare: named, however many spots")
     s = spec({ key = "9:1", kind = "collect", droppers = { mob(3, "A", 0, 1), mob(4, "B", 0, 60) } }, { need = 1 })
-    t:ok(s and not s.eye, "one of them common: no eye")
+    t:ok(s and s.common, "one of them common: no sound")
     s = spec({ key = "9:1", kind = "kill", dungeonStep = true, droppers = { mob(5, "Trash", 1, 1) } }, { need = 1 })
-    t:ok(s and not s.eye, "a dungeon's common mob, which the data puts at one spot: no eye")
+    t:ok(s and s.common, "a dungeon's common mob, which the data puts at one spot: common")
     s = spec({ key = "9:1", kind = "kill", dungeonStep = true, droppers = { mob(6, "The Boss", 3, 1) } }, { need = 1 })
-    t:ok(s and s.eye, "its boss: an eye")
+    t:ok(s and not s.common, "its boss: named")
     -- Rank and spots the step doesn't carry come from the quest data.
     s = spec({ key = "9:1", kind = "kill", droppers = { { id = 7, name = "Far Seer" } } }, { need = 3, npc = function() return { rank = 0, spawns = 2 } end })
-    t:ok(s and s.eye, "asked of the quest data")
+    t:ok(s and not s.common, "asked of the quest data")
     s = spec({ key = "9:1", kind = "kill", droppers = { { id = 7, name = "Raptor" } } }, { need = 3 })
-    t:ok(s and not s.eye, "nothing known of it: no eye")
+    t:ok(s and s.common, "nothing known of it: common")
     local many = {}
     for i = 1, 7 do many[i] = mob(i, "Mob " .. i, 0, 1) end
     s = spec({ key = "9:1", kind = "kill", droppers = many }, { need = 1 })
-    t:ok(s and not s.eye and #s.names == E.MAX_NAMES, "seven of them: the menu, the first few")
+    t:ok(s and s.common and #s.names == E.MAX_NAMES, "seven of them: the first few, no sound")
     -- Givers: only the ones who walk about.
     local function walker() return true end
-    t:ok(spec({ key = "pickup:663", npcs = { "Old Walker" } }, { walks = walker }).eye, "a giver who walks about")
+    t:ok(spec({ key = "pickup:663", npcs = { "Old Walker" } }, { walks = walker }) ~= nil, "a giver who walks about")
     t:eq(spec({ key = "pickup:663", npcs = { "Old Stander" } }, { walks = function() return false end }), nil, "one who stands: nothing")
     t:ok(spec({ key = "1164:done", npcs = { "Old Walker" } }, { walks = walker }).friendly, "handing in to one who walks about")
     -- Not yours to look for now, or no mob at all.
@@ -73,11 +73,10 @@ ns:Register("test", "look eye: an area's row has each of its steps; how far a pa
     local a = { key = "1164:1", kind = "kill", droppers = { mob(1, marcel, 4) } }
     local b = { key = "1164:2", kind = "kill", droppers = { mob(2, kenata, 4) } }
     local c = { key = "1164:3", kind = "kill", droppers = { mob(3, "Plains Creeper", 0, 90) } }
-    local list = E.RowSpecs(a, { a, b, c }, true)
+    local list = E.RowSpecs(a, { a, b })
     t:eq(list and #list, 2, "the two named ones")
     t:eq(E.Join(E.NamesOf(list)), marcel .. ", " .. kenata, "both names")
-    t:eq(E.RowSpecs(c, nil, true), nil, "the common one alone: no eye")
-    t:ok(E.RowSpecs(c, nil, false) ~= nil, "but its menu has it")
+    t:eq(#(E.RowSpecs(a, { a, b, c }) or {}), 3, "a common one among them too")
     t:near(E.Reach({ { { wx = 0, wy = 0 }, { wx = 30, wy = 40 } } }), 50, 0.01, "corner to corner")
     t:eq(E.Reach(nil), 0, "no path")
 end)
@@ -223,9 +222,9 @@ end)
 ns:Register("test", "click: the look eye on a tracker's row, beside a quest item", function(t)
     local E, L, RT = ns.lookEye, ns.look, ns.routeTracker
     local goal = { key = "1164:2", kind = "kill", text = "Kill " .. marcel, droppers = { mob(1, marcel, 4) } }
-    local common = { key = "1164:3", kind = "kill", droppers = { mob(3, "Plains Creeper", 0, 90) } }
+    local none = { key = "1164:3", kind = "explore" }
     local rows = {}
-    for i, g in ipairs({ goal, common }) do
+    for i, g in ipairs({ goal, none }) do
         local r = CreateFrame("Frame", nil, UIParent)
         r:SetSize(200, 16)
         r.goal = g
@@ -234,7 +233,7 @@ ns:Register("test", "click: the look eye on a tracker's row, beside a quest item
     look({ key = "F12" }, function(d)
         local room = E.Layout(rows, true, { [1] = true })
         t:eq(room[1], E.ROOM, "room for the eye beside the item's")
-        t:eq(room[2], nil, "none on the common mob's row")
+        t:eq(room[2], nil, "none on a step with nobody to look for")
         local b = rows[1].eye
         t:ok(b and b:IsShown() and not b.lit, "an eye, shut")
         t:ok(not rows[2].eye, "the other row has none")
@@ -244,7 +243,7 @@ ns:Register("test", "click: the look eye on a tracker's row, beside a quest item
         E.Layout(rows, true, {})
         t:ok(b.lit, "open")
         t:eq(select(4, b:GetPoint(1)), 0, "no item: at the row's end")
-        t:runs("its tooltip", E.Tip, E.RowSpecs(goal, nil, true))
+        t:runs("its tooltip", E.Tip, E.RowSpecs(goal))
         local menus = 0
         with(L, "Menu", function() menus = menus + 1 end, function() b:GetScript("OnClick")(b, "RightButton") end)
         t:eq(menus, 1, "a right click: Flow Look's menu")
@@ -252,7 +251,7 @@ ns:Register("test", "click: the look eye on a tracker's row, beside a quest item
         t:ok(it and it.checked, "the row's menu shows it ticked")
         t:runs("the menu's row clicked", it.func)
         t:eq(#d.names, 0, "stopped")
-        t:ok(E.MenuItem(common) ~= nil, "a common mob's row has it in its menu")
+        t:eq(E.MenuItem(none), nil, "nobody to look for: not in the menu")
         d.noEyes = true
         E.Layout(rows, true, {})
         t:ok(not b:IsShown(), "the setting off: no eyes")
@@ -289,4 +288,26 @@ ns:Register("test", "Flow Look: a key that does something else says so", functio
     t:ok(s and s:find("only while Flow Look looks", 1, true), "not set up: Flow Look's only while it looks")
     t:ok(L.KeyTaken("F12", nil, nil, true) ~= nil, "set up, the key on nothing")
     t:eq(L.KeyTaken("F12", nil, nil, false), nil, "a free key: nothing to say")
+end)
+
+ns:Register("test", "click: the look eye for common mobs, without a sound (the Plains Creeper report)", function(t)
+    local E = ns.lookEye
+    local goal = { key = "97539:1", kind = "collect", text = "Kill Plains Creeper or Giant Plains Creeper",
+        droppers = { mob(1, "Plains Creeper", 0, 40), mob(2, "Giant Plains Creeper", 0, 40) } }
+    local s = E.RowSpecs(goal)
+    t:ok(s and s[1].common, "common ones")
+    look({ key = "F12" }, function(d)
+        t:eq(E.Click(s), "watch", "a click looks for both")
+        t:eq(#d.names, 2, "both names")
+        t:ok(E.Quiet(E.Track(), "Plains Creeper"), "one in view: no sound")
+        E.Click({ step(1, marcel) }, true)
+        t:ok(not E.Quiet(E.Track(), marcel) and E.Quiet(E.Track(), "Giant Plains Creeper"), "a named one added: that one has it")
+        t:ok(not E.Quiet(nil, "Plains Creeper"), "a name you typed always has it")
+    end)
+    look({ names = { "creeper" } }, function()
+        E.Click(s, true)
+        t:ok(not E.Quiet(E.Track(), "Plains Creeper"), "your own name kept among them: with its sound")
+    end)
+    local tip = table.concat(E.TipLines({ who = "Plains Creeper", key = "F12", common = true }), "\n")
+    t:ok(tip:find("F12 targets one", 1, true) and not tip:find("sound when", 1, true), "its tooltip: " .. tip)
 end)

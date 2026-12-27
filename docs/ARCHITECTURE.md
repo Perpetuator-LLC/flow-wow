@@ -1708,7 +1708,7 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   `L.Resolved` for the old macro too): the game's `/target` doesn't find a mob by part of its name. Flow Top
   Bar's `look` item is registered there.
 - **The eyes on the Flow Tracker** (`Modules/Nav/LookEye.lua`, 26.52.93, `ns.lookEye`): `E.Spec` (pure) says who a step is about and whether
-  it gets an eye (`E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
+  they're common mobs, watched without a sound (`E.Quiet`, 26.52.94; `E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
   makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,
   `wrote`); its names go into `ns.db.look.names` like typed ones, so everything else reads one state, and `E.Track()` is nil as soon as
   those are changed elsewhere. `/flow look` and the window end it through `E.Drop` and `E.Forget`. `RT:Refresh` calls `E.Layout`; the

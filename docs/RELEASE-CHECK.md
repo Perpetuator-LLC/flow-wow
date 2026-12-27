@@ -27,10 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.93; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.94; unchecked)
 
+- [ ] (26.52.94) With a step for common mobs (Plains Creeper or Giant Plains Creeper), click its eye and press Flow Look's key near some. **See:** one is
+  targeted, no sound and no chat line as each shows. Kill it and press again: the next one. The step done: the eye goes, and the key looks for them no more.
 - [ ] (26.52.93) With To Steal From Thieves (or any quest for a named mob) on the Flow Tracker, look at its row. **See:** a faded eye at the row's
-  end, left of a quest item's icon if it has one, over no text; none on a row for spiders or raptors. Point at it: what a click does, and the key.
+  end, left of a quest item's icon if it has one, over no text; none on a hand-in to someone who stands still. Point at it: what a click does, and the key.
 - [ ] (26.52.93) Click it. **See:** the eye bright; Flow Top Bar's Look item and the `/flow look` window name the mob. Click it again: all go back.
   With `/flow look spider` typed first: "spider" is back after the second click.
 - [ ] (26.52.93) Click one eye, then Ctrl + click another. **See:** both bright. Loot the first mob's item. **See:** its eye gone, the other still bright.
