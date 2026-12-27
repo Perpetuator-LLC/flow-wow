@@ -116,14 +116,21 @@ end
 function BP.BoostText(prof, n)
     return string.format("+%d %s: put it on to gather a little above your skill", n or 0, prof)
 end
-ns:Register("disposition", "professionGear", { order = 44, check = function(i)
-    if not i.gear then return nil end
-    local prof, n = BP.ProfessionBoost(lines(i))
+-- The profession of yours a gear's tooltip raises, and by how much; nil when you don't have it.
+-- (Asked by the item tooltip's gear lines too, Gear/Score.lua.)
+function BP.YourBoost(tipLines)
+    local prof, n = BP.ProfessionBoost(tipLines)
     if not prof then return nil end
     local A = ns.api
     if not A.Skill then return nil end
     local okS, rank, _, has = pcall(A.Skill, prof)
     if not okS or not ((type(rank) == "number" and rank > 0) or has) then return nil end
+    return prof, n
+end
+ns:Register("disposition", "professionGear", { order = 44, check = function(i)
+    if not i.gear then return nil end
+    local prof, n = BP.YourBoost(lines(i))
+    if not prof then return nil end
     return { action = "keep", reason = BP.BoostText(prof, n), icon = BP.PROF_ICON[prof] }
 end })
 

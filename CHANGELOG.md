@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.89
+
+Not checked in game yet:
+
+- **Gear that raises a profession isn't mistaken for a skill book.** Flow Improvements said to hold Apothecary Gloves (+2 Herbalism while
+  worn) "until Herbalism is 223", and at 225 it would have said to sell them. Nothing you wear gets that advice now: gloves, fishing poles,
+  tools, whatever the profession. Lures, drinks and enchanting recipes don't either. Real books, the ones you use up, work as before.
+- **The item tooltip no longer says "Sell" for such gear** when you have the profession: "Keep: +2 Herbalism while you wear it", as your bags
+  already said.
+
 ## 26.52.88
 
 Not checked in game yet:

@@ -350,6 +350,16 @@ local function isEquipped(link)
     end
 end
 
+-- The tooltip's word on gear that's better for none of your roles. (26.52.89) Gear for a profession you have is
+-- kept: it said "Sell: not better than what you wear" of Apothecary Gloves, over the bag's "Keep: +2 Herbalism".
+function G.NoBetterText(link)
+    local BP = ns.bagPurpose
+    local prof, n
+    if BP then prof, n = BP.YourBoost((G:TooltipLines(link))) end
+    if prof then return string.format("|cffffd200Keep|r: +%d %s while you wear it", n or 0, prof) end
+    return "|cffaaaaaaSell|r: not better than what you wear"
+end
+
 local function addToTooltip(tooltip, link)
     if not link or not ns.db or not ns.db.gear.enabled then return end
     local item = G:Describe(link)
@@ -425,7 +435,7 @@ local function addToTooltip(tooltip, link)
             if #others > 0 then
                 verdict = "|cffffd200Keep|r: better for " .. table.concat(others, " / ")
             else
-                verdict = "|cffaaaaaaSell|r: not better than what you wear"
+                verdict = G.NoBetterText(link)
             end
         end
         tooltip:AddLine("  " .. verdict)

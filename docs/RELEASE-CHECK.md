@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.88; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.89; unchecked)
 
+- [ ] (26.52.89) Open Flow Improvements with Apothecary Gloves (or any "+N" profession gear) in your bags. **See:** no "Hold ... until" row for them. Hover them and
+  hold Ctrl. **See:** "Keep: +2 Herbalism while you wear it" under the score when they're no better for any role, and no "Sell".
 - [ ] (26.52.88) `/flow threat sample`. **See:** Flow Threat Bars: eight sample enemies, tanking at the left, not at the right, each bar one colour from its left
   end (no gap at three quarters), its words readable, the last one flashing. Tick "As in a dungeon". **See:** the same bars without names.
 - [ ] (26.52.88) Tank a dungeon in Bear Form. **See:** a bar under each enemy's health bar as wide as it, short and green while nobody is close, longer and yellow then
