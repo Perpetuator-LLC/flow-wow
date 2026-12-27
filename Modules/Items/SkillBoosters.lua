@@ -25,6 +25,7 @@ local function skill(name) return ns.api.Skill(name) end
 
 -- Parses an item's tooltip. Returns { skill, amount, cap } or nil.
 local cache = {}
+ns:Register("tipReadAgain", "skillBoosters", function(id) if id then cache[id] = nil end end)
 local function booster(link)
     local id = link and tonumber(link:match("item:(%d+)"))
     if not id then return nil end

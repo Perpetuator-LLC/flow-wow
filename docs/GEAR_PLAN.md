@@ -20,7 +20,7 @@ What gear scoring does today, and how it will grow. The code lives in `Modules/G
 Each analyzer returns a per-role bonus plus tooltip notes. The ones marked placeholder add 0 for now
 but still show a note, so you can see what isn't counted yet.
 
-`G:TooltipLines(link)` reads the item's tooltip text, for anything the item API doesn't expose.
+`G:TooltipLines(link)` (`Modules/Gear/TipLines.lua`) reads the item's tooltip text, for anything the item API doesn't expose.
 It only understands an English client.
 
 | Analyzer | Plan |

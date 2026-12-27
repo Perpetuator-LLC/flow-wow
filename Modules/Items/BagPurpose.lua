@@ -21,9 +21,10 @@ if not D then return end
 local BP = {}
 ns.bagPurpose = BP
 
+-- (26.52.80: by the thing's own link, the tooltip the other rules read; its bare number's is another one.)
 local function lines(i)
     local G = ns.gear
-    local ok, out = pcall(function() return G and G.TooltipLines and i.id and G:TooltipLines("item:" .. i.id) end)
+    local ok, out = pcall(function() return G and G.TooltipLines and i.id and G:TooltipLines(i.link or ("item:" .. i.id)) end)
     return ok and out or nil
 end
 local function textOf(l) return type(l) == "table" and l.left or l end

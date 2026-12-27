@@ -20,40 +20,7 @@ function G:RegisterAnalyzer(name, fn)
     ns:Register("gearAnalyzer", name, fn)
 end
 
--------------------------------------------------------------------------------
--- Tooltip text reader, for things the item API doesn't expose (weapon speed,
--- "Equip:" effects, "Unique", set names). English client text.
--------------------------------------------------------------------------------
-
-local scanner
-local lineCache = {}
-
--- Returns { {left = "...", right = "..."}, ... }
-function G:TooltipLines(link)
-    if lineCache[link] then return lineCache[link] end
-    local lines = {}
-    if C_TooltipInfo and C_TooltipInfo.GetHyperlink then
-        local data = C_TooltipInfo.GetHyperlink(link)
-        for _, l in ipairs(data and data.lines or {}) do
-            lines[#lines + 1] = { left = l.leftText or "", right = l.rightText or "" }
-        end
-    else
-        if not scanner then
-            scanner = CreateFrame("GameTooltip", "FlowScanTooltip", nil, "GameTooltipTemplate")
-        end
-        scanner:SetOwner(WorldFrame, "ANCHOR_NONE")
-        scanner:ClearLines()
-        scanner:SetHyperlink(link)
-        for i = 1, scanner:NumLines() do
-            local l = _G["FlowScanTooltipTextLeft" .. i]
-            local r = _G["FlowScanTooltipTextRight" .. i]
-            lines[#lines + 1] = { left = l and l:GetText() or "", right = r and r:GetText() or "" }
-        end
-    end
-    if #lines > 0 then lineCache[link] = lines end
-    return lines
-end
-
+-- (G:TooltipLines, what an item's tooltip says: TipLines.lua.)
 local function findLine(item, pattern)
     for _, l in ipairs(G:TooltipLines(item.link)) do
         local a = l.left:match(pattern) or l.right:match(pattern)

@@ -596,6 +596,7 @@ function G.HitBonus(lines, stats, per)
     return { dps = pct * (per.dps or 0), tank = pct * (per.tank or 0), heal = pct * (per.heal or 0) }, pct
 end
 local hitCache = {}
+ns:Register("tipReadAgain", "hitLine", function() wipe(hitCache) end)
 ns:Register("gearAnalyzer", "hit line", function(item)
     if not (item and item.link and G.TooltipLines) then return nil end
     local hit = hitCache[item.link]

@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.79; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.80; unchecked)
 
+- [ ] (26.52.80) With Apothecary Gloves (or any "+N Herbalism / Mining / Skinning / Fishing" gear) in your bags and that profession learned: `/reload`,
+  open your bags. **See:** the profession's picture in the slot's top-right corner, also when the piece is in a gear set. After another `/reload`,
+  "kept gear's tooltips" in the diagnostics. **See:** a line for each kept piece, "whole", with its "Equip:" words.
 - [ ] (26.52.78) In a fight, click a Flow window's cog (Flow Tracker's), then `/flow settings`. **See:** Flow Settings in a window of its own, at
   that window's part; its ticks work; Escape and its X close it. After the fight click the cog again. **See:** the game's Options, the window gone.
   `/reload`: "Blocked actions" is empty, and "--- settings cog" ends "in a fight" for the one clicked in it.

@@ -94,6 +94,7 @@ end
 -- Reading your bags
 -------------------------------------------------------------------------------
 local openCache = {}   -- [itemID] = true/false, from the tooltip when the game says nothing about loot
+ns:Register("tipReadAgain", "bagRoom", function(id) if id then openCache[id] = nil end end)
 local function slotInfo(bag, slot)
     local get = C_Container and C_Container.GetContainerItemInfo
     if not get then return nil end

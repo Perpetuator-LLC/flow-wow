@@ -281,6 +281,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.52.80** What an item's tooltip says is read again until it's whole, so gear for a profession always has that profession's picture in your bags (not checked in game yet). *Your bags; "kept gear's tooltips" in the diagnostics*
 - **26.52.76** Sell an upgrade instead of wearing it: nothing of Flow's puts it on and it's listed on the auction house, never sold to a vendor; one that isn't bound yet and would leave you 5g or more (2g while you save for riding) isn't put on until you choose (not checked in game). *Right-click its row in Flow Improvements or in Flow Auctions, Sell; Shift-click it in Flow Banker, Deposit; Flow Settings, Loot and selling: "Ask before wearing an upgrade worth real gold"*
 - **0.35.997** An item's tooltip says the creatures that drop it most, with their chance; hold Ctrl for every one, a line each with chance, rank and level, and how many stack on its own line (not checked in game). *Point at an item, hold Ctrl*
 - **0.35.982** Every spec's upgrade mark on your bags has a picture, for every class. *Your bags*

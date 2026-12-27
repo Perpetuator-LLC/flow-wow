@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.80
+
+Not checked in game yet:
+
+- **Gear for a profession shows that profession's picture again.** Apothecary Gloves (+2 Herbalism) lost the herb picture in your bags and
+  were kept for "an effect Flow can't score" until the next reload. Flow had read their tooltip before the game had sent all of it, and kept that
+  half for the whole session. A half tooltip isn't kept any more: Flow asks the game for the rest, reads it again when it comes, and works out
+  anew what it had decided from the half one. That goes for everything Flow reads off a tooltip: gear scores, reasons to keep or sell, books,
+  skill items, things to open.
+- **The diagnostics show what was read of each piece of gear you keep**: how many lines, whether that was all of it, and its "Equip:" lines.
+
 ## 26.52.79
 
 Not checked in game yet:

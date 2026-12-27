@@ -216,6 +216,7 @@ end
 -- (26.52.29) What its tooltip says is read once a session (BS.Static): only how many you hold is counted again.
 -- "bestTier" took 11 ms at its worst (23 Dec 23:59), every tooltip in your bags and bank read again each time.
 local statics = {}
+ns:Register("tipReadAgain", "bagSweep", function(id) if id then statics[id] = nil end end)
 function BS.Static(id)
     local s = statics[id]
     if s ~= nil then return s or nil end

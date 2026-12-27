@@ -286,6 +286,7 @@ function D:Snapshot(reason, spread)
         { "dungeon quests", function() if c.dungeonquests then c.dungeonquests("") end end },
         { "quest journal", function() if c.journal then c.journal("25") end end },
         { "banker", function() if c.banker then c.banker("") end end },
+        { "kept gear's tooltips", function() if ns.gear and ns.gear.TipReport then for _, l in ipairs(ns.gear.TipReport()) do print(l) end end end },   -- (26.52.80: TipLines.lua)
         { "gear set icons", function() if c.setsicons then c.setsicons("") end end },
         { "keep sets", function() if c.keepsets then c.keepsets("") end end },
         { "set copies", function() if c.sets then c.sets("") end end },
