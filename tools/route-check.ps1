@@ -95,10 +95,14 @@ $nodes = New-Object System.Collections.ArrayList
 foreach ($s in ($plan | Select-Object -First $Stops)) {
     if ($s.cont -ne $cont -or $null -eq (Num $s.wx)) { continue }
     $g = $goals[$s.key]
+    # (26.52.95) A step spread all over its area is done on the way to the steps with one place (Spread.lua): what's
+    # left of it comes after those, in both orders.
+    $after = @($(if ($s.after) { $s.after.Split(',') } else { @() }))
     [void]$nodes.Add([pscustomobject]@{
+        spread = ($g -and $g.spread -eq '1'); along = ($null -ne $s.along -and $s.along -ne ''); rest = $s.along; waits = $after.Count
         key = $s.key; x = (Num $s.wx); y = (Num $s.wy); i = [int]$s.i
         text = $(if ($g) { $g.text } else { $s.key }); level = $(if ($g) { $g.level } else { '' })
-        deps = @($(if ($g -and $g.deps) { $g.deps.Split(',') } else { @() }))
+        deps = @($(if ($g -and $g.deps) { $g.deps.Split(',') } else { @() })) + $after
         milestone = ($g -and $g.milestone -eq '1'); kind = $(if ($g) { $g.stop } else { '' })
     })
 }
@@ -194,6 +198,18 @@ for ($k = 0; $k -lt [Math]::Min($n, 16); $k++) {
     $ta = $a.text; if ($ta.Length -gt 52) { $ta = $ta.Substring(0, 52) }
     $tb = $b.text; if ($tb.Length -gt 52) { $tb = $tb.Substring(0, 52) }
     Write-Output ("{0}{1,2}  {2,-56} |  {3}" -f $mark, ($k + 1), $ta, $tb)
+}
+
+# --- steps spread all over an area (26.52.95, Modules/Nav/Spread.lua) ----------
+$wide = @($nodes | Where-Object { $_.spread })
+if ($wide.Count -gt 0) {
+    Write-Output ""
+    Write-Output ("--- Spread all over their area ({0}): done on the way to the steps with one place ---" -f $wide.Count)
+    foreach ($w in $wide) {
+        if ($w.along) { Write-Output ("  on the way: {0}: about {1} left after the {2} step(s) with one place it waits for (in both orders)" -f $w.text, $w.rest, $w.waits) }
+        elseif ($w.i -eq 1) { Write-Output ("  led to first: {0} (no step with one place left around it, or your own pick: CHECK if there is one)" -f $w.text) }
+        else { Write-Output ("  a step like any other: {0} (no step with one place around it)" -f $w.text) }
+    }
 }
 
 # --- one use of the hearthstone ------------------------------------------------

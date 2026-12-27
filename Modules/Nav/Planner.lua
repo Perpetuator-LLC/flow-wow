@@ -81,6 +81,7 @@ end
 --           P.COSTLY_FRAC and P.COSTLY_YARDS (0.35.852, RouteSettle.lua)
 --   release = true: a travel step asked first (by Flow, not your pick) may be let go when the
 --           route without it is clearly quicker (the costly margin) and that has settled
+--   by    = why "first" was asked (N:Options); a hold can't put a spread-out step first, your own pick can (Spread.lua)
 --   challenger = function(key) -> may key take over the first step now? (the settling window,
 --           RouteSettle.lua RS.Challenger; nil key: none this plan)
 --   beside = what the steps beside you may go before (Beside.lua B.Opts); only the route's own plan sets it
@@ -224,6 +225,17 @@ local function nearest(from, s)
     m[s], nearD[from][s] = best, bd
     return best, bd
 end
+
+-- What a yard of the leg to step s counts for: the step's own weight, times how far out it is (goal.farMul,
+-- NearFirst.lua). (26.52.95) from: the farMul of the step the leg starts at. The leg back from a far step counts
+-- as far as the leg out: only the legs out did, so with three heads to take 70 yards away it was "cheaper" to
+-- walk 820 yards to a hand-in first and come back for them.
+local function weightOf(s, from)
+    local g = s.goal
+    local far = g.farMul or 1
+    return (g.weight or 1) * (far > from and far or from)
+end
+local function farOf(s) return s and s.goal.farMul or 1 end
 
 local dk = {}   -- (candidates: each spot's distance from you)
 local function byNear(a, b) return dk[a] < dk[b] end
@@ -370,7 +382,7 @@ local function candidates(p, goals)
         local fa = P.CutRank(inCut(a.key), a.goal.milestone or a.goal.keep or P.KeepsPlace(a.key), away and away[a.key])
         local fb = P.CutRank(inCut(b.key), b.goal.milestone or b.goal.keep or P.KeepsPlace(b.key), away and away[b.key])
         if fa ~= fb then return fa > fb end
-        return a.near * (a.goal.weight or 1) < b.near * (b.goal.weight or 1)
+        return a.near * weightOf(a, 1) < b.near * weightOf(b, 1)
     end)
 
     local kept, keptKeys, allKeys = {}, {}, {}
@@ -503,7 +515,9 @@ function P.VisitsFor(left, groups)
 end
 
 -- Splits the kept steps' kill and collect steps into visits (in place).
-local function expand(p, stops)
+-- to: { [key] = where it's handed in } for the spread-out ones among them (Spread.lua): their groups go by what
+-- they cost on the way there, not only by which is nearest.
+local function expand(p, stops, to)
     local N = ns.nav
     local extra, n = 0, #stops
     for i = 1, n do
@@ -519,8 +533,11 @@ local function expand(p, stops)
             table.sort(pts, byNear)
             for j = #pts, P.GROUP_SPOTS + 1, -1 do dk[pts[j]] = nil; pts[j] = nil end
             local groups = P.Groups(pts)
+            local lead = to and to[s.key]
+            if lead then groups = ns.spread.Groups(goal, lead.shape, groups, p, lead.to) end
             local visits = math.min(P.VisitsFor(goal.left, #groups), 1 + (P.MAX_EXTRA - extra))
             if visits >= 2 then
+                if lead then s.near = dist(p.wx, p.wy, groups[1].x, groups[1].y) end
                 for j = 1, visits do
                     local grp = groups[j]
                     for k = #grp.points, MAX_POINTS + 1, -1 do grp.points[k] = nil end
@@ -579,7 +596,7 @@ local function walk(p, order)
         local best, bd = nearest(from, s)
         local on = from.lands or from
         legs[i], pts[i] = dist(on.wx, on.wy, best.wx, best.wy), best
-        total = total + bd * (s.goal.weight or 1)
+        total = total + bd * weightOf(s, farOf(order[i - 1]))
         from = best
     end
     return total, legs, pts
@@ -593,7 +610,7 @@ local function cost(p, order, limit)
     for i = 1, #order do
         local s = order[i]
         local best, bd = nearest(from, s)
-        total = total + bd * (s.goal.weight or 1)
+        total = total + bd * weightOf(s, farOf(order[i - 1]))
         if limit and total >= limit then return total end
         from = best
     end
@@ -624,7 +641,7 @@ local function prefix(p, order)
         fromAt[k], costAt[k] = from, total
         local s = order[k]
         local best, bd = nearest(from, s)
-        total = total + bd * (s.goal.weight or 1)
+        total = total + bd * weightOf(s, farOf(order[k - 1]))
         from = best
     end
     return total
@@ -632,12 +649,13 @@ end
 -- The cost of an order whose steps before `start` are as they were at the last prefix().
 local function costFrom(order, start, limit)
     local from, total = fromAt[start], costAt[start]
+    local was = farOf(order[start - 1])
     for k = start, #order do
         local s = order[k]
         local best, bd = nearest(from, s)
-        total = total + bd * (s.goal.weight or 1)
+        total = total + bd * weightOf(s, was)
         if total >= limit then return total end
-        from = best
+        from, was = best, s.goal.farMul or 1
     end
     return total
 end
@@ -725,7 +743,7 @@ local function greedy(p, stops)
             if waitsArea(s, nearLeft) then ready = false end   -- this area first
             if ready then
                 local _, bd = nearest(from, s)
-                local score = bd * (s.goal.weight or 1)
+                local score = bd * weightOf(s, farOf(order[#order]))
                 if not bestScore or score < bestScore then bestI, bestScore = i, score end
             end
         end
@@ -747,6 +765,26 @@ end
 -- the whole trip per try). Keeps the first change that saves over a yard,
 -- then carries on from there, until a pass finds nothing (or MAX_PASSES).
 local huge = math.huge
+-- (26.52.95) Steps standing together (a farm's three named mobs, a camp's hand-ins) also move as one: moved one
+-- at a time each move makes the trip longer, so with the farm 70 yards away the trip began at a lookout 1,270 off.
+P.RUN_YARDS = 150
+-- The end of the run of steps that starts at i, by where the last prefix() had each done; i itself for none.
+local function runEnd(order, i)
+    local e = i
+    while e + 2 <= #order do   -- (fromAt[k + 1] is where step k is done; the last step's isn't kept)
+        local a, b = fromAt[e + 1], fromAt[e + 2]
+        if a.cont ~= b.cont or dist(a.wx, a.wy, b.wx, b.wy) > P.RUN_YARDS then break end
+        e = e + 1
+    end
+    return e
+end
+-- Moves the steps i..e so that they start at place j of what's left, in place.
+local moving = {}
+local function moveRun(order, i, e, j)
+    local len = e - i + 1
+    for k = 1, len do moving[k] = table.remove(order, i) end
+    for k = len, 1, -1 do table.insert(order, j, moving[k]); moving[k] = nil end
+end
 local function improve(p, order)
     local n = #order
     local limited = noneBelow(order)
@@ -767,6 +805,29 @@ local function improve(p, order)
                     end
                     if not keep then table.remove(order, j); table.insert(order, i, s) end
                 end
+            end
+        end
+        -- Move the steps that stand together, all of them.
+        do
+            local i = 1
+            while i < n do
+                local e = runEnd(order, i)
+                local len = e - i + 1
+                if len >= 2 and len < n then
+                    for j = 1, n - len + 1 do
+                        if j ~= i then
+                            moveRun(order, i, e, j)
+                            local c = costFrom(order, i < j and i or j, limited and best - 1 or huge)
+                            if c < best - 1 and valid(order) then
+                                best, improved = c, true
+                                prefix(p, order)
+                                break
+                            end
+                            moveRun(order, j, j + len - 1, i)
+                        end
+                    end
+                end
+                i = e + 1
             end
         end
         -- Reverse a segment.
@@ -1010,40 +1071,6 @@ local function build(p, stops)
     local ok, fixed = pcall(hubFix, p, order)
     if ok and type(fixed) == "table" and #fixed == #order then return fixed end
     return order
-end
-
--- Pure: a certain thing close by comes before a roaming one (0.35.437).
--- "I just reloaded and it still isn't having me go kill Kuz." The plan was
--- right as far as the walk goes: one more Stormhide, whose nearest spawn spot
--- was 3 yards from where you stood, then Kuz 121 yards on. But a Stormhide
--- spot is only where one can be: with none there the arrow sat on an empty
--- field while a named mob stood two hundred yards away. A step with many
--- spots is done as you go (its mobs are marked wherever you are); a step
--- with one spot is only done by going there.
--- So when the plan starts with a roaming step and a step with a single spot
--- is within `reach` yards of you, that one goes first.
---   order: the visits; isRoaming(visit), isCertain(visit) -> true / false;
---   nearOf(visit) -> yards from you, or nil
--- Returns `order` itself when nothing moves.
-P.CERTAIN_REACH = 250   -- yards from you
-P.ROAM_SPOTS = 4        -- a step with this many spots or more is a roaming one
-function P.CertainFirst(order, isRoaming, isCertain, nearOf, reach)
-    local first = order[1]
-    if not (first and isRoaming(first)) then return order end
-    local best, bestD
-    for j = 2, #order do
-        local s = order[j]
-        if s.key ~= first.key and isCertain(s) then
-            local d = nearOf(s)
-            if type(d) == "number" and d <= (reach or P.CERTAIN_REACH) and (not bestD or d < bestD) then best, bestD = j, d end
-        end
-    end
-    if not best then return order end
-    local out = { order[best] }
-    for i, s in ipairs(order) do
-        if i ~= best then out[#out + 1] = s end
-    end
-    return out
 end
 
 -- Pure: the same visits with each group's brought together (Areas.lua,
@@ -1307,7 +1334,25 @@ function P:Plan(p, goals, opts)
     local stops = candidates(p, goals)
     planMark("the cut: every spot's distance from you")
     if #stops == 0 then return nil end
-    if OPT.groups ~= false and P.GroupsOn() then expand(p, stops) end
+    -- (26.52.95) The steps spread all over an area are done on the way through its fixed ones: out of the order here,
+    -- and what's left of them goes back in behind those (Spread.lua).
+    local SP, along, spreads, keptAlong = ns.spread, nil, nil, nil
+    if SP then
+        stops, along, spreads = SP.Take(stops, p.cont, { first = OPT.first, by = OPT.by, tour = OPT.tour, away = OPT.away })
+        if along then
+            if OPT.first and along[OPT.first] then
+                P.firstRefused = { key = OPT.first, along = true, at = GetTime and GetTime() or 0 }
+                OPT.first, OPT.after = nil, nil
+            end
+            if OPT.after and along[OPT.after] then OPT.after = nil end
+            if OPT.keep and along[OPT.keep] then keptAlong, OPT.keep, OPT.keepAfter = OPT.keep, nil, nil end
+        end
+    end
+    local to   -- (the spread-out ones the arrow does lead to)
+    for _, a in ipairs(spreads or NONE) do
+        if not (along and along[a.key]) then to = to or {}; to[a.key] = a end
+    end
+    if OPT.groups ~= false and P.GroupsOn() then expand(p, stops, to) end
     -- (0.35.836) The cut has already found each step's nearest spot from you (its spots are sorted by
     -- that): kept as the answer to "nearest from you", so it isn't asked again. Not for a step split
     -- into visits (its spots are a group's now).
@@ -1381,6 +1426,7 @@ function P:Plan(p, goals, opts)
     -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
     -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
     P.keepWhy = P.KeepWhy(OPT.keep, OPT.first, order[1] and order[1].key, stops)   -- (0.35.863, for RouteWatch)
+    if keptAlong then P.keepWhy = { key = keptAlong, code = "along", text = "it's done on the way to the steps that have one place" } end
     local keptFirst
     if OPT.keep and not OPT.first and order[1] and order[1].key ~= OPT.keep and P.FirstReady(OPT.keep, stops) then
         local newCost = cost(p, order)
@@ -1446,14 +1492,6 @@ function P:Plan(p, goals, opts)
             function(s) return s.goal and s.goal.deps end)
         if okT and together ~= order and valid(together) then order = together end
     end
-    -- A certain thing close by before a roaming one (P.CertainFirst, 0.35.437), under the same rules.
-    do
-        local okC, sooner = pcall(P.CertainFirst, order,
-            function(s) return s.goal and s.goal.area == true and #(s.goal.points or NONE) >= P.ROAM_SPOTS end,
-            function(s) return s.goal and #(s.goal.points or NONE) == 1 and not s.goal.optional end,
-            function(s) return s.near end)
-        if okC and sooner ~= order and valid(sooner) then order = sooner end
-    end
     -- (26.52.17) A long way off first, and steps beside you the plan would come back for: those first (Beside.lua).
     if OPT.beside and ns.beside then
         local o = OPT.beside
@@ -1476,16 +1514,24 @@ function P:Plan(p, goals, opts)
         planMark("steps beside you first")
     end
     local _, legs, pts = walk(p, order)
+    local onWay
+    if along then
+        order, onWay = SP.Place(order, pts, p, along, { here = OPT.here, detour = OPTIONAL_DETOUR })
+        _, legs, pts = walk(p, order)
+        for key, a in pairs(onWay) do if a.off then leftOff[key] = { code = "along" } end end
+        SP.Undo()
+        planMark("spread-out steps on the way")
+    end
     -- One line a step, at its first visit; its later visits ride on it
     -- (entry.visits) and on plan.hops, the groups in the order they're
     -- planned (the arrow leads from one to the next: AreaHop.lua).
-    local plan, cum, seen = { dropped = dropped, hops = {}, optionalKept = {}, left = leftOff, held = heldIn }, 0, {}
+    local plan, cum, seen = { dropped = dropped, hops = {}, optionalKept = {}, left = leftOff, held = heldIn, along = onWay, spreads = to }, 0, {}
     for i, s in ipairs(order) do
         cum = cum + legs[i]
         if s.goal.optional then plan.optionalKept[s.key] = true end   -- (0.35.731: for the next plan's limitFor)
         local e = seen[s.key]
         if not e then
-            e = { goal = s.goal, point = pts[i], leg = legs[i], cum = cum }
+            e = { goal = s.goal, point = pts[i], leg = legs[i], cum = cum, along = s.along }
             plan[#plan + 1] = e
             seen[s.key] = e
         else
@@ -1504,7 +1550,7 @@ function P:Plan(p, goals, opts)
         P.firstAt = { key = OPT.first, at = at, dropped = (not at) and #(dropped or NONE) or nil }
     end
     nearPt, nearD = {}, {}
-    planMark("the rest (together, certain first, the lines)")
+    planMark("the rest (together, the lines)")
     local most = P.askedMost
     for k, v in pairs(asked) do if v > (most[k] or 0) then most[k] = v end end
     -- (0.35.836) A plan that asks this many distances is a slow one coming back (6,839 in one plan before
@@ -1512,12 +1558,12 @@ function P:Plan(p, goals, opts)
     if asked.far > P.ASK_WARN and ns.problems and ns.problems.Note then
         pcall(ns.problems.Note, "perf", P.PERF, "one plan asked over " .. P.ASK_WARN .. " distances")
     end
-    -- (26.51.31) And how many walks between maps came from the ones kept between plans (G.PlanWalk); 11 parts:
+    -- (26.51.31) And how many walks between maps came from the ones kept between plans (G.PlanWalk); 12 parts:
     -- the plan's own and the distances' four.
     local ws = ns.gates and ns.gates.walkStats
     if ns.perf.PartsLabel then
         ns.perf.PartsLabel(P.PERF, P.AskedWords(asked, most) .. (ws and string.format("; walks between maps since the reload: %d asked, %d worked out",
-            ws.asked, ws.worked) or ""), 11)
+            ws.asked, ws.worked) or ""), 12)
     end
     -- (0.35.949) A slow plan says what it was: "one run took 50 ms or more" x21 named no plan.
     local took = planT0 and debugprofilestop and (debugprofilestop() - planT0) or 0

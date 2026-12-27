@@ -6,7 +6,7 @@
 -- gathered, passed every tick, zone and hold, and was cut by the planner, which weighs the 30 nearest steps: the one
 -- place that took steps off without a word. Now every place that leaves a step out says why, and one reader words it:
 --   * the planner (Planner.lua `leftOff`, on the plan as plan.left): across the sea, no place, too far, waiting for
---     your zones, after a step that is off itself, an optional one too far out of your way;
+--     your zones, after a step that is off itself, an optional one (or a spread-out one) too far out of your way;
 --   * each cut of N:Collect (your ticks, zones, a run, a custom route, a party): WO.Left, by its stage;
 --   * a step held back or hidden carries its own words already (blockedBy, the hidden list).
 -- Read by /flow nav why, the export (tools\route-check.ps1) and the diagnostics "off the route". A step with no
@@ -51,6 +51,7 @@ function WO.Words(off, i)
         return string.format("it waits for \"%s\"%s", i.after or tostring(off.key), i.afterWhy and (", which isn't on the route: " .. i.afterWhy) or ", which isn't on the route")
     end
     if c == "detour" then return string.format("optional, and more than %d yd out of your way", math.floor((off.yards or 0) + 0.5)) end
+    if c == "along" then return "optional and spread out: what's left of it after the steps around it is too far out of your way" end   -- (26.52.95)
     if c == "party" then return "your party's shared route leaves it out" end
     if c == "unplanned" then return "no route is planned at the moment" end
     if c == "new" then return "it came after the route was last planned" end

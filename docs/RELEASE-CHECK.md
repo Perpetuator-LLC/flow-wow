@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.94; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.95; unchecked)
 
+- [ ] (26.52.95) In a zone with a quest whose mobs are everywhere and two or more steps with one place (Arathi: Surgical Spidersilk and the Dabyries' farm). **See:** the arrow
+  on a step with one place; right under it "On the way: Surgical Spidersilk 5/12 (Plains Creeper all around here)"; the spiders still marked. Walk through them: the arrow stays.
+- [ ] (26.52.95) Click that row. **See:** its card says why the arrow isn't going there yet and after which step it will. Open the arrow's panel. **See:** it's under "Along the way".
+- [ ] (26.52.95) Click its ^ in the Flow Router. **See:** the arrow goes to it, and stays. Take the pick back: the arrow is on the fixed step again.
+- [ ] (26.52.95) Finish the steps with one place. **See:** the arrow leads to the spiders, then to the hand-in; "--- broken promises" has nothing new after a `/reload`.
 - [ ] (26.52.94) With a step for common mobs (Plains Creeper or Giant Plains Creeper), click its eye and press Flow Look's key near some. **See:** one is
   targeted, no sound and no chat line as each shows. Kill it and press again: the next one. The step done: the eye goes, and the key looks for them no more.
 - [ ] (26.52.93) With To Steal From Thieves (or any quest for a named mob) on the Flow Tracker, look at its row. **See:** a faded eye at the row's

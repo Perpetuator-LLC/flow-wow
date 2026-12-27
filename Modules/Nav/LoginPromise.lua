@@ -347,6 +347,11 @@ function LP.Weighed(result, p, now)
         LP.Finish(L, "kept", s.goal.text, "after the steps beside you", now)
         return "kept"
     end
+    -- (26.52.95) A step done on the way now (Spread.lua): it goes on as you walk to the others.
+    if kw and kw.code == "along" then
+        LP.Finish(L, "kept", s.goal.text, "it's done on the way there", now)
+        return "kept"
+    end
     if s.goal.key == key or lead == key then
         -- Kept, or kept while a challenger settles (it may still win: watched until it's decided).
         if steady and steady.kept and steady.settling then L.state = "settling" return "settling" end

@@ -106,6 +106,7 @@ list to walk through.
 ## The route and the arrow
 
 - **26.52.94** An eye beside a step's mobs, common or named, or a walking quest giver on the Flow Tracker: click and Flow Look's key targets them, with a sound when a named one shows, until the step is done; again: stop, and your own names come back; Ctrl or Shift + click: one more. Flow Look also says when the mob is someone else's, and what else its key does (not checked in game yet). *The eye at a row's right end; off in Flow Settings, Finding your way*
+- **26.52.95** A quest whose mobs or items are all over a zone is done on the way to the steps with one place; the arrow leads to what's left of it afterwards, before its hand-in (not checked in game yet). *"On the way: ..." in the Flow Tracker, the arrow's panel and the Flow Router; click it to go there now; Flow Settings, Finding your way, "Lead me to spread-out quests too"*
 - **26.52.85** Focus: Flow picks the zone worth the most XP a minute at your level, finishes the area you're in before it leaves, skips far lower quests unless something needs them, and says why; the rest of your log is parked with its reason or safe to drop (not checked in game yet). *The Flow menu, Order, first row; click its line in the Flow Router or under the Flow Tracker to skip, stay, choose or stop; `/flow focusmode`*
 
 - **26.52.84** Quests in your log keep a place on the route when many new ones come up, and every step off the route says why (not checked in game yet). *`/flow nav why`*

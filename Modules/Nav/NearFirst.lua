@@ -5,20 +5,19 @@ local _, ns = ...
 --
 -- The planner minimises sum(distance x weight). On its own a step 2,000 yd
 -- away and one 50 yd away cost the same per yard, so a tight cluster of kills
--- next to you can be split up by one far step, or by an item drop whose mobs
--- are spread over the zone. Each time the route is planned, this scales a
--- step's weight by how far it is from where you stand now:
+-- next to you can be split up by one far step. Each time the route is
+-- planned, this scales a step's weight by how far it is from where you stand now:
 --   * up to 300 yd away: unchanged
 --   * beyond that: +1x per 700 yd more, at most 3x
---   * item-drop steps (kind "collect") not within 150 yd: another
---     1.5x. They are still planned (their quest can't be turned in without
---     them), just after the kills near you.
+--   * (Until 26.52.95 an item drop over 150 yd off counted 1.5x more, for drops
+--     whose mobs are all over the zone. Those go along with the fixed steps now
+--     (Spread.lua), and a head to take off one named mob is as good as a kill.)
 --   * milestones (class training, your mount) are left alone.
 --   * not on the "Shortest" route (or the completionist one): that's
 --     already distance only, and should stay the shortest.
--- The planner re-plans as you move, so "near" always means near you. The
--- steps get their own weights back after each plan (their weight is set once
--- per collect, by the step itself and the route objective in XpValue.lua).
+-- The planner re-plans as you move, so "near" always means near you. It's
+-- goal.farMul, for the length of a plan, beside the step's own weight; the leg
+-- back from a far step counts as far as the leg out (Planner.lua, weightOf).
 --   /flow nearfirst on|off     (on by default)
 -------------------------------------------------------------------------------
 
@@ -27,7 +26,6 @@ local F = {}
 ns.nearFirst = F
 
 local NEAR, SPAN, MAX_MUL = 300, 700, 3
-local DROP_MUL, DROP_NEAR = 1.5, 150
 
 function F.On() return not (ns.db and ns.db.nearFirst == false) end
 -- "Shortest" (and the completionist route, which plans by distance) asks for
@@ -47,7 +45,6 @@ function F.Multiplier(goal, d)
     if goal.milestone then return 1 end
     local m = 1
     if d and d > NEAR then m = math.min(MAX_MUL, 1 + (d - NEAR) / SPAN) end
-    if goal.kind == "collect" and not (d and d <= DROP_NEAR) then m = m * DROP_MUL end
     return m
 end
 
@@ -70,13 +67,10 @@ function P.Plan(self, p, goals, opts)
     local saved = {}
     for _, g in ipairs(goals) do
         local m = F.Multiplier(g, F.Nearest(p, g))
-        if m ~= 1 then
-            saved[g] = g.weight or false
-            g.weight = (g.weight or 1) * m
-        end
+        if m ~= 1 then g.farMul = m; saved[#saved + 1] = g end
     end
     local ok, result = pcall(plan, self, p, goals, opts)
-    for g, w in pairs(saved) do g.weight = w or nil end
+    for _, g in ipairs(saved) do g.farMul = nil end
     if not ok then error(result, 0) end
     return result
 end

@@ -195,6 +195,9 @@ function X.Lines()
                 fields[#fields + 1] = { "offcode", okW and code or "none" }
                 fields[#fields + 1] = { "off", okW and words or nil }
             end
+            -- (26.52.95) All over its area (Spread.lua): done on the way to the steps with one place.
+            local okS, wide = pcall(ns.spread.IsSpread, g, pt and pt.cont)
+            fields[#fields + 1] = { "spread", okS and wide and true or nil }
             fields[#fields + 1] = { "text", g.text or g.title }
             add("goal", fields)
         end
@@ -210,6 +213,10 @@ function X.Lines()
         -- The route, in order.
         for i, s in ipairs(N.plan or {}) do
             local fields = { { "i", i }, { "key", s.goal.key }, { "leg", s.leg }, { "cum", s.cum } }
+            if s.along then   -- (26.52.95: not led to until these are done; about how many are left of it then)
+                fields[#fields + 1] = { "along", s.along.rest }
+                fields[#fields + 1] = { "after", table.concat(s.along.after, ",") }
+            end
             spot(fields, s.point)
             add("plan", fields)
         end

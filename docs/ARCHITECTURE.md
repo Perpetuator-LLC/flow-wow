@@ -422,11 +422,36 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
 The planner (`Modules/Nav/Planner.lua`) minimises sum(distance x weight). A step's weight is
 set when the route is collected: by the step itself (`navGoal`) and by the route objective
 (`routeObjective`, `Modules/Nav/XpValue.lua`). `Modules/Nav/NearFirst.lua` adds a weight that
-depends on where you stand, so it is applied on every plan, not at collect: steps beyond 300 yd
-get up to 3x heavier, item drops not within 150 yd 1.5x more, milestones are left alone. The
-goals get their own weights back after each plan. `/flow nearfirst on|off`. Not on the
+depends on where you stand, so it is applied on every plan, not at collect (`goal.farMul`): steps beyond
+300 yd get up to 3x heavier, milestones are left alone. The leg back from a far step counts as far as the
+leg out (`weightOf`, 26.52.95): only the legs out did, so going far first and coming back looked cheap. `/flow nearfirst on|off`. Not on the
 "Shortest" objective (or with low-level quests ticked, which plans by distance): that stays the
 shortest path.
+
+### Fixed and spread-out steps
+
+`Modules/Nav/Spread.lua` (`ns.spread`, 26.52.95): a step is **spread** by how its spots lie (`SP.Shape`): 500 yd or
+more across and no one place (120 yd round a spot) with half of them. Anything else is **fixed**, and so is one
+mob to find (`need` 1, `goal.roams`), however many places it was seen. No list of quests, no count of spots.
+
+- `P:Plan` calls `SP.Take` after the cut: a spread step with fixed work in its field (a fixed step within 300 yd of one of
+  its spots, not near its hand-in, not optional, not one that needs it, not for after this zone) is taken out of the
+  order, and what needs it gets those fixed steps in `goal.deps` for the length of the plan (`SP.Undo`).
+- After the order is final `SP.Place` puts it back behind them, at the spot that costs least: the detour, plus the walk
+  between the mobs still needed (`SP.Left`: mobs within 50 yd of the way times the chance of a drop from `KillCost.lua`;
+  `SP.Walk`: how thick they stand there). The entry has `s.along`, the plan `plan.along[key]`: left, got, rest,
+  waits, after, detour. `plan.spreads` are the spread ones the arrow does lead to (their groups ordered by `SP.Groups`).
+- Only your pick, a preview or a trip you spent something on puts a spread step first while it goes along: a hold
+  (`arrived`, `settling`, `frozen`, `flight step`: `opts.by`) is set aside (`P.firstRefused`), as is keeping it first (`P.keepWhy.code` "along").
+- `ns.spread.Note(plan)` after the route's own plan; `ns.spread.IsAlong(key)` is what the rest asks: `RW.Arrived` lets go of it,
+  `RW.CheckPromise` and `LP.Weighed` don't count turning from it, `N:FormatStop` words its row, `AR.Fold` leaves it
+  out of an area's row, `RT.AlongRows` puts it under the next step. `N.alongGoals` (optional crafting materials) is the
+  other kind of "along the way": never on the route at all.
+- It replaced a weight for 20 spots or more (0.35.233), `P.CertainFirst` (0.35.437) and near-first's 1.5x for item drops.
+- The export says `spread` on a goal, `along` and `after` on the plan's row; `tools\route-check.ps1` keeps the same rule.
+- The diagnostics' "--- route settling" has a line for each. Tests: `Modules/Tests/Spread.lua`.
+
+Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
 
 What a quest pays (`ns.xpValue.Worth(id, questLevel, myLevel, inLog)`, 0.35.820): the game's
 `GetQuestLogRewardXP` while it's in your log, else Questie's per-quest table (QuestieDB's Forever

@@ -4328,6 +4328,13 @@ end
 -- points at now, grey for the rest; the text takes the kind's colour.
 -- members: the steps of an area's row (Areas.lua, AR.FoldOf), nil for a step's own row.
 function N:FormatStop(i, goal, label, members)
+    -- (26.52.95) One done on the way to the others, not led to: said so, with no number of its own (Spread.lua).
+    if ns.spread and ns.spread.IsAlong(goal.key) then
+        local text, around = ns.spread.Words(goal, self:PlayerPos())
+        local k = ns.theme.kinds[self:StopKind(goal)]
+        return string.format("%s|cff%s%s|r%s", k and k.icon and string.format("|T%s:13:13|t ", k.icon) or "", k and k.color.hex or "ffffff", text,
+            around and string.format(" |cff888888(%s)|r", around) or "")
+    end
     local kindName = self:StopKind(goal)
     local kind = ns.theme.kinds[kindName]
     local path = kind and kind.icon
@@ -5943,7 +5950,7 @@ function N:Options(sel)
         N.lastTour = tour                     -- (0.35.852: this hub's pickups, for a broken promise's record)
     end
     local okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end)
-    return { first = first, tour = tour, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
+    return { first = first, by = by, tour = tour, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
              ride = ns.rides and ns.rides.PlanRide() or nil,
              -- (Trips you've made, and how long they took: Legs.lua.)
@@ -6115,6 +6122,7 @@ local function choose(p)
         -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
         -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
         -- (0.35.706: which steps came and went since the plan before, for the change's record.)
+        if ns.spread then ns.spread.Note(plan) end   -- (26.52.95: what's done on the way, before the first step is judged)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
         if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)); pcall(ns.beside.NoteCamp, ns.beside.camp) end   -- (26.52.17)
@@ -7341,7 +7349,7 @@ local function showPanel()
             #N.plan - 1, N.plan[#N.plan].cum or 0)
         local labels = N:PlanLabels(N.plan)
         for i, s in ipairs(N.plan) do
-            if i > 1 then
+            if i > 1 and not s.along then
                 if i > 10 then lines[#lines + 1] = "  ..."; break end
                 lines[#lines + 1] = "  " .. N:FormatStop(i, s.goal, labels[i])
                     .. string.format(" |cff888888(+%d yd)|r", s.leg or 0)
@@ -7352,10 +7360,12 @@ local function showPanel()
         end
     end
     -- Things to pick up as you go, never a detour of their own.
-    if N.alongGoals and #N.alongGoals > 0 then
+    local onWay = ns.spread and ns.spread.List(N.plan) or {}
+    if #onWay + #(N.alongGoals or {}) > 0 then
         lines[#lines + 1] = " "
-        lines[#lines + 1] = "|cffffd200Along the way|r |cff888888(loot these when you meet them; no detour)|r"
-        for _, a in ipairs(N.alongGoals) do lines[#lines + 1] = "  |cffcccccc" .. (a.text or a.title or "?") .. "|r" end
+        lines[#lines + 1] = "|cffffd200Along the way|r |cff888888(do these when you meet them; no detour)|r"
+        for _, a in ipairs(onWay) do lines[#lines + 1] = "  " .. N:FormatStop(0, a) end   -- (26.52.95)
+        for _, a in ipairs(N.alongGoals or {}) do lines[#lines + 1] = "  |cffcccccc" .. (a.text or a.title or "?") .. "|r" end
     end
     lines[#lines + 1] = " "
     lines[#lines + 1] = "|cff888888Right-click the arrow for options. Click the arrow or the ^ tab to fold this away.|r"

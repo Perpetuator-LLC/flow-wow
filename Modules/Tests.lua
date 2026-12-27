@@ -856,15 +856,13 @@ ns:Register("test", "travel time: forges and fires you've used count as station 
     t:eq(s and s.map, 1426, "learned with its map")
 end)
 
-ns:Register("test", "planner: near first, far steps and item drops wait", function(t)
+ns:Register("test", "planner: near first, far steps wait", function(t)
     local F = ns.nearFirst
     t:eq(F.Multiplier({}, 100), 1, "close: unchanged")
     t:near(F.Multiplier({}, 1000), 2, 0.001, "1,000 yd: 2x")
     t:eq(F.Multiplier({}, 9000), 3, "capped at 3x")
     t:eq(F.Multiplier({ milestone = true }, 9000), 1, "class training left alone")
-    t:eq(F.Multiplier({ kind = "collect" }, 100), 1, "an item drop right here is fine")
-    t:near(F.Multiplier({ kind = "collect" }, 200), 1.5, 0.001, "a drop further off waits")
-    t:eq(F.Multiplier({ kind = "collect" }, nil), 1.5, "a drop with no spot near you waits")
+    t:eq(F.Multiplier({ kind = "collect" }, 200), 1, "an item drop counts as any other step (26.52.95: a spread-out one goes along, Spread.lua)")
 
     local p = { cont = 0, wx = 0, wy = 0 }
     local function goal(key, x, extra)
@@ -872,28 +870,21 @@ ns:Register("test", "planner: near first, far steps and item drops wait", functi
         for k, v in pairs(extra or {}) do g[k] = v end
         return g
     end
-    -- Both straight ahead, the drop a little nearer. Unweighted the drop comes
-    -- first (300 + 10 yd vs 310 + 10); near first makes it 1.5x heavier, so the
-    -- kill right behind it comes first (310 + 10 x 1.5 vs 300 x 1.5 + 10).
-    local drop = goal("1:1", 300, { kind = "collect" })
-    local kill = goal("2:1", 310, { kind = "kill", weight = 1 })
+    -- A hand-in 820 yd one way, three to kill 80 yd the other way (the farm in Arathi, 26.52.95), then the camp
+    -- 2,000 yd on past the hand-in. The way back from the far one counts as far as the way out.
+    local far = goal("1:done", 820, { kind = "turnin", weight = 0.8 })
+    local a, b = goal("2:1", -70, { kind = "kill", weight = 1 }), goal("2:2", -80, { kind = "kill" })
+    local list = { far, a, b }
     -- On the Most XP route whatever yours is: near first leaves Shortest
     -- alone (0.35.126), so on Shortest this test failed (0.35.132).
     with(ns.xpValue, "Objective", function() return "xp" end, function()
     with(ns.db, "nearFirst", true, function()
-        local plan = ns.planner:Plan(p, { drop, kill }, { areaFirst = false })   -- (whatever your own "finish this area first" is)
-        t:eq(plan and plan[1].goal.key, "2:1", "a kill right behind an item drop comes first")
-        t:eq(drop.weight, nil, "the drop gets its own weight back")
-        t:eq(kill.weight, 1, "the kill gets its own weight back")
+        local plan = ns.planner:Plan(p, list, { areaFirst = false })   -- (whatever your own "finish this area first" is)
+        t:ok(plan and plan[1].goal.key:find("^2:") ~= nil, "the near ones first")
+        t:eq(plan and plan[3] and plan[3].goal.key, "1:done", "the far hand-in last")
+        t:eq(far.farMul, nil, "nothing of it stays on the step")
+        t:ok(far.weight == 0.8 and a.weight == 1 and b.weight == nil, "and its own weight is never touched")
     end)
-    with(ns.db, "nearFirst", false, function()
-        local plan = ns.planner:Plan(p, { drop, kill }, { areaFirst = false })   -- (whatever your own "finish this area first" is)
-        t:eq(plan and plan[1].goal.key, "1:1", "off: the nearer drop comes first")
-    end)
-    end)
-    with(ns.xpValue, "Objective", function() return "distance" end, function()
-        local plan = ns.planner:Plan(p, { drop, kill }, { areaFirst = false })   -- (whatever your own "finish this area first" is)
-        t:eq(plan and plan[1].goal.key, "1:1", "Shortest: the nearer drop comes first (near first stays out)")
     end)
 end)
 
@@ -13772,11 +13763,8 @@ ns:Register("test", "buttons: key binds to the right, names from the bottom left
     if b then t:near(b:GetWidth(), ns.buffButton.SIZE, 0.5, "the self button is there") end
 end)
 
-ns:Register("test", "route: a step spread all over the area comes after the exact ones", function(t)
+ns:Register("test", "route: a kill step says how high its mobs are, and one all over the area weighs as any other", function(t)
     local Q = ns.quests
-    t:ok(Q.IsSpread(80) and Q.IsSpread(20), "80 spots (or 20): spread out")
-    t:ok(not Q.IsSpread(19) and not Q.IsSpread(1) and not Q.IsSpread(nil), "a handful, or one exact place: not")
-    t:ok(Q.SPREAD_WEIGHT > 1 and Q.SPREAD_WEIGHT < 1.6, "a little heavier than a normal step, lighter than an elite one")
     -- Through the step builder: a mob with many spawns, and one with a single place.
     local many, one = {}, { { 50, 50 } }
     for i = 1, 30 do many[i] = { 20 + i, 30 + (i % 7) } end
@@ -13800,12 +13788,8 @@ ns:Register("test", "route: a step spread all over the area comes after the exac
         if g.key == "990001:1" then wide = g end
         if g.key == "990002:1" then exact = g end
     end
-    if wide and exact and #wide.points >= Q.SPREAD_SPOTS then
-        t:ok(wide.spread == true and wide.weight == Q.SPREAD_WEIGHT, "the mob with 30 spots: marked spread out, a little heavier")
-        t:ok(exact.spread == nil and exact.weight == nil, "the one exact place: as before")
-        local said = false
-        for _, d in ipairs(wide.details) do if d:find("all over the area", 1, true) then said = true end end
-        t:ok(said, "its details say why it comes later")
+    if wide and exact and #wide.points >= 20 then
+        t:ok(wide.weight == nil and exact.weight == nil, "no weight for many spots: how they lie decides, in the planner (26.52.95, Spread.lua)")
         local levels = false
         for _, d in ipairs(wide.details) do if d == "- Wide Mob (11-12)" then levels = true end end
         t:ok(levels, "and how high its mobs are")
@@ -22878,34 +22862,12 @@ ns:Register("test", "route: a quest's objectives near each other are done togeth
 end)
 
 -------------------------------------------------------------------------------
--- 0.35.437: a certain thing close by comes before a roaming one; and every
+-- 0.35.437: a named mob comes before a kill spread out around it (Spread.lua since 26.52.95); and every
 -- step is planned, in a group or not.
 -------------------------------------------------------------------------------
 
 ns:Register("test", "route: a named mob near you comes before one more of a roaming kill, and no step is ever left out for not being in a group", function(t)
     local P, AR = ns.planner, ns.areas
-    local function item(key, spots, near, optional)
-        local points = {}
-        for i = 1, spots do points[i] = { cont = 1, wx = i, wy = 0 } end
-        return { key = key, near = near, goal = { key = key, area = spots > 1 or nil, points = points, optional = optional } }
-    end
-    local function roaming(s) return s.goal.area == true and #s.goal.points >= P.ROAM_SPOTS end
-    local function certain(s) return #s.goal.points == 1 and not s.goal.optional end
-    local function near(s) return s.near end
-    local function keys(list) local out = {} for i, s in ipairs(list) do out[i] = s.key end return table.concat(out, " ") end
-    -- One more Stormhide (42 spots, the nearest 3 yd off), Kuz 121 yd on, the dwarves 600 yd away.
-    local order = { item("stormhide", 42, 3), item("kuz", 1, 121), item("dwarves", 20, 600) }
-    t:eq(keys(P.CertainFirst(order, roaming, certain, near)), "kuz stormhide dwarves", "the named mob first, the roaming kill after")
-    -- Not when it's far, when the plan doesn't start with a roaming step, or for an optional step.
-    local farOff = { item("stormhide", 42, 3), item("kuz", 1, 900) }
-    t:ok(P.CertainFirst(farOff, roaming, certain, near) == farOff, "a named mob 900 yd away: the order stays")
-    local fixed = { item("chest", 1, 10), item("kuz", 1, 121) }
-    t:ok(P.CertainFirst(fixed, roaming, certain, near) == fixed, "the plan starts with a certain step already: the order stays")
-    local opt = { item("stormhide", 42, 3), item("flightpath", 1, 60, true) }
-    t:ok(P.CertainFirst(opt, roaming, certain, near) == opt, "an optional step doesn't jump the queue")
-    local two = { item("stormhide", 42, 3), item("far-chest", 1, 200), item("kuz", 1, 121) }
-    t:eq(keys(P.CertainFirst(two, roaming, certain, near)), "kuz stormhide far-chest", "of two, the nearer")
-    t:ok(P.CertainFirst({}, roaming, certain, near) ~= nil, "no plan: nothing to do")
     -- Through the planner, as it was: you stand on a Stormhide spot, Kuz is 121 yd away.
     local stormhides = {}
     for i = 0, 9 do stormhides[#stormhides + 1] = { cont = 1, wx = 3 + i * 90, wy = (i % 3) * 80 } end

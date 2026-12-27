@@ -77,6 +77,13 @@ end
 -- Called from N:Options with the step first now (N.current) and you: the key to keep first, or nil.
 function RW.Arrived(present, p)
     local N = ns.nav
+    -- (26.52.95) A step done on the way to the others isn't one to stand at: with its mobs all over the area you're
+    -- always "there", and it held the route (Spread.lua). The step the arrow leads to now can be held instead.
+    if RW.held and ns.spread and ns.spread.IsAlong(RW.held) then
+        ns:Log("nav", string.format("arrived: %s no longer held (it's done on the way)", tostring(RW.heldText or RW.held)))
+        RW.held, RW.heldText = nil, nil
+        saveHold(nil)
+    end
     local c = N and N.current
     -- Just reloaded: the step held before it, once it's back (see above).
     local saved = ns.db and ns.db.nav and ns.db.nav.arrivedHold
@@ -471,7 +478,8 @@ function RW.CheckPromise(old, new, e)
     local wayTo = ns.nav and ns.nav.Goals and RW.WayTo(ns.nav:Goals(), new.key, old.key)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
-                onTheWay = wayTo or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key) or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
+                -- (26.52.95) One done on the way to the fixed steps isn't turned from: it goes on as you walk (Spread.lua).
+                onTheWay = wayTo or (ns.spread and ns.spread.IsAlong(old.key)) or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key) or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
                 -- (0.35.945: Take it, clicked on the quicker-way bar, is your pick too.)
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it" or e.took == "click" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }

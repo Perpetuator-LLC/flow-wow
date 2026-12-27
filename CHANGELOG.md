@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.95
+
+Not checked in game yet:
+
+- **Quests spread all over a zone are done on the way.** "They should not be where the arrows point ... pick the point items that we can focus on
+  traveling to and make a loop through those back to where we do the turn-in. And then as we do those, we'll pick up these other ones." The arrow
+  goes to the steps that have one place (a named mob, a camp, someone to talk to), and a quest whose mobs or items are everywhere comes along.
+  Flow tells them apart by how the spots lie: forty ogres in one camp are one place, six spots in the corners of a zone aren't.
+- **You still see it.** Under your next step the Flow Tracker says "On the way: Surgical Spidersilk 5/12 (Plains Creeper all around here)". The arrow's panel
+  and the Flow Router say it too, and the mobs keep their marks. Its card says why the arrow isn't going there yet, when it will, and about how many you'll still need.
+- **What's left comes last.** Once the steps around it are done, and before its hand-in, the arrow leads to the rest of it: where the mobs stand thickest
+  for the least walking on your way. With nothing else to do in its area it leads there at once. Pick it yourself and the arrow goes there, always.
+- **Standing among its mobs no longer holds the route.** A spider was always near, so Flow thought you had arrived and stayed on it.
+- **Three things to do in one place are planned as one stop.** With a farm's three named mobs 80 yards off, the shortest trip could still come out starting
+  1,270 yards away. The way back from a far step now counts as much as the way out, too.
+- "Lead me to spread-out quests too" (Flow Settings, Finding your way) brings back an arrow that treats them like any other step. Off by default.
+
 ## 26.52.94
 
 Not checked in game yet:

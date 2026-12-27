@@ -237,7 +237,8 @@ end
 -- the last of them is done. The arrow goes to the nearest spot of any of them.
 -- What isn't interchangeable keeps its own row: a hand-in, a pick-up, someone
 -- to talk to, an item to use, an elite, a single named mob (one spot, or one
--- to kill).
+-- to kill), one done on the way to the others (26.52.95: the arrow goes to the
+-- nearest of the row's spots, and that's never where it leads: Spread.lua).
 -- Only what's shown changes: the route is planned exactly as before (the
 -- planner already keeps the group together, P.Together).
 -------------------------------------------------------------------------------
@@ -274,13 +275,13 @@ function AR.Fold(plan, on)
     if on then
         for _, s in ipairs(plan or {}) do
             local g = s.goal
-            if AR.Foldable(g) then count[g.areaGroup] = (count[g.areaGroup] or 0) + 1 end
+            if not s.along and AR.Foldable(g) then count[g.areaGroup] = (count[g.areaGroup] or 0) + 1 end
         end
     end
     local byGroup = {}
     for i, s in ipairs(plan or {}) do
         local g = s.goal
-        local grp = on and AR.Foldable(g) and (count[g.areaGroup] or 0) >= 2 and g.areaGroup or nil
+        local grp = on and not s.along and AR.Foldable(g) and (count[g.areaGroup] or 0) >= 2 and g.areaGroup or nil
         local row = grp and byGroup[grp]
         if row then
             row.members[#row.members + 1] = g

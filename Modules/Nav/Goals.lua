@@ -534,8 +534,7 @@ local function questGoals(db, q, goals, opts)
                 if not skip(key) then
                     goals[#goals + 1] = {
                         key = key, points = points, known = known, title = title, level = quest.level,
-                        weight = (elite or hard) and 1.6 or (ns.quests.IsSpread(#points) and ns.quests.SPREAD_WEIGHT) or nil,
-                        spread = ns.quests.IsSpread(#points) or nil,
+                        weight = (elite or hard) and 1.6 or nil,
                         elite = elite or nil, hard = hard or nil, helping = opts.who,
                         npcs = #targets > 0 and targets or nil, area = true, target = what,
                         -- (How many are still to get: the planner sizes its visits by it.)
@@ -575,7 +574,6 @@ local function questGoals(db, q, goals, opts)
                                 local okB, line = pcall(ns.questBuy.LineFor, od.Id, what, ns.questBuy.LeftOf(q.id, i))
                                 if okB and line then d[#d + 1] = line end
                             end
-                            if ns.quests.IsSpread(#points) then d[#d + 1] = "Found all over the area: Flow plans the exact spots near it first, and you get these on the way." end
                             return d
                         end)(),
                         blockedBy = held and string.format("%s: back on the route at level %d (or in a group)",
@@ -913,8 +911,6 @@ local function questGoals(db, q, goals, opts)
                     mobIds = crowd and #crowd.mobIds > 0 and crowd.mobIds or nil,
                     rep = ns.quests.RepObjective(q.objectives, crowd and crowd.desc) or nil,   -- (0.35.841: rep a kill, RepKill.lua)
                     moreMobs = crowd and ns.quests.CrowdMore(crowd) or nil,   -- (hold Ctrl over the step: every kind)
-                    spread = crowd and ns.quests.IsSpread(#points) or nil,
-                    weight = crowd and ns.quests.IsSpread(#points) and ns.quests.SPREAD_WEIGHT or nil,
                     text = (title and (title .. ": ") or "") .. words,
                     details = d,
                 }
@@ -956,16 +952,6 @@ local function questGoals(db, q, goals, opts)
         turnIn.finished = true   -- (26.52.13: all it still asks for lies in your bank, for the hand-in across the sea)
     end
 end
--- A step whose mobs or items are spread all over an area (many spots) is
--- planned a little later than a step at one exact place nearby: "you have
--- me focus on ones that are all over the area first; wouldn't it be better
--- to go to the specific ones, and on the way I'll probably get the others?"
--- (0.35.233) Its legs cost more, so the planner puts it where you're
--- passing through anyway.
-ns.quests.SPREAD_SPOTS = 20     -- this many spots or more: spread out
-ns.quests.SPREAD_WEIGHT = 1.3
-function ns.quests.IsSpread(spots) return (spots or 0) >= ns.quests.SPREAD_SPOTS end
-
 -- One quest's objective steps are held together (0.35.780). "It has these
 -- quests for me over in Arathi Highlands ... level 36 ... 4 levels above me.
 -- I don't want to go in there." To Steal From Thieves wants three heads: the

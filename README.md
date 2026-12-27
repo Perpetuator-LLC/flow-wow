@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
+  spiders that are everywhere come along: "On the way: Surgical Spidersilk 5/12". What's left of them comes last, before the hand-in.
 - **An eye beside your step's mobs** (26.52.94, not checked in game yet): click the eye on a row in the Flow Tracker and Flow Look's key targets those
   mobs, with a sound when a named one shows. Click again to stop; Ctrl or Shift + click looks for more than one.
 - **How long a drop takes you** (26.52.92, not checked in game yet): hold Ctrl over a mob your quest needs something from. Each mob that drops it says its

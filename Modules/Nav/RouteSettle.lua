@@ -194,6 +194,7 @@ function RS.Lines()
     end
     if ns.beside then
         out[#out + 1] = ns.beside.Line()   -- (26.52.17)
+        if ns.spread then for _, l in ipairs(ns.spread.Lines()) do out[#out + 1] = l end end   -- (26.52.95)
         for _, line in ipairs(ns.beside.CampLines(ns.beside.camp)) do out[#out + 1] = "  camp: " .. line end   -- (26.52.66)
     end
     return out

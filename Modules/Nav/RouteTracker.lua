@@ -223,6 +223,19 @@ function RT.RowIndexes(plan, fold, here, shown, lead, hereStops)
     for r = 1, math.min(#rows, want) do idx[r] = rows[r].i end
     return idx, math.min(ROWS, math.max(shown or ROWS, leadRows))
 end
+-- Pure: (26.52.95) with what's done on the way to the next steps (Spread.lua) right under your next step, whatever
+-- its place on the route: that's where you look for it. idx, nRows: RT.RowIndexes'. -> idx, nRows (room for them added)
+function RT.AlongRows(plan, idx, nRows)
+    local along = {}
+    for i, s in ipairs(plan or {}) do if s.along then along[#along + 1] = i end end
+    if #along == 0 then return idx, nRows end
+    local out, had = {}, 0
+    for _, i in ipairs(idx) do
+        if plan[i].along then had = had + 1 else out[#out + 1] = i end
+    end
+    for k, i in ipairs(along) do table.insert(out, math.min(#out, 1) + k, i) end
+    return out, math.min(ROWS, nRows + #along - had)
+end
 RT._Frame = function() return frame end   -- (tests)
 function RT:SetHere(on) ns.nav:SetArea(on) end
 
@@ -739,6 +752,7 @@ function RT:Refresh()
         local here = RT.Here()
         local idx, nRows = RT.RowIndexes(plan, fold, here, ns.nav:StopsShown(), ns.areas and ns.areas.Lead(plan) or 1,
             here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or nil)
+        idx, nRows = RT.AlongRows(plan, idx, nRows)
         local nPlan = math.min(#idx, nRows)
         for i = 1, ROWS do
             local r = frame.rows[i]
