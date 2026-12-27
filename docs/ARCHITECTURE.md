@@ -856,7 +856,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   back pops out the section you came from. A section's title can name itself for that row
   (`backText = "All dungeons"`). `opts.home = { name, section, build }`: where a menu opened by itself
   belongs (a dungeon's menu: `D.Home()`); `opts.again`: builds its items anew when you come back.
-  Don't add your own "< back" rows.
+  Don't add your own "< back" rows. (26.52.73) A panel with more rows than the screen has room for scrolls (`Menu.Room`,
+  `Menu.View`, `Menu.ScrollBy`; strips at its ends say how many more), and keeps its place when it's drawn again or gone back to.
 - `ns.buttonTip` (`Modules/Rotation/ButtonTip.lua`): one tooltip for every Flow button. A button says
   what it casts (`BT.Register(b, fn)` -> `{ step, presses, key, locked, notes, more, menu }`); `BT.Show`
   lays it out: the spell's own tooltip, "Button N · key", why; holding Ctrl (or over its move handle,
@@ -1373,6 +1374,9 @@ and a button to Flow Dungeon Map on the same dungeon (and Flow Dungeon Map has "
 "2 of 4 done" of its quests for you, in your log, to get; a few dungeons a pass, `DW.COUNT_PASS`, kept per `D.gen`), a tick when
 it's on your route and a map icon (`DW:DungeonOnMap`, DungeonFocus.lua's opener); the picked one says this trip's run on its own
 line (`DW.RunText` over `DW.RunsOf`) and has the menu's three route choices (`D.MODES` through `DW:SetMode` -> `D:SetRunMode`).
+`Modules/Nav/DungeonNow.lua` (`ns.dungeonNow`, 26.52.73) is the one answer to "which dungeon now", for every dungeon window, button and
+key opened without a name (`N.Order`: the one you're in, the first on the route, one with quests left, a finished one last; `N.Key`,
+`N.Runs`), and the dungeons to pick from (`N.Groups`: yours, near your level, the rest, names this game says nothing about).
 `Modules/Nav/DungeonMap.lua` (`ns.dungeonMap`, Flow Dungeon Map) draws a dungeon from the game's map data, reading only
 (`DM.api`: `C_Map.GetMapInfo`, `GetMapArtLayers`, `GetMapArtLayerTextures`, `GetMapGroupMembersInfo`,
 `C_EncounterJournal.GetEncountersOnMap`; never the world map's own functions). `DM.Read(map, api)` gathers it, `DM.Grid`,

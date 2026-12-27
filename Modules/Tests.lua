@@ -25582,11 +25582,12 @@ end)
 ns:Register("test", "click: Flow Dungeon Map lists every dungeon to pick from", function(t)
     local DM = ns.dungeonMap
     local picked
-    local items = DM.PickItems({ "Blackfathom Deeps", "Ragefire Chasm" }, "Ragefire Chasm", function(n) picked = n end)
-    t:ok(items[1].title == true, "a title first")
-    t:eq(#items, 3, "then one row a dungeon")
-    t:ok(items[3].checked == true and not items[2].checked, "the one shown is ticked")
-    local ok = pcall(items[2].func)
+    local items = DM.PickItems({ near = { { name = "Blackfathom Deeps", lo = 24, hi = 32 }, { name = "Ragefire Chasm" } } }, "Ragefire Chasm", function(n) picked = n end)
+    t:ok(items[1].title == true and items[2].label == true, "a title first, then what the group is")
+    t:eq(#items, 4, "then one row a dungeon")
+    t:ok(items[4].checked == true and not items[3].checked, "the one shown is ticked")
+    t:ok(items[3].text:find("24-32", 1, true) ~= nil, "with its levels")
+    local ok = pcall(items[3].func)
     t:ok(ok and picked == "Blackfathom Deeps", "a click shows that dungeon")
     local none = DM.PickItems({}, nil, function() end)
     t:ok(#none == 2 and none[2].disabled == true, "nothing to list: it says so")
@@ -25742,11 +25743,11 @@ ns:Register("test", "click: the menu has Waypoint, Follow paths, and the dungeon
         local items = D:MenuItems()
         local map, suggest, rule
         for i, it in ipairs(items) do
-            if it.rule then rule = i end
+            if it.rule then rule = rule or i end
             if it.map then map = i end
             if it.text == "Suggest dungeons" then suggest = i end
         end
-        t:ok(rule and map and suggest and rule < map and map < suggest, "a rule, then Flow Dungeon Map and Suggest dungeons")
+        t:ok(rule and map and suggest and map < suggest and suggest < rule, "Flow Dungeon Map and Suggest dungeons, then a rule (26.52.73)")
         local DM = ns.dungeonMap
         local asked = false
         with(DM, "Show", function() asked = true end, function() pcall(items[map].func) end)
@@ -25875,7 +25876,8 @@ ns:Register("test", "click: a dungeon with no picture is drawn from where you wa
     local was = DM._Frame() and DM._Frame():IsShown()
     with(ns.db, "dungeonTrails", { [name] = small }, function()
         small.tries, small.said = 3, 3
-        local okS, err = pcall(DM.ShowMap, DM, name, nil)
+        local okS, err
+        with(DM, "WALK_MIN", 3, function() okS, err = pcall(DM.ShowMap, DM, name, nil) end)   -- (26.52.73: enough squares to be a picture)
         local f = DM._Frame()
         t:ok(okS and f, "the window opens on it" .. (okS and "" or (": " .. tostring(err))))
         t:ok(f and f.walk and f.walk.name == name, "with Flow's own picture")

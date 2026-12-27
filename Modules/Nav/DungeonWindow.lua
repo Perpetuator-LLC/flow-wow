@@ -766,15 +766,12 @@ function DW:Refresh()
         showModes(f, nil, false)
         return
     end
-    -- The pick: what's prepared first, else the first dungeon.
+    -- The pick: the one asked for or clicked, else the dungeon it's about now (DungeonNow.lua, 26.52.73), else the first.
     local picked
     for _, d in ipairs(catalog) do if d.key == DW.selected then picked = d break end end
     if not picked then
-        local key = D:Prepared()
-        local run = key and D:Run(key)
-        if run then
-            for _, d in ipairs(catalog) do if d.key == run.dungeon then picked = d break end end
-        end
+        local key = ns.dungeonNow.Key()
+        for _, d in ipairs(catalog) do if d.key == key then picked = d break end end
     end
     if not picked then picked = catalog[1] end
     if picked then DW.selected = picked.key end
@@ -936,6 +933,10 @@ function DW:Show(arg)
                 if tostring(d.name):lower():find(want, 1, true) then DW.selected = d.key break end
             end
         end
+    elseif not f:IsShown() then
+        -- (26.52.73) Opened with none named: the dungeon it's about now, as Flow Dungeon Map (the last one looked at
+        -- stays when there's none).
+        DW.selected = ns.dungeonNow.Key() or DW.selected
     end
     DW:Refresh()
     -- (Shown, or brought forward when it's open and refilled from another window: Windows.lua.)

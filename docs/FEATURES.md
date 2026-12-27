@@ -252,6 +252,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.52.73** Flow Dungeon Map and Flow Dungeon Quests open on the dungeon you're going to, and picking another is a short list: yours, near your level, the rest (not checked in game yet). *Right-click the Flow Tracker, Dungeons; "Dungeons..." on Flow Dungeon Map*
 - **26.52.43** A dungeon's quest goes by the dungeon's levels, not your Quest levels limit. Since 26.52.44 only a dungeon you've picked brings its quests onto the route (not checked in game yet). *Flow Router, Dungeons; why a quest is left: the chat line when you open it, or Flow Quest Log, Zones*
 - **26.52.39** A quest over several wings is under each of them, with what that wing has for it; a finished part handed in outside opens the next one before you go in (not checked in game yet). *The route menu, Dungeons; Flow Dungeon Quests; `/flow dungeons`*
 - **0.35.972** Flow Dungeon Quests shows this visit and your runs: the bosses beaten this visit, your last run there, how long your runs take. *`/flow dungeonwindow`, pick a dungeon*

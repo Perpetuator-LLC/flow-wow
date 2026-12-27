@@ -287,15 +287,10 @@ function DM.MapFor(name)
     return byName[name] or nil
 end
 
--- The dungeons on your route, by name.
+-- The dungeons on your route, by name: the one it's about now first (DungeonNow.lua's rule, 26.52.73).
 function DM.RunNames()
-    local D, out = ns.dungeons, {}
-    if not (D and D.PreparedKeys and D.Run) then return out end
-    local ok, keys = pcall(D.PreparedKeys, D)
-    for _, key in ipairs(ok and keys or {}) do
-        local okR, run = pcall(D.Run, D, key)
-        if okR and run and run.name then out[#out + 1] = run.name end
-    end
+    local out = {}
+    for _, run in ipairs(ns.dungeonNow.Runs()) do out[#out + 1] = run.name end
     return out
 end
 
@@ -387,6 +382,11 @@ local function build()
     f.bossList:SetSize(DM.SIDE_W - 30, 1)
     f.bossScroll:SetScrollChild(f.bossList)
     if f.canvas.SetClipsChildren then f.canvas:SetClipsChildren(true) end
+    f.instead = f.canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")   -- (no picture: DM.InsteadText)
+    f.instead:SetPoint("TOPLEFT", 20, -40)
+    f.instead:SetWidth(DM.MAX_W - 40)
+    f.instead:SetJustifyH("LEFT")
+    f.instead:SetSpacing(3)
     f.tiles, f.pins = {}, {}
     f.me = f.canvas:CreateTexture(nil, "OVERLAY")
     f.me:SetSize(10, 10)
@@ -516,13 +516,24 @@ function DM:ShowMap(name, map)
         for _, b in ipairs(f.planMarks) do b:Hide() end
     end
     -- (0.35.498) No picture from the game: Flow's own, from where you've walked in it.
-    if name and not planned and not DM.HasArt(m) and DM.DrawWalked then
-        local okW, drew, n = pcall(DM.DrawWalked, f, name)
-        local trail = DM.Trails and DM.Trails()[name]
-        -- (Flow's picture: its own words. None yet: what the game said, and what walking in will do.)
-        if okW and drew then f.note:SetText(DM.WalkNote(name, n, trail and trail.tries, trail and trail.said))
-        else f.note:SetText((f.note:GetText() or "") .. " " .. DM.WalkHint(trail and trail.tries, trail and trail.said)) end
+    local drew = planned
+    -- (26.52.73: once there's enough of it to be a picture. One square, from the one time in 7,027 looks the game said
+    -- where they were, was "empty and just shows like wetlands".)
+    local walkedHere = DM.Trails and name and DM.Trails()[name]
+    for _, d in ipairs(f.dots or {}) do d:Hide() end
+    if name and not planned and not DM.HasArt(m) and DM.DrawWalked and (walkedHere and walkedHere.n or 0) >= DM.WALK_MIN then
+        local okW, n
+        okW, drew, n = pcall(DM.DrawWalked, f, name)
+        drew = okW and drew
+        if drew then f.note:SetText(DM.WalkNote(name, n, walkedHere.tries, walkedHere.said)) end
     end
+    -- (26.52.73) Nothing to draw at all: the dungeon's quests stand where the picture would, never an empty window.
+    local none = name and not drew and not DM.HasArt(m)
+    if none then
+        f.canvas:SetSize(DM.MAX_W, DM.MAX_H)
+        f.note:SetText(DM.NO_PICTURE .. " " .. DM.WalkHint(walkedHere and walkedHere.tries, walkedHere and walkedHere.said))
+    end
+    f.instead:SetText(none and DM.InsteadText(name, DM.QuestsHere(name)) or "")
     f.bosses:SetText((guide and #guide > 0 and table.concat(guide, "\n")) or (m and DM.BossLine(m.bosses)) or "")
     -- (The guide can run to several lines: the window grows to hold them.)
     f:SetHeight(DM.MAX_H + 118 + math.max(0, (f.bosses:GetStringHeight() or 0) - 14))
@@ -559,6 +570,45 @@ function DM:ShowMap(name, map)
     pcall(DM.PlaceMe)
 end
 
+-- What stands where the picture would be, in a dungeon with none (26.52.73). "When I click on flow dungeon map, it's
+-- empty and just shows like wetlands. I don't know why."
+DM.NO_PICTURE = "This game has no picture of this dungeon. Its bosses are at the right, where Flow knows them."
+DM.INSTEAD_MAX = 16
+DM.WALK_MIN = 25   -- squares you've walked before they're drawn as a picture
+-- Pure: rows: DungeonQuests.lua's DQ.Rows ({ name, level, kind }), or nil (not read yet); icon(kind) -> its picture.
+function DM.InsteadText(name, rows, icon)
+    icon = icon or ns.dungeonQuests.Icon
+    local out = { "|cffffd200" .. tostring(name) .. "|r", "No picture of it in this game.", "" }
+    if not rows then
+        out[#out + 1] = "|cff888888Its quests aren't known yet (Flow reads them from Questie).|r"
+    elseif #rows == 0 then
+        out[#out + 1] = "No quests known here."
+    else
+        out[#out + 1] = "Its quests: " .. ns.dungeonQuests.Tally(rows)
+        for i, r in ipairs(rows) do
+            if i > DM.INSTEAD_MAX then out[#out + 1] = string.format("|cff888888and %d more: Quests...|r", #rows - DM.INSTEAD_MAX) break end
+            out[#out + 1] = icon(r.kind) .. tostring(r.name or "?") .. (r.level and ("  |cff888888" .. r.level .. "|r") or "")
+        end
+    end
+    return table.concat(out, "\n")
+end
+-- A dungeon's (or a wing's) quests as rows, or nil when they aren't read yet.
+function DM.QuestsHere(name)
+    local D = ns.dungeons
+    local ok, rows = pcall(function()
+        for _, run in ipairs(ns.dungeonNow.Runs()) do if run.name == name then return ns.dungeonQuests.Rows(run) end end
+        for _, d in ipairs(D:Every()) do
+            if d.name == name then
+                local list = D:QuestList(d.key)
+                return list and ns.dungeonQuests.Rows(list)
+            end
+        end
+        return nil
+    end)
+    if not ok then ns:Log("dungeon", "quests on the map: " .. tostring(rows)) return nil end
+    return rows
+end
+
 DM.PICK_NOTE = "You're not in a dungeon and none is on your route. Pick one: the Dungeons button, or right-click the world map's Flow button."
 -- Every dungeon to pick from: Questie's, and any you've been inside.
 function DM.AllNames()
@@ -570,20 +620,47 @@ function DM.AllNames()
     table.sort(out)
     return out
 end
--- Pure: the list as a menu. show(name) is called by a row's click.
-function DM.PickItems(names, current, show)
-    local items = { { title = true, text = "Flow Dungeon Map", tipLines = { "Flow Dungeon Map", "Pick a dungeon to see the game's map of it. The game has no map for some." } } }
-    for _, n in ipairs(names or {}) do
-        items[#items + 1] = { text = n, checked = n == current, dungeon = n, func = function() show(n) end }
+-- Pure: the dungeons as a menu (26.52.73: yours, then near your level; the rest and the names this game says nothing
+-- about pop out beside it. It was every name Questie has, about 100, down past the bottom of the screen).
+-- groups: DungeonNow.lua's N.Groups. show(name) is called by a row's click.
+function DM.PickItems(groups, current, show)
+    local items = { { title = true, text = "Flow Dungeon Map", tipLines = { "Flow Dungeon Map", "Pick a dungeon to see its bosses, what they drop and its picture, where the game has one." } } }
+    local n = 0
+    local function rows(list)
+        for _, e in ipairs(list or {}) do
+            n = n + 1
+            local levels = ns.dungeons.RangeText(e.lo, e.hi)
+            items[#items + 1] = { text = e.name .. (levels and (" |cff888888" .. levels .. "|r") or "") .. (e.why and ("  |cff888888" .. e.why .. "|r") or ""),
+                checked = e.name == current, minor = true, indent = true, dungeon = e.name, func = function() show(e.name) end }
+        end
     end
-    if #items == 1 then
+    local function part(title, list)
+        if #(list or {}) == 0 then return end
+        items[#items + 1] = { text = "|cffffd200" .. title .. "|r", label = true }
+        rows(list)
+    end
+    groups = groups or {}
+    part("Yours", groups.yours)
+    part("Near your level", groups.near)
+    if #(groups.rest or {}) > 0 then
+        items[#items + 1] = { title = true, text = "All the others, A to Z" }
+        rows(groups.rest)
+    end
+    if #(groups.other or {}) > 0 then
+        items[#items + 1] = { title = true, text = "Names this game doesn't list" }
+        items[#items + 1] = { text = "|cff888888From Questie: no levels and no quests in this game|r", disabled = true }
+        rows(groups.other)
+    end
+    if n == 0 then
         items[#items + 1] = { text = "|cff888888No dungeons to list: Flow reads their names from Questie|r", disabled = true }
     end
     return items
 end
 function DM:OpenPicker()
     if not (ns.menu and ns.menu.Open) then return end
-    ns.menu:Open(DM.PickItems(DM.AllNames(), frame and frame.dungeon, function(n) DM:Show(n) end), { fightOK = true })
+    local ok, groups = pcall(ns.dungeonNow.GroupsNow)
+    if not ok then ns:Log("dungeon", "the list of dungeons: " .. tostring(groups)) groups = {} end
+    ns.menu:Open(DM.PickItems(groups, frame and frame.dungeon, function(n) DM:Show(n) end), { fightOK = true })
 end
 function DM:Show(asked)
     local inName = DM.Inside()

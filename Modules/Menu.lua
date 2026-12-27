@@ -75,6 +75,9 @@ local function panel(name)
     f.accent:SetWidth(3)
     f.accent:SetColorTexture(o[1], o[2], o[3], 1)
     f:SetClampedToScreen(true)
+    -- (26.52.73) The wheel, for a panel with more rows than the screen has room for (Menu.Scroll).
+    f:EnableMouseWheel(true)
+    f:SetScript("OnMouseWheel", function(self, delta) Menu.Scroll(self, delta) end)
     f:Hide()
     return f
 end
@@ -242,6 +245,46 @@ function Menu.Fold(items)
     return out
 end
 
+-------------------------------------------------------------------------------
+-- A menu taller than the screen (26.52.73). "I have to then click on dungeons, and it shows this huge
+-- selection list that I can't scroll, and it goes off the screen." Every panel, the menu and its
+-- pop-outs, is at most as tall as the screen has room for: the rest is reached with the wheel, and a
+-- strip at its top and bottom says how many more there are that way (a click on it goes a page on).
+-------------------------------------------------------------------------------
+Menu.EDGE = 8        -- kept free above and under the tallest panel
+Menu.MORE_H = 14     -- the strips that say there's more
+Menu.WHEEL_ROWS = 3  -- rows a notch of the wheel
+-- How tall a panel may be (the tests stand in for it).
+function Menu.Room() return math.max(120, (UIParent:GetHeight() or 768) - 2 * Menu.EDGE) end
+-- Pure: which rows show. heights: each row's; room: what the panel may take, its padding out; at: the
+-- first row asked for. -> first, last, the furthest first row there is (1: everything fits)
+function Menu.View(heights, room, at)
+    local n, total = #heights, 0
+    for i = 1, n do total = total + heights[i] end
+    if total <= room then return 1, n, 1 end
+    room = room - 2 * Menu.MORE_H
+    local most, sum = n, 0
+    for i = n, 1, -1 do
+        sum = sum + heights[i]
+        if sum > room and i < n then break end
+        most = i
+    end
+    local first = math.max(1, math.min(most, math.floor(tonumber(at) or 1)))
+    local last, used = first, heights[first]
+    while last < n and used + heights[last + 1] <= room do
+        last = last + 1
+        used = used + heights[last]
+    end
+    return first, last, most
+end
+-- Pure: the first row to show so that row i is among those shown.
+function Menu.ViewFor(heights, room, at, i)
+    local first, last, most = Menu.View(heights, room, at)
+    if i < first then return i end
+    while i > last and first < most do first, last = Menu.View(heights, room, first + 1) end
+    return first
+end
+
 local layout   -- (declared here: a section's row opens the pop-out, which is laid out the same way)
 
 -- The row whose section is popped out stays lit (0.35.366). "When we move
@@ -265,8 +308,9 @@ end
 -- again. Pointing at another row, or a click outside, puts it away.)
 function Menu.ShowSection(section, anchor)
     if not (fly and section and section.sub) then return end
+    local again = Menu.openSection == section and fly:IsShown()   -- (back on its row from the pop-out: where you'd scrolled to)
     Menu.openSection = section
-    layout(fly, flyRows, section.sub)
+    layout(fly, flyRows, section.sub, again and fly.at or 1)
     fly:ClearAllPoints()
     -- Beside the menu, level with the row: to the right, or to the left
     -- where the screen ends.
@@ -309,22 +353,48 @@ function Menu.ShowTip(row, it, inFly)
     return true
 end
 
--- Draws `items` into a panel's rows (no positioning: Open does that once).
-layout = function(f, list, items)
-    local y = -PAD
+-- One strip of a panel: how many more rows there are that way. up: the one at the top.
+local function strip(f, up)
+    local key = up and "moreUp" or "moreDown"
+    local b = f[key]
+    if b then return b end
+    b = CreateFrame("Button", nil, f)
+    b:SetHeight(Menu.MORE_H)
+    b:SetPoint(up and "TOPLEFT" or "BOTTOMLEFT", 3, up and -PAD or PAD)
+    b:SetPoint(up and "TOPRIGHT" or "BOTTOMRIGHT", 0, up and -PAD or PAD)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(1, 1, 1, 0.06)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(10, 10)
+    b.icon:SetPoint("LEFT", 8, 0)
+    b.icon:SetTexture(ARROW)
+    if b.icon.SetRotation then b.icon:SetRotation(up and math.pi / 2 or -math.pi / 2) end
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.text:SetPoint("LEFT", 24, 0)
+    b:SetScript("OnClick", function() Menu.ScrollBy(f, (up and -1 or 1) * math.max(1, (f.last or 1) - (f.at or 1))) end)
+    f[key] = b
+    return b
+end
+
+-- Draws `items` into a panel's rows (no positioning: Open does that once). at: the row to start from
+-- when they don't all fit (nil: where it was).
+layout = function(f, list, items, at)
     local n = 0
     local widest = 0
+    local heights = {}
     f:SetWidth(Menu.MAX_W)   -- (rows at their widest while their text is measured)
     for i, it in ipairs(items) do
         n = i
         local r = row(f, list, i)
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 3, y)
-        r:SetPoint("TOPRIGHT", 0, y)
+        r:SetPoint("TOPLEFT", 3, -PAD)
+        r:SetPoint("TOPRIGHT", 0, -PAD)
         -- A line across: between sections (sep), or inside one (rule: it
         -- doesn't end the section when the menu folds, Menu.Fold).
         local isLine = it.sep == true or it.rule == true
         local h = isLine and 7 or ROW_H
+        heights[i] = h
         r:SetHeight(h)
         r.line:SetShown(isLine)
         r.text:SetShown(not isLine)
@@ -367,15 +437,53 @@ layout = function(f, list, items)
             Menu.ShowTip(self, it, f == fly)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        r:Show()
-        y = y - h
     end
     for i = n + 1, #list do list[i]:Hide() end
-    f:SetHeight(-y + PAD)
+    -- Which of them show: all, or as many as the screen has room for from `at`.
+    local room = Menu.Room() - 2 * PAD
+    local first, last, most = Menu.View(heights, room, at or f.at)
+    f.at, f.last, f.most, f.heights = first, last, most, heights
+    local scrolls = most > 1
+    local y = -PAD - (scrolls and Menu.MORE_H or 0)
+    for i = 1, n do
+        local r = list[i]
+        local on = i >= first and i <= last
+        if on then
+            r:SetPoint("TOPLEFT", 3, y)
+            r:SetPoint("TOPRIGHT", 0, y)
+            y = y - heights[i]
+        end
+        r:SetShown(on)
+    end
+    local up, down = strip(f, true), strip(f, false)
+    up:SetShown(scrolls); down:SetShown(scrolls)
+    if scrolls then
+        up.text:SetText(first > 1 and string.format("%d more", first - 1) or "")
+        down.text:SetText(last < n and string.format("%d more: the mouse wheel", n - last) or "")
+        up.icon:SetShown(first > 1); down.icon:SetShown(last < n)
+    end
+    f:SetHeight(scrolls and room + 2 * PAD or -y + PAD)
     f:SetWidth(Menu.WidthFor(widest))
     -- (The menu drawn again, a tick set in the pop-out: the open row stays lit.)
     if f == frame then Menu.MarkOpen() end
 end
+
+-- Moves a panel's rows on (by > 0) or back. -> true when it moved
+function Menu.ScrollBy(f, by)
+    if not (f and f:IsShown()) or (f.most or 1) <= 1 then return false end
+    local isFly = f == fly
+    local items = Menu.shown
+    if isFly then items = Menu.openSection and Menu.openSection.sub end
+    if not items then return false end
+    local was = f.at
+    local to = math.max(1, math.min(f.most, was + by))
+    if to == was then return false end
+    GameTooltip:Hide()
+    if not isFly then Menu.HideSection() end   -- (its row moves away from under it)
+    layout(f, isFly and flyRows or rows, items, to)
+    return true
+end
+function Menu.Scroll(f, delta) return Menu.ScrollBy(f, -(delta or 0) * Menu.WHEEL_ROWS) end
 
 -- A click on an entry. `stay` entries (ticks you set several of, like what
 -- the route includes) keep the menu open: every entry with a `refresh`
@@ -435,7 +543,8 @@ function Menu.LevelOf(it)
         end
     end
     return { items = Menu.raw, again = Menu.again, section = section,
-             name = Menu.LevelName(Menu.raw, section), at = GetTime() }
+             name = Menu.LevelName(Menu.raw, section), at = GetTime(),
+             row = frame and frame.at, flyRow = section and fly and fly.at or nil }   -- (how far down you'd scrolled)
 end
 -- A row about to open a menu of its own: that menu goes one level under this one.
 function Menu.Opening(it)
@@ -460,7 +569,7 @@ function Menu.Back(n)
     for _, it in ipairs(items or {}) do
         if it.refresh then pcall(it.refresh, it) end
     end
-    return Menu:Open(items or {}, { keep = true, again = lvl.again, section = lvl.section }) ~= false
+    return Menu:Open(items or {}, { keep = true, again = lvl.again, section = lvl.section, row = lvl.row, flyRow = lvl.flyRow }) ~= false
 end
 
 -- Where the next menu goes: under the one a row just opened it from, else under its own home,
@@ -499,7 +608,10 @@ function Menu.RightClick(it)
     if Menu.again and frame and frame:IsShown() then
         local okL, lvl = pcall(Menu.LevelOf, it)   -- (a row of a pop-out: that pop-out stays open)
         local okA, fresh = pcall(Menu.again)
-        if okA and type(fresh) == "table" then Menu:Open(fresh, { keep = true, again = Menu.again, section = okL and lvl and lvl.section or nil }) end
+        if okA and type(fresh) == "table" then
+            lvl = okL and lvl or {}
+            Menu:Open(fresh, { keep = true, again = Menu.again, section = lvl.section, row = lvl.row, flyRow = lvl.flyRow })
+        end
     elseif frame and frame:IsShown() then Menu:Redraw() end
     return true
 end
@@ -558,7 +670,8 @@ end
 -- opts (all optional): again = a function that builds these items anew (going back to them);
 -- home = { name, section, build }: where this menu belongs when it's opened by itself (its
 -- "< name" row opens build() with that section popped out); section = a folded section to pop
--- out at once; keep = (Back) the levels above stay as they are. (fightOK, a Flow window's menu: every menu
+-- out at once; keep = (Back) the levels above stay as they are; row, flyRow = the first row to show of a menu
+-- and of its pop-out when they're too tall for the screen (where you'd scrolled to). (fightOK, a Flow window's menu: every menu
 -- is one since 26.51.47.)
 function Menu:Open(items, opts)
     if not Menu.CanOpen(Menu.InFight(), Menu.InFightOn()) then
@@ -609,7 +722,7 @@ function Menu:Open(items, opts)
     GameTooltip:Hide()
     if not frame then build() end
     Menu.HideSection()
-    layout(frame, rows, self.shown)
+    layout(frame, rows, self.shown, opts.row or 1)
     local scale = UIParent:GetEffectiveScale()
     local x, cy = GetCursorPosition()
     frame:ClearAllPoints()
@@ -618,9 +731,13 @@ function Menu:Open(items, opts)
     frame:Show()
     -- Back to a section: popped out again, as it was when you left it.
     if opts.section then
-        for _, r in ipairs(rows) do
-            if r:IsShown() and r.item and r.item.section and r.item.text == opts.section then
-                Menu.ShowSection(r.item, r)
+        for i, it in ipairs(self.shown) do
+            if it.section and it.text == opts.section then
+                if not rows[i]:IsShown() then   -- (scrolled out of sight: on to it)
+                    layout(frame, rows, self.shown, Menu.ViewFor(frame.heights, Menu.Room() - 2 * PAD, frame.at, i))
+                end
+                Menu.ShowSection(it, rows[i])
+                if opts.flyRow then layout(fly, flyRows, it.sub, opts.flyRow) end
                 break
             end
         end

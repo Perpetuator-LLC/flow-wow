@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.72; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.73; unchecked)
 
+- [ ] (26.52.73) Outside a dungeon, with a run on your route: right-click the Flow Tracker, Dungeons. **See:** Flow Dungeon Map, Flow Dungeon Quests
+  and Suggest dungeons, a line, then the dungeons. Click the first two. **See:** both on the dungeon whose entrance comes first on your route.
+- [ ] (26.52.73) Flow Dungeon Map, "Dungeons...". **See:** a short list, yours first; "All the others, A to Z" pops out, fits the screen and scrolls
+  with the wheel, with "N more" at its ends. Pick Excavation Site: Wetlands. **See:** "No picture of it in this game" and its quests, not an empty window.
 - [ ] (26.52.72) With "Bank: put N stacks away" on the route, press Deposit at the bank, close it and run off. **See:** the step goes within a few seconds and doesn't come back until your bags hold new things to put away.
 - [ ] (26.52.71) Flow Auctions, Sell, bottom left. **See:** "2 h", "8 h", "24 h" and "Auto", Auto lit; "Read prices" beside them, clear of "Post next".
 - [ ] (26.52.71) Post something cheap to list, on Auto. **See:** its Post button's tooltip says the fee for 24 h; the game's Auctions tab shows a day left.

@@ -1117,9 +1117,15 @@ local function resolved(key, wing, lo, hi)
     if lo then return lo, hi or lo, "guess" end
     return nil
 end
+-- (26.52.73) A dungeon in wings reaches over all of them: the game lists "Scarlet Monastery" as level 30 and its
+-- wings as 30-38 up to 38-46, so the whole read "30", and at 37 it counted as below you.
 local function dungeonRange(d)
-    local lo, hi = guessRange(d)
-    return resolved(d.key, nil, lo, hi)
+    local lo, hi, from = resolved(d.key, nil, guessRange(d))
+    for _, w in ipairs(wingsOf(d) or {}) do
+        local wl, wh = resolved(d.key, w.name, w.lo, w.hi)
+        lo, hi = D.MergeRange(lo, hi, wl, wh)
+    end
+    return lo, hi, from
 end
 -- A dungeon's levels (wing: one wing's), whoever asks. guessLo, guessHi: the
 -- asker's own guess (a run's quests); without one, Flow's for the dungeon.
@@ -1130,7 +1136,7 @@ function D.Levels(key, wing, guessLo, guessHi)
         if wing then
             for _, w in ipairs(wingsOf(d) or {}) do if w.name == wing then guessLo, guessHi = w.lo, w.hi end end
         else
-            guessLo, guessHi = guessRange(d)
+            return dungeonRange(d)
         end
     end
     return resolved(key, wing, guessLo, guessHi)
@@ -1548,6 +1554,25 @@ function D:AllNames()
         end
     end
     table.sort(out)
+    return out
+end
+
+-- Every dungeon Questie names, with what Flow knows of each: { { key, name, quests, lo, hi, from } }, one a name
+-- (Questie has two Scholomances: the one with quests, else with levels). {} without Questie. (DungeonNow.lua's list)
+function D:Every()
+    if not self:Available() then return {} end
+    if indexState == "none" then buildIndex() end
+    local by = {}
+    for key, d in pairs(dungeons or {}) do
+        if type(d.name) == "string" and d.name ~= "" then
+            local lo, hi, from = dungeonRange(d)
+            local e, had = { key = key, name = d.name, quests = #d.ids, lo = lo, hi = hi, from = from }, by[d.name]
+            if not had or e.quests > had.quests or (e.quests == had.quests and e.lo and not had.lo) then by[d.name] = e end
+        end
+    end
+    local out = {}
+    for _, e in pairs(by) do out[#out + 1] = e end
+    table.sort(out, function(a, b) return a.name < b.name end)
     return out
 end
 
@@ -1976,6 +2001,8 @@ local function currentDungeon()
         end
     end
 end
+
+D.Current = currentDungeon   -- (the key of the dungeon you're in, or nil)
 
 -------------------------------------------------------------------------------
 -- Walking in: which of this dungeon's quests you have, and which you don't
@@ -3314,6 +3341,22 @@ function D.StaleText(run) return tostring(run.name) .. ": ticked, but your quest
 function D:MenuItems()
     if not self:Available() then return {} end
     local items = { { sep = true }, { title = true, text = "Dungeons", backText = "All dungeons" } }
+    -- (26.52.73) First what isn't a dungeon: the windows and the tick, then a rule. "It has a flow dungeon map, a flow
+    -- dungeon quest way down at the bottom. I think those should be at the top with the suggest dungeons, and then the
+    -- horizontal [rule] should be below them." (They stood after every dungeon from 0.35.495.)
+    if ns.dungeonMap then
+        items[#items + 1] = { text = "Flow Dungeon Map", map = true,
+            tipLines = { "Flow Dungeon Map", "The inside of a dungeon, with its bosses and what they drop: the one you're in, else the next one on your route, or pick any from its Dungeons button." },
+            func = function() ns.dungeonMap:Show() end }
+    end
+    if ns.dungeonWindow then
+        items[#items + 1] = { text = "Flow Dungeon Quests", dungeonWindow = true,
+            tipLines = { "Flow Dungeon Quests", "Every dungeon, and every quest Flow knows for the one you pick: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
+            func = function() ns.dungeonWindow:Show() end }
+    end
+    items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,
+        func = function() ns.db.nav.dungeonSuggest = not self:Suggest() end }
+    items[#items + 1] = { rule = true }
     local list = self:Runs()
     local empty = list and D.empty or {}
     if not list then
@@ -3350,20 +3393,6 @@ function D:MenuItems()
             tipLines = { D.LOW_TITLE, string.format("Dungeons whose quests are all more than %d levels below you, and dungeons you've finished, aren't in this list. Click: all of them, each with its quests, its entrance and its map.", D.FLOOR) },
             func = function() C_Timer.After(0.05, lowMenu) end }
     end
-    -- (0.35.495: a rule, then what isn't a dungeon: Suggest dungeons and the map.)
-    items[#items + 1] = { rule = true }
-    if ns.dungeonMap then
-        items[#items + 1] = { text = "Flow Dungeon Map", map = true,
-            tipLines = { "Flow Dungeon Map", "The game's map of a dungeon, with its bosses: the one you're in, the one on your route, or pick any from its Dungeons button." },
-            func = function() ns.dungeonMap:Show() end }
-    end
-    if ns.dungeonWindow then
-        items[#items + 1] = { text = "Flow Dungeon Quests", dungeonWindow = true,
-            tipLines = { "Flow Dungeon Quests", "Every dungeon, and every quest Flow knows for the one you pick: what you have, what to pick up before you go, what starts inside, and what's for later. Its buttons put the entrance on your arrow and a run on your route." },
-            func = function() ns.dungeonWindow:Show() end }
-    end
-    items[#items + 1] = { text = "Suggest dungeons", tip = "A gold key above the Flow Tracker when a dungeon run is worth doing at your level: hover it for the run, click it to put the run on your route. It only suggests: nothing goes on your route until you click. It stays away while you're on a custom route.", checked = self:Suggest(), minor = true,
-        func = function() ns.db.nav.dungeonSuggest = not self:Suggest() end }
     return items
 end
 

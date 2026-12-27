@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.73
+
+Not checked in game yet:
+
+- **Flow Dungeon Map opens on the dungeon you're going to.** It opened on Excavation Site: Wetlands, a run still ticked with every quest in it
+  done, while four wings of Scarlet Monastery came next on the route. Now it's the dungeon you're in, else the one that comes first on your route,
+  else another you ticked with quests left; one you've finished only when there's nothing else. Flow Dungeon Quests, the Flow Tracker's map button
+  and the key all go by the same rule.
+- **A dungeon with no picture isn't an empty window.** It says there's none and lists the dungeon's quests there, with its bosses at the right.
+- **The Dungeons menu starts with Flow Dungeon Map, Flow Dungeon Quests and Suggest dungeons,** then a line, then the dungeons. They were at the
+  very bottom.
+- **Picking a dungeon is short now.** Flow Dungeon Map's "Dungeons..." lists yours first (the one you're in, on your route, with quests in your
+  log), then those near your level; all the others pop out beside it, A to Z, and names this game doesn't list (Black Temple, Firelands) are apart.
+- **A Flow menu never runs off the screen.** One with more rows than fit scrolls with the mouse wheel, and says how many more there are above and
+  below. Every Flow menu and its pop-outs do this.
+- **A dungeon in wings has the levels of all its wings.** Scarlet Monastery read "level 30", so at 37 it counted as below you.
+
 ## 26.52.72
 
 Not checked in game yet:
