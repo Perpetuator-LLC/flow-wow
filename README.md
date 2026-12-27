@@ -153,7 +153,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Flow Look targets the rare by its whole name, and sets up its own macro and key** (26.51.11, not checked in game
   yet): type part of a name ("shadowstalker") and Flow puts the whole one ("Hatefury Shadowstalker") into the macro
   the first time it sees one. `/flow look` opens the Flow Look window: pick the mob, the spell and the key, then two
-  steps (each ticked when done) make the macro "Flow Look" and put your key on it in the game's own key bindings, so
+  steps (each ticked when done; since 26.52.97 one: click the Key box and press a free key or mouse button) make the macro "Flow Look" and put your key on it in the game's own key bindings, so
   spamming the key targets the mob the moment it's in reach and casts. Flow says when your target is already someone
   else's. Flow Top Bar has a Look item: a shut eye when it looks for nothing, else who and the key.
 - **Waylaid Crates, weighed in numbers** (26.51.10, not checked in game yet): a crate is sold empty unless a quest

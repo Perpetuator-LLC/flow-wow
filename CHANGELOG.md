@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.97
+
+Not checked in game yet:
+
+- **Flow Look's key: click the Key box and press the one you want, a mouse button too.** "I want to do a mouse button, and I don't know exactly what I
+  need to type for that to work." The window says to press a key or a mouse button, with Ctrl, Shift or Alt if you like; Escape cancels. The mouse
+  wheel works too. Right-click the box for no key. Nothing has to be typed any more (`/flow look key F12` still works).
+- **One step instead of two:** a key that does nothing yet is set at once, its macro made with it. A key that already does something isn't taken by a slip:
+  Flow says what it does now, and "Bind it" beside that takes it. In a fight it's set as the fight ends.
+- A key one of Flow's own buttons has is said to be that button's, since that button would win.
+
 ## 26.52.96
 
 Not checked in game yet:

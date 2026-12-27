@@ -111,9 +111,9 @@ ns:Register("test", "Flow Look: the set-up's two steps say done, or what the but
     s = L.KeyStep("F12", nil, false)
     t:ok(not s.button and s.text:find("Make the macro first", 1, true), "no macro yet: make it first")
     s = L.KeyStep("F12", "", true)
-    t:ok(s.button == "Bind F12" and s.text:find("does nothing", 1, true), "a free key: Bind")
+    t:ok(s.button == "Bind it" and s.text:find("F12 does nothing", 1, true), "a free key: Bind")
     s = L.KeyStep("F12", "MACRO Mine", true, L.ActionWords("MACRO Mine"))
-    t:ok(s.text:find("the macro \"Mine\"", 1, true) and s.button == "Bind F12", "a key in use: says what it does now: " .. s.text)
+    t:ok(s.text:find("the macro \"Mine\"", 1, true) and s.button == "Bind it", "a key in use: says what it does now: " .. s.text)
     t:eq(L.ActionWords("SPELL Moonfire"), "Moonfire", "a spell in words")
     t:eq(L.ActionWords(nil), "nothing", "nothing on it")
 end)
@@ -232,4 +232,100 @@ ns:Register("test", "taint: Flow Look's set-up changes none of the game's macro,
         if _G[name] ~= nil then t:ok(issecurevariable(name), name .. " stays the game's own") end
     end
     t:ok(_G.FlowLookAsk == nil or _G.FlowLookAsk ~= _G.MacroFrame, "the Flow Look window is Flow's own, never the game's macro window")
+end)
+
+ns:Register("test", "Flow Look: a mouse button is a key too, and keys in words", function(t)
+    local L = ns.look
+    t:eq(L.MouseKey("Button4"), "BUTTON4", "a side button")
+    t:eq(L.MouseKey("Button12"), "BUTTON12", "one of a mouse with many")
+    t:eq(L.MouseKey("MiddleButton"), "BUTTON3", "the wheel pressed")
+    t:ok(L.MouseKey("LeftButton") == nil and L.MouseKey("RightButton") == nil, "left and right stay the game's")
+    t:eq(L.KeyWords("BUTTON4"), "mouse button 4", "in words")
+    t:eq(L.KeyWords("ALT-CTRL-SHIFT-F"), "Alt + Ctrl + Shift + F", "with keys held")
+    t:eq(L.KeyWords("CTRL--"), "Ctrl + -", "the minus key")
+    t:eq(L.KeyWords("MOUSEWHEELUP"), "mouse wheel up", "the wheel")
+end)
+
+ns:Register("test", "Flow Look: a free key is set up at once, one in use asks first", function(t)
+    local L = ns.look
+    local body, ours, mine = "/click FlowLookButton\n/targetexact A", "/click FlowLookButton\n/targetexact B", "MACRO " .. L.MACRO
+    local p = L.KeyDo({ body = body })
+    t:ok(p.macro and p.bind, "no macro, a free key: both, in one go")
+    p = L.KeyDo({ body = body, have = body, action = "" })
+    t:ok(p.bind and not p.macro, "the macro is right already: the key alone")
+    p = L.KeyDo({ body = body, have = ours })
+    t:ok(p.bind and p.macro, "Flow's own, older: brought up to date")
+    p = L.KeyDo({ body = body, action = "MOVEFORWARD" })
+    t:ok(not p.bind and not p.macro and p.why == "taken", "a key in use: nothing until you say so")
+    p = L.KeyDo({ body = body, action = "MOVEFORWARD", force = true })
+    t:ok(p.bind and p.macro, "Bind it: both")
+    p = L.KeyDo({ body = body, have = "/say hi" })
+    t:ok(not p.bind and p.why == "macro", "a macro of yours with that name: never written over by itself")
+    t:eq(L.KeyDo({ body = body, have = "/say hi", force = true }).why, "macro", "nor by Bind it: Overwrite asks")
+    t:eq(L.KeyDo({}).why, "mob", "nobody to look for and no macro")
+    t:ok(L.KeyDo({ have = ours }).bind, "nobody to look for, its macro there: the key can go on it")
+    t:eq(L.KeyDo({ body = body, have = body, action = mine }).why, "done", "on it already")
+    t:eq(L.KeyDo({ body = body, owner = "button 2", force = true }).why, "owner", "a key of Flow's own buttons: never")
+    local s = L.KeyStep("BUTTON4", "", true, nil, false, "button 2")
+    t:ok(not s.button and s.text:find("button 2", 1, true), "and it says whose: " .. s.text)
+    t:ok(L.KeyStep("BUTTON4", "", true, nil, false, "button 3", true).done, "the button whose job is Flow Look's key: done")
+end)
+
+ns:Register("test", "click: Flow Look's Key box: click it, press a key or a mouse button, Escape cancels", function(t)
+    local L = ns.look
+    if InCombatLockdown() then return end
+    local AC = ns.afterCombat
+    local d = { names = { "Echeyakee" }, exact = true }
+    local wrote, bound, action = 0, {}, ""
+    local f
+    withAll({
+        { ns.db, "look", d },
+        { L, "WriteMacro", function() wrote = wrote + 1; return true end },
+        { L, "BindMacroKey", function(key) bound[#bound + 1] = key; return true end },
+        { L, "UnbindMacroKey", function() bound[#bound + 1] = "none"; return true end },
+        { L, "MacroNow", function() return 0, nil, nil end },
+        { L, "KeyAction", function() return action end },
+        { L, "KeyOwner", function() return nil, false end },
+        { L, "SafeApply", function() return true end },
+        { L, "ScanPlates", function() return 0 end },
+        { L, "_Vignettes", function() end },
+        { ns, "Print", function() end },
+    }, function()
+        f = L.OpenAsk()
+        t:ok(f.keyBtn:GetText():find("Click", 1, true) ~= nil, "no key: it says to click")
+        f.keyBtn:GetScript("OnClick")(f.keyBtn, "LeftButton")
+        t:ok(f.cap:IsShown() and not f.box:HasFocus(), "a click: it waits for a key, and the mob's box doesn't take it")
+        f.cap:GetScript("OnMouseDown")(f.cap, "LeftButton")
+        t:ok(f.cap:IsShown(), "a left click isn't a key: still waiting")
+        f.cap:GetScript("OnKeyDown")(f.cap, "ESCAPE")
+        t:ok(not f.cap:IsShown() and d.key == nil and #bound == 0, "Escape: nothing changed")
+        L.AskKey(f)
+        f.cap:GetScript("OnMouseDown")(f.cap, "Button4")
+        t:ok(not f.cap:IsShown(), "a mouse button: taken")
+        local key = d.key
+        t:ok(type(key) == "string" and key:find("BUTTON4", 1, true), "kept: " .. tostring(key))
+        t:ok(wrote == 1 and bound[1] == key, "a free one: its macro made and the key put on it, no other click")
+        t:ok(f.keyBtn:GetText():find("mouse button 4", 1, true) ~= nil, "the box says it: " .. f.keyBtn:GetText())
+        -- One in use: said, and Bind it takes it.
+        action = "TOGGLEBACKPACK"
+        L.TakeKey(f, "F12")
+        t:ok(d.key == "F12" and #bound == 1, "in use: not taken by itself")
+        t:ok(f.step2.btn:IsShown() and f.step2.text:GetText():find("F12 now does", 1, true) ~= nil, "it says what it does now: " .. f.step2.text:GetText())
+        f.step2.btn:GetScript("OnClick")(f.step2.btn)
+        t:eq(bound[2], "F12", "Bind it puts it there")
+        -- In a fight: kept, and set up as it ends.
+        if not AC.Waiting(L.KEY_JOB) then
+            action = ""
+            L.TakeKey(f, "F11", true)
+            t:ok(d.key == "F11" and #bound == 2 and AC.Waiting(L.KEY_JOB), "in a fight: it waits")
+            AC.Drop(L.KEY_JOB)
+        end
+        f.keyBtn:GetScript("OnClick")(f.keyBtn, "RightButton")
+        t:ok(d.key == nil and bound[#bound] == "none", "a right click: no key")
+        L.OpenAsk(true)
+        t:ok(f.cap:IsShown(), "\"Key... (set it)\" in its menu: waits for the key at once")
+        f:Hide()
+        t:ok(not f.cap:IsShown(), "closing the window stops the waiting")
+    end)
+    if f then f:Hide() end
 end)

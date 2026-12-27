@@ -1431,16 +1431,11 @@ ns:Register("test", "Flow Look targets the nameplate in sight, says quietly how 
     t:ok(say and say:find("20 tries", 1, true), "every 10th: said")
     line, say = L.PressWords(0, "Saltstone Basilisk", "Saltstone", "pull")
     t:ok(line:find("press again to pull it", 1, true) and say:find("is your target", 1, true), "found: press again to pull")
-    -- The key box.
-    t:eq(L.PressedKey("F12", false, false, false), "F12", "a function key")
-    t:eq(L.PressedKey("F12", false, true, false), "SHIFT-F12", "Shift + a function key")
-    t:eq(L.PressedKey("F", false, true, false), nil, "Shift + a letter types it (\"F12\" is typed with Shift)")
-    t:eq(L.PressedKey("F", true, false, false), "CTRL-F", "Ctrl + a letter: the key")
-    t:eq(L.PressedKey("1", false, false, false), nil, "a plain letter or number types")
-    t:eq(L.PressedKey("BACKSPACE"), "", "Backspace: no key")
-    t:eq(L.PressedKey("ENTER"), nil, "Enter saves, isn't a key")
-    t:eq(L.TypedKey(" ctrl - f "), "CTRL-F", "typed: tidied")
-    t:eq(L.TypedKey("control-F12"), "CTRL-F12", "Control is Ctrl")
+    -- The key pressed for it.
+    t:eq(L.KeyFrom("F12", false, false, false), "F12", "a function key")
+    t:eq(L.KeyFrom("F", true, true, false), "CTRL-SHIFT-F", "Ctrl and Shift + a letter")
+    t:eq(L.KeyFrom("LSHIFT", false, true, false), nil, "Shift alone: waits for the key")
+    t:eq(L.KeyFrom("ESCAPE"), "", "Escape: none")
     -- Names you looked for: Up brings back the latest that holds what you typed.
     local h = L.AddHistory(nil, "Echeyakee")
     h = L.AddHistory(h, "Saltstone Basilisk")

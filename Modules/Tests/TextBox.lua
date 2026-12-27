@@ -208,22 +208,15 @@ ns:Register("test", "click: textbox: many lines: Escape keeps your words, a text
     w:Hide()
 end)
 
-ns:Register("test", "click: Flow Look: Tab goes from the mob to the key and back, Escape puts the key back", function(t)
+ns:Register("test", "click: Flow Look: the cursor in the mob's box, Escape closes it", function(t)
     if InCombatLockdown() then return end
     local L, U = ns.look, ns.ui
     local f = L.OpenAsk()
     t:ok(f and f:IsShown(), "it opens")
     if not f then return end
-    t:eq(#(U.forms[f] or {}), 2, "the mob and the key are one form")
+    t:eq(#(U.forms[f] or {}), 1, "one box to type in: the key is pressed, not typed")
     if f.box:IsVisible() then
         t:ok(f.box:HasFocus(), "the cursor in the mob's box")
-        t:eq(U.Tab(f.box), f.keyBox, "Tab: the key")
-        t:eq(U.Tab(f.keyBox), f.box, "Tab again: the mob")
-        t:eq(U.Tab(f.box, true), f.keyBox, "Shift+Tab: the key")
-        local was = f.keyBox:GetText()
-        f.keyBox:SetText("CTRL-F"); f.keyBox.bound = "CTRL-F"
-        press(f.keyBox, "OnEscapePressed")
-        t:ok(f.keyBox:GetText() == was and f.keyBox.bound == nil and f:IsShown(), "Escape in the key's box: the key from before, the window still open")
         f.box:SetFocus()
         press(f.box, "OnEscapePressed")
         t:ok(not f:IsShown(), "Escape in the mob's box closes the window")

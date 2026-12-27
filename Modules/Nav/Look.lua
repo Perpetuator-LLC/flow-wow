@@ -497,6 +497,7 @@ end
 function L.KeyTaken(key, action, words, setup)
     if type(key) ~= "string" or key == "" then return nil end
     if action == "MACRO " .. L.MACRO then return nil end
+    key = L.KeyWords(key)
     if type(action) ~= "string" or action == "" then
         return setup and string.format("%s isn't on the macro yet: /flow look, step 2.", key) or nil
     end
@@ -1074,28 +1075,31 @@ end
 
 -- Pure: a pressed key with the modifiers held, as a binding ("CTRL-SHIFT-F12"); nil for a modifier
 -- alone. Escape: "" (no key).
-L.MOD_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true }
+L.MOD_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true }
 function L.KeyFrom(key, ctrl, shift, alt)
     if type(key) ~= "string" or L.MOD_KEYS[key] then return nil end
     if key == "ESCAPE" then return "" end
     return (alt and "ALT-" or "") .. (ctrl and "CTRL-" or "") .. (shift and "SHIFT-" or "") .. key
 end
 
--- Pure (0.35.748): a key pressed in the key box, as a binding, or nil to let it type: a function key, a
--- number-pad key and the like, or any key with Ctrl or Alt ("CTRL-F"); Shift only with those (Shift +
--- a letter types it capitalised: "F12" is typed with Shift). Backspace and Delete: "" (no key).
-L.TYPING = { ENTER = true, TAB = true, ESCAPE = true, LEFT = true, RIGHT = true, SPACE = true }
-function L.PressedKey(key, ctrl, shift, alt)
-    if type(key) ~= "string" or L.MOD_KEYS[key] or L.TYPING[key] then return nil end
-    if key == "BACKSPACE" or key == "DELETE" then return "" end
-    local special = #key > 1
-    if not special and not ctrl and not alt then return nil end
-    return (alt and "ALT-" or "") .. (ctrl and "CTRL-" or "") .. ((shift and (special or ctrl or alt)) and "SHIFT-" or "") .. key:upper()
+-- Pure (26.52.97): a mouse button as a binding: "BUTTON4"; nil for the left and right ones, which stay the game's.
+function L.MouseKey(button)
+    if button == "MiddleButton" then return "BUTTON3" end
+    local n = type(button) == "string" and tonumber(button:match("^Button(%d+)$"))
+    return n and n >= 3 and ("BUTTON" .. n) or nil
 end
--- Pure: what was typed in the key box, as a binding ("ctrl - f" -> "CTRL-F"); "" for none.
-function L.TypedKey(text)
-    local k = tostring(text or ""):upper():gsub("%s+", ""):gsub("CONTROL%-", "CTRL-")
-    return k
+-- Pure: a binding in words: "CTRL-BUTTON4" -> "Ctrl + mouse button 4".
+function L.KeyWords(key)
+    if type(key) ~= "string" then return "" end
+    local held, last = "", key
+    for _, m in ipairs({ { "ALT-", "Alt + " }, { "CTRL-", "Ctrl + " }, { "SHIFT-", "Shift + " } }) do
+        if #last > #m[1] and last:sub(1, #m[1]) == m[1] then held, last = held .. m[2], last:sub(#m[1] + 1) end
+    end
+    local n = last:match("^BUTTON(%d+)$")
+    if n then last = "mouse button " .. n
+    elseif last == "MOUSEWHEELUP" then last = "mouse wheel up"
+    elseif last == "MOUSEWHEELDOWN" then last = "mouse wheel down" end
+    return held .. last
 end
 -- Pure: the names you looked for before, newest last, at most L.HISTORY_MAX (one moved to the end when used again).
 L.HISTORY_MAX = 10

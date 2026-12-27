@@ -1739,6 +1739,8 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
 - **The Flow Look window** (`Modules/Nav/LookSetup.lua`, 26.51.11) sets up a real macro ("Flow Look", this
   character's; `L.SetupBody`, under 255 characters) and binds its key in the game's own key bindings
   (`L.BindMacroKey`: `SetBindingMacro`, `SaveBindings`, out of a fight), in two steps (`L.MacroStep`, `L.KeyStep`).
+  Since 26.52.97 the key is pressed, not typed (`L.AskKey`, an overlay; `L.MouseKey`, `L.KeyWords`), and `L.KeyDo` (pure) says whether
+  `L.PutKey` makes the macro and binds at once: only a key that does nothing yet; `L.DoStep2` is the click that takes one in use.
   With it set up (`ns.db.look.macro`), `L.Apply` writes the set-up's lines instead of the pick's and puts no
   override on its key. A part of a name is swapped for the whole name seen (`L.Learn`, kept in `ns.db.look.full`;
   `L.Resolved` for the old macro too): the game's `/target` doesn't find a mob by part of its name. Flow Top

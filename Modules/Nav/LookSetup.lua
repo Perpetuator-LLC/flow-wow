@@ -164,16 +164,34 @@ function L.MacroStep(want, have, perChar, combat)
 end
 -- key: the key ("" or nil: none); action: what the game's bindings have on it now (GetBindingAction);
 -- macroThere: the macro exists; actionWords: action in words. -> { done, text, button }
-function L.KeyStep(key, action, macroThere, actionWords, combat)
-    if type(key) ~= "string" or key == "" then return { done = false, text = "Pick a key first (type it or press it in the Key box)." } end
+-- owner: Flow's own button that has the key; host: that button's job is Flow Look's key.
+function L.KeyStep(key, action, macroThere, actionWords, combat, owner, host)
+    if type(key) ~= "string" or key == "" then return { done = false, text = "Click the Key box, then press the key or mouse button you want." } end
     local mine = "MACRO " .. L.MACRO
-    if action == mine then return { done = true, text = string.format("%s runs the macro.", key) } end
-    if not macroThere then return { done = false, text = string.format("Make the macro first, then %s can run it.", key) } end
-    local btn = "Bind " .. key
+    local k = L.KeyWords(key)
+    if host then return { done = true, text = string.format("%s is Flow's %s, which has Flow Look's key as its job.", k, tostring(owner)) } end
+    if owner then return { done = false, text = string.format("%s is Flow's %s: pick another key.", k, owner) } end
+    if action == mine then return { done = true, text = string.format("%s runs the macro.", k) } end
+    if not macroThere then return { done = false, text = string.format("Make the macro first, then %s can run it.", k) } end
     if type(action) ~= "string" or action == "" then
-        return { done = false, text = string.format("%s does nothing now: Bind puts it on the macro.", key), button = btn, disabled = combat }
+        return { done = false, text = string.format("%s does nothing now: Bind it puts it on the macro.", k), button = "Bind it", disabled = combat }
     end
-    return { done = false, text = string.format("%s now does %s: Bind puts it on the macro instead.", key, actionWords or action), button = btn, disabled = combat }
+    return { done = false, text = string.format("%s now does %s: Bind it puts it on the macro instead.", k, actionWords or action), button = "Bind it", disabled = combat }
+end
+-- Pure (26.52.97): what a key just pressed gets by itself. "It's a two-step process where you define the key and then
+-- you click a button to assign the key. Maybe we can make that all part of one": a key that does nothing yet goes
+-- straight on the macro, which is made or brought up to date first. A key that does something else waits for a click on
+-- Bind it, with what it does now beside it: nobody should lose their bag key, or W, to a slip.
+-- o: { body (the lines wanted, nil: nobody to look for), have (the macro's, nil: none), action (on the key now), owner,
+-- force (Bind it was clicked), made (the macro was just written) } -> { macro, bind, why }
+function L.KeyDo(o)
+    if o.owner then return { why = "owner" } end
+    if o.action == "MACRO " .. L.MACRO and not o.force then return { why = "done" } end
+    local same = o.made or (o.have ~= nil and (o.body == nil or L.SameBody(o.have, o.body)))
+    if not same and o.have ~= nil and not L.IsOurs(o.have) then return { why = "macro" } end   -- (yours, of that name: Overwrite asks)
+    if o.have == nil and not o.body then return { why = "mob" } end
+    if not o.force and type(o.action) == "string" and o.action ~= "" then return { why = "taken" } end
+    return { macro = not same, bind = true }
 end
 -- Pure: a binding's action in words ("MACRO X" -> the macro "X"; "SPELL X" -> X).
 function L.ActionWords(action, names)
@@ -306,12 +324,19 @@ function L.WriteMacro(body)
 end
 -- Puts the key on the macro in the game's own key bindings, and saves them (the set the game uses now:
 -- this character's or the account's). The key Flow put there before, if it's another, is freed. -> ok, error
+-- Takes Flow Look's macro off the key Flow put it on, when it's still there. -> true when it did
+local function freeKey(d)
+    if not (d.boundKey and L.KeyAction(d.boundKey) == "MACRO " .. L.MACRO and SetBinding) then return false end
+    pcall(SetBinding, d.boundKey)
+    d.boundKey = nil
+    return true
+end
 function L.BindMacroKey(key)
     if InCombatLockdown() then return false, "in a fight" end
     if type(key) ~= "string" or key == "" then return false, "no key" end
     if not (SetBindingMacro and SaveBindings) then return false, "this client can't set keys" end
     local d = db() or {}
-    if d.boundKey and d.boundKey ~= key and L.KeyAction(d.boundKey) == "MACRO " .. L.MACRO and SetBinding then pcall(SetBinding, d.boundKey) end
+    if d.boundKey ~= key then freeKey(d) end
     local ok, res = pcall(SetBindingMacro, key, L.MACRO)
     if not ok or res == false then
         L.bindError = tostring(res)
@@ -323,6 +348,21 @@ function L.BindMacroKey(key)
     L.bindSet, L.bindError = set, nil
     return true
 end
+-- No key any more: the macro comes off the one Flow put it on. Out of a fight.
+function L.UnbindMacroKey()
+    local d = db()
+    if not d or InCombatLockdown() then return false end
+    if not freeKey(d) then return false end
+    if SaveBindings then pcall(SaveBindings, (GetCurrentBindingSet and GetCurrentBindingSet()) or 2) end
+    return true
+end
+-- The Flow button that has a key, in words, and whether its job is Flow Look's key.
+function L.KeyOwner(key)
+    local J = ns.buttons
+    local b = key and J and J.KeyOwner and J.KeyOwner(key)
+    if not b then return nil, false end
+    return J.ButtonName(b), b == L.Host()
+end
 
 -------------------------------------------------------------------------------
 -- The window
@@ -332,9 +372,8 @@ local win
 function L.Form(f)
     f = f or win
     if not f then return nil end
-    local k = L.TypedKey(f.keyBox:GetText())
     return { names = L.Parse(f.box:GetText()), exact = f.exact:GetChecked() and true or nil,
-             key = (k and k ~= "") and k or nil, spell = f.spell }
+             key = f.key, spell = f.spell }
 end
 -- What the form would look for, and the lines. -> body, info, names, fromStep
 local function formWant(form)
@@ -363,6 +402,12 @@ function L.SaveForm(f)
         pcall(L.ScanPlates)
     end
     L.SafeApply()
+end
+-- The macro's lines now (as `body` when the game only keeps them a little differently), and whose it is.
+local function macroFor(body)
+    local _, have, perChar = L.MacroNow()
+    if have and L.macroOdd ~= nil and L.macroOdd == body then have = body end
+    return have, perChar
 end
 local function paintStep(row, step)
     row.icon:SetTexture(step.done and L.READY or L.NOT_READY)
@@ -397,11 +442,14 @@ function L.RefreshSetup(f)
     end
     f.mobNote:SetText(mob)
     f.spellBtn:SetText(form.spell or ("Flow picks (now: " .. tostring(L.AutoSpell() or "none") .. ")"))
-    local _, have, perChar = L.MacroNow()
-    if have and L.macroOdd ~= nil and L.macroOdd == body then have = body end   -- (the game keeps it a little differently)
+    local have, perChar = macroFor(body)
     paintStep(f.step1, L.MacroStep(body, have, perChar, combat))
     local action = L.KeyAction(form.key)
-    paintStep(f.step2, L.KeyStep(form.key, action, have ~= nil, L.ActionNow(action), combat))
+    local owner, host = L.KeyOwner(form.key)
+    -- (No macro yet, or an older one of Flow's: Bind it writes it too. One of yours with that name: Overwrite first.)
+    local ready = L.KeyDo({ body = body, have = have, force = true }).bind == true
+    paintStep(f.step2, L.KeyStep(form.key, action, ready, L.ActionNow(action), combat, owner, host))
+    f.keyBtn:SetText(form.key and L.KeyWords(form.key) or "Click, then press a key")
     f.want = body
     f.lines:SetText(body and body:gsub("\n", "  |  ") or "")
     if combat then f.combat:SetText("In a fight: the game lets Flow change a macro or a key only after it.") else f.combat:SetText("") end
@@ -467,20 +515,56 @@ function L.DoStep1(f)
     local ok, err = L.WriteMacro(body)
     if ok then say("its macro \"" .. L.MACRO .. "\" (this character's) has its lines.")
     else say("couldn't make its macro (" .. tostring(err) .. ").") end
+    if ok then L.PutKey(f, { made = true }) end   -- (26.52.97: its key too, when that key is free)
     L.SafeApply()
     L.RefreshSetup(f)
     return ok
 end
+-- Puts the window's key on the macro, as far as L.KeyDo says. opts: { force, made }. -> L.KeyDo's, with ok
+function L.PutKey(f, opts)
+    opts = opts or {}
+    local form = L.Form(f)
+    if not (form and form.key) then return { why = "none" } end
+    local body = formWant(form)
+    local plan = L.KeyDo({ body = body, have = (macroFor(body)), action = L.KeyAction(form.key), owner = (L.KeyOwner(form.key)),
+        force = opts.force, made = opts.made })
+    if not plan.bind then return plan end
+    local err
+    local d = db()
+    if d then d.macro = true end
+    if plan.macro then
+        plan.ok, err = L.WriteMacro(body)
+        if not plan.ok then say("couldn't make its macro (" .. tostring(err) .. ").") return plan end
+    end
+    plan.ok, err = L.BindMacroKey(form.key)
+    if plan.ok then
+        say(L.KeyWords(form.key) .. " runs its macro (in the game's key bindings: " .. ((L.bindSet == 1) and "the account's" or "this character's") .. ").")
+    else say("couldn't put the key on its macro (" .. tostring(err) .. ").") end
+    return plan
+end
+-- A key pressed in the Key box: kept, and set up at once when it's free (in a fight: as the fight ends). nil: no key.
+-- fight: the tests say it (nil: the game's word).
+L.KEY_JOB = "look:key"
+function L.TakeKey(f, key, fight)
+    f = f or win
+    f.key = key
+    L.SaveForm(f)
+    ns.AfterCombat(L.KEY_JOB, function()
+        local d = db()
+        if not d or d.key ~= key then return end
+        if key then L.PutKey(f) elseif L.UnbindMacroKey() then say("no key now.") end
+        L.SafeApply()
+        L.RefreshSetup(f)
+    end, fight)
+    L.RefreshSetup(f)
+end
 function L.DoStep2(f)
     f = f or win
     L.SaveForm(f)
-    local form = L.Form(f)
-    local ok, err = L.BindMacroKey(form and form.key)
-    if ok then say(tostring(form.key) .. " runs its macro (in the game's key bindings: " .. ((L.bindSet == 1) and "the account's" or "this character's") .. ").")
-    else say("couldn't put the key on its macro (" .. tostring(err) .. ").") end
+    local plan = L.PutKey(f, { force = true })
     L.SafeApply()
     L.RefreshSetup(f)
-    return ok
+    return plan.ok
 end
 
 local function build()
@@ -533,23 +617,47 @@ local function build()
     spellBtn:SetSize(250, 22); spellBtn:SetPoint("TOPLEFT", 60, -129)
     spellBtn:SetScript("OnClick", function() if ns.menu and ns.menu.Open then ns.menu:Open(L.SpellRows(f)) end end)
     f.spellBtn = spellBtn
-    -- The key: type it ("F12", "ctrl-f"), or press it while the box has the cursor; Backspace clears it.
+    -- The key (26.52.97): "I want to do a mouse button, and I don't know exactly what I need to type for that to work. Just
+    -- click it, and then it's telling me press escape to cancel or click a key to bind."
     label("Key:", 12, -162)
-    local keyBox = ns.ui.TextBox(f, { width = 110,
-        onChange = function(self, text, user)
-            if user and self.bound and text ~= self.bound then self.bound = nil end
-            refresh()
-        end,
-        onLeave = function(self, kept) if not kept then self.bound = nil end end })
-    keyBox:SetPoint("TOPLEFT", 66, -157)
-    f.keyBox = keyBox
-    keyBox:SetScript("OnKeyDown", function(self, key)
-        local bind = L.PressedKey(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
-        if bind == "" then self:SetText(""); self.bound = nil
-        elseif bind then self:SetText(bind); self.bound = bind end
-        refresh()
+    local keyBtn = ns.theme.PanelButton(f, "", 250, 22)
+    keyBtn:SetPoint("TOPLEFT", 60, -157)
+    keyBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    keyBtn:SetScript("OnClick", function(_, mb)
+        if mb == "RightButton" then L.TakeKey(f, nil) else L.AskKey(f) end
     end)
-    keyBox:SetScript("OnChar", function(self) if self.bound then self:SetText(self.bound) end end)
+    ns.TipOnHover(keyBtn, { "Flow Look's key", "Click, then press the key or mouse button you want, with Ctrl, Shift or Alt if you like. "
+        .. "One that does nothing yet is set at once; for any other Flow says what it does now, and Bind it below takes it.",
+        "Right-click: no key." })
+    f.keyBtn = keyBtn
+    -- Over the window while it waits for the key.
+    local cap = CreateFrame("Button", nil, f)
+    cap:SetAllPoints(f)
+    cap:SetFrameLevel(f:GetFrameLevel() + 40)
+    cap.bg = cap:CreateTexture(nil, "BACKGROUND")
+    cap.bg:SetAllPoints()
+    cap.bg:SetColorTexture(0, 0, 0, 0.88)
+    cap.text = cap:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    cap.text:SetPoint("CENTER", 0, 14); cap.text:SetWidth(360)
+    cap.text:SetText("Press a key or a mouse button for Flow Look")
+    cap.more = cap:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    cap.more:SetPoint("TOP", cap.text, "BOTTOM", 0, -10); cap.more:SetWidth(360)
+    cap.more:SetText("Escape: cancel. Hold Ctrl, Shift or Alt for those with it.\nA mouse button, or the wheel: with the mouse over this window.")
+    cap:EnableKeyboard(true)
+    cap:EnableMouseWheel(true)
+    -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the window may be built.)
+    if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
+    local function took(key)
+        key = key and L.KeyFrom(key, IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown())
+        if not key then return end
+        cap:Hide()
+        if key ~= "" then L.TakeKey(f, key) end   -- ("": Escape)
+    end
+    cap:SetScript("OnKeyDown", function(_, key) took(key) end)
+    cap:SetScript("OnMouseDown", function(_, mb) took(L.MouseKey(mb)) end)
+    cap:SetScript("OnMouseWheel", function(_, way) took(way > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
+    cap:Hide()
+    f.cap = cap
     -- Up and Down bring back names you looked for (0.35.748), as before.
     box:SetScript("OnKeyDown", function(self, key)
         if key ~= "UP" and key ~= "DOWN" then return end
@@ -589,7 +697,7 @@ local function build()
         L.SaveForm(f)
         local d = db() or {}
         if #(d.names or {}) > 0 then
-            say("looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. d.key .. " presses it") or "") .. ".")
+            say("looking for " .. table.concat(d.names, ", ") .. (d.exact and " (exact)" or "") .. (d.key and (": " .. L.KeyWords(d.key) .. " presses it") or "") .. ".")
         end
         f:Hide()
     end)
@@ -598,22 +706,29 @@ local function build()
     close:SetSize(90, 22); close:SetPoint("RIGHT", ok, "LEFT", -6, 0); close:SetText("Close")
     close:SetScript("OnClick", function() f:Hide() end)
     f.closeBtn = close
-    f:SetScript("OnHide", function(self) self.histFrom, self.histAt = nil, nil end)
+    f:SetScript("OnHide", function(self) self.histFrom, self.histAt = nil, nil; cap:Hide() end)
     f:Hide()
     win = f
     return f
 end
--- Opens the Flow Look window, filled with what it looks for now. keyFirst: the cursor in the key box.
+-- Waits for the key (the cursor leaves the mob's box: it would type the key instead).
+function L.AskKey(f)
+    f = f or win
+    f.box:ClearFocus()
+    f.cap:Show()
+end
+-- Opens the Flow Look window, filled with what it looks for now. keyFirst: it waits for a key to be pressed.
 function L.OpenAsk(keyFirst)
     local f = build()
     local d = db() or {}
     ns.ui.Put(f.box, table.concat(d.names or {}, ", "))
     f.exact:SetChecked(d.exact == true)
-    ns.ui.Put(f.keyBox, d.key); f.keyBox.bound = nil
+    f.key = (type(d.key) == "string" and d.key ~= "") and d.key or nil
+    f.cap:Hide()
     f.spell = (type(d.spell) == "string" and d.spell ~= "") and d.spell or nil
     f:Show()
     L.RefreshSetup(f)
-    if keyFirst then f.keyBox:SetFocus() else f.box:SetFocus() end
+    if keyFirst then L.AskKey(f) else f.box:SetFocus() end
     return f
 end
 -- (26.52.93) What it looks for was set elsewhere (the Flow Tracker's eye): the open window shows it.
