@@ -2527,6 +2527,8 @@ ns:Register("test", "banker: the bags are looked at again after a change, when y
     t:eq(B.BagLookDue(false, true, 10), false, "nothing changed: the last look stands")
     t:eq(B.BagLookDue(true, false, 10), false, "changed, but you're moving or fighting: later")
     t:eq(B.BagLookDue(true, true, 10), true, "changed, and you stand out of a fight: now")
+    t:eq(B.BagLookDue(true, false, 10, nil, true), true, "changed on the move with a bank step on your route: now (26.52.72)")
+    t:eq(B.BagLookDue(false, false, 10, nil, true), false, "a bank step, and nothing changed: the last look stands")
     t:eq(B.BagLookDue(false, false, B.BAG_LOOK_MAX), true, "and at least every few minutes")
     t:eq(type(B._bagLook), "table", "kept between gatherings")
 end)

@@ -2081,6 +2081,7 @@ end
 ns:On("BANKFRAME_OPENED", function()
     bankOpen = true
     B.BankOpened()
+    B.LookSoon()   -- (26.52.72: the route's bank step goes by what's in your bags now)
 end)
 ns:On("BANKFRAME_CLOSED", function()
     bankOpen = false
@@ -2089,6 +2090,7 @@ ns:On("BANKFRAME_CLOSED", function()
     if B.frame and B.frame:IsShown() then
         if B.view == "put" or B.view == "sum" then B.frame:Hide() else B:Fill() end   -- ("To sell" stays: its list holds anywhere)
     end
+    B.LookSoon()
 end)
 ns:OnLoad(function(saved) saved.banker = saved.banker or {} end)
 
@@ -2126,6 +2128,7 @@ function B.SyncNow()
     if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
     if ns.questBags and ns.questBags.Now then pcall(ns.questBags.Now, true) end
     if B.frame and B.frame:IsShown() then pcall(B.Fill, B) end
+    if bankOpen then B.LookSoon() end   -- (26.52.72: put away: the step is done there and then)
     local CP = ns.craftPlan
     if CP and CP._Frame and CP._Frame() and CP._Frame():IsShown() then pcall(CP.Fill, CP) end
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
@@ -2178,9 +2181,12 @@ local bagLook = { at = -1000 }
 -- Pure: look at the bags again? dirty: a change since the last look; calm:
 -- standing, out of a fight (a change seen on the move waits till you stop:
 -- the bank step is never urgent); since: seconds since the last look.
-function B.BagLookDue(dirty, calm, since, max)
+-- step (26.52.72): the last look puts a bank step on your route. Then a change is looked at on the move too:
+-- "put 4 stacks away" was counted before you put them away, and stood until you happened to stand still as
+-- the route was gathered, so it sent you back to a bank with nothing to do.
+function B.BagLookDue(dirty, calm, since, max, step)
     if since >= (max or B.BAG_LOOK_MAX) then return true end
-    return (dirty and calm) and true or false
+    return (dirty and (calm or step)) and true or false
 end
 local cache = { at = 0, goals = nil }
 -- (0.35.930) The look itself in two later frames, never in the route's gathering: what Flow Banker
@@ -2223,24 +2229,32 @@ function B.LookSays(stacks, free, take)
     local n = #(take or {})
     return string.format("%d put away, %s free, %d out, %d of them for the auction house", stacks, tostring(free), n, n - #B.NotForAuction(take))
 end
+-- (26.52.72) A look as soon as Flow has decided your bags and bank again: when the bank opens and closes, and
+-- after each change while it's open. Opening it told Flow Banker the truth ("nothing to move") and the route nothing.
+-- -> true when one is on its way
+function B.LookSoon()
+    if ns.db.banker.off then return false end
+    if bagLook.waiting then return true end
+    -- (0.35.936) Once Flow has decided your bags and bank again, a few items each frame
+    -- (D.WhenWarm): the look's two parts decided all of them, up to 36 ms in a frame on 0.35.933.
+    local D = ns.disposition
+    if D and D.WhenWarm then
+        bagLook.waiting = true
+        D.WhenWarm(function()
+            bagLook.waiting = false
+            -- (A fight began meanwhile: marked changed, a later gathering asks again.)
+            if ns.InFight and ns.InFight() then bagLook.dirty = true else B.BagLookStart() end
+        end, true)
+    else
+        B.BagLookStart()
+    end
+    return true
+end
 function B.BagLook(now)
     local fight = ns.InFight and ns.InFight()
     local calm = not fight and (ns.api.Safe(GetUnitSpeed("player")) or 0) == 0
-    if not fight and not bagLook.waiting and B.BagLookDue(bagLook.dirty, calm, now - bagLook.at) then
-        -- (0.35.936) Once Flow has decided your bags and bank again, a few items each frame
-        -- (D.WhenWarm): the look's two parts decided all of them, up to 36 ms in a frame on 0.35.933.
-        local D = ns.disposition
-        if D and D.WhenWarm then
-            bagLook.waiting = true
-            D.WhenWarm(function()
-                bagLook.waiting = false
-                -- (A fight began meanwhile: still marked changed, the next gathering asks again.)
-                if not (ns.InFight and ns.InFight()) then B.BagLookStart() end
-            end, true)
-        else
-            B.BagLookStart()
-        end
-    end
+    local step = B.WorthBank(bagLook.stacks, #(bagLook.take or {}), bagLook.free)
+    if not fight and B.BagLookDue(bagLook.dirty, calm, now - bagLook.at, nil, step) then B.LookSoon() end
     return bagLook.stacks, bagLook.free, bagLook.take
 end
 for _, ev in ipairs(B.SYNC_EVENTS) do ns:On(ev, function() bagLook.dirty = true end) end

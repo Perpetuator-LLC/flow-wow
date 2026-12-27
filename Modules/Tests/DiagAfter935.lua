@@ -199,6 +199,38 @@ ns:Register("test", "cooldowns: the record tells a spell that is on you from its
     end
 end)
 
+-- 26.52.72: "The flow arrow is saying to go back to the bank and put 4 stacks away, but when I get there, the banker
+-- says that there's nothing to move": the 4 were counted before they were put away.
+ns:Register("test", "banker: the route's bank step goes once the bank shows nothing is left to put away", function(t)
+    local B, D = ns.banker, ns.disposition
+    local L = B._bagLook
+    t:eq(type(B.LookSoon), "function", "the look for it is there")
+    local was = { stacks = L.stacks, free = L.free, take = L.take, at = L.at, busy = L.busy, dirty = L.dirty, waiting = L.waiting }
+    local steps, held, asked, start = {}, nil, 0, B.BagLookStart
+    local ok, err = pcall(function()
+        L.stacks, L.free, L.take, L.busy, L.waiting = 4, 12, {}, false, false
+        with(ns.db.banker, "off", nil, function()
+        with(D, "WhenWarm", function(fn) held = fn return false end, function()
+        with(B, "List", function() return {} end, function()
+        with(B, "TakeOut", function() return {} end, function()
+        with(ns, "InFight", function() return false end, function()
+        with(ns.nav, "RequestCollect", function() asked = asked + 1 end, function()
+        with(B, "BagLookStart", function() return start(function(fn) steps[#steps + 1] = fn end) end, function()
+            t:eq(B.LookSoon(), true, "the bank opens: a look is on its way")
+            t:eq(L.stacks, 4, "until then the last count")
+            local first = held
+            B.LookSoon()
+            t:ok(held == first, "asked again meanwhile: one look answers both")
+            held()
+            steps[1](); steps[2]()
+            t:eq(L.stacks, 0, "nothing left to put away")
+            t:eq(asked, 1, "and the route is told, so the step goes")
+        end) end) end) end) end) end) end)
+    end)
+    for _, k in ipairs({ "stacks", "free", "take", "at", "busy", "dirty", "waiting" }) do L[k] = was[k] end
+    t:ok(ok, "ran: " .. tostring(err or ""))
+end)
+
 ns:Register("test", "banker: opening the bank waits for Flow's verdicts instead of deciding them all in that frame", function(t)
     local B, D = ns.banker, ns.disposition
     t:eq(type(B.BankOpened), "function", "the bank's opening is a function of its own")

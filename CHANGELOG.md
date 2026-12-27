@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.52.72
+
+Not checked in game yet:
+
+- **The arrow no longer sends you back to the bank for things you've already put away.** "Bank: put 4 stacks away" was counted before you put them away,
+  and Flow Banker then said there was nothing to move. The step now goes as soon as they're in the bank, and opening or closing the bank always
+  counts again.
+
 ## 26.52.71
 
 Not checked in game yet:

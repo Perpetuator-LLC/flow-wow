@@ -27,8 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.71; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.72; unchecked)
 
+- [ ] (26.52.72) With "Bank: put N stacks away" on the route, press Deposit at the bank, close it and run off. **See:** the step goes within a few seconds and doesn't come back until your bags hold new things to put away.
 - [ ] (26.52.71) Flow Auctions, Sell, bottom left. **See:** "2 h", "8 h", "24 h" and "Auto", Auto lit; "Read prices" beside them, clear of "Post next".
 - [ ] (26.52.71) Post something cheap to list, on Auto. **See:** its Post button's tooltip says the fee for 24 h; the game's Auctions tab shows a day left.
 - [ ] (26.52.69) At the auction house, Flow Auctions, Sell, with a stack of 5 or more: press Post next until the list is empty. **See:** most of the
