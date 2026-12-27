@@ -23,11 +23,12 @@ local SP = {}
 ns.stepPress = SP
 
 -- The game command a key runs for a step, instead of clicking its button.
-SP.COMMAND = { interact = "INTERACTTARGET", sit = "SITORSTAND" }
+-- (look, 26.52.106: Flow Look's macro. A secure button can't run a macro on Forever; a key bound to one can.)
+SP.COMMAND = { interact = "INTERACTTARGET", sit = "SITORSTAND", look = "MACRO Flow Look" }
 -- Steps only a key can do: a click of the mouse on the button does nothing. (wait: stay sitting, a press does nothing.)
-SP.KEY_ONLY = { interact = true, sit = true, wait = true }
+SP.KEY_ONLY = { interact = true, sit = true, wait = true, look = true }
 -- Steps that are no spell and no item. They sit on a button's own key, never on its Shift, Ctrl or Alt.
-SP.DEEDS = { interact = true, sit = true, wait = true, clear = true, target = true, click = true, equip = true }
+SP.DEEDS = { look = true, interact = true, sit = true, wait = true, clear = true, target = true, click = true, equip = true }
 
 -- Pure: does a step cast a spell or use an item?
 function SP.Plain(s) return type(s) == "table" and (s.spell or s.item) ~= nil end

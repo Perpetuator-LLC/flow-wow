@@ -68,6 +68,7 @@ local function press(w, body)
             elseif cmd == "/targetlasttarget" then w.target = w.last or w.target
             elseif cmd == "/targetexact" then aim(w, find(w, text, true))
             elseif cmd == "/target" then aim(w, find(w, text, false))
+            elseif cmd == "/tm" then if w.target then w.target.mark = tonumber(text); w.marks = (w.marks or 0) + 1 end
             elseif cmd == "/startattack" then cast, on = "attack", w.target
             elseif cmd == "/cast" and not cast and w.target and w.target.at <= REACH then cast, on = text, w.target
             end
@@ -459,6 +460,93 @@ ns:Register("test", "look key: a free one closer than your target takes the pres
     L.SwitchDone(true, 101)
     t:eq(L.stayUntil, nil, "there: nothing to wait for")
     L.stayUntil = was
+end)
+
+ns:Register("test", "look key: someone to talk to is targeted and marked, nothing cast (Land Ho!)", function(t)
+    local L = ns.look
+    local lolo, spider = "Lolo the Lookout", "Plains Creeper"
+    -- One press with this looked for and that seen. seen: the candidates; list: the names.
+    local function go(w, seen, list, plates)
+        local pick = L.PlateOff(L.PickMob(seen), plates)
+        local body = L.KeyBody(pick, list, FF, { exact = true, show = true })
+        local cast, on = press(w, body)
+        return cast, on, pick, body
+    end
+    local person = { name = lolo, whole = true, friend = true }
+    for _, plates in ipairs({ false, true }) do
+        local w = { mobs = { { name = lolo, at = 20, friendly = true, plate = "nameplate2" } } }
+        -- No nameplate seen: by name.
+        local cast, _, _, body = go(w, {}, { person }, plates)
+        t:ok(w.target == w.mobs[1] and w.mobs[1].mark == L.STAR and cast == nil, "targeted, a star, nothing cast")
+        t:ok(not body:find("/cast", 1, true) and not body:find("/startattack", 1, true), "no spell in the macro")
+        -- Again: kept, and not marked twice (a second time could take it off).
+        local seen = { { unit = "target", name = lolo, isTarget = true, friend = true, marked = true } }
+        local _, _, pick = go(w, seen, { person }, plates)
+        t:ok(pick.how == "keep" and w.target == w.mobs[1] and w.marks == 1, "pressed again: still them, still marked")
+        -- Targeted by hand, no mark yet.
+        w.mobs[1].mark = nil
+        go(w, { { unit = "target", name = lolo, isTarget = true, friend = true } }, { person }, plates)
+        t:eq(w.mobs[1].mark, L.STAR, "your target already: marked")
+        -- With an eye on a mob too: once they're marked the mob's next, and it's never marked.
+        local both = { person, { name = spider, whole = true } }
+        w.mobs[2] = { name = spider, at = 25, plate = "nameplate5" }
+        seen[2] = { unit = "nameplate5", name = spider, inRange = true, near = 2 }
+        local cast2, on = go(w, seen, both, plates)
+        t:ok(cast2 == "Faerie Fire" and on == w.mobs[2] and not w.mobs[2].mark, "then the mob: tagged, no star")
+        local p = L.PickMob({ { unit = "target", name = spider, isTarget = true, inRange = true }, { unit = "nameplate2", name = lolo, friend = true, marked = true, near = 1 } })
+        t:eq(p.how, "keep", "and it doesn't go back to the one that's marked")
+    end
+    -- A stranger you have targeted is never marked while none can be had.
+    local w = { mobs = { { name = "Someone Else", at = 3, friendly = true } } }
+    w.target = w.mobs[1]
+    local body = L.KeyBody(L.PickMob({ { unit = "nameplate1", name = spider, tapped = true } }), { person, { name = spider, whole = true } }, FF, { exact = true })
+    press(w, body)
+    t:ok(w.mobs[1].mark == nil, "nobody else gets a star")
+    -- Who the eyes say is a person.
+    local E = ns.lookEye
+    with(ns.db, "look", { names = { lolo, spider }, track = { wrote = lolo .. ", " .. spider, list = { { key = "pickup:663", names = { lolo }, friendly = true }, { key = "9:1", names = { spider } } } } }, function()
+        t:ok(E.IsFriend(lolo) and not E.IsFriend(spider) and not E.IsFriend(nil), "the giver, not the spider")
+    end)
+end)
+
+ns:Register("test", "look key: the button with Out in the world does Flow Look too", function(t)
+    local L, SP, J = ns.look, ns.stepPress, ns.buttons
+    -- When.
+    local function now(o) local f = { looking = true, macro = true, pick = { how = "look" } }; for k, v in pairs(o or {}) do f[k] = v end return L.WorldNow(f) end
+    t:eq(now(), "look", "nobody in sight yet")
+    t:eq(now({ looking = false }), nil, "nothing to look for: the button's own again")
+    t:eq(now({ rests = true }), nil, "left to you in a dungeon")
+    t:eq(now({ macro = false }), nil, "no macro: nothing to run")
+    t:eq(now({ pick = { how = "look", try = "nameplate3" } }), "seen", "one in sight")
+    t:eq(now({ pick = { how = "keep" } }), "have", "your target")
+    t:eq(now({ pick = { how = "none" } }), "look", "only someone else's")
+    t:eq(now({ pick = { how = "keep", friend = true, marked = true } }), nil, "found and marked: done")
+    local function order(k) return ns:Get("action", k).order end
+    t:ok(order("look:seen") > order("fish:reel") and order("look:seen") > order("loot:corpse") and order("look:seen") < order("bag:use"), "in sight: after your line and your loot, before a clam")
+    t:ok(order("look:have") > order("quest:item") and order("look:look") > order("gather:interact") and order("look:look") > order("fish:restore"), "a quest's item, a herb, your weapon first")
+    -- How: the key runs the macro.
+    local s = { type = "look", label = "Target X" }
+    t:eq(SP.Command(s), "MACRO " .. L.MACRO, "its key runs Flow Look's macro")
+    t:ok(SP.Id(s) ~= nil and SP.KeyOnly(s), "a deed of a key, never of Shift or a click")
+    t:eq(SP.OwnerOf({ 4 }, s, function() return true end, nil), 4, "the world button's")
+    -- Which button, and the small one.
+    local owner, host, own = 4, nil, nil
+    withAll({ { SP, "Owner", function() return owner end }, { L, "Host", function() return host end }, { J, "KeyOf", function(b, n) return b == 4 and n == 1 and "F" or nil end },
+        { L, "KeyNow", function() return own end }, { ns.db, "look", { names = { "A" } } } }, function()
+        t:eq(L.WorldButton(), 4, "button 4")
+        t:eq(L.AnyKey(), "F", "its key is the one shown")
+        t:ok(ns.lookEye.HasKey(), "so no key has to be set up")
+        own = "BUTTON5"
+        t:eq(L.AnyKey(), "BUTTON5", "a key of its own comes first")
+        owner = 1
+        t:eq(L.WorldButton(), nil, "never button 1")
+        owner, host = 4, 3
+        t:eq(L.WorldButton(), nil, "another button has its job")
+        host = nil
+        ns.db.look.notWorld = true
+        t:eq(L.WorldButton(), nil, "switched off")
+        t:ok(L.WorldWords() == "off", "said")
+    end)
 end)
 
 ns:Register("test", "look key: out of range is an answer (every far press was kept as \"range not known\")", function(t)

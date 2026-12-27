@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.106
+
+Not checked in game yet:
+
+- **An eye beside the people you go to talk to.** "It's telling me to go accept Land Ho ... If it had that little look icon and I could click that ... it would target and mark the character, then I
+  could actually see it." Every step that sends you to someone (a quest to accept, one to hand in, someone to talk to) has Flow Look's eye on the Flow Tracker now, not only for those who walk
+  about. Click it, and Flow Look's key targets them and puts a star over their head. Nothing is cast. It goes off by itself when the step is done.
+  - With an eye on a mob too, the key goes on to the mob once the person has their star.
+  - The star is one of the game's own raid marks: in a group the others see it too.
+- **Your "Out in the world" button does Flow Look too**, so it needs no key of its own. "If it could show like as the one of the easy buttons is like the fourth button that I have ... then it could
+  do that automatically, that would be pretty sweet." While Flow Look looks for someone, that button (2, 3 or 4) shows what a press does and its key does it.
+  - Looting, skinning and reeling in come first, and a herb in front of you while none of them is in sight. In a fight the button does what it always did.
+  - Flow Look's own key works as before. With no key of its own its small button is put away, as the other one shows it; the Look item on Flow Top Bar says who it looks for.
+  - Flow Settings has a tick to switch this off.
+
+
 ## 26.52.105
 
 Not checked in game yet:

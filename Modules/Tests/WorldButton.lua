@@ -8,11 +8,12 @@ local _, ns = ...
 local with = ns.tests.With
 
 -- The kinds in one order, the same at every run (pairs has none: 26.52.58).
-local KINDS = { "reel", "gather", "clear", "target", "click", "equip", "item", "spell" }
+local KINDS = { "look", "reel", "gather", "clear", "target", "click", "equip", "item", "spell" }
 -- One of each kind of step, as Actions.lua, MoneyMode.lua and BuffItems.lua make them.
 local function steps()
     return {
         reel = { type = "interact", label = "Press when the bobber splashes", urgent = true },
+        look = { type = "look", label = "Target Lolo the Lookout" },
         gather = { type = "interact", label = "Gather (stand next to it and press)" },
         clear = { type = "clear", label = "Clear your target", urgent = true },
         target = { type = "target", unit = "nameplate4", label = "Target Injured Deathguard", urgent = true },

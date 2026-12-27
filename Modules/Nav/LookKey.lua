@@ -125,6 +125,7 @@ function L.CastLine(only, info)
     end
     return "/cast [" .. only .. "harm,nodead] " .. L.MacroSpell(spell)
 end
+L.STAR = 1   -- the raid mark over someone you look for to talk to (a skull is for what you kill)
 -- Pure: the names as one text: tells whether the macro was written for what you look for now.
 function L.EntriesKey(entries)
     local out = {}
@@ -132,6 +133,9 @@ function L.EntriesKey(entries)
     return table.concat(out, ",")
 end
 -- Pure: the macro for a pick (L.PickMob, L.PlateOff). entries: { { name, whole } } (L.MacroEntries); info: L.TagInfo's;
+-- (26.52.106) An entry may be a person to talk to (friend): one found gets a star (/tm: a macro may mark, an add-on not),
+-- asked with noharm, as someone neutral to you isn't "help"; never for one marked already (pick.marked), as a second /tm could
+-- take it off. With people only, nothing is cast.
 -- opts: exact (the client has /targetexact), show (#showtooltip first: the Flow Look window's macro).
 -- -> body (nil: nobody to look for), names left out to fit, fits.
 --
@@ -152,7 +156,7 @@ function L.KeyBody(pick, entries, info, opts)
     opts = opts or {}
     local how = pick and pick.how or "look"
     local careful, leave = pick and pick.careful, pick and pick.leave
-    local list, first = {}, false
+    local list, first, people = {}, false, 0
     for _, e in ipairs(entries or {}) do
         local name = L.CleanName(e.name)
         if name ~= "" then
@@ -160,6 +164,7 @@ function L.KeyBody(pick, entries, info, opts)
             -- (The kind Flow picked goes first: the first name found is the one targeted, and when they don't all fit the
             -- last ones are left out.)
             if pick and not first and L.Match(pick.kind, { e.name }, e.whole) then at, first = 1, true end
+            if e.friend then people = people + 1 end
             table.insert(list, at, { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target " })
         end
     end
@@ -171,10 +176,12 @@ function L.KeyBody(pick, entries, info, opts)
     local ask
     if leave then ask = fightOnly and "[combat] " or plate and "[combat][noexists] " or ""
     else ask = fightOnly and "[combat,noexists] " or "[noexists] " end
-    local clear = hold and "/cleartarget [combat,dead][combat,noharm]"
+    local clear = how == "keep" and pick.friend and "/cleartarget [dead][combat,noharm]"
+        or hold and "/cleartarget [combat,dead][combat,noharm]"
         or (how == "keep" or pick and pick.blind) and "/cleartarget [dead][noharm]"
         or "/cleartarget [nocombat][dead][noharm]"
-    local cast = L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info)
+    local mark = people > 0 and not hold and not (pick and pick.marked) and not (how == "keep" and not pick.friend)
+    local cast = people < #list and L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info) or nil
     local function build(n, o)
         local lines = {}
         if o.show then lines[#lines + 1] = "#showtooltip" end
@@ -188,15 +195,16 @@ function L.KeyBody(pick, entries, info, opts)
             for i = 1, n do lines[#lines + 1] = list[i].cmd .. ask .. list[i].name end
         end
         if pick and pick.try and o.try then lines[#lines + 1] = "/target [nocombat,dead][nocombat,noexists] " .. pick.try end
-        lines[#lines + 1] = cast
+        if mark and o.mark then lines[#lines + 1] = "/tm [nocombat,exists,noharm,nodead] " .. L.STAR end
+        if cast then lines[#lines + 1] = cast end
         if o.back then lines[#lines + 1] = hold and "/targetlasttarget [combat,noexists]" or "/targetlasttarget [noexists]" end
         return table.concat(lines, "\n")
     end
     -- Too long for a macro: the least needed goes first, the first name and the tag never.
-    local o = { show = opts.show and info ~= nil and info.spell ~= nil, click = true, back = true, try = true }
+    local o = { mark = true, show = opts.show and cast and info ~= nil and info.spell ~= nil, click = true, back = true, try = true }
     local n, dropped = #list, {}
     local body = build(n, o)
-    for _, part in ipairs({ "back", "try", "show" }) do
+    for _, part in ipairs({ "back", "try", "show", "mark" }) do
         if #body > L.MACRO_MAX then o[part] = false; body = build(n, o) end
     end
     while #body > L.MACRO_MAX and n > 1 do
@@ -236,7 +244,8 @@ end
 -- Pure: would another pick write other lines? a, b: L.PickMob's.
 function L.SamePick(a, b)
     if not (a and b) then return a == b end
-    return a.how == b.how and a.unit == b.unit and a.kind == b.kind and (a.closer and true or false) == (b.closer and true or false) and (a.leave and true or false) == (b.leave and true or false)
+    return a.how == b.how and a.unit == b.unit and a.kind == b.kind and (a.closer and true or false) == (b.closer and true or false)
+        and (a.marked and true or false) == (b.marked and true or false) and (a.leave and true or false) == (b.leave and true or false)
         and (a.careful and true or false) == (b.careful and true or false) and (a.blind and true or false) == (b.blind and true or false)
 end
 L.WATCH_SECS = 0.25
@@ -268,6 +277,8 @@ function L.Watch()
     return true
 end
 ns:On("SPELL_UPDATE_USABLE", function() L.tagDirty = true end)
+-- (A mark put on or taken off: whether the macro still puts one.)
+ns:On("RAID_TARGET_UPDATE", function() if L.watch then L.Ask() end end)
 ns:On("UPDATE_MACROS", function() L.macrosChanged = true end)
 -- The last moment the game lets Flow write the macro: with whoever you have targeted as the fight begins.
 ns:On("PLAYER_REGEN_DISABLED", function()

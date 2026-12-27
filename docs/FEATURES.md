@@ -105,6 +105,8 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.106** An eye beside everyone you go to talk to: Flow Look's key targets them and puts a star over their head (not checked in game yet). *Flow Tracker, the eye*
+- **26.52.106** The button with "Out in the world" does Flow Look too, so it needs no key of its own (not checked in game yet). *Flow Buttons; Flow Settings switches it off*
 - **26.52.105** Flow Look's key goes to the closest one: a press lets go of a far target for a free one that's closer and tags it (not checked in game yet). *Flow Look's key*
 - **26.52.103** Flow Look borrows its key: any key, also one your action bar has, is Flow Look's while it looks for something and your own again when it doesn't, in a dungeon too (not checked in game yet). *`/flow look`, Key*
 - **26.52.102** A mob's dot over its nameplate goes the moment its count is full, unless another step needs it; a mob set by an eye never comes back as a name of yours (not checked in game yet). *Nameplates; the eyes on the Flow Tracker*

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **An eye beside the people you go to talk to** (26.52.106, not checked in game yet): click it on the Flow Tracker and Flow Look's key targets the quest giver and
+  puts a star over their head. And your "Out in the world" button does Flow Look too, so it needs no key of its own.
 - **Flow Look's key goes to the closest one** (26.52.105, not checked in game yet): a far mob targeted and another right beside you: the next press
   switches to the near one and tags it.
 - **Flow Look borrows its key** (26.52.103, not checked in game yet): give it any key, also one your action bar has. While Flow Look looks for a mob

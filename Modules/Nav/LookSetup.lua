@@ -725,8 +725,8 @@ function L.SetupLines()
     local out = { string.format("  set up in the Flow Look window: %s; its macro: %s%s; spell %s; key %s: %s; under it in the game's bindings: %s",
         L.SetupOn() and "yes" or "no", have and "there" or "none", have and (perChar and " (this character's)" or " (the account's)") or "",
         tostring(d.spell or "Flow picks"), tostring(key or "none"), L.KeyHow(#(L.Names()) > 0, L.keyRests), L.ActionNow(L.KeyAction(key))) }
-    out[#out + 1] = string.format("  what it looks for was set: %s; you are: %s; an older version's key given back: %s",
-        d.begun == nil and "-" or (d.begun == "" and "outside" or "in instance " .. d.begun), L.Place() == "" and "outside" or "in instance " .. L.Place(), d.lent and "looked at" or "not yet")
+    out[#out + 1] = string.format("  what it looks for was set: %s; you are: %s; an older version's key given back: %s; the button with \"Out in the world\": %s",
+        d.begun == nil and "-" or (d.begun == "" and "outside" or "in instance " .. d.begun), L.Place() == "" and "outside" or "in instance " .. L.Place(), d.lent and "looked at" or "not yet", L.WorldWords())
     out[#out + 1] = string.format("  /targetexact on this client: %s; the macro now: %s; someone else's targets warned about: %d%s",
         L.HasTargetExact() and "yes" or "no", tostring(L.MacroWord() or "not set up"), L.seen.taggedTargets or 0,
         (L.macroBack and ("; the game kept its lines as: " .. L.macroBack:gsub("\n", " | ")) or ""))
@@ -749,7 +749,7 @@ function L.BarState()
         local entries = L.MacroEntries(names, exact, fromStep, d.full)
         for _, e in ipairs(entries) do who[#who + 1] = e.name end
     end
-    return { looking = #names > 0, who = who, key = L.KeyNow(), noRoom = L.macroDropped, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote() }
+    return { looking = #names > 0, who = who, key = L.AnyKey(), noRoom = L.macroDropped, macro = L.MacroWord(), step = fromStep, taken = L.KeyNote() }
 end
 ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = L.EYE_OPEN, order = 68, alias = { "flowlook" },
     timed = true,

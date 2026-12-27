@@ -1814,6 +1814,10 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   arrow's step and its row with the last ones (no tables), gathers the names only when one is another (`RM.Names`, pure: each name with its rank and every step that wants it)
   and draws again only when they differ. `ns.questMarks.SetRouteNames` keeps them; `targetOf` leaves out a mob you can attack whose steps are all done by the quest log
   (`QM.Needed`, `QM.StepDone`), before the route has caught up. `QM.RouteLines` is the diagnostics' "the (o)" part of "--- quest marks": each name's steps, and when they were last set.
+- **Flow Look on the world button, and people** (26.52.106). `Modules/Nav/LookWorld.lua` registers three Flow Actions (`look:seen`, `look:have`, `look:look`: in sight, your target, none yet; `L.WorldNow`,
+  pure) of the type `look`, whose key command is the macro itself (`SP.COMMAND.look`; a secure button can't run one). `L.WorldButton` is that button (never 1, nor with the job "Flow Look's key" ticked
+  on one), `L.AnyKey` the key to show. A person an eye looks for (`E.IsFriend`) is `friend` in the candidates and the macro's entries: `L.KeyBody` writes `/tm` for them, no cast, and none once
+  they're `marked` (`RAID_TARGET_UPDATE`); such a one is done with, so everyone else in sight comes before it (`L.Band`). An add-on may not mark: only the macro.
 - **The eyes on the Flow Tracker** (`Modules/Nav/LookEye.lua`, 26.52.93, `ns.lookEye`): `E.Spec` (pure) says who a step is about and whether
   they're common mobs, watched without a sound (`E.Quiet`, 26.52.94; `E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
   makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,

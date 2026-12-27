@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.105; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.106; unchecked)
 
+- [ ] (26.52.106) With a step to accept or hand in a quest, click the eye beside it on the Flow Tracker, walk up and press Flow Look's key. **See:** they're targeted, a star over their head, nothing
+  cast, no message in the chat, "Blocked actions" empty after a `/reload`. Press again. **See:** the star stays. Accept the quest. **See:** the eye goes off.
+- [ ] (26.52.106) With "Out in the world" on button 4 and an eye on common mobs, press button 4's key. **See:** it shows your tag spell and "Look for ..." or "Target and tag ...", and does what Flow
+  Look's own key does. Loot and skin with it in between, fish with an eye on. **See:** those come first. Eye off: the button is as before. In a fight: its fight spells.
+- [ ] (26.52.106) `/flow look`, right-click the Key box (no key). **See:** the small Flow Look button is gone while button 4 does it; Flow Top Bar's Look shows button 4's key.
 - [ ] (26.52.105) With an eye on common mobs, press Flow Look's key with one far away (it's targeted, "out of range"), then run past another one. **See:** the button says "Closer: ..."; one press
   targets the near one and casts your tag spell on it. `/reload` and read "--- look". **See:** that press says "switched to the closer one" (or "NOT the closer one": then the game takes no
   nameplate in a macro and its search by name isn't by distance), and the far presses say "range out", not "range not known".

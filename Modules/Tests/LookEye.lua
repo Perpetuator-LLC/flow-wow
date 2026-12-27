@@ -56,11 +56,12 @@ ns:Register("test", "look eye: which steps get one, and which with a sound", fun
     for i = 1, 7 do many[i] = mob(i, "Mob " .. i, 0, 1) end
     s = spec({ key = "9:1", kind = "kill", droppers = many }, { need = 1 })
     t:ok(s and s.common and #s.names == E.MAX_NAMES, "seven of them: the first few, no sound")
-    -- Givers: only the ones who walk about.
-    local function walker() return true end
-    t:ok(spec({ key = "pickup:663", npcs = { "Old Walker" } }, { walks = walker }) ~= nil, "a giver who walks about")
-    t:eq(spec({ key = "pickup:663", npcs = { "Old Stander" } }, { walks = function() return false end }), nil, "one who stands: nothing")
-    t:ok(spec({ key = "1164:done", npcs = { "Old Walker" } }, { walks = walker }).friendly, "handing in to one who walks about")
+    -- People: whoever gives a quest or takes it in, standing still or walking about (Land Ho!, 26.52.106).
+    local p = spec({ key = "pickup:663", npcs = { "Lolo the Lookout" } })
+    t:ok(p and p.friendly and p.names[1] == "Lolo the Lookout" and not p.common, "a quest to accept: its giver")
+    t:ok((spec({ key = "663:done", npcs = { "Shakes O'Breen" } }) or {}).friendly, "handing in: whoever takes it")
+    t:ok((spec({ key = "9:2", kind = "use", npcs = { "Captain" } }) or {}).friendly, "someone to talk to for a quest")
+    t:eq(spec({ key = "pickup:663" }), nil, "a quest an object gives: nobody")
     -- Not yours to look for now, or no mob at all.
     t:eq(spec({ key = "1164:2", helping = true, droppers = { mob(1, marcel) } }), nil, "someone else's quest")
     t:eq(spec({ key = "1164:2", blockedBy = "level 40", droppers = { mob(1, marcel) } }), nil, "a step that can't be done yet")
@@ -68,7 +69,7 @@ ns:Register("test", "look eye: which steps get one, and which with a sound", fun
     t:eq(spec({ key = "9:1", kind = "explore" }), nil, "nobody to look for")
 end)
 
-ns:Register("test", "look eye: an area's row has each of its steps; how far a path reaches", function(t)
+ns:Register("test", "look eye: an area's row has each of its steps", function(t)
     local E = ns.lookEye
     local a = { key = "1164:1", kind = "kill", droppers = { mob(1, marcel, 4) } }
     local b = { key = "1164:2", kind = "kill", droppers = { mob(2, kenata, 4) } }
@@ -77,8 +78,6 @@ ns:Register("test", "look eye: an area's row has each of its steps; how far a pa
     t:eq(list and #list, 2, "the two named ones")
     t:eq(E.Join(E.NamesOf(list)), marcel .. ", " .. kenata, "both names")
     t:eq(#(E.RowSpecs(a, { a, b, c }) or {}), 3, "a common one among them too")
-    t:near(E.Reach({ { { wx = 0, wy = 0 }, { wx = 30, wy = 40 } } }), 50, 0.01, "corner to corner")
-    t:eq(E.Reach(nil), 0, "no path")
 end)
 
 ns:Register("test", "click: the look eyes are switches: on, off, three at once, Ctrl for only one", function(t)

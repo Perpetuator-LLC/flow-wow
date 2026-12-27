@@ -7,8 +7,9 @@
 -- automatically set the flow look to that. I like the eyeball when flow is looking ... just like we do with the quest
 -- items here, but just on those objectives." (To Steal From Thieves, Arathi Highlands, 27 Dec.)
 --
---   Which rows   every step for a mob, killed or looted (the heads were "collect" steps); and a quest giver, or
---                whoever a quest is handed in to, who walks about. (26.52.94) Common ones too: "I have to kill plains
+--   Which rows   every step for a mob, killed or looted (the heads were "collect" steps); and (26.52.106) everyone you go to
+--                talk to: "when I have it telling me to go accept a quest ... if it had that little look icon ... it would target
+--                and mark the character, then I could actually see it". Until then only one who walks about. (26.52.94) Common ones too: "I have to kill plains
 --                creepers or the giant creepers, and it would be great if it ... showed the icon with the little
 --                eyeball so I could click that and target those mobs". Those are watched without a sound: there's
 --                always another one, and a sound for each would be noise. The key is what they're for.
@@ -38,7 +39,6 @@ ns.lookEye = E
 E.FEW_SPOTS = 4       -- a mob seen at no more spots than this is a named one
 E.ONE_SPOTS = 12      -- the same for one mob asked for once ("Kill Rok'Alim"), which may move between more
 E.MAX_NAMES = 4       -- mobs one step sets at most (a macro holds 255 characters)
-E.WALK_YARDS = 60     -- a path at least this long is walking about, not pacing in front of a door
 E.GONE_SECS = 6       -- a quest out of the log this long has left it (the log is empty for a moment at login)
 E.LOGIN_SECS = 30     -- and an empty log is only believed this long after loading
 E.ROOM = 18           -- room for the eye at a row's right end
@@ -79,8 +79,9 @@ function E.Named(rank, spots, need, alone, inside)
     return alone == true and need == 1 and spots <= E.ONE_SPOTS
 end
 -- The mobs or people a step is about. goal: the route's step; o.need: how many it asks for; o.npc(id) -> { rank, spawns }
--- (Nav/MobSpots.lua's); o.byRate(mobs) -> the likeliest first; o.walks(step) -> does its giver walk about.
--- -> { key, step, names, common (true: ordinary mobs, watched without a sound), friendly }, or nil (nobody to look for)
+-- (Nav/MobSpots.lua's); o.byRate(mobs) -> the likeliest first.
+-- -> { key, step, names, common (true: ordinary mobs, watched without a sound), friendly (people: targeted and
+-- marked, nothing cast) }, or nil (nobody to look for)
 function E.Spec(goal, o)
     if type(goal) ~= "table" or goal.helping or goal.blockedBy then return nil end
     local step = E.StepOf(goal.key)
@@ -93,7 +94,6 @@ function E.Spec(goal, o)
         names[#names + 1] = name
     end
     if step.what == "pickup" or step.what == "done" or step.what == "giver" then
-        if not (o.walks and o.walks(step)) then return nil end   -- (stands where the arrow takes you)
         for _, n in ipairs(goal.npcs or {}) do add(n) end
         if #names == 0 or #names > E.MAX_NAMES then return nil end
         return { key = goal.key, step = step, names = names, friendly = true }
@@ -107,8 +107,8 @@ function E.Spec(goal, o)
         if not E.Named(m.rank or (e and e.rank), m.spots or (e and e.spawns), o.need, #mobs == 1, goal.dungeonStep) then named = false end
     end
     local friendly
-    if #mobs == 0 and goal.kind == "collect" then
-        -- (Nobody drops it: whoever hands it over, by name.)
+    if #mobs == 0 and (goal.kind == "collect" or goal.kind == "use") then
+        -- (Nobody drops it: whoever hands it over, by name; or whoever you're to talk to.)
         for _, n in ipairs(goal.npcs or {}) do add(n) end
         named, friendly = #names > 0, true
     end
@@ -130,21 +130,6 @@ function E.Quiet(track, name)
         end
     end
     return common
-end
--- Pure: how far a mob's paths reach (yards): the longest of them, corner to corner. paths: MobSpots.lua's MS.Paths.
-function E.Reach(paths)
-    local most = 0
-    for _, path in ipairs(paths or {}) do
-        local x1, x2, y1, y2
-        for _, p in ipairs(path) do
-            if p.wx and p.wy then
-                x1, x2 = math.min(x1 or p.wx, p.wx), math.max(x2 or p.wx, p.wx)
-                y1, y2 = math.min(y1 or p.wy, p.wy), math.max(y2 or p.wy, p.wy)
-            end
-        end
-        if x1 then most = math.max(most, math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)) end
-    end
-    return most
 end
 
 -------------------------------------------------------------------------------
@@ -258,20 +243,6 @@ function E.Note(text)
 end
 
 local function npcOf(id) return ns.mobSpots and ns.mobSpots.Npc and ns.mobSpots.Npc(id) or nil end
--- Does whoever gives a quest, takes it in, or hands something over for it, walk about?
-local function walks(step)
-    local Q = ns.quests
-    local id = step.what == "giver" and step.n or nil
-    if not id and Q and Q.QuestieGet then
-        local quest = Q:QuestieGet("GetQuest", step.quest)
-        local list
-        if step.what == "pickup" then list = type(quest) == "table" and type(quest.Starts) == "table" and quest.Starts.NPC
-        else list = Q.FinisherOf(quest).NPC end
-        id = type(list) == "table" and list[1] or nil
-    end
-    local e = npcOf(id)
-    return e ~= nil and E.Reach(e.paths) >= E.WALK_YARDS
-end
 -- A step's people, worked out once for each step the route makes.
 local specs = setmetatable({}, { __mode = "k" })
 function E.For(goal)
@@ -280,7 +251,7 @@ function E.For(goal)
     if s == nil then
         local ok, r = pcall(function()
             local need = ns.areas and select(2, ns.areas.Count(goal)) or nil
-            return E.Spec(goal, { need = need, npc = npcOf, byRate = ns.quests and ns.quests.ByRate, walks = walks })
+            return E.Spec(goal, { need = need, npc = npcOf, byRate = ns.quests and ns.quests.ByRate })
         end)
         s = ok and r or false
         if s then s.text, s.title = goal.text or goal.title, goal.title end
@@ -557,11 +528,21 @@ function E.IsOn(s)
     local how = E.State({ s }, names, exact, fromStep, E.Track())
     return how == "eye" or how == "own"
 end
--- Is there a key that runs Flow Look: its own, or that of the button with the job?
+-- Is there a key that runs Flow Look: its own, or that of the button with the job, or with "Out in the world"?
 function E.HasKey()
+    return L.AnyKey() ~= nil
+end
+-- Is this one of the people the eyes look for (targeted and marked, nothing cast)?
+function E.IsFriend(name)
     local d = db()
-    if d and type(d.key) == "string" and d.key ~= "" then return true end
-    return L.Host() ~= nil
+    local tr = d and d.track
+    if type(name) ~= "string" or type(tr) ~= "table" then return false end
+    for _, e in ipairs(tr.list or {}) do
+        if e.friendly then
+            for _, n in ipairs(e.names or {}) do if n:lower() == name:lower() then return true end end
+        end
+    end
+    return false
 end
 
 local game = {
@@ -639,8 +620,11 @@ function E.TipLines(v)
     local out = { "Flow Look: " .. v.who }
     local on = v.on or {}
     if v.state == "eye" or v.state == "own" then
-        out[#out + 1] = v.common and "On, until this step is done. No sound: there's always another one. Click: off."
+        out[#out + 1] = v.friendly and "On, until this step is done: Flow Look's key targets them and puts a star over their head. Nothing is cast. Click: off."
+            or v.common and "On, until this step is done. No sound: there's always another one. Click: off."
             or "On, until this step is done: a sound when it shows, and it keeps watching while you wait for it to come back. Click: off."
+    elseif v.friendly and not v.state then
+        out[#out + 1] = "Off. Click: on. Flow Look's key then targets them and puts a star over their head, so you see where they stand. Nothing is cast."
     elseif v.state == "step" then
         out[#out + 1] = "On quietly, as the mob your step names. Click: with the sound too."
     else
@@ -670,11 +654,7 @@ end
 function E.Tip(rowSpecs)
     local names, exact, fromStep = L.Names()
     local tr = E.Track()
-    local key = L.KeyNow()
-    if not key then
-        local J = ns.buttons
-        key = L.HostKeys(L.Host(), J and J.KeyOf)[1]
-    end
+    local key = L.AnyKey()
     local friendly, common = rowSpecs[1].friendly, true
     for _, s in ipairs(rowSpecs) do common = common and s.common == true end
     local cvar = GetCVar and A.Safe(GetCVar(friendly and "nameplateShowFriends" or "nameplateShowEnemies"))

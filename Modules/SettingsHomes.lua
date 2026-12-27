@@ -48,7 +48,7 @@ for _, p in ipairs({ "Flow Top Bar", "Fold the game's bag buttons", "Hide the ga
 for _, p in ipairs({ "Flow Unit Frames", "Hide the game's own player and target", "Lock Flow Unit Frames" }) do home(p, "unitframes") end
 home("List my buffs", "buffs")
 -- Windows.
-for _, p in ipairs({ "Flow Look watches", "Flow Look targets" }) do home(p, "look") end
+for _, p in ipairs({ "Flow Look watches", "Flow Look targets", "The button with \"Out in the world\" does Flow Look" }) do home(p, "look") end
 for _, p in ipairs({ "Gear set icons on your bags", "\"Keep set for\" ticks", "A clear quality border" }) do home(p, "banker") end
 for _, p in ipairs({ "Flow Seller under", "Open a vendor's shop", "Sell a quest item you chose", "Sell what has no auction price",
     "Keep materials for Skinning" }) do home(p, "seller") end

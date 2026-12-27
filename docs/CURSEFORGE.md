@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Find the quest giver:** click the eye beside a step to accept or hand in a quest, press Flow Look's key, and they're targeted with a star over their head. Your "Out in the world" button does it too, with no extra key (not checked in game yet).
 - **Flow Look borrows its key:** pick any key, also one your action bar has. It targets the mob while Flow Look looks for one, and it's your action bar's again when it doesn't (not checked in game yet).
 - **Put any step first, and see that you did:** click its ^ in the Flow Router or "Add to my custom route" anywhere. It goes to the top, everything else stays after it, and the route says Custom route until it's done; then it's back to Most XP by itself. Hold Ctrl and the step and its quest line are all of it (not checked in game yet).
 - **Point at an area on the minimap** and Flow says what to look for there: the quest, the count, who drops it, and which step it is. Each step's area has its own colour, the same on the world map and in the lists (not checked in game yet).

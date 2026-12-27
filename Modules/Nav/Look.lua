@@ -699,13 +699,16 @@ L.MACRO = "Flow Look"
 -- within 10 yards against further, within 28 against further, or in your spell's range against out of it. Two in the same of
 -- those steps: yours stays (the game tells no more), so it never flips to and fro. stay: the last such press ended on
 -- another mob than the closer one (L.SwitchDone), so yours is kept a few seconds.
--- Pure. cands: { { unit, name, isTarget, dead, tapped, near (1, 2; nil: further or not known), inRange (false: out of range, nil: unknown) }, stay, blind = true (only your
+-- friend, marked (26.52.106): someone to talk to, with a mark already. Such a one is done with, so any mob or other person in
+-- sight comes before it.
+-- Pure. cands: { { unit, name, isTarget, friend, marked, dead, tapped, near (1, 2; nil: further or not known), inRange (false: out of range, nil: unknown) }, stay, blind = true (only your
 -- target: Flow sees no nameplates, so there may be a free one it doesn't know of) }; into: a pick to fill again
 -- -> { how = "keep"|"plate"|"none"|"look", unit = chosen, kind, closer, skipped = { dead, tapped, range }, careful, leave }
 local NOBODY = {}
 L.FAR = 3
 -- Pure: how far one is, as far as the game says: 1, 2 (L.NearOf), 3 in the spell's range, 4 out of it, nil not said.
 function L.Band(c)
+    if c.friend and c.marked then return L.FAR + 2 end
     return c.near or (c.inRange == true and L.FAR) or (c.inRange == false and L.FAR + 1) or nil
 end
 function L.PickMob(cands, other, into, prev)
@@ -713,7 +716,7 @@ function L.PickMob(cands, other, into, prev)
     local s = p.skipped
     s.dead, s.tapped, s.range, s.unknown = 0, 0, 0, nil
     p.how, p.unit, p.careful, p.leave, p.blind = "look", nil, nil, other and true or nil, nil
-    p.kind, p.closer = nil, nil
+    p.kind, p.closer, p.friend, p.marked = nil, nil, nil, nil
     local best, bestN, far, mine
     cands = cands or NOBODY
     for _, c in ipairs(cands) do
@@ -729,7 +732,7 @@ function L.PickMob(cands, other, into, prev)
             -- (0.35.1035) The game didn't say (no tag spell, or nameplates' range hidden): counted, so the
             -- diagnostics tell whether "out of range" can ever be skipped on Forever.
             if c.inRange == nil then s.unknown = (s.unknown or 0) + 1 end
-            local n = (c.near or L.FAR) * 1000 + (c.unit == prev and 0 or tonumber(tostring(c.unit):match("(%d+)$")) or 0)
+            local n = (c.friend and c.marked and L.FAR + 2 or c.near or L.FAR) * 1000 + (c.unit == prev and 0 or tonumber(tostring(c.unit):match("(%d+)$")) or 0)
             if not best or n < bestN then best, bestN = c, n end
         end
     end
@@ -738,13 +741,15 @@ function L.PickMob(cands, other, into, prev)
         local at = best and not cands.stay and L.Band(best)
         if not (at and at < (L.Band(mine) or L.FAR)) then
             p.how, p.unit, p.leave, p.kind = "keep", mine.unit, nil, mine.name
+            p.friend, p.marked = mine.friend or nil, mine.friend and mine.marked or nil
             return p
         end
         p.closer, p.leave = true, nil
     end
     p.careful = s.tapped > 0 or nil
     p.kind = best and best.name or far
-    if best then p.how, p.unit = "plate", best.unit
+    if best then
+        p.how, p.unit, p.friend, p.marked = "plate", best.unit, best.friend or nil, best.friend and best.marked or nil
     -- (26.52.99) Only free ones, all too far: targeted all the same, and each press as you run up tries the tag.
     elseif cands[1] and cands.blind then p.blind = true
     elseif cands[1] and not (s.range > 0 and s.tapped == 0 and s.dead == 0) then p.how = "none" end
@@ -796,6 +801,12 @@ local function addCand(out, n, unit, isTarget, tag, name)
     if out.spare then out.spare[n] = c end
     c.unit, c.isTarget, c.dead, c.tapped = unit, isTarget, okD and A.Safe(dead) == true, okT and A.Safe(tapped) == true
     c.name, c.near, c.inRange = name, L.NearOf(unit), L.RangeOf(tag, unit)
+    c.friend, c.marked = ns.lookEye ~= nil and ns.lookEye.IsFriend(name) or nil, nil
+    if c.friend then
+        c.inRange = nil   -- (nothing is cast on them)
+        local okM, mark = pcall(GetRaidTargetIndex, unit)
+        c.marked = okM and A.Safe(mark) ~= nil or nil
+    end
     out[n] = c
     return n
 end
@@ -806,7 +817,7 @@ function L.Candidates(names, exact, tag, pool)
     if tname then
         -- (Whether you can attack it hidden: counted as one you can, or the key would look past your own target.)
         local okC, canAttack = pcall(UnitCanAttack, "player", "target")
-        if not okC or A.Safe(canAttack) ~= false then
+        if not okC or A.Safe(canAttack) ~= false or (ns.lookEye and ns.lookEye.IsFriend(tname)) then
             if L.Match(tname, names, exact) then n = addCand(out, n, "target", true, tag, tname)
             else
                 local okD, dead = pcall(UnitIsDead, "target")
@@ -1048,12 +1059,13 @@ function L.Apply()
     -- (26.52.99) Set up in the Flow Look window or not, the lines are the same ones (L.KeyBody): the set-up's were one
     -- text for every state, and tagged someone else's.
     local entries = L.MacroEntries(names, exact, fromStep, d and d.full)
+    for _, e in ipairs(entries) do e.friend = ns.lookEye ~= nil and ns.lookEye.IsFriend(e.name) or nil end
     local info = spell == tag and L.TagInfo(tag, L.KnowsTag, A.StanceSpells()) or { spell = spell }
     local body, dropped = L.KeyBody(pick, entries, info, { exact = L.HasTargetExact(), show = setup })
     if not body then return end
     local macroOk = L.EnsureMacro(body)
     if macroOk and L.macroBody then L.macroNames, L.macroSpell, L.macroDropped = L.EntriesKey(entries), spell, dropped end
-    tag = spell
+    tag = (not pick.friend) and spell or nil
     local mode = (pick.how == "keep" and tag) and "tag" or pick.how
     local sig = mode .. ":" .. tostring(tag) .. ":" .. L.Who(names) .. ":" .. (fromStep and "step:" or "") .. tostring(pick.unit) .. (pick.closer and (":closer:" .. tostring(pick.kind)) or "")
         .. ((pick.how == "none" and pick.skipped.range > 0) and ":far" or "")
@@ -1069,9 +1081,14 @@ function L.Apply()
     end
     -- The key runs the macro (while it can be made; else it clicks the button, as before).
     setKeys(host, true, macroOk)
-    if host then
+    -- (26.52.106: the button with "Out in the world" does it and Flow Look has no key of its own: that one shows it.)
+    if host or (L.WorldButton() and not L.KeyNow()) then
         if btn:IsShown() then btn:Hide() end
     elseif not btn:IsShown() then btn:Show() end
+end
+-- What it would do at the next press, as its small button shows it. -> picture, words
+function L.Face()
+    return (btn and btn.icon and btn.icon.GetTexture and btn.icon:GetTexture()) or L.ICON, btn and btn.line or "Flow Look"
 end
 -- (The job "Flow Look's key") What the host button paints: this button's picture and, in words, what its
 -- key does. -> texture, line
@@ -1307,6 +1324,10 @@ function L.AfterPress()
     local live = found and not L.Tapped("target")
     if found and not live then line, say = L.PickWords({ how = "none" }, L.Who(names)), nil
     elseif not found and L.lastPick and L.lastPick.how == "none" then line = L.PickWords(L.lastPick, L.Who(names)) end
+    if live and ns.lookEye and ns.lookEye.IsFriend(found) then
+        local okM, mark = pcall(GetRaidTargetIndex, "target")
+        line = "Got " .. found .. ((okM and A.Safe(mark) ~= nil) and ": marked" or "")
+    end
     if found and L.lastFound == found then say = nil end   -- (said once, not at every press)
     L.lastFound = found
     -- (0.35.755) The tag cast on its nameplate: it isn't your target, but it's tagged.
@@ -1524,7 +1545,7 @@ function L.PlateOff(pick, plates)
     if pick and pick.how == "plate" and not plates then
         return { how = "look", skipped = pick.skipped, careful = pick.careful, leave = pick.leave, kind = pick.kind,
             -- (A closer one than your target: its nameplate first too, as the name could find yours again.)
-            closer = pick.closer, first = (pick.careful or pick.closer) and pick.unit or nil,
+            closer = pick.closer, friend = pick.friend, marked = pick.marked, first = (pick.careful or pick.closer) and pick.unit or nil,
             try = not (pick.careful or pick.closer) and pick.unit or nil }
     end
     return pick
