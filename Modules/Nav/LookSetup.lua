@@ -335,22 +335,26 @@ local function formWant(form)
     local body, info = L.SetupWant(names, exact, fromStep, L.AutoSpell(), form.spell)
     return body, info, names, fromStep
 end
+-- Puts what it looks for in the box, and keeps it (f.was): what differs from it later is typed by you.
+function L.FillNames(f, d)
+    f.was = {}
+    for i, n in ipairs(d.names or {}) do f.was[i] = n end
+    ns.ui.Put(f.box, table.concat(f.was, ", "))
+    f.exact:SetChecked(d.exact == true)
+end
 -- Saves the form (what Flow Look looks for, its key and spell), and sets the button and the macro.
 function L.SaveForm(f)
     local d = db()
     local form = L.Form(f)
     if not (d and form) then return end
-    -- (26.52.93) The names an eye on the Flow Tracker set, left as they are, stay the eye's (LookEye.lua): only its
-    -- key or spell was changed here. Other names end it.
+    -- (26.52.102) The names an eye on the Flow Tracker set stay the eye's; the ones you typed or picked are yours (LookEye.lua).
     local eye = ns.lookEye
-    if not (eye and eye.Keeps(form.names)) then
-        if eye then eye.Forget("other names in the Flow Look window") end
-        d.names = form.names
-    end
-    d.exact, d.key, d.spell = form.exact, form.key, form.spell
+    if eye then eye.TakeNames(form.names, form.exact, (f or win).was) else d.names, d.exact = form.names, form.exact end
+    (f or win).was = form.names
+    d.key, d.spell = form.key, form.spell
     d.shown = true
     if #d.names > 0 then
-        d.history = L.AddHistory(d.history, table.concat(d.names, ", "))
+        if eye then eye.Remember(d, d) else d.history = L.AddHistory(d.history, table.concat(d.names, ", ")) end
         if L._Vignettes then pcall(L._Vignettes) end
         pcall(L.ScanPlates)
     end
@@ -694,8 +698,7 @@ end
 function L.OpenAsk(keyFirst)
     local f = build()
     local d = db() or {}
-    ns.ui.Put(f.box, table.concat(d.names or {}, ", "))
-    f.exact:SetChecked(d.exact == true)
+    L.FillNames(f, d)
     f.key = (type(d.key) == "string" and d.key ~= "") and d.key or nil
     f.cap:Hide()
     f.spell = (type(d.spell) == "string" and d.spell ~= "") and d.spell or nil
@@ -708,8 +711,7 @@ end
 function L.RefillNames()
     if not (win and win:IsShown()) then return false end
     local d = db() or {}
-    ns.ui.Put(win.box, table.concat(d.names or {}, ", "))
-    win.exact:SetChecked(d.exact == true)
+    L.FillNames(win, d)
     L.RefreshSetup(win)
     return true
 end

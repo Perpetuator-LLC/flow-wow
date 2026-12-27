@@ -4094,23 +4094,6 @@ function N:FormatBlocked(goal)
            "|cffff7070" .. N.ShortBlocked(goal) .. "|r"
 end
 
--- The NPC names of the next `n` steps after the current one (currentKey), for
--- the smaller (o) over their nameplates (QuestMarks.lua). Nameplates only
--- show near you, so these are the ones around you.
-function N.NextStopNames(plan, currentKey, n)
-    local out, seen, taken = {}, {}, 0
-    for _, s in ipairs(plan or {}) do
-        if taken >= (n or 5) then break end
-        if s.goal and s.goal.key ~= currentKey then
-            taken = taken + 1
-            for _, name in ipairs(s.goal.npcs or {}) do
-                if not seen[name] then seen[name] = true; out[#out + 1] = name end
-            end
-        end
-    end
-    return out
-end
-
 -- Everything to do around you (the Flow Tracker): the next step, and every
 -- step on the route within N.HERE_YARDS of you or of that step, in route
 -- order. `p` (where you are) may be nil. Returns plan indices.
@@ -4177,24 +4160,6 @@ function N.HereStops(plan, p, yards)
     local out = {}
     for i in ipairs(plan or {}) do
         if N.IsHere(plan, i, p, yards) then out[#out + 1] = i end
-    end
-    return out
-end
-
--- The mobs and NPCs of the steps at your waypoint (the next step and those
--- right by it): Flow's (o) goes over every mob there, not just the first
--- step's (QuestMarks.lua). Names, each once.
-function N.HereNames(plan, yards)
-    local out, seen = {}, {}
-    -- (0.35.861: with every kind of an area's row, Areas.lua, so each counted creature is marked.)
-    local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
-    for _, i in ipairs(N.HereStops(plan, nil, yards)) do
-        local goals = fold and fold.members[fold.leadOf[i]] or { plan[i].goal }
-        for _, g in ipairs(goals) do
-            for _, name in ipairs(g.npcs or {}) do
-                if not seen[name] then seen[name] = true; out[#out + 1] = name end
-            end
-        end
     end
     return out
 end
@@ -8641,7 +8606,12 @@ local function update()
         ns.theme:UpdateRoute()
         if ns.mapOverlay and WorldMapFrame:IsShown() then pcall(ns.mapOverlay.Redraw, ns.mapOverlay) end
     end
-    if not cfg.enabled then frame:Hide(); if ns.minimapPin then ns.minimapPin:Hide() end return end
+    if not cfg.enabled then
+        frame:Hide()
+        if ns.minimapPin then ns.minimapPin:Hide() end
+        if ns.routeMarks then pcall(ns.routeMarks.Clear) end
+        return
+    end
     -- New to Flow: no arrow until you start walking (Reveal.lua).
     if ns.reveal and not ns.reveal:Shown("arrow") then frame:Hide(); if ns.minimapPin then ns.minimapPin:Hide() end return end
     if N.intro then return end   -- the login intro is playing on the arrow (Splash.lua)
@@ -8684,19 +8654,8 @@ local function update()
     mark("choosing the step")
     -- (With a step, the minimap dot is drawn below, once the arrow's colour is known.)
     if ns.minimapPin and not choice then pcall(ns.minimapPin.Update, ns.minimapPin, p, nil, nil) end
-    local tk = choice and choice.goal.key
-    local planKey = N.plan and #N.plan > 0 and (N.plan[1].goal.key .. ":" .. #N.plan) or ""
-    if tk ~= N.lastTargetKey or planKey ~= N.lastPlanKey then
-        N.lastTargetKey, N.lastPlanKey = tk, planKey
-        -- Mark the NPC of the new step above its nameplate, every mob of the
-        -- steps right by it (your waypoint's area), and (smaller) the NPCs of
-        -- the next steps.
-        if ns.questMarks and ns.questMarks.SetRouteTarget then
-            local onRoute = N.plan and N.plan[1] and N.plan[1].goal.key == tk
-            pcall(ns.questMarks.SetRouteTarget, choice and (choice.fold and ns.areas.FoldNpcs(choice.fold) or choice.goal.npcs), N.NextStopNames(N.plan, tk, 5),
-                onRoute and N.HereNames(N.plan) or nil)
-        end
-    end
+    -- Flow's (o) over the nameplates of the step's people and mobs: always the route's own names (RouteMarks.lua).
+    if ns.routeMarks then pcall(ns.routeMarks.Check, choice) end
     if not choice then
         -- Nothing on this continent, but the dungeon run's steps are on the
         -- other one: say where, and how to get there (Dungeons.lua).

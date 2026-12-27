@@ -105,6 +105,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.102** A mob's dot over its nameplate goes the moment its count is full, unless another step needs it; a mob set by an eye never comes back as a name of yours (not checked in game yet). *Nameplates; the eyes on the Flow Tracker*
 - **26.52.101** The ^ on a step and every "Add to my custom route" are one action: the step goes to the top, the rest stays after it and the route says Custom route, back to Most XP or Shortest by itself once it's done; Ctrl+click (a line under the ^) makes the step and its quest line all of it (not checked in game yet). *Flow Router: a step's ^; right-click a step; the step card; Flow Improvements; the bar under the Flow Tracker undoes it*
 - **26.52.100** The eyes on the Flow Tracker are switches: several on at once and Flow Look's one key targets the nearest free mob of any of them; every mob of a quest on or off with one row (not checked in game yet). *Click an eye: on or off; Ctrl + click: only that one; right-click an eye or its step: "Every mob of ..."*
 - **26.52.99** Flow Look's key works in a fight whatever came before it, is ready as soon as a free mob is in range, still leaves someone else's alone out of a fight, and says why a press cast nothing (not checked in game yet). *Flow Look's key; the words under its button*

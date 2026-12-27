@@ -166,9 +166,8 @@ ns:Register("test", "area row: the arrow goes to the nearest spot of any kind st
     local names = table.concat(AR.FoldNpcs(members), ",")
     t:ok(names:find("Hatefury Rogue", 1, true) and names:find("Hatefury Shadowstalker", 1, true), "every kind is marked: " .. names)
     local plan = satyrPlan()
-    local here
-    with(ns.db.nav, "areaGroups", nil, function() here = table.concat(N.HereNames(plan, 1), ",") end)
-    t:ok(here:find("Hatefury Shadowstalker", 1, true) ~= nil, "the marks over heads take every kind of the first row: " .. here)
+    local marks = ns.routeMarks.Names({ plan = plan, choice = { goal = plan[1].goal }, fold = AR.Fold(plan, true), here = function(i) return N.IsHere(plan, i, nil, 1) end })
+    t:eq((marks["hatefury shadowstalker"] or {}).rank, "here", "the marks over heads take every kind of the first row")
 end)
 
 ns:Register("test", "area row: Flow Router lists the row once, with the yards of all its steps", function(t)

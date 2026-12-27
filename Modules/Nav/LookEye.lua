@@ -20,6 +20,8 @@
 --                (L.PickMob, L.KeyBody); a macro holds 255 characters, and the tooltip names who has no room now.
 --   One state    the names go where typed ones go (ns.db.look.names), so the window, Flow Top Bar, /flow look and the
 --                eyes always show the same. What you typed yourself is put aside (track.own) and comes back after.
+--   Whose name   (26.52.102) a name an eye set is remembered with its step (ns.db.look.eyed), so it never turns into one you typed:
+--                not by saving the window, not by an eye clicked after it. It goes for good when its step is done.
 --   It ends      when the step is done or its quest leaves your log; the others go on. A wait for it to
 --                come back isn't an end. Other names typed elsewhere end it too.
 -- The eye is a plain button beside the quest item's icon, never over it: it works in a fight. The macro and the key
@@ -42,6 +44,7 @@ E.LOGIN_SECS = 30     -- and an empty log is only believed this long after loadi
 E.ROOM = 18           -- room for the eye at a row's right end
 E.SIZE = 16
 E.KEEP_EVENTS = 12
+E.KEEP_EYED = 24      -- names an eye set, remembered as such
 
 local function db() return ns.db and ns.db.look end
 function E.On() local d = db(); return d ~= nil and d.noEyes ~= true end
@@ -314,6 +317,108 @@ function E.OfQuest(all, quest)
     return out
 end
 
+-------------------------------------------------------------------------------
+-- Whose name is it: an eye's, or yours (26.52.102)
+-------------------------------------------------------------------------------
+-- "Your own names put aside: Witherbark Axe Thrower": one an eye had set, kept as if you had typed it. It would have come
+-- back as yours after the last eye went off, its step long done. Nothing told the two apart once the names were in one list.
+-- Pure: the list with a step's names in it (each once, the newest last, E.KEEP_EYED at most). own: names of yours, left out.
+function E.WithEyed(eyed, spec, own)
+    local mine, out = {}, {}
+    for _, n in ipairs(spec.names or {}) do mine[n:lower()] = n end
+    for _, n in ipairs(own or {}) do if not E.EyedOf(eyed, n) then mine[tostring(n):lower()] = nil end end
+    for _, e in ipairs(eyed or {}) do if not mine[e.name:lower()] then out[#out + 1] = e end end
+    for _, n in ipairs(spec.names or {}) do
+        if mine[n:lower()] then mine[n:lower()] = nil; out[#out + 1] = { name = n, key = spec.key, step = spec.step } end
+    end
+    while #out > E.KEEP_EYED do table.remove(out, 1) end
+    return out
+end
+-- Pure: the entry of a name an eye set, or nil.
+function E.EyedOf(eyed, name)
+    local l = tostring(name):lower()
+    for _, e in ipairs(eyed or {}) do if e.name:lower() == l then return e end end
+    return nil
+end
+-- Pure: a list of names without those an eye set. -> yours, how many went
+function E.Yours(names, eyed)
+    local out = {}
+    for _, n in ipairs(names or {}) do if not E.EyedOf(eyed, n) then out[#out + 1] = n end end
+    return out, #(names or {}) - #out
+end
+-- You typed or picked these: yours from now on, whatever set them before.
+function E.Typed(names)
+    local d = db()
+    if not (d and d.eyed) then return end
+    local out = {}
+    for _, e in ipairs(d.eyed) do
+        local hit = false
+        for _, n in ipairs(names or {}) do hit = hit or tostring(n):lower() == e.name:lower() end
+        if not hit then out[#out + 1] = e end
+    end
+    d.eyed = out
+end
+-- The Flow Look window saved. names: what its box holds; exact: its tick; was: what Flow had put in the box. A name that was
+-- there and is an eye's stays the eye's (or goes, when that eye is over); every other is yours.
+function E.TakeNames(names, exact, was)
+    local d = db()
+    if not d then return end
+    local tr = E.Track()
+    if E.Join(names) == E.Join(was) then   -- (left as they were: only its key, spell or tick was changed)
+        d.exact = exact
+        return
+    end
+    local put, new, typed = {}, {}, {}
+    for _, n in ipairs(was or {}) do put[n:lower()] = true end
+    for _, n in ipairs(names) do if not put[n:lower()] then new[#new + 1] = n end end
+    E.Typed(new)
+    for _, n in ipairs(names) do if not E.EyedOf(d.eyed, n) then typed[#typed + 1] = n end end
+    local list = {}
+    for _, e in ipairs(tr and tr.list or {}) do
+        local left = {}
+        for _, n in ipairs(e.names) do
+            if E.EyedOf(d.eyed, n) and L.Match(n, names, true) then left[#left + 1] = n end
+        end
+        if #left > 0 then
+            local c = {}
+            for k, v in pairs(e) do c[k] = v end
+            c.names = left
+            list[#list + 1] = c
+        end
+    end
+    if #list == 0 then
+        E.Forget("other names in the Flow Look window")
+        d.names = typed
+    else
+        -- (Only an eye's name taken out: yours stay put aside.)
+        local own = tr.own
+        if #typed > 0 or tr.keepOwn then
+            if #typed > 0 and not tr.keepOwn then E.Remember(d, own) end
+            own = { names = typed, exact = exact }
+        end
+        E.Write(d, list, own, #typed > 0)
+    end
+    d.exact = exact
+end
+-- (26.52.102) An older version may have kept an eye's name as yours. Once for each character: a whole name of yours that is a
+-- mob your quests count, or a step's, is taken for one. kill(name) -> QuestMarks.lua's KillOf; all: E.All()'s.
+function E.FindOld(d, kill, all)
+    if d.eyedSince then return 0 end
+    d.eyedSince = true
+    local tr = E.Track()
+    local own = tr and tr.own or d
+    local n = 0
+    for _, name in ipairs(own.names or {}) do
+        local k = kill(name)
+        local spec = k and { key = k.quest .. ":" .. k.n, step = { quest = k.quest, what = "objective", n = k.n }, names = { name } } or nil
+        for _, s in ipairs(not spec and all or {}) do
+            if L.Match(name, s.names, true) then spec = { key = s.key, step = s.step, names = { name } } break end
+        end
+        if spec then d.eyed = E.WithEyed(d.eyed, spec); n = n + 1; E.Note("taken for an eye's, from an older version: " .. name .. " (" .. spec.key .. ")") end
+    end
+    return n
+end
+
 -- What the eyes set now, or nil. Other names set anywhere else end it.
 function E.Track()
     local d = db()
@@ -324,20 +429,16 @@ function E.Track()
     E.Note("ended: other names were set")
     return nil
 end
--- The names a window would save: still the eyes' own?
-function E.Keeps(names)
-    local tr = E.Track()
-    return tr ~= nil and E.Join(names) == tr.wrote
-end
 -- Your own names, put aside, stay among those you looked for before (Up in the window's box).
-local function remember(d, own)
-    if own and #(own.names or {}) > 0 then d.history = L.AddHistory(d.history, E.Join(own.names)) end
+function E.Remember(d, own)
+    local names = E.Yours(own and own.names, d.eyed)
+    if #names > 0 then d.history = L.AddHistory(d.history, E.Join(names)) end
 end
 -- What the eyes set is over, and whoever calls sets other names.
 function E.Forget(why)
     local d = db()
     if not (d and E.Track()) then return false end
-    remember(d, d.track.own)
+    E.Remember(d, d.track.own)
     E.Note("ended (" .. tostring(why) .. "): " .. d.track.wrote)
     d.track = nil
     return true
@@ -363,19 +464,24 @@ function E.Apply(fight)
     if ns.routeTracker and ns.routeTracker.Refresh then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
     if ns.infoBar and ns.infoBar.Tick then pcall(ns.infoBar.Tick, GetTime()) end
 end
+-- What it looks for, from the eyes' steps and yours.
+function E.Write(d, list, own, keepOwn)
+    d.names = E.Union(list, keepOwn and own.names or nil)
+    d.track = { list = list, own = own, keepOwn = keepOwn or nil, wrote = E.Join(d.names) }
+end
 -- Sets the list (empty: your own names come back).
 function E.Set(list, keepOwn)
     local d = db()
     if not d then return end
     local tr = E.Track()
-    local own = tr and tr.own or { names = d.names or {}, exact = d.exact }
+    -- (No eye on until now: what it looks for is yours, but for a name an eye set before.)
+    local own = tr and tr.own or { names = E.Yours(d.names, d.eyed), exact = d.exact }
     if #list == 0 then
         d.track, d.names, d.exact = nil, own.names or {}, own.exact
     else
-        d.names = E.Union(list, keepOwn and own.names or nil)
+        E.Write(d, list, own, keepOwn)
         -- (With your own names among them, as you had it: a part of a name of yours still counts.)
         if keepOwn then d.exact = own.exact else d.exact = true end
-        d.track = { list = list, own = own, keepOwn = keepOwn or nil, wrote = E.Join(d.names) }
     end
     E.Apply()
 end
@@ -391,7 +497,7 @@ function E.Click(rowSpecs, only)
     if did == "unown" then
         -- (You typed it yourself: Up in the window's box still has it.)
         local own = tr and tr.own or d
-        remember(d, own)
+        E.Remember(d, own)
         local rest = E.DropOwn(own.names, own.exact, rowSpecs)
         -- (A part of a name can light more eyes than this one: the others stay.)
         local others = E.Adopt(E.All(), rowSpecs, function(s)
@@ -413,6 +519,10 @@ function E.Click(rowSpecs, only)
         if #others > 0 then did = "add" end
     elseif did == "stop" and keepOwn then
         tr.own.names = E.DropOwn(tr.own.names, tr.own.exact, rowSpecs)   -- (yours for the same mob: off is off)
+    end
+    if did ~= "stop" then
+        local own = tr and tr.own or d
+        for _, s in ipairs(rowSpecs) do d.eyed = E.WithEyed(d.eyed, s, own.names) end
     end
     E.Note((did == "stop" and "stopped: " or did == "add" and "added: " or did == "only" and "only: " or "set: ") .. who .. " (" .. rowSpecs[1].key .. ")")
     E.Set(E.Kept(list), keepOwn)
@@ -465,12 +575,32 @@ local game = {
         return type(o) == "table" and A.Safe(o.finished) == true
     end,
 }
+-- (26.52.102) A name an eye set that still stands among yours goes when its step is over. -> how many went
+function E.Weed(g, ready)
+    local d = db()
+    if not (d and ready and d.eyed and #d.eyed > 0) then return 0 end
+    local tr = E.Track()
+    local own = tr and tr.own or d
+    local out, gone = {}, {}
+    for _, n in ipairs(own.names or {}) do
+        local e = E.EyedOf(d.eyed, n)
+        if e and E.Ended(e.step, g) then gone[#gone + 1] = n else out[#out + 1] = n end
+    end
+    if #gone == 0 then return 0 end
+    E.Note("its step is over, not yours: " .. E.Join(gone))
+    own.names = out
+    if #out == 0 then own.exact = nil end
+    if tr and tr.keepOwn then E.Write(d, tr.list, own, true) end
+    E.Apply()
+    return #gone
+end
 -- The steps that ended leave; the ones you added go on; none left: your own names come back. g: the game's word (the
 -- tests pass their own); now: GetTime(); ready: the quest log can be believed. -> how many ended
 E.goneAt = {}
 function E.Check(g, now, ready)
+    local weeded = E.Weed(g, ready)
     local tr = E.Track()
-    if not tr then return 0 end
+    if not tr then return weeded end
     local left, ended = {}, {}
     for _, e in ipairs(tr.list) do
         local how = E.Ended(e.step, g)
@@ -482,7 +612,7 @@ function E.Check(g, now, ready)
         end
         if how then ended[#ended + 1] = { e = e, how = how }; E.goneAt[e.key] = nil else left[#left + 1] = e end
     end
-    if #ended == 0 then return 0 end
+    if #ended == 0 then return weeded end
     for _, x in ipairs(ended) do
         E.Note((x.how == "done" and "done: " or "its quest left your log: ") .. E.Join(x.e.names) .. " (" .. x.e.key .. ")")
     end
@@ -492,10 +622,11 @@ end
 local loadedAt
 function E.Tick()
     local d = db()
-    if not (d and d.track) then return end
+    if not d or (d.eyedSince and not d.track and #(d.eyed or {}) == 0) then return end
     local now = GetTime()
     loadedAt = loadedAt or now
     local any = ns.quests and next(ns.quests:LogIds()) ~= nil
+    if any and not d.eyedSince then E.FindOld(d, ns.questMarks.KillOf, E.All()) end
     E.Check(game, now, any or now - loadedAt > E.LOGIN_SECS)
 end
 
@@ -638,6 +769,9 @@ function E.Lines()
                 tostring(e.at or "?"), E.Ended(e.step, game) or "still to do")
         end
     end
+    local eyed = {}
+    for i, e in ipairs((db() or {}).eyed or {}) do eyed[i] = e.name .. " (" .. tostring(e.key) .. ")" end
+    out[#out + 1] = "  names an eye set, never kept as yours: " .. (#eyed > 0 and E.Join(eyed) or "none")
     local g = GetCVar
     out[#out + 1] = string.format("  nameplates: enemies %s, friends %s, always %s", tostring(g and A.Safe(g("nameplateShowEnemies"))),
         tostring(g and A.Safe(g("nameplateShowFriends"))), tostring(g and A.Safe(g("nameplateShowAll"))))

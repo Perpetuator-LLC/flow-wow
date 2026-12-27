@@ -1790,11 +1790,16 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   `L.Ask` never writes during a press (the macro is running), and `PLAYER_REGEN_DISABLED` writes a last time. `L.TagNow` picks the spell ("later": known, not
   castable this moment, written all the same), `L.TagInfo` adds one for the other forms. `L.WhyNot` (pure) says why a press cast nothing; `L.NoteMiss` keeps
   it in `ns.db.look.misses` (per character, `L.KEEP_MISSES`, the same one counted, never a name). The tests play the macro's lines against a field of mobs.
+- **Whose nameplate has Flow's (o)** (`Modules/Nav/RouteMarks.lua`, 26.52.102, `ns.routeMarks`): every arrow update calls `RM.Check(choice)`, which compares the plan, the
+  arrow's step and its row with the last ones (no tables), gathers the names only when one is another (`RM.Names`, pure: each name with its rank and every step that wants it)
+  and draws again only when they differ. `ns.questMarks.SetRouteNames` keeps them; `targetOf` leaves out a mob you can attack whose steps are all done by the quest log
+  (`QM.Needed`, `QM.StepDone`), before the route has caught up. `QM.RouteLines` is the diagnostics' "the (o)" part of "--- quest marks": each name's steps, and when they were last set.
 - **The eyes on the Flow Tracker** (`Modules/Nav/LookEye.lua`, 26.52.93, `ns.lookEye`): `E.Spec` (pure) says who a step is about and whether
   they're common mobs, watched without a sound (`E.Quiet`, 26.52.94; `E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
   makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,
   `wrote`); its names go into `ns.db.look.names` like typed ones, so everything else reads one state, and `E.Track()` is nil as soon as
-  those are changed elsewhere. `/flow look` and the window end it through `E.Drop` and `E.Forget`. `RT:Refresh` calls `E.Layout`; the
+  those are changed elsewhere. `/flow look` ends it through `E.Drop`. (26.52.102) Whose a name is: `ns.db.look.eyed` holds each name an eye set, with its step; the window saves through
+  `E.TakeNames` (what Flow put in its box is `f.was`; only what differs is typed), nothing in `eyed` goes into `own` or the history, and `E.Weed` drops one still there when its step is over. `RT:Refresh` calls `E.Layout`; the
   Flow Router only has `E.MenuItems`. (26.52.100) An eye is a switch: `E.Next` never touches the others unless Ctrl is held, `E.Adopt` keeps those lit by a typed name
   or the step's mob lit, `E.QuestItems` is the menu's "Every mob of ...". Several kinds: `L.PickMob` gives the `kind` of the nearest free one (`L.NearOf`: the game says
   only 10 or 28 yards), `L.KeyBody` puts it first, so what a full macro leaves out (`L.macroDropped`, `L.NoRoom`) is never the one in sight.

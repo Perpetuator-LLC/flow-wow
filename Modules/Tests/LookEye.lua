@@ -181,14 +181,92 @@ ns:Register("test", "look eye: names set anywhere else end it, the window saved 
     local m = { step(1, marcel) }
     look({ key = "F12" }, function(d)
         E.Click(m)
-        t:ok(E.Keeps({ marcel }), "the window saved with the eye's name: still the eye's")
-        t:ok(not E.Keeps({ "Echeyakee" }), "another name isn't")
+        E.TakeNames({ marcel }, true, { marcel })
+        t:ok(E.Track() ~= nil and #E.Track().own.names == 0, "the window saved with the eye's name: still the eye's")
         t:eq(E.State(m, d.names, d.exact, false, E.Track()), "eye", "lit by the eye")
         d.names = { "Echeyakee" }
         t:eq(E.Track(), nil, "set elsewhere: over")
         t:eq(E.Join(d.names), "Echeyakee", "and left alone")
         t:eq(E.State(m, d.names, d.exact, false, nil), nil, "the eye is shut")
         t:eq(E.State(m, { marcel }, true, true, nil), "step", "the mob your step names, by its own setting")
+    end)
+end)
+
+-- "Your own names put aside: Witherbark Axe Thrower", which an eye had set (27 Dec.).
+ns:Register("test", "look eye: a name an eye set is never kept as one you typed", function(t)
+    local E, L = ns.lookEye, ns.look
+    local axe, doctor = step(1, "Witherbark Axe Thrower"), step(3, "Witherbark Witch Doctor")
+    local finished = {}
+    local g = { inLog = function() return true end, finished = function(_, n) return finished[n] == true end,
+        completed = function() return false end, has = function() return false end }
+    local function form(text, was, exact)
+        return { box = { GetText = function() return text end }, exact = { GetChecked = function() return exact end }, was = was, key = "BUTTON4" }
+    end
+    look({ names = { "Kenata" }, key = "F12" }, function(d)
+        E.Click({ axe })
+        -- The window, only its key changed.
+        L.SaveForm(form(E.Join(d.names), { axe.names[1] }, true))
+        t:eq(d.key, "BUTTON4", "the key is saved")
+        t:eq(E.Join(E.Track() and E.Track().own.names), "Kenata", "yours is still Kenata")
+        t:eq(#(d.history or {}), 0, "and the eye's name isn't among those you looked for")
+        finished[1] = true
+        E.Check(g, 100, true)
+        t:eq(E.Join(d.names), "Kenata", "its step done: yours back, the mob gone")
+        -- Saved from a window that still shows the finished one.
+        L.SaveForm(form("Witherbark Axe Thrower", { axe.names[1] }, true))
+        t:eq(E.Join(d.names), "Kenata", "left as it was: nothing of it is saved")
+        L.SaveForm(form("Witherbark Axe Thrower, Bob", { axe.names[1] }, true))
+        t:eq(E.Join(d.names), "Bob", "a name typed beside it: only yours")
+        E.Click({ doctor })
+        t:eq(E.Join(E.Track().own.names), "Bob", "the next eye puts aside only yours")
+    end)
+    -- A name typed beside an eye that's still on; the eye's taken out by hand.
+    finished = {}
+    look({ key = "F12" }, function(d)
+        E.Click({ axe }); E.Click({ doctor })
+        L.SaveForm(form(E.Join(d.names) .. ", Bob", { axe.names[1], doctor.names[1] }, true))
+        t:eq(#d.names, 3, "all three looked for")
+        t:ok(E.IsOn(axe) and E.IsOn(doctor) and #E.Track().list == 2, "both eyes still on")
+        finished[1] = true
+        E.Check(g, 100, true)
+        t:ok(not L.Match("Witherbark Axe Thrower", d.names, true) and L.Match("Bob", d.names, true) ~= nil, "one done: Bob and the other go on: " .. E.Join(d.names))
+        L.SaveForm(form("Bob", { "Bob", doctor.names[1] }, true))
+        t:eq(E.Join(d.names), "Bob", "the eye's taken out in the window")
+        t:eq(E.Track(), nil, "no eye on")
+        -- Typed on purpose, after its eye: yours, done or not.
+        L.SaveForm(form("Witherbark Axe Thrower", { "Bob" }, true))
+        E.Check(g, 200, true)
+        t:eq(E.Join(d.names), "Witherbark Axe Thrower", "typed by you: it stays")
+    end)
+end)
+
+ns:Register("test", "look eye: an older version's mistake is put right when its step is done", function(t)
+    local E = ns.lookEye
+    local doctor = step(3, "Witherbark Witch Doctor")
+    local done = {}
+    local g = { inLog = function() return true end, finished = function(_, n) return done[n] == true end,
+        completed = function() return false end, has = function() return false end }
+    local function kill(name) return name == "Witherbark Axe Thrower" and { quest = 1164, n = 1, done = done[1] } or nil end
+    local d = { names = { doctor.names[1] }, exact = true, track = { list = { doctor }, wrote = doctor.names[1],
+        own = { names = { "Witherbark Axe Thrower", "Echeyakee" }, exact = true } } }
+    look(d, function()
+        t:eq(E.FindOld(d, kill, {}), 1, "one of them is a mob a quest counts")
+        t:eq(E.FindOld(d, kill, {}), 0, "looked at once")
+        t:eq(E.Check(g, 100, true), 0, "still to do: left")
+        t:eq(#d.track.own.names, 2, "both there")
+        done[1] = true
+        t:eq(E.Check(g, 101, false), 0, "the log not read yet: nothing")
+        t:eq(E.Check(g, 102, true), 1, "done: it goes")
+        t:eq(E.Join(d.track.own.names), "Echeyakee", "yours stays")
+        t:eq(E.Join(d.names), doctor.names[1], "the eye that's on goes on")
+        E.Click({ doctor })
+        t:eq(E.Join(d.names), "Echeyakee", "the last eye off: only yours is back")
+    end)
+    d = { names = { "Witherbark Axe Thrower" }, exact = true }
+    look(d, function()
+        E.FindOld(d, kill, {})
+        E.Check(g, 100, true)
+        t:eq(#d.names, 0, "with no eye on: gone too")
     end)
 end)
 

@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.101; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.102; unchecked)
+
+- [ ] (26.52.102) On a quest for several kinds of mob in one place, finish one kind with more of them in sight, in a fight too. **See:** its count and its dot go together, at once; the other
+  kinds keep theirs, and so does the finished kind if another step needs it.
+- [ ] (26.52.102) Type a name in `/flow look`, then click an eye on the Flow Tracker, open `/flow look` again and change only the key. Finish that mob's count. **See:** Flow Look goes back to the
+  name you typed, and the finished mob never comes back.
 
 - [ ] (26.52.101) Flow Router on Most XP: click the ^ of a step further down. **See:** it's the top row, every other step still listed after it, Custom route
   ticked, the route and arrow orange, and the bar under the Flow Tracker: "Custom route: <step> first, then the rest". Click a second ^. **See:** the second

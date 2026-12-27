@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.102
+
+Not checked in game yet:
+
+- **The dot over a mob's nameplate goes when you're done with it.** "I just got all of the axe throwers that I needed ... The count went away, but the target is still
+  there on them. That's new. I do want that to clear." Flow only looked at whose nameplate to mark when your step, or how many steps you have, changed; a step done
+  as another came on changed neither, and a fight can hold the route back for up to 20 seconds. Now the marks follow the route itself, and a mob loses its dot the
+  moment your quest log says its count is full. One that another step still needs keeps it, and so does someone to talk to.
+  - The same on the minimap: a finished step's area no longer stays lit while the mouse rests on its row.
+  - With the arrow off (`/flow nav off`) no nameplate keeps an old step's dot.
+- **A mob an eye on the Flow Tracker set is never kept as a name you typed.** Flow Look had "Witherbark Axe Thrower" down as your own name, so it would have gone back
+  to looking for them after the last eye went off, all ten done. Flow now remembers which names an eye set, also when you save the Flow Look window with them still
+  in it, and drops each when its step is done. One kept by mistake before this version is cleared the same way. A name you type or pick yourself stays until you change it.
+
+
 ## 26.52.101
 
 Not checked in game yet:

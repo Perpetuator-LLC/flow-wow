@@ -1318,6 +1318,7 @@ ns.commands.look = function(arg)
         -- (Set up, and that key still does something else: only that is true.)
         ns:Print("Flow Look: " .. ((note and L.SetupOn()) and note or (v .. " presses its button." .. (note and (" " .. note) or ""))))
     elseif what == "watch" then
+        if eye then eye.Typed(v) end
         d.names, d.shown = v, true
         ns:Print("Flow Look: looking for " .. table.concat(v, ", ") .. ". A sound when one shows; its button targets it" .. (L.KeyNow() and (", or press " .. L.KeyNow()) or "") .. ".")
         L.Rescan()

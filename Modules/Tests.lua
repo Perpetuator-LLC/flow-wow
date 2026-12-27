@@ -7056,8 +7056,9 @@ ns:Register("test", "trainers: found by their title, the ones you've used, and t
     end)
     local plan = { { goal = { key = "99411:1", npcs = { "Kyle" } } }, { goal = { key = "96661:1", npcs = { "Pyall Silentstride" } } },
                    { goal = { key = "96661:done", npcs = { "Pyall Silentstride" } } } }
-    local names = ns.nav.NextStopNames(plan, "99411:1", 5)
-    t:eq(#names, 1, "the next steps' NPCs, once each"); t:eq(names[1], "Pyall Silentstride", "Pyall gets the smaller (o)")
+    local names = ns.routeMarks.Names({ plan = plan, choice = { goal = plan[1].goal }, here = function(i) return i == 1 end })
+    t:eq(names["kyle"].rank, "current", "the arrow's step"); t:eq(names["pyall silentstride"].rank, "next", "Pyall gets the smaller (o)")
+    t:eq(#names["pyall silentstride"].keys, 2, "for both of his steps")
     local QM = ns.questMarks
     QM.SetRouteTarget({ "Kyle" }, { "Pyall Silentstride" })
     t:eq(QM._routeNames["kyle"], "current", "the current step's NPC: the full (o)")
@@ -7301,16 +7302,15 @@ ns:Register("test", "Flow Tracker: everything around you and your waypoint", fun
     t:eq(table.concat(N.HereStops(plan, { cont = 1, wx = 890, wy = 890 }), ","), "1,2,3,4", "standing at the far step: that too")
     t:eq(table.concat(N.HereStops({ plan[3] }, nil), ","), "1", "the next step is always there")
     t:eq(#N.HereStops({}, nil), 0, "no route: nothing")
-    local names = N.HereNames(plan)
-    t:eq(table.concat(names, ","), "Mindless Zombie,Wretched Zombie,Shadow Priest", "the waypoint's mobs and NPCs, for Flow's (o)")
+    local names = ns.routeMarks.Names({ plan = plan, choice = { goal = plan[1].goal }, here = function(i) return N.IsHere(plan, i, nil) end })
     -- The marks: every mob at the waypoint gets the (o), the current step's first.
     local QM = ns.questMarks
-    QM.SetRouteTarget({ "Mindless Zombie" }, { "Rattlecage Soldier" }, names)
+    QM.SetRouteNames(names)
     t:eq(QM.RouteRank("Mindless Zombie"), "current", "the current step's mob")
     t:eq(QM.RouteRank("Wretched Zombie"), "here", "the other mob at the waypoint: marked too")
+    t:eq(QM.RouteRank("Shadow Priest"), "here", "the turn-in's NPC by it")
     t:eq(QM.RouteRank("Rattlecage Soldier"), "next", "a later step's: the small mark")
     QM.SetRouteTarget(nil, nil, nil)
-    N.lastTargetKey = nil   -- (the route sends its real marks again on its next update)
     -- Off by default since 0.35.225 (Next step only is); it's the last choice
     -- of Steps on the map (Yang: one menu, not a switch of the tracker's
     -- own), in the title's menu too.

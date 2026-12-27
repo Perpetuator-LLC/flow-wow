@@ -355,6 +355,7 @@ local function signature(p, goal)
         math.floor((f or 0) * 20), Minimap:GetZoom() or 0, tostring(goal and goal.key),
         tostring(hoverGoal and hoverGoal.key), tostring(ns.db.nav.minimapAreas), Minimap:GetWidth())
         .. ":" .. tostring(ns.db.nav.nearbyNodes) .. ":" .. tostring(ns.nearby and ns.nearby.version)
+        .. ":" .. tostring(ns.nav and ns.nav.planVersion) .. ":" .. tostring(ns.questMarks and ns.questMarks.StepDone(hoverGoal and hoverGoal.key))
         .. ":" .. tostring(P.hereColor ~= nil) .. ":" .. tostring(ns.areaTip and ns.areaTip.version)
 end
 
@@ -392,6 +393,8 @@ local function litNow()
     local AT = ns.areaTip
     if AT and (AT.nLit or 0) > 0 then return AT.lit, AT.nLit end
     if not hoverGoal then return one_, 0 end
+    -- (26.52.102) Done while the mouse still rests on its row: its area goes with it.
+    if ns.questMarks and ns.questMarks.StepDone(hoverGoal.key) then return one_, 0 end
     local row = ns.areas and ns.nav and ns.areas.MembersOf(ns.nav.plan, hoverGoal)
     if row then return row, #row end
     one_[1] = hoverGoal

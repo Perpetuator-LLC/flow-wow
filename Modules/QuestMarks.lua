@@ -33,7 +33,10 @@ local items = {}       -- [lower item name] = "2/6"
 local dropsBy = {}     -- [lower mob name] = { [lower item name] = true } from Questie
 local texts = {}       -- { lower objective text, ... } for name mentions
 local plates = {}      -- [unit token] = true
-local routeNames = {}  -- [lower name] = true: NPCs of your current route step
+local routeNames = {}  -- [lower name] = "current" | "here" | "next": who your route's steps are about
+local routeKeys = {}   -- (26.52.102) [lower name] = { the keys of the steps it's for } (Nav/RouteMarks.lua)
+local stepDone = {}    -- (26.52.102) ["677:1"] = true: that objective is done, by the quest log
+local killOf = {}      -- (26.52.102) [lower mob name] = { quest, n, done }: the objective that counts it
 
 local function db() return ns.db.quests end
 ns.questMarks = ns.questMarks or {}
@@ -139,8 +142,9 @@ function ns.questMarks.MarkedKills(groups, open, have)
 end
 -- (0.35.832) Pure: why a nameplate has no (o), for the diagnostics. rank: the route's word for its
 -- name (routeNames: "current", "here", "next" or nil); attackable: the game's UnitCanAttack (nil: hidden).
-function ns.questMarks.NoDotWhy(rank, attackable)
+function ns.questMarks.NoDotWhy(rank, attackable, done)
     if not rank then return "its name isn't one of your route's current or next steps' creatures or NPCs" end
+    if done and attackable then return "every step it was for is done" end
     if rank == "next" and attackable then return "a later step's creature you can attack: it keeps its own mark (skull, diamond or item)" end
     if rank == "next" and attackable == nil then return "a later step's creature: the game hid whether you can attack it" end
     return "dead, or the game hid its name"
@@ -236,7 +240,15 @@ local function addMarked(quest, finished)
     for _, l in ipairs(ns.questMarks.MarkedKills(groups, open, kills)) do kills[l] = { "" } end
 end
 
+-- (26.52.102) What the quest log says of each objective, done or not. An open one for a mob counts before a done one.
+local function noteObjective(quest, n, text, kind, finished)
+    if finished then stepDone[quest .. ":" .. n] = true end
+    if kind ~= "monster" or not text then return end
+    local l = parseObjective(text):lower()
+    if l ~= "" and not (killOf[l] and not killOf[l].done) then killOf[l] = { quest = quest, n = n, done = finished and true or false } end
+end
 local function readQuests()
+    wipe(stepDone); wipe(killOf)
     wipe(kills); wipe(uses); wipe(items); wipe(texts); wipe(dropsBy); wipe(banked); wipe(bankedId)
     if C_QuestLog and C_QuestLog.GetInfo and C_QuestLog.GetNumQuestLogEntries then
         for i = 1, C_QuestLog.GetNumQuestLogEntries() do
@@ -246,6 +258,7 @@ local function readQuests()
                 local finished = {}
                 for j, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
                     addObjective(o.text, o.type, o.finished, ods[j], quest)
+                    noteObjective(info.questID, j, o.text, o.type, o.finished)
                     finished[j] = o.finished and true or false
                 end
                 addMarked(quest, finished)
@@ -260,6 +273,7 @@ local function readQuests()
                 for j = 1, GetNumQuestLeaderBoards(i) do
                     local text, kind, finished = GetQuestLogLeaderBoard(j, i)
                     addObjective(text, kind, finished, ods[j], quest)
+                    noteObjective(questID, j, text, kind, finished)
                     done[j] = finished and true or false
                 end
                 addMarked(quest, done)
@@ -327,6 +341,18 @@ end
 
 local MAX_MARKS = 3
 
+-- Pure (26.52.102): does any of these steps still want it? keys: the steps a name is for (nil: not known); done: the
+-- objectives the quest log says are done. A step that isn't an objective of your own counts as wanting it.
+function ns.questMarks.Needed(keys, done)
+    if not keys or #keys == 0 then return true end
+    for _, k in ipairs(keys) do if not done[k] then return true end end
+    return false
+end
+-- Is this step's objective done, by the quest log? (Before the route has caught up.)
+function ns.questMarks.StepDone(key) return key ~= nil and stepDone[key] == true end
+-- The objective that counts a mob, by its whole name: { quest, n, done }, or nil.
+function ns.questMarks.KillOf(name) return killOf[tostring(name):lower()] end
+
 -- Who wears Flow's (o): the NPC your current route step is about (a turn-in,
 -- a quest giver, a trainer), in the route colour (purple on Most XP); the
 -- NPCs of your next few steps, a smaller and fainter (o) (walking into a
@@ -345,6 +371,9 @@ local function targetOf(unit)
     end
     local rank = routeNames[lname]
     if not rank or UnitIsDead(unit) then return nil end
+    -- (26.52.102) A mob whose steps are all done: none, whatever the route still says ("the count went away, but the
+    -- target is still there"). An NPC keeps it until the route moves on.
+    if not ns.questMarks.Needed(routeKeys[lname], stepDone) and UnitCanAttack("player", unit) then return nil end
     -- Units of the steps at your waypoint (mobs, and NPCs to heal or talk to:
     -- Yang's Injured Deathguards were step 2): the (o) too.
     if rank == "here" then return "route" end
@@ -626,13 +655,15 @@ function ns.questMarks.Lines()
         local why = ""
         if okT and not tgt and okN and type(name) == "string" then
             local okA, attack = pcall(function() return ns.api.Safe(UnitCanAttack("player", unit)) end)
-            why = ", no (o): " .. ns.questMarks.NoDotWhy(routeNames[name:lower()], okA and attack or nil)
+            why = ", no (o): " .. ns.questMarks.NoDotWhy(routeNames[name:lower()], okA and attack or nil,
+                not ns.questMarks.Needed(routeKeys[name:lower()], stepDone))
         end
         add(string.format("  plate %s: %s -> %s%s%s%s", unit, okN and tostring(name) or "name hidden",
             #kinds > 0 and table.concat(kinds, ", ") or "no mark",
             okT and tgt and (", (o) " .. tgt) or "", why, okM and "" or (" [failed: " .. tostring(marks) .. "]")))
         shown = shown + 1
     end
+    for _, l in ipairs(ns.questMarks.RouteLines()) do add(l) end
     local cvar = GetCVar and GetCVar("nameplateShowEnemies")
     add(string.format("  %d nameplate(s) in view; markers %s; enemy nameplates %s", shown, db().enabled and "on" or "off", tostring(cvar) == "1" and "on" or "off (V)"))
     return out
@@ -657,16 +688,36 @@ ns.commands.quest = function(arg)
     end
 end
 
--- Called by the route (Nav.lua) when the current step changes: the current
--- step's NPCs, the NPCs of the next few steps, and the mobs of the steps at
--- your waypoint (names).
-ns.questMarks = ns.questMarks or {}
-function ns.questMarks.SetRouteTarget(names, nextNames, hereNames)
-    wipe(routeNames)
-    for _, n in ipairs(nextNames or {}) do routeNames[n:lower()] = "next" end
-    for _, n in ipairs(hereNames or {}) do routeNames[n:lower()] = "here" end
-    for _, n in ipairs(names or {}) do routeNames[n:lower()] = "current" end
+-- Who your route's steps are about, from the route (Nav/RouteMarks.lua). names: { [lower name] = { rank, keys } }.
+-- routeSets counts the calls: the route sees by it that someone else (a test) set other names.
+ns.questMarks.routeSets, ns.questMarks.routeAt = 0, nil
+function ns.questMarks.SetRouteNames(names)
+    wipe(routeNames); wipe(routeKeys)
+    for l, e in pairs(names) do routeNames[l], routeKeys[l] = e.rank, e.keys end
+    ns.questMarks.routeSets = ns.questMarks.routeSets + 1
+    ns.questMarks.routeAt = date and date("%H:%M:%S") or nil
     updateAll()
+end
+-- The same from plain lists: the arrow's step's, the next few steps', those of the steps by your waypoint.
+function ns.questMarks.SetRouteTarget(names, nextNames, hereNames)
+    local out = {}
+    local function put(list, rank) for _, n in ipairs(list or {}) do out[n:lower()] = { rank = rank } end end
+    put(nextNames, "next"); put(hereNames, "here"); put(names, "current")
+    ns.questMarks.SetRouteNames(out)
+end
+-- The diagnostics: every name with the (o), the steps it's for, and which of those are done.
+function ns.questMarks.RouteLines()
+    local out, names = {}, {}
+    for l in pairs(routeNames) do names[#names + 1] = l end
+    table.sort(names)
+    out[1] = string.format("  the (o): %d name(s), set %s, %d time(s) this session", #names, ns.questMarks.routeAt or "never", ns.questMarks.routeSets)
+    for _, l in ipairs(names) do
+        local keys = {}
+        for i, k in ipairs(routeKeys[l] or {}) do keys[i] = k .. (stepDone[k] and " (done)" or "") end
+        out[#out + 1] = string.format("    %s: %s, for %s%s", l, routeNames[l], #keys > 0 and table.concat(keys, ", ") or "?",
+            ns.questMarks.Needed(routeKeys[l], stepDone) and "" or ": all done, so none on a mob you can attack")
+    end
+    return out
 end
 function ns.questMarks.RouteRank(name) return routeNames[(name or ""):lower()] end   -- (tests)
 -- Redraw every marker (following someone started or stopped, colours changed).
@@ -690,3 +741,5 @@ end
 ns:Register("unitTipPart", "questMarks", { order = 10, write = addProfLine })   -- (UnitTip.lua)
 ns.questMarks._addProfLine = addProfLine   -- (tests)
 ns.questMarks._routeNames = routeNames
+ns.questMarks._stepDone = stepDone
+ns.questMarks._killOf = killOf
