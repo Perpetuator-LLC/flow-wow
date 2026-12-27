@@ -107,6 +107,8 @@ ns:Register("test", "off the route: each reason in words", function(t)
         t:ok(type(WO.STAGES[stage]) == "string", "the cut " .. stage .. " has words")
     end
     has({ code = "stage", stage = "a new cut" }, nil, "a new cut", "a cut without words is named")
+    t:eq(WO.Words({ code = "stage", stage = "custom" }, { mode = "Focus leaves it out" }), "Focus leaves it out", "a route mode's cut is told in its own words")
+    t:eq(WO.Words({ code = "stage", stage = "zones" }, { mode = "Focus leaves it out" }), WO.STAGES.zones, "not another cut's")
     t:eq(WO.Words(nil), nil, "nothing noted: nil")
 end)
 

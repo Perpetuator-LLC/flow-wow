@@ -20,9 +20,23 @@
 --     why = fn(step) -> words, or nil: why the mode has it on the route (WhyHere.lua),
 --     choice = fn() -> string,      -- changes when YOU change it (LoginPromise.lua, RouteWatch.lua)
 --     idle = fn() -> words, or nil, -- it's waiting: the bar says so
---     menu = fn() -> menu entries,  tip = fn() -> lines (the bar's tooltip) })
+--     menu = fn() -> menu entries,  tip = fn() -> lines (the bar's tooltip),
+--     -- (26.52.85, for Focus:)
+--     yourTicks = true,             -- your usual ticks say which kinds of step are on the route, not the custom route's
+--     yourRuns = true,              -- the dungeon runs are yours: "Why it's here" says so
+--     zonesFirst = true,            -- its zones are finished first, other zones' quests aren't cut (N.ZonesFirstOn)
+--     area = fn(steps, me, near) -> { here, away, words, note },   -- what holds you where you are (N:Options)
+--     stays = fn(step) -> bool,     -- a crossing never leaves this one behind (Crossings.lua C.Holds)
+--     keeps = fn(step) -> bool,     -- a quest to pick up that stays although its zone isn't one of the mode's
+--     parked = fn(quest) -> why it's off your route, true when nothing needs it (Flow Quest Log),
+--     customAdded = fn(),           -- you added to your custom route: the mode lets it lead
+--     whyHow = "click ...",         -- what changes the mode's own reason (WhyHere.lua) })
 --
--- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks.
+-- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
+-- (without yourTicks).
+--
+-- One leads at a time, the last you asked for. Starting a plan stops professions mode; ticking Focus stops professions
+-- mode, pauses the plan and puts the custom route aside; starting any of those puts Focus aside until they end.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -78,6 +92,25 @@ local function openMenu()
     local def = RM.Said()
     if def and def.menu then ns.menu:Open(def.menu()) end
 end
+local function tipLines()
+    local d = RM.Said()
+    local ok, lines = pcall(d and d.tip or function() end)
+    return ok and lines or { "" }
+end
+
+-- A click area over the line of words that names the mode (the Flow Router's title): its menu, and its tooltip.
+function RM.Cover(parent, words)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetPoint("TOPLEFT", words, "TOPLEFT", -2, 2)
+    b:SetPoint("BOTTOMRIGHT", words, "BOTTOMRIGHT", 2, -2)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.1)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", openMenu)
+    ns.TipOnHover(b, tipLines)
+    b:Hide()
+    return b
+end
 
 function RM.UpdateBar()
     local tracker = _G.FlowTracker
@@ -102,11 +135,7 @@ function RM.UpdateBar()
         bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
         bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         bar:SetScript("OnClick", openMenu)
-        ns.TipOnHover(bar, function()
-            local d = RM.Said()
-            local ok, lines = pcall(d and d.tip or function() end)
-            return ok and lines or { "" }
-        end)
+        ns.TipOnHover(bar, tipLines)
         RM.bar = bar
         ns.routeTracker.Hang(bar, 8)
     end

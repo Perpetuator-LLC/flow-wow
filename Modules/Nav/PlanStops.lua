@@ -72,7 +72,8 @@ function PS.Chosen(q, want)
     if want.clean and (q.complete or q.word ~= "drop") then return "clean" end
     if want.took and want.took[q.id] then return "took" end   -- (taken on the way, while the plan runs)
     if want.fast then
-        if q.complete or (q.word ~= "drop" and (q.level or 0) > (want.level or 0) - PS.GREY) then return "fast" end
+        -- (26.52.85: a quest far below you stays when something needs it: Quests/Purpose.lua, as in Focus.)
+        if q.complete or (q.word ~= "drop" and (q.purpose or (q.level or 0) > (want.level or 0) - PS.GREY)) then return "fast" end
         return nil, "low"
     end
     return nil, "none"
@@ -102,7 +103,7 @@ function PS.Read(goals, rows, o)
         local key, name = o.dungeonOf(row.id)
         r.quests[row.id] = { id = row.id, title = row.title, level = row.level, complete = (row.complete or row.parked) and true or nil,
             word = row.word, why = row.why, more = row.more, battleground = row.battleground, over = row.eventOver,
-            dungeon = key, dungeonName = name, places = {}, row = row }
+            dungeon = key, dungeonName = name, places = {}, row = row, purpose = row.purpose }
         r.order[#r.order + 1] = row.id
     end
     local function place(key, make)
@@ -140,7 +141,7 @@ function PS.Read(goals, rows, o)
             local p = inside and r.DungeonPlace(f.dungeon, f.dungeonName) or (not inside and pt and zonePlace(pt)) or nil
             local held = g.heldAt or (g.blockedBy and not (inside and tostring(g.blockedBy):find(PS.INSIDE)))
             local job = { key = g.key, quest = id, title = f and f.title or g.title or g.text, level = f and f.level or g.level,
-                what = pickup and "take" or hand and "hand" or "do", place = p and p.key, spot = pt, needs = {},
+                purpose = f and f.purpose, what = pickup and "take" or hand and "hand" or "do", place = p and p.key, spot = pt, needs = {},
                 to = type(g.npcs) == "table" and type(g.npcs[1]) == "string" and g.npcs[1] or nil, held = held and true or nil,
                 provider = g.provider }
             for _, dep in ipairs(g.deps or {}) do job.needs[dep] = true end
@@ -236,7 +237,7 @@ function PS.Pick(r, want)
         local f = r.quests[id]
         f.ready = (f.complete and f.canHand) or f.doable
         local ask = { id = id, complete = f.complete and f.canHand, doable = f.doable, dungeon = f.dungeon, places = f.places, level = f.level,
-            word = f.word, battleground = f.battleground, opens = f.opens }
+            word = f.word, battleground = f.battleground, opens = f.opens, purpose = f.purpose }
         by[id], out[id] = PS.Chosen(ask, want)
         if by[id] and not f.ready and not (f.dungeon and want.dungeons[f.dungeon]) then by[id], out[id] = nil, "held" end
         if by[id] and f.dungeon and been[f.dungeon] and not f.complete then by[id], out[id] = nil, "been" end
@@ -855,7 +856,7 @@ function PS.Rows(stop)
         if j.quest then
             local r = at[j.quest]
             if not r then
-                r = { quest = j.quest, title = j.title, level = j.level, what = j.what, words = PS.DO[j.what] }
+                r = { quest = j.quest, title = j.title, level = j.level, what = j.what, words = PS.DO[j.what], purpose = j.purpose }
                 at[j.quest] = r
                 out[#out + 1] = r
             elseif j.what == "hand" and r.what ~= "hand" then

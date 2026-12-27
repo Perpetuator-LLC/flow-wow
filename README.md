@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Focus** (26.52.85, not checked in game yet): one tick and Flow picks the zone worth the most XP a minute at your level, finishes it before it
+  leaves, skips quests far below you unless something needs them, and says why. Everything else in your log is parked with its reason, or
+  safe to drop. The first row under Order in the Flow menu.
 - **Class training when it's worth the trip** (26.52.82, not checked in game yet): one row for all the spells waiting, with the best trainer, the way
   there and back and the minutes. Not worth a trip, it stays quiet and joins your route when you pass a trainer.
 - **The Flow menu says what a click does** (26.52.81, not checked in game yet): a box to tick on each dungeon's row and its name for its menu, "On the map"
@@ -564,6 +567,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   dots in the route's colour and the step's name under it.
   With your next step on another map, the world map's dotted line still leaves from you,
   through the gate, to the map's edge; "Show on map" for a step elsewhere says which zone it's in.
+- **Focus**: Flow picks what's worth doing. It weighs every zone at your level (XP, the way there, how close givers and mobs stand, what's
+  in your log there), works the best one until it's done and then the next, and says why each time. The route doesn't leave an
+  area while there's something to do in it. A quest far below you is skipped unless your class, a dungeon you ticked, an XP bonus, a
+  profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
+  Flow Quest Log says what's parked and why, and what nothing needs. Click its line for another zone, to stay in this one, or to turn it
+  off; your own zones, runs and custom route are never changed. The Flow menu, Order; `/flow focusmode`.
 - **Flow Plan**: tick what you want to do: dungeons at your level, zones to finish, "Clean up my quest log", "Level as fast as
   I can", and whether new quests are only for this plan or anything on the way. Flow shows it as a short list of stops, a
   place with a few things to do at each, in an order that keeps the travelling short: what's needed for a dungeon comes before

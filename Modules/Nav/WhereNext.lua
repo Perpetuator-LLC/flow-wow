@@ -29,6 +29,7 @@
 -- you tick the zones you want ("I don't really want [Flow] intelligently
 -- picking what zone was next ... show the user what the options were and
 -- what was suggested ... and then let them pick", 0.35.316).
+-- (26.52.85: that holds unless you tick Focus, FocusMode.lua, which picks one from these numbers and says why.)
 --
 -- What it doesn't know: terrain, travel time there, or how crowded it is.
 

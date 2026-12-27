@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.83; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.85; unchecked)
 
 - [ ] (26.52.84) With Blood in the Streets (or any quest far off) in your log and many quests to pick up around, look at the end of the route in the Flow Router
   half a minute after a login. **See:** that quest is on it, after your zones' steps. Then `/reload` and `tools\route-check.ps1`. **See:** no line says
@@ -35,6 +35,16 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.84) At an auction house click Read prices and walk away while it reads the whole list. **See:** no stutter as the window closes. Come back within
   five minutes and click Post on a row. **See:** it posts at the first click.
 - [ ] (26.52.84) With Flow Banker open on Prices or In the bank, walk away from the bank. **See:** no stutter; the window stays and fills in a moment.
+- [ ] (26.52.85) Right-click the Flow Router; under Order click "Focus: Flow picks what's worth doing". **See:** chat says it's on, then within a minute names a
+  zone and why; the Router's title and the line under the Flow Tracker say "Focus: <zone>, N quests at your level".
+- [ ] (26.52.85) Play a zone with it on. **See:** the arrow stays in the area while you have something to do there, with vendor and hand-ins on the way.
+  When it's done chat says so and names the next zone. Write down any step that took you away early.
+- [ ] (26.52.85) Open Flow Quest Log with Focus on. **See:** quests elsewhere read "parked: ..." with the reason, low ones nothing needs read "Could drop", a
+  finished one never does. Open the card of a low quest that's on the route. **See:** "It's needed for ...".
+- [ ] (26.52.85) Click the Focus line. **See:** "Not <zone>: pick another", "Stay in ...", "Choose the zone yourself", "Turn Focus off"; each does what it says.
+- [ ] (26.52.85) With Focus on add a step to your custom route. **See:** the custom route leads and the line says Focus waits. Clear it. **See:** Focus goes on.
+  Start a Flow Plan. **See:** the plan leads. Turn Focus off. **See:** the zones you had ticked are ticked as before.
+- [ ] (26.52.85) After a while with it on, `/flow perf`. **See:** "Focus: weighing the zones" and "quest purposes" at a few ms a frame, no new hitch in "--- problems".
 - [ ] (26.52.82) With spells to train, open Flow Improvements. **See:** one row, "N spells to train at your class trainer, about ...", with a place. Click it.
   **See:** the spells under it, those you use first. Click again. **See:** folded away.
 - [ ] (26.52.82) As a druid with Teleport: Moonglade and the hearthstone ready, type /flow training. **See:** Loganaar and the Thunder Bluff trainers, each

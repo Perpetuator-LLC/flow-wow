@@ -78,7 +78,8 @@ end
 --       wing, dungeon, role, other } }, sea (a dungeon across the sea), class (the spell; true: a quest for your class), boon, because, kind (its tick's name),
 --       ticked (the tick that lets such quests on), offered (its giver offers it; Flow's quest data doesn't have it),
 --       lead = { text, reason (that step's strongest, or nil) }, quest, pickup, chain, into, along, zone = { name, on, city, any },
---       log, finished, zonesFirst, cross (the continent you cross to next) }
+--       log, finished, zonesFirst, cross (the continent you cross to next),
+--       planHow (what changes the mode's reason), yourRuns (a mode that keeps your runs), purpose (Purpose.lua's sentence) }
 -- -> { { code, words, how (what changes it, or nil), dungeon } }, strongest first
 function W.Reasons(f)
     local out = {}
@@ -87,7 +88,7 @@ function W.Reasons(f)
     if f.custom then
         add("custom", string.format("It's on your custom route (%s).", f.custom), "right-click it, \"Remove this step and what follows it\"")
     end
-    if f.plan then add("plan", f.plan, "open Flow Plan") end
+    if f.plan then add("plan", f.plan, f.planHow or "open Flow Plan") end
     -- The dungeon runs, those the step means the same thing to together.
     local groups, by = {}, {}
     for _, r in ipairs(f.runs or {}) do
@@ -97,14 +98,17 @@ function W.Reasons(f)
     end
     for _, g in ipairs(groups) do
         local names, many = W.List(runNames(g.runs)), #g.runs > 1
+        local theirs = f.owner and not f.yourRuns
         local r = add("run", string.format("It's for %s, %s %s%s.", names, many and "dungeon runs" or "a dungeon run",
-            f.owner and ("in " .. f.owner) or "you picked", roleWords(g.role, g.other, many)),
-            not f.owner and string.format("untick %s in Flow Router, Dungeons", many and "them" or names) or nil)
+            theirs and ("in " .. f.owner) or "you picked", roleWords(g.role, g.other, many)),
+            not theirs and string.format("untick %s in Flow Router, Dungeons", many and "them" or names) or nil)
         r.dungeon = g.runs[1].dungeon
     end
     if f.sea then add("sea", string.format("It's for %s, a dungeon at your level where you're about to cross to, and it's given on this side.", f.sea)) end
     if f.class then add("class", f.class == true and "It's a quest for your class." or string.format("It's your class quest: it leads to %s.", f.class)) end
     if f.boon then add("boon", string.format("It's for the %s: \"Get my XP bonuses\" is on.", f.boon), "untick \"Get my XP bonuses\" in Flow Router, Route includes") end
+    -- (26.52.85) What it's needed for, when that isn't said yet: "It's needed for Razorfen Downs."
+    if f.purpose and not (f.runs and f.runs[1]) and not f.class and not f.boon then add("need", f.purpose) end
     if f.because then
         local b = type(f.because) == "table" and f.because or { words = f.because }
         add("errand", tostring(b.words), b.how or (f.kind and string.format("untick \"%s\" in Flow Router, Route includes", f.kind)) or nil)
@@ -221,7 +225,7 @@ function W.Facts(goal, inner)
     local f = { owner = mode and tostring(mode.word) or nil, because = goal.because }
     f.picked = N.selection ~= nil and N.selection.first == key
     if mode then
-        f.plan = RM.Ask("why", goal)
+        f.plan, f.planHow, f.yourRuns = RM.Ask("why", goal), RM.Ask("whyHow"), RM.Ask("yourRuns")
     elseif F.Active() and not F.idle then
         local at = F.LineOf(key)
         if at then f.custom = select(3, F.Sets())[at] end
@@ -234,6 +238,7 @@ function W.Facts(goal, inner)
     local kind = goal.routeKind and ns:Get("routeKind", goal.routeKind)
     f.kind = kind and W.TickName(kind.label) or nil
     f.pickup = key:find("^pickup:") ~= nil
+    f.purpose = qid and ns.questPurpose.Say(qid, tonumber(goal.level)) and ns.questPurpose.Words(ns.questPurpose.For(qid)) or nil
     -- The zones decide about quests only (N.ZONE_PROVIDERS), and are worth a word on a dungeon run's steps.
     f.offered = goal.provider == "newQuests" or nil
     f.ticked = f.pickup and W.TICKS[goal.routeKind or ""] and f.kind or nil

@@ -144,7 +144,7 @@ function T.Build(rows, held, ctx)
                 e.text = tostring(r.title) .. ": hand in" .. to
                     .. (to == "" and " (Flow has no place for its hand-in: your quest log says who)" or "")
                     .. (bank and ("; first take " .. bank .. " out of your bank") or "")
-                    .. ((r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or ns.routeMode.Ask("asideBy", r.aside) or "your custom route") .. " leaves it out")
+                    .. ((r.modeWhy and not r.onRoute) and ("; " .. r.modeWhy) or (r.aside and not r.onRoute) and ("; " .. (r.aside == ns.focus.PROFS and r.aside or ns.routeMode.Ask("asideBy", r.aside) or "your custom route") .. " leaves it out")
                         or (r.standWhy and not r.onRoute and ("; " .. r.standWhy)) or "")
             elseif kind == "drop" then
                 e.frees = T.Frees(mine, ctx.bagSlots and ctx.bagSlots[r.id])

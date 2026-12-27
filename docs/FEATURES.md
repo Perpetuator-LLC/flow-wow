@@ -105,6 +105,8 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.85** Focus: Flow picks the zone worth the most XP a minute at your level, finishes the area you're in before it leaves, skips far lower quests unless something needs them, and says why; the rest of your log is parked with its reason or safe to drop (not checked in game yet). *The Flow menu, Order, first row; click its line in the Flow Router or under the Flow Tracker to skip, stay, choose or stop; `/flow focusmode`*
+
 - **26.52.84** Quests in your log keep a place on the route when many new ones come up, and every step off the route says why (not checked in game yet). *`/flow nav why`*
 - **26.52.82** Class training as one row that opens to the spells, with the best trainer there and back (your travel spells and hearthstone counted); not worth a trip, it joins your route when you pass one (not checked in game yet). *Flow Improvements; `/flow training`*
 - **26.52.81** What's left in each zone you ticked, in words (far below you, above your level, waiting for which quest), and one row that unticks those with nothing for you now (not checked in game yet). *The Flow menu, Zones; `/flow zones`*

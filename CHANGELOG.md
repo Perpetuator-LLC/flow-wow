@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.52.85
+
+Not checked in game yet:
+
+- **Focus: Flow picks what's worth doing.** Right-click the Flow Router, the Flow Tracker or the arrow: it's the first row under Order. One
+  tick, and Flow picks the zone that's worth the most XP a minute at your level, the way there included, stays until it's done, then
+  says why it moves on and where to. A new level or a slightly better zone doesn't move you. Off unless you tick it.
+- **It finishes where you are first.** While there's a quest you can do in the area, the route doesn't leave it. Only full bags or broken gear,
+  something your level opens (your trainer, a mount) and a step you pick yourself come before that.
+- **Low quests are skipped, unless you need them.** A quest far below you stays when your class, a dungeon you ticked, an XP bonus, a
+  profession or a better quest needs it, and its step says so: "It's needed for Razorfen Downs."
+- **The rest of your quest log says why it waits.** Flow Quest Log reads "parked: it's in Desolace, and Focus is on Arathi Highlands", or
+  "Could drop" when nothing needs it. Flow never drops a quest by itself, and a finished one is never one to drop.
+- **Hand-ins, selling and the bank happen on the way,** not as trips of their own.
+- **You have the last word.** Click the Focus line (Flow Router, under the Flow Tracker, under the arrow): not this zone, stay in this one, choose
+  another, or turn it off. Your zones, dungeon runs and custom route are kept as they are and count again when it's off. Flow Plan, professions mode
+  and your custom route lead when you start them after it, and Focus goes on when they end.
+- **Flow Plan's "Level as fast as I can" keeps the low quests you need too,** by the same rule, and its rows say what for.
+- `/flow focusmode` tells what it picked and why, the zones it weighed, and what's parked.
+
 ## 26.52.84
 
 Not checked in game yet:

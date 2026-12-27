@@ -32,10 +32,11 @@ WO.STAGES = {
 
 -- Pure: the words for one reason. off: { code, ... }; i: { sea = the continent's name, crossing = its crossing step's
 -- text (on the route), zone = its zone's name, after = the text of the step it waits for, afterWhy = that one's words,
--- place = why it has no place, words = N.awayWords } -> words, or nil for a code it doesn't know
+-- place = why it has no place, words = N.awayWords, mode = what a route mode says of it } -> words, or nil for a code it doesn't know
 function WO.Words(off, i)
     i = i or {}
     local c = type(off) == "table" and off.code or nil
+    if c == "stage" and off.stage == "custom" and i.mode then return i.mode end
     if c == "stage" then return WO.STAGES[off.stage] or ("the cut \"" .. tostring(off.stage) .. "\" took it off") end
     if c == "sea" then
         local where = "it's in " .. (i.sea or "another continent")
@@ -128,6 +129,12 @@ function WO.Of(goal, depth)
     if not r then return nil, "none" end
     local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone }
     local D = ns.dungeons
+    -- (26.52.85: a route mode cuts where a custom route would, RouteMode.lua. Its own words: "parked: ..." for a quest.)
+    local mode = r.stage == "custom" and ns.routeMode.On()
+    if mode then
+        local id = tonumber(tostring(goal.key):match("^(%d+):"))
+        i.mode = id and ns.routeMode.Ask("parked", id) or (tostring(mode.word) .. " leaves it out")
+    end
     if r.code == "place" and not i.place and D and D.TAG and tostring(goal.text or goal.title):find(D.TAG, 1, true) then
         i.place = "it's inside a dungeon: the run's own list has it"
     end

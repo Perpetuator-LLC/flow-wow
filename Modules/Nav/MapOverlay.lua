@@ -2314,6 +2314,8 @@ local function buildList()
     f.title:SetPoint("TOPRIGHT", -8, -M.TITLE_TOP)
     f.title:SetJustifyH("LEFT")
 
+    f.modeBtn = ns.routeMode.Cover(f, f.title)   -- (26.52.85: while Focus or Flow Plan decides the route, a click on its line changes it)
+
     -- Your own waypoint (Waypoint.lua), when you've set one: a green line
     -- above the route, not a step in it. The arrow follows it (orange) until
     -- you get there or clear it; the route below carries on as it was.
@@ -2660,7 +2662,8 @@ local function updateList()
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         fold and #fold.rows or #plan, plan[#plan] and plan[#plan].cum or 0,
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
-        ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or ""))
+        (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "") .. (modeTitle and "  |cff888888(click: change)|r" or "")))
+    list.modeBtn:SetShown(modeTitle ~= nil)
     if #plan == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()

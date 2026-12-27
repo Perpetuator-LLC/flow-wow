@@ -113,6 +113,7 @@ function QR.FinishedVerdict(i)
     end
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
     local why = (away and ("ready to hand in, in " .. contName(i.cont)) or "ready to hand in") .. banked .. QR.ToWords(i)
+    if i.modeWhy then return "later", why .. "; " .. i.modeWhy end   -- (26.52.85: what Focus does with it)
     -- (0.35.950) A custom route in force sets every other step aside (Focus.lua).
     if i.aside then return "later", why .. "; " .. (ns.focus.AsideBy(i.aside)) .. " leaves it out" end
     return "later", why .. (i.standWhy and ("; " .. i.standWhy) or "")
@@ -122,7 +123,9 @@ end
 -- reason in the fewest words, for a list of names). i = {
 --   onRoute, complete, dungeon (its name), battleground, heldAt (level), heldWhy, held (a reason),
 --   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone, parked,
---   deliver (nothing to do but bring it to someone), logFull (QR.LogFull) }
+--   deliver (nothing to do but bring it to someone), logFull (QR.LogFull),
+--   purpose (what it's needed for, Purpose.lua: then it's never one to drop for its level),
+--   modeWhy, modeDrop (why a route mode such as Focus leaves it off your route, and whether nothing needs it) }
 function QR.Verdict(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
     -- (0.35.950) A finished quest is one to hand in, a dungeon's too ("Run" hid Chief Engineer Scooty's and
@@ -149,11 +152,11 @@ function QR.Verdict(i)
     -- (26.52.13: never for its XP when all it asks is to bring something to someone: that's a hand-in.)
     local below = (i.level and i.myLevel) and (i.myLevel - i.level) or 0
     if i.dungeon then
-        if below > QR.OLD and not i.deliver then
+        if below > QR.OLD and not i.deliver and not i.purpose then
             return "drop", string.format("for %s, level %d: %d levels under you, next to no XP for the run", tostring(i.dungeon), i.level, below), QR.PartOf(i),
                 string.format("%d levels under you", below)
         end
-        return "run", "inside " .. tostring(i.dungeon) .. ": for a dungeon run"
+        return "run", (i.modeWhy and "parked, " or "") .. "inside " .. tostring(i.dungeon) .. ": for a dungeon run"
     end
     if i.battleground then
         if i.bgOff then
@@ -161,17 +164,18 @@ function QR.Verdict(i)
         end
         return "run", "a battleground's quest"
     end
-    if i.onRoute then return "now", "on your route" end
+    if i.onRoute then return "now", "on your route" .. (i.purpose and (": " .. i.purpose) or "") end
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
     -- (0.35.950) A custom route in force sets every other step aside (Focus.lua): that's why it isn't on
     -- your route, not your zones. "Your route is one step" with 29 quests in the log read as nothing to do.
     local by, back
     if i.aside then by, back = ns.focus.AsideBy(i.aside) end
     -- (0.35.950) Far under you, on its own and not on your route: next to no XP now (QuestLevels.lua's grey).
-    if not i.chainAfter and below >= QR.GREY and not i.deliver then
+    if not i.chainAfter and below >= QR.GREY and not i.deliver and not i.purpose then
         return "drop", string.format("on its own, level %d: %d levels under you, next to no XP", i.level, below), QR.PartOf(i) .. " " .. QR.Matters(i),
             string.format("%d levels under you", below)
     end
+    if i.modeDrop and not i.deliver then return "drop", tostring(i.modeWhy), QR.PartOf(i), string.format("%d levels under you", below) end   -- (26.52.85)
     -- (26.52.13) Too hard for now: you'll grow into it, so it's one to drop only while your quest log is nearly
     -- full, and the reason says what makes it too hard.
     local high = i.level and i.myLevel and (i.level - i.myLevel) >= QR.HIGH
@@ -182,6 +186,8 @@ function QR.Verdict(i)
             QR.PartOf(i) .. " " .. QR.Matters(i), short
     end
     if i.heldAt then return "later", (QR.HeldWords(i)) end
+    if i.modeWhy then return "later", tostring(i.modeWhy) end
+    if i.purpose then return "later", (away and ("in " .. contName(i.cont) .. ": ") or "") .. i.purpose .. (i.held and ("; " .. tostring(i.held)) or "") end
     if away then return "later", "in " .. contName(i.cont) end
     if i.held then return "later", tostring(i.held) end
     if by then return "later", "set aside by " .. by .. ": " .. back .. " and it's back" end
@@ -347,6 +353,11 @@ function QR.Facts()
             if okS then f.stand, f.standWhy, f.over = state, standWhy, over end
         end
     end
+    -- (26.52.85) What it's needed for, and why a route mode leaves it off your route.
+    for id, f in pairs(facts) do
+        f.purpose = not f.complete and ns.questPurpose.Say(id, tonumber(f.level)) or nil
+        f.modeWhy, f.modeDrop = ns.routeMode.Ask("parked", id)
+    end
     -- Its chain: does a quest follow it? How far along its quest line are you?
     local QL = ns.questLine
     for id, f in pairs(facts) do
@@ -458,7 +469,7 @@ function QR.Rows()
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
             deliver = f.deliver, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
-            short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
+            purpose = f.purpose, modeWhy = f.modeWhy, short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
     end
     return QR.Sort(rows)
 end

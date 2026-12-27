@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Focus, one tick:** Flow picks the zone worth the most XP a minute at your level, finishes it before it leaves, and says why. Quests far below you are skipped unless your class, a dungeon you ticked or a profession needs them; the rest of your log says why it waits, or that it's safe to drop (not checked in game yet).
 - **Class training when it's worth the trip:** one row for all the spells waiting at your trainer, with which trainer is quickest there and back, by your travel spells and hearthstone too; not worth a trip, it joins your route when you pass one (not checked in game yet).
 - **The Flow menu says what a click does:** a box to tick on each dungeon's row, "On the map" for how many zones show zoomed out and how many steps zoomed in, what's really left in each zone you ticked with one row to untick the finished ones, and Flow Dungeon Map one click from the world map (not checked in game yet).
 - **Gear sets from your bags:** point at a set's icon and the pieces it would put on light up in your bags, with a list of what replaces what; drag the icons into your order, and right-click one to change its pieces, rename it or delete it (not checked in game yet).

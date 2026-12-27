@@ -133,7 +133,8 @@ function V.Lines(res, o)
         add({ why = s.why, stop = s, at = i, up = i > 1 or nil, down = i < #res.stops or nil, tip = { V.GOLD .. s.name .. "|r: " .. words, s.why } })
         if o.open[s.key] then
             for _, row in ipairs(PS.Rows(s)) do
-                add({ row = row, stop = s, at = i, text = row.words .. ": |cffffffff" .. tostring(row.title) .. "|r" .. (row.to and (V.GREY .. " to " .. row.to .. "|r") or ""), right = row.level and tostring(row.level) or nil })
+                add({ row = row, stop = s, at = i, text = row.words .. ": |cffffffff" .. tostring(row.title) .. "|r" .. (row.to and (V.GREY .. " to " .. row.to .. "|r") or "")
+                    .. (row.purpose and (V.GREY .. ": " .. row.purpose .. "|r") or ""), right = row.level and tostring(row.level) or nil })
             end
             for _, j in ipairs(s.jobs) do
                 if j.what == "run" then add({ say = "Then the run: " .. tostring(j.title) .. ".", stop = s }) end

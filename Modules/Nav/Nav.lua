@@ -1242,7 +1242,7 @@ function N:Collect(gathered)
                 -- for after is what's already in your log.)
                 local okP, keptP, dropped = pcall(N.DropNewInOff, shown, function(g)
                     local zone = N.ZONE_PROVIDERS[g.provider or ""] and N.GoalZone(g) or nil
-                    return zone ~= nil and sel ~= nil and not sel[zone] and not N.IsCity(zone)
+                    return zone ~= nil and sel ~= nil and not sel[zone] and not N.IsCity(zone) and not ns.routeMode.Ask("keeps", g)
                 end)
                 if okP then shown, N.zoneLeftOut = keptP, dropped end
             else
@@ -1818,7 +1818,9 @@ function N.SetZoneOff(zone, off) N.SetZoneOn(zone, not off) end   -- (its older 
 -- the Flow menu's Zones are the selection either way:
 --   off (default): an unticked zone is left out of the route (0.35.293);
 --   on: an unticked zone stays on it, after the ticked ones are done.
-function N.ZonesFirstOn() return ns.db.nav.zonesFirst == true end
+-- (26.52.85) N.ZonesFirstSet: your own setting, for its tick; N.ZonesFirstOn: how the route goes now (Focus finishes its own).
+function N.ZonesFirstSet() return ns.db.nav.zonesFirst == true end
+function N.ZonesFirstOn() return ns.routeMode.Ask("zonesFirst") == true or N.ZonesFirstSet() end
 function N.SetZonesFirst(on)
     ns.db.nav.zonesFirst = on and true or false
     N.planDirty = true
@@ -2239,8 +2241,8 @@ ns.commands.zones = function(arg)
         return
     end
     if cmd == "first" then
-        N.SetZonesFirst(not N.ZonesFirstOn())
-        ns:Print("finish the selected zones first: " .. (N.ZonesFirstOn() and "on (unticked zones come after them)" or "off (unticked zones are left out)"))
+        N.SetZonesFirst(not N.ZonesFirstSet())
+        ns:Print("finish the selected zones first: " .. (N.ZonesFirstSet() and "on (unticked zones come after them)" or "off (unticked zones are left out)"))
         return
     end
     if cmd == "off" or cmd == "on" then
@@ -5471,7 +5473,8 @@ function N.CustomAdd(clear, add, why)
     local ok, res = pcall(add)
     N.addingCustom = nil
     if not ok then error(res, 0) end
-    if mode and #(ns.db.nav.focus or {}) > lines then ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
+    if mode and mode.customAdded then ns.routeMode.Ask("customAdded")   -- (26.52.85: Focus lets your custom route lead)
+    elseif mode and #(ns.db.nav.focus or {}) > lines then ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
     return res
 end
 -- A step added the way its entry always did: its quest line joins your custom route and it goes first
@@ -5888,9 +5891,12 @@ function N:Options(sel)
     -- something to do. The split itself still reads every picked zone: a done zone has no step at your level
     -- to hold you there anyway, and its errands (a trainer, the bank, a vendor in a city you ticked) stay as
     -- they were, not sent behind your zones. So a zone turning done never moves a step: no broken promise.
-    local chosen = N.ZonesFirstOn() and N.SelectedZones() or nil
+    local area = ns.routeMode.Ask("area", goals, p, BRIEF)   -- (26.52.85: Focus's one rule about leaving, FocusPick.lua FK.Split)
+    local chosen = not area and N.ZonesFirstOn() and N.SelectedZones() or nil
     local picked = chosen and N.FocusZones(chosen, N.zoneWork) or nil
-    if chosen and next(chosen) then
+    if area then
+        here, away, N.awayWords = area.here, area.away, area.words
+    elseif chosen and next(chosen) then
         here, away = N.AreaSplit(goals, chosen, p, N.ZoneOf, zone)   -- (0.35.774: the zone you're in counts for your own quests)
         N.awayWords = "after your zones"
     elseif zone and ns.db.nav.zoneFirst ~= false then
@@ -5911,7 +5917,9 @@ function N:Options(sel)
         g.awayZone = awayZone
     end
     N.zoneNote, N.zoneNoteDone = nil, nil
-    if chosen and next(chosen) then
+    if area then
+        N.zoneNote = here and area.note or nil
+    elseif chosen and next(chosen) then
         if next(picked) then
             if here and away then N.zoneNote = N.PickedNote(picked, zoneName, N.zoneWorking) end
         else
@@ -9451,7 +9459,7 @@ if ns.settings and ns.settings.AddCheck then
         note = "(tick them in the Flow menu, Zones)",
         tip = "On: the route does the zones ticked in the Flow menu (Zones) first, and the other zones' quests after them. "
             .. "Off (default): a zone you untick there is left out of the route.",
-        get = function() return N.ZonesFirstOn() end,
+        get = function() return N.ZonesFirstSet() end,
         set = function(on) N.SetZonesFirst(on) end,
     })
     ns.settings:AddCheck({

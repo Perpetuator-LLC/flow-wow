@@ -101,7 +101,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `needProvider` | any | `{ provides = fn(goal) -> { tokens } }` | What a step provides without saying so itself: `classQuest` says a class quest's turn-in teaches its spell (classSpells `quest = { ids }`, `questName`: Bear Form from "Body and Heart") |
 | `questNeed` | quest ID | `{ where = "deep in Palemane Rock", note, tool = "Fishing", item = id }` | What's worth knowing before walking to a quest's giver, which Questie doesn't say (`Modules/Quests/QuestNeeds.lua`): `where` and `note` go on its pickup step; `tool`/`item` (what the giver wants you to carry first) keep the pickup waiting, with that reason, until you have it. Escort quests get their own note from Questie's data, no entry needed |
 | `stepNote` | any | `{ order, lines = fn(goal, more) -> { lines } or nil, hidden }` | More lines for a step's card and hover tooltip (`N.StepNotes`, Nav.lua), after "Blocked" and "Inside". `more`: Ctrl is held; `hidden`: the note has more with Ctrl (the tooltip adds "Hold Ctrl for details"). `whyHere` (`Modules/Nav/WhyHere.lua`, 26.52.63): why the step is on the route. `dungeon` (`Modules/Nav/Dungeons.lua`): the dungeon a (D) step is for, and which of its quests are in your log, not picked up yet, lead-ins, for later or done. `repKill` (`Modules/Quests/RepKill.lua`, 0.35.841): with Ctrl, what each of the step's creatures gives and costs in reputation a kill, whether they all give the same, and kills to your next standing |
-| `routeMode` | any (`plan`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut (Flow Plan), and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
+| `routeMode` | any (`plan`, `focus`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut (Flow Plan), and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
 | `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
 | `settingsSection` | any (`buffs`, ...) | `{ group, topic, home, title, build = fn -> menu rows }` | (26.52.2) A window's right-click rows that also stand in Flow Settings (`Menu.SettingsSections`, drawn by `Settings.lua` `drawSection`): a tick row is a tick, an action a button, a run of radio rows with the same `choice` one row of buttons (`S.ChoiceRuns`), `menuOnly` rows only in the menu. With `home` (a key of `S.HOMES`) it stands in that window's part of "On their windows", so its "Open Flow Settings for ..." row (`S:OpenFor(home)`) lands on it. `Modules/BuffStrip.lua` registers `buffs` (Flow Buffs' options). One setting, shown in both places: the rows' `func` and `checked` are the only code. Build the rows with `ns.menu.SafeRows(parts, area)`: one that fails is left out. |
 | `devItem` | any (`tests`, `problems`, ...) | `{ label, tip, order, get = fn, set = fn }` (a tick) or `{ label, tip, order, open = fn }` (an opener) | (0.35.1013) One row of the Flow menu's Dev section, shown only in developer mode (`Modules/DevMode.lua`, `DM.Items()`), by `order`. Every developer-only view and switch registers one. |
@@ -503,12 +503,27 @@ What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-
 
 ### Route modes: something else decides what's on the route
 
-`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`; Flow Plan is the first. A mode never writes your zones
+`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`; Flow Plan is the first, Focus the second (below). A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. So there is nothing to put
 back, whatever ends it. **Read those four, never the saved fields.** `N:Collect` cuts with the mode's `filter` where a custom route
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
-Professions mode is older and goes in front of any of them.
+Professions mode is older and goes in front of any of them. The last one you asked for leads: starting a plan stops professions mode; ticking
+Focus stops professions mode, pauses the plan and puts the custom route aside; starting one of those puts Focus aside until it ends.
+
+### Focus: Flow picks what's worth doing
+
+(26.52.85, [proposals/FOCUS-MODE.md](proposals/FOCUS-MODE.md).) Not `Modules/Nav/Focus.lua`: that older name is the custom route (`ns.focus`).
+
+- `Modules/Quests/Purpose.lua` (`ns.questPurpose`): `QP.Of(id, o)` (pure) is what a quest is needed for; `QP.For(id)` asks the game and keeps the
+  answer, `QP.Say(id, level)` is the words. What follows what is read once a session, `QP.SLICE_MS` a frame (`QP.ready`). **The one place that says
+  whether a low quest is needed**: Focus, Flow Plan, Flow Quest Log and WhyHere.lua ask it.
+- `Modules/Nav/FocusPick.lua` (`ns.focusPick`) is the arithmetic, all pure: `FK.Pick` the zones, `FK.Judge` a quest step, `FK.Split` the rule about
+  leaving (`FK.BREAKS` lists what may), `FK.Area` which zone you're in, `FK.Done` when a zone is done.
+- `Modules/Nav/FocusMode.lua` (`ns.focusMode`, saved per character in `ns.db.focusMode`) is the route mode. `FM.Filter` cuts, on copies: a source's own
+  step is never changed. `FM.Tick` (every 2 s) follows the area and asks whether a zone is done; `FM.Choose` weighs the zones under `N.Sliced`.
+  `FM.Lines` is the diagnostics' "focus" section.
+- `N.ZonesFirstOn()` answers for the mode, `N.ZonesFirstSet()` is the player's own tick: menus and settings show and change that one.
 
 ### Aboard a boat or zeppelin
 

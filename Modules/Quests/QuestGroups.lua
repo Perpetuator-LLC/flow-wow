@@ -125,6 +125,7 @@ function GR.Reason(r)
         if r.parked then parts[#parts + 1] = "its item is in your bank" end
         if r.onRoute then parts[#parts + 1] = "on your route"
         elseif r.eventOver then parts[#parts + 1] = tostring(r.eventOver) .. " is over: who takes it in is gone until it's on again"
+        elseif r.modeWhy then parts[#parts + 1] = r.modeWhy   -- (26.52.85: Focus)
         elseif r.aside then parts[#parts + 1] = ns.focus.AsideBy(r.aside) .. " leaves it out"
         elseif r.standWhy then parts[#parts + 1] = (r.standWhy:gsub("^it's in [^,]+, and ", "")) end
         return #parts > 0 and table.concat(parts, "; ") or "ready to hand in"

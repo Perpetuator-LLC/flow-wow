@@ -362,8 +362,11 @@ function F.SetAside()
     return F.all, table.concat(titles, " + ")
 end
 -- Are the custom route's own ticks in force? (kindsPaused: the self-tests of the usual ticks.) (26.52.51: a route
--- mode's too: which quests are on the route isn't up to the usual ticks there either.)
-function F.KindsOn() return not F.kindsPaused and ns.db ~= nil and ns.db.nav ~= nil and (F.Active() or ns.routeMode.On() ~= nil) end
+-- mode's too: which quests are on the route isn't up to the usual ticks there either. 26.52.85: but in Focus it is.)
+function F.KindsOn()
+    if F.kindsPaused or not (ns.db and ns.db.nav) then return false end
+    return F.Active() or (ns.routeMode.On() ~= nil and not ns.routeMode.Ask("yourTicks"))
+end
 
 -- What the route keeps: the quests and the steps of every line; each line's titles.
 function F.Sets()

@@ -829,7 +829,8 @@ function Menu.KindItems()
     -- kinds are the custom route's own ticks (Focus.lua).
     local F = ns.focus
     local custom = F and F.KindsOn and F.KindsOn() or false
-    local modeTitle = ns.routeMode.Ask("title")   -- (26.52.51: Flow Plan has its own quests; the ticks below are the errands on the way)
+    -- (26.52.51: Flow Plan has its own quests; the ticks below are the errands on the way. 26.52.85: Focus goes by your usual ticks.)
+    local modeTitle = not ns.routeMode.Ask("yourTicks") and ns.routeMode.Ask("title") or nil
     if modeTitle then
         items[#items + 1] = { text = modeTitle, custom = true, checked = true, disabled = true,
             tip = "Your plan's stop is on the route in place of the quest kinds below. The other ticks are the errands done on the way, the same as on a custom route. To leave: pause or stop your plan, at the top." }
@@ -1151,13 +1152,15 @@ function Menu:RouteItemsRaw()
         order[#order + 1] = { text = ns.theme:ModeText("custom", "Custom route"), radio = true, checked = true,
             func = function() ns.xpValue:SetMode("custom") end }
     end
+    -- (26.52.85) Focus: one tick, and Flow picks what's worth doing (FocusMode.lua). At the top: it's the shortest answer.
+    for i, it in ipairs(safe(ns.focusMode and ns.focusMode.Rows)) do table.insert(order, i, it) end
     order[#order + 1] =
         -- (0.35.311: was "Finish the area you're in first", which stays in
         -- Flow Settings. The zones to finish are ticked under Zones below.)
-        { text = "Finish selected zones", checked = nav.ZonesFirstOn(),
+        { text = "Finish selected zones", checked = nav.ZonesFirstSet(),
           tip = "On: the route does the zones ticked under Zones (below) first; quests already in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked. "
             .. "A ticked zone with nothing at your level doesn't hold you or pull you there: it's done for now, and counts again when it has a quest you can do.",
-          func = function() nav.SetZonesFirst(not nav.ZonesFirstOn()) end }
+          func = function() nav.SetZonesFirst(not nav.ZonesFirstSet()) end }
     -- (26.52.49) What you want to do, as a few stops (PlanView.lua).
     for _, it in ipairs(safe(ns.planView and ns.planView.MenuItems)) do order[#order + 1] = it end
     section("Order", order)

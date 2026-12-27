@@ -352,7 +352,7 @@ function C.Holds(cross, goals, o)
             end
             if at then
                 steps[#steps + 1] = g
-                if d > C.HOLD_NEAR then maybe[#maybe + 1] = { g = g, at = at, d = d, picked = o.picked(g) and true or false } end
+                if d > C.HOLD_NEAR and not (o.stays and o.stays(g)) then maybe[#maybe + 1] = { g = g, at = at, d = d, picked = o.picked(g) and true or false } end
             end
         end
     end
@@ -501,6 +501,7 @@ function C.Judge(goals)
                     return away
                 end,
                 picked = function(g) return C.InZones(g, zones, me.cont) end,
+                stays = function(g) return ns.routeMode.Ask("stays", g) == true end,   -- (26.52.85: Focus's area is done first)
                 way = function(a, b)
                     local ok, w = pcall(on, a, b)
                     return ok and type(w) == "table" and tonumber(w.yards) or dist(a.wx, a.wy, b.wx, b.wy)
