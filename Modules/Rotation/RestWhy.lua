@@ -148,7 +148,21 @@ function R.Now()
     local o, w = R.Read()
     local code, why = R.FoodWhy(o)
     local where = (code == "offered") and R.Where(w) or nil
-    return code, string.format("hurt %.0f: %s%s", tonumber(o.hurt) or 0, why, where and ("; " .. where) or ""), R.Fault(code, w)
+    return code, string.format("hurt %.0f: %s%s", tonumber(o.hurt) or 0, why, where and ("; " .. where) or ""), R.Fault(code, w) and R.FaultWords(w, R.HiddenWhy(w.b))
+end
+-- (26.52.84) Pure: the problem's line. It says where the food was: 59 of them said "no button on screen showed it" and
+-- the fights they were of had left the diagnostics, so a button that had gone away and a plan without the food read the
+-- same. hidden: why that button isn't up (R.HiddenWhy).
+function R.FaultWords(w, hidden)
+    return string.format("food was offered but no button on screen showed it: %s%s (see \"rest after a fight\" in the diagnostics)",
+        R.Where(w), hidden and ("; " .. hidden) or "")
+end
+-- Why button b isn't on screen, its kind only ("nothing due", "gone quiet"), as "buttons up" has it. nil: not known.
+function R.HiddenWhy(b)
+    local X = ns.extraButtons
+    local u = b and X and X.up and X.up[b]
+    if not u or u.shown then return nil end
+    return "it was hidden: " .. (tostring(u.why):match("^[^:,(]+") or "?")
 end
 
 local function note(prefix)
@@ -161,7 +175,7 @@ local function note(prefix)
     R.log[#R.log + 1] = (prefix or date("%H:%M:%S")) .. " " .. line
     while #R.log > R.KEEP * 2 do table.remove(R.log, 1) end
     if fault and ns.problems and ns.problems.Note then
-        pcall(ns.problems.Note, "rest", "food after a fight", "food was offered but no button on screen showed it (see \"rest after a fight\" in the diagnostics)")
+        pcall(ns.problems.Note, "rest", "food after a fight", fault)
     end
     return code
 end

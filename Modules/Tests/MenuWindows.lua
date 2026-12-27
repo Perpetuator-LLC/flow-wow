@@ -50,6 +50,10 @@ ns:Register("test", "menu windows: every view with a title bar is in Windows or 
     local MW = ns.menuWindows
     local titles = {}
     for _, k in ipairs(MW.KNOWN) do titles[#titles + 1] = k end
+    -- (26.52.84) A title is known once its window was made, so this passed until a test before it, or the player,
+    -- had shown the roll window's sample. The sample is made here, whoever ran before.
+    if ns.rollWindow.sample == nil then ns.rollWindow.ShowSample(true); ns.rollWindow.ShowSample(false) end
+    titles[#titles + 1] = "Roll window (a sample)"
     for k in pairs((ns.theme and ns.theme.titles) or {}) do titles[#titles + 1] = k end
     local defs = {}
     for k, v in ns:Each("menuWindow") do defs[#defs + 1] = { key = k, value = v } end

@@ -257,7 +257,11 @@ foreach ($q in $quests) {
         $known = @($rec | Where-Object { $_.kind -eq 'goal' -and $_.key -like ($q.id + ':*') })
         $away = @($known | Where-Object { $_.away -ne $null -and $_.away -ne '' }) | Select-Object -First 1
         $seas = @{ '0' = 'the Eastern Kingdoms'; '1' = 'Kalimdor' }
+        # (26.52.84) Every step off the route says why (WhyOff.lua): "off", and "offcode" none when nothing did.
+        # The quest's first step that isn't only waiting for another one has the reason that counts.
+        $said = @($known | Where-Object { $_.off -and $_.offcode -ne 'after' }) + @($known | Where-Object { $_.off }) | Select-Object -First 1
         $note = if ($why) { " - Flow: $($why.blocked)" }
+            elseif ($said) { " - Flow: $($said.off) (expected)" }
             elseif ($away) { " - Flow: its step waits in $(if ($seas[[string]$away.away]) { $seas[[string]$away.away] } else { 'another continent' }) (expected: the crossing step takes you there)" }
             elseif ($known.Count -gt 0) { " - CHECK: Flow has a step for it ($($known[0].key)) but it isn't on the route and nothing says why" }
             else { ' - Flow has no step for it at all' }
@@ -315,7 +319,7 @@ foreach ($it in $improve) {
     $on = @($plan | Where-Object { $_.key -eq $it.goal }).Count
     if ($on -eq 0) {
         $g = $goals[$it.goal]
-        Write-Output ("improvement with no step on the route: {0}{1}" -f $it.text, $(if ($g -and $g.blocked) { " - held back: $($g.blocked)" } elseif ($g) { " - Flow knows the step ($($g.state))" } else { ' - Flow has no step for it' }))
+        Write-Output ("improvement with no step on the route: {0}{1}" -f $it.text, $(if ($g -and $g.blocked) { " - held back: $($g.blocked)" } elseif ($g -and $g.off) { " - not on the route: $($g.off)" } elseif ($g) { " - CHECK: Flow knows the step ($($g.state)) and nothing says why it isn't on the route" } else { ' - Flow has no step for it' }))
         $missing++
     }
 }

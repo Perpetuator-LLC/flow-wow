@@ -9,6 +9,7 @@
 --       t:eq(actual, expected, "message")
 --       t:ok(condition, "message")
 --       t:near(a, b, tolerance, "message")
+--       t:runs("message", fn, ...)            (no error; the message names the one there was)
 --   end)
 -- Tests check Flow's own logic with made-up inputs; they never change your
 -- settings (anything they touch is put back).
@@ -21,6 +22,15 @@ T.__index = T
 function T:ok(cond, msg)
     self.n = self.n + 1
     if not cond then self.fails[#self.fails + 1] = msg or "expected true" end
+end
+
+-- fn(...) runs without an error, and the message says which one when it doesn't. (26.52.84) t:ok(pcall(fn), msg)
+-- throws the error away: "/flow transit builds" failed in one game once, and nothing could say why.
+-- -> whether it did, and what it returned
+function T:runs(msg, fn, ...)
+    local ok, res = pcall(fn, ...)
+    self:ok(ok, ok and msg or string.format("%s: %s", msg or "runs", tostring(res)))
+    return ok, res
 end
 
 function T:eq(a, b, msg)
@@ -13083,6 +13093,15 @@ ns:Register("test", "facts: the share list holds game facts only, in a fixed for
     t:ok(has["Q|76240|1|1412|0.4100|0.5200"] and has["Q|76240|done|1412|0.4700|0.5800"], "quest spots: quest, objective, map, place")
     t:eq(#lines, 5, "a name that would break the form is left out")
     t:eq(#F.ShareLines(nil, nil), 0, "nothing learned: nothing listed")
+    -- (26.52.84) Whatever this account has learned: only what it's given. An XP buff read in the player's game made
+    -- this list one longer, in the player's game only.
+    with(ns.db, "boons", { seen = { x = { name = "Well Fed", text = "Experience gained from killing monsters increased by 5%.", dur = 900 } } }, function()
+        t:eq(#F.ShareLines(nil, nil), 0, "an XP buff in the saved data isn't read by it")
+        t:eq(F.ShareLines(nil, nil, ns.db.boons.seen)[1], "X|wellFed|5|kills|900", "given it, it's a line")
+        local all, has2 = F.ShareNow(), false
+        for _, l in ipairs(all) do if l == "X|wellFed|5|kills|900" then has2 = true end end
+        t:ok(has2, "and what's shared from here has it")
+    end)
     -- What came with Flow reads back, and a shared quest spot is used when you have none of your own.
     local sh = F.Shared()
     t:ok(type(sh.spells) == "table" and type(sh.lacks) == "table" and type(sh.spots) == "table", "the shared file loads")
@@ -21798,7 +21817,7 @@ ns:Register("test", "transit: the quickest way over walks and flights, and the a
     t:ok(T.Hint(way, N.FormatSeconds):find("Fly to Crossroads", 1, true) ~= nil, "and where to fly")
     t:eq(N.HowText("direct"), "Straight line: no known trail yet.", "no flight: as before")
     -- With what you really know: it builds, and the diagnostics line does.
-    t:ok(pcall(T.Lines), "/flow transit builds")
+    t:runs("/flow transit builds", T.Lines)
     t:ok(type(ns.commands.transit) == "function", "/flow transit")
 end)
 
@@ -21900,8 +21919,8 @@ ns:Register("test", "transit: hearthstone then a flight, a travel spell then a f
     t:ok(ns:Get("travelSpell", "Teleport: Orgrimmar") ~= nil and ns:Get("travelSpell", "Teleport: Stormwind") ~= nil, "a mage's teleports are listed")
     t:eq(ns:Get("travelSpell", "Teleport: Moonglade").fly, nil, "Moonglade's flights on are what the flight maps show (0.35.943: it was marked as having none)")
     -- With what you really know: each part builds, and changes nothing.
-    t:ok(pcall(T.Spells), "your travel spells")
-    t:ok(pcall(T.Hearth), "your hearthstone")
+    t:runs("your travel spells", T.Spells)
+    t:runs("your hearthstone", T.Hearth)
     local okC, cost = pcall(T.PlanCost)
     t:ok(okC, "the planner's price builds")
     if okC and cost then
@@ -21911,7 +21930,7 @@ ns:Register("test", "transit: hearthstone then a flight, a travel spell then a f
             t:ok(okR and (yards == nil or type(yards) == "number"), "and prices a trip from where you stand")
         end
     end
-    t:ok(pcall(T.Lines), "/flow transit builds")
+    t:runs("/flow transit builds", T.Lines)
 end)
 
 -------------------------------------------------------------------------------
@@ -22368,11 +22387,14 @@ ns:Register("test", "route: the plan keeps to your zones (nearer steps outside t
     end
     t:eq(outside, 0, "none of the nearer steps outside your zones make the cut")
     t:ok(inZone >= 30, "the cut is steps of your zones: " .. inZone)
-    -- With no zones to keep to, nearness decides, as before.
+    -- With no zones to keep to, nearness decides. (26.52.84) But for the farthest quests to pick up, which make way for
+    -- quests in your log that are farther still (Planner.lua P.HeldPlaces).
     local free = P._cut(you, goals, {})
-    local near = 0
+    local near, nearest = 0, 0
     for key in pairs(free) do if away[key] then near = near + 1 end end
-    t:eq(near, 18, "no zones picked: the nearer ones are all in")
+    for i = 1, 18 - P.HELD_PLACES do if free["pickup:9876542" .. string.format("%02d", i)] then nearest = nearest + 1 end end
+    t:eq(near, 18 - P.HELD_PLACES, "no zones picked: the nearer ones are in, but for the places quests in your log keep")
+    t:eq(nearest, near, "and it's the farthest that make way")
     -- The check the diagnostics print.
     t:eq(P.ZoneFault({ "a", "b" }, { a = true, b = true }, { x = true }), 0, "a plan of your zones' steps: fine")
     t:eq(P.ZoneFault({ "a", "b", "x" }, { a = true, b = true }, { x = true }), 0, "a step outside after all of yours: fine")
@@ -23228,6 +23250,24 @@ end)
 -------------------------------------------------------------------------------
 -- 0.35.448: Flow Banker: Deposit all, Take all, Do both.
 -------------------------------------------------------------------------------
+-- (26.52.84) The frame the bank closed in decided everything in your bags and bank to fill the window again: 120 ms.
+ns:Register("test", "bank: a Flow Banker left open is filled again once your things are decided, and not when it was closed", function(t)
+    local B, D = ns.banker, ns.disposition
+    local shown, fills, waiting = true, 0, nil
+    with(B, "frame", { IsShown = function() return shown end }, function()
+    with(B, "Fill", function() fills = fills + 1 end, function()
+    with(D, "WhenWarm", function(fn) waiting = fn return false end, function()
+        t:eq(B.FillSoon(), false, "not filled there and then")
+        t:eq(fills, 0, "nothing decided in that frame")
+        waiting()
+        t:eq(fills, 1, "filled when all is decided")
+        B.FillSoon()
+        shown = false
+        waiting()
+        t:eq(fills, 1, "closed in the meantime: left alone")
+    end) end) end)
+end)
+
 ns:Register("test", "click: Flow Banker's Do both starts on the side that has room", function(t)
     local B = ns.banker
     t:eq(B.FirstMove(0, 10, 5, 3), "put", "bags full, room in the bank: put away first")

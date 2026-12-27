@@ -929,6 +929,7 @@ local function questGoals(db, q, goals, opts)
     if ns.quests.TurnInWaits(unfinished, #turnIn.deps, heldAway) then
         if #turnIn.points > 0 then cant("waits for an objective Flow can't place, so the turn-in isn't planned yet") end
         turnIn.points = {}
+        turnIn.offWhy = ns.quests.TurnInOffWhy(q.objectives, turnIn.deps, goals, prefix .. q.id .. ":")   -- (26.52.84: WhyOff.lua says it)
     elseif turnIn.parkedFor and #turnIn.deps == 0 then
         turnIn.finished = true   -- (26.52.13: all it still asks for lies in your bank, for the hand-in across the sea)
     end
@@ -1247,6 +1248,23 @@ end
 -- parked in your bank is one you have done.
 function ns.quests.TurnInWaits(unfinished, deps, heldAway)
     return (unfinished or 0) > (deps or 0) + (heldAway or 0)
+end
+-- Pure (26.52.84): why a hand-in has no place yet: the first objective still to do that has no step on the route, with
+-- that one's own words when it has any ("Inside Scarlet Monastery Library ...").
+--   objectives: { { text, finished }... }; deps: the hand-in's; goals: every step so far; keyPrefix: "1160:"
+function ns.quests.TurnInOffWhy(objectives, deps, goals, keyPrefix)
+    local has, why = {}, {}
+    for _, d in ipairs(deps or {}) do has[d] = true end
+    for _, g in ipairs(goals or {}) do if g.key then why[g.key] = g.blockedBy or false end end
+    for i, o in ipairs(objectives or {}) do
+        local key = tostring(keyPrefix) .. i
+        if not o.finished and not has[key] then
+            local words = why[key]
+            return string.format("its quest isn't finished: \"%s\" %s", tostring(o.text or ("objective " .. i)),
+                words and ("(" .. words .. ")") or "has no step, Flow knows no place for it")
+        end
+    end
+    return "its quest isn't finished, and Flow has no step for all of what's left"
 end
 ns.quests.PARKED_LINE = "What it asks for is in your bank: Flow Banker put it there until you cross the sea. A step to take it out comes when you land, at a bank over there."
 -- Pure (0.35.813): what the hand-in's words get while its things are parked: " (its item is in your bank)".

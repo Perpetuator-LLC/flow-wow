@@ -188,7 +188,13 @@ function X.Lines()
             end
             spot(fields, pt)
             -- (26.52.63) Why it's on the route, as its card says it (WhyHere.lua).
-            if at then fields[#fields + 1] = { "why", (ns.whyHere.Plain(g)) } end
+            if at then fields[#fields + 1] = { "why", (ns.whyHere.Plain(g)) }
+            elseif state == "off" or state == "cut" then
+                -- (26.52.84) And why it isn't, for every step off it (WhyOff.lua): code and words.
+                local okW, words, code = pcall(ns.whyOff.Of, g)
+                fields[#fields + 1] = { "offcode", okW and code or "none" }
+                fields[#fields + 1] = { "off", okW and words or nil }
+            end
             fields[#fields + 1] = { "text", g.text or g.title }
             add("goal", fields)
         end
@@ -197,6 +203,10 @@ function X.Lines()
         goals(N:Goals(), "off")       -- (collected, but not on the route as planned: dropped or waiting)
         goals(N.blockedGoals, "locked")
         goals(N.hiddenGoals, "hidden")
+        -- (26.52.84: and what your ticks, zones or a run left out: "Flow has no step for it at all" of those.)
+        local cut = {}
+        for _, e in ipairs(ns.whyOff.CutList(ns.whyOff.cut, N.blockedGoals, N.hiddenGoals)) do cut[#cut + 1] = e.goal end
+        goals(cut, "cut")
         -- The route, in order.
         for i, s in ipairs(N.plan or {}) do
             local fields = { { "i", i }, { "key", s.goal.key }, { "leg", s.leg }, { "cum", s.cum } }

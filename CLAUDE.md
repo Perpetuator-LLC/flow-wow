@@ -41,7 +41,8 @@ registry first, or add one.
 ## Testing: there is no Lua interpreter, tests run in the game
 
 - Add a test for every behaviour you change: `ns:Register("test", "area: what it checks", function(t) ... end)`
-  in `Modules/Tests.lua`, using `t:ok(cond, msg)`, `t:eq(a, b, msg)`, `t:near(a, b, tol, msg)`.
+  in `Modules/Tests.lua`, using `t:ok(cond, msg)`, `t:eq(a, b, msg)`, `t:near(a, b, tol, msg)`, `t:runs(msg, fn, ...)`
+  (it says the error; `t:ok(pcall(fn))` throws it away).
   Restore any saved data you change inside a test: the verdicts on your bags from before a test are put
   back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").

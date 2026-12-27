@@ -684,6 +684,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   before Heart of Disruption, one of its quests." An errand says what set it off ("Your bags are full."), and a flight or zeppelin
   names the step it leads to. Ctrl says what changes it; for a step outside your zones that's there without Ctrl. An area's row
   says it for each quest, and Flow Quest Line and Flow Quest Text say the same words. (26.52.63, not checked in game yet)
+- **Why a step isn't on your route**: `/flow nav why` gives each one's reason, and quests in your log keep a place when many new
+  ones come up. (26.52.84, not checked in game yet)
 - **Your questing zones**: you pick them, Flow doesn't. The Flow Router's Zones section (Route)
   lists your zones and every zone with quests for your level, each with its levels and how many
   steps, quests to pick up now and quests for later ("Ashenvale 18-30: 5 to pick up, 8 wait for another quest, 4 above your level"). Hover one

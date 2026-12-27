@@ -271,7 +271,61 @@ function P.CutRank(isForced, special, waits)
     return waits and 0 or 1
 end
 
+-- (26.52.84) Quests you hold before quests you could take. "What stays for after is what's already in your log"
+-- (0.35.427) was the rule for the zones you haven't picked, but the 30 went by nearness and zone alone: eighteen
+-- quests to pick up came onto the route six seconds after a login, and two quests in the log went off it, one of
+-- them handed over by Flow itself two hours before. So up to P.HELD_PLACES steps of quests in your log that miss
+-- the cut take the places of the farthest quests to pick up, never of one within AREA_PICKUP yards (you're there
+-- now), a dungeon run's, or a chosen one. The plan is no longer for it, and the order still finishes your zones first.
+P.HELD_PLACES = 8
+function P.Held(key) return type(key) == "string" and key:find("^%d+:") ~= nil end
+local function gives(s)
+    return s.key:find("^pickup:") ~= nil and s.near > AREA_PICKUP and s.goal.provider ~= "dungeon"
+        and not (inCut(s.key) or s.goal.keep or s.goal.milestone)
+end
+-- stops: every step in the cut's order; keptKeys: { [key] = true } those in the cut, changed here
+-- -> { [key] = true } the held steps let in, or nil when nothing changed
+function P.HeldPlaces(stops, keptKeys)
+    local byKey, giving = {}, {}
+    for _, s in ipairs(stops) do
+        byKey[s.key] = s
+        if keptKeys[s.key] and gives(s) then giving[#giving + 1] = s end   -- (the farthest last: they go first)
+    end
+    local let, used = nil, 0
+    for _, s in ipairs(stops) do
+        if #giving == 0 or used >= P.HELD_PLACES then break end
+        if P.Held(s.key) and not keptKeys[s.key] and not s.key:find(":done$") then
+            -- With what it needs first (Cozzle's Key before the blueprints), or not at all.
+            local need, seen, i = { s }, { [s.key] = true }, 1
+            while need[i] do
+                for _, dep in ipairs(need[i].goal.deps or NONE) do
+                    if byKey[dep] and not keptKeys[dep] and not seen[dep] then
+                        seen[dep] = true
+                        need[#need + 1] = byKey[dep]
+                    end
+                end
+                i = i + 1
+            end
+            if #need <= #giving and used + #need <= P.HELD_PLACES then
+                for _, n in ipairs(need) do
+                    keptKeys[table.remove(giving).key] = nil
+                    keptKeys[n.key] = true
+                    let = let or {}
+                    let[n.key] = true
+                end
+                used = used + #need
+            end
+        end
+    end
+    return let
+end
+
+-- (26.52.84) Why each step isn't on the plan being made: { [key] = { code, ... } } (WhyOff.lua words them).
+-- "Flow has a step for it but it isn't on the route and nothing says why": every place that leaves one out writes here.
+local leftOff, heldIn = {}, nil
+
 local function candidates(p, goals)
+    leftOff, heldIn = {}, nil
     local stops = {}
     for _, g in ipairs(goals) do
         -- This step's spots on your continent, nearest first, at most MAX_POINTS.
@@ -293,6 +347,10 @@ local function candidates(p, goals)
             for i = 1, n do dk[pts[i]] = nil end
             for i = n, MAX_POINTS + 1, -1 do pts[i] = nil end
             stops[#stops + 1] = { goal = g, key = g.key, points = pts, near = near, cut = pts }
+        else
+            local any = false
+            for _, pt in ipairs(g.points or NONE) do if pt.wx and pt.cont ~= nil then any = true break end end
+            leftOff[g.key] = { code = any and "sea" or "place" }
         end
     end
     -- Chosen steps always make the cut, then milestones (class training: it
@@ -323,6 +381,11 @@ local function candidates(p, goals)
             or stops[i].goal.toCont ~= nil then   -- (26.52.39: and a crossing: what waits for it can be dozens of steps)
             kept[#kept + 1] = stops[i]; keptKeys[stops[i].key] = true
         end
+    end
+    heldIn = P.HeldPlaces(stops, keptKeys)
+    if heldIn then
+        kept = {}
+        for _, s in ipairs(stops) do if keptKeys[s.key] then kept[#kept + 1] = s end end
     end
     -- Turn-ins follow their quest: when every objective of a quest made the
     -- cut, its turn-in comes too, even past MAX_STOPS (a few extra at most),
@@ -369,9 +432,20 @@ local function candidates(p, goals)
     for _, s in ipairs(kept) do
         local ok = true
         for _, dep in ipairs(s.goal.deps or {}) do
-            if allKeys[dep] and not keptKeys[dep] and not s.goal.finished and s.goal.toCont == nil then ok = false end
+            if allKeys[dep] and not keptKeys[dep] and not s.goal.finished and s.goal.toCont == nil then
+                ok = false
+                leftOff[s.key] = { code = "after", key = dep }
+            end
         end
         if ok then out[#out + 1] = s end
+    end
+    for _, s in ipairs(stops) do
+        if not keptKeys[s.key] then
+            local dep
+            for _, d in ipairs(s.goal.deps or NONE) do if allKeys[d] and not keptKeys[d] then dep = d break end end
+            leftOff[s.key] = dep and { code = "after", key = dep }
+                or { code = (OPT.away and OPT.away[s.key]) and "zones" or "far", most = MAX_STOPS }
+        end
     end
     return out
 end
@@ -777,11 +851,12 @@ local function prune(p, order)
             local o = copy(order)
             table.remove(o, i)
             -- (and the optional steps there only for it, wherever they stand)
-            local earlier = 0
+            local earlier, gone = 0, {}
             for j = #o, 1, -1 do
                 local x = o[j]
                 if x.goal.helps == s.key and x.goal.optional and not forced(x.key) then
                     table.remove(o, j)
+                    gone[#gone + 1] = x.key
                     if j < i then earlier = earlier + 1 end
                 end
             end
@@ -792,6 +867,8 @@ local function prune(p, order)
             for _, l in ipairs(withoutLegs) do without = without + l end
             if (h == false or with - without > limitFor(s)) and valid(o) then
                 dropped[#dropped + 1] = s.goal.text or s.goal.title or s.key
+                leftOff[s.key] = h == false and { code = "after", key = s.goal.helps } or { code = "detour", yards = limitFor(s) }
+                for _, k in ipairs(gone) do leftOff[k] = { code = "after", key = s.key } end
                 order = o
                 i = i - earlier
             else
@@ -1402,7 +1479,7 @@ function P:Plan(p, goals, opts)
     -- One line a step, at its first visit; its later visits ride on it
     -- (entry.visits) and on plan.hops, the groups in the order they're
     -- planned (the arrow leads from one to the next: AreaHop.lua).
-    local plan, cum, seen = { dropped = dropped, hops = {}, optionalKept = {} }, 0, {}
+    local plan, cum, seen = { dropped = dropped, hops = {}, optionalKept = {}, left = leftOff, held = heldIn }, 0, {}
     for i, s in ipairs(order) do
         cum = cum + legs[i]
         if s.goal.optional then plan.optionalKept[s.key] = true end   -- (0.35.731: for the next plan's limitFor)

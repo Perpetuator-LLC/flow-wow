@@ -68,6 +68,10 @@ function OR.Reason(f)
     if not f.giver then return r("place", "Flow's quest data doesn't say where its giver stands") end
     if f.run then return r("run", "it's part of your run of " .. tostring(f.run)) end
     if f.handOver then return r("handover", "another quest of yours takes you to it", nil, yours) end
+    -- (26.52.84: Warsong Gulch's and Arathi Basin's quests were offered at a Horde Warbringer and Flow had no reason.)
+    if f.bgOff then
+        return r("battleground", "it's a battleground's quest, and those are off your route", "Flow Router, Route includes, Battlegrounds", { once = true })
+    end
     if f.newOn == false and not f.lowOn then return r("new", "New quests is off", nil, yours) end
     if type(f.level) == "number" and f.floor and f.level < f.floor and not f.lowOn then
         return r("low", "it's a low-level quest for you", "Flow Router, Route includes, Low-level quests", { once = true })
@@ -164,6 +168,7 @@ function OR.Facts(id, offer)
             f.whyText = Q.WhyText(why, arg, level, function(i) local raw = Q:QuestieGet("GetQuest", i) return raw and raw.name end)
         end
         f.giver = q.starter and q.starter.spawns and true or false
+        f.bgOff = not N:Includes("battlegrounds") and Q.GoalIsBattleground({ key = "pickup:" .. id }) or false
         if q.starter and q.starter.zoneId and ns.zoneQuests then zone = ns.zoneQuests.UiOf(q.starter.zoneId) or zone end
         f.run = ns.dungeons and ns.dungeons:Claims(id) and (ns.dungeons.Of(id) or "dungeon") or nil
         f.handOver = Q.handOver and Q.handOver[id] and true or false

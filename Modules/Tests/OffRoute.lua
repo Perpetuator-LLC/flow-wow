@@ -35,6 +35,8 @@ ns:Register("test", "offered quests: why one isn't a step, and what changes it",
     t:eq(code({ logFull = true }), "full", "the quest log is full")
     t:eq(code({ held = "after another step" }), "held", "a step that waits")
     t:eq(code({ run = "Razorfen Downs" }), "run", "a dungeon run's")
+    t:eq(code({ bgOff = true }), "battleground", "a battleground's, with those off your route (26.52.84)")
+    t:ok((OR.Words(OR.Reason(facts({ bgOff = true }))) or ""):find("Battlegrounds", 1, true) ~= nil, "naming the tick")
     t:eq(code({ cityQuest = true }), "city", "a city's")
     t:eq(code({ looked = false }), "zoneNotLooked", "its zone wasn't looked through")
     t:eq(code({ after = "Part One" }), "after", "an earlier part first")

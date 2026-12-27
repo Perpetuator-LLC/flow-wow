@@ -615,6 +615,55 @@ local function keep(best)
     return n
 end
 
+-- (26.52.84) The same, some a frame. Walking away in the middle of a whole read kept its 6,370 prices in the frame
+-- the window closed: 264 ms, a stop you can see. Nobody waits for them there, so they go in over the next frames, at
+-- the time they were read. For your own faction's house only: at a neutral one the prices' place is given up as the
+-- window closes (AH.house), so those are kept at once. A reload or logout keeps what's left (AH.KeepRest).
+AH.KEEP_A_FRAME = 150
+local owed   -- { prices, list = { id, unit, id, unit... }, i, now }
+-- Up to n more. -> true when there are none left
+function AH.KeepSome(n)
+    local o = owed
+    if not o then return true end
+    local last = math.min(#o.list, o.i + n * 2 - 1)
+    for i = o.i, last, 2 do
+        record(o.prices, o.list[i], o.list[i + 1], o.now)
+        alertIfCheap(o.list[i], o.list[i + 1])
+    end
+    o.i = last + 1
+    if o.i <= #o.list then return false end
+    owed = nil
+    if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
+    return true
+end
+function AH.KeepRest() if owed then AH.KeepSome(math.huge) end end
+-- later: C_Timer.After (tests pass their own)
+function AH.KeepSoon(best, later)
+    AH.KeepRest()   -- (a read before this one that isn't in yet)
+    later = later or (C_Timer and C_Timer.After)
+    if AH.house or not later then return keep(best) end
+    local list = {}
+    for id, unit in pairs(best) do list[#list + 1] = id; list[#list + 1] = unit end
+    if #list == 0 then return 0 end
+    owed = { prices = history("the auction house"), list = list, i = 1, now = time() }
+    local mine = owed
+    local function go()
+        if owed ~= mine then return end
+        local ok, done = pcall(AH.KeepSome, AH.KEEP_A_FRAME)
+        if not ok then owed = nil return end
+        if not done then later(0, go) end
+    end
+    later(0, go)
+    return #list / 2
+end
+
+-- (tests) The latest prices of these items gone again: made-up ones.
+function AH.ForgetForTest(best)
+    local l = latest()
+    for id in pairs(best) do l.p[id], l.t[id] = nil, nil; if view then view[id] = nil end end
+    knownCount = nil
+end
+
 -- Pure: a progress line for a long read, or nil: at most one every `every`
 -- seconds, none for a short list or right at the end ("can it print
 -- periodic progress reports? I don't want a lot of them", 0.35.213).
@@ -1424,7 +1473,9 @@ function AH.Skipped(now)
     AH.Buy("scan", "not read again: " .. words)
     if fullDue then
         full.due = true
-        AH.scan, AH.scanAt = { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, full = "due" }, time()
+        -- (26.52.84: AH.scanAt stays nil: your bags are not read again this visit, and it says they are. Set here, it had
+        -- every Post refused once, "a price from before this visit's read", for a price two minutes old.)
+        AH.scan, AH.scanAt = { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, full = "due" }, nil
         AH.CheckBarSoon()
     end
     return words
@@ -1441,6 +1492,7 @@ function AH.ScanNow()
 end
 -- (0.35.930) As you log out or reload, the history loaded this session is packed again (AH.PackAll).
 ns:On("PLAYER_LOGOUT", function()
+    pcall(AH.KeepRest)
     if AH.root then pcall(AH.PackAll, AH.root) end
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()
@@ -1449,7 +1501,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
     if full.busy and full.best and next(full.best) then
         local n = 0
         for _ in pairs(full.best) do n = n + 1 end
-        pcall(keep, full.best)
+        pcall(AH.KeepSoon, full.best)
         AH.Note(string.format("full scan left at %d of %d listings: kept %d item price(s) read so far", full.i or 0, full.n or 0, n))
         AH.Buy("scan", string.format("the whole list left at %d of %d listings (the window closed)", full.i or 0, full.n or 0))
     end

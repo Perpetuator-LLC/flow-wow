@@ -42,6 +42,15 @@ ns:Register("test", "rest: the check says whether the plan was ever given the fo
     local b = R.Where({ rest = { 4 }, told = false })
     t:ok(type(a) == "string" and a:find("placed it nowhere", 1, true) ~= nil, "given and not placed: " .. tostring(a))
     t:ok(type(b) == "string" and b:find("never given it", 1, true) ~= nil, "never given: " .. tostring(b))
+    -- (26.52.84) And the problems list says which, so two kinds of it are two lines.
+    local gone = R.FaultWords({ b = 3, slot = "key", shown = false }, "it was hidden: nothing due")
+    t:ok(gone:find("button 3's key", 1, true) ~= nil and gone:find("nothing due", 1, true) ~= nil, "its button gone: " .. gone)
+    t:ok(R.FaultWords({ rest = { 4 }, told = false }) ~= gone, "never given to the plan: another line")
+    with(ns.extraButtons, "up", { [3] = { shown = false, why = "gone quiet: Eat: Brie on its key, shown 30 s" }, [4] = { shown = true, why = "x" } }, function()
+        t:eq(R.HiddenWhy(3), "it was hidden: gone quiet", "why it's hidden, its kind only")
+        t:eq(R.HiddenWhy(4), nil, "one on screen has none")
+        t:eq(R.HiddenWhy(nil), nil, "no button: none")
+    end)
 end)
 
 ns:Register("test", "buffs: every buff of yours that's off is due, in your rotation's order", function(t)

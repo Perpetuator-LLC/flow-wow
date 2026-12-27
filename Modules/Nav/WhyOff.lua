@@ -1,0 +1,181 @@
+-------------------------------------------------------------------------------
+-- Flow - Nav/WhyOff.lua
+-- Why a step Flow knows of isn't on the route (26.52.84): the other side of WhyHere.lua.
+--
+-- "Blood in the Streets: Flow has a step for it but it isn't on the route and nothing says why." The step was
+-- gathered, passed every tick, zone and hold, and was cut by the planner, which weighs the 30 nearest steps: the one
+-- place that took steps off without a word. Now every place that leaves a step out says why, and one reader words it:
+--   * the planner (Planner.lua `leftOff`, on the plan as plan.left): across the sea, no place, too far, waiting for
+--     your zones, after a step that is off itself, an optional one too far out of your way;
+--   * each cut of N:Collect (your ticks, zones, a run, a custom route, a party): WO.Left, by its stage;
+--   * a step held back or hidden carries its own words already (blockedBy, the hidden list).
+-- Read by /flow nav why, the export (tools\route-check.ps1) and the diagnostics "off the route". A step with no
+-- reason goes on the problems list: whatever took it off must write one.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local WO = {}
+ns.whyOff = WO
+
+-- What each cut of N:Collect means (the stages of its left(...) calls; HandIns.lua words them for a finished quest).
+WO.STAGES = {
+    kinds = "its kind of step is unticked (Flow menu, Route)",
+    run = "your route is only the dungeon run now",
+    custom = "your custom route leaves it out",
+    party = "your route is only a party member's quests now",
+    inside = "you're in a dungeon: it's back once you're out",
+    hidden = "you hid it (unhide it in the Flow Router)",
+    order = "what your route is set to go for leaves it out (Flow Router)",
+    held = "it's held back",
+    zones = "it's in a zone you haven't picked (Flow menu, Zones)",
+}
+
+-- Pure: the words for one reason. off: { code, ... }; i: { sea = the continent's name, crossing = its crossing step's
+-- text (on the route), zone = its zone's name, after = the text of the step it waits for, afterWhy = that one's words,
+-- place = why it has no place, words = N.awayWords } -> words, or nil for a code it doesn't know
+function WO.Words(off, i)
+    i = i or {}
+    local c = type(off) == "table" and off.code or nil
+    if c == "stage" then return WO.STAGES[off.stage] or ("the cut \"" .. tostring(off.stage) .. "\" took it off") end
+    if c == "sea" then
+        local where = "it's in " .. (i.sea or "another continent")
+        return where .. (i.crossing and (": " .. i.crossing .. " takes you there") or ", and no crossing to it is on your route")
+    end
+    if c == "place" then return i.place or "Flow knows no place for it" end
+    if c == "zones" then
+        return string.format("it's in %s and comes %s: the route plans %d steps at a time", i.zone or "another zone", i.words or "after your zones", off.most or 30)
+    end
+    if c == "far" then return string.format("the route plans the %d nearest steps: it comes when some of those are done", off.most or 30) end
+    if c == "after" then
+        return string.format("it waits for \"%s\"%s", i.after or tostring(off.key), i.afterWhy and (", which isn't on the route: " .. i.afterWhy) or ", which isn't on the route")
+    end
+    if c == "detour" then return string.format("optional, and more than %d yd out of your way", math.floor((off.yards or 0) + 0.5)) end
+    if c == "party" then return "your party's shared route leaves it out" end
+    if c == "unplanned" then return "no route is planned at the moment" end
+    if c == "new" then return "it came after the route was last planned" end
+    return nil
+end
+
+-------------------------------------------------------------------------------
+-- The cuts of N:Collect
+-------------------------------------------------------------------------------
+-- Pure: the steps to watch through the cuts. Not the quests to pick up: there can be hundreds, and OffRoute.lua says
+-- why one you're offered isn't a step.
+function WO.Watch(list)
+    local on = {}
+    for _, g in ipairs(list or {}) do
+        if type(g) == "table" and type(g.key) == "string" and not g.key:find("^pickup:") then on[g.key] = g end
+    end
+    return { on = on, off = {} }
+end
+-- Pure: after a cut: those no longer in `list` went at `stage`.
+function WO.Left(w, stage, list)
+    if not w then return end
+    local here = {}
+    for _, g in ipairs(list or {}) do if g.key then here[g.key] = true end end
+    for key, g in pairs(w.on) do
+        if not here[key] then w.off[key] = { goal = g, stage = stage }; w.on[key] = nil end
+    end
+end
+WO.cut = {}
+-- The end of a gathering. (A step held back or hidden is in those lists, with its own words.)
+function WO.Done(w) WO.cut = w and w.off or {} end
+
+-- The steps a cut took that no other list shows, sorted: { { goal, stage }... }. blocked, hidden: those lists
+function WO.CutList(cut, blocked, hidden)
+    local listed, out = {}, {}
+    for _, l in ipairs({ blocked or {}, hidden or {} }) do for _, g in ipairs(l) do listed[g.key] = true end end
+    for key, e in pairs(cut or {}) do if not listed[key] then out[#out + 1] = e end end
+    table.sort(out, function(a, b) return a.goal.key < b.goal.key end)
+    return out
+end
+
+-------------------------------------------------------------------------------
+-- From the route as it is
+-------------------------------------------------------------------------------
+local function textOf(key)
+    local N = ns.nav
+    for _, l in ipairs({ N:Goals() or {}, N.blockedGoals or {}, N.hiddenGoals or {} }) do
+        for _, g in ipairs(l) do if g.key == key then return g.text or g.title, g end end
+    end
+end
+local function planned(key)
+    for _, s in ipairs(ns.nav.plan or {}) do if s.goal and s.goal.key == key then return true end end
+    return false
+end
+-- The reason a step that was gathered isn't planned: { code, ... }, or nil (none noted). On the plan: false
+function WO.Reason(goal)
+    local N = ns.nav
+    if planned(goal.key) then return false end
+    local e = WO.cut[goal.key]
+    if e and e.goal == goal then return { code = "stage", stage = e.stage } end
+    local plan = N.plan
+    local r = plan and plan.left and plan.left[goal.key]
+    if r then return r end
+    if ns.crossings and ns.crossings.AwayOf and ns.crossings.AwayOf(goal) ~= nil then return { code = "sea" } end
+    if #(goal.points or {}) == 0 then return { code = "place" } end
+    if not plan then return { code = "unplanned" } end
+    if N.planShared then return { code = "party" } end
+    if N.planDirty then return { code = "new" } end
+    return nil
+end
+-- -> words, code; nil, "none" when nothing said why; nil, nil when it's on the route
+function WO.Of(goal, depth)
+    if goal.blockedBy then return goal.blockedBy, "held" end
+    local N, C = ns.nav, ns.crossings
+    local r = WO.Reason(goal)
+    if r == false then return nil, nil end
+    if not r then return nil, "none" end
+    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone }
+    local D = ns.dungeons
+    if r.code == "place" and not i.place and D and D.TAG and tostring(goal.text or goal.title):find(D.TAG, 1, true) then
+        i.place = "it's inside a dungeon: the run's own list has it"
+    end
+    if r.code == "sea" and C then
+        local cont = C.AwayOf(goal)
+        i.sea = cont ~= nil and C.NAMES and C.NAMES[cont] or nil
+        local step = cont ~= nil and C.StepFor(cont, N:Goals()) or nil
+        i.crossing = step and planned(step.key) and ns.handIns.CrossingName(step.text or step.title) or nil
+    elseif r.code == "after" then
+        local text, g = textOf(r.key)
+        i.after = text
+        if g and (depth or 0) < 3 then i.afterWhy = WO.Of(g, (depth or 0) + 1) end
+    end
+    return WO.Words(r, i), r.code
+end
+
+-- The steps off the route with why: { { goal, words, code }... } in the order gathered, the cut ones last.
+function WO.List()
+    local N, out = ns.nav, {}
+    local function add(g)
+        local ok, words, code = pcall(WO.Of, g)
+        if not ok then words, code = nil, "none" end
+        if code then out[#out + 1] = { goal = g, words = words, code = code } end
+    end
+    for _, g in ipairs(N:Goals() or {}) do add(g) end
+    for _, e in ipairs(WO.CutList(WO.cut, N.blockedGoals, N.hiddenGoals)) do add(e.goal) end
+    return out
+end
+
+WO.MAX = 40   -- lines in the diagnostics
+WO.NONE = "nothing noted why (Flow's to fix)"
+function WO.Lines()
+    local list = WO.List()
+    local out, codes, none = {}, {}, {}
+    for _, e in ipairs(list) do
+        codes[e.code] = (codes[e.code] or 0) + 1
+        if e.code == "none" then none[#none + 1] = tostring(e.goal.key) end
+        if #out < WO.MAX then
+            out[#out + 1] = string.format("  %s [%s]: (%s) %s", tostring(e.goal.text or e.goal.title), tostring(e.goal.key), e.code, e.words or WO.NONE)
+        end
+    end
+    local kinds = {}
+    for c, n in pairs(codes) do kinds[#kinds + 1] = string.format("%s %d", c, n) end
+    table.sort(kinds)
+    table.insert(out, 1, string.format("Flow: %d step(s) known and not on the route%s", #list, #kinds > 0 and ": " .. table.concat(kinds, ", ") or ""))
+    if #list > WO.MAX then out[#out + 1] = string.format("  and %d more", #list - WO.MAX) end
+    if #none > 0 and ns.problems and ns.problems.Note then
+        ns.problems.Note("route", "off the route", "a step isn't on the route and nothing noted why (see \"off the route\")")
+    end
+    return out
+end

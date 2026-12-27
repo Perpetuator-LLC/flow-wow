@@ -51,6 +51,8 @@ end
 
 ns:Register("test", "roll window: the saved spot, what to do with it, and where the sample stands", function(t)
     local W = ns.rollWindow
+    t:eq(W.PlacedWords("BOTTOM", nil, "TOP", 0, 4), "BOTTOM to nil's TOP at 0, 4", "who placed it, in words (26.52.84)")
+    t:ok(W.PlacedWords("BOTTOM", { GetName = function() return "TheRow" end }, "BOTTOM", 0, 4):find("TheRow", 1, true) ~= nil, "against a frame: its name")
     t:eq(W.Spot(nil), nil, "no saved data: no spot")
     t:eq(W.Spot({}), nil, "nothing saved: no spot")
     t:eq(W.Spot({ spot = { x = "a", y = 2 } }), nil, "a broken spot counts as none")

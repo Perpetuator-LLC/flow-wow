@@ -105,6 +105,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.84** Quests in your log keep a place on the route when many new ones come up, and every step off the route says why (not checked in game yet). *`/flow nav why`*
 - **26.52.82** Class training as one row that opens to the spells, with the best trainer there and back (your travel spells and hearthstone counted); not worth a trip, it joins your route when you pass one (not checked in game yet). *Flow Improvements; `/flow training`*
 - **26.52.81** What's left in each zone you ticked, in words (far below you, above your level, waiting for which quest), and one row that unticks those with nothing for you now (not checked in game yet). *The Flow menu, Zones; `/flow zones`*
 - **26.52.63** "Why it's here:" on every step: each choice of yours it matches (a dungeon run and what the quest is to it, your pick, custom route, Flow Plan, class, zones, quest log, a profession, what set an errand off), outside your zones said plainly, and what changes it (not checked in game yet). *Click or point at a step; Ctrl for what changes it; also in Flow Quest Line and Flow Quest Text*
@@ -488,6 +489,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.52.84** "--- off the route": every step Flow knows of that isn't on the route, with its reason; one with none is a problem entry. *`tools\read-diag.ps1`, `tools\route-check.ps1`*
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
 - **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 

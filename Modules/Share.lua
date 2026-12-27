@@ -348,7 +348,7 @@ function S.Leave()
     local function addAll(list) for _, l in ipairs(list or {}) do if l then recs[#recs + 1] = l end end end
     local P, F = ns.places, ns.facts
     if P and P.ShareLines then addAll(S.PlaceRecords(P.ShareLines(ns.db.places, ns.db.mailboxes))) end
-    if F and F.ShareLines then addAll(S.FactRecords(F.ShareLines(ns.db.facts, ns.db.learnedSpots))) end
+    if F and F.ShareNow then addAll(S.FactRecords(F.ShareNow())) end
     local leave
     leave, c.reads, c.readsLeft = S.LeaveReads(c.reads, c.readsLeft)
     for _, read in ipairs(leave) do addAll(read) end

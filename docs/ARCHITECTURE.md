@@ -1309,6 +1309,11 @@ step that only gets you to another has `forStep`, `whyFor`, `helps` or `before`,
 keeps its rule in `cityInto` / `cityAlong`; the dungeon source keeps the run in `forRun`. Shown by the stepNote `whyHere` (card, tooltip), `AR.FoldLines`,
 Flow Quest Line, Flow Quest Text (`QT.env.why`), `/flow nav why` and the export's `why`, all in the same words. `W.Check` looks at a
 few planned steps every 5 s and notes one with no reason as a problem: give its source a `because`.
+`Modules/Nav/WhyOff.lua` (`ns.whyOff`, 26.52.84): why a step isn't on the route, for every kind. `WO.Of(goal)` gives the words and a code: held back
+(`blockedBy`), hidden, cut in `N:Collect` (`WO.STAGES`, fed by the same `left(stage, list)` as the hand-ins), or left out by the planner, whose plan
+carries `left = { [key] = { code, ... } }`. **A new cut calls `left` with a stage worded in `WO.STAGES`; a new place in Planner.lua that drops a step writes
+`leftOff`.** A step with no reason is a problem entry. Shown by `/flow nav why`, "--- off the route" and the export's `off` / `offcode` (route-check.ps1).
+`P.HeldPlaces` (Planner.lua): up to `P.HELD_PLACES` steps of quests in the log that miss the 30 nearest take the places of the farthest quests to pick up.
 `Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
 `QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
 `QS.ROOM` log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`

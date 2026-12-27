@@ -453,7 +453,11 @@ end
 --                                     seconds) or the way they offered their quest heading (WalkerLog.lua, 26.51.26)
 --   "D|areaID|wing|lo|hi"            a dungeon's levels as the game's group finder listed them (the wing may be
 --                                     empty, hi 0 when the game gave no top) (Nav/DungeonLevels.lua, 0.35.957)
-function F.ShareLines(facts, spots)
+--   "X|boon|pct|on|secs"              what an XP buff's own text said (Boons.lua, 0.35.1030)
+-- Pure: only what it's given. (26.52.84: the XP buffs were read from the saved data in here, so "nothing learned"
+-- listed one, four self-tests counted a line too many, and nobody saw it in a game with none.)
+--   boons: ns.db.boons.seen
+function F.ShareLines(facts, spots, boons)
     local lines = {}
     local function clean(s) return type(s) == "string" and not s:find("[|\n\"\\]") and #s <= 64 end
     for class, list in pairs(facts and facts.spells or {}) do
@@ -541,12 +545,14 @@ function F.ShareLines(facts, spots)
         for _, l in ipairs(ns.giverEnds.ShareLines(facts and facts.walkers)) do lines[#lines + 1] = l end
     end
     -- (0.35.1030) What an XP buff's own text said: "X|boon|pct|on|secs" (Boons.lua BN.ShareLines).
-    if ns.boons and ns.boons.ShareLines and ns.db and ns.db.boons then
-        for _, l in ipairs(ns.boons.ShareLines(ns.db.boons.seen)) do lines[#lines + 1] = l end
+    if boons and ns.boons and ns.boons.ShareLines then
+        for _, l in ipairs(ns.boons.ShareLines(boons)) do lines[#lines + 1] = l end
     end
     table.sort(lines)
     return lines
 end
+-- Everything Flow has learned here, for /flow places share and the uploader.
+function F.ShareNow() return F.ShareLines(ns.db.facts, ns.db.learnedSpots, ns.db.boons and ns.db.boons.seen) end
 
 -------------------------------------------------------------------------------
 -- /flow facts

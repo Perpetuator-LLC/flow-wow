@@ -144,6 +144,56 @@ ns:Register("test", "auction sell list: follows each fresh read, says what moved
     t:eq(P.StaleWords("flow", opened - 3600, nil, nil), nil, "no read this visit (skipped): the price Flow has stands")
 end)
 
+-- (26.52.84) "a post at Flow's price from before this visit's read" x7: a visit two minutes after the last. Your bags
+-- weren't read again, only the whole list was asked for, and every Post was refused once for a read that never came.
+ns:Register("test", "auction read: with your bags not read again, a price from minutes ago is one to post at", function(t)
+    local AH, P = ns.auction, ns.posting
+    if AH.IsOpen() or P.AtHouse() then return end
+    local scan, at, due, lastScan, lastFull = AH.scan, AH.scanAt, AH.ScanDue, ns.db.ah.lastScan, ns.db.ah.lastFull
+    local said = 0
+    swaps({
+        { ns, "Print", function() said = said + 1 end }, { AH, "Note", function() end }, { AH, "Buy", function() end },
+        { AH, "CheckBarSoon", function() end },
+    }, function()
+        AH.scanAt = nil
+        ns.db.ah.lastScan, ns.db.ah.lastFull = time() - 60, 0
+        t:runs("the skipped read is said", AH.Skipped, time())
+        t:eq(AH.scanAt, nil, "whether the whole list is asked for or not: your bags aren't being read")
+        t:eq(P.StaleWords("flow", time() - 120, nil, AH.scanAt), nil, "so a price two minutes old is posted at")
+    end)
+    AH.Reset()   -- (the whole list isn't due any more)
+    AH.scan, AH.scanAt, AH.ScanDue = scan, at, due
+    ns.db.ah.lastScan, ns.db.ah.lastFull = lastScan, lastFull
+    t:eq(said, 1, "once in chat")
+end)
+
+ns:Register("test", "auction read: left half way, what was read goes in over the next frames, none lost", function(t)
+    local AH = ns.auction
+    if AH.IsOpen() or AH.house then return end
+    AH.KeepRest()
+    local best, frames, kept = {}, {}, {}
+    for i = 1, AH.KEEP_A_FRAME * 2 + 10 do best[987600000 + i] = i end
+    swaps({
+        { AH, "Record", function(_, id, unit) kept[id] = (kept[id] or 0) + 1 return { price = unit, at = 1 } end },
+        { AH, "LoadHistory", function() return {} end },
+        { ns.disposition, "Invalidate", function() end },
+    }, function()
+        local function n() local c = 0 for _ in pairs(kept) do c = c + 1 end return c end
+        t:eq(AH.KeepSoon(best, function(_, fn) frames[#frames + 1] = fn end), AH.KEEP_A_FRAME * 2 + 10, "all counted")
+        t:eq(n(), 0, "none in the frame the window closed")
+        frames[1]()
+        t:eq(n(), AH.KEEP_A_FRAME, "a share the next frame")
+        AH.KeepRest()
+        t:eq(n(), AH.KEEP_A_FRAME * 2 + 10, "a reload in the middle keeps the rest")
+        frames[2]()
+        local twice = 0
+        for _, c in pairs(kept) do if c > 1 then twice = twice + 1 end end
+        t:eq(twice, 0, "and none twice")
+        t:eq(#frames, 2, "then nothing more to do")
+    end)
+    AH.ForgetForTest(best)
+end)
+
 ns:Register("test", "click: Read prices reads at an auction house, says why not elsewhere, and waits while a read runs", function(t)
     if InCombatLockdown() then return end
     local AH, P, H = ns.auction, ns.posting, ns.auctionHub

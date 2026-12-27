@@ -29,6 +29,12 @@ master. Parts 1 to 4 are the ones that must pass.
 
 ## 00. Landed last (0.35.1041 to 26.52.83; unchecked)
 
+- [ ] (26.52.84) With Blood in the Streets (or any quest far off) in your log and many quests to pick up around, look at the end of the route in the Flow Router
+  half a minute after a login. **See:** that quest is on it, after your zones' steps. Then `/reload` and `tools\route-check.ps1`. **See:** no line says
+  "CHECK: Flow has a step for it", and "--- off the route" in the diagnostics gives every step a reason.
+- [ ] (26.52.84) At an auction house click Read prices and walk away while it reads the whole list. **See:** no stutter as the window closes. Come back within
+  five minutes and click Post on a row. **See:** it posts at the first click.
+- [ ] (26.52.84) With Flow Banker open on Prices or In the bank, walk away from the bank. **See:** no stutter; the window stays and fills in a moment.
 - [ ] (26.52.82) With spells to train, open Flow Improvements. **See:** one row, "N spells to train at your class trainer, about ...", with a place. Click it.
   **See:** the spells under it, those you use first. Click again. **See:** folded away.
 - [ ] (26.52.82) As a druid with Teleport: Moonglade and the hearthstone ready, type /flow training. **See:** Loganaar and the Thunder Bluff trainers, each

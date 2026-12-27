@@ -1053,7 +1053,12 @@ function N:Collect(gathered)
     -- took it (Quests/HandIns.lua).
     local HI = ns.handIns
     local watch = HI and HI.Watch(list)
-    local function left(stage, now) if watch then HI.Left(watch, stage, now) end end
+    local WO = ns.whyOff
+    local watchAll = WO and WO.Watch(list)   -- (26.52.84: and every step but the quests to pick up, WhyOff.lua)
+    local function left(stage, now)
+        if watch then HI.Left(watch, stage, now) end
+        if watchAll then WO.Left(watchAll, stage, now) end
+    end
     -- (On a custom route, 0.35.377: the quest kinds are all gathered, since the
     -- lines you picked choose among them; the rest go by the custom route's own ticks.)
     local FK = ns.focus
@@ -1326,6 +1331,7 @@ function N:Collect(gathered)
     end
     left("order", shown)
     if HI then HI.Done(watch) end
+    if WO then WO.Done(watchAll) end
     -- A craft whose materials come from a step that's off the route (blocked,
     -- hidden, filtered out) can't be made yet: it waits, never "Here: Make".
     local held
@@ -9296,7 +9302,8 @@ ns.commands.nav = function(arg)
             -- (26.52.13: a finished quest's hand-in is planned wherever it is: not a fault.)
             for _, s in ipairs(N.plan or {}) do
                 keys[#keys + 1] = s.goal.key
-                if s.goal.finished then finished[s.goal.key] = true end
+                -- (26.52.84: nor a quest in your log, which comes after your zones: P.HeldPlaces.)
+                if s.goal.finished or ns.planner.Held(s.goal.key) then finished[s.goal.key] = true end
             end
             local fault = ns.planner.ZoneFault(keys, N.planHere, N.planAway, finished)
             print("  zones check: " .. (fault > 0 and string.format("WRONG: %d step(s) outside your zones are planned while steps inside them are left off", fault)
@@ -9326,9 +9333,9 @@ ns.commands.nav = function(arg)
             or "every planned step has a reason"))
         local p = N:PlayerPos()
         if p then print(string.format("  you: map %d at %.1f, %.1f", p.map, p.x * 100, p.y * 100)) end
-        -- Objectives in your log that didn't make this plan (it takes the 14
-        -- nearest steps): how far their nearest known spot is, and how many
-        -- spots Flow kept of the ones Questie knows.
+        -- Objectives in your log that didn't make this plan: how far their
+        -- nearest known spot is, how many spots Flow kept of the ones Questie
+        -- knows, and why it isn't planned (26.52.84, WhyOff.lua).
         if p then
             local onRoute = {}
             for _, s in ipairs(N.plan or {}) do onRoute[s.goal.key] = true end
@@ -9338,6 +9345,7 @@ ns.commands.nav = function(arg)
                     print(string.format("  not on this plan: %s  nearest spot %s, %d spot(s) of %s known  [%s]",
                         tostring(g.text or g.title), d and (math.floor(d) .. " yd") or "none here",
                         g.points and #g.points or 0, tostring(g.known or "?"), g.key))
+                    print("      why not: " .. tostring((ns.whyOff.Of(g)) or ns.whyOff.NONE))
                 end
             end
         end

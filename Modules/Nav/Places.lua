@@ -258,7 +258,7 @@ function P:Share(on)
     end
     local lines = P.ShareLines(ns.db.places, ns.db.mailboxes)
     -- And the game facts Flow has learned (Facts.lua): what trainers teach, quest spots.
-    local facts = ns.facts and ns.facts.ShareLines and ns.facts.ShareLines(ns.db.facts, ns.db.learnedSpots) or {}
+    local facts = ns.facts and ns.facts.ShareNow and ns.facts.ShareNow() or {}
     sh.places, sh.facts, sh.at, sh.version = lines, facts, date("%Y-%m-%d"), ns.Version and ns.Version() or "?"
     if #facts > 0 then ns:Print(string.format("and %d game fact(s): what class trainers teach, and where quests without a known place were done.", #facts)) end
     -- (0.35.926) And the recipe book, read from the saved data by tools\share-recipes.ps1.

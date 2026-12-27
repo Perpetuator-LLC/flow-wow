@@ -2109,12 +2109,21 @@ ns:On("BANKFRAME_OPENED", function()
     B.BankOpened()
     B.LookSoon()   -- (26.52.72: the route's bank step goes by what's in your bags now)
 end)
+-- (26.52.84) The window filled again once your things are decided, a few a frame: it was filled in the frame the
+-- bank closed, and decided everything in your bags and bank there (120 ms). -> true when it was filled there and then
+function B.FillSoon()
+    local function fill() if B.frame and B.frame:IsShown() then B:Fill() end end
+    local D = ns.disposition
+    if D and D.WhenWarm then return D.WhenWarm(fill, true) end
+    fill()
+    return true
+end
 ns:On("BANKFRAME_CLOSED", function()
     bankOpen = false
     -- (The list of what to put away closes with the bank; a look at what's in
     -- the bank or at prices stays.)
     if B.frame and B.frame:IsShown() then
-        if B.view == "put" or B.view == "sum" then B.frame:Hide() else B:Fill() end   -- ("To sell" stays: its list holds anywhere)
+        if B.view == "put" or B.view == "sum" then B.frame:Hide() else B.FillSoon() end   -- ("To sell" stays: its list holds anywhere)
     end
     B.LookSoon()
 end)

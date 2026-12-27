@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.84
+
+Not checked in game yet:
+
+- **Quests in your log stay on the route when many new ones come up.** Flow plans about 30 steps at a time, the nearest first. A few seconds after a
+  login 18 quests to pick up joined the list, and Blood in the Streets and Goblin Sponsorship, both in the log, dropped off the route without a
+  word. Up to 8 steps of quests you have now keep a place, instead of the farthest quests to pick up. Quests to take where you are stay first, and
+  a quest outside your picked zones still comes after them.
+- **Every step that isn't on the route says why:** outside your zones, further than the 30 nearest, across the sea, waiting for another step, or left
+  out by one of your own choices. `/flow nav why` lists them. A battleground's quest an NPC offers says so too, and which tick brings those in.
+- **Closing the auction house in the middle of a full price read** no longer stops the game for a quarter of a second: the prices read so far are kept
+  over the next moments, none lost.
+- **Closing the bank with Flow Banker open** doesn't either: the window fills again once your things are looked through.
+- **Post works at the first click when you come back to the auction house within minutes.** Flow said the price was "from before this visit's read" when it
+  wasn't reading your bags again at all.
+- For reports: what Flow learned about XP buffs is listed once, where it's shared; "food was offered but no button showed it" says which button and why it was
+  hidden; and when the game keeps moving the roll window back, the diagnostics say what moved it.
+
 ## 26.52.83
 
 Not checked in game yet:

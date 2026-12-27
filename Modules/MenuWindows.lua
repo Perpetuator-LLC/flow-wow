@@ -95,6 +95,7 @@ end
 
 -- Views with a title bar that are left out of Windows on purpose, with why (the coverage self-test).
 MW.SKIP = {
+    ["Roll window (a sample)"] = "stands in for the game's roll window while you place it (Flow Settings, Move the roll window; 26.52.84)",
     ["Flow Edit Mode: what shows"] = "opens from Flow Edit Mode (0.35.1018)",
     ["Flow Price Experiments"] = "developer only: opens from the Flow menu's Dev section (0.35.1013)",
     ["Flow"] = "the quest accept bar: it comes up with a quest giver",

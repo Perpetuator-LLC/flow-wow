@@ -164,17 +164,26 @@ local function fail(where, text)
     if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "roll window", where or "roll window", text) end
 end
 
+-- (26.52.84) Who places it: said in the diagnostics when Flow gives up on a roll. "The game keeps placing the roll window
+-- again" was all there was, and the bottom row's own layout, Edit Mode and another add-on all look like that.
+-- Pure: one placing in words. rel: the frame it was put against (nil: none given).
+function W.PlacedWords(p, rel, rp, x, y)
+    local ok, name = pcall(function() return type(rel) == "table" and rel.GetName and rel:GetName() or rel end)
+    return string.format("%s to %s's %s at %s, %s", tostring(p), ok and tostring(name) or "?", tostring(rp), tostring(x), tostring(y))
+end
 local pending = false
 local function hook(f)
     if W.hooked[f] then return end
     W.hooked[f] = true
     -- A secure hook: the game's SetPoint stays the game's. It only tells Flow the frame was placed.
-    local ok = pcall(hooksecurefunc, f, "SetPoint", function()
+    local ok = pcall(hooksecurefunc, f, "SetPoint", function(_, p, rel, rp, x, y)
         if W.moving or pending or not W.Spot(data()) then return end
         if W.stats.again >= W.MAX_AGAIN then
             if not W.gaveUp then
                 W.gaveUp = true
                 W.stats.gaveUp = W.stats.gaveUp + 1
+                W.gaveUpTo = W.PlacedWords(p, rel, rp, x, y) .. "; by: "
+                    .. (debugstack and tostring(debugstack(3, 4, 0)):gsub("%s*\n%s*", " < ") or "?")
                 fail("roll window", "the game keeps placing the roll window again: Flow stopped putting it back for this roll")
             end
             return
@@ -502,6 +511,7 @@ function W.Lines()
     local s = W.stats
     out[#out + 1] = string.format("this session: moved %d, put back after the game placed it %d, waited for a fight %d, gave up %d, failures %d%s",
         s.applied, s.again, s.waited, s.gaveUp, s.failed, W.lastFail and (" (last: " .. W.lastFail .. ")") or "")
+    if W.gaveUpTo then out[#out + 1] = "gave up when it was placed: " .. W.gaveUpTo end
     out[#out + 1] = "not checked in game yet (0.35.941): the first roll with a spot saved tells whether the move holds"
     return out
 end
