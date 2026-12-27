@@ -125,7 +125,9 @@ ns:Register("test", "dungeon quests: one done outside gets its steps on the rout
         GetNPC = function(id) return npcs[id] end,
         GetItem = function(id) return id == SASH and { name = "Test Sash", npcDrops = { NANCY }, objectDrops = {} } or nil end,
     }
-    if ns.quests:UiMapForArea(36) then
+    -- (26.52.86: the two zones' maps given here, so it runs without Questie too: it had never run outside the game, and there it
+    -- looked for "Elite", the old mark, when the step names the mob with its rank since 0.35.984.)
+    with(ns.quests, "UiMapForArea", function(_, area) return ({ [36] = 1416, [267] = 1424 })[area] end, function()
         local goals = {}
         ns.quests.QuestGoals(db, { id = QID, title = "Test Revenge", complete = false, objectives = { { text = "Test Sash: 0/1", finished = false } } },
             goals, { level = 37, grouped = true, waypoint = function() return nil end })
@@ -134,9 +136,9 @@ ns:Register("test", "dungeon quests: one done outside gets its steps on the rout
             if g.key == QID .. ":1" then kill = g elseif g.key == QID .. ":done" then turnIn = g end
         end
         t:ok(kill and #(kill.points or {}) > 0 and not kill.blockedBy, "a step at Nancy Vishas")
-        t:ok(kill and kill.elite and tostring(kill.text):find("Elite", 1, true), "marked elite: " .. tostring(kill and kill.text))
+        t:ok(kill and kill.elite and tostring(kill.text):find("Nancy Vishas (elite)", 1, true), "marked elite: " .. tostring(kill and kill.text))
         t:ok(turnIn and #(turnIn.points or {}) > 0, "and one to hand it in")
-    end
+    end)
     t:eq(DT.Belongs({ id = QID, header = "Scarlet Monastery" }, "Scarlet Monastery", function() return false end), false,
         "not one of the dungeon's to finish, whatever its heading in the log")
     t:eq(DF.Next("Scarlet Monastery", { { id = QID, title = "Test Revenge", header = "Scarlet Monastery", objectives = {} } }, function() return false end), nil,

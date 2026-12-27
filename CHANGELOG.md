@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.52.86
+
+Not checked in game yet:
+
+- **Right on a flight master's spot** Flow's note of whether to walk or fly could fail with an error, once for each place: the walk there is as good as
+  nothing, and "how much of the walk the flight takes" came out as a number the game won't write. `/flow transit` works there now.
+
 ## 26.52.85
 
 Not checked in game yet:

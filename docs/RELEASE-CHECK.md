@@ -27,8 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.85; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.86; unchecked)
 
+- [ ] (26.52.86) With a "Fly from ..." step first, talk to that flight master, close the window, type `/flow transit`. **See:** its lines down to "last choice", no error.
 - [ ] (26.52.84) With Blood in the Streets (or any quest far off) in your log and many quests to pick up around, look at the end of the route in the Flow Router
   half a minute after a login. **See:** that quest is on it, after your zones' steps. Then `/reload` and `tools\route-check.ps1`. **See:** no line says
   "CHECK: Flow has a step for it", and "--- off the route" in the diagnostics gives every step a reason.

@@ -134,6 +134,11 @@ ns:Register("test", "walk: the walk-or-fly line says what the walk was and who a
         0.8, nil, true, "the arrow: the city's way out isn't learned, 3213 yd (straight 2697)")
     t:ok(line:find("[the walk: the arrow: the city's way out isn't learned, 3213 yd (straight 2697)]", 1, true) ~= nil, "the kind, on the line: " .. line)
     t:ok(T.ChoiceLine(20, nil, 0.8, nil, false):find("[the walk", 1, true) == nil, "nothing said: nothing added")
+    -- (26.52.86) On the flight master's spot, but for the rounding: "/flow transit builds" failed there, and only there.
+    for _, sec in ipairs({ 0, 1e-12, 1e-6, 0.3 }) do
+        local ok, said = t:runs("a walk of " .. sec .. " s", T.ChoiceLine, sec, { kind = "fly", from = "A", to = "B", sec = 181 }, 0.8, nil, false)
+        t:ok(ok and #(said:match("%((%d+)%% of the walk") or "a number too long") <= 5, "a share the game can write: " .. tostring(said))
+    end
     t:ok(T.NoteAgain(nil, "a", 100, 0), "a first look: logged")
     t:ok(T.NoteAgain({ key = "a", walkSec = 100, at = 0 }, "b", 100, 1), "another spot: logged")
     t:ok(not T.NoteAgain({ key = "a", walkSec = 1370, at = 0 }, "a", 1300, 60), "the same spot, about the same walk: not again")

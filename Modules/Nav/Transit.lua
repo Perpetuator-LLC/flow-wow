@@ -489,7 +489,9 @@ function T.ChoiceLine(walkSec, best, saves, fmt, taken, how)
     local what = (best.kind == "fly" and string.format("fly %s to %s", tostring(best.from), tostring(best.to)))
         or (best.kind == "ride" and string.format("%s %s to %s", tostring(best.name or "zeppelin"), tostring(best.from), tostring(best.to)))
         or tostring(best.kind)
-    local share = (walkSec and walkSec > 0) and math.floor(best.sec / walkSec * 100 + 0.5) or 0
+    -- (26.52.86) Standing on the flight master's own spot the walk is a hair over nothing, and the share a number the game's %d
+    -- refuses ("integer overflow"): under a second counts as one.
+    local share = (walkSec and walkSec > 0) and math.floor(best.sec / math.max(1, walkSec) * 100 + 0.5) or 0
     return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s%s",
         fmt(walkSec or 0), what, fmt(best.sec), share, math.floor(saves * 100 + 0.5), taken and "taken" or "walking", said)
 end
