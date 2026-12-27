@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.64; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.65; unchecked)
 
+- [ ] (26.52.65) From level 35 to 39 without riding, open Flow Improvements. **See:** "Save for your mount at level 40: about 100g (you have
+  40.2g), 59.8g to go", and your best zone this week when one made 1g an hour or more over half an hour; one line, no hitch as you loot.
+- [ ] (26.52.65) Open your race's riding trainer (any level; Kar Stormsinger in Bloodhoof Village for a tauren), close it, `/reload`, then
+  `tools\read-diag.ps1`. **See:** under "--- mount", "read at" that trainer with the price its window showed, and each lesson it listed; the
+  line in Flow Improvements has that price without "about". If it still says "no trainer read yet", the lesson's real name is in that list.
+- [ ] (26.52.65) At 40 with less than the price. **See:** "Learn riding" locked, "needs 100g"; with enough it's on the route. After learning:
+  how the first mount comes (the guides say a quest from the mount vendor), and no price on "Get your first mount".
+- [ ] (26.52.65) A paladin or warlock from 35. **See:** "Your class quest at level 40 gives your mount and riding with it ...", no "Learn
+  riding"; after the quest, whether you can ride.
 - [ ] (26.52.64) Open the world map with the Flow Router beside it, profession steps on the minimap only, and a route whose title takes two
   lines ("... Finishing The Barrens, Desolace and Thunder Bluff first"). **See:** the professions line clear under the title, the steps clear
   under it; the same with a waypoint set (its line comes first); the last row clear of "Rows 1-20 of 31".

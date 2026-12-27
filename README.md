@@ -929,7 +929,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   arrow around a gold FLOW with the version underneath (`/flow splash`).
 - **Corpse arrow**: when you die the arrow turns red and points to your corpse.
 - **Milestones**: class training and your mount always make the route and fit around the
-  quests on the way. Flow tells you to start saving for your mount 5 levels early.
+  quests on the way. Flow tells you to start saving for your mount 5 levels early: what's left, and
+  the zone that paid you best this week.
 - **Route** (was Route includes): one tick per kind of step, in the route menu (the Flow Router's "Route:"
   dropdown, or right-click the arrow): current quests, new quests, low-level quests (every
   quest in the zones you're questing in, any level), class trainer / weapon skills / riding,

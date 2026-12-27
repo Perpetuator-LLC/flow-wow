@@ -169,6 +169,7 @@ list to walk through.
 - **0.35.75** Finish a zone before leaving it; the selected zones first; the area you're in first. *Flow Settings, Finding your way*
 - **0.35.60** A custom route: pick the steps yourself, add a quest line or a dungeon run. *Right-click a step; `/flow focus`, `/flow focus clear`*
 - **0.35.50** The nearest repair, vendor, flight master, inn, bank, auction house or mailbox. *`/flow way repair|vendor|flight|inn|bank|auction|mail`*
+- **26.52.65** Saving for your mount: 100g with the first mount in it (your riding trainer's own price once you've opened its window), what's left, and the zone that paid you best this week (not checked in game). *Flow Improvements, from 5 levels before riding*
 - **0.35.45** Mount, riding, weapon skill and class trainer steps, each with its price. *The route menu: "Trainers"*
 - **0.35.32** The login intro on the arrow. *`/flow splash [on|off]`*
 - **0.35.19** The arrow: points to the next step, with its name, distance and time; Modern, 3D or Flat. *`/flow nav arrow modern|3d|flat`, `/flow nav arrowcolor`; Flow Settings, Finding your way*

@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.65
+
+Not checked in game yet:
+
+- **Riding costs 100g at level 40, with your first mount in it.** Flow had the old split, 20g to learn and 80g for the mount, so at 40 it could
+  send you to the trainer with 20g. "Learn riding" now waits until you have all of it. A mount after the first is about 20g. These are players'
+  guides' numbers, and Flow says so.
+- **Your riding trainer's own price wins.** Open the trainer's window once, at any level, and Flow uses that price from then on; your reputation's
+  discount is already in it.
+- **Can ride, no mount yet**: "Get your first mount", at the mount vendor, with no price on it, since you've paid for it.
+- **Paladins and warlocks aren't told to save.** By the same guides their class quest at 40 gives the mount and riding with it.
+- **The savings line says what's left, and where your gold came from**: "Save for your mount at level 40: about 100g (you have 40.2g), 59.8g to
+  go; your best zone this week, Hillsbrad Foothills, made 3.3g an hour". The zone is your own last 7 days, needs half an hour there, and leaves
+  out a single lucky drop. No such zone: only what's left. Enough gold: it says so.
+
 ## 26.52.64
 
 Not checked in game yet:

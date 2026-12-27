@@ -84,10 +84,12 @@ end
 -- Hiding advice: click a row in the list and it goes under "Hidden" at the
 -- bottom (collapsed); click it there to bring it back. Kept per character.
 -- The key ignores numbers and colours, so "Train 2 spells" stays hidden as
--- "Train 3 spells".
+-- "Train 3 spells". An advice whose words change more than that (a zone's
+-- name in it) says what it's hidden as: item.hideAs.
 -------------------------------------------------------------------------------
 
 function Adv.KeyOf(item)
+    if item.hideAs then return tostring(item.source or "?") .. "|" .. item.hideAs end
     local text = tostring(item.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         :gsub("|H.-|h(.-)|h", "%1"):gsub("%d+", "#")
     return tostring(item.source or "?") .. "|" .. text

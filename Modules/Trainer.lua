@@ -35,6 +35,20 @@ local function serviceInfo(i)
     return name, b, a, false
 end
 
+-- (26.52.65) What the open trainer lists: { { name, sub, category, level, cost } }, or nil with no such window.
+-- Mounts.lua reads the riding lesson's price from it.
+function TR.Services()
+    if not (GetNumTrainerServices and GetTrainerServiceInfo) then return nil end
+    local Safe, out = ns.api.Safe, {}
+    for i = 1, tonumber(Safe(GetNumTrainerServices())) or 0 do
+        local name, category, sub = serviceInfo(i)
+        out[i] = { name = Safe(name), sub = Safe(sub) or "", category = Safe(category),
+                   level = GetTrainerServiceLevelReq and tonumber(Safe(GetTrainerServiceLevelReq(i))) or 0,
+                   cost = GetTrainerServiceCost and tonumber(Safe(GetTrainerServiceCost(i))) or 0 }
+    end
+    return out
+end
+
 local function listAvailable()
     if not GetNumTrainerServices then return end
     local money = GetMoney()

@@ -332,6 +332,41 @@ function F.Best(nDays, now)
     now = now or time()
     return F.BestOf(F.Rows(days(), today(now - ((nDays or F.SHOW_DAYS) - 1) * 86400), F.Value))
 end
+
+-- (26.52.65) The zone that pays again: the best an hour with your lucky drops left out. "Hillsbrad Foothills 2.9g
+-- an hour" was half an hour and one Searing Blade worth 84.6s: true, and no use to somebody choosing where to farm.
+F.LUCKY = 0.25          -- one single thing worth this share of all a zone brought is luck
+F.STEADY_SECS = 1800    -- seconds in a zone before it's named as your best
+-- Pure: rows: F.Rows'. -> { zone, perHour, secs } or nil
+function F.Steady(rows)
+    local best
+    for _, r in ipairs(rows or {}) do
+        if r.secs >= F.STEADY_SECS and r.zone ~= "?" then
+            local items, total = {}, r.total
+            for i, it in ipairs(r.items or {}) do items[i] = { each = it.v / it.n, v = it.v } end
+            table.sort(items, function(a, b) return a.each > b.each end)
+            for _, it in ipairs(items) do   -- (dearest first, each against what's left)
+                if it.each <= 0 or it.each < total * F.LUCKY then break end
+                total = total - it.v
+            end
+            local perHour = total / r.secs * 3600
+            if perHour > 0 and (not best or perHour > best.perHour) then best = { zone = r.zone, perHour = perHour, secs = r.secs } end
+        end
+    end
+    return best
+end
+-- Yours over the last 7 days. Kept for F.KEEP seconds, since pricing a week's loot takes milliseconds and the
+-- advice asks after every loot; the session's first answer for only a minute (item prices may not be in yet).
+F.KEEP, F.KEEP_FIRST = 600, 60
+local bestZone, bestUntil
+function F.BestZone()
+    local now = GetTime()
+    if bestUntil and now < bestUntil then return bestZone end
+    bestZone = F.Steady(F.Rows(days(), today(time() - 6 * 86400), F.Value))
+    bestUntil = now + (bestUntil and F.KEEP or F.KEEP_FIRST)
+    return bestZone
+end
+
 function F.Lines(nDays, now)
     now = now or time()
     nDays = nDays or F.SHOW_DAYS
