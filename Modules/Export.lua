@@ -136,6 +136,9 @@ function X.Lines()
         local okK, kinds = pcall(function() return N.KindsSummary and N.KindsSummary() end)
         add("opt", {
             { "order", ns.xpValue and ns.xpValue.Mode and ns.xpValue:Mode() },
+            -- (26.52.101) A custom route's kind: "first" (you put `picks` at the top, the rest is there) or "lines" (only what
+            -- you picked); base: the order the rest is planned by.
+            { "custom", ns.focus.State() }, { "picks", ns.picks.Choice() }, { "base", ns.xpValue:Base() },
             { "zonefirst", ns.db.nav.zoneFirst ~= false }, { "areafirst", ns.db.nav.areaFirst == true },
             { "zonesfirst", ns.db.nav.zonesFirst == true },
             { "zones", N.ZonesSel and N.ZonesSel() and N.ZoneNames and N.ZoneNames(N.ZonesSel()) or "not picked yet" },

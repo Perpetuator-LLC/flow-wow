@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The ^ and "Add to my custom route" are one action** (26.52.101, not checked in game yet): a click puts the step at the top, everything else
+  stays after it, and the route says Custom route until it's done; then it's Most XP again by itself. Hold Ctrl (the ^ gets a line under it) and
+  the step and its quest line are all of it.
 - **Point at an area on the minimap** (26.52.96, not checked in game yet) and it says what to look for there: the quest, the count, who drops it, and
   which step it is. Areas over each other are each named, in their own colours, which the world map, the Flow Tracker and the Flow Router share.
 - **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
@@ -147,7 +150,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   of each new one. Flow Settings, In a group: "Keep click-cast macros up to date".
 - **"Add to my custom route" everywhere, and Ctrl to start over** (26.51.19, not checked in game yet): every place
   that adds to your custom route (a step's right-click menu, the step card, Flow Improvements, a dungeon's menu, Flow
-  Quest Line) says "Add to my custom route" and adds beside what's there. Hold Ctrl and it reads "Set as my custom
+  Quest Line) says "Add to my custom route". Hold Ctrl and it reads "Set as my custom
   route (clears it first)": your custom route is cleared, then that's all of it. The same with Ctrl+click on a Flow
   Router ^. And a step can be hidden for 2 levels ("Later: hide for 2 levels"): it's back on the route by itself at
   that level.
@@ -162,9 +165,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   first. Its reason says what it fetches empty, what filling it costs and what each Favor costs.
 - **Kept things worth selling** (26.51.10, not checked in game yet): Flow Improvements names food, potions and things
   vendors won't buy that the auction house pays well for (Deviate Fish). You decide; Flow never sells them.
-- **The ^ in Flow Router puts a step first and keeps your route** (26.51.8, not checked in game yet): click it and
-  that step goes first, then your route carries on as it was (Most XP, Shortest or your custom route); once it's
-  done, nothing is left over. Ctrl+click clears the route down to that step, as a click used to.
 - **Caravans and other walking quest givers: when and where, from what you saw** (26.51.26, not checked in game yet):
   Flow notes each time you see a giver who walks a road, and which way they're heading. Their step says where they
   offer the quest ("offers it at 66.6, 37.4, heading south"), when they were last seen, and how long they took to come
@@ -609,9 +609,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   lot. **Hearthstone suggestions** in the route menu, or in Flow Settings under Finding your way; `/flow hearth on|off`.
 - **The route's colour tells you its state** (arrow, route and waypoints): **Shortest path**
   (rare blue, the default) and **Most XP first** (epic purple) are optimised; **Custom route**
-  (legendary orange) means you made a step your route: right-click it, "Add to my custom route" (with Ctrl held,
-  "Set as my custom route": cleared first), or Ctrl+click its ^ in the Flow Router. It goes there first and stays orange until you choose Most XP or Shortest
-  again. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
+  (legendary orange) means you changed it: click a step's ^ in the Flow Router, or right-click it, "Add to my custom route",
+  and it goes first with everything else after it; with Ctrl held, "Set as my custom route", it and its quest line are all of it.
+  Once what you put first is done the route is Most XP or Shortest again; choosing either undoes the change at once. The top row's (o) is where you're heading (a white ring on the map). Tooltips show
   each step's XP.
 - **Trade ledger**: Flow keeps what Flow Trader buys and what Flow Auctions posts, and reads the
   auction house's letters when your mailbox is open (sales and what each paid, auctions that came
@@ -829,9 +829,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   entrance, and its quest choices, each with a line saying what it does.
 - **The game's selected quest in the Flow Router**: a gold square round the ^ of the quest you
   selected on the game's own map; click the ^ to make it Flow's next step.
-- **Custom route by quest line**: "Go here next" on a step, or a line's link in Flow Improvements,
+- **Custom route by quest line**: Ctrl+click a step's ^, "Add to my custom route" or a line's link in Flow Improvements
   picks that step's whole quest line (to the spell, for a class quest), and your route shows only
-  the lines you picked, planned together. Right-click a step to remove it or its line; the bar
+  the lines you picked, planned together; a plain click then adds another. Right-click a step to remove it or its line; the bar
   under the Flow Tracker says what you're on and clears it with a click (`/flow focus`), and a line under
   the arrow ("Custom route: ...  (click: change)") takes out one line or clears it all.
 - **Tidy up** (0.35.950): `/flow tidy` (the ones to drop alone: Flow Quest Log's **Worth dropping** tick): the quests ready to hand in

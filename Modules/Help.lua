@@ -29,7 +29,7 @@ local topics = {
         "Right-click a step on the map or in the route list to hide it, or Later to hide it for 30 minutes or for 2 levels (it comes back by itself). To undo: tick \"Show hidden steps\" under the map list and click one, or /flow nav unhide (all of them; /flow nav hidden lists them).",
         "World map: numbered checkpoints with levels \"3 [9]\", quest pickups \"!2\". Hover to preview",
         "  (yellow), click to choose. Advice list rows with an arrow do the same. /flow map on|off",
-        "Add to my custom route (right-click a step, a dungeon, Flow Quest Line): it joins your custom route. Hold Ctrl: Set as my custom route (clears it first).",
+        "Add to my custom route (the ^ in the Flow Router, or right-click a step, a dungeon, Flow Quest Line): it goes to the top and the rest stays; your route is a Custom route until it's done. Hold Ctrl: Set as my custom route (clears it first).",
         "Open in Flow Quest Log (a quest step's card): hold Ctrl to open WoW's own quest log on the quest's full text.",
         "Waypoint: Ctrl- or Alt-click the world map, or /flow way <x> <y> [note]; /flow way clear",
         "/flow nav include all, none, or <kind> on / off - what the route includes (the route menu's ticks); /flow nav quests, optimal and complete still work",

@@ -223,7 +223,7 @@ function W.Facts(goal, inner)
     local qid = F.QuestOf(key)
     local mode = RM.On()
     local f = { owner = mode and tostring(mode.word) or nil, because = goal.because }
-    f.picked = N.selection ~= nil and N.selection.first == key
+    f.picked = ns.picks.Is(key)
     if mode then
         f.plan, f.planHow, f.yourRuns = RM.Ask("why", goal), RM.Ask("whyHow"), RM.Ask("yourRuns")
     elseif F.Active() and not F.idle then

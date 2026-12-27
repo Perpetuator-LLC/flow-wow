@@ -177,7 +177,7 @@ SP.SOFT = { arrived = true, settling = true, frozen = true, ["flight step"] = tr
 -- Takes the steps that go along out of a plan's steps.
 --   stops: { { goal, key, points (nearest first), near } }; cont: your continent
 --   o: first, by (the step asked first, and why: only your own pick, or a trip you spent something on, leads to a
---      spread one), tour, away (as the planner has them)
+--      spread one), picks (everything you put first, Picks.lua), tour, away (as the planner has them)
 -- -> the steps to order, { along } (nil: none). What needs an along step waits for its fixed work until SP.Undo.
 local undo = {}
 function SP.Undo()
@@ -192,7 +192,7 @@ function SP.Take(stops, cont, o)
     local found, isSpread
     for _, s in ipairs(stops) do
         local shape = SP.Of(s.goal, cont)
-        if shape and shape.spread and not (o.first == s.key and not SP.SOFT[o.by or ""]) then
+        if shape and shape.spread and not (o.first == s.key and not SP.SOFT[o.by or ""]) and not (o.picks and o.picks[s.key]) then
             found, isSpread = found or {}, isSpread or {}
             found[#found + 1] = { stop = s, key = s.key, goal = s.goal, shape = shape }
             isSpread[s.key] = true

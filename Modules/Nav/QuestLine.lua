@@ -283,7 +283,8 @@ local function build()
     f.add:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine(QL.AddLabel(ns.nav.CtrlHeld()), 1, 1, 1)
-        GameTooltip:AddLine(ns.nav.CustomAddTip("Every quest of this line you haven't done goes on your custom route. Your next step stays as it is."), 0.8, 0.8, 0.8, true)
+        local lines = ns.focus.State() == "lines"
+        GameTooltip:AddLine(ns.nav.CustomAddTip("Every quest of this line you haven't done." .. (lines and " Your next step stays as it is." or ""), lines), 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     f.add:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -358,7 +359,7 @@ function QL.AddClick(ctrl)
     if not (v and ns.focus and ns.focus.AddLine) then return nil end
     if ctrl == nil then ctrl = ns.nav.CtrlHeld() end
     local title = ns.nav.CustomAdd(ctrl, function() return ns.focus.AddLine(v.key or ("pickup:" .. v.quest)) end, "Flow Quest Line")
-    ns:Print(title and ("Custom route: " .. tostring(title) .. " added.") or "That quest line is on your custom route already.")
+    ns:Print(title and ns.nav.AddedWords(title) or "That quest line is on your custom route already.")
     return title
 end
 

@@ -588,11 +588,8 @@ function FM.Start()
     if PF and PF.On() then PF.Stop() end   -- (what you asked for last leads)
     if select(2, RM.On()) == "plan" then PR.Pause() end
     if s.on ~= true or s.custom then
-        -- Your custom route's first step isn't this route's: put away, and back when Focus ends.
-        if ns.db.nav.sorter == "custom" then
-            s.pick = ns.db.nav.selectedKey or false
-            ns.nav.selection, ns.db.nav.selectedKey = nil, nil
-        end
+        -- What you put first on your own route isn't this route's: put away, and back when Focus ends.
+        s.pick = ns.picks.Away()
     end
     if s.on ~= true then s.zones, s.stuck, s.pin, s.area, FM.area = {}, {}, nil, nil, nil end   -- (what's here first)
     s.on, s.custom = true, nil
@@ -604,7 +601,7 @@ function FM.Start()
     FM.Changed("on")
 end
 local function pickBack(s)
-    if s.pick and not ns.nav.selection then ns.nav.selection, ns.db.nav.selectedKey = { first = s.pick }, s.pick end
+    if s.pick and not ns.picks.Any() then ns.picks.Back(s.pick) end
     s.pick = nil
 end
 function FM.Stop()
@@ -667,13 +664,12 @@ function FM.Unskip(zone)
     yours(s)
 end
 
--- A step you pick goes first, then Focus goes on. "Add to my custom route" makes that one lead (FM.CustomAdded).
+-- A step you pick goes first, then Focus goes on. "Set as my custom route" (Ctrl) makes that one lead (FM.CustomAdded).
 function FM.TakePick(nav, key, toCustom)
     if key and toCustom then FM.CustomAdded() return false end
     if key == nil then
-        nav.selection, ns.db.nav.selectedKey, nav.planDirty = nil, nil, true
-        nav.RequestCollect("a pick cleared")
-    else nav:PutFirst(key) end
+        if not ns.picks.Undo("a pick cleared") then nav.planDirty = true; nav.RequestCollect("a pick cleared") end
+    else ns.picks.Lead({ key = key }) end
     return true
 end
 function FM.CustomAdded()

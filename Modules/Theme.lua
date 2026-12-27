@@ -280,9 +280,7 @@ end
 -- Route colour from the order mode (call after the mode changes).
 function ns.theme:UpdateRoute()
     local p = PALETTES[self.palette or "standard"]
-    local mode = ns.db and ns.db.nav and ns.db.nav.sorter or (ns.xpValue and ns.xpValue.DEFAULT) or "distance"
-    if mode == "selected" then mode = "custom" end   -- (its older name)
-    if mode == "custom" and ns.routeMode and ns.routeMode.On() then mode = ns.xpValue:Base() end   -- (a custom route waits then)
+    local mode = ns.db and ns.db.nav and ns.xpValue and ns.xpValue:Mode() or "distance"   -- (26.52.101: Custom route as soon as you changed it)
     local obj = ns.Get and ns:Get("routeObjective", mode)
     local PF = ns.profFocus   -- (professions mode: the professions' violet)
     set(self, "route", (PF and PF.On() and self.profPointer) or p.modes[mode] or (obj and obj.color) or p.modes.xp)

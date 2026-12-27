@@ -18,7 +18,9 @@ local function choices(order, lines, first, held, fn)
     local N, F = ns.nav, ns.focus
     local nav = ns.db.nav
     local was = { sel = N.selection, key = nav.selectedKey, sorter = nav.sorter, base = nav.baseSorter, focus = nav.focus,
-                  log = nav.focusLog, dirty = N.planDirty, idle = F.idle, stuck = F.stuck, empty = F.empty }
+                  log = nav.focusLog, dirty = N.planDirty, idle = F.idle, stuck = F.stuck, empty = F.empty,
+                  before = ns.picks.before, back = N.keepBack, pending = ns.routeSettle.pending, frozen = ns.routeSettle.frozen }
+    ns.picks.before, N.keepBack = nil, nil
     N.selection = first and { first = first } or nil
     nav.selectedKey, nav.sorter, nav.baseSorter, nav.focus = first, order, order ~= "custom" and order or "xp", lines or {}
     local ok, err = pcall(with, N, "CtrlHeld", function() return held.ctrl == true end, function()
@@ -28,6 +30,7 @@ local function choices(order, lines, first, held, fn)
         with(ns, "Log", function() end, fn) end) end) end) end)
     N.selection, nav.selectedKey, nav.sorter, nav.baseSorter, nav.focus = was.sel, was.key, was.sorter, was.base, was.focus
     nav.focusLog, N.planDirty, F.idle, F.stuck, F.empty = was.log, was.dirty, was.idle, was.stuck, was.empty
+    ns.picks.before, N.keepBack, ns.routeSettle.pending, ns.routeSettle.frozen = was.before, was.back, was.pending, was.frozen
     pcall(F.UpdateBar)
     if ns.theme and ns.theme.UpdateRoute then pcall(ns.theme.UpdateRoute, ns.theme) end
     if not ok then error(err, 0) end
@@ -46,19 +49,25 @@ ns:Register("test", "custom route: one set of words for every add entry, Ctrl or
     local tip = N.CustomAddTip("It goes on.")
     t:ok(tip:find("^It goes on%. ") and tip:find("Click:", 1, true) and tip:find("Ctrl+click:", 1, true) and tip:find("cleared first", 1, true),
         "the tooltip names both clicks: " .. tip)
+    t:ok(N.CustomAddTip(nil, true):find("Click: added beside", 1, true) ~= nil, "one that joins a custom route without going first says that")
     t:eq(ns.dungeons.ADD_TEXT, N.CustomAddLabel(false, ns.dungeons.ADD_WHAT), "the dungeon's words come from the same place")
     t:eq(ns.questLine.AddLabel(true), "Set what's left as my custom route (clears it first)", "Flow Quest Line's, with Ctrl")
 end)
 
-ns:Register("test", "custom route: a click adds beside what's there, Ctrl+click clears it first", function(t)
-    local N, F = ns.nav, ns.focus
+ns:Register("test", "custom route: a click keeps what's on the route, Ctrl+click clears it first", function(t)
+    local N, F, X = ns.nav, ns.focus, ns.xpValue
     local held = { ctrl = false }
-    -- No custom route yet: a click starts one.
-    choices("xp", nil, nil, held, function()
-        N.CustomAdd(false, function() return F.AddKey("test:ca-a", "A") end, "test")
-        t:eq(ns.db.nav.sorter, "custom", "no custom route: a click starts one")
-        t:ok(keysOf()["test:ca-a"] and count(keysOf()) == 1, "of this")
-    end)
+    -- (26.52.101) From Most XP or Shortest: at the top, and nothing leaves the route.
+    for _, order in ipairs({ "xp", "distance" }) do
+        choices(order, nil, nil, held, function()
+            t:eq(N.CustomAdd(false, function() return F.AddKey("test:ca-a", "A") end, "test"), "A", order .. ": a click adds it")
+            t:ok(F.State() == "first" and X:Mode() == "custom", "a Custom route, with the rest on it")
+            t:ok(count(keysOf()) == 0 and N.selection and N.selection.first == "test:ca-a", "at the top, no line that cuts the others")
+            t:ok(not N.addFirst and not N.addingCustom, "the click leaves nothing behind")
+            N.CustomAdd(true, function() return F.AddKey("test:ca-b", "B") end, "test")
+            t:ok(F.State() == "lines" and keysOf()["test:ca-b"] and count(keysOf()) == 1, "Ctrl+click: only this")
+        end)
+    end
     -- A custom route of one step, another put first.
     choices("custom", { { key = "test:ca-a", title = "A" } }, "test:ca-a", held, function()
         N.CustomAdd(false, function() return F.AddKey("test:ca-b", "B") end, "test")
@@ -237,15 +246,99 @@ ns:Register("test", "click: Flow Quest Line's button adds, or with Ctrl sets, wh
     end)
 end)
 
+-- (26.52.101) The same places clicked while the route is Most XP: "Clicking on the chevron, I think it's the same exact action."
+ns:Register("test", "click: every Add to my custom route puts it at the top of Most XP and leaves the rest", function(t)
+    if InCombatLockdown() then return end
+    local N, F, X, Adv, QL, D, PK = ns.nav, ns.focus, ns.xpValue, ns.advisor, ns.questLine, ns.dungeons, ns.picks
+    local held = { ctrl = false }
+    local g = goal("test:ca-any", "Any step")
+    local function at(where, entry)
+        t:ok(F.State() == "first" and X:Mode() == "custom" and #ns.db.nav.focus == 0, where .. ": Custom route, nothing else cut")
+        t:eq(PK.Has(entry), 1, where .. ": it's at the top")
+    end
+    choices("xp", nil, nil, held, function()
+        t:eq(N:PutFirst(g.key, false, g.text), "first", "the ^")
+        at("the ^", { key = g.key })
+    end)
+    choices("xp", nil, nil, held, function()
+        local it = N.CustomStepItem(g)
+        t:ok(it.text == N.CUSTOM_ADD and pcall(it.func), "a step's menu, clicked")
+        at("a step's menu", { key = g.key })
+    end)
+    choices("xp", nil, nil, held, function()
+        pcall(N.ShowStop, N, g, UIParent)
+        local card = _G.FlowStopCard
+        local link = card and card.links and card.links.first
+        t:ok(link and pcall(link:GetScript("OnClick"), link), "the step card's link, clicked")
+        at("the step card", { key = g.key })
+        if card then card:Hide() end
+    end)
+    choices("xp", nil, nil, held, function()
+        with(Adv, "FindGoal", function(key) return key == g.key and g or nil end, function()
+        with(N, "OpenStop", function() end, function()
+            t:ok(pcall(Adv.Open, { text = "Do the thing", goalKey = g.key }), "Flow Improvements' link, clicked")
+        end) end)
+        at("Flow Improvements", { key = g.key })
+    end)
+    choices("xp", nil, nil, held, function()
+        local line = F.AddLineItem({ key = "987654345:1", text = "Line step" })
+        t:eq(line and line.text, "Add its quest line to my custom route", "its quest line: no (not as next), it goes first too")
+        t:ok(line and pcall(line.func), "clicked")
+        at("a quest line", { quest = 987654345 })
+        held.ctrl = true
+        line.refresh(line)
+        t:ok(pcall(line.func), "with Ctrl")
+        t:ok(F.State() == "lines" and #ns.db.nav.focus == 1 and not PK.Any(), "Ctrl: the line is all of it")
+        held.ctrl = false
+    end)
+    choices("xp", nil, nil, held, function()
+        local ok, f = pcall(QL.Show, QL, 987654346, "987654346:1")
+        t:ok(ok and f and pcall(f.add:GetScript("OnClick"), f.add), "Flow Quest Line's button, clicked")
+        at("Flow Quest Line", { quest = 987654346 })
+        QL:Hide()
+    end)
+    choices("xp", nil, nil, held, function()
+        local on = {}
+        with(D, "IsPrepared", function(_, key) return on[key] == true end, function()
+        with(D, "Prepare", function(_, key) on[key] = true end, function()
+        with(D, "Unprepare", function(_, key) on[key] = nil end, function()
+            N.CustomAdd(false, function() return F.AddDungeon({ key = "test:ca-run", name = "Test Halls" }) end, "Test Halls")
+            at("a dungeon run", { dungeon = "test:ca-run" })
+            t:ok(on["test:ca-run"] and F.HasDungeon("test:ca-run"), "the run is on, and its menu says it's in your custom route")
+            t:ok(F.RemoveDungeon("test:ca-run") and not on["test:ca-run"] and F.State() == nil, "taken out: off again, as before the click")
+            on["test:ca-run"] = true
+            N.CustomAdd(false, function() return F.AddDungeon({ key = "test:ca-run", name = "Test Halls" }) end, "Test Halls")
+            F.ClearClick()
+            t:ok(on["test:ca-run"] and F.State() == nil, "one that was on your route already stays on it when that's undone")
+        end) end) end)
+    end)
+end)
+
+ns:Register("test", "click: the bar's menu for what you put first takes one off the top or clears it", function(t)
+    local N, F, PK = ns.nav, ns.focus, ns.picks
+    choices("xp", nil, nil, { ctrl = false }, function()
+        N:PutFirst("test:ca-a", false, "A"); N:PutFirst("test:ca-b", false, "B")
+        local items = F.FirstItems()
+        t:ok(items[2].text == "Take off the top: B" and items[3].text == "Take off the top: A", "in their order")
+        t:ok(items[#items].text:find("back to Most XP", 1, true) ~= nil, "and the way back named: " .. items[#items].text)
+        t:ok(pcall(items[2].func) and #PK.List() == 1 and N.selection.first == "test:ca-a", "B taken off: A leads")
+        t:ok(pcall(items[#items].func) and F.State() == nil and ns.xpValue:Mode() == "xp", "cleared: Most XP")
+        local clear
+        N:PutFirst("test:ca-a", false, "A")
+        for _, it in ipairs(ns.menu:RouteItemsRaw()) do if tostring(it.text):find("Clear your custom route", 1, true) then clear = it end end
+        t:ok(clear and pcall(clear.func) and F.State() == nil, "the Flow menu's Clear your custom route does the same")
+    end)
+end)
+
 ns:Register("test", "click: Ctrl+click on the Flow Router's ^ on a custom route clears it down to the step", function(t)
     local N = ns.nav
     local held = { ctrl = true }
     choices("custom", { { key = "test:ca-a", title = "A" }, { key = "test:ca-b", title = "B" } }, nil, held, function()
-        t:eq(N:PutFirst("test:ca-up", N.CtrlHeld(), "Up"), "custom", "Ctrl+click: set as my custom route")
+        t:eq(N:PutFirst("test:ca-up", N.CtrlHeld(), "Up"), "lines", "Ctrl+click: set as my custom route")
         t:ok(keysOf()["test:ca-up"] and count(keysOf()) == 1, "the two lines there went first")
         t:eq(N.selection and N.selection.first, "test:ca-up", "and the step is first")
         held.ctrl = false
-        t:eq(N:PutFirst("test:ca-a", N.CtrlHeld(), "A"), "first", "a plain click only puts a step first")
-        t:eq(count(keysOf()), 1, "the custom route as it was")
+        t:eq(N:PutFirst("test:ca-a", N.CtrlHeld(), "A"), "lines", "a plain click then: still a custom route of picked lines")
+        t:ok(count(keysOf()) == 2 and N.selection.first == "test:ca-a", "the step joined it, and it's first")
     end)
 end)

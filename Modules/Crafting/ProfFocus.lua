@@ -274,11 +274,12 @@ end
 function PF.TakePick(nav, key)
     if not PF.On() then return false end
     if key == nil then
-        nav.selection, ns.db.nav.selectedKey, nav.planDirty = nil, nil, true
+        ns.picks.Undo("a pick cleared")
+        nav.planDirty = true
         return true
     end
     for _, g in ipairs(nav:Goals() or {}) do
-        if g.key == key then nav:PutFirst(key); return true end
+        if g.key == key then ns.picks.Lead({ key = key }); return true end
     end
     return false
 end

@@ -27,8 +27,20 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.100; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.101; unchecked)
 
+- [ ] (26.52.101) Flow Router on Most XP: click the ^ of a step further down. **See:** it's the top row, every other step still listed after it, Custom route
+  ticked, the route and arrow orange, and the bar under the Flow Tracker: "Custom route: <step> first, then the rest". Click a second ^. **See:** the second
+  first, the one before it next, then the rest; the bar names both in that order.
+- [ ] (26.52.101) Click the Most XP radio. **See:** purple at once, no bar, the arrow back on the step it was on before your clicks. Click a ^ again, then the bar.
+  **See:** the same.
+- [ ] (26.52.101) Put a quick step first and do it. **See:** "Back to Most XP." once in chat, the route purple, no bar.
+- [ ] (26.52.101) Point at a ^ and press and let go of Ctrl. **See:** a line under the ^ and "Set as my custom route (clears it first)" while it's held, "Add to my
+  custom route" without. Ctrl+click it. **See:** only that step and its quest line left, the bar: "Custom route: only ...". A plain click on another then joins it.
+- [ ] (26.52.101) On Most XP, the same plain click from a step's right-click menu, its card, a link in Flow Improvements, "Add this dungeon to my custom route" and
+  Flow Quest Line's button. **See:** each goes to the top and nothing else leaves the route.
+- [ ] (26.52.101) Put two steps first, `/reload`. **See:** both still first, the bar the same; "--- broken promises" has nothing from these clicks.
+- [ ] (26.52.101) With Flow Plan, Focus or professions mode on, click a ^. **See:** the step first, the bar says "..., then" the mode, and the mode still on after it's undone.
 - [ ] (26.52.100) With a quest for three kinds of mob (Call to Arms: Witherbark Axe Thrower, Witch Doctor, Headhunter), click the three eyes on the Flow Tracker one after the
   other. **See:** each lights and the others stay; the `/flow look` window and Flow Top Bar name all three. Click one again: only it goes off. Ctrl + click one: only it is on.
 - [ ] (26.52.100) Right-click an eye, then the step's row. **See:** "Every mob of Call to Arms (1 of 3 on)" in both menus; a click lights all three, another turns all three off.
@@ -720,7 +732,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.51.19) The same, held and not, once each on: a step's card (click a step; its blue link at the bottom), a
   link in Flow Improvements (its tooltip's heading changes with Ctrl), a dungeon's menu ("Add this dungeon to my
   custom route"), Flow Quest Line's button ("Add what's left ...") and the Flow Router's ^ with Ctrl. **See:** the words
-  change as Ctrl goes down and up, a click adds beside what's there, a Ctrl+click leaves only what you clicked.
+  change as Ctrl goes down and up, a click adds beside what's there (on a custom route), a Ctrl+click leaves only what you clicked.
 - [ ] (26.51.19) Right-click a step: "Later: hide for 2 levels" under "Later: hide for 30 minutes". Click it. **See:**
   chat says the level it's back at; with "Show hidden steps" in the Flow Router it reads "(back at level N)";
   `/flow nav hidden` says the same. Level up twice. **See:** the step is back on the route at the level, no `/reload`.
@@ -786,14 +798,6 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.51.10) Carry Deviate Fish (or another food or potion the auction house pays well for). Open Flow
   Improvements. **See:** "12 Deviate Fish: Flow keeps them (food), but the auction house pays about ... each (a
   vendor pays 4c) ... Flow won't." They're still kept in your bags.
-- [ ] (26.51.8) Open Flow Router on Most XP and point at the ^ of a step that isn't first. **See:** the tooltip says
-  "Click: do this first, then carry on with your route (Most XP)" and "Ctrl+click: clear the route and do only this".
-  Click it. **See:** that step is the top row with the (o); every other step is still listed after it, the route is
-  still purple (Most XP, not orange), and no "Custom route" bar under Flow Tracker. Do the step (or hand it in).
-  **See:** the route is Most XP as before, with no custom route. Then Ctrl+click another step's ^. **See:** a Custom
-  route (orange) of that step's quest line, as a click did before. On a custom route, a click on the ^ of a step
-  outside it puts that step first and keeps the custom route's lines. `/reload`: "--- broken promises" has nothing
-  from these clicks.
 - [ ] (26.51.7) Desolace, with Bodyguard for Hire on the route: find the Gizelton caravan at its south end (by the
   goblin vendor east of Shadowprey) and point at Cork or Rigger. **See:** the step reads "... (escort, at the north end
   of their path)", and its card starts ""Bodyguard for Hire" is offered only at the north end of their path ...:

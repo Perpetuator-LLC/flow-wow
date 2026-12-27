@@ -192,7 +192,7 @@ M._setReach = setReach   -- (tests)
 -- click, we'll share it"). The link is the game's map pin link for that
 -- spot, with the step's words after it. Ctrl stays Flow's key for "more".
 M.PIN_WORDS = MAP_PIN_HYPERLINK or "Map Pin Location"   -- (the game's own words for its pin link)
-M.STEP_FOOTER = "Click: open it. Shift-click: share it in chat. Right-click: menu. (^ in the Flow Router: do it first; Ctrl+click it: set it as your custom route, cleared first.)"
+M.STEP_FOOTER = "Click: open it. Shift-click: share it in chat. Right-click: menu. (^ in the Flow Router: add it to your custom route, at the top; Ctrl+click it: set it as your custom route, cleared first.)"
 -- Pure: what a click on a step's point does: "share", "menu" or "open".
 function M.PinClickKind(button, shift)
     if shift then return "share" end
@@ -683,12 +683,11 @@ local function drawTrail()
 end
 M._DrawTrail = drawTrail   -- (tests)
 
--- The step you moved to the front (the ^ handle, "Go here first"). The route
+-- A step you put at the top (the ^ handle, "Add to my custom route"). The route
 -- is planned from it, so it's step 1 and wears the (o) like any first step;
 -- no other mark. It stays first until it's done or you click its (o).
 function M.IsChosen(key)
-    local sel = ns.nav and ns.nav.selection
-    return key ~= nil and sel ~= nil and sel.first == key
+    return ns.picks.Is(key)
 end
 
 -- Areas: a step that's a whole area (mobs to kill, things to loot, a farm
@@ -1876,19 +1875,20 @@ function M.GameQuestLines()
         tostring(M.GameQuest()), tostring(ns.api.Safe(sel)), (ST and ST.GetSuperTrackedQuestID) and "yes" or "no") }
 end
 
--- (26.51.8) Pure: the ^'s tooltip, its title then one line a click: what a click does and what Ctrl+click
--- does (Nav.lua N:PutFirst). route: the route that carries on after the step, in words (N.OrderWords).
-function M.UpTipLines(route)
+-- (26.52.101) Pure: the ^'s tooltip: the words of every "Add to my custom route" as Ctrl goes (Nav.lua
+-- N.CustomAddLabel), then a line a click. route: the route that carries on after the step, in words
+-- (N.OrderWords); ctrl: Ctrl is held; lines: you're on a custom route of picked lines, which it joins.
+function M.UpTipLines(route, ctrl, lines)
+    local N = ns.nav
     return {
-        "Do this first",
-        "Click: do this first, then carry on with " .. tostring(route or "your route") .. ". When it's done, your route is as it was.",
-        -- (26.51.18: the words of every "Add to my custom route" with Ctrl, Nav.lua N.CUSTOM_SET.)
-        "Ctrl+click: " .. ns.nav.CUSTOM_SET .. ": your custom route (orange) becomes its quest line, this step first, until you choose Most XP or Shortest again.",
+        N.CustomAddLabel(ctrl),
+        lines and N.CLICK_JOINS or (N.CLICK_ADDS .. " When it's done you're back on " .. tostring(route or "your route") .. "."),
+        N.CTRL_SETS .. " (Its quest line too.)",
     }
 end
 
--- The row handle: a ^ chevron ("do it first"), or Flow's (o) target marker
--- on the active step. Also drawn in the help legend, so they look the same.
+-- The row handle: a ^ chevron ("add it at the top"; with Ctrl held and the mouse on it, a line under it: the
+-- list is cleared first), or Flow's (o) target marker on the active step. Also drawn in the help legend, so they look the same.
 function M.MakeHandle(parent, size)
     local go = CreateFrame("Button", nil, parent)
     go:SetSize(size, size)
@@ -1900,6 +1900,9 @@ function M.MakeHandle(parent, size)
         l:SetStartPoint("CENTER", go, (k == 1 and -1 or 1) * 4, -2)
         l:SetEndPoint("CENTER", go, 0, 3)
     end
+    go.under = go:CreateTexture(nil, "ARTWORK")
+    go.under:SetSize(10, 2); go.under:SetPoint("CENTER", 0, -6)
+    go.under:SetColorTexture(1, 1, 1, 1)
     local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
     local function disc(sub, d)
         local t = go:CreateTexture(nil, "ARTWORK", nil, sub)
@@ -1929,6 +1932,7 @@ function M.MakeHandle(parent, size)
             l:SetColorTexture(1, 1, 1, hot and 1 or 0.8)
             l:SetShown(not on)
         end
+        self.under:SetShown(hot == true and not on and ns.nav.CtrlHeld())
         self.ring:SetShown(on); self.hole:SetShown(on); self.dot:SetShown(on)
         local rc = self.ringColor or c   -- (o): the route colour (your waypoint's: green)
         self.ring:SetVertexColor(rc[1], rc[2], rc[3], 1)
@@ -1937,6 +1941,14 @@ function M.MakeHandle(parent, size)
     end
     go:Paint(false)
     return go
+end
+
+-- Ctrl went down or up while the mouse is on a row's ^: its picture and its tooltip say what a click does now.
+function M.PaintUp()
+    local go = M.hotUp
+    if not go then return end
+    go:Paint(true)
+    if not go.active and GameTooltip:GetOwner() == go then go:UpTip(); GameTooltip:Show() end
 end
 
 -- Your waypoint's line in the Flow Router: a green (o), "Your waypoint:
@@ -2130,7 +2142,7 @@ local function buildHelp(f)
             pop[handle] = h
         end
     end
-    line(-8, "go", "Do this first, then your route (Ctrl+click: set it as my custom route)")
+    line(-8, "go", "Add to my custom route, at the top (Ctrl+click: clear the rest first)")
     line(-28, "active", "Where you're heading: always the top row")
     line(-50, nil, "Click a step's name to open it. Right-click to hide it or for more.")
     pop:Hide()
@@ -2337,14 +2349,14 @@ local function buildList()
     f.routeDrop = dd
 
     -- Route state (XpValue.lua): one row of radios, each in its route colour.
-    -- Custom route (orange) is on while you've picked the next step yourself
-    -- (a ^ in the list below); Most XP or Shortest puts you back on an
-    -- optimised route.
+    -- Custom route (orange) is on from the moment you change the route yourself
+    -- (a ^ in the list below) until nothing of yours is left in it; Most XP or
+    -- Shortest undoes it at once.
     f.sorts = {}
     local SORTS = {
-        { "distance", "Shortest", 6, "Shortest path (default): nearest steps first, XP ignored." },
-        { "xp", "Most XP", 92, "Most XP first: the shortest path, but quests are weighed by XP and level. More XP is worth a longer walk; quests 3+ levels above you wait." },
-        { "custom", "Custom route", 172, "On when you add a step to your custom route (right-click it: Add to my custom route; Ctrl+click its ^ below sets your custom route to it): the route goes there first and is orange, not optimised, until you choose Most XP or Shortest again. Greyed out while you're on one of those. (A plain click on a ^ only puts that step first.)" },
+        { "distance", "Shortest", 6, "Shortest path (default): nearest steps first, XP ignored. The order is Flow's: change it yourself and it's a Custom route." },
+        { "xp", "Most XP", 92, "Most XP first: the shortest path, but quests are weighed by XP and level. More XP is worth a longer walk; quests 3+ levels above you wait. The order is Flow's: change it yourself and it's a Custom route." },
+        { "custom", "Custom route", 172, "On when you've changed the route yourself. A click on a step's ^ below, or Add to my custom route anywhere, puts it at the top and everything else stays after it; with Ctrl held the route is cleared first and it's all of it. When it's done, or you choose Most XP or Shortest, you're back on Flow's own order. Greyed out while you're on one of those." },
     }
     for _, sdef in ipairs(SORTS) do
         local rb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
@@ -2376,11 +2388,12 @@ local function buildList()
     -- you get there or clear it; the route below carries on as it was.
     f.wp = M.MakeWaypointRow(f)
     f.profRow = M.MakeProfRow(f)   -- (0.35.623)
+    ns.nav.OnCtrl(M.PaintUp)
 
     -- Each row: [^] handle, then the step.
-    --   ^ handle    do it first (26.51.8): the step goes to the top, the route you
-    --               were on carries on after it, and it gets the (o); Ctrl+click (26.51.18):
-    --               your custom route cleared, then set to its quest line; hovering it
+    --   ^ handle    "Add to my custom route" (26.52.101): the step goes to the top, the route
+    --               you were on carries on after it, and it gets the (o); Ctrl+click
+    --               (26.51.18): the route cleared, then set to its quest line; hovering it
     --               previews that route
     --   (o)         the step you're heading to, always the top row
     --   row hover   the step's details (quest objectives and text)
@@ -2403,7 +2416,15 @@ local function buildList()
         r.hl:SetColorTexture(1, 1, 1, 0.1)
         r.go = M.MakeHandle(r, ROW_H - 2)
         r.go:SetPoint("LEFT", 0, 0)
+        -- The ^'s own words, again as Ctrl goes down and up (M.PaintUp).
+        function r.go:UpTip()
+            ns.Tip(self, "ANCHOR_RIGHT")
+            for n, l in ipairs(M.UpTipLines(ns.nav.OrderWords(), ns.nav.CtrlHeld(), ns.focus.State() == "lines")) do
+                if n == 1 then GameTooltip:AddLine(l) else GameTooltip:AddLine(l, 1, 1, 1, true) end
+            end
+        end
         r.go:SetScript("OnEnter", function(self)
+            M.hotUp = self
             self:Paint(true); ns.nav:ClickCursor(true)
             local row = self:GetParent()
             hover:Enter(self)
@@ -2421,10 +2442,7 @@ local function buildList()
                 end
             else
                 M:Preview(row.key)
-                -- (26.51.8) Both clicks, in words (Nav.lua N:PutFirst).
-                for n, l in ipairs(M.UpTipLines(ns.nav.OrderWords())) do
-                    if n == 1 then GameTooltip:AddLine(l) else GameTooltip:AddLine(l, 1, 1, 1, true) end
-                end
+                self:UpTip()
             end
             if self.selected then
                 GameTooltip:AddLine("Gold square: the quest you selected on the game's map." .. (self.active and "" or " Click to make it Flow's next step too."),
@@ -2433,6 +2451,7 @@ local function buildList()
             GameTooltip:Show()
         end)
         r.go:SetScript("OnLeave", function(self)
+            M.hotUp = nil
             self:Paint(false); ns.nav:ClickCursor(false)
             GameTooltip:Hide()
             hover:Leave(self)   -- (the step and its preview stay until the mouse settles elsewhere)
@@ -2450,8 +2469,7 @@ local function buildList()
                     if title then ns:Print("Custom route: only " .. tostring(title) .. ". Add more with a right-click (Add to my custom route); click the dot again for your usual route.") end
                 end
             elseif row.key then
-                -- (26.51.8) Click: this step first, your route as it was after it. Ctrl+click (26.51.18): your custom
-                -- route is cleared, then set to its quest line ("Set as my custom route", Nav.lua N.CustomAdd).
+                -- (26.52.101) What "Add to my custom route" does everywhere, with Ctrl too (Nav.lua N.CustomAdd).
                 ns.nav:PutFirst(row.key, ns.nav.CtrlHeld(), row.goal and (row.goal.text or row.goal.title) or nil)
             end
             GameTooltip:Hide()
@@ -2487,7 +2505,7 @@ local function buildList()
             local footer
             if self.isHidden then footer = "Hidden. Click to bring it back."
             elseif self.blocked then footer = "Joins the route by itself once that's sorted. Right-click: menu."
-            else footer = "Click: open it. ^: do it first (Ctrl: set it as my custom route). Right-click: menu." end
+            else footer = "Click: open it. ^: add it to my custom route, at the top (Ctrl: clear the rest first). Right-click: menu." end
             if not self.blocked then ns.nav:ClickCursor(true) end
             ns.nav:FillTooltip(GameTooltip, g, footer)
             GameTooltip:Show()
@@ -2519,7 +2537,6 @@ local function buildList()
                 local items = {
                     { title = true, text = g.text or g.title or "This step" },
                     { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
-                    ns.nav.FirstItem(g, self.blocked ~= nil),   -- (26.51.8: the ^ clicked plainly)
                     -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
                     -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
                     ns.nav.CustomStepItem(g, self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g))),
@@ -2530,7 +2547,7 @@ local function buildList()
                 }
                 if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
                 local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-                if lineItem then table.insert(items, 5, lineItem) end
+                if lineItem then table.insert(items, 4, lineItem) end
                 for _, it in ipairs(ns.lookEye and ns.lookEye.MenuItems(g, self.members) or {}) do items[#items + 1] = it end   -- (26.52.93: Flow Look)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 items[#items + 1] = { sep = true }
@@ -2696,7 +2713,7 @@ local function updateList()
         rb:SetChecked(on)
         if rb.mode == "custom" then
             -- Greyed out on Most XP or Shortest: a Custom route starts by
-            -- adding a step (Add to my custom route, or Ctrl+click its ^), not here. (Its tooltip says how.)
+            -- adding a step (Add to my custom route, or its ^), not here. (Its tooltip says how.)
             rb:SetEnabled(on)
             rb.label:SetText(on and ns.theme:ModeText("custom", "Custom route") or "|cff777777Custom route|r")
         end
@@ -2719,7 +2736,8 @@ local function updateList()
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         fold and #fold.rows or #plan, plan[#plan] and plan[#plan].cum or 0,
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
-        (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "") .. (modeTitle and "  |cff888888(click: change)|r" or "")))
+        (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
+            .. ((modeTitle or profsOnly) and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or "") .. (modeTitle and "  |cff888888(click: change)|r" or "")))
     list.modeBtn:SetShown(modeTitle ~= nil)
     if #plan == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
     -- A dungeon run's steps on another continent (not on the route): where they are.

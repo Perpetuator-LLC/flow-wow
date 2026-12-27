@@ -3206,7 +3206,7 @@ function D:SetRunMode(run, mode, more)
     local function leaveCustom()
         if F and F.HasDungeon and F.HasDungeon(run.key) then
             F.RemoveDungeon(run.key)
-            if F.Active and not F.Active() and ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
+            if F.State() == nil and ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
         end
     end
     if mode == "off" then
@@ -3273,11 +3273,10 @@ function D.RunItems(run)
         -- that's in already: a click takes it out, Ctrl+click still sets it as all of your custom route.
         local N = ns.nav
         local it = N.CustomAddItem({ what = D.ADD_WHAT, why = run.name,
-            says = "Your custom route is the quest lines you picked, and nothing else (the bar under the Flow Tracker). "
-                .. "This adds the dungeon's quest chains and its entrance to it, and turns the run on.",
+            says = "The dungeon's quest chains and its entrance; it turns the run on.",
             add = function()
                 local title = F.AddDungeon(run)
-                if title then ns:Print("Custom route: " .. tostring(title) .. " (the dungeon run) added.") end
+                if title then ns:Print(N.AddedWords(title .. " (the dungeon run)")) end
                 return title
             end })
         it.custom = true

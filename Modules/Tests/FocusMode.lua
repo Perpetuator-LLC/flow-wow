@@ -215,6 +215,13 @@ ns:Register("test", "focus: the last you asked for leads: your custom route, pro
     lead(function(s, said, nav)
         nav.focus, nav.sorter = { { quest = 77, title = "Your own line" } }, "custom"
         t:eq(FM.On(), true, "a custom route from before waits")
+        -- (26.52.101) A step put first by a click goes first in Focus, which goes on; it says the order was changed by you.
+        ns.nav.CustomAdd(false, function() return ns.nav:Select("11:1") end)
+        t:ok(FM.On() and #nav.focus == 1 and ns.nav.selection.first == "11:1", "a step added with a click: first, and Focus goes on")
+        t:ok(ns.focus.State() == "first" and ns.focus.StateText():find("then " .. FM.NAME, 1, true) ~= nil, "the bar: " .. ns.focus.StateText())
+        ns.focus.ClearClick()
+        t:ok(FM.On() and ns.focus.State() == nil and #nav.focus == 1, "undone: Focus goes on, your own custom route waits")
+        for i = #said, 1, -1 do said[i] = nil end
         FM.CustomAdded()
         t:eq(FM.On(), false, "added to since: it leads")
         t:ok(tostring(FM.Waits()):find("custom route", 1, true), tostring(FM.Waits()))

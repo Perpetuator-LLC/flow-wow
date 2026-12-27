@@ -148,8 +148,8 @@ ns:Register("test", "crossings: the card says what it waits for, or why it's fir
     local C = ns.crossings
     local function text(k) return ({ a = "Muln: accept 2 quests", b = "Kill Spinners", c = "Yorn: turn in" })[k] end
     t:eq(C.WhenWords("picked"), "You picked it: it's your next step.", "picked")
-    t:eq(C.WhenWords("waits", { keys = { "b" }, farList = {} }, text), "It waits for 1 step here first: Kill Spinners. \"Go here next\" on it to go now.", "one")
-    t:eq(C.WhenWords("waits", { keys = { "a", "b" }, farList = {} }, text), "It waits for 2 steps here first: Muln: accept 2 quests and Kill Spinners. \"Go here next\" on it to go now.", "two")
+    t:eq(C.WhenWords("waits", { keys = { "b" }, farList = {} }, text), "It waits for 1 step here first: Kill Spinners. Its ^ in the Flow Router puts it first.", "one")
+    t:eq(C.WhenWords("waits", { keys = { "a", "b" }, farList = {} }, text), "It waits for 2 steps here first: Muln: accept 2 quests and Kill Spinners. Its ^ in the Flow Router puts it first.", "two")
     t:eq(C.WhenWords("waits", { keys = {}, farList = {} }, text), "Nothing is left to do here first.", "none")
     t:eq(C.WhenWords("waits", { keys = {}, farList = { "c" } }, text, 31, "the Eastern Kingdoms"),
         "Nothing near you is left to do first. It comes before Yorn: turn in: going there first is further than coming back for it, and 31 steps wait in the Eastern Kingdoms.", "a far one")

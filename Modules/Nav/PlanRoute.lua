@@ -228,14 +228,12 @@ local function yours(s) s.n = (s.n or 0) + 1 end   -- (a choice of yours: LoginP
 
 -- Your custom route's first step isn't this route's: put away, and back when it ends.
 function PR.PutAwayPick()
-    local s, N = S(), ns.nav
-    s.pick = ns.db.nav.selectedKey or false
-    N.selection, ns.db.nav.selectedKey = nil, nil
+    local s = S()
+    s.pick = ns.picks.Away()
 end
 function PR.PutBackPick()
-    local s, N = S(), ns.nav
-    local key = s.pick or nil
-    N.selection, ns.db.nav.selectedKey = key and { first = key } or nil, key
+    local s = S()
+    ns.picks.Back(s.pick)
     s.pick = nil
 end
 
@@ -621,9 +619,8 @@ function PR.TakePick(nav, key, toCustom)
         return true   -- (N.CustomAdd says that it waits)
     end
     if key == nil then
-        nav.selection, ns.db.nav.selectedKey, nav.planDirty = nil, nil, true
-        nav.RequestCollect("a pick cleared")
-    else nav:PutFirst(key) end
+        if not ns.picks.Undo("a pick cleared") then nav.planDirty = true; nav.RequestCollect("a pick cleared") end
+    else ns.picks.Lead({ key = key }) end
     return true
 end
 

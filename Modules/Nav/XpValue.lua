@@ -139,18 +139,21 @@ ns:Register("routeObjective", "distance", {
 
 -- Route states (map list, arrow right-click, /flow nav xp|distance|custom|sort):
 --   any routeObjective key ("distance" by default, "xp", ...): optimised
---   "custom"  Custom route: you made a step your route ("Add to my custom route"; Ctrl+click its ^ in the
---             Flow Router sets it, 26.51.18; a plain click on the ^ only
---             puts the step first, 26.51.8). The route goes there first, then carries on
---             planned with your last objective ("base"), and stays Custom
---             (orange) until you pick an objective again. ("selected" is its
---             older name, in old saves.)
+--   "custom"  Custom route (orange): you changed the route by hand (26.52.101: "The most XP should be the path that
+--             optimizes the XP. And when I click these up arrows, it's just leaving it as most XP but then
+--             rearranging the order. That's not the most XP order. It's a custom route"). F.State (Focus.lua)
+--             says which kind: "first" (you put something at the top, the rest is there, Picks.lua) or "lines"
+--             (only what you picked). Either way the rest is planned with your last objective ("base"), and
+--             it's that order again when nothing of yours is left, or you pick an objective.
+-- ns.db.nav.sorter is "custom" only for the second kind ("selected" is its older name, in old saves); what you put
+-- first leaves it as it was, so there's nothing to put back.
 -- The objective a new character starts with: the shortest path (0.35.170;
 -- it was Most XP). Your own choice, once made, is kept.
 X.DEFAULT = "distance"
 local function known(m) return m and ns:Get("routeObjective", m) ~= nil end
 function X:Mode()
     local m = ns.db.nav.sorter or X.DEFAULT
+    if ns.focus.State() then return "custom" end
     m = m == "selected" and "custom" or m
     -- (26.52.51: while a route mode is on, Flow Plan, your custom route waits: its steps go in your last order.)
     if m == "custom" and ns.routeMode.On() then return self:Base() end
@@ -174,12 +177,15 @@ function X:SetMode(m)
     if m == "custom" or m == "selected" then
         -- Custom route starts by picking a step; the radio alone can't.
         if not self:IsCustom() then
-            ns:Print("Custom route: right-click a step: Add to my custom route (or Ctrl+click its ^ in the Flow Router: Set as my custom route).")
+            ns:Print("Custom route: click a step's ^ in the Flow Router, or right-click it: Add to my custom route. It goes first and the rest of your route stays after it. With Ctrl held the route is cleared first, and it's all of it.")
         end
         return
     end
     if not known(m) then ns:Print("no route objective called '" .. tostring(m) .. "'") return end
-    ns.db.nav.sorter, ns.db.nav.baseSorter = m, m
+    -- (26.52.101) In a route mode what you put first is undone and the mode plans by this order; your custom route,
+    -- which waits, stays.
+    local waits = ns.db.nav.sorter == "custom" and ns.routeMode.On() ~= nil and ns.picks.Any()
+    if waits then ns.db.nav.baseSorter = m else ns.db.nav.sorter, ns.db.nav.baseSorter = m, m end
     ns.nav:ClearSelection()
     ns.nav:Collect()
 end

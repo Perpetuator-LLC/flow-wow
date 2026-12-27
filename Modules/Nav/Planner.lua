@@ -693,6 +693,17 @@ local function valid(order)
         end
     end
     if lastTour >= firstOther then return false end
+    -- (26.52.101) What you put first, in its order (Picks.lua): the last clicked, then the earlier ones.
+    if OPT.lead then
+        local at = 0
+        for _, s in ipairs(order) do
+            local n = OPT.lead[s.key]
+            if n and s.key ~= OPT.first and s.key ~= OPT.after then
+                if n < at then return false end
+                at = n
+            end
+        end
+    end
     -- This zone's steps before the next zone's.
     if OPT.here and OPT.away then
         local lastHere, firstAway = 0, math.huge
@@ -730,9 +741,17 @@ local function greedy(p, stops)
             if OPT.here and OPT.here[s.key] then hereLeft = true end
             if OPT.near and OPT.near[s.key] then nearLeft = true end
         end
+        local turn   -- (OPT.lead: whose turn it is among what you put first)
+        if OPT.lead then
+            for _, s in ipairs(remaining) do
+                local n = OPT.lead[s.key]
+                if n and (not turn or n < turn) then turn = n end
+            end
+        end
         local bestI, bestScore
         for i, s in ipairs(remaining) do
             local ready = true
+            if turn and s.key ~= OPT.first and s.key ~= OPT.after and (OPT.lead[s.key] or math.huge) > turn then ready = false end
             for _, dep in ipairs(s.goal.deps or {}) do if left[dep] then ready = false end end
             -- Your chosen step first, then the rest of the tour, then the others.
             if firstLeft and s.key ~= OPT.first then ready = false end
@@ -1159,6 +1178,34 @@ function P.ReadyDep(first, stops)
     return walk(first, 1)
 end
 
+-- (26.52.101) Pure: what you put first brings the steps it waits for with it (a hand-in its objectives), or the
+-- order would do those and then turn to something else before the one you asked for.
+--   picks, lead: { [key] = its place among what you put first } (lead nil: only one); tour: the steps that go
+--   before all others -> tour, lead (as they came when nothing they need is on the route)
+function P.WithNeeds(picks, tour, lead, stops)
+    if not picks then return tour, lead end
+    local byKey = {}
+    for _, s in ipairs(stops or NONE) do byKey[s.key] = byKey[s.key] or s end
+    local places, more = {}, false
+    for key, n in pairs(lead or picks) do places[key] = n end
+    local function need(key, n, depth)
+        local s = byKey[key]
+        if not s or depth > 6 then return end
+        for _, dep in ipairs(s.goal and s.goal.deps or NONE) do
+            if dep ~= key and byKey[dep] and (places[dep] == nil or places[dep] > n) then
+                places[dep], more = n, true
+                need(dep, n, depth + 1)
+            end
+        end
+    end
+    for key, n in pairs(picks) do need(key, n, 1) end
+    if not more then return tour, lead end
+    local all = {}
+    for key in pairs(tour or NONE) do all[key] = true end
+    for key in pairs(places) do all[key] = true end
+    return all, places
+end
+
 -- (0.35.863) Pure: why the step first in the last plan (keep) was or wasn't weighed for keeping this
 -- plan. A broken promise of theme "other" (Desolace: Turn in: Sceptre of Light gave way to Accept:
 -- Bodyguard for Hire as Shipping Label came in) couldn't say whether this rule ran at all.
@@ -1334,11 +1381,12 @@ function P:Plan(p, goals, opts)
     local stops = candidates(p, goals)
     planMark("the cut: every spot's distance from you")
     if #stops == 0 then return nil end
+    OPT.tour, OPT.lead = P.WithNeeds(OPT.picks, OPT.tour, OPT.lead, stops)
     -- (26.52.95) The steps spread all over an area are done on the way through its fixed ones: out of the order here,
     -- and what's left of them goes back in behind those (Spread.lua).
     local SP, along, spreads, keptAlong = ns.spread, nil, nil, nil
     if SP then
-        stops, along, spreads = SP.Take(stops, p.cont, { first = OPT.first, by = OPT.by, tour = OPT.tour, away = OPT.away })
+        stops, along, spreads = SP.Take(stops, p.cont, { first = OPT.first, by = OPT.by, tour = OPT.tour, away = OPT.away, picks = OPT.picks })
         if along then
             if OPT.first and along[OPT.first] then
                 P.firstRefused = { key = OPT.first, along = true, at = GetTime and GetTime() or 0 }
@@ -1509,6 +1557,7 @@ function P:Plan(p, goals, opts)
             cost = function(list) return yardsOf(p, list) end,
             leads = P.LeadsTo, going = o.going, hold = o.hold, held = o.held, by = o.by, active = o.active, tour = OPT.tour, here = OPT.here, away = OPT.away })
         if not okB then ns:Log("nav", "beside: " .. tostring(before)) before, info = order, nil end
+        if OPT.picks and before ~= order and not valid(before) then before, info, camp = order, nil, nil end   -- (what you put first keeps its place)
         order, P.beside, ns.beside.camp = before, info, okB and camp or nil
         if info and info.at == 1 then OPT.first, OPT.after = nil, nil end   -- (what was asked first comes after them)
         planMark("steps beside you first")

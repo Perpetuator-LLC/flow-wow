@@ -286,7 +286,7 @@ ns:Register("test", "plan route: a zone or run you tick by hand is ticked in bot
     end)
 end)
 
-ns:Register("test", "plan route: a step you pick goes first; a line added to your custom route waits", function(t)
+ns:Register("test", "plan route: a step you pick, or add with a click, goes first in the plan; your custom route waits", function(t)
     follow(function(st, said, nav)
         PR.Start()
         ns.nav:Select("96259:1")
@@ -295,9 +295,15 @@ ns:Register("test", "plan route: a step you pick goes first; a line added to you
         t:ok(ns.nav.selection == nil and #nav.focus == 1 and nav.sorter == "custom", "cleared: your custom route isn't")
         PR.all = { step("5763:done", 1434, { text = "Turn in a quest" }) }
         ns.nav.CustomAdd(false, function() ns.nav:Select("5763:done") end)
-        t:ok(#nav.focus == 2 and ns.nav.selection == nil, "added: it waits, " .. #nav.focus .. " lines")
-        t:ok(said[#said]:find("waits until your plan ends", 1, true) and said[#said - 1]:find("added", 1, true), "and says so: " .. said[#said])
-        t:ok(st.on and not ns.nav.addingCustom, "the plan goes on")
+        t:ok(#nav.focus == 1 and ns.nav.selection and ns.nav.selection.first == "5763:done", "added with a click: first in the plan, " .. #nav.focus .. " line")
+        t:eq(ns.focus.State(), "first", "and the route says you changed it")
+        t:ok(ns.focus.StateText():find("first, then your plan", 1, true) ~= nil, "the bar: " .. ns.focus.StateText())
+        t:ok(st.on and not ns.nav.addingCustom and not ns.nav.addFirst, "the plan goes on")
+        ns.focus.ClearClick()
+        t:ok(ns.focus.State() == nil and st.on and #nav.focus == 1 and nav.sorter == "custom", "the bar's x: only that undone; your custom route still waits")
+        ns.nav.CustomAdd(false, function() ns.nav:Select("5763:done") end)
+        ns.xpValue:SetMode("xp")
+        t:ok(ns.focus.State() == nil and #nav.focus == 1 and nav.sorter == "custom" and nav.baseSorter == "xp", "the Most XP radio: undone too, and the plan goes by that order")
     end)
 end)
 

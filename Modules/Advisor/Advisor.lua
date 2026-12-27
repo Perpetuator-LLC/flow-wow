@@ -529,7 +529,7 @@ function Adv.LinkTip(kind, label, step, state, ctrl)
     local N = ns.nav
     if state == "add" or (state == "on" and ctrl) then
         return { N.CustomAddLabel(ctrl), tostring(step or "this step"),
-                 N.CustomAddTip("Its whole quest line goes on your custom route, and the step opens."),
+                 N.CustomAddTip("The step opens too."),
                  "The bar under the Flow Tracker clears a custom route." }
     elseif state == "on" then
         return { "On your custom route", tostring(step or "this step"), "Click: open the step. Ctrl+click: " .. N.CUSTOM_SET .. "." }
@@ -554,7 +554,7 @@ function Adv.Open(item, anchor, ctrl)
         if not ok then ns:Print("couldn't open it: " .. tostring(err)) end
     elseif kind == "goal" then
         local g = goalFor(item.goalKey)
-        -- Its line joins your custom route (0.35.358: "if the user clicks that
+        -- It goes on your custom route (26.52.101: at the top, your route after it; Nav.lua N.CustomAdd) (0.35.358: "if the user clicks that
         -- button, it should make that the route; on another one, that also
         -- gets added"), and its card opens as before.
         -- Only a step the route can take you to: one with no place (a book
@@ -562,7 +562,7 @@ function Adv.Open(item, anchor, ctrl)
         -- (26.51.18) Ctrl held: your custom route is cleared first (Nav.lua N.CustomAdd, as every such entry).
         if g and ns.focus and ns.focus.AddKey and ns.focus.Routable(g) then
             local okA, title = pcall(ns.nav.CustomAdd, ctrl, function() return ns.focus.AddKey(g.key, g.text or g.title) end, g.text or g.title)
-            if okA and title then ns:Print("Custom route: " .. tostring(title) .. " added. Only your picked lines are on the route; the bar under the Flow Tracker clears it.") end
+            if okA and title then ns:Print(ns.nav.AddedWords(title) .. " The bar under the Flow Tracker clears it.") end
         end
         if g and g.points and #g.points > 0 then
             ns.nav:OpenStop(g, anchor)   -- its card: where it is, go here next, point the arrow here

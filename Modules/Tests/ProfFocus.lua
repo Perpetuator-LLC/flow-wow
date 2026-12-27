@@ -197,6 +197,12 @@ ns:Register("test", "professions mode: a pick, turning it on and off are your ow
             t:ok(PF.TakePick(N, "skill:Fishing") and N.selection.first == "skill:Fishing", "on: one of its steps just goes first")
             t:ok(not PF.TakePick(N, "6:1"), "a quest's step isn't its: it joins your custom route, which waits")
             t:ok(PF.TakePick(N, nil) and N.selection == nil, "the pick cleared")
+            -- (26.52.101) A click: any step goes first in it, and it goes on.
+            N.CustomAdd(false, function() return N:Select("6:1") end)
+            t:ok(PF.On() and N.selection.first == "6:1" and ns.focus.State() == "first", "a quest's step added with a click: first, professions mode goes on")
+            t:ok(ns.focus.StateText():find("then professions mode", 1, true) ~= nil, "the bar: " .. ns.focus.StateText())
+            ns.focus.ClearClick()
+            t:ok(PF.On() and N.selection == nil, "undone")
         end)
     end)
 end)

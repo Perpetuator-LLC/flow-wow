@@ -163,6 +163,14 @@ function RW.NotePlan(result)
     RW.planKeys = now
 end
 -- From N:Options: the step it put first and why ("you picked it", "trip", "urgent", "arrived", "settling").
+-- (26.52.101) What you put first was undone (Picks.lua): none of those steps is held any longer. keys: { [key] = any }
+function RW.Forget(keys)
+    if RW.held and keys[RW.held] then RW.held, RW.heldText = nil, nil end
+    local saved = ns.db.nav.arrivedHold
+    if saved and keys[saved.key] then saveHold(nil) end
+    if RW.sinceKey and keys[RW.sinceKey] then RW.sinceKey, RW.since = nil, nil end
+    if RW.forced and keys[RW.forced.key] then RW.forced = nil end
+end
 function RW.Forced(key, by) RW.forced = key and { key = key, by = by } or nil end
 
 -- (0.35.708) The arrow's way for one step ("direct", "path", "gate", "entrance", "fly", "ride", "hop")

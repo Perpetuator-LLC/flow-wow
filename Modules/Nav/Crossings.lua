@@ -424,7 +424,7 @@ function C.WhenWords(state, hold, textOf, waiting, continent)
     local keys, far = hold and hold.keys or {}, hold and hold.farList or {}
     local s
     if #keys > 0 then
-        s = string.format("It waits for %d step%s here first: %s. \"Go here next\" on it to go now.", #keys, #keys == 1 and "" or "s", named(keys))
+        s = string.format("It waits for %d step%s here first: %s. Its ^ in the Flow Router puts it first.", #keys, #keys == 1 and "" or "s", named(keys))
     else
         s = #far > 0 and "Nothing near you is left to do first." or "Nothing is left to do here first."
     end
@@ -529,7 +529,7 @@ function C.ForPlan(goals, sel, first, by, main)
     local function state(key)
         if states[key] then return states[key] end
         local s = "waits"
-        if sel and sel.first == key then s = "picked"
+        if sel and (sel.first == key or (main and ns.picks.Is(key))) then s = "picked"
         elseif not main then s = C.offNow and C.offNow[key] and "off" or "waits"
         else
             local lead = N.plan and N.plan[1] and N.plan[1].goal and N.plan[1].goal.key or nil

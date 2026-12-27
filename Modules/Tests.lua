@@ -19378,8 +19378,8 @@ ns:Register("test", "custom route: a picked step stands for its whole quest line
     t:eq(table.concat(got, " "), "3:1 3:done pickup:4 train:class", "the picked lines' steps and the picked single step; not the other hundred")
     t:eq(#F.FilterBy(list, {}, {}), 0, "no lines' steps: none")
 
-    t:eq(F.Text({ "Cure Poison", "Aquatic Form" }), "Custom route: Cure Poison + Aquatic Form", "the bar names the lines")
-    t:eq(F.Text({ "A", "B", "C", "D", "E" }), "Custom route: A + B + C + 2 more", "many: the first three and a count")
+    t:eq(F.Text({ "Cure Poison", "Aquatic Form" }), "Custom route: only Cure Poison + Aquatic Form", "the bar names the lines, and says they're all of it")
+    t:eq(F.Text({ "A", "B", "C", "D", "E" }), "Custom route: only A + B + C + 2 more", "many: the first three and a count")
     t:eq(F.Text({}), "Custom route", "none named")
 end)
 
@@ -19418,7 +19418,7 @@ ns:Register("test", "click: a custom route's lines are added, cut and cleared fr
     F.AddKey("test:focus-step", "A Test Step")
     t:ok(pcall(F.UpdateBar), "the bar under the Flow Tracker draws")
     if F.bar then
-        t:ok(F.bar:IsShown() and F.bar.text:GetText() == "Custom route: A Test Step", "it names what you're on")
+        t:ok(F.bar:IsShown() and F.bar.text:GetText() == "Custom route: only A Test Step", "it names what you're on")
         t:eq(type(F.bar:GetScript("OnClick")), "function", "and has its click")
     end
     t:ok(F.Clear(), "clearing removes every line")
@@ -19765,7 +19765,7 @@ ns:Register("test", "advice: a line's link says what the click does first, then 
     local tip = Adv.LinkTip("goal", "the step on your route: Turn in: Curing the Sick", "Turn in: Curing the Sick", "add")
     t:eq(tip[1], ns.nav.CUSTOM_ADD, "the heading is what the click does (26.51.18: Add to my custom route)")
     t:eq(tip[2], "Turn in: Curing the Sick", "then the step, on a line of its own")
-    t:ok(tip[3]:find("quest line goes on your custom route", 1, true) and tip[3]:find("Ctrl+click", 1, true), "then the explanation, both clicks")
+    t:ok(tip[3]:find("The step opens too", 1, true) and tip[3]:find("Click: it", 1, true) and tip[3]:find("Ctrl+click", 1, true), "then the explanation, both clicks")
     t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "add", true)[1], ns.nav.CUSTOM_SET, "Ctrl held: Set as my custom route")
     t:eq(Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on", true)[1], ns.nav.CUSTOM_SET, "one on it already, Ctrl held: it can still be set")
     tip = Adv.LinkTip("goal", "x", "Turn in: Curing the Sick", "on")
@@ -28149,7 +28149,7 @@ ns:Register("test", "arrow: the dungeon run's line only on the dungeon route; a 
     t:eq(D.ToggleShows(true, false), false, "a run that's just part of your route: no line")
     t:eq(D.ToggleShows(true, true), true, "on the dungeon route: its line")
     t:eq(D.ToggleShows(false, true), false, "no run: no line")
-    t:ok(F.ArrowText({ "Cure Poison" }):find("Custom route: Cure Poison", 1, true) and F.ArrowText({ "A" }):find("click: change", 1, true), "the custom route's words, and that a click changes it")
+    t:ok(F.ArrowText({ "Cure Poison" }):find("Custom route: only Cure Poison", 1, true) and F.ArrowText({ "A" }):find("click: change", 1, true), "the custom route's words, and that a click changes it")
     local removed
     local items = F.ArrowItems({ { title = "Cure Poison", quest = 1 }, { title = "Blackfathom Deeps", dungeon = "bfd" } },
         function(line) return { text = "dungeon entry for " .. line.title } end)

@@ -1074,21 +1074,24 @@ function N:Collect(gathered)
     -- for a second, and then it just disappears completely from the list":
     -- Professions is unticked on a custom route, and that cut the very step
     -- the custom route was made of.)
-    local pickedKeys
+    -- (26.52.101: nor a step you put first, on any route: Picks.lua.)
+    local PK = ns.picks
+    local pickedKeys = PK.Keys(list)
     local RM = ns.routeMode
     local mode = RM.On()   -- (26.52.51: something else decides what's on the route: Flow Plan)
-    if mode then
-        local first = N.selection and N.selection.first
-        pickedKeys = first and { [first] = true } or nil
-    elseif customOn and FK.Sets then
+    if not mode and customOn and FK.Sets then
         local okS, _, keys = pcall(FK.Sets)
-        pickedKeys = okS and keys or nil
+        if okS then
+            for key in pairs(pickedKeys or {}) do keys[key] = true end
+            pickedKeys = keys
+        end
     end
     list = N.FilterKinds(list, function(kind)
         if customOn and FK.Replaces(kind) then return true end
         return N:Includes(kind)
     end, UnitLevel("player"), pickedKeys)
     left("kinds", list)
+    local whole = list
     -- "Only the dungeon run" (Dungeons.lua): just the prepared run's steps. Here
     -- with the ticks, before the blocked steps are set apart, so a blocked
     -- step of another kind isn't listed either.
@@ -1108,6 +1111,14 @@ function N:Collect(gathered)
         local okF, cut = pcall(ns.focus.Filter, list)
         if okF and type(cut) == "table" then list = cut
         elseif not okF then ns:Log("nav", "custom route: " .. tostring(cut)) end
+    end
+    -- (26.52.101) What you put first stays on whatever route you're on: a mode's, a dungeon run's, your own.
+    if PK.Any() then
+        if ns.focus.State() == "first" then
+            local okP, errP = pcall(PK.Fill, whole)
+            if not okP then ns:Log("nav", "put first: " .. tostring(errP)) end
+        end
+        list = PK.Keep(list, whole, PK.Keys(whole))
     end
     left("custom", list)
     -- (0.35.769) goal.before = key: this step comes before that one (the Grom'gol zeppelin before the
@@ -1204,6 +1215,7 @@ function N:Collect(gathered)
     end
     N.hiddenGoals = hiddenGoals
     left("hidden", shown)
+    local picked, unhidden = PK.Keys(shown), shown   -- (26.52.101: the zones don't take a step you put first)
     -- Your quests by zone, and the zones you haven't picked (0.35.293; picked
     -- one by one since 0.35.316, N.ZoneOn).
     do
@@ -1264,6 +1276,7 @@ function N:Collect(gathered)
         local okC, keptC, outC = pcall(N.CityRiders, shown, N.IsCity, N.GoalZone, mine, N.CityQuestLeadsTo, N.ZoneNameOf)
         if okC then shown, N.cityLeftOut = keptC, outC end
     end
+    shown = PK.Keep(shown, unhidden, picked)
     left("zones", shown)
     -- A step that waits for one you hid (a quest's hand-in, its objective
     -- hidden) can't be done yet either: off the route, with the reason
@@ -1332,8 +1345,8 @@ function N:Collect(gathered)
     -- and the route objective (what the route optimises; XpValue.lua) weighs
     -- the steps and may pick which ones count.
     if ns.xpValue then
-        local okA, picked = pcall(ns.xpValue.Apply, ns.xpValue, shown)
-        if okA and picked then shown = picked end
+        local okA, count = pcall(ns.xpValue.Apply, ns.xpValue, shown)
+        if okA and count then shown = PK.Keep(count, shown, picked) end
     end
     left("order", shown)
     if HI then HI.Done(watch) end
@@ -1360,6 +1373,7 @@ function N:Collect(gathered)
         local okX, errX = pcall(ns.crossings.Judge, goals)
         if not okX then ns:Log("nav", "crossings: " .. tostring(errX)) end
     end
+    PK.Look()   -- (26.52.101: a step you put first that's done goes, and the last one gives your usual order back)
     N.planDirty = true
 end
 
@@ -2480,8 +2494,8 @@ end
 function N.PickedKeep()
     local F = ns.focus
     local keys = F and F.Active and F.Active() and not F.idle and F.LineKeys and F.LineKeys() or nil
-    local first = N.selection and N.selection.first
-    return function(g) return N.PickedStepOf(g, first, keys) end
+    -- (26.52.101: every step you put first, not only the one that leads)
+    return function(g) return N.PickedStepOf(g, nil, keys) or (g ~= nil and ns.picks.At(g.key) ~= nil) end
 end
 
 -- Turn the faint profession arrow on or off, and redo the route.
@@ -2936,6 +2950,7 @@ function N:SetMode(mode)
 end
 
 function N:Goals() return goals end
+function N._Goals(list) if list then goals = list end return goals end   -- (tests)
 
 -------------------------------------------------------------------------------
 -- HUD arrow: a chevron drawn from thin lines with a soft glow, a centre
@@ -4891,7 +4906,7 @@ function N.HeldWhy(key)
     if N.trip and N.trip.key == key then return N.trip.why or "trip" end
     local RW, RS = ns.routeWatch, ns.routeSettle
     if RW and RW.held == key then return "arrived" end
-    if N.selection and N.selection.first == key then return "you picked it" end
+    if ns.picks.Is(key) then return "you picked it" end
     if RS and RS.frozen and RS.frozen.key == key then return "frozen" end
     if RW and RW.forced and RW.forced.key == key then return RW.forced.by end
     return nil
@@ -4940,7 +4955,7 @@ function N.NoteFirst(result, p)
     local held = N.trip and N.trip.key == s.goal.key and N.trip.why or nil
     local RW = ns.routeWatch
     if not held and RW and RW.held == s.goal.key then held = "arrived" end
-    if not held and N.selection and N.selection.first == s.goal.key then held = "you picked it" end
+    if not held and ns.picks.Is(s.goal.key) then held = "you picked it" end
     ns:Log("nav", N.FirstWords(old, now, held))
     -- (0.35.704) Every change kept for the diagnostics, flips back and forth noted (RouteWatch.lua).
     if old and not old.onRoute then old.gone = true end   -- (0.35.938: done, or no longer a step: coming back from it is no flip)
@@ -5272,16 +5287,13 @@ function N.AreaSplit(list, zone, p, zoneOf, current)
 end
 
 -------------------------------------------------------------------------------
--- Choosing the route. N.selection = { first = goal key, tour = { [key] = true } }
---   first : the next step you picked (its ^ in the Flow Router). A plain click
---           (N:PutFirst, 26.51.8) puts it first and leaves the order as it was;
---           "Add to my custom route" (N:Select through N.CustomAdd; its Ctrl+click and the
---           ^'s clear the custom route first, 26.51.18) makes it a Custom route
---           (orange): this step first, with the (o), the rest planned after it,
---           Custom until you pick Most XP or Shortest again (or click the (o)).
---   tour  : steps that must all come before anything else (picking one of the
---           "!" quest pickups puts all pickups first: !3 -> the other pickups
+-- Choosing the route. N.selection = { first = goal key, tour = { [key] = true }, queue = { entry, ... } }
+--   first : the step you put first (its ^ in the Flow Router, "Add to my custom route"; N.CustomAdd, below)
+--   tour  : the steps that go with it (picking one of the "!" quest pickups puts this
+--           hub's other pickups after it: !3 -> what else you put first -> the other pickups
 --           -> then the normal plan)
+--   queue : everything you put first, the last clicked on top (26.52.101, Picks.lua, which keeps all of this).
+--           While there is one the order says Custom route (F.State, Focus.lua).
 -- Your own waypoint (Waypoint.lua) is NOT part of the route: see
 -- N.WaypointChoice (the arrow follows it in green while it's set).
 -------------------------------------------------------------------------------
@@ -5363,6 +5375,8 @@ function N:PickupKeys(radius)
     return any and t or nil
 end
 
+-- Your custom route becomes this step's quest line, or gets it added (Focus.lua's part), and it goes first. A click
+-- that leaves your route as it is under it goes through N.CustomAdd, which sets N.addFirst (26.52.101).
 function N:Select(key)
     -- On a shared party route, choosing edits the shared route instead:
     -- a shared step moves to the front; anything else is added at the front.
@@ -5377,17 +5391,24 @@ function N:Select(key)
         end
         return
     end
+    if key and N.addFirst then
+        local text
+        for _, g in ipairs(goals) do if g.key == key then text = g.text or g.title break end end
+        ns.picks.Lead({ key = key, title = text or N.addFirst })
+        return true
+    end
     -- (26.52.3) In professions mode a step of its route just goes first: your custom route waits as it is.
     if ns.profFocus and ns.profFocus.TakePick(self, key) then return true end
     if ns.routeMode.Ask("pick", self, key, N.addingCustom) then return true end   -- (26.52.51: Flow Plan)
-    local tour
-    if key and key:find("^pickup:") then tour = self:PickupKeys() end
-    self.selection = key and { first = key, tour = tour } or nil
-    ns.db.nav.selectedKey = key  -- kept across /reload
     -- Picking a step: Custom route (orange). Clearing it: back to optimised
     -- (your last objective).
     if key then
+        ns.picks.Put({ key = key })
         ns.db.nav.sorter = "custom"
+    else
+        ns.picks.Undo("your picks cleared")
+    end
+    if key then ns.focus.UpdateBar()
     elseif ns.db.nav.sorter == "custom" or ns.db.nav.sorter == "selected" then
         ns.db.nav.sorter = ns.xpValue and ns.xpValue:Base() or "distance"
     end
@@ -5398,59 +5419,34 @@ end
 
 function N:ClearSelection() self:Select(nil) end
 
--- (26.51.8) The ^ in the Flow Router: "If I click the up arrow, just that one goes to the top ... and then
--- when it clears, I want to go back to the default route ... if you hold control and you click it, then it
--- clears the route and moves it." Since 0.35.358 the ^ made your custom route that step's quest line and
--- nothing else (N:Select, Focus.lua), which is right for some trips and wrong for "I'm here, I'll wait for
--- them". Now:
---   a click       this step first, and the route you were on carries on after it in its own order (Most
---                 XP, Shortest, or your custom route, its lines kept). It's your pick for the first step
---                 only: the order isn't changed, nothing is added to a custom route, and once the step is
---                 done (N.PickDone) the route is as it was. Kept first like any pick ("you picked it": a
---                 pick, never a broken promise, RouteWatch.lua).
---   Ctrl+click    "Set as my custom route (clears it first)" (26.51.18, N.CustomAdd): your custom route is
---                 cleared, then this step's quest line is all of it, this step first.
--- Every place that sends a step to the top calls this. -> "first" or "custom" (what it did), nil: no step.
+function N.Unpin() pinnedKey = nil end
 function N.CtrlHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
+-------------------------------------------------------------------------------
+-- "Add to my custom route" and the ^ in the Flow Router: one action, one way everywhere (26.52.101)
+--
+-- "Clicking on the chevron, I think it's the same exact action. ... Just making that behave just like the tooltip
+-- button does, I think, is the mission." Every entry that changes your route by hand (the ^, a step's menu on the map,
+-- in the Flow Router and the Flow Tracker, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line)
+-- reads its words from N.CustomAddLabel and does its click through N.CustomAdd:
+--   a click       "Add to my custom route": what's on your route stays, and this goes to the top (Picks.lua). On a
+--                 custom route of picked lines (Focus.lua) it joins them.
+--   Ctrl held     "Set as my custom route (clears it first)": your route is cleared, then this, its quest line with
+--                 it, is all of it.
+-- Either way the order says Custom route until nothing of yours is left in it. In a route mode (Flow Plan, Focus,
+-- professions mode) a click puts it first within the mode.
+-- (History: until 26.51.8 the ^ made your custom route that step's quest line and nothing else; then it only put the
+-- step first, and the order went on saying Most XP, which it no longer was, while "Add" from Most XP cut the rest.)
+-- The words change as Ctrl goes down and up (a menu's entries through their refresh, Menu.lua; a button through
+-- N.OnCtrl), and every tooltip names both.
+-------------------------------------------------------------------------------
+-- The ^ of a step, clicked. clear: Ctrl was held; text: the step's words. -> your custom route's kind now (F.State), nil: no step
 function N:PutFirst(key, clear, text)
     if type(key) ~= "string" then return nil end
-    -- (On a shared party route the pick edits the shared route: N:Select does that either way.)
-    if ns.party and ns.party.Following and ns.party:Following() then
-        self:Select(key)
-        return "custom"
-    end
-    if clear then
-        N.CustomAdd(true, function() self:Select(key) end, "the Flow Router's ^ with Ctrl")
-        return "custom"
-    end
-    local tour
-    if key:find("^pickup:") then tour = self:PickupKeys() end   -- (as any pick: this hub's pickups with it)
-    self.selection = { first = key, tour = tour }
-    ns.db.nav.selectedKey = key  -- kept across /reload, like any pick
-    self.planDirty = true
-    pinnedKey = nil
-    -- (On a custom route the pick may be a step outside its lines: Focus.lua F.WithPick keeps it, at the
-    -- next gathering.)
-    if ns.routeMode.On() or (ns.focus and ns.focus.Active and ns.focus.Active()) then N.RequestCollect("a step put first") end
-    if text then ns:Print(string.format("%s first, then %s as it was.", tostring(text), N.OrderWords())) end
-    return "first"
+    local step = { key = key, text = text }
+    for _, g in ipairs(goals) do if g.key == key then step = g break end end
+    N.CustomAdd(clear, function() return N.CustomStep(step, not text) end, text or "the Flow Router's ^")
+    return ns.focus.State()
 end
--------------------------------------------------------------------------------
--- "Add to my custom route", one way everywhere (26.51.18)
---
--- "Every where we have the 'add to my custom route' we should make say that by default and if the user
--- holds ctrl then it switches to 'set as custom route' or something that communicates to users 'clear'
--- then 'add'." Every entry that adds to your custom route (a step's menu on the map, in the Flow Router
--- and the Flow Tracker, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, the
--- Ctrl+click on the Flow Router's ^) reads its words from N.CustomAddLabel and does its click through
--- N.CustomAdd, so the words and what they do can't drift apart:
---   a click       "Add to my custom route": it joins your custom route beside what's on it (with no custom
---                 route yet, it starts one).
---   Ctrl held     "Set as my custom route (clears it first)": your custom route (its lines, and a step you
---                 put first) is cleared, then this is added: it's all of your custom route.
--- The words change as Ctrl goes down and up (a menu's entries through their refresh, Menu.lua; a button
--- through N.OnCtrl), and every tooltip names both.
--------------------------------------------------------------------------------
 N.CUSTOM_ADD = "Add to my custom route"
 N.CUSTOM_SET = "Set as my custom route (clears it first)"
 -- Pure: an entry's words. ctrl: Ctrl is held; what: what it adds when that isn't the step itself ("this
@@ -5462,21 +5458,25 @@ function N.CustomAddLabel(ctrl, what, note)
     local s = what and ("Add " .. tostring(what) .. " to my custom route") or N.CUSTOM_ADD
     return note and (s .. " " .. tostring(note)) or s
 end
--- Pure: the tooltip's words for both clicks, after what the entry adds (a sentence, or nil).
-function N.CustomAddTip(says)
+-- The tooltip's words for both clicks, after what the entry adds (a sentence, or nil). beside: a click adds
+-- it to a custom route of picked lines without putting it first.
+N.CLICK_ADDS = "Click: it goes to the top, and everything on your route stays after it."
+N.CLICK_JOINS = "Click: it joins what's on your custom route, and goes first."
+N.CTRL_SETS = "Ctrl+click: your route is cleared first, then this is all of it."
+function N.CustomAddTip(says, beside)
     return (says and (tostring(says) .. " ") or "")
-        .. "Click: added beside what's on your custom route (with none yet, it starts one). "
-        .. "Ctrl+click: your custom route is cleared first, then this is all of it."
+        .. (beside and "Click: added beside what's on your custom route." or ns.focus.State() == "lines" and N.CLICK_JOINS or N.CLICK_ADDS)
+        .. " " .. N.CTRL_SETS
 end
--- Clears your custom route: its lines, and a step you put first. -> true when there was something to clear.
+-- Clears your custom route: its lines, and what you put first. -> true when there was something to clear.
 function N.CustomClear(why)
     local F, any = ns.focus, false
     if F and F.Clear then any = F.Clear(why or "set as my custom route") and true or false end
-    if N.selection or (ns.db.nav and ns.db.nav.selectedKey) then N:ClearSelection(); any = true end
+    if ns.picks.Any() then N:ClearSelection(); any = true end
     return any
 end
--- The click of every "Add to my custom route" entry. clear: Ctrl was held (clear it first); add: a
--- function that adds this (and says so in chat); why: for the custom route's log. -> what add returned.
+-- The click of every such entry. clear: Ctrl was held (clear it first); add: a function that adds this (and says so
+-- in chat); why: for the custom route's log. -> what add returned.
 function N.CustomAdd(clear, add, why)
     local following = ns.party and ns.party.Following and ns.party:Following()
     if clear and not following then   -- (a shared party route isn't your custom route: nothing to clear)
@@ -5485,27 +5485,43 @@ function N.CustomAdd(clear, add, why)
         end
     end
     if type(add) ~= "function" then return nil end
-    N.addingCustom = true   -- (a route mode tells this from a step picked to go first)
+    -- (26.52.101) A click leaves your route under it, unless it's a custom route of picked lines: then it joins them.
+    local wasFirst, wasAdding = N.addFirst, N.addingCustom
+    N.addFirst = not clear and not following and ns.focus.State() ~= "lines" and tostring(why or "a step") or nil
+    N.addingCustom = not N.addFirst or nil   -- (a route mode tells this from a step picked to go first)
     local lines, mode = #(ns.db.nav.focus or {}), ns.routeMode.On()
     local ok, res = pcall(add)
-    N.addingCustom = nil
+    N.addFirst, N.addingCustom = wasFirst, wasAdding
     if not ok then error(res, 0) end
-    if mode and mode.customAdded then ns.routeMode.Ask("customAdded")   -- (26.52.85: Focus lets your custom route lead)
-    elseif mode and #(ns.db.nav.focus or {}) > lines then ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
+    local more = #(ns.db.nav.focus or {}) > lines
+    if mode and mode.customAdded then
+        if clear or more then ns.routeMode.Ask("customAdded") end   -- (26.52.85: Focus lets your custom route lead)
+    elseif mode and more then ns:Print("It waits until " .. tostring(mode.word) .. " ends, or you pause it.") end
     return res
 end
--- A step added the way its entry always did: its quest line joins your custom route and it goes first
--- (N:Select, Focus.lua); a step across the sea leads with its zeppelin or boat (Crossings.lua).
-function N.CustomStep(g)
+-- What the click did, for the chat. title: what was added.
+function N.AddedWords(title)
+    if ns.focus.State() == "lines" then return "Custom route: " .. tostring(title) .. " added." end
+    return "Custom route: " .. tostring(title) .. " first, then the rest of " .. N.OrderWords() .. "."
+end
+-- A step added the way every entry for a step does: it goes first, on a custom route of lines with its quest line
+-- (N:Select, Focus.lua); a step across the sea leads with its zeppelin or boat (Crossings.lua). quiet: no chat line.
+function N.CustomStep(g, quiet)
     if not (g and g.key) then return nil end
     if ns.crossings and ns.crossings.CanLead and ns.crossings.CanLead(g) then return ns.crossings.Lead(g) end
-    return N:Select(g.key)
+    local first = N.addFirst
+    if first then N.addFirst = g.text or g.title or first end   -- (its words, for one that isn't on the route yet)
+    local res = N:Select(g.key)
+    -- (A crossing set as your custom route, for no step beyond it: it's the line itself.)
+    if not first and g.key:find("^cross:") and ns.focus.Custom() and #ns.db.nav.focus == 0 then ns.focus.AddKey(g.key, g.text or g.title) end
+    if first and not quiet then ns:Print(N.AddedWords(g.text or g.title or g.key)) end
+    return res
 end
--- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), disabled, why.
+-- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), beside (N.CustomAddTip), disabled, why.
 -- Its words follow Ctrl while the menu is open (refresh; Menu.lua redraws on MODIFIER_STATE_CHANGED).
 function N.CustomAddItem(opts)
     opts = opts or {}
-    local it = { disabled = opts.disabled, customAdd = true, tip = N.CustomAddTip(opts.says) }
+    local it = { disabled = opts.disabled, customAdd = true, tip = N.CustomAddTip(opts.says, opts.beside) }
     it.refresh = function(row) row.text = N.CustomAddLabel(N.CtrlHeld(), opts.what, opts.note) end
     it.refresh(it)
     it.func = function() return N.CustomAdd(N.CtrlHeld(), opts.add, opts.why) end
@@ -5514,7 +5530,6 @@ end
 -- The step menus' entry (the map's pins and areas, the Flow Router's and the Flow Tracker's rows).
 function N.CustomStepItem(g, disabled)
     return N.CustomAddItem({ disabled = disabled, why = g and (g.text or g.title or g.key) or nil,
-        says = "Its quest line joins your custom route, and this step goes first.",
         add = function() return N.CustomStep(g) end })
 end
 -- Buttons whose words follow Ctrl (the step card's link, Flow Quest Line's button, Flow Improvements'
@@ -5529,25 +5544,23 @@ ns:On("MODIFIER_STATE_CHANGED", function(key)
     if type(key) == "string" and key:find("CTRL") then N.CtrlChanged() end
 end)
 
--- The same as a right-click menu entry (the Flow Router's and the Flow Tracker's step menus), beside
--- "Add to my custom route" (N.CustomStepItem), whose Ctrl+click is the ^'s. blocked: the step is held back
--- (nothing to put first).
-function N.FirstItem(g, blocked)
-    return { text = "Do this first (then your route as it was)", disabled = blocked and true or nil,
-        tip = "This step goes to the top; the route you're on carries on after it, and is as it was once it's done.",
-        func = function() N:PutFirst(g and g.key, false, g and (g.text or g.title) or nil) end }
+-- Your usual order's name ("Most XP"), or the mode's that leads ("your plan").
+function N.OrderName()
+    local mode = ns.routeMode.On()
+    if mode then return tostring(mode.word) end
+    if ns.profFocus and ns.profFocus.On() then return "professions mode" end
+    local def = ns:Get("routeObjective", ns.xpValue:Base())
+    return tostring(def and def.label or ns.xpValue:Base())
 end
--- Pure but for the saved order: what the route goes back to, in words ("Most XP", "your custom route").
-function N.OrderWords(mode, custom)
-    local X = ns.xpValue
-    mode = mode or (X and X.Mode and X:Mode()) or "distance"
-    if custom == nil then custom = ns.focus and ns.focus.Active and ns.focus.Active() or false end
-    if mode == "custom" then return custom and "your custom route" or "your route" end
-    local def = ns:Get("routeObjective", mode)
-    return "your route (" .. tostring(def and def.label or mode) .. ")"
+-- What a step you put first goes before, in words: "your custom route", "your route (Most XP)", "your plan".
+function N.OrderWords()
+    if ns.focus.Active() then return "your custom route" end
+    local name = N.OrderName()
+    if ns.routeMode.On() or (ns.profFocus and ns.profFocus.On()) then return name end
+    return "your route (" .. name .. ")"
 end
--- Pure: is your pick done, so the route carries on without it? first: the step N:Options puts first
--- for it (nil: it's gone), tour: its pickups left, picked: there is a pick, sinceLoad: seconds since the
+-- Pure: is your pick done, so the route carries on without it (Picks.lua PK.Look)? first: the step that
+-- leads for it (nil: it's gone), tour: its pickups left, picked: there is a pick, sinceLoad: seconds since the
 -- load (not in the first 20: quest data may not be in yet, and the pick would be dropped too early).
 function N.PickDone(first, tour, picked, sinceLoad)
     return (not first and not tour and picked and (sinceLoad or 0) > 20) and true or false
@@ -5768,14 +5781,34 @@ function N:Options(sel)
     sel = sel or self.selection or {}
     local present = {}
     for _, g in ipairs(goals) do present[g.key] = true end
-    local first = sel.first and present[sel.first] and sel.first or nil
+    -- (26.52.101) What you put first, the last clicked on top (Picks.lua): one step leads, or a whole quest line or
+    -- dungeon run does (first nil: the planner picks among its steps). lead: each one's place among them.
+    local PK = ns.picks
+    local queue = sel.queue or (sel.first and { { key = sel.first } }) or nil
+    local picks = queue and PK.Order(queue, function(e) return PK.StepsOf(e, goals) end) or nil
+    local first = picks and picks.first or nil
     local by = first and "you picked it" or nil
+    local tour, lead
+    if picks then
+        local with = picks.top == queue[1] and sel.tour or nil   -- (this hub's other pickups, while the one you picked is there)
+        if with or picks.n > 1 or not first then
+            tour, lead = {}, {}
+            for key, n in pairs(picks.keys) do tour[key], lead[key] = true, n end
+            for key in pairs(with or {}) do
+                if present[key] then tour[key], lead[key] = true, lead[key] or picks.n + 1 end
+            end
+            if picks.n == 1 then lead = nil end
+        end
+    end
+    -- Just undone (PK.Undo): the step that led before leads again by the usual rules; nothing holds the pick's.
+    local back = main and N.keepBack or nil
+    local function may(key) return tour == nil or tour[key] == true end   -- (no rule below goes ahead of what you put first)
     -- (0.35.852) Frozen: the flight map open, talking to the step's NPC, or standing at a flight or
     -- zeppelin step's flight master or tower: the step first now stays, whatever comes up (RouteSettle.lua).
     -- "I clicked the flight master, nearly took the flight, and right then it sent me elsewhere."
-    if not first and main and not sel.noHold and ns.routeSettle and ns.routeSettle.FrozenKey then
+    if not first and main and not back and not sel.noHold and ns.routeSettle and ns.routeSettle.FrozenKey then
         local okZ, key = pcall(ns.routeSettle.FrozenKey, present, self:PlayerPos())
-        if okZ and key and not (sel.tour and not sel.tour[key]) then first, by = key, "frozen" end
+        if okZ and key and may(key) then first, by = key, "frozen" end
     end
     -- (0.35.631) A trip you spent your hearthstone (or a flight) on: its step stays first until it's
     -- done. "It was telling me to Hearth so that I could go and turn in a quest ... So I Hearthed, and
@@ -5785,7 +5818,7 @@ function N:Options(sel)
     if not first and not sel.noHold then
         N.trip = N.trip or ns.db.nav.trip   -- (kept over a reload)
         local held = N.HeldTrip(N.trip, present, time())
-        if held then first, by = held, N.trip.why or "trip"
+        if held then if may(held) then first, by = held, N.trip.why or "trip" end
         elseif N.trip and (time() > (N.trip.till or 0) or GetTime() - (N.loadedAt or 0) > 20) then
             ns:Log("nav", string.format("trip: %s no longer held (%s)", tostring(N.trip.key), time() > (N.trip.till or 0) and "too long ago" or "it's done"))
             N.trip, ns.db.nav.trip = nil, nil
@@ -5795,7 +5828,7 @@ function N:Options(sel)
     -- Any urgent step (goal.urgentYards: full bags, broken gear) comes first once you're within its reach,
     -- the nearest of them: "It's suggesting that my bags are full so that I go sell one item ... and that I
     -- use my Hearthstone to get there." Further off it's planned where it fits. A step you picked still wins.
-    if not first then
+    if not first and not picks then
         local p = self:PlayerPos()
         local best, bestD
         for _, g in ipairs(goals) do
@@ -5814,9 +5847,9 @@ function N:Options(sel)
     end
     -- (0.35.704) Arrived at the step you were heading to: it stays first until it's done, so a ding
     -- (and the new quests it brings) can't send you off mid-errand (RouteWatch.lua).
-    if not first and not sel.noHold and ns.routeWatch then
+    if not first and not back and not sel.noHold and ns.routeWatch then
         local okA, key = pcall(ns.routeWatch.Arrived, present, self:PlayerPos())
-        if okA and key and not (sel.tour and not sel.tour[key]) then first, by = key, "arrived" end   -- (a Custom route keeps to its own steps)
+        if okA and key and may(key) then first, by = key, "arrived" end   -- (a Custom route keeps to its own steps)
     end
     -- (0.35.705) A step that only just became first stays first a minute: two steps that cost about the
     -- same no longer swap at each replan ("short to long, short to long").
@@ -5829,9 +5862,9 @@ function N:Options(sel)
         local okP, k, w = pcall(ns.loginPromise.Pending, present, time())
         if okP then loginKey, loginWaits = k, w end
     end
-    if not first and not sel.noHold and not (loginKey or loginWaits) and ns.routeWatch and ns.routeWatch.Settled then
+    if not first and not back and not sel.noHold and not (loginKey or loginWaits) and ns.routeWatch and ns.routeWatch.Settled then
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
-        if okS and key and not (sel.tour and not sel.tour[key]) then first, by = key, "settling" end
+        if okS and key and may(key) then first, by = key, "settling" end
     end
     -- (26.52.39) A crossing waits for the steps near you and in your picked zones, unless you picked it or set off
     -- for it: put on the steps here, and one that waits isn't put first by the rules above (Crossings.lua).
@@ -5841,39 +5874,30 @@ function N:Options(sel)
         if okX then first, by, crossLater, crossHeld = f, b, l, h
         else ns:Log("nav", "crossings: " .. tostring(f)) end
     end
-    local asked = by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
+    local asked = picks and "you picked it" or by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
     local spent = first and N.trip and N.trip.key == first and first or nil
     -- (0.35.807) The flight to that step, when the route flies you there: the walk to the flight master
     -- goes first (FlightStep.lua). Also when nothing else is first but the flight's step was first before.
     if ns.flightStep and ns.flightStep.First then
         local prev = N.plan and N.plan[1] and N.plan[1].goal and N.plan[1].goal.key or nil
+        if back then prev = back.key end
         -- (0.35.938: after a load, the step first at logout is the one a flight step may lead to, LP.Pending.)
         if main and not loginKey and ns.beside then prev = ns.beside.KeepKey(prev, present) end   -- (26.52.17: a trip put off for a step on its way)
         if loginKey then prev = loginKey elseif loginWaits then prev = nil end
         local okF, fk = pcall(ns.flightStep.First, goals, first, by, prev)
-        if okF and fk and not (crossHeld and crossHeld[fk]) then
+        local leads
+        if picks and not first and okF and fk then
+            for _, g in ipairs(goals) do if g.key == fk then leads = g.flightFor or g.before end end
+        end
+        if okF and fk and not (crossHeld and crossHeld[fk]) and (first or may(leads or fk)) then
             spent = spent and fk or nil
             first, by = fk, "flight step"
         end
     end
     if main and ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(first, by) end
-    local tour
-    if sel.tour then
-        tour = {}
-        for k in pairs(sel.tour) do if present[k] then tour[k] = true end end
-        if not next(tour) then tour = nil end
-    end
-    -- (Not in the first seconds after login: quest data may not be in yet, and
-    -- a step chosen before the reload would be dropped too early.)
-    -- Your pick is done: the route carries on from here in the order it had (a ^ clicked plainly left it
-    -- as it was, 26.51.8; a pick that made a Custom route stays Custom until you choose Most XP or Shortest).
-    if N.PickDone(first, tour, self.selection ~= nil, GetTime() - (N.loadedAt or 0)) then
-        self.selection = nil
-        ns.db.nav.selectedKey = nil
-    end
     -- Default (nothing chosen): pick up the quests in this hub before heading
     -- out, like a walkthrough does, as long as your quest log has room.
-    if not tour and not sel.first and self:Mode() ~= "quests" then
+    if not picks and self:Mode() ~= "quests" then
         tour = self:PickupKeys()
     end
     -- (Until 0.35.496 a dungeon run on your route came first: its pickups,
@@ -5896,7 +5920,7 @@ function N:Options(sel)
                 partyFirst = partyFirst or k
             end
         end
-        if partyFirst then first = partyFirst end
+        if partyFirst then first, lead = partyFirst, nil end
     end
     -- Finish the zones you ticked first, else this zone before leaving it
     -- (see N.AreaSplit).
@@ -5960,7 +5984,7 @@ function N:Options(sel)
         N.lastTour = tour                     -- (0.35.852: this hub's pickups, for a broken promise's record)
     end
     local okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end)
-    return { first = first, by = by, tour = tour, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
+    return { first = first, by = by, tour = tour, lead = lead, picks = picks and picks.keys or nil, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
              ride = ns.rides and ns.rides.PlanRide() or nil,
              -- (Trips you've made, and how long they took: Legs.lua.)
@@ -5969,7 +5993,7 @@ function N:Options(sel)
              kept = N.optionalKept,
              -- (0.35.852: a travel step Flow put first may be let go when clearly beaten; never your pick,
              -- a trip already spent, urgent, or frozen: Planner.lua OPT.release.)
-             release = (by == "flight step" or by == "arrived" or by == "settling") or nil,
+             release = (not picks and (by == "flight step" or by == "arrived" or by == "settling")) or nil,
              -- (26.52.17) Steps beside you before a long way off (Beside.lua). Your party's shared route keeps its order.
              beside = main and ns.beside and not (ns.party and ns.party:Following()) and ns.beside.Opts(asked, spent) or nil }
 end
@@ -5989,7 +6013,7 @@ function N:PlanFor(key)
     local p = self:PlayerPos()
     if not (p and ns.planner) then return nil end
     local tour = key and key:find("^pickup:") and self:PickupKeys() or nil
-    local ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, self:Options({ first = key, tour = tour }))
+    local ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, self:Options(key and { first = key, tour = tour, queue = ns.picks.With(ns.picks.List(), { key = key }) } or {}))
     -- (The route's own order round a crossing is put back on the steps.)
     if ns.crossings and ns.crossings.ForPlan then pcall(ns.crossings.ForPlan, goals) end
     previewCache[cacheKey] = (ok and result) or false
@@ -6100,12 +6124,16 @@ local function choose(p)
                 if okL then loginKey, loginCostly = k, c end
             end
             local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
+            -- (26.52.101) What you put first was undone: the step that led before it is the one to keep, never the pick (Picks.lua).
+            local back = N.keepBack
+            N.keepBack = nil
+            if back and not loginKey then keepKey = back.key end
             local owedCostly
             if ns.beside and not loginKey then
                 local there = keysOf(goals)
                 keepKey, owedCostly = ns.beside.KeepKey(keepKey, there)   -- (26.52.17: the trip put off for a step on its way)
             end
-            if opts and not opts.first and keepKey then
+            if opts and not opts.first and keepKey and not (opts.picks and not opts.picks[keepKey]) then
                 opts.keep = keepKey
                 -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
                 -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
@@ -7642,7 +7670,7 @@ local function buildCard()
     }
     -- Their words follow Ctrl while the card is open, and pointing at them names both clicks.
     N.FollowCtrl(f.links.first, { words = function(ctrl) return N.CustomAddLabel(ctrl) end,
-        tip = function() return N.CustomAddTip("Its quest line joins your custom route, and this step goes first.") end })
+        tip = function() return N.CustomAddTip() end })
     N.FollowCtrl(f.links.quest, { words = N.QuestLinkLabel, tip = function() return N.QuestLinkTip(InCombatLockdown()) end,
         arm = function(self)
             local O, g = ns.mapOpen, f.goal
@@ -8607,8 +8635,9 @@ local function update()
     mark()
     N.aim.on, N.aim.pin, N.aim.profX, N.aim.profPin, N.aim.mainB = false, nil, nil, nil, nil
     -- Route colour follows the order mode (purple / blue / gold): recolour on change.
-    if cfg.sorter ~= N.lastSorter then
-        N.lastSorter = cfg.sorter
+    local order = ns.xpValue:Mode()
+    if order ~= N.lastSorter then
+        N.lastSorter = order
         ns.theme:UpdateRoute()
         if ns.mapOverlay and WorldMapFrame:IsShown() then pcall(ns.mapOverlay.Redraw, ns.mapOverlay) end
     end
@@ -9111,7 +9140,7 @@ ns:OnLoad(function(saved)
             saved.nav.profArrow, saved.nav.profMinimap, saved.nav.profArrowSide = true, true, false
         end
     end
-    if saved.nav.selectedKey then N.selection = { first = saved.nav.selectedKey } end
+    N.selection = ns.picks.Load(saved.nav)   -- (26.52.101: everything you put first)
     ns.theme:UpdateRoute()
     frame = buildArrow()
     local acc, collectAcc, aimAcc = 0, 0, 0

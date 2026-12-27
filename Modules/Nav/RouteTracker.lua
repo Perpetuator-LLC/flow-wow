@@ -437,7 +437,6 @@ local function build()
                     { title = true, text = g.text or g.title or "This step" },
                     { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
                     { text = "Point the arrow here (your waypoint)", func = function() if ns.mapOverlay then ns.mapOverlay.PointHere(g) end end },
-                    ns.nav.FirstItem(g, self.blocked ~= nil),   -- (26.51.8: as a plain click on the Flow Router's ^)
                     -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
                     -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
                     ns.nav.CustomStepItem(g, self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g))),

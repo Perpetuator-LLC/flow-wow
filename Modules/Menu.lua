@@ -1136,14 +1136,14 @@ function Menu:RouteItemsRaw()
     -- "I just have to go down to it and hover it").
     if sort == "custom" then
         section("Custom route", {
-            { text = "|cffff8080Clear your custom route|r (back to " .. (ns.xpValue:Base() == "xp" and "Most XP" or "Shortest path") .. ")",
+            { text = "|cffff8080Clear your custom route|r (back to " .. nav.OrderName() .. ")", tip = ns.focus.StateText(),
               func = function() if ns.focus then ns.focus.ClearClick() else nav:ClearSelection() end end },
         })
     end
     local order = {
         { text = ns.theme:ModeText("distance", "Shortest path"), radio = true, checked = sort == "distance", func = function() ns.xpValue:SetMode("distance") end },
         { text = ns.theme:ModeText("xp", "Most XP first"), radio = true, checked = sort == "xp", func = function() ns.xpValue:SetMode("xp") end },
-        -- On while you've picked the next step yourself (a ^ / Go here next);
+        -- On while you've changed the route yourself (a ^, Add to my custom route);
         -- the two above put you back on an optimised route.
         -- (0.35.423: only shown while you're on one. Off it, the greyed row
         -- "Custom route (pick a step: its ^ or Go here next)" made the menu wide.)

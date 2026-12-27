@@ -531,7 +531,7 @@ What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-
 
 `Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`; Flow Plan is the first, Focus the second (below). A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
-`F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. So there is nothing to put
+`F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
 back, whatever ends it. **Read those four, never the saved fields.** `N:Collect` cuts with the mode's `filter` where a custom route
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
 Professions mode is older and goes in front of any of them. The last one you asked for leads: starting a plan stops professions mode; ticking
@@ -1247,7 +1247,20 @@ custom route is on, `N:Includes` / `N:SetKind` / `N:SetAllKinds` read and write 
 `Modules/Nav/Focus.lua` (`ns.focus`): a custom route's quest lines (`ns.db.nav.focus`, per character). `F.Line`
 (pure) turns a picked quest into its chain: what's undone before it, what the data chains after it, and on to the
 quest that teaches a class spell. `F.Filter` (called as Nav gathers steps) keeps only the lines' steps and adds the
-line's next pickup. `N:Select` is wrapped to add a line. Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, what, note)` and its click from `N.CustomAdd(clear, add, why)` (26.51.18): a click adds beside what's there ("Add to my custom route"), Ctrl held clears it first (`N.CustomClear`: the lines and a pick; "Set as my custom route (clears it first)"), as does Ctrl+click on a Flow Router ^. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. A plain click on the ^ is `N:PutFirst` (26.51.8): only `N.selection.first`, the order and lines untouched, the step kept on a custom route by `F.WithPick`, the pick let go by `N.PickDone`. `F.MenuItems(goal)` gives the remove entries.
+line's next pickup. `N:Select` is wrapped to add a line.
+
+**A custom route is one of two kinds, and `F.State()` is the one place that says which** (26.52.101): `"lines"` (only the lines you
+picked, `F.Active()`), `"first"` (something you put at the top, everything else after it), nil (exactly what the order or the mode
+gives). `X:Mode()` answers "custom" for both, so the radio, the colour and the arrow need nothing more; ask `F.State()` when the kind
+matters, `F.StateText()` for the words, `X:Base()` for the order that plans the rest. `nav.sorter` is "custom" only for the lines.
+`Modules/Nav/Picks.lua` (`ns.picks`) keeps what you put first: `N.selection.queue`, the last clicked on top, at most `PK.MOST`; an entry is a
+step, a quest line or a dungeon run (`PK.Lead`, `PK.Remove`, `PK.Undo`). `PK.Keep` holds their steps on the route whatever is unticked,
+`PK.Order` gives the planner their ranks (OPT `lead` and `picks`; `P.WithNeeds` gives what a pick waits for the same rank), and the rest
+is planned from where they leave you. `PK.Look` (each gathering) drops one that's done or gone; one that only waits stays. The last gone:
+"Back to Most XP." once. Undoing lets go of every hold the pick made (`PK.LetGo`), and the step that led before it is weighed first again
+if that was under `PK.BACK_SECS` ago (`N.keepBack`). Saved per character (`nav.picks`, `nav.selectedKey`); an older save's custom route stays one of lines.
+
+Every entry that adds to a custom route (a step's menus, the step card, Flow Improvements' links, a dungeon's menu, Flow Quest Line, `F.AddLineItem`) takes its words from `N.CustomAddLabel(ctrl, what, note)` and its click from `N.CustomAdd(clear, add, why)` (26.51.18): a click keeps what's on the route and puts this at the top (`N.addFirst`; on a custom route of lines it joins them), Ctrl held clears it first (`N.CustomClear`: the lines and a pick; "Set as my custom route (clears it first)"), as does Ctrl+click on a Flow Router ^. Menu entries come from `N.CustomAddItem` (marked `customAdd`; `Menu.CtrlChanged` redraws them as Ctrl goes), buttons follow Ctrl through `N.OnCtrl`. The ^ is `N:PutFirst(key, ctrl)`, the same `N.CustomAdd`; its tooltip and the line under it follow Ctrl (`M.UpTipLines`, `M.PaintUp`). `F.MenuItems(goal)` gives the remove entries.
 
 `Modules/Nav/Legs.lua` (`ns.legs`): times each trip between two steps (`L.Look`, pure, a look a second) and
 keeps the quickest by pair of 40-yard squares (`ns.db.nav.legs`, shared by your characters). The planner's

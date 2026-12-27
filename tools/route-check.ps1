@@ -83,7 +83,11 @@ Write-Output ("quests in your log: {0}; steps Flow knows: {1} ({2} on the route)
 
 # (0.35.705) On a Custom route Flow collects only its own steps: the rest of the route isn't exported, and
 # every other quest would read "no step at all".
-if ($opt.order -eq 'custom') {
+# (26.52.101) Only of a custom route of picked lines (custom = lines). When you only put something first (custom = first)
+# the rest of the route is there and planned as ever: said here, since that step going first is your own rule.
+$linesOnly = $opt.order -eq 'custom' -and $opt.custom -ne 'first'
+if ($opt.custom -eq 'first') { Write-Output "Changed by the player: put first ($($opt.picks)), then the rest by the usual order ($($opt.base))." }
+if ($linesOnly) {
     Write-Output "On a Custom route: Flow collects only its own steps, so the rest of your route isn't in this export."
     Write-Output "Clear the Custom route (the bar under the Flow Tracker) and /reload to compare the whole route."
 }
@@ -263,7 +267,7 @@ if ($quests | Where-Object { $_.glevel }) {
 Write-Output ""
 Write-Output "--- What isn't on the route ---"
 $missing = 0
-if ($opt.order -eq 'custom') { Write-Output "(skipped for your quests: on a Custom route the others aren't collected, so they'd all read 'no step')"; $quests = @() }
+if ($linesOnly) { Write-Output "(skipped for your quests: on a Custom route the others aren't collected, so they'd all read 'no step')"; $quests = @() }
 foreach ($q in $quests) {
     $onRoute = @($plan | Where-Object { $_.key -like ($q.id + ':*') }).Count
     if ($onRoute -eq 0) {

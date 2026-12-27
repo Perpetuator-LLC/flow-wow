@@ -26,11 +26,10 @@
 -- step to pick up as soon as it can be, even where Flow wouldn't have offered
 -- it. A line leaves by itself when its quests are done.
 --
--- Picking: "Add to my custom route" on any step, or the link button of a line in
--- Flow Improvements. Each pick adds a line. (26.51.18) With Ctrl held every such
--- entry reads "Set as my custom route (clears it first)": the lines are cleared,
--- then this one added (Nav.lua N.CustomAdd); Ctrl+click on a step's ^ in the Flow
--- Router does the same (a plain click only puts the step first, 26.51.8).
+-- Picking: Ctrl+click on a step's ^ in the Flow Router, or on any "Add to my custom route" (26.51.18: with Ctrl
+-- held it reads "Set as my custom route (clears it first)"): the lines are cleared, then this one added (Nav.lua
+-- N.CustomAdd). From then on a plain click adds lines. (26.52.101) A plain click on your usual route makes the other
+-- kind of custom route: the step goes to the top and everything else stays (Picks.lua). F.State says which it is.
 -- Removing: right-click a step: "Remove this step and what follows it"
 -- (the line now ends before that quest) or "Remove its whole quest line".
 -- Clearing: the bar under the Flow Tracker ("Custom route: ... x"), "Clear
@@ -283,12 +282,12 @@ function F.AnyHere(list)
     return false
 end
 
--- The bar's words: "Custom route: Cure Poison + Aquatic Form".
+-- The bar's words: "Custom route: only Cure Poison + Aquatic Form". (Your picks with the rest after them: ns.picks.Words.)
 function F.Text(titles)
     if #titles == 0 then return "Custom route" end
     local shown = {}
     for i = 1, math.min(3, #titles) do shown[i] = tostring(titles[i]) end
-    return "Custom route: " .. table.concat(shown, " + ") .. (#titles > 3 and string.format(" + %d more", #titles - 3) or "")
+    return "Custom route: only " .. table.concat(shown, " + ") .. (#titles > 3 and string.format(" + %d more", #titles - 3) or "")
 end
 
 -------------------------------------------------------------------------------
@@ -335,10 +334,25 @@ function F.IdsOf(line)
     return F.Cut(ids, line.stop), title
 end
 
-function F.Custom() return ns.xpValue and ns.xpValue.IsCustom and ns.xpValue:IsCustom() or false end
+-- (Of picked lines: the order that's saved. What you put first leaves it as it was, Picks.lua.)
+function F.Custom()
+    local m = ns.db and ns.db.nav and ns.db.nav.sorter
+    return m == "custom" or m == "selected"
+end
 -- (26.52.3: in professions mode, ProfFocus.lua, it waits: its lines are kept and back when you stop.)
 -- (26.52.51: and while a route mode is on, RouteMode.lua: Flow Plan.)
 function F.Active() return #lines() > 0 and F.Custom() and not (ns.profFocus and ns.profFocus.On()) and not ns.routeMode.On() end
+-- Have you changed the route by hand, and how (26.52.101)? The one place that answers it:
+--   "lines"  only the lines you picked are on it (this file; F.Active): your usual kinds of quests, zones and
+--            dungeon runs are cut
+--   "first"  you put something at the top, and the rest is there after it (Picks.lua): kinds, zones and errands as ever
+--   nil      it's exactly what the order gives (Most XP, Shortest), or the mode that leads (Flow Plan, Focus,
+--            professions mode)
+-- In a mode the lines wait, and what you put first goes before the mode's own steps.
+function F.State()
+    if F.Active() then return "lines" end
+    return ns.picks.Any() and "first" or nil
+end
 -- (0.35.950) Every step as it was before your custom route's cut, while the custom route is in force
 -- (not waiting), and the route's words ("Gnomeregan + Cure Poison"); nil otherwise. Flow Quest Log and
 -- the tidy list (Quests/Tidy.lua) say from it where a quest the custom route leaves out stands: with
@@ -440,8 +454,11 @@ local function changed(why)
 end
 
 -- A step picked: its line joins your custom route. -> the line's name, or nil when it was there already
+-- (26.52.101) During a click that leaves your route under it (Nav.lua N.CustomAdd sets N.addFirst) this, F.AddLine and
+-- F.AddDungeon put it at the top instead (Picks.lua).
 function F.AddKey(key, text)
     if type(key) ~= "string" then return nil end
+    if ns.nav.addFirst then return ns.picks.Lead({ key = key, title = text or key }) end
     local qid = F.QuestOf(key)
     local quests, keys = F.Sets()
     if (qid and quests[qid]) or keys[key] then return nil end
@@ -486,8 +503,8 @@ function F.OnlyStep(key, text)
     wipe(lines())
     local title = text or key
     table.insert(lines(), { key = key, title = title, only = true })
-    local N = ns.nav
-    if N then N.selection = { first = key }; ns.db.nav.selectedKey = key end
+    ns.picks.Undo("only one step is the route now")
+    ns.picks.Put({ key = key, title = title })
     ns.db.nav.sorter = "custom"
     changed("only this step: " .. tostring(title))
     return title
@@ -501,6 +518,11 @@ end
 function F.AddLine(key, text)
     local qid = F.QuestOf(key)
     if not qid then return F.AddKey(key, text) end
+    if ns.nav.addFirst then
+        local entry = { quest = qid }
+        entry.title = select(2, F.IdsOf(entry)) or text or key
+        return ns.picks.Lead(entry)
+    end
     local mine = lines()
     for i = #mine, 1, -1 do
         if mine[i].key and F.QuestOf(mine[i].key) == qid then table.remove(mine, i) end
@@ -526,12 +548,13 @@ function F.AddLineItem(goal)
     local N = ns.nav
     local add = function()
         local title = F.AddLine(goal.key, goal.text or goal.title)
-        if title then ns:Print("Custom route: " .. tostring(title) .. " added.") end
+        if title then ns:Print(N.AddedWords(title)) end
         return title
     end
-    if not (N and N.CustomAddItem) then return { text = "Add its quest line to my custom route (not as next)", func = add } end
-    return N.CustomAddItem({ what = F.LINE_WHAT, note = F.LINE_NOTE, add = add, why = goal.text or goal.title or goal.key,
-        says = "Every quest left in this step's quest line joins your custom route; your next step stays as it is." })
+    local on = F.Active()   -- (on a custom route of lines it joins them; else it goes to the top as every click does)
+    return N.CustomAddItem({ what = F.LINE_WHAT, note = on and F.LINE_NOTE or nil, beside = on, add = add, why = goal.text or goal.title or goal.key,
+        says = on and "Every quest left in this step's quest line joins your custom route; your next step stays as it is."
+            or "Every quest left in this step's quest line." })
 end
 
 -- The line a step is in (its index), or nil.
@@ -570,7 +593,14 @@ end
 function F.Clear(why)
     F.idle, F.stuck, F.empty = nil, nil, 0
     if #lines() == 0 then return false end
+    -- (26.52.101: none of its steps is held first afterwards.)
+    local quests, keys = F.Sets()
+    for _, g in ipairs(ns.nav:Goals() or {}) do
+        local id = F.QuestOf(g.key)
+        if id and quests[id] then keys[g.key] = true end
+    end
     wipe(lines())
+    ns.picks.LetGo(keys)
     F.Note("cleared: " .. tostring(why or "asked to"))
     F.UpdateBar()
     return true
@@ -616,7 +646,7 @@ function F.KeyShows(suggest, custom, inCustom)
 end
 function F.HasDungeon(key)
     for _, line in ipairs(lines()) do if line.dungeon and line.dungeon == key then return true end end
-    return false
+    return key ~= nil and ns.picks.Has({ dungeon = key }) ~= nil   -- (26.52.101: or put first, on the route you're on)
 end
 -- Is the custom route just this dungeon run? (Dungeons.lua: "Only this dungeon".)
 function F.OnlyDungeon(key)
@@ -632,7 +662,9 @@ function F.EmptyRunStays(line, nQuests, D)
     return run ~= nil and run.empty == true and D.IsPrepared ~= nil and D:IsPrepared(line.dungeon) == true
 end
 function F.AddDungeon(run)
-    if not (type(run) == "table" and run.key) or F.HasDungeon(run.key) then return nil end
+    if not (type(run) == "table" and run.key) then return nil end
+    if ns.nav.addFirst then return ns.picks.Lead({ dungeon = run.key, title = run.name or "a dungeon run" }) end
+    if F.HasDungeon(run.key) then return nil end
     table.insert(lines(), { dungeon = run.key, title = run.name or "a dungeon run" })
     ns.db.nav.sorter = "custom"
     local D = ns.dungeons
@@ -665,7 +697,8 @@ function F.RemoveDungeon(key)
             return true
         end
     end
-    return false
+    local i = ns.picks.Has({ dungeon = key })
+    return i ~= nil and ns.picks.Remove(i) or false
 end
 
 -- Pure: the custom route's steps `out`, with the step `key` from all of them (`list`) when it isn't
@@ -682,6 +715,13 @@ end
 -- The menu entries for a step of your custom route (right-click it).
 function F.MenuItems(goal)
     local out = {}
+    local at = goal and F.State() == "first" and ns.picks.At(goal.key) or nil
+    if at then
+        local e = ns.picks.List()[at]
+        out[#out + 1] = { text = e.key and "Take it off the top (back to its place on your route)"
+            or string.format("Take %s off the top (back to its place on your route)", tostring(e.title or "its quest line")),
+            func = function() ns.picks.Remove(at) end }
+    end
     if not (goal and F.Active() and F.LineOf(goal.key)) then return out end
     local line = lines()[F.LineOf(goal.key)]
     out[#out + 1] = { text = "Remove this step and what follows it (custom route)", func = function() F.RemoveFrom(goal.key) end }
@@ -694,9 +734,48 @@ end
 -- The route's steps, cut down to your lines (Nav.lua calls this as it
 -- gathers them). Lines whose quests are all done leave; with none left the
 -- route goes back to what it was planned by before.
+-- No line left: your usual order again, unless something you put first is still to do (Picks.lua says when that's done).
+local function finished()
+    if #lines() > 0 or not F.Custom() or ns.routeMode.On() then return end
+    if ns.picks.Any() then
+        ns.db.nav.sorter = ns.xpValue:Base()
+        ns.theme:UpdateRoute()
+        ns.nav.RequestCollect("the last line of your custom route is done")
+    else
+        ns.xpValue:SetMode(ns.xpValue:Base())
+        ns:Print("Back to " .. ns.nav.OrderName() .. ".")
+    end
+    F.UpdateBar()
+end
+-- The next quest of each line, where the route wasn't offering it. quests: { [id] = true }, the lines' quests.
+-- (A dungeon run's pickups are its own steps, Dungeons.lua.)
+function F.AddNext(out, mine, quests)
+    local get, isDone = source()
+    local Q = ns.quests
+    if not (get and Q and Q.ChainNow and Q.AddClassQuests and Q.SpawnPoints) then return end
+    local inLog = Q.LogIds and Q:LogIds() or {}
+    local has = {}
+    for _, g in ipairs(out) do has[g.key] = true end
+    for _, line in ipairs(mine) do
+        local ids = not line.dungeon and F.IdsOf(line) or nil
+        for _, id in ipairs(ids or {}) do
+            if not isDone(id) and not inLog[id] then
+                local okC, state, q = pcall(Q.ChainNow, Q, id)
+                if okC and state == "accept" and q and q.id and quests[q.id] and not has["pickup:" .. q.id] then
+                    pcall(Q.AddClassQuests, out, { { state = "accept", quest = q, spell = line.title or "your custom route" } }, Q.SpawnPoints)
+                    has["pickup:" .. q.id] = true
+                end
+                break   -- (only the first quest of the line that's still to pick up)
+            end
+        end
+    end
+end
 function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     local mine = lines()
-    if #mine == 0 then return list end
+    if #mine == 0 then
+        if F.Custom() and not quiet then C_Timer.After(0, finished) end   -- (its last line was taken out by hand)
+        return list
+    end
     if not F.Custom() then          -- you chose Shortest or Most XP: the lines go
         wipe(mine)
         F.Note("cleared: the order is no longer Custom")
@@ -732,46 +811,38 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
             if not quiet then ns:Print("Custom route: " .. tostring(mine[1].title or "your step") .. " is done.") end
             F.Note("only this step is done: " .. tostring(mine[1].title))
             table.remove(mine, 1)
-            if ns.nav and ns.nav.selection then ns.nav.selection = nil; ns.db.nav.selectedKey = nil end
+            ns.picks.Set(nil)
+        end
+    end
+    -- (26.52.101) A line that's one step and no quest (a trainer set as your custom route) is done once it was there
+    -- and is gone: it stood there for good, and the route with it.
+    local here = {}
+    for _, g in ipairs(list) do here[g.key] = true end
+    for i = #mine, 1, -1 do
+        local l = mine[i]
+        if l.key and not l.only then
+            local gone
+            l.seen = l.seen or here[l.key]
+            l.missing, gone = F.Gone(l.missing, here[l.key] == true)
+            if gone and l.seen and GetTime() - (ns.nav.loadedAt or 0) > ns.picks.LOAD_WAIT then
+                if not quiet then ns:Print("Custom route: " .. tostring(l.title or "your step") .. " is done.") end
+                table.remove(mine, i)
+                F.Note("a step is done: " .. tostring(l.title or l.key))
+            end
         end
     end
     if #mine == 0 then
         -- (After this gathering: changing the order gathers again.)
-        C_Timer.After(0, function()
-            if #lines() == 0 and F.Custom() and ns.nav and not (ns.nav.selection and ns.nav.selection.first) then
-                ns.xpValue:SetMode(ns.xpValue:Base())
-                ns:Print("Custom route finished: back to " .. (ns.xpValue:Base() == "xp" and "Most XP" or "Shortest path") .. ".")
-            end
-            F.UpdateBar()
-        end)
+        C_Timer.After(0, finished)
         return list
     end
     local quests, keys = F.Sets()
     F.all = list   -- (every step, before the cut: Flow Improvements still links to them)
     local out = F.FilterBy(list, quests, keys)
-    -- (26.51.8) A step you put first with a plain click on its ^ (N:PutFirst) goes first without joining
-    -- your lines: it's on the route until it's done, then your custom route carries on as it was.
+    -- (26.51.8) A step you put first is on the route until it's done, in your lines or not.
     out = F.WithPick(out, list, ns.nav and ns.nav.selection and ns.nav.selection.first)
     -- The next quest of a line, where the route wasn't offering it.
-    local Q = ns.quests
-    if get and Q and Q.ChainNow and Q.AddClassQuests and Q.SpawnPoints then
-        local has = {}
-        for _, g in ipairs(out) do has[g.key] = true end
-        for _, line in ipairs(mine) do
-            -- (A dungeon run's pickups are its own steps, Dungeons.lua.)
-            local ids = not line.dungeon and F.IdsOf(line) or nil
-            for _, id in ipairs(ids or {}) do
-                if not isDone(id) and not inLog[id] then
-                    local okC, state, q = pcall(Q.ChainNow, Q, id)
-                    if okC and state == "accept" and q and q.id and quests[q.id] and not has["pickup:" .. q.id] then
-                        pcall(Q.AddClassQuests, out, { { state = "accept", quest = q, spell = line.title or "your custom route" } }, Q.SpawnPoints)
-                        has["pickup:" .. q.id] = true
-                    end
-                    break   -- (only the first quest of the line that's still to pick up)
-                end
-            end
-        end
-    end
+    F.AddNext(out, mine, quests)
     -- (With a dungeon run among your lines: the run's own steps, its pickups and entrance. Only the runs
     -- that are lines give steps here, Dungeons.lua D.OnRouteNow.)
     -- 0.35.900: these are the line's own steps, so they count before the check below. "Clear custom route,
@@ -860,9 +931,16 @@ function F.UpdateBar()
         bar:SetScript("OnEnter", function(self)
             ns.Tip(self, "ANCHOR_BOTTOMLEFT")
             GameTooltip:AddLine("Custom route", 1, 0.6, 0.2)
+            if F.State() == "first" then
+                for i, tl in ipairs(ns.picks.Titles()) do GameTooltip:AddLine(i .. ". " .. tl, 1, 1, 1, true) end
+                GameTooltip:AddLine("You put this first. Everything else on your route stays after it, planned from there, and once it's done you're back on " .. ns.nav.OrderName() .. ".", 0.8, 0.8, 0.8, true)
+                GameTooltip:AddLine("Click: undo it, back to " .. ns.nav.OrderName() .. " now.", 1, 0.82, 0, true)
+                GameTooltip:Show()
+                return
+            end
             local _, _, titles = F.Sets()
             for _, tl in ipairs(titles) do GameTooltip:AddLine("- " .. tostring(tl), 1, 1, 1, true) end
-            GameTooltip:AddLine("Your route is these lines' steps, and the errands ticked under Route includes in the Flow menu (trainers, repair, the bank, flight paths...). \"Go here next\" on a step, or a line's link in Flow Improvements, adds another.", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine("Your route is these lines' steps, and the errands ticked under Route includes in the Flow menu (trainers, repair, the bank, flight paths...). A step's ^ in the Flow Router, or Add to my custom route anywhere, adds another.", 0.8, 0.8, 0.8, true)
             GameTooltip:AddLine("Click: clear it, back to your usual route. Right-click a step to remove it or its line.", 1, 0.82, 0, true)
             GameTooltip:Show()
         end)
@@ -870,17 +948,27 @@ function F.UpdateBar()
         F.bar = bar
         if ns.routeTracker and ns.routeTracker.Hang then ns.routeTracker.Hang(bar, 10) end
     end
-    local on = F.Active()
+    local on = F.State()
     if on then
-        local _, _, titles = F.Sets()
-        bar.text:SetText(F.Text(titles) .. (F.idle and "  |cff999999(waiting: nothing to do for it here)|r" or ""))
+        bar.text:SetText(F.StateText() .. (on == "lines" and F.idle and "  |cff999999(waiting: nothing to do for it here)|r" or ""))
     end
-    bar:SetShown(on)
+    bar:SetShown(on ~= nil)
     if F.UpdateArrowLine then pcall(F.UpdateArrowLine) end   -- (and the line under the arrow, 0.35.546)
+end
+
+-- Your custom route in words, either kind: "Custom route: only A + B", "Custom route: A first, then the rest"
+-- (in a mode: "... first, then your plan").
+function F.StateText()
+    if F.State() == "first" then
+        local mode = ns.routeMode.On() ~= nil or (ns.profFocus and ns.profFocus.On())
+        return ns.picks.Words(ns.picks.Titles(), mode and ns.nav.OrderName() or nil)
+    end
+    return F.Text(select(3, F.Sets()))
 end
 
 -- The bar (or the menu's line) was clicked: the custom route goes.
 function F.ClearClick()
+    if F.State() == "first" then ns.picks.Undo("you clicked clear") return end   -- (in a mode your lines wait: they stay)
     F.Clear("you clicked clear (the bar, the menu or /flow focus clear)")
     if ns.nav and ns.nav.ClearSelection then ns.nav:ClearSelection() end
     if ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
@@ -897,8 +985,8 @@ end
 -- choices: take out one of its lines, or clear it all.
 -------------------------------------------------------------------------------
 -- Pure: the line's words.
-function F.ArrowText(titles, idle)
-    return F.Text(titles) .. (idle and "  |cff999999(waiting)|r" or "") .. "  |cff888888(click: change)|r"
+function F.ArrowText(titles, idle, words)
+    return (words or F.Text(titles)) .. (idle and "  |cff999999(waiting)|r" or "") .. "  |cff888888(click: change)|r"
 end
 -- Takes out your custom route's line number i. -> true when there was one
 function F.RemoveAt(i)
@@ -922,6 +1010,16 @@ function F.ArrowItems(mine, dungeon)
     items[#items + 1] = { text = "Clear your custom route (back to your usual route)", func = function() F.ClearClick() end }
     return items
 end
+-- The same menu for what you put first.
+function F.FirstItems()
+    local items = { { title = true, text = "Custom route" } }
+    for i, title in ipairs(ns.picks.Titles()) do
+        items[#items + 1] = { text = "Take off the top: " .. title, func = function() ns.picks.Remove(i) end }
+    end
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { text = "Clear your custom route (back to " .. ns.nav.OrderName() .. ")", func = function() F.ClearClick() end }
+    return items
+end
 local function dungeonEntry(line)
     local D = ns.dungeons
     if not (D and D.RunOnly and D.Prepared and D:Prepared() == line.dungeon) then return nil end
@@ -932,7 +1030,7 @@ end
 function F.UpdateArrowLine()
     local arrow = _G.FlowNavArrow
     if not arrow then return end
-    local on = F.Active()
+    local on = F.State()
     if not on then
         if F.toggle then F.toggle:Hide() end
         return
@@ -942,21 +1040,21 @@ function F.UpdateArrowLine()
         t:SetSize(260, 16)
         t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         t.text:SetAllPoints()
-        t:SetScript("OnClick", function() ns.menu:Open(F.ArrowItems(lines(), dungeonEntry)) end)
+        t:SetScript("OnClick", function() ns.menu:Open(F.State() == "first" and F.FirstItems() or F.ArrowItems(lines(), dungeonEntry)) end)
         F.toggle = t
     end
     -- (Where it sits: with the arrow's other lines, by length. Nav.lua N.LayoutLines.)
     if F.toggle:GetNumPoints() == 0 then F.toggle:SetPoint("TOP", arrow, "BOTTOM", 0, -66) end
-    local _, _, titles = F.Sets()
-    F.toggle.text:SetText(ns.theme:ModeText("custom", F.ArrowText(titles, F.idle)))   -- (the custom route's colour, as in the Flow menu)
+    F.toggle.text:SetText(ns.theme:ModeText("custom", F.ArrowText(nil, on == "lines" and F.idle, F.StateText())))   -- (the custom route's colour, as in the Flow menu)
     F.toggle:Show()
 end
 
--- "Go here next" (N:Select) adds the step's line; clearing your pick clears the lines.
+-- N:Select adds the step's line; clearing your pick clears the lines.
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.focus = saved.nav.focus or {}
     saved.nav.focusKinds = saved.nav.focusKinds or {}   -- (Route includes on a custom route)
+    if #saved.nav.focus == 0 and F.Custom() then saved.nav.sorter = ns.xpValue:Base() end   -- (Custom with no lines: your usual order)
     local N = ns.nav
     if N and N.Select and not F.hooked then
         F.hooked = true
@@ -964,7 +1062,7 @@ ns:OnLoad(function(saved)
         function N:Select(key)
             local following = ns.party and ns.party.Following and ns.party:Following()
             local kept = select(self, key)
-            if following or kept then return end   -- (kept: professions mode took the pick)
+            if following or kept then return kept end   -- (kept: put first, or a mode took the pick)
             if key and key:find("^cross:") then
                 -- (A crossing is picked for the line that needs it: Crossings.lua adds that line.)
                 F.UpdateBar()
@@ -988,7 +1086,11 @@ ns:PerCharacter("nav.focusLog")
 
 function F.DumpLines()
     local mine = lines()
-    local out = { string.format("custom route lines: %d%s", #mine, F.Active() and "" or (#mine > 0 and " (not in force: the order isn't Custom)" or "")) }
+    local out = { "changed by you: " .. (F.State() == "first" and F.StateText() or F.State() == "lines" and "only your lines" or "no, it's " .. ns.nav.OrderName()) }
+    for i, e in ipairs(ns.picks.List()) do
+        out[#out + 1] = string.format("  put first %d: %s (%s)%s", i, tostring(e.title or "?"), tostring(e.key or e.quest or e.dungeon), e.waits and ", waiting" or "")
+    end
+    out[#out + 1] = string.format("custom route lines: %d%s", #mine, F.Active() and "" or (#mine > 0 and " (not in force: the order isn't Custom, or a mode leads)" or ""))
     for i, line in ipairs(mine) do
         local ids = F.IdsOf(line)
         out[#out + 1] = string.format("  %d. %s: %s%s", i, tostring(line.title or "?"),

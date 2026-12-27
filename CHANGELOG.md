@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.101
+
+Not checked in game yet:
+
+- **The ^ beside a step and "Add to my custom route" are one action now, and the route says so.** "I clicked the up arrow next to it, and it moved it up to the top
+  of the queue, but it did not switch me to the custom route. And it should, right?" A click puts the step at the top and everything else stays after it. The route
+  is a Custom route from then on: the tick, the orange, the bar under the Flow Tracker ("Custom route: Doctor Gregory Victor first, then the rest"). Most XP and
+  Shortest are shown only while the route is exactly theirs.
+- **Done, and you're back:** once what you put first is done, the route is Most XP (or Shortest) again and chat says so once. Choosing Most XP or Shortest, or the
+  bar, undoes it at once, as if you'd never clicked.
+- **Several clicks:** the last one goes first, the one before it next, and so on; the rest is planned from where those leave you. Clicking one again puts it back on top.
+- **Ctrl+click clears the route first:** then the step and its quest line are all of it ("Custom route: only ..."). While Ctrl is held over a ^ a line shows under
+  it, and its tooltip changes with it, in the same words as the menus.
+- **The same everywhere:** a step's right-click menu, its card, a link in Flow Improvements, a dungeon's menu and Flow Quest Line. A plain click there used to take
+  everything else off your route when you were on Most XP or Shortest; it doesn't any more. On a custom route of picked steps a click still joins them, and goes first.
+- **In Flow Plan, Focus and professions mode** a click puts the step first and the mode goes on; the bar says the order was changed by you.
+- Kept over a `/reload`. A custom route you have now stays as it is.
+
 ## 26.52.100
 
 Not checked in game yet:

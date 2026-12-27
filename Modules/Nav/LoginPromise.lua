@@ -106,7 +106,7 @@ function LP.Choice()
         for _, p in ipairs(PF.Plan()) do ps[#ps + 1] = p.name end
         profs = table.concat(ps, ",") .. (PF.Buying() and "+buy" or "")
     end
-    return { order = tostring(order), custom = custom, pick = N and N.selection and N.selection.first or nil, profs = profs,
+    return { order = tostring(order), custom = custom, pick = N and ns.picks.Choice() or nil, profs = profs,
         mode = ns.routeMode.Ask("choice") }   -- (26.52.51: Flow Plan: started, skipped, paused or stopped by you)
 end
 -- Pure: the choice as one string (RouteWatch compares it over a trip).
@@ -128,8 +128,8 @@ function LP.ChoiceWords(was, now)
         if (was.custom or "") == "" then return "you made a custom route" end
         return "you changed your custom route"
     end
+    if was.pick ~= now.pick then return now.pick and "you picked a step to go first" or "you took your pick off the top" end
     if was.order ~= now.order then return "you chose another order (" .. tostring(now.order) .. ")" end
-    if now.pick and was.pick ~= now.pick then return "you picked a step to go first" end
     return nil
 end
 
