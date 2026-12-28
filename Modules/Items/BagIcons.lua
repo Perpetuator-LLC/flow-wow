@@ -347,8 +347,9 @@ local function paint(button, bag, slot, inBank)
             r:SetShown(on)
         end
     end
+    -- (26.52.126) The arrows go by what a click on each spec's set icon does: green goes on, yellow waits (KeepSets.lua).
     local g = v.item.gear
-    if g and g.canUse then m.specs:Set(g.diffs) else m.specs:Hide() end
+    if g and g.canUse then m.specs:Set(g.diffs, not inBank and ns.keepSets.MarkStates(g.diffs, bag .. ":" .. slot, id) or nil) else m.specs:Hide() end
 end
 
 -- Flow's marks on a slot Flow draws itself (Flow Banker's grids, 0.35.477):
@@ -380,7 +381,7 @@ function B.PaintId(button, id, inBank, toBank)
         end
     end
     local g = v.item and v.item.gear
-    if g and g.canUse then m.specs:Set(g.diffs) else m.specs:Hide() end
+    if g and g.canUse then m.specs:Set(g.diffs, not inBank and ns.keepSets.MarkStates(g.diffs, nil, id) or nil) else m.specs:Hide() end
     return true
 end
 
@@ -747,7 +748,7 @@ ns.commands.bags = function(arg)
     else
         ns:Print("/flow bags on|off. Top left, what Flow will do with it: (o) your current step uses it, the bank icon (goes into your bank at your next visit), "
             .. "the gold coin (sell), the auctioneer's mark (auction house), DE (disenchant). Top right, what it is: a quest item's !, a profession's icon. "
-            .. "Bottom: spec icons, green arrow up = better, red down = worse, grey dash = same.")
+            .. "Bottom: spec icons, green arrow up = better, yellow = better but waiting (hover it), red down = worse, grey dash = same.")
         print(string.format("  the same marks on the bank's slots: %s", B.bankHow and string.format("%d slot(s) found (%s)", B.bankButtons or 0, B.bankHow)
             or "the bank hasn't been open this session"))
         local left = D and D.WarmLeft and D.WarmLeft() or 0

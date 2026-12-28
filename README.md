@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A gear set's click takes every upgrade** (26.52.126, not checked in game yet): both better rings and trinkets go on at once, and what
+  stays in your bags is named with why, with "sell it or wear it" to click. A yellow arrow marks an upgrade that waits.
 - **Your professions in one row** (26.52.125, not checked in game yet): the top of the Flow Router has a tab for your profession step and one for each gathering
   profession, icon and skill, in place of a line each. Rest on one to look, click to keep it open, click again to close.
 - **Tooltips say what gear changes** (26.52.124, not checked in game yet): each spec's icon with a green plus, a red minus or a yellow
@@ -1325,8 +1327,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   icons' size and the sets Flow can build. Every set has a default picture (its spec's, or Fishing's):
   "Reset to the default" puts it back, in the game's Equipment Manager too, and "Make this the
   default" makes the picture you chose the default for sets of that name on all your characters.
-- **Sets keep up with your upgrades**: clicking a spec's set icon also puts on anything in your bags that's
-  better for that spec and saves the set; an upgrade you put on while in a spec's set is saved into it.
+- **Sets keep up with your upgrades**: clicking a spec's set icon also puts on everything in your bags that's
+  better for that spec and saves the set; an upgrade you put on while in a spec's set is saved into it. What's better
+  but stays behind (worth real gold unbound, too high a level, a weapon skill, a slot left alone, in your bank) is named on the
+  icon's tooltip and once in chat, and has a yellow arrow in your bags.
 - **Keep set for**: a tick for each of your specs under your bags (below the money line). Unticked, gear that's
   only good for that spec is sold like any other you don't need. Build sets makes the game's own
   equipment sets for the ticked ones (`/flow keepsets`).

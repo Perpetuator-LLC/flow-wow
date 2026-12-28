@@ -124,7 +124,7 @@ end
 
 -- One question for whatever puts gear on, or counts on it, without going by D:Decide's verdict (the gear sets, the
 -- weapon after fishing, a one-hander's partner, Flow Improvements): may this bag item not be worn?
---   -> "yours" (you chose to sell it), "ask" (Flow asks you first), or nil (wear it)
+--   -> "yours" (you chose to sell it), "ask" (Flow asks you first) and what it's worth (SN.Weigh's), or nil (wear it)
 function SN.NotToWear(bag, slot, link)
     local id = link and tonumber(tostring(link):match("item:(%d+)"))
     if not id then return nil end
@@ -134,7 +134,9 @@ function SN.NotToWear(bag, slot, link)
     if c == "list" then return bound ~= true and "yours" or nil end
     if c == "sell" or c == "destroy" then return "yours" end
     if bound ~= false then return nil end
-    return SN.AskAbout(id, link, bound) and "ask" or nil
+    local w = SN.AskAbout(id, link, bound)
+    if w then return "ask", w end
+    return nil
 end
 
 -- Pure: which of your roles it's better for: the one you level as, else a spec whose set you keep.
@@ -161,7 +163,7 @@ local function betterFor(i)
     local g, G = i.gear, ns.gear
     if not (g and g.canUse and g.diffs) or (i.minLevel or 0) > (UnitLevel("player") or 1) then return nil end
     local empty = g.item and G and G.EmptySlot
-        and G.EmptySlot(g.item, function(slot) return GetInventoryItemLink("player", slot) end, function(l) return G:Describe(l) end) or nil
+        and G.EmptySlot(g.item, G.WornLink, function(l) return G:Describe(l) end) or nil
     local level = ns:LevelingRole()
     return SN.BetterFor(g.diffs, level, keptRoles(), empty ~= nil and empty ~= false, (g.diffs[level] or 0) >= ns.UPGRADE_STEP and not G:BeatsWorn(g, level))
 end
@@ -245,13 +247,28 @@ SN.SAID = {
     wear = "%s: yours to wear. Your Flow key puts it on.",
     none = "%s: Flow's own rules decide again.",
 }
--- what: "list", "wear" or nil (Flow decides). quiet: nothing in chat. -> true when it changed
+-- Pure (26.52.126): what's said when you chose to wear it. now: it goes on; others: the other specs whose set takes it
+function SN.WearText(name, now, others)
+    local sets = table.concat(others or {}, " and ")
+    local later = sets ~= "" and string.format("Your %s set%s it at %s next click.", sets, #others == 1 and " takes" or "s take", #others == 1 and "its" or "their") or nil
+    if now then return string.format("%s: Flow puts it on.%s", name, later and " " .. later or "") end
+    return later and string.format("%s: yours to wear. %s", name, later) or string.format(SN.SAID.wear, name)
+end
+-- what: "list", "wear" or nil (Flow decides). quiet: nothing in chat, and nothing put on. -> true when it changed
 function SN.Choose(id, what, name, quiet)
     if not id or (what ~= nil and what ~= "list" and what ~= "wear") then return false end
     local changed = D.SetChoice(id, what)
     if not changed then return false end
-    if not quiet then ns:Print(string.format(SN.SAID[what or "none"], tostring(name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id)))) end
     follow()
+    if not quiet then
+        name = tostring(name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id))
+        local text
+        if what == "wear" then
+            local ok, now, others = pcall(ns.keepSets.WearChosen, id)
+            if ok then text = SN.WearText(name, now, others) else ns:Log("gear", "wear it: " .. tostring(now)) end
+        end
+        ns:Print(text or string.format(SN.SAID[what or "none"], name))
+    end
     return true
 end
 
@@ -278,6 +295,26 @@ function SN.OpenMenu(id, name)
     if not (items and ns.menu and ns.menu.Open) then return false end
     return ns.menu:Open(items) ~= false
 end
+-- (26.52.126) The same menu from a link in chat: "[sell it or wear it]", an add-on link of the game's own kind.
+SN.LINK = "addon:Flow:wear:"
+function SN.ChooseLink(id) return string.format("|cff71d5ff|H%s%d|h[sell it or wear it]|h|r", SN.LINK, id) end
+-- A link was clicked. -> true when it's one of these and the menu opened
+function SN.LinkClicked(link)
+    local id = type(link) == "string" and tonumber(link:match("^" .. SN.LINK .. "(%d+)"))
+    if not id then return false end
+    local name = ns.api.ItemInfo and ns.api.ItemInfo(id) or nil
+    if SN.OpenMenu(id, name) then return true end
+    ns:Print(string.format("%s: nothing to choose any more.", tostring(name or "That item")))
+    return false
+end
+ns:On("PLAYER_LOGIN", function()
+    if hooksecurefunc then
+        pcall(hooksecurefunc, "SetItemRef", function(link)
+            local ok, safe = pcall(function() return ns.api.Safe(link) end)
+            if ok then pcall(SN.LinkClicked, safe) end
+        end)
+    end
+end)
 SN.MENU_HINT = "Right-click: sell it, don't wear it, or wear it."
 
 -------------------------------------------------------------------------------

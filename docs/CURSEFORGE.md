@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **One click, all your best gear:** a gear set's icon on your bags puts on every upgrade for that spec, both rings and trinkets too. What stays behind is named with why, and a yellow arrow marks an upgrade that waits for you (not checked in game yet).
 - **Tooltips say what gear changes for you:** each spec's icon with a green plus, a red minus or a yellow 0 against what you have, instead of the item's own score (not checked in game yet).
 - **An upgrade for any set you keep:** a quest reward that's better for your bear gets Flow's green arrow too, not only one for the spec you level as, and it says for which. Loot rolls, vendors, crafts and boss drops go by the same specs (not checked in game yet).
 - **Nothing of yours left behind in a dungeon:** when the last boss is dead, or you begin your hearthstone, Flow names each thing your quests still want in there, the ones to pick up first (not checked in game yet).
@@ -84,8 +85,6 @@ each marked "not checked in game yet": reports are very welcome.
   cost) or Not now (sell its materials), on each profession's row in Flow Professions (not checked in game yet).
 - **Flow Auctions posts at a fresh price,** and your bag marks and its Sell list agree on what's worth posting: what
   one sold leaves after the cut and the deposit must beat a vendor (not checked in game yet).
-- **Flow Price Ladder:** post a herb in stacks at stepped prices, one press each, and Flow learns the price it
-  sells at. Bind-on-equip greens go to the auction house when it pays (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

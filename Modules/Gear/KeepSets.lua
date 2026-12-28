@@ -190,58 +190,303 @@ end
 -- Pure: the set's name (the game allows 16 letters).
 function K.SetName(specName) return tostring(specName or "Flow"):sub(1, 16) end
 
--- Pure: of things in your bags that are better for a spec, the best one a
--- kind of slot. cands: { { link, loc, diff } } -> the picks, best first.
-function K.Best(cands, min)
-    local byLoc, out = {}, {}
-    for _, c in ipairs(cands or {}) do
-        -- (empty: it would fill a slot the spec has nothing in, 0.35.388: a relic scores 0 and is still worth wearing.)
-        if c.link and c.loc and ((c.diff or 0) >= (min or K.MIN_DIFF) or (c.empty and (c.diff or 0) >= 0)) then
-            local cur = byLoc[c.loc]
-            if not cur or c.diff > cur.diff then byLoc[c.loc] = c end
+-------------------------------------------------------------------------------
+-- What a click on a spec's set puts on beside its pieces, and what stays (26.52.126)
+--
+-- "I'm clicking on my bear or cat equipment set button in my backpack from Flow, and I still see items that are
+-- upgrades for that. So like cat, I would expect all my best cat gear to be put on, and it's not."
+-- A ring worth 10g was better for both and held back, for Flow asks before it binds real gold: the bags called it an
+-- upgrade, the click skipped it, and nothing said so. And one piece went on for each kind of thing: of two better
+-- rings one, of a robe and a vest both, one after the other.
+-- One list now, for the click, the icon's tooltip, the count in the diagnostics and the arrows in your bags:
+--   K.Plan(role)  what goes on, each with its slot, and what's better and stays behind, each with why:
+--     "ask" Flow asks you first (SellNotWear.lua), "slot" the set leaves that slot alone, "bank", "train" a weapon
+--     skill, "level", "yours" you chose to sell it, "off" sets don't keep up (your setting: SetChange.lua says that one)
+-------------------------------------------------------------------------------
+
+-- Pure: fills the slots with the best there is, the biggest gain first, each held against what's there by then: so two
+-- better rings both go on, a third must beat those, and of a robe and a vest only the better one goes.
+--   cands: { { link, slots, ... } }; at: { [slot] = link } what's there now
+--   judge(cand, linkOf) -> gain, slot, empty (it fills an empty slot), clears (a slot it empties: a two-hander's off hand)
+--   -> the ones that go on (copies, with diff, slot, empty), the biggest gain first; and what's in each slot then
+function K.Fill(cands, at, judge)
+    local now, picks, left, known = {}, {}, {}, {}
+    for s, l in pairs(at or {}) do now[s] = l end
+    for i, c in ipairs(cands or {}) do left[i] = c end
+    local function linkOf(s) return now[s] end
+    local function hand(s) return s == 16 or s == 17 end
+    while true do
+        local best, bestAt
+        for i, c in ipairs(left) do
+            local j = known[c]
+            if not j then
+                local diff, slot, empty, clears = judge(c, linkOf)
+                j = { diff = diff or -1, slot = slot, empty = empty and true or false, clears = clears }
+                known[c] = j
+            end
+            -- (empty: it would fill a slot the spec has nothing in, 0.35.388: a relic scores 0 and is still worth wearing.)
+            if j.slot and (j.diff >= K.MIN_DIFF or (j.empty and j.diff >= 0)) then
+                local b = best and known[best]
+                if not b or j.diff > b.diff or (j.diff == b.diff and tostring(c.link) < tostring(best.link)) then best, bestAt = c, i end
+            end
+        end
+        if not best then break end
+        local j, p = known[best], {}
+        for k, v in pairs(best) do p[k] = v end
+        p.diff, p.slot, p.empty = j.diff, j.slot, j.empty
+        table.remove(left, bestAt)
+        now[j.slot], picks[j.slot] = best.link, p
+        if j.clears then now[j.clears], picks[j.clears] = nil, nil end
+        for _, c in ipairs(left) do
+            for _, s in ipairs(c.slots or {}) do if s == j.slot or (hand(s) and hand(j.slot)) then known[c] = nil end end
         end
     end
-    for _, c in pairs(byLoc) do out[#out + 1] = c end
+    local out = {}
+    for _, p in pairs(picks) do out[#out + 1] = p end
     table.sort(out, function(a, b)
         if a.diff ~= b.diff then return a.diff > b.diff end
         return tostring(a.link) < tostring(b.link)
     end)
+    return out, now
+end
+
+-- Gear in your bank as Flow saw it last: links ({} when the bank was never open).
+local bankOf, bankGear
+function K.BankGear()
+    local bank = ns.db.bank
+    if bank == bankOf and bankGear then return bankGear end
+    local out = {}
+    for _, link in ipairs(bank and bank.gear or {}) do out[#out + 1] = link end
+    bankOf, bankGear = bank, out
     return out
 end
 
--- Pure (26.52.83): the slot a piece goes in: the weaker of its two, but never one the set leaves alone.
--- -> slot, or nil when the set leaves all of its slots alone
-function K.SlotFor(slots, weaker, ignored)
-    if weaker and not (ignored and ignored[weaker]) then return weaker end
-    for _, s in ipairs(slots or {}) do if not (ignored and ignored[s]) then return s end end
-    return nil
+-- The judge for a spec: Flow's one comparison (G:RoleDiff), against what's in the slots by then.
+local function describe(link) return G:Describe(link) end
+local function judgeFor(role)
+    return function(c, linkOf)
+        local ok, diff = pcall(G.RoleDiff, G, c.item, role, c.scores, linkOf)
+        if not ok then return nil end
+        local slot = G:WeakerSlot(c.item, role, linkOf) or c.slots[1]
+        local empty = G.EmptySlot(c.item, linkOf, describe) and true or false
+        local clears
+        if c.loc == "INVTYPE_2HWEAPON" then clears = 17
+        elseif slot == 17 then
+            local main = linkOf(16)
+            local it = main and G:Describe(main)
+            if it and it.equipLoc == "INVTYPE_2HWEAPON" then clears = 16 end
+        end
+        return diff, slot, empty, clears
+    end
 end
--- What's in your bags that you can wear now and is better for this spec: { { link, loc, diff, empty, slot, bag, bagSlot, wornSlot } }.
---   opts (26.52.83, SetChange.lua): skip(bag, slot) -> a thing that won't be in your bags; worn: { { link, slot } } things that will be
-function K.Wants(role, opts)
-    local D, cands = ns.disposition, {}
-    if not (D and D.EachBagItem) then return cands end
+
+-- What a thing is and scores, worked out once a frame: the diagnostics ask for each set twice over.
+local compared, comparedAt, comparedBy = {}, nil, nil
+local function compare(link)
+    if comparedAt ~= GetTime() or comparedBy ~= G.Compare then compared, comparedAt, comparedBy = {}, GetTime(), G.Compare end
+    if compared[link] == nil then
+        local ok, g = pcall(G.Compare, G, link)
+        compared[link] = ok and g or false
+    end
+    return compared[link]
+end
+
+K.WHYS = { "ask", "slot", "bank", "train", "level", "yours" }   -- (the order they're said in)
+-- -> { what goes on }, { what stays, each with why } : { link, id, loc, slot, diff, empty, bag, bagSlot, wornSlot, why, worth, level, skill }
+--   opts: linkOf(slot) -> what's there (nil: the spec's set, else what you wear); skip(bag, slot) -> a thing that won't be
+--   in your bags; worn: { { link, slot } } things that will be (SetChange.lua); onOnly: what stays isn't asked for
+function K.Plan(role, opts)
+    local D, SN = ns.disposition, ns.sellNotWear
+    if not (D and D.EachBagItem) then return {}, {} end
     opts = opts or {}
     local level = UnitLevel("player") or 1
-    local SN = ns.sellNotWear
     local gs = G.sets:GameSet(role)
-    local ignored = gs and gs.ignored
-    local function look(link, bag, bagSlot, wornSlot)
-        local ok, g = pcall(G.Compare, G, link)
-        if ok and g and g.canUse and g.item and g.diffs and (g.item.minLevel or 0) <= level
-            and not (bag and SN and SN.NotToWear(bag, bagSlot, link)) then   -- (26.52.76: not one you sell, or Flow asks about first)
-            local slot = K.SlotFor(g.item.slots, G:WeakerSlot(g.item, role), ignored)
-            if not slot then return end
-            local empty = G.EmptySlot and G.EmptySlot(g.item, function(s) return G:CompareLink(role, s) end, function(l) return G:Describe(l) end) or false
-            cands[#cands + 1] = { link = link, loc = g.item.equipLoc, diff = g.diffs[role] or 0, empty = empty,
-                slot = slot, id = tonumber(link:match("item:(%d+)")), bag = bag, bagSlot = bagSlot, wornSlot = wornSlot }
+    local ignored, inSet, own = gs and gs.ignored or {}, {}, {}
+    for s, id in pairs(gs and gs.items or {}) do
+        if type(id) == "number" and id > 1 then
+            inSet[id] = true
+            if not opts.linkOf and not ignored[s] then own[id] = (own[id] or 0) + 1 end
+        end
+    end
+    -- (The set's own pieces, held against the set, are in it already: a ring of its own isn't one for its other finger.)
+    for s = 1, next(own) and 19 or 0 do
+        local id = tonumber(tostring(G.WornLink(s)):match("item:(%d+)"))
+        if id and own[id] then own[id] = own[id] > 1 and own[id] - 1 or nil end
+    end
+    local free, held = {}, {}
+    local function add(link, bag, bagSlot, wornSlot, banked)
+        local g = compare(link)
+        local item = g and g.item
+        if not (item and item.slots and g.scores and (g.canUse or g.needsTraining)) then return end
+        local c = { link = link, id = tonumber(tostring(link):match("item:(%d+)")), loc = item.equipLoc, scores = g.scores, item = item,
+            slots = item.slots, bag = bag, bagSlot = bagSlot, wornSlot = wornSlot }
+        if g.needsTraining then c.why, c.skill = "train", g.skill
+        elseif (item.minLevel or 0) > level then c.why, c.level = "level", item.minLevel
+        elseif bag and SN then c.why, c.worth = SN.NotToWear(bag, bagSlot, link) end   -- (26.52.76: one you sell, or Flow asks about first)
+        if banked then
+            if c.why then return end
+            c.why = "bank"
+        end
+        -- (26.52.83: never in a slot the set leaves alone.)
+        local open = {}
+        for _, s in ipairs(item.slots) do if not ignored[s] then open[#open + 1] = s end end
+        if #open == 0 then c.why = c.why or "slot"
+        elseif #open < #item.slots then c.slots, c.item = open, setmetatable({ slots = open }, { __index = item }) end
+        if not c.why then free[#free + 1] = c
+        elseif not opts.onOnly then
+            held[c.why] = held[c.why] or {}
+            table.insert(held[c.why], c)
         end
     end
     D:EachBagItem(function(bag, slotNo, link)
-        if not (opts.skip and opts.skip(bag, slotNo)) then look(link, bag, slotNo) end
+        if opts.skip and opts.skip(bag, slotNo) then return end
+        local id = next(own) and tonumber(tostring(link):match("item:(%d+)"))
+        if id and own[id] then own[id] = own[id] > 1 and own[id] - 1 or nil return end
+        add(link, bag, slotNo)
     end)
-    for _, w in ipairs(opts.worn or {}) do look(w.link, nil, nil, w.slot) end
-    return K.Best(cands)
+    for _, w in ipairs(opts.worn or {}) do add(w.link, nil, nil, w.slot) end
+    if not opts.onOnly then
+        for _, link in ipairs(K.BankGear()) do
+            if not inSet[tonumber(tostring(link):match("item:(%d+)"))] then add(link, nil, nil, nil, true) end
+        end
+    end
+    if #free == 0 and not next(held) then return {}, {} end
+    local at, judge = {}, judgeFor(role)
+    for s = 1, 19 do at[s] = (opts.linkOf or function(slot) return G:CompareLink(role, slot) end)(s) end
+    local on, now = K.Fill(free, at, judge)
+    local stay = {}
+    for _, why in ipairs(K.WHYS) do
+        for _, p in ipairs(held[why] and K.Fill(held[why], now, judge) or {}) do stay[#stay + 1] = p end
+    end
+    return on, stay
+end
+-- Only what goes on.
+function K.Wants(role, opts)
+    local o = { onOnly = true }
+    for k, v in pairs(opts or {}) do o[k] = v end
+    return (K.Plan(role, o))
+end
+
+-- What a click on a spec's set would put on beside its own pieces, and what would stay: the icon's own list
+-- (SetChange.lua plays the click through). For a spec without a set in the game: against what you wear.
+function K.View(role)
+    local gs = G.sets:GameSet(role)
+    if not (gs and ns.setChange) then return K.Plan(role) end
+    local rows, stay = ns.setChange.For({ id = gs.id, name = gs.name, worn = K.IsOn(gs.id) })
+    local on = {}
+    for _, r in ipairs(rows) do if r.up and r.state == "on" then on[#on + 1] = r end end
+    return on, stay or {}
+end
+
+-- The same for the arrows in your bags: { ["bag:slot"] = entry, id = { [item ID] = entry } }, entry: { state = "up" or
+-- "wait", piece }. Kept until your gear, your sets or a choice changes: loot is none of those.
+K.MARKS_FOR = 60      -- seconds at most (a price can change by itself)
+K.viewGen = 0
+local marks, sigGen, sig = {}, nil, nil
+local gearId = {}
+function K.IsGear(id)
+    if gearId[id] == nil then
+        local ok, loc = pcall(function() return (select(4, (C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant)(id))) end)
+        gearId[id] = ok and type(loc) == "string" and loc ~= "" and loc:find("^INVTYPE_") ~= nil and not loc:find("NON_EQUIP") or false
+    end
+    return gearId[id]
+end
+local function signature()
+    local D = ns.disposition
+    if sigGen == D.gen .. ":" .. K.viewGen then return sig end
+    sigGen = D.gen .. ":" .. K.viewGen
+    local t = { K.viewGen, UnitLevel("player") or 0, tostring(K.FollowOn()), tostring(ns.db.bank) }
+    for s = 1, 19 do t[#t + 1] = G.WornLink(s) or "-" end
+    D:EachBagItem(function(bag, slot, link)
+        local id = tonumber(tostring(link):match("item:(%d+)"))
+        if id and K.IsGear(id) then t[#t + 1] = bag .. ":" .. slot .. link .. tostring(D.Choice(id)) end
+    end)
+    sig = table.concat(t, ";")
+    return sig
+end
+function K.ForgetMarks() K.viewGen = K.viewGen + 1 end
+function K.Marks(role)
+    local s, m = signature(), marks[role]
+    if m and m.sig == s and GetTime() - m.at < K.MARKS_FOR then return m.list end
+    local list = { id = {} }
+    local ok, on, stay = pcall(K.View, role)
+    if not ok then ns:Log("gear", "marks: " .. tostring(on)); on, stay = {}, {} end
+    local function put(p, state)
+        local e = { state = state, piece = p }
+        if p.bag then list[p.bag .. ":" .. p.bagSlot] = e end
+        if p.id and not list.id[p.id] then list.id[p.id] = e end
+    end
+    for _, p in ipairs(on) do put(p, "up") end
+    for _, p in ipairs(stay) do put(p, p.why == "off" and "up" or "wait") end
+    marks[role] = { sig = s, at = GetTime(), list = list }
+    return list
+end
+-- The arrows on one of your things: where it's better for a spec, "up" when a click puts it on, "wait" when it stays
+-- behind, "same" when something else you have is better still. key: "bag:slot" (nil: by item, Flow Banker's grids)
+--   -> { [role] = state }, or nil: better for none
+function K.MarkStates(diffs, key, id)
+    local out
+    for _, role in ipairs(G.ROLES) do
+        if ns.SpecTrend(diffs and diffs[role]) == "up" then
+            local list = K.Marks(role)
+            local e = key and list[key] or not key and list.id[id] or nil
+            out = out or {}
+            out[role] = e and e.state or "same"
+        end
+    end
+    return out
+end
+-- One of your things that waits: which specs it's better for and why it isn't put on, for its tooltip. (nil: it doesn't)
+function K.WaitText(id, diffs)
+    if not id or ns.api.Count(id) < 1 then return nil end
+    local names, first = {}, nil
+    for _, role in ipairs(K.CountRoles()) do
+        local e = ns.SpecTrend(diffs and diffs[role]) == "up" and K.Marks(role).id[id] or nil
+        if e and e.state == "wait" and (not first or e.piece.why == first.why) then
+            first = first or e.piece
+            names[#names + 1] = ns:RoleName(role)
+        end
+    end
+    if not first or first.why == "level" then return nil end   -- (the level has its own words)
+    return string.format("|cff%sWaits|r: better for %s, but %s%s", ns.theme.even.hex, table.concat(names, " and "), K.WhyText(first),
+        first.why == "ask" and ". Choose in Flow Improvements" or "")
+end
+ns:On("EQUIPMENT_SETS_CHANGED", function() K.ForgetMarks() end)
+
+-------------------------------------------------------------------------------
+-- What stays, in words
+-------------------------------------------------------------------------------
+-- Pure: why a better piece isn't put on.
+function K.WhyText(p)
+    local why = p.why
+    if why == "ask" then
+        return p.worth and "it binds when worn, and sells for " .. ns.sellNotWear.AboutText(p.worth) or "it binds when worn, and may be worth more sold"
+    elseif why == "yours" then return "you chose to sell it"
+    elseif why == "slot" then return "the set leaves that slot alone (right-click its icon, Pieces)"
+    elseif why == "bank" then return "take it out of your bank first"
+    elseif why == "train" then return "you haven't trained " .. tostring(p.skill or "that weapon") .. " (a weapon master teaches it)"
+    elseif why == "level" then return "it needs level " .. tostring(p.level or "?")
+    elseif why == "off" then return "\"Gear sets keep up with your upgrades\" is off in Flow Settings" end
+    return "it didn't go on"
+end
+-- Pure: the chat line after a click. link: how it's named; choose: the link that opens the choice (or nil)
+function K.StayText(label, p, link, choose)
+    return string.format("%s is better for %s, but it stays in your %s: %s.%s", tostring(link), tostring(label), p.why == "bank" and "bank" or "bags", K.WhyText(p),
+        p.why == "ask" and " Choose in Flow Improvements" .. (choose and ", or here: " .. choose or "") .. "." or "")
+end
+-- Said once a session for each thing, spec and reason. What you chose yourself isn't said back to you.
+K.saidStay = {}
+function K.SayStay(role, stay)
+    local n = 0
+    for _, p in ipairs(stay or {}) do
+        local key = role .. ":" .. tostring(p.id) .. ":" .. tostring(p.why)
+        if p.why ~= "yours" and p.why ~= "off" and not K.saidStay[key] then
+            K.saidStay[key] = true
+            n = n + 1
+            ns:Print(K.StayText(ns:RoleName(role), p, p.link, p.why == "ask" and ns.sellNotWear.ChooseLink(p.id) or nil))
+        end
+    end
+    return n
 end
 
 local CE = C_EquipmentSet
@@ -399,6 +644,12 @@ function K.RoleOfSet(name)
     return nil
 end
 
+-- Is a game set on whole? (the game says)
+function K.IsOn(id)
+    if not (id and CE and CE.GetEquipmentSetInfo) then return false end
+    local ok, _, _, _, isOn = pcall(CE.GetEquipmentSetInfo, id)
+    return ok and isOn and true or false
+end
 -- The game set you're wearing every piece of now (its name), or nil.
 function K.SetOn()
     if not (CE and CE.GetEquipmentSetIDs and CE.GetEquipmentSetInfo) then return nil end
@@ -416,44 +667,150 @@ function K.TopUpText(label, links)
         table.concat(links or {}, ", "), #(links or {}) == 1 and "it" or "them")
 end
 
--- Puts on what's in your bags that's better for this spec than what you wear,
--- and saves the spec's set. For right after its set went on. done(ok, text).
-function K:TopUp(role, done)
+-- (26.52.126) What each click on a set did, for the diagnostics: { at, set, own = { names }, up, failed, stay = { words }, saved }
+K.CLICKS = 8
+function K.CanEquip() return equip ~= nil end
+function K.After(secs, fn) C_Timer.After(secs, fn) end   -- (the tests stand in for the waiting)
+ns:PerCharacter("gear.setClicks")
+local function nameOf(p) return tostring(p.link):match("%[(.-)%]") or ("item " .. tostring(p.id)) end
+function K.NoteClick(rec)
+    local g = ns.db.gear
+    g.setClicks = g.setClicks or {}
+    table.insert(g.setClicks, rec)
+    while #g.setClicks > K.CLICKS do table.remove(g.setClicks, 1) end
+    return rec
+end
+local function stayWords(stay)
+    local out = {}
+    for _, p in ipairs(stay or {}) do out[#out + 1] = string.format("%s (+%d): %s", nameOf(p), math.floor((p.diff or 0) + 0.5), K.WhyText(p)) end
+    return out
+end
+K.StayWords = stayWords
+-- Pure: a click in one line.
+function K.ClickText(r, when)
+    local function list(l, none) return l and #l > 0 and table.concat(l, ", ") or none end
+    return string.format("%s %s: its own pieces on: %s; better ones: %s%s; stayed: %s; %s", tostring(when), tostring(r.set), list(r.own, "none"), list(r.up, "none"),
+        r.failed and #r.failed > 0 and ("; didn't go on: " .. table.concat(r.failed, ", ")) or "", r.stay and #r.stay > 0 and table.concat(r.stay, " | ") or "nothing",
+        tostring(r.saved or "not looked at after"))
+end
+
+-- Pure: the pieces that are on now and those that aren't. linkOf(slot) -> what's on
+function K.WentOn(wants, linkOf)
+    local on, not_ = {}, {}
+    for _, w in ipairs(wants or {}) do
+        local id = tonumber(tostring(linkOf(w.slot)):match("item:(%d+)"))
+        local list = id ~= nil and id == w.id and on or not_
+        list[#list + 1] = w
+    end
+    return on, not_
+end
+-- A piece of the set that lies in your bank and isn't on you: saved now, the set would lose it. -> item ID, or nil
+local function inBank(role, wants)
+    local gs = G.sets:GameSet(role)
+    if not gs then return nil end
+    local but = {}
+    for _, w in ipairs(wants) do
+        but[w.slot] = true
+        if w.slot == 16 or w.slot == 17 then but[16], but[17] = true, true end
+    end
+    for _, p in ipairs(ns.setEdit.NotOn(gs.items, gs.ignored, ns.setChange.Worn(), but)) do
+        if ns.skillPlan and ns.skillPlan.BankCount(p.id) > 0 then return p.id end
+    end
+    return nil
+end
+
+-- Puts on everything in your bags that's better for this spec than what you wear, and saves the spec's set. For right
+-- after its set went on. What's better and stays behind is said, with why (K.SayStay). rec: the click's note. done(ok, text).
+function K:TopUp(role, done, rec)
     done = done or function(_, text) if text then ns:Print(text) end end
-    if InCombatLockdown() or ns.setEdit.Busy() or not equip then return done(false) end
-    local wants = K.Wants(role)
-    if #wants == 0 then return done(true) end     -- (nothing better: the set is as good as your bags allow)
+    rec = rec or {}
+    if InCombatLockdown() or ns.setEdit.Busy() or not K.CanEquip() then rec.saved = "a fight, or Flow was still swapping gear" return done(false) end
+    local wants, stay = K.Plan(role, { linkOf = G.WornLink })
+    rec.stay = stayWords(stay)
+    if #wants == 0 then     -- (nothing better goes on: the set is as good as your bags allow)
+        rec.saved = "nothing to save"
+        done(true)
+        K.SayStay(role, stay)
+        return
+    end
     K.topping = role
-    local links = {}
     for i, w in ipairs(wants) do
-        links[#links + 1] = w.link
-        C_Timer.After((i - 1) * K.STEP, function()
-            if K.topping == role and not InCombatLockdown() then pcall(equip, w.link, w.slot) end   -- (its slot: the weaker ring, as the tooltip said)
+        K.After((i - 1) * K.STEP, function()
+            if K.topping == role and not InCombatLockdown() then ns.setEdit.Equip(w.link, w.slot) end   -- (its slot: the weaker ring, as the tooltip said)
         end)
     end
     ns:Log("gear", string.format("topping up the %s set: putting on %d piece(s)", role, #wants))
-    C_Timer.After((#wants - 1) * K.STEP + K.SETTLE, function()
+    K.After((#wants - 1) * K.STEP + K.SETTLE, function()
         K.topping = nil
-        if InCombatLockdown() then return done(false, "A fight started while Flow was bringing your " .. ns:RoleName(role) .. " set up to date: it isn't saved.") end
-        local name, why = K.Save(role)
+        if InCombatLockdown() then
+            rec.saved = "not saved: a fight started"
+            return done(false, "A fight started while Flow was bringing your " .. ns:RoleName(role) .. " set up to date: it isn't saved.")
+        end
+        local label = ns:RoleName(role)
+        local on, off = K.WentOn(wants, G.WornLink)
+        local links = {}
+        rec.up, rec.failed = {}, {}
+        for i, w in ipairs(on) do links[i], rec.up[i] = w.link, nameOf(w) end
+        for i, w in ipairs(off) do rec.failed[i] = nameOf(w) end
+        local banked = inBank(role, on)
+        local name, why
+        if #on > 0 and not banked then name, why = K.Save(role) end
+        rec.saved = name and "saved" or banked and "not saved: a piece of it is in your bank" or #on == 0 and "nothing to save" or ("not saved: " .. tostring(why))
         K:Refresh()
         if ns.setIcons then ns.setIcons.Refresh() end
-        done(name ~= nil, name and K.TopUpText(ns:RoleName(role), links) or ("Couldn't save your " .. ns:RoleName(role) .. " set: " .. tostring(why)))
+        if name then done(true, K.TopUpText(label, links))
+        elseif banked then
+            done(false, string.format("Put on %s (better for %s). The set isn't saved with it: %s of it is in your bank, and it would lose it. Take that out, then click the set again.",
+                table.concat(links, ", "), label, ns.setChange.Name({ id = banked })))
+        elseif #on > 0 then done(false, "Couldn't save your " .. label .. " set: " .. tostring(why))
+        else done(false) end
+        if #off > 0 then
+            local names = {}
+            for i, w in ipairs(off) do names[i] = w.link end
+            ns:Print(string.format("%s: better for %s, but the game hasn't put it on. If it asks whether to bind it, say yes: the set is then saved with it.", table.concat(names, ", "), label))
+        end
+        K.SayStay(role, stay)
     end)
 end
 
 -- A set's icon was clicked and the set asked for (SetIcons.lua): which spec
 -- you're in now, and its set brought up to date once the pieces are on.
-function K.Clicked(setName)
+-- rows, stay: what the icon said the click would change (SetChange.lua), for the diagnostics.
+function K.Clicked(setName, rows, stay)
     local role = K.RoleOfSet(setName)
+    local rec
+    if rows then
+        rec = K.NoteClick({ at = time(), set = setName, own = {}, stay = stayWords(stay) })
+        for _, r in ipairs(rows) do if r.state == "on" and not r.up then rec.own[#rec.own + 1] = nameOf(r) end end
+        if not role then rec.saved = "not a spec's set" elseif not K.FollowOn() then rec.saved = "left as it was saved (your setting)" end
+    end
     ns.db.gear.onRole = role      -- (nil for a set that isn't a spec's: Fishing)
     K.clicks = (K.clicks or 0) + 1   -- (a later click, or a test, calls off an earlier one's top-up)
     local mine = K.clicks
     if not (role and K.FollowOn()) then return false end
-    C_Timer.After(K.SETTLE, function()
-        if K.clicks == mine and ns.db.gear.onRole == role then K:TopUp(role) end
+    K.After(K.SETTLE, function()
+        if K.clicks == mine and ns.db.gear.onRole == role then K:TopUp(role, nil, rec) end
     end)
     return true
+end
+
+-- You chose to wear a thing Flow had asked about (SellNotWear.lua): it goes on now when it's better for the spec you're
+-- in, and the set is saved with it as with any upgrade (K.Follow). Each other spec's set takes it at its next click, for
+-- it isn't held back any more. -> the spec it went on for (or nil), and the names of the other specs whose set takes it
+function K.WearChosen(id)
+    local here = ns.db.gear.onRole or K.WornRole()
+    local forRole, others, inGame = nil, {}, not (InCombatLockdown() or ns.setEdit.Busy())
+    for _, role in ipairs(K.CountRoles()) do
+        if role == here then
+            for _, w in ipairs(inGame and K.Wants(role, { linkOf = G.WornLink }) or {}) do
+                if w.id == id and not forRole and ns.setEdit.Equip(w.link, w.slot) then forRole = role end
+            end
+        elseif G.sets:GameSet(role) and K.FollowOn() then
+            for _, w in ipairs((K.View(role))) do if w.id == id then others[#others + 1] = ns:RoleName(role) break end end
+        end
+    end
+    ns:Log("gear", string.format("wear it: item %d %s; at their next click: %s", id, forRole and ("goes on for " .. forRole) or "isn't put on now", #others > 0 and table.concat(others, ", ") or "none"))
+    return forRole, others
 end
 
 -- Pure: after your gear changed, save the spec's set with what you wear?
@@ -742,10 +1099,13 @@ function K.Lines()
     local out = { "Keep set for (ticks on your bags" .. (K.On() and "" or ", row off") .. "):" }
     for _, role in ipairs(G.ROLES) do
         local name, from = G.sets:SetFor(role)
-        local okW, wants = pcall(K.Wants, role)
+        local okW, wants, stay = pcall(K.View, role)
+        local names = {}
+        for i, w in ipairs(okW and wants or {}) do names[i] = nameOf(w) end
         out[#out + 1] = string.format("  %s: %s; set: %s; better for it in your bags: %s", ns:RoleName(role),
             K.Keeps(role) and "kept" or "not kept", name and (name .. " (" .. tostring(from) .. ")") or "none",
-            okW and tostring(#wants) or "?")
+            okW and (#wants .. (#wants > 0 and " (" .. table.concat(names, ", ") .. ")" or "")) or "?")
+        for _, words in ipairs(okW and stayWords(stay) or {}) do out[#out + 1] = "    stays behind: " .. words end
     end
     for _, role in ipairs(G.ROLES) do
         local okW, rows = pcall(K.WornRows, role)

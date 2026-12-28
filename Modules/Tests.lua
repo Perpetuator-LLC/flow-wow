@@ -18123,17 +18123,18 @@ end)
 
 ns:Register("test", "gear: building a set picks the best piece a slot from your bags", function(t)
     local K = ns.keepSets
-    local picks = K.Best({
-        { link = "helm A", loc = "INVTYPE_HEAD", diff = 4 },
-        { link = "helm B", loc = "INVTYPE_HEAD", diff = 9 },
-        { link = "belt", loc = "INVTYPE_WAIST", diff = 0.2 },
-        { link = "ring", loc = "INVTYPE_FINGER", diff = 2 },
-        { link = "cloak", loc = "INVTYPE_CLOAK", diff = -3 },
-    })
+    local function judge(c) return c.diff, c.slots[1] end
+    local picks = K.Fill({
+        { link = "helm A", slots = { 1 }, diff = 4 },
+        { link = "helm B", slots = { 1 }, diff = 9 },
+        { link = "belt", slots = { 6 }, diff = 0.2 },
+        { link = "ring", slots = { 11 }, diff = 2 },
+        { link = "cloak", slots = { 15 }, diff = -3 },
+    }, {}, function(c, linkOf) if linkOf(c.slots[1]) then return -1, c.slots[1] end return judge(c) end)
     t:eq(#picks, 2, "one a kind of slot, and only what's better")
     t:eq(picks[1].link, "helm B", "the better of two helms, the biggest gain first")
     t:eq(picks[2].link, "ring", "then the ring")
-    t:eq(#K.Best({}), 0, "nothing in your bags: nothing to put on")
+    t:eq(#K.Fill({}, {}, judge), 0, "nothing in your bags: nothing to put on")
     t:ok(pcall(K.Wants, "tank"), "looking through your real bags doesn't error")
     local role = K.WornRole()
     t:ok(role == "dps" or role == "heal" or role == "tank", "the spec you're wearing is one of the three")
@@ -20714,12 +20715,12 @@ end)
 
 ns:Register("test", "gear sets: a piece for a slot the spec leaves empty is wanted, though it scores 0", function(t)
     local K = ns.keepSets
-    local picks = K.Best({
-        { link = "[Idol]", loc = "INVTYPE_RELIC", diff = 0, empty = true },
-        { link = "[Belt]", loc = "INVTYPE_WAIST", diff = 0 },
-        { link = "[Bad Ring]", loc = "INVTYPE_FINGER", diff = -2, empty = true },
-        { link = "[Staff]", loc = "INVTYPE_2HWEAPON", diff = 7 },
-    })
+    local picks = K.Fill({
+        { link = "[Idol]", slots = { 18 }, diff = 0, empty = true },
+        { link = "[Belt]", slots = { 6 }, diff = 0 },
+        { link = "[Bad Ring]", slots = { 11 }, diff = -2, empty = true },
+        { link = "[Staff]", slots = { 16 }, diff = 7 },
+    }, {}, function(c) return c.diff, c.slots[1], c.empty end)
     local links = {}
     for _, p in ipairs(picks) do links[#links + 1] = p.link end
     t:eq(table.concat(links, ","), "[Staff],[Idol]", "the upgrade and the piece for the empty slot; not an equal piece for a filled slot, nor a worse one")

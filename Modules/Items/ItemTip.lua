@@ -146,7 +146,7 @@ end
 
 -- Pure: the gear part's short lines: what it changes for each spec (or its score, worn), and what to do with it (keep,
 -- sell, upgrade, can't use). A "vs [Keeper's Belt]" line is no "Keep".
-IT.GEAR_WORDS = { "Upgrade", "Keep", "Sell", "can't use", "haven't trained", "You're wearing" }
+IT.GEAR_WORDS = { "Upgrade", "Keep", "Sell", "Waits", "can't use", "haven't trained", "You're wearing" }
 function IT.GearBrief(lines)
     local out = {}
     for i, l in ipairs(lines or {}) do

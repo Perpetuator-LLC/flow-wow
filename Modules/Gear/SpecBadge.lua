@@ -3,12 +3,14 @@
 --   green arrow up   better than what that spec wears
 --   red arrow down   worse
 --   grey dash        about the same
+--   yellow arrow up  better, but it waits: for your choice, a level, a weapon skill... (26.52.126, in your bags)
 -- Your levelling spec is brighter. Used wherever Flow marks an item: bag
 -- slots, quest reward choices, the vendor drawer...
 --
 --   local b = ns:SpecBadge(parent, size)      -- size: icon size in pixels (default 10)
 --   b:SetPoint(...)
---   b:Set(diffs)                               -- { dps = n, heal = n, tank = n } (Flow score vs worn)
+--   b:Set(diffs, states)                       -- { dps = n, heal = n, tank = n } (Flow score vs worn)
+--                                              -- states: { [role] = "up" / "wait" / "same" } instead of the score's own mark
 --   b:Hide()
 
 local _, ns = ...
@@ -66,15 +68,16 @@ local function arrow(slot, size)
     function a:Show3(trend)
         local same = trend == "same"
         self.bar:SetShown(same)
-        local up = trend == "up"
-        local c = up and UP or DOWN
+        local wait = trend == "wait"
+        local up = trend == "up" or wait
+        local c = wait and ns.theme.even or up and UP or DOWN
         if self.atlas then
             self.l1:Hide(); self.l2:Hide()
             self.tex:SetShown(not same)
             if same then return end
             -- Green as drawn for up; for down, greyed then tinted red and turned over.
-            self.tex:SetDesaturated(not up)
-            if up then self.tex:SetVertexColor(1, 1, 1, 1) else self.tex:SetVertexColor(c[1], c[2], c[3], 1) end
+            self.tex:SetDesaturated(wait or not up)
+            if up and not wait then self.tex:SetVertexColor(1, 1, 1, 1) else self.tex:SetVertexColor(c[1], c[2], c[3], 1) end
             if self.tex.SetRotation then self.tex:SetRotation(up and 0 or math.pi) end
             return
         end
@@ -92,12 +95,12 @@ end
 
 local Badge = {}
 
-function Badge:Set(diffs)
+function Badge:Set(diffs, states)
     local main = ns:LevelingRole()
     local any = false
     for _, role in ipairs(ROLES) do
         local s = self.slots[role]
-        local trend = ns.SpecTrend(diffs and diffs[role])
+        local trend = diffs and diffs[role] and states and states[role] or ns.SpecTrend(diffs and diffs[role])
         s:SetShown(trend ~= nil)
         if trend then
             any = true

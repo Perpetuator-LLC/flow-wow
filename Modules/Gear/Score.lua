@@ -149,8 +149,22 @@ local function wearingTwoHander(self, role, linkOf)
     return mhItem and mhItem.equipLoc == "INVTYPE_2HWEAPON"
 end
 
+-- (26.52.126) Is this one of the pair in the role's own saved set? Seal of Sylvanas, a ring of the Bear set, lay in the
+-- bags while the cat gear was on and was held against that set's other ring: "+5, an upgrade for Bear". It's in the set
+-- already. -> true when the set has it and you have no second one.
+function G:InOwnPair(item, role)
+    local S = self.sets
+    if not (item and item.link and item.slots and #item.slots > 1 and S and S:Has(role)) then return false end
+    local id = tonumber(tostring(item.link):match("item:(%d+)"))
+    if not id then return false end
+    for _, slot in ipairs(item.slots) do
+        if tonumber(tostring(S:Link(role, slot)):match("item:(%d+)")) == id then return ns.api.Count(id) <= 1 end
+    end
+    return false
+end
 -- linkOf(slot) (26.52.121): what it's held against, slot by slot (nil: the role's set, else what you wear).
 function G:RoleDiff(item, role, scores, linkOf)
+    if not linkOf and self:InOwnPair(item, role) then return 0, item.link end
     linkOf = linkOf or function(slot) return self:CompareLink(role, slot) end
     local base, what = self:EquippedScore(item, role, linkOf)
     local d = ns:ClassData()
@@ -482,7 +496,8 @@ local function addToTooltip(tooltip, link)
                 verdict = G.NoBetterText(link, diffs)
             end
         end
-        tooltip:AddLine("  " .. verdict)
+        -- (26.52.126) Better, but a click on the set leaves it in your bags: that, not "equip it".
+        tooltip:AddLine("  " .. (ns.keepSets and ns.keepSets.WaitText(tonumber(link:match("item:(%d+)")), diffs) or verdict))
     end
     for _, n in ipairs(notes) do tooltip:AddLine("  " .. n, 0.6, 0.6, 0.6) end
     tooltip:Show()

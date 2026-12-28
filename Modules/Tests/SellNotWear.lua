@@ -21,7 +21,8 @@ local function bag(o, fn)
         for _, r in ipairs(ns.gear.ROLES) do diffs[r] = o.diff or 11.5 end
         diffs[ns:LevelingRole()] = o.diff or 11.5
         return { canUse = o.canUse ~= false, needsTraining = o.needsTraining, subclassID = 1, skill = "Test", diffs = diffs,
-            item = { equipLoc = o.loc or "INVTYPE_FINGER", minLevel = 1, stats = {} } }
+            scores = { dps = 900, heal = 900, tank = 900 },
+            item = { link = link, equipLoc = o.loc or "INVTYPE_FINGER", slots = o.slots or { 11, 12 }, minLevel = 1, stats = {} } }
     end
     local list = {
         { D, "EachBagItem", function(_, each) if not o.gone then each(4, 901, link) end end },
@@ -30,6 +31,8 @@ local function bag(o, fn)
             minLevel = 1, sellPrice = o.vendor or 5000, classID = 4, subclassID = 0, bound = o.bound, gear = gear() } end },
         { D, "AuctionQuote", function() return o.price, o.price and (o.at or time() - 3600) or nil, true end },
         { ns.gear, "Compare", gear },
+        { ns.gear, "CompareLink", function() return nil end },
+        { ns.gear, "WornLink", function() return nil end },
         { ns.auctionBook, "Cheapest", function() return { [o.id or RING] = o.units and { u = o.units } or nil } end },
         { SN, "Saving", function() return o.saving or false end },
         { SN, "CanChoose", function() return o.bound == false end },
@@ -80,7 +83,8 @@ ns:Register("test", "sell not wear: an upgrade worth real gold waits for you; th
         local v = verdict(o)
         t:ok(v.action == "keep" and v.held ~= nil, "a 16g ring: kept, asked about (got " .. tostring(v.action) .. ": " .. tostring(v.reason) .. ")")
         t:eq(#ns.actions.FindUpgrades(), 0, "the Flow key has nothing to put on")
-        t:eq(#ns.keepSets.Wants(ns:LevelingRole()), 0, "nor does a gear set take it")
+        local on, stay = ns.keepSets.Plan(ns:LevelingRole())
+        t:ok(#on == 0 and #stay == 1 and stay[1].why == "ask" and stay[1].worth ~= nil, "nor does a gear set take it: it stays, and why is known")
         t:eq(#advice("gear"), 0, "Flow Improvements doesn't say Equip")
         local rows = advice("sellOrWear")
         t:eq(#rows, 1, "it asks, in one row")
@@ -91,6 +95,7 @@ ns:Register("test", "sell not wear: an upgrade worth real gold waits for you; th
         t:eq((ns.banker.Banks({ id = RING, action = "keep", rule = v.rule, kind = "Armor: Miscellaneous" })), false, "nor the bank")
     end)
     bag({ bound = true, price = 160000 }, function(o)
+        t:eq(#ns.keepSets.Wants(ns:LevelingRole()), 1, "the same ring already bound: a gear set takes it")
         t:eq(verdict(o).action, "equip", "the same ring already bound: put on, as before")
         t:eq(#ns.actions.FindUpgrades(), 1, "by the Flow key")
     end)

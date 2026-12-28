@@ -314,6 +314,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.52.126** A click on a gear set's icon puts on everything better for that spec, both rings and trinkets too, and what stays behind is named with why; a yellow arrow in your bags is an upgrade that waits (not checked in game yet). *Point at a set's icon on your bags; right-click it for "wear" or "sell"*
 - **26.52.124** An item's tooltip says what it changes for each spec: a green plus, a red minus or a yellow 0; hold Ctrl for what it's held against and its whole score (not checked in game yet). *Point at gear, hold Ctrl*
 - **26.52.123** An upgrade for any spec whose set you keep counts as one: quest rewards say which one Flow picks and for which spec, and loot rolls, vendors, crafts, weapon skills and boss drops go by the same specs (not checked in game yet). *A quest's rewards: point at one; "Keep set for" on your bags*
 - **26.52.83** A gear set's icon on your bags shows what it would put on: those pieces light up in your bags, and its tooltip lists what goes on, what it replaces and what isn't with you (not checked in game yet). *Point at the icon*

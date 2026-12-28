@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.126
+
+Not checked in game yet:
+
+- **A click on a gear set's icon puts on everything that's better for that spec.** "I'm clicking on my bear or cat equipment set button in my backpack from Flow, and I still see items that are upgrades for that. So like cat, I would expect
+  all my best cat gear to be put on, and it's not." Of two better rings or trinkets only one went on a click; now both do. Of a robe and a chest piece, or a staff and a one-hander with its shield, only the better goes on, not one after the other.
+- **What's better but stays in your bags is named, with why**, on the icon's tooltip before the click and once in chat after it. Ring of the Underwood was better for Cat and Bear and was left behind without a word, for Flow asks you
+  before it binds something worth real gold. The other reasons: its level, a weapon skill you haven't trained, a slot that set leaves alone, or it's in your bank (Flow knows your bank's gear from your next visit on).
+- **Answer right there**: "sell it or wear it" in that chat line is a link, and the icon's right-click menu has both answers. "Wear" puts it on at once for the spec you're in and saves its set; any other set it's better for takes it at that set's next click.
+- **A yellow arrow in your bags means better, but it waits.** Its tooltip says for what. Green is only for what a click on that spec's icon puts on, so the arrows, the tooltip and the click always agree.
+- **A ring or trinket that's already in a set no longer shows as an upgrade for it.** Seal of Sylvanas, one ring of the Bear set, was held against that set's other ring and had a green arrow whenever the bear gear was off.
+- **A set isn't saved without a piece that lies in your bank.** Flow says which one it is instead.
+
 ## 26.52.125
 
 Not checked in game yet:

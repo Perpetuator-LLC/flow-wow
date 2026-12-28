@@ -14,7 +14,7 @@
 -- have. Click: put it on (the game's own "equip set", so out of a fight;
 -- in one the game only swaps weapons, and Flow says so instead of trying).
 -- (26.52.83) Hovering also lights up the pieces in your bags a click puts on, and the
--- tooltip lists them (SetChange.lua). Left to right they stand in your order: drag one,
+-- tooltip lists them (SetChange.lua), and what's better for the spec but stays behind, with why (26.52.126). Left to right they stand in your order: drag one,
 -- or its right-click menu (SetOrder.lua, SetEdit.lua), which also changes the set.
 --
 -- Flow only adds children to the bag window; it never moves, shows or hides
@@ -58,7 +58,8 @@ function SI.List(ids, info, max, order)
 end
 
 -- Pure: an icon's tooltip lines. changes: what a click changes, a line each (SetChange.lua; nil: not known)
-function SI.Tip(set, inCombat, changes)
+-- stays: what's better for it and a click leaves behind, a line each with why
+function SI.Tip(set, inCombat, changes, stays)
     local out = { set.name }
     if set.worn then out[#out + 1] = "You're wearing it."
     elseif set.items and set.wearing then out[#out + 1] = string.format("You're wearing %d of its %d pieces.", set.wearing, set.items) end
@@ -66,6 +67,10 @@ function SI.Tip(set, inCombat, changes)
     if changes then
         out[#out + 1] = #changes == 0 and "Nothing would change: you have all of it on." or (inCombat and "It would put on:" or "It puts on:")
         for _, l in ipairs(changes) do out[#out + 1] = l end
+    end
+    if stays and #stays > 0 then
+        out[#out + 1] = "|cffffff66Better for it, but not put on:|r"
+        for _, l in ipairs(stays) do out[#out + 1] = l end
     end
     out[#out + 1] = "Right-click: its pieces, order, name, picture. Drag: another place."
     return out
@@ -77,6 +82,16 @@ function SI.MenuItems(set)
     local SR = ns.setRecipes
     local items = { { title = true, text = tostring(set and set.name or "Gear set") } }
     items[#items + 1] = { text = "Put it on", disabled = InCombatLockdown(), func = function() SI.Click(set, "LeftButton") end }
+    -- (26.52.126) What Flow asks you about before it goes on: the two answers, here too.
+    local SN = ns.sellNotWear
+    for _, p in ipairs(select(2, ns.setChange.For(set)) or {}) do
+        if p.why == "ask" and p.id then
+            local name = ns.setChange.Name(p)
+            local plain = tostring(p.link):match("%[(.-)%]")
+            items[#items + 1] = { text = "Wear " .. name, tip = SN.WEAR_TIP, func = function() SN.Choose(p.id, "wear", plain) end }
+            items[#items + 1] = { text = "Sell " .. name .. ", don't wear it", tip = SN.LIST_TIP, func = function() SN.Choose(p.id, "list", plain) end }
+        end
+    end
     local okE, edit = pcall(ns.setEdit.MenuItems, set or {})
     if not okE then ns:Log("gear", "gear set menu: " .. tostring(edit)) end
     for _, it in ipairs(okE and edit or {}) do items[#items + 1] = it end
@@ -172,9 +187,9 @@ function SI.Hover(b)
     if drag and drag.from then return end   -- (another one is being dragged past it)
     SI.on = b
     local SX = ns.setChange
-    local rows = SX.For(b.set)
+    local rows, stay = SX.For(b.set)
     ns.Tip(b, "ANCHOR_TOPLEFT")
-    for n, line in ipairs(SI.Tip(b.set, InCombatLockdown(), SX.Lines(rows, SX.Name, SX.Icon))) do
+    for n, line in ipairs(SI.Tip(b.set, InCombatLockdown(), SX.Lines(rows, SX.Name, SX.Icon), SX.StayLines(stay, SX.Name, SX.Icon))) do
         if n == 1 then GameTooltip:AddLine(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 1, 1, 1, true) end
     end
     GameTooltip:Show()
@@ -241,10 +256,11 @@ function SI.Click(set, button)
         if ns.menu and ns.menu.Open then ns.menu:Open(SI.MenuItems(set), { again = function() return SI.MenuItems(set) end }) end
         return "menu"
     end
+    local rows, stay = ns.setChange.For(set)   -- (before it goes on: what the tooltip said)
     if SI.Use(set) then
         C_Timer.After(0.6, function() SI.Refresh() end)
         -- (A spec's set is then brought up to date with your bags: KeepSets.lua, 0.35.385.)
-        if ns.keepSets and ns.keepSets.Clicked then pcall(ns.keepSets.Clicked, set.name) end
+        if ns.keepSets and ns.keepSets.Clicked then pcall(ns.keepSets.Clicked, set.name, rows, stay) end
     end
     return "use"
 end
@@ -346,9 +362,13 @@ function SI.Lines()
     -- (26.52.83) What a click on each would change now.
     for _, s in ipairs(sets) do
         local SX = ns.setChange
-        local lines = SX.Lines(SX.For(s), SX.Name, function() return 0 end)
+        local rows, stay = SX.For(s)
+        local lines = SX.Lines(rows, SX.Name, function() return 0 end)
         out[#out + 1] = string.format("  a click on %s: %s", s.name, #lines == 0 and "nothing changes" or (table.concat(lines, "; "):gsub("|T0:14:14|t ", "")))
+        for _, w in ipairs(ns.keepSets.StayWords(stay)) do out[#out + 1] = "    better, but stays behind: " .. w end
     end
+    -- (26.52.126) What the last clicks did.
+    for _, r in ipairs(ns.db.gear.setClicks or {}) do out[#out + 1] = "  clicked " .. ns.keepSets.ClickText(r, date("%d %b %H:%M", r.at or 0)) end
     return out
 end
 ns.commands.setsicons = function()

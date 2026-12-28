@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.125; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.126; unchecked)
 
+- [ ] (26.52.126) With an unbound upgrade worth 5g or more in your bags (Ring of the Underwood), point at your Cat set's icon. **See:** "Better for it, but not put on:" and the ring, with its price. On the ring itself: a yellow arrow, and
+  "Waits: better for" on its tooltip. Click the icon. **See:** one chat line about the ring; click again: no second one.
+- [ ] (26.52.126) Click "sell it or wear it" in that chat line. **See:** the menu with both, no error window. Choose Wear. **See:** the ring goes on (say yes if the game asks to bind it), chat says so and which other set takes it later. Click the
+  Bear icon. **See:** the ring is on there too, and `/reload` shows both sets with it. Then the same two answers on an icon's right-click menu.
+- [ ] (26.52.126) With two better rings or trinkets in your bags, click the set's icon once. **See:** both go on, the set is saved, and no green arrow for that spec is left in your bags.
+- [ ] (26.52.126) Visit your bank with a piece in it that's better for a spec, close it, point at that spec's icon. **See:** the piece, "take it out of your bank first".
 - [ ] (26.52.125) Open the map with a profession step to do. **See:** one row of tabs under the Flow Router's title: the step ("!" and its words), then each gathering profession's icon and skill, nothing cut or
   over the edge. Sweep the mouse up and down across the row, then slowly along it. **See:** nothing opens. Rest on one. **See:** its drawer over the steps, none of which moves; its first line says the profession,
   its skill and what's here. Go along to the next tab: at once. Go down slantwise into the drawer past a neighbour. **See:** it doesn't switch. Leave. **See:** gone in a moment.

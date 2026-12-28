@@ -1116,6 +1116,11 @@ saves, switches back). `K.CountRoles()` (26.52.123) is the one answer to "whose 
 first, then each other role that's ticked, or unticked-as-yet with a saved set (pure: `K.Counting`). `K.BestGain(diffs, roles)` picks the
 role a piece is for (yours first, else the biggest gain), `K.ForText` names it. Quest rewards, loot rolls, vendor lines, crafts, weapon
 skills and the boss drops' starting ticks ask these. What to wear now asks `ns:LevelingRole()`, and what bags keep asks `K.Keeps`.
+What a click on a spec's set puts on beside its pieces, and what's better but stays (26.52.126), is one list: `K.Plan(role, opts)` -> on, stay, each
+stay with `why` (`K.WHYS`; `K.WhyText`). `K.Fill` (pure) fills the slots, the biggest gain first, each piece held against what's there by then.
+`SX.For(set)` returns both lists for an icon, `K.View(role)` for a spec, `K.TopUp` puts them on, `K.MarkStates` gives the arrows in the bags (kept until
+gear, sets or a choice change). A new reason to hold a piece back goes into `K.Plan`, never into one of those. `ns.db.gear.setClicks` keeps the last clicks for
+the diagnostics; `ns.db.bank.gear` the links of what's wearable in the bank.
 
 A change in score has one step and one look (26.52.124, `Modules/Gear/SpecBadge.lua`): `ns.UPGRADE_STEP` (0.5), `ns.SpecTrend(diff)` ("up",
 "down", "same") and `ns.ChangeText(diff, decimals)`, its words in `ns.theme.good`, `bad` or `even`. `ns.ROLE_COLOR` is for a role's name, never a number.
@@ -1234,7 +1239,7 @@ default for sets of that name: the one the player set (`ns.db.gear.setDefault`, 
 `SR.SetDefault` / `SR.Reset` are the menu's "Make this the default" / "Reset to the default".
 `Modules/Gear/SetIcons.lua` draws the sets on the bag window; `Modules/Gear/KeepSets.lua` builds the specs' sets.
 (26.52.83) `Modules/Gear/SetChange.lua` (`ns.setChange`) is the one answer to "what would putting this set on change": `SX.Change(d)` (pure) plays
-the click through (the set's pieces, a two-hander and the off hand, then `K.Wants`' better pieces with `opts.skip` / `opts.worn`) and lists
+the click through (the set's pieces, a two-hander and the off hand, then `K.Plan`'s better pieces with `opts.skip` / `opts.worn` / `opts.linkOf`) and lists
 what differs from what you wear; `SX.Slots` gives the bag slots for `ns.bagIcons.Highlight({ ["bag:slot"] = true })`, `SX.Lines` the tooltip's.
 `Modules/Gear/SetOrder.lua` (`ns.setOrder`, `ns.db.gear.setOrder`, per character, by name): anything that lists sets sorts with `SO.Sort(list, SO.Saved())`.
 `Modules/Gear/SetEdit.lua` (`ns.setEdit`): the menu's edits. The game can only save what you're wearing, so `SE.SetSlot` puts the set on, saves

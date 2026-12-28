@@ -70,12 +70,7 @@ ns:Register("test", "gear sets: a better piece goes on after the set's, and it's
     t:eq(change(d), "5 on 105@0:2 for 104", "what you wear is better than the set's: it stays, so nothing for that slot")
     -- One that's gone, with something better in the bags: only what goes on.
     t:eq(change({ set = { [1] = 7 }, worn = {}, bags = { inBag(8, 0, 1) }, ups = function() return { { id = 8, link = "L8", bag = 0, bagSlot = 1, slot = 1 } } end }), "1 on 8@0:1 up", "for a missing piece")
-    -- The spec's own judgment: never a slot the set leaves alone.
-    local K = ns.keepSets
-    t:eq(K.SlotFor({ 11, 12 }, 12, {}), 12, "the weaker ring")
-    t:eq(K.SlotFor({ 11, 12 }, 12, { [12] = true }), 11, "that finger is left alone: the other")
-    t:eq(K.SlotFor({ 5 }, nil, { [5] = true }), nil, "the only slot is left alone: nothing better goes there")
-    t:ok(pcall(K.Wants, "heal", { skip = function() return false end, worn = {} }), "your own bags are looked through")
+    t:runs("your own bags are looked through", ns.keepSets.Plan, "heal", { skip = function() return false end, worn = {} })
 end)
 
 ns:Register("test", "gear sets: the lines and the lights come from the same list", function(t)

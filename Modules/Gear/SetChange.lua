@@ -15,6 +15,7 @@
 --     { slot, state = "on",  id, link, bag, bagSlot, up, off = { id, link } }   goes on (up: a better piece than the set's)
 --     { slot, state = "off", off }                                              comes off, nothing in its place
 --     { slot, state = "bank" or "missing", id }                                 the set has it, you don't carry it
+-- and, beside it (26.52.126), what's better for the spec and stays behind, each with why (KeepSets.lua, K.Plan).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -45,8 +46,9 @@ end
 --   at { [slot] = { bag, slot } } (where the game would take it from, checked), on: the game says all of it is on
 --   worn { [slot] = { id, link } }, bags { { id, link, bag, slot } }, bank(id) -> how many
 --   two(piece) -> a two-hander?
---   ups(used { ["bag:slot"] = true }, loose { { id, link, slot } }) -> { { id, link, bag, bagSlot, wornSlot, slot } }: what goes
---     on after it because it's better; loose: what the set takes off
+--   ups(used { ["bag:slot"] = true }, loose { { id, link, slot } }, linkOf(slot)) -> { { id, link, bag, bagSlot, wornSlot, slot } }: what
+--     goes on after it because it's better, and what's better and stays; loose: what the set takes off; linkOf: what's on by then
+--   -> the list, what stays
 function SX.Change(d)
     local worn, set = d.worn or {}, d.on and {} or d.set or {}
     local ignored, two = d.ignored or {}, d.two or function() return false end
@@ -92,14 +94,17 @@ function SX.Change(d)
         if placed[17] and not placed[16] then state[16] = nil else state[17] = nil end
     end
     -- Then what's better in your bags.
+    local stay
     if d.ups then
         local loose, still = {}, {}
         for _, p in pairs(state) do if p.worn then still[p.worn] = true end end
         for s = 1, 19 do if worn[s] and not still[s] then loose[#loose + 1] = { id = worn[s].id, link = worn[s].link, slot = s } end end
-        for _, u in ipairs(d.ups(used, loose) or {}) do
+        local on
+        on, stay = d.ups(used, loose, function(s) return state[s] and state[s].link end)
+        for _, u in ipairs(on or {}) do
             local s = u.slot
             if s then
-                state[s] = { id = u.id, link = u.link, bag = u.bag, bagSlot = u.bagSlot, worn = u.wornSlot, up = true }
+                state[s] = { id = u.id, link = u.link, bag = u.bag, bagSlot = u.bagSlot, worn = u.wornSlot, up = true, diff = u.diff }
                 lost[s] = nil
                 if s == 16 and two(state[16]) then state[17] = nil end
                 if s == 17 and state[16] and two(state[16]) then state[16] = nil end
@@ -112,7 +117,7 @@ function SX.Change(d)
     for s, w in pairs(worn) do if not still[s] then gone[s] = { id = w.id, link = w.link } end end
     for s, p in pairs(state) do
         if not p.worn then
-            rows[#rows + 1] = { slot = s, state = "on", id = p.id, link = p.link, bag = p.bag, bagSlot = p.bagSlot, up = p.up, off = gone[s] }
+            rows[#rows + 1] = { slot = s, state = "on", id = p.id, link = p.link, bag = p.bag, bagSlot = p.bagSlot, up = p.up, diff = p.diff, off = gone[s] }
             gone[s] = nil
         end
     end
@@ -128,7 +133,7 @@ function SX.Change(d)
         if a.slot ~= b.slot then return (at[a.slot] or 99) < (at[b.slot] or 99) end
         return a.state < b.state
     end)
-    return rows
+    return rows, stay or {}
 end
 
 -- Pure: the bag slots to light up: { ["bag:slot"] = true }, and how many.
@@ -154,6 +159,16 @@ function SX.Lines(rows, name, icon)
         else
             out[#out + 1] = piece(r) .. (r.state == "bank" and "|cffff9933: in your bank|r" or "|cffff5555: not in your bags or bank|r")
         end
+    end
+    return out
+end
+
+-- Pure: a line for each better piece that stays behind. At most `max`, then how many more.
+function SX.StayLines(stay, name, icon, max)
+    local out = {}
+    for i, p in ipairs(stay or {}) do
+        if i > (max or 4) then out[#out + 1] = string.format("|cff999999and %d more|r", #stay - i + 1) break end
+        out[#out + 1] = string.format("|T%s:14:14|t %s|cffffff66: %s|r", tostring(icon(p) or 134400), tostring(name(p)), ns.keepSets.WhyText(p))
     end
     return out
 end
@@ -240,18 +255,25 @@ function SX.Read(set)
         for slot = 1, 19 do if not d.set[slot] and not d.ignored[slot] then d.empties[slot] = true end end
     end
     -- A click on a spec's set also brings it up to date (K.Clicked).
+    SX.Ups(d, ns.keepSets.RoleOfSet(set.name))
+    return d
+end
+function SX.Ups(d, role)
     local K = ns.keepSets
-    local role = K and K.FollowOn() and K.RoleOfSet(set.name) or nil
     if role then
-        d.ups = function(used, loose)
-            return K.Wants(role, { skip = function(bag, slot) return used[bag .. ":" .. slot] end, worn = loose })
+        d.ups = function(used, loose, linkOf)
+            local on, stay = K.Plan(role, { skip = function(bag, slot) return used[bag .. ":" .. slot] end, worn = loose, linkOf = linkOf })
+            if K.FollowOn() then return on, stay end
+            -- (Your setting: the set goes on as it was saved. What's better is only said.)
+            for i, p in ipairs(on) do p.why = "off"; table.insert(stay, i, p) end
+            return {}, stay
         end
     end
     return d
 end
 function SX.For(set)
-    if not (set and set.id) then return {} end
-    local ok, rows = pcall(function() return SX.Change(SX.Read(set)) end)
-    if not ok then ns:Log("gear", "what " .. tostring(set.name) .. " changes: " .. tostring(rows)) return {} end
-    return rows
+    if not (set and set.id) then return {}, {} end
+    local ok, rows, stay = pcall(function() return SX.Change(SX.Read(set)) end)
+    if not ok then ns:Log("gear", "what " .. tostring(set.name) .. " changes: " .. tostring(rows)) return {}, {} end
+    return rows, stay
 end

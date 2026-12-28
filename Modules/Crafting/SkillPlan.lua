@@ -1357,6 +1357,8 @@ function SP.ReadBank()
     -- layout: every slot in the bank's own order, { itemID, count } or false
     -- for an empty one, so Flow Banker can draw the bank as it looks (0.35.215).
     local parts = {}
+    local gear = {}   -- (26.52.126: links of what can be worn, so a gear set can say what's better in here)
+    local linkAt = C_Container and C_Container.GetContainerItemLink or GetContainerItemLink
     for _, bag in ipairs(bankContainers()) do
         local okSlots, n = pcall(containerSlots, bag)
         local part = { bag = bag, used = 0 }
@@ -1364,6 +1366,10 @@ function SP.ReadBank()
             local id, c = containerItem(bag, slot)
             if id and c then items[id] = (items[id] or 0) + c; part.used = part.used + 1 end
             part[#part + 1] = (id and c) and { id, c } or false
+            if id and ns.keepSets.IsGear(id) then
+                local okL, link = pcall(linkAt, bag, slot)
+                if okL and link then gear[#gear + 1] = link end
+            end
         end
         if #part > 0 then parts[#parts + 1] = part end
     end
@@ -1375,7 +1381,7 @@ function SP.ReadBank()
     for id, c in pairs(items) do if old[id] ~= c then changed = true end end
     for id in pairs(old) do if items[id] == nil then changed = true end end
     local before = ns.db.bank
-    ns.db.bank = { items = items, layout = layout, seenAt = time(), parts = summary }
+    ns.db.bank = { items = items, layout = layout, seenAt = time(), parts = summary, gear = gear }
     -- (26.52.119) The bags in its bag slots, so a bigger one you carry goes there and isn't sold (BankBags.lua).
     local BB = ns.bankBags
     if BB then
