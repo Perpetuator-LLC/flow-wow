@@ -20,11 +20,13 @@ local function timers()
     return q
 end
 -- Your professions as a test wants them: how their steps show, the step, what's near.
+-- (With the professions' own lines off: they take this line's place for a herb or a vein, ProfDrawer.lua.)
 local function profs(mode, choice, near, fn)
     local N = ns.nav
+    with(ns.db.nav, "profRows", false, function()
     with(N, "ProfShow", function() return mode end, function()
     with(N, "profChoice", choice, function()
-    with(ns.nearby, "NearYou", function() return near or {} end, fn) end) end)
+    with(ns.nearby, "NearYou", function() return near or {} end, fn) end) end) end)
 end
 
 ns:Register("test", "router: your waypoint's line, the professions' line and the rows each go under the title's last line", function(t)

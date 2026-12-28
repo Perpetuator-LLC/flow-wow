@@ -81,6 +81,7 @@ function S:Scan()
                 table.insert(trainers[key], npc.name)
                 ns.quests:RememberNPC(npc.name, id, npc.spawns, npc.friendlyToFaction)
             end
+            if npc and npc.spawns and ns.zoneGather then ns.zoneGather.Offer(id, npc.name) end   -- (26.52.108: a beast you've skinned)
             n = n + 1
             if n % 300 == 0 then coroutine.yield() end
         end

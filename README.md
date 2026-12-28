@@ -26,6 +26,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **Collapse always-on buffs, in Flow Buffs** (26.52.107, off until you tick it; not checked in game yet): forms, tracking and auras become a line of
   plain icons at the bottom, under the buffs with a timer. Right-click a buff to tick it.
+- **All your gathering professions at the top of the Flow Router** (26.52.108, not checked in game yet): point at Herbalism, Mining, Skinning or Fishing and a
+  drawer lists what this zone has for it. Point at a herb or a beast and the map shows where it is; a beast's tooltip has the leather it gave you and the skill it needs.
 - **An eye beside the people you go to talk to** (26.52.106, not checked in game yet): click it on the Flow Tracker and Flow Look's key targets the quest giver and
   puts a star over their head. And your "Out in the world" button does Flow Look too, so it needs no key of its own.
 - **Flow Look's key goes to the closest one** (26.52.105, not checked in game yet): a far mob targeted and another right beside you: the next press
@@ -1112,6 +1114,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Missed quests**: quests you skipped in zones you've quested in (`/flow missed`).
 
 ### Professions
+- **What this zone has for each gathering profession** (26.52.108, not checked in game yet): a line each at the top of the Flow Router
+  for Herbalism, Mining, Skinning and Fishing. Rest the mouse on one and a drawer opens over the steps: herbs and ore, the beasts
+  you've skinned with their levels and leather, the beasts you've met and not tried, the zone's fish. Pointing at one lights its places on the map.
 - **Skill plans**: for each profession, the cheapest path to the next skill cap: buy, learn,
   smelt, craft, gather or farm, with prices from vendors you've visited. These go into the route
   (`/flow prof plan`).

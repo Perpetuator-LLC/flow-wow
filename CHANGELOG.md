@@ -1,5 +1,22 @@
 # Changelog
 
+## 26.52.108
+
+Not checked in game yet:
+
+- **All your gathering professions at the top of the Flow Router**, with a drawer that says what this zone has for each. "Right now it just shows my herbalism, and that's not really a complete
+  picture of what all I can do in the zone." Herbalism, Mining, Skinning and Fishing each have a line, for the ones you have. Point at one and the map lights its places; rest there a moment and
+  a list opens down over the steps. Point at a kind (Liferoot, Highland Strider 30-31) and the map shows only where that is.
+  - **Skinning says what you get.** The beasts you've skinned that live in this zone, with their levels. A kind's tooltip has the leathers it gave you and how often, the skill it needs, and until
+    when it's good for a point. The needed skill is the first game's rule by the mob's level, and the tooltip says so.
+  - **"Not tried yet"** is one line for the beasts you've met here and never skinned. No data Flow reads says which mobs can be skinned, so Flow remembers each beast the game shows you, and says
+    nothing about one until you've tried it. The list grows as you play.
+  - Fishing has the zone's fish with how often each is caught (the first game's records), the skill the water asks for, and the places where you've caught something.
+  - What still raises your skill comes first, marked "+skill". Click a kind and it stays on the map a while. Click a profession's line and its list stays open, with the steps moved down under it;
+    click again to close it. Right-click: how profession steps show, as before.
+  - Herbalism's line still lights the nearest herbs, as it did. With both Herbalism and Mining, each line shows its own now.
+  - Flow Settings, Finding your way, "Your professions at the top of the Flow Router" switches them off; then it's the one line again.
+
 ## 26.52.107
 
 Not checked in game yet:

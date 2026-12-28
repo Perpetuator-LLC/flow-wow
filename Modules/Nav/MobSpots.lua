@@ -314,7 +314,9 @@ local function mapPin(host, c, x, y, size, color, alpha, goal, pt)
             ns.Tip(self, "ANCHOR_CURSOR")
             -- What to look for there, as the area round it says (AreaTip.lua); a herb or vein: that one's own lines.
             local spot = self.pt and self.pt.spot or self.goal.nearby
-            if spot and ns.markTip then ns.markTip.Node(GameTooltip, spot)
+            local fill = self.pt and self.pt.fill or self.goal.fill   -- (26.52.108: beasts to skin, ProfDrawer.lua)
+            if fill then fill(GameTooltip)
+            elseif spot and ns.markTip then ns.markTip.Node(GameTooltip, spot)
             elseif not (ns.areaTip and ns.areaTip.FillMap(GameTooltip, self)) then ns.nav:FillTooltip(GameTooltip, self.goal) end
             GameTooltip:Show()
         end)
@@ -349,7 +351,7 @@ function MS.Map(c, mapID, goal, entry, color, M)
     local dim = ns.theme and (ns.theme.changed or ns.theme.muted) or { 0.6, 0.6, 0.6 }
     -- Every spot: the lead keeps the route's own pin; the others smaller; been there dimmed.
     local lead = N.LeadSpot(entry)
-    for _, pin in ipairs((MS.Pins(goal.points, lead, been(goal), goal.nearby and #goal.points or nil))) do
+    for _, pin in ipairs((MS.Pins(goal.points, lead, been(goal), (goal.nearby or goal.fill) and #goal.points or nil))) do
         if pin.kind ~= "lead" then
             local x, y = toMap(pin.pt, mapID)
             if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
@@ -359,8 +361,8 @@ function MS.Map(c, mapID, goal, entry, color, M)
         end
     end
     -- Many spots: one outline round them all, the ground to ride through.
-    -- (Not herbs or ore: each spot is a place of its own, with nothing to ride through between them.)
-    if how == "area" and M._hull and not goal.nearby then
+    -- (Not herbs, ore or beasts to skin: each spot is a place of its own, with nothing to ride through between them.)
+    if how == "area" and M._hull and not (goal.nearby or goal.fill) then
         local pts, yardsPx
         pts = {}
         for _, pt in ipairs(goal.points) do

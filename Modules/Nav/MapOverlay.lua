@@ -244,9 +244,9 @@ local function stepTip(self)
     GameTooltip:Show()
 end
 M._stepTip = stepTip   -- (tests)
--- A herb's or vein's mark isn't a step: nothing to open or hide, only how profession steps show. -> true: it was one.
+-- A herb's or vein's mark, or a beast's (goal.fill: ProfDrawer.lua), isn't a step: nothing to open or hide, only how profession steps show. -> true: it was one.
 function M.NodeClick(goal, button)
-    if not (goal and goal.nearby) then return false end
+    if not (goal and (goal.nearby or goal.fill)) then return false end
     if button == "RightButton" then ns.nav.OpenProfMenu() end
     return true
 end
@@ -1153,7 +1153,7 @@ local function drawOff(c, mapID, s, T)
     local x, y = toMap(s.point, mapID)
     if not x then return end
     local kind = ns.theme.kinds[ns.nav:StopKind(g)]
-    local icon = g.nearby and ns.nearby.ICON[g.nearby.prof] or kind and kind.icon
+    local icon = g.icon or g.nearby and ns.nearby.ICON[g.nearby.prof] or kind and kind.icon
     pin(c, x, y, (icon and string.format("|T%s:12:12|t ", icon) or "") .. tostring(g.text or g.title or ""), T.hover, s, true)
     pins[nPins].order = nil   -- (no number on the route: no trail to brighten)
 end
@@ -1169,10 +1169,11 @@ end
 -- thing in the flow route is kind of hovering over the text ... I thought we had something in there that would
 -- move it down if the text got too long above it". Only the rows moved down: your waypoint's line and the
 -- professions' stood at a fixed height, on the title's second line).
---   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there
---   -> { wp, prof (nil: not there), rows } as offsets from the Router's top
+--   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there; gather: how many
+--   gathering professions have a line (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open
+--   -> { wp, prof (nil: not there), gather = { }, drawer (where it opens), rows } as offsets from the Router's top
 M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
-function M.HeadLayout(titleHeight, wp, prof)
+function M.HeadLayout(titleHeight, wp, prof, gather, drawer)
     local out = {}
     local y = M.TITLE_TOP + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
     if wp then out.wp = -y; y = y + M.ROW_H end
@@ -1180,6 +1181,13 @@ function M.HeadLayout(titleHeight, wp, prof)
         y = y + M.PROF_PAD
         out.prof = -y
         y = y + M.ROW_H
+    end
+    if (gather or 0) > 0 then
+        if not prof then y = y + M.PROF_PAD end
+        out.gather = {}
+        for i = 1, gather do out.gather[i] = -y; y = y + M.ROW_H end
+        out.drawer = -y
+        y = y + (drawer or 0)
     end
     out.rows = -y
     return out
@@ -2090,6 +2098,8 @@ function M.MakeProfRow(f)
         local NB, PT = ns.nearby, ns.profTarget
         local T, near = PT.Now()
         if not T then self:Hide() return false end   -- (0.35.635: off: nowhere; and nothing to go to)
+        -- (26.52.108: a herb or a vein is on its profession's own line, ProfDrawer.lua.)
+        if T.kind == "node" and ns.profDrawer and ns.profDrawer.Has(T.spot.prof) then self:Hide() return false end
         local g, c = T.goal, theme().profSide
         if T.kind == "node" then
             local prof = T.spot.prof
@@ -2387,7 +2397,7 @@ local function buildList()
     -- above the route, not a step in it. The arrow follows it (orange) until
     -- you get there or clear it; the route below carries on as it was.
     f.wp = M.MakeWaypointRow(f)
-    f.profRow = M.MakeProfRow(f)   -- (0.35.623)
+    f.profRow = M.MakeProfRow(f)   -- (0.35.623; ProfDrawer.lua's lines stand under it)
     ns.nav.OnCtrl(M.PaintUp)
 
     -- Each row: [^] handle, then the step.
@@ -2723,6 +2733,7 @@ local function updateList()
         for i = 1, MAX_ROWS do list.rows[i]:Hide() end
         list.wp:Hide()
         if list.profRow then list.profRow:Hide() end
+        if ns.profDrawer then ns.profDrawer.HideAll() end
         if list.more then list.more:Hide() end
         return
     end
@@ -2752,7 +2763,21 @@ local function updateList()
     local wpShown = list.wp:Update()
     local okR, profShown = pcall(list.profRow.Update, list.profRow)
     if not okR then M.NoteError("the professions' line", profShown); list.profRow:Hide() end
-    local head = M.HeadLayout(list.title:GetStringHeight(), wpShown, okR and profShown)
+    local tall = list.title:GetStringHeight()
+    local head = M.HeadLayout(tall, wpShown, okR and profShown)
+    -- (26.52.108) Your gathering professions, a line each, and the drawer under them (ProfDrawer.lua).
+    local PD = ns.profDrawer
+    if PD then
+        local okD, errD = pcall(function()
+            local n = PD.Fill(list)
+            local h = M.HeadLayout(tall, wpShown, okR and profShown, n)
+            local kept = PD.FillDrawer(list, M.HeadFit(list:GetHeight(), h, 99))
+            if kept > 0 then h = M.HeadLayout(tall, wpShown, okR and profShown, n, kept) end
+            PD.Place(h)
+            head = h
+        end)
+        if not okD then M.NoteError("your professions' lines", errD); PD.HideAll() end
+    end
     local function put(r, y)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 8, y)
@@ -2863,7 +2888,7 @@ local function updateList()
         end
     end
 end
-M._updateList = function() updateList() end   -- (tests)
+M._updateList = function() updateList() end   -- (tests, and ProfDrawer.lua when its drawer opens or closes)
 -- The mouse wheel over the list: up is towards the top.
 function M.ScrollList(delta)
     local was = M.listOffset or 0
@@ -2898,12 +2923,14 @@ end
 -- alone, as it shows a row's step: "it'd be really nice if on the map it showed the area that the little arrow is
 -- pointing to". What that is comes from ProfTarget.lua, worked out when the mouse arrives and again only when
 -- the target is another one (M.KeepProf, on the map's tick).
--- owner: the line pointed at; its Tip() writes its tooltip. T: the target, when it's known.
+-- owner: the line pointed at; its Tip() writes its tooltip, its Target() (a profession's own line, ProfDrawer.lua)
+-- says what it's about when that's not the arrow's. T: the target, when it's known.
 M.profHover = nil   -- { owner, key, sig, T, stop } while the line is pointed at
 function M.HoverProf(owner, T)
     local PT = ns.profTarget
-    T = T or PT.Now()
-    local stop = PT.Stop(T)
+    local list
+    if owner and owner.Target then T, list = owner:Target() else T = T or PT.Now() end
+    local stop = PT.Stop(T, list)
     local key = stop and stop.goal.key or nil
     M.profHover = { owner = owner, key = key, sig = PT.Sig(T), T = T, stop = stop }
     if stop then offStop = stop end
@@ -2911,33 +2938,45 @@ function M.HoverProf(owner, T)
     if M.MapOpen() then pcall(M.Redraw, M) end
     return T, stop
 end
+-- (26.52.108) Pointing at something of a profession's with places of its own, not the arrow's target (a kind of herb,
+-- the beasts to skin: ProfDrawer.lua): the map shows them alone. stop: a plan entry of its own, or nil: no place known.
+function M.HoverStop(stop)
+    M.LeaveProf()
+    local key = stop and stop.goal.key or nil
+    if stop then offStop = stop end
+    hoverKey, hoverSolo, previewKey = key, key ~= nil, nil
+    if M.MapOpen() then pcall(M.Redraw, M) end
+end
 -- What the pointed-at line is about: its target and what the map shows for it.
 function M.ProfPointed()
     local h = M.profHover
     if h then return h.T, h.stop end
 end
 -- The line isn't pointed at any more (what a click holds stays until its time is up).
+local heldStop   -- what a click holds: back when the mouse leaves another kind's line
 function M.LeaveProf()
     M.profHover = nil
-    if offStop and not (focusKey == offStop.goal.key and GetTime() < focusUntil) then offStop = nil end
+    if heldStop and not (focusKey == heldStop.goal.key and GetTime() < focusUntil) then heldStop = nil end
+    offStop = heldStop
 end
 -- The target moved on under the mouse (you walked, a herb was picked): the map and the tooltip follow. -> true: it did.
 function M.KeepProf()
     local h = M.profHover
     if not h or hoverKey ~= h.key then return false end
-    local T = ns.profTarget.Now()
+    local T
+    if h.owner and h.owner.Target then T = h.owner:Target() else T = ns.profTarget.Now() end
     if ns.profTarget.Sig(T) == h.sig then return false end
     M.HoverProf(h.owner, T)
     if h.owner and h.owner.Tip and GameTooltip:IsOwned(h.owner) then h.owner:Tip() end
     return true
 end
 -- A click on the line with no step to open: its place stays on the map for M.HOLD seconds, the route with it; on
--- another map, the banner says where.
+-- another map, the banner says where. stop: what to hold (a kind clicked in the drawer); nil: the line's target.
 M.HOLD = 20
-function M.HoldProf()
-    local stop = ns.profTarget.Stop((ns.profTarget.Now()))
+function M.HoldProf(stop)
+    stop = stop or ns.profTarget.Stop((ns.profTarget.Now()))
     if not stop then return false end
-    offStop = stop
+    offStop, heldStop = stop, stop
     M:Focus(stop.goal.key, M.HOLD)
     return true
 end

@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.107; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.108; unchecked)
 
+- [ ] (26.52.108) Open the map in a zone where you've skinned something. **See:** under the Flow Router's title a line each for Herbalism, Mining, Skinning and Fishing (the ones you have), the steps
+  clear under them. Move the mouse over Skinning. **See:** the map lights where those beasts live. Rest there. **See:** the drawer opens down over the steps, the beasts with their levels at the
+  left and the leather at the right, all words inside it. Go into it past the Fishing line. **See:** it stays Skinning's. Point at a beast. **See:** only its places, and a tooltip with what
+  skinning it gave you and the skill it needs. Leave. **See:** it closes and the map goes back to your step.
+- [ ] (26.52.108) Point at Herbalism, then at one herb in its drawer. **See:** the nearest herbs, as before; then only that herb, everywhere in the zone. Click it. **See:** it stays on the map about 20
+  seconds. Click Herbalism's line. **See:** the drawer stays open and the steps stand under it, none hidden behind it. Click again. **See:** closed.
+- [ ] (26.52.108) Walk past beasts you've never skinned, open the map, rest on Skinning. **See:** "Not tried yet" with their names in its tooltip. Skin one and look again. **See:** it has a line of
+  its own with its leather. `/reload`, read-diag. **See:** "professions here" lists the same, and nothing new under "--- problems" or slow in "--- reload".
 - [ ] (26.52.107) With Flow Buffs on, in a form and with Find Herbs on, cast a buff with a timer on yourself, then right-click a buff and tick "Collapse always-on buffs". **See:** the form, the
   tracking and any other buff with no time are plain icons in a line at the very bottom, from the left, the timed ones in rows over them; the bar hasn't moved. Point at an icon: its own tooltip.
   Untick. **See:** the rows that say "on" are back.

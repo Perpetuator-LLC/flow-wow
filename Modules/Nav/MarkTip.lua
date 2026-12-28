@@ -146,6 +146,7 @@ function MK.Fill(tt, goal, opts)
     local N = ns.nav
     if not (goal and N and N.FillTooltip) then return false end
     if goal.key == "user:wp" then return MK.Own(tt, nil, opts) end
+    if goal.fill then goal.fill(tt) return true end   -- (26.52.108: a place of a profession's, ProfDrawer.lua: not a step)
     if goal.nearby then return MK.Node(tt, goal.nearby, opts) end
     local n, s = MK.OnRoute(goal, N.plan)
     local spot = opts.spot or (s and s.point) or (N.Spot and N:Spot(goal)) or nil

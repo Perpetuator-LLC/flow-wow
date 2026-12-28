@@ -155,11 +155,12 @@ function PT.Now(choice)
 end
 
 -- What the map shows for a target: a plan entry of its own ({ goal, point }), or nil (no place). A node's has
--- every spot of the kinds the line names; a step's is the step, its area and all.
-function PT.Stop(T)
+-- every spot of the kinds the line names; a step's is the step, its area and all. list: the near spots to show, when
+-- they aren't all your professions' (one profession's line, ProfDrawer.lua).
+function PT.Stop(T, list)
     if not (T and T.point) then return nil end
     if T.kind ~= "node" then return { goal = T.goal, point = T.point } end
-    local list = near(PT.MAP_SPOTS)
+    list = list or near(PT.MAP_SPOTS)
     local names = {}
     for i, name in ipairs(PT.Names(list)) do if i <= PT.KINDS then names[i] = name end end
     local pts = PT.Points(list, names)
