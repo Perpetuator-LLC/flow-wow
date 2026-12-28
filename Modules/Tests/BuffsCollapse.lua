@@ -104,6 +104,12 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
     -- (The game rounds a size: 20 can read back as 20.00001.)
     local function wide(f, w) return f ~= nil and math.abs(f:GetWidth() - w) < 0.01 end
     local function at(f) local p, _, _, x, y = f:GetPoint(1) return p, x, y end
+    -- (26.52.112: a place too. "At the very bottom", 5.5 up, was the one place here that failed in the game and nowhere else.)
+    local function placed(f, p, x, y, msg)
+        local gp, gx, gy = at(f)
+        t:ok(gp == p and math.abs(gx - x) < 0.01 and math.abs(gy - y) < 0.01,
+            string.format("%s: %s %.5f, %.5f (should be %s %.5f, %.5f)", msg, tostring(gp), gx, gy, p, x, y))
+    end
     local function row()
         for _, it in ipairs(B.MenuRows()) do if it.key == "collapse" then return it end end
         return nil
@@ -132,10 +138,8 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             t:ok(form and track and mark and unsure, "every buff is still shown")
             local rowH, step = B.ROW + B.BAR, B.ROW + B.ICON_GAP
             local mid = (B.Blank("list") + B.ALWAYS_GAP) / 2   -- (26.52.111: in the middle of their room as they come)
-            local p, x, y = at(form)
-            t:ok(p == "TOPLEFT" and x == 0 and y == -(3 * rowH + B.ALWAYS_GAP - mid), "the form is under the three rows, at the left")
-            p, x, y = at(track)
-            t:ok(p == "TOPLEFT" and x == step and y == -(3 * rowH + B.ALWAYS_GAP - mid), "tracking beside it")
+            placed(form, "TOPLEFT", 0, -(3 * rowH + B.ALWAYS_GAP - mid), "the form is under the three rows, at the left")
+            placed(track, "TOPLEFT", step, -(3 * rowH + B.ALWAYS_GAP - mid), "tracking beside it")
             t:ok(wide(form, B.ROW), "as wide as an icon: " .. tostring(form:GetWidth()))
             t:ok(not form.name:IsShown() and not form.right:IsShown() and not form.under:IsShown() and not form.bar:IsShown(),
                 "plain icons: no name, no \"on\", no bar")
@@ -151,10 +155,8 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             t:ok(wide(faceOf("Test form"), B.ROW) and faceOf("Test mark"), "the game hides buffs (a fight): all stay as they were")
             hidden = false
             B.SetGrow("up")
-            p, x, y = at(faceOf("Test form"))
-            t:ok(p == "BOTTOMLEFT" and x == 0 and y == mid, "growing up: the icons still at the very bottom")
-            p, x, y = at(faceOf("Test thorns"))
-            t:ok(p == "BOTTOMLEFT" and x == 0 and y == B.ROW + B.ALWAYS_GAP, "the soonest to run out right over them")
+            placed(faceOf("Test form"), "BOTTOMLEFT", 0, mid, "growing up: the icons still at the very bottom")
+            placed(faceOf("Test thorns"), "BOTTOMLEFT", 0, B.ROW + B.ALWAYS_GAP, "the soonest to run out right over them")
             B.SetGrow("down")
             for _, mode in ipairs({ "with", "apart" }) do
                 B.SetOpt("debuffs", mode)

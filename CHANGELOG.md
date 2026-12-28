@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.52.112
+
+- A self-test on Flow Buffs failed in the game for a place that was right: the game can read a place back a hair off. It allows for that now, and says the numbers it got. Nothing you see changes.
+
 ## 26.52.111
 
 Not checked in game yet:
