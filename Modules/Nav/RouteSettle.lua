@@ -52,7 +52,7 @@ function RS.Costly(goal, yards, travel, otherZone)
     if type(goal) ~= "table" then return nil end
     local key = tostring(goal.key or "")
     if goal.kind == "flight" or key:find("^fly:") then return "a flight" end
-    if key:find("^ride:") or key:find("^cross:") or goal.crossing then return "a crossing" end
+    if key:find("^ride:") or key:find("^cross:") or key:find("^tour:") or goal.crossing then return "a crossing" end
     travel = travel or {}
     if travel.jump == "hearth" then return "your hearthstone" end
     if travel.fly then return "a flight" end

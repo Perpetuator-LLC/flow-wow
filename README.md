@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Training trips go there and back** (26.53.9, not checked in game yet): when your class trainer is across the sea and worth it, the route has the teleport, the
+  trainer and the hearthstone home as its next steps, then your steps here. It's no longer held behind everything on this side.
 - **Tick the dungeons you're doing** (26.53.7, not checked in game yet): each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and
   two filters over the list show only your dungeons, or only those at your level.
 - **Rare things from every mob are one step** (26.53.5, not checked in game yet): the fifteen Green Hills pages are one line, "on the way", and one step to
@@ -839,6 +841,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   you can really travel on from where it lands (on foot, flights the game has shown you, the druids'
   flight out of Moonglade), and the step says which: "Cast Teleport: Moonglade, then the druids' flight
   to Thunder Bluff".
+- **A trip there and back** (26.53.9, not checked in game yet): class training across the sea that's worth it is three steps in a row: the cast,
+  zeppelin or boat, the trainer, and the way home. It goes first, or right after the step you're on your way to, put first or that's urgent. Over
+  there the route is that alone, with a quest to accept or hand in right beside it, until you're back. The move to that continent waits as before.
 - **Only flights you can take**: a flight is planned between two flight paths of yours only where a flight
   map has shown a route (a flight path can be yours with nothing joining it yet, as Moonglade's).
 - **No "Set hearthstone" where you're passing through**: only in a zone ticked under the Flow Router's Zones.

@@ -1048,7 +1048,7 @@ ns:OnLoad(function(saved)
             local following = ns.party and ns.party.Following and ns.party:Following()
             local kept = select(self, key)
             if following or kept then return kept end   -- (kept: put first, or a mode took the pick)
-            if key and key:find("^cross:") then
+            if key and (key:find("^cross:") or key:find("^tour:")) then
                 -- (A crossing is picked for the line that needs it: Crossings.lua adds that line.)
                 F.UpdateBar()
             elseif key then

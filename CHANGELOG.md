@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.53.9
+
+Not checked in game yet:
+
+- **Class training that's worth a trip is on your route as one: there, train, and back.** A druid in the Undercity had 20 spells to train, and Flow's own verdict was "a trip, 1 min out of your way": Teleport: Moonglade there, the hearthstone back.
+  The route sent them to Stranglethorn first all the same. The trainer is on the other continent, and the only step that led there was the move to Kalimdor, which waits for everything on this side. Now the route has the teleport, the trainer and
+  the hearthstone as its first three steps, then your steps here. The move to Kalimdor waits as before, and its steps don't come along.
+- **It holds for every class and every way across**: a teleport of your own, your hearthstone, a zeppelin or a boat, whichever the verdict counts on. When it says a trip isn't worth it, nothing changes.
+- **It doesn't take you off what you're doing.** A step you put first, one you're on your way to and an urgent one go first; the trip comes right after.
+- **Once you're over there, the trip stays until you're home**, also over a `/reload`: the trainer, a quest to accept or hand in right beside the trainer, and the way back. Put another step over there first to stay, or hide the way back.
+  What you leave untrained doesn't send you straight back.
+- **A spell you've never had says "new"** in Flow Improvements and `/flow training`. Dire Bear Form, Innervate and Feline Grace read "not used".
+- **A trainer a cast away no longer reads "on your way"**: it says how you get there and back.
+- For reports: the diagnostics say where a trip that's worth it is on the route, or that it isn't, and why.
+
 ## 26.53.8
 
 Not checked in game yet:

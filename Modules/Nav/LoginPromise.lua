@@ -245,7 +245,7 @@ end
 function LP.Load(nav, now)
     if type(nav) ~= "table" then return nil end
     local gap = type(nav.outAt) == "number" and now - nav.outAt or nil
-    local moved = LP.Shift({ trip = nav.trip, arrived = nav.arrivedHold }, gap)
+    local moved = LP.Shift({ trip = nav.trip, arrived = nav.arrivedHold, round = nav.roundTrip }, gap)   -- (26.53.9: RoundTrip.lua)
     LP.login = nil
     if type(nav.atLogout) == "table" and nav.atLogout.key then
         local rec = {}

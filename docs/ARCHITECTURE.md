@@ -1305,6 +1305,17 @@ its cooldown (`TT.Round`, pure), against `TT.Allowed` for the spells you use (`n
 it's ready) or "pass". `TT.Step` gives the errands' `train:class` step its points: a milestone at one trainer for a trip, else optional at any.
 `TT.Rows` is the "trainer" advisor's `rows`; its `check` still gives one line a spell, which the step counts. `/flow training`.
 
+**A step across the sea worth going there and back for** (26.53.9, `Modules/Nav/RoundTrip.lua`, `ns.roundTrip`). A step whose source gives it
+`goal.roundTrip` (`{ by, backBy, what, name, place, sec, sig, count }`; `TT.Step` does, when the verdict is "trip") and whose places are all on
+another continent becomes three rows: `tour:go`, the step, `tour:back`. The planner can't place a step on another continent, so it plans only
+`tour:go`, whose point has `lands` where the way home puts you, and `RT.Rows(plan)` puts the other two behind it. In order:
+`RT.Cut(list)` (in `N:Collect`, stage `round`) leaves only the step, what's beside it (`RT.Joins`) and `tour:back` while you're over there;
+`RT.Join(goals)` (after `C.Judge`) adds the trip at home and has the crossing wait for it; `RT.First` (in `N:Options`, after the other rules)
+puts it first, or right after a picked, urgent or held step or the one you're on your way to. `RT.Phase` (pure) says "go", "out", "home" or
+"over" from `ns.db.nav.roundTrip` (this character's), so a reload changes nothing; `TT.Step` keeps to the same trainer while it's "out".
+`ns.db.nav.roundDone` keeps what you left there from being offered at once. `RT.WhyNot` (pure) is every reason there's none, and
+`RT.Line(key)` says it under "class training" in the diagnostics. Another source can use it: give its goal a `roundTrip`.
+
 **Where your hearthstone is worth most** (26.52.40, `Modules/Nav/HearthWhere.lua`, `ns.hearthWhere`). For every inn you can
 use with a step of yours within `W.ROUND` yards, and your home: over the steps ahead (the route's, and those that only wait
 for a crossing), the way there from your other steps, and from your home for a trip away (`W.TRIP`), less the cast and the

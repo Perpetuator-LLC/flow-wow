@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Training trips go there and back:** when your class trainer is across the sea and worth it, the route has the teleport, the trainer and the hearthstone home as its next steps, then carries on where you were (not checked in game yet).
 - **Tick the dungeons you're doing:** each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and two filters show only your dungeons, or only those at your level (not checked in game yet).
 - **Rare drops are one step:** things nearly every mob around drops now and then, like the Green Hills pages, are one line "on the way" and one step to buy them when they're cheap, not a dozen walks (not checked in game yet).
 - **One key for every missing buff:** out of a fight, press your buffs button again and again: your own buffs, then each one your group lacks, on each person, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing (not checked in game yet).

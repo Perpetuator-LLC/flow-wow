@@ -77,7 +77,7 @@ end
 local function isTravel(goal, leads)
     if leads and leads(goal) then return true end
     local key = tostring(goal.key or "")
-    return goal.kind == "flight" or goal.crossing ~= nil or key:find("^fly:") ~= nil or key:find("^ride:") ~= nil or key:find("^cross:") ~= nil
+    return goal.kind == "flight" or goal.crossing ~= nil or key:find("^fly:") ~= nil or key:find("^ride:") ~= nil or key:find("^cross:") ~= nil or key:find("^tour:") ~= nil
 end
 
 -- Pure: leaves out the visits (cand: { [key] = true }) that wait for a step that's neither before place k

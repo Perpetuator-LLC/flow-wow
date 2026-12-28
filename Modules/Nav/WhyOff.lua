@@ -25,6 +25,7 @@ WO.STAGES = {
     party = "your route is only a party member's quests now",
     inside = "you're in a dungeon: it's back once you're out",
     hidden = "you hid it (unhide it in the Flow Router)",
+    round = "you're on a trip there and back: it's on the route again once you're home, or when you put it first",   -- (RoundTrip.lua)
     order = "what your route is set to go for leaves it out (Flow Router)",
     held = "it's held back",
     zones = "it's in a zone you haven't picked (Flow menu, Zones)",

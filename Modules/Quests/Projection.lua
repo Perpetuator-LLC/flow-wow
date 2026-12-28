@@ -41,7 +41,7 @@ PJ.MAX_AHEAD = 5         -- quests offered ahead at once
 PJ.NEXT_MAX = 1.06       -- next level's XP, when it's never been seen: this level's x this
 PJ.SETTLE = 20           -- seconds in a new zone before it counts (riding through doesn't)
 
-local LEAVE = { "^cross:", "^ride:", "^fly:" }
+local LEAVE = { "^cross:", "^tour:", "^ride:", "^fly:" }
 
 -------------------------------------------------------------------------------
 -- Pure parts (the tests call these with values passed in)

@@ -2173,6 +2173,7 @@ ns:Register("navGoal", "errands", {
                     -- faster, so it always makes the route and costs half as much "distance"
                     -- as a quest step. It still fits around the quests on the way there.
                     key = "train:class", weight = 0.5, milestone = trip.trip, optional = not trip.trip or nil, detour = trip.detour, points = points,
+                    roundTrip = trip.round,   -- (26.53.9: across the sea it's a trip there and back, RoundTrip.lua)
                     npcs = names,
                     title = "Class training",
                     because = string.format("%d spell%s wait%s at your class trainer.", waiting, waiting == 1 and "" or "s", waiting == 1 and "s" or ""),

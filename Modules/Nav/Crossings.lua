@@ -662,7 +662,8 @@ function C.Gather(lists, contOf)
     for _, list in ipairs(lists or {}) do
         local now = {}
         for _, g in ipairs(list) do
-            if type(g.key) == "string" and not seen[g.key] and g.provider ~= "crossing" and not g.optional then
+            if type(g.key) == "string" and not seen[g.key] and g.provider ~= "crossing" and not g.optional
+                and not (ns.roundTrip and ns.roundTrip.Owns(g.key)) then   -- (26.53.9: nor one you go to and come straight back from)
                 seen[g.key] = true
                 local cont = contOf(g)
                 if cont ~= nil and not filled[cont] then
@@ -886,7 +887,7 @@ function C.CastOf(key)
     for _, g in ipairs(C.last or {}) do
         if g.key == key then return g.cast end
     end
-    return nil
+    return ns.roundTrip and ns.roundTrip.CastOf(key) or nil
 end
 -- Is your hearthstone ready (and set somewhere)? The way back from across the sea.
 function C.HearthReady()
@@ -932,10 +933,12 @@ function C.StepFor(cont, steps)
     end
 end
 function C.CanLead(goal)
+    if goal and ns.roundTrip and ns.roundTrip.Leads(goal.key) then return true end   -- (26.53.9: a trip there and back)
     local cont = C.AwayOf(goal)
     return cont ~= nil and C.StepFor(cont, C.last) ~= nil
 end
 function C.Lead(goal)
+    if goal and ns.roundTrip and ns.roundTrip.Leads(goal.key) then ns.nav:Select(ns.roundTrip.GO) return true end
     local cont = C.AwayOf(goal)
     local step = cont ~= nil and C.StepFor(cont, C.last) or nil
     if not step then return false end
@@ -1002,6 +1005,8 @@ function C.Tick()
         ns:Log("nav", string.format("crossing %s: boarding place and landing corrected from this trip", key))
         if N.RequestCollect then N.RequestCollect("crossed to another continent") end
     end
+    -- (26.53.9) On a trip there and back: its own step stays first (RoundTrip.lua), not one of those that wait over there.
+    if ns.roundTrip.Now(p) == "out" then return end
     -- To another continent: the step nearest where the crossing lands stays first (0.35.775).
     for _, g in ipairs(C.last or {}) do
         if g.toCont == p.cont and g.landFor and N.Commit then N.Commit(g.landFor, g.cast and "hearthstone" or "crossing", time()) break end

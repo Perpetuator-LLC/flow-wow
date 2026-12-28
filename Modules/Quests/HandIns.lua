@@ -34,6 +34,7 @@ H.STAGES = {
     inside = { state = "wait", why = "you're in a dungeon: it's back on your route once you're out" },
     hidden = { state = "you", why = "you hid its step (unhide it in the Flow Router)" },
     order = { state = "you", why = "what your route is set to go for leaves it out (Flow Router)" },
+    round = { state = "wait", why = "you're on a trip there and back: it's on your route again once you're home" },   -- (RoundTrip.lua)
     held = { state = "none", why = "its step is held" },
     zones = { state = "none", why = "Flow left it out by mistake (/flow problems)", bug = true },
 }

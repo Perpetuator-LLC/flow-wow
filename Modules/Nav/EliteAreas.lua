@@ -174,7 +174,7 @@ function EA.Counts(g)
     if type(g.key) ~= "string" or g.blockedBy or g.along or g.anywhere then return false end
     if not (g.points and g.points[1]) then return false end
     if (g.droppers and g.droppers[1]) or (g.mobIds and g.mobIds[1]) then return false end
-    return not (g.key:find("^dungeon:") or g.key:find("^cross:") or g.key:find("^ride:") or g.key:find("^flight"))
+    return not (g.key:find("^dungeon:") or g.key:find("^cross:") or g.key:find("^tour:") or g.key:find("^ride:") or g.key:find("^flight"))
 end
 
 -------------------------------------------------------------------------------

@@ -1369,6 +1369,12 @@ function N:Collect(gathered)
         if okA and count then shown = PK.Keep(count, shown, picked) end
     end
     left("order", shown)
+    -- (26.53.9) Over the sea for one step, there and back: only that, what's beside it and the way home (RoundTrip.lua).
+    do
+        local okR, cutR = pcall(ns.roundTrip.Cut, shown)
+        if okR then shown = cutR else ns:Log("nav", "round trip: " .. tostring(cutR)) end
+        left(ns.roundTrip.STAGE, shown)
+    end
     if HI then HI.Done(watch) end
     if WO then WO.Done(watchAll) end
     -- A craft whose materials come from a step that's off the route (blocked,
@@ -1392,6 +1398,11 @@ function N:Collect(gathered)
     if ns.crossings and ns.crossings.Judge then
         local okX, errX = pcall(ns.crossings.Judge, goals)
         if not okX then ns:Log("nav", "crossings: " .. tostring(errX)) end
+    end
+    -- (26.53.9) A step across the sea worth going there and back for: the cast or the boat, and the way home (RoundTrip.lua).
+    do
+        local okR, errR = pcall(ns.roundTrip.Join, goals)
+        if not okR then ns:Log("nav", "round trip: " .. tostring(errR)) end
     end
     PK.Look()   -- (26.52.101: a step you put first that's done goes, and the last one gives your usual order back)
     N.planDirty = true
@@ -5212,7 +5223,7 @@ end
 
 function N.NeverWaits(key)
     if type(key) ~= "string" then return false end
-    if key:find("^flightpath:") then return true end
+    if key:find("^flightpath:") or key:find("^tour:") then return true end   -- (26.53.9: a trip there and back: RoundTrip.lua)
     if key:find("^fly:") then return true end   -- (0.35.807: the walk to a flight you take, FlightStep.lua)
     return key:find("^train:") ~= nil and key ~= "train:class"
 end
@@ -5860,6 +5871,17 @@ function N:Options(sel)
         local okS, key = pcall(ns.routeWatch.Settled, present, time())
         if okS and key and may(key) then first, by = key, "settling" end
     end
+    -- (26.53.9) A trip there and back that's worth it goes first, or right after what the rules above put first or you're
+    -- on your way to (RoundTrip.lua).
+    if ns.roundTrip.on then
+        local at1 = N.plan and N.plan[1] and N.plan[1].goal and N.plan[1].goal.key or nil
+        local going = at1 ~= nil and ns.beside.GoingNow(at1) or false
+        local L = ns.loginPromise.login   -- (just loaded: what you were on your way to at logout)
+        if not at1 and (loginKey or loginWaits) and L and L.rec and L.rec.going then at1, going = loginKey or L.rec.key, true end
+        local okR, f, b = pcall(ns.roundTrip.First, goals, first, by, { me = self:PlayerPos(), lead = at1, going = going,
+            at = function(key) for _, s in ipairs(N.plan or {}) do if s.goal and s.goal.key == key then return s.point end end end })
+        if okR then first, by = f, b else ns:Log("nav", "round trip: " .. tostring(f)) end
+    end
     -- (26.52.39) A crossing waits for the steps near you and in your picked zones, unless you picked it or set off
     -- for it: put on the steps here, and one that waits isn't put first by the rules above (Crossings.lua).
     local crossLater, crossHeld
@@ -6148,6 +6170,7 @@ local function choose(p)
         plan = ok and result or nil
         if not ok then N.lastError = "planner: " .. tostring(result) end
         if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
+        if ok and not shared then pcall(ns.roundTrip.Rows, plan) end   -- (26.53.9: a trip's steps across the sea, in their place)
         planAt, N.planDirty = now, false
         N.planReadAt = N.gatheredFrom   -- (0.35.826: the plan knows the game as it was then)
         N.planPos = { cont = pp.cont, wx = pp.wx, wy = pp.wy }

@@ -123,7 +123,7 @@ end
 function TT.Where(v)
     if not (v and v.place) then return "" end
     if v.state == "trip" then
-        if v.r.sec <= TT.HERE then return ": " .. v.place .. ", on your way" end
+        if v.r.sec <= TT.HERE and not TT.How(v.r) then return ": " .. v.place .. ", on your way" end
         local how = TT.How(v.r)
         return string.format(": %s and back in about %s%s", v.place, mins(v.r.sec), how and (" (" .. how .. ")") or "")
     end
@@ -133,15 +133,16 @@ end
 
 -- Pure: the one row for the spells. items: the "trainer" advisor's rows that can be trained now ({ text, name, cost });
 -- useOf(name) -> "fights" | "keys" | "bars" | nil; v: the verdict (nil: not weighed yet); money(copper) -> words;
--- have: your copper. -> the row, with sub = the rows it opens to
-function TT.Row(items, useOf, v, money, have)
+-- have: your copper; had(name): you have a rank of it. -> the row, with sub = the rows it opens to
+function TT.Row(items, useOf, v, money, have, had)
     local sub, total, unknown, matter, names = {}, 0, false, 0, {}
     for _, it in ipairs(items) do
         local use = it.name and useOf(it.name) or nil
         if ns.spellUse.MATTERS[use or ""] then matter = matter + 1 end
         if it.cost then total = total + it.cost else unknown = true end
         names[#names + 1] = tostring(it.name or it.text)
-        local words = use == "fights" and "you use it in fights" or use == "keys" and "one of your presses" or use == "bars" and "on your bars" or nil
+        local words = use == "fights" and "you use it in fights" or use == "keys" and "one of your presses" or use == "bars" and "on your bars"
+            or (had and it.name and not had(it.name)) and "new" or nil
         sub[#sub + 1] = { text = it.text, importance = it.importance, improves = it.improves, goalKey = it.goalKey, cost = it.cost, source = it.source,
             short = tostring(it.name or it.text) .. (it.cost and (", " .. money(it.cost)) or "") .. (words and (": " .. words) or ""),
             rank = ns.spellUse.MATTERS[use or ""] and 2 or (use and 1 or 0) }
@@ -169,6 +170,9 @@ function TT.Row(items, useOf, v, money, have)
         away = not trip or nil,   -- (Leaving.lua: nothing to do about it in the zone you're leaving)
         hideAs = "class training: " .. table.concat(names, ", ") }   -- (hidden until there's another spell to train)
 end
+
+-- Pure: what a spell is to you, for the diagnostics: one you've never had can't be "not used".
+function TT.UseWords(use, had) return use or (had and "not used" or "new: you've never had it") end
 
 -- Pure: a trainer's name kept? his: his level (nil: not known); mine: yours; last: the one you trained with last.
 -- "Gart Mistrunner" in Camp Narache teaches a beginner's spells: nowhere to send a level 38.
@@ -238,6 +242,7 @@ function TT.Items()
     end
     return out
 end
+function TT.Had(name) return ns.rotation:Knows(name) and true or false end
 local function sigOf(items)
     local names = {}
     for _, it in ipairs(items) do names[#names + 1] = tostring(it.name or it.text) end
@@ -245,11 +250,18 @@ local function sigOf(items)
     return table.concat(names, ",")
 end
 
+-- How many of them your money reaches.
+function TT.Count(items)
+    local uses = {}
+    for i, it in ipairs(items) do uses[i] = { cost = it.cost, matters = false } end
+    return (select(2, TT.Payable(uses, TT.Money())))
+end
+
 -- Where you go next: the first step of the route that isn't this one, else where you stand.
 local function nextSpot(me)
     for _, s in ipairs(ns.nav.plan or {}) do
         local pt = s.point
-        if pt and pt.wx and pt.cont ~= nil and s.goal and s.goal.key ~= "train:class" and not (s.goal.toCont or s.goal.cast) then
+        if pt and pt.wx and pt.cont ~= nil and s.goal and s.goal.key ~= "train:class" and not (s.round or s.goal.toCont or s.goal.cast or s.goal.key == ns.roundTrip.GO) then
             return { cont = pt.cont, wx = pt.wx, wy = pt.wy, map = pt.map }, s.goal.key
         end
     end
@@ -311,7 +323,7 @@ function TT.Look(pause)
     local state, e = TT.Judge(out.list, out.allowed, was)
     -- (The arrow's own step isn't taken from under you.)
     local first = N.plan and N.plan[1] and N.plan[1].goal
-    if was and kept.sig == out.sig and state ~= "trip" and first and first.key == "train:class" then
+    if was and kept.sig == out.sig and state ~= "trip" and first and (first.key == "train:class" or first.key == ns.roundTrip.GO) then
         for _, x in ipairs(out.list) do if x.name == kept.name and x.now then state, e, out.held = "trip", x, true end end
     end
     out.state = state
@@ -348,13 +360,13 @@ function TT.Now(items)
     -- (Just after a reload: what it said last time, so the step doesn't change with the login.)
     local kept = ns.db.trainer and ns.db.trainer.trip
     -- (Or the list just changed, a level on the way there: the trip stands until it's weighed again, a moment.)
-    if type(kept) == "table" and sig ~= "" and kept.state == "trip" then return { sig = sig, state = "trip", name = kept.name, place = kept.place, r = { sec = kept.sec or 600 }, old = true } end
+    if type(kept) == "table" and sig ~= "" and kept.state == "trip" then return { sig = sig, state = "trip", name = kept.name, place = kept.place, r = { sec = kept.sec or 600, by = kept.by, backBy = kept.backBy }, old = true } end
     return nil
 end
 function TT.Take(v)
     local old = TT.now
     TT.now, TT.err = v, nil
-    ns.db.trainer.trip = { sig = v.sig, state = v.state, name = v.name, place = v.place, sec = v.r and v.r.sec }
+    ns.db.trainer.trip = { sig = v.sig, state = v.state, name = v.name, place = v.place, sec = v.r and v.r.sec, by = v.r and v.r.by, backBy = v.r and v.r.backBy }
     if not old or old.sig ~= v.sig or old.state ~= v.state or old.name ~= v.name then
         ns:Log("trainer", string.format("%d spell(s) to train, %d you use: %s %s, about %s out of your way of %s allowed", v.n, v.matter, v.state,
             tostring(v.place), v.r and mins(v.r.sec) or "?", mins(v.allowed)))
@@ -373,18 +385,21 @@ function TT.Rows(items, hidden)
         if mine and not (hidden and hidden(it)) then train[#train + 1] = it else out[#out + 1] = it end
     end
     if #train > 0 then
-        out[#out + 1] = TT.Row(train, ns.spellUse.Of, TT.Now(all), ns.auction and ns.auction.Money or ns.Money, TT.Money())
+        out[#out + 1] = TT.Row(train, ns.spellUse.Of, TT.Now(all), ns.auction and ns.auction.Money or ns.Money, TT.Money(), TT.Had)
     end
     return out
 end
 
 -- The step (Goals.lua's errands): where, and whether it's a trip of its own.
--- -> { names, points, trip = true or nil, detour, line }, or nil when no trainer of yours has a place Flow knows
+-- -> { names, points, trip = true or nil, round (goal.roundTrip: RoundTrip.lua), detour, line }, or nil when no trainer of yours has a place Flow knows
 function TT.Step()
     local list = TT.Trainers()
     if #list == 0 then return nil end
     local v = TT.Now()
     local out = { names = {}, points = {} }
+    -- (26.53.9) On the trip already: it stays that trainer, whatever the weighing says from over there.
+    local held = ns.roundTrip.Held("train:class")
+    if held and held.name then v = { state = "trip", name = held.name, r = { sec = 0 }, old = true } end
     local trip = v and v.state == "trip"
     for _, tr in ipairs(list) do
         if not trip or tr.name == v.name then
@@ -395,6 +410,8 @@ function TT.Step()
     if #out.points == 0 then trip = false; for _, tr in ipairs(list) do out.names[#out.names + 1] = tr.name; for _, pt in ipairs(tr.points) do out.points[#out.points + 1] = pt end end end
     if trip then
         out.trip = true
+        local items = TT.Items()
+        out.round = { by = v.r.by, backBy = v.r.backBy, sec = v.r.sec, what = "to train", name = v.name, place = v.place, sig = sigOf(items), count = TT.Count(items) }
         out.line = not v.old and string.format("About %s out of your way%s.", mins(v.r.sec), TT.How(v.r) and (": " .. TT.How(v.r)) or "") or nil
     else
         out.detour = math.max(TT.DETOUR, math.min(1500, (v and v.allowed or 0) * 0.25 * ns.nav.TravelSpeed()))
@@ -438,6 +455,8 @@ function TT.Lines()
     local out = { string.format("Flow: class training: %d spell(s) to train; %s%s", #items,
         v and string.format("%s, %s (%s)%s", tostring(v.state), tostring(v.name), tostring(v.place), v.old and ", from last time" or "") or "not weighed yet",
         TT.err and ("; error: " .. TT.err) or "") }
+    -- (26.53.9) Worth a trip: is it on the route, and if not, why?
+    if v and v.state == "trip" then out[#out + 1] = "  the trip: " .. ns.roundTrip.Line("train:class") end
     if v and v.list then
         out[#out + 1] = string.format("  %d you use; a trip may cost %s; hearthstone: %s; back to: %s%s", v.matter, mins(v.allowed),
             v.left and mins(v.left) .. " left" or "not usable", tostring(v.dest), v.held and "; held: it's the step you're on" or "")
@@ -448,7 +467,7 @@ function TT.Lines()
         end
     end
     for _, it in ipairs(items) do
-        out[#out + 1] = string.format("    %s, %s: %s", tostring(it.name or it.text), it.cost and ns.Money(it.cost) or "price not seen", tostring(it.name and ns.spellUse.Of(it.name) or "not used"))
+        out[#out + 1] = string.format("    %s, %s: %s", tostring(it.name or it.text), it.cost and ns.Money(it.cost) or "price not seen", TT.UseWords(it.name and ns.spellUse.Of(it.name), it.name and TT.Had(it.name)))
     end
     return out
 end
