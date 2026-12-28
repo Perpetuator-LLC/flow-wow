@@ -10,9 +10,9 @@
 --     The spec marks still show the girdle's healing arrow.
 --   big green arrow (top left) = the best pick for you: the biggest upgrade
 --     for the spec you're levelling, else (26.52.123) the biggest for another
---     spec whose set you keep: "It didn't suggest one of my quest rewards that
---     was an upgrade to my bear ... it's just marking the one that's the best
---     to sell. ... I think we should consider it an upgrade if it's an upgrade
+--     spec whose set you keep: "I noticed that I had a bear upgrade, but it
+--     didn't take that item. It's just suggested to ... pick the item that would
+--     sell ... for the most. ... I think we should consider it an upgrade if it's an upgrade
 --     to any one of my sets." Which specs count is K.CountRoles
 --     (Gear/KeepSets.lua): a healing girdle still isn't one for a player who
 --     keeps no healing set. Why it was picked is on the reward's tooltip and in

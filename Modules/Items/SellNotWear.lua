@@ -143,11 +143,11 @@ end
 --   -> role, diff, empty (or nil: no upgrade)
 function SN.BetterFor(diffs, level, others, empty, behind)
     if type(diffs) ~= "table" then return nil end
-    if (diffs[level] or 0) >= 0.5 and not behind then return level, diffs[level] end
+    if (diffs[level] or 0) >= ns.UPGRADE_STEP and not behind then return level, diffs[level] end
     if empty and not behind and (diffs[level] or 0) >= 0 then return level, diffs[level] or 0, true end
     local best
     for _, r in ipairs(others or {}) do
-        if (diffs[r] or 0) >= 0.5 and (not best or diffs[r] > diffs[best]) then best = r end
+        if (diffs[r] or 0) >= ns.UPGRADE_STEP and (not best or diffs[r] > diffs[best]) then best = r end
     end
     if best then return best, diffs[best] end
     return nil
@@ -163,11 +163,11 @@ local function betterFor(i)
     local empty = g.item and G and G.EmptySlot
         and G.EmptySlot(g.item, function(slot) return GetInventoryItemLink("player", slot) end, function(l) return G:Describe(l) end) or nil
     local level = ns:LevelingRole()
-    return SN.BetterFor(g.diffs, level, keptRoles(), empty ~= nil and empty ~= false, (g.diffs[level] or 0) >= 0.5 and not G:BeatsWorn(g, level))
+    return SN.BetterFor(g.diffs, level, keptRoles(), empty ~= nil and empty ~= false, (g.diffs[level] or 0) >= ns.UPGRADE_STEP and not G:BeatsWorn(g, level))
 end
 -- Pure: "+12 DPS score", "+3 Healing score", "it fills an empty slot"
 function SN.GainText(held)
-    if held.empty and (held.diff or 0) < 0.5 then return "it fills an empty slot" end
+    if held.empty and (held.diff or 0) < ns.UPGRADE_STEP then return "it fills an empty slot" end
     return string.format("+%d %s score", math.floor((held.diff or 0) + 0.5), tostring(held.label or held.role or ""))
 end
 

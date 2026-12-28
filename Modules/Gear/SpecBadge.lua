@@ -15,14 +15,27 @@ local _, ns = ...
 
 local ROLES = { "dps", "heal", "tank" }
 local RIM = { dps = { 1, 0.25, 0.25 }, heal = { 0.25, 0.9, 0.25 }, tank = { 0.25, 0.55, 1 } }
-local THRESHOLD = 0.5   -- same "counts as better" step as the gear tooltip
+-- The one step that counts as better or worse (26.52.124: the tooltip, the keep rules and the set builder had copies).
+-- Half a point: a change said as a whole number is "+1" from there, so words, colour and arrow always agree.
+ns.UPGRADE_STEP = 0.5
 
 -- "up", "down" or "same" for a score difference.
 function ns.SpecTrend(diff)
     if not diff then return nil end
-    if diff >= THRESHOLD then return "up" end
-    if diff <= -THRESHOLD then return "down" end
+    if diff >= ns.UPGRADE_STEP then return "up" end
+    if diff <= -ns.UPGRADE_STEP then return "down" end
     return "same"
+end
+
+-- Pure (26.52.124): a change in score, in the one place its words and colours come from: "+7" green, "-3" red, "0" yellow.
+-- "I want the color of the number to represent, is this thing an upgrade compared to what I currently have equipped or not":
+-- the number says better or worse, the icon beside it says the spec. decimals: how many (none: whole points).
+function ns.ChangeText(diff, decimals)
+    local trend = ns.SpecTrend(diff or 0)
+    if trend == "same" then return "|cff" .. ns.theme.even.hex .. "0|r" end
+    local n = math.abs(diff)
+    n = decimals and string.format("%." .. decimals .. "f", n) or tostring(math.floor(n + 0.5))
+    return "|cff" .. (trend == "up" and ns.theme.good.hex .. "+" or ns.theme.bad.hex .. "-") .. n .. "|r"
 end
 
 -- One look everywhere: the game's own green bag arrow (the "equip this"

@@ -16,7 +16,7 @@ ns:Register("test", "boss tables: the upgrade column follows the spec, drop chan
     t:ok(g == 4 and at == "tank", "any spec: the best of them, and whose")
     t:ok(DB.UpText({ diffs = diffs }, "dps"):find("+3.0", 1, true), "the column says how much better: " .. DB.UpText({ diffs = diffs }, "dps"))
     t:ok(DB.UpText({ diffs = diffs }, "tank"):find("-2.0", 1, true), "and how much worse")
-    t:ok(DB.UpText({ diffs = diffs }, "heal"):find("=", 1, true), "about the same: =")
+    t:eq(DB.UpText({ diffs = diffs }, "heal"), ns.ChangeText(0), "about the same: a yellow 0")
     t:eq(DB.UpText({}, "dps"), "", "not gear for you: nothing")
     t:ok(DB.UpText({ diffs = { dps = 1, tank = 4 }, gain = 4, gainRole = "tank" }, "any", function(r) return "<" .. r .. ">" end):find("<tank> ", 1, true),
         "any spec: the best one's icon before it")

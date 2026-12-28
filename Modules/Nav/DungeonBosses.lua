@@ -328,7 +328,7 @@ function DB.GainFor(diffs, role)
     return nil
 end
 
--- Pure: the upgrade column's words: "+4.2" (green) better, "-1.3" (red) worse, "=" (grey) about the same,
+-- Pure: the upgrade column's words (ns.ChangeText): "+4.2" (green) better, "-1.3" (red) worse, "0" (yellow) about the same,
 -- "" for what isn't gear for you. role "any": the best spec's, with its icon (icon(role) -> text).
 function DB.UpText(row, role, icon, nameOf)
     local d = row and row.diffs
@@ -346,7 +346,7 @@ function DB.UpText(row, role, icon, nameOf)
         if #gains > 0 then
             local bits = {}
             for _, g in ipairs(gains) do
-                bits[#bits + 1] = (icon and ((icon(g.role) or "") .. " ") or "") .. string.format("|cff66ff66+%.1f|r", g.gain)
+                bits[#bits + 1] = (icon and ((icon(g.role) or "") .. " ") or "") .. ns.ChangeText(g.gain, 1)
                     .. ((nameOf and not icon) and (" " .. tostring(nameOf(g.role))) or "")
             end
             return table.concat(bits, (nameOf and not icon) and ", " or " ")
@@ -366,9 +366,7 @@ function DB.UpText(row, role, icon, nameOf)
         val, at = d[role], role
     end
     if not val then return "" end
-    local trend = ns.SpecTrend(val)
-    local text = trend == "up" and string.format("|cff66ff66+%.1f|r", val)
-        or trend == "down" and string.format("|cffff6666%.1f|r", val) or "|cff999999=|r"
+    local text = ns.ChangeText(val, 1)
     if role == "any" and at and icon then text = (icon(at) or "") .. " " .. text end
     return text
 end

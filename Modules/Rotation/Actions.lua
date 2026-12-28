@@ -1560,7 +1560,7 @@ ns:Register("action", "gear:upgrade", { order = 2, get = function(ctx)
             X.lastSuggest = u.id   -- (0.35.721: what comes off when it goes on is remembered, X.SwapLoop)
             local step = { type = "item", item = "item:" .. u.id, icon = itemIcon(u.id), urgent = enemy,
                      label = (enemy and "Before the fight: equip " or "Equip ") .. u.name
-                         .. (u.diff >= 0.5 and string.format(" (upgrade +%d)", math.floor(u.diff + 0.5)) or " (that slot is empty)") }
+                         .. (u.diff >= ns.UPGRADE_STEP and string.format(" (upgrade +%d)", math.floor(u.diff + 0.5)) or " (that slot is empty)") }
             -- (0.35.642) A ring or trinket goes into the slot it beats, not the game's first one: the
             -- press puts it there itself (X.EquipInto, before the key's own press, which then does nothing).
             local slot = X.SlotFor(u)

@@ -171,8 +171,8 @@ function G:RoleDiff(item, role, scores, linkOf)
     if rules and rules.noOffhand and OFFHAND[item.equipLoc] then
         return math.min(diff, 0), what
     end
-    if diff < 0.5 and pairBonus == 0 and (cmp == nil or not cmp:find(" %+ ")) and self:Dominates(item, cmp) then
-        diff = 0.5  -- counts as an upgrade
+    if diff < ns.UPGRADE_STEP and pairBonus == 0 and (cmp == nil or not cmp:find(" %+ ")) and self:Dominates(item, cmp) then
+        diff = ns.UPGRADE_STEP  -- counts as an upgrade
     end
     return diff, what
 end
@@ -322,7 +322,7 @@ function G.WornLink(slot) return GetInventoryItemLink("player", slot) end
 -- the one you took off was. g: G:Compare's answer. (No set for the role: that's what it was compared with already.)
 function G:BeatsWorn(g, role)
     if not (g and g.item and g.scores) or not (self.sets and self.sets:Has(role)) then return true end
-    return (self:RoleDiff(g.item, role, g.scores, G.WornLink)) >= 0.5
+    return (ns.SpecTrend((self:RoleDiff(g.item, role, g.scores, G.WornLink))) == "up")
 end
 
 function G:EquippedScore(item, role, linkOf)
@@ -359,16 +359,31 @@ end
 -- Tooltip
 -------------------------------------------------------------------------------
 
-local function fmtDiff(diff)
-    if math.abs(diff) < 0.5 then return "|cffaaaaaa+0|r" end
-    if diff > 0 then return string.format("|cff66ff66+%d|r", diff + 0.5) end
-    return string.format("|cffff6666%d|r", diff - 0.5)
-end
-
 local function isEquipped(link)
     for slot = 1, 19 do
-        if GetInventoryItemLink("player", slot) == link then return true end
+        if G.WornLink(slot) == link then return true end
     end
+end
+-- The specs a tooltip speaks of: your class's (a mage has no tank: it said "0" for one). No class data: all three.
+local function tipRoles()
+    local d, out = ns:ClassData(), {}
+    for _, role in ipairs(ROLES) do if not (d and d.specs) or d.specs[role] then out[#out + 1] = role end end
+    return #out > 0 and out or ROLES
+end
+-- Pure (26.52.124): the tooltip's first line. "I thought we were showing the delta, right? Like versus what you have
+-- equipped ... I don't want this colored to spec, right? We have the icon for the spec." It was the item's own score, each
+-- number in its spec's colour. The change for each spec; for a piece you have on there's none, so its score, in plain white.
+--   roles, scores, diffs: per spec; worn: you have it on; icon(role) -> its picture
+function G.TipScore(roles, scores, icon)
+    local parts = {}
+    for _, role in ipairs(roles) do parts[#parts + 1] = string.format("%s |cffffffff%d|r", icon(role), math.floor((scores[role] or 0) + 0.5)) end
+    return table.concat(parts, "   ")
+end
+function G.TipHead(roles, scores, diffs, worn, icon)
+    if worn then return "Flow score  " .. G.TipScore(roles, scores, icon) end
+    local parts = {}
+    for _, role in ipairs(roles) do parts[#parts + 1] = string.format("%s %s", icon(role), ns.ChangeText(diffs[role])) end
+    return "Flow: vs your gear  " .. table.concat(parts, "   ")
 end
 
 -- (26.52.121) Better than a spec's saved set, not than what you have on (G:BeatsWorn).
@@ -410,36 +425,36 @@ local function addToTooltip(tooltip, link)
     -- (Only sets you keep: "Keep set for" on your bags.)
     if ns.keepSets then inSets = ns.keepSets.KeptOf(inSets, ns.keepSets.Keeps) end
 
-    -- Line 1: the item's own score per role.
-    local parts, better, diffs = {}, {}, {}
+    local better, diffs, against, roles = {}, {}, {}, tipRoles()
     for _, role in ipairs(ROLES) do
-        parts[#parts + 1] = string.format("%s |cff%s%d|r", ns:RoleIcon(role), ns.ROLE_COLOR[role], scores[role] + 0.5)
+        diffs[role], against[role] = G:RoleDiff(item, role, scores)
+        better[role] = ns.SpecTrend(diffs[role]) == "up"
     end
-    tooltip:AddLine("Flow score  " .. table.concat(parts, "   "))
+    -- Line 1: what it changes for each spec (its score, when you have it on).
+    local function icon(role) return ns:RoleIcon(role) end
+    tooltip:AddLine(G.TipHead(roles, scores, diffs, worn, icon))
+    if worn then tooltip:AddLine("  You're wearing this.", 0.6, 0.6, 0.6) end
 
-    -- Then one line per thing it's compared with, e.g.
+    -- Then, with Ctrl held (ItemTip.lua keeps the first line and the verdict): one line per thing it's compared
+    -- with, e.g.
     --   vs [Worn Sword]: DPS +5  Heal -3  Tank +1
     --   vs Tank set [Old Shield]: Tank +12
-    -- Roles compared with the same item share a line.
+    -- Roles compared with the same item share a line. Then the item's whole score per spec.
     local groups, order = {}, {}
-    for _, role in ipairs(ROLES) do
+    for _, role in ipairs(roles) do
         local hasSet = sets and sets:Has(role)
-        local diff, what = G:RoleDiff(item, role, scores)
-        diffs[role] = diff
-        if diff >= 0.5 then better[role] = true end
+        local diff, what = diffs[role], against[role]
         if not worn or hasSet then
             local label = (hasSet and (sets:SetFor(role) .. " set ") or "")
                 .. (what or "an empty slot")
             if not groups[label] then groups[label] = {}; order[#order + 1] = label end
-            table.insert(groups[label], string.format("%s %s", ns:RoleIcon(role, 12), fmtDiff(diff)))
+            table.insert(groups[label], string.format("%s %s", ns:RoleIcon(role, 12), ns.ChangeText(diff)))
         end
     end
     for _, label in ipairs(order) do
         tooltip:AddLine("  vs " .. label .. ":  " .. table.concat(groups[label], "  "), 0.85, 0.85, 0.85)
     end
-    if worn and #order == 0 then
-        tooltip:AddLine("  You're wearing this.", 0.6, 0.6, 0.6)
-    end
+    if not worn then tooltip:AddLine("  Its score:  " .. G.TipScore(roles, scores, icon), 0.85, 0.85, 0.85) end
 
     if #inSets > 0 then
         local names = {}
@@ -472,6 +487,7 @@ local function addToTooltip(tooltip, link)
     for _, n in ipairs(notes) do tooltip:AddLine("  " .. n, 0.6, 0.6, 0.6) end
     tooltip:Show()
 end
+G.AddToTooltip = addToTooltip   -- (tests)
 
 -- Gear scores on item tooltips: a part of Flow's tooltip (Items/ItemTip.lua, 0.35.598: short, the
 -- score and what to do with it; hold Ctrl for every comparison). The other registered item tips

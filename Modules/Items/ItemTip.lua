@@ -144,14 +144,15 @@ function IT.Layout(parts, full)
     return IT.TidyRules(out, true)   -- (over them: the game's own lines)
 end
 
--- Pure: the gear part's short lines: its score, and what to do with it (keep, sell, upgrade, can't use).
-IT.GEAR_WORDS = { "Upgrade", "Keep", "Sell", "can't use", "haven't trained" }
+-- Pure: the gear part's short lines: what it changes for each spec (or its score, worn), and what to do with it (keep,
+-- sell, upgrade, can't use). A "vs [Keeper's Belt]" line is no "Keep".
+IT.GEAR_WORDS = { "Upgrade", "Keep", "Sell", "can't use", "haven't trained", "You're wearing" }
 function IT.GearBrief(lines)
     local out = {}
     for i, l in ipairs(lines or {}) do
         local text = l.text or ""
         local hit = i == 1
-        for _, w in ipairs(IT.GEAR_WORDS) do if text:find(w, 1, true) then hit = true end end
+        for _, w in ipairs(IT.GEAR_WORDS) do if text:find(w, 1, true) and not text:find("^%s*vs ") then hit = true end end
         if hit then out[#out + 1] = i end
     end
     return out

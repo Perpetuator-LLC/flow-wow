@@ -37,7 +37,7 @@ ns:Register("test", "upgrades: the specs that count are yours and those whose se
     t:eq((K.BestGain(nil, both)), nil, "nothing known: none")
 end)
 
--- "It didn't suggest one of my quest rewards that was an upgrade to my bear ... it's just marking the best to sell."
+-- "I noticed that I had a bear upgrade, but it didn't take that item. It's just suggested to ... pick the item that would sell ... for the most."
 ns:Register("test", "quest rewards: better for any set you keep gets the arrow, and says for which", function(t)
     local bear = { usable(-2, 0, 6, 100), usable(-1, 9, -3, 900) }
     local kept, unkept = { "dps", "tank" }, { "dps" }

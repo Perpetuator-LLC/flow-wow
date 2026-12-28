@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Tooltips say what gear changes** (26.52.124, not checked in game yet): each spec's icon with a green plus, a red minus or a yellow
+  0 against what you have, instead of the item's own score.
 - **An upgrade for any set you keep** (26.52.123, not checked in game yet): a quest reward that's better for your bear gets
   the green arrow too, and says so; loot rolls, vendors, crafts and boss drops go by the same specs.
 - **What's left before you leave a dungeon** (26.52.120, not checked in game yet): when the wing's last boss is dead, or you begin your
@@ -1173,9 +1175,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   in Flow Improvements.
 
 ### Gear and items
-- **Gear scores per role** in every tooltip, shown with your spec icons (Retribution, Holy,
-  Protection) and a mark above each (green arrow up better, red arrow down worse, grey dash
-  about the same), compared with what the item would
+- **What gear changes for each spec** in every tooltip: your spec icons (Retribution, Holy, Protection), each with a green
+  plus, a red minus or a yellow 0 (hold Ctrl for the item's whole score). On its icon a mark above each spec says the
+  same (green arrow up better, red arrow down worse, grey dash about the same), compared with what the item would
   replace (two one-handers are judged as a pair against a two-hander), or with your gear set
   for that role (Equipment Manager or `/flow gear save`). Weapon speed counts for each spec.
 - **Upgrades are said as they land in your bags**: once in chat, and the "!" button pulses.

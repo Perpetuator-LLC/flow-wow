@@ -1113,6 +1113,9 @@ first, then each other role that's ticked, or unticked-as-yet with a saved set (
 role a piece is for (yours first, else the biggest gain), `K.ForText` names it. Quest rewards, loot rolls, vendor lines, crafts, weapon
 skills and the boss drops' starting ticks ask these. What to wear now asks `ns:LevelingRole()`, and what bags keep asks `K.Keeps`.
 
+A change in score has one step and one look (26.52.124, `Modules/Gear/SpecBadge.lua`): `ns.UPGRADE_STEP` (0.5), `ns.SpecTrend(diff)` ("up",
+"down", "same") and `ns.ChangeText(diff, decimals)`, its words in `ns.theme.good`, `bad` or `even`. `ns.ROLE_COLOR` is for a role's name, never a number.
+
 Where prices are kept (0.35.772, `Modules/Items/Auction.lua`): the latest price and time per item in FlowDB
 (`ns.db.ah.now[realm] = { p = { [id] = copper }, t = { [id] = time } }`, read by `AH:Price(id)` and `AH:Known()`, never
 loading anything), and the history (`h`, `f`, how many were listed) in `FlowPricesDB.prices[realm][id]`, the saved data

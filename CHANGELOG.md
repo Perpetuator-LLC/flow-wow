@@ -1,10 +1,21 @@
 # Changelog
 
+## 26.52.124
+
+Not checked in game yet:
+
+- **Gear tooltips say what an item changes for you, not its score.** "If it was better, it was like a green plus ... If it was worse and then it was red ... maybe yellow is 0 ... I don't want this colored to spec, right? We have the icon for the spec." The line
+  under an item reads "vs your gear", then each spec's icon with **+7** in green, **-3** in red or **0** in yellow. A spec whose set is saved is held against that set's piece, any other against what you wear.
+- **Hold Ctrl** for what it's compared with, by name, as before, and for the item's whole score per spec, in white.
+- **Something you're wearing** shows its score per spec in white and "You're wearing this". With nothing in that slot, the whole score is a green plus.
+- **Only specs your class has are listed**, so a mage's tooltip no longer has a tank number.
+- **The number, its colour, the arrow on the icon and "Upgrade" or "Keep" always agree**: they go by one step now, half a point. The Upgrade column of Flow Dungeon Map and the boss panel use the same colours, with a yellow 0 where a grey "=" was.
+
 ## 26.52.123
 
 Not checked in game yet:
 
-- **An upgrade for any set you keep is an upgrade, on quest rewards first.** "It didn't suggest one of my quest rewards that was an upgrade to my bear ... I think we should consider it an upgrade if it's an upgrade to any one of my sets." The green
+- **An upgrade for any set you keep is an upgrade, on quest rewards first.** "I noticed that I had a bear upgrade, but it didn't take that item. It's just suggested to ... pick the item that would sell ... for the most ... I think we should consider it an upgrade if it's an upgrade to any one of my sets." The green
   arrow went by the spec you level as alone, so with nothing better for the cat, the gold coin sat on whatever sold best. Now the arrow goes on the biggest upgrade for your levelling spec, else on the biggest for another spec whose set you
   keep ("Keep set for" on your bags). The coin only shows when nothing is better for any of them. A spec you unticked doesn't count, and with no sets it's as before.
 - **It says why.** The reward's tooltip reads "Flow's pick: better for Feral (Bear), +6", and so does the chat line when you turn the quest in. When another reward is better for another set you keep, both say that too: "Better for Feral (Bear): Heavy Belt, +7".

@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.123; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.124; unchecked)
 
+- [ ] (26.52.124) Point at gear in your bags. **See:** "vs your gear" and each spec's icon with a green plus, a red minus or a yellow 0, the same way as the arrows on the item's icon. Hold Ctrl. **See:** what each is held against, and "Its score" in white.
+- [ ] (26.52.124) Point at something you're wearing, then at a quest reward, a vendor's gear, and an item linked in chat. **See:** worn: the score in white and "You're wearing this"; the others as in your bags. No number in a spec's colour.
 - [ ] (26.52.123) With Cat and Bear ticked under "Keep set for", open a quest whose rewards are better only for the bear. **See:** the green arrow on it, no coin, and on its tooltip "Flow's pick: better for Feral (Bear)" with the gain. Turn it in.
   **See:** the same words in chat. Untick Bear and open it again. **See:** the coin on the one that sells for most.
 - [ ] (26.52.123) A loot roll, or `/flow roll` and a Shift-clicked item, on gear better only for a set you keep. **See:** "upgrade ... for" that spec, Need.

@@ -36,7 +36,7 @@ ns.keepSets = K
 K.Y = -2            -- the row hangs this far under the bag's bottom edge
 K.STEP = 0.4        -- seconds between two pieces going on
 K.SETTLE = 1.2      -- and after the last one, before the set is saved
-K.MIN_DIFF = 0.5    -- "better" (as the keep rules have it)
+K.MIN_DIFF = ns.UPGRADE_STEP    -- "better" (as the keep rules have it)
 K.autoBuild = true  -- ticking a spec with no set builds it (the tests turn this off)
 
 -------------------------------------------------------------------------------
@@ -62,8 +62,8 @@ function K.KeptOf(roles, keeps)
     return out
 end
 
--- (26.52.123) The specs an upgrade counts for: the one you level as, first, then every other you keep a set for. "It
--- didn't suggest one of my quest rewards that was an upgrade to my bear ... I think we should consider it an upgrade if
+-- (26.52.123) The specs an upgrade counts for: the one you level as, first, then every other you keep a set for. "I
+-- noticed that I had a bear upgrade, but it didn't take that item ... I think we should consider it an upgrade if
 -- it's an upgrade to any one of my sets." Asked wherever Flow says "that's an upgrade": quest rewards, loot rolls,
 -- vendors, what you can make, weapon skills to train, a dungeon's drops. Not where it means "put it on now": that goes
 -- by the spec you play. Nor what's kept in your bags (K.Keeps): that takes a spec you never ticked or unticked too.

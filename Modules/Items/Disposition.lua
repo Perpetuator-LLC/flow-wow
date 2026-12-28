@@ -1436,7 +1436,7 @@ reg("equip", 10, function(i)
     if not (g and g.canUse) then return nil end
     local role = ns:LevelingRole()
     -- (26.52.121: and than what you have on, when your saved set is behind it: else the one you took off is next.)
-    if g.diffs[role] >= 0.5 and i.minLevel <= UnitLevel("player") and ns.gear:BeatsWorn(g, role) then
+    if g.diffs[role] >= ns.UPGRADE_STEP and i.minLevel <= UnitLevel("player") and ns.gear:BeatsWorn(g, role) then
         return { action = "equip", reason = string.format("+%d %s", g.diffs[role] + 0.5, ns.ROLE_LABEL[role]) }
     end
 end)
@@ -1759,7 +1759,7 @@ reg("laterOrOtherRole", 40, function(i)
     local g = i.gear
     if not g.canUse then return nil end
     local main = ns:LevelingRole()
-    if g.diffs[main] >= 0.5 then
+    if g.diffs[main] >= ns.UPGRADE_STEP then
         return { action = "keep", role = main, reason = i.minLevel > UnitLevel("player") and "upgrade at level " .. i.minLevel
             or ns.gear.SetBehindText(ns:RoleName(main)) }
     end
@@ -1767,7 +1767,7 @@ reg("laterOrOtherRole", 40, function(i)
     for _, role in ipairs(ns.gear.ROLES) do
         local kept = ns.keepSets and ns.keepSets.Keeps(role)
         if ns.keepSets == nil then kept = ns.db.gear.keepOffspec end
-        if role ~= main and kept and g.diffs[role] >= 0.5 then
+        if role ~= main and kept and g.diffs[role] >= ns.UPGRADE_STEP then
             return { action = "keep", role = role, reason = "better for " .. ns:RoleName(role) }
         end
     end

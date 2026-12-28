@@ -51,7 +51,7 @@ end
 -- Pure: the words for an upgrade. role: the role's label ("DPS").
 function U.Text(u, role)
     local link = u.link or u.name or "an item"
-    if (u.diff or 0) >= 0.5 then
+    if (u.diff or 0) >= ns.UPGRADE_STEP then
         return string.format("an upgrade in your bags: %s (+%d %s score). Your Flow key puts it on when you're out of a fight with nothing else to press.",
             link, math.floor(u.diff + 0.5), role or "")
     end
