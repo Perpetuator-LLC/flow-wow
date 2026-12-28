@@ -347,7 +347,9 @@ end
 -- What's left of yours in a visit's wing. -> DL.Left's, and the log it was read from
 function DL.LeftIn(v)
     local log = DL.Log(v.name, questLog(), v.wing)
-    return DL.Left(log, v.name, ns.dungeons.DoneIn), log
+    local left = DL.Left(log, v.name, ns.dungeons.DoneIn)
+    DL.looked, DL.lookedAt = left, v   -- (the last look: the arrow's panel says how many, InsideView.lua)
+    return left, log
 end
 -- "the Library", or the dungeon's name when it has no wings or Flow can't tell which.
 function DL.Place(v)
@@ -416,7 +418,7 @@ DL.pending = nil   -- a moment that came in a fight
 function DL.Refresh()
     local v = DL.cur
     local N = ns.dungeonNotice
-    if not v or not v.open then N.Hide() return end
+    if not v or not v.open then N.Hide(); ns.insideView.Again() return end
     local left = DL.LeftIn(v)
     if #left == 0 or v.closed or not DL.On() or (v.out and time() - math.max(v.out, v.asked or 0) > DL.OUT_SECS) then
         if #left == 0 then DL.Note(v, time(), "the reminder went: all done") end
@@ -424,6 +426,7 @@ function DL.Refresh()
         N.Hide()
     elseif ns.InFight() then N.Hide()
     else N.Show(DL.Place(v), left, { out = v.out ~= nil, back = DL.CanGoBack(v, time()), name = v.name }) end
+    ns.insideView.Again()
 end
 
 DL.MOMENTS = { last = "its last boss is dead", all = "every boss of it is dead", yours = "every boss your quests ask for is dead",
@@ -458,6 +461,7 @@ function DL.Close()
     local v = DL.cur
     if v then v.closed, v.open = true, nil; DL.Note(v, time(), "you closed the reminder") end
     ns.dungeonNotice.Hide()
+    ns.insideView.Again()   -- (an answer read in it goes on in the arrow's panel)
 end
 
 -- Bosses of the visit's wing as DL.Over wants them, and who your quests here ask for.
@@ -668,6 +672,7 @@ function DL.Lines()
         for _, n in ipairs(v.notes or {}) do out[#out + 1] = "    " .. at(n.at) .. " " .. tostring(n.what) end
     end
     for _, l in ipairs(ns.dungeonPickups.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.insideView.Lines()) do out[#out + 1] = l end
     return out
 end
 

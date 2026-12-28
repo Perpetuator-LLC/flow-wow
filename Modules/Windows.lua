@@ -54,6 +54,7 @@ W.KEEP = { BACKGROUND = true, LOW = true, MEDIUM = true, FULLSCREEN = true, FULL
 W.UNDER = {
     FlowTracker = true,     -- Flow Tracker: on screen all the time, under the game's windows (0.35.163)
     FlowBossFight = true,   -- Flow Boss Drops: look only, up by itself in a boss fight; never over a window you opened
+    FlowInsideView = true,  -- what the arrow is in a dungeon: on screen all the time (Nav/InsideView.lua, 26.53.33)
 }
 
 local function strataOf(f) return f.GetFrameStrata and f:GetFrameStrata() or nil end

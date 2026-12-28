@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.33
+
+Not checked in game yet:
+
+- **"What's next?" inside a dungeon.** The arrow can't point in a dungeon or a raid, so a small panel stands in its place: the dungeon's name, how much of yours is left in there, and the next boss. Press "What's next?" and it names your next
+  step outside and the ways to it, the quickest first, each with about how long it takes: run out, your hearthstone, a travel spell of yours (Teleport: Moonglade, a mage's teleports, Astral Recall), or a portal to ask the mage in your group for.
+- A hearthstone that isn't ready says when it is, and that wait is counted. Quests you can hand in close to where a way takes you are named under it. The run to the dungeon's door isn't counted, and the panel says so: the game doesn't tell where
+  you are in there.
+- A portal is something to ask for: Flow goes by the mage's level and your faction, and can't see whether they have learned it or carry the rune.
+- It's the same step the arrow shows once you're out: your picks, zones and custom route count. Click a way and chat says where the spell or stone is; Flow casts nothing for you.
+- Flow works it out once, when you press it, and not in a fight: pressed in one, it waits for the end. The answer stays until you ask again, put it away or leave, and says when it was worked out if you've done something since.
+- Flow Dungeon Reminder has the same button, and shows the answer there.
+- The panel moves with the arrow (Flow Edit Mode, or Ctrl + drag) and goes when you turn the arrow off. To keep the arrow and lose the panel, untick "In a dungeon, a panel in the arrow's place" in Flow Settings.
+
 ## 26.53.32
 
 Not checked in game yet:

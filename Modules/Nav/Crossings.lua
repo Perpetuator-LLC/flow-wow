@@ -156,11 +156,16 @@ function C.Onward(land, t, walk, air, ride)
     return best
 end
 -- The same with what you know now: a function (land, t) -> the way on.
-function C.OnwardFn()
+-- noCast (26.53.33): with none of your travel spells in it (Transit.lua T.PlanCost).
+function C.OnwardFn(noCast)
     local T, G, RD = ns.transit, ns.gates, ns.rides
-    local air = T and T.Cost and T.Cost() or nil
+    local air
+    if noCast then air = T.PlanCost(true) else air = T and T.Cost and T.Cost() or nil end
     local walk = G and G.PlanWalk and G.PlanWalk() or nil
-    local ride = RD and RD.Way and function(a, b) return (RD.Way(a, b)) end or nil
+    local ride = RD and RD.Way and function(a, b)
+        if noCast then return (RD.Way(a, b, nil, nil, nil, nil, air or false)) end
+        return (RD.Way(a, b))
+    end or nil
     return function(land, t) return C.Onward(land, t, walk, air, ride) end
 end
 -- Pure: the step a landing is nearest to, by the way on. -> yards, the way (C.Onward), the step's spot

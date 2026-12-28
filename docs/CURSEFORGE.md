@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **"What's next?" inside a dungeon:** a small panel in the arrow's place says what's left of yours in there; one press names your next step outside and the quickest way to it: run out, hearthstone, a travel spell, or a portal to ask the mage for (not checked in game yet).
 - **Lighter in dungeons and raids:** your route, trails, profession plans and improvements wait until you're out; buttons, heals, threat bars and meters run as before (not checked in game yet).
 - **Escorts wait for you:** a quest that starts an escort or a fight the moment it's accepted is never accepted for you; its page stays open until you and your group are ready (not checked in game yet).
 - **Tanks keep tanking:** in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that would end your form or take time to cast (not checked in game yet).

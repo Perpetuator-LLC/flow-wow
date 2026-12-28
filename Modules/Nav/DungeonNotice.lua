@@ -63,6 +63,13 @@ local function build()
     f.map:SetPoint("BOTTOMLEFT", 12, 12)
     f.map:SetScript("OnClick", function() ns.dungeonTracker.OpenMap(f.dungeon, f.quest) end)
     ns.TipOnHover(f.map, { "Flow Dungeon Map", "Opens on the first of these quests: the wing's map, its bosses and what they drop." })
+    -- (26.53.33) Your next step outside and the ways to it, as in the arrow's panel (InsideView.lua).
+    f.next = ns.theme.PanelButton(f, "What's next?", 130, 22)
+    f.next:SetPoint("LEFT", f.map, "RIGHT", 8, 0)
+    f.next:SetScript("OnClick", function() ns.insideView.Ask("reminder") end)
+    ns.TipOnHover(f.next, ns.insideView.ASK_TIP)
+    f.box = ns.insideView.Box(f)
+    f.box:SetPoint("TOPLEFT", f.text, "BOTTOMLEFT", -2, -10)
     f.ok = ns.theme.PanelButton(f, "Got it", 90, 22)
     f.ok:SetPoint("BOTTOMRIGHT", -12, 12)
     f.ok:SetScript("OnClick", function() ns.dungeonLeft.Close() end)
@@ -85,9 +92,16 @@ function DN.Show(place, left, at)
     frame.dungeon, frame.quest = at and at.name, left[1] and left[1].quest
     frame.title:SetText(head)
     frame.text:SetText(table.concat(lines, "\n"))
+    -- (Once you're out the arrow says it.)
+    local IV = ns.insideView
+    frame.next:SetShown(IV.Here() ~= nil)
+    frame.next:SetEnabled(IV.job == nil)
+    local box = 0
+    if IV.asked == "reminder" and IV.Here() then box = IV.Fill(frame.box, DN.WIDTH - 24) else frame.box:Hide() end
     if not frame:IsShown() then frame:Show() end
     -- (As high as its words: a long place takes two lines.)
     local h = (tonumber(ns.api.Safe(frame.title:GetStringHeight())) or 16) + (tonumber(ns.api.Safe(frame.text:GetStringHeight())) or 14 * #lines)
-    frame:SetHeight(ns.theme.TITLE_H + 12 + h + 8 + 14 + 22 + 12)
+    frame:SetHeight(ns.theme.TITLE_H + 12 + h + 8 + (box > 0 and box + 10 or 0) + 14 + 22 + 12)
 end
+function DN.Up() return frame ~= nil and frame:IsShown() and true or false end
 function DN.Hide() if frame and frame:IsShown() then frame:Hide() end end

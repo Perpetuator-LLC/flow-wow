@@ -218,6 +218,7 @@ function LA.Look(goals)
     if #queue > 0 and not busy then busy = true; ns.perf.After(0.2, work) end
 end
 local function one()
+    if ns.Paused() then busy = false return end   -- (26.53.33: in a dungeon: looked at when you're out and the steps are gathered)
     if InCombatLockdown and InCombatLockdown() then ns.perf.After(2, work) return end
     local h = table.remove(queue, 1)
     if h then

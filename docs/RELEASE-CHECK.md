@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.32; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.33; unchecked)
 
+- [ ] (26.53.33) Go into a dungeon. **See:** where the arrow stood, a panel with the dungeon's name, what's left of yours, the next boss and "What's next?"; no arrow. Move it with Ctrl + drag, come out: the arrow stands there too. **(unchecked)**
+- [ ] (26.53.33) After the last boss press "What's next?". **See:** within a second or two your next step and the ways, the first marked quickest, with times that seem right; the hearthstone says when it's ready if it isn't; with a mage in the group,
+  a portal to ask for. No long stutter. Come out by one: the arrow names the same step. **(unchecked)**
+- [ ] (26.53.33) Press it in a fight. **See:** it says it waits, and the answer comes after the fight. Press a way: a line in chat, nothing cast, no "blocked" message. **(unchecked)**
+- [ ] (26.53.33) When Flow Dungeon Reminder comes up, press "What's next?" there. **See:** the same answer in that window, not in the panel. Outside again the button is gone. **(unchecked)**
 - [ ] (26.53.32) Walk toward a step, then into a dungeon; do a few pulls and loot, hand in or finish a quest, come out. **See:** inside, buttons, heals, threat bars, meters and the dungeon's quests on the Flow Tracker as ever. Outside, within a few seconds, the arrow
   on the step you were heading for (or the next, if you did it), nothing you did in there still asked for, no long stutter. "--- broken promises" has nothing new. **(unchecked)**
 - [ ] (26.53.32) After that `/reload` and read "--- perf". **See:** a line for the dungeon with its ms and KB a second (it was 66.8 ms and 3,400 KB in Razorfen Downs on 28 Dec, soon after a reload), and "waited: ... (none ran)". A line "! ran though it should have waited" names a job

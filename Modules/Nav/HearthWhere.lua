@@ -232,6 +232,7 @@ end
 -- The travel answers: cost(a, b) -> yards of running between two spots ({ cont, wx, wy, map }), across the sea by the
 -- crossings you may take, and by your own travel spells; nil when nothing Flow knows joins them. Asked once a pair.
 -- on(land, t) -> { yards } (C.OnwardFn); list: C.List(); lands: where your travel spells land; rideYards: a crossing's.
+-- (26.53.33) The second thing it gives is the crossing that way takes ({ cr = its entry, to = the end you land at }), or nil.
 function W.CostFn(on, list, lands, rideYards, castYards)
     local kept = {}
     local function ground(a, b)
@@ -245,23 +246,23 @@ function W.CostFn(on, list, lands, rideYards, castYards)
         return row[b]
     end
     return function(a, b)
-        local best = ground(a, b)
+        local best, by = ground(a, b), nil
         if not best then
             for _, e in ipairs(list or {}) do
                 for i = 1, 2 do
                     local board, land = i == 1 and e.a or e.b, i == 1 and e.b or e.a
                     if board and land and board.cont == a.cont and land.cont == b.cont then
                         local yd = ground(a, board) + rideYards + ground(land, b)
-                        if not best or yd < best then best = yd end
+                        if not best or yd < best then best, by = yd, { cr = e.cr, to = e.cr and (i == 1 and e.cr.b or e.cr.a) or nil } end
                     end
                 end
             end
         end
         for _, l in ipairs(lands or {}) do
             local g = ground(l, b)
-            if g and (not best or castYards + g < best) then best = castYards + g end
+            if g and (not best or castYards + g < best) then best, by = castYards + g, nil end
         end
-        return best
+        return best, by
     end
 end
 

@@ -1754,14 +1754,15 @@ end
 -- nearest `from` ({ cont, wx, wy }: Nav:PlayerPos), from Questie's own
 -- entrance data (the same entranceOf a run uses): { map, x, y, name }, or nil
 -- while Questie or the index isn't ready or the dungeon has no entrance.
+-- wing (26.53.33): by that wing's own door, when it has one (InsideView.lua: where you come out).
 -- It never starts the index build (that reads all of Questie's quests): the
 -- marker waits for whatever asked for the dungeons first. One dungeon's few
 -- entrances are looked at, never the whole list; the caller keeps the answer.
-function D:EntranceFor(key, from)
+function D:EntranceFor(key, from, wing)
     if key == nil or indexState ~= "ready" then return nil end
     local d = dungeons and dungeons[key]
     if not d then return nil end
-    local p = entranceOf({ dungeon = key }, from)
+    local p = entranceOf({ dungeon = key, wing = wing }, from)
     if not p then return nil end
     return { map = p.map, x = p.x, y = p.y, name = d.name }
 end
@@ -2166,8 +2167,11 @@ local function currentDungeon()
     if not dungeons then return nil end
     local inside, kind = ns.inside.Where()
     if not inside or kind ~= "party" then return nil end
-    local name = ns.inside.Info()
-    if not name then return nil end
+    return D.KeyNamed((ns.inside.Info()))
+end
+-- A dungeon or a raid by the name the game gives it. -> its key, or nil
+function D.KeyNamed(name)
+    if not (name and dungeons) then return nil end
     for key, d in pairs(dungeons) do
         if d.name == name then return key end
         for area in pairs(d.areas) do

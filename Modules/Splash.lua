@@ -141,6 +141,7 @@ function I:Play()
         if pillars then a:SetRingSpin(0) end
         a:SetArrived(false)
         ns.nav.intro = nil   -- back to pointing the way
+        ns.insideView.Again()   -- (in a dungeon: its panel)
     end
     ns.perf.SetOnUpdate(driver, function()
         local t = GetTime() - t0

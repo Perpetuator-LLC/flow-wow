@@ -789,11 +789,13 @@ end
 -- spot b by flights and travel spells, as the yards you'd run in that time;
 -- nil when you know nothing to travel by. The places are solved once; each
 -- spot's nearest places are worked out once.
-function T.PlanCost()
+-- (26.53.33) noCast: by flights and zeppelins alone, for a way whose own cast is told apart (WaysOut.lua).
+function T.PlanCost(noCast)
     local N = ns.nav
     local places = T.Masters()
     local masters = #places
-    local landings, jumps = T.Spells()
+    local landings, jumps = {}, {}
+    if not noCast then landings, jumps = T.Spells() end
     for _, l in ipairs(landings) do places[#places + 1] = l end
     local docks, rides = T.Shuttles()   -- (0.35.765)
     for _, d in ipairs(docks) do places[#places + 1] = d end

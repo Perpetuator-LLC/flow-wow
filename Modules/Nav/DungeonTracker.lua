@@ -284,6 +284,22 @@ function DT.Built(name, killedCount)
     return built
 end
 
+-- This visit's own kills (26.52.120), else the run's. -> killed, their names, how many, the visit (DungeonLeft.lua) or nil
+local function killsNow(name)
+    local visit = ns.dungeonLeft.VisitFor(name)
+    local killed, names
+    if visit then killed, names = ns.dungeonLeft.KillsOf(visit) else killed, names = DT.Killed(name) end
+    local n = 0
+    for _ in pairs(killed) do n = n + 1 end
+    for _ in pairs(names) do n = n + 1 end
+    return killed, names, n, visit
+end
+-- (26.53.33) The bosses still ahead where you are, and how many in all: the group's own list, for the arrow's panel.
+function DT.BossesAhead(name)
+    local killed, names, n, visit = killsNow(name)
+    return DT.Ahead(DT.OfWing(DT.Built(name, n), visit and visit.wing), killed, names)
+end
+
 -- The group's rows now, or nil (not in a dungeon, or the group is turned off).
 function DT.Collect(max)
     if not DT.On() then return nil end
@@ -291,14 +307,9 @@ function DT.Collect(max)
     if not name then return nil end
     local okL, log = pcall(ns.quests and ns.quests.Log or function() return {} end)
     if not okL then ns:Log("dungeon", "tracker: quest log: " .. tostring(log)) log = {} end
-    -- (26.52.120) This visit's own kills, and your log read for the wing you're in (DungeonLeft.lua).
-    local visit = ns.dungeonLeft.VisitFor(name)
+    -- (26.52.120) Your log read for the wing you're in (DungeonLeft.lua).
     log = ns.dungeonLeft.Log(name, log)
-    local killed, names
-    if visit then killed, names = ns.dungeonLeft.KillsOf(visit) else killed, names = DT.Killed(name) end
-    local n = 0
-    for _ in pairs(killed) do n = n + 1 end
-    for _ in pairs(names) do n = n + 1 end
+    local killed, names, n, visit = killsNow(name)
     local DB, F = ns.dungeonBosses, ns.bossFight
     local role = DB and DB.ViewRole and DB.ViewRole() or "dps"
     local rows, title = DT.Rows(name, log, {

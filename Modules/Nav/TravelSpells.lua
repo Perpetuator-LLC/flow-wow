@@ -32,9 +32,12 @@ ns:Register("travelSpell", "Teleport: Moonglade", { map = 1450, class = "DRUID",
 -- A mage's teleports (0.35.424): each lands in a city, with its flight master
 -- a walk away. (Classic's names and levels; they need a Rune of Teleportation,
 -- which Flow doesn't check.)
-for name, map in pairs({ ["Teleport: Orgrimmar"] = 1454, ["Teleport: Undercity"] = 1458, ["Teleport: Thunder Bluff"] = 1456,
-                         ["Teleport: Stormwind"] = 1453, ["Teleport: Ironforge"] = 1455, ["Teleport: Darnassus"] = 1457 }) do
-    ns:Register("travelSpell", name, { map = map, class = "MAGE", from = "a portal trainer" })
+-- portal (26.53.33): the same city's portal, for the whole group: from which level a mage can have it, and which side's it is
+-- (WaysOut.lua, "ask the mage").
+for name, s in pairs({ ["Teleport: Orgrimmar"] = { 1454, 40, "Horde" }, ["Teleport: Undercity"] = { 1458, 40, "Horde" },
+                       ["Teleport: Thunder Bluff"] = { 1456, 50, "Horde" }, ["Teleport: Stormwind"] = { 1453, 40, "Alliance" },
+                       ["Teleport: Ironforge"] = { 1455, 40, "Alliance" }, ["Teleport: Darnassus"] = { 1457, 50, "Alliance" } }) do
+    ns:Register("travelSpell", name, { map = s[1], class = "MAGE", from = "a portal trainer", portal = { level = s[2], faction = s[3] } })
 end
 
 -- Pure: the travel spell that reaches spot b from spot a, or nil. A spell
@@ -62,7 +65,7 @@ local list
 local function all()
     if not list then
         list = {}
-        for name, s in ns:Each("travelSpell") do list[#list + 1] = { name = name, map = s.map, class = s.class, from = s.from, fly = s.fly } end
+        for name, s in ns:Each("travelSpell") do list[#list + 1] = { name = name, map = s.map, class = s.class, from = s.from, fly = s.fly, portal = s.portal } end
     end
     return list
 end
@@ -80,6 +83,8 @@ function TS.Spell(a, b)
     if knows(s.name) then return s end
     return nil, s
 end
+
+function TS.All() return all() end   -- (every one Flow knows of, yours or not)
 
 -- The travel spells you know: { { name, map } } (Crossings.lua: a cast can
 -- stand in for a zeppelin).

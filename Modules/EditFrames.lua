@@ -62,7 +62,7 @@ function EF.Ensure()
             local wanted = def.wanted
             EF.handles[key] = ns:MoveHandle(f, { name = def.name, edit = true, pane = key,
                 off = wanted and function() local ok, w = pcall(wanted); return not (ok and w) end or nil,
-                wheel = def.noSize and function() return true end or nil,
+                wheel = def.wheel or def.noSize and function() return true end or nil,   -- (wheel: sizes something else, 26.53.33)
                 save = function() return EF.Saved(key) end,
                 -- (Its own save: the frame's own drag-stop keeps the place where it always did.)
                 onDone = function()

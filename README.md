@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **"What's next?" inside a dungeon** (26.53.33, not checked in game yet): in the arrow's place stands a small panel with what's left of yours in there and the next boss. One press names your next step outside and
+  the ways to it, the quickest first: run out, your hearthstone, a travel spell, a portal to ask your group's mage for, with the quests you can hand in where each one lands.
 - **Next to nothing runs in a dungeon but what you use there** (26.53.32, not checked in game yet): your route, trails, profession plans and improvements wait until you're out, and your bags are judged only for
   what you loot. Buttons, heals, threat bars and meters are as they were.
 - **Escorts wait for you** (26.53.31, not checked in game yet): a quest that starts an escort or a fight the moment it's accepted is never accepted for you. Its page stays open,
@@ -1184,6 +1186,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Lite mode**: in dungeons, raids and boss fights Flow eases off route planning and map
   updates so it never adds lag; the rotation and the Flow key run as normal. Inside a dungeon or a raid your route
   waits altogether (26.53.32) and is worked out once when you come out, with the step you were heading for kept.
+- **In a dungeon the arrow is a panel** (26.53.33): what's left of yours, the next boss and "What's next?", which weighs running out, the
+  hearthstone, your travel spells and a mage's portal once, when you ask. Flow Dungeon Reminder has the same button.
 - **Light on your computer**: while you play, Flow does as little as it can. The arrow works
   out the route twice a second and only turns between those looks; in a fight the route waits
   until the fight ends and the background jobs pause. Heavy work waits for something you

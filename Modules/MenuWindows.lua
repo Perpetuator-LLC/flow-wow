@@ -111,6 +111,7 @@ MW.SKIP = {
     ["Flow Dungeon Map"] = "opens in a dungeon by itself",
     ["Flow Dungeon Quests"] = "part of Flow Dungeon Map: its Quests tab (26.52.74)",
     ["Flow Dungeon Reminder"] = "comes up before you leave a dungeon with something of yours in it (/flow dungeonleft; 26.52.120)",
+    ["Flow Arrow"] = "what the arrow is inside a dungeon: there by itself, as the arrow outside (26.53.33)",
     ["Flow Boss Drops"] = "opens from Flow Dungeon Map",
     ["Flow Quest Line"] = "one quest's chain: opens from a quest",
     ["Flow Quest Text"] = "part of Flow Quest Log: Text on a quest's row (26.52.26)",

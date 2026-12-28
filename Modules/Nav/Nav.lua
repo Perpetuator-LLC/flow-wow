@@ -37,7 +37,26 @@ end
 -- Positions
 -------------------------------------------------------------------------------
 
+-- (26.53.33) What's worked out as if you stood at `spot` in the open world: the game gives no position in a dungeon, and
+-- what comes after it is planned from its door ("What's next?", InsideView.lua). fn(...) is run, and what it gives is given
+-- on; an error is one here too. Only for that call: everything else goes on knowing where you are.
+N.standAt = nil
+local function backTo(I, stand, at, ok, ...)
+    I.stand, N.standAt = stand, at
+    if not ok then error((...), 0) end
+    return ...
+end
+function N.AsIfAt(spot, fn, ...)
+    local I = ns.inside
+    local stand, at = I.stand, N.standAt
+    I.stand, N.standAt = I.OUTSIDE, spot
+    return backTo(I, stand, at, pcall(fn, ...))
+end
+ns:Register("testAside", "as if at", { of = function() return N end, none = { "standAt" } })
+
 function N:PlayerPos()
+    local s = N.standAt
+    if s then return { map = s.map, x = s.x, y = s.y, cont = s.cont, wx = s.wx, wy = s.wy } end
     if not (C_Map and C_Map.GetBestMapForUnit) then return nil end
     local map = C_Map.GetBestMapForUnit("player")
     if not map then return nil end
@@ -6331,6 +6350,14 @@ function N.WaypointChoice(p)
     return { goal = wpGoal, point = pt, d = dist(p.wx, p.wy, pt.wx, pt.wy), waypoint = true }
 end
 
+-- (26.53.33) The step the arrow would lead to from `p`, by the route's own rules (your waypoint, what you put first, the
+-- step kept first), and the whole order: the plan is made if the steps are new. For "What's next?" (InsideView.lua), so the
+-- step it names is the one the arrow has when you come out.
+function N.NextFrom(p)
+    local routed = choose(p)
+    return N.WaypointChoice(p) or routed, N.plan
+end
+
 -- Decide where the arrow points: a trail point along a known path, or the
 -- goal itself. Returns wx, wy, how ("path"/"direct"), routeLength.
 local lastRouteAt = 0
@@ -7923,6 +7950,7 @@ local function buildArrow()
         end
         if ns.screenChange then ns.screenChange.AfterDrag(f) end   -- (0.35.547: the game keeps no copy of its own)
     end
+    f.savePlace = savePlace   -- (26.53.33: moved by its view inside a dungeon: InsideView.lua)
     f.FlowEdgeYs = N.ArrowEdgeYs   -- (0.35.626: the magnet stops it at the screen's top and bottom edges)
     f:SetScript("OnDragStart", function(self)
         if not ns.MoveKeyDown() or InCombatLockdown() then return end   -- (0.35.608: never moved in a fight)
@@ -8739,7 +8767,7 @@ local function update()
     -- New to Flow: no arrow until you start walking (Reveal.lua).
     if ns.reveal and not ns.reveal:Shown("arrow") then frame:Hide(); if ns.minimapPin then ns.minimapPin:Hide() end return end
     if N.intro then return end   -- the login intro is playing on the arrow (Splash.lua)
-    if ns.Paused() then
+    if ns.Paused() then   -- (its place is InsideView.lua's in there: it draws itself, by the dungeon's own events)
         frame:Hide()
         if ns.minimapPin then ns.minimapPin:Hide() end
         return
@@ -9052,22 +9080,13 @@ local function finishRefresh()
     N.gatheredAt = GetTime()   -- (N.QuietDue)
     if again then again = false; collectSoon(false, "a change while gathering") end
 end
-local function collectSpread()
-    gathering = true
-    -- (0.35.826) When this gathering began reading the game: a plan made from it knows every quest
-    -- turned in or accepted before then (AutoTurnIn.lua waits for that before refusing a quest offer).
-    local readFrom = GetTime()
-    local why, spent = gatherWhy or "?", 0
+-- One gathering, a source (or a piece of one) a call: -> false, or true and the steps once all have answered.
+function N.Gatherer()
     local sources = {}
     for key, provider in ns:Each("navGoal") do sources[#sources + 1] = { key = key, provider = provider } end
     local list, i = {}, 0
     local slicing   -- (26.51.32) { key, step } while a source gathers a piece a frame
-    local function step()
-        local t0 = clock and clock()
-        if ns.Paused() then   -- (you went into a dungeon meanwhile: gathered when you're out)
-            pendingCollect, gathering, again, busy, N.litePending = false, false, false, false, true
-            return
-        end
+    local function piece()
         if slicing then
             local ok, done, found = N.SliceStep(slicing.key, slicing.step)
             if not ok or done then
@@ -9077,25 +9096,40 @@ local function collectSpread()
                 pcall(N.AddFound, slicing.key, ok, res, list)
                 slicing = nil
             end
-            if t0 then spent = spent + clock() - t0 end
-            C_Timer.After(0, step)
-            return
+            return false
         end
         i = i + 1
         local s = sources[i]
-        if s then
-            local okS, sliced = false, nil
-            if type(s.provider.slices) == "function" then okS, sliced = pcall(s.provider.slices) end
-            if okS and type(sliced) == "function" then
-                slicing = { key = s.key, step = sliced }
-                if t0 then spent = spent + clock() - t0 end
-                step()   -- (its first piece in this frame, as a whole source was)
-                return
-            end
-            -- gatherFrom pcalls the source; this catches the rest, so a bad
-            -- step can't leave the refresh stuck (no route updates ever again).
-            local ok, err = pcall(gatherFrom, s.key, s.provider, list)
-            if not ok and ns.db.rotation.debug then ns:Print("nav goal " .. s.key .. ": " .. tostring(err)) end
+        if not s then return true, list end
+        local okS, sliced = false, nil
+        if type(s.provider.slices) == "function" then okS, sliced = pcall(s.provider.slices) end
+        if okS and type(sliced) == "function" then
+            slicing = { key = s.key, step = sliced }
+            return piece()   -- (its first piece in this frame, as a whole source was)
+        end
+        -- gatherFrom pcalls the source; this catches the rest, so a bad
+        -- step can't leave the refresh stuck (no route updates ever again).
+        local ok, err = pcall(gatherFrom, s.key, s.provider, list)
+        if not ok and ns.db.rotation.debug then ns:Print("nav goal " .. s.key .. ": " .. tostring(err)) end
+        return false
+    end
+    return piece
+end
+local function collectSpread()
+    gathering = true
+    -- (0.35.826) When this gathering began reading the game: a plan made from it knows every quest
+    -- turned in or accepted before then (AutoTurnIn.lua waits for that before refusing a quest offer).
+    local readFrom = GetTime()
+    local why, spent = gatherWhy or "?", 0
+    local piece = N.Gatherer()
+    local function step()
+        local t0 = clock and clock()
+        if ns.Paused() then   -- (you went into a dungeon meanwhile: gathered when you're out)
+            pendingCollect, gathering, again, busy, N.litePending = false, false, false, false, true
+            return
+        end
+        local done, list = piece()
+        if not done then
             if t0 then spent = spent + clock() - t0 end
             C_Timer.After(0, step)
             return
@@ -9321,6 +9355,7 @@ ns.commands.nav = function(arg)
     local cfg = ns.db.nav
     if arg == "on" or arg == "off" then
         cfg.enabled = (arg == "on")
+        ns.insideView.Refresh()   -- (26.53.33: in a dungeon its view stands there)
         ns:Print("navigation arrow " .. arg)
     elseif arg:find("^frame") then
         local v = arg:match("^frame%s+(%a+)")
