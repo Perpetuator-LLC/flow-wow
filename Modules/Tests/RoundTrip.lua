@@ -92,7 +92,8 @@ ns:Register("test", "round trip: 20 spells in the Undercity: the teleport, the t
         t:ok(not order:find("1373", 1, true), "no step of Kalimdor's comes along")
         t:eq(plan[3].goal.text, "Hearthstone to Undercity (back to your steps)", "the way home in words")
         t:near(plan[4].leg, ns.api.Dist(INN.wx, INN.wy, plan[4].point.wx, plan[4].point.wy), 1, "the next is planned from the inn")
-        t:ok(RT.CastOf(RT.GO) == nil and RT.Owns("train:class") and RT.Rec().led == true, "it leads, and nothing counts it as waiting over there")
+        with(ns.nav, "Goals", function() return goals end, function() t:eq((RT.CastOf(RT.GO) or {}).spell, "Teleport: Moonglade", "the cast it stands for") end)
+        t:ok(RT.Owns("train:class") and RT.Rec().led == true, "it leads, and nothing counts it as waiting over there")
         with(ns.nav, "plan", plan, function()
             local line, on = RT.Line("train:class")
             t:ok(on and line:find("^step 1 of %d+: Cast Teleport") ~= nil, "the diagnostics say where it is: " .. line)
@@ -111,6 +112,11 @@ ns:Register("test", "round trip: over there only the trainer, what's beside it a
             return out
         end
         t:ok(RT.Held("train:class") and RT.Held("train:class").name == "Loganaar", "you're on it: it stays that trainer")
+        with(TT, "Trainers", function() return { { name = "Turak", points = { INN } }, { name = "Loganaar", points = { TRAINER } } } end, function()
+        with(TT, "Now", function() return { state = "pass", allowed = 0 } end, function()
+            local s = TT.Step()
+            t:ok(s.trip and #s.names == 1 and s.names[1] == "Loganaar" and s.points[1] == TRAINER, "the step too, though the weighing from over there says no trip")
+        end) end)
         local list = RT.Cut(there())
         t:eq(keys(list), "pickup:9 > train:class > tour:back", "a quest to accept beside the trainer comes along, a kill doesn't")
         t:eq(first(list, "pickup:9", "arrived"), "train:class", "the trainer first")

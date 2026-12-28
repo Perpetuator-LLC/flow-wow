@@ -50,7 +50,11 @@ local function runOne(name, fn, acc)
     -- (0.35.947) The verdicts on your bags as they stood, put back when the test forgot them (D.TestKeep).
     local D = ns.disposition
     if D and D.TestKeep and D.TestBack then pcall(D.TestKeep) else D = nil end
+    -- (26.53.12) Your route as you're in the middle of it (a trip, picks, a custom route), put aside and back (TestAside.lua).
+    local aside = ns.testAside
+    aside = aside and pcall(aside.Take) and aside or nil
     local ok, err = pcall(fn, t)
+    if aside then pcall(aside.Back) end
     if D then
         local okB, forgot = pcall(D.TestBack)
         if okB and forgot then acc.forgot = (acc.forgot or 0) + 1; acc.forgotNow = true end

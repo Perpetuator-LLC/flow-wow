@@ -183,6 +183,34 @@ ns:Register("test", "up arrow: done, by the radio or by the bar: the same route 
     end)
 end)
 
+ns:Register("test", "up arrow: a step across the sea: its crossing leads, then the step, then your order again", function(t)
+    local N, PK, F, C = ns.nav, ns.picks, ns.focus, ns.crossings
+    local cross = { key = "cross:up", text = "Hearthstone to Undercity", toCont = 0, provider = "crossing", points = { { cont = 1, wx = 0, wy = 0 } } }
+    local function keys() local out = {} for i, e in ipairs(PK.List()) do out[i] = e.key end return table.concat(out, " ") end
+    choices("xp", nil, false, function()
+        with(N, "loadedAt", GetTime() - 60, function() with(N, "allSteps", {}, function() with(N, "blockedGoals", {}, function()
+            with(N, "PlayerPos", function() return { cont = 1, wx = 0, wy = 0 } end, function() with(C, "last", { cross }, function()
+                N._Goals({ cross, NATAKAS, OTHER, GIZELTON })
+                clickUp(t, GIZELTON)
+                t:eq(keys(), "cross:up test:up-b", "the crossing on top, the step after it")
+                PK.Look(); PK.Look()
+                t:eq(keys(), "cross:up test:up-b", "both stay while you're on your way")
+            end) end)
+            -- Landed: the crossing is gone from the steps.
+            with(N, "PlayerPos", function() return ME end, function() with(C, "last", {}, function()
+                N._Goals(three())
+                PK.Look(); PK.Look()
+                t:ok(keys() == "test:up-b" and N.selection.first == "test:up-b" and F.State() == "first", "over there: the step you clicked leads: " .. keys())
+                t:eq(route(), "b c a", "and the rest after it")
+                said = {}
+                N._Goals({ NATAKAS, OTHER })
+                PK.Look(); PK.Look()
+                t:ok(not PK.Any() and F.State() == nil and said[1] == "Back to Most XP.", "done: your order again, said: " .. tostring(said[1]))
+            end) end)
+        end) end) end)
+    end)
+end)
+
 ns:Register("test", "up arrow: the step that led before is kept as if you'd never clicked", function(t)
     local N, PK = ns.nav, ns.picks
     choices("xp", nil, false, function()

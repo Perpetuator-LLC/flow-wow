@@ -260,9 +260,10 @@ function R.FunctionsBack(kept)
     end
     return n
 end
--- What needs no copy: values stood in with ns.tests.With, the verdicts, the log.
+-- What needs no copy: values stood in with ns.tests.With, your route put aside (TestAside.lua), the verdicts, the log.
 function R.MendLight()
     ns.tests.Unwind(1)
+    if ns.testAside then pcall(ns.testAside.BackAll) end
     if ns.disposition and ns.disposition.TestBack then pcall(ns.disposition.TestBack) end
     if ns.diag and ns.diag.TestLogBack then pcall(ns.diag.TestLogBack) end
     ns.tests.running = nil

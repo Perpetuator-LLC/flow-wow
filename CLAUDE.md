@@ -45,6 +45,8 @@ registry first, or add one.
   (it says the error; `t:ok(pcall(fn))` throws it away).
   Restore any saved data you change inside a test: the verdicts on your bags from before a test are put
   back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
+  The route you're in the middle of (a trip, picks, a custom route, hidden steps, the crossings) is put aside for every test and back after it
+  (26.53.12, `Modules/TestAside.lua`): register new state of that kind as a `testAside`.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
 - Tests run at a `/reload` until a version has been tested whole, and with `/flow test`. (26.52.104) A reload runs at most
   **1.5 s** of them (it was 8 s): what failed last time first, then all the quick ones, then as many of the slow ones as fit, the

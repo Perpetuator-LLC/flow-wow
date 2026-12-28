@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.12
+
+- **Flow's self-tests leave your route alone.** They only run on a developer install, or when you type `/flow test`. A reload during a trip to a class trainer across the sea could leave a custom route of one quest behind: a test picked a quest
+  step that was across the sea, and that pick was saved as yours. If your route says "Custom route" and you didn't choose it, click the bar under the Flow Tracker to clear it. Your trip, what you put first, your custom route and your hidden steps are now put
+  aside while each test runs and put back after it, so the tests also give the same result wherever you stand and whatever you're in the middle of. Tried offline as a player in the Undercity, one in Moonglade on such a trip, and one on a custom route; not
+  checked in game.
+
 ## 26.53.11
 
 Not checked in game yet:
