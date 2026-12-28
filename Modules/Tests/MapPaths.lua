@@ -1205,8 +1205,8 @@ end)
 
 ns:Register("test", "hearth: the stone is weighed at your own speed", function(t)
     local H = ns.hearth
-    t:eq(H.Speed({ TravelSpeed = function() return 5.5 end, RUN_SPEED = 7 }), 5.5, "the speed you last moved at")
-    t:eq(H.Speed({ TravelSpeed = function() return nil end, RUN_SPEED = 7 }), 7, "not known: a run")
+    t:eq(H.Speed({ TripSpeed = function() return 9.5 end, TravelSpeed = function() return 5.5 end, RUN_SPEED = 7 }), 9.5, "the speed of your long walks, not the last step's")
+    t:eq(H.Speed({ TripSpeed = function() return nil end, RUN_SPEED = 7 }), 7, "not known: a run")
     t:eq(H.Speed(nil), 7, "no nav: 7 yd a second")
 end)
 

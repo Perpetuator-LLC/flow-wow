@@ -105,7 +105,7 @@ ns:Register("test", "route: a flight step goes once walking is as quick, without
         with(N, "PlayerPos", function() return me end, function()
         with(N, "WalkEstimate", function() return walkYd, nil, "the test" end, function()
         with(N, "RequestCollect", function() asked = asked + 1 end, function()
-        with(N, "TravelSpeed", function() return 7 end, function()
+        with(N, "TripSpeed", function() return 7 end, function()
         with(T, "Way", function() return way end, function()
             FS.current, FS.last = { forKey = "bank", from = FROM, to = TO, at = GetTime(), sec = HEARTH_SEC }, plan[1].goal
             t:eq(FS.Recheck(), false, "still the way: it stays")

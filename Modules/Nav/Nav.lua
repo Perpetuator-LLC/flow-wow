@@ -4064,6 +4064,7 @@ if ns.settings and ns.settings.AddCheck then
     end
 end
 
+-- (For the time shown. Ways are weighed against each other by N.TripSpeed, which a few steps don't change: TripSpeed.lua.)
 -- Travel time: yards to "~1m 20s" at the speed you are moving, or the speed
 -- you last moved at (a run, 7 yd a second, before you have moved at all).
 N.RUN_SPEED = 7
@@ -4704,7 +4705,7 @@ function N.TravelYards(a, b, speed, memo)
         fly = N.FlightSeconds(from, to)
     end
     if not fly then return nil end
-    return d1 + d2 + fly * (speed or N.TravelSpeed())
+    return d1 + d2 + fly * (speed or N.TripSpeed())
 end
 
 -- The planner's "by flight" answer for one plan (Planner: air), or nil when
@@ -4720,7 +4721,7 @@ function N.PlanAir()
         if n >= 2 then break end
     end
     if n < 2 then return nil end
-    local speed, memo = N.TravelSpeed(), {}
+    local speed, memo = N.TripSpeed(), {}
     return function(a, b) return N.TravelYards(a, b, speed, memo) end
 end
 
@@ -4759,7 +4760,7 @@ function N.AirRoute(p, pt, walkYd, speed)
 end
 function airRouteNow(p, pt, walkYd, speed)
     if not (p and pt and pt.wx and p.cont == pt.cont and walkYd) then return nil end
-    speed = speed or N.TravelSpeed()
+    speed = speed or N.TripSpeed()   -- (26.53.26: not your last step's, N.TravelSpeed: TripSpeed.lua)
     -- (0.35.422: the quickest pair of flight masters, found over the leg's own
     -- travel graph, Transit.lua. It used to be the one nearest you to the one
     -- nearest the step, whether or not that pair was the quickest.)
@@ -5172,7 +5173,7 @@ function N.TravelTextNow(p, pt, yd)
         if not left then return string.format(" (flying to %s)", landing) end
         return string.format(" %s (landing at %s in %s)", N.FormatSeconds(left + walk), landing, N.FormatSeconds(left))
     end
-    local air = N.AirRoute(p, pt, yd, speed)
+    local air = N.AirRoute(p, pt, yd)
     if air then
         local node = ns.db.flights and ns.db.flights[air.from]
         local at = node and p and node.cont == p.cont and node.wx and dist(p.wx, p.wy, node.wx, node.wy) <= N.AT_MASTER

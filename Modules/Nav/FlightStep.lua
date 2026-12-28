@@ -280,7 +280,7 @@ function FS.Choose(me, pt)
     fly, way = FS.Pick(way, foot)
     local walkSec = way and way.walkSec
     if not walkSec then
-        local speed = N.TravelSpeed and N.TravelSpeed() or 7
+        local speed = N.TripSpeed and N.TripSpeed() or 7
         walkSec = walk / (speed > 0 and speed or 7)
     end
     return fly, way, walkSec
@@ -315,7 +315,7 @@ local function landing(fly, npcs)
     for _, m in ipairs(T.Masters and T.Masters() or {}) do if m.name == fly.to then map = m.walled end end
     local sec = N.FlightSeconds and N.FlightSeconds(fly.from, fly.to)
     return { cont = node.cont, wx = node.wx, wy = node.wy, map = master and master.map or map },
-        type(sec) == "number" and sec * (N.TravelSpeed and N.TravelSpeed() or 7) or nil
+        type(sec) == "number" and sec * (N.TripSpeed and N.TripSpeed() or 7) or nil
 end
 
 -- The step now, or nil. me: N:PlayerPos().

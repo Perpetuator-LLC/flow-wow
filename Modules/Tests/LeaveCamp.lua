@@ -221,7 +221,7 @@ ns:Register("test", "leave camp: the walk to a flight master goes by the pass, a
     local masters = { { name = "test:Camp", cont = 0, wx = 800, wy = 0 }, { name = "test:Faraway", cont = 0, wx = 9000, wy = 0 } }
     local yards, place
     with(T, "Masters", function() return { unpack(masters) } end, function() with(T, "Spells", none, function() with(T, "Shuttles", none, function()
-        with(N, "FlightSeconds", function() return 100 end, function() with(N, "TravelSpeed", function() return 10 end, function()
+        with(N, "FlightSeconds", function() return 100 end, function() with(N, "TripSpeed", function() return 10 end, function()
             with(G, "MapOf", function(s) return s.wx > 5000 and 3 or 2 end, function()
                 with(G, "PlanWalk", function() return function(a, b) return (a.map == 1 or b.map == 1) and 1500 or nil end end, function()
                     local _

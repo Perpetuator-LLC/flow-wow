@@ -131,7 +131,7 @@ local function find(rank)
     local here = N.ZoneOf(me.map)
     local hereNeed = FS.Need(here, zones)
     local canHere = hereNeed ~= nil and rank >= hereNeed
-    local speed = N.TravelSpeed()
+    local speed = N.TripSpeed()
     local list, looked, spotHere = known(me), 0, false
     for _, e in ipairs(list) do
         e.sec = e.yd / speed

@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.25; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.26; unchecked)
 
+- [ ] (26.53.26) Travel a minute in the open in your travel form or on your mount, then `/flow transit`. **See:** "ways are weighed at ... yd a second: your long walks", near that speed. In a city with a flight as the next step, take a few steps on foot, then in the form.
+  **See:** the flight stays, and only "you last moved at" changes. **(unchecked)**
 - [ ] (26.53.25) Log in, wait half a minute out of a fight, then `/flow gates`. **See:** at the end "walked ways": your continent with its points, "worked out in ... ms over ... frames, the longest ... ms" (a few ms), and the ways set aside. No stutter while it
   works; `/reload` and "--- reload" names no long frame of it. **(unchecked)**
 - [ ] (26.53.25) In Orgrimmar with a step at Razorfen Downs first. **See:** "Fly from Orgrimmar to Freewind Post". The log's "walk or fly" line names the next best flight with its time. Walk about the city, mount and dismount. **See:** the flight doesn't change. **(unchecked)**

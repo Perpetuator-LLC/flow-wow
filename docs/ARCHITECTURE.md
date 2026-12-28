@@ -403,7 +403,10 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    hearthstone is set to, where each travel spell you know lands. Ways, each costing its seconds:
    walks, flights, your hearthstone (you to your inn, when the game says it's ready), a travel
    spell (from anywhere to where it lands). Dijkstra's algorithm (`T.Shortest`) gives the quickest
-   way, so "hearthstone, then fly" is found when that's it. **Two flights about as quick** (26.53.25): the one chosen for a step's
+   way, so "hearthstone, then fly" is found when that's it. **The speed** (26.53.26, `Modules/Nav/TripSpeed.lua`): whatever weighs
+   one way against another asks `N.TripSpeed()`, your yards over your seconds on long walks (`N.TRIP_LONG` yards without a stop, outdoors, out of
+   a fight; the last `N.TRIP_KEEP` yards or so; per character, `ns.db.nav.tripSpeed`; a run until then), never `N.TravelSpeed()`, the last speed
+   seen, which is only for the time shown. **Two flights about as quick** (26.53.25): the one chosen for a step's
    spot (`T.stays`, not saved; a `testAside`) stays unless another way saves more than `T.CLOSE` of it (`T.Plan`'s `stay`); the runner-up
    (`T.OtherFlight`: the quickest way with another landing) is in `T.lastBest.other` and named with its time in the log. A way that starts with a flight sends
    the arrow to the flight master (`N.fly`); one that starts with a cast is said on the arrow's

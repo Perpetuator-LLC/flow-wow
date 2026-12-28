@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.26
+
+Not checked in game yet:
+
+- **A few steps in another form no longer change your flight.** Flow weighed every trip at the last speed it saw you move at. So the same step from the same spot was a flight to one place in Travel Form, and to another after a few steps on foot.
+  Now it goes by how fast you travel on your long walks in the open. Flow learns that as you go, for each character: a mount, Travel Form, Ghost Wolf or your own feet. Until it has seen a walk of 100 yards without a stop, it counts a run.
+- That goes for walking or flying, which flight, the route's order, the hearthstone, fishing spots and trips to train. The time shown to your next step is still at the speed you move now. The "transit" part of the diagnostics gives both speeds.
+
 ## 26.53.25
 
 Not checked in game yet:

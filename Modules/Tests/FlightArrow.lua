@@ -43,7 +43,7 @@ local function withWays(fn)
     with(T, "Carries", function() return {}, {} end, function()
     with(T, "OnFoot", function(_, _, d) return d end, function()
     with(T, "NoteChoice", function() end, function()
-    with(N, "TravelSpeed", function() return 7 end, function()
+    with(N, "TripSpeed", function() return 7 end, function()
     with(N, "FlightSeconds", function(a, b) return FLIGHTS[tostring(a) .. ">" .. tostring(b)] end, fn)
     end) end) end) end) end) end) end) end)
 end

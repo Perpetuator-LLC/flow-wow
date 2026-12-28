@@ -157,7 +157,7 @@ ns:Register("test", "class training: weighed from Hillsbrad: Moonglade by the te
         with(N, "PlayerPos", function() return { cont = 0, wx = 0, wy = 0, map = 1424 } end, function()
         with(N, "ToWorld", function(_, map) local s = spots[map]; if s then return s[1], s[2], s[3] end end, function()
         with(TT, "Money", function() return 99999 end, function()
-        with(N, "TravelSpeed", function() return 7 end, function()
+        with(N, "TripSpeed", function() return 7 end, function()
         with(W, "CostFn", yards, function()
         with(C, "OnwardFn", function() return function() end end, function()
         with(C, "List", function() return {} end, function()

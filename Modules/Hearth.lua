@@ -333,10 +333,10 @@ end
 -- where it's set; nil otherwise. tools\route-check.ps1 found a 2,100 yd walk
 -- back to Thunder Bluff with the stone set there and ready: the estimate was
 -- only in the arrow's panel, which you have to open to see.
--- (0.35.738) Your own speed, as the travel estimate in the diagnostics has it (Transit.lua): the last
--- you moved at (a run, a slow walk, Travel Form), else a run.
+-- (0.35.738) Your own speed, as the travel estimate in the diagnostics has it (Transit.lua): (26.53.26) your long walks',
+-- not the last step's, so the stone isn't offered and taken back as you change form (TripSpeed.lua); else a run.
 function H.Speed(nav)
-    local s = nav and nav.TravelSpeed and nav.TravelSpeed()
+    local s = nav and nav.TripSpeed and nav.TripSpeed()
     if type(s) == "number" and s > 0 then return s end
     return (nav and nav.RUN_SPEED) or 7
 end

@@ -285,7 +285,7 @@ function TT.Look(pause)
     local out = { sig = sigOf(items), at = GetTime(), matter = matter, n = #items, list = {}, me = { cont = me.cont, wx = me.wx, wy = me.wy, map = me.map } }
     out.allowed = TT.Allowed(matter, others, TT.Dear(price, saving))
     if pause then pause() end
-    local speed = N.TravelSpeed()
+    local speed = N.TripSpeed()
     local cast = T.CAST + T.LOAD
     local yards = W.CostFn(C.OnwardFn(), C.List(), nil, W.RIDE * speed, cast * speed)
     local function sec(a, b)
@@ -414,7 +414,7 @@ function TT.Step()
         out.round = { by = v.r.by, backBy = v.r.backBy, sec = v.r.sec, what = "to train", name = v.name, place = v.place, sig = sigOf(items), count = TT.Count(items) }
         out.line = not v.old and string.format("About %s out of your way%s.", mins(v.r.sec), TT.How(v.r) and (": " .. TT.How(v.r)) or "") or nil
     else
-        out.detour = math.max(TT.DETOUR, math.min(1500, (v and v.allowed or 0) * 0.25 * ns.nav.TravelSpeed()))
+        out.detour = math.max(TT.DETOUR, math.min(1500, (v and v.allowed or 0) * 0.25 * ns.nav.TripSpeed()))
         out.line = "Not worth a trip of its own right now: it's on your route when you pass a trainer."
     end
     return out

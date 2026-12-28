@@ -606,7 +606,7 @@ function T.Now(p, pt, walkYd, speed, onFoot, how)
     local docks, rides = T.Shuttles()   -- (0.35.765: the zeppelin from Grom'gol to Undercity)
     for _, d in ipairs(docks) do places[#places + 1] = d end
     -- (0.35.960) And someone who carries you: "cast Teleport: Moonglade, then the druids' flight, then fly".
-    local speedNow = speed or N.TravelSpeed()
+    local speedNow = speed or N.TripSpeed()
     local stands, carries = T.Carries(speedNow)
     for _, d in ipairs(stands) do places[#places + 1] = d end
     if #places < 2 and #jumps == 0 then return nil end
@@ -798,7 +798,7 @@ function T.PlanCost()
     local docks, rides = T.Shuttles()   -- (0.35.765)
     for _, d in ipairs(docks) do places[#places + 1] = d end
     if masters < 2 and #jumps == 0 and #rides == 0 then return nil end
-    local speed = N.TravelSpeed()
+    local speed = N.TripSpeed()
     local D = T.Hubs(places, speed, N.FlightSeconds, jumps, rides)
     local index = {}
     for i, m in ipairs(places) do index[m.name] = i end
@@ -905,7 +905,8 @@ function T.Lines()
         for i = 1, #rides, 2 do names[#names + 1] = string.format("%s %s <-> %s", tostring(rides[i].name), tostring(rides[i].from), tostring(rides[i].to)) end
         out[#out + 1] = "  on this continent too: " .. table.concat(names, ", ")
     end
-    local speed = N.TravelSpeed()
+    local speed = N.TripSpeed()
+    if N.TripLine then out[#out + 1] = N.TripLine() end
     out[#out + 1] = string.format("  to your next step: %d yd in a straight line, at %.1f yd a second", cur.d or 0, speed)
     -- (0.35.738) The walk the hearthstone is weighed against: along your paths when they join (TravelIcon.lua).
     local walk = ns.nav.HearthWalk and ns.nav.HearthWalk()

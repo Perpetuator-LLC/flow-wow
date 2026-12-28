@@ -109,6 +109,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.26** Trips are weighed at the speed of your long walks, learned for each character, so a few steps in another form don't change the flight (not checked in game yet). *Just happens; `/flow transit` says the speed*
 - **26.53.25** A walk between zones is as long as the trails you've walked, a spot where the map only changes its name is no way through, and of two flights about as quick the chosen one stays (not checked in game yet). *Just happens; `/flow gates` lists what's set aside*
 - **26.53.20** "Speak with ..." is a step to talk to someone, and healing, taming or waiting is one to do, not a mob to kill or an elite to wait for (not checked in game yet). *Just happens*
 - **26.53.17** A quest that asks you to learn something (riding, a spell, a recipe) is a trainer's step with its price: it and the hand-in wait until you can pay, as one step with "Learn riding" (not checked in game yet). *Just happens*
