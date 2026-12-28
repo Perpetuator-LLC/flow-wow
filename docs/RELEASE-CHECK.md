@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.22; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.23; unchecked)
 
+- [ ] (26.53.23) Tap Ctrl + Shift + F ten times, letting go of everything as fast as you can, out of a fight and in one; then Shift + F, Ctrl + F and Alt + F, and the same with button 3's key. **See:** each casts what its small icon shows, never the
+  plain key's spell. Then `/reload` and read the diagnostics' "presses of buttons 2 to 4". **See:** for each press "F went down" with the keys held, then "button 4 clicked as Ctrl + Shift (caremore)" even where it says "keys held: none". **(unchecked)**
+- [ ] (26.53.23) Press the plain keys of buttons 1 to 4, then press Shift right after the key. **See:** the plain key's spell. Change form in a fight and press each combination: its small icon's spell. **(unchecked)**
+- [ ] (26.53.23) Ctrl + Alt + F, and a modifier with nothing on it on button 1. **See:** nothing happens; if you've bound one yourself, yours runs. Hold Shift and click button 4 with the mouse. **See:** Shift's spell. No "blocked action". **(unchecked)**
+- [ ] (26.53.23) `/flow test press audit`, then `/reload`. **See:** no new "icon and key disagreed" line in the press audit and no new screenshot. **(unchecked)**
 - [ ] (26.53.20) Take a quest that asks you to speak with or listen to someone, and look at its step in the Flow Router and on the map. **See:** a speech bubble, not a skull; no "[Elite]", no area round it, no "back on the route at level ..."; the arrow goes to the person,
   and after talking the hand-in follows. A quest to kill something looks as before. **(unchecked)**
 - [ ] (26.53.18) Ride or run to a few steps with the trails on (Follow paths I've walked), the last 150 yards most of all. **See:** the arrow doesn't swing onto a trail and back near the step. In the diagnostics
@@ -139,7 +144,7 @@ master. Parts 1 to 4 are the ones that must pass.
   still a bear. After the fight: Revive is on Ctrl + Shift again.
 - [ ] (26.52.117) Flow Buttons, the heal button's Heal options: untick "Emergency heals you carry". **See:** no potion or bandage there at the next pull; Frenzied Regeneration still is.
 - [ ] (26.52.116) Press Ctrl + Shift + F five times, out of a fight and in one, then `/reload` and read the diagnostics' "presses of buttons 2 to 4". **See:** for each, "F went down" with "left Ctrl + left Shift", "CTRL-SHIFT-F bound to
-  CLICK FlowButton4:LeftButton", then "button 4 clicked ... going down". The first of the three that's missing or says something else is where it goes wrong.
+  CLICK FlowButton4:caremore", then "button 4 clicked ... going down". The first of the three that's missing or says something else is where it goes wrong.
 - [ ] (26.52.115) As a druid, note the four small icons of the heal button and of the button with cures and buffs. Go Cat Form, Bear Form, pull something, `/reload` in a form. **See:** the same spell on the same press every time. Only Revive's
   press goes empty in a fight: a faint square, its "C+S" still there. Point at it. **See:** "kept for Revive".
 - [ ] (26.52.115) Hold Ctrl then Shift, let go, then Shift then Ctrl, out of a fight and in one. **See:** the fourth small icon ringed green on all four buttons, the empty one too. Press F with both held. **See:** what that

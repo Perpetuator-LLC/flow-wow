@@ -220,16 +220,18 @@ end
 -- The presses (0.35.567), as the target and self buttons have them: what each casts is
 -- the next of the button's steps after the key's.
 X.PRESSES = {
-    { mod = "shift",      name = "Shift",        bind = "SHIFT-" },
-    { mod = "ctrl",       name = "Ctrl",         bind = "CTRL-" },
-    { mod = "alt",        name = "Alt",          bind = "ALT-" },
-    { mod = "ctrl-shift", name = "Ctrl + Shift", bind = "CTRL-SHIFT-" },
+    { mod = "shift",      name = "Shift",        bind = "SHIFT-",      slot = "shift" },
+    { mod = "ctrl",       name = "Ctrl",         bind = "CTRL-",       slot = "ctrl" },
+    { mod = "alt",        name = "Alt",          bind = "ALT-",        slot = "alt" },
+    { mod = "ctrl-shift", name = "Ctrl + Shift", bind = "CTRL-SHIFT-", slot = "more" },
 }
 -- Pure: the secure attributes for steps (the key's first, then each press's), every name
 -- set (false: cleared). unitOf(s) -> the unit to write for a spell.
 -- (26.52.25) An empty press holds a type that does nothing, and a filled one with no unit says so: cleared, the
 -- game took the key's own ("I pressed Alt + F and it ate my fish": EmptyPress.lua). noUnit: that word for "no
--- unit" (nil: read). The key's step is there twice: a key with a modifier in it clicks as EP.KEY.
+-- unit" (nil: read).
+-- (26.53.23) Each step is there twice: under the name its key combination clicks as (EP.KEY, EP.SLOT), which is what the
+-- keys go by, and by the modifier held ("shift-type1"), for the mouse and for your own bindings and macros.
 function X.Attrs(list, unitOf, noUnit)
     local EP, SP = ns.emptyPress, ns.stepPress
     if noUnit == nil then noUnit = EP.NoUnit() or false end
@@ -248,7 +250,10 @@ function X.Attrs(list, unitOf, noUnit)
     end
     put("", "", list and list[1], false)
     put("*", "-" .. EP.KEY, list and list[1], false)
-    for i, p in ipairs(X.PRESSES) do put(p.mod .. "-", "1", list and list[i + 1], noUnit) end
+    for i, p in ipairs(X.PRESSES) do
+        put(p.mod .. "-", "1", list and list[i + 1], noUnit)
+        put("*", "-" .. EP.SLOT[p.slot], list and list[i + 1], noUnit)
+    end
     return out
 end
 -- Pure: the keys a button's key brings: itself and its presses (a key that already
@@ -258,6 +263,13 @@ function X.KeysFor(key)
     if key:find("^SHIFT%-") or key:find("^CTRL%-") or key:find("^ALT%-") then return { key } end
     local out = { key }
     for _, p in ipairs(X.PRESSES) do out[#out + 1] = p.bind .. key end
+    return out
+end
+-- (26.53.23) Pure: the click name each of those is bound as. The game picks the binding as the key goes down, so the name
+-- says which combination it was even when the modifiers are let go before the click runs. -> { { "F", "flowkey" }, ... }
+function X.ClicksFor(key)
+    local EP, out = ns.emptyPress, {}
+    for i, k in ipairs(X.KeysFor(key)) do out[i] = { k, i == 1 and EP.ClickFor(key) or EP.SLOT[X.PRESSES[i - 1].slot] } end
     return out
 end
 local function unitOf(s) return ns.SecureUnit(s.unit or "player") end
@@ -810,18 +822,20 @@ function X.BindKeys()
             for n = 1, 2 do
                 -- (0.35.567: and its presses: Shift, Ctrl, Alt, Ctrl + Shift with the key.)
                 local key = J().KeyOf(b, n)
-                for _, k in ipairs(X.KeysFor(key)) do
+                for _, e in ipairs(X.ClicksFor(key)) do
+                    local k = e[1]
                     -- (The target job) The target button's own key runs Flow Look's macro (Look binds it);
                     -- only its presses stay a click on this button.
-                    -- (26.52.25: the key's own step when the key has a modifier in it: EmptyPress.lua EP.KEY.)
+                    -- (26.53.23: each combination a click of its own, as button 2's: EmptyPress.lua EP.SLOT.)
                     -- (26.52.54: and a step the game does by a key, reeling in, is that key's own command.)
                     if not (b == host and k == key) then
-                        ns.stepPress.Bind(owner, k, k == key and btn.flowCommand or nil, btn:GetName(), k == key and ns.emptyPress.ClickFor(k) or "LeftButton")
+                        ns.stepPress.Bind(owner, k, k == key and btn.flowCommand or nil, btn:GetName(), e[2])
                     end
                 end
             end
         end
     end
+    ns.emptyPress.BindRest()
     return true
 end
 function X.ApplyKeys()

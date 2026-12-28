@@ -139,7 +139,12 @@ local function setAction(s)
     -- (Ctrl, Shift and Alt + key are the queue's: C:SetQueue, below.) What each kind of step sets: StepPress.lua.
     -- Heals and your own buffs on you: "player" as the unit (C.UnitFor). Flow Actions (Fishing, Find Minerals) say
     -- unit = "player" too, so a target you have selected (an NPC) never makes the cast fail.
-    for name, v in pairs(ns.stepPress.Attrs(s, s and ns.SecureUnit(C.UnitFor(s)) or nil)) do btn:SetAttribute(name, v or nil) end
+    -- (26.53.23: twice: for the mouse, and for the key, which clicks as EP.KEY: a modifier pressed or let go while the key
+    -- is down changes nothing. EmptyPress.lua.)
+    for name, v in pairs(ns.stepPress.Attrs(s, s and ns.SecureUnit(C.UnitFor(s)) or nil)) do
+        btn:SetAttribute(name, v or nil)
+        btn:SetAttribute("*" .. name .. "-" .. ns.emptyPress.KEY, v or nil)
+    end
     macro, lockedSpell = text, s and s.spell
     C.lastStep = s
     C:SetKeyCommand(C.KeyCommandFor(s, C.HasStartAttack()) or C.PetCommand(s))
@@ -389,6 +394,8 @@ local function build(cfg)
     btn:RegisterForClicks("AnyUp", "AnyDown")
     btn:SetAttribute("type", "macro")
     btn:SetAttribute("macrotext", "")
+    btn:SetAttribute("*type-" .. ns.emptyPress.KEY, "macro")
+    btn:SetAttribute("*macrotext-" .. ns.emptyPress.KEY, "")
     -- Ctrl + drag moves it; make ctrl-clicks (and shift-clicks, as before) do
     -- nothing with the mouse, so moving never casts. (Ctrl + key and Shift +
     -- key are bindings to the "ctrl" and "heal" buttons: unaffected.)
@@ -743,9 +750,9 @@ function C:ApplyKey()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
     ClearOverrideBindings(owner)
-    -- (26.52.25) A modifier Flow bound nothing to falls through to the plain key with the modifier still held
-    -- (Alt + Q with no Alt press): it does nothing, as Shift and Ctrl with the mouse always did. A modifier that
-    -- is part of the key itself (Shift + Q as the Flow key) is left as the key's.
+    -- (26.52.25) A click with a modifier held does nothing, as Shift and Ctrl with the mouse always did. A modifier that
+    -- is part of the key itself (Shift + Q as the Flow key) is left as the key's. (26.53.23: for the mouse and for your
+    -- own bindings; the key's own click has a name, and a modifier Flow bound nothing to is EmptyPress.lua EP.BindRest's.)
     local own = {}
     for _, key in ipairs(self:Keys()) do own[ns.emptyPress.PrefixOf(key)] = true end
     if btn then
@@ -763,7 +770,7 @@ function C:ApplyKey()
         local macroName = keyCommand and keyCommand:match("^MACRO (.+)$")
         if macroName and SetOverrideBindingMacro then SetOverrideBindingMacro(owner, true, key, macroName)
         elseif keyCommand then SetOverrideBinding(owner, true, key, keyCommand)
-        else SetOverrideBindingClick(owner, true, key, "FlowCastButton", "LeftButton") end
+        else SetOverrideBindingClick(owner, true, key, "FlowCastButton", ns.emptyPress.ClickFor(key)) end
         -- The queue: a modifier is bound while its slot has something on it, or
         -- a form you can change to in a fight has (C.BoundSlots, 0.35.942).
         -- While the key is the game's Start Attack (the first press at a new
@@ -780,6 +787,7 @@ function C:ApplyKey()
             end
         end
     end
+    ns.emptyPress.BindRest()
     refreshLabels()
 end
 
@@ -911,6 +919,9 @@ local function formSnippet()
         b:SetAttribute("type", "spell")
         b:SetAttribute("spell", k)
         b:SetAttribute("unit", "target")
+        b:SetAttribute("*type-flowkey", "spell")
+        b:SetAttribute("*spell-flowkey", k)
+        b:SetAttribute("*unit-flowkey", "target")
     end
     local v
 ]] }
@@ -1425,8 +1436,9 @@ ns:OnLoad(function()
         -- Press audit (Audit.lua): what the icon showed and what the key was
         -- really set to cast, at this press. (Key down only; a game command
         -- on the key, like Interact, has nothing to compare.)
-        if down ~= false and button == "LeftButton" then C.NotePress(btn:GetAttribute("spell")) end
-        if down ~= false and button == "LeftButton" and ns.audit and not keyCommand then
+        local plain = button == "LeftButton" or button == ns.emptyPress.KEY   -- (the mouse, or the key: EmptyPress.lua)
+        if down ~= false and plain then C.NotePress(btn:GetAttribute("spell")) end
+        if down ~= false and plain and ns.audit and not keyCommand then
             pcall(ns.audit.Press, E.iconShows, btn:GetAttribute("spell") or btn:GetAttribute("item"),
                 InCombatLockdown() and true or false, fight and (GetTime() - fight.at) or nil, lockedSpell)
         end

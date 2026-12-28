@@ -94,7 +94,7 @@ ns:Register("test", "buttons: an empty press does nothing, for a key and for the
     local EP, X = ns.emptyPress, ns.extraButtons
     t:eq(EP.PrefixOf("F"), "", "F: no modifier"); t:eq(EP.PrefixOf("CTRL-SHIFT-F"), "ctrl-shift-", "Ctrl + Shift + F: both, as the game spells them")
     t:eq(EP.PrefixOf("ALT--"), "alt-", "Alt + the minus key"); t:eq(EP.PrefixOf("-"), "", "the minus key alone")
-    t:eq(EP.ClickFor("F"), "LeftButton", "a plain key clicks as the left button"); t:eq(EP.ClickFor("SHIFT-F"), EP.KEY, "one with a modifier under its own name")
+    t:eq(EP.ClickFor("F"), EP.KEY, "a key clicks under a name of its own"); t:eq(EP.ClickFor("SHIFT-F"), EP.KEY, "one with a modifier too")
     if type(SecureButton_GetModifiedAttribute) ~= "function" then t:ok(true, "(the game's reader isn't there to ask)") return end
     local seen = EP.Look()
     t:ok(seen ~= nil, "the game can be asked: " .. tostring(EP.failed))

@@ -59,6 +59,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   hearthstone, Flow Dungeon Reminder names each thing of yours still in there, the ones to pick up first.
 - **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag bigger than one in your bank isn't sold any more. One click on Flow
   Banker's Summary swaps it in, and the smaller one goes instead.
+- **Quick fingers get the right spell** (26.53.23, not checked in game yet): the keys you hold as you press a button's key
+  decide the spell, however fast you let go. Ctrl + Shift + F could cast plain F's.
 - **Emergency heals on your heal button** (26.52.117, not checked in game yet): in Bear Form its key is Frenzied
   Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then.
 - **Your heals, cures and buffs stay on one press** (26.52.115, not checked in game yet): the same in every form, in a fight and out. Change form in a fight and the small icons

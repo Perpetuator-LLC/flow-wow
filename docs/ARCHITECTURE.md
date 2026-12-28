@@ -220,6 +220,8 @@ under "--- pull".
 remembered as written. An empty press's picture is `EP.Place(frame, empty)`. **Steady presses** (`Modules/Rotation/SteadyPress.lua`): `BP.SteadyCands(o)`,
 `BP.SteadyHomes(cands, buttons)`, `BP.HomesPut` / `BP.HomesKeep` (pure), `BP.LayoutKey()` (kept on each pull as `rec.layout`), `PW.Strays(list, only)`.
 `Au.HeldNow()`, `Au.combos`: the modifier keys the game says are down. (26.52.116) `ns.keyTrail` (KeyTrail.lua): `KT.Key`, `KT.Click`, `KT.Pressed`, `KT.Lines`.
+(26.53.23) **Every key combination is a click of its own**: bind a button's key as `EP.ClickFor(key)` and its modifiers as `EP.SLOT[slot]` (`X.ClicksFor(key)` on buttons 3 and 4),
+never as `LeftButton`; write what the plain key casts as `type` and `*type-flowkey` both; call `EP.BindRest()` after binding. `EP.SlotOf(click)` reads the name back.
 
 (0.35.996) **The editor's rules** (`Situations.lua`, `ButtonPins.lua`): a choice is a spell, an item or `{ pick = true }` (follow Flow's pick);
 `S.IdOf`, `S.Swap(tab, b, slot, pin)` and `P.Choose` (a swap), `S.MineOn` / `S.SetMine` (Flow's choices or yours, per mode), `P.Pinnable` is true

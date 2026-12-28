@@ -25,8 +25,8 @@ local C, A = ns.cast, ns.api
 
 FF.STATES = 8          -- form numbers the handler is given (0 = no form), as Cast.lua's C.FORM_STATES
 FF.SLOTS = { "key", "shift", "ctrl", "alt", "more" }
--- Buttons 3 and 4's press attributes go by modifier name (ExtraButton.lua X.PRESSES); button 2's by the click
--- name its modifier keys send (CareKeys.lua K.BUTTON).
+-- Button 2's press attributes go by the click name its modifier keys send (CareKeys.lua K.BUTTON); buttons 3 and 4's by
+-- the same names, and by the modifier held as well (for the mouse: ExtraButton.lua X.Attrs, 26.53.23).
 FF.X_MOD = { shift = "shift", ctrl = "ctrl", alt = "alt", more = "ctrl-shift" }
 
 -- The handler's script. For every target (a frame and the attribute names one press uses on it), the spell for
@@ -57,11 +57,12 @@ function FF.TargetsOf(b, btn, presses, kind, careButton)
     local out = {}
     if not btn then return out end
     out[#out + 1] = { b = b, slot = "key", frame = btn, pre = "", suf = "" }
-    -- (26.52.25: the key's other click name, for a key with a modifier in it: EmptyPress.lua.)
+    -- (26.52.25: the click its key makes; the one above is the mouse's: EmptyPress.lua.)
     out[#out + 1] = { b = b, slot = "key", frame = btn, pre = "*", suf = "-" .. ns.emptyPress.KEY }
     for _, slot in ipairs(FF.SLOTS) do
         if slot ~= "key" then
             if kind == "extra" then
+                out[#out + 1] = { b = b, slot = slot, frame = btn, pre = "*", suf = "-" .. ns.emptyPress.SLOT[slot], press = true }
                 out[#out + 1] = { b = b, slot = slot, frame = btn, pre = FF.X_MOD[slot] .. "-", suf = "1", press = true }
             elseif careButton and careButton[slot] then
                 out[#out + 1] = { b = b, slot = slot, frame = btn, pre = "*", suf = "-" .. careButton[slot], press = true }

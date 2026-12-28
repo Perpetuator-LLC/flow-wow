@@ -750,7 +750,7 @@ local function setAction(s)
     local text = describe(s)
     if text == shownText then return end
     shownText = text
-    -- (26.52.25: under both of its key's click names: one with a modifier in it clicks as EP.KEY, EmptyPress.lua.)
+    -- (26.52.25: twice: for the mouse, and for its key, which clicks as EP.KEY: EmptyPress.lua.)
     local function put(a, v)
         btn:SetAttribute(a, v)
         btn:SetAttribute("*" .. a .. "-" .. ns.emptyPress.KEY, v)
@@ -1225,6 +1225,7 @@ local function applyKey()
     for _, key in ipairs(BB.On() and BB.Keys() or {}) do
         ns.stepPress.Bind(owner, key, keyCommand, "FlowBuffButton", ns.emptyPress.ClickFor(key))
     end
+    ns.emptyPress.BindRest()
     if keyText then keyText:SetText(keyLabel()) end
 end
 local function setKeyCommand(cmd)

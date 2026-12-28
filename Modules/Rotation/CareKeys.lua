@@ -38,7 +38,7 @@ K.SLOTS = { "shift", "ctrl", "alt", "more" }   -- (the order of the icons, as be
 K.MODS = { shift = { "SHIFT" }, ctrl = { "CTRL" }, alt = { "ALT" }, more = { "CTRL", "SHIFT" } }
 K.LABEL = { shift = "SHIFT", ctrl = "CTRL", alt = "ALT", more = "C+S" }
 K.NAME = { shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
-K.BUTTON = { shift = "careshift", ctrl = "carectrl", alt = "carealt", more = "caremore" }
+K.BUTTON = ns.emptyPress.SLOT   -- (26.53.23: buttons 3 and 4 have the same: EmptyPress.lua)
 -- The icons' sizes, nearest the button first: the same as beside Flow's icon
 -- ("make the self button look much like the target button and its additional
 -- icons", 0.35.209).
@@ -292,6 +292,7 @@ local function bind(all)
         end
     end
     boundKey, boundSet = keysText(), table.concat(set, ",")
+    ns.emptyPress.BindRest()
 end
 
 local function texOf(s)

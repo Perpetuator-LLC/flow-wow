@@ -10,6 +10,8 @@
 --   the click that reached a button: its name, the key going down or coming up, what was held;
 --   a cast of yours that came by none of Flow's four buttons.
 -- One without the next says where it stopped. Kept for the session only; nothing here changes what a key does.
+-- (26.53.23) That is what it showed on 28 Dec: CTRL-SHIFT-F down with both held, and the click with none. Each combination
+-- clicks under a name of its own now (EmptyPress.lua), so the click's line says which it was, whatever is held by then.
 -------------------------------------------------------------------------------
 local _, ns = ...
 local A = ns.api
@@ -71,7 +73,14 @@ function KT.Key(key)
 end
 -- One of Flow's four buttons is being clicked (Audit.lua, before the cast) and was (after it).
 function KT.Pressed() KT.pressed = GetTime() end
-function KT.Click(b, click, down) KT.Add(KT.ClickLine(at(), b, click, down, ns.audit.HeldNow())) end
+-- Pure: a click's name in words, with the name itself ("Ctrl + Shift (caremore)").
+function KT.ClickWords(click)
+    local EP = ns.emptyPress
+    if click == EP.KEY or EP.SlotOf(click) then return ns.audit.PressName(click) .. " (" .. click .. ")" end
+    return tostring(click)
+end
+function KT.Click(b, click, down) KT.Add(KT.ClickLine(at(), b, KT.ClickWords(click), down, ns.audit.HeldNow())) end
+ns:Register("testAside", "key trail", { of = function() return KT end, empty = { "list" }, none = { "pressed" } })
 ns:On("UNIT_SPELLCAST_SENT", function(unit, _, _, spellID)
     if unit ~= "player" or KT.ByFlow(KT.pressed, GetTime()) then return end
     KT.Add(KT.CastLine(at(), (A.SpellInfo(A.Safe(spellID) or 0)), ns.audit.HeldNow()))
@@ -89,6 +98,8 @@ function KT.Bound()
         end
         out[#out + 1] = string.format("  button %d, bound: %s", e[1], table.concat(parts, ", "))
     end
+    local rest = ns.emptyPress.rest
+    out[#out + 1] = "  combinations with nothing on them, bound to nothing: " .. (#rest > 0 and table.concat(rest, ", ") or "none")
     return out
 end
 function KT.Lines()

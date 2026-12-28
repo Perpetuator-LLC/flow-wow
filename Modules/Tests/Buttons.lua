@@ -2816,7 +2816,7 @@ ns:Register("test", "press audit: another press of a button right after is its o
     t:ok(not Au.SamePress({ b = 2, press = "careshift", t = 10 }, 2, "carectrl", 10.1), "button 2's Shift and Ctrl: two presses")
     t:eq(Au.PressName(alt), "Alt", "the kept line says Alt")
     t:eq(Au.PressName(key), "key", "or the key")
-    t:eq(Au.PressName("careshift"), "careshift", "button 2's click name as it is")
+    t:eq(Au.PressName("careshift"), "Shift", "a click name in words")
     local line = Au.Line({ at = "20:28:05", b = 4, press = alt, icon = "Thorns", set = "Thorns", unit = "player", cast = "Thorns" })
     t:ok(line:find("button 4 (Alt):", 1, true) ~= nil, "the line: " .. line)
     local press = { t = 10, set = "Remove Curse", icon = "Remove Curse" }

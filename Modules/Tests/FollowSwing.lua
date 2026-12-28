@@ -11,7 +11,7 @@ ns:Register("test", "buttons: buttons 2 to 4's presses for every form, handed ov
     local btn, p = {}, { shift = {}, alt = {} }
     -- Buttons 3 and 4: the key, each modifier's attributes on the button, and each small icon's own button.
     local list = FF.TargetsOf(3, btn, p, "extra")
-    t:eq(#list, 8, "the key under its two click names, four modifiers, two small icons")
+    t:eq(#list, 12, "the key and four modifiers, each for its key's click and for the mouse, two small icons")
     t:ok(list[1].slot == "key" and list[1].pre == "" and list[1].suf == "", "the key: type, spell, unit")
     t:ok(list[2].slot == "key" and list[2].pre == "*" and list[2].suf == "-flowkey", "and as a key with a modifier in it clicks (EmptyPress.lua)")
     local more

@@ -145,8 +145,28 @@ game has reported.
 Under them, since 26.52.116 (`KeyTrail.lua`): what the game has each of their keys bound to, and each key from the keyboard to
 the cast: it went down (what was held), a click reached the button (its name, going down or coming up), a cast that came by none of
 Flow's buttons. The game casts as the key goes down (its own setting); the click of the key coming up is kept too, and with
-Ctrl + Shift let go first it reads as the plain key: it says "(the key coming up)". Buttons 3 and 4 have one click name, so a press
-is named by what's held; button 2's presses have names of their own.
+Ctrl + Shift let go first it read as the plain key until 26.53.23: "(the key coming up)". Each press is named by its click.
+
+### Each combination has its own click (26.53.23, not checked in game yet)
+
+The game picks a key's binding as the key goes down, but a button works out "which modifier is held" when its click runs. Up to
+26.53.22 the five combinations of buttons 3 and 4 were one click (`LeftButton`), so Ctrl + Shift + F with the modifiers let go
+in between cast plain F's spell, and plain F with a modifier pressed in between cast that modifier's. Now:
+
+| Pressed | The click, on buttons 2, 3 and 4 | On button 1 |
+|---|---|---|
+| the key | `flowkey` (`EP.KEY`) | `flowkey` |
+| Shift, Ctrl, Alt, Ctrl + Shift + the key | `careshift`, `carectrl`, `carealt`, `caremore` (`EP.SLOT`) | `heal`, `ctrl`, `emerg`, `more` |
+| a combination with nothing bound to it | a click of `FlowEmptyPress`, which does nothing (`EP.BindRest`) | the same |
+
+- What a press casts is written twice on buttons 3 and 4 (`X.Attrs`): under its click's name (`*type-careshift`), which the keys use,
+  and by the modifier held (`shift-type1`), for the mouse and for your own bindings and macros that click `LeftButton`. The form
+  handler (`FF.TargetsOf`) sets both in a fight. A plain key is written twice on every button (`type`, `*type-flowkey`).
+- `EP.BindRest` takes only a combination nobody has: not one of your own bindings, not another add-on's. It's looked at again
+  after each change of a binding, out of a fight. A key that is a game command at the moment (Interact, a macro) is left alone.
+- The press record (`Au.PressId`) goes by the click's name; "keys held" on its line is what was held at the click, and the line
+  "F went down" under it says what was held as the key went down.
+- A self-test's presses go into lists of its own (`testAside`), and no screenshot is taken while one runs.
 
 ### One press for each heal, cure and buff (26.52.115)
 

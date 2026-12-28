@@ -122,7 +122,12 @@ local function keep(r)
     while #d.list > Au.KEEP do table.remove(d.list, 1) end
 end
 
+-- (26.53.23) A self-test presses buttons that hold nothing, or not what they show: three "icon and key disagreed" lines and a
+-- screenshot at each run, kept among yours. While one runs no picture is taken and no problem noted, and the lists and
+-- counts it writes to are its own (testAside, below).
+local function testing() return ns.tests ~= nil and ns.tests.running == true end
 local function shoot()
+    if testing() then return false end
     if db().shots == false or type(Screenshot) ~= "function" then return false end
     if shots >= Au.SHOT_MAX or GetTime() - shotAt < Au.SHOT_EVERY then return false end
     shots, shotAt = shots + 1, GetTime()
@@ -179,19 +184,24 @@ function Au.CareSlot(button, names)
     return nil
 end
 
--- (0.35.914) Which press of a button a click was: button 2's presses are clicks of their own names
--- ("careshift"), buttons 3 and 4 have one click name and the modifier held picks the press. Pure:
+-- (0.35.914) Which press of a button a click was. (26.53.23) A key's click has a name for its combination ("careshift",
+-- "flowkey": EmptyPress.lua), and what's held as it runs says nothing: let go early, the key coming up was kept as another
+-- press. For the mouse and your own bindings the modifier held picks the press. Pure:
 -- button: the click's name; mod: the modifier held (HeldRing.Mod: "shift", "ctrl", "alt", "more" or nil).
+local function hasName(button) return button == ns.emptyPress.KEY or ns.emptyPress.SlotOf(button) ~= nil end
 function Au.PressId(button, mod)
+    if hasName(button) then return button end
     return tostring(button or "LeftButton") .. (mod and ("+" .. mod) or "")
 end
--- Pure: a press's words in a kept line ("LeftButton+alt" -> "Alt", "careshift" -> "careshift").
+-- Pure: a press's words in a kept line ("LeftButton+alt", "carealt" -> "Alt").
 local MODWORD = { shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
 function Au.PressName(id)
     local icon = tostring(id):match("^icon:(.+)$")
     if icon then return "small icon " .. (MODWORD[icon] or icon) end
     local button, mod = tostring(id):match("^([^+]*)%+?(.*)$")
-    if button == ns.emptyPress.KEY then return "key" end   -- (26.52.25: a key with a modifier in it)
+    if button == ns.emptyPress.KEY then return "key" end
+    local slot = ns.emptyPress.SlotOf(button)
+    if slot then return MODWORD[slot] end
     if mod ~= "" then return MODWORD[mod] or mod end
     if button == "LeftButton" or button == "" then return "key" end
     return button
@@ -324,10 +334,11 @@ local function noteFaults(r, kind)
 end
 -- Keeps a press. list: Au.presses (the tests give their own).
 function Au.KeepPress(r, list)
+    local own = list ~= nil
     list = list or Au.presses
     list[#list + 1] = r
     while #list > Au.PRESS_KEEP do table.remove(list, 1) end
-    noteFaults(r, nil)
+    if own or not testing() then noteFaults(r, nil) end
     return r
 end
 
@@ -339,7 +350,7 @@ local function settleOther(cast)
     if other.rec then
         other.rec.sent = kind ~= "nothing" and cast or nil
         other.rec.refused = other.refused
-        noteFaults(other.rec, kind)
+        if not testing() then noteFaults(other.rec, kind) end
     end
     d.others[kind] = (d.others[kind] or 0) + 1
     if other.kept then other.kept.cast = cast end
@@ -349,7 +360,7 @@ local function settleOther(cast)
         r.cast = cast
         if not other.kept then r.shot = shoot() or nil; keep(r) end
         ns:Log("press", "button " .. other.b .. ": " .. Au.Line(r))
-        if ns.problems and ns.problems.Note then
+        if ns.problems and ns.problems.Note and not testing() then
             pcall(ns.problems.Note, "press", "button " .. other.b, "it showed one thing and cast another (see the press audit)")
         end
     end
@@ -359,8 +370,10 @@ end
 -- (26.52.25) The small icons are clicked too: [frame] = { b, slot } (hookAll).
 local iconOf = {}
 -- Pure: the step a press of button b shows. mod: the modifier held; steps: the button's, by X.HeldIndex; key: the
--- key's step. A key with a modifier in it is the key (EP.KEY); a modifier with nothing on it is an empty press, not the key.
+-- key's step. (26.53.23) A key's click says which press it is by its name; for the mouse it's the modifier held. A
+-- modifier with nothing on it is an empty press, not the key.
 function Au.StepFor(button, mod, steps, key)
+    mod = ns.emptyPress.SlotOf(button) or mod
     if button == ns.emptyPress.KEY or not mod then return key end
     local i = ns.extraButtons.HeldIndex(mod)
     return i and steps and steps[i] or nil
@@ -531,6 +544,8 @@ ns:OnLoad(function(saved)
     saved.audit.counts = saved.audit.counts or {}
 end)
 ns:PerCharacter("audit")
+ns:Register("testAside", "press audit saved", { of = function() return ns.db and ns.db.audit end, none = { "disagreed" }, empty = { "list", "counts", "others" } })
+ns:Register("testAside", "press audit", { of = function() return Au end, empty = { "presses" } })
 
 ns.commands.audit = function(arg)
     arg = (arg or ""):lower()

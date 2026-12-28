@@ -987,6 +987,7 @@ function L.BindKeys(b, host, hasNames, macroOk, game)
         elseif e.how == "idle" and hostName then game.click(b, e.key, hostName, ns.emptyPress.ClickFor(e.key))
         else game.click(b, e.key, b:GetName(), "LeftButton") end
     end
+    if game == GAME then ns.emptyPress.BindRest() end
     return true
 end
 -- Out of a fight only: L.Apply's guard.

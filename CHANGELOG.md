@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.23
+
+Tried offline; not checked in game yet:
+
+- **On all four buttons, the keys you hold as you press the key decide the spell, however quickly you let go of them.** Ctrl + Shift + F could cast plain F's spell: on buttons 3 and 4 every combination was the same click, and the button asked
+  which keys were held only as that click ran. A press on 28 December shows it: Ctrl and Shift were down with F, and the click came with neither. Now plain F, Shift + F, Ctrl + F, Alt + F and Ctrl + Shift + F each have a click of their own, as button 2's modifiers
+  always had, so nothing pressed or let go after that changes the spell. The plain key of buttons 1 and 2 could be changed the same way by a modifier pressed late, and has its own click too.
+- What each combination casts and shows is as you set it up. Clicking a button with the mouse while you hold keys works as before, and so do your own bindings and macros that click these buttons.
+- A combination with nothing on it, Ctrl + Alt + F for one, still does nothing. If you've bound it to something yourself, that's left alone.
+- **Not explained by this for certain:** the two Alt + F presses on 27 December that cast Thorns. Thorns was Alt + F's spell, and what was held as the key went down wasn't kept then. If the game had Ctrl and Shift down at that moment, this fixes it; if it really had Alt down, the
+  same press casts Thorns again. The diagnostics now have both, for each press: what was held as the key went down, and what was held at the click.
+- The self-tests no longer add false "icon and key disagreed" lines to your press record or take a screenshot. Pictures already taken stay where they are.
+
 ## 26.53.22
 
 Not checked in game yet:

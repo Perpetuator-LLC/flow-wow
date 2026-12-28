@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.23** The keys held as you press a button's key decide the spell, on all four buttons, however quickly they're let go; the mouse, your own bindings and macros work as before (not checked in game yet). *Just happens*
 - **26.53.4** The buff key: out of a fight the key of the button with Buffs offers what's missing, one thing a press, its edge pulsing: your buffs, then each one your group lacks on each person (their name under it), the food, elixir, scroll or stone you used last, then your form again. From Cat and Bear Form too; it borrows Flow Look's key while something is missing. In place of the row of small icons (not checked in game yet). *Just happens; the Buffs job on a Flow button*
 - **26.52.117** Emergency heals on the heal button: Frenzied Regeneration on its key in Bear Form (Lay on Hands, Last Stand, Desperate Prayer on a press), and your healthstone, potion or bandage where nothing can be cast in a fight (not checked in game yet). *Just happens; Flow Buttons, the Heal job's options, "Emergency heals you carry"*
 - **26.52.115** A heal, a cure or a buff has one press in every form, in a fight and out; the small icons follow a change of form in a fight; a press with nothing on it keeps a faint place with its name (not checked in game yet). *Just happens*
