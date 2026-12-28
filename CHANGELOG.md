@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.52.114
+
+Not checked in game yet:
+
+- **The route knows which quest a hand-in opens, and does both in one visit.** "I would expect the route optimizer to figure out that there's going to be 2 quests in that area ... now I have to head back down there
+  and kill Boulderfist, even though we were just down here." When a hand-in on your route opens a quest that's done where another step of yours is, Flow has you hand it in first, then do both together.
+  - Only when that's shorter, or longer by no more than 250 yards and a tenth of the trip. Never when you already stand there, put that step first yourself, or are on your way to it and would save little.
+  - Only quests Flow would put on your route anyway: your level, class and faction, your zones, your ticks, nothing you hid, no elites you're held back from, no dungeon you didn't pick.
+  - The quest you don't have yet is never shown as a step. Point at the hand-in and it says what it opens; point at the step that waits and it says for whom.
+  - If the giver turns out not to have it, the route goes on without it, and the diagnostics say so.
+  - To turn it off: Flow Settings, Finding your way, "Look ahead to the quests a hand-in opens".
+
 ## 26.52.113
 
 Not checked in game yet:

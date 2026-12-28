@@ -1229,7 +1229,7 @@ function P.KeepWhy(keep, asked, firstKey, stops)
         if d and dep ~= keep then
             local soft = type(g.softDeps) == "table" and g.softDeps[dep]
             return { key = keep, code = "waits", dep = dep, text = "it waited for " .. tostring(d.goal and d.goal.text or dep)
-                .. (soft and " (put before it: an escort or a pickup on its way)" or "") }
+                .. (soft and " (put before it: an escort, a pickup on its way, or a hand-in that opens a quest in the same place)" or "") }
         end
     end
     return { key = keep, code = "weighed" }

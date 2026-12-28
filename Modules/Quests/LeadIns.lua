@@ -169,6 +169,7 @@ local cache = {}
 local places = {}   -- { [quest] = { starts = spots, ends = spots } } (nothing in them changes while you play)
 local costs, costsAt
 function L.Forget(all) cache = {} if all == true then places, costs = {}, nil end end
+function L.Drop(id) cache[id] = nil end   -- (one quest's: LookAhead.lua asks as if another were done)
 
 local function rawOf(id) return ns.quests:QuestieGet("GetQuest", id) end
 local function nameOf(id) local raw = rawOf(id) return raw and raw.name or ("quest " .. tostring(id)) end

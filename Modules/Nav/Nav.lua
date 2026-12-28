@@ -1320,6 +1320,11 @@ function N:Collect(gathered)
         local okO, errO = pcall(ns.overlap.Apply, shown)
         if not okO then ns:Log("nav", "overlap failed: " .. tostring(errO)) end
     end
+    -- What the hand-ins on it open, worked out on the frames after this one (LookAhead.lua, 26.52.114).
+    if ns.lookAhead then
+        local okL, errL = pcall(ns.lookAhead.Look, shown)
+        if not okL then ns:Log("nav", "look ahead: " .. tostring(errL)) end
+    end
     -- An escort comes before the steps along its path: they're done during it
     -- (Escorts.lua, 0.35.860).
     if ns.escorts then
@@ -6110,6 +6115,7 @@ local function choose(p)
                 if owedCostly then opts.keepCostly = opts.keepCostly or owedCostly end
             end
             if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
+            if opts then opts.main = true end   -- (the route's own plan, not a preview: LookAhead.lua)
             if ns.planner then ns.planner.beside = nil end   -- (this plan's: Beside.lua)
             arrowMark("choosing: the plan's options (zones, flights priced)")
             ok, result = pcall(ns.planner.Plan, ns.planner, pp, goals, opts)

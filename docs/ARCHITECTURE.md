@@ -486,6 +486,28 @@ mob to find (`need` 1, `goal.roams`), however many places it was seen. No list o
 - The export says `spread` on a goal, `along` and `after` on the plan's row; `tools\route-check.ps1` keeps the same rule.
 - The diagnostics' "--- route settling" has a line for each. Tests: `Modules/Tests/Spread.lua`.
 
+### Quests a hand-in opens
+
+`Modules/Nav/LookAhead.lua` (`ns.lookAhead`, 26.52.114). The planner orders the steps there are; this lets one of them wait for a
+hand-in whose next quest is done in the same place.
+
+- **What opens** (`LA.Open`): `Q.NextOf` and every quest that asks for this one first (`ns.questPurpose.Follows`), one part ahead, judged by
+  `LA.Judge` inside `Q:AsIfHandedIn(id, fn)` (done and out of the log while `fn` runs). It asks the rules there are, never copies:
+  `Q:WhyNot`, `L.Hold`, `ns.quests.PickupRules(just)` (`Goals.lua`: the pickups' own ticks and limits), `RM.Ask("refuses")`, the custom route, rivals, zones,
+  `N.CityRiders`, hidden steps, and `ns.quests.QuestGoals` for its steps (a blocked one: not counted). `nav.collect` calls `LA.Look(goals)`; the work is done on later
+  frames, a hand-in each, and kept in `LA.books` until `LA.Stamp()` (level, log, ticks, zones, hidden, mode) is another.
+- **Weighing** (`LA.Weigh`, after the route's own plan: `opts.main`): for each hand-in with a counted quest that shares a place with a step of yours
+  (`LA.Shares`: half of either's spots within 200 yd), `LA.Trips` builds both trips from the plan, `LA.Costs` prices the legs they don't share with `P._Far`, and
+  `LA.Verdict` decides: the hand-in first may be `LA.MORE` (250) yards and `LA.FRAC` (10%) longer. Four at most a plan.
+- **A wait** is `nav.lookWaits[step] = { h, q, have, at }` (per character, so a reload keeps it). `LA.Put` makes it `goal.deps` + `goal.softDeps` + `goal.behind` before the
+  planner runs and `LA.Undo` takes it off after. When the waiting step was first the route is planned again at once, else at the next plan.
+  `goal.behind` tells `Spread.lua` that a step done on the way isn't held up by it, only what's left of it afterwards.
+- **Let go** (`LA.Check`, `LA.refused`): you started on it, picked it, the quest no longer counts, the guess was wrong, or its trip is twice the margin longer
+  for `LA.SETTLE` plans. A step you're heading for (`opts.keep`) has to pass `P.KeepFirst` and settle before it waits.
+- **The expected quest is never a step**: it's in `LA.books` and the two trips only. Nothing the planner returns, the map, the arrow or the export reads has it.
+- The stepNote `lookAhead`, "--- look ahead" in the diagnostics (what each hand-in opens, counted or why not, both trips in yards, right and wrong guesses),
+  "look ahead: ..." in `/flow perf`. Tests: `Modules/Tests/LookAhead.lua`.
+
 Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
 
 What a quest pays (`ns.xpValue.Worth(id, questLevel, myLevel, inLog)`, 0.35.820): the game's

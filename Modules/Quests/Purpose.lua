@@ -231,11 +231,21 @@ local function lookups(level)
     }
 end
 
+-- The first question some seconds after login starts the reading.
+local function startLater()
+    if not QP.ready and not running and GetTime() - (QP.loadedAt or GetTime()) > QP.LATER and not (ns.tests and ns.tests.running) then QP.Start() end
+end
+-- The quests that ask for this one first: { id }, or nil (none, or not read yet: QP.ready).
+function QP.Follows(id)
+    startLater()
+    return before[id]
+end
+
 -- What a quest is for (QP.Of's answer), or nil. Kept until a quest it looked at is done, you level, or a run is ticked.
 function QP.For(id)
     local Q = ns.quests
     if type(id) ~= "number" or not (Q and Q:Source()) then return nil end
-    if not QP.ready and not running and GetTime() - (QP.loadedAt or GetTime()) > QP.LATER and not (ns.tests and ns.tests.running) then QP.Start() end
+    startLater()
     local level = UnitLevel("player") or 0
     runIds()
     local key = level .. "|" .. tostring(ns.xpBonus.On())

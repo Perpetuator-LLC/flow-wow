@@ -250,6 +250,8 @@ function SP.Take(stops, cont, o)
             end
         end
         if n > 0 then
+            -- (26.52.114) A hand-in it waits for (goal.behind, LookAhead.lua): what's left of it comes after that too.
+            for key in pairs(a.goal.behind or NONE) do if byKey[key] and not needsOne(key, {}) then waits[key] = byKey[key] end end
             a.waits, a.n = waits, n
             out = out or {}
             out[#out + 1] = a
@@ -311,7 +313,7 @@ function SP.Place(order, pts, you, along, o)
         local shape, goal = a.shape, a.goal
         local spots = shape.points
         local own = {}
-        for _, dep in ipairs(goal.deps or NONE) do own[dep] = true end
+        for _, dep in ipairs(goal.deps or NONE) do if not (goal.behind and goal.behind[dep]) then own[dep] = true end end
         local lo, hi, ready = 0, #order + 1, true
         for i, s in ipairs(order) do
             if a.waits[s.key] or own[s.key] then lo = i end

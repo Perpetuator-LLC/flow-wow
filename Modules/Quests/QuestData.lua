@@ -182,6 +182,15 @@ end
 function Q:InLog(id) return inLog[id] == true end
 function Q:LogIds() return inLog end  -- { [questID] = true }
 function Q:CompletedIds() return completed end
+-- (26.52.114) Asks something as it would be once quest `id` is handed in (LookAhead.lua): done, out of your log, for as
+-- long as fn runs, which mustn't wait for another frame. -> ok, fn's answer
+function Q:AsIfHandedIn(id, fn, ...)
+    local wasDone, wasOn = completed[id], inLog[id]
+    completed[id], inLog[id] = true, nil
+    local ok, res = pcall(fn, ...)
+    completed[id], inLog[id] = wasDone, wasOn
+    return ok, res
+end
 
 ns:On("PLAYER_LOGIN", function() loadCompleted(); loadLog() end)
 ns:On("QUEST_LOG_UPDATE", loadLog)

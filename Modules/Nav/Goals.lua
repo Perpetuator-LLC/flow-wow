@@ -1728,6 +1728,64 @@ local function addClassQuests(goals, steps, points)
 end
 ns.quests.AddClassQuests = addClassQuests   -- (tests)
 
+-- The ticks and limits a quest to pick up goes by: for the pickups, and for the quest a hand-in is expected to open
+-- (26.52.114, LookAhead.lua; just: that hand-in's quest, as if done now). nil: no quests to pick up at all, by your ticks.
+-- -> { new, low, reps, boons, floor, ceiling, within(q), dungeonsOwn(q), continues(q), boonOf(q), wants(q, ahead) -> yes, else why not }
+function ns.quests.PickupRules(just)
+    local level = UnitLevel("player")
+    -- "New quests" (the route menu): the ones still worth the XP, down to
+    -- 4 levels below you. "Low-level quests": the ones under that too
+    -- (grey ones included). Neither ticked: nothing to pick up.
+    local new, low = ns.nav:Includes("newQuests"), ns.nav:Includes("lowQuests")
+    -- (0.35.419: an NPC's repeatable hand-ins have a tick of their own, so
+    -- they can be on your route with both of those off, or off with them on.)
+    local reps = ns.nav:Includes("repeatables")
+    -- (0.35.1030) "Get my XP bonuses": a boon's chain (the sleeping bag's) though it's low level (Nav/XpBonuses.lua).
+    local XB = ns.xpBonus
+    local boons = XB and XB.On() and XB.ChainSet() or nil
+    if not (new or low or reps or boons) then return nil end
+    local R = { new = new, low = low, reps = reps, boons = boons }
+    R.floor = low and -math.huge or level - ns.nav.LOW_QUEST_BELOW
+    -- And not ones above you that are hard (orange or red, 3+ levels up):
+    -- they come back as you level. (A level-5 tauren was offered level-8
+    -- quests and found them very hard; a level-1 one was sent 700 yd for one.)
+    R.ceiling = level + ns.quests.HardAbove() - 1
+    -- (26.52.43) A dungeon's quest by its dungeon's levels, any other by that ceiling (QuestData.lua).
+    function R.within(q) return (ns.quests.LevelFits(q.id, q.level, level)) end
+    -- (26.52.44) A dungeon's quest comes with its run: the run's own are the dungeon source's, and one for a dungeon
+    -- you haven't picked isn't a step at all (Dungeons.lua, D:Unpicked).
+    function R.dungeonsOwn(q)
+        local D = ns.dungeons
+        return D and (D:Claims(q.id) or D:Unpicked(q.id) ~= nil) or false
+    end
+    -- (0.35.939) The next part of a chain you're doing is offered though it's low level for you
+    -- (QuestData.lua Q.ContinuesChain: a part before it is in your log, or handed in these last days).
+    local inLogNow = ns.quests.LogIds and ns.quests:LogIds() or {}
+    local handedAt = ns.journal and ns.journal.HandedAt and ns.journal.HandedAt() or {}
+    if just then handedAt = setmetatable({ [just] = time() }, { __index = handedAt }) end
+    local chainOf = {}
+    function R.continues(q)
+        if chainOf[q.id] == nil then
+            chainOf[q.id] = ns.quests.ContinuesChain and ns.quests.ContinuesChain(q.raw, inLogNow, handedAt, time()) or false
+        end
+        return chainOf[q.id]
+    end
+    function R.boonOf(q) return XB and XB.AllowsIn(boons ~= nil, boons, q.id) or nil end
+    function R.wants(q, ahead)
+        if not (q.starter and q.starter.spawns) then return false, "Flow knows no giver to walk to" end
+        if R.boonOf(q) and R.within(q) then return true end
+        if ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added to your plan by name)
+        if not (new or low) then return false, "\"New quests\" isn't ticked" end
+        if not ((q.level or 0) >= R.floor or R.continues(q)) then return false, "low level for you" end
+        if not (R.within(q) or ahead) then return false, "above your level" end
+        if R.dungeonsOwn(q) then return false, "a dungeon's quest: it comes with its run" end
+        -- (0.35.566: a quest of yours needs it: that step is made there)
+        if ns.quests.handOver and ns.quests.handOver[q.id] then return false, "a step of its own already" end
+        return true
+    end
+    return R
+end
+
 -- (26.52.17) "gather: pickups: one run took 50 ms or more": 181 quests looked at in one frame. Now it stops between
 -- quests once a frame has had its share (N.Sliced), and its parts are timed (/flow perf), which they weren't.
 -- pause: N.Sliced's (nil: all in one go).
@@ -1753,31 +1811,10 @@ do
         local list = ns.quests:Missed()
         -- Quest log full: picking up more is pointless.
         if ns.quests.FreeSlots and ns.quests:FreeSlots() == 0 then return nil end
-        local level = UnitLevel("player")
-        -- "New quests" (the route menu): the ones still worth the XP, down to
-        -- 4 levels below you. "Low-level quests": the ones under that too
-        -- (grey ones included). Neither ticked: nothing to pick up.
-        local new, low = ns.nav:Includes("newQuests"), ns.nav:Includes("lowQuests")
-        -- (0.35.419: an NPC's repeatable hand-ins have a tick of their own, so
-        -- they can be on your route with both of those off, or off with them on.)
-        local reps = ns.nav:Includes("repeatables")
-        -- (0.35.1030) "Get my XP bonuses": a boon's chain (the sleeping bag's) though it's low level (Nav/XpBonuses.lua).
-        local XB = ns.xpBonus
-        local boons = XB and XB.On() and XB.ChainSet() or nil
-        if not (new or low or reps or boons) then return nil end
-        local floor = low and -math.huge or level - ns.nav.LOW_QUEST_BELOW
-        -- And not ones above you that are hard (orange or red, 3+ levels up):
-        -- they come back as you level. (A level-5 tauren was offered level-8
-        -- quests and found them very hard; a level-1 one was sent 700 yd for one.)
-        local ceiling = level + ns.quests.HardAbove() - 1
-        -- (26.52.43) A dungeon's quest by its dungeon's levels, any other by that ceiling (QuestData.lua).
-        local function within(q) return (ns.quests.LevelFits(q.id, q.level, level)) end
-        -- (26.52.44) A dungeon's quest comes with its run: the run's own are the dungeon source's, and one for a dungeon
-        -- you haven't picked isn't a step at all (Dungeons.lua, D:Unpicked).
-        local function dungeonsOwn(q)
-            local D = ns.dungeons
-            return D and (D:Claims(q.id) or D:Unpicked(q.id) ~= nil) or false
-        end
+        local rules = ns.quests.PickupRules()
+        if not rules then return nil end
+        local new, low, reps, floor, ceiling = rules.new, rules.low, rules.reps, rules.floor, rules.ceiling
+        local dungeonsOwn, continues, boonOf, XB = rules.dungeonsOwn, rules.continues, rules.boonOf, ns.xpBonus
         local goals = {}
         -- Repeatable hand-ins aren't quests to pick up: an NPC's are one optional
         -- step (0.35.411, Repeatables.lua: Mangletooth's six were six steps).
@@ -1794,25 +1831,7 @@ do
             local okA, set = pcall(ns.projection.Ahead, ns.projection, ordinary, ceiling)
             if okA and type(set) == "table" then ahead = set end
         end
-        -- (0.35.939) The next part of a chain you're doing is offered though it's low level for you
-        -- (QuestData.lua Q.ContinuesChain: a part before it is in your log, or handed in these last days).
-        local inLogNow = ns.quests.LogIds and ns.quests:LogIds() or {}
-        local handedAt = ns.journal and ns.journal.HandedAt and ns.journal.HandedAt() or {}
-        local chainOf = {}
-        local function continues(q)
-            if chainOf[q.id] == nil then
-                chainOf[q.id] = ns.quests.ContinuesChain and ns.quests.ContinuesChain(q.raw, inLogNow, handedAt, time()) or false
-            end
-            return chainOf[q.id]
-        end
-        local function boonOf(q) return XB and XB.AllowsIn(boons ~= nil, boons, q.id) or nil end
-        local function wantedBase(q)
-            if boonOf(q) and q.starter and q.starter.spawns and within(q) then return true end
-            if q.starter and q.starter.spawns and ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added to your plan by name)
-            return (new or low) and ((q.level or 0) >= floor or continues(q)) and (within(q) or ahead[q.id]) and q.starter and q.starter.spawns
-                and not dungeonsOwn(q)
-                and not (ns.quests.handOver and ns.quests.handOver[q.id])   -- (0.35.566: a quest of yours needs it: that step is made there)
-        end
+        local function wantedBase(q) return (rules.wants(q, ahead[q.id])) end
         part("the list, and which are worth it")
         was = { watch = WG and WG.watch, interest = WG and WG.interest, offerAt = WG and WG.offerAt,
                 groups = ns.giverEnds and ns.giverEnds.groups, last = ns.giverEnds and ns.giverEnds.last }

@@ -106,6 +106,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.52.114** A hand-in that opens a quest done where another step of yours is goes first, so one visit does both; the hand-in says what it opens and the other step what it waits for (not checked in game yet). *Point at either step; Flow Settings, Finding your way, "Look ahead to the quests a hand-in opens"*
 - **26.52.106** An eye beside everyone you go to talk to: Flow Look's key targets them and puts a star over their head (not checked in game yet). *Flow Tracker, the eye*
 - **26.52.106** The button with "Out in the world" does Flow Look too, so it needs no key of its own (not checked in game yet). *Flow Buttons; Flow Settings switches it off*
 - **26.52.105** Flow Look's key goes to the closest one: a press lets go of a far target for a free one that's closer and tags it (not checked in game yet). *Flow Look's key*

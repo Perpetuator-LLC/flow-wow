@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.113; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.114; unchecked)
 
+- [ ] (26.52.114) With a finished quest whose giver has a next part, and another quest done where that part is. **See:** the hand-in comes before that quest on the route; pointing at the hand-in says "Opens ...",
+  at the other "Waits for ..."; the next part isn't on the map, in the tracker or in the step count. Hand it in and take it. **See:** both are done in one visit, and the arrow doesn't turn back on the way.
+- [ ] (26.52.114) Stand among that quest's mobs instead, or put it first with its ^. **See:** it's done now, not put off. `tools\read-diag.ps1`, "--- look ahead": each hand-in, what it opens, counted or why not, both trips in yards.
 - [ ] (26.52.113) Right-click a buff of yours off (Mark of the Wild), out of a fight. **See:** within a second a small icon with an orange edge by the button with the Buffs job, unless that button's key shows it. Prowl, then
   Travel Form, then target an enemy from Cat Form. **See:** the icon in each, the press under it ("Alt F"). Point at it. **See:** why it isn't on the key. Leave it a minute. **See:** still there. Start a fight. **See:** gone,
   back after it. Cast it. **See:** gone.

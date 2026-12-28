@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **One visit for two quests** (26.52.114, not checked in game yet): when a hand-in opens a quest that's done where another
+  step of yours is, the route hands it in first and does both together, instead of sending you back to a place you just left.
 - **A missing buff stays on your screen** (26.52.113, not checked in game yet): out of a fight, a small icon by your
   buffs button for each buff of yours that's off, with the press that casts it; for each one someone in your group lacks,
   with their name; and for Well Fed food, elixirs, scrolls and weapon stones you carry. Prowling, travelling or with
@@ -1011,6 +1013,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Your own waypoint** (Ctrl or Alt-click the map, `/way 45.2 63.1`, or "Point the arrow
   here") isn't a step on the route: the arrow turns green and points there along a green line
   on the map, then goes back to the route when you arrive or clear it.
+- **Looks ahead** (26.52.114, not checked in game yet): the route knows which quest a hand-in opens and where it's done. When
+  that's the place of another step of yours, the hand-in goes first and one visit does both, if the trip is shorter or about
+  as long. The new quest isn't shown until you have it; the two steps say why they're in that order. Flow Settings, Finding your way.
 - **Near first**: the route finishes the steps around you before it sends you far; far steps
   and item drops whose mobs are spread out wait (`/flow nearfirst on|off`).
 - **Hub business first**: in a quest hub the route turns in every finished quest there and
