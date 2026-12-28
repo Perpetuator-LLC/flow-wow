@@ -269,3 +269,83 @@ ns:Register("test", "threat bar: a hidden value the game refuses is remembered a
     B.Off(f)
     if not ok then error(err, 0) end
 end)
+
+-- One bar of its own to draw on, with nothing known yet about what the game takes; what's noted goes into a list.
+local function alone(fn)
+    local P = ns.plateThreat
+    local f, notes = P.bar.New(UIParent), {}
+    with(P.bar, { can = {}, why = {}, Hidden = hidden }, function()
+        local bars, why = P.secretBars, P.secretBarsWhy
+        P.secretBars, P.secretBarsWhy = nil, nil
+        local ok, err = pcall(with, ns.problems, { Note = function(kind, where, text)
+            notes[#notes + 1] = { kind = kind, where = where, text = text }
+            return notes[#notes]
+        end },
+            function() fn(f, notes) end)
+        P.secretBars, P.secretBarsWhy = bars, why
+        if not ok then error(err, 0) end
+    end)
+    P.bar.Off(f)
+end
+
+ns:Register("test", "threat bar: some of the group on a mob's list and others not, in any order, draws right (26.53.28)", function(t)
+    local P = ns.plateThreat
+    local B, X = P.bar, P.sample
+    alone(function(f, notes)
+        local function say(n, ...)
+            local r = X.Made(X.ROWS[1], true, "two")
+            r.n, r.vals, r.has, r.listed = n, {}, {}, select("#", ...)
+            for i = 1, select("#", ...) do local k = select(i, ...); r.vals[k], r.has[k] = 20 * k, true end
+            local ok, way = pcall(B.Paint, f, r)
+            t:ok(ok and way == "two", string.format("%d in the group, on its list %s: %s", n, table.concat({ ... }, " "), tostring(way)))
+            for k = 1, 4 do
+                local s = f.others.sets[k]
+                t:eq(s ~= nil and s.base:IsShown() and true or false, r.has[k] == true, "the bar of number " .. k)
+            end
+        end
+        say(4, 2)          -- (only the second: the first has no bar yet)
+        say(1, 1)          -- (fewer in the group than before)
+        say(4, 4)
+        say(0)             -- (this is what stopped the bars on 28 Dec: bars 1 to 4 with one never made)
+        t:ok(P.secretBars ~= false and #notes == 0, "nothing turned off, nothing on the problems list")
+    end)
+    alone(function(f)
+        local r = X.Made(X.ROWS[1], true, "two")
+        r.vals, r.has = { [3] = 40 }, { [3] = true }; r.n = 3
+        B.Paint(f, r)
+        t:ok(pcall(B.Paint, f, X.Made(X.ROWS[1], false)) and not f.others:IsShown(), "and a plain bar after it")
+    end)
+end)
+
+ns:Register("test", "threat bar: only the game's own refusal turns the bars off, never a slip of Flow's (26.53.28)", function(t)
+    local P = ns.plateThreat
+    local B, X = P.bar, P.sample
+    local function no2() error("not allowed", 0) end
+    alone(function(f, notes)
+        local r = X.Made(X.ROWS[1], true, "two")
+        r.has = nil                      -- (a slip: what the code reads isn't there)
+        t:ok(not pcall(B.Paint, f, r), "a slip is raised as the error it is")
+        t:ok(P.secretBars == nil and next(B.can) == nil and #notes == 0, "nothing turned off, not called a refusal")
+        t:ok(B.Paint(f, X.Made(X.ROWS[1], true, "two")) == "two", "the next one is drawn")
+        -- The game's own call fails on a plain number: not about hidden ones either.
+        f.others.sets[1].base.SetValue = no2
+        t:ok(not pcall(B.Paint, f, X.Made(X.ROWS[1], true, "two")) and P.secretBars == nil, "a plain number that fails says nothing about hidden ones")
+        r = X.Made(X.ROWS[1], true, "two")
+        r.vals[1] = HID
+        t:ok(B.Paint(f, r) == nil and P.secretBars == false, "a hidden number the game refuses: remembered")
+        t:ok(#notes == 1 and notes[1].where == "fill" and notes[1].text:find("refused a hidden value", 1, true) ~= nil, "and noted as that")
+        t:ok(not f:IsShown() and B.Paint(f, r) == nil and #notes == 1, "not tried again")
+    end)
+    -- On a nameplate: the error is on the problems list with its place, once, and the badge stands in for that look.
+    local slip = "Interface/AddOns/Flow/Modules/PlateThreatBar.lua:323: attempt to index local 's' (a nil value)"
+    with(P, { lastError = false }, function()
+        alone(function(_, notes)
+            with(B, { Update = function() error(slip, 0) end }, function()
+                t:ok(P.DrawBar({}, "nameplate1", true, false) == nil and P.DrawBar({}, "nameplate1", true, false) == nil, "no bar this time")
+            end)
+            t:ok(#notes == 1 and notes[1].kind == "lua error" and notes[1].where == "Modules/PlateThreatBar.lua:323", "a Lua error of Flow's, once")
+            t:ok(P.secretBars == nil, "and the bars stay on")
+            with(B, { Update = function() return true end }, function() t:eq(P.DrawBar({}, "nameplate1", true, false), true, "drawn again at the next look") end)
+        end)
+    end)
+end)

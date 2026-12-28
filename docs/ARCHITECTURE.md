@@ -1157,6 +1157,10 @@ Every game call goes through `B.Ask`, `B.AskState`, `B.AskTarget` and `B.Hidden`
 (`Modules/PlateCombo.lua`), shared with the combo points, which hang under `plate.FlowThreatBar` when it shows. The badge at the side
 (`P.Read`, `P.PaintBadge`, `P.PaintHidden`) is a choice (`plateThreat.badge`), and what's left if the game won't fill a bar.
 
+(26.53.28) A refusal is only this: the game's own call failed. A hidden number reaches a bar through `B.Give` alone, which raises any other error;
+`P.DrawBar` files it as a Lua error (`P.Failed`), draws the badge for that look and turns nothing off. A layer's bars (`l.sets`) have gaps, since not
+everyone in the group is on each mob's list: go through them by `l.most`, never by `#`.
+
 ### Rotation adaptation (and its limits)
 
 - Rules marked `adaptive = true` that sit next to each other form a group of roughly equal

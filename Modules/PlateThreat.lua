@@ -481,8 +481,24 @@ end
 -- (26.52.88) The bar, unless you'd rather have the badge.
 function P.Badge() return cfg().badge == true end
 
-P.shown = 0
+-- (26.53.28) An error of Flow's own while drawing: on the problems list as one, once each. Nothing is turned off for it.
+function P.Failed(err)
+    if P.lastError == tostring(err) then return end
+    P.lastError = tostring(err)
+    local PR = ns.problems
+    if PR and not PR.Caught(P.lastError) then PR.Note("threat bar", "nameplate", P.lastError) end
+end
+-- The bar on one plate. -> as B.Update; nil too when it failed (the badge for this look, and the bar is tried again at the next)
 local party = {}
+function P.DrawBar(plate, unit, tank, raid)
+    local ok, drawn = pcall(P.bar.Update, plate, unit, tank, party, raid)
+    if ok then return drawn end
+    P.Failed(drawn)
+    P.bar.Off(plate.FlowThreatBar)
+    return nil
+end
+
+P.shown = 0
 local function update(unit, wanted, tank, raid)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
     if not plate then return end
@@ -490,7 +506,7 @@ local function update(unit, wanted, tank, raid)
     if not (attack and not P.Badge()) then
         if plate.FlowThreatBar then P.bar.Off(plate.FlowThreatBar) end
     else
-        local drawn = P.bar.Update(plate, unit, tank, party, raid)
+        local drawn = P.DrawBar(plate, unit, tank, raid)
         if drawn ~= nil then
             if plate.FlowThreat then plate.FlowThreat:Hide() end
             if drawn then P.shown = P.shown + 1 end
@@ -531,10 +547,7 @@ function P.UpdateAll()
     P.shown = 0
     for unit in pairs(plates) do
         local ok, err = pcall(update, unit, wanted, tank, raid)
-        if not ok and P.lastError ~= tostring(err) then
-            P.lastError = tostring(err)
-            if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", "nameplate", P.lastError) end
-        end
+        if not ok then P.Failed(err) end
     end
 end
 

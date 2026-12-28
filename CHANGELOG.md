@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.28
+
+Not checked in game yet:
+
+- **The threat bars no longer go out for the rest of a dungeon.** When someone in your group was on an enemy's list and someone before them never had been, Flow stumbled over the missing bar. It then took its own mistake for the game
+  refusing to show hidden threat. So until your next `/reload`, enemies with others of your group on their list had only the dark badge with your number, without a colour. The bars now draw for any mix of the group.
+- Only the game's own refusal turns the bars off now. A mistake of Flow's goes on the problems list as an error, and the bar is tried again a moment later.
+
 ## 26.53.27
 
 Not checked in game yet:

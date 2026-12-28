@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.27; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.28; unchecked)
 
+- [ ] (26.53.28) A dungeon in a group of four or five with the threat bars on, several pulls long. **See:** coloured bars on the enemies to the last pull, never a change to the plain dark badge half-way. Then `/reload`: "--- problems" has no "threat bar" row, and the
+  "threat" part says "the bars fill". **(unchecked)**
 - [ ] (26.53.27) Inside a dungeon, `/flow test`, then `/reload`. **See:** no failure that isn't there outside, and in the dungeon the Flow Tracker still shows its quests, Flow Dungeon Map its map and the route waits as before. **(unchecked)**
 - [ ] (26.53.26) Travel a minute in the open in your travel form or on your mount, then `/flow transit`. **See:** "ways are weighed at ... yd a second: your long walks", near that speed. In a city with a flight as the next step, take a few steps on foot, then in the form.
   **See:** the flight stays, and only "you last moved at" changes. **(unchecked)**

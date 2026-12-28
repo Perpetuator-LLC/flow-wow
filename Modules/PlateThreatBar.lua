@@ -124,12 +124,24 @@ B.why = {}      -- what the try said
 B.used = {}     -- way .. " " .. mode -> how many times drawn
 B.scale = 1     -- what counts as "shown" to SetAlphaFromBoolean (its default is written as 255 in the game's papers)
 
-local function refuse(what, err)
+-- v: what the call was given (a hidden yes / no; the samples hand plain ones).
+local function refuse(what, err, v)
     B.can[what], B.why[what] = false, tostring(err)
     ns:Log("threat", "threat bars: " .. what .. " refused: " .. tostring(err))
-    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", what, "refused a hidden value: " .. tostring(err)) end
+    if ns.problems and ns.problems.Note then pcall(ns.problems.Note, "threat bar", what,
+        (isSecret(v) and "refused a hidden value: " or "refused: ") .. tostring(err)) end
 end
-B._Refuse = refuse   -- (tests)
+-- (26.53.28) The only way a number the game may hide reaches a bar. v: that number; the rest: what the call is
+-- given. -> true, or false and why: refused, which is remembered and not tried again.
+-- Refused is only this: the game's own call failed, and the value was hidden. Whatever else goes wrong is an error of
+-- Flow's, raised as one. (28 Dec: a slip in the bars' own code was taken for "the game refuses a hidden value", and the
+-- bars were off for the rest of the dungeon.)
+function B.Give(call, v, ...)
+    local ok, err = pcall(call, ...)
+    if ok then return true end
+    if isSecret(v) then return false, err end
+    error(err, 2)
+end
 
 -- What a plain yes and no give through one of the two calls. -> on, off (nil: the game doesn't say)
 local function measured(f, set)
@@ -279,7 +291,7 @@ local function layer(f)
     color(l.glow, "glow")
     l.glow:Hide()
     l.at = { [P.WARN] = markAt(l, P.WARN), [P.HIGH] = markAt(l, P.HIGH) }
-    l.sets = {}
+    l.sets, l.most = {}, 0     -- (with gaps: the second of the others may be on a mob's list and the first never; so l.most, not #)
     l.top = CreateFrame("Frame", nil, l)
     l.top:SetAllPoints(l)
     l.top:SetFrameLevel(l:GetFrameLevel() + 5)
@@ -302,6 +314,7 @@ local function setAt(l, i)
     s.base:SetAllPoints(l)
     s.base:SetMinMaxValues(0, 100)
     l.sets[i] = s
+    if i > l.most then l.most = i end
     return s
 end
 local function bandsOf(l, s)
@@ -323,28 +336,42 @@ local function hideSet(s)
     s.base:Hide()
     if s.bands then for _, b in ipairs(s.bands) do b:Hide() end end
 end
--- v may be hidden: it's only ever handed to SetValue. tone: "bands" or one colour.
+-- The bars from the i-th on put away.
+local function hideFrom(l, i)
+    for k = i, l.most do if l.sets[k] then hideSet(l.sets[k]) end end
+end
+-- v may be hidden: it's only ever handed to SetValue. tone: "bands" or one colour. -> ok, why the game refused it
 local function feed(l, i, v, tone)
     local s = setAt(l, i)
     local c = B.COLORS[tone == "bands" and "green" or tone]
     s.base:SetStatusBarColor(c[1], c[2], c[3], 1)
-    s.base:SetValue(v)
+    local ok, err = B.Give(s.base.SetValue, v, s.base, v)
+    if not ok then return false, err end
     s.base:Show()
     if tone == "bands" then
-        for _, b in ipairs(bandsOf(l, s)) do b:SetValue(v); b:Show() end
+        for _, b in ipairs(bandsOf(l, s)) do
+            ok, err = B.Give(b.SetValue, v, b, v)
+            if not ok then return false, err end
+            b:Show()
+        end
     elseif s.bands then
         for _, b in ipairs(s.bands) do b:Hide() end
     end
+    return true
 end
 local function feedOthers(l, r, tone)
     for i = 1, r.n do
-        if r.has[i] then feed(l, i, r.vals[i], tone) elseif l.sets[i] then hideSet(l.sets[i]) end
+        if r.has[i] then
+            local ok, err = feed(l, i, r.vals[i], tone)
+            if not ok then return false, err end
+        elseif l.sets[i] then hideSet(l.sets[i]) end
     end
-    for i = r.n + 1, #l.sets do hideSet(l.sets[i]) end
+    hideFrom(l, r.n + 1)
+    return true
 end
 local function feedMine(l, r, tone)
-    feed(l, 1, r.mine or 0, tone)
-    for i = 2, #l.sets do hideSet(l.sets[i]) end
+    hideFrom(l, 2)
+    return feed(l, 1, r.mine or 0, tone)
 end
 local function flash(l, on)
     on = on and true or false
@@ -388,14 +415,19 @@ function B.Off(f)
     f:Hide()
 end
 
+-- (Only the game's own calls are tried here, never a function of Flow's: what fails is the game's answer, not a slip.)
 local function byBoolean(f, yes)
-    f.others:SetAlphaFromBoolean(yes, B.scale, 0)
-    f.own:SetAlphaFromBoolean(yes, 0, B.scale)
+    local ok, err = pcall(f.others.SetAlphaFromBoolean, f.others, yes, B.scale, 0)
+    if ok then ok, err = pcall(f.own.SetAlphaFromBoolean, f.own, yes, 0, B.scale) end
+    return ok, err
 end
 local function byCurve(f, yes)
     local eval = C_CurveUtil.EvaluateColorValueFromBoolean
-    f.others:SetAlpha(eval(yes, 1, 0))
-    f.own:SetAlpha(eval(yes, 0, 1))
+    local ok, out = pcall(eval, yes, 1, 0)
+    if ok then ok, out = pcall(f.others.SetAlpha, f.others, out) end
+    if ok then ok, out = pcall(eval, yes, 0, 1) end
+    if ok then ok, out = pcall(f.own.SetAlpha, f.own, out) end
+    return ok, out
 end
 -- Which layer shows. -> the way it was done
 local HIDDEN_WAYS = { "alpha", "curve" }
@@ -410,13 +442,13 @@ local function gate(f, r)
     local way = r.way
     for _, try in ipairs(HIDDEN_WAYS) do
         if way == try then
-            local ok, err = pcall(try == "alpha" and byBoolean or byCurve, f, r.tanking)
+            local ok, err = (try == "alpha" and byBoolean or byCurve)(f, r.tanking)
             if ok then
                 -- (Known only by a value that really is hidden: the samples hand plain ones.)
                 if isSecret(r.tanking) then B.can[try] = true end
                 break
             end
-            refuse(try, err)
+            refuse(try, err, r.tanking)
             way = (try == "alpha" and B.can.curve ~= false) and "curve" or "two"
         end
     end
@@ -436,7 +468,7 @@ function B.Paint(f, r)
         f.own:SetAlpha(1)
         stand(f.own, f, "whole")
         feed(f.own, 1, value, tone)
-        for i = 2, #f.own.sets do hideSet(f.own.sets[i]) end
+        hideFrom(f.own, 2)
         local pct = value
         if B.OfOthers(r.mode) then pct = r.closest end
         local name, num = B.Words(r.mode, pct, r.name)
@@ -448,8 +480,8 @@ function B.Paint(f, r)
     local mineMode = r.tank and "lost" or "pull"
     local theirMode = r.mode and B.OfOthers(r.mode) and r.mode or (r.tank and "hold" or "onyou")
     local ownTone, theirTone = dress(f.own, mineMode), dress(f.others, theirMode)
-    local ok, err = pcall(feedMine, f.own, r, ownTone)
-    if ok then ok, err = pcall(feedOthers, f.others, r, theirTone) end
+    local ok, err = feedMine(f.own, r, ownTone)
+    if ok then ok, err = feedOthers(f.others, r, theirTone) end
     if not ok then
         P.secretBars, P.secretBarsWhy = false, tostring(err)
         ns:Log("threat", "the game won't fill a bar from a hidden threat number: " .. tostring(err))
