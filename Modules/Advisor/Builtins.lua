@@ -329,8 +329,9 @@ ns:Register("advisor", "gear", {
             local c = ns.gear:Compare(link)
             -- (0.35.721) Not what Flow just had you take off for an upgrade (a swap loop, Actions.lua).
             local id = tonumber(link:match("item:(%d+)"))
-            local looped = XA and XA.SwapLoop and XA.SwapLoop(XA.replaced, id, GetTime())
-            if c and c.canUse and not looped and c.item.minLevel <= level and c.diffs[role] >= 0.5 then
+            local looped = XA and XA.IsLoop and XA.IsLoop(id, c and c.item)
+            if c and c.canUse and not looped and c.item.minLevel <= level and c.diffs[role] >= 0.5
+                and ns.gear:BeatsWorn(c, role) then   -- (26.52.121: and than what you have on)
                 local SN = ns.sellNotWear
                 local choose = ns.disposition:IsBound(b.bag, b.slot) == false and function() SN.OpenMenu(id, link:match("%[(.-)%]")) end or nil
                 out[#out + 1] = { importance = 90,

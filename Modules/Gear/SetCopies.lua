@@ -78,12 +78,12 @@ function SC.Update(old, now, watching, at)
     return out, deleted
 end
 
--- Pure: the deleted sets an item belongs to (names), by item number.
-function SC.DeletedOf(list, itemId)
+-- Pure: the sets an item belongs to (names), by item number. gone: the deleted ones, else the ones you have.
+function SC.SetsOf(list, itemId, gone)
     local out = {}
     if not itemId then return out end
     for name, c in pairs(list or {}) do
-        if c.gone then
+        if (c.gone and true or false) == (gone and true or false) then
             for _, id in pairs(c.items or {}) do
                 if id == itemId then out[#out + 1] = name break end
             end
@@ -92,6 +92,8 @@ function SC.DeletedOf(list, itemId)
     table.sort(out)
     return out
 end
+
+function SC.DeletedOf(list, itemId) return SC.SetsOf(list, itemId, true) end
 
 -- Pure: a copy's pieces, by slot: { { slot, id } } (an empty or ignored slot left out).
 function SC.Pieces(c)

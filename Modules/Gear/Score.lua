@@ -143,20 +143,22 @@ function G:BestPartner(item, role, bagItems)
     return best, bestLink
 end
 
-local function wearingTwoHander(self, role)
-    local mh = self:CompareLink(role, 16)
+local function wearingTwoHander(self, role, linkOf)
+    local mh = linkOf(16)
     local mhItem = mh and self:Describe(mh)
     return mhItem and mhItem.equipLoc == "INVTYPE_2HWEAPON"
 end
 
-function G:RoleDiff(item, role, scores)
-    local base, what = self:EquippedScore(item, role)
+-- linkOf(slot) (26.52.121): what it's held against, slot by slot (nil: the role's set, else what you wear).
+function G:RoleDiff(item, role, scores, linkOf)
+    linkOf = linkOf or function(slot) return self:CompareLink(role, slot) end
+    local base, what = self:EquippedScore(item, role, linkOf)
     local d = ns:ClassData()
     local rules = d and d.roleRules and d.roleRules[role]
     -- Against a two-hander, a one-hander or shield counts as a pair (see
     -- BestPartner); a role that doesn't use off-hands keeps the one-hander alone.
     local pairBonus, cmp = 0, what
-    if (MAIN_1H[item.equipLoc] or OFF[item.equipLoc]) and not (rules and rules.noOffhand) and wearingTwoHander(self, role) then
+    if (MAIN_1H[item.equipLoc] or OFF[item.equipLoc]) and not (rules and rules.noOffhand) and wearingTwoHander(self, role, linkOf) then
         local ps, plink = self:BestPartner(item, role)
         if ps then
             pairBonus = ps
@@ -289,24 +291,44 @@ end
 -- one EquippedScore compares with. "It's telling me that 2 items are an upgrade, so I keep equipping it
 -- and it keeps upgrading it. But it's a ring": using a ring puts it in the first ring slot, which held
 -- the better ring; that one went to the bags and was the upgrade next. -> slot, or nil (one slot only)
-function G:WeakerSlot(item, role)
+-- linkOf(slot): as RoleDiff's.
+function G:WeakerSlot(item, role, linkOf)
     if not (item and item.slots and #item.slots > 1) then return nil end
-    local best, bestScore
-    for _, slot in ipairs(item.slots) do
-        local link = self:CompareLink(role, slot)
-        local s = 0
-        if link then
-            local eq = self:Describe(link)
-            s = eq and (self:Score(eq))[role] or 0
-        end
-        if not bestScore or s < bestScore then best, bestScore = slot, s end
+    return (G.PickSlot(item.slots, linkOf or function(slot) return self:CompareLink(role, slot) end, function(link)
+        local eq = self:Describe(link)
+        return eq and (self:Score(eq))[role] or 0
+    end))
+end
+-- Pure (26.52.121): which of an item's slots it goes in: one with nothing in it, always, else the one with the lowest
+-- score. "Flow suggested putting back Dog Whistle, which it had just had you take off for Transformative Cocoon":
+-- the worn trinket scored 0, as an empty slot does, and the tie went to the first slot, so the one you wore came off
+-- and the empty one stayed empty. The comparison (EquippedScore) and the press (Actions.lua X.SlotFor) both ask here.
+--   linkOf(slot) -> what's there (nil: nothing); scoreOf(link) -> its score
+--   -> slot, its score, what's in it (nil: nothing)
+function G.PickSlot(slots, linkOf, scoreOf)
+    local best, bestScore, bestLink
+    for _, slot in ipairs(slots or {}) do
+        local link = linkOf(slot)
+        if not link then return slot, 0, nil end
+        local s = scoreOf(link) or 0
+        if not best or s < bestScore then best, bestScore, bestLink = slot, s, link end
     end
-    return best
+    return best, bestScore or 0, bestLink
+end
+-- What you have on in a slot, whatever set is saved.
+function G.WornLink(slot) return GetInventoryItemLink("player", slot) end
+-- (26.52.121) Would putting it on now be better than what you have on? Scores are held against the role's saved set,
+-- which can be behind what you wear: a vest better than the set's but not than the one on you was "equip it", then
+-- the one you took off was. g: G:Compare's answer. (No set for the role: that's what it was compared with already.)
+function G:BeatsWorn(g, role)
+    if not (g and g.item and g.scores) or not (self.sets and self.sets:Has(role)) then return true end
+    return (self:RoleDiff(g.item, role, g.scores, G.WornLink)) >= 0.5
 end
 
-function G:EquippedScore(item, role)
+function G:EquippedScore(item, role, linkOf)
+    linkOf = linkOf or function(slot) return self:CompareLink(role, slot) end
     local function slotScore(slot)
-        local link = self:CompareLink(role, slot)
+        local link = linkOf(slot)
         if not link then return 0, nil end
         local eq = self:Describe(link)
         if not eq then return 0, link end
@@ -321,17 +343,16 @@ function G:EquippedScore(item, role)
     -- Wearing a two-hander: a one-hander or shield would replace it (on its
     -- own), so compare against the two-hander rather than an empty slot.
     -- PLACEHOLDER (combos): value one-hander + shield as a pair.
-    local mh = self:CompareLink(role, 16)
+    local mh = linkOf(16)
     local mhItem = mh and self:Describe(mh)
     if mhItem and mhItem.equipLoc == "INVTYPE_2HWEAPON" and (item.slots[1] == 16 or item.slots[1] == 17) then
         return slotScore(16)
     end
-    local worst, worstLink
-    for _, slot in ipairs(item.slots) do
-        local s, l = slotScore(slot)
-        if not worst or s < worst then worst, worstLink = s, l end
-    end
-    return worst or 0, worstLink
+    local _, worst, worstLink = G.PickSlot(item.slots, linkOf, function(link)
+        local eq = self:Describe(link)
+        return eq and (self:Score(eq))[role] or 0
+    end)
+    return worst, worstLink
 end
 
 -------------------------------------------------------------------------------
@@ -350,14 +371,19 @@ local function isEquipped(link)
     end
 end
 
+-- (26.52.121) Better than a spec's saved set, not than what you have on (G:BeatsWorn).
+function G.SetBehindText(label) return string.format("better than your %s set has, but not than what you wear", tostring(label)) end
+
 -- The tooltip's word on gear that's better for none of your roles. (26.52.89) Gear for a profession you have is
 -- kept: it said "Sell: not better than what you wear" of Apothecary Gloves, over the bag's "Keep: +2 Herbalism".
-function G.NoBetterText(link)
+-- diffs (26.52.121): Compare's, when known: a piece of a set you don't keep says so.
+function G.NoBetterText(link, diffs)
     local BP = ns.bagPurpose
     local prof, n
     if BP then prof, n = BP.YourBoost((G:TooltipLines(link))) end
     if prof then return string.format("|cffffd200Keep|r: +%d %s while you wear it", n or 0, prof) end
-    return "|cffaaaaaaSell|r: not better than what you wear"
+    local why = ns.keepSets and ns.keepSets.NotKept(link, diffs)
+    return "|cffaaaaaaSell|r: " .. (why or "not better than what you wear")
 end
 
 local function addToTooltip(tooltip, link)
@@ -385,7 +411,7 @@ local function addToTooltip(tooltip, link)
     if ns.keepSets then inSets = ns.keepSets.KeptOf(inSets, ns.keepSets.Keeps) end
 
     -- Line 1: the item's own score per role.
-    local parts, better = {}, {}
+    local parts, better, diffs = {}, {}, {}
     for _, role in ipairs(ROLES) do
         parts[#parts + 1] = string.format("%s |cff%s%d|r", ns:RoleIcon(role), ns.ROLE_COLOR[role], scores[role] + 0.5)
     end
@@ -399,6 +425,7 @@ local function addToTooltip(tooltip, link)
     for _, role in ipairs(ROLES) do
         local hasSet = sets and sets:Has(role)
         local diff, what = G:RoleDiff(item, role, scores)
+        diffs[role] = diff
         if diff >= 0.5 then better[role] = true end
         if not worn or hasSet then
             local label = (hasSet and (sets:SetFor(role) .. " set ") or "")
@@ -422,7 +449,9 @@ local function addToTooltip(tooltip, link)
         local main = ns:LevelingRole()
         local tooLow = item.minLevel > UnitLevel("player")
         local verdict
-        if better[main] then
+        if better[main] and not tooLow and not G:BeatsWorn({ item = item, scores = scores }, main) then
+            verdict = "|cffffd200Keep|r: " .. G.SetBehindText(ns:RoleName(main))
+        elseif better[main] then
             verdict = tooLow
                 and string.format("|cff66ff66Upgrade at level %d|r: keep it", item.minLevel)
                 or string.format("|cff66ff66Upgrade|r for %s: equip it", ns:RoleIcon(main, 12) .. " " .. ns:RoleName(main))
@@ -435,7 +464,7 @@ local function addToTooltip(tooltip, link)
             if #others > 0 then
                 verdict = "|cffffd200Keep|r: better for " .. table.concat(others, " / ")
             else
-                verdict = G.NoBetterText(link)
+                verdict = G.NoBetterText(link, diffs)
             end
         end
         tooltip:AddLine("  " .. verdict)

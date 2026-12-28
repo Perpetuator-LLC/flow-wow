@@ -62,6 +62,41 @@ function K.KeptOf(roles, keeps)
     return out
 end
 
+-- (26.52.121) Why gear that none of your kept specs wants goes, when a spec you don't keep would want it. "Not better
+-- than your gear for any role" was said of an Inventor's League Ring out of the saved Restoration set, unticked.
+K.TICK_WORDS = "\"Keep set for\" on your bags"
+-- Pure: sets: the unkept specs whose set it's in; better: those it's better for; others: your
+-- sets that are no spec's, so have no tick (names) -> the words, or nil
+function K.NotKeptText(sets, better, others)
+    if #(sets or {}) > 0 then
+        return string.format("in your %s set, which you don't keep (%s)", table.concat(sets, " / "), K.TICK_WORDS)
+    elseif #(others or {}) > 0 then
+        return string.format("in your %s set, which Flow doesn't keep gear for", table.concat(others, " / "))
+    elseif #(better or {}) > 0 then
+        return string.format("better only for %s, which you don't keep gear for (%s)", table.concat(better, " / "), K.TICK_WORDS)
+    end
+    return nil
+end
+-- The same for an item. diffs: G:Compare's (nil: only its sets are looked at).
+function K.NotKept(link, diffs)
+    if not (link and G.sets) then return nil end
+    local d = ns:ClassData()
+    local sets, better = {}, {}
+    for _, role in ipairs(G.sets:RolesContaining(link)) do
+        if not K.Keeps(role) then sets[#sets + 1] = ns:RoleName(role) end
+    end
+    for _, role in ipairs(G.ROLES) do
+        if d and d.specs and d.specs[role] and not K.Keeps(role) and (diffs and diffs[role] or 0) >= K.MIN_DIFF then
+            better[#better + 1] = ns:RoleName(role)
+        end
+    end
+    local SC, others = ns.setCopies, {}
+    for _, name in ipairs(SC and SC.SetsOf(ns.db.gear and ns.db.gear.setCopies, tonumber(link:match("item:(%d+)"))) or {}) do
+        if not K.RoleOfSet(name) then others[#others + 1] = name end
+    end
+    return K.NotKeptText(sets, better, others)
+end
+
 local function changed()
     if ns.disposition then ns.disposition:Invalidate() end
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end

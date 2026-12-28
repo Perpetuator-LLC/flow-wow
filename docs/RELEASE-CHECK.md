@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.120; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.121; unchecked)
 
+- [ ] (26.52.121) With one trinket on, the other slot empty and a second trinket in your bags, press the Flow key for "Equip ... (that slot is empty)". **See:** both are worn, nothing came off, and the key doesn't offer to swap them. The same with rings.
+- [ ] (26.52.121) Untick a spec under "Keep set for" and point at a piece of its saved set in your bags. **See:** if Flow would sell it, it says "in your ... set, which you don't keep". Tick it again: it's kept.
 - [ ] (26.52.120) Go into a dungeon with a quest of yours to do in that wing (Scarlet Monastery Library with Test of Lore is a good one). **See:** in chat, within about ten seconds, "in the Library, yours to do:" and a line for each thing,
   "Don't miss" on what lies there to pick up. The Flow Tracker's "Next boss" is one of this wing's.
 - [ ] (26.52.120) Beat the wing's last boss with something left. **See:** two seconds after the fight, Flow Dungeon Reminder in the middle of the screen with each thing left, and the tracker's rows marked "Still here". Pick the thing up. **See:** the

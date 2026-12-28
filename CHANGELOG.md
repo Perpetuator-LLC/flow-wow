@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.52.121
+
+Not checked in game yet:
+
+- **An empty trinket or ring slot is filled first.** Flow had you put Transformative Cocoon over Dog Whistle and then wanted Dog Whistle back, while your second trinket slot was empty the whole time. Both score 0, the same as an empty slot, and the
+  tie went to the first slot. Now an empty one of the two always comes first, for rings and trinkets of every class, on your Flow key and when a gear set is topped up. With both on, neither is swapped for the other.
+- **An upgrade has to beat what you have on, not only your saved set.** When your set was behind what you wear, gear better than the set's but worse than yours could be suggested, and then your own piece again. Such a piece is kept, and says
+  "better than your Feral (Cat) set has, but not than what you wear". With two rings on, the weaker one you have on makes way, whichever finger your set has it on.
+- **Selling a piece of a set you don't keep says so.** Dirt-Heavy Bracers and Inventor's League Ring were in your saved Restoration set, which isn't ticked under "Keep set for", but Flow Seller's reason was "not better than your gear for any role".
+  It now says "in your Restoration set, which you don't keep", or "better only for Restoration, which you don't keep gear for": on the tooltip, in Flow Seller, for the auction house and for disenchanting. What's kept and what's sold is as before.
+
 ## 26.52.120
 
 Not checked in game yet:

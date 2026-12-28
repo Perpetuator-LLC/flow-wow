@@ -138,12 +138,13 @@ function SN.NotToWear(bag, slot, link)
 end
 
 -- Pure: which of your roles it's better for: the one you level as, else a spec whose set you keep.
---   diffs: Compare's; level: the role you level as; others: the other kept roles; empty: it fills an empty slot
+--   diffs: Compare's; level: the role you level as; others: the other kept roles; empty: it fills an empty slot;
+--   behind (26.52.121): no better than what you have on for `level`, only than its saved set (G:BeatsWorn)
 --   -> role, diff, empty (or nil: no upgrade)
-function SN.BetterFor(diffs, level, others, empty)
+function SN.BetterFor(diffs, level, others, empty, behind)
     if type(diffs) ~= "table" then return nil end
-    if (diffs[level] or 0) >= 0.5 then return level, diffs[level] end
-    if empty and (diffs[level] or 0) >= 0 then return level, diffs[level] or 0, true end
+    if (diffs[level] or 0) >= 0.5 and not behind then return level, diffs[level] end
+    if empty and not behind and (diffs[level] or 0) >= 0 then return level, diffs[level] or 0, true end
     local best
     for _, r in ipairs(others or {}) do
         if (diffs[r] or 0) >= 0.5 and (not best or diffs[r] > diffs[best]) then best = r end
@@ -161,7 +162,8 @@ local function betterFor(i)
     if not (g and g.canUse and g.diffs) or (i.minLevel or 0) > (UnitLevel("player") or 1) then return nil end
     local empty = g.item and G and G.EmptySlot
         and G.EmptySlot(g.item, function(slot) return GetInventoryItemLink("player", slot) end, function(l) return G:Describe(l) end) or nil
-    return SN.BetterFor(g.diffs, ns:LevelingRole(), keptRoles(), empty ~= nil and empty ~= false)
+    local level = ns:LevelingRole()
+    return SN.BetterFor(g.diffs, level, keptRoles(), empty ~= nil and empty ~= false, (g.diffs[level] or 0) >= 0.5 and not G:BeatsWorn(g, level))
 end
 -- Pure: "+12 DPS score", "+3 Healing score", "it fills an empty slot"
 function SN.GainText(held)

@@ -920,6 +920,13 @@ function X.SwapLoop(replaced, id, now, hold)
     local r = replaced and id and replaced[id]
     return r ~= nil and (now - (r.at or 0)) < (hold or X.SWAP_HOLD)
 end
+-- (26.52.121) The one question: is putting this item on now a loop? Not into a slot with nothing in it: nothing comes
+-- off for it. item: G:Describe's (nil: not known).
+function X.IsLoop(id, item)
+    if not X.SwapLoop(X.replaced, id, GetTime()) then return false end
+    local G = ns.gear
+    return not (item and G.EmptySlot(item, G.WornLink, function(link) return G:Describe(link) end))
+end
 ns:On("PLAYER_EQUIPMENT_CHANGED", function(slot)
     if type(slot) ~= "number" or not GetInventoryItemID then return end
     local now = GetInventoryItemID("player", slot)
@@ -964,7 +971,6 @@ function X.FindUpgrades(weaponsOnly)
     if not (D and G and D.EachBagItem) then return {} end
     local role = ns:LevelingRole()
     local out = {}
-    local nowT = GetTime()
     D:EachBagItem(function(bag, slot, link)
         local ok, v = pcall(D.Decide, D, bag, slot, link)
         if not (ok and v and v.action == "equip") then return end
@@ -972,7 +978,7 @@ function X.FindUpgrades(weaponsOnly)
         local loc = g and g.item and g.item.equipLoc
         if not (g and g.canUse) or (weaponsOnly and not WEAPON[loc]) then return end
         local id = tonumber(link:match("item:(%d+)"))
-        if id and X.SwapLoop(X.replaced, id, nowT) then pcall(noteLoop, id, link, G) return end
+        if id and X.IsLoop(id, g.item) then pcall(noteLoop, id, link, G) return end
         if id and not X.IsPole(id) then
             out[#out + 1] = { id = id, link = link, diff = g.diffs[role] or 0, equipLoc = loc,
                               name = link:match("%[(.-)%]") or "it" }
@@ -1569,18 +1575,23 @@ ns:Register("action", "gear:upgrade", { order = 2, get = function(ctx)
 end })
 
 -- (0.35.642) The slot a ring or trinket upgrade should go in (the weaker of its two), or nil for gear
--- with one slot (using it puts it where it goes).
+-- with one slot (using it puts it where it goes). (26.52.121: of the two you have on, not of your saved set's: with the
+-- set behind what you wear, or its rings on the other fingers, that took off the better one. An empty one first.)
 function X.SlotFor(u)
     local G = ns.gear
     if not (G and G.Compare and G.WeakerSlot and u and u.link) then return nil end
     local ok, g = pcall(G.Compare, G, u.link)
     if not (ok and g and g.item) then return nil end
-    local okS, slot = pcall(G.WeakerSlot, G, g.item, ns:LevelingRole())
+    local okS, slot = pcall(G.WeakerSlot, G, g.item, ns:LevelingRole(), G.WornLink)
     return okS and slot or nil
 end
 -- Puts an item from your bags into that slot (out of a fight, on your press).
 function X.EquipInto(id, slot)
     if InCombatLockdown() or not (id and slot) then return false end
+    -- (26.52.121: a second press before the key's icon follows: it's on already, and may not move to the other slot.)
+    local carried = false
+    ns.disposition:EachBagItem(function(_, _, link) if tonumber(link:match("item:(%d+)")) == id then carried = true end end)
+    if not carried then return false end
     local equip = (C_Item and C_Item.EquipItemByName) or EquipItemByName
     if not equip then return false end
     local ok = pcall(equip, id, slot)

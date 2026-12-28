@@ -40,12 +40,13 @@ function D.BoeWorth(ah, vendor, cut)
     if not ah or ah <= 0 then return false end
     return ah >= D.BoeNeed(vendor, cut) - 1e-6
 end
--- Pure: the reason's words. money: copper -> text; seen: "any suffix, seen 2 h ago" (D.PriceSeen) or nil.
-function D.BoeReason(ah, vendor, cut, seen, money)
+-- Pure: the reason's words. money: copper -> text; seen: "any suffix, seen 2 h ago" (D.PriceSeen) or nil;
+-- why (26.52.121): the spec or set it's for that you don't keep (KeepSets.lua K.NotKept), or nil.
+function D.BoeReason(ah, vendor, cut, seen, money, why)
     money = money or ns.Money
     local net = D.BoeNet(ah, vendor, cut)
-    return string.format("list it: bind on equip, not better for any role of yours. Cheapest listing %s%s against a vendor's %s:"
-        .. " about %s more after the house's %d%% and the deposit.", money(math.floor(ah + 0.5)), seen and (" (" .. seen .. ")") or "",
+    return string.format("list it: bind on equip, %s. Cheapest listing %s%s against a vendor's %s:"
+        .. " about %s more after the house's %d%% and the deposit.", why or "not better for any role of yours", money(math.floor(ah + 0.5)), seen and (" (" .. seen .. ")") or "",
         money(math.floor((vendor or 0) + 0.5)), money(math.floor(math.max(0, net - (vendor or 0)) + 0.5)), math.floor((cut or D.AH_CUT) * 100 + 0.5))
 end
 
@@ -61,7 +62,8 @@ ns:Register("disposition", "boeList", { order = 49, check = function(i)
     local p = D.PriceFacts(price, i.sellPrice, cut, { at = at, own = own })
     p.worth = true
     return { action = "ah", ahCandidate = true, boe = true, price = p,
-             reason = D.BoeReason(price, i.sellPrice, cut, D.PriceSeen(p, time()), ns.auction and ns.auction.Money or nil) }
+             reason = D.BoeReason(price, i.sellPrice, cut, D.PriceSeen(p, time()), ns.auction and ns.auction.Money or nil,
+                 ns.keepSets and ns.keepSets.NotKept(i.link, i.gear.diffs) or nil) }
 end })
 
 -- Its mark: green "BoE" letters where the auction house's mark sits (before it: order 39).

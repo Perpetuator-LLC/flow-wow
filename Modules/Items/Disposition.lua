@@ -1435,7 +1435,8 @@ reg("equip", 10, function(i)
     local g = i.gear
     if not (g and g.canUse) then return nil end
     local role = ns:LevelingRole()
-    if g.diffs[role] >= 0.5 and i.minLevel <= UnitLevel("player") then
+    -- (26.52.121: and than what you have on, when your saved set is behind it: else the one you took off is next.)
+    if g.diffs[role] >= 0.5 and i.minLevel <= UnitLevel("player") and ns.gear:BeatsWorn(g, role) then
         return { action = "equip", reason = string.format("+%d %s", g.diffs[role] + 0.5, ns.ROLE_LABEL[role]) }
     end
 end)
@@ -1756,7 +1757,10 @@ reg("laterOrOtherRole", 40, function(i)
     local g = i.gear
     if not g.canUse then return nil end
     local main = ns:LevelingRole()
-    if g.diffs[main] >= 0.5 then return { action = "keep", role = main, reason = "upgrade at level " .. i.minLevel } end
+    if g.diffs[main] >= 0.5 then
+        return { action = "keep", role = main, reason = i.minLevel > UnitLevel("player") and "upgrade at level " .. i.minLevel
+            or ns.gear.SetBehindText(ns:RoleName(main)) }
+    end
     -- Another spec, when you keep its set ("Keep set for" on your bags).
     for _, role in ipairs(ns.gear.ROLES) do
         local kept = ns.keepSets and ns.keepSets.Keeps(role)
@@ -1776,9 +1780,12 @@ end)
 -- by another player was tradeable when it was sent: unknown now goes the tradeable way, to the auction house when it
 -- pays and never to a vendor unseen for a rare.
 function D.MayTrade(bound) return bound ~= true end
+-- (26.52.121) A piece of a set you don't keep, or one better only for such a spec, says that instead of "not better for
+-- any role": "Inventor's League Ring ... not better than your gear for any role" was in the Restoration set (K.NotKept).
 reg("unneededGear", 50, function(i)
+    local why = ns.keepSets and ns.keepSets.NotKept(i.link, i.gear and i.gear.diffs) or nil
     if ns.api.Skill("Enchanting") and i.quality >= 2 then
-        return { action = "de", reason = "you can disenchant it" }
+        return { action = "de", reason = "you can disenchant it" .. (why and "; " .. why or "") }
     end
     local trades = D.MayTrade(i.bound)
     if trades and i.quality >= 3 and not D:AuctionPrice(i.link) then
@@ -1786,14 +1793,15 @@ reg("unneededGear", 50, function(i)
         -- unseen (a blue drop can be worth far more than its vendor price).
         local p = D.PriceFacts(nil, i.sellPrice, D.Cut(), nil, true)
         return { action = "ah", ahCandidate = true, price = p,
-                 reason = (i.bound == nil and "rare gear that may still trade (Flow can't tell if it's soulbound); " or "tradeable rare gear; ")
+                 reason = (i.bound == nil and "rare gear that may still trade (Flow can't tell if it's soulbound); " or "tradeable rare gear; ") .. (why and why .. "; " or "")
                      .. D.PriceReason(p, ns.auction and ns.auction.Money or nil) }
     end
     if trades and i.quality >= 2 then
+        if why then return auctionOrVendor(i, (i.bound == nil and "gear that may still trade, " or "tradeable gear, ") .. why) end
         return auctionOrVendor(i, i.bound == nil and "gear that's no better than yours for any role (it may still trade)"
             or "tradeable gear that's no better than yours for any role")
     end
-    return { action = "sell", reason = "not better than your gear for any role" }
+    return { action = "sell", reason = why or "not better than your gear for any role" }
 end)
 
 -------------------------------------------------------------------------------
