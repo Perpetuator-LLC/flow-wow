@@ -208,6 +208,12 @@ under "--- pull".
 `FF.Entry`, `FF.Cond`, `FF.Lines`; `Modules/Rotation/SwingEdge.lua`, `ns.swingEdge`: `SW.Progress`, `SW.LineFor`, `SW.Paint`, the setting
 `ns.db.rotation.swingEdge`; `ButtonsSituations.lua` `V.Overflow`, `V.MeasureFit`, `V.FitLines`).
 
+(26.52.115) **Icon and press** (docs/BUTTONS.md): `X.Truth(list, get, host, set)` and `X.Casts(b)` (ExtraButton.lua), `K.CastOf` / `K.Casts()` (CareKeys.lua) and
+`FF.Casts(b)` read what a button casts from its attributes; paint from those, never from the plan. `FF.Follow` repaints in a fight, `FF.Forget` drops what was
+remembered as written. An empty press's picture is `EP.Place(frame, empty)`. **Steady presses** (`Modules/Rotation/SteadyPress.lua`): `BP.SteadyCands(o)`,
+`BP.SteadyHomes(cands, buttons)`, `BP.HomesPut` / `BP.HomesKeep` (pure), `BP.LayoutKey()` (kept on each pull as `rec.layout`), `PW.Strays(list, only)`.
+`Au.HeldNow()`, `Au.combos`: the modifier keys the game says are down.
+
 (0.35.996) **The editor's rules** (`Situations.lua`, `ButtonPins.lua`): a choice is a spell, an item or `{ pick = true }` (follow Flow's pick);
 `S.IdOf`, `S.Swap(tab, b, slot, pin)` and `P.Choose` (a swap), `S.MineOn` / `S.SetMine` (Flow's choices or yours, per mode), `P.Pinnable` is true
 for every press, `P.PickByDefault` (button 1's key), `P.KeyStep(fight)` (the key's spell of yours: `Display.lua`, `Cast.lua`), `BP.PinsNow(cands, fight, keyStep)`.

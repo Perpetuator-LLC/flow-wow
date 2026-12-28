@@ -208,6 +208,57 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     if not ok then ns:Log("buttons", "form follow: " .. tostring(err)) end
 end)
 
+-------------------------------------------------------------------------------
+-- (26.52.115) The icons follow too
+-------------------------------------------------------------------------------
+-- The handler changed what the buttons cast and nothing told their icons: after a change of form in a fight the small
+-- icons (and buttons 3 and 4's big one) kept the pictures of the form you pulled in. And after the fight Flow still
+-- took the buttons for what it had written at the pull, so what the handler had put there could stay. Now each Fight
+-- button's icons are read from the button: at the change, and five times a second while you fight.
+-- What button b casts now ({ key = step, shift = step, ... }), or nil.
+function FF.Casts(b)
+    if b < ns.buttons.FIRST_EXTRA then return ns.careKeys.Casts() end
+    return ns.extraButtons.Casts(b)
+end
+FF.followed = 0
+function FF.Follow()
+    local J = ns.buttons
+    if not (InCombatLockdown() and J and J.Count) then return 0 end
+    local n = 0
+    for b = 2, J.Count() do
+        if J.Has(b, "fight") then
+            local moved
+            if b < J.FIRST_EXTRA then moved = ns.careKeys.Follow() else moved = ns.extraButtons.Follow(b) end
+            if moved then n = n + 1 end
+        end
+    end
+    FF.followed = FF.followed + n
+    return n
+end
+function FF.Forget()
+    ns.extraButtons.Forget()
+    ns.careKeys.Forget()
+    ns.buffButton.Forget()
+end
+FF.TICK = 0.2
+local since = 0
+local watcher = CreateFrame("Frame")
+ns.perf.SetOnUpdate(watcher, function(_, dt)
+    since = since + dt
+    if since < FF.TICK then return end
+    since = 0
+    if InCombatLockdown() then
+        local ok, err = pcall(FF.Follow)
+        if not ok and err ~= FF.lastError then FF.lastError = err; ns:Log("buttons", "form follow, icons: " .. tostring(err)) end
+    end
+end)
+-- (The game's handler runs a moment after the event: looked at on the next frame.)
+ns:On("UPDATE_SHAPESHIFT_FORM", function() since = FF.TICK end)
+ns:On("PLAYER_REGEN_ENABLED", function()
+    FF.Forget()
+    pcall(ns.careKeys.Apply)   -- (buttons 3 and 4, and button 2's key, look again at the next frame: X.Poke)
+end)
+
 -- The diagnostics: whether it was armed at the last pull, and what each press holds now. Tells "it didn't follow"
 -- apart: not armed (no forms, not a Fight button, the tick off), or armed and the handler didn't run.
 function FF.Lines()
@@ -227,5 +278,6 @@ function FF.Lines()
         local okS, st = pcall(header.GetAttribute, header, "state-flowfollow")
         out[#out + 1] = "  the handler's state now: " .. tostring(okS and st or "?")
     end
+    out[#out + 1] = string.format("  icons changed to follow it this session: %d%s", FF.followed, FF.lastError and ("; last error: " .. tostring(FF.lastError)) or "")
     return out
 end

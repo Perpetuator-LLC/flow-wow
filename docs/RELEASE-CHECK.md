@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.114; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.115; unchecked)
 
+- [ ] (26.52.115) As a druid, note the four small icons of the heal button and of the button with cures and buffs. Go Cat Form, Bear Form, pull something, `/reload` in a form. **See:** the same spell on the same press every time. Only Revive's
+  press goes empty in a fight: a faint square, its "C+S" still there. Point at it. **See:** "kept for Revive".
+- [ ] (26.52.115) Hold Ctrl then Shift, let go, then Shift then Ctrl, out of a fight and in one. **See:** the fourth small icon ringed green on all four buttons, the empty one too. Press F with both held. **See:** what that
+  icon shows is cast. If not: `/reload`, and the diagnostics' "presses of buttons 2 to 4" say after "keys held" what the game had down.
+- [ ] (26.52.115) Pull in Cat Form with Fight on button 2, go Bear Form in the fight. **See:** button 2's big and small icons become Bear Form's within a moment, and each casts what it shows. Back to Cat Form, then end the fight.
+  **See:** they're Cat Form's again.
 - [ ] (26.52.114) With a finished quest whose giver has a next part, and another quest done where that part is. **See:** the hand-in comes before that quest on the route; pointing at the hand-in says "Opens ...",
   at the other "Waits for ..."; the next part isn't on the map, in the tracker or in the step count. Hand it in and take it. **See:** both are done in one visit, and the arrow doesn't turn back on the way.
 - [ ] (26.52.114) Stand among that quest's mobs instead, or put it first with its ^. **See:** it's done now, not put off. `tools\read-diag.ps1`, "--- look ahead": each hand-in, what it opens, counted or why not, both trips in yards.

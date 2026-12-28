@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your heals, cures and buffs stay on one press:** the same in every form, in a fight and out. Change form in a fight and the small icons show the new form's spells (not checked in game yet).
 - **One visit for two quests:** when handing in a quest opens another one right where you still have something to do, the route hands it in first, then has you do both together (not checked in game yet).
 - **A missing buff stays on your screen:** a small icon by your buffs button for every buff that's off, with the press that casts it, the name of a group member who lacks yours, and the food and scrolls you carry for it (not checked in game yet).
 - **Flow's pieces line up with each other:** in Flow Edit Mode drag the cooldowns near your buffs, or any piece near any other. A line shows when they're level and it settles exactly there. Choose where the icons stand too: right-click a buff or a cooldown (not checked in game yet).

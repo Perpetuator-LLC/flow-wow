@@ -354,6 +354,49 @@ function X.AttrStep(btn)
         return v
     end)
 end
+-- (26.52.115) Pure: what Shift, Ctrl, Alt or Ctrl + Shift with the key casts (i: 1 to 4), read the same way.
+function X.PressStepOf(get, i)
+    local mod = X.PRESSES[i].mod
+    local s = X.AttrStepOf(function(n) return get(mod .. "-" .. n .. "1") end)
+    if s then s.unit = get(mod .. "-unit1") end
+    return s
+end
+-- Pure: list with every press that isn't what the button casts replaced by what it does. get(name) reads an attribute
+-- (nil when unset); host: its key is Flow Look's (left alone); set: the text the key was set to (X.KeyAgrees).
+-- -> the list, and the slots that differed ({ 1 = the key, 2 = Shift, ... })
+X.FORM_WORDS = "Your form's spell for this press"
+function X.Truth(list, get, host, set)
+    local out, off = {}, {}
+    for i = 1, 1 + #X.PRESSES do
+        local s = list and list[i]
+        local cast
+        if i == 1 then cast = X.AttrStepOf(get) else cast = X.PressStepOf(get, i - 1) end
+        local same
+        -- (A press told to follow Flow's pick may hold a step that's no spell and no item: nothing on the button names it.)
+        if i == 1 then same = host or X.KeyAgrees(s, cast, set) else same = X.SameStep(s, cast) or (s ~= nil and cast == nil and not ns.stepPress.Plain(s)) end
+        if same then out[i] = s
+        else
+            off[#off + 1] = i
+            if cast then cast.kind = "damage" end
+            out[i] = cast
+        end
+    end
+    return out, off
+end
+local function reader(btn)
+    return function(n)
+        local v = btn:GetAttribute(n)
+        if v == "" or v == false then return nil end
+        return v
+    end
+end
+-- What a button casts now, by press ({ key = step, shift = step, ... }), or nil (no such button).
+function X.Casts(b)
+    local btn = btns[b]
+    if not btn then return nil end
+    local list = X.Truth(btn.flowSteps, reader(btn), b == X.Host(), btn.flowKeyText)
+    return { key = list[1], shift = list[2], ctrl = list[3], alt = list[4], more = list[5] }
+end
 -- Pure: do two steps name the same spell or item (nil and nil agree)?
 function X.SameStep(a, b)
     if a == nil or b == nil then return a == nil and b == nil end
@@ -365,26 +408,40 @@ function X.KeyAgrees(s, cast, set)
     if s ~= nil and not ns.stepPress.Plain(s) then return set == ns.stepPress.Text(s) end
     return X.SameStep(s, cast)
 end
--- Pure: list with its key replaced by cast (the presses kept, holes too).
-function X.WithKey(list, cast)
-    local out = { cast }
-    for i = 2, 1 + #X.PRESSES do out[i] = list and list[i] end
-    return out
+-- The small icons' pictures: what each press casts, or its empty place (EmptyPress.lua). A button none of whose
+-- presses has held anything has no places (one that only has your route's step on its key), and one that has keeps
+-- all four until its jobs change (X.Refresh). (A small icon is one of the game's secure buttons: shown or hidden
+-- out of a fight only; in one the picture changes.)
+local function paintDeck(b, btn, list)
+    local on = not ns.ShowDeck or ns.ShowDeck()   -- (a button whose only job is Flow Look's key has none of the plan's: BP.Buttons)
+    for i = 1, #X.PRESSES do
+        if list and list[i + 1] then btn.flowPlaces = true end
+    end
+    local places = btn.flowPlaces and not J().LookAlone(J().JobsOf(b))
+    local calm = not InCombatLockdown()
+    for i, p in ipairs(btn.presses or {}) do
+        local ps = list and list[i + 1]
+        if ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark") end
+        ns.emptyPress.Place(p, ps == nil)
+        if calm then p:SetShown((on and (ps ~= nil or places)) and true or false) end
+    end
 end
 local function show(b, list)
     local btn = btns[b]
-    local s = list and list[1]
-    -- (0.35.989) The key shows what its attribute casts: when the plan and the attribute differ (a change
-    -- refused in a fight, a key held at the pull), the attribute wins and the problem "press" is noted.
-    local cast = X.AttrStep(btn)
-    if b ~= X.Host() and not X.KeyAgrees(s, cast, btn.flowKeyText) then   -- (the target button's key is Flow Look's own)
+    -- (0.35.989) It shows what it casts: when the plan and the button's attributes differ (a change refused in a
+    -- fight, a key held at the pull), the attribute wins and the problem "press" is noted.
+    -- (26.52.115) Each small icon too, not only the key; and it's written again at the next look.
+    local wanted, off = list
+    list, off = X.Truth(list, reader(btn), b == X.Host(), btn.flowKeyText)
+    for _, i in ipairs(off) do
+        btn.flowText = nil
         if ns.problems and ns.problems.Note then
-            pcall(ns.problems.Note, "press", "button " .. tostring(b), string.format("its icon would have shown %s, its key casts %s: it shows what the key casts",
-                ns.stepPress.Words(s), tostring(cast and (cast.spell or cast.item))))
+            local cast = list[i]
+            pcall(ns.problems.Note, "press", "button " .. tostring(b), string.format("%s would have shown %s and casts %s: it shows what it casts",
+                X.PRESS_NAME[i], ns.stepPress.Words(wanted and wanted[i]), tostring(cast and (cast.spell or cast.item))))
         end
-        list = X.WithKey(list, cast)
-        s = cast
     end
+    local s = list[1]
     btn.flowStep, btn.flowSteps = s, list
     -- (0.35.584: a modifier held: that press's picture, so the redraw doesn't undo it. 0.35.864: only
     -- with "Show the modifier's spell on the big button" ticked; else the key's own, its press ringed.)
@@ -412,13 +469,30 @@ local function show(b, list)
         X.PlaceDeck(btn, side, mode)
     end
     X.PaintWords(btn, s, side, mode)
-    local on = not ns.ShowDeck or ns.ShowDeck()   -- (a button whose only job is Flow Look's key has none of the plan's: BP.Buttons)
-    for i, p in ipairs(btn.presses or {}) do
-        local ps = list and list[i + 1]
-        if on and ps then p.tex:SetTexture(stepIcon(ps) or "Interface\\Icons\\INV_Misc_QuestionMark"); p:Show() else p:Hide() end
-    end
+    paintDeck(b, btn, list)
     -- (0.35.864) The press you'd cast now ringed green, as on button 1 (HeldRing.lua: one path for all).
     HR.PaintDeck(X.DeckEntries(btn), mod)
+end
+-- (26.52.115) A change of form in a fight has changed what the button casts (FormFollow.lua: the game's own handler
+-- did it): its icons follow, read from the button. Pictures only. -> did anything change?
+function X.Follow(b)
+    local btn = btns[b]
+    if not (btn and shown[b]) then return false end
+    local list, off = X.Truth(btn.flowSteps, reader(btn), b == X.Host(), btn.flowKeyText)
+    if #off == 0 then return false end
+    for _, i in ipairs(off) do if list[i] then list[i].reason = X.FORM_WORDS end end
+    btn.flowStep, btn.flowSteps = list[1], list
+    local HR = ns.heldRing
+    local mod = HR.Mod()
+    X.PaintButtonMod(btn, HR.BigMod(mod), true)
+    btn:SetAlpha(list[1] and 1 or 0.55)
+    paintDeck(b, btn, list)
+    HR.PaintDeck(X.DeckEntries(btn), mod)
+    return true
+end
+-- After the fight: what Flow remembers having written is stale, so all of it is written again.
+function X.Forget()
+    for _, btn in pairs(btns) do btn.flowText = nil end
 end
 -- (26.52.54) A step out in the world says what a press does, as on buttons 1 and 2: casting and reeling in have the
 -- same picture. One line, under the button (over it for the top one of a pair, whose presses' names are under it).
@@ -605,11 +679,15 @@ local function build(b)
         -- (0.35.864) Its ring: green while its press is held, as button 1's small icons have.
         p.slot = X.PRESS_SLOT[i]
         ns.heldRing.Make(p)
+        ns.emptyPress.MakePlace(p)
         -- (0.35.736) Hover: what that press casts, as button 1's small icons say it ("if I hover over
         -- the other ones, I don't get the tooltip").
         p.press = i
         p:EnableMouse(true)
-        p:SetScript("OnEnter", function(self) X.PressTip(self, btn.flowSteps and btn.flowSteps[self.press + 1], self.press, b) end)
+        p:SetScript("OnEnter", function(self)
+            local s = btn.flowSteps and btn.flowSteps[self.press + 1]
+            if s then X.PressTip(self, s, self.press, b) else ns.emptyPress.PlaceTip(self, self.slot, b) end
+        end)
         p:SetScript("OnLeave", function() GameTooltip:Hide() end)
         p:Hide()
         btn.presses[i] = p
@@ -736,12 +814,14 @@ function X.Refresh()
     if not (J() and ns.db) then return end
     if InCombatLockdown() then pending = true return end
     local count = J().Count()
+    if ns.careKeys then ns.careKeys.places = nil end   -- (as flowPlaces below, for button 2)
     for b = J().FIRST_EXTRA, J().MAX do
         local on = b <= count
         if on and not btns[b] then build(b) end
         local btn = btns[b]
         if btn then
             shown[b] = on
+            btn.flowPlaces = nil   -- (26.52.115: its jobs may have changed)
             btn:SetShown(on)
             if on then
                 local c = edgeColour(b)

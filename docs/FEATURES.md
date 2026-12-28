@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.52.115** A heal, a cure or a buff has one press in every form, in a fight and out; the small icons follow a change of form in a fight; a press with nothing on it keeps a faint place with its name (not checked in game yet). *Just happens*
 - **26.52.113** Flow Missing Buffs: out of a fight a small icon by the buffs button for each buff of yours that's off (with its press), each one your group lacks (with the name), and the Well Fed food, elixirs, scrolls and weapon stones you carry; it stays until the buff is on (not checked in game yet). *Just happens; Flow Settings, "Show missing buffs"; move it in Flow Edit Mode*
 - **26.52.75** Flow Cooldowns: right-click an icon for its options (show or hide, which way it grows, size, Flow Edit Mode, its part of Flow Settings); its box in Flow Edit Mode covers exactly the icons, whichever way they grow (not checked in game yet). *Right-click a cooldown icon*
 - **26.52.57** Flow Buttons: a tab for each button (its jobs with "Flow suggests", each job's options, its presses, keys, when it shows, Reset to Flow's for it alone) and *All buttons* (how many, where they go, how they look, Reset every button). The right-click menu is short (not checked in game). *Right-click a Flow button, Set up this button; `/flow jobs`*

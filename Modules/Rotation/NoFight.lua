@@ -9,7 +9,7 @@
 -- attack.
 --
 -- Two ways Flow knows such a spell:
---   * NF.SEED: the stealth spells (Prowl, Stealth), the ones the pull record showed;
+--   * NF.SEED: the stealth spells (Prowl, Stealth), the ones the pull record showed, and the resurrections;
 --   * what the game said: a spell of yours that failed in a fight while the game said "You are in
 --     combat" (or "You can't do that while in combat") at the same moment is kept for the account
 --     (FlowDB.noFight: a spell name and when; a game fact, nothing about you). It's never offered on a
@@ -22,6 +22,11 @@ local NF = {}
 ns.noFight = NF
 
 NF.SEED = { ["Prowl"] = true, ["Stealth"] = true }
+-- (26.52.115) And each class's resurrection for after a fight (Revive, Redemption ...; a druid's Rebirth is the one
+-- for a fight). Pulled in no form, Revive was dealt to an empty press as "any other spell" and could only fail there.
+for _, list in pairs(ns.actions and ns.actions.RES_SPELLS or {}) do
+    for _, spell in ipairs(list) do NF.SEED[spell] = true end
+end
 NF.PAIR_SECS = 0.5   -- the failed cast and the game's words come in the same moment
 
 ns:OnLoad(function(saved)

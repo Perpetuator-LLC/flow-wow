@@ -249,8 +249,37 @@ function Au.PressLine(r)
         r.icon and named(r.icon) or r.words or "empty", set,
         r.speed == nil and "moving: the game doesn't say" or (r.speed > 0 and string.format("moving (%.1f yd/s)", r.speed) or "standing still"),
         r.form or "no form", r.combat and ", in a fight" or "", tostring(r.sent or "nothing"),
-        r.refused and (" (refused: " .. tostring(r.refused) .. ")") or "", r.after and ("; then: " .. r.after) or "")
+        r.refused and (" (refused: " .. tostring(r.refused) .. ")") or "", (r.held and ("; keys held: " .. r.held) or "") .. (r.after and ("; then: " .. r.after) or ""))
 end
+-- (26.52.115) Which modifier keys the game says are down, each by itself: "I was only holding Control and Shift", and
+-- the game had read Alt, then none. HR.Mod answers with one of Flow's four presses or nothing, so Ctrl + Alt, or all
+-- three, read as no modifier at all, and the kept line couldn't tell which it was. Left and right apart.
+-- Pure: down: { lctrl, rctrl, lshift, rshift, lalt, ralt } (true / false). -> "left Ctrl + left Shift", or "none"
+Au.MODKEYS = { { "lctrl", "left Ctrl" }, { "rctrl", "right Ctrl" }, { "lshift", "left Shift" }, { "rshift", "right Shift" }, { "lalt", "left Alt" }, { "ralt", "right Alt" } }
+function Au.HeldWords(down)
+    local out = {}
+    for _, k in ipairs(Au.MODKEYS) do if down[k[1]] then out[#out + 1] = k[2] end end
+    return #out > 0 and table.concat(out, " + ") or "none"
+end
+function Au.HeldNow()
+    local function on(f) return f ~= nil and f() and true or false end
+    return Au.HeldWords({ lctrl = on(IsLeftControlKeyDown), rctrl = on(IsRightControlKeyDown), lshift = on(IsLeftShiftKeyDown),
+        rshift = on(IsRightShiftKeyDown), lalt = on(IsLeftAltKeyDown), ralt = on(IsRightAltKeyDown) })
+end
+-- Every combination the game has reported this session, and how often: whether Ctrl + Shift ever reached it.
+Au.combos = {}
+function Au.NoteCombo(words, into)
+    into = into or Au.combos
+    if words ~= "none" then into[words] = (into[words] or 0) + 1 end
+end
+function Au.ComboLine(from)
+    local list = {}
+    for words, n in pairs(from or Au.combos) do list[#list + 1] = { words, n } end
+    table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+    for i, e in ipairs(list) do list[i] = e[1] .. " x" .. e[2] end
+    return "  modifier keys the game has reported held this session: " .. (#list > 0 and table.concat(list, ", ") or "none yet")
+end
+ns:On("MODIFIER_STATE_CHANGED", function() Au.NoteCombo(Au.HeldNow()) end)
 -- (26.52.54) What came of an item, half a second after the press. "Sent nothing" is all an item says that you equip or
 -- put on another item: seven presses with a lure on them (24 Dec 12:12) said no more, so the kept line couldn't tell a
 -- lure the game refused from one it was still waiting to be shown a pole for. Pure: waits: the game waits for you to
@@ -279,6 +308,7 @@ local function after(rec)
 end
 function Au.PressLines()
     local out = { string.format("the last %d presses of buttons 2 to 4 this session, newest last (%d kept):", Au.PRESS_KEEP, #Au.presses), ns.emptyPress.Line() }
+    out[#out + 1] = Au.ComboLine()
     if #Au.presses == 0 then out[#out + 1] = "  none yet" end
     for _, r in ipairs(Au.presses) do out[#out + 1] = "  " .. Au.PressLine(r) end
     return out
@@ -387,7 +417,7 @@ local function onClick(btn, button)
     local okF, form = pcall(A.Form)
     local main = _G[b == 2 and "FlowBuffButton" or ("FlowButton" .. b)]
     other.rec = Au.KeepPress({ at = date("%H:%M:%S"), b = b, press = id, icon = p.icon, type = p.type, set = p.set, unit = p.unit, still = p.still,
-        slot = p.slot, words = p.words,
+        slot = p.slot, words = p.words, held = Au.HeldNow(),
         speed = ns.buffItems and ns.buffItems.Speed() or nil, form = okF and form or nil, combat = other.combat,
         mod = (not iconOf[btn] and button ~= ns.emptyPress.KEY and Au.PressName(id) ~= "key") or nil,
         keyItem = main and main:GetAttribute("type") == "item" and main:GetAttribute("item") or nil })

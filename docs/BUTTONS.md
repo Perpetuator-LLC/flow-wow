@@ -107,8 +107,32 @@ modifier and mouse button), on all four buttons. A press with a spell but no uni
 the key's unit. A key with a modifier in it (Shift + F) clicks under a name of its own (`EP.KEY`), so it isn't read as
 the button's Shift press.
 
+**It keeps its place (26.52.115).** A small icon with nothing on it is a faint square under its press's name
+(`EP.Place`), on all four buttons, ringed while its keys are held; its tooltip says what the press is kept for
+(`EP.PlaceTip`, `BP.PlaceFor`). A button none of whose presses has held anything (its only job "Out in the world") has no
+places, nor has one whose only job is Flow Look's key.
+
 Every press of buttons 2 to 4 is written down (`Audit.lua` `Au.KeepPress`, the last 40 of the session): the
-diagnostics' "presses of buttons 2 to 4".
+diagnostics' "presses of buttons 2 to 4". Since 26.52.115 each says which Ctrl, Shift and Alt keys the game had down (Flow
+has no press for Ctrl + Alt or all three, and reads those as none), and a line above them counts every combination the
+game has reported.
+
+### One press for each heal, cure and buff (26.52.115)
+
+On a button without Fight a spell's press doesn't depend on your form, on a fight, on what's due or on a `/reload`
+(`SteadyPress.lua`). The layout is dealt once, by the plan's own rules, from every spell of the button's jobs that you know in
+a fixed order with nothing due: heals from the key on, bringing back the dead on Alt and Ctrl + Shift, cures, then buffs,
+then what fills up. It changes only when you learn a spell, a job changes, or you start or stop carrying a potion.
+
+- A press you gave a spell is yours; the spell that lives there steps aside.
+- What's due takes the *key* as before; the presses don't move.
+- A spell that can't be cast now leaves its press empty. Revive (Redemption, Resurrection, Ancestral Spirit) is never offered in
+  a fight (`NF.SEED`); its press there is nobody else's. With a potion in your bags the potion has that press, and Rebirth
+  keeps Alt.
+- Buttons with Fight keep a layout for each form.
+
+`PressWatch.lua` `PW.Strays` compares the pulls: a spell of such a button on another press than before is a Flow Problems
+entry and a line under "--- pull".
 
 ### In a fight nothing is decided
 
@@ -120,7 +144,10 @@ A secure button can't change what it casts in combat. So:
   **Buttons 2 to 4 follow too** since 0.35.1044 (Flow Settings, Your easy key: "Change the key with your form in a
   fight"; `FormFollow.lua`, below under "Not done yet"); before it they kept what they had at the pull.
 - A button's picture is read from what its key is set to cast (0.35.989), so it can't show a spell the
-  key won't cast. A mismatch is the problem kind "press".
+  key won't cast. A mismatch is the problem kind "press". **Its small icons too since 26.52.115** (`X.Truth`,
+  `K.Casts`), so after a change of form in a fight buttons 2 to 4 show the new form's presses
+  (`FF.Follow`, five times a second in a fight), and the sparks (`FM.Cells`) go by the same. A press the new form has nothing for keeps
+  the spell it had, and shows it. After the fight everything is written again (`FF.Forget`).
 
 ## Seeing and changing it (0.35.996; a tab for each button: 26.52.57)
 

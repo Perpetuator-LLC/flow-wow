@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your heals, cures and buffs stay on one press** (26.52.115, not checked in game yet): the same in every form, in a fight and out. Change form in a fight and the small icons
+  show the new form's spells, and a press with nothing on it keeps its place.
 - **One visit for two quests** (26.52.114, not checked in game yet): when a hand-in opens a quest that's done where another
   step of yours is, the route hands it in first and does both together, instead of sending you back to a place you just left.
 - **A missing buff stays on your screen** (26.52.113, not checked in game yet): out of a fight, a small icon by your

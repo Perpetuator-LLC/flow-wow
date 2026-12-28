@@ -757,6 +757,9 @@ local function setAction(s)
     for a, v in pairs(ns.stepPress.Attrs(s, s and ns.SecureUnit(s.unit or "player") or nil)) do put(a, v or nil) end
 end
 
+-- (26.52.115) After a fight: the game's form handler may have changed the key (FormFollow.lua), so it's written again.
+function BB.Forget() shownText = nil end
+
 -- Its keys: one, or two ("we should support 2 key binds for the buff bar
 -- too", 0.35.231), as Flow's own key has. Pure: from its saved settings.
 function BB.KeysOf(c)

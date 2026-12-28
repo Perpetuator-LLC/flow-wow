@@ -58,6 +58,52 @@ function EP.Quiet(btn, skip)
 end
 
 -------------------------------------------------------------------------------
+-- (26.52.115) What an empty press looks like: its place stays, faint, with its name
+-------------------------------------------------------------------------------
+-- "The C+S button and the Ctrl+Shift for my E disappeared." A small icon with nothing on it was hidden, and its name
+-- with it: the row changed at the pull (Revive can't be cast in a fight), and there was nothing to ring while the
+-- modifiers were held. Now it's a faint square under the same name, on all four buttons; pressing it does nothing.
+-- Pictures only: fine in a fight.
+EP.PLACE_ALPHA = 0.35
+-- Makes the square (once, when the icon is built).
+function EP.MakePlace(frame)
+    if frame.flowHole then return frame.flowHole end
+    local hole = frame:CreateTexture(nil, "BACKGROUND")
+    hole:SetAllPoints()
+    hole:SetColorTexture(0.55, 0.55, 0.55, EP.PLACE_ALPHA)
+    hole:Hide()
+    frame.flowHole = hole
+    return hole
+end
+-- Draws a small icon as an empty place, or as a press with something on it again.
+function EP.Place(frame, empty)
+    empty = empty and true or false
+    if frame.flowEmpty == empty then return end
+    frame.flowEmpty = empty
+    EP.MakePlace(frame):SetShown(empty)
+    if frame.tex then frame.tex:SetShown(not empty) end
+    if frame.back then frame.back:SetAlpha(empty and EP.PLACE_ALPHA or 1) end
+    if empty then
+        if frame.timer then frame.timer:SetText("") end
+        if frame.cd then pcall(frame.cd.SetCooldown, frame.cd, 0, 0) end
+        if ns.PaintPower then pcall(ns.PaintPower, frame, nil) end
+    end
+end
+-- Pure: an empty place's words. held: "Ctrl + Shift"; b: the button; spell: what the press is kept for (nil: nothing).
+function EP.PlaceWords(held, b, spell)
+    return string.format("%s + button %d's key: nothing on it now", held, b),
+        spell and ("It's kept for " .. spell .. ", which you can't use at the moment. Pressing it does nothing.") or "Pressing it does nothing."
+end
+EP.HELD = { shift = "Shift", ctrl = "Ctrl", alt = "Alt", more = "Ctrl + Shift" }
+function EP.PlaceTip(owner, slot, b)
+    ns.Tip(owner, "ANCHOR_BOTTOM")
+    local head, line = EP.PlaceWords(EP.HELD[slot] or "?", b, ns.buttonPlan and ns.buttonPlan.PlaceFor(b, slot) or nil)
+    GameTooltip:AddLine(head, 1, 0.82, 0)
+    GameTooltip:AddLine(line, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+-------------------------------------------------------------------------------
 -- What this client does (asked of the game's own reader, on a button that casts nothing)
 -------------------------------------------------------------------------------
 -- -> { falls = an unset press reads the key's own; off = the empty macro stops it; noUnit = "" stops it }, or

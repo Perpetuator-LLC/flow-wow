@@ -222,7 +222,7 @@ local function buildIcon(cfg)
         d:EnableMouse(true)
         d:SetScript("OnEnter", function(self)
             local e = self.entry
-            if not e then return end
+            if not e then ns.emptyPress.PlaceTip(self, ns.queue.ORDER[i], 1) return end
             ns.Tip(self, "ANCHOR_BOTTOM")
             local BT = ns.buttonTip
             local own = BT.Own(GameTooltip, e)
@@ -1023,16 +1023,6 @@ local function stepIcon(s)
     return id and A.ItemIcon and A.ItemIcon(id) or nil
 end
 
--- Would this slot only repeat the big icon? The same item, or the same
--- spell (the same heal on Shift as on the key). Not "the same on your
--- target": that's a different press.
-function ns.QueueDup(e, view)
-    if not (e and view) then return false end
-    if e.item then return e.item == view.item end
-    if not e.spell or e.spell ~= view.spell then return false end
-    return not (e.unit == "target" and e.kind ~= "damage")
-end
-
 -- One slot's icon, cooldown, tint and ring. state: "advised" (Flow says
 -- press it now: gold, pulsing), "held" (its modifier is down: green), nil.
 -- (0.35.864) The ring is every button's own path now (HeldRing.lua HR.Paint): buttons 2 to 4 ring theirs too.
@@ -1256,9 +1246,10 @@ local function tick()
     for i, slot in ipairs(icon.deck) do
         local name = Q and Q.ORDER[i]
         local e = show and slots[name] or nil
-        -- (Not twice: a slot that casts what the big icon already shows.)
-        if e and swapped ~= name and ns.QueueDup(e, view) then e = nil end
+        -- (26.52.115: also when the big icon shows the same spell: the press casts it, and until now its icon came and
+        -- went with Flow's pick. An empty one keeps its place, faint: EmptyPress.lua.)
         slot.entry = e
+        ns.emptyPress.Place(slot, e == nil)
         if e then
             slot.advised = E.adviceSlot == name
             local okS, errS = pcall(drawSlot, slot, e, now, ns.heldRing.State(name, mod, slot.advised or slot.fightNext))
@@ -1266,8 +1257,9 @@ local function tick()
             slot:Show()
         else
             slot.advised = false
-            ns.heldRing.Paint(slot, nil, slot.mod)
-            slot:Hide()
+            local place = show and next(slots) ~= nil
+            ns.heldRing.Paint(slot, place and ns.heldRing.State(name, mod) or nil, slot.mod)
+            slot:SetShown(place)
         end
     end
 end

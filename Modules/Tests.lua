@@ -6806,10 +6806,6 @@ ns:Register("test", "queue: four things on one key (Ctrl, Shift, Alt)", function
     t:ok(not Q.Shows(buff, false, false, nil), "idle: not shown (no clutter)")
     t:ok(Q.Shows(buff, false, false, "shift"), "a modifier held: shown, to see what it casts")
     t:ok(Q.Shows(buff, false, false, nil, true), "let go a moment ago, the buttons still up: shown, as the other buttons' (0.35.858)")
-    -- A slot that would only repeat the big icon isn't drawn.
-    t:ok(ns.QueueDup({ spell = "Rejuvenation", unit = "player", kind = "heal" }, { spell = "Rejuvenation", kind = "heal" }), "the same heal as the key: once")
-    t:ok(not ns.QueueDup({ spell = "Mark of the Wild", unit = "target", kind = "buff" }, buff), "the same buff on your target: a different press")
-    t:ok(not ns.QueueDup({ spell = "Moonfire" }, wrath), "another spell: drawn")
 end)
 
 ns:Register("test", "queue: modifier presses are set so the game finds them", function(t)

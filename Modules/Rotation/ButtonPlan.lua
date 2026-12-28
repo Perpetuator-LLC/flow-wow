@@ -389,6 +389,17 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             if btn and (free(id) or (h.slot ~= "key" and onKey[id])) and open(btn, h.slot) and fits(btn, c, h.slot) then take(btn, h.slot, c, "home") end
         end
     end
+    -- (26.52.115) A press kept for a spell that isn't to be had now (Revive in a fight: SteadyPress.lua) stays empty:
+    -- never a filler's, and never another job's when it's a buff's, a cure's or a res's. mine: dealt as the button's job.
+    local kept = {}
+    for id, h in pairs(homes or {}) do
+        if h.steady then kept[h.b .. ":" .. h.slot] = { id = id, kind = h.kind } end
+    end
+    local function reserved(btn, slot, mine)
+        local k = kept[btn.b .. ":" .. slot]
+        if not k or seen[k.id] then return false end
+        return not mine or BP.KEEPS_PRESS[k.kind] == true
+    end
     -- (0.35.995) The default of a button with Buffs, its key free (nothing of its own is due): of your buffs the
     -- one that comes off next. It stays on its own press too: the presses don't move.
     for _, e in ipairs(list) do
@@ -408,7 +419,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- should be down on like one of the CS or alt").
     for _, slot in ipairs({ "alt", "more" }) do
         for _, btn in ipairs(buttons) do
-            if open(btn, slot) then
+            if open(btn, slot) and not reserved(btn, slot, true) then
                 local c = best(btn, true, true)
                 if c then take(btn, slot, c, "rare") end
             end
@@ -418,7 +429,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- then each one's Shift, Ctrl, Ctrl + Shift, Alt.
     for _, slot in ipairs(BP.SPLIT) do
         for _, btn in ipairs(buttons) do
-            if open(btn, slot) then
+            if open(btn, slot) and not reserved(btn, slot, true) then
                 local c = best(btn, true, false, slot)
                 if c then take(btn, slot, c, "deal") end
             end
@@ -428,7 +439,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- press is learned, it was on the key alone, and its press went to whatever came next.
     for id, btn in pairs(defKey) do
         for _, slot in ipairs(BP.SPLIT) do
-            if slot ~= "key" and open(btn, slot) then take(btn, slot, byId[id], "deal") break end
+            if slot ~= "key" and open(btn, slot) and not reserved(btn, slot, true) then take(btn, slot, byId[id], "deal") break end
         end
     end
     -- (26.52.25) The key's own spell, its key taken by a buff that's off, waits on another press; now that the buff
@@ -519,7 +530,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     -- button that isn't for fighting: a heal button filled with Prowl, Dash and Cower was no use.)
     for _, slot in ipairs(BP.SPLIT) do
         for _, btn in ipairs(buttons) do
-            if not btn.only and open(btn, slot) then
+            if not btn.only and open(btn, slot) and not reserved(btn, slot) then
                 local c = best(btn, false, false, slot) or (BP.RARE_SLOTS[slot] and best(btn, false, true)) or nil
                 if c then take(btn, slot, c, "fill") end
             end
@@ -957,6 +968,9 @@ function BP.Candidates(fight)
             if found then found.keyDefault = true end
         end
     end
+    -- (26.52.115) What the buttons without Fight are laid out from, whatever is due now (SteadyPress.lua).
+    out.steady = BP.SteadyNow(def, okK and list or nil, classBuffs, quick, emerg)
+    if emerg then out.potion = BP.Id({ item = emerg }) end
     return out
 end
 BP.Candidates = ns.perf.Wrap(BP.PERF, BP.Candidates)
@@ -1222,6 +1236,8 @@ function BP.Sig(buttons)
 end
 -- (0.35.878) Each spell's press, kept per form (Cat Form's are Cat Form's) for the session and forgotten
 -- when a button's jobs or your pins change: { sig, [formKey] = { [id] = { b, slot } } }.
+-- (26.52.115) That's for buttons with Fight. On the others a spell has one press for all forms: SteadyPress.lua's
+-- layout, and any = what they learned besides.
 BP.homes = { sig = nil, byForm = {} }
 function BP.FormKey()
     local A = ns.api
@@ -1232,11 +1248,12 @@ function BP.FormKey()
 end
 function BP.HomesFor(sig, formKey)
     local H = BP.homes
-    if H.sig ~= sig then H.sig, H.byForm = sig, {} end
+    if H.sig ~= sig then H.sig, H.byForm, H.any = sig, {}, {} end
     H.byForm[formKey] = H.byForm[formKey] or {}
-    return H.byForm[formKey]
+    H.any = H.any or {}
+    return H.byForm[formKey], H.any
 end
-function BP.ForgetHomes() BP.homes.sig, BP.homes.byForm = nil, {} end
+function BP.ForgetHomes() BP.homes.sig, BP.homes.byForm, BP.homes.any = nil, {}, {} end
 
 local cache = { at = -1, fight = nil, plan = nil }
 -- The plan now: { [b] = row }, { [id] = true } for the steps that are due. Worked out at most every
@@ -1279,7 +1296,10 @@ function BP.Plan(fight, keyStep)
     if BP.ClassOn() and not orderOn then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
     local pins = BP.PinsNow and BP.PinsNow(cands, fight, keyStep) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
-    local homes = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
+    local homes, any = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
+    local fights = {}
+    for _, btn in ipairs(buttons) do fights[btn.b] = btn.fights end
+    BP.HomesPut(homes, any, BP.SteadyFor(cands.steady, buttons), cands.potion, fights)
     if not fight then
         for _, btn in ipairs(buttons) do
             if btn.b >= 2 then btn.hold, btn.had = BP.JustPressed(btn.b), BP.RowIds(not cache.fight and cache.plan and cache.plan[btn.b] or nil) end
@@ -1287,6 +1307,7 @@ function BP.Plan(fight, keyStep)
     end
     local seen = (world and world.urgent) and BP.ForUrgent(buttons, worldB, {}) or {}
     local dealt, why, waits = BP.Allocate(cands, buttons, seen, homes, fight)
+    BP.HomesKeep(homes, any, fights)
     local plan = BP.WithUnits(dealt, J.HealUnit)
     cache.at, cache.fight, cache.keyId, cache.plan, cache.due = GetTime(), fight, keyId, plan, due
     cache.why, cache.cands, cache.waits = why, cands, waits

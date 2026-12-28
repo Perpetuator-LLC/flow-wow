@@ -264,9 +264,11 @@ function PR.Take(frames, ctx, count)
     rec.keys = ctx and ctx.keys or nil
     -- (26.51.17) Your saved choices as one number: PressWatch.lua compares only pulls with the same ones.
     if ns.pressWatch and ns.pressWatch.PinSig and ns.db then rec.pins = ns.pressWatch.PinSig(ns.db.buttonPins) end
+    -- (26.52.115) And what the buttons without Fight are laid out from; entry.steady: this is one of them.
+    rec.layout = ns.buttonPlan and ns.buttonPlan.LayoutKey() or nil
     for b = 1, math.min(count, #PR.FRAMES) do
         local f = frames(b)
-        local entry = { presses = {} }
+        local entry = { presses = {}, steady = ns.buttons and b > 1 and not ns.buttons.Has(b, "fight") or nil }
         if not (f and f.GetAttribute) then
             entry.missing = true
             for _, slot in ipairs(PR.SLOTS) do entry.presses[slot] = PR.Entry(nil, "empty") end

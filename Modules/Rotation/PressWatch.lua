@@ -144,6 +144,35 @@ function PW.Moves(list, isHiding)
     end
     return out
 end
+-- (26.52.115) Pure: a heal, a cure, a buff or a res on another press in another pull, whatever the form: on a button
+-- without Fight each has one press (SteadyPress.lua). Pulls of one Flow version, the same choices of yours and the same
+-- layout (your jobs, the spells you know, a potion or none) are compared. only: that pull's alone (nil: every pull's).
+--   -> as PW.Moves
+PW.STEADY_RULES = { home = true, deal = true, rare = true, fill = true }
+function PW.Strays(list, only)
+    local out, at, said = {}, {}, {}
+    for _, rec in ipairs(list or {}) do
+        if rec.layout then
+            local group = table.concat({ tostring(rec.v), tostring(rec.pins), rec.layout }, "|")
+            at[group] = at[group] or {}
+            for _, b in ipairs(buttonsOf(rec)) do
+                for _, slot in ipairs(rec.buttons[b].steady and PW.SLOTS or {}) do
+                    local e = pressOf(rec, b, slot)
+                    if e and e.what and PW.STEADY_RULES[e.rule] then
+                        local here = { b = b, slot = slot, sit = PW.SitName(rec.sit) }
+                        local was = at[group][e.what]
+                        if was and (was.b ~= b or was.slot ~= slot) and not said[group .. e.what] and (not only or only == rec) then
+                            said[group .. e.what] = true
+                            out[#out + 1] = { what = e.what, v = rec.v, a = was, z = here }
+                        end
+                        at[group][e.what] = here
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
 local function place(p) return string.format("button %d %s (%s)", p.b, PW.NAMES[p.slot] or p.slot, p.sit) end
 -- Pure: the words for each.
 function PW.TwiceText(e)
@@ -179,6 +208,10 @@ function PW.Check(rec, list)
         Pr.Note("press", "button " .. m.z.b, PW.MoveText(m))
         n = n + 1
     end
+    for _, m in ipairs(PW.Strays(list, rec)) do
+        Pr.Note("press", "button " .. m.z.b, PW.MoveText(m))
+        n = n + 1
+    end
     return n
 end
 -- Under "--- pull": what the kept pulls show.
@@ -206,5 +239,8 @@ function PW.Lines(list)
     table.insert(out, 1, string.format("presses kept (%d pulls): %s on two presses of one button, %s of Flow's moved between the pulls of one form%s",
         #(list or {}), twice == 0 and "no spell" or (twice .. " time(s) a spell"), #moves == 0 and "none" or (#moves .. " spell(s)"),
         (#moves > 0 and now) and string.format(" (%d in this version, %s)", mine, tostring(now)) or ""))
+    local strays = PW.Strays(list)
+    out[#out + 1] = string.format("  heals, cures and buffs on the buttons without Fight: %s", #strays == 0 and "each on one press in every form" or (#strays .. " moved"))
+    for i, m in ipairs(strays) do if i <= 8 then out[#out + 1] = string.format("  v%s: %s", tostring(m.v), PW.MoveText(m)) end end
     return out
 end

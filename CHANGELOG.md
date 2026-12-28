@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.52.115
+
+Not checked in game yet:
+
+- **A heal, a cure or a buff has one press, in every form, in a fight and out of it.** "The Ctrl+Shift for F is showing Mark of the Wild, but it's casting Thorns." In one evening Mark of the Wild had been on Ctrl + Shift,
+  Ctrl and Alt of button 4: each form learned its own presses, from whatever was missing at that moment, and a `/reload` started again. On a button without Fight each spell now has one place, and it changes only
+  when you learn a spell, change the button's jobs, or start or stop carrying a potion. A press you gave a spell in Flow Buttons stays yours. **Your heals, cures and buffs may move once with this version**, then stay.
+  - Flow's record says the game read those presses as Alt + F, where Thorns was, and showed it: icon and press agreed. What it doesn't say is why the game read Alt, or no modifier at all, while you held Ctrl and Shift.
+    Every press Flow keeps now says which of the Ctrl, Shift and Alt keys the game had down, left and right apart, and the diagnostics list each combination it has reported.
+- **Change form in a fight and the small icons follow.** On buttons 2 to 4 the presses changed to the new form's spells but the icons kept the old form's, and after the fight a press could keep a spell from it.
+  Every icon now shows what its press is really set to, and the sparks run on the right one.
+- **A press with nothing on it keeps its place**: a faint square under its name, on all four buttons, and it's ringed while you hold its keys. It does nothing when pressed; point at it to see what it's kept for.
+  Revive can't be cast in a fight, so its press on button 3 was empty there, and vanished. If you carry a potion, the potion has that press.
+- Button 1's small icons no longer vanish when the big icon shows the same spell.
+
 ## 26.52.114
 
 Not checked in game yet:

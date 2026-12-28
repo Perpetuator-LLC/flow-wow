@@ -256,7 +256,7 @@ end
 -------------------------------------------------------------------------------
 local owner = CreateFrame("Frame")
 local slotText, slotStep = {}, {}
-local boundKey, boundSet
+local boundKey, boundSet, boundAll
 local icons = {}
 K.plan = nil
 
@@ -276,13 +276,15 @@ function K.SlotAttrs(name, kind, what, unit, noUnit, onSlot)
 end
 
 local function keysText() return K.Active() and table.concat(BB.Keys(), "+") or nil end
-local function bind()
+-- all: every press, empty ones too (in a fight a change of form may fill one: FormFollow.lua).
+local function bind(all)
     ClearOverrideBindings(owner)
+    boundAll = all
     local set = {}
     -- (Each of the button's keys, one or two, gets the same modifier presses.)
     for _, key in ipairs(K.Active() and BB.Keys() or {}) do
         for _, slot in ipairs(K.SLOTS) do
-            local modKey = slotText[slot] and K.KeyFor(key, slot)
+            local modKey = (all or slotText[slot]) and K.KeyFor(key, slot)
             if modKey then
                 SetOverrideBindingClick(owner, true, modKey, "FlowBuffButton", K.BUTTON[slot])
                 set[#set + 1] = slot
@@ -365,11 +367,15 @@ local function paint()
     local side = ns.SelfSide and ns.SelfSide() or "left"
     K.side = side
     local right = side == "right"
-    K.DockNames(btn, docked and K.Active() and (not ns.ShowDeck or ns.ShowDeck()), side)
+    local on = K.Active() and (not ns.ShowDeck or ns.ShowDeck())   -- (0.35.583: the buttons' toggle)
+    K.DockNames(btn, docked and on, side)
+    -- (26.52.115) Once a press has held something all four keep their place (EmptyPress.lua EP.Place).
+    if next(slotStep) ~= nil then K.places = true end
     for index, slot in ipairs(K.SLOTS) do
         local ic = icons[slot]
-        local s = K.Active() and (not ns.ShowDeck or ns.ShowDeck()) and slotStep[slot] or nil   -- (0.35.583: the buttons' toggle)
-        if s and not ic then
+        local s = on and slotStep[slot] or nil
+        local place = on and K.places
+        if (s or place) and not ic then
             -- (A button of the game's secure kind, so a click on the icon casts
             -- it: 0.35.227. Set here, which only runs out of a fight.)
             ic = CreateFrame("Button", nil, btn, "SecureActionButtonTemplate")
@@ -393,6 +399,7 @@ local function paint()
             ic.label:SetTextColor(0.85, 0.85, 0.85)
             ic:EnableMouse(true)
             ic:SetScript("OnEnter", function(self)
+                if not self.step then ns.emptyPress.PlaceTip(self, self.slot, 2) return end
                 ns.Tip(self, "ANCHOR_LEFT")
                 GameTooltip:AddLine(K.NAME[self.slot] .. " + your buff key: " .. nameOf(self.step), 1, 0.82, 0)
                 if self.step and self.step.reason then GameTooltip:AddLine(self.step.reason, 1, 1, 1, true) end
@@ -403,24 +410,28 @@ local function paint()
             ic.slot = slot
             -- (0.35.864) Its ring: green while its press is held, as on every Flow button (HeldRing.lua).
             ns.heldRing.Make(ic)
+            ns.emptyPress.MakePlace(ic)
             icons[slot] = ic
         end
         if ic then
-            if s then
-                n = n + 1
-                ic.step = s
-                local kind, what, unit, onSlot = K.Attributes(s)
-                unit = ns.ClickUnit(unit)   -- (0.35.875: "auto" and "mouseover" mean nobody to a click on the icon)
-                local text = tostring(kind) .. ":" .. tostring(what) .. "@" .. tostring(unit) .. "#" .. tostring(onSlot)
-                if text ~= ic.set then
-                    ic.set = text
-                    for _, a in ipairs({ "type", "spell", "item", "unit" }) do ic:SetAttribute(a, nil) end
+            ic.step = s
+            local kind, what, unit, onSlot = K.Attributes(s)
+            unit = ns.ClickUnit(unit)   -- (0.35.875: "auto" and "mouseover" mean nobody to a click on the icon)
+            local text = tostring(kind) .. ":" .. tostring(what) .. "@" .. tostring(unit) .. "#" .. tostring(onSlot)
+            if text ~= ic.set then
+                ic.set = text
+                for _, a in ipairs({ "type", "spell", "item", "unit" }) do ic:SetAttribute(a, nil) end
+                ic:SetAttribute("target-slot", onSlot)
+                if kind then
                     ic:SetAttribute("type", kind)
                     ic:SetAttribute(kind, what)
                     ic:SetAttribute("unit", unit)
-                    ic:SetAttribute("target-slot", onSlot)
                 end
-                ic.tex:SetTexture(texOf(s) or "Interface\\Icons\\INV_Misc_QuestionMark")
+            end
+            ns.emptyPress.Place(ic, s == nil)
+            if s or place then
+                n = n + 1
+                if s then ic.tex:SetTexture(texOf(s) or "Interface\\Icons\\INV_Misc_QuestionMark") end
                 -- (Out to the left, nearest first and biggest, bottoms level: as Flow's icon has them.)
                 ic:ClearAllPoints()
                 if docked then
@@ -487,7 +498,8 @@ function K.Apply(fight)
         end
         slotStep[slot] = kind and plan[slot] or nil
     end
-    if changed or keysText() ~= boundKey or boundSet == nil then bind() end
+    local all = fight and ns.buttons and ns.buttons.Has(2, "fight") and true or false
+    if changed or keysText() ~= boundKey or boundSet == nil or boundAll ~= all then bind(all) end
     -- (0.35.729) Every change of what the presses cast, and why, in the log: "if you can detect that or
     -- how we can start to monitor that, so that we know what's causing it".
     local now = K.Summary(plan)
@@ -499,6 +511,61 @@ function K.Apply(fight)
     end
     paint()
     return true
+end
+
+-- (26.52.115) Pure: what a press casts, read from the button. get(name) -> value; name: its click name (K.BUTTON's).
+function K.CastOf(get, name)
+    local kind = get("*type-" .. name)
+    local what = (kind == "spell" or kind == "item") and get("*" .. kind .. "-" .. name) or nil
+    if not what or what == "" then return nil end
+    return { [kind] = what, unit = get("*unit-" .. name) }
+end
+-- What button 2 casts now, by press, or nil (no button).
+function K.Casts()
+    local btn = button()
+    if not btn then return nil end
+    local X = ns.extraButtons
+    local function get(name) return btn:GetAttribute(name) end
+    local out = { key = X.AttrStep(btn) }
+    for _, slot in ipairs(K.SLOTS) do
+        local cast = K.CastOf(get, K.BUTTON[slot])
+        out[slot] = X.SameStep(slotStep[slot], cast) and slotStep[slot] or cast
+    end
+    return out
+end
+-- A change of form in a fight has changed what the presses cast (FormFollow.lua): the icons follow. Pictures only.
+-- -> did anything change?
+function K.Follow()
+    local casts = K.Active() and K.Casts()
+    if not casts then return false end
+    local plan, moved = { key = casts.key }, false
+    for _, slot in ipairs(K.SLOTS) do
+        local s = casts[slot]
+        plan[slot] = s
+        if s ~= slotStep[slot] then
+            moved = true
+            if s then s.kind, s.reason = "damage", ns.extraButtons.FORM_WORDS end
+            slotStep[slot] = s
+            local ic = icons[slot]
+            if ic then
+                ic.step = s
+                if s then ic.tex:SetTexture(texOf(s) or "Interface\\Icons\\INV_Misc_QuestionMark") end
+                ns.emptyPress.Place(ic, s == nil)
+            end
+        end
+    end
+    if moved then
+        K.plan = plan
+        ns.heldRing.PaintDeck(K.DeckEntries(), ns.heldRing.Mod())
+    end
+    return moved
+end
+-- After the fight: what Flow remembers having written is stale, so all of it is written again.
+function K.Forget()
+    for _, slot in ipairs(K.SLOTS) do
+        slotText[slot] = "?"
+        if icons[slot] then icons[slot].set = "?" end
+    end
 end
 
 -- Pure: what the key and each press cast, in a line.

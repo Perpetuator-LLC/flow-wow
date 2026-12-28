@@ -72,26 +72,21 @@ function FM.ButtonOne()
     return out
 end
 
-local fightPlan   -- (the plan as the pull set it: nothing changes it in a fight)
 -- The fight buttons' presses now. -> { { b, slot, spell } }
+-- (26.52.115: in a fight, what buttons 2 to 4 are set to, as button 1's are read. It was the pull's plan, so after a
+-- change of form the sparks ran on the press the spell had in the form before.)
 function FM.Cells(inCombat)
     local out = {}
     local BP, J = ns.buttonPlan, ns.buttons
     if not (BP and J and J.Count and J.Has) then return out end
-    local plan
-    if inCombat then
-        if not fightPlan then
-            local ok, p = pcall(BP.Plan, true)
-            fightPlan = ok and p or {}
-        end
-        plan = fightPlan
-    else
+    local plan = {}
+    if not inCombat then
         local ok, p = pcall(BP.Plan, false)
         plan = ok and p or {}
     end
     for b = 1, J.Count() do
         if b == 1 or J.Has(b, "fight") then
-            local row = plan[b] or {}
+            local row = plan[b] or (inCombat and b > 1 and ns.formFollow.Casts(b)) or {}
             local own = b == 1 and FM.ButtonOne() or nil
             for _, slot in ipairs(FM.SLOTS) do
                 local spell
@@ -192,8 +187,6 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     end
     pcall(FM.Paint, cell)
 end)
-ns:On("PLAYER_REGEN_ENABLED", function() fightPlan = nil end)
-ns:On("PLAYER_REGEN_DISABLED", function() fightPlan = nil end)
 
 function FM.Lines()
     local c = FM.shown

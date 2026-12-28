@@ -40,9 +40,12 @@ ns:Register("test", "press shows: the picture is read from the key's attributes"
     t:ok(X.SameStep(nil, nil) and X.SameStep({ spell = "A" }, { spell = "A" }), "the same")
     t:ok(not X.SameStep({ spell = "Ferocious Bite" }, nil), "a picture with an empty key: a mismatch")
     t:ok(not X.SameStep({ spell = "A" }, { spell = "B" }), "two spells: a mismatch")
-    local shift = { spell = "Rip" }
-    local out = X.WithKey({ { spell = "Ferocious Bite" }, shift, nil, { spell = "Cower" } }, nil)
-    t:ok(out[1] == nil and out[2] == shift and out[3] == nil and out[4].spell == "Cower", "the key replaced, the presses and holes kept")
+    local shift, cower = { spell = "Rip" }, { spell = "Cower" }
+    local out, off = X.Truth({ { spell = "Ferocious Bite" }, shift, nil, cower }, getter({ ["shift-type1"] = "spell", ["shift-spell1"] = "Rip",
+        ["alt-type1"] = "spell", ["alt-spell1"] = "Cower", ["ctrl-type1"] = "macro" }))
+    t:ok(out[1] == nil and out[2] == shift and out[3] == nil and out[4] == cower, "the key replaced, the presses and holes kept")
+    t:ok(#off == 1 and off[1] == 1, "and the key is the one that differed")
+    t:eq(#(select(2, X.Truth({ nil, { type = "interact", label = "Skin Highland Strider" } }, getter({})))), 0, "a press following Flow's pick to a corpse: left as it is")
 end)
 
 -- (26.52.98) What a button shows against what its key does, as show() judges it (X.KeyAgrees). A step the game does by
