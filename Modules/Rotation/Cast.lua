@@ -1200,6 +1200,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
         -- never whatever the icon showed last (it was Attack, pressed again
         -- mid-fight it stopped your swing).
         local s = E.current
+        if ns.tankHeal then s = ns.tankHeal.AtPull(s) end   -- (26.53.30: no heal on the key of one who tanks with a healer there)
         local def = E:Definition()
         local spell = def and def.pullLock and def.pullLock(s, E) or (s and s.spell)
         -- (0.35.983) A class without a pullLock (and one whose first rotation is off: no pick at all, the

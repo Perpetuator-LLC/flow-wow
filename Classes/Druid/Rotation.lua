@@ -230,9 +230,12 @@ local function formName()
     if caster() then return "caster" end
     return nil
 end
-local function badlyHurt(c)
+local function badly(c)
     return c.lowHealth == true or ((c.engine and c.engine.hurt) or 0) >= ns.DRUID_BAD_HURT
 end
+-- (26.53.30) A bear with a healer in the group (c.healer: TankHeal.lua) isn't told to stun and heal, however hurt: Roar,
+-- Swipe and Maul go on. The two heals below still ask plain `badly`: the engine holds them back and says so in the log.
+local function badlyHurt(c) return not c.healer and badly(c) end
 function ns.DruidStomp(form) return form == "caster" end
 function ns.DruidGrasp(form, hasGrasp) return form == "caster" and not hasGrasp end
 function ns.DruidPreHot(form, bad, hasRejuv) return form == "caster" and not bad and not hasRejuv end
@@ -250,9 +253,9 @@ local overwhelmed = {
     { spell = "Bash", target = true, kind = "emergency", reason = "Badly hurt: stun the one on you, then heal behind it",
       when = function(c) return c.hostile and ns.DruidBash(formName(), badlyHurt(c)) end },
     { spell = "Regrowth", kind = "heal", shift = true, reason = "Badly hurt: heal now (casting it takes you out of the form)",
-      when = function(c) return ns.DruidShiftHeal(formName(), badlyHurt(c)) and needBuff("Regrowth", 3) end },
+      when = function(c) return ns.DruidShiftHeal(formName(), badly(c)) and needBuff("Regrowth", 3) end },
     { spell = "Healing Touch", kind = "heal", shift = true, reason = "Badly hurt: heal now (casting it takes you out of the form)",
-      when = function(c) return ns.DruidShiftHeal(formName(), badlyHurt(c)) end },
+      when = function(c) return ns.DruidShiftHeal(formName(), badly(c)) end },
     { spell = "Rejuvenation", kind = "heal", reason = "Several on you: a heal that keeps ticking in Bear Form",
       when = function(c) return ns.DruidPreHot(formName(), badlyHurt(c), not needBuff("Rejuvenation", 2)) end },
     { spell = "Dire Bear Form", kind = "buff", reason = "Several on you: Bear Form takes far less damage",
@@ -404,6 +407,8 @@ ns:Register("rotation", "DRUID", {
     -- Shifts form: Flow learns which spells take you out of a form and says
     -- so in their tooltips (Modules/Rotation/FormSpells.lua).
     shapeshifts = true,
+    -- You hold the enemies only in these (TankHeal.lua: as a cat or yourself you heal as ever, whatever your role).
+    tankForms = BEAR,
     -- Heals over time: put on early (Engine EarlyHeal), counted as on you for
     -- their duration after you cast them.
     hots = { "Rejuvenation" },

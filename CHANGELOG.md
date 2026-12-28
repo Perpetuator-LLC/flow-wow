@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.30
+
+Not checked in game yet:
+
+- **While you tank and your group has a healer, Flow no longer tells you to heal yourself.** A bear in Razorfen Downs, a healer beside them, was told Regrowth for a whole fight. Casting it ends Bear Form with the enemies on you.
+  Now, however hurt you are, button 1 goes on with your tanking spells: Demoralizing Roar, Swipe, Maul. It no longer tells you to Bash one and heal behind it either.
+- That goes for every class that's holding the enemies: Bear Form, Defensive Stance, Righteous Fury, or the tank role in your group. Only heals that cost you the tanking are left out: one that ends your form, or one with a cast time. A paladin's
+  Word of Glory, your healthstone and your potion are suggested as before.
+- A healer is someone whose role in the group is healer, alive, online and near. If they die, or you're alone, Flow tells you to heal as before. A priest, druid, shaman or paladin without a role isn't taken for one.
+- Your heals stay on their buttons and keys. In Cat Form, out of a fight, and for anyone who isn't tanking, nothing changes. `/flow rot why` says whether your heals are held back and why, and the log says it once a fight.
+
 ## 26.53.29
 
 Not checked in game yet:

@@ -143,6 +143,7 @@ function P.Holds(kind, class, form, fury)
     return false
 end
 local function isFury(name) return name == "Righteous Fury" end
+P.IsFury = isFury   -- (TankHeal.lua asks the same)
 P.HOLD_SECS = 1      -- how long an answer is good for (a change of form asks again at once)
 local holdAt, holdNow = nil, false
 function P.Tanking()

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Tanks keep tanking** (26.53.30, not checked in game yet): in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that
+  would end your form or take time to cast. Without a healer it tells you to heal, as before.
 - **Walks counted by the ground you've walked** (26.53.25, not checked in game yet): how far it is to the next zone is the way along your own trails, not straight lines over the hills, so the choice
   between walking, a flight and another flight is right more often. A spot where the map only changes its name is no way through.
   Trips are weighed at the speed of your long walks (26.53.26), so a few steps in another form don't change the flight.

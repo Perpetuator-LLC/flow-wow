@@ -135,6 +135,8 @@ function E:Context()
         role = ns.LevelingRole and ns:LevelingRole() or "dps",
         lowHealth = A.LowHealthWarning(),   -- the game's red low-health warning is on
         loc = A.LossOfControl(),            -- "STUN", "FEAR"... when something holds you
+        -- (26.53.30) You tank, and this healer of your group has you (nil: heal yourself as ever). TankHeal.lua.
+        healer = inCombat and ns.tankHeal and ns.tankHeal.Healer(self:Definition()) or nil,
         engine = self,
     }
 end
@@ -215,6 +217,13 @@ local function priorityFor(def, ctx)
     return (def.priorities and def.priorities[ctx.fightType]) or def.priority or {}
 end
 
+-- (26.53.30) A heal your group's healer is there for, while you tank (TankHeal.lua): noted once a fight, and not suggested.
+local function heldBack(ctx, rule)
+    if not (ctx.healer and rule.kind == "heal" and ns.tankHeal.Holds(rule.spell, rule.shift)) then return false end
+    ns.tankHeal.Note(ctx, rule.spell)
+    return true
+end
+
 local function ruleReady(self, rule, ctx)
     -- No buff nagging in inns and cities (resting): you rebuff on the way out.
     if rule.kind == "buff" and not ctx.inCombat and E.Resting() then return false end
@@ -226,7 +235,7 @@ local function ruleReady(self, rule, ctx)
         if not ok then self.lastError, self.lastErrorAt = tostring(w), GetTime() return false end
         if not w then return false end
     end
-    return self:Ready(rule.spell, rule.target and "target" or nil)
+    return self:Ready(rule.spell, rule.target and "target" or nil) and not heldBack(ctx, rule)
 end
 
 local function suggest(rule, ctx, note)
@@ -959,6 +968,13 @@ function E:BreakFree(ctx)
         end
     end
 end
+-- A heal spell for right now in a fight, or nil: by your real health, the game's low-health warning, then Flow's estimate.
+function E:FightHeal(ctx, def)
+    -- Your health is hidden (Forever): the game's own low-health warning
+    -- says when you're at about a third or less: heal now, fastest first.
+    local h = def.heals and (self:HealDecision(ctx, def.heals) or self:LowHealthHeal(ctx, def.heals, def.hots)) or nil
+    return h or self:EarlyHeal(ctx, def)
+end
 -- The heal to suggest now, or nil. In a fight: a healthstone or potion at
 -- low health, then heal spells (real health, the game's low-health warning,
 -- then Flow's estimate). Out of one: only your recovery order.
@@ -968,13 +984,13 @@ function E:HealStep(ctx, def)
     -- Out of a fight: your recovery order, then a drink if you're low on mana
     -- (also while you eat: Recover waits while you eat, drinking doesn't).
     if not ctx.inCombat then return self:Recover(ctx, def) or self:DrinkStep(ctx) end
-    local h = self:Emergency(ctx)
-    if not h and def.heals then
-        -- Your health is hidden (Forever): the game's own low-health warning
-        -- says when you're at about a third or less: heal now, fastest first.
-        h = self:HealDecision(ctx, def.heals) or self:LowHealthHeal(ctx, def.heals, def.hots)
+    local h = self:Emergency(ctx) or self:FightHeal(ctx, def)
+    -- (26.53.30) You tank with a healer there: only a heal that keeps you at it (TankHeal.lua).
+    local TH = ns.tankHeal
+    if h and ctx.healer and TH.IsHeld(h) then
+        TH.Note(ctx, h.spell)
+        h = self:FightHeal(ctx, TH.Kept(def))
     end
-    h = h or self:EarlyHeal(ctx, def)
     if h then h.fightType = ctx.fightType end
     return h
 end
@@ -1087,9 +1103,11 @@ local owSince, owSkip = {}, {}
 local function owReady(self, rule, ctx)
     if not rule.shift then return ruleReady(self, rule, ctx) end
     if not self:Knows(rule.spell) then return false end
-    if not rule.when then return true end
-    local ok, w = pcall(rule.when, ctx)
-    return ok and w and true or false
+    if rule.when then
+        local ok, w = pcall(rule.when, ctx)
+        if not (ok and w) then return false end
+    end
+    return not heldBack(ctx, rule)
 end
 function E:Overwhelmed(ctx, def)
     local list = def and def.overwhelmed
@@ -1302,6 +1320,10 @@ function E.TooFar(inRange, checked)
     return E.Yes(checked, false) and E.Yes(inRange, true) == false
 end
 
+-- Pure: can you reach this person of your group now? (The game's answers in, as E.Yes gives them.)
+function E.Reachable(there, you, online, dead, seen, friend, far)
+    return (there and not you and online and not dead and seen and friend and not far) and true or false
+end
 -- Your party or raid, without you: only people you can buff now (online,
 -- alive, near enough to see, friendly). Anything the game hides counts in
 -- their favour; the cast itself is checked before Flow suggests it.
@@ -1313,10 +1335,9 @@ function E.GroupUnits()
     local mine = raid and E.SubgroupNow(n) or nil
     for i = 1, n do
         local unit = (raid and "raid" or "party") .. i
-        if Yes(UnitExists(unit), true) and not Yes(UnitIsUnit(unit, "player"), false)
-            and Yes(UnitIsConnected(unit), true) and not Yes(UnitIsDeadOrGhost(unit), false)
-            and Yes(UnitIsVisible(unit), true) and Yes(UnitIsFriend("player", unit), true)
-            and not E.TooFar(UnitInRange(unit)) then
+        if E.Reachable(Yes(UnitExists(unit), true), Yes(UnitIsUnit(unit, "player"), false),
+            Yes(UnitIsConnected(unit), true), Yes(UnitIsDeadOrGhost(unit), false),
+            Yes(UnitIsVisible(unit), true), Yes(UnitIsFriend("player", unit), true), E.TooFar(UnitInRange(unit))) then
             local _, class = UnitClass(unit)
             class = A.Safe(class)
             local assigned = A.Safe(UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit)) or "NONE"
@@ -1945,6 +1966,8 @@ function E:Explain()
         local okF, food = pcall(function() return BI and BI.FoodWhy and BI.FoodWhy() end)
         if food or not okF then out[#out + 1] = okF and food or ("Well Fed food: " .. tostring(food)) end
     end
+    local okT, own = pcall(function() return ns.tankHeal.Why(def) end)
+    if own then out[#out + 1] = okT and own or ("Heals on yourself: " .. tostring(own)) end
     local hl = E._health or {}
     out[#out + 1] = string.format("Full-health check: your health changed %d time(s) out of a fight this session, and cleared the estimate %d time(s). Auto attack at the pull: %s; swinging now: %s",
         hl.out or 0, hl.cleared or 0, E.AutoAttackOn() and "on" or "off", tostring(A.Swinging()))
@@ -2255,7 +2278,8 @@ end)
 function E.NoteShiftPress() if track then track.shift = track.shift + 1 end end
 
 -- One line on what happened. r: { fight, level, lowAt, healAt, healSeen,
--- heals, shift, oom, enemy = { name, level, class }, hurtMax, healKnown }.
+-- heals, shift, oom, enemy = { name, level, class }, hurtMax, healKnown,
+-- healHeld (you tanked with a healer there, so your own heals weren't advised: TankHeal.lua) }.
 function E.DeathSummary(r)
     local parts = { string.format("died after %d s", r.fight or 0) }
     local e = r.enemy
@@ -2280,11 +2304,14 @@ function E.DeathFindings(r)
     if r.oom then
         out[#out + 1] = "You were out of mana, so heals and spells couldn't be cast. Drink to full between fights."
     end
-    if r.lowAt and r.healKnown and (r.heals or 0) == 0 then
+    if r.healHeld then
+        out[#out + 1] = "You were tanking and a healer of your group was near, so Flow kept to your tanking spells and left the healing to them."
+    elseif r.lowAt and r.healKnown and (r.heals or 0) == 0 then
         out[#out + 1] = string.format("The low-health warning came on %d s before you died, but no heal was cast: Shift + your easy key casts %s on you, even in a fight.",
             fight - r.lowAt, r.healKnown)
     end
-    if r.healKnown and not r.healAt and fight >= 12 then
+    if r.healHeld then   -- (said above: no heal was due from you)
+    elseif r.healKnown and not r.healAt and fight >= 12 then
         out[#out + 1] = string.format("Flow didn't suggest a heal this fight (its estimate of how hurt you were only reached %d): it should have warned you sooner.", r.hurtMax or 0)
     elseif r.healAt and r.lowAt and r.healAt >= r.lowAt then
         out[#out + 1] = "Flow's first heal suggestion came only with the low-health warning: too late."
@@ -2322,7 +2349,8 @@ ns:On("PLAYER_DEAD", function()
     end
     local level = UnitLevel("player")
     local r = { fight = GetTime() - t.start, level = level, lowAt = t.lowAt, healAt = t.healAt, healSeen = t.healSeen,
-                heals = t.heals, shift = t.shift, oom = oom, enemy = t.enemy, hurtMax = t.hurtMax, healKnown = healKnown }
+                heals = t.heals, shift = t.shift, oom = oom, enemy = t.enemy, hurtMax = t.hurtMax, healKnown = healKnown,
+                healHeld = ns.tankHeal and ns.tankHeal.said and not t.healAt or nil }   -- (one suggested later, the healer dead: as ever)
     local summary, findings = E.DeathSummary(r), E.DeathFindings(r)
     -- Saved for the post-mortem (tools\claude-bridge.ps1 passes it on as a DEATH line).
     local id = ns.db.deathNext or 1

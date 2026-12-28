@@ -201,6 +201,20 @@ All of it is set at the pull. A press you gave a spell is never taken. A class w
 Healing potions and bandages can be used in Bear and Cat Form and don't end it (a player's combat logs, November and December 2026:
 43 uses, none refused for the form). No healthstone was in those logs; the diagnostics' "emergency heals" keep the game's answers.
 
+### Tanking with a healer (26.53.30)
+
+In a fight, while you hold the enemies and a healer of your group has you, Flow's advice leaves out your heals that cost you the
+tanking (`TankHeal.lua`). Only the advice: the heals keep their presses on every button, and a press of one casts it.
+
+- **You hold them:** in a form of the rotation's `tankForms` (a druid's Bear Forms; a cat never, whatever the role), Defensive
+  Stance, Righteous Fury, or the tank role in the group; with no role in the group, the one Flow plays you as.
+- **A healer has you:** someone whose role in the group is healer, alive, online and near (`E.GroupUnits`). Nobody is taken for one by class.
+- **Left out:** a heal that ends your form, or one with a cast time, and what leads up to one (Bash or War Stomp to heal behind). An
+  instant one, an `emergencyHeal`, a healthstone and a potion stay.
+- **The key at the pull** isn't locked to such a heal, on button 1 or another Fight button. A Heal button's key is its own job and stays.
+
+`/flow rot why` has a line "Heals on yourself"; the log's `[heal]` part says "held back" once a fight.
+
 ### In a fight nothing is decided
 
 A secure button can't change what it casts in combat. So:

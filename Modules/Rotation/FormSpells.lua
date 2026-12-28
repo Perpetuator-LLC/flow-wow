@@ -296,6 +296,8 @@ function FS.FightKey(step, b)
     if drops and E and E.Critical then
         local okC, c = pcall(E.Critical)
         critical = okC and c or false
+        -- (26.53.30) You tank with a healer there: no danger of yours puts a heal on a fight button's key (TankHeal.lua).
+        if critical and step.kind == "heal" and ns.tankHeal and ns.tankHeal.Healer(E:Definition()) then critical = false end
     end
     local own = false
     if drops and b and ns.buttonPlan and ns.buttonPlan.OwnJob then

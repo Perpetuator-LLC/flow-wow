@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.29; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.30; unchecked)
 
+- [ ] (26.53.30) Tank a dungeon in Bear Form with a healer whose role in the group is healer, a few long pulls. **See:** button 1's advice is Demoralizing Roar, Swipe or Maul to the end of each fight, never Regrowth, Healing Touch or "Bash, then heal". Press a heal on the
+  heal button. **See:** it's cast. Then `/reload`: the log has one "held back ...: you're tanking in ..." line a fight, with the healer's class and no name. **(unchecked)**
+- [ ] (26.53.30) The same with the healer dead or far behind, and alone. **See:** badly hurt, the heal is suggested as before; `/flow rot why` says nobody near has the healer role. In Cat Form in that group: as before. **(unchecked)**
 - [ ] (26.53.29) `/flow problems`. **See:** no two "blocked" lines that differ only in a button's number; "1 to 10" in one line instead, with the count. **(unchecked)**
 - [ ] (26.53.28) A dungeon in a group of four or five with the threat bars on, several pulls long. **See:** coloured bars on the enemies to the last pull, never a change to the plain dark badge half-way. Then `/reload`: "--- problems" has no "threat bar" row, and the
   "threat" part says "the bars fill". **(unchecked)**
