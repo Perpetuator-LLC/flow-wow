@@ -250,6 +250,10 @@ function A.Buff(unit, match)
     return false, 0
 end
 
+-- Pure: is an aura always on (a form, tracking, an aura)? Only when the game says both its length and its end are 0:
+-- one it hides (nil here) or gives a length for isn't called always on.
+function A.AlwaysOn(duration, expires) return duration == 0 and expires == 0 end
+
 -- Every helpful aura on unit, for a list (Your Buffs): { { name, icon, at } }, `at` the time it runs out by
 -- GetTime(), math.huge for one with no end. nil when the game won't say: a refused read, or any name or
 -- time it hides (in a fight), so a caller keeps what it had rather than showing a part as the whole.
@@ -258,24 +262,25 @@ end
 -- debuffs. A harmful row carries harm = true.
 -- (26.52.18) A row also carries inst (the aura's ID on the unit) and spell (its spell ID) for its tooltip
 -- (AuraTip.lua), each nil when the game doesn't say: that alone never spoils the read.
+-- A row carries always = true when the game says it has no time to count (A.AlwaysOn), for Flow Buffs' collapsed icons.
 function A.Auras(unit, filter, into)
     local harm = filter == "HARMFUL"
     local older = harm and UnitDebuff or UnitBuff
     local out, n = into or {}, 0
     for i = 1, 40 do
-        local name, icon, expires, inst, spell
+        local name, icon, expires, lasts, inst, spell
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, harm and "HARMFUL" or "HELPFUL")
             if not ok then return nil end
             if not a then break end
             name, icon, expires = Safe(a.name), Safe(a.icon), Safe(a.expirationTime)
-            inst, spell = Safe(a.auraInstanceID), Safe(a.spellId)
+            lasts, inst, spell = Safe(a.duration), Safe(a.auraInstanceID), Safe(a.spellId)
         elseif older then
-            local ok, nm, ic, _, _, _, e, _, _, _, id = pcall(older, unit, i)
+            local ok, nm, ic, _, _, d, e, _, _, _, id = pcall(older, unit, i)
             if not ok then return nil end
             if issecret and issecret(nm) then return nil end
             if not nm then break end
-            name, icon, expires, spell = nm, Safe(ic), Safe(e), Safe(id)
+            name, icon, expires, lasts, spell = nm, Safe(ic), Safe(e), Safe(d), Safe(id)
         else
             return nil
         end
@@ -285,6 +290,7 @@ function A.Auras(unit, filter, into)
         row.name, row.icon, row.harm = name, icon, harm or nil
         row.inst, row.spell = inst, spell
         row.at = (expires > 0) and expires or math.huge
+        row.always = A.AlwaysOn(lasts, expires) or nil
         out[n] = row
     end
     for i = #out, n + 1, -1 do out[i] = nil end

@@ -43,7 +43,7 @@ ns:Register("editPane", "buffs", { name = "Flow Buffs", short = "Buffs", order =
     rows = function()
         local B = ns.buffStrip
         if not B then return {} end
-        return { { text = "Show your buffs", checked = B.Shown(), func = function() B.Set(not B.Shown()) end } }
+        return { { text = "Show your buffs", checked = B.Shown(), func = function() B.Set(not B.Shown()) end }, B.CollapseRow() }
     end })
 ns:Register("editPane", "unitframes", { name = "Flow Unit Frames", short = "Unit Frames", order = 4,
     note = "Drag a frame to move it; Ctrl + wheel sizes it.",

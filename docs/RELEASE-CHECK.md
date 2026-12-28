@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.106; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.107; unchecked)
 
+- [ ] (26.52.107) With Flow Buffs on, in a form and with Find Herbs on, cast a buff with a timer on yourself, then right-click a buff and tick "Collapse always-on buffs". **See:** the form, the
+  tracking and any other buff with no time are plain icons in a line at the very bottom, from the left, the timed ones in rows over them; the bar hasn't moved. Point at an icon: its own tooltip.
+  Untick. **See:** the rows that say "on" are back.
+- [ ] (26.52.107) With it ticked, start a fight, change form in it and let a buff run out. **See:** no error; the icons and rows are right again at the latest when the fight ends. After a `/reload`,
+  "--- aura tooltips" in read-diag ends with a "Flow Buffs:" line: every buff you know is always on is named after "always on:", none after "doesn't say it lasts for good".
 - [ ] (26.52.106) With a step to accept or hand in a quest, click the eye beside it on the Flow Tracker, walk up and press Flow Look's key. **See:** they're targeted, a star over their head, nothing
   cast, no message in the chat, "Blocked actions" empty after a `/reload`. Press again. **See:** the star stays. Accept the quest. **See:** the eye goes off.
 - [ ] (26.52.106) With "Out in the world" on button 4 and an eye on common mobs, press button 4's key. **See:** it shows your tag spell and "Look for ..." or "Target and tag ...", and does what Flow

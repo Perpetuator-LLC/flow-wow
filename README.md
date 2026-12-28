@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Collapse always-on buffs, in Flow Buffs** (26.52.107, off until you tick it; not checked in game yet): forms, tracking and auras become a line of
+  plain icons at the bottom, under the buffs with a timer. Right-click a buff to tick it.
 - **An eye beside the people you go to talk to** (26.52.106, not checked in game yet): click it on the Flow Tracker and Flow Look's key targets the quest giver and
   puts a star over their head. And your "Out in the world" button does Flow Look too, so it needs no key of its own.
 - **Flow Look's key goes to the closest one** (26.52.105, not checked in game yet): a far mob targeted and another right beside you: the next press
@@ -1416,7 +1418,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   checked in game yet): a plain list under your player frame of the buffs on you with the time left, soonest
   first, at most 8 rows and then "+N more". Move it in Flow Edit Mode. (26.52.2) Right-click a buff for its options:
   how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it
-  grows, your debuffs (with your buffs or apart after them, and how many), sort by time left; the same options stand in
+  grows, your debuffs (with your buffs or apart after them, and how many), sort by time left, and (26.52.107) "Collapse
+  always-on buffs": forms, tracking and auras as plain icons at the bottom, under the timed ones; the same options stand in
   Flow Settings, On their windows, Flow Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
   game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames.
   (26.52.28) "Show weapon enchants in that list" adds a row for the stone, oil or poison on each weapon: its name, the time

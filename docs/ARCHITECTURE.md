@@ -1774,6 +1774,10 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   Flow Buffs' look is pure: `B.Layout(n, { style, dir, perRow, size, width, from })` gives every cell's place and the
   frame's size; its options are `ns.db.screen.buffStripLook` (shared, as its place is), read through `B.Opt` (a value
   Flow can't use reads as the default) and changed by `B.SetOpt`, from its right-click menu (`B.MenuRows`) or Flow Settings.
+  "Collapse always-on buffs" (26.52.107, the option `collapse`, off): a row of `A.Auras` carries `always` only when the game says
+  its length and its end are both 0 (`A.AlwaysOn`), never by name; `B.Split` parts those from the rest (a debuff keeps its row) and
+  `B.Arrange` places rows, debuffs apart and icons, the icons lowest on the screen whichever way the bar grows. `B.Lines` (under
+  "--- aura tooltips") says what the game called always on. The strip's own size never changes with it.
   A stone, oil or poison on a weapon is no aura: `B.WeaponRows` (26.52.28, off until ticked) makes rows like a buff's with a
   `slot`, named by `B.EnchantText` from the weapon's tooltip lines, and `ns.auraTip` shows the weapon (`slot` in what `get` gives).
 - **A buff's or debuff's tooltip** is `ns.auraTip` (`Modules/AuraTip.lua`, 26.52.18) in every view that draws auras: once

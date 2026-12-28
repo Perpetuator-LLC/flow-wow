@@ -436,6 +436,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.52.107** Flow Buffs: collapse always-on buffs (forms, tracking, auras) into plain icons at the bottom, under the ones with a timer (off until you tick it; not checked in game). *Right-click a buff: "Collapse always-on buffs"; or Flow Settings, On their windows, Flow Buffs*
 - **26.52.78** Flow Settings in a fight: a window of Flow's own with the same page (the game's Options can't be opened then; not checked in game). *Any window's cog; `/flow settings`*
 - **26.52.75** Flow Top Bar's bag slots have the profession pouch and the keyring too; "Show the keyring" and "Open the keyring" in the bag item's menu (not checked in game yet). *Right-click the bag item, "Show bag slots"; Shift-click it for the keyring*
 - **26.52.33** Every text box in Flow answers the same keys: Tab and Shift+Tab go round a window's boxes, Enter keeps, Escape puts back what was there (not checked in game). *Any Flow window with a box to type in*

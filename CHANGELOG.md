@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.107
+
+Not checked in game yet:
+
+- **Collapse always-on buffs, in Flow Buffs.** "Show the items that are always on, like aquatic form, find herbs, poised ... as just regular icons underneath at the very bottom of the bar, and then
+  the ones that have the actual timers are above that." Tick it, and every buff with no time to count becomes a plain icon, side by side from the left under the ones with a timer, with a new line when
+  they don't fit the bar's width. Off at first: Flow Buffs looks as it did.
+  - Right-click a buff, "Collapse always-on buffs". It's in Flow Settings (On their windows, Flow Buffs) and Flow Edit Mode's Flow Buffs options too, and changes at once, in a fight too.
+  - Flow goes by what the game says of each buff, for every class. One it can't tell about keeps its row, and so does a debuff.
+  - The icons are at the bottom when the bar grows up too. The bar stays where you put it. Growing left, they start from the right, as the rest does.
+  - Point at an icon for its tooltip; right-click it for the options. "How many buffs" counts rows and icons together, the ones with a timer first.
+
+
 ## 26.52.106
 
 Not checked in game yet:
