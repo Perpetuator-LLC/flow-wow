@@ -128,17 +128,32 @@ is named by what's held; button 2's presses have names of their own.
 On a button without Fight a spell's press doesn't depend on your form, on a fight, on what's due or on a `/reload`
 (`SteadyPress.lua`). The layout is dealt once, by the plan's own rules, from every spell of the button's jobs that you know in
 a fixed order with nothing due: heals from the key on, bringing back the dead on Alt and Ctrl + Shift, cures, then buffs,
-then what fills up. It changes only when you learn a spell, a job changes, or you start or stop carrying a potion.
+then what fills up. It changes only when you learn a spell or a job changes; emergency heals (below) are laid over it.
 
 - A press you gave a spell is yours; the spell that lives there steps aside.
 - What's due takes the *key* as before; the presses don't move.
 - A spell that can't be cast now leaves its press empty. Revive (Redemption, Resurrection, Ancestral Spirit) is never offered in
-  a fight (`NF.SEED`); its press there is nobody else's. With a potion in your bags the potion has that press, and Rebirth
-  keeps Alt.
+  a fight (`NF.SEED`); its press there goes to an emergency heal you carry, or stays empty: never to a filler.
 - Buttons with Fight keep a layout for each form.
 
 `PressWatch.lua` `PW.Strays` compares the pulls: a spell of such a button on another press than before is a Flow Problems
 entry and a line under "--- pull".
+
+### Emergency heals (26.52.117)
+
+What saves you when a fight goes wrong is part of the Heal job (`EmergencyHeals.lua`), on the first button that heals and
+doesn't fight. In this order:
+
+1. **Your form's own** (Frenzied Regeneration in Bear and Dire Bear Form): the button's *key* while you're in that form, on you.
+   The key's own heal (Rejuvenation) would take you out of the form; the others keep their presses. The game's form handler
+   (`FormFollow.lua`) changes that key in a fight, both ways.
+2. **Your class's own** (Lay on Hands, Last Stand, Desperate Prayer): a press of its own, always the same.
+3. **What you carry**: a healthstone, then a potion, then a bandage, each on a press that can do nothing in a fight, Ctrl + Shift
+   first: an empty one, one whose spell can't be cast in a fight (Revive) or whose reagent you lack (Rebirth without a seed),
+   then one that only fills up. With none left it isn't shown. Out of a fight the spell has its press back.
+
+All of it is set at the pull. A press you gave a spell is never taken. A class with a new one registers it (`emergencyHeal`).
+Whether the game lets a form use a potion or a bandage isn't known: the diagnostics' "emergency heals" keep its answers.
 
 ### In a fight nothing is decided
 

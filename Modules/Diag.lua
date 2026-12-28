@@ -335,6 +335,7 @@ function D:Snapshot(reason, spread)
             if ns.pressFace then for _, l in ipairs(ns.pressFace.Lines()) do print(l) end end
             if ns.swingEdge then for _, l in ipairs(ns.swingEdge.Lines()) do print(l) end end   -- (0.35.1044)
         end },
+        { "emergency heals", function() for _, l in ipairs(ns.emergencyHeals.Lines()) do print(l) end end },   -- (26.52.117)
         { "pet", function() if ns.petSend then for _, l in ipairs(ns.petSend.Lines()) do print(l) end end end },
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)
         { "situations", function() if ns.situations then for _, l in ipairs(ns.situations.Lines()) do print(l) end end

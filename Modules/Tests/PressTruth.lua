@@ -205,7 +205,7 @@ local function deal(H, o, pins)
     local form = o.form or "none"
     H.form[form] = H.form[form] or {}
     steadyNow = steadyNow or BP.SteadyHomes(BP.SteadyCands(KNOWN), list)
-    BP.HomesPut(H.form[form], H.any, steadyNow, nil, fights)
+    BP.HomesPut(H.form[form], H.any, steadyNow, fights)
     local plan = BP.Allocate(moment(o), list, {}, H.form[form], o.fight)
     BP.HomesKeep(H.form[form], H.any, fights)
     return plan
@@ -238,7 +238,7 @@ ns:Register("test", "steady presses: heals, cures and buffs on one press in ever
     t:eq(text(plan[4]), want, "button 4 doesn't notice")
 end)
 
-ns:Register("test", "steady presses: a press kept for Revive is nobody else's in a fight, and the potion has its own", function(t)
+ns:Register("test", "steady presses: a press kept for Revive is no filler's in a fight", function(t)
     local BP, NF = ns.buttonPlan, ns.noFight
     t:ok(NF.No("Revive", {}) and NF.No("Redemption", {}) and not NF.No("Rebirth", {}), "Revive is for after a fight, Rebirth for one")
     -- A button that lends its empty presses (no "Only these jobs").
@@ -247,15 +247,8 @@ ns:Register("test", "steady presses: a press kept for Revive is nobody else's in
     local homes = BP.SteadyHomes(BP.SteadyCands(KNOWN), list)
     local plan = BP.Allocate(moment({ fight = true }), list, {}, homes, true)
     t:eq(plan[3].more, nil, "in a fight its press is empty, not a filler's")
-    -- A potion takes Revive's place, never Rebirth's.
-    local with = {}
-    for k, v in pairs(KNOWN) do with[k] = v end
-    with.potion = true
-    local steady = BP.SteadyHomes(BP.SteadyCands(with), buttons())
-    homes = BP.HomesPut({}, {}, steady, "item:929", { true, true })
-    t:ok(homes["item:929"].slot == "more" and homes["spell:Rebirth"].slot == "alt", "the potion on Ctrl + Shift, Rebirth still on Alt")
     -- No fighting button is given one.
-    for id, h in pairs(steady) do t:ok(h.b >= 3, id .. " on a button without Fight") end
+    for id, h in pairs(homes) do t:ok(not h.steady or h.b >= 3, id .. " on a button without Fight") end
 end)
 
 ns:Register("test", "steady presses: the plan on your own buttons is the same twice, due or not", function(t)

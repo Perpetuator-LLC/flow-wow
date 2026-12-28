@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.117
+
+Not checked in game yet:
+
+- **Emergency heals, on your heal button.** "In bear form tanking ... Frenzied Regeneration should show up as one of my heals in that mode ... pots should be part of these ... bandages could be in there." What saves you when a fight
+  goes wrong is now part of the Heal job, for every class: your form's or class's own first (Frenzied Regeneration; Lay on Hands, Last Stand, Desperate Prayer), then a healthstone, a healing potion, a bandage.
+  - **In Bear Form the heal button's key is Frenzied Regeneration**, because it's the press you find without looking and every other heal takes you out of the form. Regrowth and Healing Touch keep Shift and Ctrl. Change form in
+    the fight and the key follows, both ways: out of Bear Form it's Rejuvenation again. It's no longer among the fight buttons' spells.
+  - **What you carry goes where nothing can be cast in a fight**: Ctrl + Shift (Revive's press) first, then Rebirth's when you have no seed for it. It's set at the pull and stays for the fight. With every press in use the bandage isn't shown.
+    Out of a fight Revive has its press back.
+  - A press you gave a spell is never taken. *Flow Buttons, the Heal job's options, "Emergency heals you carry"* turns the items off.
+- **The potion was on no button at all.** 26.52.115 said a potion had Ctrl + Shift of button 3 in a fight. It didn't: Flow set it only on Alt of the easy key, and took it off there when your heals moved to a key of their own.
+- Whether the game lets a bear use a potion or a bandage isn't known. The diagnostics now keep the game's answer for each form ("emergency heals").
+
 ## 26.52.116
 
 Not checked in game yet:

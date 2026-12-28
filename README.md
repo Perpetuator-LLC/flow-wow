@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Emergency heals on your heal button** (26.52.117, not checked in game yet): in Bear Form its key is Frenzied
+  Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then.
 - **Your heals, cures and buffs stay on one press** (26.52.115, not checked in game yet): the same in every form, in a fight and out. Change form in a fight and the small icons
   show the new form's spells, and a press with nothing on it keeps its place.
 - **One visit for two quests** (26.52.114, not checked in game yet): when a hand-in opens a quest that's done where another

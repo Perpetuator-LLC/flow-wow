@@ -1129,14 +1129,15 @@ local function readyToPress(id)
     if not ns.ItemOnBar or ns.ItemOnBar(id) then return true end
     local C = ns.cast
     if C ~= nil and C.EmergencyItem ~= nil and C:EmergencyItem() == "item:" .. id then return true end
-    -- (Or Alt + your second key: CareKeys.lua.)
+    -- (Or Alt + your second key: CareKeys.lua; or a press of your Heal button: EmergencyHeals.lua.)
     local K = ns.careKeys
-    return K ~= nil and K.Holds ~= nil and K.Holds("item:" .. id)
+    return (K ~= nil and K.Holds ~= nil and K.Holds("item:" .. id)) or ns.emergencyHeals.PressOf("item:" .. id) ~= nil
 end
 
 -- The healthstone (else healing potion) you carry, usable right now or not:
 -- what Alt + your key is set to before a fight.
 function BI.EmergencyCarry() return BI.PickEmergency(healItems()) end
+function BI.Carry(kind) return BI.PickKind(healItems(), kind) end   -- (26.52.117: "healthstone", "potion" or "bandage", the best)
 
 -- How to press it: Alt + your key when that's the item set on it, else from
 -- your bar or bag (the key itself can't change in a fight).
@@ -1155,6 +1156,8 @@ function BI.EmergencyStep()
     if K and K.Holds and K.Holds("item:" .. it.id) and K.PressFor then
         how = "press " .. (K.PressFor({ item = "item:" .. it.id }, true) or "Alt + your second key")
     end
+    local press = ns.emergencyHeals.PressOf("item:" .. it.id)
+    if press then how = "press " .. press end
     return useStep(it, "emergency", it.kind == "healthstone" and "Healthstone!" or "Healing potion!",
         "Low health: use your " .. it.name .. " now (" .. how .. ")")
 end

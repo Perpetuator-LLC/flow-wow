@@ -92,6 +92,8 @@ end
 -- (Hibernate, Soothe Animal). -> { [spell] = true }
 function FO.Skips(def, rare)
     local out = {}
+    -- (26.52.117) Emergency heals (Frenzied Regeneration) are the Heal button's, when there is one.
+    for spell in pairs(ns.emergencyHeals and ns.emergencyHeals.Taken() or {}) do out[spell] = true end
     local function name(v) return type(v) == "table" and (v.spell or v[1]) or v end
     for _, field in ipairs({ "heals", "hots", "groupBuffs", "dispels" }) do
         for _, v in ipairs(type(def) == "table" and type(def[field]) == "table" and def[field] or {}) do

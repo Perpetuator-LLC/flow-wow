@@ -385,8 +385,11 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             local btn = h and byB[h.b]
             -- (0.35.995) A cure or a res whose home was a key (before this version) finds a new press of its own.
             if h and h.slot == "key" and BP.ONLY_WHEN_DUE[c.from or ""] then homes[id] = nil; btn = nil end
-            if h then h.kind = c.filler and "filler" or c.kind end
-            if btn and (free(id) or (h.slot ~= "key" and onKey[id])) and open(btn, h.slot) and fits(btn, c, h.slot) then take(btn, h.slot, c, "home") end
+            -- (26.52.117: an emergency heal's own press is any of the button's, and the bandage you rest with isn't it.)
+            local save = h and h.spare and (c.spare or c.formHeal) and true or false
+            if h and h.spare and not save then btn = nil end
+            if h and not h.spare then h.kind = c.filler and "filler" or c.kind end
+            if btn and (free(id) or c.spare or (h.slot ~= "key" and onKey[id])) and open(btn, h.slot) and (save or fits(btn, c, h.slot)) then take(btn, h.slot, c, "home") end
         end
     end
     -- (26.52.115) A press kept for a spell that isn't to be had now (Revive in a fight: SteadyPress.lua) stays empty:
@@ -852,9 +855,20 @@ function BP.Candidates(fight)
     if quick then add({ spell = quick, kind = "heal", unit = healUnit }, "heal", 95, nil, hurt, "quick") end
     for i, spell in ipairs(def and def.hots or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 90 - i, nil, hurt, "hot") end end
     for i, spell in ipairs(def and def.heals or {}) do if knows(spell) then add({ spell = spell, kind = "heal", unit = healUnit }, "heal", 85 - i, nil, hurt, "heal") end end
-    -- Your healthstone or potion: rare, but it saves you.
-    local emerg = C and C.EmergencyItem and C:EmergencyItem()
-    if emerg then add({ item = emerg, kind = "emergency", unit = "player" }, "emergency", 80, true, nil, "potion") end
+    -- (26.52.117) Emergency heals (EmergencyHeals.lua): your form's own, your class's, then what you carry. EH.Place
+    -- gives each its press below; the items were button 1's Alt only, and nobody's once your heals left that key.
+    local EH = ns.emergencyHeals
+    if EH.Button() then
+        local form = ns.api.Form()
+        local own = EH.InForm(form)
+        local c = own and add(EH.SpellStep(own, form), "emergency", 96, nil, nil, "save")
+        if c then c.formHeal = true end
+        for i, spell in ipairs(EH.ClassSpells()) do add(EH.SpellStep(spell), "emergency", 81 - i * 0.1, true, nil, "save") end
+    end
+    for i, it in ipairs(EH.Carried()) do
+        local c = add(EH.ItemStep(it), "emergency", 81 - i, true, nil, "potion")
+        if c then c.spare = true end
+    end
     mark("heals")
     -- (0.35.582) Utility: what a fight needs when it goes wrong. "I need to cast an interrupt ... War
     -- Stomp and Bash, and then if I'm trying to get away, I can use Entangling Roots or Nature's Grasp
@@ -867,7 +881,8 @@ function BP.Candidates(fight)
         if knows(u.spell) and not formOnly[u.spell] then add({ spell = u.spell, kind = "utility", unit = u.unit }, "utility", 74 - i, u.rare, nil, "utility") end
     end
     -- Bringing a friend back: Rebirth (in a fight too) on your target; out of one, your resurrection.
-    if knows("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true, deadFriend, "rez") end
+    -- (26.52.117: not without its reagent: its press goes to a potion or a bandage.)
+    if knows("Rebirth") and not EH.Lacks("Rebirth") then add({ spell = "Rebirth", kind = "rez", unit = "target" }, "rez", 70, true, deadFriend, "rez") end
     -- Cures: one for each kind of thing (0.35.603), the one for what's on you now first.
     -- (0.35.753) In a fight too: "I have poison, and I have no recommendation for Cure Poison or Abolish
     -- Poison" (buttons 3 and 4 at the pull held Teleport: Moonglade and Cultivation instead).
@@ -969,8 +984,7 @@ function BP.Candidates(fight)
         end
     end
     -- (26.52.115) What the buttons without Fight are laid out from, whatever is due now (SteadyPress.lua).
-    out.steady = BP.SteadyNow(def, okK and list or nil, classBuffs, quick, emerg)
-    if emerg then out.potion = BP.Id({ item = emerg }) end
+    out.steady = BP.SteadyNow(def, okK and list or nil, classBuffs, quick)
     return out
 end
 BP.Candidates = ns.perf.Wrap(BP.PERF, BP.Candidates)
@@ -1299,7 +1313,9 @@ function BP.Plan(fight, keyStep)
     local homes, any = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
     local fights = {}
     for _, btn in ipairs(buttons) do fights[btn.b] = btn.fights end
-    BP.HomesPut(homes, any, BP.SteadyFor(cands.steady, buttons), cands.potion, fights)
+    local steady = BP.SteadyFor(cands.steady, buttons)
+    if steady then steady, cands = ns.emergencyHeals.Apply(steady, cands, buttons, fight) end
+    BP.HomesPut(homes, any, steady, fights)
     if not fight then
         for _, btn in ipairs(buttons) do
             if btn.b >= 2 then btn.hold, btn.had = BP.JustPressed(btn.b), BP.RowIds(not cache.fight and cache.plan and cache.plan[btn.b] or nil) end

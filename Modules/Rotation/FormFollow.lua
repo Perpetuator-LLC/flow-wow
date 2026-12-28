@@ -13,6 +13,8 @@
 -- layout). The form you pulled in gets exactly what the buttons hold at that moment, so going back to it puts
 -- them back. A press a form's table leaves empty is left as it was. Spells only (an item is the same in every
 -- form). Only Fight buttons: the others hold heals, cures and buffs, which don't change with your form.
+-- (26.52.117) And the Heal button's key, for a class with a form's own emergency heal (EmergencyHeals.lua):
+-- Frenzied Regeneration in Bear Form, what it had before out of it. Its other presses stay as they are.
 -- The tick "Change the key with your form in a fight" (C.FormKeyOn) turns it off with button 1's.
 -------------------------------------------------------------------------------
 local _, ns = ...
@@ -108,7 +110,9 @@ function FF.Held(t, get)
     return { spell = spell, unit = get(t.pre .. "unit" .. t.suf) }
 end
 
--- The Fight buttons past button 1, with their frames.
+-- Does button b's key alone follow your form?
+function FF.KeyOnly(b) return not ns.buttons.Has(b, "fight") and ns.emergencyHeals ~= nil and ns.emergencyHeals.Follows(b) end
+-- The Fight buttons past button 1 (and that key), with their frames.
 function FF.Targets()
     local J = ns.buttons
     local out = {}
@@ -116,7 +120,8 @@ function FF.Targets()
     local X, K = ns.extraButtons, ns.careKeys
     local xb = X and X._Buttons and X._Buttons() or {}
     for b = 2, J.Count() do
-        if J.Has(b, "fight") then
+        local keyOnly = FF.KeyOnly(b)
+        if J.Has(b, "fight") or keyOnly then
             local list
             if b < J.FIRST_EXTRA then
                 local presses = {}
@@ -131,7 +136,7 @@ function FF.Targets()
                 end
                 list = FF.TargetsOf(b, btn, presses, "extra")
             end
-            for _, t in ipairs(list) do out[#out + 1] = t end
+            for _, t in ipairs(list) do if not keyOnly or t.slot == "key" then out[#out + 1] = t end end
         end
     end
     return out
@@ -226,7 +231,7 @@ function FF.Follow()
     if not (InCombatLockdown() and J and J.Count) then return 0 end
     local n = 0
     for b = 2, J.Count() do
-        if J.Has(b, "fight") then
+        if J.Has(b, "fight") or FF.KeyOnly(b) then
             local moved
             if b < J.FIRST_EXTRA then moved = ns.careKeys.Follow() else moved = ns.extraButtons.Follow(b) end
             if moved then n = n + 1 end

@@ -54,7 +54,8 @@ local JOBS = {
     -- button's own choice, J.Hover; with a Heal button of each sort they share it out, J.KindsOfMap.)
     { "heal",       { order = 20, name = "Heal", mine = "This button's heals go", options = function(b) return J.HealOptions(b) end,
         kinds = { heal = true, emergency = true, rez = true },
-        tip = "Your heals, healthstone and healing potion, and bringing a friend back. Each Heal button has its own choice of who its heals go on: "
+        tip = "Your heals, bringing a friend back, and emergency heals: your form's own (Frenzied Regeneration on the key in Bear Form), your healthstone, "
+            .. "healing potion or a bandage. Each Heal button has its own choice of who its heals go on: "
             .. "a friendly player you target, else you; or whoever your mouse is over." } },
     { "cures",      { order = 40, name = "Cures",
         kinds = { cure = true },
@@ -853,8 +854,8 @@ function J.HealOptions(b)
           tip = "This button's heals go on the friendly player you target, else on you." },
         { text = "On whoever your mouse is over", radio = true, checked = J.Hover(b), mine = true, func = function() J.SetHover(b, true) end,
           tip = "This button's heals go on the player your mouse is over: a party frame, or the player." },
-        BI and BI.Toggle("Healthstone, then potion, in a fight", "emergencyItems",
-            "With your health critical in a fight, a Heal button has your healthstone, or your healing potion when you have none. Off: spells only.") or nil,
+        BI and BI.Toggle("Emergency heals you carry", "emergencyItems",
+            "Your healthstone, then a healing potion, then a bandage, on presses of a Heal button whose own spell can't be used in a fight. Off: spells only.") or nil,
     }
 end
 

@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.52.117** Emergency heals on the heal button: Frenzied Regeneration on its key in Bear Form (Lay on Hands, Last Stand, Desperate Prayer on a press), and your healthstone, potion or bandage where nothing can be cast in a fight (not checked in game yet). *Just happens; Flow Buttons, the Heal job's options, "Emergency heals you carry"*
 - **26.52.115** A heal, a cure or a buff has one press in every form, in a fight and out; the small icons follow a change of form in a fight; a press with nothing on it keeps a faint place with its name (not checked in game yet). *Just happens*
 - **26.52.113** Flow Missing Buffs: out of a fight a small icon by the buffs button for each buff of yours that's off (with its press), each one your group lacks (with the name), and the Well Fed food, elixirs, scrolls and weapon stones you carry; it stays until the buff is on (not checked in game yet). *Just happens; Flow Settings, "Show missing buffs"; move it in Flow Edit Mode*
 - **26.52.75** Flow Cooldowns: right-click an icon for its options (show or hide, which way it grows, size, Flow Edit Mode, its part of Flow Settings); its box in Flow Edit Mode covers exactly the icons, whichever way they grow (not checked in game yet). *Right-click a cooldown icon*

@@ -489,6 +489,9 @@ function S.Default(key)
         end
         for slot, step in pairs(okF and fight[fb.b] or {}) do out[fb.b][slot] = step end
     end
+    -- (26.52.117) The Heal button's key is a form's own emergency heal there (EmergencyHeals.lua).
+    local EH = ns.emergencyHeals
+    for b, row in pairs(EH and out or {}) do EH.RowIn(b, row, S.RealForm(form)) end
     return out, false
 end
 
