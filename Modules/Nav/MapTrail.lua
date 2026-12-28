@@ -17,8 +17,9 @@
 --   The discs: 22 across, the step's number written inside, tinted with
 --   the colour the pin was already given (see Colours). Nothing is
 --   written beside a disc, so there are no labels to push apart: the
---   declutter pass and its leader lines don't run in this look, and the
---   area patches don't draw either. The step's words (its icon, number
+--   declutter pass and its leader lines don't run in this look. The areas
+--   of your steps have a switch of their own (MapAreas.lua, 26.52.109: they
+--   weren't drawn in this look until then). The step's words (its icon, number
 --   and quest level, then its details) are in the disc's tooltip, the
 --   same tooltip the labelled pin filled.
 --   The X: two gold strokes over the step you're heading to, X_HALF a

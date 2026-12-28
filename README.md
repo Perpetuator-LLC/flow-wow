@@ -775,6 +775,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   red when you'd catch nothing (26.52.60, not checked in game yet). Hold Ctrl for the fish and how often.
 - **Clean trail on the world map** (on; untick it in Flow Settings, Finding your way, for the dots and labels): the route as
   still dashes, each step a numbered disc, a gold ring on the step you're heading to.
+- **The area of a step on the world map** (on; 26.52.109, not checked in game yet): the step you're on shows the ground its mobs or things
+  are on, and so does any step you point at, in either look. Flow Settings, "World map: show the area of a step".
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Quest levels beside steps** follow the game's own map filter (Show quest levels, Quest difficulty

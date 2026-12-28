@@ -1832,6 +1832,9 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   pure) of the type `look`, whose key command is the macro itself (`SP.COMMAND.look`; a secure button can't run one). `L.WorldButton` is that button (never 1, nor with the job "Flow Look's key" ticked
   on one), `L.AnyKey` the key to show. A person an eye looks for (`E.IsFriend`) is `friend` in the candidates and the macro's entries: `L.KeyBody` writes `/tm` for them, no cast, and none once
   they're `marked` (`RAID_TARGET_UPDATE`); such a one is done with, so everyone else in sight comes before it (`L.Band`). An add-on may not mark: only the macro.
+- **The areas of your steps on the world map** (`Modules/Nav/MapAreas.lua`, 26.52.109, `ns.mapAreas`): one switch (`ns.db.nav.mapAreas`, on by default), apart from the look (`MapTrail.lua`, which drew none until
+  then). `MA.Plan` (pure) says whose areas are drawn, how solid and in what order; `MapOverlay.lua` draws them. Players differ on it, so it's a setting: don't flip the default (`MA.Default`: off only with Z-Flow
+  installed and the clean trail on).
 - **The eyes on the Flow Tracker** (`Modules/Nav/LookEye.lua`, 26.52.93, `ns.lookEye`): `E.Spec` (pure) says who a step is about and whether
   they're common mobs, watched without a sound (`E.Quiet`, 26.52.94; `E.Named`: rank, how many spots, how many are asked for; givers by how far their path reaches), `E.Next` what a click
   makes of the list, `E.Ended` when a step is over. What the eyes set is `ns.db.look.track` (`list` of steps, `own` names put aside,

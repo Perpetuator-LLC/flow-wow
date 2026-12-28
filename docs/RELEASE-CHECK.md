@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.108; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.109; unchecked)
 
+- [ ] (26.52.109) Open the world map with a kill or collect step first, the clean trail on. **See:** its area in colour with a small mark on each spot, not only the disc. Point at other steps in the Flow Router
+  and on the Flow Tracker. **See:** that step's area lights up alone. Untick "World map: show the area of a step". **See:** discs and dashes only. Tick it again.
 - [ ] (26.52.108) Open the map in a zone where you've skinned something. **See:** under the Flow Router's title a line each for Herbalism, Mining, Skinning and Fishing (the ones you have), the steps
   clear under them. Move the mouse over Skinning. **See:** the map lights where those beasts live. Rest there. **See:** the drawer opens down over the steps, the beasts with their levels at the
   left and the leather at the right, all words inside it. Go into it past the Fishing line. **See:** it stays Skinning's. Point at a beast. **See:** only its places, and a tooltip with what

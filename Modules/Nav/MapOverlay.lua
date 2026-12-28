@@ -1148,7 +1148,7 @@ end
 -- one to go to first as the hovered step's point, named.
 local function drawOff(c, mapID, s, T)
     local g = s.goal
-    if not trailOn() then drawArea(c, mapID, g, "lit", "", s.point, true) end
+    if ns.mapAreas.On() then drawArea(c, mapID, g, "lit", "", s.point, true) end
     if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, s, ns.areaColors.Of(g) or T.hover, M) end
     local x, y = toMap(s.point, mapID)
     if not x then return end
@@ -3321,12 +3321,6 @@ local function fullDraw()
         local plan = ns.nav.plan or {}
         local pointed = pointedKey()
         local labels = ns.nav:PlanLabels(plan)
-        -- Every area step gets its own bordered patch, in its own colour: faint, the
-        -- next step stronger, the one you point at brighter and the rest dimmed. Drawn last = on top.
-        local order = {}
-        for i = #plan, 2, -1 do if plan[i].goal.key ~= pointed then order[#order + 1] = i end end
-        if plan[1] and plan[1].goal.key ~= pointed then order[#order + 1] = 1 end
-        for i, s in ipairs(plan) do if s.goal.key == pointed then order[#order + 1] = i end end
         -- (26.52.64) Your professions' place, which isn't on the route: alone while its line is pointed at, over
         -- the route while a click holds it.
         local off = offStop and not previewKey and pointed == offStop.goal.key and offStop or nil
@@ -3342,24 +3336,16 @@ local function fullDraw()
         local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
         local overview = M.IsOverview(info and info.mapType, M.OverviewOn(), Enum and Enum.UIMapType and Enum.UIMapType.Continent)
             and not wayOnly and not previewKey and not soloAt and not offAlone
-        if overview or offAlone then order = {} end
-        if trailOn() then order = {} end   -- (the clean-trail look draws no area patches)
-        for _, i in ipairs(order) do
-            local g = plan[i].goal
-            -- Only the patch the route goes to; the step you point at shows
-            -- every place its mobs live. Past your Steps on the map limit,
-            -- only the step you point at.
-            if M.FollowsYou(plan[i]) or wayOnly then   -- (follows you: nowhere to draw; or only your waypoint shows)
-            elseif soloAt and i ~= soloAt then   -- (one step alone: only its area)
-            elseif g.key == pointed then
-                drawArea(c, mapID, g, "lit", labels[i], ns.nav.LeadSpot(plan[i]), true)
-                if ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], ns.areaColors.Of(g) or T.hover, M) end   -- (0.35.986: every spot, a patrol's path)
-            elseif ns.nav:StopVisible(i, false) then
-                -- Your next step (the arrow's): every place its mobs live, as on
-                -- the minimap; later steps: the patch the route goes to.
-                drawArea(c, mapID, g, pointed and "dim" or (i == 1 and "plain" or "faint"), labels[i], ns.nav.LeadSpot(plan[i]), i == 1)
-                if i == 1 and ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, g, plan[i], ns.areaColors.Of(g) or T.route, M) end
-            end
+        -- The areas: which ones, and how solid, is MapAreas.lua's (a switch of their own, in either look).
+        -- The step you're on and the one you point at: every place its mobs live, each spot, a patrol's path; a later
+        -- step: the patch the route goes to. Each in its own colour (AreaColors.lua). Drawn last = on top.
+        for _, e in ipairs(ns.mapAreas.Plan({ plan = plan, on = ns.mapAreas.On(), clean = trailOn(), pointed = pointed, soloAt = soloAt,
+            none = wayOnly or overview or offAlone, follows = M.FollowsYou,
+            visible = function(i) return ns.nav:StopVisible(i, false) end,
+            members = function(g) return ns.areas and ns.areas.MembersOf(plan, g) end })) do
+            local s = plan[e.i]
+            drawArea(c, mapID, s.goal, e.level, labels[e.i], ns.nav.LeadSpot(s), e.all)
+            if e.spots and ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, s.goal, s, ns.areaColors.Of(s.goal) or (e.level == "lit" and T.hover or T.route), M) end
         end
         if wayOnly then
             drawWaypoint(c, mapID)

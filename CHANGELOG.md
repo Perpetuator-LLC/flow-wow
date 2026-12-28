@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.109
+
+Not checked in game yet:
+
+- **The world map shows where to go for a step again, not only its dot.** "I need the ability to hover over these different waypoints or steps and show the cloud ... I want that on by default." Point at a
+  step in the Flow Router, on the Flow Tracker or on the map, and the ground where its mobs or things are lights up, with every spot known for them and a patrol's path. The step you're on
+  shows its own all the time.
+  - Why they were gone: the clean trail (dashes and numbered discs) drew no areas, and it became the usual look in 0.35.882. The two are apart now: you keep the clean trail and have the areas.
+  - Several quests' mobs in one area share a row; pointing at it lights the ground of all of them.
+  - Prefer the bare map? Untick "World map: show the area of a step" in Flow Settings, or right-click the Flow button on the world map. It stays off.
+  - With Z-Flow among your add-ons and the clean trail on, it's off until you tick it.
+
+
 ## 26.52.108
 
 Not checked in game yet:
