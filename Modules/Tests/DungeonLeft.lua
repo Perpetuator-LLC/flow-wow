@@ -29,7 +29,8 @@ local NEEDS = {
 }
 local function words(names) return #names == 1 and "the " .. names[1] or "the " .. table.concat(names, " and ") end
 local function read(wing, held, l)
-    return ns.dungeonLeft.Adjust(l or log(), { name = SM, wing = wing, dungeonOf = dungeonOf, held = held, wingWords = words,
+    return ns.dungeonLeft.Adjust(l or log(), { name = SM, wing = wing, dungeonOf = dungeonOf, wingWords = words,
+        held = function(q) if held and held[q.id] and not q.complete then return { "bank" }, "bank" end return {}, nil end,
         needsOf = function(id) return NEEDS[id] end, where = function(id) return id == 1160 and "On a table" or nil end })
 end
 local function by(list, id) for _, q in ipairs(list) do if q.id == id then return q end end end
@@ -46,7 +47,9 @@ ns:Register("test", "dungeon left: what's left in this wing, the things that lie
     t:eq(left[2] and left[2].text, "0/1 Houndmaster Loksey slain", "a kill reads as the tracker has it")
     t:eq(DL.Rest(by(l, 1048)), "the Armory and Cathedral", "the rest of a quest over several wings is named")
     t:eq(DT.State(by(l, 1049)), "done", "its thing in the bank for the hand-in: finished, though the game counts 0/1 again")
-    t:ok(by(l, 1049).parked, "and marked so")
+    t:eq(by(l, 1049).had, "bank", "and marked so")
+    local row = DT.QuestRow(by(l, 1049), SM, true)
+    t:ok(row.text:find("Compendium of the Fallen: done, in your bank", 1, true) and table.concat(row.tip, "\n"):find("take it out before you hand it in", 1, true), "its row says where it is, and what to do: " .. row.text)
     t:eq(DT.State(by(l, 1113)), "done", "a finished quest has nothing left")
     t:ok(rawequal(by(l, 5), by(l, 5)) and by(l, 5).npcs == nil, "a quest of another place isn't touched")
     -- In the Armory, Herod dead: nothing left here for the quest, and it isn't done either.
@@ -337,6 +340,8 @@ ns:Register("test", "dungeon pickups: a guide's words are said to be a guide's u
     t:ok(how == "learned" and not s:find("side room", 1, true) and s:find("Athenaeum, after Arcanist Doan", 1, true), "picked up elsewhere: that wins: " .. s)
     s = DP.Words({ { area = "Athenaeum" } }, DP.HINTS[1049][1])
     t:ok(s:find("Athenaeum", 1, true) and s:find("not checked", 1, true), "a hint that names no place stays a guide's word")
+    s = DP.Words(nil, DP.HINTS[1049][1])
+    t:ok(s:find("^The blue book on the bottom left shelf") and s:find("reddish", 1, true) and s:find("Guides say: it's the bookcase", 1, true), "what a player found is said as it is, the rest as a guide's: " .. s)
     t:eq(DP.Words(nil, nil), nil, "neither: nothing made up")
     local n = 0
     for _ in pairs(DP.HINTS) do n = n + 1 end

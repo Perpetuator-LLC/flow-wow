@@ -108,7 +108,8 @@ end
 function QR.FinishedVerdict(i)
     -- (0.35.813) parked: what it asks for waits in your bank for the hand-in across the sea (Flow
     -- Banker): the game calls it unfinished, but it's ready to hand in, and the reason says where it is.
-    local banked = i.parked and " (its item is in your bank)" or ""
+    -- (26.52.122) i.had: the same for a thing in the bank for any reason, or in your mail (QuestHeld.lua).
+    local banked = (i.had and " (its item is " .. ns.questHeld.WORDS[i.had] .. ")") or (i.parked and " (its item is in your bank)") or ""
     if i.onRoute then return "now", "ready to hand in: on your route" .. banked .. QR.ToWords(i) end
     if i.eventOver then
         return "later", "finished, but " .. tostring(i.eventOver) .. " is over: who takes it in is gone until it's on again" .. banked .. QR.ToWords(i)
@@ -132,7 +133,7 @@ function QR.Verdict(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
     -- (0.35.950) A finished quest is one to hand in, a dungeon's too ("Run" hid Chief Engineer Scooty's and
     -- Elder Knowledge's hand-ins); (26.52.13) and before every reason to drop one: a rival, an event that's over.
-    if i.complete or i.parked then return QR.FinishedVerdict(i) end
+    if i.complete or i.parked or i.had then return QR.FinishedVerdict(i) end
     -- (0.35.793) Its event is over (Events.lua), or (a quest the data doesn't know) its giver
     -- stopped offering it (NewQuests.lua): its people are gone, so it can't be finished.
     if i.eventOver then return "drop", tostring(i.eventOver) .. " is over: its people are gone", QR.PartOf(i), tostring(i.eventOver) .. " is over" end
@@ -199,7 +200,7 @@ function QR.Verdict(i)
 end
 -- (0.35.950) Pure: who a finished quest is handed in to, and where: " (to Melisara, Hillsbrad Foothills)", or "".
 function QR.ToWords(i)
-    if not ((i.complete or i.parked) and type(i.handTo) == "string") then return "" end
+    if not ((i.complete or i.parked or i.had) and type(i.handTo) == "string") then return "" end
     return " (to " .. i.handTo .. (i.handZone and (", " .. tostring(i.handZone)) or "") .. ")"
 end
 
@@ -267,7 +268,7 @@ function QR.Facts()
             dungeon = ns.dungeons and ns.dungeons.Of and ns.dungeons.Of(q.id) or nil,
             eventOver = ns.events and ns.events.Over and ns.events.Over(q.id, raw and raw.raw) or nil,
             gone = ns.newQuests and ns.newQuests.Gone and ns.newQuests.Gone(q.id) or nil,
-            zoneId = raw and raw.zoneId, header = q.header, stepList = {} }
+            zoneId = raw and raw.zoneId, header = q.header, stepList = {}, had = (select(2, ns.questHeld.Of(q))) }
     end
     -- (0.35.844) Rival quests: which side Flow plans, and the one to drop (Rivals.lua).
     if ns.rivals and ns.rivals.Now then
@@ -473,7 +474,7 @@ function QR.Rows()
             zone = f.zone, zoneName = f.zoneName, places = f.places, map = f.stepMap,
             place = f.place, at = f.at, others = f.others, zones = f.zones, zoneBy = f.zoneBy, header = f.header, eventOver = f.eventOver,   -- (26.52.37)
             -- (0.35.950: for the tidy list, Tidy.lua)
-            parked = f.parked, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
+            parked = f.parked, had = f.had, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
             deliver = f.deliver, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
             purpose = f.purpose, modeWhy = f.modeWhy, short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
     end

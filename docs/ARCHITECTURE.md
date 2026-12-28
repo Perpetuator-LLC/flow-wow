@@ -1469,6 +1469,10 @@ on an update. `QT.View` gathers, `QT.Blocks` (pure) says what's shown, `QT.Paint
 `QT.SideFor` picks the side with room, clear of Flow Quest Line; with none, the log's clamp insets hold both on the
 screen. A quest not in your log: Questie's words, read as shown and never kept. Diagnostics "quest text" (`QT.Lines`):
 the call that gave it, lengths, why none; never the words.
+`Modules/Quests/QuestHeld.lua` (`ns.questHeld`, 26.52.122): a quest's thing in your bank or mail is one you have. Anything that lists
+what's left of your quests asks it, never the log's `complete` alone: `QH.Finished()` (which quests are finished, and where the things
+of those the game doesn't count are), `QH.Of(q)` (one quest, by objective), `QH.WORDS` / `QH.Line` for the words. It counts what the bank
+(`SP.BankCount`) and the mailbox as last read (`BL.MailCount`) hold, not Flow Banker's "parked" list.
 `Modules/Quests/Tidy.lua` (`ns.tidy`, `/flow tidy`, diagnostics "tidy") is the
 tidy list, built from those rows: `T.Kind` (handin, drop, stuck), `T.Held` (every quest item of a quest in your log
 that you own: bags by `ns.api.Count`, bank by `ns.db.bank.items`; the Banker's "parked" list names items flagged,
@@ -1829,7 +1833,7 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   creature's GUID, else 30 min). They should become one, that last one's way.
 - **What a dungeon still has of yours** (26.52.120) is `Modules/Nav/DungeonLeft.lua` (`ns.dungeonLeft`): `DL.Log(name, log)` reads your quest
   log for the wing you're in (`DL.Adjust`, with `D.NeedsOf` for what each quest needs and where: each open objective gets `pick`, `where`,
-  `elsewhere`; a quest whose things Flow Banker holds is finished), and the Flow Tracker's group, Flow Dungeon Map's next quest, the message on
+  `elsewhere`; a quest whose things lie in your bank or mail is finished: `QuestHeld.lua`), and the Flow Tracker's group, Flow Dungeon Map's next quest, the message on
   leaving and the reminder all go by it. `DL.Moment(why)` is the one way the reminder comes up: a new moment is a line in `DL.MOMENTS`
   and a call; the window (`DungeonNotice.lua`) only draws what the visit says (`v.open`, `DL.Refresh`). Where things lie is `DungeonPickups.lua`: learned
   (`ns.db.facts.pickups`, shared as `I|quest|objective|area|boss|object`) and two hints of a guide's, said to be that until learned.

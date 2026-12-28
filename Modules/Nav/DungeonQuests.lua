@@ -139,7 +139,7 @@ function DQ.Next(e, kind, who, stepInfo, level, lines, away)
     who = who or {}
     local from = who.giver and (who.giver .. (who.zone and (", " .. who.zone) or "")) or (who.item and "an item that starts it") or "its giver"
     if kind == "done" then return { "You've handed it in." } end
-    if kind == "complete" then return { "Finished: hand it in." } end
+    if kind == "complete" then return { e.had and ns.questHeld.Line(e.had) or "Finished: hand it in." } end
     if kind == "on" then return { "In your quest log: its objectives are inside the dungeon." } end
     if kind == "get" then return { "Next: pick it up from " .. from .. "." } end
     if kind == "chain" then
@@ -232,14 +232,6 @@ local function icon(kind)
 end
 DQ.Icon = icon
 
--- Which of your log's quests are finished: { [id] = true }.
-local function finished()
-    local out = {}
-    for _, q in ipairs(ns.quests and ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
-        if q.complete then out[q.id] = true end
-    end
-    return out
-end
 
 -- Pure: can this quest be shared with a group member? flags: the game's quest
 -- flags as Questie has them; 8 is "sharable". nil: not known.
@@ -269,10 +261,11 @@ DQ.SHARE_MARK = "  |cff66ccffshare|r"
 function DQ.Rows(run)
     local D = ns.dungeons
     local level = UnitLevel("player")
-    local fin = finished()
+    local fin, had = ns.questHeld.Finished()
     local rows = {}
     for _, e in ipairs(run and run.list or {}) do
         local kind = DQ.Kind(e, fin[e.id], level, D.LEVEL_ABOVE)
+        e.had = had[e.id]
         local who = D.QuestInfo(e.id)
         local lines = { string.format("%s%s", tostring(e.name or who.name or ("quest " .. tostring(e.id))), e.level and string.format(" (level %d)", e.level) or ""),
                         DQ.WORDS[kind] or "" }

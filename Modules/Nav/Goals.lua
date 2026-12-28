@@ -309,7 +309,19 @@ local function questGoals(db, q, goals, opts)
             inBank[#inBank + 1] = { id = od.Id, name = it and it.name or "what it asks for",
                 n = ns.quests.FromBank(needN, haveN) }
         end
-        if not obj.finished and od and not skillObj and not banked then
+        -- (26.52.122) In your mail, or some there and some in the bank: you have it too. Nowhere to go and collect it:
+        -- a locked step says so, and the step to a mailbox is BuySteps.lua's (BS.QuestMail).
+        local mailed = od and od.Type == "item" and not opts.who and not obj.finished and not banked
+            and ns.questHeld.Where(ns.questHeld.InBank(od.Id), ns.questHeld.InMail(od.Id), needN, haveN) or nil
+        if mailed and not skillObj then
+            table.insert(turnIn.deps, key)
+            if not skip(key) then
+                goals[#goals + 1] = { key = key, points = {}, title = title, level = quest.level, kind = "collect", item = od.Id,
+                    text = (title and (title .. ": ") or "") .. tostring(ns.ProgressText(obj.text or "?")), details = { "Quest: " .. (title or "?"), ns.questHeld.Line(mailed) },
+                    blockedBy = ns.questHeld.Line(mailed), blockedShort = ns.questHeld.WORDS[mailed] }
+            end
+        end
+        if not obj.finished and od and not skillObj and not banked and not mailed then
             local spawns, verb, what, elite = {}, nil, nil, false
             local waitsFor   -- (0.35.525) another quest in your log hands it over: { id, name }
             local targets = {}  -- mob / NPC names (the arrow finds their nameplates in the area)

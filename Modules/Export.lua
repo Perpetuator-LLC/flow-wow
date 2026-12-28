@@ -157,8 +157,9 @@ function X.Lines()
         -- data said 33 for both grouped quests: route-check sets the two side by side.)
         add("quest", { { "id", q.id }, { "complete", q.complete and true or false }, { "failed", q.failed and true or false }, { "n", #(q.objectives or {}) },
             { "glevel", ns.api.Safe and ns.api.Safe(q.level) or nil }, { "title", q.title } })
+        local had = ns.questHeld.Of(q)
         for i, o in ipairs(q.objectives or {}) do
-            add("obj", { { "quest", q.id }, { "i", i }, { "done", o.finished and true or false }, { "text", o.text } })
+            add("obj", { { "had", had[i] }, { "quest", q.id }, { "i", i }, { "done", o.finished and true or false }, { "text", o.text } })
         end
     end
 

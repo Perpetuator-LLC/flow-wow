@@ -61,7 +61,7 @@ end
 -- o: { zoneOfMap(map), uiOf(area), nameOf(zone), contOf(zone), entrance(dungeon) -> { name (its zone), zone, cont } }
 -- -> { key, name, zone, cont, dungeon (true), where (the entrance's zone), entrance (its map) } or { key = "?", unknown = true }
 function GR.Place(f, nxt, o)
-    local finished = f.complete or f.parked
+    local finished = f.complete or f.parked or f.had
     local map = nxt and nxt.map or nil
     -- (A finished dungeon quest with no place for its hand-in: it's handed in inside, as Goals.lua says.)
     if f.dungeon and not (finished and map) then
@@ -144,7 +144,7 @@ function GR.Reason(r)
     end
     if GR.KindOf(r) == "hand" then
         if r.handTo then parts[#parts + 1] = "to " .. r.handTo end
-        if r.parked then parts[#parts + 1] = "its item is in your bank" end
+        if r.had or r.parked then parts[#parts + 1] = "its item is " .. ns.questHeld.WORDS[r.had or "bank"] end
         if r.onRoute then parts[#parts + 1] = "on your route"
         elseif r.eventOver then parts[#parts + 1] = tostring(r.eventOver) .. " is over: who takes it in is gone until it's on again"
         elseif r.modeWhy then parts[#parts + 1] = r.modeWhy   -- (26.52.85: Focus)
@@ -176,7 +176,7 @@ end
 
 -- Pure: which of GR.KINDS a row is. A finished quest is one to hand in, whatever its word.
 function GR.KindOf(r)
-    if r.complete or r.parked then return "hand" end
+    if r.complete or r.parked or r.had then return "hand" end
     return GR.ORDER[r.word] and r.word or "later"
 end
 

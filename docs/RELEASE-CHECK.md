@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.121; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.122; unchecked)
 
+- [ ] (26.52.122) With a quest's thing in your bank (Compendium of the Fallen), look at Flow Quest Log, its text, Flow Dungeon Quests, and the Flow Tracker inside that dungeon. **See:** ready to hand in, "in your bank", nowhere "to do". Take it out.
+  **See:** the words about the bank are gone.
+- [ ] (26.52.122) Leave something a quest collects in your mailbox (cloth, say) and close it. **See:** no step to collect it, one to take it out of the mail.
 - [ ] (26.52.121) With one trinket on, the other slot empty and a second trinket in your bags, press the Flow key for "Equip ... (that slot is empty)". **See:** both are worn, nothing came off, and the key doesn't offer to swap them. The same with rings.
 - [ ] (26.52.121) Untick a spec under "Keep set for" and point at a piece of its saved set in your bags. **See:** if Flow would sell it, it says "in your ... set, which you don't keep". Tick it again: it's kept.
 - [ ] (26.52.120) Go into a dungeon with a quest of yours to do in that wing (Scarlet Monastery Library with Test of Lore is a good one). **See:** in chat, within about ten seconds, "in the Library, yours to do:" and a line for each thing,

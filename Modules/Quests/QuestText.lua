@@ -176,6 +176,7 @@ function QT.View(id, env)
     end
     v.desc, v.obj, v.way, v.why = kept.desc, kept.obj, kept.way, r.why
     v.rewards = env.rewards(id)
+    v.had, v.hadAll = ns.questHeld.Of(e)   -- (26.52.122)
     return v
 end
 function QT.Forget() kept = {} end   -- (opened anew: the text may be looked for every way again)
@@ -201,11 +202,14 @@ function QT.Blocks(v)
         return out
     end
     if v.complete then add("text", "|cff" .. th.good.hex .. "Ready to hand in.|r")
+    elseif v.hadAll then add("text", "|cff" .. th.good.hex .. ns.questHeld.Line(v.hadAll) .. "|r")
     elseif v.failed then add("text", "|cff" .. th.arrow.hex .. "Failed: drop it and take it again.|r") end
     local lines = {}
-    for _, o in ipairs(v.objectives or {}) do
+    for i, o in ipairs(v.objectives or {}) do
+        local had = v.had and v.had[i]
         local text = words(ns.api.Safe(o.text))
-        if text then lines[#lines + 1] = { text = "- " .. ns.ProgressText(text), done = ns.api.Safe(o.finished) == true } end
+        if text then lines[#lines + 1] = { text = "- " .. ns.ProgressText(text) .. (had and (" (" .. ns.questHeld.WORDS[had] .. ")") or ""),
+            done = had ~= nil or ns.api.Safe(o.finished) == true } end
     end
     if v.obj or #lines > 0 then add("head", "What to do") end
     if v.obj then add("text", v.obj) end

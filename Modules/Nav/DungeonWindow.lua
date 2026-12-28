@@ -292,13 +292,11 @@ function DW.RowsFor(run)
     local D, DQ = ns.dungeons, ns.dungeonQuests
     if not (D and DQ and run) then return {} end
     local level = UnitLevel("player")
-    local fin = {}
-    for _, q in ipairs(ns.quests and ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
-        if q.complete then fin[q.id] = true end
-    end
+    local fin, had = ns.questHeld.Finished()
     local rows = {}
     for _, e in ipairs(run.list or {}) do
         local kind = DQ.Kind(e, fin[e.id], level, D.LEVEL_ABOVE)
+        e.had = had[e.id]
         if kind ~= "done" then
             local who = D.QuestInfo(e.id)
             local goFor
@@ -651,13 +649,7 @@ function DW:DungeonOnMap(name)
 end
 
 -- Your log's finished quests: { [id] = true }.
-local function finishedInLog()
-    local fin = {}
-    for _, q in ipairs(ns.quests and ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
-        if q.complete then fin[q.id] = true end
-    end
-    return fin
-end
+local function finishedInLog() return (ns.questHeld.Finished()) end
 
 -- (0.35.933) A dungeon's whole count for the left list, kept until the runs are worked out again (D.gen), or nil
 -- when it isn't counted yet. count: count it now (D:QuestList) if it isn't.

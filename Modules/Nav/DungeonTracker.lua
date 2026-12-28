@@ -91,7 +91,7 @@ function DT.QuestRow(q, name, over)
     local tip = { title .. (q.level and string.format(" (level %d)", q.level) or "") }
     for _, o in ipairs(q.objectives or {}) do
         tip[#tip + 1] = (o.finished and string.format("|T%s:12:12|t |cff66ff66", DT.READY) or "|cffffffff- ")
-            .. DT.Short(o.text) .. "|r" .. (o.elsewhere and not o.finished and ("  |cff888888(in " .. o.elsewhere .. ")|r") or "")
+            .. DT.Short(o.text) .. "|r" .. (o.had and ("  |cff888888(" .. ns.questHeld.WORDS[o.had] .. ")|r") or "") .. (o.elsewhere and not o.finished and ("  |cff888888(in " .. o.elsewhere .. ")|r") or "")
         if o.where and not o.finished then tip[#tip + 1] = "    " .. o.where end
     end
     local text
@@ -99,8 +99,8 @@ function DT.QuestRow(q, name, over)
         text = string.format("|cffff6060%s: failed|r", title)
         tip[#tip + 1] = "Failed: abandon it in your quest log and take it again."
     elseif state == "done" then
-        text = string.format("|T%s:12:12|t |cff66ff66%s: done|r", DT.READY, title)
-        tip[#tip + 1] = q.parked and "Done: its things are in your bank, kept for the hand-in (Flow Banker)."
+        text = string.format("|T%s:12:12|t |cff66ff66%s: done%s|r", DT.READY, title, q.had and (", " .. ns.questHeld.WORDS[q.had]) or "")
+        tip[#tip + 1] = q.had and ns.questHeld.Line(q.had)
             or "Done: hand it in (the route takes you there once you're out)."
     elseif state == "else" then
         text = string.format("|cff888888%s: the rest is in %s|r", title, ns.dungeonLeft.Rest(q))

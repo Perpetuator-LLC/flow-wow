@@ -100,6 +100,7 @@ function H.Mine()
     for _, q in ipairs(ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
         local e = { complete = q.complete and true or false, objectives = {} }
         local counts = C_QuestLog and C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(q.id)
+        local had = ns.questHeld.Of(q)   -- (26.52.122: in your bank or mail: nobody needs to help you get it)
         for i, o in ipairs(q.objectives) do
             local c = counts and counts[i]
             local have, need = c and c.numFulfilled, c and c.numRequired
@@ -108,7 +109,8 @@ function H.Mine()
                 have, need = tonumber(have), tonumber(need)
             end
             if not need or need < 1 then have, need = o.finished and 1 or 0, 1 end
-            e.objectives[#e.objectives + 1] = { have = have or 0, need = need, finished = o.finished and true or false }
+            if had[i] then have = need end
+            e.objectives[#e.objectives + 1] = { have = have or 0, need = need, finished = (o.finished or had[i]) and true or false }
         end
         out[q.id] = e
     end

@@ -22,13 +22,15 @@ DP.LOOT_SECS = 5    -- a loot window or an "Opening" this long before the count 
 DP.KILL_SECS = 6    -- with neither seen: a kill this long before means a drop
 DP.OPENING = 3365   -- the "Opening" cast on a thing that lies there (its name in your language comes from the game)
 
--- [quest] = { [objective] = { words, area = the game's name for the place, after = the boss before it } }
--- In our own words, from public guides, not looked at in WoW: Forever. Adding one is the maintainer's call.
+-- [quest] = { [objective] = { words, area = the game's name for the place, after = the boss before it, seen } }
+-- words: our own, from public guides, not looked at in WoW: Forever. Adding one is the maintainer's call.
+-- seen: what a player found there themself (26.52.122), so it's said as it is.
 DP.HINTS = {
     [1160] = { [1] = { area = "Gallery of Treasures", after = 3974,
         words = "on a table in the first side room on the left of the hallway after Houndmaster Loksey" } },
     [1049] = { [1] = {
-        words = "in the bookcase in the corner at the last turn before Arcanist Doan's long hall: a black book on its bottom left shelf" } },
+        seen = "The blue book on the bottom left shelf of a bookcase, not the reddish one in the same wall, which can't be clicked",
+        words = "it's the bookcase in the corner at the last turn before Arcanist Doan's long hall" } },
 }
 
 -------------------------------------------------------------------------------
@@ -81,7 +83,7 @@ function DP.Words(learned, hint, nameOf)
     local e = learned and learned[1]
     if not e then
         if not hint then return nil end
-        return "Guides say: " .. hint.words .. " (not checked)", "guide"
+        return (hint.seen and hint.seen .. ". " or "") .. "Guides say: " .. hint.words .. " (not checked)", "guide"
     end
     if hint and hint.area then
         for _, l in ipairs(learned) do
@@ -92,7 +94,7 @@ function DP.Words(learned, hint, nameOf)
     for i, l in ipairs(learned) do areas[i] = l.area end
     local boss = e.after and nameOf and nameOf(e.after) or nil
     local s = "Picked up before in: " .. table.concat(areas, " or ") .. (boss and (", after " .. boss) or "")
-    if hint and not hint.area then return s .. ". Guides say: " .. hint.words .. " (not checked)", "both" end
+    if hint and not hint.area then return s .. ". " .. (hint.seen and hint.seen .. ". " or "") .. "Guides say: " .. hint.words .. " (not checked)", "both" end
     return s, "learned"
 end
 

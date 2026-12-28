@@ -116,7 +116,7 @@ end
 -- r: Flow Quest Log's row (QR.Rows).
 function T.Kind(r)
     if type(r) ~= "table" then return nil end
-    if r.complete or r.parked then return "handin" end
+    if r.complete or r.parked or r.had then return "handin" end
     if r.word == "drop" then return "drop" end
     if not r.placed and not r.dungeon and not r.battleground then return "stuck" end
     return nil

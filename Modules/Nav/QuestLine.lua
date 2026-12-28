@@ -182,10 +182,7 @@ function QL.Rows(ids)
     local get = source()
     local Q = ns.quests
     local inLog = Q and Q.LogIds and Q:LogIds() or {}
-    local complete = {}
-    for _, q in ipairs(Q and Q.LogEntries and Q.LogEntries() or {}) do
-        if q.complete then complete[q.id] = true end
-    end
+    local complete = ns.questHeld.Finished()   -- (26.52.122: one whose things are in your bank or mail too)
     local function done(id) return Q and Q.IsCompleted and Q:IsCompleted(id) and true or false end
     local rows = {}
     for i, id in ipairs(ids or {}) do

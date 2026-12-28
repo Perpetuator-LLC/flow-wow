@@ -976,10 +976,9 @@ end
 -- Your log for the dungeons: { [id] = its objectives }, and handIn(d) -> function(id): that quest is finished and
 -- handed in outside dungeon d, so the parts after it can be taken before you go in (26.52.39).
 local function logState()
-    local objectives, complete = {}, {}
-    for _, q in ipairs(ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
-        objectives[q.id], complete[q.id] = q.objectives or {}, q.complete or nil
-    end
+    local log = ns.quests.LogEntries and ns.quests.LogEntries() or {}
+    local objectives, complete = {}, ns.questHeld.Finished(log)
+    for _, q in ipairs(log) do objectives[q.id] = q.objectives or {} end
     return objectives, function(d)
         return function(id)
             local q = complete[id] and quest(id)
@@ -2443,14 +2442,7 @@ function D.AfterRun(rec, key, runOf, done)
     return rec
 end
 
--- Pure: the quests Flow Banker holds things for (parked: { [itemID] = { quest = id } }).
-function D.HeldQuests(parked)
-    local out = {}
-    for _, p in pairs(type(parked) == "table" and parked or {}) do
-        if type(p) == "table" and p.quest then out[p.quest] = true end
-    end
-    return out
-end
+-- (26.52.122: whose things lie in your bank or mail is QuestHeld.lua's.)
 -- What the entrance step says when everything outside is done, and with other runs on your route.
 D.READY_LINE = "Everything for it is picked up: you're ready to go in."
 function D.OthersLine(n)
@@ -2625,17 +2617,13 @@ ns:Register("navGoal", "dungeon", {
         -- just came out. (It used to appear only once every pickup was in
         -- your log: until then the route didn't say where the run went.)
         local been = ns.db.nav.dungeonIn
-        local finished = {}
-        for _, q in ipairs(ns.quests.LogEntries and ns.quests.LogEntries() or {}) do
-            if q.complete then finished[q.id] = true end
-        end
         -- A quest whose things lie in your bank for a hand-in across the sea is
         -- finished too (0.35.478). "It just told me to go into Ragefire Chasm
         -- so that I can turn in one quest ... The Power to Destroy." Its two
         -- books were in the bank (Flow Banker parks them: the hand-in is in the
         -- Undercity), so the game called the quest unfinished again, and the
-        -- run looked like it had work inside.
-        for id in pairs(D.HeldQuests(ns.db.banker and ns.db.banker.parked)) do finished[id] = true end
+        -- run looked like it had work inside. (26.52.122: by what the bank and the mail hold, QuestHeld.lua.)
+        local finished = ns.questHeld.Finished()
         -- (0.35.929: a run with no quest for you, put on your route by hand, is the
         -- entrance alone: you're going for the fights and the loot.)
         local inside = run.empty or D.WorkInside(run, function(id) return finished[id] == true end)
@@ -3730,9 +3718,7 @@ local function finishRun()
     times[inn.key] = D.LearnTime(times[inn.key], minutes)
     -- (While a route mode is on its runs were the ones in force: yours waits as it is.)
     if ns.db.nav.dungeonRun and not ns.routeMode.On() then
-        local finished = {}
-        for _, q in ipairs(ns.quests.LogEntries()) do if q.complete then finished[q.id] = true end end
-        for id in pairs(D.HeldQuests(ns.db.banker and ns.db.banker.parked)) do finished[id] = true end
+        local finished = ns.questHeld.Finished()
         ns.db.nav.dungeonRun = D.AfterRun(ns.db.nav.dungeonRun, inn.key, function(k) return D:Run(k) end, function(run)
             if not run then return true end
             return not D.QuestsLeft(run, finished) and ns.dungeonLeft.WasIn(run.dungeon, run.wing, inn.t)

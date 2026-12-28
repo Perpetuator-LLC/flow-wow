@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.52.122
+
+Not checked in game yet:
+
+- **A quest's thing in your bank or your mail counts as one you have, everywhere in Flow.** Compendium of the Fallen was in the bank, put there by Flow Banker for its hand-in across the sea. The game counts only your bags, so the
+  Flow Tracker listed it as still to do and the player went back into the Library for a book they had. 26.52.120 put that right in the dungeon for what Flow Banker had put away. Now it's one rule, by what the bank and the mail really hold,
+  whoever put it there, objective by objective:
+  - The Flow Tracker, Flow Dungeon Map, Flow Dungeon Quests, Flow Quest Line, Flow Quest Log and its text say "in your bank: take it out before you hand it in", never "to do". Flow Quest Log has it under the quests to hand in.
+  - Your group's Flow no longer sees it as something to help you get, and mobs aren't marked for a thing that's in your mail.
+  - A thing in your mail isn't collected again: that step is locked and says where the thing is.
+  - A quest with one thing in the bank and another still to get isn't finished. Flow took any quest with something put away as finished.
+- **Where the Compendium lies is said better**: the blue book on the bottom left shelf of a bookcase, as a player found it, not the reddish one in the same wall, which can't be clicked. Which bookcase is still a guide's word, and marked as that.
+
 ## 26.52.121
 
 Not checked in game yet:

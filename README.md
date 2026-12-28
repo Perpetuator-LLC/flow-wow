@@ -1332,7 +1332,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   sell and keep, right-click for Flow's own choice; "Reset to Flow's" drops all your choices.
   A step that has you fetch something ("Get from your bank: 5 Mild Spices") is in the Take out
   list too, and the window opens on it at the bank. Flow never moves a thing one way and then
-  back: what's parked for a quest across the sea stays parked until you're there.
+  back: what's parked for a quest across the sea stays parked until you're there. A quest's thing in your bank or mail
+  counts as one you have in every list of Flow's, though the game counts only your bags (26.52.122, not checked in game yet).
 - **Materials go to the auction house, unless a vendor pays about as much** (after the house's cut and the
   deposit, the same rule as Flow Auctions' Sell list; with no price yet they're looked up there first); an item bought back from the vendor's own
   Buyback tab isn't sold again.

@@ -114,7 +114,7 @@ end
 
 -- Pure: your log with this dungeon's quests read for the wing you're in; the others as they are. opts:
 --   name, dungeonOf(id): the dungeon, as DungeonTracker.lua's; wing: the wing, or nil (none, or not known);
---   held: { [quest] = true }, its things in the bank for the hand-in: finished, whatever the game counts;
+--   held(quest) -> QuestHeld.lua's QH.Of: what of it is in your bank or mail. That's a thing you have;
 --   needsOf(id) -> { needs, wings } (Dungeons.lua D.NeedsOf) or nil; wingWords(names) -> "the Armory and Cathedral";
 --   where(quest, objective) -> where a thing lies, in words.
 -- Each objective not done gets: pick, where, source, and elsewhere (words) when it isn't done in this wing.
@@ -129,14 +129,18 @@ function DL.Adjust(log, opts)
             local r = opts.needsOf and q.id and opts.needsOf(q.id) or nil
             local match = r and DL.Match(r.needs, q.objectives) or {}
             c.objectives, c.npcs = {}, {}
-            if opts.held and opts.held[q.id] and not q.complete then c.complete, c.parked = true, true end
+            local had, at = {}, nil
+            if opts.held then had, at = opts.held(q) end
+            if at then c.complete, c.had = true, at end   -- (all that's left of it: finished, whatever the game counts)
             for j, o in ipairs(q.objectives or {}) do
                 local e = {}
                 for k, v in pairs(o) do e[k] = v end
                 c.objectives[j] = e
                 local n = match[j] and DL.ReadNeed(match[j], r.wings) or nil
                 for _, npc in ipairs(n and n.npcs or {}) do c.npcs[#c.npcs + 1] = npc end
-                if not o.finished then
+                if not o.finished and had[j] then
+                    e.finished, e.had = true, had[j]
+                elseif not o.finished then
                     e.pick = n and n.pick or nil
                     if e.pick then e.where = opts.where and opts.where(q.id, j) or nil end
                     e.source = n and n.source or nil
@@ -329,7 +333,7 @@ function DL.Log(name, log, wing)
     if wing == nil and DL.cur and DL.cur.name == name then wing = DL.cur.wing end
     local ok, out = pcall(DL.Adjust, log, {
         name = name, wing = wing, dungeonOf = ns.dungeons.DoneIn, needsOf = DL.NeedsOf,
-        held = ns.dungeons.HeldQuests(ns.db.banker and ns.db.banker.parked),
+        held = ns.questHeld.Of,
         wingWords = ns.dungeonWings.Words, where = ns.dungeonPickups.Where,
     })
     if ok then return out end

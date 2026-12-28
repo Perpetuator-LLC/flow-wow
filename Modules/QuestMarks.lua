@@ -154,7 +154,8 @@ function ns.questMarks.InBank(itemId, count)
     local QB = ns.questBags
     if not (QB and QB.InBank and itemId) then return false end
     local have, need = ns.questMarks.Count(count)
-    return QB.InBank(itemId, need, have) and true or false
+    if QB.InBank(itemId, need, have) then return true end
+    return ns.questHeld.Where(ns.questHeld.InBank(itemId), ns.questHeld.InMail(itemId), need, have) ~= nil   -- (26.52.122: or your mail)
 end
 local banked = {}   -- [item name, lower case] = its count: asked for, and in your bank
 ns.questMarks._banked = banked   -- (tests, the diagnostics)

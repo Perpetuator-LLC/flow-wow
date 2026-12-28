@@ -24650,10 +24650,11 @@ end)
 
 ns:Register("test", "dungeons: a quest whose things are parked in your bank isn't work to do inside", function(t)
     local D = ns.dungeons
-    local held = D.HeldQuests({ [14395] = { quest = 5725, title = "The Power to Destroy...", cont = 0 }, [14396] = { quest = 5725 }, [10414] = { quest = 3301 } })
-    t:ok(held[5725] and held[3301], "the quests Flow Banker holds things for")
-    t:eq(next(D.HeldQuests(nil)), nil, "nothing parked: none")
-    t:eq(next(D.HeldQuests({ [1] = "odd" })), nil, "an odd record: skipped, no error")
+    local books = { [1] = 14395, [2] = 14396 }
+    local _, at = ns.questHeld.Read({ id = 5725, objectives = { { text = "Spells of Shadow: 0/1" }, { text = "Incantations from the Nether: 0/1" } } },
+        function(i) return books[i] end, function() return 1 end, function() return 0 end)
+    local held = { [5725] = at == "bank" or nil }
+    t:ok(held[5725], "both books in the bank: finished (QuestHeld.lua)")
     -- The report: a run with only that quest left, its books in the bank.
     local run = { pickups = {}, leadIns = {}, inside = {}, followups = {}, ready = { 5725 } }
     t:ok(D.WorkInside(run, function() return false end), "the game calls it unfinished (the books aren't in your bags): it looked like work inside")
