@@ -330,5 +330,16 @@ if ($uiFewer.Count -gt 0 -and $LowerUiCounts) {
 }
 if ($uiUp -eq 0) { "no more buttons, tooltips, close buttons, ticks or scroll frames made by hand" } else { $ui = 1 }
 
-if ($ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+# The add-on's own version is the newest one in the changelog. 26.52.111 was pushed with Flow.toc still at
+# 26.52.110: the game had that one down as tested whole, so it would have run none of the new tests. A pull request's
+# "## Unreleased" above the numbered headings is fine.
+$version = 0
+$tocV = (Select-String -Path (Join-Path $root 'Flow.toc') -Pattern '^## Version:\s*(\S+)' | Select-Object -First 1).Matches.Groups[1].Value
+$logV = (Select-String -Path (Join-Path $root 'CHANGELOG.md') -Pattern '^## (\d+\.\d+\.\d+)' | Select-Object -First 1).Matches.Groups[1].Value
+if (-not $tocV -or $tocV -ne $logV) {
+    "Flow.toc says version '$tocV', the newest one in CHANGELOG.md is '$logV': they must be the same"
+    $version = 1
+} else { "Flow.toc and CHANGELOG.md agree on the version" }
+
+if ($version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"
