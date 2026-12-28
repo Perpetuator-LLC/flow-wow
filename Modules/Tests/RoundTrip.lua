@@ -57,6 +57,11 @@ local function world(fn)
         { H, "CooldownLeft", function() return at.hearth end },
         { H, "BindPoint", function() return INN, "Undercity" end },
         { ns.picks, "Is", function(k) return at.pick == k end },
+        -- (26.53.15: the town you're in: on foot in a straight line but where at.walk says; at.at: where a flight lands)
+        { RT, "looked", nil }, { N, "WalkBetween", function(_, pt, d) return at.walk and at.walk(pt, d) or d end },
+        { RT, "At", function(me) return at.at or me end },
+        { ns.beside, "GoingNow", function(k) return at.going == k end },
+        { N, "blockedGoals", {} },
         { RT, "inTest", true }, { RT, "on", nil }, { RT, "rows", nil }, { RT, "why", nil },
         { ns.db.nav, "roundTrip", nil }, { ns.db.nav, "roundDone", nil }, { ns.db.nav, "hidden", {} },
     }
@@ -264,4 +269,244 @@ ns:Register("test", "class training: a spell you've never had is new, not \"not 
     t:ok(row.sub[1].short == "Hibernate" and row.sub[2].short == "Innervate: new", "in Flow Improvements too: " .. row.sub[2].short)
     t:eq(TT.Where({ state = "trip", place = "Moonglade", r = { sec = 60, by = "Teleport: Moonglade", backBy = "hearth" } }),
         ": Moonglade and back in about 1 min (Teleport: Moonglade there, your hearthstone back)", "a cast away isn't \"on your way\"")
+end)
+
+-------------------------------------------------------------------------------
+-- The town you're in, before the way home (26.53.15)
+-------------------------------------------------------------------------------
+-- The druid's Thunder Bluff: the flight master, the bank and Sage Truthseeker, as the save of 28 Dec has them.
+local TB = { cont = 1, wx = -1196, wy = 26, map = 1456, x = 0.47, y = 0.5 }
+local function spot(wx, wy, map) return { cont = 1, wx = wx, wy = wy, map = map or 1412, x = 0.5, y = 0.5 } end
+local function there(key, wx, wy, map, more)
+    local g = step(key, 1, wx, wy, more)
+    g.points[1].map = map or 1412
+    return g
+end
+local function compendium()
+    return { there("1049:bank", -1263, 24, 1456, { kind = "merchant" }), there("1049:done", -1176, 158, 1456, { deps = { "1049:bank" } }) }
+end
+-- Over there on a trip from the Undercity, with the training done unless `untrained`.
+local function over(at, me)
+    at.me = UC
+    ns.db.nav.roundTrip, ns.db.nav.roundDone = nil, nil
+    RT.Join(route())
+    at.me = me or GLADE
+    RT.Now()
+end
+local function list(...)
+    local out = {}
+    for _, part in ipairs({ ... }) do
+        if part.key then out[#out + 1] = part else for _, g in ipairs(part) do out[#out + 1] = g end end
+    end
+    return out
+end
+
+ns:Register("test", "round trip: another town over there: the bank, the hand-in in the same city, then home", function(t)
+    world(function(at)
+        over(at)
+        local far = there("1394:done", -5184, -2807, 1441, { finished = true })
+        t:eq(keys(RT.Cut(list(compendium(), far))), "tour:back", "in Moonglade: home")
+        at.me = TB
+        local cut = RT.Cut(list(compendium(), far, there("6626:1", -1200, 60, 1456, { area = true })))
+        t:eq(keys(cut), "1049:bank > 1049:done > tour:back", "in Thunder Bluff: both, and not a fight or a step far off")
+        t:ok(first(cut, RT.BACK, "arrived") == nil, "home isn't first, though you always stand at a cast")
+        t:eq((first(cut, "1049:done", "you picked it")), "1049:done", "your pick stays yours")
+        t:eq(keys(ns.planner:Plan(TB, cut, { areaFirst = false })), "1049:bank > 1049:done > tour:back", "the bank, the hand-in, home")
+        t:ok(ns.routeWatch.PutOff(nil, RT.BACK, "1049:bank") == false and RT.PutOff(RT.BACK, "1049:bank") and not RT.PutOff(RT.BACK, "1394:done"), "no promise of the way home is broken by them")
+        t:ok(RT.CardLine("1049:bank"):find("the town you're in", 1, true) ~= nil and RT.CardLine("1394:done") == nil, "the card says why")
+        with(ns.nav, "plan", ns.planner:Plan(TB, cut, { areaFirst = false }), function()
+            t:ok(RT.Line("train:class"):find("2 step(s) in the town you're in first", 1, true) ~= nil, "the diagnostics too: " .. RT.Line("train:class"))
+        end)
+        cut = RT.Cut(list(compendium()[2], far))
+        t:eq(keys(cut), "1049:done > tour:back", "out of the bank: the hand-in, waiting for nothing now")
+        cut = RT.Cut(list(far))
+        t:ok(keys(cut) == "tour:back" and first(cut) == RT.BACK, "handed in: the way home is first again")
+    end)
+end)
+
+ns:Register("test", "round trip: a village: a short walk on foot, not a cliff, not the zone", function(t)
+    world(function(at)
+        over(at)
+        at.me = spot(-2275, -399)
+        local up = there("3:done", -2275, -500)
+        at.walk = function(pt, d) return pt == up.points[1] and 900 or d end
+        local steps = list(there("1:done", -2275, -150), there("2:done", -2275, 100), up,
+            there("hearth:Kauth", -2280, -400), there("bank", -2280, -400, nil, { kind = "merchant", optional = true }), there("pickup:5", -2280, -400, nil, { escortQuest = 5 }))
+        t:eq(keys(RT.Cut(steps)), "1:done > tour:back", "250 yd: yes; 500 yd, up a cliff, an inn to set your stone at, an errand for when you pass, an escort: no")
+        t:eq(ns.whyOff.Words({ code = "stage", stage = RT.STAGE }), "you're on a trip there and back: it's on the route again once you're home, or when you put it first", "what the others say")
+        at.pick = "2:done"
+        t:ok(RT.Cut(steps) == steps and RT.Rec() == nil, "one of those put first: you stay, and all are back")
+        at.pick = nil
+        over(at)
+        at.me, at.pick = spot(-2275, -399), "1:done"
+        t:ok(keys(RT.Cut(steps)) == "1:done > tour:back" and RT.Rec() ~= nil, "one that's on the route put first: the trip goes on")
+    end)
+end)
+
+ns:Register("test", "round trip: a chain comes whole or not at all, unless its first step is worth it alone", function(t)
+    world(function(at)
+        over(at)
+        at.me = TB
+        local function cut(...) return keys(RT.Cut(list(...))) end
+        local bank, far = there("7:bank", -1263, 24, 1456, { kind = "merchant" }), there("7:done", -5000, 0, 1413, { deps = { "7:bank" } })
+        t:eq(cut(bank, far), "tour:back", "a thing out of the bank for a hand-in far away: not fetched")
+        with(ns.nav, "blockedGoals", { far }, function() t:eq(cut(bank), "tour:back", "nor when that one is waiting for something") end)
+        t:eq(cut(bank), "7:bank > tour:back", "a bank step for nothing else: done here")
+        t:eq(cut(there("pickup:8", -1263, 24, 1456), there("8:1", -5000, 0, 1413, { deps = { "pickup:8" }, area = true })), "pickup:8 > tour:back", "a quest to accept is worth it by itself")
+        t:eq(cut(there("7:1", -5000, 0, 1413, { area = true }), there("7:done", -1200, 30, 1456, { deps = { "7:1" } })), "tour:back", "a hand-in here with its fight far off isn't ready")
+        -- Bought, made where you stand, handed in: whole; with one part of it out of town, none of it.
+        local make = there("craft:x", 0, 0, 1456, { kind = "craft", anywhere = true, deps = { "buy:1", "buy:2" } })
+        local give = there("9:done", -1176, 158, 1456, { deps = { "craft:x" } })
+        local one = there("buy:1", -1295, 92, 1456, { kind = "merchant" })
+        t:eq(cut(one, there("buy:2", -1231, 137, 1456, { kind = "merchant" }), make, give), "buy:1 > buy:2 > craft:x > 9:done > tour:back", "all in town")
+        t:eq(cut(one, there("buy:2", -3000, 176, 1412, { kind = "merchant" }), make, give), "tour:back", "a vial sold far off: nothing of it")
+        t:eq(cut(make), "tour:back", "making things by itself can be done at home")
+        t:eq(cut(there("7:done", -1200, 30, 1456, { deps = { "gone:1" } })), "7:done > tour:back", "one that waited for a step that's done is ready")
+    end)
+end)
+
+ns:Register("test", "round trip: the trip's own step is first until it's done, whatever the town has", function(t)
+    world(function(at)
+        over(at)
+        local cut = RT.Cut(list(there("88:done", 7980, -2700, 1450, { finished = true }), train()))
+        t:eq(keys(cut), "88:done > train:class > tour:back", "a hand-in where you land is on the route")
+        t:eq(first(cut, "88:done", "settling"), "train:class", "and the trainer before it")
+        t:eq(first(cut, "88:done", "you picked it"), "88:done", "unless you put it first")
+        cut = RT.Cut(list(there("88:done", 7980, -2700, 1450, { finished = true })))
+        t:ok(keys(cut) == "88:done > tour:back" and first(cut) == nil, "trained: then the hand-in, then home")
+        at.me = TB
+        t:eq(keys(RT.Cut(list(there("88:done", 7980, -2700, 1450, { finished = true })))), "tour:back", "left behind there: no way back for it from Thunder Bluff")
+    end)
+end)
+
+ns:Register("test", "round trip: walking about a town changes nothing, and it's no tour", function(t)
+    world(function(at)
+        over(at)
+        at.me = spot(-2275, -399)
+        local steps = list(there("1:done", -2275, -120), there("2:done", -2275, 160), there("3:done", -2275, -690))
+        local want = "1:done > 3:done > tour:back"
+        t:eq(keys(RT.Cut(steps)), want, "two within a short walk")
+        local rec = RT.Rec()
+        for _, y in ipairs({ -300, -120, -20, -399, -690, -800, -399 }) do
+            at.me = spot(-2275, y)
+            t:eq(keys(RT.Cut(steps)), want, "at " .. y .. ": the same, and the one beyond isn't near because you were led there")
+        end
+        t:ok(not select(2, RT.StopNow(rec, at.me)), "the same place all along")
+        -- Off on your own: another place, with what's round it; one you're heading for stays.
+        at.me = spot(-2275, 80)
+        t:eq(keys(RT.Cut(steps)), "1:done > 2:done > tour:back", "480 yd up the road: another place")
+        at.me, at.going = spot(-2275, -400), "2:done"
+        t:eq(keys(RT.Cut(steps)), "1:done > 2:done > 3:done > tour:back", "heading for one, the way round: it stays")
+        at.me, at.going = spot(-9000, 0), nil
+        t:eq(keys(RT.Cut(steps)), "tour:back", "gone from there")
+        -- A city: all of it, and in and out of its gate the same.
+        at.me = TB
+        steps = list(compendium(), there("4:done", -1030, -200, 1456))
+        want = "1049:bank > 1049:done > 4:done > tour:back"
+        t:eq(keys(RT.Cut(steps)), want, "the whole city")
+        for _, p in ipairs({ spot(-1030, -200, 1456), spot(-1050, -300, 1412), spot(-1030, -200, 1456) }) do
+            at.me = p
+            RT.Tick()
+            t:eq(keys(RT.Cut(steps)), want, "still")
+        end
+        -- (A flight: where it lands, from the moment you leave.)
+        at.at = spot(-2275, -399)
+        t:eq(keys(RT.Cut(list(steps, there("1:done", -2275, -120)))), "1:done > tour:back", "in the air: the town you'll land in")
+    end)
+end)
+
+ns:Register("test", "round trip: riding through a village: its steps come as you near them, asked for only then", function(t)
+    world(function(at)
+        over(at)
+        local steps = list(there("1:done", 0, 0), there("2:done", 340, 0), there("3:done", 700, 0), there("4:1", 0, -900, nil, { area = true }))
+        at.me = spot(0, -1400)
+        t:eq(keys(RT.Cut(steps)), "tour:back", "on the road")
+        local n = at.asked
+        for _, y in ipairs({ -1300, -1100, -900, -700, -500 }) do at.me = spot(0, y); RT.Tick() end
+        t:eq(at.asked, n, "nothing near: the route isn't gathered again as you ride")
+        at.me = spot(0, -290)
+        t:ok(RT.Tick() and at.asked == n + 1, "a hand-in 290 yd off: it is")
+        t:ok(not RT.Tick(), "once, not every 2 s")
+        t:eq(keys(RT.Cut(steps)), "1:done > tour:back", "measured from here, not from where the road began")
+        at.me = spot(0, 0)
+        t:eq(keys(RT.Cut(steps)), "1:done > tour:back", "340 yd further on: too far to be led there")
+        at.me = spot(260, 0)
+        t:ok(RT.Tick(), "but walk that way")
+        t:eq(keys(RT.Cut(steps)), "1:done > 2:done > tour:back", "and it's right beside you")
+        at.me = spot(340, 0)
+        t:eq(keys(RT.Cut(steps)), "1:done > 2:done > tour:back", "the next one along the road isn't")
+    end)
+end)
+
+ns:Register("test", "round trip: a trip by zeppelin: the town first, and what's on the way to the ship", function(t)
+    local tower, org = spot(1300, -4600, 1411), spot(1600, -4400, 1454)
+    world(function(at)
+        at.casts, at.hearth = {}, 3000
+        at.rides = { { key = "org-uc", cr = ns:Get("crossing", "org-uc"), a = tower, b = { cont = 0, wx = 2060, wy = 240, map = 1420 } } }
+        local g = train()
+        g.roundTrip.by, g.roundTrip.backBy, g.points = nil, nil, { org }
+        RT.Rows(ns.planner:Plan(UC, RT.Join({ step("1:done", 0, 1500, 200), g }), { first = RT.GO, areaFirst = false }))
+        at.me = tower
+        t:eq(keys(RT.Cut(list(there("5:done", 1900, -4300, 1454), g))), "train:class > tour:back", "at the tower: the trainer first")
+        at.me = org
+        local cut = RT.Cut(list(there("5:done", 1900, -4300, 1454), there("6:done", -400, -2600, 1413)))
+        t:eq(keys(cut), "5:done > tour:back", "trained in Orgrimmar: its hand-in, not the Crossroads'")
+        local home = find(cut, RT.BACK)
+        t:ok(home.text:find("^Zeppelin to Undercity") ~= nil and home.points[1].wx == tower.wx and home.deps[1] == "5:done", "then the zeppelin: " .. home.text)
+        t:ok(first(cut, nil, nil) == nil and first(RT.Cut({}), nil, nil) == RT.BACK, "first the city's, then home")
+        -- On foot to the ship: a camp's step on the way, not one behind you; in a city, both.
+        at.me, at.going = spot(-400, -2600, 1413), RT.BACK
+        local ahead, behind = there("6:done", -300, -2700, 1413), there("7:done", -650, -2500, 1413)
+        with(ns.routeWatch, "OnTheWay", function(a, b, c) return a + b <= c + 50 end, function()
+            t:eq(keys(RT.Cut(list(ahead, behind))), "6:done > tour:back", "only the one ahead")
+            at.me = TB
+            t:eq(keys(RT.Cut(list(compendium()))), "1049:bank > 1049:done > tour:back", "a city's come")
+        end)
+    end)
+end)
+
+ns:Register("test", "round trip: the hour and the hearthstone while a town's steps are done", function(t)
+    world(function(at)
+        over(at)
+        local rec = RT.Rec()
+        t:near(rec.till, time() + RT.MAX, 2, "an hour from arriving")
+        at.me = TB
+        rec.till = time() + 60
+        RT.Cut(list(compendium()))
+        t:near(rec.till, time() + RT.MORE, 2, "a minute left when the town's steps come: time to do them")
+        rec.till = time() + 60
+        RT.Cut(list(compendium()))
+        t:near(rec.till, time() + 60, 2, "only when they come, not at every look")
+        rec.till, rec.more, rec.stop = time() + 60, RT.MAX - 100, nil
+        RT.Cut(list(compendium()))
+        t:near(rec.till, time() + 160, 2, "and an hour more at most, whatever towns you go on to")
+        rec.till = time() - 1
+        t:eq(RT.Now(), nil, "then the trip lets you go")
+        -- The stone used elsewhere: ready in 8 min it's waited for, and the town's steps fill the wait; with no way home, all are back.
+        over(at, TB)
+        at.hearth, at.casts = 480, { GLADECAST }
+        local cut = RT.Cut(list(compendium()))
+        t:ok(keys(cut) == "1049:bank > 1049:done > tour:back" and find(cut, RT.BACK).details[2]:find("about 8 min", 1, true) ~= nil, "8 min to wait: the steps, then home")
+        at.hearth = 1500
+        cut = list(compendium())
+        t:ok(RT.Cut(cut) == cut and RT.Rec() == nil, "25 min and no ship: nothing is set aside")
+        t:eq(ns.loginPromise.Shift({ round = { till = 100, stop = { cont = 1 } } }, 50), 1, "a logout moves the hour on")
+    end)
+end)
+
+ns:Register("test", "round trip: what's done by standing there, for any step", function(t)
+    local function kind(key, k, more)
+        local g = there(key, 0, 0, nil, more)
+        g.kind = k
+        return tostring(RT.Kind(g, ns.nav:StopKind(g)))
+    end
+    for _, c in ipairs({ { "5:done" }, { "pickup:5" }, { "flightpath:Tal", "flight" }, { "train:class" }, { "train:Herbalism" }, { "mount:riding", "classtrainer" },
+        { "merchant", "merchant" }, { "craftbuy:5", "buy" }, { "5:giver:7", "use" } }) do
+        t:eq(kind(c[1], c[2]), "end", c[1])
+    end
+    t:eq(kind("craft:x", "craft"), "link", "a craft only for another step")
+    for _, c in ipairs({ { "5:1", "kill" }, { "5:1", "use", { area = true } }, { "5:2", "use", { mobIds = { 3 } } }, { "skill:Mining", "gather" }, { "dungeon:722:", "waypoint" },
+        { "5:failed", "use", { failed = true } }, { "cross:0", "merchant", { toCont = 0 } }, { "fly:x", "flight" }, { "hearth:x", "merchant" }, { "5:3" } }) do
+        t:eq(kind(c[1], c[2], c[3]), "nil", c[1] .. " waits")
+    end
 end)

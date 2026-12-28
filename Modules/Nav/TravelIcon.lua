@@ -106,9 +106,13 @@ function N.WalkYards(pt, yards)
         if wx then spot = { cont = cont, wx = wx, wy = wy, map = pt.map } end
     end
     if not (here and spot) then return yards end
-    local path = N.PathYards and N.PathYards(here, spot) or nil
+    return N.WalkBetween(here, spot, yards)
+end
+-- The same between any two spots ({ cont, wx, wy, map }); yards: the straight line. (26.53.15, RoundTrip.lua)
+function N.WalkBetween(a, b, yards)
+    local path = N.PathYards and N.PathYards(a, b) or nil
     local G = ns.gates
-    local gate = G and G.Walk and G.Walk(here, spot) or nil
+    local gate = G and G.Walk and G.Walk(a, b) or nil
     return N.LongerWalk(N.LongerWalk(yards, path), gate)
 end
 -- Pure: the walk to use: the path's length when it's known and longer than the straight line.

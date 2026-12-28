@@ -1310,12 +1310,18 @@ it's ready) or "pass". `TT.Step` gives the errands' `train:class` step its point
 `goal.roundTrip` (`{ by, backBy, what, name, place, sec, sig, count }`; `TT.Step` does, when the verdict is "trip") and whose places are all on
 another continent becomes three rows: `tour:go`, the step, `tour:back`. The planner can't place a step on another continent, so it plans only
 `tour:go`, whose point has `lands` where the way home puts you, and `RT.Rows(plan)` puts the other two behind it. In order:
-`RT.Cut(list)` (in `N:Collect`, stage `round`) leaves only the step, what's beside it (`RT.Joins`) and `tour:back` while you're over there;
+`RT.Cut(list)` (in `N:Collect`, stage `round`) leaves only the step, what's beside it (`RT.Joins`), what's in the town you're in and `tour:back` while you're over there;
 `RT.Join(goals)` (after `C.Judge`) adds the trip at home and has the crossing wait for it; `RT.First` (in `N:Options`, after the other rules)
 puts it first, or right after a picked, urgent or held step or the one you're on your way to. `RT.Phase` (pure) says "go", "out", "home" or
 "over" from `ns.db.nav.roundTrip` (this character's), so a reload changes nothing; `TT.Step` keeps to the same trainer while it's "out".
 `ns.db.nav.roundDone` keeps what you left there from being offered at once. `RT.WhyNot` (pure) is every reason there's none, and
 `RT.Line(key)` says it under "class training" in the diagnostics. Another source can use it: give its goal a `roundTrip`.
+The town you're in (26.53.15): a walled city's own map (`ns.gates.Walled`), all of it, or else `RT.WALK` yards on foot (`N.WalkBetween`) of the
+spot where you stood when the place first had a step, plus `RT.BESIDE` of you, no further than `RT.LEAVE` from that spot. The place is
+`rec.stop` (`RT.StopAt`, pure: another once you're `RT.LEAVE` yards off, in a city, or landed), and a step taken stays till it's done
+(`RT.Carry`). `RT.Kind` (pure) lets in only what's done by standing there; `RT.Choose` (pure) takes a chain whole or not at all. They come
+after the trip's own step and before `tour:back`, which `RT.PutOff` tells RouteWatch isn't a broken promise. `RT.Tick` looks every 2 s and asks for
+a new route only when one would differ. The trip then has `RT.MORE` seconds left at least, `RT.MAX` more in all.
 
 **Where your hearthstone is worth most** (26.52.40, `Modules/Nav/HearthWhere.lua`, `ns.hearthWhere`). For every inn you can
 use with a step of yours within `W.ROUND` yards, and your home: over the steps ahead (the route's, and those that only wait

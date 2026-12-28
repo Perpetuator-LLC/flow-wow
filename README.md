@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A trip across the sea does the town too** (26.53.15, not checked in game yet): trained in Moonglade and flown on to Thunder Bluff, the route has your bank and hand-in there before
+  the hearthstone home. Only what's in that city or a short walk away; the rest waits until you're back.
 - **Tidier bags and crafting** (26.53.11, not checked in game yet): one food instead of four, the one that heals and makes you Well Fed; gear and bombs for a
   profession you don't have go; cheap things aren't kept for a quest twenty levels away; and a stack of silk waits for the recipe that levels you, which is
   named with who sells it.
@@ -848,7 +850,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   to Thunder Bluff".
 - **A trip there and back** (26.53.9, not checked in game yet): class training across the sea that's worth it is three steps in a row: the cast,
   zeppelin or boat, the trainer, and the way home. It goes first, or right after the step you're on your way to, put first or that's urgent. Over
-  there the route is that alone, with a quest to accept or hand in right beside it, until you're back. The move to that continent waits as before.
+  there the route is that, a quest to accept or hand in right beside the way, and (26.53.15) what's to do in the town you're in or a short walk from
+  where you stand, without a fight: first what the trip is for, then the town, then home. The rest waits until you're back, and so does the move to that continent.
 - **Only flights you can take**: a flight is planned between two flight paths of yours only where a flight
   map has shown a route (a flight path can be yours with nothing joining it yet, as Moonglade's).
 - **No "Set hearthstone" where you're passing through**: only in a zone ticked under the Flow Router's Zones.

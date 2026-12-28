@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.15
+
+- **On a trip there and back, the route also has what's in the town you're in.** After training in Moonglade and flying to Thunder Bluff, a book in the bank there and the quest it's handed in for, a few steps on, were left off the route, which said only
+  "Hearthstone home". Now steps in the city you're in, or a short walk from where you stand (300 yards on foot), come before the way home. What the trip is for still goes first, then the town, then home.
+- It doesn't become a tour: no fights, no searching, nothing beyond that short walk, and a fetch comes along only when what it's for is there too. Walking about the town doesn't change the route. Point at such a step and it says why it's there: "Before the
+  way home: it's in the town you're in." The rest stays set aside until you're back. For every class, and trips by zeppelin or boat too. Tried offline; not checked in game.
+
 ## 26.53.14
 
 - **A self-test for Flow Dungeon Map no longer depends on what you've looted.** On a developer install, once you had looted the Armory's boss in Scarlet Monastery, the test that points at a drop took one of his for the Library's and reported a failure. The

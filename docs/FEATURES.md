@@ -108,6 +108,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.15** On a trip there and back, steps in the town you're in or a short walk away come before the way home (not checked in game yet). *Just happens; point at the step for why*
 - **26.53.5** Quest things that drop rarely from nearly every mob around are one step on the way, and one step to buy them when they're cheap against what the quests pay (not checked in game yet). In the Flow Tracker and the Flow Router; click it for what's missing. The Flow Tracker lists three things on the way at most; click "and 4 more on the way" for the rest. From 26.53.6 also right after a login, and a page on its own is never bought for more than its quest pays.
 - **26.53.9** Class training across the sea that's worth it is a trip there and back on the route: the cast, zeppelin or boat, the trainer, the way home, then your steps here; a spell you've never had says "new" (not checked in game yet). *Just happens; `/flow training` says where it is on the route, or why not*
 - **26.52.127** A step in the middle of elites says "(elites)", waits while you're alone and warns you once on the way; one you died at to an elite isn't sent again at that level (not checked in game yet). *Flow Settings, Finding your way: "Hold hard and elite quests while solo"; right-click the step to go anyway*

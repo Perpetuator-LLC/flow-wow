@@ -487,7 +487,9 @@ function RW.CheckPromise(old, new, e)
     -- (0.35.852) A travel step's promise is the trip: a step near the flight master isn't "on the way" to it.
     local c = { progress = start.yards - old.yards, elapsed = (e.t or 0) - (start.t or 0), onRoute = old.onRoute,
                 -- (26.52.95) One done on the way to the fixed steps isn't turned from: it goes on as you walk (Spread.lua).
-                onTheWay = wayTo or (ns.spread and ns.spread.IsAlong(old.key)) or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key) or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
+                onTheWay = wayTo or (ns.spread and ns.spread.IsAlong(old.key)) or RW.PutOff(ns.planner and ns.planner.beside, old.key, new.key)
+                    or (ns.roundTrip and ns.roundTrip.PutOff(old.key, new.key))   -- (26.53.15: a town's steps before the way home)
+                    or (old.leads ~= nil and new.key == old.leads) or (not old.travel and RW.OnTheWay(new.yards, old.newToOld, old.yards)),
                 -- (0.35.945: Take it, clicked on the quicker-way bar, is your pick too.)
                 picked = e.why == "you picked it" or e.forcedBy == "you picked it" or e.took == "click" or RW.ChoiceChanged(start),
                 atTravel = old.travel and old.yards <= RW.AT_TRAVEL or nil, login = old.login }
