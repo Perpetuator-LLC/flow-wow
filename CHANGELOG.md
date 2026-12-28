@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.16
+
+Tried offline on real saved data; not checked in game yet:
+
+- **What makes you the most gold an hour**, at the top of Flow Auctions' Market view. A sentence names the best of all, and three short lists stand under it, best first. Nothing to click: point at a line to see what it's made of.
+  - **An hour there brought you**: each zone or dungeon of your last 7 days, with the hours behind it. "Only 0.6 h" is a hint, not a measure. A dear thing that came once or twice is luck: it's left out of the number and named when you point.
+  - **Kill and skin, an hour**: each beast you've skinned at least 5 of, what its corpse and skin give at today's prices over what a kill of it takes you: the fight, looting and healing up, and the walk to the next. So poor leather quickly and good leather slowly can be compared.
+  - **Herbs and ore you can gather**, tried or not: what one is worth, and when you point, the zones where it grows and in how many places (that needs Questie). One you've never gathered says "not tried" and gets no gold an hour, because how many are up at once isn't known. Once you've gathered for ten minutes in a zone, your own rate there comes first.
+  - "Slow" means fewer of it sell in an hour than you'd bring. Prices are today's listings after the auction house's cut, not sales.
+- **Flow now times what you do**: kills, skinning, herbs, ore and fishing each get their own minutes in a zone, from this version on (the days before don't have them). The walk to a thing counts with it; shops, flights, towns and time away don't. The game doesn't say what you were doing otherwise, so the rest of the time isn't given to anything.
+- **Loot is filed where it came from.** Pants, a shield and silk taken on a second look at a corpse counted as skinning, and Fadeleaf and a few other herbs as chests. What's already kept is read right too, and a thing that came two ways in a zone keeps both.
+- **One rule for luck everywhere**: something that came once or twice and is worth a tenth of an hour's take. Before, the longer you stayed in a zone the dearer a lucky drop could be and still count, so one necklace could make a dungeon look like your best zone. The "best an hour" on the riding step and an item's best zone in the Market view go by it too.
+
 ## 26.53.15
 
 - **On a trip there and back, the route also has what's in the town you're in.** After training in Moonglade and flying to Thunder Bluff, a book in the bank there and the quest it's handed in for, a few steps on, were left off the route, which said only

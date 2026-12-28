@@ -183,6 +183,7 @@ end
 -- what that is over a vendor, how many go an hour, the gold buyers pay an hour for it, the sellers you
 -- share that with, and what an hour of farming it brought you. Sorted by the gold an hour: that is the
 -- most the item can earn here, whoever sells it. It lists and explains; it posts and buys nothing.
+-- (26.53.16) Over the table: what makes you the most gold an hour, in three short lists (GoldHour.lua).
 -------------------------------------------------------------------------------
 M.ROWS = 12
 M.FARM_DAYS = 7
@@ -270,7 +271,7 @@ function M.Gather(now)
     now = now or time()
     local B, PL, AH, F, P, HC, A = ns.auctionBook, ns.postLog, ns.auction, ns.farmLog, ns.posting, ns.haveCount, ns.api
     local m = B and B.Market() or {}
-    local farm = (F and F.Best) and F.Best(M.FARM_DAYS, now) or {}
+    local farm = (F and F.Best) and F.Best(M.FARM_DAYS) or {}
     local ids = {}
     for id in pairs(m) do ids[id] = true end
     if PL and PL.RecentIds then for id in pairs(PL.RecentIds(now - 30 * 86400)) do ids[id] = true end end
@@ -320,13 +321,15 @@ end
 -- The page, made inside Flow Auctions' window (AuctionHub.lua): no title bar, strata or place of its own.
 local function build(parent)
     local f = CreateFrame("Frame", "FlowMarket", parent)
-    f:SetSize(680, 62 + M.ROWS * 20 + 24)
+    local top = ns.goldHour.H
+    f:SetSize(680, top + 62 + M.ROWS * 20 + 24)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
     f:EnableMouse(true)
+    ns.goldHour.Build(f)
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 10, -6); f.note:SetPoint("TOPRIGHT", -10, -6)
+    f.note:SetPoint("TOPLEFT", 10, -top - 6); f.note:SetPoint("TOPRIGHT", -10, -top - 6)
     f.note:SetJustifyH("LEFT")
     f.note:SetHeight(26)
     local function cells(owner, font)
@@ -342,14 +345,14 @@ local function build(parent)
         return out
     end
     f.header = CreateFrame("Frame", nil, f)
-    f.header:SetPoint("TOPLEFT", 10, -38); f.header:SetPoint("TOPRIGHT", -10, -38)
+    f.header:SetPoint("TOPLEFT", 10, -top - 38); f.header:SetPoint("TOPRIGHT", -10, -top - 38)
     f.header:SetHeight(16)
     f.header.cells = cells(f.header, "GameFontNormalSmall")
     for _, c in ipairs(M.COLS) do f.header.cells[c[1]]:SetText(c[2]) end
     f.rows = {}
     for i = 1, M.ROWS do
         local r = CreateFrame("Button", nil, f)
-        r:SetPoint("TOPLEFT", 10, -56 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -10, -56 - (i - 1) * 20)
+        r:SetPoint("TOPLEFT", 10, -top - 56 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -10, -top - 56 - (i - 1) * 20)
         r:SetHeight(20)
         r.cells = cells(r, "GameFontHighlightSmall")
         r:SetScript("OnEnter", function(self)
@@ -396,7 +399,10 @@ function M.Fill(kept)
     local f = M.frame
     if not f then return end
     local now = time()
-    if not (kept == true and M.rows) then M.rows = M.Gather(now) end
+    if not (kept == true and M.rows) then
+        M.rows = M.Gather(now)
+        ns.goldHour.Fill(f)
+    end
     local rows = M.rows
     M.offset = M.Offset(M.offset, 0, #rows, M.ROWS)
     local known = 0

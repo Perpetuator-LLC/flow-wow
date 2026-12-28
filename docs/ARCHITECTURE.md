@@ -119,7 +119,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `crossing` | `org-uc`, `org-gromgol`, `ratchet-bootybay`, `theramore-menethil`, `auberdine-menethil`, `gromgol-uc` | see `Modules/Nav/Crossings.lua` | A zeppelin or boat between two places: weighed as a way to travel and put on the route as a step |
 | `gearSet` | `fishing` | see `Modules/Gear/SetRecipes.lua` | A gear set Flow can build for a job that isn't a role (the fishing set) |
 | `zoneGather` | profession name | `{ order, kinds = fn(ctx) -> kinds, still looking, note; none = "words for an empty list" }` | (26.52.108) What a gathering profession offers in the zone you're in: its tab and drawer at the top of the Flow Router. A kind's fields are at the top of `Modules/Crafting/ZoneGather.lua`, which registers Herbalism, Mining, Skinning and Fishing |
-| `gatherNode` | a node's name | see `Modules/Crafting/Nearby.lua` | A herb or ore node: the minimap's "nodes near you" and the skill plan's gathering steps |
+| `gatherNode` | a node's name | see `Modules/Crafting/Nearby.lua` | A herb or ore node: the minimap's "nodes near you", the skill plan's gathering steps, and the herbs and ore your skill can gather in Flow Auctions' Market view (`Modules/Items/GoldHour.lua`). `item` is what comes out of it, where no `itemSource` says so; it's used only when the game's name for it fits (`NB.Items`) |
 | `questSource` | `questie` | see `Modules/Quests/QuestData.lua` | Where quest data comes from, read at runtime (Questie / QuestieDB when installed) |
 | `npcIds`, `trainerNames`, `skillSpots` | a region (`horde-cities`, `druid`, `alliance-elwynn`, `innkeepers`, `artisan-trainers`) | see `Modules/Nav/Places.lua` | NPCs Flow ships with before any are learned or shared: their numbers, trainers by name, and where a skill is taught |
 | `sharedFacts` | `community` | written by `tools/share-facts.ps1` | Game facts Flow players shared (`Learned/Facts.lua`, read by `Modules/Facts.lua`): what class trainers teach, where unplaced quests were done |
@@ -1710,6 +1710,11 @@ bank, `BB.Swap` does one and looks (`BB.Look`, `BB.Done`) whether the game did i
 `Modules/Items/BagSlots.lua` (`ns.bagSlots`) is the one place that asks for a bag's equipment slot and moves bags; Flow Top Bar's strip uses it too.
 `Modules/Items/SalesLog.lua` (`ns.salesLog`, 26.52.119): `ns.db.sales` (this character's), the last `SL.MAX` vendor sales `{ id, name, n, price, at, why, slots, back }`:
 Flow Seller's as each leaves your bags, yours from the buyback tab (`why` nil). The bank's containers are `SkillPlan.lua`'s, never the keyring (`SP.IsBank`).
+`Modules/Items/GoldHour.lua` (`ns.goldHour`, 26.53.16) is the top of Flow Auctions' Market view: what makes this character the most gold an hour. `G.Job` is a list of
+small steps over what others keep (zones and time by source from `FarmLog.lua`, a corpse's loot and skin from `ns.db.dropLog`, a kill's time from `KillCost.lua`, the
+`gatherNode` kinds with Questie's spawns read as they are); `G.Run` does them `G.BUDGET` ms a frame, `G.Start` keeps the answer `G.KEEP` seconds, `G.Lines` prints
+the same for the diagnostics. The pure parts (`G.Mob`, `G.Runs`, `G.Best`, `G.Headline`, the cells and tips) take their numbers. A new way to make gold is a list in `d` with
+`perHour` and `hint` on each row: `G.Best` compares them all. Luck is `F.Luck` in `FarmLog.lua`, the one rule for it.
 `Modules/Fight/KillCost.lua` (`ns.killCost`, 26.52.92) is what a kill costs you and so how long a drop takes. A `fightProbe` notes the mobs in the fight; `K.Judge`
 says whether it counts and how many died (any of: your target dead, its XP line, its corpse looted, which `DL.OnLoot` tells it). Then a window (`K.Open`,
 `K.Step`, fed by movement, cast and loot events, no timer) splits the time till the next pull into the mob's (`rest`), the walk and idling. `ns.db.killCost[mob]`

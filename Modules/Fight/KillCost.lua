@@ -120,6 +120,15 @@ function K.Overall(store, my)
     if n < K.REST_MIN then return nil, n end
     return r / n, n
 end
+-- The walk to any mob of yours, for one whose own isn't known yet (26.53.16). -> seconds, or nil with too few
+function K.Walking(store, my)
+    local n, w = 0, 0
+    for name in pairs(store or {}) do
+        local s = K.Of(store, name, my)
+        if s and s.walk then n, w = n + s.wn, w + s.wn * s.walk end
+    end
+    return n >= K.REST_MIN and w / n or nil
+end
 -- The fights the profiler kept (Speed.lua), so there's something to go by at once: the fight alone.
 -- Only into an empty store, and only fights that count there. -> kills taken
 function K.Seed(store, fights)

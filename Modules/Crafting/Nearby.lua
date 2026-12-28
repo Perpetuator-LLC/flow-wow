@@ -20,51 +20,71 @@ NB.ICON = { Mining = "Interface\\Icons\\Trade_Mining", Herbalism = "Interface\\I
 
 -- Nodes: the skill to gather them (classic) and Questie object IDs. An ID
 -- whose Questie name doesn't match is ignored, so a wrong one does no harm.
--- Extend with ns:Register("gatherNode", "<name>", { prof, skill, objects }).
-local function node(name, prof, skill, objects)
-    ns:Register("gatherNode", name, { prof = prof, skill = skill, objects = objects })
+-- Extend with ns:Register("gatherNode", "<name>", { prof, skill, objects, item }).
+-- item: the herb or ore in it, where no itemSource says so (NB.ItemOf; its name is checked too).
+local function node(name, prof, skill, objects, item)
+    ns:Register("gatherNode", name, { prof = prof, skill = skill, objects = objects, item = item })
 end
 node("Copper Vein", "Mining", 1, { 1731, 2055, 3763, 103713 })
 node("Tin Vein", "Mining", 65, { 1732, 2054, 3764, 103711 })
-node("Incendicite Mineral Vein", "Mining", 65, { 1610 })
+node("Incendicite Mineral Vein", "Mining", 65, { 1610 }, 3340)
 node("Silver Vein", "Mining", 75, { 1733, 105569 })
-node("Lesser Bloodstone Deposit", "Mining", 75, { 2653 })
+node("Lesser Bloodstone Deposit", "Mining", 75, { 2653 }, 4278)
 node("Iron Deposit", "Mining", 125, { 1735 })
-node("Indurium Mineral Vein", "Mining", 150, { 19903 })
-node("Gold Vein", "Mining", 155, { 1734 })
+node("Indurium Mineral Vein", "Mining", 150, { 19903 }, 5833)
+node("Gold Vein", "Mining", 155, { 1734 }, 2776)
 node("Mithril Deposit", "Mining", 175, { 2040 })
-node("Truesilver Deposit", "Mining", 230, { 2047 })
-node("Dark Iron Deposit", "Mining", 230, { 165658 })
-node("Small Thorium Vein", "Mining", 245, { 324 })
-node("Rich Thorium Vein", "Mining", 275, { 175404 })
+node("Truesilver Deposit", "Mining", 230, { 2047 }, 7911)
+node("Dark Iron Deposit", "Mining", 230, { 165658 }, 11370)
+node("Small Thorium Vein", "Mining", 245, { 324 }, 10620)
+node("Rich Thorium Vein", "Mining", 275, { 175404 }, 10620)
 node("Peacebloom", "Herbalism", 1, { 1618, 3724 })   -- (Kalimdor nodes have their own IDs)
 node("Silverleaf", "Herbalism", 1, { 1617, 3725 })
-node("Earthroot", "Herbalism", 15, { 1619, 3726 })
+node("Earthroot", "Herbalism", 15, { 1619, 3726 }, 2449)
 node("Mageroyal", "Herbalism", 50, { 1620, 3727 })
 node("Briarthorn", "Herbalism", 70, { 1621, 3729 })
 node("Stranglekelp", "Herbalism", 85, { 2045 })
 node("Bruiseweed", "Herbalism", 100, { 1622, 3730 })
 node("Wild Steelbloom", "Herbalism", 115, { 1623 })
-node("Grave Moss", "Herbalism", 120, { 1628 })
+node("Grave Moss", "Herbalism", 120, { 1628 }, 3369)
 node("Kingsblood", "Herbalism", 125, { 1624 })
 node("Liferoot", "Herbalism", 150, { 2041 })
-node("Fadeleaf", "Herbalism", 160, { 2042 })
+node("Fadeleaf", "Herbalism", 160, { 2042 }, 3818)
 node("Goldthorn", "Herbalism", 170, { 2046 })
 node("Khadgar's Whisker", "Herbalism", 185, { 2043 })
-node("Wintersbite", "Herbalism", 195, { 2044 })
-node("Firebloom", "Herbalism", 205, { 2866 })
+node("Wintersbite", "Herbalism", 195, { 2044 }, 3819)
+node("Firebloom", "Herbalism", 205, { 2866 }, 4625)
 node("Purple Lotus", "Herbalism", 210, { 142140 })
 node("Arthas' Tears", "Herbalism", 220, { 142141 })
 node("Sungrass", "Herbalism", 230, { 142142 })
 node("Blindweed", "Herbalism", 235, { 142143 })
-node("Ghost Mushroom", "Herbalism", 245, { 142144 })
-node("Gromsblood", "Herbalism", 250, { 142145 })
+node("Ghost Mushroom", "Herbalism", 245, { 142144 }, 8845)
+node("Gromsblood", "Herbalism", 250, { 142145 }, 8846)
 node("Golden Sansam", "Herbalism", 260, { 176583 })
-node("Dreamfoil", "Herbalism", 270, { 176584 })
+node("Dreamfoil", "Herbalism", 270, { 176584 }, 13463)
 node("Mountain Silversage", "Herbalism", 280, { 176586 })
-node("Plaguebloom", "Herbalism", 285, { 176587 })
-node("Icecap", "Herbalism", 290, { 176588 })
-node("Black Lotus", "Herbalism", 300, { 176589 })
+node("Plaguebloom", "Herbalism", 285, { 176587 }, 13466)
+node("Icecap", "Herbalism", 290, { 176588 }, 13467)
+node("Black Lotus", "Herbalism", 300, { 176589 }, 13468)
+
+-- (26.53.16) Is that the thing in this node? By name: "Truesilver Ore" in a Truesilver Deposit. A name not in yet: yes.
+function NB.Fits(name, item)
+    if type(item) ~= "string" then return true end
+    local word = item:lower():match("^%S+")
+    return word ~= nil and name:lower():find(word, 1, true) ~= nil
+end
+-- The herb or ore in each kind of node: { [node's name] = itemID }. The best of a vein, not its stone.
+-- nameOf(id) -> its name or nil
+function NB.Items(nameOf)
+    local out, yield = {}, {}
+    for id, s in ns:Each("itemSource") do
+        if type(s) == "table" and s.gather and s.node and (s.yield or 1) > (yield[s.node] or 0) then out[s.node], yield[s.node] = id, s.yield or 1 end
+    end
+    for name, n in ns:Each("gatherNode") do
+        if not out[name] and n.item and NB.Fits(name, nameOf and nameOf(n.item)) then out[name] = n.item end
+    end
+    return out
+end
 
 -- A node still raises your skill until about 100 points past where it opens.
 function NB.SkillUp(skill, rank) return rank < skill + 100 end

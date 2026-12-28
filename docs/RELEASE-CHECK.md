@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.15; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.16; unchecked)
 
+- [ ] (26.53.16) At the auction house open Flow Auctions, Market. **See:** a sentence with what makes you the most gold an hour, three lists under it (zones, kill and skin, herbs and ore), and the table of items below, nothing cut off or on top of anything else. Point at a line of each list and at each heading: it says what the number is made of; a zone with under 2 hours says "only"; a herb you never picked says "not tried" and its zones. No stutter as it opens. In the diagnostics, "--- farming" ends with the same comparison and with "the view's last answer: ... the slowest N ms" (under 20). Turn Questie off and open it again: no zones for the herbs you never picked, and no error. **(unchecked)**
+- [ ] (26.53.16) Fight and skin for a while, pick a few herbs, ride past a shop. **See:** after a `/reload`, "--- farming" says "timed: kills N min, skinning N min, herbs N min" for the zone, together no more than the time you were there. Leave a thing on a corpse, skin it, loot it again: the thing counts as "kills", the leather as "skinning". **(unchecked)**
 - [ ] (26.53.15) On a trip to a class trainer across the sea, train, then fly to a city over there where you have a hand-in or something in the bank for one. **See:** the trainer first until you've trained; once you land, the bank, the hand-in, then the
   way home, and nothing from outside the city. Pointed at, a step says "Before the way home: it's in the town you're in." Walk about, down the lift and back: the same steps in the same order. After the last one the way home is first. In the diagnostics, "--- broken promises" has nothing new. **(unchecked)**
 - [ ] (26.53.15) The same ride past a village with a quest giver a short walk from the road. **See:** the quest comes on the route as you near it, before the way home, and goes when you ride on; one up a cliff doesn't come. No stutter while riding. **(unchecked)**

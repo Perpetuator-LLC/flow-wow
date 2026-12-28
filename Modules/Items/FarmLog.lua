@@ -14,8 +14,13 @@
 -- Nothing is priced when it's kept: `/flow farming` and the diagnostics price it at today's prices (the
 -- price at 25% of the units listed where the book has it, else the cheapest, less the house's cut; a
 -- vendor's price when that's more, and for grey and bind-on-pickup things), so a week's looting can be
--- read again when prices move. Time is by zone, not by source: Flow can't say which minutes were the
--- skinning. F.DAYS days are kept.
+-- read again when prices move. F.DAYS days are kept.
+--
+-- Time is by zone, and since 26.53.16 by what you were doing too (F.Did): one clock runs while you're out,
+-- and each thing you finish (a fight, a herb, a vein, a skin, a catch, a chest) takes the time since the
+-- last. So a herb's time has the walk to it, a kill's the walk and the fight, a skin's only the skinning.
+-- What it can't tell: a herb picked on the way to somewhere else takes that walk too, so its hourly rate
+-- comes out low, never high. Loot from before is never set against time that wasn't kept (F.Rows' acts).
 -------------------------------------------------------------------------------
 local _, ns = ...
 local A = ns.api
@@ -70,24 +75,55 @@ function F.Kind(guid, fishing)
     if k == "Item" then return "item" end
     return "?"
 end
+-- (26.53.16) What an item is, by the game's class and subclass: "leather", "herb", "ore", "loot" (what no skin,
+-- herb or vein gives: gear, cloth, food and potions, recipes, bags), "thing" (anything else); nil: not known.
+local TRADE = { [5] = "loot", [6] = "leather", [7] = "ore", [9] = "herb" }
+local LOOT = { [0] = true, [1] = true, [2] = true, [4] = true, [9] = true }
+function F.Is(class, sub)
+    if type(class) ~= "number" then return nil end
+    if class == 7 then return TRADE[sub] or "thing" end
+    return LOOT[class] and "loot" or "thing"
+end
+F.OF = { Skinning = "skinning", Herbalism = "herbs", Mining = "mining", Engineering = "salvage" }
+F.GATHERED = { skinning = true, herbs = true, mining = true, fishing = true, salvage = true }
 -- Where a looted item came from. kind: F.Kind; gather: the item's own profession if it's a herb or ore
--- (itemSource); again: this corpse was looted before (so this is skinning it, or herbing or mining it);
--- cast: a gathering profession just cast on it. nil: leave it out (out of a box from your bags: the box
--- was counted when you looted it).
-function F.Source(kind, gather, again, cast)
+-- (itemSource); again: this corpse was looted before (so this is skinning it, or what you left on it);
+-- cast: the gathering profession that just cast on it (true: which one isn't known); is: F.Is. nil: leave it
+-- out (out of a box from your bags: the box was counted when you looted it).
+-- (26.53.16: a corpse opened a second time counted as skinned whatever came out, so pants, a shield and silk did; and a
+-- herb Flow has no itemSource for, Fadeleaf, was a chest's.)
+function F.Source(kind, gather, again, cast, is)
     if kind == "item" then return nil end
     if kind == "fish" then return "fishing" end
     if gather == "Herbalism" then return "herbs" end
     if gather == "Mining" then return "mining" end
-    if kind == "corpse" then return (cast or again) and "skinning" or "kills" end
-    if kind == "object" then return "chests" end
+    local by = cast and (F.OF[cast] or "skinning") or nil
+    if kind == "corpse" then
+        if is == "loot" then return "kills" end
+        if by then return by end
+        return again and (is == "leather" or is == nil) and "skinning" or "kills"
+    end
+    if kind == "object" then
+        if is == "herb" then return "herbs" end
+        if is == "ore" then return "mining" end
+        if by and is ~= "loot" and by ~= "skinning" then return by end
+        return "chests"
+    end
     return "other"
 end
+-- What was kept under a source before that rule, read again by it. -> its source
+function F.Reread(source, is)
+    if source == "skinning" and is == "loot" then return "kills" end
+    if source == "chests" and is == "herb" then return "herbs" end
+    if source == "chests" and is == "ore" then return "mining" end
+    return source
+end
 
--- One zone of one day: { s = seconds, c = coin, i = { [source] = { [itemID] = count } } }
+-- One zone of one day: { s = seconds, c = coin, i = { [source] = { [itemID] = count } },
+-- a = { [source] = seconds of it } (nil: from before 26.53.16, when that wasn't kept) }
 local function cell(d, day, zone)
     d[day] = d[day] or {}
-    d[day][zone] = d[day][zone] or { s = 0, c = 0, i = {} }
+    d[day][zone] = d[day][zone] or { s = 0, c = 0, i = {}, a = {} }
     return d[day][zone]
 end
 function F.AddItem(d, day, zone, source, id, n)
@@ -96,6 +132,11 @@ function F.AddItem(d, day, zone, source, id, n)
     c.i[source][id] = (c.i[source][id] or 0) + (n or 1)
 end
 function F.AddTime(d, day, zone, secs) local c = cell(d, day, zone); c.s = c.s + secs end
+-- (Only where the whole day there has it, so its loot and its time go together.)
+function F.AddDoing(d, day, zone, source, secs)
+    local c = cell(d, day, zone)
+    if c.a and secs > 0 then c.a[source] = (c.a[source] or 0) + secs end
+end
 function F.AddCoin(d, day, zone, copper) local c = cell(d, day, zone); c.c = c.c + copper end
 -- Days before `first` go.
 function F.Trim(d, first)
@@ -107,21 +148,34 @@ function F.Counts(now, lastActive, resting, taxi, dead, idle)
     return lastActive ~= nil and now - lastActive <= (idle or F.IDLE)
 end
 
--- The zones from day `first` on, summed and priced. value(id) -> copper each or nil (not known).
+-- How long the thing you just finished took: since the last one, at most F.IDLE seconds. from: nil (not known).
+function F.Took(from, now) return from and math.max(0, math.min(now - from, F.IDLE)) or 0 end
+
+-- The zones from day `first` on, summed and priced. value(id) -> copper each or nil (not known); is(id) -> F.Is
+-- (nil: sources as they were kept).
 -- -> { { zone, secs, coin, total, perHour (nil under F.MIN_RATE), by = { [source] = copper },
---        items = { { id, n, v } dearest first }, unpriced } } best an hour first
-function F.Rows(d, first, value)
+--        items = { { id, n, v, from = { [source] = n } } dearest first }, unpriced,
+--        acts = { [source] = { secs, v } } (what you did there and what it brought, where that was timed) } }
+--    best an hour first
+function F.Rows(d, first, value, is)
     local by = {}
     for day, zones in pairs(d or {}) do
         if day >= first then
             for zone, c in pairs(zones) do
                 local r = by[zone]
-                if not r then r = { zone = zone, secs = 0, coin = 0, total = 0, by = {}, n = {}, src = {}, unpriced = 0 }; by[zone] = r end
+                if not r then r = { zone = zone, secs = 0, coin = 0, total = 0, by = {}, n = {}, acts = {}, unpriced = 0 }; by[zone] = r end
                 r.secs, r.coin = r.secs + (c.s or 0), r.coin + (c.c or 0)
-                for source, items in pairs(c.i or {}) do
+                for source, secs in pairs(c.a or {}) do
+                    local act = r.acts[source] or { secs = 0, v = 0, n = {} }
+                    r.acts[source], act.secs = act, act.secs + secs
+                end
+                for kept, items in pairs(c.i or {}) do
                     for id, n in pairs(items) do
-                        r.n[id] = (r.n[id] or 0) + n
-                        r.src[id] = source
+                        local source = is and F.Reread(kept, is(id)) or kept
+                        local from = r.n[id] or {}
+                        r.n[id], from[source] = from, (from[source] or 0) + n
+                        local act = c.a and c.a[source] and r.acts[source]
+                        if act then act.n[id] = (act.n[id] or 0) + n end
                     end
                 end
             end
@@ -130,21 +184,25 @@ function F.Rows(d, first, value)
     local out = {}
     for _, r in pairs(by) do
         r.items = {}
-        for id, n in pairs(r.n) do
-            local each = value(id)
+        for id, from in pairs(r.n) do
+            local each, n = value(id), 0
+            for source, c in pairs(from) do
+                n = n + c
+                if each then r.by[source] = (r.by[source] or 0) + each * c end
+            end
             if each then
-                local v = each * n
-                r.by[r.src[id]] = (r.by[r.src[id]] or 0) + v
-                r.total = r.total + v
-                r.items[#r.items + 1] = { id = id, n = n, v = v }
+                r.total = r.total + each * n
+                r.items[#r.items + 1] = { id = id, n = n, v = each * n, from = from }
             else
                 r.unpriced = r.unpriced + n
             end
+            for _, act in pairs(r.acts) do if each and act.n[id] then act.v = act.v + each * act.n[id] end end
         end
-        table.sort(r.items, function(a, b) return a.v > b.v end)
+        for _, act in pairs(r.acts) do act.n = nil end
+        table.sort(r.items, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.id < b.id end)
         r.total = r.total + r.coin
         r.perHour = r.secs >= F.MIN_RATE and r.total / r.secs * 3600 or nil
-        r.n, r.src = nil, nil
+        r.n = nil
         out[#out + 1] = r
     end
     table.sort(out, function(a, b)
@@ -164,11 +222,26 @@ function F.Line(r, coin, name)
     if r.coin > 0 then parts[#parts + 1] = "coin " .. coin(r.coin) end
     local top = {}
     for i = 1, math.min(3, #r.items) do top[#top + 1] = string.format("%s x%d %s", tostring(name(r.items[i].id)), r.items[i].n, coin(r.items[i].v)) end
-    return string.format("%s: %.1f h, %s%s%s%s%s", tostring(r.zone), r.secs / 3600, coin(r.total),
+    local timed = F.ActWords(r, coin)
+    return string.format("%s: %.1f h, %s%s%s%s%s%s", tostring(r.zone), r.secs / 3600, coin(r.total),
         r.perHour and string.format(" (%s an hour)", coin(r.perHour)) or "",
         #parts > 0 and (": " .. table.concat(parts, ", ")) or "",
         #top > 0 and ("; most from " .. table.concat(top, ", ")) or "",
+        timed and ("; timed: " .. timed) or "",
         r.unpriced > 0 and string.format("; %d thing(s) with no price", r.unpriced) or "")
+end
+-- Pure: a zone's time by what you did, the longest first: "kills 25 min (2.1g an hour), herbs 12 min (3g an hour)", or
+-- nil. A rate only where it says something: skinning's own minutes come on top of the kill's, so it gets none.
+function F.ActWords(r, coin)
+    local list = {}
+    for s, act in pairs(r.acts or {}) do if act.secs >= 60 then list[#list + 1] = { s = s, secs = act.secs, v = act.v } end end
+    if #list == 0 then return nil end
+    table.sort(list, function(a, b) if a.secs ~= b.secs then return a.secs > b.secs end return a.s < b.s end)
+    for i, a in ipairs(list) do
+        list[i] = string.format("%s %d min%s", a.s, math.floor(a.secs / 60 + 0.5),
+            a.secs >= F.MIN_RATE and a.s ~= "skinning" and string.format(" (%s an hour)", coin(a.v / a.secs * 3600)) or "")
+    end
+    return table.concat(list, ", ")
 end
 
 -------------------------------------------------------------------------------
@@ -180,14 +253,23 @@ local function zone()
     return (type(z) == "string" and z ~= "") and z or "?"
 end
 
-local last = { kind = nil, at = 0, again = false, cast = false }
+local last = { kind = nil, at = 0, again = false, cast = nil }
 local looted = {}        -- corpses whose loot window you've had this session (GUIDs)
 local lastActive, lastX, lastY
-local castAt = 0         -- when a gathering profession last finished a cast
+local castAt, castOf, castOn = 0, nil, nil   -- when a gathering profession last finished a cast, which, and the loot window it was for
 local kindsSaid = {}
+local since              -- when the thing you're doing now began: the end of the last one (nil: not known)
 
--- Is that spell one of your gathering professions' own (Skinning on a corpse)? -> the profession, or false.
-local function gatherCast(spellID)
+-- You finished something: the time since the last thing is its.
+function F.Did(source, now)
+    now = now or time()
+    F.AddDoing(days(), today(now), zone(), source, F.Took(since, now))
+    since = now
+end
+-- What comes next starts here: that wasn't time spent on anything counted (a shop, a flight, a town, away).
+function F.Anew(now) since = now or time() end
+
+local function spellName(spellID)
     local name
     if C_Spell and C_Spell.GetSpellName then
         local ok, n = pcall(C_Spell.GetSpellName, spellID)
@@ -196,7 +278,12 @@ local function gatherCast(spellID)
         local ok, n = pcall(GetSpellInfo, spellID)
         name = ok and A.Safe(n) or nil
     end
-    if type(name) ~= "string" then return false end
+    return type(name) == "string" and name or nil
+end
+-- Is that spell one of your gathering professions' own (Skinning on a corpse)? -> the profession, or false.
+local function gatherCast(spellID)
+    local name = spellName(spellID)
+    if not name then return false end
     for _, p in ipairs(A.Professions and A.Professions() or {}) do
         if type(p) == "table" and p.name == name then return p.name end
     end
@@ -205,9 +292,14 @@ end
 F.GatherCast = gatherCast   -- (SkinLog.lua)
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if unit ~= "player" then return end
-    local ok, is = pcall(gatherCast, spellID)
-    if ok and is then castAt = time() end
+    local ok, prof = pcall(function() return spellName(spellID) == "Herb Gathering" and "Herbalism" or gatherCast(spellID) end)
+    if ok and prof and F.OF[prof] then castAt, castOf, castOn = time(), prof, nil end
 end)
+ns:On("PLAYER_REGEN_ENABLED", function() pcall(F.Did, "kills") end)
+for _, ev in ipairs({ "MERCHANT_CLOSED", "GOSSIP_CLOSED", "QUEST_FINISHED", "TRAINER_CLOSED", "AUCTION_HOUSE_CLOSED",
+                      "BANKFRAME_CLOSED", "MAIL_CLOSED", "PLAYER_ENTERING_WORLD", "PLAYER_UNGHOST", "PLAYER_ALIVE" }) do
+    ns:On(ev, function() F.Anew() end)
+end
 
 function F.OnLootOpened()
     local guid
@@ -226,7 +318,10 @@ function F.OnLootOpened()
     local seen = type(guid) == "string" and looted[guid] or nil
     last.kind, last.at = kind, now
     last.again = seen ~= nil and now - seen > 2
-    last.cast = now - castAt <= 5
+    -- (A cast is one window's: the next corpse looted within those seconds isn't skinned.)
+    last.cast = now - castAt <= 5 and (castOn == nil or castOn == guid) and castOf or nil
+    if last.cast then castOn = guid end
+    last.did = false
     if kind == "corpse" and type(guid) == "string" and not seen then looted[guid] = now end
     lastActive = now
     if not kindsSaid[kind] then
@@ -242,10 +337,23 @@ function F.OnLootLine(msg)
     local now = time()
     local kind = (now - last.at <= F.WINDOW) and last.kind or "?"
     local src = ns:Get("itemSource", id)
-    local source = F.Source(kind, type(src) == "table" and src.gather or nil, last.again, last.cast)
+    local source = F.Source(kind, type(src) == "table" and src.gather or nil, last.again, last.cast, F.ItemIs(id))
     if not source then return end
+    -- (One window is one thing done, however many lines it gives. "other": a quest's reward, or no window seen.)
+    if source ~= "other" and not last.did then
+        last.did = true
+        F.Did(source, now)
+    end
     F.AddItem(days(), today(now), zone(), source, id, n)
     lastActive = now
+end
+-- What an item is by the game's own classes (F.Is), or nil. (No request to the server: always there.)
+function F.ItemIs(id)
+    local get = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+    if not get then return nil end
+    local ok, _, _, _, _, _, class, sub = pcall(get, id)
+    if not ok then return nil end
+    return F.Is(tonumber(A.Safe(class)), tonumber(A.Safe(sub)))
 end
 ns:On("CHAT_MSG_LOOT", function(msg) pcall(F.OnLootLine, msg) end)
 
@@ -285,7 +393,7 @@ function F.Tick()
     local resting = IsResting and yes(IsResting()) or false
     local taxi = UnitOnTaxi and yes(UnitOnTaxi("player")) or false
     local dead = UnitIsDeadOrGhost and yes(UnitIsDeadOrGhost("player")) or false
-    if F.Counts(now, lastActive, resting, taxi, dead) then F.AddTime(days(), today(now), zone(), F.TICK) end
+    if F.Counts(now, lastActive, resting, taxi, dead) then F.AddTime(days(), today(now), zone(), F.TICK) else F.Anew(now) end
 end
 ns:On("PLAYER_ENTERING_WORLD", function()
     if F.ticker or not (ns.perf and C_Timer) then return end
@@ -321,40 +429,88 @@ function F.BestOf(rows)
     local out = {}
     for _, r in ipairs(rows or {}) do
         if r.secs >= F.MIN_RATE then
+            local lucky, total = {}, r.total
+            if not total then
+                total = r.coin or 0
+                for _, it in ipairs(r.items or {}) do total = total + it.v end
+            end
+            for _, it in ipairs(select(2, F.Luck(r.items, total, r.secs))) do lucky[it.id] = true end
             for _, it in ipairs(r.items or {}) do
                 local gold = it.v / r.secs * 3600
-                if not out[it.id] or gold > out[it.id].gold then out[it.id] = { gold = gold, zone = r.zone, n = it.n, secs = r.secs } end
+                if not lucky[it.id] and (not out[it.id] or gold > out[it.id].gold) then
+                    out[it.id] = { gold = gold, zone = r.zone, n = it.n, secs = r.secs }
+                end
             end
         end
     end
     return out
 end
-function F.Best(nDays, now)
-    now = now or time()
-    return F.BestOf(F.Rows(days(), today(now - ((nDays or F.SHOW_DAYS) - 1) * 86400), F.Value))
+function F.Best(nDays) return F.BestOf(F.Week(nDays)) end
+-- Your zones over the last nDays days (7), priced. Kept for F.WEEK seconds: the Market view, your gold an hour and the
+-- diagnostics each ask, and pricing a week's loot takes milliseconds. Read them, never change them.
+F.WEEK = 60
+local week = {}
+function F.Week(nDays)
+    nDays = nDays or F.SHOW_DAYS
+    local w, now = week[nDays], GetTime()
+    if w and now - w.at < F.WEEK then return w.rows end
+    local rows = F.Rows(days(), today(time() - (nDays - 1) * 86400), F.Value, F.ItemIs)
+    week[nDays] = { at = now, rows = rows }
+    return rows
+end
+-- How many of each thing you've looted in all the days kept. -> { [itemID] = n }
+function F.Counted(d)
+    local out = {}
+    for _, zones in pairs(d or days()) do
+        for _, c in pairs(zones) do
+            for _, items in pairs(c.i or {}) do for id, n in pairs(items) do out[id] = (out[id] or 0) + n end end
+        end
+    end
+    return out
 end
 
 -- (26.52.65) The zone that pays again: the best an hour with your lucky drops left out. "Hillsbrad Foothills 2.9g
 -- an hour" was half an hour and one Searing Blade worth 84.6s: true, and no use to somebody choosing where to farm.
-F.LUCKY = 0.25          -- one single thing worth this share of all a zone brought is luck
+-- (26.53.16) The one rule for luck, everywhere: a thing that came once or twice (F.OFTEN), from a kill or a chest, and is
+-- alone worth a tenth of what an hour there makes. It was a quarter of all a zone brought, so the longer you stayed the
+-- more passed: a 1.43g necklace counted as Scarlet Monastery's 3.8g an hour. What you gather is never luck.
+F.LUCKY = 0.10          -- one of it worth this share of an hour
+F.OFTEN = 3             -- as many of it as this isn't luck
 F.STEADY_SECS = 1800    -- seconds in a zone before it's named as your best
--- Pure: rows: F.Rows'. -> { zone, perHour, secs } or nil
-function F.Steady(rows)
-    local best
+-- Pure: items: F.Rows'; total: what all came to; secs: in how long. -> what's left without luck, { the lucky items,
+-- dearest first }
+function F.Luck(items, total, secs)
+    local list, lucky = {}, {}
+    for _, it in ipairs(items or {}) do
+        local gathered = false
+        for source in pairs(it.from or {}) do gathered = gathered or F.GATHERED[source] or false end
+        if it.n < F.OFTEN and not gathered then list[#list + 1] = it end
+    end
+    table.sort(list, function(a, b) return a.v / a.n > b.v / b.n end)
+    for _, it in ipairs(list) do   -- (dearest first, each against what's left)
+        local each = it.v / it.n
+        if each <= 0 or each < total / secs * 3600 * F.LUCKY then break end
+        total, lucky[#lucky + 1] = total - it.v, it
+    end
+    return total, lucky
+end
+-- Pure: every zone with enough time, by what it brings again and again. -> { { zone, secs, perHour, lucky (its lucky
+-- things), row (F.Rows') } } best first
+function F.Zones(rows)
+    local out = {}
     for _, r in ipairs(rows or {}) do
         if r.secs >= F.STEADY_SECS and r.zone ~= "?" then
-            local items, total = {}, r.total
-            for i, it in ipairs(r.items or {}) do items[i] = { each = it.v / it.n, v = it.v } end
-            table.sort(items, function(a, b) return a.each > b.each end)
-            for _, it in ipairs(items) do   -- (dearest first, each against what's left)
-                if it.each <= 0 or it.each < total * F.LUCKY then break end
-                total = total - it.v
-            end
-            local perHour = total / r.secs * 3600
-            if perHour > 0 and (not best or perHour > best.perHour) then best = { zone = r.zone, perHour = perHour, secs = r.secs } end
+            local left, lucky = F.Luck(r.items, r.total, r.secs)
+            out[#out + 1] = { zone = r.zone, secs = r.secs, perHour = left / r.secs * 3600, lucky = lucky, row = r }
         end
     end
-    return best
+    table.sort(out, function(a, b) if a.perHour ~= b.perHour then return a.perHour > b.perHour end return a.zone < b.zone end)
+    return out
+end
+-- Pure: the best of them. -> { zone, perHour, secs } or nil
+function F.Steady(rows)
+    local best = F.Zones(rows)[1]
+    return best and best.perHour > 0 and best or nil
 end
 -- Yours over the last 7 days. Kept for F.KEEP seconds, since pricing a week's loot takes milliseconds and the
 -- advice asks after every loot; the session's first answer for only a minute (item prices may not be in yet).
@@ -363,15 +519,14 @@ local bestZone, bestUntil
 function F.BestZone()
     local now = GetTime()
     if bestUntil and now < bestUntil then return bestZone end
-    bestZone = F.Steady(F.Rows(days(), today(time() - 6 * 86400), F.Value))
+    bestZone = F.Steady(F.Week())
     bestUntil = now + (bestUntil and F.KEEP or F.KEEP_FIRST)
     return bestZone
 end
 
-function F.Lines(nDays, now)
-    now = now or time()
+function F.Lines(nDays)
     nDays = nDays or F.SHOW_DAYS
-    local rows = F.Rows(days(), today(now - (nDays - 1) * 86400), F.Value)
+    local rows = F.Week(nDays)
     local secs, total = 0, 0
     for _, r in ipairs(rows) do secs, total = secs + r.secs, total + r.total end
     local coin = ns.Money
@@ -384,4 +539,5 @@ function F.Lines(nDays, now)
 end
 ns.commands.farming = function(arg)
     for _, l in ipairs(F.Lines(tonumber(arg))) do print(l) end
+    if ns.goldHour then for _, l in ipairs(ns.goldHour.Lines()) do print(l) end end   -- (26.53.16)
 end

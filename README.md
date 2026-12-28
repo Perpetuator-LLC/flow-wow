@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What makes you the most gold an hour** (26.53.16, not checked in game yet): at the top of Flow Auctions' Market view. Your zones and dungeons, the beasts you
+  skin, and the herbs and ore you can gather, tried or not, best first, with how much time is behind each number.
 - **A trip across the sea does the town too** (26.53.15, not checked in game yet): trained in Moonglade and flown on to Thunder Bluff, the route has your bank and hand-in there before
   the hearthstone home. Only what's in that city or a short walk away; the rest waits until you're back.
 - **Tidier bags and crafting** (26.53.11, not checked in game yet): one food instead of four, the one that heals and makes you Well Fed; gear and bombs for a
@@ -709,7 +711,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **What an hour of farming brings in**: `/flow farming` lists, zone by zone, the hours you were out
   (not resting in a town, on a flight, dead or away from the keys), what you looted there at today's
   prices and per hour, split into kills, skinning, herbs, mining, fishing, chests and coin, with the
-  things that brought most. `/flow farming 30` for 30 days.
+  things that brought most. `/flow farming 30` for 30 days. From 26.53.16 it also says how long you spent on kills,
+  skinning, herbs, ore and fishing there.
+- **What makes you the most gold an hour**: the top of Flow Auctions' Market view (and the end of `/flow farming`) answers it for
+  this character, best first: each zone or dungeon of your last 7 days, lucky drops left out and named; each beast you've skinned,
+  what its corpse and skin are worth over what a kill of it takes you; and the herbs and ore your skill can gather, tried or not, with
+  what one is worth and where it grows (from Questie, when you have it). Little time says "only 0.6 h" or "only 9 skinned"; a herb you
+  never picked says "not tried" and gets no gold an hour. Prices are today's listings after the cut, not sales.
 - **Lasting bonuses, as the game says them**: `/flow boons` gathers what the game itself says about the Cozy
   Sleeping Bag and Well Fed (the buff's own text and time, food in your bags, the bag's quest chain and where
   you are in it, what kills paid with and without each buff). It only gathers for now; nothing is added to your

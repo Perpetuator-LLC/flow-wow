@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **What makes you the most gold an hour:** Flow Auctions' Market view compares your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not (not checked in game yet).
 - **A trip across the sea does the town too:** on a training trip, the bank, hand-ins and quests to pick up in the city you're in, or a short walk away, come before the hearthstone home (not checked in game yet).
 - **Tidier bags and crafting:** one food instead of four, gear and bombs for a profession you don't have go, and materials wait for the recipe that levels you, which is named with who sells it (not checked in game yet).
 - **See what a dungeon still wants from you:** click a quest in Flow Dungeon Map for its quest line, what to do now and the way there; the list says how far below or above you each dungeon is (not checked in game yet).

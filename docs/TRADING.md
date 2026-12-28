@@ -62,7 +62,17 @@ between sessions. (Started 2026-12-02.)
   things. Source rules: a herb or ore is its profession's (`itemSource`); a corpse's first loot window is
   the kill, its second (or one just after a gathering profession's cast) is skinning; an object is a chest;
   a box opened from the bags is left out. The log's "loot window on a ..." lines say what the game gave
-  as the source, to check these rules against. Time is by zone, not by source.
+  as the source, to check these rules against.
+  From 26.53.16 the item's own class decides too (`F.Is`, `F.Source`): gear, cloth and food off a corpse are the kill's however
+  often it's opened, and a herb with no `itemSource` (Fadeleaf, Wintersbite, Firebloom, Grave Moss) is herbs, not a chest's. Days kept before are
+  read by the same rule (`F.Reread`). Time is kept by source as well (`a` in a day's cell, `F.Did`): from the end of one thing (a kill,
+  a corpse, a skin, a plant, a vein, a catch) to the end of the next, at most 5 minutes, and none across a shop, flight, town or absence.
+- **What makes the most gold an hour** (26.53.16, `Modules/Items/GoldHour.lua`, the top of the Market view, `/flow farming`, the end of the
+  diagnostics' "farming"): three lists. *Zones*: 7 days, 30 minutes or more, luck left out, under 2 hours a hint. *Kill and skin*: a corpse's
+  loot and skin from the drop log over the kill's own time from `KillCost.lua` (fight, afterwards, walk); it assumes there's always a next one,
+  and leaves out coin, grey things and gear, which the drop log doesn't keep. *Herbs and ore*: price and places only, until you've been timed at it.
+  Luck is one rule (`F.Luck`): came fewer than 3 times, not gathered, and one is worth a tenth of an hour's take or more. Slow: fewer
+  go in an hour than you'd bring (for a plant, fewer than 20).
 - **The Market view** (0.35.940, `Market.lua` `M.Gather` / `M.Row` / `M.Cells` / `M.Tip`, a page of Flow
   Auctions): one row an item from all of the above (seen twice at this house, posted in 30 days, or farmed
   in 7 with a price here). Price: the last book's 25% price, else the cheapest. Gone an hour: the rate
@@ -73,6 +83,14 @@ between sessions. (Started 2026-12-02.)
 
 ## What we've learned
 
+- **Skinning one good beast beats every zone and dungeon so far** (one level 40 druid, Skinning 247, Herbalism 210; 7 days to 28 Dec 2026, today's listings less 5%).
+  Highland Fleshstalkers in Arathi: 57 s a kill (41 s fighting, looting and healing, 16 s walking), 2.8s of skin and 3s of loot, so **3.7g an hour**
+  while there's a next one (83 skinned). Zones with luck left out: Shadowfang Keep 2.4g (0.6 h, a hint), Arathi 2.3g (4.6 h), Scarlet Monastery 2.0g (2.8 h),
+  Stranglethorn 2.0g (1.4 h, a hint), Alterac 1.6g (1.2 h, a hint). So the dungeons brought about what Arathi did, no more.
+- **Luck made the dungeons look best.** With everything counted Alterac was 9.4g an hour (one ring, 7.5g) and Scarlet Monastery 3.5g (one necklace, 1.43g).
+- **Dear herbs nobody here has tried**: Wintersbite 16s each after the cut (Herbalism 195, 34 places, all in Alterac), Firebloom 9.5s (205: Tanaris, Searing
+  Gorge, Blasted Lands, Badlands), Grave Moss 6.1s (120: Duskwood, Desolace, Wetlands), Purple Lotus 5.7s (210), against Goldthorn 3.1s, Khadgar's Whisker 1.8s and Fadeleaf 1.7s, which were picked.
+  These are listings, and nobody has followed how fast they sell. The test: an hour in Alterac, where Goldthorn, Khadgar's Whisker and Fadeleaf grow too.
 - **Gathering pays, speculation lost.** By 2026-12-02: your own cloth, leather and herbs sold
   for +2.35g over vendoring them. Flow Trader's resale buys were behind (Eggscilloscope
   Prototype bought at 70s each when the market said 11g, then the market fell to 2g).
