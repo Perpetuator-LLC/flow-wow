@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Post anything you pick:** with Flow Auctions open, right-click an item in your bags or drag it onto the window, and post it at Flow's price, even if Flow would have kept it (not checked in game yet).
 - **What makes you the most gold an hour:** Flow Auctions' Market view compares your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not (not checked in game yet).
 - **A trip across the sea does the town too:** on a training trip, the bank, hand-ins and quests to pick up in the city you're in, or a short walk away, come before the hearthstone home (not checked in game yet).
 - **Tidier bags and crafting:** one food instead of four, gear and bombs for a profession you don't have go, and materials wait for the recipe that levels you, which is named with who sells it (not checked in game yet).

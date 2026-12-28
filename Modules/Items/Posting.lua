@@ -371,15 +371,18 @@ function P.WithYours(row, ov, cut)
     row.gain = P.Gain(row.each, row.vendor, row.count, cut)
     return row
 end
-local function yours()
+-- (26.53.24) For something you picked to post (PostPick.lua) what you type is the pick's, and ends with it.
+local function yours(id)
+    local pick = ns.postPick and ns.postPick.Of(id)
+    if pick then return pick.yours end
     ns.db.ah.yours = ns.db.ah.yours or {}
     return ns.db.ah.yours
 end
-function P.Yours(id) return id and yours()[id] or nil end
+function P.Yours(id) return id and yours(id)[id] or nil end
 -- Sets your count or price for an item (false: clear that one).
 function P.SetYours(id, count, each)
     if not id then return end
-    local y = yours()
+    local y = yours(id)
     local cur = y[id] or {}
     if count ~= nil then cur.count = count or nil end
     if each ~= nil then cur.each = each or nil end
@@ -445,6 +448,9 @@ function P.List(skipped, unpriced)
     if not ok or type(rows) ~= "table" then return {} end
     local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
+        -- (26.53.24) You picked it to post (PostPick.lua): always a row, the first, whatever it's worth and priced or not.
+        local pick = r.rule == "postPick" and ns.postPick and ns.postPick.Of(r.id) or nil
+        if pick and pick.n then r.count = math.min(r.count or 1, pick.n) end
         -- (26.51.27) The price the bag rule went by (SellEvidence.lua): past a thin cheapest when that's what paid;
         -- none when it's held on your own sales with no current price (looked up first, never posted at an old one).
         local basis = P.BasisOf(r.ah, r.check)
@@ -484,7 +490,7 @@ function P.List(skipped, unpriced)
         -- (0.35.725) An experiment's item: at the plan's price, or not at all (posting it is yours).
         local X = ns.experiments
         local held = X and X.Held and X.Held(r.id, r.name)
-        if held then
+        if held and not (pick and not held.price) then
             each = held.price
             mine = held.price and { each = held.price } or nil
         end
@@ -500,6 +506,8 @@ function P.List(skipped, unpriced)
             if ladder and not rung and not ask then learnedText = LDm.LearnedText(ladder) end
             if rung then each, mine = rung.p, nil end
         end
+        local noPrice = pick ~= nil and not each or nil
+        if noPrice then each = 0 end
         if unpriced and not each and r.action == "ah" and r.id and not r.bound then
             unpriced[#unpriced + 1] = { id = r.id, name = r.name, held = r.check and r.check.hold or nil }
         end
@@ -507,7 +515,8 @@ function P.List(skipped, unpriced)
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil, quality = r.quality, link = r.link,
                           flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil,
-                          why = P.WHY_RULES[r.rule or ""] and r.reason or nil }
+                          why = P.WHY_RULES[r.rule or ""] and r.reason or nil, pick = pick, noPrice = noPrice }
+            if pick then row.link = pick.link or row.link end
             row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
             -- so changing your count or price never moves it to another line.
@@ -524,11 +533,15 @@ function P.List(skipped, unpriced)
                 row.gain = P.Gain(row.each, row.vendor, row.count, cut)
             end
             row.learned = learnedText
-            if row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
+            -- (How many you want up in all: the number you typed, else all you have.)
+            if pick then row.want = mine and mine.count and row.count or row.have end
+            if row.pick or row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
             elseif skipped then skipped[#skipped + 1] = row end
         end
     end
     table.sort(out, function(a, b)
+        local pa, pb = a.pick and a.pick.seq or 0, b.pick and b.pick.seq or 0
+        if pa ~= pb then return pa > pb end   -- (what you picked first, the last one on top)
         if (a.flowValue or 0) ~= (b.flowValue or 0) then return (a.flowValue or 0) > (b.flowValue or 0) end
         return (a.id or 0) < (b.id or 0)
     end)
@@ -563,13 +576,27 @@ function P.LeftOut(rows, list, skipped, unpriced, ago, coin)
     return out
 end
 
-local function locate(id)
-    local found
-    ns.disposition:EachBagItem(function(bag, slot, link)
-        if not found and tonumber(link:match("item:(%d+)")) == id then found = { bag, slot } end
-    end)
+-- Pure: which of an item's bag slots to post from. slots: { { bag, slot, link, bound } } in bag order; link: the one you
+-- picked (nil: any) -> that very one, else one that isn't soulbound, else the first
+function P.SlotToPost(slots, link)
+    local free
+    for _, s in ipairs(slots) do
+        if not s.bound then
+            if link and s.link == link then return s end
+            free = free or s
+        end
+    end
+    return free or slots[1]
+end
+-- (26.53.24: the profession pouch's too, after the bags.)
+local function locate(id, link)
+    local D, slots = ns.disposition, {}
+    D:EachBagItem(function(bag, slot, l)
+        if tonumber(l:match("item:(%d+)")) == id then slots[#slots + 1] = { bag = bag, slot = slot, link = l, bound = D:IsBound(bag, slot) == true } end
+    end, true)
+    local found = P.SlotToPost(slots, link)
     if not (found and ItemLocation and ItemLocation.CreateFromBagAndSlot) then return nil end
-    return ItemLocation:CreateFromBagAndSlot(found[1], found[2])
+    return ItemLocation:CreateFromBagAndSlot(found.bag, found.slot)
 end
 
 local open = false
@@ -587,7 +614,7 @@ end
 -- (0.35.668) The deposit for a row as it would be posted now (nil: not at an auction house, or the game won't say).
 function P.FeeFor(row)
     if not (open and row and row.id and CA and CA.GetItemCommodityStatus) then return nil end
-    local loc = locate(row.id)
+    local loc = locate(row.id, row.pick and row.link)
     if not loc then return nil end
     local okS, status = pcall(CA.GetItemCommodityStatus, loc)
     status = okS and tonumber(status) or 0
@@ -687,7 +714,8 @@ function P.Live(row, now)
     local _, at = AH:Price(row.id)
     return P.Fresh(at, AH.LookedAt(row.id), AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH)
 end
-function P.RowLive(row) return P.Live(row) == "ok" end
+-- (26.53.24) noPrice: one you picked that nobody lists: it waits for the price you type.
+function P.RowLive(row) return not row.noPrice and P.Live(row) == "ok" end
 -- The first row to post: the first whose price is live (live: P.RowLive, passed in by tests), else the first (its
 -- click then says it's reading). -> the row, or nil
 function P.FirstLive(list, live)
@@ -720,10 +748,12 @@ function P:Post(row)
     local why, at
     why, row, at = P.Hold(row)
     if why then return false, why end
+    if row.noPrice then return false, "no auction price seen for it: type yours in the row first" end
     -- (26.52.29) Never what the route keeps, judged on a whole keep list (Items/RouteKeep.lua RK.PostKeeps: the list
     -- is built a share a frame, and the Sell list may come from one half built). Your own "sell" choice still wins.
     local RK, D = ns.routeKeep, ns.disposition
-    local kept = RK and RK.PostKeeps and not (D and D.Choice and (D.Choice(row.id) == "sell" or D.Choice(row.id) == "list")) and RK.PostKeeps(row.id, row.count)
+    -- (26.53.24) And what you picked by hand goes up, route or no route: its row says Flow would keep it.
+    local kept = RK and RK.PostKeeps and not row.pick and not (D and D.Choice and (D.Choice(row.id) == "sell" or D.Choice(row.id) == "list")) and RK.PostKeeps(row.id, row.count)
     if kept then
         note(string.format("post refused: %s, the route keeps it: %s", tostring(row.name), kept))
         return false, "the route keeps it: " .. kept
@@ -745,7 +775,7 @@ end
 -- -> true and { commodity, deposit }; or false, why, and "error" when the game's own call failed
 function P.Send(row)
     if not (CA and CA.PostItem and CA.GetItemCommodityStatus) then return false, "this client has no posting calls" end
-    local loc = locate(row.id)
+    local loc = locate(row.id, row.pick and row.link)
     if not loc then return false, "it isn't in your bags any more" end
     if CA.IsSellItemValid then
         local okV, valid = pcall(CA.IsSellItemValid, loc, false)
@@ -819,6 +849,9 @@ function P.Record(rec, n, sent)
     local gain = P.Gain(rec.each, row.vendor, n, P.Cut())
     posts()[rec.id] = P.Note(posts()[rec.id], "posted", deposit, gain, rec.t)
     posts()[rec.id].name = rec.name
+    -- (26.53.24) One you picked is done with once all you wanted up is up; after Post 1, or Flow's first few of many, the
+    -- rest stays on the list.
+    if row.pick then ns.postPick.Posted(rec.id, (row.want or rec.qty) - (rec.counted or n)) end
     -- (0.35.524) Kept for good in the ledger: what it was asked at, its deposit, what a vendor pays.
     -- (0.35.1011) Where the price came from, kept with the post (PostLog.lua): Kingsblood went up at 1.69s seven
     -- times while the house said 2 to 3.5s, and nothing said it was a price kept in the row.
@@ -1013,9 +1046,9 @@ local function build(parent)
         r.icon.tex:SetAllPoints()
         r.icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r.icon:SetScript("OnClick", function(_, mouse)
-            if mouse == "RightButton" then P.ChoiceClick(r) else P.IconClick(r) end
+            if mouse == "RightButton" then P.RightClick(r) else P.IconClick(r) end
         end)
-        r:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then P.ChoiceClick(r) end end)
+        r:SetScript("OnMouseUp", function(_, mouse) if mouse == "RightButton" then P.RightClick(r) end end)
         r.icon:SetScript("OnEnter", function() P.HoverRow(r) end)
         r.icon:SetScript("OnLeave", function() P.LeaveRow(r) end)
         r:EnableMouse(true)
@@ -1120,8 +1153,10 @@ function P:Fill()
     local states, reading = P.States(list)
     local waiting = ns.postSent.Waiting()   -- (26.52.35: a post on its way: the Post buttons wait for its answer)
     P.shown, P.shownReading = {}, {}
+    local typed = 0   -- (rows waiting for a price of yours)
     for _, row in ipairs(list) do
-        if states[row.id] == "ok" then P.shown[row.id] = row.each else P.shownReading[row.id] = true end
+        if row.noPrice or states[row.id] ~= "ok" then P.shownReading[row.id] = true else P.shown[row.id] = row.each end
+        if row.noPrice and states[row.id] == "ok" then typed = typed + 1 end
     end
     for _, u in ipairs(unpriced) do P.shownReading[u.id] = true end
     f.noteFull = ((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
@@ -1134,19 +1169,19 @@ function P:Fill()
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or "",
             P.ReadingText(reading),
             P.MoreText(P.offset, #list, P.ROWS)))
-        .. P.UnpricedText(unpriced))
+        .. P.UnpricedText(unpriced)) .. (atHouse and " " .. ns.postPick.HINT or "")
     local held = P.HeldOf(unpriced)
-    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held))
+    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
-        r.reading = row and states[row.id] ~= "ok" or nil
+        r.reading = row and (states[row.id] ~= "ok" or row.noPrice) or nil   -- (no Post on it)
         if row and r.reading then
             -- (26.52.9) Its read still to come: no price shown that isn't this visit's, and no Post.
             r.icon.tex:SetTexture(P.IconOf(row))
             r.reset:Hide()
             r.text:SetText(string.format("%s%s  |cffaaaaaa%s|r", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
-                P.READING))
+                states[row.id] == "ok" and ns.postPick.NO_PRICE or P.READING))
             if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
             for _, b in ipairs({ r.gold, r.silver, r.copper }) do
                 if not b:HasFocus() then b:SetText(""); b.flowShown = "" end
@@ -1163,8 +1198,10 @@ function P:Fill()
             -- and what it gains or loses against a vendor (your price may be under one).
             r.icon.tex:SetTexture(P.IconOf(row))
             r.reset:SetShown(P.CanReset(row))
+            -- (26.53.24) One you picked: what Flow thinks of it, in the gain's place.
+            local thinks = row.pick and ns.postPick.Words(row, money)[1]
             r.text:SetText(string.format("%s%s  %s%s", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
-                P.GainText(row.gain, money),
+                thinks and ("|cffffd100" .. thinks .. "|r") or P.GainText(row.gain, money),
                 ((rec and (rec.expired or 0) > 0) and string.format("  |cffff9933(unsold %dx)|r", rec.expired) or "")
                     .. (row.rung and "  |cff66ff99(ladder)|r" or (row.yours and "  |cff66ccff(your price)|r" or (row.resale and "  |cff999999(resale: not under what you paid)|r" or
                         (row.learn and row.learn.turn == "try" and "  |cff66ff99(a try)|r" or ""))))
@@ -1191,7 +1228,7 @@ function P:Fill()
         f.durations[i]:SetText(d[2] or (P.HoursOf(d[1]) .. " h"))
         if d[1] == (P.AutoLength() and 0 or P.Duration()) then f.durations[i]:LockHighlight() else f.durations[i]:UnlockHighlight() end
     end
-    f.liveRows = #list - reading
+    f.liveRows = #list - reading - typed
     f.next:SetEnabled(atHouse and f.liveRows > 0 and not waiting)
     f.next:SetText(atHouse and "Post next" or "At an auction house")
     P.SizeButtons(f)
@@ -1266,7 +1303,8 @@ end
 -- post; skipped: left for a vendor; reading: rows reading their price; unpriced: marked with no price yet; more:
 -- P.MoreText's words.
 -- held (26.53.8): marked, with a price that doesn't settle it: looked up here first.
-function P.ShortNote(n, skipped, reading, unpriced, more, held)
+-- hint (26.53.24): how to add a thing of yours (PostPick.lua), said when nothing else needs the line.
+function P.ShortNote(n, skipped, reading, unpriced, more, held, hint)
     local parts = {}
     if (n or 0) > 0 then parts[1] = string.format((ns.priceLearn and ns.priceLearn.On()) and "%d to post, at what has earned you most."
         or "%d to post, a little under the cheapest Flow saw.", n)
@@ -1275,6 +1313,7 @@ function P.ShortNote(n, skipped, reading, unpriced, more, held)
     if (unpriced or 0) > 0 then parts[#parts + 1] = string.format("%d with no price yet: Flow looks %s up first.", unpriced, unpriced == 1 and "it" or "them") end
     if (held or 0) > 0 then parts[#parts + 1] = string.format("%d held until %s price is looked up here.", held, held == 1 and "its" or "their") end
     if (skipped or 0) > 0 then parts[#parts + 1] = string.format("%d left for a vendor.", skipped) end
+    if hint and #parts == 1 and (more or "") == "" then return parts[1] .. " " .. hint end
     return table.concat(parts, " ") .. (more or "") .. " Point here for more."
 end
 function P.ReadingText(n)
@@ -1482,7 +1521,16 @@ function P.HoverLines(lit, why, alt, price)
     out[#out + 1] = (alt and "Alt + click the row, or click the icon" or "Click the icon") .. ": its price chart and history."
     return out
 end
--- (26.52.76) A right-click on a row: sell it, or wear it after all, for gear that isn't bound (SellNotWear.lua).
+-- A right-click on a row: off the list when you picked it (26.53.24), else its choices, if it has any.
+function P.RightClick(r)
+    if r and r.row and r.row.pick then
+        GameTooltip:Hide()
+        P.LightRow(nil)
+        return ns.postPick.End(r.row.id)
+    end
+    return P.ChoiceClick(r)
+end
+-- (26.52.76) Sell it, or wear it after all, for gear that isn't bound (SellNotWear.lua).
 -- -> true when its menu opened
 function P.ChoiceClick(r)
     local row, SN = r and r.row, ns.sellNotWear
@@ -1499,8 +1547,14 @@ function P.HoverRow(r)
         if row.link then GameTooltip:SetHyperlink(row.link) else GameTooltip:SetItemByID(row.id) end
     end)
     if not ok then GameTooltip:AddLine(tostring(row.name), 1, 1, 1) end
+    local K = ns.postPick
+    if row.pick then
+        for _, l in ipairs(K.Words(row, ns.auction.Icons)) do GameTooltip:AddLine(l:gsub("^%l", string.upper) .. ".", 1, 0.82, 0, true) end
+        GameTooltip:AddLine(K.ENDS, 1, 1, 1, true)
+    end
     for _, l in ipairs(P.HoverLines(lit, row.why, ns.priceChart and ns.priceChart.ClickOn(), row.learn and row.learn.why)) do GameTooltip:AddLine(l, 0.4, 0.8, 1, true) end
-    if ns.sellNotWear and ns.sellNotWear.CanChoose(row.id) then GameTooltip:AddLine(ns.sellNotWear.MENU_HINT, 0.4, 0.8, 1, true) end
+    if row.pick then GameTooltip:AddLine(K.OFF, 0.4, 0.8, 1, true)
+    elseif ns.sellNotWear and ns.sellNotWear.CanChoose(row.id) then GameTooltip:AddLine(ns.sellNotWear.MENU_HINT, 0.4, 0.8, 1, true) end
     GameTooltip:Show()
     r.flowLit = lit
 end
@@ -1816,6 +1870,7 @@ ns.commands.auctions = function(arg)
     print("  /flow auctions show   /flow auctions on|off   /flow auctions forget (what didn't sell)")
 end
 ns:Register("help", "auctions", { order = 57, title = "Flow Auctions", lines = {
+    "Post anything else of yours: with Flow Auctions open, right-click it in your bags or drag it onto the window. Right-click its row to take it off.",
     "At the auction house, a window lists what Flow would post, with its price: one click posts each (the game needs your click).",
     "An item that keeps coming back unsold until the deposits outweigh the gain becomes a vendor item. /flow auctions.",
 } })

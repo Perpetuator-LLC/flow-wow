@@ -227,12 +227,13 @@ end
 local function addLine(tt, id)
     if not IS.On() then return end
     local info = IS.Info(id)
-    local text = IS.Text(info, ns.Money)
+    local coin = ns.auction and ns.auction.Icons or ns.Money   -- (26.53.24: coins, as the auction lines beside it)
+    local text = IS.Text(info, coin)
     if text then tt:AddLine(text, 0.7, 0.85, 0.7, true) end
     -- (The rest only under Ctrl: IS.BriefOf keeps line 1. How many stack is a line of its own, 0.35.997.)
     local stack = IS.StackText(info.stack)
     if stack then tt:AddLine(stack, 0.7, 0.85, 0.7) end
-    local buy = text and IS.BuyLine(info, ns.Money)
+    local buy = text and IS.BuyLine(info, coin)
     if buy then tt:AddLine(buy, 0.7, 0.85, 0.7, true) end
     for _, l in ipairs(text and IS.ListLines(info) or {}) do tt:AddLine(l, 0.7, 0.85, 0.7) end
 end

@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.23; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.24; unchecked)
 
+- [ ] (26.53.24) At an auction house open Flow Auctions, then right-click something in your bags Flow would keep (cloth for First Aid). **See:** the Sell page, with it on top, "Flow would keep it: ..." on its row, and "reading price..." until the look-up
+  answers. Post it. **See:** "Posted", the row gone, and the rest of its kind marked as before in your bags. The game's own window behind shows the item in its sell slot and no error after the post. **(unchecked)**
+- [ ] (26.53.24) Drag another item from your bags over Flow Auctions, on the Summary and on Market. **See:** "Drop it here to post it" over the whole window while you hold it; dropped, it's the first row and the item is back in its bag. Right-click the row.
+  **See:** off the list. Try a soulbound thing. **See:** the line under the list says it can't. No "blocked action". **(unchecked)**
+- [ ] (26.53.24) Put an outgrown reagent (a Maple Seed once Rebirth takes a newer one) in the profession pouch and open Flow Auctions, then a vendor. **See:** it's offered at one of the two, and the seed you use now at neither. **(unchecked)**
+- [ ] (26.53.24) Point at something a vendor sells, with Ctrl held. **See:** coins on "To buy from a vendor" and on the price lines round it. **(unchecked)**
 - [ ] (26.53.23) Tap Ctrl + Shift + F ten times, letting go of everything as fast as you can, out of a fight and in one; then Shift + F, Ctrl + F and Alt + F, and the same with button 3's key. **See:** each casts what its small icon shows, never the
   plain key's spell. Then `/reload` and read the diagnostics' "presses of buttons 2 to 4". **See:** for each press "F went down" with the keys held, then "button 4 clicked as Ctrl + Shift (caremore)" even where it says "keys held: none". **(unchecked)**
 - [ ] (26.53.23) Press the plain keys of buttons 1 to 4, then press Shift right after the key. **See:** the plain key's spell. Change form in a fight and press each combination: its small icon's spell. **(unchecked)**

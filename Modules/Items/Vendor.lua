@@ -32,6 +32,7 @@ local function stackCount(bag, slot)
     local _, count, locked = GetContainerItemInfo(bag, slot)
     return count or 1, locked
 end
+V.StackAt = stackCount   -- (the self-tests stand in for it)
 local useItem = (CC and CC.UseContainerItem) or UseContainerItem
 
 local function money(c)
@@ -102,8 +103,8 @@ function V:Candidates()
     D:EachBagItem(function(bag, slot, link)
         local v = D:Decide(bag, slot, link)
         if not v then return end
-        if v.action == "ah" and not v.listed and v.item.sellPrice > 0 and free and free <= V.TIGHT then   -- (26.52.76: listed is your choice, the auction house's)
-            local count, locked = stackCount(bag, slot)
+        if v.action == "ah" and not v.listed and v.item.sellPrice > 0 and free and free <= V.TIGHT and bag ~= D.PouchBag() then   -- (26.52.76: listed is your choice, the auction house's; 26.53.24: the pouch makes no room)
+            local count, locked = V.StackAt(bag, slot)
             count = v.spare or count   -- (26.51.44: only what's over what a quest or a profession keeps)
             local each = D.AuctionPrice and D:AuctionPrice(link) or nil
             if not locked and V.TightSell(free, v.item.sellPrice * count, each and each * count, cut) then
@@ -114,7 +115,7 @@ function V:Candidates()
         end
         if v.action == "ah" then ah = ah + 1 elseif v.action == "de" then de = de + 1 end
         if v.action == "sell" and v.item.sellPrice > 0 then
-            local count, locked = stackCount(bag, slot)
+            local count, locked = V.StackAt(bag, slot)
             count = v.spare or count
             if not locked then
                 local e = { bag = bag, slot = slot, link = link, id = v.item.id, split = v.spare, count = count,
@@ -123,7 +124,7 @@ function V:Candidates()
                 if v.item.quality == 0 then junk[#junk + 1] = e else proposed[#proposed + 1] = e end
             end
         end
-    end)
+    end, true)   -- (26.53.24: the profession pouch's too)
     table.sort(proposed, function(a, b) return a.price > b.price end)
     table.sort(room, function(a, b) return (a.ah or 0) - a.price < (b.ah or 0) - b.price end)   -- (the least given up first)
     return junk, proposed, ah, de, room

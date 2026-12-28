@@ -407,6 +407,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.53.24** Post anything you pick, whatever Flow would do with it: the first row of the Sell page, at Flow's price, until it's posted, taken off or you leave; and what Flow would sell from the profession pouch is offered (not checked in game yet). *Flow Auctions open: right-click an item in your bags, or drag it onto the window; right-click its row to take it off*
 - **26.53.16** What makes you the most gold an hour: your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not, each best first with how sure it is (not checked in game yet). *Flow Auctions, Market: at the top; point at a line for what it's made of; `/flow farming`*
 - **26.53.8** What's marked for the auction house is listed there, or held for one look at its price and then listed or sold to a vendor; the reason says which, with the numbers (not checked in game yet). *Point at the item in your bags; Flow Auctions, Sell: point at the line at the top*
 - **26.52.71** Auction lengths in the hours you really get (2, 8, 24), and Auto: 24 hours where the dearer deposit is worth it, else 8. *Flow Auctions, Sell, bottom left*

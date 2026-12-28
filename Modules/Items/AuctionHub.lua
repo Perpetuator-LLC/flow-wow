@@ -492,10 +492,12 @@ function H.PaintButtons()
     local first = H.NextToPost(okS and sell or {})
     -- (26.52.9) Greyed while nothing's price is this visit's read yet (each row says "reading price...").
     local live = first ~= nil and not (P and P.RowLive and not P.RowLive(first))
+    local typed = first and first.noPrice and P.Live(first) == "ok"   -- (26.53.24: one you picked that nobody lists)
     local waits = ns.postSent and ns.postSent.Waiting()   -- (26.52.35: a post on its way)
     f.postBar.flowWaits = waits and true or nil
     f.postBar:SetEnabled(atHouse and live and not waits)
-    f.postBar.flowWhy = (atHouse and first and not live) and "Reading prices: Post waits for this visit's price of each (the bar above shows how far)."
+    f.postBar.flowWhy = (atHouse and typed) and string.format("No auction price seen for %s: type yours in its row on Sell.", tostring(first.name))
+        or (atHouse and first and not live) and "Reading prices: Post waits for this visit's price of each (the bar above shows how far)."
         or waits and ("Not now: " .. waits .. ".") or nil
     -- (0.35.732) The item it lists, as a link in its colour, and the price in coins.
     f.postBar:SetText(first and H.ItemLabel("post", "Post", first, H.LinkOf(first.id)) or "Post next")
@@ -567,6 +569,7 @@ function H:Show(view)
     H.view = known and view or "sum"
     frame:Show()
     H:Fill()
+    if ns.postPick then ns.postPick.Opened() end
 end
 function H:Hide()
     H.Light(nil)

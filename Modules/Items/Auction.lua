@@ -543,7 +543,7 @@ function AH:Wanted()
                 seen[id] = true
                 out[#out + 1] = { id = id, name = link:match("%[(.-)%]") }
             end
-        end)
+        end, true)   -- (26.53.24: the profession pouch's too)
     end
     for id, w in pairs(ns.db.ah.watch) do
         if not seen[id] and w.name then seen[id] = true; out[#out + 1] = { id = id, name = w.name } end
@@ -1308,7 +1308,7 @@ function AH:WantedAll()
                 seen[id] = true
                 out[#out + 1] = { id = id, name = link:match("%[(.-)%]") }
             end
-        end)
+        end, true)
     end
     for id, w in pairs(ns.db.ah.watch) do
         if not seen[id] then seen[id] = true; out[#out + 1] = { id = id, name = w.name } end
@@ -1579,6 +1579,9 @@ end
 -- all you have fetches is under Ctrl, AH.AllLine: "I don't think we should show the total number unless
 -- control is being held".)
 AH.COIN_SIZE = 14
+-- Money on a tooltip: the game's coins, everywhere beside the price above (26.53.24: "where it says to buy from a vendor,
+-- it would be nice if that used the actual coin symbols like we do for auction").
+function AH.Icons(copper) return ns.MoneyIcons(copper, AH.COIN_SIZE) end
 function AH.PriceLine(price, stack, icons)
     if not price then return nil end
     stack = math.max(1, tonumber(stack) or 1)
@@ -1649,11 +1652,11 @@ local function addLines(tt, id)
         if okC then bags, bank = b1 or 0, b2 or 0 end
     end
     -- (0.35.652: coins the size of the game's own Sell Price line's, about.)
-    local icons = function(c) return ns.MoneyIcons(c, AH.COIN_SIZE) end
+    local icons = AH.Icons
     local first = AH.PriceLine(price, stack, icons)
     local all = AH.AllLine(price, stack, bags, bank, icons)
     local okC, chart = pcall(function() return PC and PC.WorksOn(owner, id) end)
-    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, AH.Money, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all, okC and okO and chart)) do
+    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, icons, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all, okC and okO and chart)) do
         if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
     -- (0.35.667) How many were listed at the last whole read, under Ctrl.
@@ -1664,7 +1667,7 @@ local function addLines(tt, id)
     local name = ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id)
     if L and L.ItemStats and name then
         local okS, st = pcall(L.ItemStats, ns.db.ledger and ns.db.ledger.entries, name)
-        for _, l in ipairs(okS and L.StatsLines(st, AH.Money) or {}) do tt:AddLine("  " .. l, 0.6, 0.85, 1) end
+        for _, l in ipairs(okS and L.StatsLines(st, icons) or {}) do tt:AddLine("  " .. l, 0.6, 0.85, 1) end
     end
 end
 -- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.

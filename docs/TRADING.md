@@ -489,6 +489,21 @@ The player asked why Flow said to auction Silk Cloth at about 2s when a vendor p
 - **Not known yet**: whether a look the game answers with no rows always means nobody lists it (then the mark is wrong until
   the game's next answer), and whether a day is right for `SE.SETTLED`.
 
+## Post what you pick, and the pouch nobody read (28 Dec 2026, 26.53.24)
+
+Asked for on 28 Dec: Maple Seeds, Stranglethorn Seeds and 53 Silk Cloth went up in the game's own window, because Flow Auctions had no way to take them.
+- **Two different causes.** The silk was kept by a rule ("you bought it back before", and for First Aid), at 1.97s against a vendor's 1.5s. The seeds weren't
+  kept: `ownClassReagent` had both as outgrown, to sell or auction. They lay in the profession pouch (container 5 on Forever), and `D:EachBagItem` read the bags
+  0 to 4 only, so no list of Flow's had them. What sells, posts, looks prices up and marks now reads the pouch too (`D:EachBagItem(fn, true)`). The bank, the free
+  slots and what a quest or craft holds don't: the pouch takes no bag slot. A row from there has `stacks = 0`, so it never makes a trip to the auction house by itself.
+- **A pick** (`Items/PostPick.lua`) is a rule before every other (`postPick`, order 0.3), for this visit only and never saved. It goes past the "keep" rules, the route's
+  keep list (`RK.PostKeeps`), what Flow gave up on, and the tenth over a vendor. The strict rule itself hasn't changed: it decides for everything you didn't pick.
+- **It counts like any post**: the ledger, the post log and `PriceLearn.lua` get it through `P.Record`. So picks are also evidence for things Flow never lists, silk near a
+  vendor's price first of all. A price or number typed on a picked row is the pick's own, not kept in `ns.db.ah.yours`.
+- **How much**: the number you typed, else all of it, a few at a time where Flow does so (`P.Few`, a learned price's first lot). `row.want` says when the pick is done.
+- **Not known yet**: whether the game's own window minds that the item in its sell slot is gone after Flow's post (a right-click puts it there too), and whether
+  `CURSOR_CHANGED` comes for every way of picking an item up.
+
 ## Where we price, against what sold (measured 2026-12-11)
 
 From the saved data on 0.35.916 (122 of Flow's posts from 30 Nov to 10 Dec, the mail letters, 24 whole reads):

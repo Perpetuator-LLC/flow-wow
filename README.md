@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Post anything you pick** (26.53.24, not checked in game yet): with Flow Auctions open, right-click an item in your bags or drag it onto the
+  window, and it's the first thing to post, at Flow's price, even if Flow would have kept it. Outgrown reagents in your profession pouch are offered too.
 - **What makes you the most gold an hour** (26.53.16, not checked in game yet): at the top of Flow Auctions' Market view. Your zones and dungeons, the beasts you
   skin, and the herbs and ore you can gather, tried or not, best first, with how much time is behind each number.
 - **A trip across the sea does the town too** (26.53.15, not checked in game yet): trained in Moonglade and flown on to Thunder Bluff, the route has your bank and hand-in there before
@@ -1429,6 +1431,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
   posts each, and each row says what it earns over a vendor. Nothing is listed that a vendor
   would pay more for, after the house's cut. What keeps coming back unsold becomes a vendor item.
+  Anything else you want to post (26.53.24): right-click it in your bags with Flow Auctions open, or drag it onto the
+  window. It's the first row until it's posted, you right-click the row, or you leave.
   Each row has the price each in gold, silver and copper boxes (numbers only; Tab goes from one
   to the next) and a box for how many, kept until you change them, and two buttons: "Post N"
   (the number in the box) and "Post 1", both at your price (even where Flow wouldn't list it).

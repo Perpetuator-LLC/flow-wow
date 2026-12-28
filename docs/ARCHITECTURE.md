@@ -1215,6 +1215,14 @@ answer came after it was made). `AH.Answer(id, row)` takes an answer for the sea
 queued. Each visit keeps its own lines (`AH.Note`, `ns.db.ah.visits`, the last `AH.VISITS`): every search with its kind,
 each answer, wait, retry and hold, each post with the age of its price; the diagnostics' "auction visit" section.
 
+What you pick to post (26.53.24, `Modules/Items/PostPick.lua`, `ns.postPick`): `K.Pick(bag, slot)` puts an item in `K.list` (this visit
+only, never saved; a `testAside`), and the `postPick` disposition rule (order 0.3, before every other) has it for the auction house until
+`K.Posted` (from `P.Record`), `K.End` (a right-click on its row) or `K.EndAll` (the auction house closes). `P.List` always lists it, first
+(`row.pick`, `row.noPrice` when there's no price to ask, `row.want` how many in all). Two ways in: the drop, a cover over the whole window
+while `CURSOR_CHANGED` says you hold an item (`K.Over`), and the game's right-click, followed by a `hooksecurefunc` on its window's
+`SetPostItem` (`K.Follow`); no bag click is ever replaced. `D:EachBagItem(fn, true)` reads the profession pouch after the bags: ask for it
+in what sells, posts or says so, not in what counts room or banks.
+
 A post counts once the auction house has taken it (26.52.35, `Modules/Items/PostSent.lua`, `ns.postSent`). A press is
 `P:Click(row)` -> `P:Post` (`PS.Block`: one unanswered, or the message slot busy: refused, with why) -> `P.PostNow` ->
 `P.Send` (the game's calls, its price confirmation too), then `PS.Sent(rec)`. The game's own window comes in through

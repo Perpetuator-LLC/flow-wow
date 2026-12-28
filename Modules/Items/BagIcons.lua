@@ -762,7 +762,7 @@ end
 -- how old the price is: "Vendor 25.2s. Cheapest listing 28s (any suffix, seen 1 day ago). Flow auctions
 -- it from about 61s."
 function B.PriceTip(tooltip, v)
-    local words = type(v) == "table" and v.price and D.PriceWords(v.price, time(), ns.auction and ns.auction.Money or nil)
+    local words = type(v) == "table" and v.price and D.PriceWords(v.price, time(), ns.auction and ns.auction.Icons or nil)
     if words then tooltip:AddLine("  " .. words, 0.75, 0.7, 0.55, true) end
     return words
 end

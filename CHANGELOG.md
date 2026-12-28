@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.24
+
+Not checked in game yet:
+
+- **Post anything you pick, at Flow's price.** With Flow Auctions open at the auction house, right-click an item in your bags, or drag it onto Flow Auctions. It's the first row of the Sell page then: Flow looks its price up, and you change
+  the number and the price, post it, ladder it or open its chart as with any row. It works for things Flow would keep, or thinks a vendor pays more for: the row says so, and posts all the same.
+- It's only for now. Once it's posted, when you right-click its row to take it off, or when you leave the auction house, Flow's own rules decide again. What can't be auctioned (soulbound, a quest item) says so. If nobody lists it, type your price.
+- **Outgrown reagents in your profession pouch are offered at last.** Flow had Maple Seeds down to sell once Rebirth takes a newer seed, but never looked in the pouch where they lie. What it would sell or auction there now shows in Flow Auctions
+  and Flow Seller. What you still need stays put.
+- "To buy from a vendor" on an item's tooltip shows gold, silver and copper coins, as the auction price does. So do the other price lines you see with Ctrl held.
+
 ## 26.53.23
 
 Tried offline; not checked in game yet:

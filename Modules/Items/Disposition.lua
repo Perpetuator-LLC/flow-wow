@@ -22,14 +22,21 @@ local CC = C_Container
 local numSlots = (CC and CC.GetContainerNumSlots) or GetContainerNumSlots
 local linkOf = (CC and CC.GetContainerItemLink) or GetContainerItemLink
 
-function D:EachBagItem(fn)
+-- pouch (26.53.24): and what lies in the profession pouch, after the bags. An outgrown Maple Seed was never offered: the
+-- rule had it down to sell, and it lay in the pouch, which nothing of Flow's looked in. Asked for only by what sells,
+-- posts and says so: the pouch takes no room in your bags, so what stays (the bank, the room you have) leaves it be.
+function D.PouchBag() return ns.infoBar and ns.infoBar.POUCH or nil end
+function D:EachBagItem(fn, pouch)
     if not numSlots then return end
-    for bag = 0, 4 do
+    local function each(bag)
         for slot = 1, numSlots(bag) or 0 do
             local link = linkOf(bag, slot)
             if link then fn(bag, slot, link) end
         end
     end
+    for bag = 0, 4 do each(bag) end
+    local extra = pouch and D.PouchBag() or nil
+    if extra then each(extra) end
 end
 
 -- Is the item in this bag slot soulbound? true/false, or nil if unknown.
@@ -105,7 +112,7 @@ function D:FindInBags(link)
     local found
     self:EachBagItem(function(bag, slot, l)
         if not found and (l == link or tonumber(l:match("item:(%d+)")) == id) then found = { bag, slot, l } end
-    end)
+    end, true)
     if found then return found[1], found[2], found[3] end
 end
 
@@ -489,7 +496,7 @@ local function warmStart()
     if warm.i <= warm.n then D.warmAgain = D.warmAgain + 1 end
     wipe(warm.list)
     warm.i, warm.n, warm.pending, warm.bank = 1, 0, false, false
-    pcall(D.EachBagItem, D, function(bag, slot, link) warmAdd(link, bag, slot) end)
+    pcall(D.EachBagItem, D, function(bag, slot, link) warmAdd(link, bag, slot) end, true)
     if bank then warmBank() end
 end
 local function warmOne(a, bag, slot)
@@ -1966,8 +1973,10 @@ local QUALITY = { [0] = "grey", [1] = "white", [2] = "green", [3] = "blue", [4] 
 local ACTION_ORDER = { sell = 1, ah = 2, de = 3, equip = 4, keep = 5 }
 local ACTION_SHORT = { sell = "SELL", ah = "AH", de = "DE", equip = "EQUIP", keep = "KEEP" }
 
--- Pure: one row an item and verdict, from the slots.
---   slots: { { id, name, count, action, reason, rule, sell, quality, bound, kind, ah } }
+D.LETS_GO = { sell = true, ah = true, de = true }   -- (what leaves your bags)
+-- Pure: one row an item and verdict, from the slots. stacks: the bag slots it fills (pouch: a slot of the profession
+-- pouch, none of your bags').
+--   slots: { { id, name, count, action, reason, rule, sell, quality, bound, kind, ah, pouch } }
 -- Sorted: what leaves first (sell, auction, disenchant), then equip, then
 -- keep; by name within each.
 function D.InventoryRows(slots)
@@ -1983,7 +1992,7 @@ function D.InventoryRows(slots)
             rows[#rows + 1] = r
         end
         r.count = r.count + (s.count or 1)
-        r.stacks = r.stacks + 1
+        r.stacks = r.stacks + (s.pouch and 0 or 1)
     end
     table.sort(rows, function(a, b)
         local ao, bo = ACTION_ORDER[a.action] or 9, ACTION_ORDER[b.action] or 9
@@ -2060,13 +2069,17 @@ function D.OverSlots(id, keep, inBags)
 end
 
 -- The bags, read now: rows, slots used, slots in all.
+-- (26.53.24) And from the profession pouch what Flow would let go: it takes no bag slot, so it isn't counted as one.
 function D:Inventory()
     local slots, used, total = {}, 0, 0
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     for bag = 0, 4 do total = total + ((numSlots and numSlots(bag)) or 0) end
+    local pouch = D.PouchBag()
     self:EachBagItem(function(bag, slot, link)
-        used = used + 1
         local v = self:Decide(bag, slot, link)
+        if bag == pouch then
+            if not (v and D.LETS_GO[v.action]) then return end
+        else used = used + 1 end
         local item = v and v.item
         local kind
         if get then
@@ -2077,12 +2090,13 @@ function D:Inventory()
             id = tonumber(link:match("item:(%d+)")), name = link:match("%[(.-)%]"), count = (v and v.spare) or stackOf(bag, slot),
             action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
             sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
+            pouch = bag == pouch or nil,
             link = link,   -- (0.35.1005: Flow Auctions' Sell rows show the item as the game does)
             listed = v and v.listed or nil,   -- (26.52.76: you chose to sell it, not wear it)
             check = v and v.check or nil,   -- (26.51.27: what the one rule went by, SellEvidence.lua; Flow Auctions asks from it)
         }
         slots[#slots].ah, slots[#slots].ahAt = self:AuctionQuote(link)
-    end)
+    end, true)
     return D.InventoryRows(slots), used, total
 end
 
