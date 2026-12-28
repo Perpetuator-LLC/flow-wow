@@ -19,7 +19,9 @@ local function look(d, fn, steps)
     local L, E, said = ns.look, ns.lookEye, {}
     d.names = d.names or {}
     local list = { { ns.db, "look", d }, { L, "SafeApply", nop }, { L, "Rescan", nop }, { L, "RefillNames", nop },
-        { L, "Host", function() return nil end }, { E, "All", function() return steps or {} end }, { E, "events", {} }, { E, "goneAt", {} }, { E, "saidKey", false },
+        { L, "Host", function() return nil end }, { L, "WorldButton", function() return nil end },
+        { L, "KeyNow", function(x) return L.KeyShown(x or d, nil) end },   -- (not your own keys)
+        { E, "All", function() return steps or {} end }, { E, "events", {} }, { E, "goneAt", {} }, { E, "saidKey", false },
         { ns, "Print", function(_, text) said[#said + 1] = tostring(text) end } }
     if ns.routeTracker then list[#list + 1] = { ns.routeTracker, "Refresh", nop } end
     if ns.infoBar then list[#list + 1] = { ns.infoBar, "Tick", nop } end

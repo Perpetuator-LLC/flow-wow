@@ -146,7 +146,8 @@ ns:Register("test", "click: Flow Look's window: Pick, the spell, Make it, Bind a
         t:eq(f.box:GetText(), "Hatefury Shadowstalker", "with the mob")
         t:ok(f.mobNote:GetText():find("In the macro: Hatefury Shadowstalker", 1, true) ~= nil, "it says what goes into the macro: " .. f.mobNote:GetText())
         t:eq(f.spellBtn:GetText(), "Faerie Fire", "the spell you picked")
-        t:ok(f.lines:GetText():find("/targetexact Hatefury Shadowstalker", 1, true) ~= nil or not L.HasTargetExact(), "the lines are shown")
+        local shown = f.lines:GetText() or ""
+        t:ok(shown:find((L.HasTargetExact() and "/targetexact" or "/target") .. " [noexists] Hatefury Shadowstalker", 1, true) ~= nil, "the lines are shown: " .. shown)
         -- Pick...
         rows = nil
         f.pickBtn:GetScript("OnClick")(f.pickBtn)

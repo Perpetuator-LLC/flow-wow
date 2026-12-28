@@ -11,6 +11,7 @@ local function route(fn)
     local N, QM = ns.nav, ns.questMarks
     local kept = {}
     for k, v in pairs(QM._stepDone) do kept[k] = v end
+    wipe(QM._stepDone)   -- (your own quest log may have these very objectives done)
     with(ns.areas, "FoldOf", nil, function() with(N, "plan", nil, function()
         local ok, err = pcall(fn, function(plan)
             N.plan = plan

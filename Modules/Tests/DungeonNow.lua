@@ -223,7 +223,8 @@ ns:Register("test", "click: a menu and a pop-out taller than the screen fit it a
             t:ok(M:Open(items), "it opens")
             local f, fly = _G.FlowMenu, _G.FlowMenuSection
             local rows, flyRows = M._Rows()
-            t:ok(f:GetHeight() <= 300, "no taller than there's room for: " .. tostring(f:GetHeight()))
+            -- (The game rounds a size: 300 reads back as 300.00003.)
+            t:ok(f:GetHeight() <= 300.5, "no taller than there's room for: " .. tostring(f:GetHeight()))
             local n, a = shownIn(rows)
             t:ok(n > 5 and n < 20 and a.item.text == "Long menu", "the first rows show (" .. n .. ")")
             t:ok(f.moreDown:IsShown() and (f.moreDown.text:GetText() or ""):find("more", 1, true), "and that there's more: " .. tostring(f.moreDown.text:GetText()))
@@ -243,7 +244,7 @@ ns:Register("test", "click: a menu and a pop-out taller than the screen fit it a
             wheel(f, -1)
             t:eq(f.at, at, "and it stops there")
             pcall(last:GetScript("OnEnter"), last)
-            t:ok(fly:IsShown() and fly:GetHeight() <= 300, "the pop-out fits the screen")
+            t:ok(fly:IsShown() and fly:GetHeight() <= 300.5, "the pop-out fits the screen")
             fly:GetScript("OnMouseWheel")(fly, -1)
             local _, sub = shownIn(flyRows)
             t:eq(sub.item.text, "Sub 4", "and scrolls")

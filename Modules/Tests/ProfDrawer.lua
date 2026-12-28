@@ -272,6 +272,7 @@ ns:Register("test", "hover list: resting on a profession opens its drawer over t
         -- The Router closing takes it along.
         script(t, skins, "OnEnter"); q.Run()
         d:Hide()
+        script(t, d, "OnHide")   -- (the game tells it only while it can be seen, and the map may be closed here)
         t:eq(PD.Shown(), nil, "closed with the map: it doesn't open by itself next time")
     end)
 end)

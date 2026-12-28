@@ -101,6 +101,8 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
         end
         return nil
     end
+    -- (The game rounds a size: 20 can read back as 20.00001.)
+    local function wide(f, w) return f ~= nil and math.abs(f:GetWidth() - w) < 0.01 end
     local function at(f) local p, _, _, x, y = f:GetPoint(1) return p, x, y end
     local function row()
         for _, it in ipairs(B.MenuRows()) do if it.key == "collapse" then return it end end
@@ -133,7 +135,8 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             t:ok(p == "TOPLEFT" and x == 0 and y == -(3 * rowH + B.ALWAYS_GAP), "the form is under the three rows, at the left")
             p, x, y = at(track)
             t:ok(p == "TOPLEFT" and x == step and y == -(3 * rowH + B.ALWAYS_GAP), "tracking beside it")
-            t:ok(form:GetWidth() == B.ROW and not form.name:IsShown() and not form.right:IsShown() and not form.under:IsShown() and not form.bar:IsShown(),
+            t:ok(wide(form, B.ROW), "as wide as an icon: " .. tostring(form:GetWidth()))
+            t:ok(not form.name:IsShown() and not form.right:IsShown() and not form.under:IsShown() and not form.bar:IsShown(),
                 "plain icons: no name, no \"on\", no bar")
             t:ok(mark.name:IsShown() and mark.bar:IsShown() and mark.right:GetText() == "10 min", "one with a timer keeps its row")
             t:ok(unsure.name:IsShown(), "and so does one the game doesn't say is always on")
@@ -144,7 +147,7 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             ns.menu:Close()
             hidden = true
             B.Refresh()
-            t:ok(faceOf("Test form") and faceOf("Test form"):GetWidth() == B.ROW and faceOf("Test mark"), "the game hides buffs (a fight): all stay as they were")
+            t:ok(wide(faceOf("Test form"), B.ROW) and faceOf("Test mark"), "the game hides buffs (a fight): all stay as they were")
             hidden = false
             B.SetGrow("up")
             p, x, y = at(faceOf("Test form"))
@@ -169,7 +172,7 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             local it = row()
             t:runs("a second click works", it.func, it)
             form = faceOf("Test form")
-            t:ok(B.Opt("collapse") == false and form and form.name:IsShown() and form.right:GetText() == B.ON and form:GetWidth() == B.WIDTH,
+            t:ok(B.Opt("collapse") == false and form and form.name:IsShown() and form.right:GetText() == B.ON and wide(form, B.WIDTH),
                 "unticked: the row that says \"on\" is back")
         end)
         end)

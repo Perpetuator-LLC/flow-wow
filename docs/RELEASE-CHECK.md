@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.109; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.110; unchecked)
 
 - [ ] (26.52.109) Open the world map with a kill or collect step first, the clean trail on. **See:** its area in colour with a small mark on each spot, not only the disc. Point at other steps in the Flow Router
   and on the Flow Tracker. **See:** that step's area lights up alone. Untick "World map: show the area of a step". **See:** discs and dashes only. Tick it again.

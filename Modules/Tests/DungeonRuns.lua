@@ -77,7 +77,9 @@ ns:Register("test", "click: Flow Dungeon Quests shows this visit's lines whole a
                 with(D, "Available", function() return true end, function()
                 with(D, "Catalog", function() return { { key = key, name = run.name } } end, function()
                 with(D, "QuestList", function() return run end, function()
-                with(DW, "selected", key, fn) end) end) end)
+                -- (26.52.110: nor a dungeon the map asked for that waits for Questie's list.)
+                with(DW, "follow", nil, function() with(DW, "missing", nil, function()
+                with(DW, "selected", key, fn) end) end) end) end) end)
             end
             pinned(function()
             with(V, "For", function() return nil, nil end, function()
@@ -91,7 +93,7 @@ ns:Register("test", "click: Flow Dungeon Quests shows this visit's lines whole a
             with(V, "For", function() return { "First Boss", "Second Boss" }, { secs = 1800, kills = 5, at = time() } end, function()
                 DW:Refresh()
                 local text = f.visit:GetText() or ""
-                t:ok(text:find("First Boss, Second Boss", 1, true) ~= nil, "this visit's bosses are shown")
+                t:ok(text:find("First Boss, Second Boss", 1, true) ~= nil, "this visit's bosses are shown: " .. text)
                 t:ok(text:find("Last run here: 30 minutes", 1, true) ~= nil, "and the last run")
                 local y = topOf(f.questScroll)
                 t:ok((y or 0) <= -(DW.QUESTS_Y + 20), "the quests start under both lines (" .. tostring(y) .. ")")

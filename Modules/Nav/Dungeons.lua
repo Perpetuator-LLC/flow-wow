@@ -1258,10 +1258,17 @@ local function levelsFor(p, top, d)
 end
 -- (26.52.74) The dungeon a quest of your log is done in: its name, or false when everything it asks for is outside
 -- (Vorrel's Revenge: given in Scarlet Monastery, done in Alterac Mountains), or nil (no dungeon's).
+-- (26.52.110) While Questie's dungeons are still being read, the seconds after a reload, where it's done isn't known yet:
+-- its name, not "outside" (the Flow Tracker's dungeon group and the map's next quest left it out until then).
 function D.DoneIn(id)
     local name = D.Of(id)
     if not name or not quest(id) then return name end
-    return dungeonFor(id) and name or false
+    return D.DoneSay(name, indexState == "ready", dungeonFor(id) ~= nil)
+end
+-- Pure: name: the dungeon it's filed under; ready: all dungeons read; inside: something it asks for is in there.
+function D.DoneSay(name, ready, inside)
+    if not name or not ready then return name end
+    return inside and name or false
 end
 -- (26.52.74) A dungeon's wings by name, whatever tells them apart (their bosses, or their own doors):
 -- { { name, title = the run's name } }, or nil.

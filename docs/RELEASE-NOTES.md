@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-A week of changes (26.52.1 to 26.52.109). **What hasn't been tried:** everything here is self-tested, but the newest
+A week of changes (26.52.1 to 26.52.110). **What hasn't been tried:** everything here is self-tested, but the newest
 things, marked *(new, not checked in game)*, have not been played with yet, and some of the rest only a little. If one
 misbehaves, please open an issue.
 

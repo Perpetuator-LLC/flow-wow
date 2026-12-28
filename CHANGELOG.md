@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.110
+
+Not checked in game yet:
+
+- **A dungeon's quests are in the Flow Tracker's dungeon group from the first moment after a reload.** For the seconds Flow takes to read Questie's dungeons, a quest filed under another heading in your log
+  counted as done outside the dungeon: it was missing from the group, and Flow Dungeon Map opened on a later quest.
+- Self-tests: eight that failed in the game with `/flow test` no longer go by your own keys, quests and open windows, or by the way the game rounds a size.
+- For developers: `tools\read-diag.ps1` finds the diagnostics again (another list of the same name came first in the saved file, and it showed nothing).
+
+
 ## 26.52.109
 
 Not checked in game yet:

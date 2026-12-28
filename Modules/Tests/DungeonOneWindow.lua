@@ -143,7 +143,12 @@ ns:Register("test", "dungeon quests: one done outside gets its steps on the rout
         "not one of the dungeon's to finish, whatever its heading in the log")
     t:eq(DF.Next("Scarlet Monastery", { { id = QID, title = "Test Revenge", header = "Scarlet Monastery", objectives = {} } }, function() return false end), nil,
         "nor the map's next quest in there")
-    if D:Available() and D.Of(1051) then
+    -- (26.52.110: "/flow test" right after a reload, Questie's dungeons not all read.)
+    t:eq(D.DoneSay("Scarlet Monastery", false, false), "Scarlet Monastery", "not all read yet: where it's done isn't known, never \"outside\"")
+    t:eq(D.DoneSay("Scarlet Monastery", true, false), false, "all read, nothing of it in there: done outside")
+    t:eq(D.DoneSay("Scarlet Monastery", true, true), "Scarlet Monastery", "something of it in there: that dungeon's")
+    t:eq(D.DoneSay(nil, true, false), nil, "no dungeon's")
+    if D:Catalog() and D.Of(1051) then
         t:eq(D.DoneIn(1051), false, "Vorrel's Revenge itself, by Questie: done outside")
         local lines, away = ns.dungeonQuests.Parts(1051)
         t:ok(away and away:find("Alterac", 1, true), "where, in words: " .. tostring(away))

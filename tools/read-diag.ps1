@@ -32,9 +32,16 @@ function Get-LuaList([string]$body) {
     }
 }
 
-function Get-Block([string]$name) {
-    $m = [regex]::Match($text, '\["' + $name + '"\]\s*=\s*\{')
-    if (-not $m.Success) { return $null }
+# $holds: a table inside it, to tell it from others of the same name. (26.52.110: the reload times keep one called
+# "diag" too, and the game writes its tables in any order: read first, it made the diagnostics look empty.)
+function Get-Block([string]$name, [string]$holds) {
+    foreach ($m in [regex]::Matches($text, '\["' + $name + '"\]\s*=\s*\{')) {
+        $b = Get-BlockAt $m
+        if (-not $holds -or $b.Contains('["' + $holds + '"]')) { return $b }
+    }
+    return $null
+}
+function Get-BlockAt($m) {
     $i = $m.Index + $m.Length; $depth = 1
     while ($i -lt $text.Length -and $depth -gt 0) {
         $ch = $text[$i]
@@ -45,7 +52,7 @@ function Get-Block([string]$name) {
     return $text.Substring($m.Index + $m.Length, $i - ($m.Index + $m.Length) - 1)
 }
 
-$diag = Get-Block 'diag'
+$diag = Get-Block 'diag' 'snapshot'
 if (-not $diag) { Write-Host "No diagnostics yet (needs Flow 0.17.6+ and a /reload)."; exit 0 }
 $text = $diag
 $snap = Get-Block 'snapshot'
