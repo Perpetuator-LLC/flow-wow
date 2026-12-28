@@ -202,6 +202,18 @@ function B.CheapOf(s, t)
     if type(s) ~= "table" or not tonumber(s.mn) or (tonumber(s.u) or 0) <= 0 then return nil end
     return { t = t or s.t, mn = s.mn, am = s.am, u = s.u, dp = s.dp }
 end
+-- (26.53.8) Pure: the entry after a look. old: the one before; c: B.CheapOf's (nil: nobody else lists it); t: when.
+-- o: { search (it was looked up by itself, not in a whole read), carried (it was in your bags), part (the answer
+-- stopped short), md (a week's median of the cheapest) }. Kept from look to look: lk, when it was last looked up
+-- while you carried it, which is what ends a hold (SellEvidence.lua). no: nobody listed it at the last look.
+function B.NextCheap(old, c, t, o)
+    o = o or {}
+    local n = c or { t = t, no = true }
+    n.lk = (o.search and o.carried) and t or (type(old) == "table" and old.lk) or nil
+    n.md = o.md or (type(old) == "table" and old.md) or nil
+    n.part = c and o.part or nil
+    return n
+end
 -- Pure: drops what's older than `days` from such a list.
 function B.PruneCheap(list, now, days)
     local since = (now or 0) - (days or B.DAYS) * 86400
@@ -210,9 +222,21 @@ function B.PruneCheap(list, now, days)
     end
     return list
 end
-local function noteCheap(id, s, t)
+local function noteCheap(id, s, t, o)
     local list = B.Cheapest()
-    if list and id then list[id] = B.CheapOf(s, t) end
+    if not (list and id) then return end
+    o = o or {}
+    if o.search then
+        local ok, n = pcall(ns.api.Count, id)
+        o.carried = ok and (tonumber(n) or 0) > 0
+    end
+    local ok, md = pcall(function() return ns.sellEvidence.Median(o.f, t) end)
+    o.md = ok and md or nil
+    list[id] = B.NextCheap(list[id], B.CheapOf(s, t), t, o)
+end
+-- (26.53.8) A look-up the game answered with nothing listed (Auction.lua AH.Answer; `search` hears only of rows).
+function B.NoneListed(id, t)
+    noteCheap(id, nil, t or time(), { search = true })
 end
 
 B.live = {}   -- [itemID] = { at, levels, s, complete, house }: this session's searches
@@ -252,7 +276,7 @@ ns:Register("auctionRead", "book", {
             s.t, s.ours = at, bk.ours > 0 and bk.ours or nil
             s.sm, s.s5 = B.Sellers(bk.rows, s.mn)
             local e = prices[id]
-            noteCheap(id, s, at)
+            noteCheap(id, s, at, { f = type(e) == "table" and e.f or nil })
             -- (An item the history has never seen and nobody lists: nothing to keep.)
             if type(e) == "table" or s.u > 0 then
                 if type(e) ~= "table" then e = {}; prices[id] = e end
@@ -279,11 +303,13 @@ ns:Register("auctionRead", "book", {
         local AH = ns.auction
         local house = AH and AH.House and AH.House() or nil
         B.live[id] = { at = s.t, levels = levels, s = s, complete = complete, house = house }
-        if complete ~= false then noteCheap(id, s, s.t) end
         -- (A search Flow didn't ask for is yours, in the game's window: Flow's own looks wait a while.)
         if not (AH and AH.Pending and AH.Pending(id)) then B.playerAt = s.t end
         local prices = AH and AH.Prices and AH:Prices(true)
         local e = type(prices) == "table" and prices[id] or nil
+        -- (26.53.8: one that may have stopped short too, marked so: the cheapest come first, so it still says whether
+        -- they're a few odd units.)
+        noteCheap(id, s, s.t, { search = true, part = complete == false or nil, f = type(e) == "table" and e.f or nil })
         -- (A search that may have stopped short isn't compared: missing rows would read as sold.)
         if type(e) == "table" and complete ~= false then B.Observe(id, e, levels, s.t, "search", house) end
     end,

@@ -1137,7 +1137,7 @@ end
 -- A search's answer for item `id` (row: the game's first row; nil: nothing listed). Flow's own search in
 -- flight, or one still waiting in the queue (its answer counts the same: the item's own listings); an
 -- answer for anything else (a search of yours in the game's window) isn't Flow's. -> true when used
-function AH.Answer(id, row)
+function AH.Answer(id, row, failed)
     if not id then return false end
     local item, inFlight = nil, one.id == id
     if inFlight then item = one.item
@@ -1152,7 +1152,7 @@ function AH.Answer(id, row)
     if unit then
         AH.Keep({ [id] = unit })
         AH.priced = (AH.priced or 0) + 1
-    end
+    elseif row == nil and not failed then AH.NoneListed(id) end   -- (failed: the row could not be read, which says nothing)
     AH.looked[id] = time()
     count(inFlight and "answered" or "other")
     local price = (unit and AH.Money(unit) or "nothing listed") .. " (" .. AH.RowWords(row) .. ")"
@@ -1164,6 +1164,26 @@ function AH.Answer(id, row)
         AH.Note(string.format("answer: %s (%s) %s, while asking for another: used for it", label(item), item.kind or "?", price))
     end
     AH.Told(item, unit)
+    return true
+end
+-- (26.53.8) Answered, and nobody lists it: kept, so what was held for that look is decided (SellEvidence.lua).
+function AH.NoneListed(id)
+    local B = ns.auctionBook
+    if B and B.NoneListed then B.NoneListed(id) end
+    if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
+end
+-- (26.53.8) A search of your own in the game's window brings the item's price too, not only its book: at 10:20:05 on
+-- 28 Dec the book of Silk Cloth said 1.96s, and Flow went on judging by the 1.97s of 20 seconds before. For
+-- commodities only: an item's window lists one kind of it (its suffix), not the item. The game says the same answer
+-- again and again: kept when it's another price, or a minute has gone by. -> true when kept
+AH.YOURS_EVERY = 60
+function AH.YourLook(id, row, now)
+    local unit = id and AH.UnitFrom(row)
+    if not unit then return false end
+    now = now or time()
+    local p, at = AH:Price(id)
+    if p == math.floor(unit) and at and now - at < AH.YOURS_EVERY then return false end
+    AH.Keep({ [id] = unit })
     return true
 end
 -- Is Flow looking this item up, or about to?
@@ -1252,9 +1272,10 @@ ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
     end
     -- (Another item's answer (a search of your own in the game's window) isn't the one Flow asked for, unless that item
     -- waits in Flow's queue too: then it's its answer. 0.35.1053, AH.Answer.)
-    if not (id and AH.Pending(id)) then return end
+    if not id then return end
     local ok, row = pcall(CA.GetCommoditySearchResultInfo, id, 1)
-    AH.Answer(id, ok and row or nil)
+    if not AH.Pending(id) then AH.YourLook(id, ok and row or nil) return end
+    AH.Answer(id, ok and row or nil, not ok)
 end)
 ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
     if not (CA and CA.GetItemSearchResultInfo) then return end
@@ -1267,7 +1288,7 @@ ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
     end
     if not (id and AH.Pending(id)) then return end
     local ok, row = pcall(CA.GetItemSearchResultInfo, key, 1)
-    AH.Answer(id, ok and row or nil)
+    AH.Answer(id, ok and row or nil, not ok)
 end)
 
 -- Is Flow in the middle of reading prices (a search of its own would get

@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.7; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.8; unchecked)
 
+- [ ] (26.53.8) With spare Silk Cloth (or another material a vendor pays nearly as much for) in your bags, go to the auction house and wait for the bar. **See:** each such thing either in Flow Auctions' Sell list or marked for a vendor, none with the auction house mark and not listed. Point at one: the reason says over or under a vendor's price, with the numbers. Search for it yourself in the game's window, close it, wait over an hour. **See:** the same mark. At a vendor: Flow Seller sells it.
+- [ ] (26.53.8) `/reload` and read "--- auctions" in the diagnostics. **See:** "marked for the auction house, not listed: nothing", or each with why and what ends it; no "TO FIX".
 - [ ] (26.53.7) `/flow dungeonmap`. **See:** at the left, under the search box, "My dungeons" and "My level" side by side, whole words; with both off every dungeon, none of a later expansion. Tick each alone, then both. **See:** your ticked ones; the
   ones in the Dungeons menu; either. `/reload`: still as you left them. Search for one the filter hides. **See:** it, under "Not among those you show".
 - [ ] (26.53.7) Click a dungeon's box in that list, then right-click the Flow Tracker, Dungeons. **See:** ticked there too, its steps on the route, the picked dungeon unchanged. Untick it there. **See:** the box in the list goes off at once. Scarlet Monastery's box.

@@ -107,6 +107,14 @@ ns:Register("test", "auction lookups: a Post's look-up during a wait for the sea
             t:ok(not AH.Pending(990004) and AH.LookedAt(990004) ~= nil, "twice: counted as nothing listed")
         end)
         t:ok(noted(lines, "asked again") and noted(lines, "counted as nothing listed"), "both said in the visit's lines")
+        -- (26.53.8) Answered with nobody listing it: that ends a hold (SellEvidence.lua). A row that couldn't be read doesn't.
+        local none = {}
+        swaps({ { AH, "NoneListed", function(id) none[#none + 1] = id end } }, function()
+            AH.LookNow(990005, "Test Dust", "post")
+            t:ok(AH.Answer(990005, nil) and none[1] == 990005, "nobody lists it: kept as that")
+            AH.LookNow(990006, "Test Dust Two", "post")
+            t:ok(AH.Answer(990006, nil, true) and #none == 1, "its row couldn't be read: nothing learned")
+        end)
         t:ok(noted(lines, "search sent: Test Hide [990002] (post)"), "each search is noted with its kind")
     end)
     AH.Reset()

@@ -251,6 +251,12 @@ end
 function P.Beats(each, vendor, _, cut)
     return P.Pays(each, vendor, cut, P.Hours())
 end
+-- SE.Weigh with this house's terms (the cut, the length, whether it takes copper, your raise). seen may be nil.
+function P.Weigh(id, seen, vendor, ev)
+    return ns.sellEvidence.Weigh({ seen = seen, at = ev.at, now = ev.now or time(), vendor = vendor, cut = P.Cut(), hours = P.Hours(),
+        allowCopper = P.AllowCopper(), raise = P.Raise(id), book = ev.book, ours = ev.ours, median = ev.median, rate = ev.rate,
+        looked = ev.looked, none = ev.none })
+end
 -- The rule for an item from the cheapest listing Flow saw (seen) and a vendor's price: the price Flow would ask
 -- (as this list asks it) and whether that pays. -> { pays, ask, net, need, vendor }, or nil with no price to ask from.
 -- (26.51.27) ev: what else Flow knows of it (SellEvidence.lua SE.Gather: when the price was seen, its book, your
@@ -259,11 +265,7 @@ end
 function P.Check(id, seen, vendor, ev)
     if not (tonumber(seen) and seen > 0) then return nil end
     local SE = ns.sellEvidence
-    if SE and SE.Weigh then
-        ev = ev or {}
-        return SE.Weigh({ seen = seen, at = ev.at, now = ev.now or time(), vendor = vendor, cut = P.Cut(), hours = P.Hours(),
-            allowCopper = P.AllowCopper(), raise = P.Raise(id), book = ev.book, ours = ev.ours, median = ev.median, rate = ev.rate })
-    end
+    if SE and SE.Weigh then return P.Weigh(id, seen, vendor, ev or {}) end
     local ask = P.Price(seen, nil, nil, P.AllowCopper(), P.Raise(id))
     if not ask then return nil end
     local cut, hours = P.Cut(), P.Hours()
@@ -421,9 +423,21 @@ function P.BasisOf(ah, check)
     return check.basis or ah
 end
 
+-- (26.53.8) Pure: what the item's own sales say to ask (a: PriceLearn.lua LN.Ask's), or nil: Flow's plain price (each)
+-- stands. Not when that price would leave it out of the list while the plain one is worth posting: the bag mark went
+-- by the plain one, so it stayed marked for the auction house and was never listed. (Heavy Leather with one odd unit
+-- at 50c: the plain price is 1% under the ones past it, a price "just under the cheapest" is 49c.) Nor when nobody
+-- lists it: the learned prices are steps in a book that's gone.
+function P.AskHeld(a, each, vendor, cut, check)
+    if not (a and a.each) or (type(check) == "table" and check.none) then return nil end
+    if P.Beats(each, vendor or 0, 1, cut) and not P.Beats(a.each, vendor or 0, 1, cut) then return nil end
+    return a
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
--- unpriced (26.51.2): when given, filled with what's marked for the auction house with no price to ask yet ({ id, name }).
+-- unpriced (26.51.2): when given, filled with what's marked for the auction house with no price to ask yet ({ id, name,
+-- held (26.53.8): there's a price, too thin or too old, and it waits for its look-up here }).
 function P.List(skipped, unpriced)
     local D = ns.disposition
     if not (D and D.Inventory) then return {} end
@@ -440,7 +454,7 @@ function P.List(skipped, unpriced)
         if each and r.id and ns.priceLearn then
             local okA, a = pcall(ns.priceLearn.Ask, r.id, { have = r.count or 1, vendor = r.sell or 0, cut = cut, pricedAt = r.ahAt,
                 most = function(p) return P.Few(r.count or 1, p, posts()[r.id]) end })
-            ask = okA and a or nil
+            ask = okA and P.AskHeld(a, each, r.sell, cut, r.check) or nil
             if ask then each = ask.each end
         end
         -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
@@ -482,11 +496,13 @@ function P.List(skipped, unpriced)
         if LDm and r.id and not held then
             rung, rungI, ladder = LDm.NextRung(r.id)
             local lp = not ask and LDm.LearnedPrice(r.id)
-            if lp and not rung and not (mine and mine.each) then each = lp end
+            if lp and not rung and not (mine and mine.each) and (P.Beats(lp, r.sell or 0, 1, cut) or not P.Beats(each, r.sell or 0, 1, cut)) then each = lp end
             if ladder and not rung and not ask then learnedText = LDm.LearnedText(ladder) end
             if rung then each, mine = rung.p, nil end
         end
-        if unpriced and not each and r.action == "ah" and r.id and not r.bound then unpriced[#unpriced + 1] = { id = r.id, name = r.name } end
+        if unpriced and not each and r.action == "ah" and r.id and not r.bound then
+            unpriced[#unpriced + 1] = { id = r.id, name = r.name, held = r.check and r.check.hold or nil }
+        end
         if each and r.id and not r.bound then
             local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
                           resale = raised and true or nil, quality = r.quality, link = r.link,
@@ -516,6 +532,34 @@ function P.List(skipped, unpriced)
         if (a.flowValue or 0) ~= (b.flowValue or 0) then return (a.flowValue or 0) > (b.flowValue or 0) end
         return (a.id or 0) < (b.id or 0)
     end)
+    return out
+end
+
+-- (26.53.8) Pure: what's marked for the auction house and not in Flow Auctions' list, each with why. Such a
+-- thing isn't Flow Seller's either, so without an end to it, it never leaves your bags (Silk Cloth, 28 Dec). rows: D.Inventory's; list, skipped, unpriced: P.List's; ago(s) -> text.
+-- -> { { id, name, count, why, ends (it's held, and its next look-up ends that), odd (the mark and the list disagree) } }
+function P.LeftOut(rows, list, skipped, unpriced, ago, coin)
+    local SE = ns.sellEvidence
+    coin = coin or ns.Money
+    local function by(l) local m = {} for _, x in ipairs(l or {}) do if x.id then m[x.id] = x end end return m end
+    local listed, thin, wait = by(list), by(skipped), by(unpriced)
+    local out = {}
+    for _, r in ipairs(rows or {}) do
+        if type(r) == "table" and r.action == "ah" and not (r.id and listed[r.id]) then
+            local e = { id = r.id, name = r.name, count = r.count or 1 }
+            local c = type(r.check) == "table" and r.check or nil
+            if r.bound then e.why, e.odd = "it's soulbound: it can't be listed", true
+            elseif c and c.hold then
+                e.why, e.ends = SE.Against(c, coin) .. "; " .. SE.WhyHeld(c, coin) .. "; " .. SE.UntilWords(c, ago), true
+            elseif c and c.none then e.why, e.ends = "nobody lists it at the auction house now, and it isn't sold to a vendor: looked up again at each visit", true
+            elseif r.id and thin[r.id] then
+                e.why, e.odd = string.format("the price Flow Auctions would ask (%s) isn't worth posting against a vendor's %s", coin(thin[r.id].each or 0), coin(thin[r.id].vendor or 0)), true
+            elseif r.id and wait[r.id] and not r.ah then e.why, e.ends = "no auction price seen yet: looked up first at the auction house", true
+            elseif r.id and wait[r.id] then e.why, e.odd = "no price to ask from the one Flow saw (" .. coin(r.ah) .. ")", true
+            else e.why, e.odd = "not known why", true end
+            out[#out + 1] = e
+        end
+    end
     return out
 end
 
@@ -1091,7 +1135,8 @@ function P:Fill()
             P.ReadingText(reading),
             P.MoreText(P.offset, #list, P.ROWS)))
         .. P.UnpricedText(unpriced))
-    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced, P.MoreText(P.offset, #list, P.ROWS)))
+    local held = P.HeldOf(unpriced)
+    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
@@ -1220,13 +1265,15 @@ end
 -- (26.52.31) Pure: the Sell page's one line (the whole of it shows when you point at it: f.noteFull). n: rows to
 -- post; skipped: left for a vendor; reading: rows reading their price; unpriced: marked with no price yet; more:
 -- P.MoreText's words.
-function P.ShortNote(n, skipped, reading, unpriced, more)
+-- held (26.53.8): marked, with a price that doesn't settle it: looked up here first.
+function P.ShortNote(n, skipped, reading, unpriced, more, held)
     local parts = {}
     if (n or 0) > 0 then parts[1] = string.format((ns.priceLearn and ns.priceLearn.On()) and "%d to post, at what has earned you most."
         or "%d to post, a little under the cheapest Flow saw.", n)
     else parts[1] = "Nothing in your bags for the auction house." end
     if (reading or 0) > 0 then parts[#parts + 1] = string.format("%d reading %s price.", reading, reading == 1 and "its" or "their") end
     if (unpriced or 0) > 0 then parts[#parts + 1] = string.format("%d with no price yet: Flow looks %s up first.", unpriced, unpriced == 1 and "it" or "them") end
+    if (held or 0) > 0 then parts[#parts + 1] = string.format("%d held until %s price is looked up here.", held, held == 1 and "its" or "their") end
     if (skipped or 0) > 0 then parts[#parts + 1] = string.format("%d left for a vendor.", skipped) end
     return table.concat(parts, " ") .. (more or "") .. " Point here for more."
 end
@@ -1359,15 +1406,26 @@ function P.Scroll(by)
 end
 -- Pure: what's marked for the auction house with no price yet, said: " 2 marked for the auction house have no price
 -- yet (Silverleaf, Raptor Hide): Flow looks them up first, and they show here once it has one." ("" for none)
+-- (26.53.8) And what's held with a price that doesn't settle it, apart: it has a price, and it may turn out a vendor's.
+function P.HeldOf(unpriced)
+    local n = 0
+    for _, u in ipairs(unpriced or {}) do if u.held then n = n + 1 end end
+    return n
+end
 function P.UnpricedText(unpriced)
-    if not (unpriced and #unpriced > 0) then return "" end
-    local names = {}
-    for i, u in ipairs(unpriced) do
-        if i > 3 then names[#names + 1] = "..." break end
-        names[#names + 1] = tostring(u.name)
+    local none, held = {}, {}
+    for _, u in ipairs(unpriced or {}) do local l = u.held and held or none; l[#l + 1] = tostring(u.name) end
+    local function names(l) return table.concat(l, ", ", 1, math.min(#l, 3)) .. (#l > 3 and ", ..." or "") end
+    local out = ""
+    if #none > 0 then
+        out = string.format(" %d marked for the auction house %s no price yet (%s): Flow looks %s up first, and %s here once it has one.",
+            #none, #none == 1 and "has" or "have", names(none), #none == 1 and "it" or "them", #none == 1 and "it shows" or "they show")
     end
-    return string.format(" %d marked for the auction house %s no price yet (%s): Flow looks %s up first, and %s here once it has one.",
-        #unpriced, #unpriced == 1 and "has" or "have", table.concat(names, ", "), #unpriced == 1 and "it" or "them", #unpriced == 1 and "it shows" or "they show")
+    if #held > 0 then
+        out = out .. string.format(" %d held until %s price is looked up here (%s): you've sold %s for more than the last price Flow saw. Then %s listed here, or a vendor's.",
+            #held, #held == 1 and "its" or "their", names(held), #held == 1 and "it" or "them", #held == 1 and "it's" or "they're")
+    end
+    return out
 end
 -- At an auction house: each of those looked up first (once a visit; Auction.lua AH.LookNow, kind "sell").
 function P.LookUnpriced(unpriced)
@@ -1577,7 +1635,11 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     -- (Once the bag lookups have had a moment: the prices decide what's listed.)
     if C_Timer then C_Timer.After(3, function()
         -- (0.35.470: on the Summary of the one Flow Auctions window, not straight on the list.)
-        if open and #P.List() > 0 then
+        if not open then return end
+        local unpriced = {}
+        local n = #P.List(nil, unpriced)
+        P.LookUnpriced(unpriced)   -- (26.53.8: a hold ends here, whether or not there's anything to post or the bags were read again)
+        if n > 0 then
             if ns.auctionHub then ns.auctionHub:Show("sum") else P:Open() end
         end
     end) end
@@ -1624,17 +1686,21 @@ P.TRIP_STACKS = 6
 --   allowCopper: false once the game has refused a price under a silver:
 --   what's worth less than one each can't be listed, and isn't counted.
 -- (26.52.76) And how many of them you chose to sell, not wear (SellNotWear.lua).
+-- (26.53.8) And how many of the slots are only held for a look at the price: not said to be listed, nor counted in
+-- what they'd bring (they may turn out a vendor's).
 function P.ToList(rows, allowCopper)
-    local stacks, value, chosen = 0, 0, 0
+    local stacks, value, chosen, held = 0, 0, 0, 0
     for _, r in ipairs(rows or {}) do
         local cant = allowCopper == false and type(r) == "table" and type(r.ah) == "number" and r.ah < P.MIN
         if type(r) == "table" and r.action == "ah" and not r.bound and not cant then
             stacks = stacks + (r.stacks or 1)
             if r.listed then chosen = chosen + 1 end
-            value = value + (type(r.ah) == "number" and r.ah or 0) * (r.count or 1)
+            local c = type(r.check) == "table" and r.check or nil
+            if c and c.hold then held = held + (r.stacks or 1)
+            else value = value + (type(r.ah) == "number" and r.ah or 0) * (r.count or 1) end
         end
     end
-    return stacks, math.floor(value), chosen
+    return stacks, math.floor(value), chosen, held
 end
 -- Pure: is the trip worth it? -> "must" (bags full), "worth", or nil. chosen: P.ToList's: one is enough.
 function P.WorthTrip(stacks, free, min, chosen)
@@ -1645,10 +1711,25 @@ function P.WorthTrip(stacks, free, min, chosen)
     if free ~= nil and free <= 3 then return "worth" end
     return nil
 end
--- Pure: the step's words.
-function P.TripText(stacks, value, must, money)
-    return string.format("%sAuction house: list %d stack(s)%s", must and "Bags full: " or "", stacks or 0,
-        (value or 0) > 0 and (" (about " .. (money or ns.Money)(value) .. ")") or "")
+-- Pure: the step's words. held: how many of the stacks are only to look up (P.ToList).
+function P.TripText(stacks, value, must, money, held)
+    held = held or 0
+    local list = (stacks or 0) - held
+    local parts = {}
+    if list > 0 or held == 0 then
+        parts[1] = string.format("list %d stack(s)%s", list, (value or 0) > 0 and (" (about " .. (money or ns.Money)(value) .. ")") or "")
+    end
+    if held > 0 then parts[#parts + 1] = string.format("look up the price of %d%s", held, list > 0 and " more" or " stack(s)") end
+    return (must and "Bags full: " or "") .. "Auction house: " .. table.concat(parts, ", ")
+end
+-- Pure: why it's on the route. The held ones aren't said to sell best there: that's what the look-up tells.
+function P.TripWhy(stacks, must, held)
+    held = held or 0
+    local list = (stacks or 0) - held
+    local parts = {}
+    if list > 0 then parts[1] = string.format("%d stack%s in %s sell best at the auction house", list, list == 1 and "" or "s", must and "them" or "your bags") end
+    if held > 0 then parts[#parts + 1] = string.format("%d %s held until Flow has looked the price up there: listed, or a vendor's after that", held, held == 1 and "is" or "are") end
+    return (must and "Your bags are full, and " or "") .. table.concat(parts, "; ") .. "."
 end
 ns:Register("navGoal", "auctionhouse", {
     collect = function()
@@ -1658,7 +1739,7 @@ ns:Register("navGoal", "auctionhouse", {
         if not (D and D.Inventory and S and S.All) then return nil end
         local ok, rows = pcall(D.Inventory, D)
         if not ok then return nil end
-        local stacks, value, chosen = P.ToList(rows, P.AllowCopper())
+        local stacks, value, chosen, held = P.ToList(rows, P.AllowCopper())
         local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
         local worth = P.WorthTrip(stacks, free, nil, chosen)
         if not worth then return nil end
@@ -1683,9 +1764,8 @@ ns:Register("navGoal", "auctionhouse", {
         return { {
             key = "auctionhouse", kind = "merchant", optional = not must or nil, weight = (must and near) and 0.8 or 1.2, points = points,
             title = "Flow Auctions",
-            text = P.TripText(stacks, value, must, ns.auction and ns.auction.Money or nil),
-            because = string.format(must and "Your bags are full, and %d stack%s in them sell best at the auction house."
-                or "%d stack%s in your bags sell best at the auction house.", stacks, stacks == 1 and "" or "s"),
+            text = P.TripText(stacks, value, must, ns.auction and ns.auction.Money or nil, held),
+            because = P.TripWhy(stacks, must, held),
             details = { "Things in your bags Flow would put on the auction house (materials your professions don't need, and what's over what they do need).",
                         "At the auctioneer, the Flow Auctions tab lists them with the price it would ask: one click posts each.",
                         must and "Your bags are full: planned even if it's a detour." or "Only planned when an auction house is roughly on your way." },
@@ -1697,8 +1777,8 @@ ns:Register("navGoal", "auctionhouse", {
 -- /flow auctions
 -------------------------------------------------------------------------------
 function P.Lines()
-    local skipped = {}
-    local list = P.List(skipped)
+    local skipped, unpriced = {}, {}
+    local list = P.List(skipped, unpriced)
     local out = { string.format("Flow Auctions: %d thing(s) to post%s; posting calls: %s; the house's cut Flow reckons with: %.1f%% (from your sale letters; %d%% until one is read)",
         #list, ns.db.ah.postOff and " (window off)" or "",
         (CA and CA.PostItem and CA.PostCommodity) and "there" or "missing", P.Cut() * 100, math.floor(P.CUT * 100 + 0.5)) }
@@ -1709,6 +1789,17 @@ function P.Lines()
     for _, r in ipairs(skipped) do
         out[#out + 1] = string.format("  left for a vendor: %d x %s [%d]: ask %s each, vendor %s: %s less than a vendor", r.count, tostring(r.name), r.id, money(r.each), money(r.vendor),
             money(math.floor(math.abs(r.gain or 0) + 0.5)))
+    end
+    -- (26.53.8) Marked for the auction house and not in the list above: each with why. One where the mark and the list
+    -- disagree is on the problems list too, by its rule (no names), so the next kind shows by itself.
+    local okI, rows = pcall(function() return ns.disposition:Inventory() end)
+    local left = okI and P.LeftOut(rows, list, skipped, unpriced, ns.auction and ns.auction.Ago or nil, money) or {}
+    if #left == 0 then out[#out + 1] = okI and "  marked for the auction house, not listed: nothing" or "  marked for the auction house, not listed: the bags couldn't be read" end
+    for _, e in ipairs(left) do
+        out[#out + 1] = string.format("  marked for the auction house, not listed: %d x %s [%s]%s: %s", e.count, tostring(e.name), tostring(e.id), e.odd and " TO FIX" or "", e.why)
+        if e.odd and ns.problems and ns.problems.Note then
+            ns.problems.Note("auctions", "Posting.lua P.List", "marked for the auction house, but Flow Auctions doesn't list it and Flow Seller won't sell it")
+        end
     end
     for id, rec in pairs(posts()) do
         out[#out + 1] = string.format("  record %s [%d]: posted %d, unsold since its last sale %d, deposits lost since then %s%s", tostring(rec.name), id, rec.posted or 0, rec.expired or 0,

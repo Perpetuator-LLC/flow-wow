@@ -13,13 +13,21 @@
 --   1. the cheapest pays (P.Pays): the auction house, as before;
 --   2. the cheapest is a thin few (fewer units than the book's "deep" price skips, AuctionBook.lua B.Deep:
 --      max(5, 3% of the units)) and the price past them pays: the auction house, asked from that price;
---   3. a fresh price (SE.FRESH) whose book Flow has, and nothing above paid: the vendor ("a current price
---      says otherwise");
---   4. else your own sales in the last SE.DAYS days at enough over a vendor (or, for something that has sold
+--   3. a fresh price (SE.FRESH), and nothing above paid: the vendor ("a current price says otherwise"). With no
+--      book to say how deep it is, only when it isn't far under what the item usually goes for (SE.Odd);
+--   4. looked up at the auction house in the last day while it was in your bags (SE.SETTLED), and nothing above
+--      paid: the vendor. That's the end of every hold. Nobody listed it at that look: posted at what yours sold
+--      for, when that pays, else the vendor;
+--   5. else your own sales in the last SE.DAYS days at enough over a vendor (or, for something that has sold
 --      over a vendor for you before, the median of a week's cheapest prices) keep it for the auction house:
---      held, never posted at the old price (Flow Auctions lists it under "no price yet" and looks it up first,
---      then this rule runs again on the fresh price and its book);
---   5. else the vendor.
+--      held, never posted at the old price (Flow Auctions says so and looks it up first, then this rule runs
+--      again on the fresh price and its book);
+--   6. else the vendor.
+-- (26.53.8) Silk Cloth never left the bags: 1.97s against a vendor's 1.5s doesn't pay, so Flow Auctions left it
+-- out, but the price (a whole read, 10:19:45) and the book (your own search in the game's window, 20 s later,
+-- 1.96s) weren't the same number, so a price nine minutes old counted as weak and your old sales held it. The
+-- book of the same look or a later one is the price's book now, your searches bring the price too (Auction.lua
+-- AH.YourLook), a recent price decides without one, and a hold ends at the next look.
 -- Flow Seller sells only what the bag rules mark "sell", so this is its guard too; D.KeepSold (Disposition.lua)
 -- applies step 4 to a tradeable material any other rule would vendor.
 -------------------------------------------------------------------------------
@@ -32,7 +40,9 @@ ns.sellEvidence = SE
 -- B.DAYS). Holding costs a bag slot until the next look at the house; vendoring on a dump listing loses the
 -- difference for good; and the hold is never posted without a fresh look.
 SE.DAYS = 30
-SE.FRESH = 3600       -- a price this young (seconds), with its book, is the current price
+SE.FRESH = 3600       -- a price this young (seconds) is the current price
+SE.SETTLED = 86400    -- a look-up of what you carry decides for this long (seconds), however the price ages
+SE.ODD = 0.75         -- a price with no book is odd under this share of what the item usually goes for
 SE.MEDIAN_DAYS = 7    -- the cheapest prices of this many days, for their median
 
 -------------------------------------------------------------------------------
@@ -83,23 +93,41 @@ function SE.Median(flat, now, days)
 end
 
 -- Is `book` ({ mn, am, u, dp, t }: AuctionBook.lua's summary) the book of the price judged? Only then does it
--- say how deep that price is.
-function SE.Matches(book, seen)
-    return type(book) == "table" and tonumber(book.mn) ~= nil and tonumber(seen) ~= nil and book.mn == seen
+-- say how deep that price is. The same cheapest, or (26.53.8) a look as new as the price's own (at: when it was
+-- seen): the two differ by a copper of rounding, by your own listings (left out of the book), and by what sold
+-- between two looks.
+function SE.Matches(book, seen, at)
+    if not (type(book) == "table" and tonumber(book.mn) and tonumber(seen)) then return false end
+    if book.mn == seen then return true end
+    return tonumber(book.t) ~= nil and tonumber(at) ~= nil and book.t >= at
 end
--- The price past a thin cheapest: the book's deep price when the cheapest units are fewer than it skips.
-function SE.Past(book)
+-- The price past a thin cheapest: the book's deep price when the cheapest units are fewer than it skips. seen: the
+-- price judged: when that's under everything in its own book (it was yours, or it's gone), the book's cheapest.
+function SE.Past(book, seen)
     if type(book) ~= "table" then return nil end
     local mn, dp = tonumber(book.mn), tonumber(book.dp)
     if mn and dp and dp > mn then return dp end
+    if mn and tonumber(seen) and mn > seen then return mn end
     return nil
+end
+-- What the item usually goes for: a week's median of the cheapest, else what yours sold at (before the cut).
+function SE.Usual(ev)
+    local o = ev.ours
+    return tonumber(ev.median) or (o and tonumber(o.each) and o.each / (1 - (ev.cut or ns.posting.CUT))) or nil
+end
+-- Is this price far under that? One cheap listing in a market nobody has counted looks like this.
+function SE.Odd(seen, ev)
+    local usual = SE.Usual(ev)
+    return usual ~= nil and tonumber(seen) ~= nil and seen < usual * SE.ODD
 end
 
 -- The rule. ev: { seen (the cheapest listing Flow saw; nil: none), at (when), now, vendor (each), cut, hours,
--- allowCopper, raise (Posting.lua's), book, ours (SE.Ours), median, rate (units gone an hour) }.
+-- allowCopper, raise (Posting.lua's), book, ours (SE.Ours), median, rate (units gone an hour), looked (when it was
+-- last looked up while you carried it), none (nobody listed it at that look) }.
 -- -> nil (nothing to go by), or { pays, hold, current, from ("cheapest", "past", "yours", "median"), basis
 -- (the price Flow Auctions asks from), ask, net, need, vendor, and what it went by: seen, age, book, past,
--- ours, median, rate }.
+-- ours, median, rate, odd (held on a recent price: it's far under the usual), sold (yours went for enough over a
+-- vendor), none }.
 function SE.Weigh(ev)
     local P = ns.posting
     if not (P and type(ev) == "table") then return nil end
@@ -113,13 +141,30 @@ function SE.Weigh(ev)
     end
     local r = { pays = false, need = need, vendor = vendor, seen = tonumber(ev.seen), ours = ev.ours, median = ev.median, rate = ev.rate }
     if r.seen and tonumber(ev.at) and ev.now then r.age = math.max(0, ev.now - ev.at) end
+    local deposit = -P.Net(0, vendor, 0, ev.hours)   -- (counted as lost, as P.Net counts it for a post)
+    local o = ev.ours
+    r.sold = (o and o.each and o.each - deposit >= need) or nil
+    local looked = tonumber(ev.looked)
+    looked = looked and (ev.now or 0) - looked <= SE.SETTLED and looked or nil
     local ask, net, pays = judge(r.seen)
     if ask then
         r.ask, r.net, r.pays, r.basis, r.from = ask, net, pays, r.seen, "cheapest"
         if pays then return r end
-        local book = SE.Matches(ev.book, r.seen) and ev.book or nil
+    end
+    -- (26.53.8) Nobody else listed it at the last look: what yours sold for is all there is to ask from.
+    if looked and ev.none then
+        r.none = true
+        if r.sold then
+            local basis = math.floor(o.each / (1 - (ev.cut or P.CUT)))
+            local a2, n2, p2 = judge(basis)
+            if p2 then r.ask, r.net, r.pays, r.basis, r.from = a2, n2, true, basis, "yours" end
+        end
+        return r
+    end
+    if ask then
+        local book = SE.Matches(ev.book, r.seen, ev.at) and ev.book or nil
         r.book = book
-        local past = SE.Past(book)
+        local past = SE.Past(book, r.seen)
         if past then
             r.past = past
             local a2, n2, p2 = judge(past)
@@ -128,15 +173,20 @@ function SE.Weigh(ev)
                 return r
             end
         end
-        if book and r.age and r.age <= SE.FRESH then
+        local fresh = r.age ~= nil and r.age <= SE.FRESH
+        if fresh and (book or not SE.Odd(r.seen, ev)) then
             r.current = true
             return r
         end
+        -- (26.53.8) Looked up at the auction house while you carried it, and this is that look's price or a later one.
+        if looked and (not tonumber(ev.at) or ev.at >= looked - 60) then
+            r.current = true
+            return r
+        end
+        r.odd = fresh or nil
     end
-    -- Weak evidence (no price, or only an old one, or no book to say how deep it is): what you sold it for.
-    local deposit = -P.Net(0, vendor, 0, ev.hours)   -- (counted as lost, as P.Net counts it for a post)
-    local o = ev.ours
-    if o and o.each and o.each - deposit >= need then
+    -- Weak evidence (no price, or only an old one, or an odd one nobody counted): what you sold it for.
+    if r.sold then
         r.hold, r.from, r.basis = true, "yours", nil
         return r
     end
@@ -159,7 +209,10 @@ function SE.Words(r, money, ago)
     if r.seen then
         parts[#parts + 1] = string.format("cheapest %s%s", money(math.floor(r.seen)), r.age and (" seen " .. ago(r.age)) or "")
         local b = r.book
-        if b and tonumber(b.am) and tonumber(b.u) then parts[#parts + 1] = string.format("%d of %d listed at it", b.am, b.u) end
+        if b and tonumber(b.am) and tonumber(b.u) then
+            parts[#parts + 1] = string.format("%d of %d%s listed at %s", b.am, b.u, b.part and " or more" or "",
+                b.mn == r.seen and "it" or money(math.floor(b.mn)))
+        end
     else
         parts[#parts + 1] = "no auction price seen"
     end
@@ -175,6 +228,30 @@ function SE.Words(r, money, ago)
     end
     if tonumber(r.rate) then parts[#parts + 1] = string.format("%d gone an hour", math.floor(r.rate + 0.5)) end
     return "Flow went by: " .. table.concat(parts, "; ")
+end
+
+-- (26.53.8) Pure: how the price stands against a vendor's, as it is. It said "is under what a vendor pays" for any
+-- price that didn't pay, 1.97s against 1.5s too.
+function SE.Against(r, money)
+    money = money or tostring
+    if type(r) ~= "table" or not r.seen then return "Flow has seen no price for it" end
+    local seen, vendor = money(math.floor(r.seen)), money(math.floor(r.vendor or 0))
+    local ask = r.ask and string.format("posted at %s it would leave about %s after the house's cut and the deposit, and Flow wants %s (a tenth more than a vendor)",
+        money(math.floor(r.ask)), money(math.max(0, math.floor(r.net or 0))), money(math.ceil(r.need or 0))) or nil
+    if r.seen <= (r.vendor or 0) then
+        return string.format("the cheapest listing Flow saw (%s) is no more than a vendor pays (%s)", seen, vendor)
+    end
+    return string.format("the cheapest listing Flow saw (%s) is over a vendor's %s, but too little: %s", seen, vendor, ask or "not worth posting")
+end
+-- (26.53.8) Pure: why that price doesn't settle it, and what does: the end of every hold. ago(s) -> text.
+function SE.UntilWords(r, ago)
+    ago = ago or function(s) return math.floor((s or 0) / 3600) .. " h ago" end
+    local why = "no price seen yet"
+    if type(r) == "table" and r.seen then
+        why = r.odd and "that price is far under the usual and may be one odd listing"
+            or r.age and ("that price is from " .. ago(r.age)) or "how old that price is isn't known"
+    end
+    return "held for the auction house until Flow has looked its price up there again (" .. why .. "): then it's listed, or it's a vendor's"
 end
 
 -- Why it's held for the auction house, in a clause: "you sold 25 for 69c each after the cut in 30 days".
@@ -224,14 +301,22 @@ function SE.Gather(id, name, at, now)
     ev.ours = SE.Ours(type(led) == "table" and led.entries or nil, name, now, SE.DAYS)
     ev.book = SE.BookOf(id)
     local AH = ns.auction
+    -- (26.53.8) The last look-up of it while you carried it, and the week's median as it was then: known after a
+    -- reload too, when the price history isn't loaded.
+    local B = ns.auctionBook
+    local kept = B and B.Cheapest and B.Cheapest()
+    local c = type(kept) == "table" and kept[id] or nil
+    if type(c) == "table" then
+        ev.looked, ev.none = tonumber(c.lk), c.no or nil
+        if now - (tonumber(c.t) or 0) <= SE.MEDIAN_DAYS * 86400 then ev.median = tonumber(c.md) end
+    end
     if AH and AH.hist and AH.Entry then   -- (the history only when it's loaded already: never loaded for this)
         local ok, e = pcall(AH.Entry, id)
         if ok and type(e) == "table" then
             local okF, f = pcall(function() return e.f end)
-            if okF and type(f) == "table" then ev.median = SE.Median(f, now, SE.MEDIAN_DAYS) end
+            if okF and type(f) == "table" then ev.median = SE.Median(f, now, SE.MEDIAN_DAYS) or ev.median end
         end
     end
-    local B = ns.auctionBook
     if B and B.Market and B.Demand then
         local ok, m = pcall(B.Market)
         local mk = ok and type(m) == "table" and m[id] or nil

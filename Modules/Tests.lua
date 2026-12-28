@@ -24221,7 +24221,7 @@ ns:Register("test", "route: bags full of things for the auction house lead to an
     local ok, goals = pcall(def.collect)
     t:ok(ok and (goals == nil or type(goals) == "table"), "it's worked out without error" .. (ok and "" or (": " .. tostring(goals))))
     for _, g in ipairs(ok and goals or {}) do
-        t:ok(g.key == "auctionhouse" and #g.points > 0 and g.text:find("Auction house: list", 1, true) ~= nil, "its step has a place and says what to do")
+        t:ok(g.key == "auctionhouse" and #g.points > 0 and (g.text:find("Auction house: list", 1, true) or g.text:find("Auction house: look up", 1, true)) ~= nil, "its step has a place and says what to do")
     end
     t:eq(N.KindOf({ key = "auctionhouse", provider = "auctionhouse" }, 20), "town", "it's a town errand: its tick is \"Repair, selling (when needed)\"")
 end)

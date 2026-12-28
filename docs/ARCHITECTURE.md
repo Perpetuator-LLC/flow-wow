@@ -1260,6 +1260,14 @@ The verdict keeps it as `v.check`, the inventory rows as `r.check`, and its reas
 (`SE.Words`). `D.KeepSold` (Disposition.lua, run on every verdict by `guardSold`) is Flow Seller's guard: a tradeable
 crafting material that any other rule would vendor is held the same way.
 
+(26.53.8) A hold ends at the next look at the auction house. `ns.db.ah.cheap[house][itemID]` also keeps `lk` (last looked up
+while you carried it), `no` (nobody listed it then), `md` (the week's median) and `part` (the answer stopped short), made by
+`B.NextCheap` (pure); `AH.Answer` tells `AH.NoneListed` of an empty answer, and `AH.YourLook` takes the price of a material you
+search for yourself. `SE.Weigh`: a book of the same look or a later one is the price's (`SE.Matches`); a price under `SE.FRESH` decides
+unless it's odd with no book (`SE.Odd`); a look decides for `SE.SETTLED`. Whatever has action "ah" is in `P.List`, or in its
+`unpriced` with an end: `P.LeftOut` (pure) lists the rest for the diagnostics, `odd` where the mark and the list disagree. The
+route's step counts the held stacks apart (`P.ToList`'s fourth answer, `P.TripText`).
+
 `Modules/Items/Trader.lua` (`ns.trader`, the Flow Trader view): Auction.lua's full read hands it every listing
 (`T.ReadStart` / `T.ReadListing` / `T.ReadDone`); `T.Listing` and `T.Deals` (pure) find listings under the vendor's
 price or at half the item's usual price (`T.Usual`, from the price history). A purchase is a job of clicks:

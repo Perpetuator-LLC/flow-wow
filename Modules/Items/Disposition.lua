@@ -1286,7 +1286,7 @@ if ns.settings and ns.settings.AddCheck then
             .. "auction house mark until you've looked, as Flow used to do. Crafting materials go to the auction house unless "
             .. "a vendor pays about as much (after the house's cut and the deposit); with no price yet they're looked up there first. "
             .. "One cheap listing doesn't send a material to a vendor when it was a few odd units, or old, and you've sold it for more "
-            .. "in the last 30 days: it's kept and looked up again at the auction house.",
+            .. "in the last 30 days: it's kept until it's looked up again at the auction house, and then it's listed or it's a vendor's.",
         get = function() return D.VendorUnpriced() end,
         set = function(on) ns.db.sell.vendorUnpriced = on and true or false; D:Invalidate() end,
     })
@@ -1339,23 +1339,38 @@ function D.MaterialVerdict(what, ahPrice, unsold, money, noCopper, check)
     local ago = ns.auction and ns.auction.Ago or nil
     local went = (type(check) == "table" and SE and SE.Words and check.need and check.seen) and (" (" .. SE.Words(check, money, ago) .. ")") or ""
     if type(check) == "table" and check.hold then
-        local v = { action = "ah", ahCandidate = true, check = check, reason = string.format(
-            "%s; the cheapest listing Flow saw (%s) is under what a vendor pays (%s), but %s: kept for the auction house, where Flow looks its price up again before posting%s",
-            what, ahPrice and money(math.floor(ahPrice)) or "none", money(math.floor(check.vendor or 0)),
-            SE and SE.WhyHeld and SE.WhyHeld(check, money) or "it sold for more", went) }
-        if unsold then v.reason = v.reason .. " (" .. unsold .. ")" end
-        return v
+        return { action = "ah", ahCandidate = true, check = check, reason = string.format("%s; %s, and %s: %s%s",
+            what, SE.Against(check, money), SE.WhyHeld(check, money), SE.UntilWords(check, ago), went) }
+    end
+    -- (26.53.8) Looked up at the auction house, and nobody else lists it: there at what yours sold for, else a vendor's.
+    -- One a vendor won't buy, or a rare one, isn't thrown away for that: it says so, and it's looked up at each visit.
+    if type(check) == "table" and check.none then
+        if check.pays then
+            return { action = "ah", ahCandidate = true, check = check, reason = string.format(
+                "%s; nobody else lists it at the auction house now, and %s: listed at about that%s", what, SE.WhyHeld(check, money), went) }
+        end
+        if check.rare or (check.vendor or 0) <= 0 then
+            return { action = "ah", ahCandidate = true, check = check, reason = string.format(
+                "%s; nobody else lists it at the auction house now, and %s: Flow looks again at each visit%s", what,
+                check.rare and "it's rare, so it isn't sold to a vendor unpriced" or "no vendor buys it", went) }
+        end
+        return { action = "sell", ahCandidate = true, check = check, reason = string.format(
+            "%s; nobody else lists it at the auction house now, and you haven't sold it for enough over a vendor's %s: to a vendor%s", what,
+            money(math.floor(check.vendor)), went) }
     end
     if type(check) == "table" and check.pays == false then
         return { action = "sell", ahCandidate = true, check = check, reason = string.format(
-            "%s; cheapest listing %s, a vendor pays %s: posted at %s it would leave about %s after the house's cut and the deposit, and Flow wants %s (a tenth more than a vendor): to a vendor%s",
-            what, money(math.floor(ahPrice or 0)), money(math.floor(check.vendor or 0)), money(math.floor(check.ask or 0)),
-            money(math.max(0, math.floor(check.net or 0))), money(math.ceil(check.need or 0)), went) }
+            "%s; cheapest listing %s, a vendor pays %s: %sposted at %s it would leave about %s after the house's cut and the deposit, and Flow wants %s (a tenth more than a vendor): to a vendor%s",
+            what, money(math.floor(ahPrice or 0)), money(math.floor(check.vendor or 0)),
+            (tonumber(ahPrice) or 0) > (check.vendor or 0) and "more than a vendor, but too little: " or "",
+            money(math.floor(check.ask or 0)), money(math.max(0, math.floor(check.net or 0))), money(math.ceil(check.need or 0)), went) }
     end
     local reason = what .. "; no auction price known yet: Flow looks it up at the auction house before it's posted"
     if type(check) == "table" and check.from == "past" and check.past then
-        reason = string.format("%s; about %s each at the auction house: the cheapest (%s) is only a few units, the price past them pays%s",
-            what, money(math.floor(check.past)), money(math.floor(ahPrice or 0)), went)
+        reason = string.format("%s; about %s each at the auction house: the cheapest (%s) is %s, the price past %s pays%s",
+            what, money(math.floor(check.past)), money(math.floor(ahPrice or 0)),
+            check.book and check.book.mn > (check.seen or 0) and "yours or gone already" or "only a few units",
+            check.book and check.book.mn > (check.seen or 0) and "it" or "them", went)
     elseif type(ahPrice) == "number" and ahPrice > 0 then
         reason = string.format("%s; about %s each at the auction house", what, money(math.floor(ahPrice)))
     end
@@ -1367,23 +1382,39 @@ end
 -- else Flow knows is gathered (SellEvidence.lua SE.Gather: its book, your sales, a week's median) and weighed.
 function D.CheckOf(id, ahPrice, vendor, name, at)
     local P = ns.posting
+    local SE = ns.sellEvidence
+    -- (26.53.8) No price at all: only a look-up that found nobody listing it says something (else it's looked up first).
+    if P and id and ahPrice == nil and SE and SE.Gather then
+        local okE, ev = pcall(SE.Gather, id, name, at)
+        if not (okE and type(ev) == "table" and ev.none) then return nil end
+        local okW, c = pcall(P.Weigh, id, nil, vendor, ev)
+        return okW and D.MarkRare(c, id) or nil
+    end
     if not (P and P.Check and id and type(ahPrice) == "number" and ahPrice > 0) then return nil end
     local ok, c = pcall(P.Check, id, ahPrice, vendor, { at = at })
     if not ok then return nil end
-    local SE = ns.sellEvidence
     if type(c) == "table" and not c.pays and SE and SE.Gather then
         local okE, ev = pcall(SE.Gather, id, name, at)
         if okE and type(ev) == "table" then
             local ok2, c2 = pcall(P.Check, id, ahPrice, vendor, ev)
-            if ok2 and type(c2) == "table" then c = c2 end
+            if ok2 and type(c2) == "table" then c = D.MarkRare(c2, id) end
         end
+    end
+    return c
+end
+-- (26.53.8) A check of something nobody lists: is it a rare one? (Only asked then.)
+function D.MarkRare(c, id)
+    if type(c) == "table" and c.none and not c.pays then
+        local ok, _, _, q = pcall(ns.api.ItemInfo, id)
+        c.rare = ok and (tonumber(q) or 0) >= 3 or nil
     end
     return c
 end
 
 -- (26.51.27) Flow Seller's guard: a tradeable crafting material that another rule would send to a vendor stays
 -- for the auction house when you sold it for enough over a vendor in the last SE.DAYS days and no current price
--- says otherwise (SE.Weigh's "hold"). Not for your own choice, what can't be posted here (v.noPost), what Flow
+-- says otherwise (SE.Weigh's "hold"), and (26.53.8) once that look says it pays: it was held for that look, and
+-- without this the vendor got it for having gone up. Not for your own choice, what can't be posted here (v.noPost), what Flow
 -- Auctions gave up on (its unsold deposits ate the gain), or a verdict the one rule already weighed (v.check).
 -- Pure: item: D:Describe's; check: SE.Weigh's for it (nil: none). -> the verdict, changed or not.
 D.GUARD_SKIP = { yourChoice = true, experiment = true }
@@ -1392,12 +1423,13 @@ function D.GuardApplies(v, item)
         and (item.sellPrice or 0) > 0 and not v.check and not v.noPost and not D.GUARD_SKIP[v.rule or ""]
 end
 function D.KeepSold(v, item, check, money)
-    if not (D.GuardApplies(v, item) and type(check) == "table" and check.hold) then return v end
+    if not (D.GuardApplies(v, item) and type(check) == "table" and (check.hold or (check.pays and check.sold))) then return v end
     local SE = ns.sellEvidence
+    local ago = ns.auction and ns.auction.Ago or nil
     money = money or ns.Money
     v.action, v.ahCandidate, v.check, v.guarded = "ah", true, check, v.rule
-    v.reason = string.format("%s; but %s: kept for the auction house, where Flow looks its price up again before posting (%s)",
-        tostring(v.reason), SE.WhyHeld(check, money), SE.Words(check, money, ns.auction and ns.auction.Ago or nil))
+    v.reason = string.format("%s; but %s%s: %s (%s)", tostring(v.reason), check.hold and (SE.Against(check, money) .. ", and ") or "", SE.WhyHeld(check, money),
+        check.hold and SE.UntilWords(check, ago) or string.format("the auction house, at about %s each", money(math.floor(check.ask or 0))), SE.Words(check, money, ago))
     if type(v.whys) == "table" and type(v.whys[1]) == "table" then v.whys[1].action, v.whys[1].reason = v.action, v.reason end
     return v
 end
@@ -1407,11 +1439,7 @@ guardSold = function(self, v, item, link)
     if not (P and SE and SE.Gather and SE.Weigh) then return v end
     if P.GaveUp and P.GaveUp(item.id) then return v end
     local ah, at = self:AuctionQuote(link)
-    local ok, check = pcall(function()
-        local ev = SE.Gather(item.id, item.name, at)
-        return SE.Weigh({ seen = ah, at = at, now = ev.now, vendor = item.sellPrice, cut = P.Cut(), hours = P.Hours(),
-            allowCopper = P.AllowCopper(), raise = P.Raise(item.id), book = ev.book, ours = ev.ours, median = ev.median, rate = ev.rate })
-    end)
+    local ok, check = pcall(function() return P.Weigh(item.id, ah, item.sellPrice, SE.Gather(item.id, item.name, at)) end)
     if not ok then return v end
     return D.KeepSold(v, item, check, ns.auction and ns.auction.Money or nil)
 end

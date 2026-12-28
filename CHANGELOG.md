@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.53.8
+
+Not checked in game yet:
+
+- **Nothing marked for the auction house stays in your bags for good.** 30 Silk Cloth had the auction house mark, weren't in Flow Auctions' list ("0 things to post"), and Flow Seller kept them. Silk at 1.97s against a vendor's 1.5s isn't worth
+  posting: after the house's cut and the deposit it leaves about 1.5s, and Flow wants a tenth more than a vendor. That rule stays as strict as it was. But Flow didn't trust the price, though it was nine minutes old: the listings it kept
+  beside it were from a search of yours 20 seconds later, at 1.96s, and since the two numbers differed it went by your old sales and held the silk. Now a recent price decides, and that silk is Flow Seller's.
+- **What is held has an end.** An old price, or one odd cheap listing, still doesn't send something to a vendor that you've sold for more: it's held until Flow has looked its price up at the auction house again. After that look it's listed, or
+  it's a vendor's, for a day, and the mark doesn't turn back as the price gets older. When nobody lists it, it goes up at what yours sold for, or to a vendor if you never sold any for more than one pays.
+- **The reason says what's true**: that the price is under a vendor's, or that it's over it but too little, with what would be left and what Flow wants. A held item says why its price doesn't settle it and what does.
+- **A search of yours in the game's auction window updates Flow's price** for materials; it only updated what Flow keeps of the listings.
+- **Flow Auctions no longer leaves out something it marked** because the price learned from your sales was too low to post: it asks its plain price then.
+- **The Sell page and the route's step tell listing from looking up**: "2 held until their price is looked up here", "Auction house: list 3 stacks, look up the price of 1 more".
+- For reports: the diagnostics' "--- auctions" names everything marked for the auction house that isn't in the list, with why.
+
 ## 26.53.7
 
 Not checked in game yet:

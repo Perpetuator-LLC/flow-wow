@@ -225,7 +225,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   `/flow help` and the end of Flow Settings all point at [the issue forms](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).
 - **Your bag marks and Flow Auctions' Sell list agree on what to post** (26.51.2, not checked in game yet): one rule,
   what one sold leaves after the cut and the deposit must beat a vendor by a tenth; the Sell list scrolls. Post waits
-  for a fresh price before it posts (0.35.1053).
+  for a fresh price before it posts (0.35.1053). What's held for a look at its price is listed or a vendor's after it
+  (26.53.8).
 - **New version numbers** (26.51.1): the year, the week and a count within the week. 26.51.1 follows 0.35.1053.
 - **Flow Top Bar's clock** shows server time, local time or both (0.35.1052, not checked in game yet).
 - **Flow's settings as sub-pages in the game's Options** (0.35.1046, not checked in game yet; thanks, YourBIMpossible):

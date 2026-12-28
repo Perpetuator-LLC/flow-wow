@@ -436,8 +436,40 @@ Read from the save of 20 Dec 21:19 (26.51.24), the price history (FlowPrices, 16
 - **Why under an hour is "current"**: the price comes from the last whole read or search; a visit's searches refresh
   every bag item, and Flow Auctions looks again before posting anything older than 15 minutes (`AH.FRESH`). An hour
   covers walking from the auction house to a vendor; five hours (this case) does not.
+- **Changed in 26.53.8** (next section): the price's book no longer has to show the same cheapest to the copper, a recent
+  price decides without one unless it's far under the usual, and every hold ends at the next look.
 - **Not known yet**: how often a read's cheapest is one odd unit; whether 3% (the deep price's share) is the right depth
   for a thin market (Steelbloom's 4,960 units: 149 skipped). The next saves' bag lines say what each verdict went by.
+
+## Marked for the auction house, not listed, not sold: silk in limbo (28 Dec 2026, 26.53.8)
+
+The player asked why Flow said to auction Silk Cloth at about 2s when a vendor pays 1.5s. Read from the save of 28 Dec 10:29 (26.53.6):
+30 Silk Cloth marked for the auction house, "0 thing(s) to post", and not Flow Seller's.
+- **The player's decision, 28 Dec: the strict rule stays.** What's left after the cut, with the deposit counted as lost, must
+  beat a vendor by a tenth (`P.Pays`). Thin margins go to a vendor: "vending this is probably fine and not worth the extra for
+  the risk". Silk at 1.97s leaves about 1.55s and needs 1.66s. Don't loosen it.
+- **Why the price and its book disagreed.** The whole read ended at 10:19:45: 1.97s. The book kept of the item was from
+  10:20:05: 1.96s, 18 of 12,928 at it, 1.99s past them. No search of Flow's ran then (the visit's own lines end their searches
+  at 10:19:08), so it was one in the game's own window. Such a search was kept as the item's book, but never as its price.
+  `SE.Matches` wanted the two equal to the copper, so the book counted for nothing. Two more ways to the same end, from the code:
+  the price is rounded down and the book to the nearest copper, and the book leaves your own listings out. (It isn't a book lost at
+  a reload: `ns.db.ah.cheap` kept it.) At 10:08 they happened to agree, and the same silk was the vendor's.
+- **What followed.** A price nine minutes old with no book counted as weak, so your 15 sold at 2.85s held it. `P.BasisOf` gives
+  Flow Auctions no price for a held item, so it wasn't listed. A look-up brought the same thin price, and the next mismatch, or an
+  hour gone by, held it again: no end.
+- **Now** (`SE.Weigh`): a book of the same look or a later one is the price's book. A price under an hour old decides,
+  with or without one; with none, not when it's under three quarters of what the item usually goes for (`SE.ODD`: the week's
+  median, else your own sales), which may be one odd listing. A look-up while you carried the item (`lk` in `ns.db.ah.cheap`)
+  decides for a day (`SE.SETTLED`) however the price ages. Nobody listing it at that look (`no`): listed at what yours sold for,
+  when that pays, else the vendor; a rare one, or one no vendor buys, stays and says so.
+- **A second way into the same limbo, found in the code**: the learned price (`LN.Ask`) starts from the cheapest listing, the
+  mark from the price past a thin few. An item with one odd 50c listing was marked at 4.50s and asked at 49c, which isn't worth
+  posting, so it was left out. `P.AskHeld` keeps the plain price then. And a material held from another rule's vendor went to
+  that vendor if the look said it pays (`D.KeepSold` knew only "hold").
+- The diagnostics' "--- auctions" ends with "marked for the auction house, not listed", each with why (`P.LeftOut`). "TO FIX"
+  is one where the mark and the list disagree; it's on the problems list too.
+- **Not known yet**: whether a look the game answers with no rows always means nobody lists it (then the mark is wrong until
+  the game's next answer), and whether a day is right for `SE.SETTLED`.
 
 ## Where we price, against what sold (measured 2026-12-11)
 

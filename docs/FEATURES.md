@@ -397,6 +397,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.53.8** What's marked for the auction house is listed there, or held for one look at its price and then listed or sold to a vendor; the reason says which, with the numbers (not checked in game yet). *Point at the item in your bags; Flow Auctions, Sell: point at the line at the top*
 - **26.52.71** Auction lengths in the hours you really get (2, 8, 24), and Auto: 24 hours where the dearer deposit is worth it, else 8. *Flow Auctions, Sell, bottom left*
 - **26.52.69** Flow Auctions learns what to ask from your own sales: the price that has earned you most, a few of a stack a step dearer to find out, down when it stops selling. *Flow Auctions, Sell: point at a row's icon for why; `/flow pricing`; off in Flow Settings, Auctions and Prices*
 - **26.52.68** Alt + click an item in any of Flow's own lists for its price chart, as in your bags; it never posts, buys or sells (not checked in game). *Flow Auctions (Sell, Buy, Market, the bar's buttons), Flow Seller, Flow Banker, Flow Boss Drops, Flow Quest Text, Flow Batch, Flow Crafting Plan, Flow Improvements*

@@ -15,7 +15,15 @@ local money = function(c) return tostring(math.floor(c)) .. "c" end
 local function weigh(t)
     local SE = ns.sellEvidence
     return SE.Weigh({ seen = t.seen, at = t.at, now = NOW, vendor = t.vendor, cut = 0.05, hours = 24, allowCopper = true,
-        raise = 0, book = t.book, ours = t.ours, median = t.median, rate = t.rate })
+        raise = 0, book = t.book, ours = t.ours, median = t.median, rate = t.rate, looked = t.looked, none = t.none })
+end
+-- Flow's own functions stood in for while fn runs, then put back.
+local function swaps(list, fn)
+    local was = {}
+    for i, s in ipairs(list) do was[i] = s[1][s[2]]; s[1][s[2]] = s[3] end
+    local ok, err = pcall(fn)
+    for i = #list, 1, -1 do list[i][1][list[i][2]] = was[i] end
+    if not ok then error(err, 0) end
 end
 -- Ledger sale entries as Ledger.lua keeps them (bid: the letter's price for all of them; cut: the house's).
 local function sale(name, qty, each, daysAgo)
@@ -139,4 +147,179 @@ ns:Register("test", "sell evidence: how the cheapest stood is kept from each loo
     local list = { [1] = { t = NOW - 31 * DAY }, [2] = { t = NOW - DAY }, [3] = "x" }
     B.PruneCheap(list, NOW, 30)
     t:ok(list[1] == nil and list[2] ~= nil and list[3] == nil, "older than 30 days: dropped")
+end)
+
+-------------------------------------------------------------------------------
+-- 26.53.8: nothing marked for the auction house stays in your bags for good
+-------------------------------------------------------------------------------
+-- The save of 28 Dec 10:29: 30 Silk Cloth marked for the auction house, not in Flow Auctions' list ("0 things to
+-- post") and not Flow Seller's. A vendor pays 1.5s; the whole read of 10:19:45 said 1.97s, your own search 20 s
+-- later 1.96s (18 of 12,928 at it, 1.99s past them); you had sold 15 for 2.85s each after the cut.
+local WHAT = "more than your professions need (23 kept, for First Aid: Silk Bandage)"
+local function silkSales() return ns.sellEvidence.Ours({ sale("Silk Cloth", 15, 300, 10) }, "Silk Cloth", NOW, ns.sellEvidence.DAYS) end
+local function silkBook() return { t = NOW - 9 * 60 + 20, mn = 196, am = 18, u = 12928, dp = 199 } end
+local function mark(seen, r) return ns.disposition.MaterialVerdict(WHAT, seen, nil, money, false, r) end
+
+ns:Register("test", "sell evidence: Silk Cloth at 1.97s against a vendor's 1.5s is the vendor's, its book read 20 seconds later", function(t)
+    local r = weigh({ seen = 197, at = NOW - 9 * 60, vendor = 150, book = silkBook(), ours = silkSales(), median = 197 })
+    t:ok(r.current and not r.hold and not r.pays, "nine minutes old, and its book a copper lower: a current price, too thin")
+    t:eq(r.past, 199, "the price past the cheapest few was weighed too")
+    local v = mark(197, r)
+    t:eq(v.action, "sell", "the bag mark: a vendor, so Flow Seller sells it")
+    t:ok(v.reason:find("more than a vendor, but too little", 1, true) ~= nil and v.reason:find("Flow wants 166c", 1, true) ~= nil, "the reason says what's true, with the numbers: " .. v.reason)
+    t:ok(v.reason:find("18 of 12928 listed at 196c", 1, true) ~= nil, "and the book's own cheapest")
+    local none = weigh({ seen = 197, at = NOW - 9 * 60, vendor = 150, ours = silkSales(), median = 197 })
+    t:ok(none.current and not none.hold, "with no book at all: the same, it's what silk goes for")
+    t:ok(ns.posting.Pays(230, 150, 0.05, 24) and not ns.posting.Pays(197, 150, 0.05, 24), "the strict rule stands: a tenth over the vendor after the cut and the deposit")
+    t:ok(weigh({ seen = 240, at = NOW - 9 * 60, vendor = 150, book = silkBook(), ours = silkSales() }).pays, "at 2.40s it pays: the auction house")
+end)
+
+ns:Register("test", "sell evidence: whose book it is: the same look's or a later one's, never an older look at another price", function(t)
+    local SE = ns.sellEvidence
+    t:ok(SE.Matches({ mn = 196, t = NOW }, 197, NOW - 20), "read 20 seconds after the price: its book")
+    t:ok(SE.Matches({ mn = 197, t = NOW - DAY }, 197, NOW), "older, at the same price: its book, as before")
+    t:ok(not SE.Matches({ mn = 196, t = NOW - DAY }, 197, NOW), "older, at another price: not")
+    t:ok(not SE.Matches({ no = true, t = NOW }, 197, NOW - 20), "a look that found nobody listing it has no book")
+    t:ok(not SE.Matches({ mn = 196, t = NOW }, 197, nil), "a price of unknown age (another add-on's): only the same price")
+    -- Yours is the cheapest: your own listings are left out of the book.
+    local r = weigh({ seen = 160, at = NOW - 60, vendor = 150, book = { t = NOW - 60, mn = 300, am = 200, u = 900, dp = 300 }, ours = silkSales() })
+    t:ok(r.pays and r.from == "past" and r.basis == 300, "yours at 1.60s, everyone else's from 3s: it pays at 3s")
+    t:ok(mark(160, r).reason:find("yours or gone already", 1, true) ~= nil, "and says so")
+end)
+
+ns:Register("test", "sell evidence: a hold ends at the next look at the auction house: listed, or a vendor's", function(t)
+    local SE = ns.sellEvidence
+    local held = weigh({ seen = 197, at = NOW - 5 * HOUR, vendor = 150, ours = silkSales() })
+    t:ok(held.hold, "a price five hours old, and you've sold it for more: held for a look")
+    local v = mark(197, held)
+    t:ok(v.action == "ah" and v.reason:find("until Flow has looked its price up there again", 1, true) ~= nil, "it says until when: " .. v.reason)
+    t:ok(v.reason:find("is under what a vendor pays", 1, true) == nil and v.reason:find("over a vendor's 150c, but too little", 1, true) ~= nil, "1.97s is over 1.5s, and it says that")
+    t:ok(mark(50, weigh({ seen = 50, at = NOW - 5 * HOUR, vendor = 150, ours = silkSales() })).reason:find("is no more than a vendor pays", 1, true) ~= nil, "under it: it says that")
+    -- One odd fresh listing nobody has counted.
+    local odd = weigh({ seen = 50, at = NOW - 60, vendor = 150, ours = silkSales(), median = 197 })
+    t:ok(odd.hold and odd.odd and SE.UntilWords(odd):find("one odd listing", 1, true) ~= nil, "a fresh 50c, far under a week's 1.97s, with no book: held, and why")
+    -- The look: thin, whether or not its book can be read.
+    t:ok(not weigh({ seen = 197, at = NOW - 60, looked = NOW - 60, vendor = 150, ours = silkSales() }).hold, "looked up, still thin: the vendor's")
+    t:ok(not weigh({ seen = 50, at = NOW - 60, looked = NOW - 60, vendor = 150, ours = silkSales(), median = 197 }).hold, "even a price far under the usual: it was looked up for this")
+    t:ok(not weigh({ seen = 197, at = NOW - 6 * HOUR, looked = NOW - 6 * HOUR, vendor = 150, ours = silkSales() }).hold, "and it's still the vendor's six hours later: the mark doesn't turn back as the price ages")
+    t:ok(not weigh({ seen = 197, looked = NOW - 60, vendor = 150, ours = silkSales() }).hold, "a price of unknown age (another add-on's), looked up: decided too")
+    t:ok(weigh({ seen = 197, at = NOW - 2 * DAY, looked = NOW - 2 * DAY, vendor = 150, ours = silkSales() }).hold, "two days later it's an old price again: one more look")
+    t:ok(weigh({ seen = 260, at = NOW - 60, looked = NOW - 60, vendor = 150, ours = silkSales() }).pays, "the look says 2.60s: listed")
+end)
+
+ns:Register("test", "sell evidence: a look that finds nobody listing it ends the hold too", function(t)
+    local P = ns.posting
+    local r = weigh({ seen = 160, at = NOW - 5 * DAY, looked = NOW - 60, none = true, vendor = 150, ours = silkSales() })
+    t:ok(r.pays and not r.hold and r.from == "yours", "you've sold it for more: listed")
+    t:ok(r.basis >= 298 and r.basis <= 300 and P.BasisOf(160, r) == r.basis, "at what yours went for, not at the old 1.60s: " .. tostring(r.basis))
+    t:eq(P.AskHeld({ each = 90 }, r.ask, 150, 0.05, r), nil, "nor at a step in the old listings")
+    t:ok(mark(160, r).reason:find("nobody else lists it", 1, true) ~= nil, "and it says so")
+    local never = weigh({ looked = NOW - 60, none = true, vendor = 150 })
+    t:ok(never.none and not never.pays and not never.hold, "never sold by you, never a price")
+    t:eq(mark(nil, never).action, "sell", "the vendor's")
+    t:eq(mark(nil, weigh({ looked = NOW - 60, none = true, vendor = 0 })).action, "ah", "no vendor buys it: not thrown away for that")
+    never.rare = true
+    t:ok(mark(nil, never).action == "ah" and mark(nil, never).reason:find("it's rare", 1, true) ~= nil, "nor is a rare one sold unpriced")
+end)
+
+ns:Register("test", "sell evidence: a look is kept with what a hold needs, and your own search brings the price", function(t)
+    local B, SE, AH = ns.auctionBook, ns.sellEvidence, ns.auction
+    local c = { t = NOW, mn = 196, am = 18, u = 12928, dp = 199 }
+    local n = B.NextCheap(nil, c, NOW, { search = true, carried = true, md = 197 })
+    t:ok(n.lk == NOW and n.md == 197 and n.mn == 196, "looked up while you carried it: when, and the week's median")
+    n = B.NextCheap(n, { t = NOW + 60, mn = 197 }, NOW + 60, {})
+    t:ok(n.lk == NOW and n.md == 197, "a whole read after it keeps both")
+    t:eq(B.NextCheap(nil, { t = NOW, mn = 196 }, NOW, { search = true }).lk, nil, "looked up while you had none: nothing is decided for what you loot later")
+    n = B.NextCheap(n, nil, NOW + 90, { search = true, carried = true })
+    t:ok(n.no and n.lk == NOW + 90 and n.mn == nil, "nobody lists it: kept as that")
+    t:eq(B.NextCheap(n, { t = NOW + 99, mn = 180 }, NOW + 99, {}).no, nil, "listed again: forgotten")
+    swaps({
+        { B, "Cheapest", function() return { [990020] = { t = NOW - HOUR, lk = NOW - HOUR, md = 197, no = true }, [990021] = { t = NOW - 9 * DAY, md = 500 } } end },
+        { B, "Market", function() return {} end },
+    }, function()
+        local ev = SE.Gather(990020, "Zzz Test Cloth", NOW - HOUR, NOW)
+        t:ok(ev.looked == NOW - HOUR and ev.none == true and ev.median == 197, "and read back, the price history loaded or not")
+        t:eq(SE.Gather(990021, "Zzz Test Cloth", NOW, NOW).median, nil, "a median nine days old says nothing")
+    end)
+    local kept, price, at = {}, 197, NOW - 20
+    swaps({ { AH, "Price", function() return price, at end }, { AH, "Keep", function(best) kept[#kept + 1] = best[4306] end } }, function()
+        t:ok(AH.YourLook(4306, { unitPrice = 196, quantity = 18 }, NOW) and kept[1] == 196, "your search in the game's window said 1.96s: Flow's price now")
+        price = 196
+        t:ok(not AH.YourLook(4306, { unitPrice = 196, quantity = 18 }, NOW) and #kept == 1, "the same answer said again: nothing to do")
+        t:ok(AH.YourLook(4306, { unitPrice = 196, quantity = 18 }, NOW + 120), "two minutes on: a newer look at it")
+        t:ok(not AH.YourLook(4306, nil, NOW), "no answer: nothing")
+    end)
+end)
+
+ns:Register("test", "sell evidence: the bag mark, Flow Auctions, Flow Seller and the route's step agree on every item", function(t)
+    local P, D, LN = ns.posting, ns.disposition, ns.priceLearn
+    local ours = silkSales()
+    local thinBook = { t = NOW - 60, mn = 50, am = 1, u = 1439, dp = 450 }
+    local cases = {
+        { "thin, read just now", 197, { seen = 197, at = NOW - 9 * 60, vendor = 150, book = silkBook(), ours = ours } },
+        { "thin and old, sold for more", 197, { seen = 197, at = NOW - 5 * HOUR, vendor = 150, ours = ours } },
+        { "one odd listing, a good price past it", 50, { seen = 50, at = NOW - 60, vendor = 150, book = thinBook } },
+        { "nobody lists it, sold for more", nil, { looked = NOW - 60, none = true, vendor = 150, ours = ours } },
+        { "nobody lists it, never sold", nil, { looked = NOW - 60, none = true, vendor = 150 } },
+        { "pays", 400, { seen = 400, at = NOW - 60, vendor = 150 } },
+        { "never seen", nil, nil },
+    }
+    local rows = {}
+    for i, c in ipairs(cases) do
+        local r = c[3] and weigh(c[3]) or nil
+        local v = mark(c[2], r)
+        rows[i] = { id = 990030 + i, name = "Zzz Test " .. c[1], action = v.action, reason = v.reason, check = v.check, count = 5, stacks = 1, sell = 150, quality = 1, ah = c[2], ahAt = NOW - 60 }
+    end
+    local skipped, unpriced = {}, {}
+    local list
+    swaps({
+        { D, "Inventory", function() return rows end },
+        { P, "Cut", function() return 0.05 end }, { P, "Hours", function() return 24 end }, { P, "AllowCopper", function() return true end },
+        -- (What its own sales say to ask: just under the cheapest, 49c, for the one with an odd listing.)
+        { LN, "Ask", function(id) return id == 990033 and { each = 49, count = 5, turn = "main", plan = {} } or nil end },
+    }, function() list = P.List(skipped, unpriced) end)
+    local listed = {}
+    for _, x in ipairs(list) do listed[x.id] = x end
+    local left = {}
+    for _, e in ipairs(P.LeftOut(rows, list, skipped, unpriced, nil, money)) do left[e.id] = e end
+    for _, r in ipairs(rows) do
+        local e = left[r.id]
+        if r.action == "ah" then t:ok(listed[r.id] ~= nil or (e and e.ends and not e.odd), r.name .. ": listed, or held for a named reason with an end") end
+        t:ok(r.action == "ah" or not listed[r.id], r.name .. ": a vendor's isn't listed")
+    end
+    t:ok(rows[1].action == "sell" and rows[5].action == "sell", "the thin one and the one nobody buys go to a vendor")
+    t:ok(listed[990033] and listed[990033].each > 400, "the odd listing's: at the price past it, not 49c and left out")
+    t:ok(listed[990034] and listed[990034].each > 280, "nobody lists it: at what yours sold for")
+    t:ok(left[990032] and left[990032].why:find("until Flow has looked", 1, true) ~= nil, "the held one says what ends it")
+    t:eq(#skipped, 0, "nothing marked for the auction house is called a vendor's by the list")
+    local stacks, value, _, held = P.ToList(rows, true)
+    t:ok(stacks == 5 and held == 1, "the route counts the same ones, and which is only to look up: " .. stacks .. ", " .. held)
+    t:eq(value, 50 * 5 + 400 * 5, "and doesn't count on the held one's price")
+end)
+
+ns:Register("test", "sell evidence: what's held is said on the Sell page, the route's step and the diagnostics", function(t)
+    local P = ns.posting
+    local u = { { id = 1, name = "Silverleaf" }, { id = 2, name = "Silk Cloth", held = true } }
+    local text = P.UnpricedText(u)
+    t:ok(text:find("1 marked for the auction house has no price yet (Silverleaf)", 1, true) ~= nil, "the one with no price: " .. text)
+    t:ok(text:find("1 held until its price is looked up here (Silk Cloth)", 1, true) ~= nil, "the held one apart: it has a price")
+    t:ok(P.ShortNote(0, 0, 0, 1, "", P.HeldOf(u)):find("1 held until its price is looked up here.", 1, true) ~= nil, "and on the short line")
+    t:eq(P.TripText(3, 600, false, money, 1), "Auction house: list 2 stack(s) (about 600c), look up the price of 1 more", "the step: what's to list, what's to look up")
+    t:eq(P.TripText(2, 0, true, money, 2), "Bags full: Auction house: look up the price of 2 stack(s)", "only to look up: it doesn't say list")
+    t:ok(P.TripWhy(3, false, 1):find("2 stacks in your bags sell best", 1, true) ~= nil and P.TripWhy(3, false, 1):find("a vendor's after that", 1, true) ~= nil, "and why")
+    local rows = { { id = 7, name = "A", action = "ah", count = 2, sell = 150, ah = 160 }, { id = 8, name = "B", action = "ah", count = 1, bound = true }, { id = 9, name = "C", action = "sell", count = 1 } }
+    local left = P.LeftOut(rows, {}, { { id = 7, each = 158, vendor = 150 } }, {}, nil, money)
+    t:eq(#left, 2, "marked and not listed: both named, the vendor's not")
+    t:ok(left[1].odd and left[1].why:find("158c", 1, true) ~= nil, "the mark and the list disagree: said, with the price: " .. left[1].why)
+    t:ok(left[2].odd and left[2].why:find("soulbound", 1, true) ~= nil, "and so is one that can't be listed")
+end)
+
+ns:Register("test", "sell evidence: a material held from another rule's vendor is listed once its price pays", function(t)
+    local D = ns.disposition
+    local item = { id = 4234, name = "Heavy Leather", classID = 7, sellPrice = 150, bound = false }
+    local function v() return { action = "sell", rule = "otherClassReagent", reason = "a spell reagent for other classes" } end
+    t:eq(D.KeepSold(v(), item, weigh({ seen = 197, at = NOW - 5 * HOUR, vendor = 150, ours = silkSales() }), money).action, "ah", "held for a look")
+    t:eq(D.KeepSold(v(), item, weigh({ seen = 260, at = NOW, looked = NOW, vendor = 150, ours = silkSales() }), money).action, "ah", "the look says 2.60s: the auction house, not the vendor for having gone up")
+    t:eq(D.KeepSold(v(), item, weigh({ seen = 197, at = NOW, looked = NOW, vendor = 150, ours = silkSales() }), money).action, "sell", "still thin: the vendor's")
+    t:eq(D.KeepSold(v(), item, weigh({ seen = 260, at = NOW, vendor = 150 }), money).action, "sell", "never sold by you: the other rule stands, as before")
 end)
