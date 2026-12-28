@@ -108,6 +108,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.5** Quest things that drop rarely from nearly every mob around are one step on the way, and one step to buy them when they're cheap against what the quests pay (not checked in game yet). In the Flow Tracker and the Flow Router; click it for what's missing. The Flow Tracker lists three things on the way at most; click "and 4 more on the way" for the rest.
 - **26.52.127** A step in the middle of elites says "(elites)", waits while you're alone and warns you once on the way; one you died at to an elite isn't sent again at that level (not checked in game yet). *Flow Settings, Finding your way: "Hold hard and elite quests while solo"; right-click the step to go anyway*
 - **26.52.114** A hand-in that opens a quest done where another step of yours is goes first, so one visit does both; the hand-in says what it opens and the other step what it waits for (not checked in game yet). *Point at either step; Flow Settings, Finding your way, "Look ahead to the quests a hand-in opens"*
 - **26.52.106** An eye beside everyone you go to talk to: Flow Look's key targets them and puts a star over their head (not checked in game yet). *Flow Tracker, the eye*
@@ -341,6 +342,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.53.5** Flow Seller keeps things for quests you can take now, and buys back what it sold when a quest asks for it (not checked in game yet). At any vendor, while it's in the buyback tab.
 - **26.52.119** A bag bigger than one in your bank is kept and swapped in there: "Swap bag" on Flow Banker's Summary; the bag that comes out is sold or auctioned (not checked in game yet). *At a bank, Flow Banker*
 - **26.52.119** The last 200 vendor sales of each character, with when, the price and why, yours too (not checked in game yet). *The diagnostics, "vendor sales"*
 - **26.52.79** A locked box isn't on the Flow key: Flow Improvements and Flow Seller say what opens it (your Pick Lock, a key you have the skill for since 26.52.118, else a rogue) and what it fetches as it is; a press that opens nothing isn't offered again until your bags change (not checked in game yet). *`/flow bagroom`*

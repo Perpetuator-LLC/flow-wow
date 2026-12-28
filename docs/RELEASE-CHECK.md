@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.4; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.5; unchecked)
 
+- [ ] (26.53.5) In Stranglethorn with the Green Hills chapters in your log, look at the Flow Tracker. **See:** one row "On the way: Green Hills pages, ... to get", no mob's name, no eye; at most three "On the way" rows, then "and ... more on the way". Click that row: they open, your next step still first; "fewer on the way" closes them.
+- [ ] (26.53.5) Click the pages' row. **See:** the missing pages by chapter with prices, and the chance of any. Right-click, hide it: gone as one, and no step to buy them. Put it first: the arrow goes to where they drop.
+- [ ] (26.53.5) After a scan at an auction house that lists pages. **See:** one step "Buy ... Green Hills pages at the auction house (about ...)", each page in Flow Auctions' list, and no step for those too dear. Booty Bay only after a scan there.
+- [ ] (26.53.5) Have Flow Seller sell a quest item, take its quest, open a vendor again. **See:** "bought back ...: a quest of yours asks for it now", before anything is sold, and it isn't sold again.
+- [ ] (26.53.5) Get every page of one chapter. **See:** its hand-in on the route, the other chapters waiting ("3 pages to get").
 - [ ] (26.53.4) As a druid out of a city, alone, in Cat Form, with Mark of the Wild and Thorns off (after a death, or right-click them away): press your buffs key (F), and again. **See:** the button up with its edge pulsing; Mark of the
   Wild, then Thorns, then Cat Form, one a press. With "Flow Look's key" on that button: after the last one F targets your step's mob again, and in a fight it did so all along.
 - [ ] (26.53.4) The same in Travel Form with Thorns off: running, nothing; stand still a second. **See:** Thorns on the key, then "Back into Travel Form".

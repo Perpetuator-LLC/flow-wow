@@ -223,18 +223,53 @@ function RT.RowIndexes(plan, fold, here, shown, lead, hereStops)
     for r = 1, math.min(#rows, want) do idx[r] = rows[r].i end
     return idx, math.min(ROWS, math.max(shown or ROWS, leadRows))
 end
--- Pure: (26.52.95) with what's done on the way to the next steps (Spread.lua) right under your next step, whatever
--- its place on the route: that's where you look for it. idx, nRows: RT.RowIndexes'. -> idx, nRows (room for them added)
-function RT.AlongRows(plan, idx, nRows)
-    local along = {}
-    for i, s in ipairs(plan or {}) do if s.along then along[#along + 1] = i end end
-    if #along == 0 then return idx, nRows end
-    local out, had = {}, 0
+-- Pure: what the rows are: the steps you walk to first, then what's done on the way to them (26.52.95, Spread.lua, and
+-- RareDrops.lua's groups). (26.53.5) "So many eyeballs to click on ...": nine of ten rows were "On the way: Kill Bookie
+-- Herod ...". RT.WAYS of those at most, and never one in a step's place: the rest are behind one row, "and 4 more on the
+-- way", that opens them on a click (then the steps make room, all but the first).
+--   idx, nRows: RT.RowIndexes'; groups: RareDrops.lua's; open: you clicked that row
+-- -> { { i = plan index } | { goal = a group } | { more = n, goals } | { fewer = true } }, how many rows in all may be used
+RT.WAYS = 3
+function RT.Rows(plan, idx, nRows, groups, open)
+    local out, ways = {}, {}
+    for i, s in ipairs(plan or {}) do if s.along then ways[#ways + 1] = { i = i, goal = s.goal } end end
+    for _, g in ipairs(groups or {}) do ways[#ways + 1] = { goal = g } end
+    local had = 0   -- (those that had a row already)
     for _, i in ipairs(idx) do
-        if plan[i].along then had = had + 1 else out[#out + 1] = i end
+        if plan[i].along then had = had + 1
+        elseif #out < nRows then out[#out + 1] = { i = i } end
     end
-    for k, i in ipairs(along) do table.insert(out, math.min(#out, 1) + k, i) end
-    return out, math.min(ROWS, nRows + #along - had)
+    if #ways == 0 then return out, nRows end
+    local spare, show = nRows - #out - had, #ways
+    local function keep(n) for k = #out, n + 1, -1 do out[k] = nil end end
+    if show > RT.WAYS or show > ROWS - #out then
+        if open then show = math.min(show, ROWS - 2); keep(ROWS - show - 1)
+        else keep(ROWS - 1); show = math.min(show, RT.WAYS, ROWS - #out - 1) end
+        for k = 1, show do out[#out + 1] = ways[k] end
+        if open then out[#out + 1] = { fewer = true }
+        else
+            local rest = {}
+            for k = show + 1, #ways do rest[#rest + 1] = ways[k].goal end
+            out[#out + 1] = { more = #rest, all = show == 0, goals = rest }
+        end
+    else
+        for k = 1, show do out[#out + 1] = ways[k] end
+    end
+    return out, math.min(ROWS, #out + math.max(0, spare))
+end
+-- The row for the rest of them: its words, its tooltip and its click (RT.ClickEntry).
+RT.waysOpen = false
+function RT.WayEntry(row)
+    local e = { key = "ways", click = function() RT.waysOpen = not RT.waysOpen; GameTooltip:Hide(); RT:Refresh() end }
+    if row.fewer then
+        e.text, e.tip = "|cff888888fewer on the way|r", { "Fewer on the way", "Click: only the first few of what you do on the way are listed again." }
+        return e
+    end
+    e.text = string.format("|cff888888%s%d%s on the way|r", row.all and "" or "and ", row.more, row.all and "" or " more")
+    e.tip = { string.format("%d more to do on the way", row.more) }
+    for _, g in ipairs(row.goals) do e.tip[#e.tip + 1] = "- " .. ((g.rare and ns.rareDrops.Words(g) or (ns.spread.Words(g))):gsub("^On the way: ", "")) end
+    e.tip[#e.tip + 1] = "Click: list them."
+    return e
 end
 RT._Frame = function() return frame end   -- (tests)
 function RT:SetHere(on) ns.nav:SetArea(on) end
@@ -699,7 +734,9 @@ function RT:Refresh()
     local busy = ns.nav and ns.nav.Busy and ns.nav.Busy()
     -- (0.35.861) Counted in rows: an area's kills are one row (Areas.lua, AR.FoldOf).
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
-    local nSteps = fold and #fold.rows or #plan
+    -- (26.53.5: and what drops rarely from everything around is one step, not on the plan: RareDrops.lua.)
+    local nSteps = (fold and #fold.rows or #plan) + #ns.rareDrops.OnWay()
+    local rareHere = ns.rareDrops.OnWay(true)
     -- (0.35.916) A group in place of the route: inside a dungeon, its quests and bosses (DungeonTracker.lua).
     local group, groupTitle, _, groupDef = RT.Group(ROWS)
     RT.groupShown = group ~= nil
@@ -711,7 +748,7 @@ function RT:Refresh()
     h.text:SetPoint("RIGHT", gb and h.groupBtn or h.locked, "LEFT", -4, 0)
     local count = group and (groupTitle or "")
         or (RT.Here() and #plan > 0)
-        and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold), nSteps)
+        and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold) + #rareHere, nSteps)
         or (nSteps .. " steps")
     -- (0.35.1016) On a flight the route is planned from where you land (AloftPlan.lua): said so.
     local aloftWords = not group and ns.aloftPlan and ns.aloftPlan.Heading() or nil
@@ -751,13 +788,15 @@ function RT:Refresh()
         local here = RT.Here()
         local idx, nRows = RT.RowIndexes(plan, fold, here, ns.nav:StopsShown(), ns.areas and ns.areas.Lead(plan) or 1,
             here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or nil)
-        idx, nRows = RT.AlongRows(plan, idx, nRows)
-        local nPlan = math.min(#idx, nRows)
+        local rows
+        rows, nRows = RT.Rows(plan, idx, nRows, rareHere, RT.waysOpen)
+        local nPlan = #rows
         for i = 1, ROWS do
             local r = frame.rows[i]
-            local pi = (i <= nPlan) and idx[i] or nil
+            local row = rows[i]
+            local pi = row and row.i or nil
             local s = pi and plan[pi] or nil
-            local bl = (not s and not here and i <= nRows) and blocked[i - nPlan] or nil
+            local bl = (not row and not here and i <= nRows) and blocked[i - nPlan] or nil
             r.entry = nil
             RT.SetButton(r.btn, nil)
             if s then
@@ -765,6 +804,17 @@ function RT:Refresh()
                 r.key, r.goal, r.blocked = s.goal.key, s.goal, nil
                 r.members = fold and fold.members[pi] or nil   -- (0.35.861: an area's kills, one row)
                 r.text:SetText(ns.nav:FormatStop(pi, s.goal, labels[pi], r.members))
+                r:Show()
+                shown = i
+            elseif row and row.goal then
+                r.key, r.goal, r.blocked, r.members = row.goal.key, row.goal, nil, nil
+                r.text:SetText(ns.nav:FormatStop(0, row.goal))
+                r:Show()
+                shown = i
+            elseif row then
+                r.entry = RT.WayEntry(row)
+                r.key, r.goal, r.blocked, r.members = r.entry.key, nil, nil, nil
+                r.text:SetText(r.entry.text)
                 r:Show()
                 shown = i
             elseif bl then

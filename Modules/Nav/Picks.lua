@@ -147,7 +147,10 @@ end
 function PK.StepsOf(e, steps)
     local out, F = {}, ns.focus
     if e.key then
-        for _, g in ipairs(steps or NONE) do if g.key == e.key then out[e.key] = true break end end
+        for _, g in ipairs(steps or NONE) do
+            if g.key == e.key then out[e.key] = true break end
+            if g.inGroup == e.key then out[g.key] = true end   -- (one of several in one step, before they are: RareDrops.lua)
+        end
         return out
     end
     local ids = {}

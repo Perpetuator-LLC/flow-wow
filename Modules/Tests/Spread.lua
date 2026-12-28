@@ -194,7 +194,9 @@ ns:Register("test", "spread: the tracker, the arrow's panel and the card say it'
     local g = wide("1:1", field(0, 0, 2000, 1600, 100), 7, { npcs = { "Plains Creeper" }, target = "Surgical Spidersilk", text = "Kill Plains Creeper for Surgical Spidersilk 5/12" })
     local text, around = SP.Words(g, at(500, 500))
     t:eq(text, "On the way: Surgical Spidersilk 5/12", "what and how many")
-    t:eq(around, "Plains Creeper all around here", "and where they are")
+    t:eq(around, "all around here", "and that they're here; who drops it is in its tooltip (26.53.5)")
+    local pages = SP.Words({ item = 5, target = "Kodo Horn", left = 3, points = {}, text = "Kill Bookie Herod, Murkgill Oracle or others for Kodo Horn" })
+    t:ok(pages:find("On the way: Kodo Horn", 1, true) == 1 and not pages:find("Bookie", 1, true), "never whom you kill: " .. pages)
     local _, none = SP.Words(g, at(9000, 0))
     t:eq(none, nil, "none around: nothing said of it")
     local r = { key = "1:1", goal = g, waits = 4, left = 7, rest = 5, got = 2, known = true, chance = 0.3, detour = 0, last = { text = "Skonk: turn in" } }
@@ -205,12 +207,13 @@ ns:Register("test", "spread: the tracker, the arrow's panel and the card say it'
         local fold = ns.areas.Fold({ { goal = step("a", {}) }, { goal = g, along = r } }, true)
         t:eq(#fold.rows, 2, "it keeps a row of its own")
     end)
-    if RT and RT.AlongRows then
+    do
         local p = { { goal = step("a", {}) }, { goal = step("b", {}) }, { goal = step("c", {}) }, { goal = g, along = r } }
-        local idx, n = RT.AlongRows(p, { 1, 2 }, 2)
-        t:eq(table.concat(idx, " ") .. " / " .. n, "1 4 2 / 3", "right under your next step, with a row more for it")
-        idx, n = RT.AlongRows(p, { 1, 2, 3, 4 }, 4)
-        t:eq(table.concat(idx, " ") .. " / " .. n, "1 4 2 3 / 4", "listed once")
+        local function idx(rows) local o = {}; for i, r in ipairs(rows) do o[i] = r.i end return table.concat(o, " ") end
+        local rows, n = RT.Rows(p, { 1, 2 }, 2)
+        t:eq(idx(rows) .. " / " .. n, "1 2 4 / 3", "under the steps you walk to, with a row more for it")
+        rows, n = RT.Rows(p, { 1, 2, 3, 4 }, 4)
+        t:eq(idx(rows) .. " / " .. n, "1 2 3 4 / 4", "listed once")
     end
     t:ok(ns.whyOff.Words({ code = "along" }) ~= nil, "one left off the route says why")
     t:runs("the diagnostics' lines", SP.Lines)

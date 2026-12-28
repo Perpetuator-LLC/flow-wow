@@ -409,10 +409,63 @@ function L.OnRoute(qid, keys)
     local q = tostring(qid)
     return keys["pickup:" .. q] or keys[q .. ":done"] or keys[q .. ":1"] or keys[q] or false
 end
+-- (26.53.5) Pure: a quest with no step of its own that you can still come to now. Two pages of the Green Hills went to a
+-- vendor a minute before the player took their quests: "for Chapter IV, which isn't in your log or on your route". The
+-- chapters are offered only while the quest they belong to is in your log, and that one was there to be taken.
+--   * Held back only by another quest (its parent, the part before it): judged by that one, which is in your log, on
+--     your route, or near.
+--   * Near: its zone is the one you're in or one you picked, at a level you can do it, and nothing else holds it back.
+-- o: log(id), route(id) -> bool; why(id) -> Q:WhyNot's code and the quest it's about; near(id) -> bool
+L.VIA = { needs = true, parent = true, crumbOn = true }
+function L.Reach(id, o)
+    local seen, close = {}, o.near(id)
+    for _ = 1, 12 do
+        if type(id) ~= "number" or seen[id] then return false end
+        seen[id] = true
+        if o.log(id) or o.route(id) then return true end
+        local code, other = o.why(id)
+        if not code then return (close or o.near(id)) and true or false end
+        if not L.VIA[code] then return false end
+        id = other
+    end
+    return false
+end
+local areas, areasAt = nil, -100
+local function reachNow(qid, keys)
+    local Q = ns.quests
+    local src = Q:Source()
+    if not (src and src.get) then return nil end
+    if not areas or GetTime() - areasAt > 5 then
+        areas, areasAt = Q:PickedAreas(), GetTime()
+        local here = Q:HereArea()
+        if here then areas[here] = true end
+    end
+    local level = ns.api.Safe(UnitLevel("player")) or 1
+    return L.Reach(qid, {
+        log = function(id) return Q:InLog(id) end,
+        route = function(id) return L.OnRoute(id, keys) and true or false end,
+        why = function(id)
+            local raw = Q:QuestieGet("GetQuest", id)
+            if not raw then return "unknown" end
+            local code, other = Q:WhyNot(raw)
+            -- (Several parts may come before it: the one that's yours to do.)
+            if code == "needs" then
+                local _, first = Q:ChainNow(id)
+                if type(first) == "table" and first.id and first.id ~= id then other = first.id end
+            end
+            return code, other
+        end,
+        near = function(id)
+            local q = src.get(id)
+            return q ~= nil and Q.InPickupZone(q, areas) and Q.LevelFits(id, tonumber(q.level or (q.raw and q.raw.level)), level) and true or false
+        end,
+    })
+end
 -- The keys of every step Flow knows now (nil: none: no route built yet).
 function L.RouteKeys()
     local N = ns.nav
-    local ok, goals = pcall(function() return N and N.Goals and N:Goals() end)
+    -- (Those in a step for several too: RareDrops.lua.)
+    local ok, goals = pcall(function() return N and N.Goals and ns.rareDrops.With(N:Goals(), N.alongGoals) end)
     if not (ok and type(goals) == "table" and #goals > 0) then return nil end
     local keys = {}
     for _, g in ipairs(goals) do
@@ -446,7 +499,13 @@ function L.Related(itemId)
                 local okG, gone, event = pcall(L.GoneNow, qid, raw)
                 if okG and gone then entry.gone, entry.event = gone, event end
             end
-            if not entry.done then entry.onRoute = L.OnRoute(qid, routeKeys) end
+            if not entry.done then
+                entry.onRoute = L.OnRoute(qid, routeKeys)
+                if entry.onRoute == false then
+                    local okR, reach = pcall(reachNow, qid, routeKeys)
+                    if okR then entry.onRoute = reach else ns:Log("sell", "can you come to quest " .. qid .. ": " .. tostring(reach)) end
+                end
+            end
             if not entry.done and Q.ChainNow then
                 local okC, state, first = pcall(Q.ChainNow, Q, qid)
                 if okC then

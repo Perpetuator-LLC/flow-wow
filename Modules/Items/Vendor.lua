@@ -137,6 +137,54 @@ local function buybackIndex(link)
     end
 end
 
+-- (26.53.5) What Flow Seller sold that a quest of yours asks for now is bought back first, for what the vendor paid: two
+-- pages of the Green Hills were sold a minute before their quests were taken. Only what Flow sold itself (yours is
+-- yours), only while a step still misses it.
+-- Pure: tab: SalesLog.lua's SL.Tab(); sales: its list; missing(id) -> how many your quests still miss; money: copper
+-- -> the entries of the tab to take, the last place first (taking one moves those after it)
+function V.WantBack(tab, sales, missing, money)
+    local mine, out, got = {}, {}, {}
+    for _, s in ipairs(sales or {}) do if s.why and not s.back then mine[s.id] = (mine[s.id] or 0) + 1 end end
+    for i = #(tab or {}), 1, -1 do
+        local e = tab[i]
+        if e.id and (mine[e.id] or 0) > 0 and (got[e.id] or 0) < missing(e.id) and (e.price or 0) <= money then
+            money, mine[e.id], got[e.id] = money - (e.price or 0), mine[e.id] - 1, (got[e.id] or 0) + (e.n or 1)
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+-- How many of each thing your quests' steps still miss: { [item] = n }
+function V.QuestMissing()
+    local out, N, RD = {}, ns.nav, ns.rareDrops
+    for _, g in ipairs(RD.With(N:Goals(), N.alongGoals)) do
+        if g.item and not g.parts and not g.helping and type(g.key) == "string" and g.key:find("^%d+:") then
+            out[g.item] = (out[g.item] or 0) + RD.Left(g)
+        end
+    end
+    return out
+end
+V.BACK_PACE = 0.3   -- seconds between two: the tab moves up after each
+V.TakeBack = function(i) BuybackItem(i) end   -- (tests stand in for this)
+local takingBack = false
+-- Takes them one at a time, then goes on. open(): the vendor is still there.
+function V.BuyBack(list, open, done)
+    local e = table.remove(list, 1)
+    if not e or not open() then return done() end
+    local i = buybackIndex(e.link)
+    if i then
+        takingBack = true
+        local ok, err = pcall(V.TakeBack, i)
+        takingBack = false
+        if ok then
+            if ns.salesLog then ns.salesLog.Back(e.id) end
+            D:Invalidate()
+            ns:Print(string.format("bought back %s for %s: a quest of yours asks for it now.", e.link, money(e.price or 0)))
+        else ns:Log("sell", "buying back " .. tostring(e.link) .. ": " .. tostring(err)) end
+    end
+    C_Timer.After(V.BACK_PACE, function() V.BuyBack(list, open, done) end)
+end
+
 -- The vendor is open from MERCHANT_SHOW until MERCHANT_CLOSED. (Checking the
 -- vendor window itself failed: it is shown just AFTER the event, so the
 -- drawer never appeared.)
@@ -1021,23 +1069,29 @@ ns:On("MERCHANT_SHOW", function()
     C_Timer.After(0, function()
         if not merchantOpen then return end
         V.Place(panel)   -- (0.35.863: on top of the vendor window, or under it: a setting)
-        -- Junk first, then what Flow marks to sell, one at a time (V.Sell);
-        -- the bags are tidied when it's done (finish), then your gear repaired.
-        local junk, proposed = V:Candidates()
-        local list = V.SellOrder(junk, ns.db.sell.autoAll and proposed or {}, ns.db.sell.autoJunk, BATCH)
-        local started = V.Sell(list, function(n)
+        -- (26.53.5) What a quest asks for now and Flow sold is bought back before anything pushes it out of the tab.
+        local okB, back = pcall(function() return V.WantBack(ns.salesLog.Tab(), ns.db.sales, (function(m) return function(id) return m[id] or 0 end end)(V.QuestMissing()), GetMoney() or 0) end)
+        if not okB then ns:Log("sell", "what to buy back: " .. tostring(back)); back = {} end
+        V.BuyBack(back, function() return merchantOpen end, function()
             if not merchantOpen then return end
-            -- Repair after selling, so what you just sold helps pay for it
-            -- (its gold comes in a moment later; PLAYER_MONEY tries again too).
-            if V.RepairWhen(true, n) == "now" then
-                V:AutoRepair(true)
-            else
-                C_Timer.After(0.8, function() if merchantOpen then V:AutoRepair(false) end end)
-                C_Timer.After(2.5, function() if merchantOpen and lastRepair == "poor" then V:AutoRepair(true) end end)
-            end
-        end, true)
-        if not started then V:AutoRepair(true) end
-        V:Refresh()
+            -- Junk first, then what Flow marks to sell, one at a time (V.Sell);
+            -- the bags are tidied when it's done (finish), then your gear repaired.
+            local junk, proposed = V:Candidates()
+            local list = V.SellOrder(junk, ns.db.sell.autoAll and proposed or {}, ns.db.sell.autoJunk, BATCH)
+            local started = V.Sell(list, function(n)
+                if not merchantOpen then return end
+                -- Repair after selling, so what you just sold helps pay for it
+                -- (its gold comes in a moment later; PLAYER_MONEY tries again too).
+                if V.RepairWhen(true, n) == "now" then
+                    V:AutoRepair(true)
+                else
+                    C_Timer.After(0.8, function() if merchantOpen then V:AutoRepair(false) end end)
+                    C_Timer.After(2.5, function() if merchantOpen and lastRepair == "poor" then V:AutoRepair(true) end end)
+                end
+            end, true)
+            if not started then V:AutoRepair(true) end
+            V:Refresh()
+        end)
     end)
 end)
 
@@ -1148,6 +1202,7 @@ ns:On("MERCHANT_SHOW", function() seeBuyback() end)
 ns:On("MERCHANT_UPDATE", function() seeBuyback() end)
 if hooksecurefunc and type(BuybackItem) == "function" then
     hooksecurefunc("BuybackItem", function(index)
+        if takingBack then return end   -- (Flow's own, for a quest: V.BuyBack says so, and it may be sold once the quest is done)
         local id = V.BoughtBackId(index, buybackSeen, GetBuybackItemLink)
         if V.RememberBoughtBack(id) then
             local link

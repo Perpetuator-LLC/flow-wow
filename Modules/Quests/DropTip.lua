@@ -414,7 +414,7 @@ DT._enough, DT._chain = enough, chain   -- (tests)
 -- Everything Flow says of what a mob drops, from your route as it is. -> rows: texts, or { text, r, g, b }
 function DT.RowsFor(name, npcId, full)
     local N, K = ns.nav, ns.killCost
-    local goals = N and N.Goals and N:Goals() or {}
+    local goals = N and N.Goals and ns.rareDrops.With(N:Goals(), N.alongGoals) or {}   -- (those in one step too)
     local now = full and not K.Busy()   -- (the times: never in a fight)
     local nextKeys = DT.NextKeys(N)
     local groups = DT.Groups(DT.StepsFor(goals, name), { name = nameOf, rate = function(item) return npcId and rateOf(item, npcId) or nil end,

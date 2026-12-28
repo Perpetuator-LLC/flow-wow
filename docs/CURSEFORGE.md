@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Rare drops are one step:** things nearly every mob around drops now and then, like the Green Hills pages, are one line "on the way" and one step to buy them when they're cheap, not a dozen walks (not checked in game yet).
 - **One key for every missing buff:** out of a fight, press your buffs button again and again: your own buffs, then each one your group lacks, on each person, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing (not checked in game yet).
 - **Short tooltips on mobs:** what a mob drops for you in three lines at most, fifteen pages of one book as one line with the chance of any of them. Hold Ctrl for the rest (not checked in game yet).
 - **Build sets keeps your specs apart:** each spec's own set goes on before it's saved, your own gear comes back after, and a set saved over can go back to how it was (not checked in game yet).

@@ -259,6 +259,8 @@ function E.For(goal)
     end
     return s or nil
 end
+-- (A group of things that drop rarely from everything around has none, 26.53.5: whatever you fight will do, so an eye
+-- would help nobody. RareDrops.lua; its key is no quest's step.)
 -- A row's: its step's, or each step's of an area's one row (Areas.lua). -> list, or nil
 function E.RowSpecs(goal, members)
     local out = {}

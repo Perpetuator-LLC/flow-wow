@@ -396,16 +396,17 @@ function SP.Around(points, p)
     end
     return n >= SP.LOTS and "all around here" or n > 0 and "near here" or nil
 end
--- "On the way: Surgical Spidersilk 5/12", "Plains Creeper all around here"
+-- "On the way: Surgical Spidersilk 5/12", "all around here". What you get and how many first, never whom you kill
+-- (26.53.5: "Kill Bookie Herod, Murkgill Oracle or oth..." was all a row had room for): the mobs are in its tooltip.
 function SP.Words(goal, p)
     local have, need, name = ns.areas.Count(goal)
     local what
     if need and name then what = string.format("%s %d/%d", name, have or 0, need)
+    elseif goal.item and goal.target then
+        local left = tonumber(goal.left)
+        what = goal.target .. ((left or 0) > 1 and string.format(", %d to get", left) or "")
     else what = goal.text or goal.title or "?" end
-    local mob = goal.npcs and goal.npcs[1]
-    if mob == name then mob = nil end
-    local around = SP.Around(goal.points, p)
-    return "On the way: " .. what, around and (mob and (mob .. " " .. around) or around) or nil
+    return "On the way: " .. what, SP.Around(goal.points, p)
 end
 
 -- Pure: why the arrow doesn't lead to it, and when it will. r: SP.Place's record

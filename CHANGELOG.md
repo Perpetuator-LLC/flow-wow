@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.53.5
+
+Not checked in game yet:
+
+- **The Green Hills pages are one step, not a dozen.** Things a quest wants that nearly every mob around drops now and then, about 1 in 100, are one step on the way: "On the way: Green Hills pages, 15 to get". It never leads you
+  to a far mob, is never first by itself and never keeps you in a zone. Click it for which pages are missing, by chapter, with what each costs. Hiding it or putting it first goes for all of them. A chapter you have all of is handed in as before.
+- **It holds for every such quest**, not only that one: more than twenty kinds of mob drop the thing, nearly all of them rarely, and no few drop it well. A thing a few mobs drop well is led to as before.
+- **Buying them is one step too**: "Buy 15 Green Hills pages at the auction house (about 58s)", when they cost little against what their quests pay. While you save for riding at most a tenth of what's still missing goes on them, otherwise at
+  most a quarter of your money. A page that isn't listed, or costs too much, stays on the way. Booty Bay's auction house goes by its own prices, your side's by its own. Flow Auctions still lists each page. Pages in your mail are one trip.
+- **The Flow Tracker lists three things on the way at most**, under the steps you walk to; the others are behind one row, "and 4 more on the way", that opens on a click. Each says what you get and how many ("On the way: Surgical Spidersilk
+  5/12"), never whom you kill: that's in its tooltip. The pages have no eye for Flow Look: whatever you fight will do.
+- **Flow Seller sold two pages a minute before you took their quests.** A quest item isn't "off your route" any more when its quest only waits for another one you can take, or is in the zone you're in (or one you picked) at a level you can
+  do it. Things for quests far off in level or place still go.
+- **What Flow sold and a quest asks for now is bought back first** when you open a vendor, while it's still in the buyback tab, for what the vendor paid. Not what you sold yourself.
+
 ## 26.53.4
 
 Not checked in game yet:

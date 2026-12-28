@@ -268,7 +268,7 @@ end
 -- The quest items on your route this mob drops, still needed.
 local function needs(mob)
     local out = {}
-    for _, g in ipairs(ns.dropTip.StepsFor(ns.nav and ns.nav.Goals and ns.nav:Goals(), mob)) do
+    for _, g in ipairs(ns.dropTip.StepsFor(ns.nav and ns.nav.Goals and ns.rareDrops.With(ns.nav:Goals(), ns.nav.alongGoals), mob)) do
         if questItem(g.item) then out[#out + 1] = g.item end
     end
     return out

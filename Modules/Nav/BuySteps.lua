@@ -75,7 +75,7 @@ end
 -- Pure: does a step look like a purchase though it says nothing of what it buys? For the checks only: nothing
 -- is bought or listed by this guess. (A quest's own objective or a party member's step may start with "Buy".)
 function BS.LooksBought(g)
-    if type(g) ~= "table" or type(g.key) ~= "string" or BS.FieldOf(g) then return false end
+    if type(g) ~= "table" or type(g.key) ~= "string" or g.parts or BS.FieldOf(g) then return false end   -- (parts: several in one, each says its own)
     local k = g.key
     if k:find("^%d") or k:find("^pickup:") or k:find("^party:") or k:find("^user:") then return false end
     if g.kind == "buy" or k:find("^buy:") or k:find(":buy:", 1, true) or k:find("^qbuy:") or k:find("^craftbuy:") then return true end
@@ -199,6 +199,7 @@ function BS.QuestMail(quests, mailOf, points)
                 out[#out + 1] = {
                     key = "mail:" .. o.itemId, provider = "questbuy", kind = "merchant", mailbox = true, icon = BS.MAIL_ICON,
                     optional = true, detour = BS.QUEST_DETOUR, weight = 1, points = points, item = o.itemId, title = q.title, level = q.level,
+                    mailN = n,   -- (RareDrops.lua counts them for one trip)
                     text = BS.MailText(n, o.name or BS.NameOf(o.itemId)) .. (q.title and (": " .. q.title) or ""),
                     because = string.format("Your quest %s asks for it, and it's in your mail.", tostring(q.title or "in your log")),
                     details = { "Quest: " .. tostring(q.title or "?"), "You bought or were sent them: they're in your mail, and the quest counts them once they're in your bags." },
@@ -283,7 +284,9 @@ function BS.Goals()
         for _, g in ipairs(l) do
             if g.key == nil or not seen[g.key] then
                 if g.key then seen[g.key] = true end
-                out[#out + 1] = g
+                -- (26.53.5: several things in one step, RareDrops.lua: each is listed.)
+                if g.rareBuy then for _, p in ipairs(g.parts) do out[#out + 1] = p end
+                else out[#out + 1] = g end
             end
         end
     end
@@ -329,7 +332,7 @@ end
 -- Pointing at the step: who buys it.
 -- Pure: the lines.
 function BS.NoteLines(g)
-    local f = BS.FieldOf(g)
+    local f = BS.FieldOf(g.rareBuy and g.parts[1] or g)
     if not f or f.from ~= "ah" then return nil end
     if g.mailbox then return { "|cff66ccffIn your mail already:|r take it out of a mailbox." } end
     return { "|cff66ccffFlow Auctions buys it:|r at the auctioneer, press Buy for my route. Each payment is your own click." }

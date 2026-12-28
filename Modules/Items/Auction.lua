@@ -416,6 +416,15 @@ function AH:Price(id)
     return l.p[id], l.t[id]
 end
 
+-- (26.53.5) The latest price at your own side's house or at the neutral ones, wherever you stand (AH:Price: the house you're at).
+function AH:PriceAt(id, neutral)
+    local _, _, own = realmKey()
+    if neutral then own = own:gsub("%-[^%-]*$", "-Neutral") end
+    local l = ns.db.ah.now and ns.db.ah.now[own]
+    if not (id and l) then return nil end
+    return l.p[id], l.t[id]
+end
+
 -- (0.35.667) Pure: notes how many were listed at a whole read, keeping the read before.
 --   e: an item's entry; qty: how many in all; auctions: in how many listings; now: time()
 function AH.NoteSupply(e, qty, auctions, now)

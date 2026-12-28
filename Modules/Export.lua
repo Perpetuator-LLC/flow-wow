@@ -173,6 +173,8 @@ function X.Lines()
     for i, s in ipairs(N and N.plan or {}) do planned[s.goal.key] = { i = i, point = s.point } end
     local function goals(list, state)
         for _, g in ipairs(list or {}) do
+            local parts   -- (26.53.5: several steps in one, RareDrops.lua: which)
+            for _, p in ipairs(g.parts or {}) do parts = (parts and (parts .. ",") or "") .. tostring(p.key) end
             local at = planned[g.key]
             local pt = (at and at.point) or (N.Spot and select(2, pcall(N.Spot, N, g))) or (g.points and g.points[1])
             if type(pt) ~= "table" then pt = g.points and g.points[1] end
@@ -182,7 +184,7 @@ function X.Lines()
                 { "milestone", g.milestone and true or nil }, { "optional", g.optional and true or nil },
                 { "cost", g.cost }, { "n", g.points and #g.points or 0 }, { "area", g.area and true or nil },
                 { "deps", g.deps and #g.deps > 0 and table.concat(g.deps, ",") or nil },
-                { "blocked", g.blockedBy },
+                { "blocked", g.blockedBy }, { "parts", parts },
             }
             -- (0.35.812) Off the route because it's across the sea (it waits for its crossing step):
             -- route-check said "Flow has no step for it at all" for these.
@@ -208,6 +210,7 @@ function X.Lines()
     end
     if N then
         goals(N:Goals(), "off")       -- (collected, but not on the route as planned: dropped or waiting)
+        goals(N.alongGoals, "way")    -- (26.53.5: got on the way, never led to)
         goals(N.blockedGoals, "locked")
         goals(N.hiddenGoals, "hidden")
         -- (26.52.84: and what your ticks, zones or a run left out: "Flow has no step for it at all" of those.)

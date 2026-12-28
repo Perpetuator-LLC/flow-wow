@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Rare things from every mob are one step** (26.53.5, not checked in game yet): the fifteen Green Hills pages are one line, "on the way", and one step to
+  buy them when they're cheap. The Flow Tracker has three things on the way at most, the others behind one row. Flow Seller keeps, and buys back, what a quest you can take wants.
 - **One key for every missing buff** (26.53.4, not checked in game yet): out of a fight, press your buffs button again and again: your own buffs, then
   each one somebody in your group lacks, on them, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing.
 - **A mob's tooltip is short** (26.53.2, not checked in game yet): what it drops for you in three lines at most, fifteen pages of one book as
@@ -977,6 +979,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   find, and a row cut short still names them. A giver who walks a path is a step along that path,
   marked "walks a path" with where you last saw them; a giver who showed you no quests, or a list
   without yours, says so on the step instead of the route quietly moving on.
+- **Things that drop rarely from nearly everything are one step** (26.53.5): the Green Hills pages, about 1 in 100 each from a hundred kinds of mob, are "On the way: Green Hills
+  pages, 15 to get". Nobody is walked to for them. Its card has what's missing by quest, with the price of each, and when they cost little against what the quests pay, buying them is one step
+  at the auction house whose prices they are.
 - **How fast you kill** (`/flow speed`): your time per kill for each mob near your level, and by how many levels the
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.
 - **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",

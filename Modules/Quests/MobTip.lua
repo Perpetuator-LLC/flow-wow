@@ -86,7 +86,7 @@ function MT.Add(tt, unit)
         wanted = function(id, name)
             if not collecting then
                 collecting = MT.Collecting(N and N.Goals and N:Goals())
-                for k in pairs(MT.Collecting(N and N.alongGoals)) do collecting[k] = true end
+                for k in pairs(MT.Collecting(N and ns.rareDrops.With(nil, N.alongGoals))) do collecting[k] = true end
             end
             return collecting[id] or collecting[name:lower()] or false
         end,

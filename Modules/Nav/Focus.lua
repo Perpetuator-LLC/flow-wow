@@ -134,7 +134,7 @@ end
 --   also(goal): another reason to keep it (an errand ticked for custom routes)
 function F.Keeps(goal, quests, keys, also)
     if type(goal) ~= "table" or type(goal.key) ~= "string" then return false end
-    if keys and keys[goal.key] then return true end
+    if keys and (keys[goal.key] or (goal.inGroup and keys[goal.inGroup])) then return true end   -- (inGroup: RareDrops.lua)
     if also and also(goal) then return true end
     local id = F.QuestOf(goal.key)
     if id ~= nil and quests ~= nil and quests[id] == true then return true end
@@ -804,7 +804,7 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     -- are gathered again doesn't end it). Then back to your usual route.
     if F.IsOnly(mine) then
         local present = {}
-        for _, g in ipairs(list) do present[g.key] = true end
+        for _, g in ipairs(list) do present[g.key] = true; if g.inGroup then present[g.inGroup] = true end end
         local gone
         mine[1].missing, gone = F.Gone(mine[1].missing, present[mine[1].key] == true)
         if gone then
@@ -817,7 +817,7 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     -- (26.52.101) A line that's one step and no quest (a trainer set as your custom route) is done once it was there
     -- and is gone: it stood there for good, and the route with it.
     local here = {}
-    for _, g in ipairs(list) do here[g.key] = true end
+    for _, g in ipairs(list) do here[g.key] = true; if g.inGroup then here[g.inGroup] = true end end
     for i = #mine, 1, -1 do
         local l = mine[i]
         if l.key and not l.only then

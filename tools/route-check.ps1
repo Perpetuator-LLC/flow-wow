@@ -66,6 +66,9 @@ $you = $rec | Where-Object { $_.kind -eq 'you' } | Select-Object -First 1
 $opt = $rec | Where-Object { $_.kind -eq 'opt' } | Select-Object -First 1
 $goals = @{}
 foreach ($g in ($rec | Where-Object { $_.kind -eq 'goal' })) { $goals[$g.key] = $g }
+# (26.53.5) Several steps in one (RareDrops.lua): got on the way, never led to. Which quests' they are: "parts".
+$ways = @($rec | Where-Object { $_.kind -eq 'goal' -and $_.state -eq 'way' })
+function Way-Of($id) { return $ways | Where-Object { @(([string]$_.parts).Split(',')) -like ($id + ':*') } | Select-Object -First 1 }
 $plan = @($rec | Where-Object { $_.kind -eq 'plan' } | Sort-Object { [int]$_.i })
 $quests = @($rec | Where-Object { $_.kind -eq 'quest' })
 $objs = @($rec | Where-Object { $_.kind -eq 'obj' })
@@ -216,6 +219,12 @@ if ($wide.Count -gt 0) {
     }
 }
 
+if ($ways.Count -gt 0) {
+    Write-Output ""
+    Write-Output ("--- Got on the way, never led to ({0}) ---" -f $ways.Count)
+    foreach ($w in $ways) { Write-Output ("  {0}{1}" -f $w.text, $(if ($w.parts) { " (one step for $(([string]$w.parts).Split(',').Count))" } else { '' })) }
+}
+
 # --- one use of the hearthstone ------------------------------------------------
 $hx = Num $you.hwx; $hy = Num $you.hwy
 if ($null -ne $hx -and $you.hcont -eq $cont -and (Num $you.hearthleft) -eq 0) {
@@ -270,6 +279,7 @@ $missing = 0
 if ($linesOnly) { Write-Output "(skipped for your quests: on a Custom route the others aren't collected, so they'd all read 'no step')"; $quests = @() }
 foreach ($q in $quests) {
     $onRoute = @($plan | Where-Object { $_.key -like ($q.id + ':*') }).Count
+    if ($onRoute -eq 0 -and (Way-Of $q.id)) { continue }   # (its things are in a step got on the way, listed above)
     if ($onRoute -eq 0) {
         $why = @($rec | Where-Object { $_.kind -eq 'goal' -and $_.key -like ($q.id + ':*') -and $_.blocked }) | Select-Object -First 1
         $todo = @($objs | Where-Object { $_.quest -eq $q.id -and $_.done -ne '1' } | ForEach-Object { $_.text }) -join '; '

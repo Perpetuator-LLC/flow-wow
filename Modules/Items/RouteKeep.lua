@@ -136,7 +136,7 @@ RK.Bags = bagsOf
 function RK.RouteGoals()
     local N = ns.nav
     local ok, goals = pcall(function() return N and N.Goals and N:Goals() end)
-    return ok and type(goals) == "table" and goals or {}
+    return ok and type(goals) == "table" and ns.rareDrops.With(goals) or {}
 end
 
 -- The steps' own registration: what route steps brought (on the route, or remembered).

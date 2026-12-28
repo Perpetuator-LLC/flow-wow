@@ -2747,14 +2747,16 @@ local function updateList()
     local modeTitle = ns.routeMode.Ask("title")   -- (Flow Plan: "Stop 2 of 4: Undercity")
     -- (0.35.861) An area's kills are one row (Areas.lua): counted, listed and numbered as one.
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
+    -- (26.53.5) Things that drop rarely from everything around: one step for all of them, after the route's (RareDrops.lua).
+    local rare = ns.rareDrops.OnWay()
     list.title:SetText(string.format("%s: %d steps, about %d yd%s%s",
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
-        fold and #fold.rows or #plan, plan[#plan] and plan[#plan].cum or 0,
+        (fold and #fold.rows or #plan) + #rare, plan[#plan] and plan[#plan].cum or 0,
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
             .. ((modeTitle or profsOnly) and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or "") .. (modeTitle and "  |cff888888(click: change)|r" or "")))
     list.modeBtn:SetShown(modeTitle ~= nil)
-    if #plan == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
+    if #plan == 0 and #rare == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
     if #plan == 0 and #away > 0 then
@@ -2803,6 +2805,7 @@ local function updateList()
     local entries = {}
     -- (An area's kills: one row, at the first of them, its yards all of theirs.)
     for _, e in ipairs(M.RouteEntries(plan, fold)) do entries[#entries + 1] = e end
+    for _, g in ipairs(rare) do entries[#entries + 1] = { way = g } end
     local nRoute = #entries
     for _, e in ipairs(M.FoldBlocked(blocked, M.openFolds)) do entries[#entries + 1] = e end
     for _, a in ipairs(away) do entries[#entries + 1] = { away = a } end
@@ -2853,6 +2856,16 @@ local function updateList()
             r.text:SetText(ns.nav:FormatStop(e.i, s.goal, labels[e.i], e.members))
             r.leg:SetWidth(0)
             r.leg:SetText(string.format("+%d yd", e.leg or s.leg or 0))
+            r:Show()
+        elseif e and i <= fit and e.way then
+            local g = e.way
+            r.key, r.isHidden, r.blocked, r.goal = g.key, false, nil, g
+            r.go.active, r.go.selected = false, false
+            r.go:Paint(r.go:IsMouseOver())
+            r.go:Show()
+            r.text:SetText(ns.nav:FormatStop(0, g))
+            r.leg:SetWidth(0)
+            r.leg:SetText(ns.rareDrops.Here(g) and "" or ("|cff888888" .. (ns.rareDrops.ZoneWords(g) or "elsewhere") .. "|r"))
             r:Show()
         elseif e and i <= fit and e.blocked then
             local b = e.blocked

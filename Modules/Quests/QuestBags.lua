@@ -417,7 +417,7 @@ end
 local function stepsByQuest()
     local N, by = ns.nav, {}
     if not (N and N.Goals) then return by end
-    for _, list in ipairs({ N:Goals() or {}, N.blockedGoals or {}, N.hiddenGoals or {} }) do
+    for _, list in ipairs({ ns.rareDrops.With(N:Goals(), N.alongGoals), N.blockedGoals or {}, N.hiddenGoals or {} }) do
         for _, g in ipairs(list) do
             local qid = type(g.key) == "string" and tonumber(g.key:match("^(%d+):"))
             if qid then

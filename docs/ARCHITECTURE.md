@@ -539,6 +539,16 @@ their own (`EA.Counts`: things, places, people, pickups, hand-ins) by who lives 
 
 Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
 
+### Rare things from everywhere: one step (26.53.5)
+
+`Modules/Nav/RareDrops.lua` (`ns.rareDrops`). `RD.Rare(rates)` is the rule: more than `DC.MANY` kinds of mob, the best tenth under `DC.WORTH` in 100, and no few that drop it well.
+
+- `RD.Apply`, in `N:Collect` before `N.ResolveNeeds`, takes such steps out and puts one in: `{ key = "rare:...", rare = true, along = true, parts = { the steps } }`. It's in `N.alongGoals`, never planned; put first it's a step with places. `goal.inWorld` and `goal.allOver` (Goals.lua) are what the rule needs to know of a step.
+- **Whoever looks a step up by quest or item asks `ns.rareDrops.With(goals, N.alongGoals)`**: a group's `parts` aren't in `N:Goals()`. What waits for a part gets its `blockedBy` from the fold. `goal.inGroup` (`RD.Tag`) carries a picked group through a custom route's cuts.
+- Buying: `qbuy:` steps become one, `rareBuy = true` with `parts` (`BS.Goals` opens it). `RD.Shop`, `RD.Budget` and `RD.House` are the price rule; `AH:PriceAt(id, neutral)` reads one house's prices wherever you stand.
+- `RT.Rows` (RouteTracker.lua) is what the tracker's rows are: `RT.WAYS` things on the way at most, the rest behind `RT.WayEntry`'s row.
+- `L.Reach` (Leftovers.lua): can you come to a quest that has no step now? `V.WantBack` and `V.BuyBack` (Vendor.lua): what Flow sold and a quest misses. "--- rare drops" in the diagnostics; exported with state `way` and `parts`. Tests: `Modules/Tests/RareDrops.lua`.
+
 What a quest pays (`ns.xpValue.Worth(id, questLevel, myLevel, inLog)`, 0.35.820): the game's
 `GetQuestLogRewardXP` while it's in your log, else Questie's per-quest table (QuestieDB's Forever
 `QuestXP.db`, read at runtime, never copied) times your share (`X.Share`: Forever's 100/80/60/50%),

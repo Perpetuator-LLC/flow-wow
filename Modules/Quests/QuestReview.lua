@@ -171,6 +171,7 @@ function QR.Verdict(i)
         return "run", "a battleground's quest"
     end
     if i.onRoute then return "now", "on your route" .. (i.purpose and (": " .. i.purpose) or "") end
+    if i.rare then return "now", i.rare .. (i.purpose and ("; " .. i.purpose) or "") end   -- (26.53.5)
     local away = i.cont ~= nil and i.myCont ~= nil and i.cont ~= i.myCont
     -- (0.35.950) A custom route in force sets every other step aside (Focus.lua): that's why it isn't on
     -- your route, not your zones. "Your route is one step" with 29 quests in the log read as nothing to do.
@@ -325,6 +326,16 @@ function QR.Facts()
     if N then
         look(N:Goals(), false)
         look(N.blockedGoals, true)
+        -- (26.53.5) Its things drop rarely from everything around: got on the way, in one step with others (RareDrops.lua).
+        for _, g in ipairs(N.alongGoals or {}) do
+            if g.rare then
+                look(g.parts, false)
+                for _, p in ipairs(g.parts) do
+                    local f = facts[questOf(p.key) or -1]
+                    if f then f.rare = string.format("on the way: %s", g.text) end
+                end
+            end
+        end
         look(N.hiddenGoals, false)
         -- (0.35.950) And the steps a custom route in force sets aside (Focus.lua, F.SetAside): each quest
         -- still says where it stands and who takes it.

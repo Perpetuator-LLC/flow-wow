@@ -554,6 +554,7 @@ local function questGoals(db, q, goals, opts)
                         -- (The item it collects: a step to get a thing that lies in your bank isn't one, QuestBags.lua.)
                         item = (od.Type == "item") and od.Id or nil,
                         moreMobs = ns.quests.MoreMobs(mobs, verb == "Collect"),   -- (hold Ctrl over the step: every mob)
+                        inWorld = #holders > 0 or nil,   -- (26.53.5: picked up in the world too: RareDrops.lua)
                         droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
                         mobIds = #mobIds > 0 and mobIds or nil,   -- (0.35.802: HeldTip.lua)
                         kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or "use",
@@ -743,7 +744,7 @@ local function questGoals(db, q, goals, opts)
                             key = key0, points = {}, title = title, level = quest.level, kind = "collect", item = itemId, target = name0,
                             text = (title and (title .. ": ") or "") .. "Get " .. name0 .. " (drops from many mobs here)",
                             blockedBy = "drops rarely from many mobs around here (too many to place): it comes while you quest nearby, or buy it at the auction house",
-                            blockedShort = "drops all over",
+                            blockedShort = "drops all over", allOver = true,   -- (26.53.5: RareDrops.lua, one step for all of them)
                             details = details,
                         }
                     end

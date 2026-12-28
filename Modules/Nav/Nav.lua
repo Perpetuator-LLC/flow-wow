@@ -1051,6 +1051,10 @@ function N:Collect(gathered)
     end
     if ns.crossings and ns.crossings.Undo then ns.crossings.Undo(list) end   -- (26.52.39: the last plan's order round a crossing)
     N.allSteps = list   -- (26.52.49: every step there is, before anything is cut: Flow Plan reads them, FlowPlan.lua)
+    if ns.rareDrops then
+        local okT, errT = pcall(ns.rareDrops.Tag, list)
+        if not okT then ns:Log("nav", "rare drops: " .. tostring(errT)) end
+    end
     -- Only the kinds of step you ticked (the route menu's "Route includes":
     -- current quests, new quests, training, professions...). Steps no kind
     -- claims stay: a dungeon run you prepared, party steps. First of all, so
@@ -1153,6 +1157,11 @@ function N:Collect(gathered)
     if ns.eliteAreas then
         local okE, errE = pcall(ns.eliteAreas.Apply, list)
         if not okE then ns:Log("nav", "elites round your steps: " .. tostring(errE)) end
+    end
+    -- (26.53.5) Quest things that drop rarely from nearly every mob around are one step, on the way (RareDrops.lua).
+    if ns.rareDrops then
+        local okR, res = pcall(ns.rareDrops.Apply, list, watchAll)
+        if okR then list = res else ns:Log("nav", "rare drops: " .. tostring(res)) end
     end
     -- What steps need first (Needs.lua): after the step that provides it, or
     -- blocked with the reason when nothing on the route does.
@@ -4336,6 +4345,11 @@ function N:FormatStop(i, goal, label, members)
             area and (ns.areaTip.Swatch(area) .. " ") or "", k and k.color.hex or "ffffff", text,
             around and string.format(" |cff888888(%s)|r", around) or "")
     end
+    -- (26.53.5) Things that drop rarely from everything around: one line for all of them (RareDrops.lua).
+    if goal.rare and goal.along then
+        local k = ns.theme.kinds[self:StopKind(goal)]
+        return string.format("%s|cff%s%s|r", k and k.icon and string.format("|T%s:13:13|t ", k.icon) or "", k and k.color.hex or "ffffff", ns.rareDrops.Words(goal))
+    end
     local kindName = self:StopKind(goal)
     local kind = ns.theme.kinds[kindName]
     local path = kind and kind.icon
@@ -5491,7 +5505,7 @@ function N.CustomStep(g, quiet)
     -- (A crossing set as your custom route, for no step beyond it: it's the line itself.)
     if not first and g.key:find("^cross:") and ns.focus.Custom() and #ns.db.nav.focus == 0 then ns.focus.AddKey(g.key, g.text or g.title) end
     if first and not quiet then ns:Print(N.AddedWords(g.text or g.title or g.key)) end
-    if g.canPick then N.RequestCollect("a held step you picked") end   -- (26.52.127: it was off the route; picked, it's on it)
+    if g.canPick or g.key:find("^rare:") then N.RequestCollect("a held step you picked") end   -- (26.52.127: it was off the route; picked, it's on it)
     return res
 end
 -- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), beside (N.CustomAddTip), disabled, why.
