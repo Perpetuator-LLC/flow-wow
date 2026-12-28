@@ -554,7 +554,7 @@ other side's mobs are filed friendly.
 `Modules/Quests/LearnQuest.lua` (`ns.learnQuest`, 26.53.17). The quest data files "Learn: Apprentice Riding" as a creature, the trainer, so it was a mob to kill.
 
 - **Which objectives** (`LQ.Lesson`, pure): the game's own kind (`objectiveType` 5, or `type` "spell" at a trainer), else its trainer (`npcFlags`) and a lesson Flow knows by name, in the client's language, else the
-  English "Learn: ...". A trainer alone isn't one ("Report to ..."), nor the quest data's "spell" kind (a spell to cast). `E^obj` in the export and "--- quests to learn something" carry the game's kind.
+  English "Learn: ...". Read in the game on 28 December: Learning to Ride is kind 14 (criteria), type "object", so it's its trainer and its name that tell. A trainer alone isn't one ("Report to ..."), nor the quest data's "spell" kind (a spell to cast). `E^obj` in the export and "--- quests to learn something" carry the game's kind.
 - **The price** (`LQ.Judge`): `MT.Price` for the first riding lesson; else `ns.db.lessons` (per character: what a trainer's window showed for a lesson your quests ask for, and every riding lesson, `LQ.Take`), your class trainer's list,
   `ns.db.recipeSources`, `SP.TierCost`. None seen: `goal.optional` and `goal.priceUnseen`, never a made-up `cost`.
 - **The step**: `ns.quests.LessonStep` (Goals.lua) from `LQ.Fields`: kind `classtrainer` or `proftrainer`, `goal.learns` (the lesson), no `area`, `mobIds` or `droppers`.

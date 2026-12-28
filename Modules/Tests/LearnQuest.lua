@@ -20,18 +20,25 @@ local function questDb(flags, said)
         GetItem = function() end,
     }
 end
--- What Flow has read: { riding, lessons, class, recipes, ride = you can ride, have = your gold in copper }
+-- What Flow has read: { riding, lessons, class, recipes, ride = you can ride, have = your gold in copper }. All of it is
+-- stood in for: a player who has seen a riding trainer has the price in their own data (26.53.21: one failed there).
 local function having(o, fn)
-    with(ns.quests, "UiMapForArea", function() return 1412 end, function()
-        with(ns.mounts, "HasRiding", function() return o.ride or false end, function()
-            with(ns.mounts, "Have", function() return o.have or 0 end, function()
-                with(ns.learnQuest, "Sources", function()
-                    return { riding = o.riding, ridingNames = ns.learnQuest.RidingNames(), canRide = function() return o.ride or false end,
-                        lessons = o.lessons or {}, class = o.class or {}, classSet = {}, recipes = o.recipes or {}, tier = function() end }
-                end, fn)
-            end)
-        end)
-    end)
+    local LQ = ns.learnQuest
+    for _, s in ipairs({
+        { ns.quests, "UiMapForArea", function() return 1412 end },
+        { ns.mounts, "HasRiding", function() return o.ride or false end },
+        { ns.mounts, "Have", function() return o.have or 0 end },
+        { ns.db.mount, "riding", o.riding },
+        { LQ, "asked", {} },   -- (what your quests ask for: the made-up lessons don't join it)
+        { LQ, "Sources", function()
+            return { riding = o.riding, ridingNames = LQ.RidingNames(), canRide = function() return o.ride or false end,
+                lessons = o.lessons or {}, class = o.class or {}, classSet = {}, recipes = o.recipes or {}, tier = function() end }
+        end },
+    }) do
+        local inner = fn
+        fn = function() with(s[1], s[2], s[3], inner) end
+    end
+    fn()
 end
 -- The quest's steps: its objective's and its hand-in. obj: the log's, or its words
 local function steps(o, obj, flags, said)

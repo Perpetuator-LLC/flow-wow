@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.21
+
+- Self-tests only, nothing changes in play: the ones for quests to learn something and for people to speak to no longer depend on your own data. One failed once Flow had read the riding price from a trainer; two more would have with "Hold hard and elite quests while solo" off,
+  or on a client that isn't in English. Tried offline with and without such data; not checked in game.
+
 ## 26.53.20
 
 - **"Speak with ..." is a step to talk to someone, not a mob to kill.** The quest data lists everyone a quest is about as a creature, so "Listen to Thrall" had the skull of a kill, a search area and "[Elite]", and waited until you were high enough to beat him.

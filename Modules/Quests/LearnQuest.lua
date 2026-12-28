@@ -29,7 +29,9 @@ ns:PerCharacter("lessons")
 -------------------------------------------------------------------------------
 -- 1. Is this objective a lesson?
 -------------------------------------------------------------------------------
-LQ.LEARN_TYPE = 5   -- the game's number for "learn a spell" (Enum.QuestObjectiveType.LearnSpell), where it doesn't name it
+-- The game's number for "learn a spell" (Enum.QuestObjectiveType.LearnSpell), where it doesn't name it. Learning to Ride
+-- isn't filed so: the game calls it an "object" of kind 14, a list of criteria (read 28 December). Its trainer and name tell.
+LQ.LEARN_TYPE = 5
 local function learnType()
     local e = type(Enum) == "table" and Enum.QuestObjectiveType
     return type(e) == "table" and tonumber(e.LearnSpell) or LQ.LEARN_TYPE

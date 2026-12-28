@@ -6,7 +6,9 @@ local with = ns.tests.With
 local ID, WHO, ENDER = 987654518, 987654101, 987654102
 local TALK, WAIT, INTERACT, SLAY = 5, 3, 17, 1
 
--- A quest about one creature. o: { icon, rank, said, level, words (nil: not said), need, have, who, name }
+-- This client's own words for a kill ("slain" on an English one).
+local function slain(count) return string.format("Test Elder %s: %s", ns.questGivers.SlainWord(QUEST_MONSTERS_KILLED), count) end
+-- A quest about one creature, with hard and elite quests held and the usual level limit, whatever you've set. o: { icon, rank, said, level, words (nil: not said), need, have, who, name }
 local function step(o)
     local od = { Type = "monster", Id = WHO, Icon = o.icon }
     local db = {
@@ -19,8 +21,12 @@ local function step(o)
     }
     local goals, by = {}, {}
     with(ns.quests, "UiMapForArea", function() return 1412 end, function()
-        ns.quests.QuestGoals(db, { id = ID, title = "Test Tale", complete = false, objectives = { { text = o.words, type = "monster", finished = false, have = o.have, need = o.need } } },
-            goals, { level = 30, grouped = false, waypoint = function() end, who = o.who })
+        with(ns.quests, "HoldHard", function() return true end, function()
+            with(ns.quests, "Above", function() return 2 end, function()
+                ns.quests.QuestGoals(db, { id = ID, title = "Test Tale", complete = false, objectives = { { text = o.words, type = "monster", finished = false, have = o.have, need = o.need } } },
+                    goals, { level = 30, grouped = false, waypoint = function() end, who = o.who })
+            end)
+        end)
     end)
     for _, g in ipairs(goals) do by[g.key] = g end
     return by[ID .. ":1"], by[ID .. ":done"], db
@@ -53,10 +59,10 @@ ns:Register("test", "talk steps: several to speak to keep their area, and a frie
 end)
 
 ns:Register("test", "talk steps: a real kill stays one, whatever the data calls the mob", function(t)
-    local g = step({ rank = 1, words = "Test Elder slain: 0/1" })
+    local g = step({ rank = 1, words = slain("0/1") })
     t:ok(g and g.kind == "kill" and g.elite and g.blockedBy ~= nil and g.area == true, "friendly in the data, no mark: a kill, held as an elite's is")
     t:eq(#(g and g.mobIds or {}), 1, "with its mob")
-    t:eq((step({ icon = INTERACT, words = "Test Elder slain: 0/8" }) or {}).kind, "kill", "marked wrong, but the log says slain")
+    t:eq((step({ icon = INTERACT, words = slain("0/8") }) or {}).kind, "kill", "marked wrong, but the log says slain")
     t:eq((step({ icon = INTERACT, said = "Slay 8 Test Elders." }) or {}).kind, "kill", "or the quest does")
 end)
 
