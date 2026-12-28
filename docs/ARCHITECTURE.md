@@ -1939,6 +1939,9 @@ both windows as the player left them after.
 - **What you're in the middle of is put aside for each test** (26.53.12, `Modules/TestAside.lua`): `ns.tests.RunOne` calls `A.Take` before a test and `A.Back` after it, `R.MendLight` calls `A.BackAll` for one that was stopped.
   The trip there and back, picks, custom route, hidden steps, a crossing or flight set off with, and the crossings on the route are gone during a test, so a made-up step is picked as itself whichever continent you're on; the route's steps and plan
   stay and are put back. It matters most at a reload: the tests run before the step you were on and your picks are saved (the order in `Flow.toc`). Where you stand isn't stood in for: a test that needs a place stands in `N.PlayerPos`.
+- **A test starts outside, wherever you are** (26.53.27, `Modules/Inside.lua`, `ns.inside`): the one place that asks the game whether you're in a dungeon. `I.Where()` gives inside or not and the kind (`party`, `raid`, `pvp`, ..., `none`),
+  `I.Info()` its name, difficulty and number. Each caller keeps its own meaning (a dungeon only, a raid too, anything inside). `I.stand` is a test's own place (`{ kind, name, difficulty, id, map }`), put aside by a `testAside`; light mode's one-second
+  answer isn't carried between the two. `tools/lint.ps1` refuses `IsInInstance` and `GetInstanceInfo` in any other file.
 - **By hand** (`R.Typed`): the rest of the kept run (`/flow test all`: every one again) at `R.FRAME` ms a frame, no copy (you're playing
   meanwhile), waiting in a fight; it says first how long it takes (`R.LeftMs`). This is how a version is tested whole before a release.
 - **Said:** `R.TopLine` is the diagnostics' third line on a developer install; a stopped run is a

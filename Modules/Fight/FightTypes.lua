@@ -39,7 +39,7 @@ function F:Info()
         bossFrame = UnitExists("boss1"),
         attackers = math.max(ns.tracker and ns.tracker:AttackerCount() or 0, enemyPlatesInCombat()),
         inGroup = IsInGroup and IsInGroup() or (GetNumPartyMembers and GetNumPartyMembers() > 0),
-        inInstance = select(2, IsInInstance()) ~= "none",
+        inInstance = select(2, ns.inside.Where()) ~= "none",
     }
 end
 

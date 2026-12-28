@@ -343,7 +343,7 @@ end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if not (isLogin or isReload) then return end
     C_Timer.After(20, function()
-        if not InCombatLockdown() and not (IsInInstance and IsInInstance()) then pcall(SR.FixSlots) end
+        if not InCombatLockdown() and not ns.inside.Where() then pcall(SR.FixSlots) end
     end)
 end)
 

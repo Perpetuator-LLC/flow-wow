@@ -492,9 +492,7 @@ end })
 
 -- (26.53.4) In a dungeon or a raid: there's always a fight ahead.
 function BI.InDungeon()
-    if not IsInInstance then return false end
-    local ok, inside, kind = pcall(IsInInstance)
-    kind = ok and A.Safe(inside) and A.Safe(kind) or nil
+    local _, kind = ns.inside.Where()
     return kind == "party" or kind == "raid"
 end
 -- About to kill a lot: at a kill / loot step, in a dungeon, or just after a fight.

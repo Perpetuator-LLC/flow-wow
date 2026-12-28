@@ -437,7 +437,7 @@ ns:Register("fightProbe", "killCost", {
         local now, walk = GetTime(), nil
         if window then K.Step(window, now); walk = settle("pull") end
         fight = { seen = {}, xp = {}, my = f.level, t = f.t, alone = not (IsInGroup and yes(IsInGroup())),
-            town = yes(IsResting and IsResting()) or yes(IsInInstance and IsInInstance()),
+            town = yes(IsResting and IsResting()) or (ns.inside.Where()),
             lead = aimAt and now - aimAt <= K.LEAD and now - aimAt or 0, walk = walk }
         aimAt = nil
         look(fight)

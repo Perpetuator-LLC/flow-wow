@@ -434,13 +434,13 @@ function ns.LiteWhy(inInstance, kind, boss, inRaid, setting)
     if inRaid then return "in a raid group" end
     return nil
 end
-local liteAt, liteVal = 0, false
+local liteAt, liteVal, liteStand = 0, false, nil
 function ns.Lite()
     local now = GetTime()
-    if now - liteAt < 1 then return liteVal end
-    liteAt = now
-    local inInstance, kind = false, nil
-    if IsInInstance then inInstance, kind = IsInInstance() end
+    -- (Inside.lua: a self-test's place isn't yours, nor yours a self-test's.)
+    if now - liteAt < 1 and liteStand == ns.inside.stand then return liteVal end
+    liteAt, liteStand = now, ns.inside.stand
+    local inInstance, kind = ns.inside.Where()
     local boss = IsEncounterInProgress and IsEncounterInProgress() or false
     local inRaid = IsInRaid and IsInRaid() and true or false
     ns.liteWhy = ns.LiteWhy(inInstance, kind, boss, inRaid, ns.db and ns.db.perf and ns.db.perf.lite)

@@ -351,15 +351,9 @@ end
 
 -- Where you are: inside an instance that is a run? -> inside, map id, difficulty, name
 function R.Where()
-    if not IsInInstance then return false end
-    local ok, inside, kind = pcall(IsInInstance)
-    inside, kind = ok and A.Safe(inside), ok and A.Safe(kind)
-    if not (inside and R.RUN_KIND[kind or ""]) then return false end
-    local name, diff, id
-    if GetInstanceInfo then
-        local okI, n, _, d, _, _, _, _, mapID = pcall(GetInstanceInfo)
-        if okI then name, diff, id = A.Safe(n), A.Safe(d), A.Safe(mapID) end
-    end
+    local inside, kind = ns.inside.Where()
+    if not (inside and R.RUN_KIND[kind]) then return false end
+    local name, diff, id = ns.inside.Info()
     return true, id or name or "?", tonumber(diff) or 0, name or "?"
 end
 

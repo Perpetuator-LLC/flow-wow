@@ -106,8 +106,7 @@ end
 function RT.NoteGameTracker(f)
     RT.gameShows = RT.gameShows + 1
     if RT.gameShows > 6 then return end
-    local inside, kind = false, nil
-    if IsInInstance then inside, kind = IsInInstance() end
+    local inside, kind = ns.inside.Where()
     ns:Log("tracker", RT.GameTrackerLine(db().gameTracker, InCombatLockdown() and true or false, inside and kind or nil,
         RT.QuestieTrackerShown(), f.IsProtected and f:IsProtected() and true or false, f.GetName and f:GetName()))
 end

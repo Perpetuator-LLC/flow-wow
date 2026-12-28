@@ -251,11 +251,10 @@ DM.api = {
 
 -- The dungeon you're in: its name and the map the game has you on.
 function DM.Inside()
-    if not IsInInstance then return nil end
-    local ok, inside, kind = pcall(IsInInstance)
-    if not (ok and inside and (kind == "party" or kind == "raid")) then return nil end
-    local name = GetInstanceInfo and GetInstanceInfo() or nil
-    local map
+    local inside, kind = ns.inside.Where()
+    if not (inside and (kind == "party" or kind == "raid")) then return nil end
+    local name, map = (ns.inside.Info())
+    if ns.inside.stand then return name, ns.inside.stand.map end   -- (a self-test's dungeon: not the map you're really on)
     if C_Map and C_Map.GetBestMapForUnit then
         local okM, m = pcall(C_Map.GetBestMapForUnit, "player")
         map = okM and m or nil

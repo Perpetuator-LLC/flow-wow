@@ -573,7 +573,7 @@ ns.perf.NewTicker(1, function() pcall(EA.Look) end)
 function EA.Died(enemy, level)
     local class = enemy and enemy.class
     if not (class == "elite" or class == "rareelite" or class == "worldboss") then return nil end
-    if select(2, IsInInstance()) ~= "none" then return nil end
+    if select(2, ns.inside.Where()) ~= "none" then return nil end
     local N = ns.nav
     local p = N:PlayerPos()
     local steps = {}
@@ -612,7 +612,7 @@ local looked = {}   -- [npc id] = "same" (as the quest data has it), "new" or "e
 local function see(unit)
     local id = ns.whoGives and ns.whoGives.NpcIdOf and ns.whoGives.NpcIdOf(unit)
     if not id or looked[id] == "same" then return end
-    if ns.api.Safe(UnitIsPlayer(unit)) or ns.api.Safe(UnitPlayerControlled(unit)) or select(2, IsInInstance()) ~= "none" then return end
+    if ns.api.Safe(UnitIsPlayer(unit)) or ns.api.Safe(UnitPlayerControlled(unit)) or select(2, ns.inside.Where()) ~= "none" then return end
     local reaction, level = ns.api.Safe(UnitReaction(unit, "player")), ns.api.Safe(UnitLevel(unit))
     if not (type(reaction) == "number" and reaction <= 3 and type(level) == "number" and level > 0) then return end
     local class = ns.api.Safe(UnitClassification(unit))

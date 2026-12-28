@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.27
+
+Not checked in game yet:
+
+- **Flow's self-tests give the same answer inside a dungeon as outside.** Eight of them failed when you reloaded in a dungeon, though nothing was wrong: there the Flow Tracker shows the dungeon and a custom route waits until
+  you're out. Each test now starts outside, wherever you are. For you nothing changes: every part of Flow still counts a dungeon, a raid or a battleground as it did.
+
 ## 26.53.26
 
 Not checked in game yet:

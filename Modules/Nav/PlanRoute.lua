@@ -547,7 +547,7 @@ end
 
 -- Where nothing is judged: in a dungeon, and on a flight. (26.52.67: functions of their own, so the self-tests can say
 -- where you are. One failed for being run while you flew.)
-function PR.Inside() return IsInInstance ~= nil and (IsInInstance()) and true or false end
+function PR.Inside() return (ns.inside.Where()) end
 function PR.OnTaxi() return UnitOnTaxi ~= nil and ns.rotation ~= nil and ns.rotation.Yes(UnitOnTaxi("player"), false) and true or false end
 
 function PR.Tick()

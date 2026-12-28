@@ -33,7 +33,7 @@ ns.testAside = A
 ns:Register("testAside", "nav saved", {
     of = function() return ns.db and ns.db.nav end,
     none = { "roundTrip", "roundDone", "selectedKey", "picks", "trip", "arrivedHold" },
-    empty = { "focus", "focusLog", "hidden" },
+    empty = { "focus", "focusLog", "hidden", "dungeonIn" },   -- (dungeonIn: the dungeon you're in or just left)
     keep = { "sorter", "baseSorter" },
     -- (A custom route without its lines is your usual order, as at a load: Focus.lua.)
     start = function(nav) if nav.sorter == "custom" or nav.sorter == "selected" then nav.sorter = nav.baseSorter end end,

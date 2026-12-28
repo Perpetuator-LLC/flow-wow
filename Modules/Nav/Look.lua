@@ -943,11 +943,9 @@ function L.BegunAt(was, begun, names, fromStep, place)
 end
 -- Which dungeon, battleground or raid you're in; "" outside.
 function L.Place()
-    if not IsInInstance then return "" end
-    local ok, inside, kind = pcall(IsInInstance)
-    if not ok or not A.Safe(inside) or A.Safe(kind) == "none" then return "" end
-    local okI, id = pcall(function() return (select(8, GetInstanceInfo())) end)
-    return tostring(okI and A.Safe(id) or "inside")
+    local inside, kind = ns.inside.Where()
+    if not inside or kind == "none" then return "" end
+    return tostring(select(3, ns.inside.Info()) or "inside")
 end
 -- Is a live one in sight? cands: L.Candidates'.
 function L.InSight(cands)

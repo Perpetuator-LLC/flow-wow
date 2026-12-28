@@ -358,12 +358,11 @@ end
 -------------------------------------------------------------------------------
 
 local lastXP, lastMax, lastLevel
-local function inInstance() return IsInInstance and IsInInstance() and true or false end
 local function onXP()
     local xp, max, level = safe(UnitXP("player")), safe(UnitXPMax("player")), UnitLevel("player")
     if type(xp) ~= "number" or type(max) ~= "number" then return end
     if max > 0 then maxes()[level] = max end
-    if lastXP and not inInstance() then
+    if lastXP and not ns.inside.Where() then
         local gained = (level > lastLevel) and ((lastMax - lastXP) + xp) or (xp - lastXP)
         if gained > 0 then
             local row = split()[level] or { q = 0, a = 0 }
@@ -377,7 +376,7 @@ ns:On("PLAYER_XP_UPDATE", onXP)
 ns:On("PLAYER_ENTERING_WORLD", onXP)
 ns:On("QUEST_TURNED_IN", function(questID, xp)
     local id, gained = safe(questID), safe(xp)
-    if type(gained) == "number" and gained > 0 and not inInstance() then
+    if type(gained) == "number" and gained > 0 and not ns.inside.Where() then
         local level = UnitLevel("player")
         local row = split()[level] or { q = 0, a = 0 }
         row.q = row.q + gained

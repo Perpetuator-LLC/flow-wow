@@ -2163,10 +2163,10 @@ end
 -------------------------------------------------------------------------------
 
 local function currentDungeon()
-    if not (IsInInstance and dungeons) then return nil end
-    local inside, kind = IsInInstance()
+    if not dungeons then return nil end
+    local inside, kind = ns.inside.Where()
     if not inside or kind ~= "party" then return nil end
-    local name = GetInstanceInfo and GetInstanceInfo()
+    local name = ns.inside.Info()
     if not name then return nil end
     for key, d in pairs(dungeons) do
         if d.name == name then return key end
@@ -3792,7 +3792,7 @@ end
 local lastXP, lastMax, lastLevel
 local function onXP()
     local xp, max, level = UnitXP("player"), UnitXPMax("player"), UnitLevel("player")
-    if lastXP and not (IsInInstance and IsInInstance()) then
+    if lastXP and not ns.inside.Where() then
         local gained = (level > lastLevel) and ((lastMax - lastXP) + xp) or (xp - lastXP)
         if gained > 0 then
             local s = charData("xpSamples")

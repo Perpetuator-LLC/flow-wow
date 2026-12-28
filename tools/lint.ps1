@@ -54,6 +54,15 @@ foreach ($s in ($luaFiles | Select-String -Pattern 'with\(\s*(_G|[A-Z][A-Za-z0-9
 }
 if ($taint -eq 0) { "game globals untouched by tests" }
 
+# (26.53.27) "Are you in a dungeon" is asked in one place, Modules\Inside.lua (ns.inside.Where, ns.inside.Info): a self-test
+# can say where it stands there, and eight failed for being run in a dungeon while each file asked the game itself.
+$asks = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Inside.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])(IsInInstance|GetInstanceInfo)(?![\w`"'])")) {
+    "{0}:{1}: asks the game where you are; use ns.inside.Where() or ns.inside.Info() (Modules\Inside.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $asks = 1
+}
+if ($asks -eq 0) { "being in a dungeon is asked in one place" }
+
 # A function defined twice in one file (function N:InArea ... function N:InArea):
 # the later one silently replaces the first, and every call meant for the
 # first gets the wrong arguments. It broke the map twice (ShowStop, 0.35.76;
@@ -362,5 +371,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

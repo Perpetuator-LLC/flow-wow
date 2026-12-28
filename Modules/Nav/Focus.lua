@@ -256,7 +256,7 @@ function F.DungeonWhy(line)
     local D = ns.dungeons
     local ok, run = pcall(D.Run, D, line.dungeon)
     run = ok and run or nil
-    local been, inside = ns.db.nav.dungeonIn, IsInInstance and IsInInstance() or false
+    local been, inside = ns.db.nav.dungeonIn, (ns.inside.Where())
     return F.DungeonNone(run and run.name or line.title, { run = run ~= nil, ticked = D:IsPrepared(line.dungeon), inside = inside,
         been = run ~= nil and been ~= nil and been.key == run.dungeon, door = run ~= nil and run.entrance ~= nil,
         done = run ~= nil and #(run.ready or {}) > 0 })

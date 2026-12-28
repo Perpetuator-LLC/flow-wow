@@ -27,8 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.26; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.27; unchecked)
 
+- [ ] (26.53.27) Inside a dungeon, `/flow test`, then `/reload`. **See:** no failure that isn't there outside, and in the dungeon the Flow Tracker still shows its quests, Flow Dungeon Map its map and the route waits as before. **(unchecked)**
 - [ ] (26.53.26) Travel a minute in the open in your travel form or on your mount, then `/flow transit`. **See:** "ways are weighed at ... yd a second: your long walks", near that speed. In a city with a flight as the next step, take a few steps on foot, then in the form.
   **See:** the flight stays, and only "you last moved at" changes. **(unchecked)**
 - [ ] (26.53.25) Log in, wait half a minute out of a fight, then `/flow gates`. **See:** at the end "walked ways": your continent with its points, "worked out in ... ms over ... frames, the longest ... ms" (a few ms), and the ways set aside. No stutter while it
