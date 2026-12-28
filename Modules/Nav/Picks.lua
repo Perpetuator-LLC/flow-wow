@@ -211,7 +211,6 @@ function PK.Lead(entry)
             entry.ran = true
             pcall(D.Prepare, D, entry.dungeon)
         end
-        if D and D.Asked then D:Asked(entry.dungeon) end
     end
     PK.Put(entry)
     changed("a step put first: " .. tostring(entry.title or entry.key))
@@ -321,7 +320,6 @@ function PK.Look()
     local list = PK.List()
     if not list[1] then return end
     N.selection.keys = PK.Keys(N:Goals())
-    if ns.focus.State() == "first" then pcall(ns.focus.NoteDungeons, list, N:Goals()) end
     if not N.PickDone(nil, nil, true, GetTime() - (N.loadedAt or 0)) then return end
     local left, went, missed = PK.Left(list, PK.There)
     if missed then C_Timer.After(1, function() N.RequestCollect("is a step put first done?") end) end

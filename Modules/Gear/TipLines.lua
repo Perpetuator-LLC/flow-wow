@@ -208,13 +208,14 @@ function G.TipLine(link, rule, s)
     local said = {}
     for _, l in ipairs(s.lines or {}) do
         local t = type(l.left) == "string" and l.left or ""
-        if t:find("^Equip:") or t:find("^Use:") or t:find("^Chance on hit:") then said[#said + 1] = t end
+        -- (26.53.10: and what it asks of you: "Servomechanic Sledgehammer requires engineering" wasn't in a save.)
+        if t:find("^Equip:") or t:find("^Use:") or t:find("^Chance on hit:") or t:find("^Requires ") then said[#said + 1] = t end
     end
     return string.format("  %s {%s}: %d line(s), %s%s%s; %s", tostring(link), tostring(rule), #(s.lines or {}),
         s.whole and "whole" or ("NOT whole: " .. tostring(s.why)),
         s.whole and s.half > 0 and string.format(" (not at first, %d time(s): %s)", s.half, tostring(s.why)) or "",
         s.late and string.format(", more came later (%s)", s.late) or "",
-        #said > 0 and table.concat(said, " | ") or "no Equip or Use line")
+        #said > 0 and table.concat(said, " | ") or "no Equip, Use or Requires line")
 end
 -- The diagnostics: what was read of each kept piece of gear in your bags, by its link and by its item number.
 function G.TipReport()

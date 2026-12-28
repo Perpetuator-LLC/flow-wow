@@ -528,11 +528,12 @@ function H.Lines()
                 if entries and n > 0 then
                     local uses = H.Uses(prof, id, entries, ctx)
                     local op = H.Opinion(uses, nil, ctx.rank, ctx.npc)
+                    local better, whyBetter = ns.betterRecipe.For(prof, id)   -- (26.53.10)
                     local parts = {}
                     for i = 1, math.min(#uses, 3) do parts[#parts + 1] = H.UseText(uses[i], nameOf, money) end
                     if #uses > 3 then parts[#parts + 1] = string.format("+%d more", #uses - 3) end
                     rows[#rows + 1] = { n = n, text = string.format("    %s x%d: %s -> %s", nameOf(id), n, table.concat(parts, " | "),
-                        op and (op.drop and ("not kept for " .. prof .. ": sold or posted") or (H.DECIDED[op.verdict] or tostring(op.verdict))) or "no opinion") }
+                        better and string.format("kept for %s: %s", better, whyBetter) or op and (op.drop and ("not kept for " .. prof .. ": sold or posted") or (H.DECIDED[op.verdict] or tostring(op.verdict))) or "no opinion") }
                 end
             end
             table.sort(rows, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.text < b.text end)

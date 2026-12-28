@@ -42,6 +42,8 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
   Flow can say where to look. The game gives no position inside, so there's none in it.
 - a quest an NPC offered although the quest data puts another one before it (26.52.87): the two quest numbers, so
   no player's Flow keeps it back for that one.
+- who sells a recipe, and the spices, books and tools Flow's guides buy (26.53.10): the item's number, the vendor's NPC number
+  and name, the map spot, the price and which side can buy there, so a "Buy Recipe" step has a place for every player.
 - recipes a profession trainer's whole list didn't have (0.35.1049): the profession, the recipe and the skill the
   list was read at, so no player is sent to a trainer to ask about a recipe it doesn't teach.
 

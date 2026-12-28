@@ -1483,6 +1483,10 @@ local function addItems(map, quest, id, inLog)
                     later = (cur and not cur.inLog) or nil }
             elseif cur.inLog and not inLog then
                 cur.later = true
+            elseif not inLog and (quest.level or 0) < (cur.level or 0) then
+                -- (26.53.10) Two quests coming up ask for it: the one you'll do first is named, and its level is
+                -- what the "easy to buy back" rule goes by (Disposition.lua D.ComingLetGo).
+                cur.quest, cur.level, cur.questID = quest.name, quest.level, id
             end
         end
     end

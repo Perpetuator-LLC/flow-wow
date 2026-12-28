@@ -50,7 +50,8 @@ end
 function G:Compare(link)
     local item = link and self:Describe(link)
     if not item then return nil end
-    local ok, why = self:CanUse(item)
+    local ok, why, needs = self:CanUse(item)
+    if why == "profession" then return { item = item, canUse = false, needsProf = needs } end
     if not ok and why ~= "train" then return { item = item, canUse = false } end
     local scores, notes = self:Score(item)
     local diffs = {}
@@ -253,9 +254,64 @@ G.CLASS_PROFICIENCY = {
     DRUID   = { [4] = set(0, 1, 2, 8), [2] = set(4, 5, 6, 10, 13, 15, 20) },
 }
 
--- true, or false plus why: "class" (your class never can) or "train" (learn
--- the weapon skill from a weapon master first).
+-- (26.53.10) Gear that asks for a profession: "Servomechanic Sledgehammer requires engineering", and Flow kept it for
+-- an effect it couldn't score, and would have offered it as an upgrade. The game's tooltip says so ("Requires
+-- Engineering", "Requires Engineering (200)"), and only that is gone by.
+-- Pure: the profession those needs ask for that you can't meet, or nil. needs: ns.api.SkillNeeds'; skill(name) ->
+-- rank, max, unsure (ns.api.Skill); any: you have some profession Flow can read (none: just after a login the game
+-- may not have said yet).
+-- -> { name, need, have (your skill; nil: you don't have it), unsure (true: Flow can't say) }
+function G.ProfShort(needs, skill, any)
+    local names = {}
+    for _, n in ipairs(ns.api.PROFESSION_NAMES) do names[n] = true end
+    for _, n in ipairs(needs or {}) do
+        if names[n.name] then
+            local rank, _, unsure = skill(n.name)
+            if rank == nil then return { name = n.name, need = n.need, unsure = (not any) or nil } end
+            if unsure and n.need > 1 then return { name = n.name, need = n.need, have = 0, unsure = true } end
+            if not unsure and rank < n.need then return { name = n.name, need = n.need, have = rank } end
+        end
+    end
+    return nil
+end
+local needsOf = setmetatable({}, { __mode = "k" })   -- [a tooltip's lines] = what it asks for (the lines are kept while whole)
+function G:ProfNeeds(link)
+    if not link then return nil end
+    local ok, lines = pcall(self.TooltipLines, self, link)
+    if not (ok and type(lines) == "table") then return nil end
+    local needs = needsOf[lines]
+    if not needs then needs = ns.api.SkillNeeds(lines); needsOf[lines] = needs end
+    if #needs == 0 then return nil end
+    return G.ProfShort(needs, ns.api.Skill, #(ns.api.Professions() or {}) > 0)
+end
+-- Pure: is it one you don't have and don't mean to learn? (Then it's of no use to you.) needs: G.ProfShort's;
+-- planned: you mean to learn it.
+function G.ProfMissing(needs, planned)
+    return type(needs) == "table" and needs.have == nil and not needs.unsure and not planned
+end
+-- Pure: "needs Engineering, which you don't have" / "needs Engineering 200 (yours is 150)".
+function G.ProfText(needs)
+    if needs.have == nil and not needs.unsure then return "needs " .. needs.name .. ", which you don't have" end
+    return string.format("needs %s%s%s", needs.name, (needs.need or 1) > 1 and (" " .. needs.need) or "",
+        needs.unsure and " (Flow can't read yours)" or string.format(" (yours is %d)", needs.have or 0))
+end
+-- Do you mean to learn it? (In your plan, or its choice in Flow Professions keeps its materials.)
+function G.ProfPlanned(name)
+    for _, p in ipairs(ns.ActiveProfessionPlan and ns:ActiveProfessionPlan() or {}) do if p.name == name then return true end end
+    local PR = ns.professions
+    return PR and PR.KeptFor and PR.KeptFor(name) and true or false
+end
+
+-- true, or false plus why: "class" (your class never can), "train" (learn
+-- the weapon skill from a weapon master first) or "profession" (and which: G.ProfShort's).
 function G:CanUse(item)
+    local ok, why = self:CanWear(item)
+    if why == "class" then return ok, why end
+    local needs = self:ProfNeeds(item.link)
+    if needs then return false, "profession", needs end
+    return ok, why
+end
+function G:CanWear(item)
     local d = ns:ClassData()
     local _, class = UnitClass("player")
     local prof = (d and d.proficiency) or G.CLASS_PROFICIENCY[class]
@@ -426,11 +482,13 @@ local function addToTooltip(tooltip, link)
     local item = G:Describe(link)
     if not item then return end
 
-    local usable, why = G:CanUse(item)
+    local usable, why, needs = G:CanUse(item)
     if not usable then
         if why == "train" then
             tooltip:AddLine(string.format("Flow: you haven't trained %s yet (a weapon master teaches it)",
                 G.SKILL_NAME[item.subclassID] or "this weapon type"), 1, 0.75, 0.3, true)
+        elseif why == "profession" then
+            tooltip:AddLine("Flow: " .. G.ProfText(needs), 1, 0.4, 0.4, true)
         else
             tooltip:AddLine("Flow: your class can't use this (sell it)", 1, 0.4, 0.4)
         end

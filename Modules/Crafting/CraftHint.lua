@@ -519,7 +519,7 @@ function H:Refresh()
     local SPm = ns.skillPlan
     local known = prof and ns.recipes and ns.recipes:Known(prof) or nil
     local cheap = (known and SPm and SPm.CheapSkillUps) and H.CheapRows(SPm.CheapSkillUps(known), 3) or {}
-    local nowRows = (known and SPm and SPm.MakeNowSkillUps) and H.MakeNowRows(SPm.MakeNowSkillUps(known), 3) or {}
+    local nowRows = (known and SPm and SPm.MakeNowSkillUps) and H.MakeNowRows(SPm.MakeNowSkillUps(known, nil, ns.betterRecipe.Skipper(prof)), 3) or {}
     -- (0.35.720) Past your level's skill (no plan step left, or its target reached): the box stays and
     -- says what more crafting gives, by the aim you picked (CraftAim.lua).
     local rank0 = prof and A.Skill(prof)

@@ -225,15 +225,6 @@ ns:Register("test", "click: pointing at a boss turns the picture to its floor, a
             t:ok(f.shown == "art:1" and f.pointBar.text:GetText():find("done outside", 1, true), "pointing at a quest: where it starts, and that it's done outside")
             q:GetScript("OnLeave")(q)
             HL.Flush()
-            -- (26.53.9) A click: its quest line, the picture kept on its floor; again: both go.
-            local QL, opened, closed = ns.questLine, nil, nil
-            with(QL, "Show", function(_, id, _, o) opened = { id = id, o = o } end, function() q:GetScript("OnClick")(q, "LeftButton") end)
-            t:ok(opened and opened.id == 1051 and opened.o ~= nil, "a click on a quest opens Flow Quest Line on it")
-            t:ok(DP.kept and DP.kept.id == 1051, "and its floor stays")
-            with(QL, "IsOn", function(id) return id == 1051 end, function()
-            with(QL, "Hide", function() closed = true end, function() q:GetScript("OnClick")(q, "LeftButton") end) end)
-            t:ok(closed and DP.kept == nil, "again: closed, and let go")
-            DP.Back()
             -- A mark pointed at lights its row.
             t:eq(DP.OnMark({ kind = "boss", npc = 3975 }), 1, "a mark lights its boss's row")
             t:ok(herod.hot and herod.hot:IsShown(), "lit")

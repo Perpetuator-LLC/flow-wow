@@ -316,6 +316,8 @@ local function verdictOf(item, key, mark)
                 v.reason = table.concat(reasons, "; ")
             end
             v = refusedGuard(v, item)
+            -- (26.53.10: a quest coming up wants it, and it's cheap to buy back: said where it goes.)
+            if item.cheapLater and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.cheapLater end
             cache[key] = v
             return v
         end
@@ -686,6 +688,7 @@ function D.UnsellableAdvice(lines, ahPrice, money)
         if text:find("This Item Begins a Quest", 1, true) then return "it begins a quest: right-click it to read it" end
         if not use and text:find("^Use: ") then use = text:sub(6) end
     end
+    if use and use:find("while eating", 1, true) then return "eat it (right-click), vendors won't buy it: " .. use end   -- (26.53.10)
     if use then return "use it (right-click): " .. use end
     if ahPrice and ahPrice > 0 then
         return string.format("vendors won't buy it; about %s at the auction house", (money or tostring)(ahPrice))
@@ -771,9 +774,51 @@ reg("quest", 5, function(i)
     if i.classID == 12 then return questMarks(i, "quest item") end
 end)
 
+-- (26.53.10) A quest coming up doesn't keep what's cheap to buy back when its time comes: "I don't know that we
+-- necessarily want to keep things that are easy to buy at the AH and that are cheap. So maybe we add a threshold."
+-- Seven Lesser Mana Potions sat in the bags and bank of a level 40 for a level 60 writ. Not kept when all of it holds:
+-- its quest isn't in your log, it's more than D.COMING_LEVELS levels above you, and what you hold of it costs less
+-- than D.COMING_COST to buy again, by a price Flow has seen. No price, soulbound, or a quest whose level the data
+-- doesn't say: kept as before. Never while the quest is a step of your route: Flow would send you to take it, then to
+-- buy what it had just sold (Quests/QuestBuy.lua buys only for quests in your log).
+D.COMING_LEVELS = 5
+D.COMING_COST = 1000   -- copper: 10 silver
+-- Pure. need: Quests' { level, inLog, later }; level: yours; held: how many you hold, bank too; each: copper to buy
+-- one (nil: no price known); bound: soulbound; onRoute: its quest is a step now
+function D.ComingLetGo(need, level, held, each, bound, onRoute)
+    if type(need) ~= "table" or need.inLog or bound or onRoute then return false end
+    if type(each) ~= "number" or each <= 0 or type(level) ~= "number" then return false end
+    if (tonumber(need.level) or 0) <= level + D.COMING_LEVELS then return false end
+    return (tonumber(held) or 0) * each < D.COMING_COST
+end
+-- What one costs to buy: the least of a vendor's price you've seen and the auction house's latest (nil: neither).
+function D.BuyBackEach(id, link)
+    local vendor = tonumber(ns.db.prices and ns.db.prices[id])
+    local ah = tonumber(D:AuctionPrice(link))
+    if vendor and vendor <= 0 then vendor = nil end
+    if ah and ah <= 0 then ah = nil end
+    return vendor and ah and math.min(vendor, ah) or vendor or ah
+end
+local function comingLetGo(i, need)
+    if need.inLog or i.bound then return false end
+    local level = ns.api.Safe(UnitLevel("player"))
+    if type(level) ~= "number" or (tonumber(need.level) or 0) <= level + D.COMING_LEVELS then return false end
+    local each = D.BuyBackEach(i.id, i.link)
+    if not each then return false end
+    local SP, L = ns.skillPlan, ns.leftovers
+    local held = (tonumber(ns.api.Count(i.id)) or 0) + (tonumber(SP.BankCount(i.id)) or 0)
+    if not D.ComingLetGo(need, level, held, each, i.bound, false) then return false end
+    local ok, on = pcall(function() return need.questID and L.OnRoute(need.questID, L.RouteKeys()) end)
+    return D.ComingLetGo(need, level, held, each, i.bound, ok and on or false)
+end
+
 -- Needed by a quest you're on, or one coming up within a few levels.
 reg("questNeeds", 6, function(i)
     local need = ns.quests and ns.quests.QuestItems and ns.quests:QuestItems()[i.id]
+    if need and comingLetGo(i, need) then
+        i.cheapLater = string.format("cheap to buy again for %s (level %d)", need.quest or "a quest coming up", need.level or 0)
+        return nil
+    end
     if need then
         local v = questMarks(i, need.inLog and ("for your quest: " .. (need.quest or "?"))
                 or string.format("for an upcoming quest: %s (level %d)", need.quest or "?", need.level or 0))
@@ -879,6 +924,12 @@ local function professionMaterial(i)
                     end
                 end
             end
+        end
+        -- (26.53.10) Kept for the guide's better recipe, which you haven't got: that one is named, and what's missing.
+        -- "for First Aid: Silk Bandage" was said of an amount that's Heavy Silk Bandage's.
+        if ns.api.Skill(prof) then
+            local okB, better, why = pcall(ns.betterRecipe.For, prof, i.id)
+            if okB and better then what, notes[prof] = better, why end
         end
         found[prof] = what or true
         if i.notKept then i.notKept[prof] = nil end
@@ -1619,10 +1670,44 @@ function D.RestoreOf(lines, kind)
     end
     return nil
 end
+-- (26.53.10) Pure: the share of your health (or mana) one gives back, in percent, when its tooltip says it that way:
+-- "Restores 5% of your health and mana per second for 20 sec." is 100. A fruitcake read as "?" and was called weaker
+-- than a Wild Hog Shank.
+function D.RestorePercent(lines, kind)
+    local word = kind == "drink" and "mana" or "health"
+    for _, l in ipairs(lines or {}) do
+        local text = type(l) == "table" and l.left or l
+        local s = type(text) == "string" and text:match("[Rr]estores [%d%.]+%%[^%.]*") or nil
+        if s and s:find(word, 1, true) then
+            local n = tonumber(s:match("([%d%.]+)%%")) or 0
+            local secs = tonumber(s:match("for (%d+) sec")) or tonumber(s:match("over (%d+) sec"))
+            local each = (s:find("per sec", 1, true) or s:find("every sec", 1, true) or s:find("each sec", 1, true)) and 1
+                or tonumber(s:match("every (%d+) sec"))
+            if each and each > 0 and secs then n = n * secs / each end
+            return n > 0 and math.min(n, 100) or nil
+        end
+    end
+    return nil
+end
+-- How much health (or mana) you have when full. WoW: Forever can hide it: then a rough guess by your level, only good
+-- enough to tell a food that fills all of it from one that fills a part.
+D.HEALTH_A_LEVEL = 50
+function D.FullBar(kind)
+    local A = ns.api
+    local ok, n = pcall(function()
+        if kind == "drink" then return A.Safe(UnitPowerMax("player", 0)) end
+        return A.Safe(UnitHealthMax("player"))
+    end)
+    if ok and type(n) == "number" and n > 0 then return n end
+    return (A.Safe(UnitLevel("player")) or 1) * D.HEALTH_A_LEVEL
+end
 function D.RestoreOfLink(link, kind)
     if not (link and ns.gear and ns.gear.TooltipLines) then return nil end
     local ok, lines = pcall(ns.gear.TooltipLines, ns.gear, link)
-    return ok and D.RestoreOf(lines, kind) or nil
+    if not ok then return nil end
+    local n = D.RestoreOf(lines, kind)
+    local share = not n and D.RestorePercent(lines, kind) or nil
+    return n or (share and math.floor(share / 100 * D.FullBar(kind) + 0.5)) or nil
 end
 -- Pure: is it too weak to keep? -> "level" | "restore" | nil
 --   minLevel: the level it needs (0 or nil: not known); restore, best: what it
@@ -1782,6 +1867,40 @@ reg("needsTraining", 35, function(i)
     end
 end)
 
+-- (26.53.10) Gear that needs more of a profession you have, or one you mean to learn: kept, and it says for what. One
+-- you don't have and don't plan: "unneededGear" below lets it go.
+reg("needsProfession", 34, function(i)
+    local n = i.gear and i.gear.needsProf
+    if not n or ns.gear.ProfMissing(n, ns.gear.ProfPlanned(n.name)) then return nil end
+    return { action = "keep", reason = ns.gear.ProfText(n) .. (n.have == nil and not n.unsure and ", but it's in your plan" or "") }
+end)
+-- ... and anything you use that needs a profession you don't have: "Hi-Explosive Bomb ... I don't think I need that
+-- for anything. We shouldn't be keeping that." It was kept for its "Use:" line. An explosive is Engineering's whether
+-- its tooltip says so or not. (Before "use it (right-click)", 29.9; recipes have their own rule, 29.5.)
+-- Pure: the profession, or nil. needs: G.ProfShort's; explosive: the game files it under explosives; planned(name),
+-- skill(name): do you mean to learn it, your skill; any: your professions can be read.
+function D.UseNeedsProf(needs, explosive, planned, skill, any)
+    if needs and ns.gear.ProfMissing(needs, planned(needs.name)) then return needs.name end
+    if explosive and any and skill("Engineering") == nil and not planned("Engineering") then return "Engineering" end
+    return nil
+end
+-- Does the game file it under explosives? ("Consumable: Explosives", read from a save.)
+function D.IsExplosive(link)
+    local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not (get and link) then return false end
+    local ok, _, _, sub, _, _, classID = pcall(get, link)
+    return ok and classID == 0 and type(sub) == "string" and sub:find("Explosive", 1, true) ~= nil or false
+end
+reg("useNeedsProfession", 29.8, function(i)
+    if i.gear or i.classID ~= 0 or not i.link then return nil end
+    local G = ns.gear
+    local prof = D.UseNeedsProf(G:ProfNeeds(i.link), D.IsExplosive(i.link), G.ProfPlanned, ns.api.Skill, #(ns.api.Professions() or {}) > 0)
+    if not prof then return nil end
+    local what = "needs " .. prof .. ", which you don't have"
+    if i.bound then return { action = "sell", reason = what } end
+    return auctionOrVendor(i, what)
+end)
+
 -- Upgrade later, or better for another role.
 reg("laterOrOtherRole", 40, function(i)
     local g = i.gear
@@ -1813,7 +1932,8 @@ function D.MayTrade(bound) return bound ~= true end
 -- (26.52.121) A piece of a set you don't keep, or one better only for such a spec, says that instead of "not better for
 -- any role": "Inventor's League Ring ... not better than your gear for any role" was in the Restoration set (K.NotKept).
 reg("unneededGear", 50, function(i)
-    local why = ns.keepSets and ns.keepSets.NotKept(i.link, i.gear and i.gear.diffs) or nil
+    local needs = i.gear and i.gear.needsProf
+    local why = needs and ns.gear.ProfText(needs) or ns.keepSets and ns.keepSets.NotKept(i.link, i.gear and i.gear.diffs) or nil
     if ns.api.Skill("Enchanting") and i.quality >= 2 then
         return { action = "de", reason = "you can disenchant it" .. (why and "; " .. why or "") }
     end

@@ -267,7 +267,7 @@ local shared
 function F.Shared()
     if shared then return shared end
     shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {},
-               profLacks = {}, walkers = {}, notNeeded = {} }
+               profLacks = {}, walkers = {}, notNeeded = {}, sells = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
             for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
@@ -306,6 +306,7 @@ function F.Shared()
             shared.notNeeded[quest] = shared.notNeeded[quest] or {}
             for _, before in ipairs(type(list) == "table" and list or {}) do shared.notNeeded[quest][before] = true end
         end
+        ns.sellers.SharedInto(shared, data)   -- (26.53.10: who sells a recipe, Crafting/Sellers.lua)
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
         -- (26.51.7) How long a walking group takes to come round (GiverEnds.lua).
@@ -565,6 +566,8 @@ function F.ShareLines(facts, spots, boons)
     end
     -- (26.52.120) Where a quest's thing lies inside a dungeon: "I|quest|objective|area|boss|object" (Nav/DungeonPickups.lua).
     for _, l in ipairs(ns.dungeonPickups.ShareLines(facts and facts.pickups)) do lines[#lines + 1] = l end
+    -- (26.53.10) Who sells a recipe: "V|item|npc|map|x|y|price|side|name" (Crafting/Sellers.lua).
+    for _, l in ipairs(ns.sellers.ShareLines(facts and facts.sells, clean)) do lines[#lines + 1] = l end
     -- (0.35.1030) What an XP buff's own text said: "X|boon|pct|on|secs" (Boons.lua BN.ShareLines).
     if boons and ns.boons and ns.boons.ShareLines then
         for _, l in ipairs(ns.boons.ShareLines(boons)) do lines[#lines + 1] = l end

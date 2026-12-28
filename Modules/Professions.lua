@@ -157,6 +157,10 @@ local function build()
             end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
+            -- (26.53.10) "We're just not cooking. Like, what's going on there?": what waits for a recipe (BetterRecipe.lua).
+            if PC.Of(self.prof) ~= PC.NOTNOW then
+                for _, r in ipairs(ns.betterRecipe.HeldFor(self.prof)) do GameTooltip:AddLine(ns.betterRecipe.HeldText({ r }), 1, 0.82, 0.4, true) end
+            end
             -- (0.35.1026) Fast: the plan, in order (ProfChoice.lua, PC.FastPlan).
             if PC.Of(self.prof) == PC.FAST then
                 local okP, plan = pcall(PC.FastPlan, self.prof)
@@ -270,7 +274,7 @@ function P:Open()
     frame.note:SetText("Flow suggests: " .. table.concat(names, ", ") .. "." .. (why and (" " .. why) or "")
         .. " Untick what you don't want; the route only takes you to trainers for what's ticked.")
     self:Fill(ns:ProfessionPlan())
-    frame.status:SetText("")
+    frame.status:SetText(ns.betterRecipe.SummaryNow() or "")
     -- (0.35.600: as tall as its words: the suggestion ran into the columns under it.)
     frame:SetHeight(P.Height(frame.note:GetStringHeight(), frame.body:GetHeight()))
     frame:Show()

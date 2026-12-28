@@ -199,8 +199,8 @@ end
 -- Cuts the quests into runs: one per dungeon wing, with the quests that fit
 -- this trip. entries: { { id, name, level, dungeon, dungeonName, wing, state,
 -- info, wingTitle (the run's name, optional), fits (D.Fit's answer, optional) } }.
--- Quests whose dungeon is above you (D.EntryHigh) are the next run; below floor they count, and are counted apart
--- too (run.grey: D.Fresh). Returns the runs with at least one quest, most quests first:
+-- Quests whose dungeon is above you (D.EntryHigh) are the next run; below floor they're ignored (unless they're
+-- in your log). Returns the runs with at least one quest, most quests first:
 --   { key, dungeon, wing, name, ready, pickups, inside, followups = { ids },
 --     unlocks = { { id, steps } }, leadIns = { steps to pick up },
 --     quests = { ids counted }, levels = { [id] = level }, next = n,
@@ -211,7 +211,6 @@ function D.NewRun(dungeon, dungeonName, wing, wingTitle)
              name = wingTitle or ((dungeonName or "?") .. (wing and (" " .. wing) or "")),
              ready = {}, pickups = {}, inside = {}, followups = {}, unlocks = {}, leadIns = {}, breadcrumbs = {},
              opens = {},   -- (26.52.39: the unlocks that only wait for finished quests to be handed in, { id, steps })
-             waits = {}, grey = 0,   -- (26.53.9: the unlocks that wait for a quest in your log you haven't finished; how many quests are far below you)
              parts = {}, gives = {},   -- (26.52.39: a quest with something in several wings: how many, and what it's here for)
              quests = {}, levels = {}, next = 0, skipped = {}, toolong = {}, count = 0, done = 0,
              list = {} }   -- (0.35.426: every quest, whatever its state: DungeonQuests.lua)
@@ -246,22 +245,16 @@ function D.CutRuns(entries, level, floor)
             run.toolong[#run.toolong + 1] = { id = e.id, name = e.name, why = e.info }
         elseif s == "nextrun" or D.EntryHigh(e, level) then
             run.next = run.next + 1
+        elseif s ~= "ready" and floor and lv < floor and not e.low then
+            -- grey: not worth it
         else
-            -- (26.53.9) One far below you counts like any other: the level only keeps Flow from suggesting it (D.Fresh). It was
-            -- left out here, so City of Dalaran at level 40 had "1 to get" in Flow Dungeon Map, "all done" in the menu, and
-            -- set as the custom route it was over at once: "it doesn't change my route".
-            if s ~= "ready" and floor and lv < floor and not e.low then run.grey = run.grey + 1 end
             local list = (s == "ready" and run.ready) or (s == "pickup" and run.pickups)
                 or (s == "inside" and run.inside) or (s == "followup" and run.followups)
             if s == "unlock" then
                 run.unlocks[#run.unlocks + 1] = { id = e.id, name = e.name, steps = e.info }
-                local only, mine = true, true
-                for _, st in ipairs(e.info or {}) do
-                    if not st.handIn then only = false end
-                    if not st.inLog then mine = false end
-                end
-                if only then run.opens[#run.opens + 1] = { id = e.id, name = e.name, steps = e.info }
-                elseif mine then run.waits[#run.waits + 1] = { id = e.id, name = e.name, steps = e.info } end
+                local only = true
+                for _, st in ipairs(e.info or {}) do if not st.handIn then only = false end end
+                if only then run.opens[#run.opens + 1] = { id = e.id, name = e.name, steps = e.info } end
                 for _, st in ipairs(e.info or {}) do
                     if not st.inLog then
                         local dup = false
@@ -1838,15 +1831,13 @@ function D:QuestList(key)
     return run
 end
 
--- (26.53.9) Pure: how many of a run's quests are a reason for Flow to suggest it: not those far below you.
-function D.Fresh(run) return (run.count or 0) - (run.grey or 0) end
 -- The one run worth suggesting: at least MIN_QUESTS quests and THRESHOLD x
 -- your questing rate. Only the best.
 function D:Best()
     local best
     for _, run in ipairs(self:Runs() or {}) do
         local r = run.worth.ratio
-        if D.Fresh(run) >= D.MIN_QUESTS and r and r >= D.THRESHOLD and (not best or r > best.worth.ratio) then best = run end
+        if run.count >= D.MIN_QUESTS and r and r >= D.THRESHOLD and (not best or r > best.worth.ratio) then best = run end
     end
     return best
 end
@@ -1911,7 +1902,6 @@ end
 -- Takes one run off your route; the others stay.
 function D:Unprepare(key, more)
     ns.db.nav.dungeonRun = D.WithoutRun(ns.db.nav.dungeonRun, key)
-    D.GoIn(key, false)
     if not ns.db.nav.dungeonRun.key then ns.db.nav.dungeonOnly = nil end
     ns.routeMode.Ask("setRun", key, false)   -- (a run you tick by hand while a route mode is on: in both)
     if not more then
@@ -1935,14 +1925,6 @@ function D:Prepare(key, more)
     end
     ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
     ns.routeMode.Ask("setRun", key, true)
-    D.GoIn(key, D.NothingLeft(run))
-    if D.NothingLeft(run) then
-        ns:Print(string.format("%s: %s; the route takes you to its entrance%s.", run.name,
-            (run.next or 0) + #(run.toolong or {}) > 0 and "none of its quests can be done now" or "your quests there are all done",
-            run.where and (" (" .. run.where .. ")") or ""))
-        gather()
-        return
-    end
     if run.empty then
         ns:Print(string.format("%s: no quests for you there; the route takes you to its entrance%s.", run.name,
             run.where and (" (" .. run.where .. ")") or ""))
@@ -1960,7 +1942,7 @@ function D:Prepare(key, more)
 end
 
 function D:Cancel()
-    ns.db.nav.dungeonRun, ns.db.nav.dungeonGo = {}, nil
+    ns.db.nav.dungeonRun = {}
     ns.db.nav.dungeonOnly = nil
     local mode = ns.routeMode.On()
     if mode then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
@@ -2005,7 +1987,7 @@ function D.StepNoteLines(name, runs, nameOf, named)
         end
         return table.concat(list, ", ")
     end
-    local ready, pick, inside, lead, opens, waits, later, done = {}, {}, {}, {}, {}, {}, 0, 0
+    local ready, pick, inside, lead, opens, later, done = {}, {}, {}, {}, {}, 0, 0
     local seen = {}   -- (26.52.39: a quest over several wings is in several runs, and named once)
     local function put(list, id) if not seen[id] then seen[id] = true; list[#list + 1] = id end end
     for _, run in ipairs(runs) do
@@ -2014,7 +1996,6 @@ function D.StepNoteLines(name, runs, nameOf, named)
         for _, id in ipairs(run.inside or {}) do put(inside, id) end
         for _, st in ipairs(run.leadIns or {}) do put(lead, st.id) end
         for _, u in ipairs(run.opens or {}) do put(opens, u.id) end
-        for _, u in ipairs(run.waits or {}) do put(waits, u.id) end
         later = later + (run.next or 0)
         done = done + (run.done or 0)
     end
@@ -2022,7 +2003,6 @@ function D.StepNoteLines(name, runs, nameOf, named)
     if #pick > 0 then out[#out + 1] = string.format("|cffff9933Not picked up yet (%d):|r %s", #pick, names(pick)) end
     if #lead > 0 then out[#out + 1] = string.format("|cffff9933Lead-ins to do first (%d):|r %s", #lead, names(lead)) end
     if #opens > 0 then out[#out + 1] = string.format("|cffff9933Opens when you hand in a finished one (%d):|r %s", #opens, names(opens)) end
-    if #waits > 0 then out[#out + 1] = string.format("|cffff9933Opens after one you're on (%d):|r %s", #waits, names(waits)) end
     if #inside > 0 then out[#out + 1] = string.format("Given inside (%d): %s", #inside, names(inside)) end
     if #pick == 0 and #lead == 0 and #opens == 0 then
         out[#out + 1] = "|cff66ff66You have every quest for it you can take now.|r"
@@ -2356,11 +2336,6 @@ function D:RouteItem()
              func = function() if self:RunOnly() then self:SetRunOnly(false) else self:SetRunOnly() end end }
 end
 
--- (26.53.9) A run you put on your custom route, or first, by hand: with nothing left of its quests, its entrance is the step.
-function D:Asked(key)
-    if D.NothingLeft(self:Run(key)) then D.GoIn(key, true) end
-end
-
 -- Every quest the run needs: the ones it counts, their unlocks, lead-ins and
 -- the quests on the way.
 function D.RunIds(run)
@@ -2490,26 +2465,13 @@ end
 -- quest left, the run is its hand-in.)
 --   complete(id) -> true when that quest in your log is finished
 function D.WorkInside(run, complete)
-    if #(run.pickups or {}) + #(run.leadIns or {}) + #(run.inside or {}) + #(run.followups or {}) + #(run.opens or {})
-        + #(run.waits or {}) > 0 then return true end   -- (26.53.9: or one that opens after a quest you're on)
+    if #(run.pickups or {}) + #(run.leadIns or {}) + #(run.inside or {}) + #(run.followups or {}) + #(run.opens or {}) > 0 then return true end
     for _, id in ipairs(run.ready or {}) do
         if not complete(id) then return true end
     end
     return false
 end
 
--- (26.53.9) A dungeon with nothing left of its quests, ticked or set by hand: you want to go in anyway (friends, loot), so
--- its entrance is the step, as for one with no quest for you (0.35.929), until you've been. This character's, by run key:
--- nav.dungeonGo. One whose last quest you hand in while it's on your route isn't in it: that one is done.
-ns:PerCharacter("nav.dungeonGo")
--- Pure: does ticking this run ask for its entrance alone?
-function D.NothingLeft(run) return run ~= nil and not run.empty and (run.count or 0) == 0 end
-function D.GoIn(key, on)
-    local go = ns.db.nav.dungeonGo or {}
-    ns.db.nav.dungeonGo = go
-    go[key] = on and true or nil
-end
-function D.GoingIn(key) return key ~= nil and (ns.db.nav.dungeonGo or {})[key] == true end
 -- (26.52.120) Pure: is a quest of a run in your log and not finished? finished: { [id] = true }.
 function D.QuestsLeft(run, finished)
     for _, id in ipairs(run and run.ready or {}) do if not finished[id] then return true end end
@@ -2521,7 +2483,7 @@ end
 function D.AfterRun(rec, key, runOf, done)
     for _, k in ipairs(D.KeysOf(rec)) do
         local mine = (k == rec.key and rec) or (rec.also and rec.also[k]) or {}
-        if mine.dungeon == key and done(runOf(k)) then rec = D.WithoutRun(rec, k); D.GoIn(k, false) end
+        if mine.dungeon == key and done(runOf(k)) then rec = D.WithoutRun(rec, k) end
     end
     return rec
 end
@@ -2608,9 +2570,7 @@ function D:SeaPicks()
             local q = not hidden["pickup:" .. id] and not Q:InLog(id) and quest(id)
             -- (26.52.44: by the quest's own level, as this rule was made: D.Fit would let it bring quests of a dungeon you haven't
             -- picked that it never brought. Everything else about a dungeon quest's level is D.Fit's.)
-            -- (26.53.9: nor one far below you: this is Flow's idea, not a dungeon you picked.)
-            local lv, me2 = q and q.level or 0, UnitLevel("player")
-            return q and lv <= me2 + D.LEVEL_ABOVE and lv >= me2 - D.FLOOR and D.TakeNow(q) or false
+            return q and (q.level or 0) <= UnitLevel("player") + D.LEVEL_ABOVE and D.TakeNow(q) or false
         end,
         giver = function(id) local q = quest(id) return q and world(starterPoints(q)[1]) or nil end })
     return sea.near, sea.far
@@ -2696,15 +2656,6 @@ ns:Register("navGoal", "dungeon", {
             end
             handIns[#handIns + 1] = u.name
         end
-        -- (26.53.9) One that opens after a quest you're on: that quest's steps first, by its hand-in.
-        local after = {}
-        for _, u in ipairs(run.waits or {}) do
-            for _, st in ipairs(u.steps) do
-                local key2 = st.id .. ":done"
-                if not soft[key2] then soft[key2] = true; needed[#needed + 1] = key2 end
-            end
-            after[#after + 1] = tostring(u.name or "one of its quests")
-        end
         -- Breadcrumbs: picked up only on the way, never part of the chain.
         for _, b in ipairs(run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true, "crumb", b.leadsTo) end
         -- The entrance, after the pickups (optional breadcrumbs don't hold
@@ -2721,22 +2672,17 @@ ns:Register("navGoal", "dungeon", {
         local finished = ns.questHeld.Finished()
         -- (0.35.929: a run with no quest for you, put on your route by hand, is the
         -- entrance alone: you're going for the fights and the loot.)
-        -- (26.53.9: and one whose quests you've all done, set or ticked by hand: D.GoIn.)
-        if D.GoingIn(run.key) and (run.count or 0) > 0 then D.GoIn(run.key, false) end   -- (it has a quest for you again)
-        local bare = run.empty or D.GoingIn(run.key)
-        local inside = bare or D.WorkInside(run, function(id) return finished[id] == true end)
+        local inside = run.empty or D.WorkInside(run, function(id) return finished[id] == true end)
         -- (26.52.120) Just came out, and a quest of your log isn't done in there: the step stays, to go back in for it, or on
         -- to the next wing. (Out as a ghost: you're on your way back already.)
         local just = been ~= nil and been.key == run.dungeon and not (been.left and D.QuestsLeft(run, finished) and not ns.dungeonLeft.Ghost())
         if run.entrance and inside and not currentDungeon() and not just then
-            local details = { run.empty and D.EMPTY_STEP or (run.count or 0) == 0 and D.DONE_STEP
-                or string.format("%d quest%s for this run.", run.count, run.count == 1 and "" or "s") }
+            local details = { run.empty and D.EMPTY_STEP or string.format("%d quests for this run.", run.count) }
             local picks = #needed
             for _ in pairs(soft) do picks = picks - 1 end
             if picks > 0 then details[#details + 1] = string.format("After the %d pickup%s.", picks, picks > 1 and "s" or "") end
             if #handIns > 0 then details[#details + 1] = "Hand in what's finished first: it opens " .. table.concat(handIns, ", ") .. "." end
-            if #after > 0 then details[#details + 1] = "First what you're on: it opens " .. table.concat(after, ", ") .. "." end
-            if #needed == 0 and (run.count or 0) > 0 then details[#details + 1] = D.READY_LINE end
+            if #needed == 0 then details[#details + 1] = D.READY_LINE end
             if #keys > 1 then details[#details + 1] = D.OthersLine(#keys - 1) end
             for _, u in ipairs(unplaced) do details[#details + 1] = "Not on the map (find the giver yourself): " .. u .. "." end
             for _, l in ipairs(ns.dungeonLeft.RouteLines(run.dungeon, run.wing)) do details[#details + 1] = l end
@@ -2890,10 +2836,7 @@ function D.QuestLines(run, info)
     end
     for _, st in ipairs(run.leadIns or {}) do add("Unlock:", st.id) end
     for _, id in ipairs(run.pickups or {}) do add("Pick up:", id) end
-    local atHandIn = {}
-    for _, u in ipairs(run.opens or {}) do atHandIn[u.id] = true; add("Opens at a hand-in:", u.id) end
-    -- (26.53.9: the quest the lead-ins, or one you're on, are for: it was counted and never named.)
-    for _, u in ipairs(run.unlocks or {}) do if not atHandIn[u.id] then add("Then pick up:", u.id) end end
+    for _, u in ipairs(run.opens or {}) do add("Opens at a hand-in:", u.id) end
     for _, b in ipairs(run.breadcrumbs or {}) do add("On the way:", b.id) end
     for _, id in ipairs(run.ready or {}) do add("In your log:", id) end
     for _, id in ipairs(run.inside or {}) do add("Starts inside:", id, true) end
@@ -2915,7 +2858,6 @@ function D.Summary(run, solo, info)
     if #run.pickups > 0 then parts[#parts + 1] = #run.pickups .. " to pick up" end
     if #run.leadIns > 0 then parts[#parts + 1] = #run.leadIns .. " lead-in" .. (#run.leadIns > 1 and "s" or "") end
     if #(run.opens or {}) > 0 then parts[#parts + 1] = #run.opens .. " after a hand-in" end
-    if #(run.waits or {}) > 0 then parts[#parts + 1] = #run.waits .. " after one you're on" end
     local nb = #(run.breadcrumbs or {})
     if nb > 0 then parts[#parts + 1] = nb .. " breadcrumb" .. (nb > 1 and "s" or "") .. " on the way" end
     if #run.inside > 0 then parts[#parts + 1] = #run.inside .. " start inside" end
@@ -2948,26 +2890,14 @@ end
 -- 0.35.295: "Just say 3 of 5. If I hover: 3 quests completed, you're on 1,
 -- you're missing 1, there's 5 total." Pure: the numbers.
 --   done: handed in before; on: in your log; missing: still to pick up
---   outside; inside: start inside the dungeon; later: not on this trip; total: all of them.
--- (26.53.9: the dungeon's own quests, as Flow Dungeon Map counts them (DW.WholeCounts), so both say the same number. The
--- other quests that come before one of them were counted in with them, and its own quest wasn't: before.)
+--   outside; inside: start inside the dungeon; total: all of them.
 function D.Counts(run)
     local done = run.done or 0
     local on = #(run.ready or {})
-    local missing = #(run.pickups or {}) + #(run.unlocks or {})
+    local missing = #(run.pickups or {}) + #(run.leadIns or {}) + #(run.opens or {})
     local inside = #(run.inside or {}) + #(run.followups or {})
-    local later = (run.next or 0) + #(run.toolong or {})
-    local before, seen = 0, {}
-    for _, u in ipairs(run.unlocks or {}) do
-        for _, st in ipairs(u.steps or {}) do
-            if not seen[st.id] then seen[st.id] = true; before = before + 1 end
-        end
-    end
-    return { done = done, on = on, missing = missing, inside = inside, later = later, before = before,
-             total = done + on + missing + inside + later }
+    return { done = done, on = on, missing = missing, inside = inside, total = done + on + missing + inside }
 end
--- Pure: "2 other quests come first."
-function D.BeforeText(n) return n == 1 and "1 other quest comes first" or string.format("%d other quests come first", n) end
 -- Pure: "3 of 5": done, out of all of them.
 function D.CountText(run)
     local c = D.Counts(run)
@@ -2981,9 +2911,7 @@ function D.CountLines(run)
     out[#out + 1] = string.format("- %s completed", q(c.done))
     out[#out + 1] = string.format("- You're on %s", q(c.on))
     out[#out + 1] = string.format("- You're missing %s%s", q(c.missing), c.missing > 0 and " (to pick up outside)" or "")
-    if c.before > 0 then out[#out + 1] = "- " .. D.BeforeText(c.before) end
     if c.inside > 0 then out[#out + 1] = string.format("- %s inside the dungeon", c.inside == 1 and "1 starts" or (c.inside .. " start")) end
-    if c.later > 0 then out[#out + 1] = string.format("- %d not for this trip", c.later) end
     out[#out + 1] = string.format("- %s in all", q(c.total))
     return out
 end
@@ -3138,14 +3066,13 @@ end
 
 -- Pure: "do I have them all?" for one run.
 function D.HaveLine(run)
-    local c = D.Counts(run)
-    local have, get = c.on, c.missing
+    local have = #(run.ready or {})
+    local get = #(run.pickups or {}) + #(run.leadIns or {}) + #(run.opens or {})
     local inside = #(run.inside or {})
     local tail = inside > 0 and string.format(" %d more start%s inside.", inside, inside == 1 and "s" or "") or ""
     if get == 0 and have == 0 then return "Nothing to pick up outside." .. tail end
     if get == 0 then return string.format("You have all %d of its quests you can get outside: ready to go.%s", have, tail) end
-    return string.format("You have %d of %d: %d still to pick up before you go in%s.%s", have, have + get, get,
-        c.before > 0 and (" (" .. D.BeforeText(c.before) .. ")") or "", tail)
+    return string.format("You have %d of %d: %d still to pick up before you go in.%s", have, have + get, get, tail)
 end
 -- Pure: the run a typed name means (a part of its name, any case), or nil.
 function D.Find(list, text)
@@ -3156,22 +3083,24 @@ function D.Find(list, text)
     end
     return nil
 end
-D.DONE_STEP = "Your quests there are all done: it's on your route because you put it there."
 -- A dungeon or wing with no quest for you (0.35.929).
 D.EMPTY_TEXT = "no quests for you"
 D.EMPTY_STEP = "None of its quests is for you now: it's on your route for its fights and its loot."
 -- Pure: why a run has no quest for you, in short: "1 for later, 2 not for you (Alliance)".
 function D.EmptyWhy(run)
-    local parts = {}
+    local parts, counted = {}, 0
     if (run.next or 0) > 0 then
         parts[#parts + 1] = run.next .. " for later (above you, or after another quest)"
+        counted = counted + run.next
     end
     local why = {}
-    for w, n in pairs(run.skipped or {}) do why[#why + 1] = n .. " not for you (" .. tostring(w) .. ")" end
+    for w, n in pairs(run.skipped or {}) do why[#why + 1] = n .. " not for you (" .. tostring(w) .. ")"; counted = counted + n end
     table.sort(why)
     for _, w in ipairs(why) do parts[#parts + 1] = w end
     local long = #(run.toolong or {})
-    if long > 0 then parts[#parts + 1] = long .. " behind a long chain of quests" end
+    if long > 0 then parts[#parts + 1] = long .. " behind a long chain of quests"; counted = counted + long end
+    local grey = #(run.list or {}) - counted - (run.done or 0)
+    if grey > 0 then parts[#parts + 1] = grey .. " too far below you to be worth it" end
     if #parts == 0 then return "Flow knows no quest in there" end
     return table.concat(parts, ", ")
 end
@@ -3242,10 +3171,7 @@ function D.Lines()
         out[#out + 1] = string.format("%s%s: %s: %s", prepared == run.key and "* " or "", D.RunLabel(run), D.EMPTY_TEXT, D.EmptyWhy(run))
     end
     for _, f in ipairs(D.finished or {}) do
-        local later = D.Counts(f).later
-        out[#out + 1] = string.format("%s%s: %s (%d quest%s done%s)", prepared == f.key and "* " or "", D.RunLabel(f),
-            later > 0 and "nothing to do there now" or "all done", f.done, f.done == 1 and "" or "s",
-            later > 0 and string.format(", %d for later", later) or "")
+        out[#out + 1] = string.format("%s: all done (%d quest%s)", D.RunLabel(f), f.done, f.done == 1 and "" or "s")
     end
     local okQ, q = pcall(D.QueueLines)
     for _, l in ipairs(okQ and q or {}) do out[#out + 1] = l end

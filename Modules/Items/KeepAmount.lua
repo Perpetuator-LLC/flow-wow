@@ -225,7 +225,8 @@ ns:Register("advisor", "craftNow", {
         for _, p in ipairs(A.Professions() or {}) do
             local known = ns.recipes:Known(p.name)
             if known then
-                local list = SP.MakeNowSkillUps(known, function(id) return (A.Count(id) or 0) + (SP.BankCount(id) or 0) end)
+                local list = SP.MakeNowSkillUps(known, function(id) return (A.Count(id) or 0) + (SP.BankCount(id) or 0) end,
+                    ns.betterRecipe.Skipper(p.name))
                 local top = list[1]
                 if top and (top.points or 0) >= K.CRAFT_MIN then
                     local bank = false

@@ -211,6 +211,17 @@ function BI.FoodFor()
     return class, (ns.LevelingRole and ns:LevelingRole() or nil)
 end
 
+-- (26.53.10) Only the Well Fed food the bags keep is offered (OneFood.lua): the button had its own favourite, and the
+-- bags sold it, or kept a second one for it. Everything else in the list passes. goes(id) -> bool (tests; nil: OF.Goes)
+function BI.Agreed(items, goes)
+    goes = goes or ns.oneFood.Goes
+    local out = {}
+    for _, it in ipairs(items or {}) do
+        if not (it.sub == FOOD_SUB or it.kind == "food" and it.buff) or not goes(it.id) then out[#out + 1] = it end
+    end
+    return out
+end
+
 local carriedForWhy   -- (carried(), set below: for BI.FoodWhy)
 
 -- Score each Well Fed food for the spec Flow plays you as NOW, at every ask
@@ -467,7 +478,7 @@ carriedForWhy = carried
 -- is kept (Items/RouteKeep.lua): Flow offered "Eat: Brilliant Smallfish" and Flow Seller sold it.
 function BI.FoodPick()
     local foods = {}
-    for _, it in ipairs(BI.Rescore(carried())) do
+    for _, it in ipairs(BI.Agreed(BI.Rescore(carried()))) do
         if it.sub == FOOD_SUB then foods[#foods + 1] = it end
     end
     return BI.BestBuffFood(foods)
@@ -678,7 +689,7 @@ function BI.MissingOf(items, on, fed, weaponSub, enchanted)
     return out
 end
 function BI.Missing()
-    local items = BI.Rescore(carried())
+    local items = BI.Agreed(BI.Rescore(carried()))
     if #items == 0 then return {} end
     local on, left = A.Buff("player", WELL_FED)
     return BI.MissingOf(items, itemBuffOn, on and not BI.RefreshSoon(left), mainHand(), BI.WeaponEnchanted()), on and left or nil
@@ -694,7 +705,7 @@ function BI.ItemStep(ctx, preview)
     if ctx and ctx.fishing then return nil end
     local killing = BI.Killing(ctx)
     if not killing and not preview then return nil end
-    local items = BI.Rescore(carried())
+    local items = BI.Agreed(BI.Rescore(carried()))
     if BI.Moving() then   -- (26.52.25: a stone or an elixir can go on as you run; food can't)
         local quick = {}
         for _, it in ipairs(items) do if it.sub ~= FOOD_SUB then quick[#quick + 1] = it end end
@@ -1356,7 +1367,7 @@ function BI.PickFood(items, buffFood, ready, preferBuff)
 end
 
 function BI.FoodStep(buffFood, preferBuff)
-    local it = BI.PickFood(BI.Rescore(healItems()), buffFood, itemReady, preferBuff)
+    local it = BI.PickFood(BI.Agreed(BI.Rescore(healItems())), buffFood, itemReady, preferBuff)
     if not it then return nil end
     local s = useStep(it, "heal", "Eat: " .. it.name, "Hurt after your fight: eat to heal up"
         .. (it.buff and preferBuff and " (and Well Fed for the fights ahead)" or ""))

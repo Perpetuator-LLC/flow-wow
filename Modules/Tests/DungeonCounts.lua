@@ -71,18 +71,7 @@ ns:Register("test", "dungeons: the list shows your dungeons, those at your level
     t:eq(got({}), "Alpha Beta Gamma Delta", "neither: every dungeon")
     t:eq(got({ mine = true }), "Alpha", "My dungeons: those on your route")
     t:eq(got({ level = true }), "Alpha Beta", "My level: those at your level")
-    t:eq(got({ mine = true, level = true, on = { [3] = {} } }), "Gamma Alpha Beta", "both: yours first, then those at your level")
-    -- (26.53.9) "I'm not sure if there's a way to make it clear on which is showing which."
-    local function heads(o)
-        o.near = o.near or near
-        local h = select(4, DW.Listed(all, o)) or {}
-        return tostring(h[1]) .. "/" .. tostring(h[2]) .. "/" .. tostring(h[3])
-    end
-    t:eq(heads({ mine = true, level = true, on = { [1] = {}, [3] = {} } }), "My dungeons/nil/At my level", "a heading over each, a dungeon once though it's both")
-    t:eq(heads({ mine = true, level = true, on = {} }), "At my level/nil/nil", "none of yours: only the other heading")
-    t:eq(heads({ mine = true, level = true, on = { [1] = {}, [2] = {} } }), "My dungeons/nil/nil", "all of them yours: only that one")
-    t:eq(heads({ mine = true, level = true, on = { [3] = {} }, text = "keep" }), "My dungeons/nil/nil", "a search: only what it found")
-    t:eq(heads({ mine = true, on = on }) .. heads({ level = true }) .. heads({}), "nil/nil/nilnil/nil/nilnil/nil/nil", "one filter or none: no headings")
+    t:eq(got({ mine = true, level = true, on = { [3] = {} } }), "Alpha Beta Gamma", "both: one or the other")
     t:eq(got({ mine = true, kept = { [4] = true } }), "Alpha Delta", "one unticked just now stays, to tick again")
     t:eq(got({ text = " keep " }), "Gamma Delta", "a search, without filters")
     t:eq(got({ level = true, text = "beta" }), "Beta", "a search among those shown")
@@ -206,16 +195,9 @@ ns:Register("test", "click: the dungeon list's two filters, My dungeons and My l
         t:eq(select(2, rowsOf(f)), "Abbey Burrow", "nothing on your route: still those at your level")
         nav.dungeonRun = { key = C .. ":", dungeon = C, name = "Test Crypt" }
         DW:Refresh()
-        t:eq(select(2, rowsOf(f)), "Crypt Abbey Burrow", "yours first, then those at your level")
-        local h, by = f.listHeads, rowsOf(f)
-        t:ok(h[1]:IsShown() and h[1]:GetText() == "My dungeons" and h[2]:IsShown() and h[2]:GetText() == "At my level", "a heading over each")
-        local _, _, _, _, y1 = h[2]:GetPoint(1)
-        local _, _, _, _, y2 = by[A]:GetPoint(1)
-        local _, _, _, _, y0 = by[C]:GetPoint(1)
-        t:ok(y0 - by[C]:GetHeight() >= y1 and y1 > y2, "the second between the two, over no row")
+        t:eq(select(2, rowsOf(f)), "Abbey Burrow Crypt", "either one")
         click(t, level, "My level off")
         t:eq(select(2, rowsOf(f)), "Crypt", "only your dungeons")
-        t:ok(not f.listHeads[1]:IsShown() and not f.listHeads[2]:IsShown(), "one filter: no headings")
         t:ok(nav.dungeonListLevel == nil, "remembered as off")
         t:ok(DW.selected == B and f.summary:GetText() ~= "" and f.addRoute:IsEnabled(), "the picked dungeon is still shown and usable, though its row isn't")
         DW.searchText = "burr"

@@ -330,6 +330,16 @@ local function vendorPoints(itemId)
         end
     end
     local pts, onMap = spawnPoints(spawns)
+    -- (26.53.10) And the vendors whose window said they sell it (Sellers.lua), yours or another player's.
+    local named, mapNow = {}, here()
+    for _, n in ipairs(names) do named[n] = true end
+    for _, s in ipairs(ns.sellers.Known(itemId)) do
+        if not named[s.name] then
+            names[#names + 1] = s.name
+            pts[#pts + 1] = { map = s.map, x = s.x, y = s.y }
+            onMap = onMap or s.map == mapNow
+        end
+    end
     -- (4th: every place, the ones across the sea too: a crossing gets you there.)
     return sameContinent(pts), onMap, names, pts
 end
@@ -455,14 +465,15 @@ end
 -- Ranked by whole points, and on a tie the surer recipe first: orange gives
 -- a point every time, while 2 yellows can give none (owner made 2 yellow
 -- Copper Chain Pants, listed above 2 orange belts, and got nothing).
--- bagsOf(itemID) -> count (tests); default: your bags.
+-- bagsOf(itemID) -> count (tests); default: your bags. skip(recipe, its row) -> true: not this one (26.53.10: its
+-- materials wait for a better recipe, BetterRecipe.lua BR.Skipper).
 -- -> { { recipe, item, reagents, diff, count, points, chance } }
-function SP.MakeNowSkillUps(known, bagsOf)
+function SP.MakeNowSkillUps(known, bagsOf, skip)
     bagsOf = bagsOf or count
     local out = {}
     for name, r in pairs(known or {}) do
         local c = type(r) == "table" and CHANCE[r.diff] or 0
-        if c > 0 and r.reagents and next(r.reagents) and not r.partial then
+        if c > 0 and r.reagents and next(r.reagents) and not r.partial and not (skip and skip(name, r)) then
             local n
             for id, q in pairs(r.reagents) do
                 local can = q > 0 and math.floor((bagsOf(id) or 0) / q) or 0
@@ -1902,7 +1913,10 @@ local function planProfession(prof, t, out, pause)
         for _, name in ipairs(names) do
             local kr = known[name]
             local c = type(kr) == "table" and HM.CHANCE[kr.diff] or 0
-            if c > 0 and not onNow[name] and not kr.partial and type(kr.reagents) == "table" and next(kr.reagents) then
+            if c > 0 and not onNow[name] and not kr.partial and type(kr.reagents) == "table" and next(kr.reagents)
+                -- (26.53.10) "Make 8 Silk Bandage (First Aid 202 to about 203)": not while the guide's better recipe
+                -- for the same material only wants learning (BetterRecipe.lua).
+                and not ns.betterRecipe.Waits(kr, c, steps, rank, max, known) then
                 cands[#cands + 1] = { recipe = name, reagents = kr.reagents, chance = c, diff = kr.diff, cap = HM.CAP[kr.diff] }
             end
         end

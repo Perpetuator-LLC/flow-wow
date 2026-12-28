@@ -14,9 +14,9 @@
 --     taken out: "Restores # to # health." is one kind, "Heals # damage over # sec." another). The best one you
 --     can use (its numbers, then its level) is kept, a stack (bandages: a stack with you and a stack in the bank);
 --     the weaker ones of that kind go once you hold BS.MIN_BEST of the best.
---   * (the same rule) food and drink, by what they restore: the best food and the best drink you can eat, a stack each.
---     The Well Fed dish Flow picked is kept before this (RouteKeep.lua), and so is what a quest, Flow Trader or
---     your own choice holds.
+--   * (the same rule) food and drink, by what they restore: one food (26.53.10: OneFood.lua picks it, for the Eat button
+--     and the XP bonuses too) and the best drink, a stack each. What a step of your route just made is kept before this
+--     (RouteKeep.lua), and so is what a quest, Flow Trader or your own choice holds.
 --   * questStarter: something that begins a quest keeps one copy; all of it goes once you've done that quest, or
 --     its quest asks for a profession you don't have (the quest data's requiredSkill).
 --   * unusedReagent: a reagent (Fish Oil, Shiny Fish Scales) no profession or spell of yours takes goes the way of
@@ -71,8 +71,9 @@ if ns.settings and ns.settings.AddCheck then
     check("bandages", "Keep only your best bandage: a stack with you, a stack in the bank",
         "Older bandages (Wool when you make Silk) are sold, and more than a stack of the best in your bags or in your bank too.")
     check("food", "Keep only your best food and drink",
-        "A stack of the food that heals most and of the drink that gives most mana back, plus the Well Fed dish Flow picked "
-            .. "for you. The rest is sold, or posted when the auction house pays.")
+        "One food and one drink, a stack of each: the food that heals about as well as your best and gives a Well Fed bonus, "
+            .. "else the one that heals most, and the drink that gives most mana back. Nearly out of it, another food stays to be "
+            .. "eaten up. The rest is sold, or posted when the auction house pays.")
     check("questItems", "Let go of quest items no quest on your route needs",
         "Ticked: a quest item whose quest isn't in your log, isn't on your route and isn't a repeatable you do is sold, posted, "
             .. "or marked to drop when you need the room. Unticked: Flow keeps it when it can't tell (as before 26.52.11).")
@@ -222,7 +223,7 @@ function BS.Static(id)
     if s ~= nil then return s or nil end
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     if not get then return nil end
-    local ok, name, _, _, _, minLevel, _, _, maxStack, _, _, _, classID, subclassID = pcall(get, id)
+    local ok, name, _, _, _, minLevel, _, _, maxStack, _, _, sellPrice, classID, subclassID = pcall(get, id)
     -- (Not loaded yet: asked again next time.)
     if not (ok and type(name) == "string") then return nil end
     if classID ~= 0 then statics[id] = false return nil end
@@ -232,6 +233,14 @@ function BS.Static(id)
     s = { id = id, name = name, kind = kind, level = tonumber(minLevel) or 0, stack = tonumber(maxStack) or 1 }
     if kind == "food" or kind == "drink" then
         s.group, s.power = kind, D.RestoreOf and D.RestoreOf(lines, kind) or nil
+        s.percent = not s.power and D.RestorePercent(lines, kind) or nil   -- (26.53.10: a share of your health: BS.Entry)
+        s.noSale = (tonumber(sellPrice) or 0) <= 0
+        if kind == "food" and lines then
+            local BI, text = ns.buffItems, {}
+            for _, l in ipairs(lines) do text[#text + 1] = type(l) == "table" and l.left or l end
+            s.fed = BI.IsBuffFood(text)
+            s.gain = s.fed and BI.WellFedGain(text) or nil
+        end
     else
         local BP = ns.bagPurpose
         local template, power = BS.Effect(BP and BP.UseText and BP.UseText(lines) or nil)
@@ -248,6 +257,7 @@ function BS.Entry(id)
     if not s then return nil end
     local e = { count = bagCount(id) + bankCount(id) }
     for k, v in pairs(s) do e[k] = v end
+    if e.percent then e.power = math.floor(e.percent / 100 * D.FullBar(e.kind) + 0.5) end
     return e
 end
 
@@ -296,6 +306,11 @@ function BS.Check(i)
     if not e or not BS.On(BS.SETTING[e.kind] or "") then return nil end
     -- (A hunter's pet eats what its master wouldn't: food is left to the other rules.)
     if e.kind == "food" and select(2, UnitClass("player")) == "HUNTER" then return nil end
+    -- (26.53.10) One food, the one the Eat button and the XP bonuses go by too (OneFood.lua).
+    if e.kind == "food" then
+        if professionKeeps(i) then return nil end
+        return ns.oneFood.Verdict(i, e, function(what) return D.SaleOf(i, what) end)
+    end
     local skill
     if e.kind == "bandage" then
         local okS, rank = pcall(ns.api.Skill, "First Aid")
@@ -455,7 +470,8 @@ function BS.Lines()
             parts[#parts + 1] = string.format("%s [%d] x%d (%s, level %d%s)", tostring(e.name), e.id, e.count or 0, tostring(e.power or "?"),
                 e.level or 0, e.need and (", First Aid " .. e.need) or "")
         end
-        out[#out + 1] = string.format("  %s: best %s; %s", k, best and tostring(best.name) or "none", table.concat(parts, "; "))
+        if k == "food" then out[#out + 1] = ns.oneFood.Line() end
+        out[#out + 1] = string.format("  %s: %s %s; %s", k, k == "food" and "heals most" or "best", best and tostring(best.name) or "none", table.concat(parts, "; "))
     end
     -- (26.52.15) What vendors wouldn't take (D.NoteRefused): never offered to one again.
     local refused = ns.db and ns.db.sell and ns.db.sell.refused

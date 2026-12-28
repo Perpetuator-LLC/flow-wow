@@ -500,6 +500,8 @@ function PC.DiagLines()
         local okE, effect = pcall(PC.Effect, prof)
         out[#out + 1] = string.format("  %s: %s (%s); sold, not kept: %s; %s", prof, PC.Of(prof), how,
             tostring(PC.IsNotNow(prof)), okE and tostring(effect) or ("effect failed: " .. tostring(effect)))
+        local okH, held = pcall(function() return ns.betterRecipe.HeldText(ns.betterRecipe.HeldFor(prof)) end)
+        if not okH or held then out[#out + 1] = "    " .. tostring(held) end
         if PC.IsFast(prof) then
             local okP, plan = pcall(PC.FastPlan, prof)
             local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}

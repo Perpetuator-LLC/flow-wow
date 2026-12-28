@@ -128,7 +128,7 @@ function BP.YourBoost(tipLines)
     return prof, n
 end
 ns:Register("disposition", "professionGear", { order = 44, check = function(i)
-    if not i.gear then return nil end
+    if not i.gear or i.gear.needsProf then return nil end   -- (26.53.10: not what you can't put on)
     local prof, n = BP.YourBoost(lines(i))
     if not prof then return nil end
     return { action = "keep", reason = BP.BoostText(prof, n), icon = BP.PROF_ICON[prof] }

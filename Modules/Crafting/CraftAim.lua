@@ -152,7 +152,7 @@ function CA.View(prof, known, nameOf)
     if type(rank) ~= "number" then return nil end
     local level = UnitLevel and ns.api.Safe(UnitLevel("player")) or 1
     local pace = SP.Pace(prof, level or 1)
-    local best = SP.MakeNowSkillUps and SP.MakeNowSkillUps(known or {})[1] or nil
+    local best = SP.MakeNowSkillUps and SP.MakeNowSkillUps(known or {}, nil, ns.betterRecipe.Skipper(prof))[1] or nil
     local perPoint
     if best and SP.CheapSkillUps then
         for _, c in ipairs(SP.CheapSkillUps({ [best.recipe] = (known or {})[best.recipe] })) do

@@ -90,7 +90,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $inSells = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -163,6 +163,15 @@ foreach ($l in $lines) {
         $quest = 0; $before = 0
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$before) -or $before -le 0 -or $before -eq $quest) { $bad++; continue }
         $inLead["$quest|$before"] = @{ quest = $quest; before = $before }
+    } elseif ($f[0] -eq 'V' -and $f.Count -eq 9) {
+        # Who sells a recipe, or something a guide of Flow's buys (Flow 26.53.10, Crafting/Sellers.lua).
+        $item = 0; $npc = 0; $map = 0; $price = 0
+        if (-not [int]::TryParse($f[1], [ref]$item) -or $item -le 0 -or -not [int]::TryParse($f[2], [ref]$npc) -or $npc -le 0 `
+            -or -not [int]::TryParse($f[3], [ref]$map) -or $map -le 0 -or -not [int]::TryParse($f[6], [ref]$price) -or $price -lt 0 `
+            -or $f[7] -cnotmatch '^(A|H|AH)?$' -or -not (Test-Name $f[8])) { $bad++; continue }
+        $x = Test-Coord $f[4]; $y = Test-Coord $f[5]
+        if ($null -eq $x -or $null -eq $y) { $bad++; continue }
+        $inSells["$item|$npc"] = @{ item = $item; npc = $npc; map = $map; x = $x; y = $y; price = $price; f = $f[7]; name = $f[8] }
     } elseif ($f[0] -eq 'I' -and $f.Count -eq 6) {
         # Where a quest's thing lies inside a dungeon (Flow 26.52.120, Nav/DungeonPickups.lua): the boss beaten before it
         # (0 = none), what it lay in (may be empty).
@@ -210,7 +219,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}; $sells = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -244,6 +253,13 @@ if (Test-Path $Out) {
         $m = [regex]::Match($l, '^\s*-- B\|(\d+)\|(\d+)\s*$')
         if ($m.Success) {
             $lead[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ quest = [int]$m.Groups[1].Value; before = [int]$m.Groups[2].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- V\|(\d+)\|(\d+)\|(\d+)\|([\d.]+)\|([\d.]+)\|(\d+)\|([AH]*)\|(.+?)\s*$')
+        if ($m.Success) {
+            $sells[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ item = [int]$m.Groups[1].Value; npc = [int]$m.Groups[2].Value
+                map = [int]$m.Groups[3].Value; x = [double]::Parse($m.Groups[4].Value, $inv); y = [double]::Parse($m.Groups[5].Value, $inv)
+                price = [int]$m.Groups[6].Value; f = $m.Groups[7].Value; name = $m.Groups[8].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- I\|(\d+)\|(\d+)\|([^|]+)\|(\d+)\|(.*?)\s*$')
@@ -382,6 +398,15 @@ foreach ($key in $inFoes.Keys) {
     elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
 }
 foreach ($key in $inLead.Keys) { if (-not $lead.ContainsKey($key)) { $lead[$key] = $inLead[$key]; $added++ } }
+# A seller: added, or the latest price, and both sides once each has bought there.
+foreach ($key in $inSells.Keys) {
+    $n = $inSells[$key]
+    if (-not $sells.ContainsKey($key)) { $sells[$key] = $n; $added++; continue }
+    $o = $sells[$key]; $changed = $false
+    if ($n.price -gt 0 -and $n.price -ne $o.price) { $o.price = $n.price; $changed = $true }
+    if ($n.f -and $o.f -ne 'AH' -and $n.f -ne $o.f) { $o.f = $(if ($o.f) { 'AH' } else { $n.f }); $changed = $true }
+    if ($changed) { $updated++ }
+}
 # A thing picked up in a dungeon: a place not known yet is added; one that is gets the boss or the object it lacked.
 foreach ($key in $inPick.Keys) {
     $n = $inPick[$key]
@@ -466,6 +491,8 @@ $leadKeys = @($lead.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int]((
 foreach ($key in $leadKeys) { [void]$sb.AppendLine("-- B|$key") }
 $pickKeys = @($pick.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) }, { ($_ -split '\|')[2] })
 foreach ($key in $pickKeys) { $e = $pick[$key]; [void]$sb.AppendLine(('-- I|{0}|{1}|{2}|{3}|{4}' -f $e.quest, $e.index, $e.area, $e.boss, $e.name)) }
+$sellKeys = @($sells.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) })
+foreach ($key in $sellKeys) { $e = $sells[$key]; [void]$sb.AppendLine(('-- V|{0}|{1}|{2}|{3}|{4}|{5}|{6}|{7}' -f $e.item, $e.npc, $e.map, (Format-Num $e.x), (Format-Num $e.y), $e.price, $e.f, $e.name)) }
 $walkKeys = @($walk.Keys | Sort-Object { [int]$_ })
 foreach ($key in $walkKeys) {
     $e = $walk[$key]
@@ -583,6 +610,16 @@ foreach ($quest in @($pick.Values | ForEach-Object { $_.quest } | Sort-Object -U
         [void]$sb.AppendLine("            [$index] = { $places },")
     }
     [void]$sb.AppendLine('        },')
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    sells = {')
+foreach ($item in @($sells.Values | ForEach-Object { $_.item } | Sort-Object -Unique)) {
+    $by = @($sellKeys | Where-Object { $sells[$_].item -eq $item } | ForEach-Object {
+        $e = $sells[$_]
+        '[{0}] = {{ name = "{1}", map = {2}, x = {3}, y = {4}{5}{6} }}' -f $e.npc, $e.name, $e.map, (Format-Num $e.x), (Format-Num $e.y),
+            $(if ($e.price) { ", price = $($e.price)" } else { '' }), $(if ($e.f) { ", f = `"$($e.f)`"" } else { '' })
+    }) -join ', '
+    [void]$sb.AppendLine("        [$item] = { $by },")
 }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    walkers = {')

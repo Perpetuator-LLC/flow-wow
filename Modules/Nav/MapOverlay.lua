@@ -2763,9 +2763,6 @@ local function updateList()
         list.title:SetText(string.format("Nothing on this continent. %s",
             ns.dungeons.TravelHint(away[1].cont, UnitFactionGroup("player")) or ""))
     end
-    -- (26.53.9) Your custom route waits: why, in the title, not only once in chat (Focus.lua).
-    local waits = not following and ns.focus.WaitText()
-    if waits then list.title:SetText((list.title:GetText() or "") .. "\n" .. ns.theme:ModeText("custom", waits)) end
     -- The title has its words now, and it can take two lines or more ("... (4 blocked, listed below)  Finish the
     -- Barrens first"): your waypoint's line, your professions' (0.35.623) and the rows go under it, one under
     -- another (0.35.279: "it runs into the first line under it").
