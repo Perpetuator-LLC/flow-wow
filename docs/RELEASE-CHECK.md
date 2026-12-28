@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.9; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.10; unchecked)
 
+- [ ] (26.53.10) At level 40 or so, `/flow dungeonmap`, pick a dungeon five or more levels below you with a quest left (City of Dalaran). **See:** the same count there, in the Dungeons menu and in "--- dungeons" after a `/reload`. Ctrl + click its custom route button. **See:** within
+  seconds the Flow Router is that dungeon alone: the quest that opens its last one, the hand-in, the entrance; it stays after a `/reload`. The log in the diagnostics names its steps ("your route's dungeon City of Dalaran: ...").
+- [ ] (26.53.10) The same with a dungeon whose quests are all done. **See:** its entrance is the step. Set one whose next step can't be done now (gold, a place Flow doesn't know). **See:** "Your custom route waits: ..." with the reason in the Flow Router's title and in Flow Dungeon Map; nothing overlaps.
+- [ ] (26.53.10) In Flow Dungeon Map click a quest under "Pick up before you go", one in your log and one "Not for you". **See:** the row lights when pointed at; Flow Quest Line opens beside or over it with what it asks, "Now:", the distance, and no text over the list or the buttons; "Waypoint to that" moves the arrow; a part clicked shows its own; the same quest again closes it.
+- [ ] (26.53.10) Tick "My dungeons" and "My level". **See:** the two headings, yours first, no dungeon twice; "5 levels below you" in green or olive, whole words, "nothing left to do" on one of yours that's done.
 - [ ] (26.53.9) A druid with Teleport: Moonglade, away from Kalimdor, the hearthstone ready, with spells to train that `/flow training` calls a trip. Look at the Flow Tracker. **See:** "Cast Teleport: Moonglade (to train, and back)", the trainer, "Hearthstone to ... (back to your steps)", then your steps here; no step of Kalimdor's between them. While you ride to a step: that step first, the trip after it.
 - [ ] (26.53.9) Cast it. **See:** the arrow goes to the trainer, not to a step elsewhere in Kalimdor. `/reload` there: the same. Train. **See:** your hearthstone is next, on the Flow key. Use it. **See:** your steps where you were; the trip isn't offered again for what you left. "--- broken promises" has nothing new.
 - [ ] (26.53.9) `/flow training`. **See:** "the trip: step 1 of ..." or "NOT on the route:" with a reason that's true; a spell you've never had says "new", not "not used".

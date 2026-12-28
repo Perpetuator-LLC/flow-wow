@@ -223,8 +223,10 @@ end
 F.YardsTo = yardsTo
 
 -- Pure: why nothing of your custom route can be done now, from its steps (nil: can't tell).
---   money: your copper (nil: not known); coin(copper) -> words
-function F.IdleWhy(goals, money, coin)
+--   money: your copper (nil: not known); coin(copper) -> words; away(goal) -> why it can't be walked to (optional: across
+--   the sea); none: why there isn't a step at all (optional: F.DungeonWhy's)
+function F.IdleWhy(goals, money, coin, away, none)
+    if #(goals or {}) == 0 then return none end
     for _, g in ipairs(goals or {}) do
         local what = tostring(g.text or g.title or "your step")
         if g.blockedBy then return what .. ": " .. tostring(g.blockedBy) end
@@ -232,6 +234,100 @@ function F.IdleWhy(goals, money, coin)
             return string.format("%s costs %s and you have %s", what, tostring(coin(g.cost)), tostring(coin(money)))
         end
         if type(g.points) ~= "table" or #g.points == 0 then return what .. " has no place Flow knows" end
+        local over = away and away(g)
+        if over then return what .. ": " .. over end
+    end
+    return nil
+end
+-- Pure (26.53.9): why a dungeon run gives no step now. name: the run's; o: { run (known), ticked, inside (you're in it),
+-- been (you just came out), door (Flow knows its entrance), done (its quests in your log are all finished) }
+function F.DungeonNone(name, o)
+    name = tostring(name or "the dungeon")
+    if not o.run then return "Flow hasn't worked out " .. name .. "'s quests yet" end
+    if not o.ticked then return name .. " isn't ticked under Dungeons any more" end
+    if o.inside then return "you're in a dungeon now" end
+    if o.been then return "you've just been in " .. name end
+    if not o.door then return "Flow doesn't know where " .. name .. "'s entrance is" end
+    if o.done then return "your quests for " .. name .. " are finished, and Flow has no place to hand them in" end
+    return "Flow has no step for " .. name .. " now"
+end
+-- The same for a run now. line: { dungeon, title }
+function F.DungeonWhy(line)
+    local D = ns.dungeons
+    local ok, run = pcall(D.Run, D, line.dungeon)
+    run = ok and run or nil
+    local been, inside = ns.db.nav.dungeonIn, IsInInstance and IsInInstance() or false
+    return F.DungeonNone(run and run.name or line.title, { run = run ~= nil, ticked = D:IsPrepared(line.dungeon), inside = inside,
+        been = run ~= nil and been ~= nil and been.key == run.dungeon, door = run ~= nil and run.entrance ~= nil,
+        done = run ~= nil and #(run.ready or {}) > 0 })
+end
+-- (26.53.9) What each dungeon run in your route gave, for the log and the diagnostics: "it doesn't change my route", and
+-- nothing kept said what the click had come to. list: the steps kept. Logged when it changes.
+F.GAVE_MOST = 12
+-- Pure: the words. keys: its steps' keys; why: why there are none.
+function F.GaveText(keys, why)
+    if #keys == 0 then return "no step: " .. tostring(why or "not known") end
+    local shown = {}
+    for i = 1, math.min(#keys, F.GAVE_MOST) do shown[i] = tostring(keys[i]) end
+    return string.format("%d step%s: %s%s", #keys, #keys == 1 and "" or "s", table.concat(shown, ", "),
+        #keys > #shown and string.format(", and %d more", #keys - #shown) or "")
+end
+F.gave = {}   -- [run key] = its words
+function F.NoteDungeons(entries, list, quiet)
+    local was = F.gave
+    F.gave = {}
+    for _, e in ipairs(entries or {}) do
+        if e.dungeon then
+            local keys = {}
+            for key in pairs(ns.picks.StepsOf(e, list)) do keys[#keys + 1] = key end
+            table.sort(keys)
+            local text = F.GaveText(keys, #keys == 0 and F.DungeonWhy(e) or nil)
+            F.gave[e.dungeon] = text
+            if was[e.dungeon] ~= text and not quiet then ns:Log("nav", "your route's dungeon " .. tostring(e.title or e.dungeon) .. ": " .. text) end
+        end
+    end
+end
+-- Pure (26.53.9): with a dungeon run across the sea, the zeppelin or boat to it is one of its steps. A crossing goes by the
+-- quests that need it (forQuests), and an entrance is no quest's. kept: the lines' steps; list: every step; awayOf(goal) ->
+-- its continent when it isn't yours. -> the crossings to add
+function F.CrossingsFor(kept, list, awayOf)
+    local to, has, out = {}, {}, {}
+    for _, g in ipairs(kept or {}) do
+        has[g.key] = true
+        local cont = g.provider == "dungeon" and not g.optional and awayOf(g) or nil
+        if cont ~= nil then to[cont] = true end
+    end
+    if next(to) then
+        for _, g in ipairs(list or {}) do
+            if type(g.key) == "string" and g.key:find("^cross:") and g.toCont ~= nil and to[g.toCont] and not has[g.key] then out[#out + 1] = g end
+        end
+    end
+    return out
+end
+local function awayNow()
+    local N = ns.nav
+    local p = N and N.PlayerPos and N:PlayerPos()
+    if not (p and p.cont ~= nil and N.AwayCont) then return function() return nil end end
+    return function(g)
+        local ok, cont = pcall(N.AwayCont, g, p.cont)
+        return ok and cont or nil
+    end
+end
+local function awayWords()
+    local off = awayNow()
+    return function(g) return off(g) ~= nil and (ns.nav.AwayWords(g):gsub("%.$", "")) or nil end
+end
+-- (26.53.9) Your custom route waits, and why, in a line for where you look: the Flow Router's title, the bar under the
+-- tracker, Flow Dungeon Map. It was said once in chat only. key: about this dungeon run alone. nil: nothing waits.
+function F.WaitText(key)
+    if F.State() == "lines" then
+        if not F.idle or (key and not F.HasDungeon(key)) then return nil end
+        return "Your custom route waits: " .. (F.idleWhy or "nothing in it can be done from here now") .. ". Your usual route shows until then."
+    end
+    for _, e in ipairs(ns.picks.List()) do
+        if e.dungeon and e.waits and (key == nil or e.dungeon == key) then
+            return tostring(e.title or "The dungeon") .. " waits: " .. F.DungeonWhy(e) .. ". The rest of your route goes on until then."
+        end
     end
     return nil
 end
@@ -655,11 +751,13 @@ function F.OnlyDungeon(key)
 end
 -- -> the run's name, or nil when it was there already
 -- Pure but for D: does a dungeon line with nQuests quests stay though none is left? Only an empty
--- run's (no quest for you: it's there for its entrance), while that run is on your route.
+-- run's (no quest for you: it's there for its entrance), while that run is on your route. (26.53.9: and one whose quests
+-- were all done when you set it, D.GoIn. It was "done" at the first look, and your usual order came back.)
 function F.EmptyRunStays(line, nQuests, D)
     if not (type(line) == "table" and line.dungeon and nQuests == 0 and D) then return false end
     local run = D.Run and D:Run(line.dungeon)
-    return run ~= nil and run.empty == true and D.IsPrepared ~= nil and D:IsPrepared(line.dungeon) == true
+    if not run or not (run.empty or (D.GoingIn and D.GoingIn(line.dungeon))) then return false end
+    return D.IsPrepared ~= nil and D:IsPrepared(line.dungeon) == true
 end
 function F.AddDungeon(run)
     if not (type(run) == "table" and run.key) then return nil end
@@ -670,6 +768,7 @@ function F.AddDungeon(run)
     local D = ns.dungeons
     -- (0.35.476: beside any other run on your route, not in its place.)
     if D and D.Prepare and not (D.IsPrepared and D:IsPrepared(run.key)) then pcall(D.Prepare, D, run.key) end
+    if D and D.Asked then D:Asked(run.key) end   -- (one that's ticked already, with nothing left to do: its entrance)
     changed("added the dungeon run " .. tostring(run.name))
     return run.name or "a dungeon run"
 end
@@ -841,6 +940,8 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
         for _, g in ipairs(list) do
             if g.provider == "dungeon" and not has[g.key] then out[#out + 1] = g; has[g.key] = true end
         end
+        for _, g in ipairs(F.CrossingsFor(out, list, awayNow())) do out[#out + 1] = g end
+        F.NoteDungeons(mine, out, quiet)
     end
     local linesOnly = out
     -- Nothing of your lines can be done from here (0.35.367: "I feel like I
@@ -851,16 +952,20 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     -- (A step you can't pay for yet is held off the route right after this,
     -- Nav.lua: it can't be done now either.)
     local idle = F.stuck or not F.AnyHere(F.Payable(linesOnly, GetMoney and GetMoney() or nil))
+    -- (0.35.482: and why, when Flow can tell: "needs 1g (you have 37s)".)
+    local none
+    for _, l in ipairs(idle and #linesOnly == 0 and mine or {}) do none = none or (l.dungeon and F.DungeonWhy(l)) or nil end
+    local why = idle and F.IdleWhy(linesOnly, GetMoney and GetMoney() or nil, ns.nav and function(c) return ns.nav:Coin(c) end or tostring, awayWords(), none) or nil
+    local changedWhy = why ~= F.idleWhy
+    F.idleWhy = why
     if idle ~= F.idle then
         F.idle = idle
-        -- (0.35.482: and why, when Flow can tell: "needs 1g (you have 37s)".)
-        F.idleWhy = idle and F.IdleWhy(linesOnly, GetMoney and GetMoney() or nil, ns.nav and function(c) return ns.nav:Coin(c) end or tostring) or nil
         if idle and not quiet then ns:Print(F.IdleText(F.idleWhy)) end
         -- (0.35.803) Logged too: a Custom route made from a held quest (Encrusted Tail Fins, elite) gave a
         -- route of one Herbalism step for 9 s, and the record couldn't say whether it was waiting.
         ns:Log("nav", "custom route: " .. F.IdleLog(idle, F.idleWhy, #linesOnly))
         F.UpdateBar()
-    end
+    elseif changedWhy then F.UpdateBar() end
     if idle then
         -- Your usual route: the quest kinds by your usual ticks again. (Still no
         -- dungeon run's steps unless you added the run: F.DungeonWaits.)
@@ -925,6 +1030,8 @@ function F.UpdateBar()
             end
             local _, _, titles = F.Sets()
             for _, tl in ipairs(titles) do GameTooltip:AddLine("- " .. tostring(tl), 1, 1, 1, true) end
+            local waits = F.WaitText()
+            if waits then GameTooltip:AddLine(waits, 1, 0.6, 0.2, true) end
             GameTooltip:AddLine("Your route is these lines' steps, and the errands ticked under Route includes in the Flow menu (trainers, repair, the bank, flight paths...). A step's ^ in the Flow Router, or Add to my custom route anywhere, adds another.", 0.8, 0.8, 0.8, true)
             GameTooltip:AddLine("Click: clear it, back to your usual route. Right-click a step to remove it or its line.", 1, 0.82, 0, true)
             GameTooltip:Show()
@@ -935,7 +1042,7 @@ function F.UpdateBar()
     end
     local on = F.State()
     if on then
-        bar.text:SetText(F.StateText() .. (on == "lines" and F.idle and "  |cff999999(waiting: nothing to do for it here)|r" or ""))
+        bar.text:SetText(F.StateText() .. (on == "lines" and F.idle and ("  |cff999999(waiting: " .. (F.idleWhy or "nothing to do for it here") .. ")|r") or ""))
     end
     bar:SetShown(on ~= nil)
     if F.UpdateArrowLine then pcall(F.UpdateArrowLine) end   -- (and the line under the arrow, 0.35.546)
@@ -1088,6 +1195,7 @@ function F.DumpLines()
         out[#out + 1] = F.idle and ("  now: waiting, your usual route shows: " .. tostring(F.idleWhy or "nothing of it can be done here"))
             or "  now: in force (the route is its steps and the errands ticked for it)"
     end
+    for key, text in pairs(F.gave) do out[#out + 1] = string.format("  the dungeon run %s gave %s", tostring(key), text) end
     local ticks = {}
     local dungeonsOnly = F.DungeonsOnly()
     for kind, def in ns:Each("routeKind") do

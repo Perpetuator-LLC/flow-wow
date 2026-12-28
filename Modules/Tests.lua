@@ -7601,7 +7601,9 @@ ns:Register("test", "dungeons: runs cut by wing, level and next run", function(t
     t:eq(#runs, 1, "only the Library has quests at 32: Armory and Cathedral are later runs")
     local r = runs[1] or {}
     t:eq(r.name, "Scarlet Monastery Library", "the run is the wing")
-    t:eq(r.pickups and #r.pickups, 1, "one to pick up (the grey one is left out)")
+    t:eq(r.pickups and #r.pickups, 2, "two to pick up, the grey one too (26.53.9)")
+    t:eq(r.grey, 1, "which is counted apart: no reason to suggest the run")
+    t:eq(D.Fresh(r), 7, "seven others")
     t:eq(r.ready and #r.ready, 2, "ready, grey or not")
     t:eq(r.unlocks and #r.unlocks, 2, "two unlocked by lead-ins")
     t:eq(r.leadIns and #r.leadIns, 1, "the shared lead-in once, the one in your log not at all")
@@ -7611,7 +7613,7 @@ ns:Register("test", "dungeons: runs cut by wing, level and next run", function(t
     t:eq(r.toolong and #r.toolong, 1, "too long, listed")
     t:eq(r.inside and #r.inside, 1, "starts inside")
     t:eq(r.followups and #r.followups, 1, "follow-up at the entrance")
-    t:eq(r.count, 7, "seven quests this run")
+    t:eq(r.count, 8, "eight quests this run")
     local dm = D.CutRuns({
         { id = 1, level = 18, dungeon = 1581, dungeonName = "The Deadmines", state = "pickup" },
         { id = 2, level = 20, dungeon = 1581, dungeonName = "The Deadmines", state = "ready" },
@@ -14569,7 +14571,9 @@ end)
 ns:Register("test", "dungeons: /flow dungeons says whether you have a run's quests, and picks a run by name", function(t)
     local D = ns.dungeons
     t:eq(D.HaveLine({ ready = { 1, 2 }, pickups = { 3 }, leadIns = { 4, 5 }, inside = {} }),
-        "You have 2 of 5: 3 still to pick up before you go in.", "some still to get")
+        "You have 2 of 3: 1 still to pick up before you go in.", "some still to get")
+    t:eq(D.HaveLine({ ready = { 1 }, pickups = { 3 }, unlocks = { { id = 6, steps = { { id = 4 }, { id = 5 } } } }, inside = {} }),
+        "You have 1 of 3: 2 still to pick up before you go in (2 other quests come first).", "the dungeon's own, and what comes before one of them apart")
     t:eq(D.HaveLine({ ready = { 1, 2, 3 }, pickups = {}, leadIns = {}, inside = { 9 } }),
         "You have all 3 of its quests you can get outside: ready to go. 1 more starts inside.", "all of them, and one inside")
     t:eq(D.HaveLine({ ready = {}, pickups = {}, leadIns = {}, inside = {} }), "Nothing to pick up outside.", "none outside")
@@ -25438,7 +25442,7 @@ ns:Register("test", "click: Lower level dungeons opens the dungeons below your l
     t:eq(D.Band(15, 21, 26), "now", "one quest within 5 levels: the usual list")
     t:eq(D.Band(22, 30, 26), "now", "around your level: the usual list")
     t:eq(D.Band(29, 34, 26), "high", "all above you: later")
-    -- A low dungeon's quests count though they're grey; another dungeon's grey quests still don't.
+    -- A low dungeon's quests count though they're grey, and so do another dungeon's (26.53.9: they didn't).
     local runs = D.CutRuns({
         { id = 1, name = "Old quest", level = 15, dungeon = "old", dungeonName = "Old Deeps", state = "pickup", low = true },
         { id = 2, name = "Grey quest", level = 15, dungeon = "mid", dungeonName = "Mid Keep", state = "pickup" },
@@ -25447,7 +25451,9 @@ ns:Register("test", "click: Lower level dungeons opens the dungeons below your l
     local by = {}
     for _, r in ipairs(runs) do by[r.dungeon] = r end
     t:eq(by.old and by.old.count, 1, "a lower level dungeon's quest counts")
-    t:eq(by.mid and by.mid.count, 1, "elsewhere a grey quest still doesn't")
+    t:eq(by.mid and by.mid.count, 2, "elsewhere too (26.53.9)")
+    t:eq(by.mid and D.Fresh(by.mid), 1, "and there it's no reason to suggest the dungeon")
+    t:eq(by.old and D.Fresh(by.old), 1, "(a lower level dungeon's own list goes by all of them)")
     t:ok(D.LowNote(false, 0, 2):find("No lower level dungeon has a quest left", 1, true) ~= nil, "none with a quest left: it says so")
     t:ok(D.LowNote(false, 0, 0):find("or finished", 1, true) ~= nil, "nothing at all: it says so")
     t:ok(D.LowNote(true, 0, 0):find("Reading", 1, true) ~= nil, "still reading: it says so")

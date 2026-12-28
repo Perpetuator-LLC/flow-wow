@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **See what a dungeon still wants from you** (26.53.10, not checked in game yet): click a quest in Flow Dungeon Map for its quest line, what to do now and the way there. The list says how far
+  below or above you each dungeon is, and a low one you pick is planned like any other.
 - **Training trips go there and back** (26.53.9, not checked in game yet): when your class trainer is across the sea and worth it, the route has the teleport, the
   trainer and the hearthstone home as its next steps, then your steps here. It's no longer held behind everything on this side.
 - **Tick the dungeons you're doing** (26.53.7, not checked in game yet): each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and
@@ -501,7 +503,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Dungeon Quests**, part of Flow Dungeon Map's window (26.52.74): every dungeon on the left, and every quest Flow knows for the one you pick: in
   your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
   leave without it), later, not for you. Each dungeon says how far you are with it ("2 of 4 quests done", how many
-  are in your log, how many you could get now) and has a box that puts it on your route (26.53.7). Two filters over
+  are in your log, how many you could get now) and has a box that puts it on your route (26.53.7), and says how far below or above you it is (26.53.10). A click on a quest opens its quest line. Two filters over
   the list, My dungeons and My level, show only those; with neither it's every dungeon. The one
   you pick says this run's count on its own line and has the same tick, "Add this dungeon to my custom route"
   (hold Ctrl: set it as your custom route), and a waypoint to its entrance
@@ -959,7 +961,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   its quest line to my custom route", which adds what's left of its line without making it next.
 - **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click
   opens the dungeon's quests), or 2/10 for where it stands in its chain (a click opens Flow Quest
-  Line: the chain in order, what each quest is for you, who gives it, and a button that adds what's
+  Line: the chain in order, what each quest is for you, who gives it, what to do now and the way there (26.53.10), a button for your waypoint and one that adds what's
   left to your custom route; `/flow questline <quest number>`). A quest on its own has no badge.
 - **Battlegrounds in Route**: battleground quests (in your log and to pick up) are a tick
   of their own, off until you want them. Hover any quest step for the XP it gives at your level.

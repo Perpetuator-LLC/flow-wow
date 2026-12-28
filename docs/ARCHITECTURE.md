@@ -1497,6 +1497,9 @@ rows their badge (`QL.Badge`: D or 2/10; `QL.MakeBadge`/`QL.SetBadge`) and opens
 chain's window (`QL.Open`, `/flow questline`). Focus.lua's "only this step" (`F.OnlyStep`, the dot on the top
 row) is a custom route of one step with no errands, ending when the step is gone (`F.Gone`); `F.AddLine` adds
 a step's quest line without making it next.
+(26.53.10) Under its summary the window says the part shown (`QL.DetailsOf`: its asks, giver, ender) and what to do now (`QL.NowOf`,
+`QL.NowLine`: its step on the route, else its giver; `QL.Way`), with a waypoint button. `QL:Show(quest, key, { lines, first, cant })`
+is how Flow Dungeon Map opens it (`DW.QuestClick`), with its own words for the quest and the quest that comes first.
 `Modules/Quests/QuestReview.lua` (`ns.questReview`, Flow Quest Log, 0.35.790) gathers what Flow knows of each quest
 in your log from the route's own steps (`QR.Facts`: on the plan, `blockedGoals` with `heldAt`, their continent, its
 dungeon, battleground, chain from QuestLine.lua) and gives it a word (`QR.Verdict`: now, later, run, drop). Drop asks
@@ -1734,6 +1737,12 @@ turns the whole window to it (`DW:DungeonOnMap`); the picked one says this trip'
 dungeon's tick (`DW:ToggleRoute`) and the Dungeons menu's boxes are one switch, `D:SetRunMode(run, "with" | "off", more)`; `D.TicksChanged`
 redraws the open window. `D.CustomItem(run)` is the one custom route entry (words and tooltip follow Ctrl; Ctrl + add also sets
 `nav.dungeonLong`), used by `D.RunItems` and the window's button.
+(26.53.10) `D.CutRuns` counts a quest far below you and says how many are (`run.grey`): only what Flow suggests by itself leaves them out
+(`D.Fresh`, `D:SeaPicks`). `run.waits` are quests that open after one in your log. `D.Counts` is the dungeon's own quests, as
+`DW.WholeCounts`; `before` is the other quests that come first. `nav.dungeonGo` (per character, `D.GoIn`) marks a run with nothing left that
+was ticked or set by hand: its entrance is a step and its custom route line stays until you've been. `F.WaitText(run)` says why a custom
+route waits (`F.IdleWhy`, `F.DungeonWhy`); `F.NoteDungeons` logs the steps each dungeon line gave, or why none, when that changes.
+`DW.Listed` also gives the headings with both filters on; `DW.LevelWords` and `DW.FitLine` are a row's third line.
 `Modules/Nav/DungeonNow.lua` (`ns.dungeonNow`, 26.52.73) is the one answer to "which dungeon now", for every dungeon window, button and
 key opened without a name (`N.Order`: the one you're in, the first on the route, one with quests left, a finished one last; `N.Key`,
 `N.Runs`), and the dungeons to pick from (`N.Groups`: yours, near your level, the rest, names this game says nothing about).

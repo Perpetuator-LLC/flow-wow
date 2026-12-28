@@ -132,6 +132,44 @@ function QL.Left(rows)
 end
 
 -------------------------------------------------------------------------------
+-- (26.53.9) The details of the part picked, and what to do now
+-- "It shows pick up before you go, and I want more detail about it. Where do I go? ... look at the chain and get some more
+-- info on where to go and the details of it." A click on a quest in Flow Dungeon Map opens this window on it; under the
+-- summary: what it asks, who gives it and takes it, and the part to do now with the way there. A click on a part of the
+-- line shows that part's.
+-------------------------------------------------------------------------------
+-- Pure: which quest to do now for the one at `at`: itself when it's in your log, else the first part before it that isn't
+-- done. first: the quest known to come first (Flow Dungeon Map's, which also knows the quests beside the line), or nil.
+function QL.NowOf(rows, at, first)
+    local mine = rows and rows[at]
+    if not mine or mine.state == "done" then return nil end
+    if mine.state ~= "todo" then return mine.id end
+    if first then return first end
+    for i = 1, at do if rows[i].state ~= "done" then return rows[i].id end end
+    return mine.id
+end
+local function person(p) return p and p.name and (p.name .. (p.zone and (", " .. p.zone) or "")) or nil end
+-- Pure: a part's own lines. r: its row; asks: the quest's text; parts: D.QuestParts' (or nil)
+function QL.PartLines(r, asks, parts)
+    local out = {}
+    if asks then out[#out + 1] = asks end
+    local giver = person(parts and parts.giver) or (r.giver and person({ name = r.giver, zone = r.zone }))
+    if r.state == "todo" and giver then out[#out + 1] = "From " .. giver .. "." end
+    local ender = person(parts and parts.ender)
+    if ender and r.state ~= "done" then out[#out + 1] = "Hand it in to " .. ender .. "." end
+    return out
+end
+-- Pure: the line that says what to do now. o: { name, state, step (its step's words on your route), giver, way }
+function QL.NowLine(o)
+    local what
+    if o.step then what = o.step
+    elseif o.state == "complete" then what = "hand in " .. o.name
+    elseif o.state == "on" then what = "finish " .. o.name .. ", in your log"
+    else what = "pick up " .. o.name .. (o.giver and (" from " .. o.giver) or "") end
+    return "|cffffd200Now:|r " .. what .. "." .. (o.way and ("\n" .. o.way) or "")
+end
+
+-------------------------------------------------------------------------------
 -- The game's side
 -------------------------------------------------------------------------------
 
@@ -201,6 +239,52 @@ end
 -------------------------------------------------------------------------------
 local frame
 
+-- The way to a point, in words: "about 850 yd, 1 min 20 s", or the continent it's on and how to cross. nil: not known.
+function QL.Way(pt, text)
+    local N = ns.nav
+    local p = pt and N:PlayerPos()
+    if not (p and p.wx) then return nil end
+    local cont, wx, wy = pt.cont, pt.wx, pt.wy
+    if not wx and pt.map then cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y) end
+    if not (cont and wx and wy) then return nil end
+    local at = { cont = cont, wx = wx, wy = wy, map = pt.map, x = pt.x, y = pt.y }
+    if cont ~= p.cont then return (N.AwayWords({ points = { at }, text = text })) end
+    local yd = math.sqrt((wx - p.wx) ^ 2 + (wy - p.wy) ^ 2)
+    local ok, travel = pcall(N.TravelText, p, at, yd)
+    return string.format("About %d yd from you%s", yd, ok and travel or "")
+end
+-- What to do now for the part shown: { id, line, point (for a waypoint, or nil), note }, or nil when it's done.
+function QL.NowFor(v)
+    local D = ns.dungeons
+    local id = QL.NowOf(v.rows, v.at, v.quest == v.from and v.first or nil)
+    if not id then return nil end
+    local r
+    for _, x in ipairs(v.rows) do if x.id == id then r = x end end
+    r = r or QL.Rows({ id })[1]
+    local step = ns.whyHere.StepOf(id, v.key)
+    local pt = step and ns.nav:Spot(step) or nil
+    if not pt and r.state == "todo" then pt = D.GiverPoint(id) end
+    local ok, way = pcall(QL.Way, pt, r.name)
+    return { id = id, point = pt and pt.map and pt.x and pt.y and pt or nil, note = (step and (step.text or step.title)) or ((r.giver or "Quest giver") .. ": " .. r.name),
+        line = QL.NowLine({ name = r.name, state = r.state, step = step and (step.text or step.title), giver = r.giver and person({ name = r.giver, zone = r.zone }),
+            way = ok and way or nil }) }
+end
+-- Everything under the summary: { lines }, and QL.NowFor's. The quest it was opened on may bring its own lines
+-- (Flow Dungeon Map's: what it is for you, and why not).
+function QL.DetailsOf(v)
+    local D, mine = ns.dungeons, v.rows[v.at]
+    if not mine then return {}, nil end
+    local lines
+    if v.lines and v.quest == v.from then lines = { unpack(v.lines) }
+    else
+        local _, _, parts = ns.dungeonQuests.Parts(mine.id)
+        lines = QL.PartLines(mine, D.QuestText(mine.id), parts)
+    end
+    local now = not v.cant and QL.NowFor(v) or nil
+    if now then lines[#lines + 1] = now.line end
+    return lines, now
+end
+
 local function rowTip(self)
     local r = self.row
     if not r then return end
@@ -211,6 +295,7 @@ local function rowTip(self)
         GameTooltip:AddLine("From " .. r.giver .. (r.zone and (", " .. r.zone) or ""), 0.8, 0.8, 0.8, true)
     end
     GameTooltip:AddLine("quest " .. tostring(r.id), 0.5, 0.5, 0.5)
+    GameTooltip:AddLine("Click: what this part asks, and where to go for it.", 0.4, 0.87, 0.4, true)
     GameTooltip:Show()
 end
 
@@ -241,6 +326,9 @@ local function build()
     f.why:SetPoint("TOPLEFT", 10, -50)
     f.why:SetPoint("TOPRIGHT", -10, -50)
     f.why:SetJustifyH("LEFT")
+    f.more = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")   -- (26.53.9: the part's details, QL.DetailsOf)
+    f.more:SetJustifyH("LEFT")
+    f.more:SetSpacing(2)
     f.list = CreateFrame("Frame", nil, f)
     f.list:SetHeight(1)
     f.rows = {}
@@ -259,6 +347,7 @@ local function build()
         b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0); b.text:SetPoint("RIGHT", b.lv, "LEFT", -6, 0)
         b.text:SetJustifyH("LEFT"); b.text:SetWordWrap(false)
         b:SetScript("OnEnter", rowTip)
+        b:SetScript("OnClick", function(self) if self.row then QL.Pick(self.row.n) end end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:Hide()
         f.rows[i] = b
@@ -276,6 +365,15 @@ local function build()
         f.add:SetWidth(math.min(360, math.max(230, (fs and fs:GetStringWidth() or 0) + 24)))
     end
     f.add.Words(false)
+    -- (26.53.9) Your waypoint on the part to do now.
+    f.go = ns.theme.PanelButton(f, QL.GO_TEXT, 160, 22)
+    f.go:SetPoint("BOTTOMLEFT", 10, 36)
+    if f.go.SetMotionScriptsWhileDisabled then f.go:SetMotionScriptsWhileDisabled(true) end
+    f.go:SetScript("OnClick", function() QL.GoClick() end)
+    ns.TipOnHover(f.go, function()
+        local now = f.view and f.view.now
+        return { QL.GO_TEXT, now and now.point and ("Your arrow points at it: " .. now.note .. ".") or QL.NO_GO }
+    end)
     f.add:SetScript("OnClick", function() QL.AddClick() end)
     f.add:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
@@ -307,10 +405,21 @@ local function paint()
     local why = step and ns.whyHere.For(step, true) or nil
     f.why:SetText(why and table.concat(why, "\n") or "")
     local h = why and math.ceil(f.why:GetStringHeight() or 0) + 8 or 0
+    local lines, now = v.details, v.now
+    if not lines then
+        lines, now = QL.DetailsOf(v)
+        v.details, v.now = lines, now
+    end
+    f.more:ClearAllPoints()
+    f.more:SetPoint("TOPLEFT", 10, -50 - h)
+    f.more:SetPoint("TOPRIGHT", -10, -50 - h)
+    f.more:SetText(table.concat(lines, "\n"))
+    if #lines > 0 then h = h + math.ceil(f.more:GetStringHeight() or 0) + 8 end
+    f.go:SetEnabled(now ~= nil and now.point ~= nil)
     f.list:ClearAllPoints()
     f.list:SetPoint("TOPLEFT", 0, -52 - h)
     f.list:SetPoint("TOPRIGHT", 0, -52 - h)
-    f:SetHeight(96 + QL.ROWS * QL.ROW_H + h)
+    f:SetHeight(96 + 26 + math.max(QL.FEWEST, math.min(QL.ROWS, #v.rows)) * QL.ROW_H + h)   -- (a short line: no empty room under it)
     QL.offset = math.max(0, math.min(QL.offset, #v.rows - QL.ROWS))
     for i = 1, QL.ROWS do
         local b, r = f.rows[i], v.rows[i + QL.offset]
@@ -334,18 +443,42 @@ function QL.Scroll(delta)
     paint()
 end
 
--- Opens Flow Quest Line on a quest's chain. key: the step it was opened from.
-function QL:Show(qid, key)
+QL.FEWEST = 3
+QL.GO_TEXT = "Waypoint to that"
+QL.NO_GO = "Flow has no place to point at for this part now."
+-- A part of the line clicked: its details.
+function QL.Pick(n)
+    local v = frame and frame.view
+    local r = v and v.rows[n]
+    if not r then return nil end
+    v.quest, v.at, v.details, v.now = r.id, n, nil, nil
+    v.cant = r.id == v.from and v.fromCant or nil
+    paint()
+    return r.id
+end
+function QL.GoClick()
+    local now = frame and frame.view and frame.view.now
+    if not (now and now.point) then return false end
+    ns.waypoint:Set(now.point.map, now.point.x, now.point.y, now.note)
+    return true
+end
+
+-- Opens Flow Quest Line on a quest's chain. key: the step it was opened from. o (optional, Flow Dungeon Map's): { lines =
+-- the quest's details, first = the quest that comes first, cant = it isn't for you }.
+function QL:Show(qid, key, o)
     if not qid then return nil end
     frame = frame or build()
     local ids, at = QL.ChainOf(qid)
-    frame.view = { quest = qid, key = key, ids = ids, at = at, rows = QL.Rows(ids) }
+    frame.view = { quest = qid, key = key, ids = ids, at = at, rows = QL.Rows(ids),
+        from = qid, lines = o and o.lines, first = o and o.first, cant = o and o.cant, fromCant = o and o.cant }
     QL.offset = math.max(0, at - math.floor(QL.ROWS / 2))
     paint()
     frame.add.Words(ns.nav.CtrlHeld())
     frame:Show()
     return frame
 end
+-- Is it open on this quest?
+function QL.IsOn(qid) return frame ~= nil and frame:IsShown() and frame.view ~= nil and frame.view.from == qid end
 function QL:Hide() if frame then frame:Hide() end end
 -- Pure: the button's words (Ctrl held or not).
 QL.ADD_WHAT = "what's left"

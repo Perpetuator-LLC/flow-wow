@@ -289,6 +289,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.10** A dungeon you pick is planned however low it is, and its entrance even with nothing left; a click on a quest in Flow Dungeon Map opens its quest line with what to do now and the way; the list says how far from your level each dungeon is, yours first; a waiting custom route says why (not checked in game yet). *`/flow dungeonmap`, Quests; the Flow Router's title*
 - **26.53.7** Flow Dungeon Map's list: a box on each dungeon puts it on your route; two filters, My dungeons and My level; counts in words ("all 5 quests done"). One tick and one custom route entry in place of three choices (not checked in game yet). *`/flow dungeonmap`, the list at the left; Ctrl + "Add this dungeon to my custom route" clears it first*
 - **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; Flow Settings, In a group, "Say what's left before you leave a dungeon"*
 - **26.52.81** Each dungeon's row in the Flow menu has a box that puts it on your route or takes it off; its name opens its menu; "Only those I have quests for" unticks the rest (not checked in game yet). *The Flow menu, Dungeons; Ctrl + click a row*

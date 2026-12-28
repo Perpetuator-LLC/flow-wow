@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **See what a dungeon still wants from you:** click a quest in Flow Dungeon Map for its quest line, what to do now and the way there; the list says how far below or above you each dungeon is (not checked in game yet).
 - **Training trips go there and back:** when your class trainer is across the sea and worth it, the route has the teleport, the trainer and the hearthstone home as its next steps, then carries on where you were (not checked in game yet).
 - **Tick the dungeons you're doing:** each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and two filters show only your dungeons, or only those at your level (not checked in game yet).
 - **Rare drops are one step:** things nearly every mob around drops now and then, like the Green Hills pages, are one line "on the way" and one step to buy them when they're cheap, not a dozen walks (not checked in game yet).
