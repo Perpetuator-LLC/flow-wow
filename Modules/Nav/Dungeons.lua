@@ -1012,6 +1012,11 @@ ns:PerCharacter("nav.dungeonOnly")   -- ("Only the dungeon run": this character'
 
 function D:Suggest() return ns.db.nav.dungeonSuggest ~= false end
 function D:LongLeadIns(top) return charData("dungeonLong")[top] == true end
+-- Its longer chains (D.LONG_STEPS) on or off; the runs are worked out again when that changes.
+function D:SetLong(top, on)
+    local long, want = charData("dungeonLong"), on and true or nil
+    if long[top] ~= want then long[top] = want; D.dirty = true end
+end
 
 local function areaPoint(zone, x, y)
     local map = ns.quests:UiMapForArea(zone)
@@ -1688,17 +1693,44 @@ end
 -- quests first, then by name): { { key, name, minQ, maxQ, quests } }, or
 -- nil while Questie or the index isn't ready. (The Dungeon Quests window's
 -- list; D:AllNames is the names alone, for the map.)
+-- (26.53.7) And one with no quest Flow knows when this game itself gives its levels (Demon Fall Canyon): it exists
+-- here, and the list is every dungeon. A name only Questie has, with no levels, isn't in it (Icecrown Citadel).
+-- Pure: is it one of those? e: { quests, lo, from (D.Levels) }; zone: its area is an outdoor zone (Westfall).
+function D.InThisGame(e, zone)
+    if (e.quests or 0) > 0 then return true end
+    return e.lo ~= nil and e.from ~= nil and e.from ~= "guess" and not zone
+end
+-- Is the dungeon's area an outdoor zone of the same name? (Westfall, which the game's group finder lists too.)
+local function outdoors(key, name)
+    local map = type(key) == "number" and ns.quests:UiMapForArea(key) or nil
+    local info = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map) or nil
+    return info ~= nil and info.mapType == 3 and info.name == name   -- (3: a zone; a dungeon's own map is 4)
+end
 function D:Catalog()
     if not self:Available() then return nil end
     if indexState == "none" then buildIndex() end
     if indexState ~= "ready" then return nil end
-    local out = {}
+    local out, bare, named = {}, {}, {}
     for key, d in pairs(dungeons) do
-        if #d.ids > 0 then
+        if #d.ids == 0 then
+            bare[#bare + 1] = d
+        else
+            named[D.Plain(d.name)] = true
             -- (0.35.957) lo, hi: the dungeon's levels as the game has them (D.Levels): the list's order and
             -- what it shows; minQ, maxQ stay its quests' levels.
             local lo, hi, from = dungeonRange(d)
             out[#out + 1] = { key = key, name = d.name, minQ = d.minQ, maxQ = d.maxQ, quests = #d.ids, lo = lo, hi = hi, levelsFrom = from }
+        end
+    end
+    -- (Questie has a second Scholomance, with no quests: one a name.)
+    for _, d in ipairs(bare) do
+        local plain = D.Plain(d.name)
+        if plain ~= "" and not named[plain] then
+            local lo, hi, from = dungeonRange(d)
+            if lo and D.InThisGame({ quests = 0, lo = lo, from = from }, outdoors(d.key, d.name)) then
+                named[plain] = true
+                out[#out + 1] = { key = d.key, name = d.name, quests = 0, lo = lo, hi = hi, levelsFrom = from }
+            end
         end
     end
     table.sort(out, function(a, b)
@@ -1872,18 +1904,31 @@ function D:Unprepare(key, more)
     ns.db.nav.dungeonRun = D.WithoutRun(ns.db.nav.dungeonRun, key)
     if not ns.db.nav.dungeonRun.key then ns.db.nav.dungeonOnly = nil end
     ns.routeMode.Ask("setRun", key, false)   -- (a run you tick by hand while a route mode is on: in both)
-    if not more and ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if not more then
+        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        D.TicksChanged()
+    end
+end
+-- (26.53.7) A dungeon ticked or unticked: Flow Dungeon Map's list, when it's open, shows it at once.
+function D.TicksChanged()
+    if ns.dungeonWindow and ns.dungeonWindow.RouteChanged then ns.dungeonWindow.RouteChanged() end
 end
 
-function D:Prepare(key)
+-- more: another follows at once, so the route is gathered after the last one only.
+function D:Prepare(key, more)
     local run = self:Run(key)
     if not run then return end
+    local function gather()
+        if more then return end
+        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        D.TicksChanged()
+    end
     ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
     ns.routeMode.Ask("setRun", key, true)
     if run.empty then
         ns:Print(string.format("%s: no quests for you there; the route takes you to its entrance%s.", run.name,
             run.where and (" (" .. run.where .. ")") or ""))
-        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        gather()
         return
     end
     local extra = {}
@@ -1893,7 +1938,7 @@ function D:Prepare(key)
         #run.pickups + #run.leadIns + #run.breadcrumbs,
         #extra > 0 and (" (" .. table.concat(extra, ", ") .. ")") or ""))
     for _, line in ipairs(D.QuestLines(run, D.QuestInfo)) do ns:Print("  " .. line) end
-    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    gather()
 end
 
 function D:Cancel()
@@ -1902,6 +1947,7 @@ function D:Cancel()
     local mode = ns.routeMode.On()
     if mode then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
     if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    D.TicksChanged()
 end
 
 -- The dungeon a quest is filed under: its name, or nil (not a dungeon's, or
@@ -3185,95 +3231,112 @@ function D.GiverPoint(id)
     return q and starterPoints(q)[1] or nil
 end
 
--- A dungeon on your route, three ways (0.35.426). "Only this run on your
--- route, add to my custom route, straight to the entrance, include long
--- lead-in chains, which is confusing to me ... I'm either wanting you to
--- include this dungeon in my planning, so I'm going to just go questing and
--- doing dungeons, and I'll get these quests while I do the work. Else, I want
--- to turn off everything and just do these." It was two ticks and a third
--- about chains; it's one choice of three now, and the chains go with it:
--- "Only this dungeon" takes the long ones too.
-D.MODES = {
-    { key = "off", text = "Off my route",
-      tip = "Flow doesn't plan this dungeon. Its quests already in your log stay there." },
-    { key = "with", text = "With my questing",
-      tip = "Flow plans this dungeon along with everything else: the quests you can pick up for it go on your route (and a short chain that opens one, up to 3 quests), and after them the entrance. Your other steps stay." },
-    { key = "only", text = "Clear custom route, add this dungeon",
-      tip = "Clears your custom route and makes it just this dungeon's quest chains (the order then says Custom route): every quest you can get for it, the chains of other quests that open them (up to 6 quests each), then the entrance. Errands on the way stay: training, selling, repairs, your bank (not profession steps or repeatable hand-ins). Other dungeons stay ticked: they're back on your route when you go back to Shortest or Most XP." },
-}
-D.ONLY_TEXT = D.MODES[3].text
+-- A dungeon on your route: one tick, and one entry for your custom route (26.53.7). "I don't think we should have the
+-- 3rd mode, which is clear custom route and add this dungeon. That's just confusing. There is the add this dungeon to
+-- my custom route, and if the user holds control, it clears the custom route and adds that dungeon only."
+-- (History: two ticks and a third about long chains until 0.35.426, then one choice of three: Off my route, With my
+-- questing, Clear custom route and add this dungeon. The third did what Ctrl + "Add this dungeon to my custom route"
+-- does since 26.51.18, and the first two are a tick on and off. Its longer lead-in chains went to Ctrl + add.)
+D.TICK_TEXT = "On my route, with my questing"
+D.TICK_TIP = "Ticked: Flow plans this dungeon along with everything else: the quests you can pick up for it go on your route (and a short chain that opens one, up to 3 quests), and after them the entrance. Your other steps stay."
+D.UNTICK_TIP = "Unticked: Flow doesn't plan it, and it leaves your custom route too. Its quests already in your log stay there."
 -- (26.51.18) The add entry's words come from Nav.lua N.CustomAddLabel: "Add this dungeon to my custom
 -- route", with Ctrl held "Set this dungeon as my custom route (clears it first)".
 D.ADD_WHAT = "this dungeon"
 D.ADD_TEXT = "Add this dungeon to my custom route"
 D.IN_TEXT = "In your custom route (click: take it out)"
+-- (A run put first that wasn't ticked before is unticked again with it: Picks.lua, an entry's `ran`.)
+function D.OutTip(key)
+    local at = ns.picks.Has({ dungeon = key })
+    local e = at and ns.picks.List()[at]
+    if e and e.ran then return "Click: it leaves your custom route, and it's unticked again, as it was before." end
+    return "Click: it leaves your custom route, and stays ticked: on your route, with your questing."
+end
+-- (26.53.7: what the third choice did besides clearing.)
+D.LONG_TIP = string.format("It also takes longer chains of other quests that open one of its own: up to %d quests, not %d.", D.LONG_STEPS, D.MAX_STEPS)
 -- Pure: are a run's steps on the route now? On a custom route that has
 -- dungeon lines, only the runs that are lines (0.35.496: two dungeons were
--- ticked, "Only this dungeon" was picked for one, and the route had both).
+-- ticked, one was set as the whole custom route, and the route had both).
 --   custom: a custom route is on; anyLine: it has a dungeon; hasLine: this one
 function D.OnRouteNow(custom, anyLine, hasLine)
     if custom and anyLine then return hasLine == true end
     return true
 end
--- Pure: which of the three a run is on.
-function D.ModeOf(prepared, only)
-    if not prepared then return "off" end
-    return only and "only" or "with"
-end
-function D:RunMode(key)
+-- Takes a run out of your custom route; with nothing left in it the order is your usual one again. -> it was in it
+local function leaveCustom(run)
     local F = ns.focus
-    return D.ModeOf(self:IsPrepared(key), (self:RunOnly() and self:Prepared() == key) or (F and F.OnlyDungeon and F.OnlyDungeon(key)) or false)
+    if not (F and F.HasDungeon and F.HasDungeon(run.key)) then return false end
+    F.RemoveDungeon(run.key)
+    if F.State() == nil and ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
+    return true
 end
+-- Its tick clicked: mode "with" (on your route) or "off". Either way it's no longer a line of your custom route, and its
+-- lead-in chains are the usual length.
 -- more: another change follows at once, so the route is gathered after the last one only.
 function D:SetRunMode(run, mode, more)
-    local long = charData("dungeonLong")
-    local wantLong = (mode == "only") or nil
-    if long[run.dungeon] ~= wantLong then
-        long[run.dungeon] = wantLong
-        D.dirty = true
-    end
-    -- (0.35.440: "Only this dungeon" is a custom route of just this run, so the
-    -- order says Custom route and not Most XP first: "when the user starts doing
-    -- things for dungeons, switch to the custom route, because that's what
-    -- we're doing." It was a tick of its own under the usual order.)
-    local F = ns.focus
-    local function leaveCustom()
-        if F and F.HasDungeon and F.HasDungeon(run.key) then
-            F.RemoveDungeon(run.key)
-            if F.State() == nil and ns.xpValue and ns.xpValue:IsCustom() then ns.xpValue:SetMode(ns.xpValue:Base()) end
-        end
-    end
+    self:SetLong(run.dungeon, false)
+    leaveCustom(run)
     if mode == "off" then
-        leaveCustom()
+        -- (/flow dungeons <name>, "only the dungeon run": it was for this one, never for the next still ticked.)
+        if self:RunOnly() and self:Prepared() == run.key then ns.db.nav.dungeonOnly = nil end
         if self:IsPrepared(run.key) then self:Unprepare(run.key, more) end
-    elseif mode == "only" then
-        if F and F.SetDungeonOnly then
-            ns.db.nav.dungeonOnly = nil
-            F.SetDungeonOnly(run)
-            if ns.nav and ns.nav.Collect then ns.nav:Collect() end
-        else
-            self:SetRunOnly(run.key)
-        end
     else
-        leaveCustom()
         ns.db.nav.dungeonOnly = nil
-        if not self:IsPrepared(run.key) then self:Prepare(run.key)
-        elseif ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        if not self:IsPrepared(run.key) then self:Prepare(run.key, more)
+        elseif not more and ns.nav and ns.nav.Collect then ns.nav:Collect() end
     end
+end
+
+-- "Add this dungeon to my custom route"; Ctrl held: "Set this dungeon as my custom route (clears it first)" (Nav.lua
+-- N.CustomAddItem, 26.51.18: the words and the click of every such entry). One that's in already: a click takes it out,
+-- Ctrl + click still sets it as all of your custom route. The dungeon menus' entry, and the button in Flow Dungeon Map
+-- (DungeonWindow.lua), so both say and do the same. nil without a custom route.
+function D.CustomItem(run)
+    local F, N = ns.focus, ns.nav
+    if not (F and F.AddDungeon and N and N.CustomAddItem) then return nil end
+    local it = N.CustomAddItem({ what = D.ADD_WHAT, why = run.name,
+        says = tostring(run.name) .. ": its quests' chains and its entrance. It's ticked too.", ctrlSays = D.LONG_TIP,
+        add = function(clear)
+            D:SetLong(run.dungeon, clear)   -- (first: adding it ticks it, and that gathers its quests)
+            local title = F.AddDungeon(run)
+            if title then ns:Print(N.AddedWords(title .. " (the dungeon run)")) end
+            return title
+        end })
+    it.custom = true
+    local words, addTip, add = it.refresh, it.tip, it.func
+    it.refresh = function(row)
+        words(row)
+        local inIt = F.HasDungeon(run.key)
+        if inIt and not N.CtrlHeld() then row.text = D.IN_TEXT end
+        row.tip = inIt and (D.OutTip(run.key) .. " " .. N.CTRL_SETS .. " " .. D.LONG_TIP) or addTip
+    end
+    it.func = function()
+        local res
+        if F.HasDungeon(run.key) and not N.CtrlHeld() then
+            D:SetLong(run.dungeon, false)
+            res = leaveCustom(run)
+        else
+            res = add()
+        end
+        D.TicksChanged()
+        return res
+    end
+    it.refresh(it)
+    return it
 end
 
 -- A dungeon's own menu (0.35.383, rebuilt 0.35.426): one flat menu.
 --   the dungeon's name in gold: point at it for the run's notes;
 --   the level of its quests, how many are done, what the run is worth;
---   Off my route / With my questing / Clear custom route, add this dungeon: one choice, stays open;
---   Straight to the entrance; Add this dungeon to my custom route (Ctrl: set as it); your group's entries;
+--   On my route, with my questing: a tick, stays open; Add this dungeon to my custom route (Ctrl: set as it);
+--   Straight to the entrance; your group's entries;
 --   Quests: every quest Flow knows for the dungeon, one row each, with an
 --     icon for what it is for you, and on hover what it asks and the next
 --     thing to do to get it, or why you can't (DungeonQuests.lua);
 --   (above it all, Menu.lua's "< All dungeons": D.Home).
 -- Every entry says what it does when you point at it.
 function D.RunItems(run)
-    local F, DQ = ns.focus, ns.dungeonQuests
+    local DQ = ns.dungeonQuests
     local notes = { run.name }
     for _, line in ipairs(D.Summary(run, not ns.party:InGroup(), D.QuestInfo)) do notes[#notes + 1] = line end
     local levels = DQ and DQ.Levels(run.list)
@@ -3291,42 +3354,16 @@ function D.RunItems(run)
         items[2].text = muted("Level " .. lv .. "; ") .. items[2].text
     end
     if run.where then table.insert(items, 3, { text = muted("Entrance: " .. run.where), disabled = true }) end
-    for _, m in ipairs(D.MODES) do
-        local it = { text = m.text, radio = true, stay = true, mode = m.key, tip = m.tip,
-            checked = D:RunMode(run.key) == m.key,
-            func = function() D:SetRunMode(run, m.key) end }
-        it.refresh = function(row) row.checked = D:RunMode(run.key) == m.key end
-        items[#items + 1] = it
-    end
+    local function toggle() D:SetRunMode(run, D:IsPrepared(run.key) and "off" or "with") end
+    local tick = { text = D.TICK_TEXT, onRoute = true, stay = true, tipLines = { D.TICK_TEXT, D.TICK_TIP, D.UNTICK_TIP },
+        tick = toggle, func = toggle }
+    tick.refresh = function(row) row.checked = D:IsPrepared(run.key) end
+    tick.refresh(tick)
+    items[#items + 1] = tick
+    items[#items + 1] = D.CustomItem(run)
     items[#items + 1] = { text = "Straight to the entrance", disabled = not run.entrance,
         tip = "Sets your waypoint on the dungeon's entrance: the arrow goes there now, and back to your route when you arrive.",
         func = function() D:GoToEntrance(run.key) end }
-    if F and F.AddDungeon then
-        -- (26.51.18) "Add this dungeon to my custom route"; Ctrl held: "Set this dungeon as my custom route
-        -- (clears it first)" (Nav.lua N.CustomAddItem, the words and the click of every such entry). One
-        -- that's in already: a click takes it out, Ctrl+click still sets it as all of your custom route.
-        local N = ns.nav
-        local it = N.CustomAddItem({ what = D.ADD_WHAT, why = run.name,
-            says = "The dungeon's quest chains and its entrance; it turns the run on.",
-            add = function()
-                local title = F.AddDungeon(run)
-                if title then ns:Print(N.AddedWords(title .. " (the dungeon run)")) end
-                return title
-            end })
-        it.custom = true
-        local words = it.refresh
-        it.refresh = function(row)
-            words(row)
-            if F.HasDungeon(run.key) and not N.CtrlHeld() then row.text = D.IN_TEXT end
-        end
-        it.refresh(it)
-        local add = it.func
-        it.func = function()
-            if F.HasDungeon(run.key) and not N.CtrlHeld() then return F.RemoveDungeon(run.key) end
-            return add()
-        end
-        items[#items + 1] = it
-    end
     items[#items + 1] = { text = "Ask my group who has its quests",
         tip = "Says in party (or raid) chat which of this run's quests you're missing, so someone who has them can share.",
         func = function() D:AskParty(run) end }

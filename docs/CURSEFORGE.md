@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Tick the dungeons you're doing:** each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and two filters show only your dungeons, or only those at your level (not checked in game yet).
 - **Rare drops are one step:** things nearly every mob around drops now and then, like the Green Hills pages, are one line "on the way" and one step to buy them when they're cheap, not a dozen walks (not checked in game yet).
 - **One key for every missing buff:** out of a fight, press your buffs button again and again: your own buffs, then each one your group lacks, on each person, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing (not checked in game yet).
 - **Short tooltips on mobs:** what a mob drops for you in three lines at most, fifteen pages of one book as one line with the chance of any of them. Hold Ctrl for the rest (not checked in game yet).
@@ -85,8 +86,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Flow Top Bar items with options of their own:** right-click any item; bag slots (your profession pouch and keyring too) to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
 - **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet bag reminder on your route (not checked in game yet).
-- **One choice per profession:** Level it as I go, Level it fast (Flow plans what to learn, buy and make, and the
-  cost) or Not now (sell its materials), on each profession's row in Flow Professions (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 
@@ -115,8 +114,8 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
 - Flow Quest Log, Flow Quest Line, quest items kept or banked until they're needed.
 
 **Dungeons**
-- Flow Dungeon Map: every dungeon in one window, with its picture, quests, bosses in order and loot judged for your spec,
-  a dungeon run put on your route with its quests picked up first.
+- Flow Dungeon Map: every dungeon in one window, with its picture, quests, bosses in order and loot judged for your spec.
+  Tick the dungeons you're doing: they go on your route, with their quests picked up first.
 
 **Gear, bags and the bank**
 - A score for each role on item tooltips; gear sets kept for your other specs; Need or Greed

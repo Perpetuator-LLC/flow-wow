@@ -288,6 +288,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.7** Flow Dungeon Map's list: a box on each dungeon puts it on your route; two filters, My dungeons and My level; counts in words ("all 5 quests done"). One tick and one custom route entry in place of three choices (not checked in game yet). *`/flow dungeonmap`, the list at the left; Ctrl + "Add this dungeon to my custom route" clears it first*
 - **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; Flow Settings, In a group, "Say what's left before you leave a dungeon"*
 - **26.52.81** Each dungeon's row in the Flow menu has a box that puts it on your route or takes it off; its name opens its menu; "Only those I have quests for" unticks the rest (not checked in game yet). *The Flow menu, Dungeons; Ctrl + click a row*
 - **26.52.74** Flow Dungeon Map and Flow Dungeon Quests in one window; wings named; pointing at a boss, drop or quest turns the picture to its floor; a quest given inside and done outside says where (not checked in game yet). *The map button on the Flow Tracker in a dungeon; `/flow dungeonmap [name or wing]`, `/flow dungeonwindow [name]`*
@@ -304,7 +305,7 @@ list to walk through.
 - **0.35.929** Every dungeon at your level is in the Dungeons menu, with its level and where its door is. *Right-click the Flow Tracker, Dungeons*
 - **0.35.928** Flow Dungeon Map in one press, on the quest you need next; a key for it. *The map button on the Flow Tracker inside a dungeon; `/flow bind`*
 - **0.35.916** Inside a dungeon the Flow Tracker shows that dungeon; leaving with a quest not done says so. *Flow Settings, In a group*
-- **0.35.900** "Clear custom route, add this dungeon" leaves just that dungeon. *Right-click a dungeon's step*
+- **0.35.900** A custom route of one dungeon is just that dungeon. *A dungeon's menu: Ctrl + "Add this dungeon to my custom route" (26.53.7)*
 - **0.35.895** Dungeon entry says how your last run went. *Walk in*
 - **26.52.28** Flow Boss Drops: only what your class can use, your specs' drops first and another spec's faded (off by default, not tested); the panel comes up when you target the boss in a fight too. *Flow Settings, Loot and selling*
 - **0.35.895** Flow Boss Drops: a boss's drops during its fight (off by default, not tested). *Flow Settings, Loot and selling*

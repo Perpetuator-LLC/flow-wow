@@ -103,7 +103,12 @@ ns:Register("test", "dungeon now: a dungeon with no picture shows its quests, no
     local DM = ns.dungeonMap
     local rows = { { name = "Dig In", level = 28, kind = "done" }, { name = "Dig Out", level = 30, kind = "get" } }
     local text = DM.InsteadText("Excavation Site: Wetlands", rows, function(kind) return "<" .. kind .. ">" end)
-    t:ok(text:find("Excavation Site: Wetlands", 1, true) and text:find("No picture of it in this game", 1, true), "its name, and that there's no picture")
+    t:ok(text:find("Excavation Site: Wetlands", 1, true) and text:find("The game has no picture of this dungeon", 1, true), "its name, and that there's no picture")
+    local known = { levels = "26-33", where = "Wetlands, west of Menethil Harbor", bosses = { "Test Digger", "Test Foreman" } }
+    local more = DM.InsteadText("Excavation Site: Wetlands", rows, function() return "" end, known)
+    t:ok(more:find("Level: 26-33", 1, true) and more:find("Entrance: Wetlands", 1, true) and more:find("Bosses: Test Digger, Test Foreman", 1, true),
+        "with its levels, entrance and bosses: " .. more)
+    t:ok(not text:find("Bosses:", 1, true) and not text:find("What Flow knows", 1, true), "what isn't known isn't there")
     t:ok(text:find("1 done, 1 to get", 1, true) and text:find("<get>Dig Out", 1, true), "its quests: " .. text)
     t:ok(DM.InsteadText("X", nil):find("aren't known yet", 1, true), "not read yet: said")
     t:ok(DM.InsteadText("X", {}):find("No quests known", 1, true), "none: said")

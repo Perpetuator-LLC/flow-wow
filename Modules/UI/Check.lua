@@ -9,6 +9,7 @@
 --   * a click on the words is a click on the box;
 --   * the words keep to the width they're given: cut with "..." when they're longer, and whole in the tooltip;
 --   * a choice (radio) is round, a tick square: never told apart by colour alone;
+--   * with no words ("") it's the box alone, and only the box is clicked: a row that does something else (26.53.7);
 --   * one that can't be changed now is grey, box and words, and its tooltip still says why.
 -- A setting has its own: ns.settings:AddCheck.
 -------------------------------------------------------------------------------
@@ -58,7 +59,7 @@ function U.Check(parent, opts)
         local room = math.max(20, (width or 200) - self:GetWidth() - U.CHECK_GAP - 6)
         self.label:SetText(words)
         self.label:SetWidth(room)
-        self:SetHitRectInsets(0, -room, 0, 0)
+        self:SetHitRectInsets(0, words == "" and 0 or -room, 0, 0)
         self:SetChecked(on and true or false)
         self:SetEnabled(enabled ~= false)
         local k = enabled ~= false and 1 or 0.5

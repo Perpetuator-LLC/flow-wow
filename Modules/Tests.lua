@@ -20464,9 +20464,8 @@ ns:Register("test", "click: a dungeon's menu is flat, says what each entry does,
             if it.text then by[it.text] = it end
         end
         t:eq(seps, 0, "no line across: nothing is folded away under More")
-        -- (0.35.426: the ticks became three choices: "click: a dungeon's three choices and its quest rows".)
         t:ok(by["Straight to the entrance"] and by["Straight to the entrance"].tip, "Straight to the entrance: explained")
-        t:ok(by["With my questing"] and by[D.ONLY_TEXT] and by["Off my route"], "the three choices")
+        t:ok(by[D.TICK_TEXT] and by[D.TICK_TEXT].stay and (by[D.ADD_TEXT] or by[D.IN_TEXT]), "one tick and one custom route entry (26.53.7)")
         -- The list: each dungeon row has the arrow, and Clear when one is on.
         ns.db.nav.dungeonRun = { key = run.key, dungeon = run.dungeon, name = run.name }
         local okL, list = pcall(D.MenuItems, D)
@@ -21959,7 +21958,7 @@ ns:Register("test", "dungeons: each quest says what it is for you and the next t
     t:ok(DQ.Next({ state = "nextrun", info = "after an earlier part" }, "later")[1]:find("done inside and handed in first", 1, true) ~= nil,
         "after an earlier part of the dungeon's chain: said plainly")
     t:ok(DQ.Next({ state = "nextrun", info = "from level 20" }, "later")[1]:find("from level 20", 1, true) ~= nil, "a level to reach: said")
-    t:ok(DQ.Next({ state = "toolong", info = "a long lead-in (5 quests)" }, "later")[2]:find("Clear custom route, add this dungeon", 1, true) ~= nil, "a long chain: which choice takes it")
+    t:ok(DQ.Next({ state = "toolong", info = "a long lead-in (5 quests)" }, "later")[2]:find("Ctrl + \"" .. D.ADD_TEXT .. "\"", 1, true) ~= nil, "a long chain: what takes it")
     t:ok(DQ.Next({ state = "inside" }, "inside")[1]:find("nothing to do before you go in", 1, true) ~= nil, "starts inside: nothing to do first")
     t:ok(DQ.Next({ state = "pickup", level = 18 }, "later", who, nil, 14)[1]:find("level 18", 1, true) ~= nil, "too high: its level and yours")
     -- Levels, order, tally.
@@ -21970,11 +21969,6 @@ ns:Register("test", "dungeons: each quest says what it is for you and the next t
                            { kind = "get", name = "D", level = 14 } })
     t:eq(rows[1].name .. rows[2].name .. rows[3].name .. rows[4].name, "CDBA", "in your log first, then to get (by level), done last")
     t:eq(DQ.Tally(rows), "1 done, 1 in your log, 2 to get", "how many of each")
-    -- The three choices.
-    t:eq(D.ModeOf(false, false), "off", "not on your route")
-    t:eq(D.ModeOf(true, false), "with", "with your questing")
-    t:eq(D.ModeOf(true, true), "only", "only this dungeon")
-    t:eq(#D.MODES, 3, "three choices")
     -- A run cut from entries keeps every quest, whatever its state.
     local cut = D.CutRuns({
         { id = 1, name = "Got", level = 15, dungeon = 9, dungeonName = "Test Depths", state = "ready" },
@@ -22047,7 +22041,7 @@ ns:Register("test", "dungeons: the window's groups, chain places and lines", fun
     t:eq(DW.RangeText({ minQ = 15, maxQ = 15 }), "15", "one level")
     t:eq(DW.RangeText({}), nil, "no levels read: nothing")
     t:eq(DW.SummaryText("The Deadmines", "13-22", { done = 2, forYou = 9 }),
-        "The Deadmines \226\128\148 quests level 13-22: 2 of 9 done", "the line over the quests: the whole dungeon's count")
+        "The Deadmines \226\128\148 quests level 13-22: 2 of 9 quests done", "the line over the quests: the whole dungeon's count")
     t:eq(DW.SummaryText("Wailing Caverns", nil, { done = 0, forYou = 0 }), "Wailing Caverns: no quests for you",
         "no levels, none for you")
     t:ok(type(ns.commands.dungeonwindow) == "function", "/flow dungeonwindow is there")
@@ -22114,14 +22108,14 @@ ns:Register("test", "click: Flow Dungeon Quests and the bosses are two tabs of o
     t:ok(ok, "no error" .. (ok and "" or (": " .. tostring(err))))
 end)
 
-ns:Register("test", "click: a dungeon's three choices and its quest rows", function(t)
+ns:Register("test", "click: a dungeon's tick, its custom route entry and its quest rows", function(t)
     local D, M, DQ = ns.dungeons, ns.menu, ns.dungeonQuests
     local runs = D:Available() and D:Runs()
     local run = runs and runs[1]
     if not run then t:ok(true, "(no dungeon run at your level to open)") return end
     if InCombatLockdown() then return end
     local was, only = ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly
-    -- ("Only this dungeon" is a custom route since 0.35.440: yours is put back after.)
+    -- (Your custom route is put back after.)
     local focusWas, focusLogWas, sorterWas = ns.db.nav.focus, ns.db.nav.focusLog, ns.db.nav.sorter
     ns.db.nav.focus, ns.db.nav.focusLog = {}, {}
     local long = ns.db.nav.dungeonLong
@@ -22132,24 +22126,24 @@ ns:Register("test", "click: a dungeon's three choices and its quest rows", funct
         local items = D.RunItems(run)
         local by, quests = {}, 0
         for _, it in ipairs(items) do
-            if it.mode then by[it.mode] = it end
+            if it.onRoute then by.tick = it end
+            if it.custom then by.add = it end
             if it.quest then quests = quests + 1 end
         end
-        t:ok(by.off and by.with and by.only, "the three choices are there")
-        t:ok(by.with.radio and by.with.stay and by.with.tip, "one choice, it stays open, and says what it does")
+        t:ok(by.tick and by.add, "the tick and the custom route entry are there")
+        t:ok(by.tick.stay and by.tick.tipLines, "the tick stays open, and says what it does")
         t:eq(quests, #run.list, "a row for every quest of the dungeon")
         ns.db.nav.dungeonRun, ns.db.nav.dungeonOnly = {}, nil
         M:Open(items)
-        t:ok(pcall(M.Click, by.with), "clicking With my questing runs")
+        t:ok(pcall(M.Click, by.tick), "clicking the tick runs")
         t:eq(D:Prepared(), run.key, "the run is on your route")
-        t:eq(D:RunMode(run.key), "with", "with your questing")
+        t:ok(by.tick.checked, "ticked")
         t:ok(_G.FlowMenu and _G.FlowMenu:IsShown(), "and the menu stays open")
-        t:ok(pcall(M.Click, by.only), "clicking Only this dungeon runs")
-        t:eq(D:RunMode(run.key), "only", "only this dungeon")
+        with(ns.nav, "CtrlHeld", function() return true end, function() t:ok(pcall(M.Click, by.add), "Ctrl + the custom route entry runs") end)
         t:ok(ns.focus.OnlyDungeon(run.key), "as a custom route of just this run")
         t:eq(ns.db.nav.sorter, "custom", "so the order says Custom route")
         t:ok(not D:RunOnly(), "and not as a tick under the usual order")
-        t:ok(pcall(M.Click, by.off), "clicking Off my route runs")
+        t:ok(pcall(by.tick.func), "clicking the tick again runs")
         t:eq(D:Prepared(), nil, "the run is off")
         -- A quest row's click runs (a quest to go and get moves your waypoint: put back after).
         local set, sent = ns.waypoint.Set, 0
@@ -22247,7 +22241,7 @@ end)
 -- menu (its drop-down opens the Flow menu's sections, which the arrow's and a step's right-click menus
 -- end with too), and Flow Quest Line's dungeon badge (which opens the dungeon's own menu straight away). Each starts from a custom route with other lines in
 -- it and a step picked to go first.
-ns:Register("test", "click: Clear custom route, add this dungeon leaves only that dungeon, from every menu", function(t)
+ns:Register("test", "click: Ctrl + Add this dungeon to my custom route leaves only that dungeon, from every menu", function(t)
     local D, M, F, N = ns.dungeons, ns.menu, ns.focus, ns.nav
     local runs = D:Available() and D:Runs()
     local run = runs and runs[1]
@@ -22281,16 +22275,17 @@ ns:Register("test", "click: Clear custom route, add this dungeon leaves only tha
             local okI, items = pcall(place[2])
             t:ok(okI and type(items) == "table", place[1] .. ": the dungeon's menu is reached" .. (okI and "" or (": " .. tostring(items))))
             local choice
-            for _, it in ipairs(okI and items or {}) do if it.mode == "only" then choice = it end end
-            t:ok(choice and choice.text == D.ONLY_TEXT, place[1] .. ": " .. D.ONLY_TEXT .. " is there")
+            for _, it in ipairs(okI and items or {}) do if it.custom then choice = it end end
+            t:ok(choice ~= nil, place[1] .. ": the custom route entry is there")
             if choice then
                 M:Open(items)
-                t:ok(pcall(M.Click, choice), place[1] .. ": the click runs")
+                with(N, "CtrlHeld", function() return true end, function() t:ok(pcall(M.Click, choice), place[1] .. ": the Ctrl+click runs") end)
                 local lines = ns.db.nav.focus or {}
                 t:ok(#lines == 1 and lines[1].dungeon == run.key, place[1] .. ": the custom route is that dungeon alone")
                 t:eq(N.selection, nil, place[1] .. ": the step picked to go first is cleared")
                 t:eq(ns.db.nav.sorter, "custom", place[1] .. ": the order says Custom route")
-                t:eq(D:RunMode(run.key), "only", place[1] .. ": the dungeon's choice reads Clear custom route, add this dungeon")
+                choice.refresh(choice)
+                t:eq(choice.text, D.IN_TEXT, place[1] .. ": the entry says it's in your custom route")
                 -- What the route keeps: the run's entrance, and none of another quest's steps.
                 local entrance = { key = "dungeon:" .. run.key, provider = "dungeon", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } }
                 local other = { key = "987654396:1", routeKind = "quests", points = { { map = 1, cont = 1, wx = 0, wy = 0 } } }
@@ -22301,7 +22296,9 @@ ns:Register("test", "click: Clear custom route, add this dungeon leaves only tha
                 t:ok(okF and keys[entrance.key] and not keys[other.key] and not F.idle,
                     place[1] .. ": the route is the dungeon's steps" .. (okF and "" or (": " .. tostring(out))))
                 -- Asked again: the same, not undone.
-                t:ok(pcall(M.Click, choice) and #ns.db.nav.focus == 1 and ns.db.nav.focus[1].dungeon == run.key, place[1] .. ": a second click keeps it")
+                local again
+                with(N, "CtrlHeld", function() return true end, function() again = pcall(M.Click, choice) end)
+                t:ok(again and #ns.db.nav.focus == 1 and ns.db.nav.focus[1].dungeon == run.key, place[1] .. ": a second click keeps it")
                 M:Close()
             end
         end
@@ -22958,7 +22955,6 @@ ns:Register("test", "dungeons: with only a finished quest left there's no step t
     ns.db.nav.focus = { { dungeon = "test:only-987654440" }, { key = "987654441:1" } }
     t:ok(not F.OnlyDungeon("test:only-987654440"), "with another line beside it: not only this dungeon")
     ns.db.nav.focus = mine
-    t:eq(D.ModeOf(true, true), "only", "which is what Only this dungeon means")
 end)
 
 -------------------------------------------------------------------------------
@@ -24532,9 +24528,6 @@ ns:Register("test", "click: several dungeons can be on your route at once, and o
     t:eq(#D.KeysOf(D.WithoutRun(rec, "no-such")), 3, "one that isn't there: nothing changes")
     t:eq(#D.KeysOf(nil), 0, "no record: none")
     t:eq(#D.KeysOf({ key = "old-style" }), 1, "a record from before (one run, nothing beside it): that one")
-    -- Which mode a run is on, with several on the route.
-    t:eq(D.ModeOf(true, false), "with", "on your route: With my questing")
-    t:eq(D.ModeOf(false, false), "off", "not on it: Off")
     -- The entrance step's words.
     t:ok(D.READY_LINE:find("ready to go in", 1, true) ~= nil, "with nothing left to pick up the entrance step says you're ready")
     t:ok(D.OthersLine(1):find("1 other dungeon is on your route", 1, true) ~= nil and D.OthersLine(1):find("its quests", 1, true) ~= nil, "and that another dungeon is on your route: " .. D.OthersLine(1))
@@ -25747,17 +25740,14 @@ ns:Register("test", "dungeon quests: which can be shared is said", function(t)
 end)
 
 -- 0.35.496: "if it's set to do it with my questing, then it should just be
--- part of the normal plan"; and "Only this dungeon" left the other ticked
+-- part of the normal plan"; and setting one as the custom route left the other ticked
 -- dungeon's quests in the custom route.
-ns:Register("test", "click: a dungeon with your questing is planned like any step; clear and add keeps one dungeon", function(t)
+ns:Register("test", "click: a dungeon with your questing is planned like any step; one set as the custom route is alone", function(t)
     local D, N, F = ns.dungeons, ns.nav, ns.focus
     t:ok(D.OnRouteNow(false, false, false), "your usual route: every ticked dungeon")
     t:ok(D.OnRouteNow(true, false, false), "a custom route with no dungeon: left to the custom route's own rule")
     t:ok(D.OnRouteNow(true, true, true), "a custom route with this dungeon: on it")
     t:ok(not D.OnRouteNow(true, true, false), "a custom route with another dungeon: this one waits")
-    t:eq(D.MODES[3].key, "only", "the third choice is still the custom route of one dungeon")
-    t:eq(D.MODES[3].text, D.ONLY_TEXT, "and says it clears the custom route and adds this dungeon")
-    t:ok(D.ONLY_TEXT:find("Clear", 1, true) and D.ADD_TEXT:find("^Add") ~= nil, "clear and add, or just add")
     -- A dungeon's step in a zone you didn't tick doesn't wait behind your zones.
     local zoneOf = function(map) return map end
     local list = {

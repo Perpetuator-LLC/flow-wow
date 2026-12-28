@@ -633,7 +633,7 @@ function DM:ShowMap(name, map)
         f.canvas:SetSize(DM.MAX_W, DM.MAX_H)
         f.note:SetText(DM.NO_PICTURE .. " " .. DM.WalkHint(walkedHere and walkedHere.tries, walkedHere and walkedHere.said))
     end
-    f.instead:SetText(none and DM.InsteadText(name, DM.QuestsHere(name)) or "")
+    f.instead:SetText(none and DM.InsteadText(name, DM.QuestsHere(name), nil, DM.KnownHere(name)) or "")
     f.bosses:SetText((guide and #guide > 0 and table.concat(guide, "\n")) or (m and DM.BossLine(m.bosses)) or "")
     -- (The guide can run to several lines: the window grows to hold them.)
     f:SetHeight(DM.BASE_H + math.max(0, (f.bosses:GetStringHeight() or 0) - 14))
@@ -679,13 +679,24 @@ end
 
 -- What stands where the picture would be, in a dungeon with none (26.52.73). "When I click on flow dungeon map, it's
 -- empty and just shows like wetlands. I don't know why."
-DM.NO_PICTURE = "This game has no picture of this dungeon. Its bosses are at the right, where Flow knows them."
+DM.NO_PICTURE = "The game has no picture of this dungeon. Its bosses are at the right, where Flow knows them."
 DM.INSTEAD_MAX = 16
+DM.INSTEAD_BOSSES = 12
 DM.WALK_MIN = 25   -- squares you've walked before they're drawn as a picture
--- Pure: rows: DungeonQuests.lua's DQ.Rows ({ name, level, kind }), or nil (not read yet); icon(kind) -> its picture.
-function DM.InsteadText(name, rows, icon)
-    icon = icon or ns.dungeonQuests.Icon
-    local out = { "|cffffd200" .. tostring(name) .. "|r", "No picture of it in this game.", "" }
+-- Pure: rows: DungeonQuests.lua's DQ.Rows ({ name, level, kind }), or nil (not read yet); icon(kind) -> its picture;
+-- known: DM.KnownHere's { levels, where, bosses }, what else Flow can say of it (nil: nothing).
+function DM.InsteadText(name, rows, icon, known)
+    icon, known = icon or ns.dungeonQuests.Icon, known or {}
+    local out = { "|cffffd200" .. tostring(name) .. "|r", "The game has no picture of this dungeon, so there's no map to show." }
+    local bosses = known.bosses or {}
+    if known.levels or known.where or #bosses > 0 then out[#out + 1] = "What Flow knows of it:" end
+    out[#out + 1] = ""
+    if known.levels then out[#out + 1] = "Level: " .. known.levels end
+    if known.where then out[#out + 1] = "Entrance: " .. known.where end
+    if #bosses > 0 then
+        local n = math.min(#bosses, DM.INSTEAD_BOSSES)
+        out[#out + 1] = "Bosses: " .. table.concat(bosses, ", ", 1, n) .. (#bosses > n and string.format(" and %d more", #bosses - n) or "")
+    end
     if not rows then
         out[#out + 1] = "|cff888888Its quests aren't known yet (Flow reads them from Questie).|r"
     elseif #rows == 0 then
@@ -698,6 +709,24 @@ function DM.InsteadText(name, rows, icon)
         end
     end
     return table.concat(out, "\n")
+end
+-- What Flow can say of a dungeon without a picture: { levels = "26-33", where = its entrance in words, bosses = their
+-- names, those known by name }.
+function DM.KnownHere(name)
+    local D, DB, out = ns.dungeons, ns.dungeonBosses, { bosses = {} }
+    local ok, err = pcall(function()
+        for _, d in ipairs(D:Every()) do
+            if d.name == name then
+                out.levels = D.RangeText(d.lo, d.hi)
+                local list = D:QuestList(d.key)
+                out.where = list and D.WhereOfRun(list) or nil
+            end
+        end
+        local named = DB and DB.Names(name)
+        for _, b in ipairs(named and named.bosses or {}) do if b.name then out.bosses[#out.bosses + 1] = b.name end end
+    end)
+    if not ok then ns:Log("dungeon", "what's known of it: " .. tostring(err)) end
+    return out
 end
 -- A dungeon's (or a wing's) quests as rows, or nil when they aren't read yet.
 function DM.QuestsHere(name)

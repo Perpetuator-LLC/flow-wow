@@ -1708,9 +1708,13 @@ a click keeps it (`DP.Keep`), a mark lights its row (`DP.OnMark`), and `DP.Say` 
 `DQ.PartLines` words it, and `D.DoneIn(id)` is the dungeon it's done in (false: given in one, done outside), used by the
 Flow Tracker's dungeon group, the map's next quest and the route's "inside a dungeon" reason.
 (0.35.933, phase 1 of the Flow Journey proposal) Each dungeon on the left has its whole count (`DW.WholeCounts`, `DW.LeftLine`:
-"2 of 4 done" of its quests for you, in your log, to get; a few dungeons a pass, `DW.COUNT_PASS`, kept per `D.gen`), a tick when
-it's on your route; a click turns the whole window to it (`DW:DungeonOnMap`); the picked one says this trip's run on its own
-line (`DW.RunText` over `DW.RunsOf`) and has the menu's three route choices (`D.MODES` through `DW:SetMode` -> `D:SetRunMode`).
+"2 of 4 quests done" of its quests for you, in your log, to get; a few dungeons a pass, `DW.COUNT_PASS`, kept per `D.gen`); a click
+turns the whole window to it (`DW:DungeonOnMap`); the picked one says this trip's run on its own line (`DW.RunText`).
+(26.53.7) `DW.Listed` (pure) is what the list shows: `D:Catalog()` through the two filters (`nav.dungeonListMine`,
+`nav.dungeonListLevel`, per character; "at your level" is `D:AtLevel`, the Dungeons menu's list) and the search. A row's box, the picked
+dungeon's tick (`DW:ToggleRoute`) and the Dungeons menu's boxes are one switch, `D:SetRunMode(run, "with" | "off", more)`; `D.TicksChanged`
+redraws the open window. `D.CustomItem(run)` is the one custom route entry (words and tooltip follow Ctrl; Ctrl + add also sets
+`nav.dungeonLong`), used by `D.RunItems` and the window's button.
 `Modules/Nav/DungeonNow.lua` (`ns.dungeonNow`, 26.52.73) is the one answer to "which dungeon now", for every dungeon window, button and
 key opened without a name (`N.Order`: the one you're in, the first on the route, one with quests left, a finished one last; `N.Key`,
 `N.Runs`), and the dungeons to pick from (`N.Groups`: yours, near your level, the rest, names this game says nothing about).

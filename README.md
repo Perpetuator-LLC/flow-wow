@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Tick the dungeons you're doing** (26.53.7, not checked in game yet): each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and
+  two filters over the list show only your dungeons, or only those at your level.
 - **Rare things from every mob are one step** (26.53.5, not checked in game yet): the fifteen Green Hills pages are one line, "on the way", and one step to
   buy them when they're cheap. The Flow Tracker has three things on the way at most, the others behind one row. Flow Seller keeps, and buys back, what a quest you can take wants.
 - **One key for every missing buff** (26.53.4, not checked in game yet): out of a fight, press your buffs button again and again: your own buffs, then
@@ -495,10 +497,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   "Flow's menus open in a fight" (On your screen) lets the windows' menus open in one. The buttons' never do.
 - **Flow Dungeon Quests**, part of Flow Dungeon Map's window (26.52.74): every dungeon on the left, and every quest Flow knows for the one you pick: in
   your log, to pick up before you go, starting inside (one that starts from a drop in there says not to
-  leave without it), later, not for you. Each dungeon says how far you are with it ("2 of 4 done", how many
-  are in your log, how many you could get now); the one
-  you pick says this run's count on its own line and has the three route choices (Off my route, With my
-  questing, Clear custom route, add this dungeon), and a waypoint to its entrance
+  leave without it), later, not for you. Each dungeon says how far you are with it ("2 of 4 quests done", how many
+  are in your log, how many you could get now) and has a box that puts it on your route (26.53.7). Two filters over
+  the list, My dungeons and My level, show only those; with neither it's every dungeon. The one
+  you pick says this run's count on its own line and has the same tick, "Add this dungeon to my custom route"
+  (hold Ctrl: set it as your custom route), and a waypoint to its entrance
   (`/flow dungeonwindow`, or the Dungeons section of the arrow's menu). From YourBIMpossible's pull request 48.
   It also shows this visit and your runs (0.35.972): the bosses you've beaten this visit, your last run there
   and how long your runs take; nothing for a dungeon you've never run. A Flow Dungeon Map tab stands on the
@@ -959,7 +962,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **A dungeon's quests, one by one**: a dungeon's menu (Flow menu, Dungeons) lists every quest Flow
   knows for it with an icon (done, in your log, to pick up, after other quests, starts inside, not
   yet, not for you); point at one for what it asks and the next thing to do to get it, click one
-  to go to its giver. Three choices put it on your route: Off, With my questing (its steps are planned with everything else, in the order's own way), and Clear custom route, add this dungeon (a custom route of just its quest chains).
+  to go to its giver. A tick puts it on your route with your questing (its steps are planned with everything else, in the order's own way); "Add this dungeon to my custom route" adds it to your custom route, and with Ctrl held makes it all of it, longer quest chains included.
 - **Quests done in the same place are picked up first**: when a quest you could pick up is done
   where a step of your route is (the same mobs, the same field) and its giver is close, Flow has
   you take it before that step, so one visit does both (`/flow overlap`).

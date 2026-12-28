@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.53.7
+
+Not checked in game yet:
+
+- **Two filters over the dungeons in Flow Dungeon Map: "My dungeons" and "My level".** The first shows the ones on your route, the second the ones at your level (the same ones the Dungeons menu lists). Both on: a dungeon that is one or the other.
+  Both off: every dungeon. They're remembered for each character. A search looks among the ones you show, and in every dungeon when none of those has the name; it says so then. An empty list says why, and what to untick.
+- **Each dungeon in that list has a box: ticked, it's on your route with your questing.** It's the same tick as in the Dungeons menu of the Flow Tracker and the Flow Router, and a change in one shows in the other. A click on the rest of the row picks the
+  dungeon as before. A dungeon in wings: its box ticks every wing with something left for you. A box you can't tick is grey, and says why. One you untick under "My dungeons" stays in the list until you close the window, in case it was a slip.
+- **Putting a dungeon on your route has two choices now, not three.** "Clear custom route, add this dungeon" is gone from every menu and from the window. There's one tick, "On my route, with my questing", and "Add this dungeon to my custom route", which with Ctrl held
+  is "Set this dungeon as my custom route (clears it first)". With Ctrl it also takes the longer chains of quests that open one of the dungeon's (up to 6, not 3), as the old choice did. If you had the old choice on, your route stays as it is and
+  reads "In your custom route". Taking the last dungeon out of your custom route puts you back on your usual order.
+- **How far you are with a dungeon is said in words**: "all 5 quests done" and "2 of 4 quests done", where it said "5 of 5 done".
+- **The list has every dungeon of this game**, also one Flow knows no quest for when the game gives its levels (Demon Fall Canyon). It says "no quests known".
+- **A dungeon without a picture says so plainly**, and shows its levels, where its entrance is, its bosses and its quests. Forever's own dungeons (Excavation Site: Wetlands and others) have no picture in the game's files today. Flow tries their names again with
+  each version, so a picture added later is found. For The Hall of Thanes it also tries one picture, of old Ironforge, that may be the right one: that's a guess.
+
 ## 26.53.6
 
 Not checked in game yet:

@@ -5465,7 +5465,7 @@ function N.CustomClear(why)
     if ns.picks.Any() then N:ClearSelection(); any = true end
     return any
 end
--- The click of every such entry. clear: Ctrl was held (clear it first); add: a function that adds this (and says so
+-- The click of every such entry. clear: Ctrl was held (clear it first); add(clear): a function that adds this (and says so
 -- in chat); why: for the custom route's log. -> what add returned.
 function N.CustomAdd(clear, add, why)
     local following = ns.party and ns.party.Following and ns.party:Following()
@@ -5480,7 +5480,7 @@ function N.CustomAdd(clear, add, why)
     N.addFirst = not clear and not following and ns.focus.State() ~= "lines" and tostring(why or "a step") or nil
     N.addingCustom = not N.addFirst or nil   -- (a route mode tells this from a step picked to go first)
     local lines, mode = #(ns.db.nav.focus or {}), ns.routeMode.On()
-    local ok, res = pcall(add)
+    local ok, res = pcall(add, clear and true or false)
     N.addFirst, N.addingCustom = wasFirst, wasAdding
     if not ok then error(res, 0) end
     local more = #(ns.db.nav.focus or {}) > lines
@@ -5508,11 +5508,12 @@ function N.CustomStep(g, quiet)
     if g.canPick or g.key:find("^rare:") then N.RequestCollect("a held step you picked") end   -- (26.52.127: it was off the route; picked, it's on it)
     return res
 end
--- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), beside (N.CustomAddTip), disabled, why.
+-- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), ctrlSays (its last: what
+-- Ctrl does besides), beside (N.CustomAddTip), disabled, why.
 -- Its words follow Ctrl while the menu is open (refresh; Menu.lua redraws on MODIFIER_STATE_CHANGED).
 function N.CustomAddItem(opts)
     opts = opts or {}
-    local it = { disabled = opts.disabled, customAdd = true, tip = N.CustomAddTip(opts.says, opts.beside) }
+    local it = { disabled = opts.disabled, customAdd = true, tip = N.CustomAddTip(opts.says, opts.beside) .. (opts.ctrlSays and (" " .. opts.ctrlSays) or "") }
     it.refresh = function(row) row.text = N.CustomAddLabel(N.CtrlHeld(), opts.what, opts.note) end
     it.refresh(it)
     it.func = function() return N.CustomAdd(N.CtrlHeld(), opts.add, opts.why) end

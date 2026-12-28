@@ -78,7 +78,6 @@ tick Modules\Items\AuctionHub.lua 1
 tick Modules\Items\Banker.lua 1
 tick Modules\Items\Vendor.lua 3
 tick Modules\Nav\DungeonBosses.lua 1
-tick Modules\Nav\DungeonWindow.lua 1
 tick Modules\Nav\LookSetup.lua 1
 tick Modules\Nav\MapOverlay.lua 5
 tick Modules\Professions.lua 1

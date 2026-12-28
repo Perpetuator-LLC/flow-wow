@@ -63,6 +63,16 @@ DA.EXTRA = {
     ["Halls of Stone"] = { "Ulduar77" },
     ["Shado-Pan Monastery"] = { "ShadowpanHideout" },
     ["Siege of Orgrimmar"] = { "OrgrimmarRaid" },
+    -- (26.53.7) WoW: Forever's own dungeons: the game's Map table names each one's folder by its map number. Read in the
+    -- game's files (1.60.1.71619) there is no picture under any of these, nor under the dungeon's name, so today Flow
+    -- finds none; they're tried again with each version (DA.ProbeAll), so one a patch adds is found. The Hall of Thanes'
+    -- second is a guess: that picture exists, but nothing ties the two together.
+    ["Excavation Site: Wetlands"] = { "2998" },
+    ["Ruins of Lordaeron"] = { "2999" },
+    ["The Hall of Thanes"] = { "3065", "OldIronforge" },
+    ["Demon Fall Canyon"] = { "2784" },
+    ["The Tainted Scar"] = { "2789" },
+    ["The Burning of Andorhal"] = { "2807" },
 }
 
 -------------------------------------------------------------------------------

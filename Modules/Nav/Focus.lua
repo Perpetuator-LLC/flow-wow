@@ -190,7 +190,7 @@ function F.Errand(goal, replaces)
     if type(goal) ~= "table" or goal.routeKind == nil or goal.forQuests then return false end
     return not replaces(goal.routeKind)
 end
--- (0.35.907) On a custom route of dungeon runs alone ("Clear custom route, add this dungeon"), only the
+-- (0.35.907) On a custom route of dungeon runs alone (Ctrl + "Add this dungeon to my custom route"), only the
 -- errands that get you ready for the trip ride along: training, selling, repairs, the bank, flights. A kind
 -- registered with withDungeon = false (professions, repeatable hand-ins) is an activity of its own and
 -- stays off, whatever its tick: the player chose Razorfen Kraul and the route's first steps were "Pick
@@ -648,7 +648,7 @@ function F.HasDungeon(key)
     for _, line in ipairs(lines()) do if line.dungeon and line.dungeon == key then return true end end
     return key ~= nil and ns.picks.Has({ dungeon = key }) ~= nil   -- (26.52.101: or put first, on the route you're on)
 end
--- Is the custom route just this dungeon run? (Dungeons.lua: "Only this dungeon".)
+-- Is the custom route just this dungeon run?
 function F.OnlyDungeon(key)
     local mine = lines()
     return key ~= nil and #mine == 1 and mine[1].dungeon == key
@@ -672,21 +672,6 @@ function F.AddDungeon(run)
     if D and D.Prepare and not (D.IsPrepared and D:IsPrepared(run.key)) then pcall(D.Prepare, D, run.key) end
     changed("added the dungeon run " .. tostring(run.name))
     return run.name or "a dungeon run"
-end
--- "Clear custom route, add this dungeon" (Dungeons.lua D:SetRunMode, from every dungeon menu: the Flow
--- Tracker's, the Flow Router's, the arrow's, Flow Quest Line's). The custom route becomes this run alone:
--- the other lines go, and so does a step you picked to go first ("Go here next"), which would otherwise
--- keep the old route's first step. Asked again, it starts over the same way (a custom route that was
--- waiting looks again). Your own waypoint stays: it's yours, not the route's.
--- -> the run's name, or nil (no run)
-function F.SetDungeonOnly(run)
-    if not (type(run) == "table" and run.key) then return nil end
-    F.Clear("clear custom route, add this dungeon: " .. tostring(run.name))
-    local N = ns.nav
-    -- (Before the run is added: clearing a pick puts the order back to your usual one, and adding the run
-    -- makes it Custom again.)
-    if N and (N.selection or ns.db.nav.selectedKey) and N.ClearSelection then pcall(N.ClearSelection, N) end
-    return F.AddDungeon(run)
 end
 function F.RemoveDungeon(key)
     local mine = lines()
@@ -845,8 +830,8 @@ function F.Filter(list, quiet)   -- (quiet: no chat line, for the self-tests)
     F.AddNext(out, mine, quests)
     -- (With a dungeon run among your lines: the run's own steps, its pickups and entrance. Only the runs
     -- that are lines give steps here, Dungeons.lua D.OnRouteNow.)
-    -- 0.35.900: these are the line's own steps, so they count before the check below. "Clear custom route,
-    -- add this dungeon" on Razorfen Kraul gave a custom route whose quests were all inside the dungeon and
+    -- 0.35.900: these are the line's own steps, so they count before the check below. Setting Razorfen
+    -- Kraul as the custom route gave a custom route whose quests were all inside the dungeon and
     -- whose hand-ins waited for them: with the entrance not counted, nothing of it could be done, the
     -- custom route waited and the usual route showed, every step of it. "It did not clear the route."
     local dungeonLine = F.AnyDungeon()

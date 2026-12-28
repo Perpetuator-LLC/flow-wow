@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.6; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.7; unchecked)
 
+- [ ] (26.53.7) `/flow dungeonmap`. **See:** at the left, under the search box, "My dungeons" and "My level" side by side, whole words; with both off every dungeon, none of a later expansion. Tick each alone, then both. **See:** your ticked ones; the
+  ones in the Dungeons menu; either. `/reload`: still as you left them. Search for one the filter hides. **See:** it, under "Not among those you show".
+- [ ] (26.53.7) Click a dungeon's box in that list, then right-click the Flow Tracker, Dungeons. **See:** ticked there too, its steps on the route, the picked dungeon unchanged. Untick it there. **See:** the box in the list goes off at once. Scarlet Monastery's box.
+  **See:** every wing with something left is ticked. A dungeon far above you. **See:** a grey box that says from which level.
+- [ ] (26.53.7) Pick a dungeon. **See:** at the right one tick, "On my route, with my questing", and a button "Add this dungeon to my custom route"; hold Ctrl: "Set this dungeon as my custom route (clears it first)", whole words. Ctrl + click it.
+  **See:** the route is that dungeon alone, the button reads "In your custom route (click: take it out)"; click it: your usual order again. The same in the dungeon's own menu, where no third choice is left.
+- [ ] (26.53.7) Pick Excavation Site: Wetlands. **See:** "all ... quests done" on its row, nothing cut; where the picture would be, that the game has none, then its level, entrance, bosses and quests. Pick The Hall of Thanes. **See:** if there's a picture, whether it's that dungeon.
 - [ ] (26.53.6) With the Green Hills chapters in your log, log out and in (not only `/reload`), and look at the Flow Tracker in the first minute; then `/reload` and read "--- rare drops" in the diagnostics. **See:** the pages as one row all along (the very first login on this version: within seconds of the quest data being ready). The section names the group, not "none"; a line "the quest data's chances came in after Flow's first look" is what was wrong before.
 - [ ] (26.53.6) `/flow test buff cycle` with Buffs on button 1, then on another button. **See:** 0 failed both times.
 - [ ] (26.53.5) In Stranglethorn with the Green Hills chapters in your log, look at the Flow Tracker. **See:** one row "On the way: Green Hills pages, ... to get", no mob's name, no eye; at most three "On the way" rows, then "and ... more on the way". Click that row: they open, your next step still first; "fewer on the way" closes them.
@@ -1412,8 +1419,8 @@ master. Parts 1 to 4 are the ones that must pass.
 
 - [ ] 39. **(0.35.850, 0.35.933, 0.35.929)** `/flow dungeonwindow`; right-click the Flow Tracker,
   Dungeons. **See:** every dungeon at your level (more than 6), each with its level and where its
-  door is, how far you are with each, and a button that puts one on your route.
-- [ ] 40. **(0.35.900, 0.35.907)** "Clear custom route, add this dungeon". **See:** the route is
+  door is, how far you are with each, and a box that puts one on your route.
+- [ ] 40. **(0.35.900, 0.35.907)** Ctrl + "Add this dungeon to my custom route". **See:** the route is
   that dungeon and the way to it, nothing else.
 - [ ] 41. **(0.35.895, 0.35.916)** Walk in. **See:** its quest lines and "Last run here: ..." (the
   second time); the Flow Tracker shows the dungeon's quests and bosses; its rows click in a fight.

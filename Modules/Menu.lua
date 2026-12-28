@@ -71,6 +71,8 @@ end
 -------------------------------------------------------------------------------
 Menu.BOX = 18            -- the box
 Menu.BOX_ROOM = 30       -- from the row's left edge: a click here is on the box
+-- (26.53.7: a row with a box and no menu of its own, "On my route, with my questing", is the tick wherever it's clicked:
+-- give it both `tick` and `func`.)
 Menu.BOX_TIP = "The box, or Ctrl + click: on or off. Its name: its own menu."
 function Menu.HasBox(it) return type(it) == "table" and type(it.tick) == "function" and not it.disabled end
 -- The box clicked (or Ctrl + click): its tick, and the menu drawn again where it is.
@@ -383,7 +385,7 @@ function Menu.ShowTip(row, it, inFly)
     local tt = ns.Tip(row, Menu.TipWant(inFly, flyOnRight, flyShown))
     if cut then ns.TipLine(tt, Menu.Plain(it.text))
     else ns.TipLines(tt, it.tipLines, it.tip) end
-    if box then ns.TipLine(tt, Menu.BOX_TIP, 0.6, 0.6, 0.6) end
+    if box and it.opens then ns.TipLine(tt, Menu.BOX_TIP, 0.6, 0.6, 0.6) end
     tt:Show()
     return true
 end

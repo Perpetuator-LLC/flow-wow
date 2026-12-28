@@ -218,6 +218,7 @@ ns:Register("test", "click: a dungeon's menu adds, or with Ctrl sets, your custo
             added = nil
             t:ok(pcall(it.func), "a Ctrl+click runs")
             t:ok(added == run and keysOf()["test:ca-dungeon"] and count(keysOf()) == 1, "cleared first: just the run")
+            D:SetLong(run.dungeon, false)
         end) end)
     end)
 end)
