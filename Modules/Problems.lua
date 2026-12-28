@@ -11,7 +11,7 @@
 -- One list (FlowDB.diag.problems): each problem once, with how many times it
 -- happened, the first and last time and the Flow version. What feeds it:
 --   lua error   a Lua error in one of Flow's files (Diag.lua's error hook)
---   blocked     the game blocked Flow from a protected action (Diag.lua)
+--   blocked     the game blocked a protected action, Flow blamed or another (Diag.lua); numbered frames one row
 --   screen      a Flow frame off the screen, or one the game kept its own copy
 --               of; the screen changing size between sessions (ScreenChange.lua)
 -- The diagnostics list it ("--- problems"), `/flow problems` shows it, and
@@ -32,6 +32,60 @@ local function list()
     return ns.db.diag.problems
 end
 
+-- (26.53.29) Frames of one family blocked together are one problem: StanceButton1 to StanceButton10 were ten rows, the
+-- action bar's buttons and their containers dozens more, and they pushed everything else off the list.
+-- Pure: "StanceButton3:SetShown()" -> "StanceButton#:SetShown()", { 3 }; nil for a name with no number.
+function P.Family(where)
+    local frame, call = tostring(where or ""):match("^([%w_]+)(:.*)$")
+    if not (frame and frame:find("%d")) then return nil end
+    local nums = {}
+    local family = frame:gsub("%d+", function(n) nums[#nums + 1] = tonumber(n); return "#" end)
+    return family .. call, nums
+end
+-- Pure: the family's name with the numbers seen: "StanceButton1 to 10:SetShown()".
+function P.FamilyName(family, lo, hi)
+    local i = 0
+    return (family:gsub("#", function()
+        i = i + 1
+        return lo[i] == hi[i] and tostring(lo[i]) or lo[i] .. " to " .. hi[i]
+    end))
+end
+-- Puts one more frame's numbers into the entry of its family.
+local function widen(e, family, lo, hi)
+    e.family, e.lo, e.hi = family, e.lo or {}, e.hi or {}
+    for i in ipairs(lo) do
+        e.lo[i] = math.min(e.lo[i] or lo[i], lo[i])
+        e.hi[i] = math.max(e.hi[i] or hi[i], hi[i])
+    end
+    e.where = P.FamilyName(family, e.lo, e.hi)
+end
+-- Rows kept from before, one for each frame: folded into one each.
+function P.Fold(l)
+    local seen, i = {}, 1
+    while i <= #l do
+        local e = l[i]
+        local family, nums = e.family, nil
+        if e.kind == "blocked" and not family then family, nums = P.Family(e.where) end
+        if e.kind == "blocked" and family then
+            local key = family .. "\n" .. tostring(e.text)
+            local first = seen[key]
+            if nums then widen(e, family, nums, nums) end
+            if first then
+                widen(first, family, e.lo, e.hi)
+                first.count = (first.count or 1) + (e.count or 1)
+                first.first = math.min(first.first or e.first or 0, e.first or first.first or 0)
+                if (e.last or 0) > (first.last or 0) then first.last, first.version = e.last, e.version end
+                table.remove(l, i)
+            else
+                seen[key] = e
+                i = i + 1
+            end
+        else
+            i = i + 1
+        end
+    end
+end
+
 -- Notes a problem. kind: "lua error", "blocked", "screen"; where: a file and
 -- line, a function, a frame; text: what happened. -> the entry
 function P.Note(kind, where, text, now)
@@ -39,14 +93,18 @@ function P.Note(kind, where, text, now)
     if not l then return nil end
     now = now or time()
     kind, where, text = tostring(kind or "?"), tostring(where or "?"), tostring(text or "")
+    local family, nums
+    if kind == "blocked" then family, nums = P.Family(where) end
     for _, e in ipairs(l) do
-        if e.kind == kind and e.where == where and e.text == text then
+        if e.kind == kind and e.text == text and (family and e.family == family or e.where == where) then
+            if family then widen(e, family, nums, nums) end
             e.count, e.last = (e.count or 1) + 1, now
             e.version = ns.Version and ns.Version() or e.version
             return e
         end
     end
     local e = { kind = kind, where = where, text = text, count = 1, first = now, last = now, version = ns.Version and ns.Version() or "?" }
+    if family then widen(e, family, nums, nums) end
     l[#l + 1] = e
     if #l > P.MAX then
         table.sort(l, function(a, b) return (a.last or 0) > (b.last or 0) end)
@@ -222,6 +280,7 @@ ns:OnLoad(function(saved)
     for i = #l, 1, -1 do
         if l[i].kind == "blocked" and l[i].where == "TestProtectedFunction()" then table.remove(l, i) end
     end
+    P.Fold(l)
 end)
 
 ns.commands.problems = function(arg)

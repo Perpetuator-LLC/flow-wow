@@ -888,6 +888,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
 - `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
   count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
   records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.
+  (26.53.29) Blocked frames whose names differ only in their numbers, with the same call and words, are one entry (`P.Family`: `StanceButton#:SetShown()`;
+  `e.lo`, `e.hi` the numbers seen, `where` "StanceButton1 to 10:SetShown()"); `P.Fold` does it for rows saved before.
   (0.35.938) A Lua error's record keeps the lines of Flow's files it was called through (`e.chain`, "called
   through:" in the list; `P.Chain` over a debugstack, file names and line numbers only, so nothing to scrub):
   the game's error handler asks `P.ChainNow` (Diag.lua), and code that catches its own errors runs through

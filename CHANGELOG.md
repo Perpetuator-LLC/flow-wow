@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.29
+
+Not checked in game yet:
+
+- **Flow's problems list keeps numbered buttons that were blocked together as one line.** When the game blocks a whole bar at once, `/flow problems` says "StanceButton1 to 10" with how many times, in place of ten lines. Those lines had pushed
+  other problems off the list, which holds 60. Lines kept from before are folded together when you log in.
+
 ## 26.53.28
 
 Not checked in game yet:

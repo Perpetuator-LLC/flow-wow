@@ -61,3 +61,36 @@ ns:Register("test", "problems: an error under a timed function is kept with who 
     end)
     PR.lastChain, PR.lastChainFor, PR.lastChainAt = keep[1], keep[2], keep[3]
 end)
+
+ns:Register("test", "problems: numbered frames of one family blocked together are one row (26.53.29)", function(t)
+    local PR = ns.problems
+    local list = {}
+    with(ns.db.diag, "problems", list, function()
+        local why = "BLOCKED: Questie blamed (in combat)"
+        PR.Note("lua error", "Modules/A.lua:1", "attempt to index a nil value", 50)
+        for i = 1, 10 do PR.Note("blocked", "StanceButton" .. i .. ":SetShown()", why, 100 + i) end
+        PR.Note("blocked", "StanceButton3:SetShown()", why, 120)
+        t:eq(#list, 2, "ten stance buttons: one row, beside the error")
+        t:ok(list[2].where == "StanceButton1 to 10:SetShown()" and list[2].count == 11, "the numbers seen and how often: " .. tostring(list[2].where) .. " x" .. tostring(list[2].count))
+        t:ok(list[2].first == 101 and list[2].last == 120, "from the first to the last")
+        PR.Note("blocked", "StanceButton1:Hide()", why, 130)
+        PR.Note("blocked", "StanceButton1:SetShown()", "BLOCKED: Flow blamed (in combat)", 131)
+        PR.Note("blocked", "UseContainerItem()", why, 132); PR.Note("blocked", "UseContainerItem()", why, 133)
+        t:eq(#list, 5, "another call, another add-on blamed, or no number: rows of their own")
+        t:ok(list[3].where == "StanceButton1:Hide()" and list[5].count == 2, "one alone keeps its own name")
+        for i = 1, 2 do for k = 3, 5 do PR.Note("blocked", "MultiBar" .. i .. "Button" .. k .. ":SetAttribute()", why, 140) end end
+        t:eq(list[6].where, "MultiBar1 to 2Button3 to 5:SetAttribute()", "two numbers in a name")
+        PR.Note("lua error", "Modules/A2.lua:1", "x", 150); PR.Note("lua error", "Modules/A3.lua:1", "x", 150)
+        t:eq(#list, 8, "only blocked frames: two files are two problems")
+    end)
+    -- Rows kept from before this.
+    local old = {}
+    for i = 1, 6 do old[i] = { kind = "blocked", where = "ActionButton" .. (i + 1) .. ":SetShown()", text = "a", count = i, first = 10 - i, last = 20 + i, version = "v" .. i } end
+    table.insert(old, 3, { kind = "screen", where = "Frame1", text = "off", count = 1, first = 1, last = 1 })
+    PR.Fold(old)
+    t:ok(#old == 2 and old[2].kind == "screen", "folded into one, the rest left alone")
+    local e = old[1]
+    t:ok(e.where == "ActionButton2 to 7:SetShown()" and e.count == 21 and e.first == 4 and e.last == 26 and e.version == "v6", "all of them in it")
+    PR.Fold(old)
+    t:ok(#old == 2 and old[1].count == 21 and old[1].where == "ActionButton2 to 7:SetShown()", "a second load changes nothing")
+end)
