@@ -172,6 +172,29 @@ ns:Register("test", "click: < back at each level of a nested Flow menu", functio
     closeMenu()
 end)
 
+ns:Register("test", "click: a menu row whose menu never came leaves no way back on the next right-click (26.53.22)", function(t)
+    local M = ns.menu
+    closeMenu()
+    local nothing = { text = "Opens nothing", opens = true, func = function() end }
+    local other = { { title = true, text = "Another menu" }, { text = "a" } }
+    local function clickIt()
+        M:Open({ { title = true, text = "Root" }, nothing })
+        local r = rowFor(nothing)
+        t:ok(r ~= nil and click(r), "the row is clicked")
+        t:ok(M.pending ~= nil, "Flow waits for its menu")
+    end
+    clickIt()
+    M:Open(other)
+    t:eq(M.items[1].back, 1, "with no press between, it's that row's menu: a way back")
+    closeMenu()
+    clickIt()
+    M.ForgetOpening()   -- (what a mouse press does)
+    M:Open(other)
+    t:ok(M.items[1].back == nil and M.items[1].text == "Another menu", "after a press somewhere else: its own title first")
+    t:eq(#M.stack, 0, "at the first level")
+    closeMenu()
+end)
+
 ns:Register("test", "click: < All dungeons from a deep level of the dungeon menus", function(t)
     local D, M = ns.dungeons, ns.menu
     if not (D and M and D.Available and D:Available() and D.Home) then t:ok(true, "(no Questie dungeons)") return end

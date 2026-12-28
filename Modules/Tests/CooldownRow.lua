@@ -124,7 +124,7 @@ ns:Register("test", "click: right-click a cooldown face opens Flow Cooldowns' op
         local ok, err = pcall(function() faces[2]:GetScript("OnMouseUp")(faces[2], "RightButton") end)
         t:ok(ok, "the right-click runs" .. (ok and "" or (": " .. tostring(err))))
         local items = ns.menu.items or {}
-        t:ok(items[1] and items[1].title and items[1].text == "Flow Cooldowns", "its menu opens, named Flow Cooldowns")
+        t:ok(items[1] and items[1].title and items[1].text == "Flow Cooldowns", "its menu opens, named Flow Cooldowns: " .. tostring(items[1] and items[1].text))
         local C = CD.CHOICES
         local function pick(choice, text, check, what)
             local it = find(items, choice, text)

@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.20; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.22; unchecked)
 
 - [ ] (26.53.20) Take a quest that asks you to speak with or listen to someone, and look at its step in the Flow Router and on the map. **See:** a speech bubble, not a skull; no "[Elite]", no area round it, no "back on the route at level ..."; the arrow goes to the person,
   and after talking the hand-in follows. A quest to kill something looks as before. **(unchecked)**

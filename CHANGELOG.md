@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.22
+
+Not checked in game yet:
+
+- **A right-click menu never starts with a "< back" to a menu you had already closed.** It could, for a second and a half after you clicked a menu entry that opened a window, or nothing, instead of a menu.
+- The self-test of Flow Cooldowns' right-click menu failed now and then for the same reason, from the test before it. No test leaves that to the next any more.
+
 ## 26.53.21
 
 - Self-tests only, nothing changes in play: the ones for quests to learn something and for people to speak to no longer depend on your own data. One failed once Flow had read the riding price from a trainer; two more would have with "Hold hard and elite quests while solo" off,

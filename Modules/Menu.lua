@@ -599,6 +599,11 @@ function Menu.Opening(it)
     Menu.pending = ok and lvl or nil
     return Menu.pending
 end
+-- (26.53.22) That row's menu never came (it opened a window, or nothing), and you press the mouse somewhere else: the
+-- next menu is one of its own. Within Menu.PENDING_SECS a right-click on Flow Cooldowns opened its options with a
+-- "< back" to a menu you had closed. (Rows are clicked as the button comes up, so a press is always a later one.)
+function Menu.ForgetOpening() Menu.pending = nil end
+ns:On("GLOBAL_MOUSE_DOWN", Menu.ForgetOpening)
 
 -- Back n levels (1: one up). The menu there, brought up to date (its `again` builds it anew;
 -- else each entry's refresh), with the section you came from popped out.

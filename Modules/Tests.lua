@@ -53,7 +53,11 @@ local function runOne(name, fn, acc)
     -- (26.53.12) Your route as you're in the middle of it (a trip, picks, a custom route), put aside and back (TestAside.lua).
     local aside = ns.testAside
     aside = aside and pcall(aside.Take) and aside or nil
+    -- (26.53.22) Nor does a menu row one test clicked put the next test's menu, or yours after, under it (Menu.lua).
+    local forget = ns.menu and ns.menu.ForgetOpening or function() end
+    forget()
     local ok, err = pcall(fn, t)
+    forget()
     if aside then pcall(aside.Back) end
     if D then
         local okB, forgot = pcall(D.TestBack)
