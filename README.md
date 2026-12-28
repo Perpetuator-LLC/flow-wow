@@ -24,6 +24,10 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A missing buff stays on your screen** (26.52.113, not checked in game yet): out of a fight, a small icon by your
+  buffs button for each buff of yours that's off, with the press that casts it; for each one someone in your group lacks,
+  with their name; and for Well Fed food, elixirs, scrolls and weapon stones you carry. Prowling, travelling or with
+  an enemy targeted too. On as it comes: Flow Settings, "Show missing buffs".
 - **Flow's pieces line up with each other** (26.52.111, not checked in game yet): in Flow Edit Mode drag Flow Cooldowns near Flow Buffs, or any piece near any other: a line shows
   when edges or middles are level, and it settles exactly there when you let go. And choose where the icons stand: Flow Buffs' left, center or right and top,
   middle or bottom; Flow Cooldowns from the first icon or centered. Right-click either for it.

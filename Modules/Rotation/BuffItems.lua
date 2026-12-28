@@ -331,7 +331,7 @@ end
 BI.REFRESH = 60
 function BI.RefreshSoon(left) return type(left) == "number" and left < BI.REFRESH end
 -- The item to use now, or nil. items = { { id, sub, name, spell } },
--- active(spell) -> bool, weaponSub (main-hand subclass), enchanted (it has one),
+-- active(spell, item) -> bool, weaponSub (main-hand subclass), enchanted (it has one),
 -- killing (about to kill a lot: nothing otherwise). Well Fed food first (it
 -- lasts longest and you sit to eat, so do it before the quick ones), then
 -- the elixir, then the stone.
@@ -346,7 +346,7 @@ function BI.Pick(items, active, weaponSub, enchanted, killing)
         if food then return food end
     end
     for _, it in ipairs(items) do
-        if BUFF_SUB[it.sub] and it.spell and not active(it.spell) then return it end
+        if BUFF_SUB[it.sub] and it.spell and not active(it.spell, it) then return it end
     end
     if not enchanted then
         for _, it in ipairs(items) do
@@ -380,6 +380,31 @@ local function tipLines(id)
     for _, l in ipairs(data.lines) do lines[#lines + 1] = l.leftText end
     tips[id] = lines
     return lines
+end
+
+-- (26.52.113) A buff item the game files as something else is told by its own words: "Use: Increases your Agility by 12
+-- for 30 min." Call of the Raptor is "Consumable: Other", so nothing ever offered it ("I have a bunch of other buff
+-- foods and scrolls in my bag. It's just not saying to use any of this stuff").
+-- Pure: a tooltip's lines -> how many minutes its Use raises something you fight or level with, or nil. Under
+-- BI.BUFF_MINUTES it's for one fight (a potion's 15 s), not a buff to keep up; a skill (Fishing) isn't one either.
+BI.BUFF_MINUTES = 5
+local RAISES = { "strength", "agility", "stamina", "intellect", "spirit", "armor", "attack power", "spell power", "spell damage", "healing done",
+                 "critical", "chance to hit", "resistance", "maximum health", "maximum mana", "mana every", "mana per", "health every",
+                 "all stats", "attributes", "damage", "experience" }
+function BI.BuffUse(lines)
+    for _, l in ipairs(lines or {}) do
+        local low = type(l) == "string" and l:lower():gsub("|4([^:;]+):[^;]*;", "%1") or ""
+        local use = low:match("use:%s*(.*)$")
+        local at = use and use:find("increase", 1, true)
+        if at then
+            local n, unit = use:match("for (%d+)%s*(%a+)", at)
+            local mins = n and ((unit:find("^min") and tonumber(n)) or (unit:find("^h") and tonumber(n) * 60)) or nil
+            if mins and mins >= BI.BUFF_MINUTES then
+                for _, w in ipairs(RAISES) do if use:find(w, 1, true) then return mins end end
+            end
+        end
+    end
+    return nil
 end
 
 -- Is this food the Well Fed kind? (nil until the game has the tooltip)
@@ -423,9 +448,12 @@ local function carried()
                 local sub = (classID == 0 and (BUFF_SUB[subID] or subID == ENHANCE_SUB)) and subID
                     or (BI.IsWeaponBuff(name) and ENHANCE_SUB)
                     or (classID == 0 and subID == FOOD_SUB and isBuffFood(id) and FOOD_SUB) or nil
+                -- (26.52.113: by its own words, whatever the game files it as; it goes on as an elixir does.)
+                local minutes = classID == 0 and sub ~= FOOD_SUB and sub ~= ENHANCE_SUB and BI.BuffUse(tipLines(id)) or nil
+                if not sub and minutes then sub = 2 end
                 if sub and (not A.IsUsableItem or A.IsUsableItem(id)) then
                     local gain = sub == FOOD_SUB and BI.WellFedGain(tipLines(id)) or nil
-                    out[#out + 1] = { id = id, sub = sub, name = name, spell = itemSpell(id), gain = gain,
+                    out[#out + 1] = { id = id, sub = sub, name = name, spell = itemSpell(id), gain = gain, minutes = minutes,
                                       rank = gain and rankOf(id) or nil }
                 end
             end
@@ -506,6 +534,55 @@ function BI.WeaponEnchanted(has)
     return A.Safe(has) and true or false
 end
 
+-- (26.52.113) Is a buff item's buff on you? By the name of what it casts, as before; but the game may call the buff
+-- something else, and then the item would be asked for again the moment you used it. So once used it counts as on for as
+-- long as its tooltip says, unless its buff has been seen by that name (then the game's own list is the answer).
+-- Pure but for `store`: { used = { [spell] = when }, seen = { [spell] = true } }.
+BI.itemBuffs = { used = {}, seen = {} }
+function BI.ItemBuffOn(it, on, now, store)
+    if not it.spell then return true end
+    if on then store.seen[it.spell] = true; return true end
+    local at = store.used[it.spell]
+    return at ~= nil and it.minutes ~= nil and not store.seen[it.spell] and now - at < it.minutes * 60
+end
+local function itemBuffOn(it)
+    local on = A.Buff("player", it.spell)
+    return BI.ItemBuffOn(it, on, GetTime(), BI.itemBuffs)
+end
+ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit ~= "player" then return end
+    local name = A.SpellInfo(A.Safe(spellID) or 0)
+    if name then for _, it in ipairs(carriedCache or {}) do if it.minutes and it.spell == name then BI.itemBuffs.used[name] = GetTime() end end end
+end)
+ns:On("PLAYER_DEAD", function() BI.itemBuffs.used = {} end)   -- (dying takes them off)
+
+-- (26.52.113) What you carry a buff item for and don't have on: one of each kind, so six scrolls aren't six reminders:
+-- the Well Fed food, the first elixir, scroll or other buff item (more: how many others wait), a stone for the weapon.
+-- For BuffWatch.lua's small icons; what the button offers is BI.ItemStep's, by its own rules (standing still, a fight near).
+-- Pure: items as BI.Pick's; on(it) -> bool; fed, enchanted: those two are on. -> { { kind, it, more } }
+function BI.MissingOf(items, on, fed, weaponSub, enchanted)
+    local out, foods, first, more, stone = {}, {}, nil, 0, nil
+    for _, it in ipairs(items or {}) do
+        if it.sub == FOOD_SUB then foods[#foods + 1] = it
+        elseif it.sub == ENHANCE_SUB then
+            if not (stone or enchanted) and BI.FitsWeapon(it.name, weaponSub) then stone = it end
+        elseif BUFF_SUB[it.sub] and it.spell and not on(it) then
+            if first then more = more + 1 else first = it end
+        end
+    end
+    local food = not fed and BI.BestBuffFood(foods) or nil
+    if food then out[#out + 1] = { kind = "food", it = food, more = 0 } end
+    if first then out[#out + 1] = { kind = "item", it = first, more = more } end
+    if stone then out[#out + 1] = { kind = "weapon", it = stone, more = 0 } end
+    return out
+end
+function BI.Missing()
+    local items = BI.Rescore(carried())
+    if #items == 0 then return {} end
+    local on, left = A.Buff("player", WELL_FED)
+    return BI.MissingOf(items, itemBuffOn, on and not BI.RefreshSoon(left), mainHand(), BI.WeaponEnchanted()), on and left or nil
+end
+
 -- The buff item step. preview: also when no fight is near (the self button
 -- shows the next one, faded, so you can pick your moment); the step then has
 -- soon = true. Without preview, nothing until you're about to fight, so the
@@ -524,7 +601,8 @@ function BI.ItemStep(ctx, preview)
     if #items == 0 then return nil end
     local enchanted = BI.WeaponEnchanted()
     -- (0.35.588: Well Fed with under a minute left counts as gone, so its food comes up before it runs out.)
-    local it = BI.Pick(items, function(spell)
+    local it = BI.Pick(items, function(spell, item)
+        if item then return itemBuffOn(item) end
         local on, left = A.Buff("player", spell)
         if spell == WELL_FED and on and BI.RefreshSoon(left) then return false end
         return on

@@ -28,6 +28,23 @@ function E.JoinRules(...)
     return out
 end
 
+-- (26.52.113) A buff you keep up, in two halves, so that "it's off" and "the key may offer it now" are two answers:
+--   rule.missing(ctx) -> it's off you, or about to run out
+--   rule.held(ctx)    -> why the key doesn't offer it this moment, in words (prowling, a form, a fight), or nil
+-- They were one `when`: prowling between pulls, a druid had Mark of the Wild and Thorns both off and nothing said so
+-- ("there's no indicator. It used to pop up and say, hey, cast this because your buff's down"). The key still goes by
+-- `when`; BuffWatch.lua shows what's missing by `missing`, whatever holds the key.
+function E.KeepRule(rule)
+    rule.kind = "buff"
+    rule.when = function(c)
+        if rule.held and rule.held(c) then return false end
+        return rule.missing(c) and true or false
+    end
+    return rule
+end
+-- Pure: the usual `held` of a class without forms: in a fight only.
+function E.HeldInFight(c) return c and c.inCombat and "you're in a fight" or nil end
+
 local known = {}
 local GCD = 1.5
 local REACTION = 1.0  -- seconds we allow you to notice and press the key
@@ -1233,6 +1250,8 @@ end
 --     long it lasts), rebuff (seconds left to re-cast at), who = fn(u) -> bool,
 --     group = "blessing" (one of the group per person: the first that fits) }
 --   groupBuffs.canCast = fn() -> bool (e.g. a druid in caster form)
+--   groupBuffs.held = fn() -> why not now, in words, or nil (26.52.113): asked for the buffs instead of canCast where
+--     it's there. A druid buffs others from Cat and Bear Form as they do themself: casting takes them out of it.
 -- u = { unit, name, guid, class, kind = "tank" | "healer" | "melee" | "caster" | "ranged" }.
 -- Out of combat, with no enemy targeted, not resting, and nothing else to
 -- press: each buff in order, for everyone it fits who's missing it (or it's
@@ -1389,7 +1408,14 @@ function E.GroupCovered(u, rule, now, read)
     return m ~= nil and (now - m) < ((rule.minutes or 5) * 60 - rebuff)
 end
 
--- Pure: why Flow isn't buffing your group right now (nil: it is looking).
+-- May you cast your buffs on others now? -> true, false, or why not in words (list.held).
+function E.GroupCan(list)
+    if not list then return true end
+    if list.held then return list.held() or true end
+    if list.canCast then return list.canCast() and true or false end
+    return true
+end
+-- Pure: why Flow isn't buffing your group right now (nil: it is looking). canCast: E.GroupCan's answer.
 function E.GroupHeld(list, on, ctx, resting, canCast)
     if not list then return "Flow has no buffs for others for your class yet" end
     if on == false then return "turned off (Flow Settings: Target button buffs your group)" end
@@ -1397,7 +1423,23 @@ function E.GroupHeld(list, on, ctx, resting, canCast)
     if ctx.hostile then return "an enemy is targeted" end
     if resting then return "you're in a city or an inn (Flow doesn't buff there)" end
     if canCast == false then return "you're in a form that can't cast them" end
+    if type(canCast) == "string" then return canCast end
     return nil
+end
+-- Who wants which of your buffs: { [i] = { [rule] = true } } for units[i] (a "group" gives each person only its first fit).
+function E:GroupWants(list, units)
+    local wants = {}
+    for i, u in ipairs(units or {}) do
+        local done, w = {}, {}
+        for _, rule in ipairs(list or {}) do
+            if not (rule.group and done[rule.group]) and self:Knows(rule.spell) and rule.who(u) then
+                if rule.group then done[rule.group] = true end
+                w[rule] = true
+            end
+        end
+        wants[i] = w
+    end
+    return wants
 end
 
 -- For the diagnostics ("rot why"): what Flow sees of your group's buffs, a
@@ -1406,8 +1448,7 @@ function E:GroupWhy(ctx, def)
     if not (IsInGroup and IsInGroup()) then return {} end
     local list = def and def.groupBuffs
     local out = { "group buffs (on Flow's key, out of a fight, when nothing else is to press):" }
-    local held = E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(),
-        not (list and list.canCast) or (list.canCast() and true or false))
+    local held = E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(), E.GroupCan(list))
     if held then out[#out + 1] = "  held: " .. held end
     if not list then return out end
     local units = E.GroupUnits()
@@ -1474,8 +1515,7 @@ function E:GroupBuff(ctx, def, now)
     local list = def and def.groupBuffs
     -- (The self-tests pass a time of their own: nothing of theirs is logged.)
     local testing = now ~= nil
-    local held = E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(),
-        not (list and list.canCast) or (list.canCast() and true or false))
+    local held = E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(), E.GroupCan(list))
     -- (0.35.690) "I'm in a group, and it's not showing me to do the buffs on the team": why not, once
     -- each time the reason changes, in a real group. A fight or an enemy targeted come and go all the
     -- time and say nothing new.
@@ -1490,18 +1530,7 @@ function E:GroupBuff(ctx, def, now)
     now = now or GetTime()
     if groupCache and now - groupCache.at < 1 then return groupCache.s end
     local units = E.GroupUnits()
-    -- Who wants what (a "group" gives each person only its first fit).
-    local wants = {}
-    for i, u in ipairs(units) do
-        local done, w = {}, {}
-        for _, rule in ipairs(list) do
-            if not (rule.group and done[rule.group]) and self:Knows(rule.spell) and rule.who(u) then
-                if rule.group then done[rule.group] = true end
-                w[rule] = true
-            end
-        end
-        wants[i] = w
-    end
+    local wants = self:GroupWants(list, units)
     local s
     for _, rule in ipairs(list) do
         for i, u in ipairs(units) do
@@ -1679,7 +1708,7 @@ end
 function E:BuffForTarget(step, def, now)
     if ns.db.rotation.friendTarget == false or not def then return step end
     local list = def.groupBuffs
-    if not list or (list.canCast and not list.canCast()) then return step end
+    if not list or E.GroupCan(list) ~= true then return step end
     local u = E.FriendlyPlayer()
     if not u then return step end
     now = now or GetTime()

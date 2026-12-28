@@ -88,6 +88,14 @@ Since 26.52.25 (not checked in game yet):
 - **Not while you move**: food, drink, a bandage and sitting at a campfire (`BI.Moving`: gone at once, back after a
   second still; your speed hidden by the game counts as standing). The same in every form.
 
+**A missing buff is seen apart from the key** (26.52.113, not checked in game yet). A press has reasons to wait: you're
+prowling, in Travel Form, an enemy is targeted from Cat Form, a step out in the world has the key, the button went after
+30 s unpressed (`BS.QUIET_AFTER`). Those rules stand. But the button was also the only thing that said the buff was off,
+so each of them hid that too. Now Flow Missing Buffs (`Modules/Rotation/BuffWatch.lua`) shows a small icon by the button
+with the Buffs job for as long as the buff is off, out of a fight, with its own press under it; not when the key of a
+button on screen already offers it. A rotation's rule says the two apart: `missing(ctx)` and `held(ctx)` (`E.KeepRule`).
+For your group the same rule holds as for you: Cat and Bear Form buff others too (`groupBuffs.held`).
+
 They aren't situations because you can't pick a spell "for when I'm hungry": Flow picks the food.
 What you *can* choose is whether a button has the job (right-click it, or its tab in Flow Buttons).
 

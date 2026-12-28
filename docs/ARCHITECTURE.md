@@ -144,6 +144,15 @@ row's frame stays one face in size, its saved place the first face's; `CD.box` (
 (`CD.FitBox`, `ns.BoxOver`), and the move handle and the alignment lines go by `ns.BoxOf(frame)`. Why each of buttons 2-4 is up is kept by
 `X.NoteUp` (ExtraButton.lua; `X.DueWhy` names the press) and printed in the diagnostics' "buttons up";
 the row's history in "cooldowns row". A press you filled in yourself (`s.pinned`) never keeps a button up.
+(26.52.113) **Flow Missing Buffs** is `ns.buffWatch` (`Modules/Rotation/BuffWatch.lua`): once a second out of a fight it
+lists what's off (`W.Read`: yours by `BB.BuffRows`, your group's by `E:GroupWants` and `E.GroupCovered` a few people at a
+time, items by `BI.Missing`), finds each one's press in the plan and the one reason it isn't on a key (`W.Reason`, the
+pure `W.KeyWhy`), and draws the rest as small icons (`W.Draw`) by `J.Where("buffs")`'s button. It never changes a button.
+`W.Follow` keeps since when, how long each reason held and the last changes for the diagnostics ("your buffs", `W.Lines`).
+A buff a rotation keeps up is written with `ns.rotation.KeepRule{ spell, reason, missing = fn(ctx), held = fn(ctx) -> words or nil }`,
+which makes its `when`; a `kind = "buff"` rule without `missing` (Prowl) is for a moment and is never called missing.
+`def.groupBuffs.held = fn() -> words or nil` is asked before `canCast`. `BI.BuffUse(lines)` knows a buff item by its tooltip.
+Settings `ns.db.screen.missingBuffs`, `.missingItems` (nil = on), its place in `.missingBuffsPlace`.
 (0.35.948) How long buttons 2 to 4 stay up out of a fight is `ns.buttonsStay` (`Modules/Rotation/ButtonsStay.lua`),
 asked by their own show and hide (ExtraButton.lua's `refresh`, BuffButton.lua's `tick`; never in a fight):
 `BS.Quiet(b, ids, now, hostile)` over the pure `BS.QuietStep` lets a due thing go quiet after `BS.QUIET_AFTER`

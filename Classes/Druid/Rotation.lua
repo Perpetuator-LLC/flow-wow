@@ -59,20 +59,27 @@ end
 --   Cat or Bear Form: also, when nothing is targeted to fight and you aren't
 --     prowling (casting it takes you out of the form: its tooltip says so, as
 --     a heal's does). With an enemy targeted the pull comes first.
--- Pure: s = { inCombat, caster, animal (Cat or Bear Form), hostile, stealthed }
-function ns.DruidBuffNow(s)
-    if s.inCombat then return false end
-    if s.caster then return true end
-    return (s.animal and not s.hostile and not s.stealthed) and true or false
+-- (26.52.113) That's the key's rule. While one is off, the small icon by the button says so in every form, prowling and
+-- with an enemy targeted too (BuffWatch.lua), with this function's words for why the key doesn't offer it.
+-- Pure: s = { inCombat, caster, animal (Cat or Bear Form), hostile, stealthed, form (its name) } -> words, or nil: now.
+function ns.DruidBuffHeld(s)
+    if s.inCombat then return "you're in a fight" end
+    if s.caster then return nil end
+    if s.stealthed then return "you're prowling: casting it would show you" end
+    if not s.animal then return "you're in " .. tostring(s.form or "a travel form") .. ": casting it takes you out of it" end
+    if s.hostile then return "an enemy is targeted: the pull comes first" end
+    return nil
 end
-local function buffNow(c)
-    return ns.DruidBuffNow({ inCombat = c.inCombat, caster = caster(), animal = inAnimal(), hostile = c.hostile, stealthed = stealthed() })
+function ns.DruidBuffNow(s) return ns.DruidBuffHeld(s) == nil end
+local function buffHeld(c)
+    return ns.DruidBuffHeld({ inCombat = c.inCombat, caster = caster(), animal = inAnimal(), hostile = c.hostile, stealthed = stealthed(), form = A.Form() })
 end
+local KeepRule = ns.rotation.KeepRule
 local buffs = {
-    { spell = "Mark of the Wild", kind = "buff", reason = "Mark of the Wild missing or running out",
-      when = function(c) return buffNow(c) and needBuff("Mark of the Wild", 60) end },
-    { spell = "Thorns", kind = "buff", reason = "Thorns missing or running out",
-      when = function(c) return buffNow(c) and needBuff("Thorns", 30) end },
+    KeepRule{ spell = "Mark of the Wild", reason = "Mark of the Wild missing or running out",
+      held = buffHeld, missing = function() return needBuff("Mark of the Wild", 60) end },
+    KeepRule{ spell = "Thorns", reason = "Thorns missing or running out",
+      held = buffHeld, missing = function() return needBuff("Thorns", 30) end },
     -- Prowl before a pull (0.35.335: "in Cat Form it would be nice if the easy
     -- buttons were suggesting to use stealth"). Only with an enemy targeted:
     -- prowling slows you, so it isn't asked for while you travel. Once you
@@ -322,9 +329,13 @@ local function guide(e)
 end
 
 -- Your party or raid (Engine GroupBuff): Mark of the Wild for everyone,
--- Thorns for whoever takes the hits (a tank, or a warrior). Caster form only.
+-- Thorns for whoever takes the hits (a tank, or a warrior).
+-- (26.52.113) From Cat and Bear Form too, by the rule for your own (ns.DruidBuffHeld): your own came up there since
+-- 0.35.478 and your group's never did, so a bear tanking a dungeon was never told ("held: you're in a form that can't
+-- cast them"). A fight and an enemy targeted are the engine's (E.GroupHeld). canCast stays for heals on a friend.
 local groupBuffs = {
     canCast = caster,
+    held = function() return ns.DruidBuffHeld({ caster = caster(), animal = inAnimal(), stealthed = stealthed(), form = A.Form() }) end,
     { spell = "Mark of the Wild", aura = { "Mark of the Wild", "Gift of the Wild" }, minutes = 30, rebuff = 60,
       who = function() return true end },
     { spell = "Thorns", minutes = 10, rebuff = 30,

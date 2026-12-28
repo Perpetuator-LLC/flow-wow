@@ -36,8 +36,8 @@ end
 
 -- A buff rule: out of a fight, none of `group` up (or under `secs` left).
 local function upkeep(spell, group, secs, reason)
-    return { spell = spell, kind = "buff", reason = reason or "Keep it up",
-        when = function(c) return not c.inCombat and not haveAny(group, secs or 0) end }
+    return ns.rotation.KeepRule{ spell = spell, reason = reason or "Keep it up", held = ns.rotation.HeldInFight,
+        missing = function() return not haveAny(group, secs or 0) end }
 end
 
 -- A self buff that is one of several (armors, auras): only the first one in
@@ -45,10 +45,9 @@ end
 local function oneOf(group, secs, reason)
     local out = {}
     for _, spell in ipairs(group) do
-        out[#out + 1] = {
-            spell = spell, kind = "buff", reason = reason,
-            when = function(c)
-                if c.inCombat then return false end
+        out[#out + 1] = ns.rotation.KeepRule{
+            spell = spell, reason = reason, held = ns.rotation.HeldInFight,
+            missing = function(c)
                 for _, better in ipairs(group) do
                     if better == spell then break end
                     if c.engine:Knows(better) then return false end

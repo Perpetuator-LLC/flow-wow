@@ -343,15 +343,15 @@ local function needFury(c)
 end
 
 local buffs = {
-    { spell = "Devotion Aura", kind = "buff", reason = "No aura",
-      when = function() return not hasAura() end },
-    { spell = "Righteous Fury", kind = "buff", reason = "Tanking: Righteous Fury (threat)",
-      when = function(c) return wantFury(c.role) and needFury(c) end },
+    ns.rotation.KeepRule{ spell = "Devotion Aura", reason = "No aura",
+      missing = function() return not hasAura() end },
+    ns.rotation.KeepRule{ spell = "Righteous Fury", reason = "Tanking: Righteous Fury (threat)",
+      missing = function(c) return wantFury(c.role) and needFury(c) end },
 }
 -- One rule per blessing; only the one pickBlessing chooses can fire.
 for _, b in ipairs(BLESSINGS) do
-    buffs[#buffs + 1] = { spell = b, kind = "buff", reason = "Blessing missing or running out",
-        when = function(c) return not c.inCombat and pickBlessing(c.engine, c.role, nil, blessingUp()) == b and needBlessing(b) end }
+    buffs[#buffs + 1] = ns.rotation.KeepRule{ spell = b, reason = "Blessing missing or running out", held = ns.rotation.HeldInFight,
+        missing = function(c) return pickBlessing(c.engine, c.role, nil, blessingUp()) == b and needBlessing(b) end }
 end
 -- One rule per seal; only the one pickSeal chooses can fire.
 for _, seal in ipairs(SEALS) do

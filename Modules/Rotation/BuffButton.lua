@@ -422,7 +422,8 @@ function BB.BuffRowText(r)
         or "OFF"
     local due = (r.wanted and r.ready and "due: the button offers it")
         or (r.wanted and "wanted, but it can't be cast now (mana, a cooldown, your form)")
-        or "not wanted now (it's on, or its rule says not here)"
+        -- (26.52.113: the reason by name; it said "it's on, or its rule says not here" of both off while prowling.)
+        or "not wanted now: " .. ((r.on and not r.missing and "it's on") or r.held or "its rule says not here")
     return string.format("  %s: %s; %s", tostring(r.spell), on, due)
 end
 function BB.BuffRows(def, ctx)
@@ -438,6 +439,9 @@ function BB.BuffRows(def, ctx)
                 local okW, w = true, true
                 if rule.when and ctx then okW, w = pcall(rule.when, ctx) end
                 r.wanted = (okW and w) and true or false
+                local okH, held = pcall(function() return rule.held and ctx and rule.held(ctx) or nil end)
+                local okM, off = pcall(function() return rule.missing and ctx and rule.missing(ctx) end)
+                r.held, r.missing = okH and held or nil, okM and off and true or false
                 local okR, rd = pcall(E.Ready, E, rule.spell, rule.target and "target" or nil)
                 r.ready = (okR and rd) and true or false
             end
@@ -455,6 +459,8 @@ function BB.BuffLines()
     if #rows == 0 then out[#out + 1] = "  your rotation has no buffs of your own" end
     for _, r in ipairs(rows) do out[#out + 1] = BB.BuffRowText(r) end
     if E.GroupReadLine then out[#out + 1] = "  " .. E.GroupReadLine() end
+    local W = ns.buffWatch
+    if W then for _, l in ipairs(W.Lines()) do out[#out + 1] = l end end
     return out
 end
 

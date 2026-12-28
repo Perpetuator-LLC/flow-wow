@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.111; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.113; unchecked)
 
+- [ ] (26.52.113) Right-click a buff of yours off (Mark of the Wild), out of a fight. **See:** within a second a small icon with an orange edge by the button with the Buffs job, unless that button's key shows it. Prowl, then
+  Travel Form, then target an enemy from Cat Form. **See:** the icon in each, the press under it ("Alt F"). Point at it. **See:** why it isn't on the key. Leave it a minute. **See:** still there. Start a fight. **See:** gone,
+  back after it. Cast it. **See:** gone.
+- [ ] (26.52.113) In a group as a druid, someone near you without Mark of the Wild, you in Cat Form. **See:** an icon with their name; the buffs button's key or its own press offers it. Cast it on them. **See:** gone.
+- [ ] (26.52.113) Carry Well Fed food and Call of the Raptor (or a scroll), neither on, outside a city. **See:** an icon for each. Use the Raptor. **See:** its icon goes and doesn't come back for its half hour. Go into an
+  inn. **See:** both gone. Flow Edit Mode. **See:** the row (or a grey sample) can be dragged.
 - [ ] (26.52.111) Flow Edit Mode, Flow Buffs and Flow Cooldowns both showing. **See:** Flow Buffs' box is round all its rows and icons. Drag Flow Cooldowns under it, a little off. **See:** an upright line at
   the left edges (or the middles), a level one where they meet, Flow Buffs outlined. Let go. **See:** it settles on both, close under with a small gap. Size one with Ctrl + wheel and do it again. **See:** as
   exact. Drag Flow Buffs. **See:** Flow Cooldowns stays. Try a button beside a unit frame, and the arrow near one (its middle only).

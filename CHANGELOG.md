@@ -1,5 +1,23 @@
 # Changelog
 
+## 26.52.113
+
+Not checked in game yet:
+
+- **A buff that's off is on your screen until it's on again.** "I'm not getting any of my flow buttons to show me to buff myself when my buffs fall off." Out of a fight, a small icon with an orange edge stands
+  by the button that casts your buffs, one for each buff that's missing or about to run out:
+  - **Yours**, with the press that casts it under it ("Alt F"). While you prowl, in Travel Form, with an enemy targeted, and while the button is busy with something else or gone.
+  - **Your group's**, with the name of who lacks it.
+  - **What you carry**: food that makes you Well Fed, an elixir, scroll or other buff item, a stone or oil for your weapon. Not in a city or an inn.
+  - It doesn't go away after half a minute, and one that's on a key you can see isn't shown twice. Point at it for what's missing, which press, and why it isn't on the key; clicks go through it. Move them in
+    Flow Edit Mode.
+  - Two ticks, both on: "Show missing buffs" and "Missing buffs: food, elixirs and scrolls you carry", in Flow Settings and in Flow Buttons.
+- The buttons themselves offer a buff when they did before: a press never shows you while you prowl or takes you out of Travel Form by surprise. They were the only thing that said a buff was off, so whenever a
+  press had to wait, nothing told you.
+- **A druid's buffs for the group come up in Cat and Bear Form too**, as your own do. Until now only in your own form.
+- **Buff items the game files under "Other" count**, such as Call of the Raptor: Flow reads what the item says it does.
+- The diagnostics' "your buffs" say for each missing buff since when it's off, since when it's shown, the one reason it isn't on a key, and the last changes.
+
 ## 26.52.112
 
 - A self-test on Flow Buffs failed in the game for a place that was right: the game can read a place back a hair off. It allows for that now, and says the numbers it got. Nothing you see changes.
