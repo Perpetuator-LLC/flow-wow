@@ -108,7 +108,7 @@ list to walk through.
 
 ## The route and the arrow
 
-- **26.53.5** Quest things that drop rarely from nearly every mob around are one step on the way, and one step to buy them when they're cheap against what the quests pay (not checked in game yet). In the Flow Tracker and the Flow Router; click it for what's missing. The Flow Tracker lists three things on the way at most; click "and 4 more on the way" for the rest.
+- **26.53.5** Quest things that drop rarely from nearly every mob around are one step on the way, and one step to buy them when they're cheap against what the quests pay (not checked in game yet). In the Flow Tracker and the Flow Router; click it for what's missing. The Flow Tracker lists three things on the way at most; click "and 4 more on the way" for the rest. From 26.53.6 also right after a login, and a page on its own is never bought for more than its quest pays.
 - **26.52.127** A step in the middle of elites says "(elites)", waits while you're alone and warns you once on the way; one you died at to an elite isn't sent again at that level (not checked in game yet). *Flow Settings, Finding your way: "Hold hard and elite quests while solo"; right-click the step to go anyway*
 - **26.52.114** A hand-in that opens a quest done where another step of yours is goes first, so one visit does both; the hand-in says what it opens and the other step what it waits for (not checked in game yet). *Point at either step; Flow Settings, Finding your way, "Look ahead to the quests a hand-in opens"*
 - **26.52.106** An eye beside everyone you go to talk to: Flow Look's key targets them and puts a star over their head (not checked in game yet). *Flow Tracker, the eye*

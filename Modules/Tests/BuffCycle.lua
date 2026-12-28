@@ -156,26 +156,37 @@ ns:Register("test", "buff cycle: low on mana your group's buffs stop, and say so
     local share = 0.9
     local stopWas, saidWas = E.groupStop, E.groupStopSaid
     E.groupStop, E.groupStopSaid = nil, GetTime()   -- (no chat line from a test)
-    local function ask()
+    -- (26.53.6) On any set-up: whichever button has Buffs asks for your group, and button 1's own ask gives nothing while
+    -- that's another one (ExtraButton.lua). The test asked as button 1 always, and failed with Buffs on button 4.
+    local J, X = ns.buttons, ns.extraButtons
+    local on = 1
+    local function ask(as1)
         local s
+        with(J, "Count", function() return 4 end, function() with(J, "Has", function(b, job) return b == on and job == "buffs" end, function()
         with(E, "GroupHeld", function() return nil end, function() with(E, "GroupUnits", function() return { { unit = "party1", name = "Ada", kind = "tank" } } end, function()
         with(E, "GroupCovered", function() return false end, function() with(E, "Knows", function() return true end, function()
         with(E, "Ready", function() return true end, function() with(E, "ManaShare", function() return share end, function()
             E.ClearGroupCache()
-            s = E:GroupBuff(ctx, { groupBuffs = list }, 5000)
+            if on == 1 or as1 then s = E:GroupBuff(ctx, { groupBuffs = list }, 5000)
+            else for _, x in ipairs(X.Steps(on, ctx, { groupBuffs = list }) or {}) do if x.unit == "party1" then s = s or x end end end
             E.ClearGroupCache()
-        end) end) end) end) end) end)
+        end) end) end) end) end) end) end) end)
         return s
     end
-    local s = ask()
-    t:ok(s and s.unit == "party1" and s.target == "Ada", "mana enough: on Ada, by unit, your own target stays")
-    t:eq(E.groupStop, nil, "nothing to say")
-    share = 0.2
-    t:eq(ask(), nil, "low: the group's wait (yours don't: they aren't asked here)")
-    has(t, E.groupStop, "low on mana", "and why")
-    has(t, E.groupStop, "Ada still lacks one", "and who's left")
-    share = 0.9
-    t:ok(ask() ~= nil and E.groupStop == nil, "after a drink it goes on")
+    for _, b in ipairs({ 1, 4 }) do
+        on, share = b, 0.9
+        local where = ", Buffs on button " .. b
+        local s = ask()
+        t:ok(s and s.unit == "party1" and s.target == "Ada", "mana enough: on Ada, by unit, your own target stays" .. where)
+        t:eq(E.groupStop, nil, "nothing to say" .. where)
+        share = 0.2
+        t:eq(ask(), nil, "low: the group's wait (yours don't: they aren't asked here)" .. where)
+        has(t, E.groupStop, "low on mana", "and why" .. where)
+        has(t, E.groupStop, "Ada still lacks one", "and who's left" .. where)
+        share = 0.9
+        t:ok(ask() ~= nil and E.groupStop == nil, "after a drink it goes on" .. where)
+    end
+    t:eq(ask(true), nil, "button 1's own ask: nothing, they're button 4's")
     has(t, E.GroupStopText({ "A", "B", "C", "D" }), "A, B and 2 more still lack one", "many")
     E.groupStop, E.groupStopSaid = stopWas, saidWas
 end)

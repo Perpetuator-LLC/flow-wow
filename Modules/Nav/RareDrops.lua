@@ -21,6 +21,11 @@
 -- (RD.Shop), at the auction house whose prices they are: a neutral one's own. Flow Auctions still lists each of them
 -- (BuySteps.lua BS.Goals). What's in your mail is one trip to the mailbox.
 --
+-- The quest data has its quests a few seconds before its drop chances at login. (26.53.6) An answer stands only for the
+-- chances it was made from: until then the first look, with none known, said "not rare" for the whole session, and all
+-- the pages stayed single steps. What was rare last time (ns.db.nav.rareSeen) counts until this session's chances are in.
+-- A thing that drops all over but isn't in a group says why in the diagnostics (RD.Is), and buying it has the same limit.
+--
 -- Whoever looks up a step by a quest's or an item's number asks RD.With(goals): the steps, and those in a group.
 -------------------------------------------------------------------------------
 
@@ -41,7 +46,8 @@ local NONE = {}
 -------------------------------------------------------------------------------
 -- Pure: which things
 -------------------------------------------------------------------------------
--- rates: each mob's chance, percent (those that are known). -> true: rare from many; the chance of an ordinary one
+-- rates: each mob's chance, percent (those that are known). -> true: rare from many; the chance of an ordinary one, of
+-- the best tenth, and how many drop it well
 function RD.Rare(rates)
     local DC, r = ns.dropChance, {}
     for _, v in ipairs(rates or NONE) do if type(v) == "number" then r[#r + 1] = v end end
@@ -49,18 +55,26 @@ function RD.Rare(rates)
     table.sort(r, function(a, b) return a > b end)
     local tenth, mid, well = r[math.floor(#r * 0.1) + 1], r[math.floor(#r * 0.5) + 1], 0
     for _, v in ipairs(r) do if v >= RD.WELL then well = well + 1 end end
-    return tenth < DC.WORTH and well <= (tenth >= RD.BODY and RD.NOISE or 0), mid
+    return tenth < DC.WORTH and well <= (tenth >= RD.BODY and RD.NOISE or 0), mid, tenth, well
 end
--- Is this step one? judge(step) -> rare, chance; tally(step) -> { looted, got } (your own looting) or nil.
+-- Is this step one? judge(step) -> rare, chance, its numbers in words, enough chances known; tally(step) -> { looted, got } (your own looting) or nil.
+-- -> true, chance; or false, nil, why not, the numbers, whether it drops well enough to go for (no why: few kinds of mob
+-- drop it, so it was never a question)
 function RD.Is(g, judge, tally)
     if type(g) ~= "table" or not g.item or g.along or type(g.key) ~= "string" then return false end
     if g.allOver then return true end   -- (the quest data's own word: too many sources to place, Goals.lua)
-    if g.kind ~= "collect" and g.kind ~= "daily" or g.dungeonStep or g.inWorld or type(g.droppers) ~= "table" then return false end
-    if g.blockedBy and g.heldWhy ~= "level" then return false end   -- (held for its level: these come from what you fight anyway)
-    local rare, chance = judge(g)
-    if not rare then return false end
+    if g.kind ~= "collect" and g.kind ~= "daily" or type(g.droppers) ~= "table" or #g.droppers <= ns.dropChance.MANY then return false end
+    local rare, chance, say, known = judge(g)
+    local well = known and not rare or false
+    if g.dungeonStep then return false, nil, "a dungeon's", say, well end
+    if g.inWorld then return false, nil, "picked up in the world too", say, well end
+    -- (Held for its level: these come from what you fight anyway.)
+    if g.blockedBy and g.heldWhy ~= "level" then return false, nil, "held back for something else", tostring(g.blockedShort or g.blockedBy), well end
+    if not rare then return false, nil, well and "it drops well enough somewhere to go for it" or "too few of its chances are known", say, well end
     local t = tally and tally(g)
-    if t and t.looted >= ns.dropChance.LOOTED and t.got / t.looted * 100 >= ns.dropChance.WORTH then return false end
+    if t and t.looted >= ns.dropChance.LOOTED and t.got / t.looted * 100 >= ns.dropChance.WORTH then
+        return false, nil, "your own looting says it drops", string.format("%d from %d", t.got, t.looted), true
+    end
     return true, chance
 end
 
@@ -146,6 +160,18 @@ function RD.Shop(things, pay, budget)
     end
     return take, total, dear
 end
+-- Buying steps that are in no group though the things drop all over: which of them cost too much, by the same rule.
+-- spent: what the groups' buying costs already; budget: in all; dear(item): found over its limit a moment ago. -> { [step] = true }
+function RD.TooDear(steps, pay, budget, spent, dear)
+    local things, out = {}, {}
+    for _, b in ipairs(steps) do
+        local n = b.qty or 1
+        things[#things + 1] = not dear(b.item) and { key = b.key, quest = tonumber(b.key:match("^qbuy:(%d+):")), n = n, price = (b.cost or 0) / n } or nil
+    end
+    local take = RD.Shop(things, pay, math.max(0, budget - spent))
+    for _, b in ipairs(steps) do if not take[b.key] then out[b] = true end end
+    return out
+end
 -- What may go on them in all. money: yours; need: what riding still takes (nil or 0: not saving)
 function RD.Budget(money, need)
     if need and need > 0 then return math.min(money, math.floor(need * ns.trainTrip.DEAR)) end
@@ -163,32 +189,57 @@ end
 -------------------------------------------------------------------------------
 -- From the game
 -------------------------------------------------------------------------------
-local judged = {}   -- [item] = { rare, chance }: the quest data's chances, the same all session
-local function judge(g)
-    local j = judged[g.item]
-    if not j then
+local judged = {}   -- [item] = { rare, chance, words, enough, known, of, at }: the answer, and how many of its mobs' chances it's from
+RD.again = { n = 0, rare = 0 }   -- how often an answer changed as the chances came in (the diagnostics)
+-- An answer is kept while its chances are the same ones: the quest data's come in after its quests. None known yet:
+-- what was seen before counts. store, seen: a test's own.
+local function judge(g, store, seen)
+    local own = store == nil
+    store = store or judged
+    if own then seen = ns.db.nav.rareSeen or NONE end
+    local of, known = #g.droppers, 0
+    for _, m in ipairs(g.droppers) do if type(m.rate) == "number" then known = known + 1 end end
+    local j = store[g.item]
+    if j and j.known == known and j.of == of then return j[1], j[2], j[3], j[4] end
+    local rare, chance, words, tenth, well
+    if known == 0 and seen[g.item] then
+        rare, chance, words = true, seen[g.item], "as last time: this session's chances aren't in yet"
+    else
         local rates = {}
         for i, m in ipairs(g.droppers) do rates[i] = m.rate or false end
-        local rare, chance = RD.Rare(rates)
-        j = { rare, chance }
-        judged[g.item] = j
+        rare, chance, tenth, well = RD.Rare(rates)
+        words = string.format("%d of %d kinds of mob with a chance known", known, of)
+            .. (tenth and string.format(", the best tenth from %.2f%%, %d at %d%% or more", tenth, well, RD.WELL) or "")
     end
-    return j[1], j[2]
+    local now = GetTime()
+    if own and not ns.tests.running then
+        if j then RD.again.n, RD.again.rare, RD.again.secs, RD.again.from = RD.again.n + 1, RD.again.rare + (rare and 1 or 0), now - j.at, j.known end
+        if known > 0 and (rare or seen[g.item]) then
+            ns.db.nav.rareSeen = ns.db.nav.rareSeen or {}
+            ns.db.nav.rareSeen[g.item] = rare and chance or nil
+        end
+    end
+    local enough = rare or known > ns.dropChance.MANY
+    store[g.item] = { rare, chance, words, enough, known = known, of = of, at = j and j.at or now }
+    return rare, chance, words, enough
+end
+RD._judge = judge   -- (tests)
+-- The quest data isn't all there yet, and a thing's chances are missing: the route is gathered again when it is, not a
+-- minute later. api: Questie.API. -> asked now?
+function RD.WhenReady(api, again)
+    if RD.waiting or type(api) ~= "table" or api.isReady ~= false or type(api.RegisterOnReady) ~= "function" then return false end
+    RD.waiting = pcall(api.RegisterOnReady, again)
+    return RD.waiting
 end
 local function tally(g)
     local names = {}
     for i, m in ipairs(g.droppers or NONE) do names[i] = m.name end
     return ns.dropTip.Tally(g.item, names)
 end
-local chains = {}
+-- (QuestLine.lua keeps the lines it knows; before the quest data is in, a quest is its own line, and that isn't kept.)
 local function chain(g)
-    local id = ns.focus and ns.focus.QuestOf(g.key)
-    if not id then return nil end
-    if chains[id] == nil then
-        local ok, c = pcall(ns.dropTip._chain, g)
-        chains[id] = ok and c or false
-    end
-    return chains[id] or nil
+    local ok, c = pcall(ns.dropTip._chain, g)
+    return ok and c or nil
 end
 -- How many of a step's thing are still to get: what lies in your bank or mail, or is on its way, is yours.
 function RD.Left(g)
@@ -265,13 +316,17 @@ end
 local function neutral(p) return ns.auction.NEUTRAL_MAPS[p.map] == true or ns.auction.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true end
 RD._pay, RD._toSave = pay, toSave   -- (tests stand in for these: RD._pay, RD._toSave are what's asked)
 
+local function budgetNow()
+    local okN, need = pcall(RD._toSave)
+    return RD.Budget(GetMoney() or 0, okN and need or nil)
+end
+
 -- The auction house's steps for a group's things as one. steps: QuestBuy.lua's; -> the step or nil, how many are too dear
 function RD.BuyStep(steps, name, key)
     local AH = ns.auction
     local spots = { own = {}, neutral = {} }
     for _, p in ipairs(steps[1].points or NONE) do local s = neutral(p) and spots.neutral or spots.own; s[#s + 1] = p end
-    local okN, need = pcall(RD._toSave)
-    local budget = RD.Budget(GetMoney() or 0, okN and need or nil)
+    local budget = budgetNow()
     local offers, dear, coin = {}, 0, AH.Money or ns.Money
     for _, house in ipairs({ "own", "neutral" }) do
         if #spots[house] > 0 and (AH.house == nil or (AH.house == "Neutral") == (house == "neutral")) then
@@ -397,15 +452,20 @@ function RD.FoldMail(list)
     return kept
 end
 
+RD.DEAR_LINE = "Flow doesn't send you to buy it: it costs more than its quest gives, or than you can spare."
 -- Before each plan (Nav.lua N:Collect). o: hidden = { [key] = true }; own(key): you put that very step first;
--- first(key): you put the group first; gone(steps, group): they left the list for it. -> the new list, the groups
+-- first(key): you put the group first; gone(steps, group): they left the list for it. -> the new list, the groups, and
+-- those that drop all over but stay steps of their own: { { g, why, say, well = worth going for, dear = its buying step went } }
 function RD.Fold(list, o)
-    local rare = {}
+    local rare, loose = {}, {}
     for _, g in ipairs(list) do
-        if RD.Is(g, o.judge or judge, o.tally or tally) and not o.hidden[g.key] and not o.own(g.key) then rare[#rare + 1] = g end
+        local is, _, why, say, well = RD.Is(g, o.judge or judge, o.tally or tally)
+        if is and o.hidden[g.key] then is, why = false, "you hid it"
+        elseif is and o.own(g.key) then is, why = false, "you put it first by itself" end
+        if is then rare[#rare + 1] = g elseif why then loose[#loose + 1] = { g = g, why = why, say = say, well = well } end
     end
-    if #rare == 0 then return RD.FoldMail(list), {} end
-    local buys, groupOf, made, steps, of = {}, {}, {}, {}, {}
+    if #rare == 0 and #loose == 0 then return RD.FoldMail(list), {}, loose end
+    local buys, groupOf, made, steps, of, spent = {}, {}, {}, {}, {}, 0
     for _, g in ipairs(list) do
         local at = type(g.key) == "string" and g.key:match("^qbuy:(%d+:.+)$")
         if at and not g.parts then buys[(at:gsub(":src(%d+)$", ":item:%1"))] = g end
@@ -423,7 +483,7 @@ function RD.Fold(list, o)
         if #shop > 0 and not o.hidden[key] then buy, dear = RD.BuyStep(shop, name, key) end
         local g, noun = groupStep(m, o.first(key), dear)
         steps[#steps + 1] = g
-        if buy then steps[#steps + 1] = buy end
+        if buy then steps[#steps + 1] = buy; spent = spent + buy.cost end
         made[#made + 1] = g
         of[#made] = m
         local one = noun:lower()
@@ -433,6 +493,26 @@ function RD.Fold(list, o)
         o.gone(g.parts, g)
         if #shop > 0 then o.gone(shop, buy or g) end
     end
+    -- (26.53.6) Those in no group: bought one by one, but never past the same limit. (What there's a place to go for
+    -- is bought as any quest's materials are.)
+    local single = {}
+    for _, e in ipairs(loose) do
+        local b = buys[e.g.key]
+        if b and not e.well and not o.hidden[b.key] and not o.own(b.key) then single[#single + 1] = b end
+    end
+    if #single > 0 then
+        local dear = RD.TooDear(single, function(id) return RD._pay(id) end, budgetNow(), spent, ns.trader.DearOf)
+        for _, e in ipairs(loose) do
+            local b = buys[e.g.key]
+            if b and dear[b] then
+                taken[b], e.dear = true, true
+                local d = e.g.details or {}
+                if d[#d] ~= RD.DEAR_LINE then d[#d + 1] = RD.DEAR_LINE end
+                e.g.details = d
+                o.gone({ b }, e.g)
+            end
+        end
+    end
     local out = {}
     for _, g in ipairs(list) do
         if not taken[g] then
@@ -441,13 +521,13 @@ function RD.Fold(list, o)
         end
     end
     -- On a custom route with nothing else to do they're what's left to go for.
-    if o.only and steps[1] == made[1] and not o.hidden[made[1].key] then
+    if o.only and made[1] and steps[1] == made[1] and not o.hidden[made[1].key] then
         local any = #steps > #made   -- (there's something to buy)
         for _, g in ipairs(out) do any = any or not (g.blockedBy or g.along or o.hidden[g.key]) end
         if not any then steps[1] = groupStep(of[1], true); made[1] = steps[1] end
     end
     for _, g in ipairs(steps) do out[#out + 1] = g end
-    return RD.FoldMail(out), made
+    return RD.FoldMail(out), made, loose
 end
 
 -- A group you put first, or made your custom route, has to last through the cuts before the fold as the steps in it:
@@ -467,7 +547,7 @@ function RD.Tag(list, picked)
     end
 end
 
-RD.last = {}
+RD.last, RD.loose = {}, {}
 -- watch: WhyOff.lua's list of steps followed through the cuts: those in a group aren't cut.
 function RD.Apply(list, watch)
     local PK = ns.picks
@@ -475,10 +555,42 @@ function RD.Apply(list, watch)
         for _, e in ipairs(PK.List()) do if e.key == key then return true end end
         return false
     end
-    local out, made = RD.Fold(list, { hidden = ns.db.nav.hidden or NONE, own = own, first = own,
+    local out, made, loose = RD.Fold(list, { hidden = ns.db.nav.hidden or NONE, own = own, first = own,
         only = ns.focus.State() == "lines",
         gone = function(steps) for _, g in ipairs(steps) do if watch then watch.on[g.key] = nil end end end })
-    RD.last = made
+    RD.last, RD.loose, RD.failed = made, loose, nil
+    -- (Chances missing, or last session's standing in for them.)
+    local missing = false
+    for _, e in ipairs(loose) do local j = judged[e.g.item]; missing = missing or (j ~= nil and j.known == 0) end
+    for _, m in ipairs(made) do for _, p in ipairs(m.parts) do local j = judged[p.item]; missing = missing or (j ~= nil and j.known == 0) end end
+    if missing and not ns.tests.running then
+        RD.WhenReady(Questie and Questie.API, function() ns.nav.RequestCollect("the quest data's drop chances") end)
+    end
+    return out
+end
+-- It failed (Nav.lua): on the problems list, and said in its own section.
+function RD.Failed(err)
+    RD.failed = tostring(err)
+    ns:Log("nav", "rare drops: " .. RD.failed)
+    pcall(ns.problems.Caught, err)
+end
+
+-- Pure: why things that drop all over are steps of their own, a line a reason. loose: RD.Fold's. -> lines
+RD.WHY_KEYS = 6
+function RD.WhyLines(loose)
+    local out, by, order = {}, {}, {}
+    for _, e in ipairs(loose) do
+        local w = by[e.why]
+        if not w then w = { keys = {}, n = 0, dear = 0, say = e.say and (e.g.key .. ": " .. e.say) }; by[e.why] = w; order[#order + 1] = e.why end
+        w.n, w.dear = w.n + 1, w.dear + (e.dear and 1 or 0)
+        if w.n <= RD.WHY_KEYS then w.keys[w.n] = e.g.key end
+    end
+    for _, why in ipairs(order) do
+        local w = by[why]
+        out[#out + 1] = string.format("  %d on their own, though more than %d kinds of mob drop them: %s%s [%s%s]%s", w.n, ns.dropChance.MANY, why,
+            w.say and (" (" .. w.say .. ")") or "", table.concat(w.keys, ", "), w.n > RD.WHY_KEYS and ", ..." or "",
+            w.dear > 0 and string.format("; %d not to be bought: too dear", w.dear) or "")
+    end
     return out
 end
 
@@ -486,10 +598,18 @@ end
 function RD.DiagLines()
     local out = {}
     for _, g in ipairs(RD.last) do
-        out[#out + 1] = string.format("  %s [%s]: %d in it%s%s", g.text, g.key, #g.parts, g.along and ", on the way" or ", put first", RD.Here(g) and "" or ", not here")
+        out[#out + 1] = string.format("  %s [%s]: %d in it%s%s", g.text, g.key, #g.parts,
+            g.along and ", on the way" or ", put first", RD.Here(g) and "" or ", not here")
         for _, l in ipairs(g.details) do out[#out + 1] = "    " .. l end
     end
     for _, g in ipairs(ns.nav:Goals() or NONE) do if g.rareBuy then out[#out + 1] = "  " .. g.text end end
     if #out == 0 then out[1] = "  none" end
+    for _, l in ipairs(RD.WhyLines(RD.loose)) do out[#out + 1] = l end
+    if RD.failed then out[#out + 1] = "  FAILED the last time, so nothing was put together: " .. RD.failed end
+    local a = RD.again
+    if a.n > 0 then
+        out[#out + 1] = string.format("  the quest data's chances came in after Flow's first look: %d answer(s) made again, the last %.1f s later (%d of its mobs' chances known before), %d of them rare",
+            a.n, a.secs, a.from, a.rare)
+    end
     return out
 end

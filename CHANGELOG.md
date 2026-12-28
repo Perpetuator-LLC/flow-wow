@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.6
+
+Not checked in game yet:
+
+- **The Green Hills pages are one step now, also right after a login.** On 26.53.5 they could still be a dozen steps to walk to and a dozen to buy. At login the quest data has its quests a few seconds before it has their drop chances. Flow
+  looked in between, found no chance for any page, took them for ordinary quest things and kept that answer until you logged out. It looks again now when the chances are in, and what dropped rarely last time counts as rare until then, so the
+  pages are one step from the first route on. That Flow kept such an early answer is certain from its code. That this is what happened in the one report we have is what's left after ruling out the rest; the diagnostics say so from now on.
+- **A page is never bought for more than it's worth to you**, one step or not. When things like these can't be put together, each one's buying step has the same limit as the group's: what its quest pays, and what you can spare. Past it there's
+  no step to buy it, and its card says why.
+- **The diagnostics say why a thing stays a step of its own** though nearly every mob drops it: its chances aren't known, it's picked up in the world too, a dungeon's, your own looting, you hid it. If putting them together fails, that's said
+  there too, and it's on the problems list.
+- A self-test of your group's buffs failed when the job Buffs was on another button than the first. The key itself was right; only the test asked the wrong button.
+
 ## 26.53.5
 
 Not checked in game yet:

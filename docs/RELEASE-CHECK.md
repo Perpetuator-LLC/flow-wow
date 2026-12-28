@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.5; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.6; unchecked)
 
+- [ ] (26.53.6) With the Green Hills chapters in your log, log out and in (not only `/reload`), and look at the Flow Tracker in the first minute; then `/reload` and read "--- rare drops" in the diagnostics. **See:** the pages as one row all along (the very first login on this version: within seconds of the quest data being ready). The section names the group, not "none"; a line "the quest data's chances came in after Flow's first look" is what was wrong before.
+- [ ] (26.53.6) `/flow test buff cycle` with Buffs on button 1, then on another button. **See:** 0 failed both times.
 - [ ] (26.53.5) In Stranglethorn with the Green Hills chapters in your log, look at the Flow Tracker. **See:** one row "On the way: Green Hills pages, ... to get", no mob's name, no eye; at most three "On the way" rows, then "and ... more on the way". Click that row: they open, your next step still first; "fewer on the way" closes them.
 - [ ] (26.53.5) Click the pages' row. **See:** the missing pages by chapter with prices, and the chance of any. Right-click, hide it: gone as one, and no step to buy them. Put it first: the arrow goes to where they drop.
 - [ ] (26.53.5) After a scan at an auction house that lists pages. **See:** one step "Buy ... Green Hills pages at the auction house (about ...)", each page in Flow Auctions' list, and no step for those too dear. Booty Bay only after a scan there.

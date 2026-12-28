@@ -1161,7 +1161,7 @@ function N:Collect(gathered)
     -- (26.53.5) Quest things that drop rarely from nearly every mob around are one step, on the way (RareDrops.lua).
     if ns.rareDrops then
         local okR, res = pcall(ns.rareDrops.Apply, list, watchAll)
-        if okR then list = res else ns:Log("nav", "rare drops: " .. tostring(res)) end
+        if okR then list = res else ns.rareDrops.Failed(res) end
     end
     -- What steps need first (Needs.lua): after the step that provides it, or
     -- blocked with the reason when nothing on the route does.

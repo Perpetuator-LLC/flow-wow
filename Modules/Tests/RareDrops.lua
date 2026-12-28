@@ -68,6 +68,96 @@ ns:Register("test", "rare drops: which things: rarely, from more than twenty kin
     t:ok(RD.Is(page(339, "Chapter I", 1, 1), rare, function() return { looted = 20, got = 6 } end), "twenty corpses say little")
 end)
 
+-- As the first save on 26.53.5 had it: at login the quest data has its quests seconds before its drop chances.
+ns:Register("test", "rare drops: a look before the chances are in doesn't count for the session", function(t)
+    local store, seen = {}, {}
+    local early = page(339, "Chapter I", 1, 1, { droppers = mobs(98, false) })
+    for _, m in ipairs(early.droppers) do m.rate = nil end
+    local rare, _, words, enough = RD._judge(early, store, seen)
+    t:ok(not rare and not enough, "none known yet: not guessed")
+    t:ok(words:find("0 of 98", 1, true) ~= nil, "and it says so: " .. words)
+    local late = page(339, "Chapter I", 1, 1, { droppers = mobs(98, 0.9, { 50, 2.1, 1.6 }) })
+    t:eq((RD._judge(late, store, seen)), true, "they came in: judged again, rare")
+    t:eq((RD._judge(late, store, seen)), true, "and it stays")
+    local wolf = page(1, "Wolves", 1, 3, { droppers = mobs(90, 0.1, { 40, 35, 30, 22 }) })
+    local r2, _, _, e2 = RD._judge(wolf, store, seen)
+    t:ok(not r2 and e2, "a thing that drops well: no, with its chances known")
+    -- At the next login: as last time until they're in, then by what they say.
+    seen[late.item] = 0.9
+    local r3, chance = RD._judge(early, {}, seen)
+    t:ok(r3 == true and chance == 0.9, "rare last time: one step from the first plan on")
+    local other = page(339, "Chapter I", 1, 1, { droppers = mobs(98, 5) })
+    t:eq((RD._judge(other, {}, seen)), false, "the chances in say otherwise: they count")
+    -- The whole fold, before and after.
+    local early15, late15 = chapters(), chapters()
+    for _, g in ipairs(early15) do for _, m in ipairs(g.droppers or {}) do m.rate = nil end end
+    local st = {}
+    local o = opts({ judge = function(g) return RD._judge(g, st, {}) end })
+    local _, made, loose = RD.Fold(early15, o)
+    t:ok(#made == 0 and #loose == 15, "before: fifteen steps, each with its reason")
+    _, made, loose = RD.Fold(late15, o)
+    t:ok(#made == 1 and #loose == 0, "after: one")
+    -- And the route is gathered again when the quest data is ready.
+    with(RD, "waiting", nil, function()
+        local asked, went = nil, 0
+        local api = { isReady = false, RegisterOnReady = function(fn) asked = fn end }
+        t:ok(RD.WhenReady(api, function() went = went + 1 end), "it asks to be told")
+        t:ok(not RD.WhenReady(api, function() end), "once")
+        if asked then asked() end
+        t:eq(went, 1, "and then the route is gathered")
+    end)
+    with(RD, "waiting", nil, function()
+        t:ok(not RD.WhenReady({ isReady = true, RegisterOnReady = function() end }, function() end), "ready already: nothing to wait for")
+        t:ok(not RD.WhenReady(nil, function() end), "no quest data: nothing")
+    end)
+end)
+
+ns:Register("test", "rare drops: one that stays its own step says why, and isn't bought for more than its quest gives", function(t)
+    local function unknown(g) g.droppers = mobs(100, 1); for _, m in ipairs(g.droppers) do m.rate = nil end return g end
+    local st = {}
+    local function judge(g) return RD._judge(g, st, {}) end
+    local function why(g, tallied) local _, _, w = RD.Is(g, judge, function() return tallied end) return w end
+    t:eq(why(unknown(page(1, "Q", 1, 1))), "too few of its chances are known", "chances missing")
+    t:eq(why(page(1, "Q", 1, 2, { inWorld = true })), "picked up in the world too", "in the world")
+    t:eq(why(page(1, "Q", 1, 2, { dungeonStep = true })), "a dungeon's", "a dungeon's")
+    t:eq(why(page(1, "Q", 1, 2, { blockedBy = "x", blockedShort = "in your bank" })), "held back for something else", "held")
+    t:eq(why(page(1, "Q", 1, 2), { looted = 80, got = 6 }), "your own looting says it drops", "your looting")
+    t:eq(why(page(1, "Q", 1, 2, { droppers = mobs(5, 1) })), nil, "a few kinds of mob: never a question, no line")
+    -- Unknown chances, so single steps; two buying steps, one cheap and one dear, as pages 10 and 6 were (4s and 60s).
+    local wolf = page(9, "Wolves", 1, 30, { droppers = mobs(90, 0.1, { 40, 35, 30, 22 }) })
+    local list = { unknown(page(340, "Chapter II", 1, 10)), unknown(page(339, "Chapter I", 3, 6)), wolf }
+    for _, g in ipairs({ list[1], list[2], wolf }) do
+        g.details = {}
+        list[#list + 1] = { key = "qbuy:" .. g.key, kind = "buy", item = g.item, qty = 1, title = g.title, points = {}, cost = g == list[1] and 400 or 6000 }
+    end
+    with(RD, "_pay", function() return 5000 end, function() with(RD, "_toSave", function() return nil end, function()
+    with(RD, "Budget", function() return 100000 end, function()
+        local gone = {}
+        local out, made, loose = RD.Fold(list, opts({ judge = judge, gone = function(l) for _, g in ipairs(l) do gone[g.key] = true end end }))
+        local by = byKey(out)
+        t:ok(#made == 0 and #loose == 3 and by["340:1"] and by["339:3"], "no group")
+        t:ok(by["qbuy:340:1"] ~= nil, "4s for a quest that gives 50s: still offered")
+        t:eq(by["qbuy:339:3"], nil, "60s: not")
+        t:ok(gone["qbuy:339:3"], "and not listed as cut from the route")
+        t:eq(by["339:3"].details[1], RD.DEAR_LINE, "its card says so")
+        t:ok(by["qbuy:9:1"] ~= nil, "what drops well somewhere is bought as any quest's materials are")
+        RD.Fold(list, opts({ judge = judge }))
+        t:eq(#by["339:3"].details, 1, "once")
+        t:ok(byKey((RD.Fold(list, opts({ judge = judge, own = function(k) return k == "qbuy:339:3" end }))))["qbuy:339:3"], "put first by you: your call")
+        local lines = table.concat(RD.WhyLines(loose), "\n")
+        t:ok(lines:find("2 on their own", 1, true) and lines:find("0 of 100", 1, true) and lines:find("340:1, 339:3", 1, true) and lines:find("1 not to be bought", 1, true),
+            "the diagnostics: " .. lines)
+    end) end) end)
+    with(RD, "Budget", function() return 300 end, function() with(RD, "_pay", function() return nil end, function()
+        t:eq(byKey((RD.Fold(list, opts({ judge = judge }))))["qbuy:340:1"], nil, "more than you can spare: not even the cheap one")
+    end) end)
+    t:runs("the section now", RD.DiagLines)
+    with(RD, "failed", nil, function() with(ns.problems, "Caught", function() end, function()
+        RD.Failed("Modules/Nav/RareDrops.lua:1: x")
+        t:ok(table.concat(RD.DiagLines(), "\n"):find("FAILED", 1, true) ~= nil, "a failure is said there too")
+    end) end)
+end)
+
 ns:Register("test", "rare drops: fifteen pages are one step on the way, and a chapter waits for its own pages", function(t)
     local gone = {}
     local list, made = RD.Fold(chapters(), opts({ gone = function(l) for _, g in ipairs(l) do gone[g.key] = true end end }))
