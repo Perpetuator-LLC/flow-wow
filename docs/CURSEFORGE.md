@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **See where to go for a step:** point at any step and its ground lights up on the world map, with every spot known for it. The step you're on shows its own all the time (not checked in game yet).
 - **What can I gather here?** The top of the Flow Router has a line for each of your gathering professions. Point at Herbalism, Mining, Skinning or Fishing and a drawer lists what this zone has; point at a herb or a beast and the map shows where it is, and what skinning it gave you (not checked in game yet).
 - **Collapse always-on buffs:** in Flow Buffs, forms, tracking and auras become a line of plain icons at the bottom, under the buffs with a timer. Right-click a buff to tick it (not checked in game yet).
 - **Find the quest giver:** click the eye beside a step to accept or hand in a quest, press Flow Look's key, and they're targeted with a star over their head. Your "Out in the world" button does it too, with no extra key (not checked in game yet).

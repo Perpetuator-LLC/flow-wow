@@ -9,6 +9,76 @@ How to cut a release: docs/PUBLISHING.md.
 
 # Release notes
 
+## Since 26.51.24
+
+**Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**
+In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
+and realm are taken out).
+
+A week of changes (26.52.1 to 26.52.109). **What hasn't been tried:** everything here is self-tested, but the newest
+things, marked *(new, not checked in game)*, have not been played with yet, and some of the rest only a little. If one
+misbehaves, please open an issue.
+
+### Finding what you're after
+- **See where to go for a step**: point at any step and its ground lights up on the world map with every spot known for
+  it; the step you're on shows its own all the time. It works with the clean trail too, where it had been missing.
+  *(new, not checked in game)*
+- **Point at an area on the minimap** and Flow says what to look for there. Each step's area has a colour of its own.
+- **Flow Look finds the mob for you**: click the eye beside your step's mobs on the Flow Tracker, as many as you like,
+  and one key targets and tags the nearest free one. The key can be a mouse button, and one your action bar uses: it's
+  the bar's again when there's nothing to look for. The eye beside a quest giver targets them and puts a star over
+  their head. Your "Out in the world" button does all of it too, with no extra key. *(the shared key, the closest one,
+  quest givers and the world button: new, not checked in game)*
+- **How long a drop takes you**: hold Ctrl over a mob for each mob that drops what you need, its chance and your time
+  for it, the quickest first. The same tooltip says what skinning it does for you.
+
+### What to do next
+- **Flow Plan** (`/flow plan`): say what you want (dungeons, zones, clean up your log, level fast) and see it as a few
+  stops in an order you can change; press Start and your route follows it.
+- **Focus**: one tick, and Flow picks what's worth doing. Off at first.
+- **Every step says why it's on your route**, and a quest that isn't says why not.
+- **Put any step first with its ^**: the rest stays after it, and the route goes back to its order once it's done.
+- **Quests spread over a whole zone are done on the way**, and what's left comes last.
+- **Steps beside you come before a long trip**: finished quests are handed in before you leave a camp, and boats and
+  zeppelins wait for what's near you.
+- **Your hearthstone**: Flow works out which inn saves you the most.
+- **Training is one trip**, made when it's worth it.
+
+### Quests and dungeons
+- **Flow Quest Log** opens on the zone you're in, groups quests by where you do them next, and shows a quest's text
+  beside the list.
+- **Flow Dungeon Map and Flow Dungeon Quests are one window**: every dungeon at the left, its picture, its bosses, drops
+  and quests, wing by wing. Point at a boss or a drop to see where it is.
+- **A dungeon's quests go by the dungeon's level**, and only for dungeons you've picked.
+
+### Professions
+- **Your gathering professions at the top of the Flow Router**: Herbalism, Mining, Skinning and Fishing, each with a
+  drawer of what this zone has for it; point at a herb or a beast to see where it is. The skinning list fills in as you
+  skin. *(new, not checked in game)*
+- **Professions mode**: the whole route raises the ones you tick.
+- **A city's fishing** shows on the world map.
+
+### Your buttons and your screen
+- **Flow Buttons is the one place to set up your buttons**, with a tab for each, and one Heal job instead of two.
+- **Flow Buffs**: the game's tooltip on each, weapon stones and poisons *(off at first)*, and a tick that collapses the
+  buffs that are always on into plain icons *(off at first; new, not checked in game)*.
+- **Threat bars** under each enemy's health bar, in dungeons too. `/flow threat sample` shows them.
+- **Flow Settings opens in a fight** too, in a window of its own.
+- **Gear sets on your bags** show what they'd put on; put them in your own order and edit them from their icon.
+
+### Bags and gold
+- **Cleaner bags**: Flow keeps the best potion of each kind and lets go of quest items nothing needs.
+- **Sell an upgrade instead of wearing it**; Flow asks before you wear something worth real gold.
+- **Flow Auctions learns what to ask** from your own sales, lists for the hours that pay, and stops posting what
+  doesn't sell.
+- **Riding costs 100g at level 40** with your first mount in it, and Flow saves for it.
+
+### Smoother
+- **Fewer hitches** at the bank, the auction house, after login and on the route, and a shorter `/reload`.
+
+- Every feature, with where to click and the version it came in: [docs/FEATURES.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
+  Every version's own notes: [CHANGELOG.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/CHANGELOG.md).
+
 ## Since 0.35.745
 
 **Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**
