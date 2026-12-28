@@ -1412,6 +1412,14 @@ taken; Ctrl or Shift held (`AT.Paused`) leaves it all to the player. The ticks s
 windows (`Modules/Quests/AcceptBar.lua`, `ns.acceptBar`: a child frame on each window's top edge, like
 GameButtons.lua's tabs, off with "Flow buttons on WoW's windows"), in Flow Settings (Quests) and in
 `/flow accept route | all | off`.
+**A quest that starts something the moment it's accepted** (`Modules/Quests/StartsNow.lua`, `ns.startsNow`, 26.53.31) is held on every
+one of those paths and for a shared one: `AT.Decide` gets `starts` (why) and answers "hold", so its page stays open, `SN.Hold` puts a
+line over the accept bar (`bar.line`) and one in chat, and a list opens it last, once a visit (`SN.Window`, `SN.Closed`). `SN.Of(facts)`
+is the one pure rule: the quest's words (`SN.Words`: escort, protect, defend), else the quest data's flag 2 (the party is asked) when an
+objective begins with a fight, or Questie's own never-accept list (read at runtime) has it, else what was learned. The flag alone isn't
+enough: stories and errands carry it. Learned: `QUEST_ACCEPT_CONFIRM` followed by that quest in your log, `ns.db.facts.startsNow`, shared
+as `E|questID` (`tools/share-facts.ps1`, `startsNow` in `Learned/Facts.lua`). Off with `ns.db.quests.waitEscort = false`. "Join?" from
+your group is still answered (`QS.Asked`).
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait

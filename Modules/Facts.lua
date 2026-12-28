@@ -37,6 +37,8 @@
 --
 --   notNeeded  a quest an NPC offered though a quest the data puts before it wasn't done: that one isn't
 --            needed first (Quests/LeadIns.lua)
+--   startsNow  a quest that starts something the moment it's accepted, though the quest data doesn't say so: the
+--            game asked a party to join it (Quests/StartsNow.lua)
 --
 -- Kept for the whole account (FlowDB.facts): game facts only, a class, a
 -- level, a spell name, a price, a quest number, a map spot. Nothing about
@@ -267,7 +269,7 @@ local shared
 function F.Shared()
     if shared then return shared end
     shared = { spells = {}, lacks = {}, spots = {}, first = {}, offers = {}, rep = {}, none = {}, givers = {}, escortFoes = {}, dungeonLevels = {}, talentSpells = {},
-               profLacks = {}, walkers = {}, notNeeded = {}, sells = {} }
+               profLacks = {}, walkers = {}, notNeeded = {}, sells = {}, startsNow = {} }
     for _, data in ns:Each("sharedFacts") do
         for class, list in pairs(data.talentSpells or {}) do   -- (0.35.1032)
             for name in pairs(list) do F.NoteTalentSpell(shared.talentSpells, class, name) end
@@ -306,6 +308,7 @@ function F.Shared()
             shared.notNeeded[quest] = shared.notNeeded[quest] or {}
             for _, before in ipairs(type(list) == "table" and list or {}) do shared.notNeeded[quest][before] = true end
         end
+        for quest in pairs(type(data.startsNow) == "table" and data.startsNow or {}) do shared.startsNow[quest] = true end   -- (StartsNow.lua)
         ns.sellers.SharedInto(shared, data)   -- (26.53.11: who sells a recipe, Crafting/Sellers.lua)
         -- (0.35.867) Where a giver who walks a path offered a quest, and where they had none (WhoGives.lua).
         F.SharedGivers(shared, data)
@@ -467,6 +470,7 @@ end
 --   "I|questID|objective|area|bossID|object"  a quest's thing picked up inside a dungeon: the game's name for the place,
 --                                     the boss beaten before it (0: none) and what it lay in (may be empty)
 --                                     (Nav/DungeonPickups.lua, 26.52.120)
+--   "E|questID"                       a quest that starts at once: the game asked a party to join it (StartsNow.lua, 26.53.31)
 --   "X|boon|pct|on|secs"              what an XP buff's own text said (Boons.lua, 0.35.1030)
 -- Pure: only what it's given. (26.52.84: the XP buffs were read from the saved data in here, so "nothing learned"
 -- listed one, four self-tests counted a line too many, and nobody saw it in a game with none.)
@@ -545,6 +549,9 @@ function F.ShareLines(facts, spots, boons)
             if type(quest) == "number" and type(before) == "number" then lines[#lines + 1] = string.format("B|%d|%d", quest, before) end
         end
     end
+    for quest in pairs(facts and facts.startsNow or {}) do   -- (StartsNow.lua)
+        if type(quest) == "number" then lines[#lines + 1] = string.format("E|%d", quest) end
+    end
     for quest, g in pairs(facts and facts.givers or {}) do
         if type(quest) == "number" and type(g) == "table" and type(g.n) == "number" then
             for kind, said in pairs({ yes = 1, no = 0 }) do
@@ -602,6 +609,7 @@ function F.Lines()
     out[#out + 1] = string.format("  walking groups' times round: %d of yours, %d came with Flow", n(own.walkers), n(sh.walkers))
     out[#out + 1] = string.format("  things picked up in dungeons, and where: %d quest(s) of yours, %d came with Flow", n(own.pickups), n(sh.pickups))
     out[#out + 1] = string.format("  quests offered without the one before them: %d of yours, %d came with Flow", n(own.notNeeded), n(sh.notNeeded))
+    out[#out + 1] = string.format("  quests that start the moment they're accepted, learned from a party: %d of yours, %d came with Flow", n(own.startsNow), n(sh.startsNow))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do
             out[#out + 1] = string.format("  %s: no trainer had %s up to level %d", class, name, lv)

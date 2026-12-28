@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.30; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.31; unchecked)
 
+- [ ] (26.53.31) With "Accept everything" on, talk to an NPC who has an ordinary quest and then an escort (Belnistrasz in Razorfen Downs, or any escort outside). **See:** the ordinary one is accepted and handed in as ever; the escort's page opens last
+  and stays open, "This starts an escort: Flow leaves it to you..." stands over the quest window, and chat says it once. Close the page. **See:** it isn't opened again. Click the quest and press Accept. **See:** it starts, and the line is gone. **(unchecked)**
+- [ ] (26.53.31) In a group, someone else accepts an escort. **See:** you join it without pressing anything. Untick "Wait for me before starting an escort" (Flow Settings, Quests). **See:** the next one is accepted at once, as before. **(unchecked)**
 - [ ] (26.53.30) Tank a dungeon in Bear Form with a healer whose role in the group is healer, a few long pulls. **See:** button 1's advice is Demoralizing Roar, Swipe or Maul to the end of each fight, never Regrowth, Healing Touch or "Bash, then heal". Press a heal on the
   heal button. **See:** it's cast. Then `/reload`: the log has one "held back ...: you're tanking in ..." line a fight, with the healer's class and no name. **(unchecked)**
 - [ ] (26.53.30) The same with the healer dead or far behind, and alone. **See:** badly hurt, the heal is suggested as before; `/flow rot why` says nobody near has the healer role. In Cat Form in that group: as before. **(unchecked)**

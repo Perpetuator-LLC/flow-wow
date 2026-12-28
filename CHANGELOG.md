@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.31
+
+Not checked in game yet:
+
+- **Flow waits for you before starting an escort.** Some quests start the moment they're accepted: someone sets off, a ritual begins, enemies come, like Extinguishing the Idol in Razorfen Downs. Flow doesn't accept such a quest by itself, in a
+  dungeon or outside, alone or in a group, whichever of its two accept ticks is on. It leaves the quest's page open and says over the quest window "This starts an escort: Flow leaves it to you. Accept it when everyone's ready." You press Accept.
+- The NPC's other quests are handed in and accepted first, as before, and the escort's page comes last. Close it and Flow doesn't open it again while you're there. One your party shares with you waits too. When someone in your group starts one,
+  Flow still says yes to "Join?" for you.
+- Flow tells such a quest by its own words ("Escort ...", "Protect ..."), by the quest data's mark for quests a whole group is asked to join, and by those Questie never accepts for you either. One it didn't know, it learns when someone in your
+  group starts it, and passes on if you share what your Flow learns (the quest's number, nothing else). Until then, a quest that nowhere says what it does can still be accepted for you.
+- To have them accepted like any other quest, untick "Wait for me before starting an escort" in Flow Settings, Quests.
+
 ## 26.53.30
 
 Not checked in game yet:

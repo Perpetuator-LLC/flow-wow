@@ -7,6 +7,7 @@
 --   * Quests a party member shares with you are accepted for you when they
 --     fit you (0.35.950, QS.Fit below; everything, with "Accept everything my
 --     party shares"), escort quests they start too, unless your quest log is full.
+--     A shared one that would start an escort or a fight waits for you (StartsNow.lua).
 -- The game decides who can take a quest ("not eligible", "already has it");
 -- each quest is offered to each person once per group. Out of combat only.
 -- On by default; the box in /flow settings, or /flow questshare on|off (it was
@@ -233,14 +234,14 @@ end
 
 -- (0.35.826) The same decision as every other offer (AutoTurnIn.lua, AT.Decide): so Ctrl or Shift held
 -- leaves a shared quest to you too, as it does an NPC's. (0.35.950) pick: { all (Accept everything my
--- party shares), fit, why (QS.Fit's), rival (Rivals.lua's words) }; nil: taken as before.
+-- party shares), fit, why (QS.Fit's), rival (Rivals.lua's words), starts (StartsNow.lua's words) }; nil: taken as before.
 --   -> take, verdict, why
 function QS.TakeShared(enabled, party, held, free, pick)
     local AT = ns.autoTurnIn
     if not AT then return enabled and party and not held and (free == nil or free > 0) or false end
     pick = pick or {}
     local verdict, why = AT.Decide({ fromPlayer = true, party = party, shared = enabled, held = held, free = free,
-                                     sharedAll = pick.all, fit = pick.fit, fitWhy = pick.why, rival = pick.rival })
+                                     sharedAll = pick.all, fit = pick.fit, fitWhy = pick.why, rival = pick.rival, starts = pick.starts })
     return verdict == "accept", verdict, why
 end
 
@@ -302,6 +303,10 @@ ns:On("QUEST_DETAIL", function()
         local okR, words = pcall(ns.rivals.OfferWords, id, title)
         pick.rival = okR and words or nil
     end
+    -- (26.53.31) One that starts an escort or a fight at once waits for you, as an NPC's does: whether a shared one starts when
+    -- it's accepted isn't known, and pressing Accept costs less than a group that wasn't ready.
+    local kind, by = ns.startsNow.Now(id, title, GetObjectiveText and ns.api.Safe(GetObjectiveText()) or nil)
+    pick.starts = kind and ns.startsNow.Why(kind, by) or nil
     local take, verdict, why = QS.TakeShared(QS.Enabled(), true, held, ns.quests.FreeSlots and ns.quests:FreeSlots(), pick)
     QS.Note(id, title, who, verdict, why)
     if not take then
@@ -309,6 +314,9 @@ ns:On("QUEST_DETAIL", function()
         if verdict == "leave" or verdict == "rival" then
             ns:Log("share", "left a shared quest from " .. tostring(who) .. " to you: " .. tostring(title) .. " (" .. tostring(why) .. ")")
             QS.Left(title, why)
+        elseif verdict == "hold" then
+            ns:Log("share", "a shared quest from " .. tostring(who) .. " is yours to accept: " .. tostring(title) .. " (" .. tostring(why) .. ")")
+            ns.startsNow.Hold(id, title, kind)
         end
         return
     end
@@ -317,12 +325,20 @@ ns:On("QUEST_DETAIL", function()
     AcceptQuest()
 end)
 
--- "<name> has started the escort quest ... Join?": yes, for your party.
-ns:On("QUEST_ACCEPT_CONFIRM", function(name)
-    if not QS.Enabled() or not ConfirmAcceptQuest then return end
-    if not (name and ((UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)))) then return end
+-- "<name> has started the escort quest ... Join?": yes, for your party. "Wait for me before starting an escort"
+-- (StartsNow.lua) has no say here: it has started already, and a late yes leaves you without the quest.
+function QS.Join()
     ConfirmAcceptQuest()
     if StaticPopup_Hide then pcall(StaticPopup_Hide, "QUEST_ACCEPT") end
+end
+function QS.Asked(theirs)
+    if not (QS.Enabled() and theirs) then return false end
+    QS.Join()
+    return true
+end
+ns:On("QUEST_ACCEPT_CONFIRM", function(name)
+    if not ConfirmAcceptQuest then return end
+    QS.Asked(name and ((UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name))) and true or false)
 end)
 
 -------------------------------------------------------------------------------

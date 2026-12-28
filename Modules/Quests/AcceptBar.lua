@@ -15,7 +15,9 @@
 --   * Neither: nothing is accepted for you; finished quests are still handed in (its own setting).
 --   * Holding Ctrl (or Shift) as you click the NPC leaves it all to you, whatever is ticked.
 -- The bar is a child of the game's window, so the game shows and hides it with the window; Flow never
--- moves, shows, hides or calls anything on the game's window (the same as GameButtons.lua). "Flow buttons
+-- moves, shows, hides or calls anything on the game's window (the same as GameButtons.lua). While the quest's
+-- page has one that starts an escort or a fight at once, a line over the bar says it's yours to accept (26.53.31,
+-- StartsNow.lua). "Flow buttons
 -- on WoW's windows" (Flow Settings, On your screen) turns it off with the rest. The same two choices are in
 -- Flow Settings (Quests) and /flow accept route | all | off.
 
@@ -95,8 +97,30 @@ function B.Build(frame)
     local GB = ns.gameButtons
     if GB and GB.PlaceTab then GB.PlaceTab(bar, GB.Window(frame), { side = "LEFT", x = B.X })
     else bar:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", B.X, 0) end
+    -- The line over it, as wide as the bar: only for a quest's page that waits for you.
+    local line = CreateFrame("Frame", nil, bar)
+    line:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 0)
+    line:SetWidth(w)
+    line.bg = line:CreateTexture(nil, "BACKGROUND")
+    line.bg:SetAllPoints()
+    ns.theme:PaintGround(line.bg, 0.95)
+    line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    line.text:SetPoint("LEFT", 9, 0)
+    line.text:SetWidth(w - 18)
+    line.text:SetJustifyH("LEFT")
+    line:Hide()
+    bar.line = line
     B.Show(bar)
     return bar
+end
+
+-- The line for the page that's up (nil: none).
+function B.SetLine(bar, text)
+    if text then
+        bar.line.text:SetText(text)
+        bar.line:SetHeight((bar.line.text:GetStringHeight() or 12) + 10)
+    end
+    bar.line:SetShown(text ~= nil)
 end
 
 -- Pure: how the two ticks look. -> route ticked, all ticked, route dimmed (everything includes it)
@@ -110,6 +134,7 @@ function B.Show(bar)
     bar.all:SetChecked(a)
     bar.route:SetAlpha(dim and 0.45 or 1)
     bar.route.label:SetAlpha(dim and 0.45 or 1)
+    B.SetLine(bar, ns.startsNow.PageLine())
     bar:SetShown(B.On())
 end
 function B.Refresh()

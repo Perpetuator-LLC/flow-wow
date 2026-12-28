@@ -203,6 +203,10 @@ function S.FactRecords(lines)
             -- (LeadIns.lua) An NPC offered the quest though the one before it wasn't done.
             local quest, before = l:match("^B|(%d+)|(%d+)$")
             if quest then out[#out + 1] = line("fact", { { "type", "notneeded" }, { "quest", tonumber(quest) }, { "before", tonumber(before) } }) end
+        elseif t == "E" then
+            -- (StartsNow.lua) A quest that starts something the moment it's accepted.
+            local quest = l:match("^E|(%d+)$")
+            if quest then out[#out + 1] = line("fact", { { "type", "startsnow" }, { "quest", tonumber(quest) } }) end
         elseif t == "G" then
             -- (0.35.867) Where a giver who walks a path offered a quest (said 1) or had none on offer (WhoGives.lua).
             local quest, npc, said, map, x, y = l:match("^G|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")

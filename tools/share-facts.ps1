@@ -14,6 +14,7 @@
     G  where a quest giver who walks a path offered a quest, or had none on offer (quest, NPC number, map spot)
     A  the strongest enemy that attacked an escort (quest, its level, its name)
     B  a quest an NPC offered though the quest data puts another before it (two quest numbers)
+    E  a quest that starts something the moment it's accepted: the game asked a party to join it (quest number)
     D  a dungeon's levels as the game's group finder listed them (area number, wing, lowest, highest)
     I  where a quest's thing was picked up inside a dungeon (quest, objective, the game's name for the place, boss number, object)
     W  how long a group that walks a path takes to come round, and from one end to the other (NPC number, seconds)
@@ -90,7 +91,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $inSells = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $inSells = @{}; $inStart = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -163,6 +164,11 @@ foreach ($l in $lines) {
         $quest = 0; $before = 0
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$before) -or $before -le 0 -or $before -eq $quest) { $bad++; continue }
         $inLead["$quest|$before"] = @{ quest = $quest; before = $before }
+    } elseif ($f[0] -eq 'E' -and $f.Count -eq 2) {
+        # A quest that starts at once (Flow 26.53.31, StartsNow.lua): its number.
+        $quest = 0
+        if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0) { $bad++; continue }
+        $inStart["$quest"] = $quest
     } elseif ($f[0] -eq 'V' -and $f.Count -eq 9) {
         # Who sells a recipe, or something a guide of Flow's buys (Flow 26.53.11, Crafting/Sellers.lua).
         $item = 0; $npc = 0; $map = 0; $price = 0
@@ -219,7 +225,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}; $sells = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}; $sells = @{}; $start = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -255,6 +261,8 @@ if (Test-Path $Out) {
             $lead[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ quest = [int]$m.Groups[1].Value; before = [int]$m.Groups[2].Value }
             continue
         }
+        $m = [regex]::Match($l, '^\s*-- E\|(\d+)\s*$')
+        if ($m.Success) { $start[$m.Groups[1].Value] = [int]$m.Groups[1].Value; continue }
         $m = [regex]::Match($l, '^\s*-- V\|(\d+)\|(\d+)\|(\d+)\|([\d.]+)\|([\d.]+)\|(\d+)\|([AH]*)\|(.+?)\s*$')
         if ($m.Success) {
             $sells[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ item = [int]$m.Groups[1].Value; npc = [int]$m.Groups[2].Value
@@ -398,6 +406,7 @@ foreach ($key in $inFoes.Keys) {
     elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
 }
 foreach ($key in $inLead.Keys) { if (-not $lead.ContainsKey($key)) { $lead[$key] = $inLead[$key]; $added++ } }
+foreach ($key in $inStart.Keys) { if (-not $start.ContainsKey($key)) { $start[$key] = $inStart[$key]; $added++ } }
 # A seller: added, or the latest price, and both sides once each has bought there.
 foreach ($key in $inSells.Keys) {
     $n = $inSells[$key]
@@ -489,6 +498,8 @@ $foeKeys = @($foes.Keys | Sort-Object { [int]$_ })
 foreach ($key in $foeKeys) { $e = $foes[$key]; [void]$sb.AppendLine(('-- A|{0}|{1}|{2}' -f $e.quest, $e.hi, $e.name)) }
 $leadKeys = @($lead.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) })
 foreach ($key in $leadKeys) { [void]$sb.AppendLine("-- B|$key") }
+$startKeys = @($start.Values | Sort-Object)
+foreach ($quest in $startKeys) { [void]$sb.AppendLine("-- E|$quest") }
 $pickKeys = @($pick.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) }, { ($_ -split '\|')[2] })
 foreach ($key in $pickKeys) { $e = $pick[$key]; [void]$sb.AppendLine(('-- I|{0}|{1}|{2}|{3}|{4}' -f $e.quest, $e.index, $e.area, $e.boss, $e.name)) }
 $sellKeys = @($sells.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) })
@@ -598,6 +609,9 @@ foreach ($quest in @($lead.Values | ForEach-Object { $_.quest } | Sort-Object -U
     $befores = @($leadKeys | Where-Object { $lead[$_].quest -eq $quest } | ForEach-Object { $lead[$_].before }) -join ', '
     [void]$sb.AppendLine("        [$quest] = { $befores },")
 }
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    startsNow = {')
+foreach ($quest in $startKeys) { [void]$sb.AppendLine("        [$quest] = true,") }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    pickups = {')
 foreach ($quest in @($pick.Values | ForEach-Object { $_.quest } | Sort-Object -Unique)) {

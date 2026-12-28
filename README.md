@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Escorts wait for you** (26.53.31, not checked in game yet): a quest that starts an escort or a fight the moment it's accepted is never accepted for you. Its page stays open,
+  with a line saying why, until you press Accept. The NPC's other quests are taken first, as before.
 - **Tanks keep tanking** (26.53.30, not checked in game yet): in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that
   would end your form or take time to cast. Without a healer it tells you to heal, as before.
 - **Walks counted by the ground you've walked** (26.53.25, not checked in game yet): how far it is to the next zone is the way along your own trails, not straight lines over the hills, so the choice
@@ -1553,7 +1555,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   finished quests (you pick when there's a choice of rewards), then accepts new ones by two ticks
   on a Flow bar on top of the quest window: **Accept Flow's route** (on to start with: only the
   quests your route has you pick up, and one an item of yours starts; take any other yourself) and
-  **Accept everything** (every quest offered, grey ones too). Repeatable hand-ins are always yours.
+  **Accept everything** (every quest offered, grey ones too). One that starts an escort or a fight at once
+  waits for you to press Accept (26.53.31). Repeatable hand-ins are always yours.
   The quest a turn-in opens is taken too: Flow waits a moment for the route to hear of it.
   A quest you take yourself in a zone you haven't ticked asks if you want to quest there. Hold Ctrl
   (or Shift) as you click the NPC to do it yourself; `/flow turnin on|off` and
