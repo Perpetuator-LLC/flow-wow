@@ -604,6 +604,39 @@ function A.Skill(name)
     end
 end
 
+-- (26.52.118) What an item asks of you: "Requires Blacksmithing (125)", in the game's own words
+-- (ITEM_MIN_SKILL, "Requires %s (%d)"). The one pattern: Actions.lua (recipes), LockedBox.lua (keys).
+A.MIN_SKILL = "^" .. (ITEM_MIN_SKILL or "Requires %s (%d)"):gsub("[%(%)%.%-%+%[%]%?%*]", "%%%0")
+    :gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)") .. "$"
+-- Pure: { { name, need } } for every skill these tooltip lines ({ left } or text) ask for. A profession named with no
+-- number ("Requires Engineering"): need 1, you must have it.
+function A.SkillNeeds(lines)
+    local out = {}
+    for _, l in ipairs(lines or {}) do
+        local text = type(l) == "table" and l.left or l
+        if type(text) == "string" then
+            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%s+$", "")
+            local name, need = text:match(A.MIN_SKILL)
+            local plain = not name and text:match("^Requires (.+)$")
+            for _, n in ipairs(plain and A.PROFESSION_NAMES or {}) do
+                if plain == n then name, need = n, 1 end
+            end
+            if name then out[#out + 1] = { name = name, need = tonumber(need) or 1 } end
+        end
+    end
+    return out
+end
+-- Pure: the first of those needs you don't meet, or nil: { name, need, have = your skill, 0 without it,
+-- unsure = you have it and the game doesn't say how far }. skill(name) -> rank, max, unsure (A.Skill)
+function A.SkillShort(needs, skill)
+    for _, n in ipairs(needs or {}) do
+        local rank, _, unsure = skill(n.name)
+        if unsure and n.need > 1 then return { name = n.name, need = n.need, have = 0, unsure = true } end
+        if not unsure and (rank or 0) < n.need then return { name = n.name, need = n.need, have = rank or 0 } end
+    end
+    return nil
+end
+
 for _, ev in ipairs({ "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "TRADE_SKILL_SHOW", "SPELLS_CHANGED",
                       "PLAYER_ENTERING_WORLD", "TRAINER_CLOSED" }) do
     ns:On(ev, A.ForgetProfessions)

@@ -688,9 +688,8 @@ end
 -- profession you don't have or haven't trained that far, or the game shows
 -- a "Requires" line in red. lines/red come from the tooltip; skill(name)
 -- gives your rank in a profession (nil: you don't have it).
--- ("Requires %s (%d)" -> "^Requires (.-) %((%d+)%)$")
-local MIN_SKILL = "^" .. (ITEM_MIN_SKILL or "Requires %s (%d)"):gsub("[%(%)%.%-%+%[%]%?%*]", "%%%0")
-    :gsub("%%s", "(.-)"):gsub("%%d", "(%%d+)") .. "$"
+-- ("Requires %s (%d)" -> "^Requires (.-) %((%d+)%)$", Compat.lua)
+local MIN_SKILL = A.MIN_SKILL
 local REQUIRES = (ITEM_REQ_SKILL or "Requires %s"):match("^(.-)%%s") or "Requires "
 function X.RecipeBlocked(lines, red, skill)
     for i, t in ipairs(lines or {}) do

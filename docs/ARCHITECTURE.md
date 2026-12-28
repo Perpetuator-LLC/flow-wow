@@ -1600,7 +1600,7 @@ frame after login and when your spells change; no table of ranks. `SR.Of(name)` 
 spell has asked for. Its advisor and its navGoal `spellReagents` (optional) are what to buy. `Modules/Rotation/SpellUse.lua` (`ns.spellUse`):
 `SU.Of(spell)` -> "fights" (cast lately), "keys" (your rotation), "bars" or nil: ask it before suggesting anything for a spell.
 `Modules/Items/LockedBox.lua` (`ns.lockedBox`, 26.52.79): the lock on a box is the game's "Locked" line in its bag slot's tooltip
-(`LB.Read`), never slot info's `isLocked` (the slot is busy). The `lockedBox` disposition says what opens it; `LB.Pressed` watches a press of "Open".
+(`LB.Read`), never slot info's `isLocked` (the slot is busy). The `lockedBox` disposition says what opens it (a key only when `A.SkillShort(A.SkillNeeds(its tooltip), A.Skill)` is nil: 26.52.118); `LB.Pressed` watches a press of "Open".
 `Modules/Fight/KillCost.lua` (`ns.killCost`, 26.52.92) is what a kill costs you and so how long a drop takes. A `fightProbe` notes the mobs in the fight; `K.Judge`
 says whether it counts and how many died (any of: your target dead, its XP line, its corpse looted, which `DL.OnLoot` tells it). Then a window (`K.Open`,
 `K.Step`, fed by movement, cast and loot events, no timer) splits the time till the next pull into the mob's (`rest`), the walk and idling. `ns.db.killCost[mob]`

@@ -16,6 +16,9 @@
 --     and Flow Banker's reason: your own Pick Lock or key when you have it, else
 --     who opens it and what it fetches as it is. With an auction price that
 --     clearly beats the vendor's and nothing of yours to open it, it goes there.
+--   * (26.52.118) A key of yours counts only when you may use it: a Golden Skeleton
+--     Key asks for Blacksmithing too, and its own tooltip says how much. One you
+--     can't use is named with what it lacks, after who does open the box.
 --   * A press that did nothing (LB.Pressed): the thing isn't offered again until
 --     your bags change, whatever the reason was.
 -------------------------------------------------------------------------------
@@ -51,19 +54,33 @@ function LB.Lock(lines, word)
 end
 
 -- Pure: what of yours opens it: "pick" (your Pick Lock), "low" (it's too low yet), "key" (a key you carry), nil.
---   o: { picks = you know Pick Lock, skill = your lockpicking or nil, keys = { { name, opens = up to, or nil } } }
+-- Third answer: a key you carry that would open it and that you can't use (nil: none, or no need of it).
+--   o: { picks = you know Pick Lock, skill = your lockpicking or nil,
+--        keys = { { name, opens = up to, or nil, short = A.SkillShort's: what you lack to use it, or nil } } }
 function LB.Opener(lock, o)
     local need = lock.skill
     if o.picks and not (need and o.skill and o.skill < need) then return "pick" end
+    local cant
     for _, k in ipairs(o.keys or {}) do
-        if k.name == lock.what or (need and k.opens and k.opens >= need) then return "key", k.name end
+        if k.name == lock.what or (need and k.opens and k.opens >= need) then
+            if not k.short then return "key", k.name end
+            cant = cant or k
+        end
     end
-    if o.picks then return "low", o.skill end
-    return nil
+    if o.picks then return "low", o.skill, cant end
+    return nil, nil, cant
 end
 
--- Pure: the words after "locked": what opens it, for you.
-function LB.Words(lock, how, what)
+-- Pure: why a key you carry doesn't do it: "your Golden Skeleton Key needs Blacksmithing 125 (yours is 9)".
+function LB.CantUse(k)
+    local s = k.short
+    local need = s.need > 1 and string.format("%s %d", s.name, s.need) or s.name
+    local have = s.unsure and "Flow can't read yours" or s.have > 0 and "yours is " .. s.have or "you don't have it"
+    return string.format("your %s needs %s (%s)", k.name, need, have)
+end
+-- Pure: the words after "locked": what opens it, for you. cant: LB.Opener's third answer
+function LB.Words(lock, how, what, cant)
+    if cant then return LB.Words(lock, how, what) .. "; " .. LB.CantUse(cant) end
     if how == "pick" then return "your Pick Lock opens it" end
     if how == "key" then return "your " .. tostring(what) .. " opens it" end
     if how == "low" then return string.format("your lockpicking is %d, it needs %d", what or 0, lock.skill or 0) end
@@ -98,7 +115,8 @@ function LB.Lines(bag, slot, link)
 end
 function LB.Read(bag, slot, link) return LB.Lock(LB.Lines(bag, slot, link), LOCKED) end
 
--- The keys you carry that open locks by their skill, each with what its own words say ("up to 125").
+-- The keys you carry that open locks by their skill, each with what its own words say: "up to 125", and what it asks
+-- of you ("Requires Blacksmithing (125)").
 local function keys()
     local out = {}
     local D, G = ns.disposition, ns.gear
@@ -112,7 +130,8 @@ local function keys()
                 local text = type(l.left) == "string" and l.left or ""
                 if text:find("^Use:") then opens = tonumber(text:match("(%d+)%D*$")) or opens end
             end
-            out[#out + 1] = { name = name, opens = opens }
+            local short = A.SkillShort(A.SkillNeeds(ok and type(lines) == "table" and lines or nil), A.Skill)
+            out[#out + 1] = { name = name, opens = opens, short = short }
         end
     end)
     return out
@@ -124,8 +143,8 @@ end
 
 -- A locked box's words for you, and whether you can open it.
 function LB.Say(lock)
-    local how, what = LB.Opener(lock, LB.Yours())
-    return LB.Words(lock, how, what), how == "pick" or how == "key"
+    local how, what, cant = LB.Opener(lock, LB.Yours())
+    return LB.Words(lock, how, what, cant), how == "pick" or how == "key"
 end
 
 -------------------------------------------------------------------------------

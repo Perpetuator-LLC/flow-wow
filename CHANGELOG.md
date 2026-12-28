@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.52.118
+
+Not checked in game yet:
+
+- **A key in your bags opens a locked box only when you can use it.** Flow said "your Golden Skeleton Key opens it" from the key's lock skill alone, but the key asks for Blacksmithing too. Its own tooltip is read for that now, whatever
+  profession it names. When you don't have the skill, Flow says who does open the box, and why your key doesn't: "a rogue with lockpicking 70 opens it; your Golden Skeleton Key needs Blacksmithing 125 (yours is 9)".
+
 ## 26.52.117
 
 Not checked in game yet:

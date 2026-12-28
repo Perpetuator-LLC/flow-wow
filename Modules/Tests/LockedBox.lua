@@ -32,6 +32,36 @@ ns:Register("test", "locked box: your own Pick Lock or key when you have it, els
     t:ok(type(LB.Yours()) == "table", "yours are read")
 end)
 
+ns:Register("test", "locked box: a key counts only when you have the skill it asks for (26.52.118)", function(t)
+    local A = ns.api
+    if (ITEM_MIN_SKILL or "Requires %s (%d)") ~= "Requires %s (%d)" then return end   -- (another language writes it its own way)
+    local GOLD = { { left = "Golden Skeleton Key" }, { left = "|cffff2020Requires Blacksmithing (125)|r" },
+                   { left = "Use: Allows opening of locks that require up to 125 lockpicking skill." } }
+    local needs = A.SkillNeeds(GOLD)
+    t:ok(#needs == 1 and needs[1].name == "Blacksmithing" and needs[1].need == 125, "the number is the tooltip's own")
+    t:eq(#A.SkillNeeds({ { left = "Requires Level 40" }, { left = "Unique (20)" } }), 0, "a level isn't a skill")
+    t:eq(#A.SkillNeeds(nil), 0, "no tooltip: nothing known")
+    t:eq(A.SkillNeeds({ "Requires Engineering" })[1].need, 1, "a profession with no number: you must have it")
+    t:eq(A.SkillShort(A.SkillNeeds({ "Requires Engineering" }), function() return 0, 0, true end), nil, "has it, no number asked: enough")
+    local lock = LB.Lock(IRON, "Locked")
+    local function say(rank, unsure, o)
+        o = o or {}
+        o.keys = { { name = "Golden Skeleton Key", opens = 125, short = A.SkillShort(needs, function() return rank, rank and 300, unsure end) } }
+        local how, what, cant = LB.Opener(lock, o)
+        return LB.Words(lock, how, what, cant), how
+    end
+    local text, how = say(nil)
+    t:eq(text, "a rogue with lockpicking 70 opens it; your Golden Skeleton Key needs Blacksmithing 125 (you don't have it)", "no Blacksmithing")
+    t:eq(how, nil, "so it isn't yours to open")
+    t:eq((say(9)), "a rogue with lockpicking 70 opens it; your Golden Skeleton Key needs Blacksmithing 125 (yours is 9)", "too little of it")
+    t:eq((say(125)), "your Golden Skeleton Key opens it", "enough of it")
+    t:eq((say(0, true)), "a rogue with lockpicking 70 opens it; your Golden Skeleton Key needs Blacksmithing 125 (Flow can't read yours)", "a skill the game doesn't say: no promise")
+    t:eq((say(9, nil, { picks = true, skill = 40 })), "your lockpicking is 40, it needs 70; your Golden Skeleton Key needs Blacksmithing 125 (yours is 9)", "a rogue who's too low, with the key")
+    t:eq((say(9, nil, { picks = true, skill = 100 })), "your Pick Lock opens it", "Pick Lock does it: no word of the key")
+    lock = LB.Lock({ { left = "Locked" }, { left = "Requires Pick Lock (175)" } }, "Locked")
+    t:eq((say(9)), "a rogue with lockpicking 175 opens it", "a key that wouldn't reach it isn't talked about")
+end)
+
 ns:Register("test", "locked box: kept with what it needs and fetches; the auction house when that clearly pays", function(t)
     local coin = function(c) return c .. "c" end
     local v = LB.Verdict("a rogue opens it", false, { action = "sell", price = {} }, LB.Worth(nil, 87, coin))
