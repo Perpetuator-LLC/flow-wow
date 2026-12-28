@@ -393,7 +393,7 @@ end
 -- Pure: the tooltip's lines, { text, r, g, b } each. more: Ctrl held (each one's details).
 -- why(step, more) -> { lines } (26.52.63): why each quest is on the route, under its name (WhyHere.lua).
 function AR.FoldLines(members, more, why)
-    local out = {}
+    local out, TR = {}, ns.tipRows
     local function add(text, r, g, b) out[#out + 1] = { text, r or 0.85, g or 0.85, b or 0.85 } end
     local text = AR.FoldText(members)
     add(text or "Done here", 1, 1, 1)
@@ -404,9 +404,10 @@ function AR.FoldLines(members, more, why)
         if not byQuest[q] then byQuest[q] = {}; order[#order + 1] = q end
         table.insert(byQuest[q], g)
     end
+    -- (26.53.2: every quest is named, and what's under them as far as a tooltip has room: TipRows.lua.)
+    local top, blocks = out, {}
     for _, q in ipairs(order) do
-        add(" ")
-        add(q, 1, 0.82, 0.25)
+        out = {}
         for _, l in ipairs(why and why(byQuest[q][1], more) or {}) do add(l) end
         for _, g in ipairs(byQuest[q]) do
             local have, need, name = AR.Count(g)
@@ -419,10 +420,14 @@ function AR.FoldLines(members, more, why)
                         add("    " .. d, 0.7, 0.7, 0.7)
                     end
                 end
-                for _, l in ipairs(g.moreMobs or {}) do add("    " .. l, 0.7, 0.7, 0.7) end
+                for _, l in ipairs(TR.Cut(g.moreMobs, TR.LONG, "- and %d more")) do add("    " .. l, 0.7, 0.7, 0.7) end
             end
         end
+        blocks[#blocks + 1] = { head = { q, 1, 0.82, 0.25 }, lines = out }
     end
+    out = top
+    if #blocks > 0 then add(" ") end
+    for _, l in ipairs(TR.Blocks(blocks, TR.TALL, { " ", 0.85, 0.85, 0.85 }, function(s) return { s, 0.6, 0.6, 0.6 } end)) do out[#out + 1] = l end
     if not more then add("Hold Ctrl: each one's mobs, spots and drop rates.", 0.5, 0.5, 0.5) end
     return out
 end

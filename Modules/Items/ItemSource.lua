@@ -30,6 +30,7 @@ local IS = {}
 ns.itemSource = IS
 
 IS.LIST_MAX = 15    -- lines of one list under Ctrl before "and N more"
+IS.LIST_ALSO = 5    -- of each list after the first (26.53.2: three long lists made a tooltip taller than the screen)
 IS.SHORT_NAMES = 2  -- droppers named on the short line
 
 function IS.On() return not (ns.db and ns.db.settings and ns.db.settings.itemSource == false) end
@@ -110,9 +111,10 @@ end
 -- line names fewer than the list holds (nothing new to show: nil).
 local function list(out, heading, items, shownShort, fmt)
     if #items <= shownShort then return end
+    local most, rows = #out > 0 and IS.LIST_ALSO or IS.LIST_MAX, {}
     out[#out + 1] = heading
-    for i = 1, math.min(IS.LIST_MAX, #items) do out[#out + 1] = fmt(items[i]) end
-    if #items > IS.LIST_MAX then out[#out + 1] = string.format("    and %d more", #items - IS.LIST_MAX) end
+    for i, it in ipairs(items) do rows[i] = fmt(it) end
+    for _, l in ipairs(ns.tipRows.Cut(rows, most + 1, "    and %d more")) do out[#out + 1] = l end
 end
 
 -- Pure: the lines under Ctrl that list every source: droppers (best chance first), vendors, objects.

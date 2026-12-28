@@ -88,18 +88,18 @@ function MK.StepsAt(plan, spot, yards, except)
     return out
 end
 
--- Pure: the lines for the other steps at the spot. all: no cap (Ctrl held).
+-- Pure: the lines for the other steps at the spot. all: Ctrl held (as many as a tooltip has room for, TipRows.lua).
 -- -> { lines } (empty with none), and true when some were left out
 function MK.AlsoLines(list, cap, all)
     if not list or #list == 0 then return {}, false end
     local out = { "Also here:" }
-    local shown = all and #list or math.min(#list, cap or MK.CAP)
+    local shown = math.min(#list, all and ns.tipRows.LONG - 2 or cap or MK.CAP)
     for i = 1, shown do
         local e = list[i]
         out[#out + 1] = string.format("  Step %d: %s", e.n, tostring(e.goal.text or e.goal.title or "?"))
     end
     if #list > shown then out[#out + 1] = string.format("  and %d more", #list - shown) end
-    return out, #list > shown
+    return out, not all and #list > shown
 end
 
 local dist = ns.api.Dist

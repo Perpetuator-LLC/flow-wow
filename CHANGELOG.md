@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.2
+
+Not checked in game yet:
+
+- **A mob's tooltip is short again.** "This tooltip is too much": a Bloodscalp Axe Thrower drops fifteen pages of the Green Hills of Stranglethorn, and Flow wrote a line for each. Whatever a mob drops, Flow now says it in three lines at most:
+  what your route's next step wants first, then the best chance, and the last line says how many more there are.
+- **What belongs together is one line**: things for one quest or one line of quests, and things whose names differ only in a number or an ending. "Flow: Green Hills pages: 15 you need, about 1 in 8 kills drops one" is the chance of any of them. A
+  single thing keeps the line it had.
+- **Hold Ctrl for the rest**: which pages and how often each, the quests they're for, then who drops the one your next step wants, in 15 lines at most.
+- **A rare drop that starts a quest** ("Can drop Pendant of Myzrael ..., rarely") shows only with Ctrl. One that's worth hunting still says so, now on one line with how likely it is.
+- **What you have enough of isn't listed**, whether it's in your bags, your bank, your mail or on its way from the auction house.
+- Other tooltips that could grow past your screen have a limit too: a camp's quests, areas lying over each other, the mobs under a step, and an item's long lists. They end with "and 5 more".
+
 ## 26.53.1
 
 Not checked in game yet:

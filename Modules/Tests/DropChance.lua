@@ -83,18 +83,23 @@ ns:Register("test", "drop chance: a world drop gets no ! and no tracker line; a 
     end)
 end)
 
-ns:Register("test", "drop chance: the mob's tooltip says what the ! means, or quietly that it can", function(t)
+ns:Register("test", "drop chance: the mob's tooltip says what the ! means; a rare one only with Ctrl", function(t)
     stand(function()
         QM._readDrops()
-        local lines
-        local tt = { AddLine = function(_, text) lines[#lines + 1] = text end }
-        local function tip(name, full) lines = {}; QM.AddDropLines(tt, name, full); return lines end
+        local function tip(name, full)
+            local lines = {}
+            for i, r in ipairs(ns.dropTip.Lay(QM.TipBlocks(name, full), full)) do lines[i] = type(r) == "table" and r[1] or r end
+            return lines
+        end
         local l = tip("Mob 3001")
-        t:ok(#l == 2 and l[1]:find("Yellow !: it drops Test Necklace, which starts the quest Necklace Test", 1, true) and l[2] == "How likely: about 1 in 7",
-            "a marked one: what, which quest, how likely (" .. table.concat(l, " / ") .. ")")
-        l = tip("Camp Ogre")
-        t:ok(#l == 1 and l[1] == "Can drop Test Pendant (starts Crystal Test), rarely", "a rare one: one quiet line (" .. table.concat(l, " / ") .. ")")
-        t:ok(tip("Camp Ogre", true)[1]:find("30 kinds of mob in 3 zones", 1, true) ~= nil, "with Ctrl, why")
+        t:ok(#l == 2 and l[1]:find("Yellow !: it drops Test Necklace, which starts the quest Necklace Test (about 1 in 7)", 1, true),
+            "a marked one: what, which quest, how likely, on one line (" .. table.concat(l, " / ") .. ")")
+        l = tip("Mob 3001", true)
+        t:ok(#l == 2 and l[2] == "  How likely: about 1 in 7", "with Ctrl: how likely on its own (" .. table.concat(l, " / ") .. ")")
+        t:eq(#tip("Camp Ogre"), 0, "a rare one: nothing, and no hint for it alone")
+        l = tip("Camp Ogre", true)
+        t:ok(#l == 1 and l[1]:find("Can drop Test Pendant (starts Crystal Test), rarely: a rare drop from 30 kinds of mob in 3 zones", 1, true) == 1,
+            "with Ctrl: one quiet line, and why (" .. table.concat(l, " / ") .. ")")
         t:eq(#tip("Someone Else"), 0, "nothing for a mob that drops none")
     end)
 end)

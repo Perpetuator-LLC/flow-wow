@@ -5625,7 +5625,7 @@ function N.StepNotes(goal, more)
         if ok and more_ then hidden = true end
         if ok and type(lines) == "table" and #lines > 0 then
             out[#out + 1] = " "
-            for _, l in ipairs(lines) do out[#out + 1] = tostring(l) end
+            for _, l in ipairs(ns.tipRows.Cut(lines, ns.tipRows.LONG)) do out[#out + 1] = tostring(l) end
         end
     end
     return out, hidden
@@ -5701,7 +5701,7 @@ function N:FillTooltip(tt, goal, footer, head)
             elseif goal.moreMobs and d:find("^%- and %d+ more$") then
                 -- The rest of the mobs and their drop rates, with Ctrl.
                 if more then
-                    for _, l in ipairs(goal.moreMobs) do tt:AddLine(l, 0.8, 0.8, 0.8) end
+                    for _, l in ipairs(ns.tipRows.Cut(goal.moreMobs, ns.tipRows.LONG, "- and %d more")) do tt:AddLine(l, 0.8, 0.8, 0.8) end
                 else
                     tt:AddLine(d, 0.8, 0.8, 0.8); hidden = true
                 end

@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Short tooltips on mobs:** what a mob drops for you in three lines at most, fifteen pages of one book as one line with the chance of any of them. Hold Ctrl for the rest (not checked in game yet).
 - **Build sets keeps your specs apart:** each spec's own set goes on before it's saved, your own gear comes back after, and a set saved over can go back to how it was (not checked in game yet).
 - **Warns about places full of elites:** a quest thing or a quest giver in the middle of elites waits while you're alone, and Flow says "Elites ahead" on the way when you go anyway (not checked in game yet).
 - **One click, all your best gear:** a gear set's icon on your bags puts on every upgrade for that spec, both rings and trinkets too. What stays behind is named with why, and a yellow arrow marks an upgrade that waits for you (not checked in game yet).

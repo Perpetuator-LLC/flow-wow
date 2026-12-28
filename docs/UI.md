@@ -24,6 +24,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A menu, or a pick from a list | `ns.menu:Open(items)` | `Modules/Menu.lua` |
 | A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
+| A tooltip that writes a line for each thing of a list | `ns.tipRows.Short`, `.Blocks`, `.Cut` (they keep it to 3 lines, 15 with Ctrl, "and N more") | `Modules/TipRows.lua` |
 | Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |
 | A row, line or button that shows an item | `ns.priceChart.AltClick(region, itemOf)`: Alt + click opens its price chart | `Modules/Items/PriceChart.lua` |
 | Rows to drag into another order | `ns.ui.DragRows(list, opts)` | `Modules/UI/DragRows.lua` |

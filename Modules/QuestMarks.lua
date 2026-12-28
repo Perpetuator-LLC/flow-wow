@@ -63,7 +63,7 @@ function ns.questMarks.ProfMobs(goals, iconOf)
             for _, mob in ipairs(g.npcs or {}) do
                 local k = tostring(mob):lower()
                 if not out[k] then
-                    out[k] = { prof = g.prof, loot = g.loot, have = g.have, need = g.need,
+                    out[k] = { prof = g.prof, loot = g.loot, have = g.have, need = g.need, key = g.key,
                                icon = (iconOf and iconOf(g.prof)) or ns.questMarks.PROF_FALLBACK }
                 end
             end
@@ -575,14 +575,30 @@ function ns.questMarks.DropMark(lname)
     local list = dropStarts[lname]
     return list and list[1].worth and true or false
 end
--- (26.52.77) Its tooltip: what the "!" means, what drops, which quest and how likely; a rare one only says it can.
-function ns.questMarks.AddDropLines(tt, name, full)
-    for _, e in ipairs(dropStarts[name:lower()] or {}) do
-        for _, l in ipairs(ns.dropChance.TipLines(e, full)) do
-            if l.quiet then tt:AddLine(l.text, 0.6, 0.6, 0.6, true)
-            else tt:AddLine(string.format("|T%s:14:14|t %s", ns.dropChance.ICON, l.text), 1, 0.82, 0.25, true) end
+-- (26.52.77) Its tooltip: what the "!" means, what drops, which quest and how likely; a rare one only says it can, and
+-- only with Ctrl (26.53.2). And what a profession wants of it. As blocks for the one part that says what a mob drops
+-- (Quests/DropTip.lua). nextKeys: DT.NextKeys'; farm: the professions' lists under Ctrl, blocks too (DT.FarmBlocks).
+function ns.questMarks.TipBlocks(name, full, nextKeys, farm)
+    local out, DC, pm = {}, ns.dropChance, nil
+    if db().enabled then
+        for _, e in ipairs(dropStarts[name:lower()] or {}) do
+            local lines = DC.TipLines(e, full)
+            if lines[1] and (e.worth or not DC.Have(e.itemId)) then
+                local head = e.worth and { string.format("|T%s:14:14|t %s", DC.ICON, lines[1].text), 1, 0.82, 0.25 } or { lines[1].text, 0.6, 0.6, 0.6 }
+                out[#out + 1] = { head = head, lines = lines[2] and { { "  " .. lines[2].text, 0.6, 0.6, 0.6 } } or {}, rate = e.rate, quiet = not e.worth }
+            end
         end
+        pm = profMobsNow()[name:lower()]
+        if pm and pm.have and pm.need and pm.have >= pm.need then pm = nil end   -- (enough of it)
     end
+    local list = pm and { head = { string.format("|T%s:14:14|t %s", pm.icon, ns.questMarks.TipLine(pm)), 1, 0.82, 0.25 }, lines = {},
+        next = nextKeys and pm.key and nextKeys[pm.key] or false }
+    if list then out[#out + 1] = list end
+    for _, b in ipairs(farm or {}) do
+        -- (The same thing said twice: its list goes under the one line.)
+        if list and pm.loot and b.head:find("Flow: " .. pm.loot .. " (", 1, true) == 1 then list.lines = b.lines else out[#out + 1] = b end
+    end
+    return out
 end
 ns.questMarks = ns.questMarks or {}
 ns.questMarks._dropStarts = dropStarts   -- (tests)
@@ -725,22 +741,7 @@ function ns.questMarks.RouteRank(name) return routeNames[(name or ""):lower()] e
 function ns.questMarks.Refresh() updateAll() end
 ns.questMarks._targetOf = targetOf   -- (tests)
 
--- Their tooltip: a Flow line under the game's own ("the tooltip normally
--- doesn't show for these kinds of things, it only shows the quest mobs").
-local unitOf = ns.TipUnit
-local function addProfLine(tt)
-    if not db().enabled then return end
-    local unit = unitOf(tt)
-    if not unit or ns.api.Safe(UnitIsPlayer(unit)) then return end
-    local name = ns.api.Safe(UnitName(unit))
-    if type(name) ~= "string" then return end
-    ns.questMarks.AddDropLines(tt, name, IsControlKeyDown and IsControlKeyDown() or false)
-    local pm = profMobsNow()[name:lower()]
-    if not pm then return end
-    tt:AddLine(string.format("|T%s:14:14|t %s", pm.icon, ns.questMarks.TipLine(pm)), 1, 0.82, 0.25)
-end
-ns:Register("unitTipPart", "questMarks", { order = 10, write = addProfLine })   -- (UnitTip.lua)
-ns.questMarks._addProfLine = addProfLine   -- (tests)
+-- (Their tooltip, "the tooltip normally doesn't show for these kinds of things, it only shows the quest mobs": TipBlocks above.)
 ns.questMarks._routeNames = routeNames
 ns.questMarks._stepDone = stepDone
 ns.questMarks._killOf = killOf

@@ -33,8 +33,9 @@ local _, ns = ...
 local AT = {}
 ns.areaTip = AT
 
-AT.CAP = 3            -- areas named before "and N more" (Ctrl: all)
-AT.NAMES = 2          -- mobs named before "and N more" (Ctrl: all)
+AT.CAP = 3            -- areas named before "and N more" (Ctrl: as many as a tooltip has room for, TipRows.lua)
+AT.NAMES = 2          -- mobs named before "and N more"
+AT.MORE_NAMES = 12    -- and with Ctrl
 AT.DETAILS = 4        -- detail lines an area, with several of them and Ctrl held
 AT.WAIT = 0.2         -- seconds between looks at whether the mouse is over the minimap
 AT.EVERY = 0.08       -- seconds between looks at which area, while it is
@@ -114,11 +115,12 @@ function AT.Lines(list, opts)
     local out, n = {}, #(list or {})
     local function add(text, r, g, b) out[#out + 1] = { text, r, g, b } end
     local shown = opts.more and n or math.min(n, AT.CAP)
+    local blocks = {}
     for i = 1, shown do
         local e = list[i]
-        if i > 1 then add(" ", 1, 1, 1) end
+        out = {}
         add(AT.Swatch(e.color or { 1, 1, 1 }) .. " " .. AT.What(e.goal, e.members, e.spot), 1, 1, 1)
-        local from = not (e.members and #e.members > 1) and not e.spot and AT.From(e.goal, opts.more and 99 or nil) or nil
+        local from = not (e.members and #e.members > 1) and not e.spot and AT.From(e.goal, opts.more and AT.MORE_NAMES or nil) or nil
         if from then add(from, 0.85, 0.85, 0.85) end
         if e.how == "path" then add("It walks along this line", 0.85, 0.85, 0.85) end
         if e.how == "been" then add("You've looked here: it wasn't there", 0.85, 0.85, 0.85) end
@@ -133,7 +135,10 @@ function AT.Lines(list, opts)
         end
         local lead = e.role == "lead"
         add(AT.Role(e), lead and 1 or 0.6, lead and 0.82 or 0.6, lead and 0.25 or 0.6)
+        blocks[i] = { head = table.remove(out, 1), lines = out }
     end
+    -- (26.53.2) Every area's name first, the arrow's with all of its lines, then as many of the others' as fit.
+    out = ns.tipRows.Blocks(blocks, ns.tipRows.TALL, { " ", 1, 1, 1 }, function(text) return { text, 0.6, 0.6, 0.6 } end)
     if n > shown then add(string.format("and %d more here", n - shown), 0.6, 0.6, 0.6) end
     if not opts.more and n > 0 then add(ns.nav and ns.nav.MORE_HINT or "Hold Ctrl for details", 0.5, 0.5, 0.5) end
     if opts.footer then add(opts.footer, 0.55, 0.55, 0.55) end

@@ -115,7 +115,8 @@ function IT.Layout(parts, full)
         if #lines > 0 then
             if full then
                 out[#out + 1] = { rule = true }
-                for _, l in ipairs(lines) do out[#out + 1] = l end
+                -- (26.53.2: no part's list may grow past the screen.)
+                for _, l in ipairs(ns.tipRows.Cut(lines, ns.tipRows.TALL, "  and %d more", function(s) return { text = s, r = 0.6, g = 0.6, b = 0.6 } end)) do out[#out + 1] = l end
             else
                 if not any then out[#out + 1] = { rule = true } end
                 local keep = p.brief or { 1 }

@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.1; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.2; unchecked)
 
+- [ ] (26.53.2) In Stranglethorn with the Green Hills quests in your log, point at a Bloodscalp troll. **See:** "Flow: Green Hills pages: ... you need, about 1 in ... kills drops one" and "Hold Ctrl for details", no line about the Pendant of
+  Myzrael (Questie's own green "[35] Crystal in the Mountains" stays). Hold Ctrl. **See:** which pages, which chapters, and last the pendant, "rarely"; let go: short again.
+- [ ] (26.53.2) Put one of the pages you need in your bank or mail, close it, point at the troll with Ctrl. **See:** that page isn't in the list.
+- [ ] (26.53.2) Point at a mob that drops one thing for one quest. **See:** its line as before, "... from it", and with Ctrl who else drops it. On a camp's row in the Flow Tracker with Ctrl: the tooltip stays on the screen.
 - [ ] (26.53.1) Wear your Cat set, note one ring and your trinkets, press Build sets under your bags. **See:** each spec's gear goes on in turn, a line for each, then "Your own gear is back on." and it is, each ring on its finger. Click the
   Bear icon. **See:** bear gear, no cat piece.
 - [ ] (26.53.1) Put one Bear piece in your bank, press Build sets. **See:** "Your Feral (Bear) set is as it was: ... is in your bank." and the Bear set still has it.

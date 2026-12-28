@@ -15,7 +15,8 @@
 --   * else how widely it drops: more than DC.MANY kinds of mob, or DC.SOME kinds over DC.ZONES zones, is a
 --     world drop. (On that day the real ones had 17 kinds of mob at most, the world drops 35 and up.) Questie's
 --     own "too many sources" list counts as one too.
--- One that isn't worth it gets no "!" and no line: the mob's tooltip says quietly that it can drop it, rarely.
+-- One that isn't worth it gets no "!" and no line: with Ctrl the mob's tooltip says quietly that it can drop it, rarely
+-- (without Ctrl nothing, 26.53.2: "this tooltip is too much").
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -62,25 +63,33 @@ function DC.Words(why, rate, o)
     return string.format("chance not known; only %d kinds of mob drop it", o.kinds)
 end
 
--- Pure: the tooltip's lines for one item a mob drops. e: { item, quest, worth, words }; full: Ctrl held.
--- -> { { text, quiet } }
+-- Pure: the tooltip's lines for one item a mob drops. e: { item, quest, worth, words, rate }; full: Ctrl held.
+-- -> { { text, quiet } }: one that's worth it is one line, with Ctrl two; a rare one only shows with Ctrl
 function DC.TipLines(e, full)
     if e.worth then
-        return { { text = string.format("Yellow !: it drops %s, which starts the quest %s", e.item or "an item", e.quest or "?") },
-                 { text = "How likely: " .. (e.words or "not known"), quiet = true } }
+        local text = string.format("Yellow !: it drops %s, which starts the quest %s", e.item or "an item", e.quest or "?")
+        if not full then return { { text = text .. (e.rate and e.words and (" (" .. e.words .. ")") or "") } } end
+        return { { text = text }, { text = "How likely: " .. (e.words or "not known"), quiet = true } }
     end
+    if not full then return {} end
     return { { text = string.format("Can drop %s (starts %s), rarely%s", e.item or "an item", e.quest or "?",
-        full and e.words and (": " .. e.words) or ""), quiet = true } }
+        e.words and (": " .. e.words) or ""), quiet = true } }
+end
+-- Do you have the item already, wherever it lies?
+function DC.Have(id)
+    if not id then return false end
+    local ok, n = pcall(function() return (tonumber(ns.api.Count(id)) or 0) + ns.questHeld.InBank(id) + ns.questHeld.InMail(id) end)
+    return ok and n > 0
 end
 
--- What Flow knows of one mob and item, judged. info: Q:DropInfo's; m: one of its `list`.
+-- What Flow knows of one mob and item, judged. info: Q:DropInfo's; m: one of its `list`. -> worth it, words, why, percent or nil
 function DC.Of(info, m)
     local DL = ns.dropLog
     -- (Only for what the log counts: the Pendant is armor to the game, so a drop of it would never show there.)
     local t = DL and ns.db and ns.db.dropLog and info.itemId and DL.Counts(info.itemId) and DL.Tally(ns.db.dropLog, info.itemId, { m.name }) or nil
     local o = { rate = m.rate, looted = t and t.looted, got = t and t.got, kinds = info.kinds, zones = info.zones, many = info.many }
     local worth, why, rate = DC.Judge(o)
-    return worth, DC.Words(why, rate, o), why
+    return worth, DC.Words(why, rate, o), why, rate
 end
 
 -- The mobs worth killing for it: { m, words } and their spots, kept a minute (a world drop has hundreds of mobs).
@@ -103,22 +112,22 @@ function DC.Near(info)
 end
 
 -- The mobs that drop something starting a quest you can take now. drops: Q:Drops(). -> { [lower mob name] =
--- { { item, quest, questId, worth, words, why } } }, the ones worth it first
+-- { { item, itemId, quest, questId, worth, words, why, rate } } }, the ones worth it first
 function DC.Marks(drops)
     local out = {}
     for _, d in ipairs(drops or {}) do
         local seen = {}
         for _, m in ipairs(d.info.list or {}) do
             local key = m.name:lower()
-            local worth, words, why = DC.Of(d.info, m)
+            local worth, words, why, rate = DC.Of(d.info, m)
             local e = seen[key]
             if not e then
-                e = { item = d.info.item, quest = d.quest.name, questId = d.quest.id, worth = worth, words = words, why = why }
+                e = { item = d.info.item, itemId = d.info.itemId, quest = d.quest.name, questId = d.quest.id, worth = worth, words = words, why = why, rate = rate }
                 seen[key] = e
                 out[key] = out[key] or {}
                 table.insert(out[key], worth and 1 or #out[key] + 1, e)
             elseif worth and not e.worth then   -- (two kinds of one name: the better one speaks for it)
-                e.worth, e.words, e.why = worth, words, why
+                e.worth, e.words, e.why, e.rate = worth, words, why, rate
                 for i, x in ipairs(out[key]) do if x == e then table.remove(out[key], i); break end end
                 table.insert(out[key], 1, e)
             end

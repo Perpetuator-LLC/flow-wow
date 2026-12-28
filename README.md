@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A mob's tooltip is short** (26.53.2, not checked in game yet): what it drops for you in three lines at most, fifteen pages of one book as
+  one line with the chance of any of them. Hold Ctrl for which ones, and for its rare drops.
 - **Build sets keeps your sets apart** (26.53.1, not checked in game yet): each spec's own set goes on before it's saved, nothing is saved when a
   piece is missing, and a set's right-click menu has "Back to how it was before ...".
 - **Warns about places full of elites** (26.52.127, not checked in game yet): a step in the middle of elites waits while you're alone, and
@@ -981,6 +983,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.
 - **A mob's tooltip says what it drops for your quests**: "Flow: Hardened Tortoise Shell (Hardened Shells, 0 -> 9): 18% from it",
   the quest data's chance for that very mob; hold Ctrl for what your looting has shown and which other mobs drop it.
+  Never more than three lines without Ctrl (26.53.2): several things for one quest, or fifteen pages of one book, are one line
+  ("Flow: Green Hills pages: 15 you need, about 1 in 8 kills drops one"), what your next step wants stands first, and what you
+  have enough of isn't listed.
 - **How long a drop takes you from each mob**: under Ctrl, each mob that drops it says its chance, your time a kill (the fight, then looting and
   healing up) and so how long one takes: "14 s a kill, about 35 s each". The quickest stands first, and "fastest for you" appears once
   your kills tell them apart. The step then says how long what's left takes from each. `/flow speed` has the numbers.

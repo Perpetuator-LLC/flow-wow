@@ -233,6 +233,7 @@ list to walk through.
 
 ## Quests
 
+- **26.53.2** A mob's tooltip says what it drops for you in three lines at most: things for one quest or with one name but a number are one line with the chance of any of them, and rare quest drops wait for Ctrl (not checked in game yet). *Point at a mob, hold Ctrl for the rest*
 - **26.52.122** A quest's thing in your bank or mail counts as one you have in every list: "in your bank: take it out before you hand it in", never "to do" (not checked in game yet). *Just happens*
 - **26.52.92** How long a drop takes you from each mob: its chance, your time a kill with looting and healing up, the quickest first, and on the step which one to go for (not checked in game yet). *Hold Ctrl and point at a quest mob; `/flow speed`*
 - **26.52.91** Flow Quest Log opens on the zone you're in: one click on "This zone" shows every zone, and "Worth dropping (3)" only the quests Flow would drop, wherever they are; what's elsewhere is always counted (not checked in game yet). *The two ticks at the top of Flow Quest Log*
