@@ -837,15 +837,11 @@ function M.Update()
     if not frame:IsShown() then frame:Show() end
 end
 
-local acc = 0
 local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < ((ns.Lite and ns.Lite()) and 1 or 0.5) then return end   -- (lite: once a second, with 40 players to read)
-    acc = 0
+ns.perf.SetOnUpdate(driver, function()
     local ok, err = pcall(M.Update)
     if not ok and err ~= M.lastError then M.lastError = err; ns:Log("meters", "update failed: " .. tostring(err)) end
-end)
+end, function() return (ns.Lite and ns.Lite()) and 1 or 0.5 end)   -- (lite: once a second, with 40 players to read)
 
 -- After a fight in a group or at a dummy: the numbers, for the log (so the
 -- rotation can be judged by them). A second later: the game shows them then.

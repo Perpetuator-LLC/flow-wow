@@ -188,7 +188,7 @@ if ns.perf and ns.perf.Every then
             GP.failed = true
             ns:Log("nav", "game pin failed: " .. tostring(err))
         end
-    end, { calm = true })
+    end, { calm = true, outside = "last" })
 end
 ns:OnLoad(function(saved) saved.nav = saved.nav or {} end)
 ns:PerCharacter("nav.gamePin")

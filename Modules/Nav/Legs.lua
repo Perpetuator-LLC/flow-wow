@@ -295,8 +295,7 @@ ns:OnLoad(function(saved)
     saved.nav.legs = saved.nav.legs or {}
     rebuild()
     if C_Timer and C_Timer.NewTicker then
-        local tick = (ns.perf and ns.perf.Wrap and ns.perf.Wrap("legs", L.Tick)) or function() pcall(L.Tick) end
-        ns.perf.NewTicker(1, tick)
+        ns.perf.Every(1, "legs", L.Tick, { outside = "last" })   -- (last: L.Tick lets go of the trip it was timing)
     end
 end)
 

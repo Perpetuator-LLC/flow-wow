@@ -166,5 +166,5 @@ function RM.Update()
     RM.UpdateArrowLine()
 end
 ns:OnLoad(function()
-    ns.perf.Every(2, "route mode: its bar (every 2 s)", function() pcall(RM.Update) end, { calm = true })
+    ns.perf.Every(2, "route mode: its bar (every 2 s)", function() pcall(RM.Update) end, { calm = true, outside = "last" })
 end)

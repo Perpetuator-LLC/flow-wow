@@ -702,7 +702,7 @@ end)
 
 ns:OnLoad(function()
     PR.loadedAt = GetTime()
-    ns.perf.Every(2, "Flow Plan: is the stop done? (every 2 s)", function() PR.Tick() end, { calm = true })
+    ns.perf.Every(2, "Flow Plan: is the stop done? (every 2 s)", function() PR.Tick() end, { calm = true, outside = "last" })
     -- (After a reload: the later stops are worked out again once the quest log is in.)
     C_Timer.After(PR.LOGIN_SECS, function() if S().on then PR.Touch(); FP.Soon(0) end end)
 end)

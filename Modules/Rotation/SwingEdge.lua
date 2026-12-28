@@ -110,17 +110,13 @@ end)
 ns:On("PLAYER_LEAVE_COMBAT", function() SW.last = nil; SW.Paint(nil) end)
 ns:On("PLAYER_REGEN_ENABLED", function() SW.last = nil; SW.Paint(nil) end)
 
-local acc = 0
 local ticker = CreateFrame("Frame")
-ns.perf.SetOnUpdate(ticker, function(_, dt)
-    acc = acc + dt
-    if acc < SW.EVERY then return end
-    acc = 0
+ns.perf.SetOnUpdate(ticker, function()
     if not SW.last then return end
     local okS, swinging = pcall(function() return A.Swinging() end)
     if not (okS and swinging) then SW.Paint(nil) return end
     SW.Paint(SW.Progress(SW.last, SW.Speed(), GetTime(), SW.from == "counted"))
-end)
+end, function() return SW.last and SW.EVERY or math.huge end)   -- (you aren't swinging: nothing to draw)
 
 function SW.Lines()
     local n = 0

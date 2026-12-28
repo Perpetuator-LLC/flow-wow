@@ -297,6 +297,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.32** Inside a dungeon or a raid the route and everything else about the outside waits, and is worked out once when you're out; bags are judged for what you loot only, never in a fight (not checked in game yet). *Just happens; "Ease off in raids, dungeons and battlegrounds" turns it off*
 - **26.53.10** A dungeon you pick is planned however low it is, and its entrance even with nothing left; a click on a quest in Flow Dungeon Map opens its quest line with what to do now and the way; the list says how far from your level each dungeon is, yours first; a waiting custom route says why (not checked in game yet). *`/flow dungeonmap`, Quests; the Flow Router's title*
 - **26.53.7** Flow Dungeon Map's list: a box on each dungeon puts it on your route; two filters, My dungeons and My level; counts in words ("all 5 quests done"). One tick and one custom route entry in place of three choices (not checked in game yet). *`/flow dungeonmap`, the list at the left; Ctrl + "Add this dungeon to my custom route" clears it first*
 - **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; Flow Settings, In a group, "Say what's left before you leave a dungeon"*
@@ -548,6 +549,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*
 - **26.52.127** "--- elite areas": each step judged by who lives round its spot, the elites, the verdict, and what the work cost. *`tools\read-diag.ps1`*
 - **26.52.104** What a `/reload` costs, part by part, for the last ten, and whose the long frames after it were. *"--- reload", `tools\read-diag.ps1`*
 - **26.52.104** `/flow test` does what's left of a version's self-tests and says first how long it takes; a reload runs 1.5 s of them at most. *`/flow test [all | reload | name]`*

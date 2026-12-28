@@ -577,13 +577,10 @@ end)
 -- Flow looks for itself too, ten times a second: the handles show even when
 -- the game doesn't say a key changed (0.35.315).
 do
-    local poll, acc = CreateFrame("Frame"), 0
-    ns.perf.SetOnUpdate(poll, function(_, dt)
-        acc = acc + dt
-        if acc < 0.1 then return end
-        acc = 0
+    local poll = CreateFrame("Frame")
+    ns.perf.SetOnUpdate(poll, function()
         if ctrlChanged() then stats.polled = stats.polled + 1 end
-    end)
+    end, 0.1)
 end
 -- Every drag finished where it is, and the handles put away: at a fight's start (the last moment a
 -- secure button may still move) and when edit mode ends (0.35.858). atFight: no drop-to-turn-off then.

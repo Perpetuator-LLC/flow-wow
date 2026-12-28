@@ -140,6 +140,7 @@ function D:AuctionPrice(link) return (self:AuctionQuote(link)) end
 
 local cache = {}
 local overMemo = {}   -- [itemID] = the bag slots over the amount kept (D.OverSlots)
+D._cache = cache   -- (tests)
 -- (0.35.936) What's decided again a few each frame after the verdicts are forgotten (D.Warmed, below).
 local warm = { list = {}, i = 1, n = 0, pending = true, bank = false, wantBank = false, waiting = {} }
 D.gen = 0   -- counts every time the verdicts are forgotten
@@ -441,9 +442,86 @@ function D.Forget(id)
     return was
 end
 
+-------------------------------------------------------------------------------
+-- (26.53.32) In a dungeon or a raid (ns.Paused, InsidePause.lua) a bag change forgets only the verdicts it can touch: the
+-- slots that changed, and every stack of what was or is in them (how many are kept counts them all). Each loot decided the
+-- whole bag again, about 10 ms of every second in Razorfen Downs on 28 Dec. What hangs on something finer (which of your
+-- potions is the best tier now) is put right by D.Whole, before anything can leave your bags (a vendor's window, a sale)
+-- and when you're out. A loot roll never went by these: it asks the gear scores itself.
+-------------------------------------------------------------------------------
+D.partial = nil          -- something was left as it was: D.Whole has work to do
+local seenLink, seenCount, seenAt, look = {}, {}, {}, 0   -- each slot as last looked at, by bag * 1000 + slot
+-- Your bags against the last look. -> the item IDs of the slots that changed ({ [id] = true }), or nil at the first look
+local function bagsMoved()
+    local first = look == 0
+    look = look + 1
+    local ids = {}
+    local function touch(link)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if id then ids[id] = true end
+    end
+    D:EachBagItem(function(bag, slot, link)
+        local k = bag * 1000 + slot
+        local n = D.CountAt(bag, slot)
+        if seenLink[k] ~= link or seenCount[k] ~= n then touch(seenLink[k]); touch(link) end
+        seenLink[k], seenCount[k], seenAt[k] = link, n, look
+    end, true)
+    for k, link in pairs(seenLink) do
+        if seenAt[k] ~= look then
+            touch(link)
+            seenLink[k], seenCount[k], seenAt[k] = nil, nil, nil
+        end
+    end
+    if first then return nil end
+    return ids
+end
+function D.CountAt(bag, slot)
+    local info = CC and CC.GetContainerItemInfo and CC.GetContainerItemInfo(bag, slot)
+    return info and tonumber(ns.api.Safe(info.stackCount)) or 1
+end
+-- Forgets the verdicts of these items, wherever they lie. -> how many went
+function D.ForgetItems(ids)
+    if not next(ids) then return 0 end
+    local n = 0
+    for key in pairs(cache) do
+        local id = tonumber(key:match("item:(%d+)") or key:match("^id:(%d+)"))
+        if id and ids[id] then cache[key] = nil; n = n + 1 end
+    end
+    for id in pairs(ids) do overMemo[id] = nil end
+    warm.pending, D.partial, D.gen = true, true, D.gen + 1
+    return n
+end
+-- Your bags changed. why: the game's event. -> "all", "some", "none" or "later" (what was forgotten)
+function D.Changed(why)
+    if not ns.Paused() then
+        look = 0
+        wipe(seenLink); wipe(seenCount); wipe(seenAt)
+        D:Invalidate()
+        return "all"
+    end
+    -- (A weapon skill goes up many times a fight; what a profession's new skill changes can wait till you're out.)
+    if why == "SKILL_LINES_CHANGED" then D.partial = true return "later" end
+    if why ~= "BAG_UPDATE_DELAYED" then D:Invalidate() return "all" end
+    local ids = bagsMoved()
+    if not ids then D:Invalidate() return "all" end
+    if not next(ids) then return "none" end
+    D.ForgetItems(ids)
+    return "some"
+end
+-- The slots with no verdict yet are asked again (an item whose details have come in since).
+function D.Again() warm.pending = true end
+-- Everything decided again, when something was left as it was. -> true when it was
+function D.Whole()
+    if not D.partial then return false end
+    D.partial = nil
+    D:Invalidate()
+    return true
+end
+ns:Register("insidePause", "bags", { went = function() D.Whole() end })
+ns:Register("testAside", "bags inside", { of = function() return D end, none = { "partial" } })
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
                       "EQUIPMENT_SETS_CHANGED", "SKILL_LINES_CHANGED" }) do
-    ns:On(ev, function() D:Invalidate() end)
+    ns:On(ev, function() D.Changed(ev) end)
 end
 
 -------------------------------------------------------------------------------
@@ -557,11 +635,15 @@ function D.TestBack()
     kept.gen = nil
     return true
 end
+-- (26.53.32) Pure: do they wait? In a dungeon or a raid, for the end of the fight. (One asked for by itself, a tooltip or a
+-- sale, is decided there and then, as ever: D:Decide.)
+function D.WarmHolds(paused, fight) return paused and fight and true or false end
 do
     local step = ns.perf.Wrap(D.WARM_PERF, function() D.WarmStep() end)
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function()
         if not (warm.pending or warm.i <= warm.n or warm.waiting[1]) then return end
+        if D.WarmHolds(ns.Paused(), ns.InFight()) then return end
         local RK = ns.routeKeep
         if RK and RK.FirstWait and RK.FirstWait() then return end   -- (26.52.36: the route's first keep list is on its way)
         step()

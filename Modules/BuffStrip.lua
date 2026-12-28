@@ -749,10 +749,7 @@ function B.Refresh()
 end
 
 -- The frame and its timer, made the first time the strip is on.
-local function tick(_, dt)
-    driver.acc = (driver.acc or 0) + (dt or 0)
-    if driver.acc < B.EVERY then return end
-    driver.acc = 0
+local function tick()
     B.Refresh()
     -- (26.52.18) The mouse on a row that wasn't told: the diagnostics say what lies over it.
     if not (ns.ButtonsEditing and ns.ButtonsEditing()) then pcall(ns.auraTip.Covered, faces) end
@@ -778,7 +775,7 @@ function B.Start()
         end
         driver = CreateFrame("Frame")
     end
-    ns.perf.SetOnUpdate(driver, tick)
+    ns.perf.SetOnUpdate(driver, tick, B.EVERY)
     B.Refresh()
 end
 function B.Stop()

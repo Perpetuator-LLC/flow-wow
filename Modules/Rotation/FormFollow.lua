@@ -247,19 +247,15 @@ function FF.Forget()
     ns.buffButton.Forget()
 end
 FF.TICK = 0.2
-local since = 0
 local watcher = CreateFrame("Frame")
-ns.perf.SetOnUpdate(watcher, function(_, dt)
-    since = since + dt
-    if since < FF.TICK then return end
-    since = 0
+local lookNow = ns.perf.SetOnUpdate(watcher, function()
     if InCombatLockdown() then
         local ok, err = pcall(FF.Follow)
         if not ok and err ~= FF.lastError then FF.lastError = err; ns:Log("buttons", "form follow, icons: " .. tostring(err)) end
     end
-end)
+end, FF.TICK)
 -- (The game's handler runs a moment after the event: looked at on the next frame.)
-ns:On("UPDATE_SHAPESHIFT_FORM", function() since = FF.TICK end)
+ns:On("UPDATE_SHAPESHIFT_FORM", function() lookNow() end)
 ns:On("PLAYER_REGEN_ENABLED", function()
     FF.Forget()
     pcall(ns.careKeys.Apply)   -- (buttons 3 and 4, and button 2's key, look again at the next frame: X.Poke)

@@ -142,7 +142,8 @@ function FM.Paint(cell)
     for _, f in pairs(all) do
         -- (Made ahead, out of a fight: a secure button's sparks can't be made in one.)
         if calm and F.Ensure and not f.fuse then pcall(F.Ensure, f) end
-        pcall(ns.PaintFuse, f, f == want, true)
+        -- (26.53.32: the faces with no sparks, all but one, have nothing to put away.)
+        if f == want or (f.fuse and f.fuse:IsShown()) then pcall(ns.PaintFuse, f, f == want, true) end
     end
     FM.face = want
 end
@@ -175,18 +176,14 @@ function FM.WillCast(spell, due)
 end
 
 local driver = CreateFrame("Frame")
-local acc = 0
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < FM.TICK then return end
-    acc = 0
+ns.perf.SetOnUpdate(driver, function()
     local ok, cell = pcall(FM.Now)
     if not ok then
         if cell ~= FM.lastError then FM.lastError = cell; ns:Log("buttons", "fight ring: " .. tostring(cell)) end
         cell = nil
     end
     pcall(FM.Paint, cell)
-end)
+end, FM.TICK)
 
 function FM.Lines()
     local c = FM.shown

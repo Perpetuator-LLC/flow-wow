@@ -1015,7 +1015,7 @@ end
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.crossingEnds = saved.nav.crossingEnds or {}
-    ns.perf.Every(1, "crossings: boarding (1/s)", C.Tick)   -- (0.35.796: timed in /flow perf)
+    ns.perf.Every(1, "crossings: boarding (1/s)", C.Tick, { outside = true })   -- (0.35.796: timed in /flow perf)
 end)
 
 function C.Lines()

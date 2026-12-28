@@ -304,7 +304,7 @@ function FS.Recheck()
     N.RequestCollect("a flight that isn't the way any more")
     return true
 end
-ns:OnLoad(function() ns.perf.Every(FS.LOOK, "flight step: still the way? (every 5 s)", FS.Recheck) end)
+ns:OnLoad(function() ns.perf.Every(FS.LOOK, "flight step: still the way? (every 5 s)", FS.Recheck, { outside = true }) end)
 
 -- Where the flight puts you down, for the plan (Planner.lua): the flight master there, else the flight point.
 local function landing(fly, npcs)

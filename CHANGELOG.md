@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.32
+
+Not checked in game yet:
+
+- **Inside a dungeon or a raid, your route now waits until you're out.** Flow used to work out your steps outside again every 20 seconds in there, for an arrow that can't be shown. That took about a tenth of what Flow used, and
+  made the longest hitches. Now none of it runs inside: no steps, no planning, no profession plans, no trails, no list of improvements. When you come out, Flow works it all out once, a little each frame.
+- Nothing you do in there is lost. Quest progress, hand-ins and steps you tick count when you're out, and the step you were heading for before the dungeon is still the one you're sent to.
+- **In there your bags are sorted out for what you loot, not from the start.** Each thing you looted had Flow judge your whole bag again. Now it judges that item alone, and never in a fight. A vendor, a loot roll or a tooltip still gets its answer
+  at once, and at a vendor everything is judged again first.
+- Your buttons, heals, threat bars, meters, cooldowns and the dungeon's own quests and bosses work as before. A dozen small jobs that ran every frame to count to a fifth of a second no longer do, inside or outside.
+- A battleground, and a raid group outdoors, keep the easier pace they had: you use the arrow and the map there. "Ease off in raids, dungeons and battlegrounds" (Flow Settings, On your screen) turns all of this off.
+- `/flow perf` and the diagnostics say what your last four dungeons cost: milliseconds and garbage a second, the dearest jobs, and any job that ran though it should have waited.
+
 ## 26.53.31
 
 Not checked in game yet:

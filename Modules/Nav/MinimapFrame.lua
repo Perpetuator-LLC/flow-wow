@@ -127,14 +127,10 @@ local function build()
     end
     -- Twenty times a second at most, and the letters move only when the
     -- facing (rotating minimap) or the size changed: not every frame.
-    local wait = 0
     ns.perf.SetOnUpdate(letterFrame, function(_, elapsed)
-        wait = wait - (elapsed or 0)
-        if wait > 0 then return end
-        M.OthersTick(M.LETTER_TICK - wait)
-        wait = M.LETTER_TICK
+        M.OthersTick(elapsed)
         M:PlaceLetters()
-    end)
+    end, M.LETTER_TICK)
     return true
 end
 

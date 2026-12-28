@@ -706,14 +706,10 @@ ns:OnLoad(function()
     rescanKnown()
     row = build()
     local driver = CreateFrame("Frame")
-    local elapsed = 1
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        elapsed = elapsed + dt
-        if elapsed < CD.TICK then return end
-        elapsed = 0
+    ns.perf.SetOnUpdate(driver, function()
         local ok, err = pcall(tick)
         if not ok then CD.lastError = tostring(err) end
-    end)
+    end, CD.TICK)
     tick()
 end)
 

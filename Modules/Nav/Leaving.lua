@@ -75,4 +75,4 @@ function L.Check()
 end
 function L._Forget() said = nil end   -- (tests)
 
-if C_Timer and C_Timer.NewTicker then ns.perf.NewTicker(5, function() pcall(L.Check) end) end
+ns.perf.Every(5, "leaving a zone: what's left (every 5 s)", L.Check, { outside = true })

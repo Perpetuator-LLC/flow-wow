@@ -1427,7 +1427,7 @@ ns:On("PLAYER_LOGIN", function()
         local N = ns.nav
         local pos = N and N.PlayerPos and N:PlayerPos()
         QR.lastCont = pos and pos.cont   -- (where you logged in: no "you left" for that)
-        if C_Timer.NewTicker then ns.perf.NewTicker(5, function() pcall(QR.CheckCrossed) end) end
+        ns.perf.Every(5, "another continent? (every 5 s)", QR.CheckCrossed, { outside = true })
     end)
 end)
 

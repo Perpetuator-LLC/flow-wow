@@ -340,5 +340,5 @@ ns:OnLoad(function()
     ns.perf.Every(W.EVERY, "why it's here: steps with no reason (every 5 s)", function()
         if ns.tests and ns.tests.running then return end
         W.Check(ns.nav.plan, judged, ns.problems.Note)
-    end, { calm = true })
+    end, { calm = true, outside = true })
 end)

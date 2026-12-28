@@ -40,6 +40,7 @@ end
 -- (26.52.104) All timed work since the last look, and the dearest row in it: how much of a long frame was
 -- Flow's (ns.loginFrames below reads it once a frame after login, and the self-tests at each slow one).
 local tick = { ms = 0, top = 0 }
+P.testMs = 0   -- (26.53.32) all timed work that ran under a self-test, and st.test for a row: a stay in a dungeon is told without it (InsidePause.lua)
 -- -> ms, the dearest row, its ms; and starts again
 function P.Tick()
     local ms, name, top = tick.ms, tick.name, tick.top
@@ -70,6 +71,13 @@ function P.Wrap(name, fn)
         -- Memory it made (garbage to clean up later): the cleaner's work is
         -- CPU too, and a big number here is what swells "memory".
         if ownKb > 0 then st.kb = st.kb + ownKb end
+        if ns.tests and ns.tests.running then
+            local x = st.test
+            if not x then x = { calls = 0, total = 0, kb = 0 }; st.test = x end
+            x.calls, x.total = x.calls + 1, x.total + own
+            if ownKb > 0 then x.kb = x.kb + ownKb end
+            P.testMs = P.testMs + own
+        end
         if not ok then error(a, 0) end
         return a, b, c, d
     end
@@ -129,12 +137,15 @@ function P.RunsNow(calm, fight, lite, liteToo)
 end
 -- A repeating background job, timed under `name` in /flow perf.
 -- opts.calm: skipped in a fight. opts.lite: skipped in lite mode too.
+-- opts.outside (26.53.32): it waits inside a dungeon or a raid (InsidePause.lua); "last": after one more run there.
 function P.Every(secs, name, fn, opts)
     if not (C_Timer and C_Timer.NewTicker) then return nil end
     opts = opts or {}
     local timed = P.Wrap(name, fn)
+    local waits = opts.outside and ns.insidePause.Gate(name, opts.outside) or nil
     return C_Timer.NewTicker(secs, function()
         if not P.RunsNow(opts.calm, opts.calm and ns.InFight() or false, opts.lite and ns.Lite and ns.Lite() or false, opts.lite) then return end
+        if waits and waits() then return end
         pcall(timed)
     end)
 end
@@ -182,9 +193,23 @@ function P.Deep(name, fn)
     end
 end
 -- frame:SetScript("OnUpdate", fn), timed as "OnUpdate <file:line>".
-function P.SetOnUpdate(frame, fn)
+-- (26.53.32) every: seconds between runs (a number, or a function that says so now): fn(frame, the time since its last run).
+-- The frames between cost one sum. A dozen jobs counted to a fifth of a second inside fn, and each count was timed: about
+-- half a millisecond of every second a job, for nothing. -> with `every`, a function that has it run at the next frame.
+function P.SetOnUpdate(frame, fn, every)
     if not fn then return frame:SetScript("OnUpdate", nil) end
-    return frame:SetScript("OnUpdate", P.Deep("OnUpdate " .. setBy(), fn))
+    local run = P.Deep("OnUpdate " .. setBy(), fn)
+    if not every then return frame:SetScript("OnUpdate", run) end
+    local fixed = type(every) == "number" and every or nil
+    local acc, now = 0, false
+    frame:SetScript("OnUpdate", function(self, dt)
+        acc = acc + (dt or 0)
+        if not now and acc < (fixed or every()) then return end
+        local gone = acc
+        acc, now = 0, false
+        return run(self, gone)
+    end)
+    return function() now = true end
 end
 -- C_Timer.NewTicker(secs, fn, n), timed as "ticker <file:line>".
 function P.NewTicker(secs, fn, n)
@@ -319,7 +344,7 @@ function P.PartsLine(st, secs, n)
 end
 
 function P:Reset()
-    for _, st in pairs(self.stats) do st.calls, st.total, st.max, st.kb, st.parts = 0, 0, 0, 0, nil end
+    for _, st in pairs(self.stats) do st.calls, st.total, st.max, st.kb, st.parts, st.test = 0, 0, 0, 0, nil, nil end
     self.since = GetTime()
     P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
 end
@@ -410,6 +435,7 @@ ns.commands.perf = function(arg)
     end
     ns:Print("performance:")
     print("  lite mode: " .. ((ns.Lite() and ("on (" .. tostring(ns.liteWhy) .. ")")) or "off") .. (ns.loginFrames.last and ("; " .. ns.loginFrames.last) or ""))
+    for _, line in ipairs(ns.insidePause.Lines()) do print("  " .. line) end
     for _, line in ipairs(P:Report(arg == "quick")) do print(line) end
     print("  /flow perf reset")
 end
@@ -424,6 +450,7 @@ end
 -- the arrow and minimap run at 2 a second, the world map and tracker refresh
 -- every 2 s, the meters once a second, trips aren't timed, and the self-tests
 -- never run. What stays: the rotation, both buttons, the meters, bags.
+-- 26.53.32: inside a dungeon or a raid the route isn't gathered at all (InsidePause.lua).
 -- Pure: why lite mode is on (a few words), or nil when it isn't.
 function ns.LiteWhy(inInstance, kind, boss, inRaid, setting)
     if setting == false then return nil end
@@ -458,10 +485,11 @@ ns:OnLoad(function(saved)
         label = "Ease off in raids, dungeons and battlegrounds",
         note = "(lite mode)",
         tip = "In a raid group, inside a dungeon, raid or battleground, and in a boss fight, Flow stops the work you don't need there so it never adds to lag: "
-            .. "the route is gathered far less often, the arrow, map and tracker refresh slower, trips aren't timed. Your buttons, the rotation and the meters run as always. "
+            .. "the route is gathered far less often, the arrow, map and tracker refresh slower, trips aren't timed. "
+            .. "Inside a dungeon or a raid your route waits altogether, and is worked out once when you come out. Your buttons, the rotation and the meters run as always. "
             .. "/flow perf says whether it's on right now.",
         get = function() return not (ns.db.perf and ns.db.perf.lite == false) end,
-        set = function(on) ns.db.perf = ns.db.perf or {}; if on then ns.db.perf.lite = nil else ns.db.perf.lite = false end end,
+        set = function(on) ns.db.perf = ns.db.perf or {}; if on then ns.db.perf.lite = nil else ns.db.perf.lite = false end; ns.insidePause.Check() end,
     })
 end)
 ns:On("ENCOUNTER_START", function() liteAt = 0 end)

@@ -136,11 +136,7 @@ local function place(f, side, off, strength)
 end
 
 local driver = CreateFrame("Frame")
-local acc = 0
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < 0.03 then return end
-    acc = 0
+ns.perf.SetOnUpdate(driver, function()
     local on = S.On()
     local now = GetTime()
     for _, name in ipairs(S.HOSTS) do
@@ -151,8 +147,10 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
                 if not (on and host:IsVisible()) or host.flowNoExtras then
                     f.streak:Hide()
                 else
-                    f:SetFrameStrata(host:GetFrameStrata())
-                    f:SetFrameLevel(host:GetFrameLevel() + 8)
+                    -- (Told to the game only when it changed, as the sparks do: Fuse.lua.)
+                    local strata, level = host:GetFrameStrata(), host:GetFrameLevel() + 8
+                    if f.strata ~= strata then f.strata = strata; f:SetFrameStrata(strata); f.level = nil end
+                    if f.level ~= level then f.level = level; f:SetFrameLevel(level) end
                     -- (The same lanes as the sparks: docked, the target button's goes the
                     -- other way and the two start together; else the self button's is behind.)
                     local BB, FU = ns.buffButton, ns.fuse
@@ -165,7 +163,7 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
             end
         end
     end
-end)
+end, 0.03)
 S._frames = frames   -- (tests)
 
 ns.commands.sheen = function(arg)

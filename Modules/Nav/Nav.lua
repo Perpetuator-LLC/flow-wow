@@ -745,6 +745,7 @@ local tidyWaiting, tidyJobs, tidyNow = {}, {}, nil
 local tidyStep, tidyFrame
 local function runTidies(self)
     if ns.InFight() then return end   -- (a fight first; the old network serves meanwhile)
+    if ns.Paused() then self:Hide() return end   -- (in a dungeon: goes on when you're out, below)
     if not tidyNow then
         local cont = table.remove(tidyJobs, 1)
         if not cont then self:Hide() return end
@@ -771,6 +772,7 @@ function N.ScheduleTidy(cont)
     tidyJobs[#tidyJobs + 1] = cont
     C_Timer.After(1, function() tidyFrame:Show() end)
 end
+ns:Register("insidePause", "trails", { went = function() if tidyFrame and (tidyNow or #tidyJobs > 0) then tidyFrame:Show() end end })
 -- Pure: is a continent's network tidied after login? Walked since its last tidy, or (0.35.818)
 -- left stuck full by an older Flow: the tidy now forgets enough to learn again.
 function N.TidyAtLogin(g)
@@ -1040,6 +1042,10 @@ end
 -- refresh (collectSoon below) gathers one source per frame instead and
 -- hands the list in as `gathered`, so no one frame does all of it.
 function N:Collect(gathered)
+    -- (26.53.32) In a dungeon or a raid the route waits (InsidePause.lua): once you're out it's gathered, with whatever
+    -- you ticked or picked in there.
+    if not gathered and ns.Paused() then N.litePending = true return end
+    N.cameOutAt = nil   -- (N.Awaits: the steps are in)
     local list = gathered
     -- Asked for directly while a spread-out refresh is still gathering: that
     -- refresh would replace this list with older steps when it finishes, so
@@ -6107,6 +6113,12 @@ local function keysOf(list)
     return out
 end
 
+-- (26.53.32) Out of a dungeon: the steps in hand are those you went in with, some done in there. The step you were heading
+-- for stays until the steps are gathered again, about a second later (N.AWAIT at most), instead of a route of old ones.
+N.AWAIT = 10
+-- Pure: does the plan wait for that gathering? since: GetTime() you came out (nil: it's in).
+function N.Awaits(since, now) return since ~= nil and now - since < N.AWAIT and now >= since end
+
 local function choose(p)
     -- "Do it where you stand" steps (e.g. crafting with no station) follow you.
     for _, goal in ipairs(goals) do
@@ -6131,7 +6143,7 @@ local function choose(p)
         local okA, sp, al = pcall(ns.aloftPlan.Before, p, plan ~= nil)
         if okA then pp, aloft = sp, al end
     end
-    local due = N.planDirty or not plan or (now - planAt > 8 and moved) or now - planAt > 60
+    local due = (N.planDirty or not plan or (now - planAt > 8 and moved) or now - planAt > 60) and not N.Awaits(N.cameOutAt, now)
     if ns.planner and ((aloft and pp ~= nil) or (not aloft and due)) then
         -- On the party route, everyone follows the same route: one member
         -- plans it and the rest take that order and those spots (PartyHelp.lua).
@@ -8381,7 +8393,7 @@ local function watchSpot()
         ns:Log("nav", string.format("nothing at this %s spot: on to the next (%d so far this session)", tostring(goal.prof), N.emptySpots))
     end
 end
-ns.perf.Every(1, "herb and ore spots (1/s)", watchSpot)   -- (0.35.796: timed in /flow perf)
+ns.perf.Every(1, "herb and ore spots (1/s)", watchSpot, { outside = "last" })   -- (0.35.796: timed in /flow perf)
 
 -- A nameplate on screen for one of the step's mobs / NPCs (goal.npcs): the
 -- one nearest the middle of the screen. Returns { x, y (screen pixels), name }.
@@ -8727,6 +8739,11 @@ local function update()
     -- New to Flow: no arrow until you start walking (Reveal.lua).
     if ns.reveal and not ns.reveal:Shown("arrow") then frame:Hide(); if ns.minimapPin then ns.minimapPin:Hide() end return end
     if N.intro then return end   -- the login intro is playing on the arrow (Splash.lua)
+    if ns.Paused() then
+        frame:Hide()
+        if ns.minimapPin then ns.minimapPin:Hide() end
+        return
+    end
     local p = N:PlayerPos()
     if not p then frame:Hide() return end
     if cfg.learn then
@@ -9047,6 +9064,10 @@ local function collectSpread()
     local slicing   -- (26.51.32) { key, step } while a source gathers a piece a frame
     local function step()
         local t0 = clock and clock()
+        if ns.Paused() then   -- (you went into a dungeon meanwhile: gathered when you're out)
+            pendingCollect, gathering, again, busy, N.litePending = false, false, false, false, true
+            return
+        end
         if slicing then
             local ok, done, found = N.SliceStep(slicing.key, slicing.step)
             if not ok or done then
@@ -9104,6 +9125,7 @@ function N.GatherWait(fight, lite, now, lastAt, heldSince)
     return lite and true or false, now - (lastAt or -1000)
 end
 function N.GatherNow()
+    if ns.Paused() then return "later" end   -- (in a dungeon or a raid: not at all, InsidePause.lua)
     local fight = ns.InFight and ns.InFight() or false
     if fight then N.heldSince = N.heldSince or GetTime() end
     local busyNow, since = N.GatherWait(fight, ns.Lite and ns.Lite(), GetTime(), N.liteGatherAt, N.heldSince)
@@ -9127,6 +9149,10 @@ collectSoon = function(quiet, why, secs)
     C_Timer.After(secs or 1, collectSpread)
 end
 local function scheduleCollect(why) collectSoon(false, why) end
+ns:Register("insidePause", "route", { went = function()
+    N.cameOutAt = GetTime()
+    scheduleCollect("out of a dungeon")
+end })
 -- Other modules: re-plan soon (throttled). `why` names the cause in /flow perf.
 function N.RequestCollect(why) collectSoon(false, type(why) == "string" and why or "another part of Flow") end
 -- (26.52.47) You ticked a kind of step on or off: from the next frame, one source a frame, so the route has it in
@@ -9215,13 +9241,17 @@ ns:OnLoad(function(saved)
     ns.theme:UpdateRoute()
     frame = buildArrow()
     local acc, collectAcc, aimAcc = 0, 0, 0
-    local dirtyLooked = false
+    local dirtyLooked, resting = false, false
     local timedUpdate = ns.perf.Wrap(N.ARROW_ROW, update)
     ns.perf.PartsLabel(N.ARROW_ROW, "most in", 6)   -- (0.35.836: choosing the step is split in three, so six show)
     local timedAim = ns.perf.Wrap("arrow: turning (10/s)", N.Aim)
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function(_, dt)
         acc, collectAcc, aimAcc = acc + dt, collectAcc + dt, aimAcc + dt
+        -- (26.53.32) In a dungeon or a raid: one look, which puts the arrow away, and then nothing until you're out.
+        if not ns.Paused() then resting = false
+        elseif resting then return
+        else resting, N.poked = not N.intro, true end
         -- Quiet refresh: events (quests, items, level, skills) already
         -- re-plan at once; this only catches what has no event. Every
         -- N.QUIET_GATHER s, and never in a fight or lite mode (0.35.796).
@@ -9281,6 +9311,7 @@ function N.LogChanged(sig)
     return true
 end
 ns:On("QUEST_LOG_UPDATE", function()
+    if ns.Paused() then N.litePending = true return end   -- (gathered when you're out, whatever changed)
     local ok, sig = pcall(function() return N.LogSignature(ns.quests.LogEntries()) end)
     if N.LogChanged(ok and sig or nil) then scheduleCollect("QUEST_LOG_UPDATE") end
 end)

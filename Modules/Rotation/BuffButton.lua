@@ -1267,12 +1267,8 @@ function BB.JobSteps()
     }
 end
 
-local acc = 0
-local function tick(_, dt)
-    acc = acc + dt
-    if acc < 0.25 and not BB.pokeNow then return end
+local function tick()
     BB.pokeNow = nil
-    acc = 0
     if not btn then return end
     if not BB.On() then
         if not InCombatLockdown() and btn:IsShown() then btn:Hide() end
@@ -1496,7 +1492,7 @@ ns:OnLoad(function()
     build()
     applyKey()
     local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, tick)
+    ns.perf.SetOnUpdate(driver, tick, function() return BB.pokeNow and 0 or 0.25 end)
 end)
 
 ns:On("PLAYER_ENTERING_WORLD", applyKey)

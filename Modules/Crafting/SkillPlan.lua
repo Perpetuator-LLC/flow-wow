@@ -2545,6 +2545,7 @@ ns:Register("navGoal", "skillplan", {
 -- Re-plan when an item the plan counts changes (ore mined, bar smelted...).
 local lastCounts = {}
 ns:On("BAG_UPDATE_DELAYED", function()
+    if ns.Paused() then return end   -- (in a dungeon: the route is gathered when you're out)
     local changed = false
     for id in pairs(watched) do
         local c = count(id)

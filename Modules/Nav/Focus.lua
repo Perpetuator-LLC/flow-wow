@@ -1171,7 +1171,7 @@ ns:OnLoad(function(saved)
         end
     end
     -- (0.35.796: timed in /flow perf; waits out fights.)
-    ns.perf.Every(2, "custom route watch (every 2 s)", function() pcall(F.Watch); pcall(F.UpdateBar); pcall(F.UpdateArrowLine) end, { calm = true })
+    ns.perf.Every(2, "custom route watch (every 2 s)", function() pcall(F.Watch); pcall(F.UpdateBar); pcall(F.UpdateArrowLine) end, { calm = true, outside = "last" })
 end)
 ns:PerCharacter("nav.focus")
 ns:PerCharacter("nav.focusLog")

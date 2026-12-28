@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Next to nothing runs in a dungeon but what you use there** (26.53.32, not checked in game yet): your route, trails, profession plans and improvements wait until you're out, and your bags are judged only for
+  what you loot. Buttons, heals, threat bars and meters are as they were.
 - **Escorts wait for you** (26.53.31, not checked in game yet): a quest that starts an escort or a fight the moment it's accepted is never accepted for you. Its page stays open,
   with a line saying why, until you press Accept. The NPC's other quests are taken first, as before.
 - **Tanks keep tanking** (26.53.30, not checked in game yet): in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that
@@ -1180,7 +1182,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   step and its area, the next 3, 5 or 10, or all (`/flow nav steps 1|3|5|10|all`). The Flow Router always lists
   the whole route.
 - **Lite mode**: in dungeons, raids and boss fights Flow eases off route planning and map
-  updates so it never adds lag; the rotation and the Flow key run as normal.
+  updates so it never adds lag; the rotation and the Flow key run as normal. Inside a dungeon or a raid your route
+  waits altogether (26.53.32) and is worked out once when you come out, with the step you were heading for kept.
 - **Light on your computer**: while you play, Flow does as little as it can. The arrow works
   out the route twice a second and only turns between those looks; in a fight the route waits
   until the fight ends and the background jobs pause. Heavy work waits for something you

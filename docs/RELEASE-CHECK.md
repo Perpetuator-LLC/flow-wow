@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.31; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.32; unchecked)
+
+- [ ] (26.53.32) Walk toward a step, then into a dungeon; do a few pulls and loot, hand in or finish a quest, come out. **See:** inside, buttons, heals, threat bars, meters and the dungeon's quests on the Flow Tracker as ever. Outside, within a few seconds, the arrow
+  on the step you were heading for (or the next, if you did it), nothing you did in there still asked for, no long stutter. "--- broken promises" has nothing new. **(unchecked)**
+- [ ] (26.53.32) After that `/reload` and read "--- perf". **See:** a line for the dungeon with its ms and KB a second (it was 66.8 ms and 3,400 KB in Razorfen Downs on 28 Dec, soon after a reload), and "waited: ... (none ran)". A line "! ran though it should have waited" names a job
+  still to stop. **(unchecked)**
+- [ ] (26.53.32) `/reload` inside a dungeon, then come out. **See:** the route is worked out once and leads to the step you had before the dungeon. At a vendor inside or right after: Flow Seller offers nothing your route, quests or professions want. **(unchecked)**
+- [ ] (26.53.32) Loot an upgrade inside, out of a fight. **See:** its green arrow and the word in chat within a few seconds, as before. **(unchecked)**
 
 - [ ] (26.53.31) With "Accept everything" on, talk to an NPC who has an ordinary quest and then an escort (Belnistrasz in Razorfen Downs, or any escort outside). **See:** the ordinary one is accepted and handed in as ever; the escort's page opens last
   and stays open, "This starts an escort: Flow leaves it to you..." stands over the quest window, and chat says it once. Close the page. **See:** it isn't opened again. Click the quest and press Accept. **See:** it starts, and the line is gone. **(unchecked)**

@@ -105,11 +105,11 @@ end
 function Adv:IsHidden(item) return ns.db.advisor.hidden[Adv.KeyOf(item)] ~= nil end
 function Adv:Hide(item)
     ns.db.advisor.hidden[Adv.KeyOf(item)] = { text = item.text, at = time and time() or 0 }
-    self:Refresh()
+    self:Refresh(true)
 end
 function Adv:Unhide(item)
     ns.db.advisor.hidden[Adv.KeyOf(item)] = nil
-    self:Refresh()
+    self:Refresh(true)
 end
 
 -- The advice you haven't hidden, and the hidden advice that still applies.
@@ -372,12 +372,26 @@ function Adv.Pulse()
     return true
 end
 
-function Adv:Refresh()
+-- (26.53.32) In a dungeon or a raid it isn't gathered by itself (InsidePause.lua: once in 63 ms, for a trainer and a talent
+-- to see to later): once when you're out. Opening the list, /flow advice and a level still answer in there.
+-- asked: you want it now. -> true when it was gathered
+Adv.owed = false
+function Adv:Refresh(asked)
     if InCombatLockdown and InCombatLockdown() then return end
+    if ns.Paused() then
+        if not asked then Adv.owed = true return false end
+        ns.insidePause.Allow("Flow Improvements")
+    end
+    Adv.owed = false
+    return self:Gather()
+end
+function Adv:Gather()
     items = self:Collect()
     Adv.listed = true
     self:Paint()
+    return true
 end
+Adv.Gather = ns.perf.Wrap("Flow Improvements", Adv.Gather)
 -- The button, its count and the panel from the list as last gathered.
 function Adv:Paint()
     if not button or (InCombatLockdown and InCombatLockdown()) then return end
@@ -410,6 +424,7 @@ local function schedule()
         pcall(Adv.Refresh, Adv)
     end)
 end
+ns:Register("insidePause", "advice", { went = function() if Adv.owed then schedule() end end })
 Adv.Schedule = schedule   -- (26.52.82: a part whose answer comes later, TrainTrip.lua)
 
 ns:OnLoad(function(saved)
@@ -447,7 +462,7 @@ ns:On("PLAYER_LOGIN", function()
 end)
 
 ns:On("PLAYER_LEVEL_UP", function()
-    C_Timer.After(2, function() pcall(Adv.Refresh, Adv); Adv:Print(5, true) end)
+    C_Timer.After(2, function() pcall(Adv.Refresh, Adv, true); Adv:Print(5, true) end)
 end)
 
 ns.commands.advice = function(arg)
@@ -456,7 +471,7 @@ ns.commands.advice = function(arg)
         Adv.SetEnabled(arg == "on")   -- (the same switch as its tick in Flow Settings)
         ns:Print("Flow Improvements " .. arg .. (arg == "off" and ": no ! button, nothing said by itself (/flow advice still prints the list)" or ""))
     else
-        Adv:Refresh()
+        Adv:Refresh(true)
         Adv:Print()
     end
 end
@@ -862,7 +877,7 @@ function Adv:TogglePanel()
     GameTooltip:Hide()
     panel = panel or buildPanel()
     if panel:IsShown() then panel:Hide() return end
-    self:Refresh()
+    self:Refresh(true)
     panel:Show()
     self:FillPanel()
 end

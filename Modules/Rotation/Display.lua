@@ -1348,7 +1348,6 @@ local function renderStatus()
     end
 end
 
-local statusElapsed = 1
 local timedStatus = ns.perf.Wrap("status icons (1/s)", renderStatus)   -- (/flow perf)
 -- (0.35.864) Button 1's small icons, for the ring every button shares (HeldRing.lua): repainted the
 -- moment a modifier goes down or up, as buttons 2 to 4's are; the tick paints them as its spells change.
@@ -1370,16 +1369,14 @@ ns:OnLoad(function(saved)
         timedTick()
     end)
     local status = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(status, function(_, dt)
-        statusElapsed = statusElapsed + dt
-        if statusElapsed < 1 then return end
-        statusElapsed = 0
+    local lookNow = ns.perf.SetOnUpdate(status, function()
         local ok, err = pcall(timedStatus)
         if not ok then E.lastError, E.lastErrorAt = "status: " .. tostring(err), GetTime() end
-    end)
+    end, 1)
+    lookNow()
+    ns:On("PLAYER_REGEN_DISABLED", function() lookNow() end)
+    ns:On("PLAYER_REGEN_ENABLED", function() lookNow() end)
 end)
-ns:On("PLAYER_REGEN_DISABLED", function() statusElapsed = 1 end)
-ns:On("PLAYER_REGEN_ENABLED", function() statusElapsed = 1 end)
 
 local function rescan()
     scanButtons()

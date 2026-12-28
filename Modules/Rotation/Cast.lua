@@ -853,12 +853,10 @@ ns:OnLoad(function(saved)
     -- Runs on its own frame: the button hides when there's nothing to press,
     -- and a hidden frame's OnUpdate never runs, so (before 0.35.22) the
     -- button never came back out of combat and the key did nothing.
-    local acc, queueAcc, lastShown = 0, 0, false
+    local queueAcc, lastShown = 0, false
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function(_, dt)
-        acc, queueAcc = acc + dt, queueAcc + dt
-        if acc < 0.1 then return end
-        acc = 0
+        queueAcc = queueAcc + dt
         if not InCombatLockdown() then
             local s = E.shown
             setAction(s)
@@ -878,7 +876,7 @@ ns:OnLoad(function(saved)
             if want ~= btn:IsShown() then btn:SetShown(want) end
         end
         refreshLabels()
-    end)
+    end, 0.1)
 end)
 
 -------------------------------------------------------------------------------

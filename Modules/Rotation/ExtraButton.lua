@@ -1052,14 +1052,11 @@ function X.Glow(b, on)
 end
 refresh = ns.perf.Wrap(X.PERF, refresh)
 local ticker = CreateFrame("Frame")
-local since = 0
-ns.perf.SetOnUpdate(ticker, function(_, dt)
-    since = since + dt
-    if since < X.TICK and not X.pokeNow then return end
-    since, X.pokeNow = 0, nil
+ns.perf.SetOnUpdate(ticker, function()
+    X.pokeNow = nil
     if InCombatLockdown() or not J() then return end
     refresh()
-end)
+end, function() return X.pokeNow and 0 or X.TICK end)
 
 -- (26.52.54) Your line went out or came in: buttons 2 to 4 look again at the next frame, as button 1 does (E.Poke).
 -- A press in the quarter second between would cast again and lose the line.
@@ -1225,11 +1222,7 @@ ns:Register("pressDeck", "buttons 3 and 4", function()
 end)
 -- (In a fight the four-a-second redraw stops: the sweep of what the press casts now is kept up here.)
 local heldDriver = CreateFrame("Frame")
-local sweepAcc = 0
-ns.perf.SetOnUpdate(heldDriver, function(_, dt)
-    sweepAcc = sweepAcc + dt
-    if sweepAcc < 0.25 then return end
-    sweepAcc = 0
+ns.perf.SetOnUpdate(heldDriver, function()
     local now = GetTime()
     for b, btn in pairs(btns) do
         if shown[b] and btn:IsShown() then
@@ -1237,7 +1230,7 @@ ns.perf.SetOnUpdate(heldDriver, function(_, dt)
             X.PaintPresses(btn, now)
         end
     end
-end)
+end, 0.25)
 
 -- Pure: what a button keeps at the pull: its heals (they still matter in a fight), in order;
 -- buffs, food and cures wait for the end of it.

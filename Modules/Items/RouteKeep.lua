@@ -144,7 +144,7 @@ ns:Register("routeKeep", "steps", { wants = function()
     local saved = ns.db and ns.db.routeKeep
     if not saved then return nil end
     saved.made = saved.made or {}
-    RK.Remember(saved.made, RK.RouteGoals(), time(), bagsOf)
+    RK.Remember(saved.made, RK.RouteGoals(), ns.Paused() and ns.insidePause.since or time(), bagsOf)
     return RK.MadeWants(saved.made)
 end })
 
@@ -314,6 +314,7 @@ end
 -- none) built. Before anything leaves your bags; force: built afresh whatever its age (the diagnostics).
 -- -> the list
 function RK.Settle(force)
+    D.Whole()   -- (26.53.32: in a dungeon a bag change forgets only what it touched)
     local had, under, worked = last ~= nil, build ~= nil, false
     if under then stepTimed(math.huge); worked = true end
     -- (A build under way when the bags changed was begun on the old key: once more. Forced with none under way: one.)
@@ -369,6 +370,7 @@ end
 do
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function()
+        if last and (build or lastKey ~= keyNow()) and D.WarmHolds(ns.Paused(), ns.InFight()) then return end
         if build then pcall(stepTimed)
         elseif last and RK.Due(GetTime()) then RK.Start() end
     end)
@@ -436,7 +438,15 @@ ns:Register("disposition", "routeKeep", { order = 1.3, check = verdict })
 
 -- A step's item is remembered as the route changes, not only when a verdict is asked for: a build begun at each
 -- bag change (RK's frame does it, a share a frame; it was the whole list there and then until 26.52.29).
-ns:On("BAG_UPDATE_DELAYED", function() pcall(RK.Start) end)
+-- (26.53.32) Not in a dungeon or a raid: no route is gathered there, so the list has nothing new to say. The one you went in
+-- with stands, a sale has it built whole first (RK.Settle), and coming out builds it (D.Whole).
+ns:On("BAG_UPDATE_DELAYED", function() if last == nil or not ns.Paused() then pcall(RK.Start) end end)
+-- The time in there doesn't count for what a step made (RK.HOLD): no step can say it still wants it.
+ns:Register("insidePause", "route keeps", { went = function(_, secs)
+    for _, e in pairs(ns.db and ns.db.routeKeep and ns.db.routeKeep.made or {}) do
+        if type(e) == "table" and type(e.at) == "number" then e.at = e.at + secs end
+    end
+end })
 
 -- The diagnostics ("--- route keeps").
 function RK.Lines()

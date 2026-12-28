@@ -241,6 +241,26 @@ function LP.HoldLost(rec, trip, now)
     if type(trip) == "table" and (trip.key == rec.key or trip.key == rec.leads) and (trip.till or 0) > (now or 0) then return false end
     return true
 end
+-- (26.53.32) The time you were in a dungeon or a raid doesn't count either (InsidePause.lua): the route waited in there, so
+-- the step you were heading for before it, and what it was held for, are taken up where they were. A reload inside:
+-- its wait for the step first at logout begins when you come out, with the first plan there is.
+-- nav: the saved holds; now: time(); secs: how long you were in; at: GetTime() (nil: that clock is left). -> holds moved
+function LP.CameOut(nav, secs, at)
+    if type(nav) ~= "table" or (secs or 0) <= 0 then return 0 end
+    local RW, B, N = ns.routeWatch, ns.beside, ns.nav
+    local n = LP.Shift({ trip = nav.trip, arrived = nav.arrivedHold, round = nav.roundTrip }, secs)
+    if N.trip and N.trip ~= nav.trip then LP.Shift({ N.trip }, secs) end
+    LP.Shift({ LP.login, B.owed }, secs, { "at" })
+    LP.Shift({ RW.trip0 }, secs, { "t" })
+    LP.Shift({ RW }, secs, { "loadedAt", "since" })
+    LP.Shift({ B }, secs, { "loadedAt" })
+    if at then LP.Shift({ N }, secs, { "loadedAt" }) end
+    ns.routeSettle.pending = nil   -- (a step about to take over counts from the start again)
+    if n > 0 then ns:Log("nav", string.format("out of a dungeon after %s; %d hold(s) moved on by that", LP.Span(secs), n)) end
+    return n
+end
+ns:Register("insidePause", "promise", { went = function(_, secs) LP.CameOut(ns.db and ns.db.nav, secs, GetTime()) end })
+
 -- At load: holds move on by the time away, and the logout's first step becomes this login's promise.
 function LP.Load(nav, now)
     if type(nav) ~= "table" then return nil end

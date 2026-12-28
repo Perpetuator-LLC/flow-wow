@@ -436,6 +436,7 @@ ns:OnLoad(function()
         acc = acc + dt
         if acc < BR.EVERY then return end
         acc = 0
+        if ns.Paused() then if BR.offer then BR.Set(nil) end return end   -- (in a dungeon: your route waits, and so do offers)
         if InCombatLockdown() then return end
         -- (With the countdown on, that answers it; "left alone" only counts with it off.)
         if BR.offer and held() and not BR.Auto() and BR.Age(BR.EVERY) then return end

@@ -404,7 +404,7 @@ function RT.Tick()
     end
     return ask
 end
-ns:OnLoad(function() ns.perf.Every(2, "round trip: the town you're in", RT.Tick) end)
+ns:OnLoad(function() ns.perf.Every(2, "round trip: the town you're in", RT.Tick, { outside = true }) end)
 
 -- Over there, before the cuts are closed: the route is the trip's step, what's beside it or in the town you're in, and the
 -- way home. -> the steps (the same list when no trip is under way)

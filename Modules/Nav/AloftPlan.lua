@@ -283,5 +283,5 @@ function AP.Lines()
 end
 
 ns:OnLoad(function()
-    if ns.perf and ns.perf.Every then ns.perf.Every(1, "aloft: aboard a crossing (1/s)", AP.Tick) end
+    if ns.perf and ns.perf.Every then ns.perf.Every(1, "aloft: aboard a crossing (1/s)", AP.Tick, { outside = true }) end
 end)

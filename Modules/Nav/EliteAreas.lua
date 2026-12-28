@@ -563,7 +563,7 @@ function EA.Look()
     return true
 end
 function EA._Forget() said = nil end   -- (tests)
-ns.perf.NewTicker(1, function() pcall(EA.Look) end)
+ns.perf.Every(1, "elites ahead (1/s)", EA.Look, { outside = true })
 
 -------------------------------------------------------------------------------
 -- What you met there yourself, and where you died

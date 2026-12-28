@@ -80,7 +80,7 @@ local function look()
         fight = yes(InCombatLockdown), swim = yes(IsSwimming), indoor = yes(IsIndoors) }, secs, N.RUN_SPEED)
     if y then ns.db.nav.tripSpeed = N.TripAdd(ns.db.nav.tripSpeed, y, s) end
 end
-ns:OnLoad(function() ns.perf.Every(1, "travel speed: your long walks (1/s)", look) end)
+ns:OnLoad(function() ns.perf.Every(1, "travel speed: your long walks (1/s)", look, { outside = "last" }) end)
 
 -- For the diagnostics ("--- transit").
 function N.TripLine()

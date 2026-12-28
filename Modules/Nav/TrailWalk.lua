@@ -561,6 +561,7 @@ local driver
 function TW.Slice()
     if not job then driver:Hide() return end
     if ns.InFight() then return end
+    if ns.Paused() then driver:Hide() return end   -- (in a dungeon: goes on when you're out)
     jobStart = clock()
     local ok, w = coroutine.resume(job.co)
     local ms = clock() - jobStart
@@ -582,7 +583,7 @@ function TW.Slice()
     if not job then driver:Hide() end
 end
 function TW.Start()
-    if job or (TW.failed or 0) >= 3 or ns.InFight() then return false end
+    if job or (TW.failed or 0) >= 3 or ns.InFight() or ns.Paused() then return false end
     local cont = TW.Due()
     if cont == nil then return false end
     job = { co = coroutine.create(function() return work(cont) end), cont = cont, ms = 0, slices = 0, slowest = 0, t0 = GetTime() }
@@ -590,13 +591,14 @@ function TW.Start()
     return true
 end
 
+ns:Register("insidePause", "walked ways", { went = function() if driver and job then driver:Show() end end })
 ns:OnLoad(function()
     driver = CreateFrame("Frame")
     driver:Hide()
     ns.perf.SetOnUpdate(driver, ns.perf.Wrap("walked ways (a little a frame, now and then)", TW.Slice))
     ns.perf.After(TW.FIRST, function()
         TW.Start()
-        ns.perf.Every(TW.LOOK, "walked ways: work them out again?", TW.Start, { calm = true, lite = true })
+        ns.perf.Every(TW.LOOK, "walked ways: work them out again?", TW.Start, { calm = true, lite = true, outside = true })
     end)
 end)
 

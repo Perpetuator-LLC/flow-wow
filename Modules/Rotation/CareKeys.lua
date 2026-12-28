@@ -590,18 +590,15 @@ end
 -- target button that was): its small icons and labels swap sides. Looked at
 -- twice a second, out of a fight (its icons are the game's secure buttons).
 do
-    local watcher, acc = CreateFrame("Frame"), 0
-    ns.perf.SetOnUpdate(watcher, function(_, dt)
-        acc = acc + dt
-        if acc < 0.5 then return end
-        acc = 0
+    local watcher = CreateFrame("Frame")
+    ns.perf.SetOnUpdate(watcher, function()
         if InCombatLockdown() or not button() or not ns.SelfSide then return end
         local side = ns.SelfSide()
         if side == K.side then return end
         local BB2 = ns.buffButton
         if BB2 and BB2.Docked and BB2.Docked() and BB2.Place then pcall(BB2.Place) end
         pcall(K.Apply)
-    end)
+    end, 0.5)
 end
 
 -- Does one of this key's presses cast this item or spell? -> the slot
@@ -666,14 +663,10 @@ function K.FightKey()
     return s and s.spell or nil
 end
 
-local acc = 0
 local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < 0.5 then return end
-    acc = 0
+ns.perf.SetOnUpdate(driver, function()
     if not InCombatLockdown() then pcall(K.Apply) end
-end)
+end, 0.5)
 -- (The pull: the presses as they always are in a fight, whatever was on the button.)
 ns:On("PLAYER_REGEN_DISABLED", function() pcall(K.Apply, true) end)
 

@@ -890,5 +890,5 @@ ns:Register("help", "focusmode", { order = 8.5, title = "Focus", lines = {
 
 ns:OnLoad(function()
     FM.loadedAt = GetTime()
-    ns.perf.Every(2, "Focus: is the zone done? (every 2 s)", function() FM.Tick() end, { calm = true })
+    ns.perf.Every(2, "Focus: is the zone done? (every 2 s)", function() FM.Tick() end, { calm = true, outside = "last" })
 end)

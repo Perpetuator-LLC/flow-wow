@@ -174,6 +174,7 @@ end
 
 -- The step the arrow is on now.
 function T.Goal()
+    if ns.Paused() then return nil end   -- (in a dungeon: your step is outside, and so is what it needs)
     local cur = ns.nav and ns.nav.current
     local g = cur and cur.goal
     if g and cur.waypoint and g.waypoint == nil then g.waypoint = true end
@@ -237,7 +238,7 @@ ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.trackMine = saved.nav.trackMine or {}
     T.Hook()
-    ns.perf.Every(1, "minimap tracking (1/s)", T.Tick)   -- (0.35.796: timed in /flow perf)
+    ns.perf.Every(1, "minimap tracking (1/s)", T.Tick, { outside = "last" })   -- (0.35.796: timed in /flow perf)
 end)
 ns:PerCharacter("nav.trackMine")
 

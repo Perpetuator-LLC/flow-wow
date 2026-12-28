@@ -3068,7 +3068,7 @@ function D:RefreshToggle()
     self.toggle:Show()
 end
 -- (0.35.796: timed in /flow perf; waits out fights.)
-ns.perf.Every(2, "dungeon run toggle (every 2 s)", function() D.RefreshToggle(D) end, { calm = true })
+ns.perf.Every(2, "dungeon run toggle (every 2 s)", function() D.RefreshToggle(D) end, { calm = true, outside = "last" })
 
 -- Ask your group in chat (0.35.260): "join parties and ask them if they
 -- have those quests". Sharing through Flow only reaches members who run
@@ -3769,7 +3769,9 @@ do
         elapsed = elapsed + dt
         if elapsed < 1 then return end
         elapsed = 0
-        local ok, st = pcall(status)
+        -- (26.53.32: a run worth doing next waits until you're out of this one.)
+        local ok, st = true, nil
+        if not ns.Paused() then ok, st = pcall(status) end
         if not (ok and st) then
             if badge then badge.status = nil; badge:Hide() end
             return

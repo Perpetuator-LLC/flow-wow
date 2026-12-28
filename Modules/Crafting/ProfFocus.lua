@@ -474,7 +474,7 @@ function PF.Watch()
     PF.UpdateArrowLine()
 end
 ns:OnLoad(function()
-    ns.perf.Every(2, "professions mode (every 2 s)", function() pcall(PF.Watch) end, { calm = true })
+    ns.perf.Every(2, "professions mode (every 2 s)", function() pcall(PF.Watch) end, { calm = true, outside = "last" })
 end)
 
 -------------------------------------------------------------------------------

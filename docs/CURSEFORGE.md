@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Lighter in dungeons and raids:** your route, trails, profession plans and improvements wait until you're out; buttons, heals, threat bars and meters run as before (not checked in game yet).
 - **Escorts wait for you:** a quest that starts an escort or a fight the moment it's accepted is never accepted for you; its page stays open until you and your group are ready (not checked in game yet).
 - **Tanks keep tanking:** in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that would end your form or take time to cast (not checked in game yet).
 - **Walks counted by the ground you've walked:** how far the next zone is goes by your own trails, not straight lines over the hills, so walking or flying is judged better (not checked in game yet).

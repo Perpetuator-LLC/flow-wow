@@ -231,16 +231,12 @@ function S.Sync(fight)
     return true
 end
 
-local acc = 0
 local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < 0.2 then return end
-    acc = 0
+ns.perf.SetOnUpdate(driver, function()
     if InCombatLockdown() then return end
     local ok, err = pcall(S.Sync, false)
     if not ok and err ~= S.lastError then S.lastError = err; ns:Log("cast", "click slots: " .. tostring(err)) end
-end)
+end, 0.2)
 -- (After Cast.lua has set the fight's slots: it registered first.)
 ns:On("PLAYER_REGEN_DISABLED", function() pcall(S.Sync, true) end)
 

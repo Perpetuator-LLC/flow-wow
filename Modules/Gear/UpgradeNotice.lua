@@ -135,6 +135,7 @@ U.PER_FRAME = 1
 U.job = nil   -- the fresh look under way: { kept, slots = { { bag, slot, link } }, i, was }
 function U.Fresh()
     if InCombatLockdown() or UnitIsDeadOrGhost("player") or loginQuiet or U.job then return end
+    if ns.Paused() then return end   -- (26.53.32: a second look at every slot, which waits till you're out)
     local D = ns.disposition
     if not (D and D.EachBagItem and D.Redecide and D.Cached) then return end
     U.stats.fresh = U.stats.fresh + 1
@@ -208,7 +209,13 @@ local itemWait
 ns:On("GET_ITEM_INFO_RECEIVED", function()
     if itemWait then return end
     itemWait = true
-    C_Timer.After(2, function() itemWait = false; forget(); soon("item details arrived", 0.1) end)
+    C_Timer.After(2, function()
+        itemWait = false
+        -- (26.53.32) In a dungeon only what had no verdict for want of its details is decided again: others' links and
+        -- loot bring them in all the time, and each forgot the whole bag.
+        if ns.Paused() then ns.disposition.Again() else forget() end
+        soon("item details arrived", 0.1)
+    end)
 end)
 for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
     ns:On(ev, function() C_Timer.After(1, function() pcall(U.RoleCheck) end) end)

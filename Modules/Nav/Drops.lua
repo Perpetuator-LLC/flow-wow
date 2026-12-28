@@ -280,6 +280,7 @@ ns:OnLoad(function(saved)
         acc = acc + dt
         if acc < D.TICK then return end
         acc = 0
+        if ns.Paused() then return end   -- (a fall in a dungeon isn't on any trail)
         pcall(D.Tick)
     end)
 end)

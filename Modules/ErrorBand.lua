@@ -181,18 +181,19 @@ if ns.settings and ns.settings.AddCheck then
     })
 end
 
-local driver, acc = CreateFrame("Frame"), 0
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < EB.EVERY then return end
-    acc = 0
-    pcall(EB.UpdateArrow)
+-- (26.53.32) Neither band up: a look every EB.IDLE is enough, and one at once when the game writes a line.
+EB.IDLE = 0.3
+local driver, idle = CreateFrame("Frame"), false
+local lookNow = ns.perf.SetOnUpdate(driver, function()
+    local okA, arrow = pcall(EB.UpdateArrow)
     local ok, err = pcall(EB.Update)
+    idle = okA and ok and not arrow and err == 0
     if not ok and not EB.failed then
         EB.failed = true
         ns:Log("screen", "error band failed: " .. tostring(err))
     end
-end)
+end, function() return idle and EB.IDLE or EB.EVERY end)
+for _, ev in ipairs({ "UI_ERROR_MESSAGE", "UI_INFO_MESSAGE" }) do ns:On(ev, function() lookNow() end) end
 
 ns.commands.errorband = function(arg)
     arg = (arg or ""):lower()
