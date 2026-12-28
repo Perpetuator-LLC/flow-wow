@@ -1148,6 +1148,12 @@ function N:Collect(gathered)
         local okR, errR = pcall(ns.rivals.Apply, list)
         if not okR then ns:Log("nav", "rival quests: " .. tostring(errR)) end
     end
+    -- (26.52.127) A step that isn't about a mob, in the middle of elites (EliteAreas.lua): it says so, and waits
+    -- while you're alone, as a step to kill an elite does. Before what follows, so what hangs on it says why.
+    if ns.eliteAreas then
+        local okE, errE = pcall(ns.eliteAreas.Apply, list)
+        if not okE then ns:Log("nav", "elites round your steps: " .. tostring(errE)) end
+    end
     -- What steps need first (Needs.lua): after the step that provides it, or
     -- blocked with the reason when nothing on the route does.
     if N.ResolveNeeds then
@@ -5485,6 +5491,7 @@ function N.CustomStep(g, quiet)
     -- (A crossing set as your custom route, for no step beyond it: it's the line itself.)
     if not first and g.key:find("^cross:") and ns.focus.Custom() and #ns.db.nav.focus == 0 then ns.focus.AddKey(g.key, g.text or g.title) end
     if first and not quiet then ns:Print(N.AddedWords(g.text or g.title or g.key)) end
+    if g.canPick then N.RequestCollect("a held step you picked") end   -- (26.52.127: it was off the route; picked, it's on it)
     return res
 end
 -- A menu entry for it. opts: add (function), what, note, says (the tooltip's first sentence), beside (N.CustomAddTip), disabled, why.
@@ -5498,7 +5505,9 @@ function N.CustomAddItem(opts)
     return it
 end
 -- The step menus' entry (the map's pins and areas, the Flow Router's and the Flow Tracker's rows).
+-- disabled: it can't go on the route now. (26.52.127) One held because it's hard alone can: your call (goal.canPick, EliteAreas.lua).
 function N.CustomStepItem(g, disabled)
+    if g and g.canPick then disabled = false end
     return N.CustomAddItem({ disabled = disabled, why = g and (g.text or g.title or g.key) or nil,
         add = function() return N.CustomStep(g) end })
 end

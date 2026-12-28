@@ -84,7 +84,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.route", label = "Hold hard and elite quests while solo",
         tip = "Solo, these quests in your log stay off the route (listed, locked) until you can do them: "
             .. "one above your limit (Flow menu, Quest levels: 2 levels above you as it comes) until you're within it (unless every mob it needs is near your level), "
-            .. "and an elite one until you're 3 levels above its mobs. In a group they're routed as usual.",
+            .. "and an elite one until you're 3 levels above its mobs. So does a step that has you pick something up or talk to somebody in the middle of elites. In a group they're routed as usual.",
         get = Q.HoldHard, set = Q.SetHoldHard }
 end
 -- Joining or leaving a group changes what's held: re-plan then.

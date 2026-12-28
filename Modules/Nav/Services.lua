@@ -82,6 +82,7 @@ function S:Scan()
                 ns.quests:RememberNPC(npc.name, id, npc.spawns, npc.friendlyToFaction)
             end
             if npc and npc.spawns and ns.zoneGather then ns.zoneGather.Offer(id, npc.name) end   -- (26.52.108: a beast you've skinned)
+            if npc and npc.spawns and ns.eliteAreas then ns.eliteAreas.Offer(id, npc) end   -- (26.52.127: who lives where, for steps among elites)
             n = n + 1
             if n % 300 == 0 then coroutine.yield() end
         end

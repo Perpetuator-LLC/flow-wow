@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.126; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.127; unchecked)
 
+- [ ] (26.52.127) Alone, below level 40, with The Vile Reef in your log: look at the Flow Tracker's locked steps. **See:** its tablet waits, "among elites", with a name, levels and "at level 40"; its hand-in says why it waits. After a
+  `/reload` it's locked from the start, and the diagnostics' "--- elite areas" has it with about 11 of 18, and a time under 1 ms for the route's build.
+- [ ] (26.52.127) Right-click that step, "Add to my custom route". **See:** it's on the route with "(elites)", its tooltip names the elites. Go toward it. **See:** once, some 250 yards before it, "Elites ahead: ..." on the screen and in chat,
+  not again beside it. Join a group instead: it comes back by itself. Leave the group while you stand at it: it stays.
+- [ ] (26.52.127) Walk through three or four zones. **See:** no quest giver in a town or an ordinary camp is held as "among elites"; no stutter as you come into a zone. In "--- elite areas", the longest frame is under about 5 ms.
 - [ ] (26.52.126) With an unbound upgrade worth 5g or more in your bags (Ring of the Underwood), point at your Cat set's icon. **See:** "Better for it, but not put on:" and the ring, with its price. On the ring itself: a yellow arrow, and
   "Waits: better for" on its tooltip. Click the icon. **See:** one chat line about the ring; click again: no second one.
 - [ ] (26.52.126) Click "sell it or wear it" in that chat line. **See:** the menu with both, no error window. Choose Wear. **See:** the ring goes on (say yes if the game asks to bind it), chat says so and which other set takes it later. Click the

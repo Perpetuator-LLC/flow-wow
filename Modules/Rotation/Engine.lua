@@ -2270,6 +2270,8 @@ ns:On("PLAYER_DEAD", function()
     ns:Log("death", "  you cast: " .. (#t.casts > 0 and table.concat(t.casts, ", ") or "nothing"))
     -- (0.35.866) What each button held at the pull, and why (PullRecord.lua): for the post-mortem.
     if ns.pullRecord then ns:Log("death", ns.pullRecord.DeathLine()) end
+    -- (26.52.127) Died to an elite at one of your steps: the step remembers it (EliteAreas.lua).
+    if ns.eliteAreas then pcall(ns.eliteAreas.Died, t.enemy, level) end
     -- In chat: what went wrong (developer mode only, 0.35.1008: Flow Deaths keeps every death for everyone).
     if not ns.Dev() then return end
     ns:Print("|cffff6060You died.|r " .. summary)

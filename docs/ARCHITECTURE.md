@@ -515,6 +515,23 @@ hand-in whose next quest is done in the same place.
 - The stepNote `lookAhead`, "--- look ahead" in the diagnostics (what each hand-in opens, counted or why not, both trips in yards, right and wrong guesses),
   "look ahead: ..." in `/flow perf`. Tests: `Modules/Tests/LookAhead.lua`.
 
+### Steps among elites
+
+`Modules/Nav/EliteAreas.lua` (`ns.eliteAreas`, 26.52.127). `Goals.lua` holds a step that asks for an elite's death; this judges the steps with no mob of
+their own (`EA.Counts`: things, places, people, pickups, hand-ins) by who lives round their spots.
+
+- **The rule** (`EA.Judge`): hostile mobs within `EA.NEAR` (60) yd, at least `EA.LEAST` (4) elite of `EA.KINDS` (2) kinds, and `EA.SHARE` (half) of all. Measured on every quest
+  spot of the quest data. `EA.Lives` leaves out who isn't at home there: mobs in more than `EA.ZONES` zones, NPCs with a job, no level; hostility is `ns.mobSides.EnemyOf`'s template.
+  `EA.Step`: the easiest spot decides. No heights: a dungeon's doorstep on your route (`EA.DOOR`) is never held.
+- **Where the mobs come from**: `S:Scan()` (Services.lua) offers each NPC to `EA.Offer` (IDs by zone only). A zone is laid out when a step there needs it (`EA.Lay` in `EA.Work`, `EA.SLICE_MS` a
+  frame, never in a fight), each spot counted once (`EA.facts`), and those among elites kept over a reload (`nav.eliteSpots`). Hostile mobs you meet that the data lacks, or has as
+  ordinary, are kept in `nav.eliteMet`.
+- **On the route**: `N:Collect` calls `EA.Apply(list)` before `N.ResolveNeeds`. `EA.Dress` works on a copy: " (elites)", `goal.amongElites`, its tooltip lines; alone and with `Q.HoldHard()` also
+  `heldAt`, `heldWhy = "elites"`, `blockedBy`, so what depends on it says why. `goal.canPick`: its menu entry isn't grey, and a picked step (`EA.Picked`) isn't held. A step you've
+  been on for `EA.STAY_SECS` and stand at (`EA.STAY_YARDS`) isn't taken away.
+- **Deaths**: `EA.Died` (from Engine.lua's death record) keeps `nav.eliteDeaths[step]` per character; held until you're a level above the one you died at.
+- `EA.Look`, once a second, says "Elites ahead" (`EA.WarnNow`). "--- elite areas" in the diagnostics, "route: elites round your steps" in `/flow perf`. Tests: `Modules/Tests/EliteAreas.lua`.
+
 Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
 
 What a quest pays (`ns.xpValue.Worth(id, questLevel, myLevel, inLog)`, 0.35.820): the game's

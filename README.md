@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Warns about places full of elites** (26.52.127, not checked in game yet): a step in the middle of elites waits while you're alone, and
+  says "(elites)" and warns you on the way when you go. A step you died at to an elite isn't sent again at that level.
 - **A gear set's click takes every upgrade** (26.52.126, not checked in game yet): both better rings and trinkets go on at once, and what
   stays in your bags is named with why, with "sell it or wear it" to click. A yellow arrow marks an upgrade that waits.
 - **Your professions in one row** (26.52.125, not checked in game yet): the top of the Flow Router has a tab for your profession step and one for each gathering
@@ -812,6 +814,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   are on, and so does any step you point at, in either look. Flow Settings, "World map: show the area of a step".
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.
+- **Steps among elites** (26.52.127, not checked in game yet): a step to pick something up, use something or talk to somebody where at least half
+  the hostile mobs within 60 yards are elite waits the same way, with their names and levels. Right-click it, "Add to my custom route", to go anyway: then
+  "Elites ahead" comes once on the way. A step you died at to an elite says so and waits until your next level.
 - **Quest levels beside steps** follow the game's own map filter (Show quest levels, Quest difficulty
   color): red and orange above you, yellow full XP, green easy, olive when the XP drops, grey for none.
 - **Quests** (was Quest levels): in the Flow menu, how far above you a quest may be (your level, +1, +2 as it comes, +3,

@@ -39,6 +39,7 @@ local function enemyOf(npc)
     local t = ok and type(db) == "table" and db.factionTemplate
     return type(t) == "table" and npc.factionID and t[npc.factionID] or nil
 end
+MS.EnemyOf = enemyOf
 -- An NPC: "fight", "no", "unsure", or nil when the data doesn't have it; and its faction template's number.
 function MS.Of(id)
     local npc = ns.quests:QuestieGet("GetNPC", id)

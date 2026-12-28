@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.127
+
+Not checked in game yet:
+
+- **Your route warns you about places full of elites.** "Should your route warn you about elite areas like the Vile Reef?" "Yes, warn me." Its tablet lies among elite murlocs, and Flow sent a level 39 there alone, who died to one.
+  Only steps to kill an elite were looked at. Now every step to pick something up, use something, reach a place or talk to somebody looks at who lives round its spot: at least 4 hostile elites of two kinds within 60 yards, and
+  at least half of all the hostile mobs there. One elite walking through a camp doesn't count, and neither do guards of your side.
+- **Alone, such a step waits** like a step to kill an elite does: listed with a lock, "among elites (Saltscale Warrior, 35-36), hard alone: back on the route at level 40 (or in a group)". What hangs on it (the hand-in, a dungeon run) says so
+  too. If only some of a step's spots are among elites, Flow sends you to the others. "Hold hard and elite quests while solo" in Flow Settings switches the waiting off.
+- **It's your call**: right-click the waiting step and choose "Add to my custom route", and it goes on your route. There, in a group, or with the setting off, it says "(elites)", its tooltip names them with their levels, and once
+  on the way you get "Elites ahead: Saltscale Warrior (35-36), Saltscale Oracle (36-37). Hard alone." on your screen and in chat.
+- **A step you died at to an elite says so**, and Flow doesn't send you back there alone at that level unless you pick it.
+- Flow doesn't know heights: somebody on a hill over a cave of elites can count as among them. "--- elite areas" in the diagnostics has every step it judged, the mobs and the verdict.
+
 ## 26.52.126
 
 Not checked in game yet:

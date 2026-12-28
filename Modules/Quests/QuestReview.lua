@@ -91,11 +91,14 @@ end
 function QR.LogFull(free) return type(free) == "number" and free <= QR.ROOM end
 -- (26.52.13) Pure: why a quest above you waits, said as it is: "elite, too hard to solo until level 43 (or in a
 -- group)", and in a few words ("elite, until level 43"). "on its own, level 40 (you're 36): you can take it
--- again" was no reason to drop The Corrupter. i.heldWhy: "elite" | "level" (Goals.lua).
+-- again" was no reason to drop The Corrupter. i.heldWhy: "elite" | "level" (Goals.lua) | "elites" (Nav/EliteAreas.lua).
 function QR.HeldWords(i)
     if i.heldAt then
         if i.heldWhy == "elite" then
             return string.format("elite, too hard to solo until level %d (or in a group)", i.heldAt), string.format("elite, until level %d", i.heldAt)
+        end
+        if i.heldWhy == "elites" then   -- (26.52.127: EliteAreas.lua)
+            return string.format("among elites, hard alone until level %d (or in a group)", i.heldAt), string.format("among elites, until level %d", i.heldAt)
         end
         return string.format("%stoo hard until level %d (or in a group)", i.level and string.format("level %d, ", i.level) or "", i.heldAt),
             string.format("too hard until level %d", i.heldAt)
