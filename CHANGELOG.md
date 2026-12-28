@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.13
+
+- **"Learn riding" says its price is a guess, and that looking is free.** While the step waits for gold and Flow hasn't seen a riding trainer's own price, pointing at it says: "The 100g is a guess. Right-click to set your waypoint there: looking
+  at the trainer's price is free." Once you've opened a riding trainer's window the line is gone and the real price is used. Tried offline; not checked in game.
+
 ## 26.53.12
 
 - **Flow's self-tests leave your route alone.** They only run on a developer install, or when you type `/flow test`. A reload during a trip to a class trainer across the sea could leave a custom route of one quest behind: a test picked a quest

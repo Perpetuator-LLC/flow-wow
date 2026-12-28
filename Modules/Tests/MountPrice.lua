@@ -109,3 +109,58 @@ ns:Register("test", "farming log: your best zone is one that pays again, not one
     t:ok(ok and (best == nil or (best.zone and best.perHour > 0)), "yours: a zone or nothing" .. (ok and "" or ": " .. tostring(best)))
     t:eq(select(2, pcall(F.BestZone)), best, "asked again at once: the kept answer")
 end)
+
+ns:Register("test", "mount: Learn riding says its price is a guess and that looking is free, until the trainer's is read", function(t)
+    local MT = ns.mounts
+    local learn = MT.Step("riding", {}, { trainer = "Kar" }, nil)
+    t:eq(MT.GuessLine(learn, nil, true, 52.5 * G),
+        "The 100g is a guess. Right-click to set your waypoint there: looking at the trainer's price is free.", "a guess, and a place to go to")
+    t:eq(MT.GuessLine(learn, nil, false, 52.5 * G), nil, "no place: nowhere to set it")
+    t:eq(MT.GuessLine(learn, nil, true, 100 * G), nil, "you can pay: the route goes there by itself")
+    local seen = { cost = 90 * G, level = 40, npc = "Kar" }
+    t:eq(MT.GuessLine(MT.Step("riding", {}, { trainer = "Kar" }, seen), seen, true, 5 * G), nil, "the trainer's price read: gone")
+    t:eq(MT.GuessLine(MT.Step("mount", { hasRiding = true }, { vendor = "Harb" }, nil), nil, true, 5 * G), nil, "the mount's own step has no price")
+end)
+
+ns:Register("test", "click: a held Learn riding step has the line in its tooltip, and its right-click sets the waypoint", function(t)
+    if InCombatLockdown() then return end
+    local MT, N, M, Menu, with = ns.mounts, ns.nav, ns.mapOverlay, ns.menu, ns.tests.With
+    local spot = { map = 1420, x = 0.6, y = 0.5 }   -- (no world place: the same spot wherever you stand)
+    local kept, found = ns.db.mount.riding, nil
+    ns.db.mount.riding = nil
+    local ok, err = pcall(function()
+        with(MT, "State", function() return { level = 40 } end, function()
+            with(MT, "Have", function() return 52.5 * G end, function()
+                with(ns.places, "Points", function() return { spot } end, function() found = ns:Get("navGoal", "mount").collect() end)
+            end)
+        end)
+    end)
+    ns.db.mount.riding = kept
+    if not ok then error(err, 0) end
+    local g = found and found[1]
+    if not (g and g.npcs) then t:ok(true, "(a race with no riding trainer in Flow's list)") return end
+    g.key, g.blockedBy = "test:mount:held", "needs 100g (you have 52.5g)"   -- (as the route holds it: Nav.lua)
+    local tt = N._textTooltip()
+    N:FillTooltip(tt, g)
+    t:ok(table.concat(tt.lines, "\n"):find("The 100g is a guess. Right-click to set your waypoint there", 1, true) ~= nil, "the held step's tooltip and card say it")
+
+    if not (M._ListRows and M._ListRows()) and M._updateList then pcall(M._updateList) end
+    local rows = M._ListRows and M._ListRows()
+    local row = rows and rows[2]
+    if not (row and row:GetScript("OnClick")) then t:ok(true, "(no Flow Router rows: not checked)") return end
+    local was = { row.key, row.goal, row.blocked, row.isHidden, row.fold }
+    row.key, row.goal, row.blocked, row.isHidden, row.fold = g.key, g, g, false, nil
+    local okC, errC = pcall(row:GetScript("OnClick"), row, "RightButton")
+    row.key, row.goal, row.blocked, row.isHidden, row.fold = was[1], was[2], was[3], was[4], was[5]
+    t:ok(okC, "the right-click runs" .. (okC and "" or ": " .. tostring(errC)))
+    local entry
+    for _, it in ipairs(Menu.items or {}) do if tostring(it.text):find("your waypoint", 1, true) and not entry then entry = it end end
+    t:ok(entry and not entry.disabled, "the held step's menu has an entry for your waypoint")
+    local set
+    if entry then
+        with(ns.waypoint, "Set", function(_, map, x, y, note) set = { map, x, y, note } end, function() Menu.Click(entry) end)
+    end
+    t:ok(set and set[1] == spot.map and set[2] == spot.x and set[3] == spot.y, "and it goes to the trainer")
+    t:eq(set and set[4], "Learn riding", "named for the step")
+    Menu:Close()
+end)

@@ -230,6 +230,18 @@ function MT.Step(step, s, data, seen)
     return out
 end
 
+-- Pure: "Learn riding"'s last line while its price is Flow's guess: a look at the trainer's window is free and reads the
+-- real one (MT.ReadTrainer), and the step's right-click menu points the arrow there. nil once a price was read, with no
+-- place to go to, or when you can pay the guess: then the route takes you there by itself.
+-- step: MT.Step's; seen: as in MT.Price; placed: it has a place; have: copper
+function MT.GuessLine(step, seen, placed, have)
+    local cost, _, read = MT.Price(seen)
+    if step.cost ~= cost or read or not placed or have >= cost then return nil end
+    return string.format("The %s is a guess. Right-click to set your waypoint there: looking at the trainer's price is free.", coin(cost))
+end
+
+function MT.Have() return GetMoney and tonumber(A.Safe(GetMoney())) or 0 end
+
 ns:Register("navGoal", "mount", {
     collect = function()
         local s, seen = MT:State(), ns.db.mount.riding
@@ -238,6 +250,7 @@ ns:Register("navGoal", "mount", {
         local _, race = UnitRace("player")
         local g = MT.Step(step, s, ns:Get("mount", race) or {}, seen)
         local points = npcPoints(g.who)
+        g.details[#g.details + 1] = MT.GuessLine(g, seen, #points > 0, MT.Have())
         return { {
             key = "mount:" .. step, kind = "classtrainer", milestone = true, weight = 0.3,
             points = points, npcs = g.who and { g.who } or nil,
@@ -273,7 +286,7 @@ ns:Register("advisor", "mount", {
                 improves = { "Every trip after it is much faster" } } }
         end
         if step ~= "save" then return {} end
-        local have = GetMoney and tonumber(A.Safe(GetMoney())) or 0
+        local have = MT.Have()
         -- (The zones are only looked at while you're short, and seldom: F.BestZone keeps its answer.)
         local zone = have < need and ns.farmLog and ns.farmLog.BestZone() or nil
         local text, enough = MT.SaveText(level, need, have, read, zone)

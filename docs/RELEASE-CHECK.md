@@ -27,8 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.12; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.13; unchecked)
 
+- [ ] (26.53.13) At level 40 without riding and with less than 100g, point at the held "Learn riding" step in the Flow Router. **See:** its last line is "The 100g is a guess. Right-click to set your waypoint there: looking at the trainer's price is free." Right-click it, "Point the arrow here (your waypoint)", and go: the arrow leads to the trainer. Open the trainer's window. **See:** the line is gone and the step has the trainer's price. **(unchecked)**
 - [ ] (26.53.12) On a trip to a class trainer across the sea (Moonglade), before you train, `/reload` twice (a developer install). **See:** the same trip on the route, the order as it was (not "Custom route"), no line in chat about a step "across the sea", and no failed self-test in the diagnostics. **(unchecked)**
 - [ ] (26.53.12) After training there, fly to Thunder Bluff before going home. **See:** "Hearthstone to ... (back to your steps)" stays your first step all the way, and "--- broken promises" has nothing new for it. **(unchecked)**
 - [ ] (26.53.11) Carry two or more kinds of food, one of them Well Fed, and point at each. **See:** one is "the one food Flow keeps for you"; with fewer than 5 of it one other says "kept to eat up too"; the rest are for the vendor or the auction house. The Eat button offers the one Flow keeps. Turn Get my XP bonuses on and off: the route doesn't have you make or buy a dish the bags then sell. **(unchecked)**
