@@ -256,6 +256,12 @@ function SI.Click(set, button)
         if ns.menu and ns.menu.Open then ns.menu:Open(SI.MenuItems(set), { again = function() return SI.MenuItems(set) end }) end
         return "menu"
     end
+    -- (26.53.1: Flow is building sets: it stops, puts your gear back, then this one goes on.)
+    if ns.setBuild.Clicked(set) then
+        ns:Print("Flow stops building gear sets and puts on " .. tostring(set.name) .. ".")
+        return "wait"
+    end
+    if ns.setEdit.busy then ns:Print("Flow is still swapping your gear: try again in a moment.") return "busy" end
     local rows, stay = ns.setChange.For(set)   -- (before it goes on: what the tooltip said)
     if SI.Use(set) then
         C_Timer.After(0.6, function() SI.Refresh() end)
@@ -369,6 +375,7 @@ function SI.Lines()
     end
     -- (26.52.126) What the last clicks did.
     for _, r in ipairs(ns.db.gear.setClicks or {}) do out[#out + 1] = "  clicked " .. ns.keepSets.ClickText(r, date("%d %b %H:%M", r.at or 0)) end
+    for _, l in ipairs(ns.setBuild.Lines()) do out[#out + 1] = l end
     return out
 end
 ns.commands.setsicons = function()

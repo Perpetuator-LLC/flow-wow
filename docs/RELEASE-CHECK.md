@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.127; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.1; unchecked)
 
+- [ ] (26.53.1) Wear your Cat set, note one ring and your trinkets, press Build sets under your bags. **See:** each spec's gear goes on in turn, a line for each, then "Your own gear is back on." and it is, each ring on its finger. Click the
+  Bear icon. **See:** bear gear, no cat piece.
+- [ ] (26.53.1) Put one Bear piece in your bank, press Build sets. **See:** "Your Feral (Bear) set is as it was: ... is in your bank." and the Bear set still has it.
+- [ ] (26.53.1) Press Build sets and click another set's icon at once. **See:** "Flow stops building gear sets and puts on ...", and that set is on at the end.
+- [ ] (26.53.1) Press Build sets and `/reload` at once. **See:** some seconds after, your own gear goes back on.
+- [ ] (26.53.1) Right-click the Cat icon, "Save what you wear into your ... set" with another helm on, then the menu again. **See:** "Back to how it was before you saved your gear into it"; click it: the old helm is in the set again.
 - [ ] (26.52.127) Alone, below level 40, with The Vile Reef in your log: look at the Flow Tracker's locked steps. **See:** its tablet waits, "among elites", with a name, levels and "at level 40"; its hand-in says why it waits. After a
   `/reload` it's locked from the start, and the diagnostics' "--- elite areas" has it with about 11 of 18, and a time under 1 ms for the route's build.
 - [ ] (26.52.127) Right-click that step, "Add to my custom route". **See:** it's on the route with "(elites)", its tooltip names the elites. Go toward it. **See:** once, some 250 yards before it, "Elites ahead: ..." on the screen and in chat,

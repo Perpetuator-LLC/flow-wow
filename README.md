@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Build sets keeps your sets apart** (26.53.1, not checked in game yet): each spec's own set goes on before it's saved, nothing is saved when a
+  piece is missing, and a set's right-click menu has "Back to how it was before ...".
 - **Warns about places full of elites** (26.52.127, not checked in game yet): a step in the middle of elites waits while you're alone, and
   says "(elites)" and warns you on the way when you go. A step you died at to an elite isn't sent again at that level.
 - **A gear set's click takes every upgrade** (26.52.126, not checked in game yet): both better rings and trinkets go on at once, and what
@@ -1338,7 +1340,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   icon's tooltip and once in chat, and has a yellow arrow in your bags.
 - **Keep set for**: a tick for each of your specs under your bags (below the money line). Unticked, gear that's
   only good for that spec is sold like any other you don't need. Build sets makes the game's own
-  equipment sets for the ticked ones (`/flow keepsets`).
+  equipment sets for the ticked ones (`/flow keepsets`): each spec's own set goes on, then what's better for it, it's saved,
+  and your own gear goes back on. If a piece is missing or a fight starts, that set stays as it was and Flow says why. What a set was
+  before it was saved over is in its icon's right-click menu ("Back to how it was before ...").
 - **Flow Banker, To sell**: what the Flow Seller takes at the next vendor or auction house, and
   what's in your bank that Flow would now sell (a material your skill has moved past): Take out
   at a bank brings those to your bags. Hover a thing in To bank for why Flow keeps it; Alt-click

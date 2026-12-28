@@ -234,7 +234,7 @@ ns:Register("test", "click: a gear set icon's right-click menu has the set's own
             b:GetScript("OnClick")(b, "RightButton")
             local shown = ns.menu.shown
             t:eq(shown[1].text, "Cat", "the real menu opens, on that set")
-            for _, want in ipairs({ "Put it on", "Pieces", "Save what you wear into this set", "Move left", "Move right", "Order by name", "Rename", "Delete", "Open the game's Equipment Manager" }) do
+            for _, want in ipairs({ "Put it on", "Pieces", "Save what you wear into your Cat set", "Move left", "Move right", "Order by name", "Rename", "Delete", "Open the game's Equipment Manager" }) do
                 t:ok(row(shown, want) and not row(shown, want).section, "on the menu itself, not folded away: " .. want)
             end
             for _, want in ipairs({ "Picture", "Icon size" }) do t:ok(row(shown, want) and row(shown, want).section, "in a pop-out: " .. want) end
@@ -308,11 +308,12 @@ ns:Register("test", "gear sets: saving into one keeps the slots it leaves alone;
         calls, said = {}, nil
         with(SE, "InFight", function() return false end, function() with(SE, "Busy", function() return false end, function()
         with(SE, "Call", function(what, a) calls[#calls + 1] = what .. (a and ":" .. a or "") return true end, function()
+        with(ns.setCopies, "KeepBefore", function() end, function()
         with(SX, "Items", function() return items end, function() with(SX, "Ignored", function() return ignored, true end, function()
         with(SX, "Worn", function() return worn end, function() with(SX, "Two", function() return false end, function()
             if slot then SE.SetSlot({ id = 7, name = "Cat" }, slot, how, function(_, text) said = text end)
             else with(ns, "Print", function(_, s) said = s end, function() SE.SaveWorn({ id = 7, name = "Cat" }) end) end
-        end) end) end) end) end) end) end)
+        end) end) end) end) end) end) end) end)
         SE.busy = nil
         return table.concat(calls, " ")
     end

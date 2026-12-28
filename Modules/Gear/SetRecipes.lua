@@ -45,10 +45,7 @@ local G = ns.gear
 local SR = {}
 ns.setRecipes = SR
 
-SR.STEP, SR.SETTLE = 0.4, 1.2
-
 local CE = C_EquipmentSet
-local equip = (C_Item and C_Item.EquipItemByName) or EquipItemByName
 
 -- Pure: the picture for a set called `name`.
 --   mine: { [set name] = texture } your own picks; recipes: { { name, icon } };
@@ -176,25 +173,6 @@ function SR.ToPutOn(wants, worn)
     return out
 end
 
-local function wornLinks()
-    local worn, bySlot = {}, {}
-    for slot = 1, 19 do
-        local link = GetInventoryItemLink("player", slot)
-        if link then worn[link] = true; bySlot[slot] = link end
-    end
-    return worn, bySlot
-end
-
--- The game's set you have on now ({ id, name }), or nil.
-local function wornSet()
-    if not (CE and CE.GetEquipmentSetIDs and CE.GetEquipmentSetInfo) then return nil end
-    local ok, ids = pcall(CE.GetEquipmentSetIDs)
-    for _, id in ipairs(ok and ids or {}) do
-        local okI, name, _, _, on = pcall(CE.GetEquipmentSetInfo, id)
-        if okI and on then return { id = id, name = name } end
-    end
-end
-
 -- Pure: the slots a set leaves alone ("Ignore this slot"), when it keeps only `slots`
 -- (0.35.572). -> { slot numbers } (none when it keeps every slot)
 SR.SLOTS = 19
@@ -211,6 +189,11 @@ end
 local function saveAs(name, icon, slots)
     local id = CE.GetEquipmentSetID and CE.GetEquipmentSetID(name) or nil
     local ignored = SR.IgnoredFor(slots)
+    if id and ns.setCopies then
+        local alone = {}
+        for _, s in ipairs(ignored) do alone[s] = true end
+        ns.setCopies.KeepBefore(id, name, "Flow built it again", alone)
+    end
     if CE.IgnoreSlotForSave then for _, s in ipairs(ignored) do pcall(CE.IgnoreSlotForSave, s) end end
     local ok, err
     if id then ok, err = pcall(CE.SaveEquipmentSet, id)
@@ -233,52 +216,42 @@ function SR.KeepsExtra(items, ignored, slots)
     return false
 end
 
--- Builds a recipe's set. done(ok, text) at the end.
+-- A recipe's set as a job for SetBuild.lua. -> the job, or nil and why not
+function SR.Job(key)
+    local r = ns:Get("gearSet", key)
+    if not r then return nil, "Flow has no gear set called " .. tostring(key) .. "." end
+    if not (CE and CE.CreateEquipmentSet and G.sets:HasEquipmentManager()) then return nil, "This game has no equipment sets to build." end
+    local okW, wants = pcall(r.wants)
+    if not okW or type(wants) ~= "table" or #wants == 0 then return nil, string.format("Flow found nothing to make a %s set from (%s).", r.name, tostring(r.what or "its pieces")) end
+    local ignored = {}
+    for _, s in ipairs(SR.IgnoredFor(r.slots)) do ignored[s] = true end
+    return { label = r.name, recipe = key, ignored = ignored, keep = "Your " .. r.name .. " set isn't built",
+        plan = function()
+            local worn, out = {}, {}
+            for _, w in pairs(ns.setBuild.Worn()) do worn[w.link] = true end
+            for _, link in ipairs(SR.ToPutOn(wants, worn)) do
+                local ok, item = pcall(G.Describe, G, link)
+                local slot = ok and item and item.slots and item.slots[1] or r.slots and r.slots[1]
+                if slot then out[#out + 1] = { link = link, id = tonumber(tostring(link):match("item:(%d+)")), slot = slot } end
+            end
+            return out
+        end,
+        save = function()
+            local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)), r.slots)
+            return ok and r.name or nil, err
+        end,
+        text = function(res)
+            return #res.on == 0 and string.format("Saved what you're wearing as your %s set.", r.name)
+                or string.format("Built your %s set (%s). Its icon is on your bags: one click puts it on.", r.name, tostring(r.what or "its pieces"))
+        end }
+end
+-- Builds a recipe's set. done(ok, text) when it's saved (or why it isn't); your own gear then goes back on.
 function SR.Build(key, done)
     done = done or function(_, text) if text then ns:Print(text) end end
-    local r = ns:Get("gearSet", key)
-    if not r then return done(false, "Flow has no gear set called " .. tostring(key) .. ".") end
-    if not (CE and CE.CreateEquipmentSet and G.sets:HasEquipmentManager()) then return done(false, "This game has no equipment sets to build.") end
-    if InCombatLockdown() then return done(false, "Flow builds gear sets out of a fight.") end
-    if SR.building or (ns.keepSets and ns.keepSets.building) then return done(false, "Flow is still building another set.") end
-    local okW, wants = pcall(r.wants)
-    if not okW or type(wants) ~= "table" or #wants == 0 then return done(false, string.format("Flow found nothing to make a %s set from (%s).", r.name, tostring(r.what or "its pieces"))) end
-    local worn, before = wornLinks()
-    local toPut = SR.ToPutOn(wants, worn)
-    if #toPut == 0 then
-        -- You're wearing it all: the set is what you have on.
-        local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)), r.slots)
-        if ns.setIcons then C_Timer.After(0.8, function() ns.setIcons.Refresh() end) end
-        return done(ok, ok and string.format("Saved what you're wearing as your %s set.", r.name) or ("Couldn't save the " .. r.name .. " set: " .. tostring(err)))
-    end
-    if not equip then return done(false, "This game doesn't let Flow put gear on.") end
-    local back = wornSet()
-    SR.building = key
-    for i, link in ipairs(toPut) do
-        C_Timer.After((i - 1) * SR.STEP, function()
-            if SR.building == key and not InCombatLockdown() then pcall(equip, link) end
-        end)
-    end
-    C_Timer.After((#toPut - 1) * SR.STEP + SR.SETTLE, function()
-        if InCombatLockdown() then
-            SR.building = nil
-            return done(false, string.format("A fight started while Flow was building your %s set: it isn't saved, and you may be wearing some of it.", r.name))
-        end
-        local ok, err = saveAs(r.name, (SR.DefaultFor(r.name, r.icon)), r.slots)
-        C_Timer.After(0.5, function()
-            if not InCombatLockdown() then
-                if back and CE.UseEquipmentSet then pcall(CE.UseEquipmentSet, back.id)
-                else for slot = 1, 19 do if before[slot] then pcall(equip, before[slot], slot) end end end
-            end
-            SR.building = nil
-            C_Timer.After(SR.SETTLE, function()
-                if G.sets and G.sets.Refresh then G.sets:Refresh() end
-                if ns.setIcons then ns.setIcons.Refresh() end
-            end)
-            done(ok, ok and string.format("Built your %s set (%s) and put your own gear back on. Its icon is on your bags: one click puts it on.", r.name, tostring(r.what or "its pieces"))
-                or ("Couldn't save the " .. r.name .. " set: " .. tostring(err)))
-        end)
-    end)
+    local job, why = SR.Job(key)
+    if not job then return done(false, why) end
+    local ok, no = ns.setBuild.Run({ job }, done)
+    if not ok then done(false, no) end
 end
 
 -- Does the game have a set by this name already?
@@ -297,19 +270,11 @@ function SR.Offers()
     end
     return out
 end
--- Builds each of them, one after the other.
-function SR.BuildOffered()
-    local list = SR.Offers()
-    local function nextOne(i)
-        local r = list[i]
-        if not r then return end
-        SR.Build(r.key, function(_, text)
-            if text then ns:Print(text) end
-            C_Timer.After(SR.SETTLE + 0.5, function() nextOne(i + 1) end)
-        end)
-    end
-    nextOne(1)
-    return #list
+-- Each of them as a job (Build sets does them after your specs' sets).
+function SR.OfferedJobs()
+    local out = {}
+    for _, r in ipairs(SR.Offers()) do out[#out + 1] = SR.Job(r.key) end
+    return out
 end
 
 -------------------------------------------------------------------------------

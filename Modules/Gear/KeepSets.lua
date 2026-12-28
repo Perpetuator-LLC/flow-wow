@@ -16,9 +16,9 @@
 --     another ticked spec wants it. The spec you level as is always kept.
 --   * "Build sets" (and ticking a spec that has no set yet) makes the game's
 --     own equipment sets, one a ticked spec, named after the spec. The game
---     can only save a set from what you're wearing, so for a spec you aren't
---     wearing Flow puts on what's better for it from your bags, saves the
---     set, and puts your own gear back on. Out of a fight only.
+--     can only save a set from what you're wearing, so Flow puts the spec's
+--     set on, then what's better for it from your bags, saves it, and puts
+--     your own gear back on (SetBuild.lua). Out of a fight only.
 --
 -- The choice is per character (ns.db.gear.keepSet). Before 0.35.342 there
 -- was one switch for all other specs (/flow gear offspec): a spec you haven't
@@ -140,7 +140,7 @@ function K.NotKept(link, diffs)
     return K.NotKeptText(sets, better, others)
 end
 
-local function changed()
+local function refreshed()
     if ns.disposition then ns.disposition:Invalidate() end
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
 end
@@ -171,7 +171,7 @@ end
 function K:Tick(role, on, noBuild)
     ns.db.gear.keepSet = ns.db.gear.keepSet or {}
     ns.db.gear.keepSet[role] = on and true or false
-    changed()
+    refreshed()
     K:Refresh()
     if on and not noBuild and K.autoBuild and G.sets:HasEquipmentManager() and not G.sets:GameSet(role) then
         -- (0.35.573: said, so a tick that makes a set isn't a surprise: "if you click keep set
@@ -507,109 +507,105 @@ function K.WornRole()
     return ns:LevelingRole()
 end
 
--- Saves what you're wearing as this spec's set in the game (a new set named
--- after the spec, or the one the spec already has). -> the set's name, or nil and why.
-function K.Save(role)
+-- Saves what you're wearing as this spec's set in the game (a new set named after the spec, or the one the spec already
+-- has). changed: the slots of the set that got something new ({ [slot] = true }); (26.53.1) every other piece of a set
+-- it has must be on you, or nothing is saved. by: what changed it, for "Back to how it was". -> the set's name, or nil and why.
+function K.Save(role, changed, by)
     if not G.sets:HasEquipmentManager() then return nil, "this game has no equipment sets" end
     if InCombatLockdown() then return nil, "in a fight" end
     local has = G.sets:GameSet(role)
+    local shared = K.SharedWith(role)
+    if shared then return nil, string.format("%s and %s go by the same set, %s", ns:RoleName(role), ns:RoleName(shared), has.name) end
     local name = has and has.name or K.SetName(ns:RoleName(role))
-    -- A spec's set gets its spec's picture (0.35.375: "feral cat should have a cat icon"), else your chest's.
-    -- (0.35.376: or the default you set for sets of that name.)
-    local specIcon = ns.setRecipes and ns.setRecipes.GameIcon((ns.setRecipes.DefaultFor(name, ns:RoleIconPath(role)))) or nil
-    local icon = specIcon or (GetInventoryItemTexture and (GetInventoryItemTexture("player", 5) or GetInventoryItemTexture("player", 16))) or 134400
-    local id = has and has.id or (CE.GetEquipmentSetID and CE.GetEquipmentSetID(name)) or nil
     local ok, err
-    -- (26.52.83: the slots it leaves alone stay left alone: a plain save would have put them all back in.)
-    if id then ok, err = ns.setEdit.SaveInto(id, (ns.setChange.Ignored(id)))
-    else ok, err = pcall(CE.CreateEquipmentSet, name, icon) end
+    if has then ok, err = ns.setEdit.SaveOver(has, changed or {}, by)
+    else
+        -- A spec's set gets its spec's picture (0.35.375: "feral cat should have a cat icon"), else your chest's.
+        -- (0.35.376: or the default you set for sets of that name.)
+        local specIcon = ns.setRecipes and ns.setRecipes.GameIcon((ns.setRecipes.DefaultFor(name, ns:RoleIconPath(role)))) or nil
+        local icon = specIcon or (GetInventoryItemTexture and (GetInventoryItemTexture("player", 5) or GetInventoryItemTexture("player", 16))) or 134400
+        ok, err = ns.setEdit.Create(name, icon)
+    end
     if not ok then
         ns:Log("gear", string.format("saving the %s set failed: %s", name, tostring(err)))
         return nil, tostring(err)
     end
     ns.db.gear.setRoles[role] = name
     G.sets:Refresh()
-    changed()
-    ns:Log("gear", string.format("%s the game's set '%s' for %s from what you wear", id and "updated" or "made", name, role))
+    refreshed()
+    ns:Log("gear", string.format("%s the game's set '%s' for %s from what you wear", has and "updated" or "made", name, role))
     return name
 end
-
--- Makes (or brings up to date) the game's set for a spec. For the spec
--- you're wearing: what you wear. For another: puts on what's better for it
--- from your bags, saves, and puts your own back on. done(ok, text) at the end.
-function K:Build(role, done)
-    done = done or function(_, text) if text then ns:Print(text) end end
-    if not G.sets:HasEquipmentManager() then return done(false, "This game has no equipment sets to build.") end
-    if InCombatLockdown() then return done(false, "Flow builds gear sets out of a fight.") end
-    if K.building then return done(false, "Flow is still building your " .. ns:RoleName(K.building) .. " set.") end
-    local label = ns:RoleName(role)
-    local worn = K.WornRole()
-    if role == worn then
-        local name, why = K.Save(role)
-        return done(name ~= nil, name and string.format("Your %s set is what you're wearing now (the game's set '%s').", label, name)
-            or ("Couldn't save your " .. label .. " set: " .. tostring(why)))
+-- Another spec whose set is this spec's too (you can name one set for both): saved for one, it's the other's no longer.
+function K.SharedWith(role)
+    local s = G.sets:GameSet(role)
+    for _, r in ipairs(G.ROLES) do
+        local o = r ~= role and s and G.sets:GameSet(r)
+        if o and o.id == s.id then return r end
     end
-    local wants = K.Wants(role)
-    if #wants == 0 then
-        local name, why = K.Save(role)
-        return done(name ~= nil, name and string.format("Nothing in your bags is better for %s than what you wear: the game's set '%s' is what you wear now.", label, name)
-            or ("Couldn't save your " .. label .. " set: " .. tostring(why)))
-    end
-    if not equip then return done(false, "This game doesn't let Flow put gear on.") end
-    -- What to come back to: your own set in the game (made now if it has none).
-    if not G.sets:GameSet(worn) then K.Save(worn) end
-    local back = G.sets:GameSet(worn)
-    local before = {}
-    for slot = 1, 19 do before[slot] = GetInventoryItemLink("player", slot) end
-    K.building = role
-    ns:Log("gear", string.format("building the %s set: putting on %d piece(s)", role, #wants))
-    for i, w in ipairs(wants) do
-        C_Timer.After((i - 1) * K.STEP, function()
-            if K.building == role and not InCombatLockdown() then pcall(equip, w.link, w.slot) end
-        end)
-    end
-    C_Timer.After((#wants - 1) * K.STEP + K.SETTLE, function()
-        if InCombatLockdown() then
-            K.building = nil
-            return done(false, string.format("A fight started while Flow was building your %s set: it isn't saved, and you may be wearing some of it.", label))
-        end
-        local name, why = K.Save(role)
-        C_Timer.After(0.5, function()
-            if not InCombatLockdown() then
-                if back and CE.UseEquipmentSet then pcall(CE.UseEquipmentSet, back.id)
-                else for slot = 1, 19 do if before[slot] then pcall(equip, before[slot], slot) end end end
-            end
-            K.building = nil
-            C_Timer.After(K.SETTLE, function() G.sets:Refresh(); changed(); K:Refresh() end)
-            done(name ~= nil, name and string.format("Built your %s set (the game's set '%s') with %d piece(s) from your bags, and put your own gear back on.", label, name, #wants)
-                or ("Couldn't save your " .. label .. " set: " .. tostring(why)))
-        end)
-    end)
+    return nil
 end
 
--- Every ticked spec, one after the other: the one you wear first.
+-- A spec's set as a job for SetBuild.lua: the set it has goes on first, then what's better for it; a spec without one
+-- starts from your own gear. -> the job, or nil and why not
+function K.Job(role)
+    if not G.sets:HasEquipmentManager() then return nil, "This game has no equipment sets to build." end
+    G.sets:Refresh()
+    local has, label = G.sets:GameSet(role), ns:RoleName(role)
+    if not has and K.DeletedCopy(role) then return ns.setCopies.RestoreJob(K.DeletedCopy(role)) end
+    local shared = K.SharedWith(role)
+    if shared then return nil, string.format("Your %s set isn't built: %s goes by the same set, %s, so it would take the other's place. Give it its own: /flow gear set.", label, ns:RoleName(shared), has.name) end
+    local ignored, pieces = has and ns.setChange.Ignored(has.id) or {}, nil
+    if has then
+        pieces = {}
+        for s, id in pairs(ns.setChange.Items(has.id)) do if not ignored[s] then pieces[s] = id end end
+    end
+    return { label = label, role = role, pieces = pieces, use = has and has.id, ignored = ignored, keep = not has and "No " .. label .. " set was made" or nil,
+        plan = function() return K.Plan(role, { linkOf = G.WornLink }) end,
+        save = function(changed)
+            if has and not next(changed) then return has.name end   -- (it holds just this already)
+            return K.Save(role, changed, "Build sets")
+        end,
+        text = function(res)
+            K.SayStay(role, res.stay)
+            local links = {}
+            for i, w in ipairs(res.on) do links[i] = w.link end
+            if not has then
+                return string.format("Made your %s set (the game's set '%s') from what you wear%s.", label, tostring(res.name),
+                    #links > 0 and " and what's better for it in your bags: " .. table.concat(links, ", ") or "")
+            end
+            return #links > 0 and string.format("Your %s set now has %s, better for it.", label, table.concat(links, ", "))
+                or string.format("Your %s set is up to date: nothing in your bags goes on for it.", label)
+        end }
+end
+
+-- Makes (or brings up to date) the game's set for a spec. done(ok, text) when it's saved, or why it isn't; your own gear
+-- then goes back on.
+function K:Build(role, done)
+    done = done or function(_, text) if text then ns:Print(text) end end
+    if InCombatLockdown() then return done(false, "Flow builds gear sets out of a fight.") end
+    local job, why = K.Job(role)
+    if not job then return done(false, why) end
+    local ok, no = ns.setBuild.Run({ job }, done)
+    if not ok then done(false, no) end
+end
+
+-- Every ticked spec, one after the other: the one you wear first. Then the other sets Flow can build (Fishing).
 function K:BuildAll()
-    local worn, queue = K.WornRole(), {}
-    if K.Keeps(worn) then queue[#queue + 1] = worn end
+    local worn, jobs = K.WornRole(), {}
+    local function add(role)
+        local job, why = K.Job(role)
+        if job then jobs[#jobs + 1] = job else ns:Print(why) end
+    end
+    if K.Keeps(worn) then add(worn) end
     for _, role in ipairs(G.ROLES) do
-        if role ~= worn and K.Keeps(role) then queue[#queue + 1] = role end
+        if role ~= worn and K.Keeps(role) then add(role) end
     end
-    local function nextOne(i)
-        local role = queue[i]
-        -- (After your specs: the other sets Flow can build, Fishing: SetRecipes.lua.)
-        if not role then
-            if ns.setRecipes then ns.setRecipes.BuildOffered() end
-            return
-        end
-        -- (0.35.573: a spec whose set was deleted gets it back from Flow's copy, not a new one.)
-        local make = (not G.sets:GameSet(role) and K.DeletedCopy(role)) and K.MakeSet or K.Build
-        make(K, role, function(ok, text)
-            if text then ns:Print(text) end
-            if ok then C_Timer.After(K.SETTLE + 0.5, function() nextOne(i + 1) end) end
-        end)
-    end
-    nextOne(1)
-    return #queue
+    for _, job in ipairs(ns.setRecipes and ns.setRecipes.OfferedJobs() or {}) do jobs[#jobs + 1] = job end
+    if #jobs == 0 then return 0 end
+    local ok, no = ns.setBuild.Run(jobs, function(_, text) if text then ns:Print(text) end end)
+    if not ok then ns:Print(no) return 0 end
+    return #jobs
 end
 
 
@@ -704,19 +700,36 @@ function K.WentOn(wants, linkOf)
     end
     return on, not_
 end
--- A piece of the set that lies in your bank and isn't on you: saved now, the set would lose it. -> item ID, or nil
-local function inBank(role, wants)
+-- The slots those pieces change (a hand: both).
+local function slotsOf(wants)
+    local out = {}
+    for _, w in ipairs(wants) do
+        out[w.slot] = true
+        if w.slot == 16 or w.slot == 17 then out[16], out[17] = true, true end
+    end
+    return out
+end
+-- A piece of the set that isn't on you, but for the slots given: saved now, the set would lose it, and have what you wear
+-- there instead, another spec's (26.53.1: whatever keeps it off, not only the bank). -> item ID and "bank" or "gone", or nil
+local function notOn(role, but)
     local gs = G.sets:GameSet(role)
     if not gs then return nil end
-    local but = {}
-    for _, w in ipairs(wants) do
-        but[w.slot] = true
-        if w.slot == 16 or w.slot == 17 then but[16], but[17] = true, true end
+    local p = ns.setEdit.NotOn(gs.items, gs.ignored, ns.setChange.Worn(), but)[1]
+    if not p then return nil end
+    return p.id, ns.skillPlan and ns.skillPlan.BankCount(p.id) > 0 and "bank" or "gone"
+end
+-- What's in a slot, for a click on a spec's set: a piece of the set that lies in your bank still counts as there, so nothing
+-- weaker takes its place in the set.
+local function wornOrBanked(role)
+    local gs = G.sets:GameSet(role)
+    return function(slot)
+        local worn, id = G.WornLink(slot), gs and not (gs.ignored and gs.ignored[slot]) and gs.items and gs.items[slot]
+        if id and id > 1 and tonumber(tostring(worn):match("item:(%d+)")) ~= id and ns.skillPlan and ns.skillPlan.BankCount(id) > 0
+            and ns.api.Count(id) < 1 then
+            return G.sets:Link(role, slot)
+        end
+        return worn
     end
-    for _, p in ipairs(ns.setEdit.NotOn(gs.items, gs.ignored, ns.setChange.Worn(), but)) do
-        if ns.skillPlan and ns.skillPlan.BankCount(p.id) > 0 then return p.id end
-    end
-    return nil
 end
 
 -- Puts on everything in your bags that's better for this spec than what you wear, and saves the spec's set. For right
@@ -725,7 +738,7 @@ function K:TopUp(role, done, rec)
     done = done or function(_, text) if text then ns:Print(text) end end
     rec = rec or {}
     if InCombatLockdown() or ns.setEdit.Busy() or not K.CanEquip() then rec.saved = "a fight, or Flow was still swapping gear" return done(false) end
-    local wants, stay = K.Plan(role, { linkOf = G.WornLink })
+    local wants, stay = K.Plan(role, { linkOf = wornOrBanked(role) })
     rec.stay = stayWords(stay)
     if #wants == 0 then     -- (nothing better goes on: the set is as good as your bags allow)
         rec.saved = "nothing to save"
@@ -752,16 +765,18 @@ function K:TopUp(role, done, rec)
         rec.up, rec.failed = {}, {}
         for i, w in ipairs(on) do links[i], rec.up[i] = w.link, nameOf(w) end
         for i, w in ipairs(off) do rec.failed[i] = nameOf(w) end
-        local banked = inBank(role, on)
+        local off1, where = notOn(role, slotsOf(on))
         local name, why
-        if #on > 0 and not banked then name, why = K.Save(role) end
-        rec.saved = name and "saved" or banked and "not saved: a piece of it is in your bank" or #on == 0 and "nothing to save" or ("not saved: " .. tostring(why))
+        if #on > 0 and not off1 then name, why = K.Save(role, slotsOf(on), nameOf(on[1]) .. (#on > 1 and " and " .. (#on - 1) .. " more" or "") .. " went in") end
+        rec.saved = name and "saved" or off1 and (where == "bank" and "not saved: a piece of it is in your bank" or "not saved: " .. nameOf({ id = off1 }) .. ", a piece of it, isn't on you") or #on == 0 and "nothing to save" or ("not saved: " .. tostring(why))
         K:Refresh()
         if ns.setIcons then ns.setIcons.Refresh() end
         if name then done(true, K.TopUpText(label, links))
-        elseif banked then
-            done(false, string.format("Put on %s (better for %s). The set isn't saved with it: %s of it is in your bank, and it would lose it. Take that out, then click the set again.",
-                table.concat(links, ", "), label, ns.setChange.Name({ id = banked })))
+        elseif off1 and #on > 0 then
+            local piece = ns.setChange.Name({ id = off1 })
+            done(false, string.format("Put on %s (better for %s). The set isn't saved with it: %s", table.concat(links, ", "), label, where == "bank"
+                and piece .. " of it is in your bank, and it would lose it. Take that out, then click the set again."
+                or piece .. ", a piece of it, isn't on you, and what you wear there would take its place. Right-click its icon, Pieces, to change that slot."))
         elseif #on > 0 then done(false, "Couldn't save your " .. label .. " set: " .. tostring(why))
         else done(false) end
         if #off > 0 then
@@ -918,6 +933,53 @@ if C_Timer and C_Timer.NewTicker then
 end
 ns:PerCharacter("gear.lastRole")
 
+-- (26.53.1) Whose gear is it? Another spec's set you have more of on you than this one's: this one isn't saved with it.
+-- Pure. sets: { [role] = { [slot] = id } }; worn: { [slot] = { id } } -> that spec, or nil
+function K.Nearer(role, sets, worn)
+    local have = {}
+    for _, w in pairs(worn or {}) do have[w.id] = true end
+    local function count(r)
+        local n = 0
+        for _, id in pairs(sets[r] or {}) do if type(id) == "number" and id > 1 and have[id] then n = n + 1 end end
+        return n
+    end
+    local mine = count(role)
+    for _, r in ipairs(G.ROLES) do if r ~= role and sets[r] and count(r) > mine then return r end end
+    return nil
+end
+local function setItems()
+    local out = {}
+    for _, r in ipairs(G.ROLES) do local s = G.sets:GameSet(r); out[r] = s and s.items end
+    return out
+end
+-- The slots where you wear something else than the spec's set has, and the first of those pieces. A slot the set has nothing
+-- for counts only when what's there is worth something to the spec or is no other spec's.
+function K.NewSlots(role)
+    local s = G.sets:GameSet(role)
+    local out, first = {}, nil
+    if not s then return out, nil end
+    local worn = ns.setChange.Worn()
+    for slot = 1, 19 do
+        local w, id = worn[slot], s.items and s.items[slot]
+        if id and id <= 1 then id = nil end
+        if w and w.id ~= id and not (s.ignored and s.ignored[slot]) then
+            local mine = id ~= nil
+            if not mine then
+                local ok, item = pcall(G.Describe, G, w.link)
+                local okS, scores = pcall(G.Score, G, ok and item)
+                mine = okS and scores and (scores[role] or 0) >= K.MIN_DIFF or #G.sets:RolesContaining(w.link) == 0
+            end
+            if mine then
+                out[slot] = true
+                first = first or w
+                if slot == 16 and ns.setChange.Two(w) then out[17] = true end
+                if slot == 17 and not worn[16] then out[16] = true end
+            end
+        end
+    end
+    return out, first
+end
+
 function K.Follow()
     if not (ns.db and ns.db.gear) or InCombatLockdown() or not G.sets:HasEquipmentManager() then return end
     local busy = ns.setEdit.Busy()
@@ -945,7 +1007,15 @@ function K.Follow()
         K.heldFor = nil
     end
     if K.FollowPlan(role, on ~= nil, #K.Wants(role), busy and true or false, K.FollowOn(), worse) == "save" then
-        local name = K.Save(role)
+        local other = K.Nearer(role, setItems(), ns.setChange.Worn())
+        if other then
+            if K.heldFor ~= other then ns:Log("gear", string.format("the %s set is left as it was: you wear more of the %s set", tostring(role), other)) end
+            K.heldFor = other
+            return
+        end
+        local changed, new = K.NewSlots(role)
+        if not new then return end
+        local name = K.Save(role, changed, nameOf(new) .. " went in")
         if name then
             ns:Print(string.format("Your %s set now has what you're wearing (you put on something better for it).", ns:RoleName(role)))
             if ns.setIcons then ns.setIcons.Refresh() end
@@ -1039,7 +1109,7 @@ local function makeBar(frame)
         ns.Tip(self, "ANCHOR_TOPLEFT")
         GameTooltip:AddLine("Build sets", 1, 1, 1)
         GameTooltip:AddLine("Makes the game's own equipment set for each ticked spec (character window, Equipment Manager), named after the spec.", 0.8, 0.8, 0.8, true)
-        GameTooltip:AddLine("The spec you're wearing: saved as it is. Another: Flow puts on what's better for it from your bags, saves the set, and puts your own gear back on. Out of a fight only.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Each spec's set goes on, then what's better for it from your bags; Flow saves it and puts your own gear back on. A spec without a set starts from what you wear. If a piece doesn't go on, or a fight starts, that set stays as it was. Out of a fight only.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     bar.build:SetScript("OnLeave", function() GameTooltip:Hide() end)

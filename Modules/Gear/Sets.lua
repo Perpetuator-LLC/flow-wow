@@ -43,7 +43,7 @@ function S:Refresh()
     wipe(blizz)
     if not self:HasEquipmentManager() then return end
     local chosen = ns.db.gear.setRoles or {}
-    local sets = {}
+    local sets, taken = {}, {}
     for _, id in ipairs(C_EquipmentSet.GetEquipmentSetIDs() or {}) do
         local name = C_EquipmentSet.GetEquipmentSetInfo(id)
         if name then sets[#sets + 1] = { id = id, name = name } end
@@ -51,7 +51,16 @@ function S:Refresh()
     -- Explicit choices first, then name keywords for roles still free.
     for _, role in ipairs(ROLES) do
         for _, s in ipairs(sets) do
-            if chosen[role] and s.name == chosen[role] then blizz[role] = s end
+            if chosen[role] and s.name == chosen[role] then blizz[role] = s; taken[s.id] = true end
+        end
+    end
+    -- (26.53.1: then a set named as Flow names the spec's, "Feral (Bear)": building that spec's would save over it as if it
+    -- weren't there. And one set is never guessed to be two specs'.)
+    local K = ns.keepSets
+    for _, role in ipairs(K and ROLES or {}) do
+        local name = K.SetName(ns:RoleName(role))
+        for _, s in ipairs(sets) do
+            if not blizz[role] and not taken[s.id] and s.name == name then blizz[role] = s; taken[s.id] = true end
         end
     end
     for _, role in ipairs(ROLES) do
@@ -59,7 +68,7 @@ function S:Refresh()
             for _, s in ipairs(sets) do
                 local lname = s.name:lower()
                 for _, w in ipairs(KEYWORDS[role]) do
-                    if not blizz[role] and lname:find(w, 1, true) then blizz[role] = s end
+                    if not blizz[role] and not taken[s.id] and lname:find(w, 1, true) then blizz[role] = s; taken[s.id] = true end
                 end
             end
         end

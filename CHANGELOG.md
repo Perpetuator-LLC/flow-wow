@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.1
+
+Not checked in game yet:
+
+- **Build sets never saves one spec's gear over another spec's set.** Pressed in cat gear, it put on what your bags had better for Bear, or nothing, and saved all you wore as the Bear set. Now each spec's own set goes on first, then
+  what's better for it, and it's saved only when exactly that is on you. A spec without a set still starts from what you wear. At the end your own gear is back on, empty slots empty again.
+- **When something goes wrong the set stays as it was**, and one line says which one and why: a piece in your bank, gone, or not going on (full bags, the game asking whether to bind it), a fight, a change of gear by you. Click a set's
+  icon meanwhile and Flow stops building, puts your gear back and then puts that set on. After a fight, or a reload in the middle, your own gear still comes back.
+- **The same care wherever Flow saves a set:** a click on a set's icon, an upgrade you put on, the Fishing set, and a deleted set you restore. A restored set used to take whatever you wore into the slots whose piece was gone; those are
+  left alone now. A set you made yourself under the spec's name ("Feral (Bear)") counts as that spec's.
+- **"Back to how it was before ..."** in a set icon's right-click menu: what a set was before it was last saved over, up to three times back, with what it takes back on its tooltip. It starts with this version: a set saved wrong before it
+  can't be brought back this way, so look over your sets once.
+- "Save what you wear into your Bear set" names the set, and tells you when you're wearing another one.
+
 ## 26.52.127
 
 Not checked in game yet:

@@ -28,8 +28,8 @@ SE.NAME_MAX = 16     -- letters the game takes
 
 -- Is Flow in the middle of swapping gear for a set? (One question, for whatever saves or follows your sets.)
 function SE.Busy()
-    local K, SR, SC = ns.keepSets, ns.setRecipes, ns.setCopies
-    return (SE.busy or (K and (K.building or K.topping)) or (SR and SR.building) or (SC and SC.busy)) and true or false
+    local K, SB = ns.keepSets, ns.setBuild
+    return (SE.busy or (K and K.topping) or (SB and SB.busy)) and true or false
 end
 -- Can a set be changed now? -> true, or false having said why
 SE.FIGHT = "The game keeps gear sets as they are in a fight: try again after it."
@@ -48,8 +48,8 @@ function SE.Call(what, ...)
 end
 function SE.Equip(link, slot) if equip and link then return pcall(equip, link, slot) end return false end
 
--- Saves what you wear into a set the game has, leaving `ignored` slots ({ [slot] = true }) alone. -> ok, error
-function SE.SaveInto(id, ignored)
+-- Saves what you wear with fn, leaving `ignored` slots ({ [slot] = true }) alone. -> ok, error
+local function saving(ignored, fn)
     -- (Slots flagged by an open Equipment Manager are for its own next save, not for this one.)
     if CE and CE.ClearIgnoredSlotsForSave then SE.Call("ClearIgnoredSlotsForSave") end
     local flagged = {}
@@ -61,10 +61,31 @@ function SE.SaveInto(id, ignored)
         end
         flagged[#flagged + 1] = slot
     end
-    local ok, err = SE.Call("SaveEquipmentSet", id)
+    local ok, err = fn()
     if CE and CE.ClearIgnoredSlotsForSave then SE.Call("ClearIgnoredSlotsForSave")
     else for _, s in ipairs(flagged) do SE.Call("UnignoreSlotForSave", s) end end
     return ok, err
+end
+
+-- What you wear over a set the game has. name, by: the set and what changes it ("Build sets"): what it was before is kept
+-- to go back to (SetCopies.lua). For a set you chose to change yourself; what Flow changes goes through SE.SaveOver.
+function SE.SaveInto(id, ignored, name, by)
+    if name and ns.setCopies then ns.setCopies.KeepBefore(id, name, by, ignored) end
+    return saving(ignored, function() return SE.Call("SaveEquipmentSet", id) end)
+end
+-- What you wear as a new set.
+function SE.Create(name, icon, ignored)
+    return saving(ignored, function() return SE.Call("CreateEquipmentSet", name, icon) end)
+end
+-- (26.53.1) What Flow itself saves over a set: only with every other piece of the set on you, so it's never another
+-- spec's gear. changed: { [slot] = true } the slots that got something new. Something on you in a slot the set has nothing
+-- for isn't put in: the set leaves that slot alone. -> ok, error, the pieces that aren't on
+function SE.SaveOver(set, changed, by)
+    local SX = ns.setChange
+    local items, ignored, worn = SX.Items(set.id), (SX.Ignored(set.id)), SX.Worn()
+    local off = SE.NotOn(items, ignored, worn, changed)
+    if #off > 0 then return false, SX.Name(off[1]) .. ", a piece of it, isn't on you", off end
+    return SE.SaveInto(set.id, SE.IgnoredAfter(ignored, {}, nil, SE.Strays(items, ignored, worn, changed)), set.name, by)
 end
 
 -- A set Flow has a recipe for (Fishing: only its pole) that you changed yourself: yours now, not built again (SR.FixSlots).
@@ -90,7 +111,7 @@ end
 function SE.SaveWorn(set)
     if not (set and set.id) or not SE.Can() then return false end
     local ignored = ns.setChange.Ignored(set.id)
-    local ok, err = SE.SaveInto(set.id, ignored)
+    local ok, err = SE.SaveInto(set.id, ignored, set.name, "you saved your gear into it")
     ns:Log("gear", string.format("saved what's worn into the set '%s': %s", tostring(set.name), ok and "ok" or tostring(err)))
     local n = 0
     for _ in pairs(ignored) do n = n + 1 end
@@ -163,7 +184,7 @@ function SE.SetSlot(set, slot, how, done)
         if #off > 0 then
             return false, string.format("Flow left your %s set as it was: %s couldn't be put on (in your bank, or gone), and saving would have lost it from the set.", set.name, SX.Name({ id = off[1].id }))
         end
-        local ok, err = SE.SaveInto(set.id, want)
+        local ok, err = SE.SaveInto(set.id, want, set.name, "you changed its " .. word)
         ns:Log("gear", string.format("set '%s', %s: %s -> %s", set.name, word, how, ok and "ok" or tostring(err)))
         if not ok then return false, string.format("Couldn't change your %s set: %s", set.name, tostring(err)) end
         SE.Yours(set.name)
@@ -210,15 +231,9 @@ function SE.SetSlot(set, slot, how, done)
 end
 -- Your own gear back on, piece by piece; then fn.
 function SE.PutBack(before, fn)
-    local now, list = ns.setChange.Worn(), {}
-    for slot = 1, 19 do
-        if before[slot] and not (now[slot] and now[slot].link == before[slot].link) then list[#list + 1] = slot end
-    end
-    for i, slot in ipairs(list) do
-        C_Timer.After((i - 1) * SE.STEP, function() if not SE.InFight() then SE.Equip(before[slot].link, slot) end end)
-    end
-    C_Timer.After(#list * SE.STEP + 1.7, fn)   -- (past the look KeepSets.lua takes 1.5 s after a change of gear)
-    return #list
+    local links = {}
+    for slot, w in pairs(before) do links[slot] = w.link end
+    ns.setBuild.PutBack(links, function() C_Timer.After(ns.setBuild.CALM, fn) end)
 end
 
 -------------------------------------------------------------------------------
@@ -237,6 +252,7 @@ end
 function SE.Carry(old, new)
     local g = ns.db.gear
     ns.setOrder.Renamed(old, new)
+    if g.setBefore and g.setBefore[old] then g.setBefore[new], g.setBefore[old] = g.setBefore[old], nil end
     for _, key in ipairs({ "setIcon", "setDefault" }) do
         local list = g[key]
         if list and list[old] ~= nil and list[new] == nil then
@@ -365,9 +381,12 @@ function SE.MenuItems(set)
     if fight then out[#out + 1] = { text = SE.FIGHT, disabled = true } end
     out[#out + 1] = { text = "Pieces", opens = true, disabled = not set.id, tip = "Every slot of the set: leave one alone, or put in what you're wearing there.",
         func = function() ns.menu:Open(SE.PieceItems(set), { again = function() return SE.PieceItems(set) end }) end }
-    out[#out + 1] = { text = "Save what you wear into this set", opens = true, disabled = fight or not set.id, func = function()
-        ask("Save into " .. set.name, { "It then holds what you're wearing now.", "What it had before is gone." }, "Yes, save it", function() SE.SaveWorn(set) end)
+    out[#out + 1] = { text = "Save what you wear into your " .. tostring(set.name) .. " set", opens = true, disabled = fight or not set.id, func = function()
+        local on = ns.keepSets.SetOn()
+        ask("Save into " .. set.name, { on and on ~= set.name and string.format("You're wearing your %s set: %s then holds that gear.", on, set.name) or "It then holds what you're wearing now.",
+            "What it had before stays in this menu: \"Back to how it was\"." }, "Yes, save it", function() SE.SaveWorn(set) end)
     end }
+    for _, it in ipairs(ns.setCopies and ns.setCopies.BackItems(set, fight) or {}) do out[#out + 1] = it end
     local tip = "The order of the icons on your bags, and wherever Flow lists your sets. You can also drag an icon. The game's own Equipment Manager keeps its own order: it has no way to change it."
     local function step(text, by, can)
         out[#out + 1] = { text = text, stay = true, disabled = not can, tip = tip, by = by,

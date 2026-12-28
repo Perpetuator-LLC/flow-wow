@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Build sets keeps your specs apart:** each spec's own set goes on before it's saved, your own gear comes back after, and a set saved over can go back to how it was (not checked in game yet).
 - **Warns about places full of elites:** a quest thing or a quest giver in the middle of elites waits while you're alone, and Flow says "Elites ahead" on the way when you go anyway (not checked in game yet).
 - **One click, all your best gear:** a gear set's icon on your bags puts on every upgrade for that spec, both rings and trinkets too. What stays behind is named with why, and a yellow arrow marks an upgrade that waits for you (not checked in game yet).
 - **Tooltips say what gear changes for you:** each spec's icon with a green plus, a red minus or a yellow 0 against what you have, instead of the item's own score (not checked in game yet).
@@ -84,8 +85,6 @@ each marked "not checked in game yet": reports are very welcome.
   or buy, and a quiet bag reminder on your route (not checked in game yet).
 - **One choice per profession:** Level it as I go, Level it fast (Flow plans what to learn, buy and make, and the
   cost) or Not now (sell its materials), on each profession's row in Flow Professions (not checked in game yet).
-- **Flow Auctions posts at a fresh price,** and your bag marks and its Sell list agree on what's worth posting: what
-  one sold leaves after the cut and the deposit must beat a vendor (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

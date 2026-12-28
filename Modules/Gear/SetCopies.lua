@@ -21,6 +21,8 @@
 --     puts its pieces on, saves the set in the game under its old name and
 --     picture, and puts your own gear back on) or Let it go (the copy is
 --     forgotten; its pieces go by the usual rules again).
+-- (26.53.1) And what a set was before something was saved over it, the last few times: "Back to how it was before ..."
+-- in its icon's menu.
 -- /flow sets lists the copies; /flow sets restore <name>; /flow sets letgo <name>.
 -------------------------------------------------------------------------------
 
@@ -29,8 +31,7 @@ local SC = {}
 ns.setCopies = SC
 
 local CE = C_EquipmentSet
-local equip = (C_Item and C_Item.EquipItemByName) or EquipItemByName
-SC.STEP, SC.SETTLE = 0.4, 1.2   -- seconds between pieces, and before the set is saved
+SC.SETTLE = 1.2   -- seconds after a set was made again, before the copies are looked at
 
 ns:OnLoad(function(saved)
     saved.gear = saved.gear or {}
@@ -202,59 +203,131 @@ end })
 
 -- Puts the copy's pieces on, saves the set in the game under its name and
 -- picture, and puts your own gear back on. done(ok, text).
-function SC.Restore(name, done)
-    done = done or function(_, text) if text then ns:Print(text) end end
+-- (26.53.1: only its own pieces go in. A slot whose piece is gone, or that the set had nothing for, is left alone: it
+-- was saved with what you happened to wear there.)
+function SC.RestoreJob(name)
     local c = copies()[name]
-    if not (c and c.gone) then return done(false, tostring(name) .. " isn't a deleted set Flow has a copy of.") end
-    if not (SC.Has() and CE.CreateEquipmentSet) then return done(false, "This game has no equipment sets.") end
+    if not (c and c.gone) then return nil, tostring(name) .. " isn't a deleted set Flow has a copy of." end
+    if not SC.Has() then return nil, "This game has no equipment sets." end
     -- (0.35.572) A set Flow has a recipe for (Fishing): built again from the recipe, only the
     -- slots it keeps, not the copy with everything you happened to wear.
     local SR = ns.setRecipes
     local rk = SR and SR.KeyOf and SR.KeyOf(name)
     if rk then
-        return SR.Build(rk, function(ok, text)
+        local job, why = SR.Job(rk)
+        if not job then return nil, why end
+        local save = job.save
+        job.save = function(changed)
+            local ok, err = save(changed)
             if ok then c.gone = nil; invalidate() end
-            done(ok, text)
-        end)
-    end
-    if InCombatLockdown() then return done(false, "Flow restores gear sets out of a fight.") end
-    if SC.busy then return done(false, "Flow is still restoring a set.") end
-    if not equip then return done(false, "This game doesn't let Flow put gear on.") end
-    local got, missing = SC.Have(c, function(id) return ns.api.Count(id) end)
-    if #got == 0 then return done(false, string.format("None of the %s set's pieces are in your bags or on you: nothing to restore it from.", name)) end
-    local before = {}
-    for slot = 1, 19 do before[slot] = GetInventoryItemLink("player", slot) end
-    SC.busy = name
-    for i, p in ipairs(got) do
-        C_Timer.After((i - 1) * SC.STEP, function()
-            if SC.busy == name and not InCombatLockdown() then pcall(equip, "item:" .. p.id, p.slot) end
-        end)
-    end
-    C_Timer.After((#got - 1) * SC.STEP + SC.SETTLE, function()
-        if InCombatLockdown() then
-            SC.busy = nil
-            return done(false, string.format("A fight started while Flow was restoring your %s set: it isn't saved, and you may be wearing some of it.", name))
+            return ok, err
         end
-        local ok, err = pcall(CE.CreateEquipmentSet, name, c.icon or 134400)
-        C_Timer.After(0.5, function()
-            if not InCombatLockdown() then
-                for slot = 1, 19 do if before[slot] then pcall(equip, before[slot], slot) end end
+        return job
+    end
+    local got, missing = SC.Have(c, function(id) return ns.api.Count(id) end)
+    if #got == 0 then return nil, string.format("None of the %s set's pieces are in your bags or on you: nothing to restore it from.", name) end
+    local pieces, ignored = {}, {}
+    for _, p in ipairs(got) do pieces[p.slot] = p.id end
+    for s = 1, 19 do if not pieces[s] then ignored[s] = true end end
+    return { label = name, pieces = pieces, ignored = ignored, keep = "Your " .. name .. " set isn't restored",
+        save = function()
+            local ok, err = ns.setEdit.Create(name, c.icon or 134400, ignored)
+            if not ok then return nil, err end
+            c.gone = nil
+            ns:Log("gear", string.format("restored the set '%s' with %d piece(s), %d missing", name, #got, #missing))
+            C_Timer.After(SC.SETTLE, function() pcall(SC.Look, false) end)
+            return name
+        end,
+        text = function()
+            return string.format("Restored your %s set with %d piece(s)%s.", name, #got,
+                #missing > 0 and string.format(" (%d piece(s) are no longer in your bags: the set leaves those slots alone)", #missing) or "")
+        end }
+end
+function SC.Restore(name, done)
+    done = done or function(_, text) if text then ns:Print(text) end end
+    local job, why = SC.RestoreJob(name)
+    if not job then return done(false, why) end
+    local ok, no = ns.setBuild.Run({ job }, done)
+    if not ok then done(false, no) end
+end
+
+-------------------------------------------------------------------------------
+-- Back to how it was (26.53.1)
+--
+-- A set saved over is gone in the game, and the copy above follows it. So before anything is saved over a set, what it
+-- was is kept (the last SC.VERSIONS of them), and its icon's menu brings it back.
+-------------------------------------------------------------------------------
+SC.VERSIONS = 3
+ns:PerCharacter("gear.setBefore")
+local function versions(name)
+    ns.db.gear.setBefore = ns.db.gear.setBefore or {}
+    return ns.db.gear.setBefore[name] or {}
+end
+-- Pure: two versions of a set's pieces, the same? (a slot with nothing, 0 and 1 are all "nothing")
+function SC.Same(a, b)
+    for s = 1, 19 do
+        local x, y = a.items[s], b.items[s]
+        if (x and x > 1 and x or nil) ~= (y and y > 1 and y or nil) or ((a.ignored or {})[s] and true or false) ~= ((b.ignored or {})[s] and true or false) then return false end
+    end
+    return true
+end
+-- Pure: the versions with a new one first, each once, the oldest dropped.
+function SC.WithVersion(list, v, max)
+    local out = { v }
+    for _, o in ipairs(list or {}) do if #out < max and not SC.Same(o, v) then out[#out + 1] = o end end
+    return out
+end
+-- What you wear is about to be saved over a set (leaving `ignored` alone): what the set is now is kept, when that changes it.
+function SC.KeepBefore(id, name, by, ignored)
+    local SX = ns.setChange
+    local now = { items = SX.Items(id), ignored = (SX.Ignored(id)) }
+    local new = { items = {}, ignored = ignored or {} }
+    for s, w in pairs(SX.Worn()) do if not new.ignored[s] then new.items[s] = w.id end end
+    if not next(now.items) or SC.Same(now, new) then return false end
+    now.at, now.by = time(), by
+    local list = SC.WithVersion(versions(name), now, SC.VERSIONS)
+    ns.db.gear.setBefore[name] = list
+    return true
+end
+-- Pure: the menu's words. when: the time in words
+function SC.BackText(v, when) return string.format("Back to how it was before %s (%s)", tostring(v.by or "a change"), tostring(when)) end
+-- Puts a set back to a version of it. done(ok, text)
+function SC.Back(set, v, done)
+    done = done or function(_, text) if text then ns:Print(text) end end
+    local ignored = v.ignored or {}
+    local pieces = {}
+    for _, p in ipairs(SC.Pieces(v)) do if not ignored[p.slot] then pieces[p.slot] = p.id end end
+    local ok, no = ns.setBuild.Run({ { label = set.name, pieces = pieces, ignored = ignored,
+        save = function()
+            local SE = ns.setEdit
+            local worn = ns.setChange.Worn()
+            local okS, err = SE.SaveInto(set.id, SE.IgnoredAfter(ignored, {}, nil, SE.Strays(pieces, ignored, worn)), set.name, "you went back")
+            return okS and set.name or nil, err
+        end,
+        text = function() return string.format("Your %s set is back to how it was before %s.", set.name, tostring(v.by or "a change")) end } }, done)
+    if not ok then done(false, no) end
+    return ok
+end
+-- The lines for a set's menu: one for each version kept that isn't what the set is now.
+function SC.BackItems(set, fight)
+    local out, SX = {}, ns.setChange
+    if not (set and set.id and set.name) then return out end
+    local now = { items = SX.Items(set.id), ignored = (SX.Ignored(set.id)) }
+    for _, v in ipairs(versions(set.name)) do
+        if not SC.Same(now, v) then
+            local tips, gone = {}, nil
+            for s = 1, 19 do
+                local id = v.items[s]
+                if id and id > 1 and id ~= now.items[s] then tips[#tips + 1] = SX.SLOTS[s] .. ": " .. SX.Name({ id = id }) end
             end
-            SC.busy = nil
-            if ok then
-                c.gone = nil
-                ns:Log("gear", string.format("restored the set '%s' with %d piece(s), %d missing", name, #got, #missing))
-            end
-            C_Timer.After(SC.SETTLE, function()
-                pcall(SC.Look, false)
-                if ns.gear and ns.gear.sets then pcall(ns.gear.sets.Refresh, ns.gear.sets) end
-                invalidate()
-            end)
-            done(ok, ok and string.format("Restored your %s set with %d piece(s)%s, and put your own gear back on.", name, #got,
-                    #missing > 0 and string.format(" (%d piece(s) are no longer in your bags: the set has those slots empty)", #missing) or "")
-                or ("Couldn't save the " .. name .. " set: " .. tostring(err)))
-        end)
-    end)
+            local _, missing = SC.Have(v, ns.api.Count)
+            if missing[1] then gone = SX.Name({ id = missing[1].id }) .. " isn't with you (your bank?): it can't be put back without it." end
+            out[#out + 1] = { text = SC.BackText(v, date("%d %b %H:%M", v.at or 0)), back = v, disabled = fight or gone ~= nil,
+                tip = (gone and gone .. "\n" or "") .. (#tips > 0 and "It takes back:\n" .. table.concat(tips, "\n") or "It takes nothing back in; some slots are left alone or emptied again."),
+                func = function() SC.Back(set, v) end }
+        end
+    end
+    return out
 end
 
 -- Forgets a deleted set's copy: its pieces go by the usual rules again.
@@ -262,6 +335,7 @@ function SC.LetGo(name)
     local c = copies()[name]
     if not (c and c.gone) then return false end
     copies()[name] = nil
+    if ns.db.gear.setBefore then ns.db.gear.setBefore[name] = nil end
     invalidate()
     ns:Log("gear", "let the deleted set '" .. tostring(name) .. "' go")
     return true
