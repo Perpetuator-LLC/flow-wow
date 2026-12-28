@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.14
+
+- **A self-test for Flow Dungeon Map no longer depends on what you've looted.** On a developer install, once you had looted the Armory's boss in Scarlet Monastery, the test that points at a drop took one of his for the Library's and reported a failure. The
+  map itself was right, and nothing in it changed. The test now uses made-up loot, and also checks that pointing at a drop learned from a corpse shows its boss's floor. Tried offline with and without that loot; not checked in game.
+
 ## 26.53.13
 
 - **"Learn riding" says its price is a guess, and that looking is free.** While the step waits for gold and Flow hasn't seen a riding trainer's own price, pointing at it says: "The 100g is a guess. Right-click to set your waypoint there: looking

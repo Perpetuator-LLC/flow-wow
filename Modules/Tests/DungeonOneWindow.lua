@@ -174,8 +174,12 @@ ns:Register("test", "click: pointing at a boss turns the picture to its floor, a
     local art = function(name, fl) return DA.MapOf({ name = name, base = "ScarletMonastery", floors = { 1, 2, 3, 4 } }, fl) end
     local inst = { id = 987654321, bosses = { { npcs = { 3983 }, items = {} }, { npcs = { 6487 }, items = { 101 } }, { npcs = { 3975 }, items = {} } } }
     local rowsFor = function() return { { id = 1051, name = "Test Revenge", kind = "inside", wing = "Graveyard", elsewhere = "Nancy Vishas", giver = "Vorrel", lines = { "x" } } } end
+    -- (26.53.14: drops learned from corpses are listed under their boss too. A player who had looted the Armory's boss had two of
+    -- his at the end of this list, and the test took the last drop for the Library's. So what's learned is given here, one off him.)
+    local learned = { drops = { [3975] = { [102] = 1 } }, loots = { [3975] = 1 } }
     local ok, err = pcall(function()
         with(HL, "After", function() end, function()
+        with(ns.db, "dungeonBosses", learned, function()
         with(DB.View(), "upOnly", nil, function()
         with(DA, "ArtFor", art, function()
         with(DB, "InstanceOf", function() return inst, "areas" end, function()
@@ -193,24 +197,29 @@ ns:Register("test", "click: pointing at a boss turns the picture to its floor, a
             t:ok(f.dungeon == "Scarlet Monastery" and f.wing == "Library" and f.shown == "art:2", "a wing opens on its own floor: " .. tostring(f.shown))
             t:eq(f.floors[2]:GetText(), "Library", "its button says the wing")
             t:ok((f.name:GetText() or ""):find("Scarlet Monastery: Library", 1, true), "and the title")
-            local herod, drop, head
+            local herod, drop, his, head
             for _, r in ipairs(f.bossRows) do
                 if r:IsShown() then
                     if r.lineKind == "boss" and r.boss.wing == "Armory" then herod = r end
-                    if r.item then drop = r end
+                    if r.item and r.item.id == 101 then drop = r elseif r.item and r.item.id == 102 then his = r end
                     if r.wing == "Cathedral" or r.wing == "Graveyard" then head = r end
                 end
             end
-            t:ok(herod and drop and head, "bosses, a drop and wing headings are listed")
+            t:ok(herod and drop and his and head, "bosses, a listed drop, a learned one and wing headings are listed")
             herod:GetScript("OnEnter")(herod)
             t:eq(f.shown, "art:3", "pointing at the Armory's boss: the Armory's floor")
             t:ok(f.pointBar:IsShown() and f.pointBar.text:GetText():find("somewhere on this floor", 1, true), "and the words under it")
             herod:GetScript("OnLeave")(herod)
             HL.Flush()
             t:ok(f.shown == "art:2" and not f.pointBar:IsShown(), "pointing away: back")
+            his:GetScript("OnEnter")(his)
+            t:eq(f.shown, "art:3", "a drop learned off the Armory's boss: his floor")
+            his:GetScript("OnLeave")(his)
+            HL.Flush()
+            t:eq(f.shown, "art:2", "and back")
             herod:GetScript("OnClick")(herod, "LeftButton")
             drop:GetScript("OnEnter")(drop)
-            t:eq(f.shown, "art:2", "a drop: its boss's floor")
+            t:eq(f.shown, "art:2", "the Library's drop, the Armory's boss kept: the Library's floor")
             drop:GetScript("OnLeave")(drop)
             HL.Flush()
             t:eq(f.shown, "art:3", "the one clicked stays")
@@ -252,7 +261,7 @@ ns:Register("test", "click: pointing at a boss turns the picture to its floor, a
                 f.listButton:GetScript("OnClick")(f.listButton)
                 t:ok(f.left:IsShown() and not f.pick:IsShown(), "and back")
             end)
-        end) end) end) end) end) end) end) end) end) end) end) end)
+        end) end) end) end) end) end) end) end) end) end) end) end) end)
     end)
     DW.selected = selWas
     local f = DM._Frame()
