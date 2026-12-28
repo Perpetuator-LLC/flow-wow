@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.17
+
+- **A quest that asks you to learn something waits until you can pay for it.** With "Learning to Ride" in your log, the route sent you to the riding trainer with 52.5g for a 90g lesson, as if the trainer were a mob to kill, and then to the hand-in, while Flow's own
+  "Learn riding" rightly waited. Now it's one step: "Learn riding" stands for the quest too, the hand-in waits with it ("needs 90g (you have 52.5g)"), and once you have the gold the route has the lesson, then the hand-in.
+- The same goes for any quest to learn a class spell, a profession or a recipe: a trainer's step, with the price Flow has seen at a trainer. When it has seen none it says so, and the arrow goes there only when you're close by; looking at the trainer's window is
+  free, and Flow reads the price there. Flow Look no longer takes such a trainer for the mob to find. Tried offline; not checked in game.
+
 ## 26.53.16
 
 Tried offline on real saved data; not checked in game yet:

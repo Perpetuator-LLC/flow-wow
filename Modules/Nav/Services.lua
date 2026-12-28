@@ -19,13 +19,14 @@ ns.services = S
 -- stable master, no flight path there"), every "vendor" an innkeeper, every
 -- "repairer" an auctioneer. Now read from the quest data's own list
 -- (QuestieDB.npcFlags), with the first game's numbers when it has none.
-S.CLASSIC_FLAGS = { VENDOR = 4, FLIGHT_MASTER = 8, INNKEEPER = 128, BANKER = 256, AUCTIONEER = 4096, REPAIR = 16384 }
+S.CLASSIC_FLAGS = { VENDOR = 4, FLIGHT_MASTER = 8, INNKEEPER = 128, BANKER = 256, AUCTIONEER = 4096, REPAIR = 16384, TRAINER = 16 }
 -- Pure: Flow's kinds from a data set's flag names.
 function S.FlagsFrom(enum)
     enum = type(enum) == "table" and enum or {}
     local C = S.CLASSIC_FLAGS
     return { vendor = enum.VENDOR or C.VENDOR, repair = enum.REPAIR or C.REPAIR, flight = enum.FLIGHT_MASTER or C.FLIGHT_MASTER,
-             inn = enum.INNKEEPER or C.INNKEEPER, bank = enum.BANKER or C.BANKER, auction = enum.AUCTIONEER or C.AUCTIONEER }
+             inn = enum.INNKEEPER or C.INNKEEPER, bank = enum.BANKER or C.BANKER, auction = enum.AUCTIONEER or C.AUCTIONEER,
+             trainer = enum.TRAINER or C.TRAINER }
 end
 local FLAG = S.FlagsFrom(nil)
 local band = bit and bit.band

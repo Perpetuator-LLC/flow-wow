@@ -1163,6 +1163,12 @@ function N:Collect(gathered)
         local okR, res = pcall(ns.rareDrops.Apply, list, watchAll)
         if okR then list = res else ns.rareDrops.Failed(res) end
     end
+    -- (26.53.17) A quest that asks you to learn what a step of Flow's own is for ("Learn riding"): that one step
+    -- stands for both, and the hand-in waits for it (LearnQuest.lua).
+    do
+        local okL, res = pcall(ns.learnQuest.Apply, list, watchAll)
+        if okL then list = res else ns:Log("nav", "quests to learn something: " .. tostring(res)) end
+    end
     -- What steps need first (Needs.lua): after the step that provides it, or
     -- blocked with the reason when nothing on the route does.
     if N.ResolveNeeds then
@@ -1190,10 +1196,7 @@ function N:Collect(gathered)
                     g.title or g.text or g.key, N:Coin(g.cost), N:Coin(money)))
             end
             deferred[g.key] = { text = g.title or g.text, cost = g.cost, since = deferred[g.key] and deferred[g.key].since or time() }
-            g.blockedBy = string.format("needs %s (you have %s)", N:Coin(g.cost), N:Coin(money))
-            g.blockedShort = "needs " .. N:Coin(g.cost)
-            g.blockIcon = "Interface\\MoneyFrame\\UI-GoldIcon"
-            g.unpayable = true   -- (0.35.670: N.HoldUnpayable)
+            N.HoldForMoney(g, money)
         elseif deferred[g.key] then
             ns:Print((g.title or g.text or g.key) .. ": you have the money now, back on the route.")
             deferred[g.key] = nil
@@ -2643,6 +2646,16 @@ function N:Hide(key)
     ns.db.nav.hidden = ns.db.nav.hidden or {}
     ns.db.nav.hidden[key] = true
     self:Collect()
+end
+
+-- Pure: a step you can't pay for waits, and says what it needs. -> true when it does
+function N.HoldForMoney(g, money)
+    if not (g.cost and g.cost > money) then return false end
+    g.blockedBy = string.format("needs %s (you have %s)", N:Coin(g.cost), N:Coin(money))
+    g.blockedShort = "needs " .. N:Coin(g.cost)
+    g.blockIcon = "Interface\\MoneyFrame\\UI-GoldIcon"
+    g.unpayable = true   -- (0.35.670: N.HoldUnpayable)
+    return true
 end
 
 -- "It's telling me to go turn in Pigments for Paints, but I don't have any of

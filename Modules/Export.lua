@@ -159,7 +159,8 @@ function X.Lines()
             { "glevel", ns.api.Safe and ns.api.Safe(q.level) or nil }, { "title", q.title } })
         local had = ns.questHeld.Of(q)
         for i, o in ipairs(q.objectives or {}) do
-            add("obj", { { "had", had[i] }, { "quest", q.id }, { "i", i }, { "done", o.finished and true or false }, { "text", o.text } })
+            add("obj", { { "had", had[i] }, { "quest", q.id }, { "i", i }, { "done", o.finished and true or false },
+                { "type", o.type }, { "otype", o.objectiveType }, { "text", o.text } })
         end
     end
 

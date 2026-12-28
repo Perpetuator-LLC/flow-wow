@@ -85,6 +85,7 @@ end
 -- Is this step of an expected quest one the route would leave out? -> why, or nil
 local function stepOff(g)
     if g.blockedBy then return tostring(g.blockedBy) end
+    if g.cost and g.cost > ns.mounts.Have() then return "it needs " .. ns.Money(g.cost) end   -- (26.53.17: a lesson to pay for)
     if (ns.db.nav.hidden or NONE)[g.key] then return "you hid it" end
     local zone = ns.nav.GoalZone(g)
     if zone and not ns.nav.ZoneOn(zone) then return tostring(ns.nav.ZoneNameOf(zone)) .. " isn't one of your zones" end

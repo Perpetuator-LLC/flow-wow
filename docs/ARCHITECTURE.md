@@ -540,6 +540,18 @@ their own (`EA.Counts`: things, places, people, pickups, hand-ins) by who lives 
 
 Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
 
+### Quests to learn something
+
+`Modules/Quests/LearnQuest.lua` (`ns.learnQuest`, 26.53.17). The quest data files "Learn: Apprentice Riding" as a creature, the trainer, so it was a mob to kill.
+
+- **Which objectives** (`LQ.Lesson`, pure): the game's own kind (`objectiveType` 5, or `type` "spell" at a trainer), else its trainer (`npcFlags`) and a lesson Flow knows by name, in the client's language, else the
+  English "Learn: ...". A trainer alone isn't one ("Report to ..."), nor the quest data's "spell" kind (a spell to cast). `E^obj` in the export and "--- quests to learn something" carry the game's kind.
+- **The price** (`LQ.Judge`): `MT.Price` for the first riding lesson; else `ns.db.lessons` (per character: what a trainer's window showed for a lesson your quests ask for, and every riding lesson, `LQ.Take`), your class trainer's list,
+  `ns.db.recipeSources`, `SP.TierCost`. None seen: `goal.optional` and `goal.priceUnseen`, never a made-up `cost`.
+- **The step**: `ns.quests.LessonStep` (Goals.lua) from `LQ.Fields`: kind `classtrainer` or `proftrainer`, `goal.learns` (the lesson), no `area`, `mobIds` or `droppers`.
+- **One step, not two**: `N:Collect` calls `LQ.Apply` after the ticks and a custom route. Where a step of `goal.learns.keys` is on the list (`mount:riding`, `train:class`, `train:<prof>`, `learn:<prof>:<recipe>`) the quest's own goes, its
+  hand-in depends on that one, and that one gets `learnsFor` (the quest, for Flow Quest Log). Not for one you hid; one you put first stays instead. Tests: `Modules/Tests/LearnQuest.lua`.
+
 ### Rare things from everywhere: one step (26.53.5)
 
 `Modules/Nav/RareDrops.lua` (`ns.rareDrops`). `RD.Rare(rates)` is the rule: more than `DC.MANY` kinds of mob, the best tenth under `DC.WORTH` in 100, and no few that drop it well.

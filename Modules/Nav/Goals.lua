@@ -47,7 +47,7 @@ function ns.quests.AddUnlisted(out, o)
         local raw = ns.quests:QuestieGet("GetQuest", id)
         local q = { id = id, title = o.title(id) or (raw and raw.name) or ("quest " .. id), level = raw and raw.level, complete = o.complete(id), failed = false,
             objectives = {}, unlisted = true }
-        for _, ob in ipairs(o.objectives(id) or {}) do q.objectives[#q.objectives + 1] = { text = ob.text, finished = ob.finished, type = ob.type } end
+        for _, ob in ipairs(o.objectives(id) or {}) do q.objectives[#q.objectives + 1] = { text = ob.text, finished = ob.finished, type = ob.type, objectiveType = ob.objectiveType } end
         out[#out + 1] = q
     end
     return out
@@ -66,7 +66,7 @@ local function questLog()
                 q.complete = C_QuestLog.IsComplete and C_QuestLog.IsComplete(info.questID) or false
                 q.failed = readFailed(i, info.questID)
                 for _, o in ipairs(C_QuestLog.GetQuestObjectives(info.questID) or {}) do
-                    q.objectives[#q.objectives + 1] = { text = o.text, finished = o.finished, type = o.type }   -- (type: "reputation": RepKill.lua)
+                    q.objectives[#q.objectives + 1] = { text = o.text, finished = o.finished, type = o.type, objectiveType = o.objectiveType }   -- (type: "reputation": RepKill.lua; both: LearnQuest.lua)
                 end
                 out[#out + 1] = q
             end
@@ -150,6 +150,31 @@ local function objectSpawns(db, tables, id)
     return obj and obj.name
 end
 ns.quests.LogEntries = questLog  -- shared with SkillPlan.lua
+
+-- (26.53.17) The step for an objective that asks you to learn something (LearnQuest.lua): at the trainer the quest data
+-- names, else at whoever Flow knows teaches it, else at the game's own marker for the quest.
+function ns.quests.LessonStep(q, index, obj, key, title, level, lesson, teacher, waypoint, myLevel)
+    local LQ = ns.learnQuest
+    local who, points = teacher and teacher.name, {}
+    if teacher and teacher.spawns then points = pointsFrom({ teacher.spawns }) end
+    local names = who and { who } or LQ.Teachers(lesson)
+    if #points == 0 then
+        if #names > 0 and ns.quests.NPCsByName then ns.quests:NPCsByName(names) end
+        for _, npc in ipairs(names) do for _, pt in ipairs(ns.places:Points(npc)) do points[#points + 1] = pt end end
+    end
+    if #points == 0 then points = { waypoint(q.id) } end
+    if lesson.name == "" then lesson.name = ns.quests.Words(obj.text, "what your quest log says") end
+    local g = LQ.Fields(lesson, { title = title, text = ns.ProgressText(obj.text), who = who or names[1], placed = #points > 0,
+        level = myLevel or UnitLevel("player"), seen = ns.db.mount.riding, have = ns.mounts.Have() })
+    LQ.asked[lesson.name:lower()] = true
+    g.key, g.points, g.title, g.level, g.questId, g.objective = key, points, title, level, q.id, index
+    g.npcs = #names > 0 and names or nil
+    if #points == 0 and not g.blockedBy then
+        g.blockedBy = "Flow doesn't know where " .. (who or names[1] or "a trainer for it") .. " is. Your quest log says how."
+        g.blockedShort = ns.nav.NO_SPOT
+    end
+    return g
+end
 
 -- The goals for one quest: its turn-in, and (while unfinished) a goal per
 -- objective you still need. Used for your own log and for a party member's
@@ -291,7 +316,19 @@ local function questGoals(db, q, goals, opts)
         -- smelt, craft), not by walking to the trainer.
         local skillObj = obj.text and ns.skillPlan and ns.skillPlan.ParseObjective(obj.text)
         local key = prefix .. q.id .. ":" .. i
-        if not obj.finished and not od and not skillObj then
+        -- (26.53.17) It asks you to learn something from a trainer ("Learn: Apprentice Riding", which the quest data
+        -- files as a creature, the trainer: it was a mob to kill). A trainer's step, with the lesson's price: LearnQuest.lua.
+        local lesson, teacher
+        if not obj.finished and not skillObj then
+            lesson, teacher = ns.learnQuest.Of(obj, od, quest, function(what, id) return call(db, what, id) end)
+        end
+        if lesson and opts.who then
+            cant(string.format("objective %d (%s): only they can learn it", i, tostring(obj.text or "?")))
+        elseif lesson then
+            table.insert(turnIn.deps, key)
+            if not skip(key) then goals[#goals + 1] = ns.quests.LessonStep(q, i, obj, key, title, quest.level, lesson, teacher, waypoint, opts.level) end
+        end
+        if not obj.finished and not od and not skillObj and not lesson then
             cant(string.format("objective %d (%s): Questie has no data for it", i, tostring(obj.text or "?")))
             missing[#missing + 1] = { key = key, text = obj.text, why = "Questie has no data for it", kind = "use" }
         end
@@ -321,7 +358,7 @@ local function questGoals(db, q, goals, opts)
                     blockedBy = ns.questHeld.Line(mailed), blockedShort = ns.questHeld.WORDS[mailed] }
             end
         end
-        if not obj.finished and od and not skillObj and not banked and not mailed then
+        if not obj.finished and od and not skillObj and not banked and not mailed and not lesson then
             local spawns, verb, what, elite = {}, nil, nil, false
             local waitsFor   -- (0.35.525) another quest in your log hands it over: { id, name }
             local targets = {}  -- mob / NPC names (the arrow finds their nameplates in the area)

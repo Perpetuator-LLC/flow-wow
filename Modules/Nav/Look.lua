@@ -180,7 +180,8 @@ function L.SelectedSpec(qid, quest, objectives, qdb)
             local have, need = countsOf(obj)
             if #ids == 1 and need ~= nil and need >= 1 and have ~= nil and have < need then
                 local npc = questieCall(qdb, "GetNPC", ids[1])
-                if type(npc) == "table" and type(npc.name) == "string" and npc.name ~= "" and not npc.name:find("\n", 1, true) then
+                if type(npc) == "table" and type(npc.name) == "string" and npc.name ~= "" and not npc.name:find("\n", 1, true)
+                    and not ns.learnQuest.Is(obj, od, npc) then   -- (26.53.17: a trainer to learn from, not a mob)
                     return { name = npc.name, npc = ids[1], quest = qid, objective = oi, picked = true }
                 end
             end

@@ -293,7 +293,7 @@ function QR.Facts()
     local seen = {}
     local function look(list, isBlocked, aside)
         for _, g in ipairs(list or {}) do
-            local f = not seen[g.key] and facts[questOf(g.key) or -1] or nil
+            local f = not seen[g.key] and facts[questOf(g.key) or g.learnsFor or -1] or nil   -- (learnsFor: LearnQuest.lua)
             if f then
                 seen[g.key] = true
                 f.steps = f.steps + 1
