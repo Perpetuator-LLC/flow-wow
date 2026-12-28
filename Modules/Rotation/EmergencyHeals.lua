@@ -240,7 +240,8 @@ end
 -------------------------------------------------------------------------------
 -- Does the game let a form use them? Asked of the game, kept for the account (FlowDB.itemForms: a game fact)
 -------------------------------------------------------------------------------
--- Not known on Forever when this was written: older versions of the game refused potions in Bear and Cat Form.
+-- (26.53.19) Healing potions and bandages: yes, in Bear and Cat Form, and the form stays (43 uses in a player's combat
+-- logs, none refused for it). A healthstone wasn't in those logs, so the answers are still kept.
 ns:OnLoad(function(saved) saved.itemForms = saved.itemForms or {} end)
 -- Pure: keep one answer. store: { [form] = { [what] = { usable, used, refused, words } } }
 function EH.Note(store, form, what, field, value)

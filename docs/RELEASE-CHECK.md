@@ -133,8 +133,8 @@ master. Parts 1 to 4 are the ones that must pass.
   key's own tooltip.
 - [ ] (26.52.117) As a druid in Bear Form, look at the heal button. **See:** its key is Frenzied Regeneration, Shift and Ctrl still Regrowth and Healing Touch. Pull, press it with some rage. **See:** it's cast and you're still a bear. Leave the
   form in the fight. **See:** the key's icon is Rejuvenation, and it casts that. Back to Bear Form: Frenzied Regeneration again.
-- [ ] (26.52.117) Carry a healing potion and a bandage, and no seed for Rebirth. Pull something. **See:** Ctrl + Shift on the heal button is the potion, Alt the bandage. Use the potion, once in no form and once as a bear, then `/reload`. **See:** the
-  diagnostics' "emergency heals" say for each form whether it was used or refused. After the fight: Revive is on Ctrl + Shift again.
+- [ ] (26.52.117) Carry a healing potion and a bandage, and no seed for Rebirth. Pull something as a bear. **See:** Ctrl + Shift on the heal button is the potion, Alt the bandage. Press Ctrl + Shift + its key. **See:** the potion is used and you're
+  still a bear. After the fight: Revive is on Ctrl + Shift again.
 - [ ] (26.52.117) Flow Buttons, the heal button's Heal options: untick "Emergency heals you carry". **See:** no potion or bandage there at the next pull; Frenzied Regeneration still is.
 - [ ] (26.52.116) Press Ctrl + Shift + F five times, out of a fight and in one, then `/reload` and read the diagnostics' "presses of buttons 2 to 4". **See:** for each, "F went down" with "left Ctrl + left Shift", "CTRL-SHIFT-F bound to
   CLICK FlowButton4:LeftButton", then "button 4 clicked ... going down". The first of the three that's missing or says something else is where it goes wrong.

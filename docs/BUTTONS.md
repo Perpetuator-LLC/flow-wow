@@ -178,7 +178,8 @@ doesn't fight. In this order:
    then one that only fills up. With none left it isn't shown. Out of a fight the spell has its press back.
 
 All of it is set at the pull. A press you gave a spell is never taken. A class with a new one registers it (`emergencyHeal`).
-Whether the game lets a form use a potion or a bandage isn't known: the diagnostics' "emergency heals" keep its answers.
+Healing potions and bandages can be used in Bear and Cat Form and don't end it (a player's combat logs, November and December 2026:
+43 uses, none refused for the form). No healthstone was in those logs; the diagnostics' "emergency heals" keep the game's answers.
 
 ### In a fight nothing is decided
 

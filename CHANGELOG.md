@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.19
+
+- **Healing potions and bandages work in Bear and Cat Form, and you keep the form.** 26.52.117 said that wasn't known. The combat logs had the answer: 5 healing potions and 7 bandages used in Bear Form, 12 and 19 in Cat Form, none refused for
+  the form and none that ended it. So an emergency potion or bandage on the heal button is good in every form. Nothing changes in what the buttons do.
+
 ## 26.53.18
 
 Not checked in game yet:
