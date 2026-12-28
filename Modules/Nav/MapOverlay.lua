@@ -1169,11 +1169,11 @@ end
 -- thing in the flow route is kind of hovering over the text ... I thought we had something in there that would
 -- move it down if the text got too long above it". Only the rows moved down: your waypoint's line and the
 -- professions' stood at a fixed height, on the title's second line).
---   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there; gather: how many
---   gathering professions have a line (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open
---   -> { wp, prof (nil: not there), gather = { }, drawer (where it opens), rows } as offsets from the Router's top
+--   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there; tabs: whether your
+--   professions' row of tabs is (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open
+--   -> { wp, prof, tabs (nil: not there), drawer (where it opens), rows } as offsets from the Router's top
 M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
-function M.HeadLayout(titleHeight, wp, prof, gather, drawer)
+function M.HeadLayout(titleHeight, wp, prof, tabs, drawer)
     local out = {}
     local y = M.TITLE_TOP + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
     if wp then out.wp = -y; y = y + M.ROW_H end
@@ -1182,10 +1182,10 @@ function M.HeadLayout(titleHeight, wp, prof, gather, drawer)
         out.prof = -y
         y = y + M.ROW_H
     end
-    if (gather or 0) > 0 then
+    if tabs then
         if not prof then y = y + M.PROF_PAD end
-        out.gather = {}
-        for i = 1, gather do out.gather[i] = -y; y = y + M.ROW_H end
+        out.tabs = -y
+        y = y + M.ROW_H
         out.drawer = -y
         y = y + (drawer or 0)
     end
@@ -2044,6 +2044,12 @@ function M.ProfLine(names, ranks, step)
     return "Looking for: " .. table.concat(shown, ", ") .. (#names > 3 and string.format(" and %d more", #names - 3) or "")
         .. (#skills > 0 and ("  (" .. table.concat(skills, ", ") .. ")") or "")
 end
+-- A profession step's icon: its profession's, else its kind's.
+function M.ProfStepIcon(g)
+    local prof = g.prof or tostring(g.key):match("^train:(.+)$") or tostring(g.key):match("^skill:(.+)$")
+    local kind = theme().kinds[ns.nav:StopKind(g)]
+    return prof and ns.disposition and ns.disposition.PROF_ICON[prof] or kind and kind.icon or ns.nearby.ICON.Herbalism
+end
 M.PROF_PAD = 6   -- (0.35.649) pixels above the professions' line in the Flow Router
 function M.MakeProfRow(f)
     local w = CreateFrame("Button", nil, f)
@@ -2098,8 +2104,8 @@ function M.MakeProfRow(f)
         local NB, PT = ns.nearby, ns.profTarget
         local T, near = PT.Now()
         if not T then self:Hide() return false end   -- (0.35.635: off: nowhere; and nothing to go to)
-        -- (26.52.108: a herb or a vein is on its profession's own line, ProfDrawer.lua.)
-        if T.kind == "node" and ns.profDrawer and ns.profDrawer.Has(T.spot.prof) then self:Hide() return false end
+        -- (26.52.125: the step and your gathering professions are tabs, ProfDrawer.lua; this line is for when they're off.)
+        if ns.profDrawer and ns.profDrawer.Covers(T) then self:Hide() return false end
         local g, c = T.goal, theme().profSide
         if T.kind == "node" then
             local prof = T.spot.prof
@@ -2108,9 +2114,7 @@ function M.MakeProfRow(f)
             local rank = ns.api.Skill(prof)
             self.text:SetText(M.ProfLine(PT.Names(near), { [prof] = (rank or 0) > 0 and rank or nil }))
         else
-            local prof = g.prof or tostring(g.key):match("^train:(.+)$") or tostring(g.key):match("^skill:(.+)$")
-            local kind = theme().kinds[ns.nav:StopKind(g)]
-            self.icon:SetTexture(prof and ns.disposition and ns.disposition.PROF_ICON[prof] or kind and kind.icon or NB.ICON.Herbalism)
+            self.icon:SetTexture(M.ProfStepIcon(g))
             self.text:SetText(M.ProfLine(nil, nil, g.text or g.title or "Your next profession step"))
         end
         self.bg:SetColorTexture(c[1], c[2], c[3], 0.12)
@@ -2397,7 +2401,7 @@ local function buildList()
     -- above the route, not a step in it. The arrow follows it (orange) until
     -- you get there or clear it; the route below carries on as it was.
     f.wp = M.MakeWaypointRow(f)
-    f.profRow = M.MakeProfRow(f)   -- (0.35.623; ProfDrawer.lua's lines stand under it)
+    f.profRow = M.MakeProfRow(f)   -- (0.35.623; there while ProfDrawer.lua's tabs are off)
     ns.nav.OnCtrl(M.PaintUp)
 
     -- Each row: [^] handle, then the step.
@@ -2765,18 +2769,18 @@ local function updateList()
     if not okR then M.NoteError("the professions' line", profShown); list.profRow:Hide() end
     local tall = list.title:GetStringHeight()
     local head = M.HeadLayout(tall, wpShown, okR and profShown)
-    -- (26.52.108) Your gathering professions, a line each, and the drawer under them (ProfDrawer.lua).
+    -- (26.52.125) Your professions, a tab each in one row, and the drawer under them (ProfDrawer.lua).
     local PD = ns.profDrawer
     if PD then
         local okD, errD = pcall(function()
-            local n = PD.Fill(list)
-            local h = M.HeadLayout(tall, wpShown, okR and profShown, n)
+            local tabs = PD.Fill(list)
+            local h = M.HeadLayout(tall, wpShown, okR and profShown, tabs)
             local kept = PD.FillDrawer(list, M.HeadFit(list:GetHeight(), h, 99))
-            if kept > 0 then h = M.HeadLayout(tall, wpShown, okR and profShown, n, kept) end
+            if kept > 0 then h = M.HeadLayout(tall, wpShown, okR and profShown, tabs, kept) end
             PD.Place(h)
             head = h
         end)
-        if not okD then M.NoteError("your professions' lines", errD); PD.HideAll() end
+        if not okD then M.NoteError("your professions' tabs", errD); PD.HideAll() end
     end
     local function put(r, y)
         r:ClearAllPoints()

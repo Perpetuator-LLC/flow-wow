@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.125
+
+Not checked in game yet:
+
+- **Your professions are one row of tabs at the top of the Flow Router.** "It would be nice if we could fit all those on one bar. Having 4 bars for those, rough ... all 4 are up there kind of like tabs ... the user hovers or clicks to
+  pin, click again to close." The profession step comes first, with its profession's icon and a gold "!", then Herbalism, Mining, Skinning and Fishing, each its icon and skill, with the name while there's room. One line in all, so
+  three more steps fit under it than with four lines.
+- **Rest on a tab and its details open over the steps**, which stay where they are: the profession, its skill, what this zone has and how far the nearest is, then each herb, beast or fish. It waits until the mouse has come to rest, so
+  crossing the row on the way to the map opens nothing. From tab to tab it's at once, and going down into the list past the next tab doesn't switch to it.
+- **Click a tab to keep it open**: it gets a gold line and the steps move down under it. Click it again to close it, or another for that one instead. Pointing at another shows that one over it for as long as you're there. The - at
+  the right end closes whatever is open. It stays as you left it over a `/reload`.
+- **The profession step's tab** says what, where, how far and why. "Open this step" in there does what a click on its line did. It stays in the row while a nearer herb has the minimap's pointer; before, the step had no line then.
+- **A profession with nothing in this zone keeps its tab, in grey**, and says so when you point at it.
+- Pointing at a tab or a kind still lights its places on the map, a click on a kind keeps them there a while, and a right-click still says how profession steps show. "Your professions at the top of the Flow Router" in Flow Settings still turns
+  it all off.
+
 ## 26.52.124
 
 Not checked in game yet:

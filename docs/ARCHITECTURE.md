@@ -117,7 +117,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `crossingNote` | `hearthstone` | `fn(goals)` | (26.52.40) Something to say on a crossing's card: called with the crossing steps each time they're worked out. Add lines at the end of `goal.details` only (`whenAt` is a place in it). |
 | `crossing` | `org-uc`, `org-gromgol`, `ratchet-bootybay`, `theramore-menethil`, `auberdine-menethil`, `gromgol-uc` | see `Modules/Nav/Crossings.lua` | A zeppelin or boat between two places: weighed as a way to travel and put on the route as a step |
 | `gearSet` | `fishing` | see `Modules/Gear/SetRecipes.lua` | A gear set Flow can build for a job that isn't a role (the fishing set) |
-| `zoneGather` | profession name | `{ order, kinds = fn(ctx) -> kinds, still looking, note; none = "words for an empty list" }` | (26.52.108) What a gathering profession offers in the zone you're in: its line and drawer at the top of the Flow Router. A kind's fields are at the top of `Modules/Crafting/ZoneGather.lua`, which registers Herbalism, Mining, Skinning and Fishing |
+| `zoneGather` | profession name | `{ order, kinds = fn(ctx) -> kinds, still looking, note; none = "words for an empty list" }` | (26.52.108) What a gathering profession offers in the zone you're in: its tab and drawer at the top of the Flow Router. A kind's fields are at the top of `Modules/Crafting/ZoneGather.lua`, which registers Herbalism, Mining, Skinning and Fishing |
 | `gatherNode` | a node's name | see `Modules/Crafting/Nearby.lua` | A herb or ore node: the minimap's "nodes near you" and the skill plan's gathering steps |
 | `questSource` | `questie` | see `Modules/Quests/QuestData.lua` | Where quest data comes from, read at runtime (Questie / QuestieDB when installed) |
 | `npcIds`, `trainerNames`, `skillSpots` | a region (`horde-cities`, `druid`, `alliance-elwynn`, `innkeepers`, `artisan-trainers`) | see `Modules/Nav/Places.lua` | NPCs Flow ships with before any are learned or shared: their numbers, trainers by name, and where a skill is taught |
@@ -684,6 +684,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   Every box of Flow's is one of the two, except the icon search on the game's macro window (`Modules/MacroIcons.lua`).
 - `ns.ui.Check(parent, opts)` (`Modules/UI/Check.lua`, 26.52.57): a tick, or with `radio` one of a few choices, with its words;
   `c:Put(words, width, on, tip, enabled)`. Flow Buttons and Flow Edit Mode's options use it.
+- `ns.ui.Tabs(parent, opts)` (`Modules/UI/Tabs.lua`, 26.52.125): a row of tabs one line tall, `row:Put(list, width)`, `row:Choose(chosen, lit)`,
+  one frame a key in `row.tabs`. `U.TabFit` (pure) says what fits: names, numbers or icons alone. The Flow Router's professions use it.
 - `ns.priceChart.AltClick(region, itemOf)` (`Modules/Items/PriceChart.lua`, 26.52.68): Alt + click on a row, line or button of
   Flow's that shows an item opens Flow Prices instead of the region's own click. `PC.WorksOn(owner, id)` says whether that click works on what a
   tooltip belongs to (such a region, a bag slot, a row of the auction house's lists): the item tooltip's words go by it. `PC.Held()`
@@ -779,20 +781,22 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `HL.New(name, clear)` gives a list `Enter(row)` / `Leave(row)`, and `clear()` (back to your step)
   runs only `HL.GRACE` (0.15 s) after a leave with no other row entered. A new list that does something
   on hover uses both; the self-test "hover list: neighbouring rows' mouse areas touch" checks the lists.
-- The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof, gather, drawer)` says where your
-  waypoint's line, the profession step's line, your gathering professions' lines, their drawer and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
+- The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof, tabs, drawer)` says where your
+  waypoint's line, the one line for professions, their row of tabs, its drawer and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
   `updateList` asks once the title has its final words. A new standing line goes in there, never at a height of its own.
 - `ns.profTarget` (`Modules/Nav/ProfTarget.lua`, 26.52.64): where your professions send you now, one answer for the
   profession arrow and the minimap's pointer (`updateProf`), the Flow Router's professions line, its tooltip and the map.
   `PT.Now()` -> `{ kind = "node" | "step" | "here", goal, point, d, spot, next, pointer }` or nil; `PT.Pick` is the rule,
   pure. `PT.Stop(T)` is what the map draws for it: a plan entry that isn't on the route. `M.HoverProf(line)` shows it
   while a line is pointed at (`M.KeepProf` follows a new target), `M.HoldProf()` after a click.
-- `ns.profDrawer` (`Modules/Nav/ProfDrawer.lua`, 26.52.108): those professions' lines and the drawer under them, built from
-  `ns.zoneGather` (`Modules/Crafting/ZoneGather.lua`, `ZG.Now()`: a list a profession, kept 2 s). The drawer opens after
-  `PD.REST` on a line and closes `PD.CLOSE` after the mouse has left lines and drawer; passing over another line on the
-  way in changes nothing; a click keeps it open (`ns.db.nav.profPinned`) and the steps move under it. A kind's places are a plan entry
+- `ns.profDrawer` (`Modules/Nav/ProfDrawer.lua`, 26.52.108; tabs since 26.52.125): your professions at the top of the Flow Router, one
+  `ns.ui.Tabs` row: the profession step (`PD.STEP`, `PD.StepTarget`), then each of `ns.zoneGather`'s
+  (`Modules/Crafting/ZoneGather.lua`, `ZG.Now()`: a list a profession, kept 2 s), and the drawer under them. The drawer opens after
+  `PD.REST` on a tab with the mouse come to rest (`PD.STILL`), on the next tab at once when the mouse came along the row (`PD.Along`),
+  after `PD.AIM` when it came down or up through it, and closes `PD.CLOSE` after the mouse has left row and drawer. A click keeps it open
+  (`ns.db.nav.profPinned`) and the steps move under it; another tab's lies over it, as tall at least, so no step moves; `PD.Collapse` closes all. A kind's places are a plan entry
   that isn't on the route, `M.HoverStop(stop)`, held by `M.HoldProf(stop)`; `goal.fill(tooltip)` marks such a place as no
-  step and writes its tooltip (MarkTip, MobSpots, `M.NodeClick`). `M.MakeProfRow`'s line is left for a profession step.
+  step and writes its tooltip (MarkTip, MobSpots, `M.NodeClick`). `M.MakeProfRow`'s line is there while the tabs are off (`PD.Covers`).
   Which mobs are beasts is in no data Flow reads: `ns.db.beasts[npc number] = name` keeps each one the game shows
   (`ZG.See`), Questie says where it lives, `ns.db.dropLog` what skinning gave. Questie's leather drops come off
   corpses, not from skinning: never show them as hides.

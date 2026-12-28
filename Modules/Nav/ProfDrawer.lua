@@ -8,51 +8,80 @@
 -- that have mobs that I can skin, and then if I go over one of those mobs, it shows me like what I get."
 -- And of three layouts: "go with the drawer that opens down over the steps".
 --
--- A line a gathering profession you have, under your waypoint's and above the route:
---     [icon] Herbalism 207: Liferoot, Goldthorn, Fadeleaf          85 yd  +
---   point at it    its places light on the map, as the professions' line always did; after PD.REST the drawer opens
---                  under the lines, over the steps, with every kind this zone has (Crafting/ZoneGather.lua)
+-- (26.52.125) One row of tabs, not a line each: "it would be nice if we could fit all those on one bar. Having 4 bars for
+-- those, rough ... all 4 are up there kind of like tabs ... the user hovers or clicks to pin, click again to close".
+--     [icon]! Buy 18 Hot Spices   [icon] 207   [icon] 232   [icon] 123              -
+-- Your profession step first, then a tab a gathering profession you have (UI/Tabs.lua: names while there's room, then
+-- numbers, always the icons; grey: nothing in this zone), under your waypoint's line and above the route:
+--   point at one   its places light on the map; once the mouse has come to rest there (PD.REST) the drawer opens under the
+--                  row, over the steps, with every kind this zone has (Crafting/ZoneGather.lua), or the step's what, where
+--                  and why. From tab to tab after that: at once. On its way down or up through a tab: nothing changes
 --   point at a kind   only that kind's places, and its tooltip says what it needs, gives and is good for
---   click a kind      its places stay on the map a while (M.HOLD); click a line: the drawer stays open, and the steps
---                  move down under it; right-click a line: how profession steps show
--- With a drawer open, passing over another profession's line on the way into it changes nothing: only resting there does.
+--   click a kind   its places stay on the map a while (M.HOLD)
+--   click a tab    its drawer stays open and the steps move down under it; again: closed. Another one pointed at then
+--                  lies over it, and it comes back after. Right-click: how profession steps show
+--   the - at the right end closes whatever is open
 --
--- The profession step's own line (M.MakeProfRow) stays for a step; for a herb or a vein these lines take its place.
+-- With the setting off, the one line of before (M.MakeProfRow) stands there instead.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local PD = {}
 ns.profDrawer = PD
 
-PD.REST = 0.3      -- seconds the mouse rests on a line before its drawer opens
-PD.CLOSE = 0.3     -- seconds after it has left the lines and the drawer
+PD.REST = 0.3      -- seconds the mouse rests on a tab before its drawer opens
+PD.LOOK = 0.1      -- ... and over the last of them it has moved less than
+PD.STILL = 8       -- this many screen units: a slow way across the row isn't a rest
+PD.AIM = 0.2       -- on another tab on the way down into the open drawer: this long before it's that one's
+PD.CLOSE = 0.3     -- seconds after it has left the row and the drawer
 PD.MOST = 14       -- kinds the drawer lists
 PD.LEAST = 3       -- however little room there is
 PD.KEEP_ROWS = 3   -- steps still shown under a drawer that's kept open
-PD.NAMES = 3       -- kinds a line names
+PD.NAMES = 3       -- kinds the drawer's first line names
+PD.STEP = "step"   -- the profession step's tab
 
-local st = { open = nil, over = nil, gen = 0 }   -- the profession whose drawer the mouse opened; what it's over
+-- open: the tab whose drawer the mouse opened; over: what it's on; last: what it left a moment ago; warm: a drawer has
+-- opened on this visit, so the next tab's comes at once; about: the tab whose places the map lights
+local st = { open = nil, over = nil, gen = 0 }
 PD._st = st
-local rows, drawer = {}, nil
+local row, drawer = nil, nil
 
 function PD.On() return ns.db.nav.profRows ~= false end
 function PD.Set(on)
     ns.db.nav.profRows = on and true or false
-    st.open, st.over, st.gen = nil, nil, st.gen + 1
+    PD.Forget()
     PD.Again()
 end
+function PD.Forget() st.open, st.over, st.last, st.warm, st.gen = nil, nil, nil, nil, st.gen + 1 end
 local function pinned() return ns.db.nav.profPinned or nil end
--- The professions with a line now ({} when they're off).
+-- The professions with a tab now ({} when they're off).
 function PD.Mine() return PD.On() and ns.zoneGather.Now() or {} end
 local function mineOf(prof)
     for _, m in ipairs(PD.Mine()) do if m.prof == prof then return m end end
     return nil
 end
-function PD.Has(prof) return mineOf(prof) ~= nil end
--- The profession whose drawer shows: the one pointed at, else the one kept open.
+-- The profession step with a tab (ProfTarget.lua's target), or nil: none, or they're steps of the route. Your next one also
+-- while the minimap's pointer goes to a herb nearer by: the tab doesn't come and go with every herb you pass.
+function PD.StepTarget()
+    if not PD.On() then return nil end
+    local PT = ns.profTarget
+    local T = PT.Pick(ns.nav.ProfShow(), ns.nav.profChoice, {})
+    if T and T.pointer then
+        local now = PT.Now()
+        T.pointer = now ~= nil and now.kind == "step"
+    end
+    return T
+end
+function PD.Has(key)
+    if key == PD.STEP then return PD.StepTarget() ~= nil end
+    return mineOf(key) ~= nil
+end
+-- Do the tabs say this target already? (Then the one line of before stays away.)
+function PD.Covers(T) return PD.On() and (T.kind ~= "node" or PD.Has(T.spot.prof)) end
+-- The tab whose drawer shows: the one pointed at, else the one kept open.
 function PD.Shown()
-    local prof = st.open or pinned()
-    return prof and PD.Has(prof) and prof or nil
+    local key = st.open or pinned()
+    return key and PD.Has(key) and key or nil
 end
 function PD.Again()
     local M = ns.mapOverlay
@@ -74,8 +103,13 @@ local function own(m)   -- the kinds that are the profession's own, the ones tha
     end
     return up, rest
 end
-local function rankText(m) return m.unsure and m.prof or string.format("%s %d", m.prof, m.rank) end
--- The line: "Herbalism 207: Liferoot, Goldthorn, Fadeleaf", nearest first; and the yards to the nearest (nil: none).
+function PD.Capped(m) return not m.unsure and (m.max or 0) > 0 and m.rank >= m.max and m.rank < ns.skinLog.TOP end
+local function rankText(m)
+    if m.unsure then return m.prof end
+    return string.format("%s %d/%d", m.prof, m.rank, m.max or 0) .. (PD.Capped(m) and " (your cap: train first)" or "")
+end
+-- The drawer's first line: "Herbalism 207/225: Liferoot, Goldthorn, Fadeleaf", nearest first; and the yards to the
+-- nearest (nil: none).
 function PD.RowWords(m)
     if m.note then return rankText(m) .. ": " .. m.note, nil end
     local up, rest = own(m)
@@ -91,17 +125,14 @@ function PD.RowWords(m)
     for i = 1, math.min(PD.NAMES, #near) do names[i] = near[i].name end
     return rankText(m) .. ": " .. table.concat(names, ", ") .. (#near > PD.NAMES and string.format(" and %d more", #near - PD.NAMES) or ""), near[1].d
 end
-function PD.Capped(m) return not m.unsure and (m.max or 0) > 0 and m.rank >= m.max and m.rank < ns.skinLog.TOP end
--- The drawer's first line.
+-- A profession in a few words, for a tooltip.
 function PD.HeadWords(m)
     local n = 0
     for _, k in ipairs(m.kinds) do if not k.apart then n = n + 1 end end
-    local s = m.unsure and m.prof or string.format("%s %d/%d", m.prof, m.rank, m.max)
+    local s = rankText(m)
     if #m.kinds == 0 then return s .. ": " .. (m.note or "nothing here") end
     s = s .. string.format(": %d kind%s in this zone", n, n == 1 and "" or "s")
-    if m.note then s = s .. ", " .. m.note end
-    if PD.Capped(m) then s = s .. " (your cap: train first)" end
-    return s
+    return m.note and (s .. ", " .. m.note) or s
 end
 -- A kind's line. -> its name, the words at its right
 function PD.KindWords(k, capped)
@@ -111,12 +142,29 @@ function PD.KindWords(k, capped)
     elseif k.up and not capped then name = name .. " |cff" .. T.good.hex .. "+skill|r" end
     return name, k.right or (k.d and string.format("%d yd", math.floor(k.d + 0.5))) or ""
 end
--- How many kinds fit. room: lines there's room for under the professions' own; keep: it's kept open, with steps under it
+-- How many kinds fit. room: lines there's room for under the tabs; keep: it's kept open, with steps under it
 function PD.Fit(n, room, keep)
     local most = math.max(PD.LEAST, math.min(PD.MOST, (room or 0) - 1 - (keep and PD.KEEP_ROWS or 0)))
     if n <= most then return n, 0 end
     return most - 1, n - (most - 1)   -- (the last line says how many more)
 end
+
+-- The tabs, as UI/Tabs.lua takes them: your profession step, then each profession.
+function PD.Tabs()
+    local out = {}
+    local T = PD.StepTarget()
+    if T then
+        out[1] = { key = PD.STEP, icon = ns.mapOverlay.ProfStepIcon(T.goal), mark = "!", stretch = true,
+                   name = T.goal.text or T.goal.title or "Your next profession step" }
+    end
+    for _, m in ipairs(PD.Mine()) do
+        out[#out + 1] = { key = m.prof, icon = ns.disposition.PROF_ICON[m.prof], name = m.prof, number = not m.unsure and m.rank or nil,
+                          dim = #m.kinds == 0 and not m.more }
+    end
+    return out
+end
+-- Pure: from where the mouse was a moment ago to where it is: along the row, or down or up through it?
+function PD.Along(dx, dy) return math.abs(dy) <= math.max(3, math.abs(dx) * 0.35) end
 
 -------------------------------------------------------------------------------
 -- What the map shows
@@ -169,7 +217,7 @@ function PD.ProfStop(m)
         fill = not at.spot and function(tt) PD.FillProf(tt, m) end or nil } }
 end
 -- A profession's tooltip where there's no one herb or vein to go to.
-function PD.FillProf(tt, m, click)
+function PD.FillProf(tt, m)
     local T = ns.theme
     tt:AddLine(PD.HeadWords(m), T.profSide[1], T.profSide[2], T.profSide[3])
     for i, k in ipairs(m.kinds) do
@@ -177,7 +225,6 @@ function PD.FillProf(tt, m, click)
         local name, right = PD.KindWords(k, PD.Capped(m))
         tt:AddLine(name .. (right ~= "" and (": " .. right) or ""), 1, 1, 1, true)
     end
-    if click then tt:AddLine(click, T.muted[1], T.muted[2], T.muted[3], true) end
 end
 -- The herb or vein of this profession to go to: the one the arrow and the minimap's pointer go to when it's one of
 -- these, else the nearest that still raises your skill. -> the target (ProfTarget.lua's), the near spots; nil: none
@@ -197,17 +244,23 @@ function PD.Target(prof)
     return T, list
 end
 
-local function lightRow(row)
+-- A tab's places, lit on the map. (The row is what's pointed at, whichever tab: its Target() and Tip() are that one's.)
+local function light(key)
     local M = ns.mapOverlay
-    if row:Target() then M.HoverProf(row)
-    else
-        local m = mineOf(row.prof)
-        M.HoverStop(m and PD.ProfStop(m) or nil)
-    end
-    row:Tip()
+    row.about = key
+    if row:Target() then M.HoverProf(row) return end
+    local m = mineOf(key)
+    M.HoverStop(m and PD.ProfStop(m) or nil)
 end
 local function lightKind(line)
     local k = line.kind
+    if line.step or line.rest then
+        if line.step then light(PD.STEP) end
+        ns.Tip(line, "ANCHOR_RIGHT")
+        if line.step then PD.FillStep(GameTooltip, line.step, "Click: open your profession step.") else PD.FillRest(GameTooltip, line.rest) end
+        GameTooltip:Show()
+        return
+    end
     if not k then GameTooltip:Hide() return end
     ns.mapOverlay.HoverStop(PD.KindStop(k))
     ns.Tip(line, "ANCHOR_RIGHT")
@@ -222,49 +275,86 @@ local function after(secs, fn)
     local gen = st.gen
     ns.hoverList.After(secs, function() if st.gen == gen then fn() end end)
 end
-local function enter(region) st.over = region; st.gen = st.gen + 1 end
+local function enter(region)
+    st.from = st.over or st.last
+    st.over, st.last, st.gen = region, nil, st.gen + 1
+end
 local function leave(region)
     if st.over ~= region then return end
-    st.over, st.gen = nil, st.gen + 1
-    if st.open then after(PD.CLOSE, function() st.open = nil; PD.Again() end) end
-end
-function PD.EnterRow(row)
-    enter(row)
-    ns.mapOverlay.hover:Enter(row)   -- (what's lit stays while the mouse passes over)
-    local shown = PD.Shown()
-    if shown == row.prof then
-        lightRow(row)
-        return
-    end
-    if not shown then lightRow(row) end
-    after(PD.REST, function()
-        st.open = row.prof
-        if shown then lightRow(row) end
-        PD.Again()
+    st.over, st.last, st.gen = nil, region, st.gen + 1
+    after(PD.CLOSE, function()
+        st.last, st.warm = nil, nil
+        if st.open then st.open = nil; PD.Again() end
     end)
 end
-function PD.LeaveRow(row)
+-- Where the mouse was a moment ago, while it's on the row: twenty times a second, the last two kept.
+function PD.Track(elapsed)
+    if not (st.over and st.over.inRow) then return end
+    st.acc = (st.acc or 0) + (elapsed or 0)
+    if st.acc < 0.05 then return end
+    st.acc, st.wasX, st.wasY = 0, st.atX, st.atY
+    st.atX, st.atY = ns.CursorAt()
+end
+local function along()
+    if not st.wasX then return true end
+    local x, y = ns.CursorAt()
+    return PD.Along(x - st.wasX, y - st.wasY)
+end
+local function show(tab)
+    st.open, st.warm = tab.key, true
+    PD.Again()
+    light(tab.key)
+    row:Tip()
+end
+-- Shows a tab's drawer once the mouse has been on it for so long and has come to rest.
+local function settle(tab, secs)
+    after(math.max(0, secs - PD.LOOK), function()
+        local x, y = ns.CursorAt()
+        after(PD.LOOK, function()
+            local nx, ny = ns.CursorAt()
+            if math.abs(nx - x) + math.abs(ny - y) > PD.STILL then settle(tab, PD.LOOK) else show(tab) end
+        end)
+    end)
+end
+function PD.EnterTab(tab)
+    enter(tab)
+    ns.mapOverlay.hover:Enter(tab)   -- (what's lit stays while the mouse passes over)
+    local shown, beside = PD.Shown(), st.from and st.from.inRow
+    if not beside then st.acc, st.wasX, st.wasY, st.atX, st.atY = 0, nil, nil, nil, nil end
+    if not shown or shown == tab.key then light(tab.key) end
+    if shown == tab.key and st.warm then st.open = tab.key; row:Tip()
+    elseif beside and st.warm and along() then show(tab)
+    else settle(tab, beside and st.warm and PD.AIM or PD.REST) end
+end
+function PD.LeaveTab(tab)
     GameTooltip:Hide()
-    ns.mapOverlay.hover:Leave(row)
-    leave(row)
+    ns.mapOverlay.hover:Leave(tab)
+    leave(tab)
 end
 function PD.EnterKind(line)
     enter(line)
     ns.mapOverlay.hover:Enter(line)
     lightKind(line)
 end
-PD.LeaveKind = PD.LeaveRow
--- A click on a profession's line: its drawer stays open, or closes again.
-function PD.ClickRow(row, button)
+PD.LeaveKind = PD.LeaveTab
+-- A click on a tab: its drawer stays open, or closes again.
+function PD.ClickTab(tab, button)
     if button == "RightButton" then ns.nav.OpenProfMenu() return end
+    if pinned() == tab.key and PD.Shown() == tab.key then PD.Collapse() return end
     st.gen = st.gen + 1
-    if pinned() == row.prof then ns.db.nav.profPinned, st.open = nil, nil
-    else ns.db.nav.profPinned, st.open = row.prof, nil end
+    ns.db.nav.profPinned = tab.key
+    show(tab)
+end
+-- Whatever is open, closed: the - at the row's right end.
+function PD.Collapse()
+    ns.db.nav.profPinned, st.tall = nil, nil
+    st.open, st.warm, st.gen = nil, nil, st.gen + 1
+    GameTooltip:Hide()
     PD.Again()
-    if GameTooltip:IsOwned(row) then row:Tip() end
 end
 function PD.ClickKind(line, button)
     if button == "RightButton" then ns.nav.OpenProfMenu() return end
+    if line.step then ns.nav:OpenStop(line.step.goal) return end
     local stop = line.kind and PD.KindStop(line.kind)
     if stop then ns.mapOverlay.HoldProf(stop) end
 end
@@ -285,24 +375,35 @@ local function words(w, right)
     w.hl:SetColorTexture(1, 1, 1, 0.1)
 end
 local function makeRow(list)
-    local w = CreateFrame("Button", nil, list)
-    w:SetHeight(H - 2)
-    w.bg = w:CreateTexture(nil, "BACKGROUND"); w.bg:SetAllPoints()
-    w.icon = w:CreateTexture(nil, "ARTWORK")
-    w.icon:SetSize(H - 6, H - 6); w.icon:SetPoint("LEFT", 2, 0)
-    w.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    w.sign = w:CreateTexture(nil, "ARTWORK")   -- (+: point or click to open; -: it's kept open)
-    w.sign:SetSize(12, 12); w.sign:SetPoint("RIGHT", -2, 0)
-    words(w, -18)
-    w.text:SetPoint("LEFT", w.icon, "RIGHT", 6, 0)
+    local w = ns.ui.Tabs(list, { height = H - 2, below = 2, right = 18, tint = function() return ns.theme.profSide end,
+                                 onEnter = PD.EnterTab, onLeave = PD.LeaveTab, onClick = PD.ClickTab })
     ns.hoverList.Cover(w, H, H - 2)
-    w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    w:SetScript("OnEnter", PD.EnterRow)
-    w:SetScript("OnLeave", PD.LeaveRow)
-    w:SetScript("OnClick", PD.ClickRow)
-    function w:Target() return PD.Target(self.prof) end
+    w:EnableMouse(true)   -- (between the tabs and past them is still on the row)
+    w:SetScript("OnEnter", enter)
+    w:SetScript("OnLeave", leave)
+    ns.perf.SetOnUpdate(w, function(_, elapsed) PD.Track(elapsed) end)
+    -- The - at its end closes what's open; there only while something is.
+    local x = CreateFrame("Button", nil, w)
+    x.inRow = true
+    x:SetSize(14, 14); x:SetPoint("RIGHT", -1, 0)
+    x:SetHitRectInsets(-2, -1, -1, -3)
+    x.icon = x:CreateTexture(nil, "ARTWORK"); x.icon:SetAllPoints()
+    x.icon:SetTexture("Interface\\Buttons\\UI-MinusButton-Up")
+    x.hl = x:CreateTexture(nil, "HIGHLIGHT"); x.hl:SetAllPoints(); x.hl:SetColorTexture(1, 1, 1, 0.2)
+    ns.TipOnHover(x, { "Close the list" })
+    x:HookScript("OnEnter", enter)
+    x:HookScript("OnLeave", leave)
+    x:SetScript("OnClick", PD.Collapse)
+    x:Hide()
+    w.close = x
+    function w:Target()
+        if self.about == PD.STEP then return PD.StepTarget() end
+        return PD.Target(self.about)
+    end
     function w:Tip()
-        local click = (pinned() == self.prof and "Click: close the list. " or "Click: keep the list open. ") .. "Right-click: how profession steps show."
+        local key = self.about
+        if key == PD.STEP then GameTooltip:Hide() return end   -- (its drawer says it all)
+        local click = (pinned() == key and "Click: close the list. " or "Click: keep the list open. ") .. "Right-click: how profession steps show."
         local M, PT = ns.mapOverlay, ns.profTarget
         local T, stop = M.ProfPointed()
         ns.Tip(self, "ANCHOR_RIGHT")
@@ -311,8 +412,9 @@ local function makeRow(list)
             o.click = click
             PT.Fill(GameTooltip, T, o)
         else
-            local m = mineOf(self.prof)
-            if m then PD.FillProf(GameTooltip, m, click) end
+            local m, c, g = mineOf(key), ns.theme.profSide, ns.theme.muted
+            if m then GameTooltip:AddLine(PD.HeadWords(m), c[1], c[2], c[3], true) end
+            GameTooltip:AddLine(click, g[1], g[2], g[3], true)
         end
         GameTooltip:Show()
     end
@@ -341,41 +443,120 @@ local function makeDrawer(list)
     d.foot = d:CreateTexture(nil, "BORDER")
     d.foot:SetPoint("BOTTOMLEFT"); d.foot:SetPoint("BOTTOMRIGHT"); d.foot:SetHeight(1)
     d.head = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    d.head:SetPoint("TOPLEFT", 10, -3); d.head:SetPoint("TOPRIGHT", -8, -3)
+    d.leg = d:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    d.leg:SetPoint("TOPRIGHT", -8, -3)
+    d.head:SetPoint("TOPLEFT", 10, -3); d.head:SetPoint("TOPRIGHT", d.leg, "TOPLEFT", -6, 0)
     d.head:SetJustifyH("LEFT"); d.head:SetWordWrap(false)
+    d.body = d:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")   -- (a step's what, where and why)
+    d.body:SetPoint("TOPLEFT", 12, -H)
+    d.body:SetJustifyH("LEFT"); d.body:SetJustifyV("TOP")
     d.lines = {}
-    d:SetScript("OnEnter", function(self) enter(self) end)
-    d:SetScript("OnLeave", function(self) leave(self) end)
-    d:SetScript("OnHide", function() st.open, st.over, st.gen = nil, nil, st.gen + 1 end)   -- (the map closed, or the Router rolled up)
+    d:SetScript("OnEnter", function(self)
+        enter(self)
+        if PD.Shown() == PD.STEP then ns.mapOverlay.hover:Enter(self); light(PD.STEP) end   -- (the step's place, all over its words)
+    end)
+    d:SetScript("OnLeave", function(self)
+        ns.mapOverlay.hover:Leave(self)
+        leave(self)
+    end)
+    d:SetScript("OnHide", PD.Forget)   -- (the map closed, or the Router rolled up)
     return d
 end
-function PD._Frames() return rows, drawer end   -- (tests)
+function PD._Frames() return row, drawer end   -- (tests)
 
--- The lines, their words. -> how many there are
+-- The tabs. -> is there a row of them
 function PD.Fill(list)
     H = ns.mapOverlay.ROW_H
-    local mine = PD.Mine()
-    local c = ns.theme.profSide
-    for i, m in ipairs(mine) do
-        local w = rows[i] or makeRow(list)
-        rows[i] = w
-        w.prof = m.prof
-        w.icon:SetTexture(icon(m.prof))
-        w.bg:SetColorTexture(c[1], c[2], c[3], PD.Shown() == m.prof and 0.28 or 0.12)
-        w.sign:SetTexture(pinned() == m.prof and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-        local text, d = PD.RowWords(m)
-        w.text:SetText(text)
-        w.leg:SetText(d and string.format("%d yd", math.floor(d + 0.5)) or "")
-        w:Show()
+    local tabs = PD.Tabs()
+    if #tabs == 0 then
+        if row then row:Hide() end
+        return false
     end
-    for i = #mine + 1, #rows do rows[i]:Hide() end
-    return #mine
+    row = row or makeRow(list)
+    row:Put(tabs, list:GetWidth() - 16)
+    local shown = PD.Shown()
+    row:Choose(PD.Has(pinned()) and pinned() or nil, shown)
+    row.close:SetShown(shown ~= nil)
+    row:Show()
+    return true
 end
--- The drawer's lines, for this much room (in lines). -> the height it takes from the steps (0: it lies over them)
+
+-- A step's words, for the drawer and for a tooltip.
+local function aboutStep(T, click)
+    local PT, M = ns.profTarget, ns.mapOverlay
+    local o = PT.About(T, nil, M.OffShownMap(T.point))
+    o.click = click
+    return o
+end
+function PD.FillStep(tt, T, click) ns.profTarget.Fill(tt, T, aboutStep(T, click)) end
+function PD.StepWords(T)
+    local lines = ns.profTarget.Lines(T, aboutStep(T, "Click the tab: " .. (pinned() == PD.STEP and "close this. " or "keep this open. ") .. "Right-click: how profession steps show."))
+    local out = {}
+    for i = 2, #lines do
+        local c = lines[i][2]
+        out[#out + 1] = c and string.format("|cff%02x%02x%02x%s|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), lines[i][1]) or lines[i][1]
+    end
+    return lines[1][1], table.concat(out, "\n")
+end
+-- The kinds there was no room for.
+function PD.FillRest(tt, rest)
+    local T = ns.theme
+    tt:AddLine("Also in this zone", T.profSide[1], T.profSide[2], T.profSide[3])
+    for _, k in ipairs(rest) do
+        local name, right = PD.KindWords(k)
+        tt:AddLine(name .. (right ~= "" and (": " .. right) or ""), 1, 1, 1, true)
+    end
+end
+
+-- The drawer's i-th line, `top` under its own top.
+local function lineAt(d, i, top, text, right)
+    local w = d.lines[i] or makeKind(d)
+    d.lines[i] = w
+    w.kind, w.rest, w.step = nil, nil, nil
+    w:ClearAllPoints()
+    w:SetPoint("TOPLEFT", 0, -top); w:SetPoint("TOPRIGHT", 0, -top)
+    w.text:SetText(text); w.leg:SetText(right or "")
+    w:Show()
+    return w
+end
+-- A profession's contents, a step's. -> how many lines, how tall
+local function fillKinds(d, m, room, keep)
+    local head, far = PD.RowWords(m)
+    d.head:SetText(head)
+    d.leg:SetText(far and string.format("%d yd", math.floor(far + 0.5)) or "")
+    d.body:Hide()
+    local n, more = PD.Fit(#m.kinds, room, keep)
+    for i = 1, n do lineAt(d, i, i * H, PD.KindWords(m.kinds[i], PD.Capped(m))).kind = m.kinds[i] end
+    if more > 0 then
+        local w = lineAt(d, n + 1, (n + 1) * H, string.format("|cff%sand %d more|r", ns.theme.muted.hex, more))
+        w.rest = {}
+        for i = n + 1, #m.kinds do w.rest[#w.rest + 1] = m.kinds[i] end
+        n = n + 1
+    end
+    return n, (n + 1) * H + 4
+end
+local function fillStep(d, T, list, room, keep)
+    local head, body = PD.StepWords(T)
+    d.head:SetText(head)
+    d.leg:SetText(T.kind == "here" and "here" or T.d and string.format("%d yd", math.floor(T.d + 0.5)) or "")
+    d.body:SetWidth(list:GetWidth() - 16 - 20)
+    d.body:SetHeight(0)
+    d.body:SetText(body)
+    -- (Too little room: the words are cut with "...", and stand whole in the line's tooltip.)
+    local tall = math.min(d.body:GetStringHeight() or 0, math.max(PD.LEAST, room - 2 - (keep and PD.KEEP_ROWS or 0)) * H)
+    d.body:SetHeight(tall)
+    d.body:Show()
+    lineAt(d, 1, H + tall + 4, "|cffffd200Open this step|r").step = T
+    return 1, H * 2 + tall + 8
+end
+-- The drawer's contents, for this much room (in lines). -> the height it takes from the steps (0: it lies over them).
+-- One pointed at lies over the one that's kept open, at least as tall, so no step moves meanwhile.
 function PD.FillDrawer(list, room)
-    local prof = PD.Shown()
-    local m = prof and mineOf(prof)
-    if not m then
+    local key = PD.Shown()
+    local T = key == PD.STEP and PD.StepTarget() or nil
+    local m = key and mineOf(key)
+    if not (T or m) then
+        st.tall = nil
         if drawer and drawer:IsShown() then drawer:Hide() end
         return 0
     end
@@ -383,50 +564,34 @@ function PD.FillDrawer(list, room)
     local d, c = drawer, ns.theme.profSide
     d.edge:SetColorTexture(c[1], c[2], c[3], 1)
     d.foot:SetColorTexture(c[1], c[2], c[3], 0.8)
-    d.head:SetText(PD.HeadWords(m))
-    local keep = prof == pinned()
-    local n, more = PD.Fit(#m.kinds, room, keep)
-    local total = n + (more > 0 and 1 or 0)
-    for i = 1, total do
-        local w = d.lines[i] or makeKind(d)
-        d.lines[i] = w
-        w:ClearAllPoints()
-        w:SetPoint("TOPLEFT", 0, -i * H); w:SetPoint("TOPRIGHT", 0, -i * H)
-        w.kind = i <= n and m.kinds[i] or nil
-        if w.kind then
-            local name, right = PD.KindWords(w.kind, PD.Capped(m))
-            w.text:SetText(name); w.leg:SetText(right)
-        else
-            w.text:SetText(string.format("|cff%sand %d more|r", ns.theme.muted.hex, more)); w.leg:SetText("")
-        end
-        w:Show()
-    end
-    for i = total + 1, #d.lines do d.lines[i].kind = nil; d.lines[i]:Hide() end
-    local tall = (total + 1) * H + 4
-    d:SetHeight(tall)
+    local keep = key == pinned()
+    local n, tall
+    if T then n, tall = fillStep(d, T, list, room, keep) else n, tall = fillKinds(d, m, room, keep) end
+    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step = nil, nil, nil; w:Hide() end
+    if keep then st.tall = tall
+    elseif not PD.Has(pinned()) then st.tall = nil end
+    d:SetHeight(math.max(tall, st.tall or 0))
     d:Show()
-    return keep and tall or 0
+    return st.tall or 0
 end
 -- Everything in its place. head: M.HeadLayout's
 function PD.Place(head)
-    for i, y in ipairs(head.gather or {}) do
-        local w = rows[i]
+    local function put(w, y)
+        if not (w and y) then return end
         w:ClearAllPoints()
         w:SetPoint("TOPLEFT", 8, y); w:SetPoint("TOPRIGHT", -8, y)
     end
-    if drawer and drawer:IsShown() and head.drawer then
-        drawer:ClearAllPoints()
-        drawer:SetPoint("TOPLEFT", 8, head.drawer); drawer:SetPoint("TOPRIGHT", -8, head.drawer)
-    end
+    put(row, head.tabs)
+    put(drawer, head.drawer)
 end
 function PD.HideAll()
-    for _, w in ipairs(rows) do w:Hide() end
+    if row then row:Hide() end
     if drawer then drawer:Hide() end
 end
 
 ns:OnLoad(function()
     ns.settings:AddCheck{ group = "route", topic = "travel.map", window = "map", label = "Your professions at the top of the Flow Router",
-        note = "(a line each; point at one for what this zone has)",
-        tip = "A line for each gathering profession you have: Herbalism, Mining, Skinning and Fishing. Point at one: the map shows its places, and a list opens with every kind this zone has. Point at a kind for where it is and what it's good for; click it to keep it on the map a while. Click the line to keep its list open. Off: one line, for the nearest herb or ore.",
+        note = "(a tab each; point at one for what this zone has)",
+        tip = "One row of tabs: your profession step, then each gathering profession you have (Herbalism, Mining, Skinning, Fishing). Rest on one: the map shows its places, and a list opens with every kind this zone has. Point at a kind for where it is and what it's good for; click it to keep it on the map a while. Click the tab to keep its list open, click it again to close it. Off: one line, for your profession step or the nearest herb or ore.",
         get = PD.On, set = PD.Set }
 end)

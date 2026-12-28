@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.124; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.125; unchecked)
 
+- [ ] (26.52.125) Open the map with a profession step to do. **See:** one row of tabs under the Flow Router's title: the step ("!" and its words), then each gathering profession's icon and skill, nothing cut or
+  over the edge. Sweep the mouse up and down across the row, then slowly along it. **See:** nothing opens. Rest on one. **See:** its drawer over the steps, none of which moves; its first line says the profession,
+  its skill and what's here. Go along to the next tab: at once. Go down slantwise into the drawer past a neighbour. **See:** it doesn't switch. Leave. **See:** gone in a moment.
+- [ ] (26.52.125) Click a tab. **See:** a gold line under it, the steps move down. Rest on another. **See:** that one over it, no step moves; leave, the first is back. `/reload`, open the map. **See:** still open.
+  Click it again. **See:** closed, and it stays closed under the mouse. Open one and press the - at the row's right end. **See:** closed.
+- [ ] (26.52.125) Rest on the step's tab. **See:** what, how far, which zone and why, all words inside the drawer; its place on the map. Click "Open this step". **See:** its card. In a zone with no herb for you: Herbalism is grey
+  and says so. In a fight: the same, "Blocked actions" empty after a `/reload`.
 - [ ] (26.52.124) Point at gear in your bags. **See:** "vs your gear" and each spec's icon with a green plus, a red minus or a yellow 0, the same way as the arrows on the item's icon. Hold Ctrl. **See:** what each is held against, and "Its score" in white.
 - [ ] (26.52.124) Point at something you're wearing, then at a quest reward, a vendor's gear, and an item linked in chat. **See:** worn: the score in white and "You're wearing this"; the others as in your bags. No number in a spec's colour.
 - [ ] (26.52.123) With Cat and Bear ticked under "Keep set for", open a quest whose rewards are better only for the bear. **See:** the green arrow on it, no coin, and on its tooltip "Flow's pick: better for Feral (Bear)" with the gain. Turn it in.
@@ -85,12 +92,12 @@ master. Parts 1 to 4 are the ones that must pass.
   buttons in the options window, every word inside its button.
 - [ ] (26.52.109) Open the world map with a kill or collect step first, the clean trail on. **See:** its area in colour with a small mark on each spot, not only the disc. Point at other steps in the Flow Router
   and on the Flow Tracker. **See:** that step's area lights up alone. Untick "World map: show the area of a step". **See:** discs and dashes only. Tick it again.
-- [ ] (26.52.108) Open the map in a zone where you've skinned something. **See:** under the Flow Router's title a line each for Herbalism, Mining, Skinning and Fishing (the ones you have), the steps
+- [ ] (26.52.108) Open the map in a zone where you've skinned something. **See:** under the Flow Router's title a tab each for Herbalism, Mining, Skinning and Fishing (the ones you have), the steps
   clear under them. Move the mouse over Skinning. **See:** the map lights where those beasts live. Rest there. **See:** the drawer opens down over the steps, the beasts with their levels at the
-  left and the leather at the right, all words inside it. Go into it past the Fishing line. **See:** it stays Skinning's. Point at a beast. **See:** only its places, and a tooltip with what
+  left and the leather at the right, all words inside it. Go into it past the Fishing tab. **See:** it stays Skinning's. Point at a beast. **See:** only its places, and a tooltip with what
   skinning it gave you and the skill it needs. Leave. **See:** it closes and the map goes back to your step.
 - [ ] (26.52.108) Point at Herbalism, then at one herb in its drawer. **See:** the nearest herbs, as before; then only that herb, everywhere in the zone. Click it. **See:** it stays on the map about 20
-  seconds. Click Herbalism's line. **See:** the drawer stays open and the steps stand under it, none hidden behind it. Click again. **See:** closed.
+  seconds. Click Herbalism's tab. **See:** the drawer stays open and the steps stand under it, none hidden behind it. Click again. **See:** closed.
 - [ ] (26.52.108) Walk past beasts you've never skinned, open the map, rest on Skinning. **See:** "Not tried yet" with their names in its tooltip. Skin one and look again. **See:** it has a line of
   its own with its leather. `/reload`, read-diag. **See:** "professions here" lists the same, and nothing new under "--- problems" or slow in "--- reload".
 - [ ] (26.52.107) With Flow Buffs on, in a form and with Find Herbs on, cast a buff with a timer on yourself, then right-click a buff and tick "Collapse always-on buffs". **See:** the form, the

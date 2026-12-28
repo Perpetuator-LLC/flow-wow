@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your professions in one row** (26.52.125, not checked in game yet): the top of the Flow Router has a tab for your profession step and one for each gathering
+  profession, icon and skill, in place of a line each. Rest on one to look, click to keep it open, click again to close.
 - **Tooltips say what gear changes** (26.52.124, not checked in game yet): each spec's icon with a green plus, a red minus or a yellow
   0 against what you have, instead of the item's own score.
 - **An upgrade for any set you keep** (26.52.123, not checked in game yet): a quest reward that's better for your bear gets
@@ -1148,8 +1150,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Missed quests**: quests you skipped in zones you've quested in (`/flow missed`).
 
 ### Professions
-- **What this zone has for each gathering profession** (26.52.108, not checked in game yet): a line each at the top of the Flow Router
-  for Herbalism, Mining, Skinning and Fishing. Rest the mouse on one and a drawer opens over the steps: herbs and ore, the beasts
+- **What this zone has for each gathering profession** (26.52.108, tabs since 26.52.125, not checked in game yet): one row of tabs at the top of the Flow Router,
+  your profession step first, then Herbalism, Mining, Skinning and Fishing. Rest the mouse on one and a drawer opens over the steps: herbs and ore, the beasts
   you've skinned with their levels and leather, the beasts you've met and not tried, the zone's fish. Pointing at one lights its places on the map.
 - **Skill plans**: for each profession, the cheapest path to the next skill cap: buy, learn,
   smelt, craft, gather or farm, with prices from vendors you've visited. These go into the route

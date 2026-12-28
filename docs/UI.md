@@ -30,6 +30,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A setting | `ns.settings:AddCheck{ ... }` | `Modules/Settings.lua` |
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
+| A row of tabs with icons, one line tall, that always fits | `ns.ui.Tabs(parent, opts)` | `Modules/UI/Tabs.lua` |
 | A close button, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
 
 ## A whole window
@@ -206,6 +207,21 @@ c:Put("Swing timer on every press", 260, on, { "Swing timer", "What it does." },
 are cut with "..." and stand whole in the tooltip), ticked or not, its tooltip, and `false` when it can't be changed now (grey, box
 and words; let the tooltip say why). A click on the words is a click on the box. Flow Buttons and Flow Edit Mode's options are
 made of them; the ticks other windows still make by hand move here with the stage below.
+
+## A row of tabs
+
+```lua
+local row = ns.ui.Tabs(parent, { height = 16, below = 2, right = 18,        -- below: how far down what's under it starts; right: room kept free
+    onClick = function(tab, button) ... end, onEnter = ..., onLeave = ... }) -- tab.key says which
+row:SetPoint("TOPLEFT", 8, y); row:SetPoint("TOPRIGHT", -8, y)
+row:Put({ { key = "Fishing", icon = texture, name = "Fishing", number = 123, dim = nothingHere } }, width)
+row:Choose("Fishing", hovered)          -- the one that's kept, and the one whose contents show now when that's another
+```
+
+They always fit: the names go first, then the numbers, the icons stay (`U.TabFit`, pure). `stretch = true` gives one tab's name the room the
+others leave, `mark` puts a letter in gold after its icon. The chosen one has a gold line under it and gold words. `Put` can be called as
+often as you like: a key keeps its frame (`row.tabs[key]`), so nothing flickers under the mouse. The Flow Router's professions are one
+(`Modules/Nav/ProfDrawer.lua`, 26.52.125). The tabs of Flow Buttons, Flow Banker, Flow Auctions and Flow Quest Log are still their own.
 
 ## Not shared yet
 

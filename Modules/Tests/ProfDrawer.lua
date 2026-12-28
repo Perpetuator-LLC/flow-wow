@@ -1,5 +1,5 @@
 -- Self-tests for your gathering professions at the top of the Flow Router (26.52.108): what each offers in the zone
--- (Crafting/ZoneGather.lua), and the lines, the drawer and what pointing and clicking do (Nav/ProfDrawer.lua).
+-- (Crafting/ZoneGather.lua), and their tabs, the drawer and what pointing and clicking do (Nav/ProfDrawer.lua).
 -- Everything goes into tables of the test's own; the game's functions are never stood in for.
 local _, ns = ...
 local with = ns.tests.With
@@ -135,17 +135,17 @@ ns:Register("test", "professions here: herbs, hides and fish, each with what it 
     t:eq(#ZG.Thin({ at(1), at(5), at(300) }, 40, 100), 2, "two side by side are one on the map")
 end)
 
-ns:Register("test", "professions here: the lines' words, and how many kinds fit", function(t)
+ns:Register("test", "professions here: the drawer's words, and how many kinds fit", function(t)
     local PD = ns.profDrawer
     local all = here()
     local text, d = PD.RowWords(all[1])
-    t:eq(text, "Herbalism 207: Liferoot, Goldthorn", "the ones that raise your skill, nearest first")
+    t:eq(text, "Herbalism 207/225: Liferoot, Goldthorn", "the ones that raise your skill, nearest first")
     t:eq(d, 90, "the yards to the nearest of them")
     text, d = PD.RowWords(all[2])
-    t:eq(text, "Skinning 232: Highland Strider 30-31, Highland Fleshstalker 36-37", "the beasts you've skinned")
+    t:eq(text, "Skinning 232/300: Highland Strider 30-31, Highland Fleshstalker 36-37", "the beasts you've skinned")
     t:eq(d, 400, "not the nearer one you haven't tried")
     text, d = PD.RowWords(all[3])
-    t:ok(text == "Fishing 123: the water here needs 130" and d == nil, "a skill too low says so: " .. text)
+    t:ok(text == "Fishing 123/150: the water here needs 130" and d == nil, "a skill too low says so: " .. text)
     t:eq(PD.RowWords({ prof = "Skinning", rank = 0, unsure = true, kinds = { { apart = true, name = "Not tried yet: 2 kinds of beast", d = 5 } } }), "Skinning: not tried yet: 2 kinds of beast", "none skinned, a skill the game hides")
     has(t, PD.HeadWords(all[2]), "Skinning 232/300: 2 kinds in this zone")
     has(t, PD.HeadWords({ prof = "Herbalism", rank = 225, max = 225, kinds = { {} } }), "your cap: train first")
@@ -163,29 +163,56 @@ ns:Register("test", "professions here: the lines' words, and how many kinds fit"
     t:ok(PD.Fit(20, 12, true) < PD.Fit(20, 12), "kept open: room left for steps")
 end)
 
-ns:Register("test", "router: your professions' lines stand under your waypoint's, and a drawer kept open moves the steps down", function(t)
+ns:Register("test", "router: your professions' tabs are one line under your waypoint's, and a drawer kept open moves the steps down", function(t)
     local M = ns.mapOverlay
     for _, on in ipairs({ { false, false }, { true, false }, { false, true }, { true, true } }) do
-        for n = 0, 4 do
-            local h = M.HeadLayout(13, on[1], on[2], n)
-            local y = -(M.TITLE_TOP + 13)
-            local all = { h.wp or false, h.prof or false }
-            for i = 1, n do all[#all + 1] = h.gather[i] end
-            all[#all + 1] = h.rows
-            for _, top in ipairs(all) do
-                if top then t:ok(top <= y, "each under the one above"); y = top - (M.ROW_H - 2) end
-            end
-            if n == 0 then t:eq(h.rows, M.HeadLayout(13, on[1], on[2]).rows, "none: as it was") end
-            if n > 0 then
-                t:eq(h.drawer, h.rows, "the drawer opens over the steps")
-                t:eq(M.HeadLayout(13, on[1], on[2], n, 90).rows, h.rows - 90, "kept open: the steps under it")
-            end
+        local h = M.HeadLayout(13, on[1], on[2], true)
+        local y = -(M.TITLE_TOP + 13)
+        for _, top in ipairs({ h.wp or false, h.prof or false, h.tabs, h.rows }) do
+            if top then t:ok(top <= y, "each under the one above"); y = top - (M.ROW_H - 2) end
         end
+        t:eq(h.tabs - h.rows, M.ROW_H, "one line for all of them")
+        t:eq(h.drawer, h.rows, "the drawer opens over the steps")
+        t:eq(M.HeadLayout(13, on[1], on[2], true, 90).rows, h.rows - 90, "kept open: the steps under it")
+        t:eq(M.HeadLayout(13, on[1], on[2], false).tabs, nil, "none: no room taken")
     end
 end)
 
--- The Router with the test's professions, its own timers and no map drawn. fn(q, rows, drawer())
-local function router(t, fn)
+ns:Register("test", "professions: your step first, then a tab each, grey with nothing here", function(t)
+    local PD, all = ns.profDrawer, here()
+    all[4] = { prof = "Mining", rank = 0, max = 0, unsure = true, kinds = {}, note = "nothing here" }
+    all[5] = { prof = "Mining", rank = 5, max = 75, kinds = {}, more = true, note = "still looking" }
+    local STEP = { goal = { key = "skill:Cooking", prof = "Cooking", text = "Buy 18 Hot Spices" }, point = at(500), d = 500 }
+    with(ns.db.nav, "profRows", true, function()
+    with(ns.zoneGather, "Now", function() return all end, function()
+    with(ns.nearby, "NearYou", function() return { { d = 20, spot = all[1].kinds[1].points[1].spot } } end, function()
+    with(ns.nav, "profChoice", STEP, function()
+        with(ns.nav, "ProfShow", function() return "minimap" end, function()
+            local tabs = PD.Tabs()
+            t:eq(#tabs, 6, "the step and every profession")
+            t:ok(tabs[1].key == PD.STEP and tabs[1].name == "Buy 18 Hot Spices" and tabs[1].mark == "!", "the step first, marked as one, though a herb is nearer")
+            t:eq(tabs[1].icon, ns.disposition.PROF_ICON.Cooking, "with its profession's icon")
+            t:ok(not PD.StepTarget().pointer, "and it doesn't say the pointer goes there: that's on the herb")
+            t:ok(tabs[2].name == "Herbalism" and tabs[2].number == 207 and not tabs[2].dim, "a profession: its name and skill")
+            t:ok(not tabs[4].dim, "fish known, the skill too low: not grey")
+            t:ok(tabs[5].dim and tabs[5].number == nil, "nothing here: grey, and no number for a skill the game hides")
+            t:ok(not tabs[6].dim, "still looking: not grey yet")
+            t:ok(PD.Covers({ kind = "step" }) and PD.Covers({ kind = "node", spot = { prof = "Herbalism" } }), "the one line of before isn't needed")
+            t:ok(not PD.Covers({ kind = "node", spot = { prof = "Enchanting" } }), "but for something with no tab")
+        end)
+        with(ns.nav, "ProfShow", function() return "route" end, function()
+            t:eq(PD.Tabs()[1].key, "Herbalism", "profession steps on the route: no tab for them, they're in the list")
+        end)
+        with(ns.db.nav, "profRows", false, function() t:ok(#PD.Tabs() == 0 and not PD.Covers({ kind = "step" }), "off: none") end)
+    end) end) end) end)
+    t:ok(PD.Along(30, 5) and PD.Along(2, 3) and PD.Along(0, 0), "along the row")
+    t:ok(not PD.Along(10, -12) and not PD.Along(30, -15) and not PD.Along(0, 9), "down or up through it")
+end)
+
+-- The Router with the test's professions, its own timers, a mouse at rest and no map drawn. choice: the profession step.
+-- fn(q, tabs, drawer(), mouse): tabs by key; mouse: where it is
+local function router(t, fn, choice)
+    local mouse = { 0, 0 }
     local HL, M, PD, ZG = ns.hoverList, ns.mapOverlay, ns.profDrawer, ns.zoneGather
     local nav, was, q, all = ns.db.nav, M._HoverKey(), timers(), here()
     HL.Flush()
@@ -196,21 +223,27 @@ local function router(t, fn)
     with(M, "Redraw", function() end, function()
     with(M, "MapOpen", function() return false end, function()
     with(ns.nav, "ProfShow", function() return "minimap" end, function()
-    with(ns.nav, "profChoice", nil, function()
+    with(ns, "CursorAt", function() return mouse[1], mouse[2] end, function()
+    -- (An empty route: the list is filled at each step here, and none of its own steps matter.)
+    with(ns.nav, "plan", {}, function()
+    with(ns.nav, "blockedGoals", {}, function()
+    with(ns.nav, "hiddenGoals", {}, function()
+    with(ns.nav, "Goals", function() return {} end, function()
+    with(ns.nav, "profChoice", choice, function()
     with(ns.nearby, "NearYou", function() return {} end, function()
     with(ns.nearby, "Spots", function() return {} end, function()
     with(ns.nav, "PlayerPos", function() return ME end, function()
     with(ZG, "Now", function() return all end, function()
         M._updateList()
-        local rows, d = PD._Frames()
+        local row, d = PD._Frames()
         if d then d:Hide() end
-        PD._st.open, PD._st.over = nil, nil
-        fn(q, rows, function() return (select(2, PD._Frames())) end, all)
+        PD.Forget()
+        fn(q, row.tabs, function() return (select(2, PD._Frames())) end, mouse)
         nav.profPinned = nil
-        PD._st.open, PD._st.over, PD._st.gen = nil, nil, PD._st.gen + 1
+        PD.Forget()
         M:Focus(nil, 0)
         M.HoverClear()
-    end) end) end) end) end) end) end) end) end) end) end) end)
+    end) end) end) end) end) end) end) end) end) end) end) end) end) end) end) end) end)
     HL.Flush()
     M.Hover(was)
     M._updateList()
@@ -221,80 +254,119 @@ local function script(t, r, name, ...)
     local ok, err = pcall(r:GetScript(name), r, ...)
     t:ok(ok, name .. " runs: " .. tostring(err))
 end
+-- The mouse comes to rest: its time on the tab, then the look whether it still moves.
+local function rest(q) q.Run(); q.Run() end
+local function firstRow() local _, _, _, _, y = ns.mapOverlay._ListRows()[1]:GetPoint(1); return y end
 local function open(d) return d ~= nil and d:IsShown() and true or false end
 
-ns:Register("test", "hover list: resting on a profession opens its drawer over the steps, and leaving closes it", function(t)
+ns:Register("test", "hover list: resting on a profession's tab opens its drawer over the steps, crossing it doesn't, and leaving closes it", function(t)
     local M, PD = ns.mapOverlay, ns.profDrawer
-    router(t, function(q, rows, drawer)
-        local herbs, skins = rows[1], rows[2]
-        t:ok(herbs:IsShown() and skins:IsShown() and rows[3]:IsShown(), "a line for each profession you have")
-        t:ok(not open(drawer()), "closed until you point at one")
-        local _, _, _, _, top = M._ListRows()[1]:GetPoint(1)
+    router(t, function(q, tabs, drawer, mouse)
+        local herbs, skins, fish = tabs.Herbalism, tabs.Skinning, tabs.Fishing
+        local row = PD._Frames()
+        t:ok(herbs:IsShown() and skins:IsShown() and fish:IsShown() and #row.order == 3, "a tab for each profession you have")
+        t:ok(row.order[1] == herbs and row.order[3] == fish, "in their order")
+        t:ok(not open(drawer()) and not row.close:IsShown(), "closed until you point at one")
+        local top = firstRow()
         script(t, skins, "OnEnter")
         t:eq(M._HoverKey(), "gather:Skinning", "at once: every place to skin is lit on the map")
         t:eq(#M._OffStop().goal.points, 5, "the beasts you've skinned, not the ones not tried")
         t:eq(M._OffStop().point.wx, 400, "named at the nearest")
-        t:ok(not open(drawer()), "passing over it opens nothing")
-        q.Run()
+        script(t, skins, "OnLeave"); rest(q); rest(q)
+        t:ok(not open(drawer()), "crossing it opens nothing")
+        script(t, skins, "OnEnter")
+        for i = 1, 4 do q.Run(); mouse[1] = i * 40 end
+        t:ok(not open(drawer()), "nor does a slow way along it: the mouse hasn't come to rest")
+        rest(q)
         local d = drawer()
-        t:ok(open(d), "resting there does")
-        has(t, d.head:GetText(), "Skinning 232/300", "with its profession's name")
+        t:ok(open(d) and row.close:IsShown(), "resting there does")
+        has(t, d.head:GetText(), "Skinning 232/300: Highland Strider 30-31", "its first line: the profession, its skill, what's here")
+        t:eq(d.leg:GetText(), "400 yd", "and how far the nearest is")
         t:ok(d.lines[1].kind.id == "Highland Fleshstalker" and d.lines[2].kind.id == "Highland Strider" and d.lines[3].kind.apart, "the best for your skill first, the ones not tried last")
         t:ok(d:GetFrameLevel() > M._ListRows()[1]:GetFrameLevel() + 3, "over the steps")
-        local _, _, _, _, same = M._ListRows()[1]:GetPoint(1)
-        t:eq(same, top, "which stay where they were")
-        -- Into the drawer, past the line between.
-        script(t, skins, "OnLeave")
-        script(t, rows[3], "OnEnter")
-        t:eq(M._HoverKey(), "gather:Skinning", "past another profession's line: nothing changes")
-        script(t, rows[3], "OnLeave")
+        t:eq(firstRow(), top, "which stay where they were")
+        t:ok(not skins.line:IsShown(), "pointed at, not kept: no line under its tab")
+        -- To the next tab: at once. Down through a tab into the drawer: nothing changes.
+        PD.Track(1); mouse[1] = mouse[1] + 30; PD.Track(1)
+        script(t, skins, "OnLeave"); script(t, fish, "OnEnter")
+        has(t, d.head:GetText(), "Fishing 123/150", "along the row to the next tab: that one's at once")
+        t:eq(M._HoverKey(), nil, "no place known: nothing lit")
+        script(t, fish, "OnLeave"); script(t, skins, "OnEnter")
+        has(t, d.head:GetText(), "Skinning", "and back")
+        PD.Track(1); mouse[1], mouse[2] = mouse[1] + 10, mouse[2] - 12
+        script(t, skins, "OnLeave"); script(t, fish, "OnEnter")
+        t:ok(d.lines[1].kind.id == "Highland Fleshstalker" and M._HoverKey() == "gather:Skinning", "on the way down past a neighbour: still Skinning's")
+        script(t, fish, "OnLeave")
         local strider = d.lines[2]
-        script(t, strider, "OnEnter")
-        q.Run()
+        script(t, strider, "OnEnter"); rest(q)
         t:ok(open(d) and d.lines[2].kind.id == "Highland Strider", "in the drawer: still open, still Skinning's")
         t:eq(M._HoverKey(), "gather:Skinning:Highland Strider", "a kind: only its places")
         t:eq(#M._OffStop().goal.points, 3, "all of them")
         t:ok(ns.areaColors.Of(M._OffStop().goal) ~= nil and M._OffStop().goal.fill ~= nil, "with a colour and a tooltip of its own")
-        script(t, strider, "OnLeave")
+        -- Up out of the drawer through another tab.
+        script(t, strider, "OnLeave"); script(t, herbs, "OnEnter")
+        has(t, d.head:GetText(), "Skinning", "out of the drawer through another tab: it doesn't flash up")
+        script(t, herbs, "OnLeave")
         t:ok(open(d), "just left: not yet")
         q.Run()
-        t:ok(not open(d), "gone: closed")
+        t:ok(not open(d) and not row.close:IsShown(), "gone: closed")
         t:ok(M._HoverKey() == nil and M._OffStop() == nil, "and the map as it was")
-        -- Resting on another line with a drawer open: that one's.
-        script(t, skins, "OnEnter"); q.Run(); script(t, skins, "OnLeave")
-        script(t, herbs, "OnEnter"); q.Run()
-        has(t, d.head:GetText(), "Herbalism 207/225", "resting on the next: its own")
-        script(t, herbs, "OnLeave"); q.Run()
-        -- A line with nowhere to show lights nothing.
-        script(t, rows[3], "OnEnter")
-        t:eq(M._HoverKey(), nil, "no place known: nothing lit")
-        script(t, rows[3], "OnLeave"); q.Run()
+        script(t, herbs, "OnEnter")
+        t:ok(not open(d), "the next visit waits for a rest again")
+        script(t, herbs, "OnLeave"); rest(q)
         -- The Router closing takes it along.
-        script(t, skins, "OnEnter"); q.Run()
+        script(t, skins, "OnEnter"); rest(q)
         d:Hide()
         script(t, d, "OnHide")   -- (the game tells it only while it can be seen, and the map may be closed here)
         t:eq(PD.Shown(), nil, "closed with the map: it doesn't open by itself next time")
     end)
 end)
 
-ns:Register("test", "click: a profession's line keeps its drawer open, a kind stays on the map, right-click opens the menu", function(t)
-    local M, PD = ns.mapOverlay, ns.profDrawer
-    router(t, function(q, rows, drawer)
-        local skins = rows[2]
-        local _, _, _, _, top = M._ListRows()[1]:GetPoint(1)
+ns:Register("test", "click: a profession's tab keeps its drawer open, another lies over it while pointed at, the - closes it", function(t)
+    local PD = ns.profDrawer
+    router(t, function(q, tabs, drawer)
+        local herbs, skins = tabs.Herbalism, tabs.Skinning
+        local row, top = PD._Frames(), firstRow()
         script(t, skins, "OnEnter")
         script(t, skins, "OnClick", "LeftButton")
         local d = drawer()
-        t:ok(open(d), "a click opens it at once")
-        local _, _, _, _, now = M._ListRows()[1]:GetPoint(1)
-        t:near(now, top - d:GetHeight(), 0.5, "and the steps move down under it")
-        script(t, skins, "OnLeave"); q.Run()
+        t:ok(open(d) and skins.line:IsShown() and not herbs.line:IsShown(), "a click opens it at once, and its tab looks chosen")
+        t:eq(ns.db.nav.profPinned, "Skinning", "kept over a reload")
+        local under = firstRow()
+        t:near(under, top - d:GetHeight(), 0.5, "and the steps move down under it")
+        script(t, skins, "OnLeave"); rest(q)
         t:ok(open(d), "leaving doesn't close it")
-        script(t, rows[1], "OnEnter"); q.Run()
-        has(t, d.head:GetText(), "Herbalism", "pointing at another shows that one's")
-        script(t, rows[1], "OnLeave"); q.Run()
-        has(t, d.head:GetText(), "Skinning", "and it comes back after")
-        -- A kind, clicked: held; and still there after pointing at another.
+        script(t, herbs, "OnEnter")
+        has(t, d.head:GetText(), "Skinning", "crossing another: nothing changes")
+        rest(q)
+        has(t, d.head:GetText(), "Herbalism", "resting on another shows that one's")
+        t:ok(skins.line:IsShown() and firstRow() == under and d:GetHeight() >= top - under - 0.5, "over the one that's kept, and no step moves")
+        script(t, herbs, "OnLeave"); q.Run()
+        has(t, d.head:GetText(), "Skinning", "and the kept one comes back after")
+        script(t, herbs, "OnEnter"); script(t, herbs, "OnClick", "LeftButton")
+        t:ok(herbs.line:IsShown() and not skins.line:IsShown() and ns.db.nav.profPinned == "Herbalism", "a click on another: that one instead")
+        local menus = 0
+        with(ns.nav, "OpenProfMenu", function() menus = menus + 1 end, function()
+            script(t, herbs, "OnClick", "RightButton")
+            script(t, d.lines[1], "OnClick", "RightButton")
+        end)
+        t:ok(menus == 2 and open(d), "right-click: how profession steps show, the drawer as it is")
+        script(t, herbs, "OnClick", "LeftButton")
+        t:ok(not open(d) and firstRow() == top and ns.db.nav.profPinned == nil, "a second click closes it, and the steps go back up")
+        rest(q)
+        t:ok(not open(d), "and it stays closed under the mouse")
+        script(t, herbs, "OnLeave"); q.Run()
+        script(t, skins, "OnClick", "LeftButton")
+        script(t, row.close, "OnEnter"); script(t, row.close, "OnClick", "LeftButton")
+        t:ok(not open(d) and ns.db.nav.profPinned == nil and not row.close:IsShown() and firstRow() == top, "the - closes whatever is open")
+    end)
+end)
+
+ns:Register("test", "click: a kind in a profession's drawer stays on the map, and the setting takes the tabs away", function(t)
+    local M, PD = ns.mapOverlay, ns.profDrawer
+    router(t, function(q, tabs, drawer)
+        script(t, tabs.Skinning, "OnClick", "LeftButton")
+        local d = drawer()
         local one, two = d.lines[1], d.lines[2]
         script(t, one, "OnEnter")
         script(t, one, "OnClick", "LeftButton")
@@ -304,26 +376,50 @@ ns:Register("test", "click: a profession's line keeps its drawer open, a kind st
         script(t, two, "OnLeave"); q.Run()
         t:ok(M._OffStop() and M._OffStop().goal.key == "gather:Skinning:Highland Fleshstalker", "and goes back to the one you clicked")
         t:ok(M.NodeClick(M._OffStop().goal, "LeftButton"), "a click on its mark opens no step")
-        local menus = 0
-        with(ns.nav, "OpenProfMenu", function() menus = menus + 1 end, function()
-            script(t, skins, "OnClick", "RightButton")
-            script(t, one, "OnClick", "RightButton")
-        end)
-        t:eq(menus, 2, "right-click: how profession steps show")
-        t:ok(open(d), "which leaves the drawer as it is")
-        script(t, skins, "OnClick", "LeftButton")
-        t:ok(not open(d), "a second click closes it")
-        local _, _, _, _, back = M._ListRows()[1]:GetPoint(1)
-        t:eq(back, top, "and the steps go back up")
-        -- Its switch.
+        local row = PD._Frames()
         PD.Set(false)
-        t:ok(not rows[1]:IsShown() and not rows[2]:IsShown() and not PD.Has("Herbalism"), "off: no lines")
+        t:ok(not row:IsShown() and not open(d) and not PD.Has("Herbalism"), "off: no tabs, no drawer")
         PD.Set(true)
-        t:ok(rows[1]:IsShown(), "on: back")
+        t:ok(row:IsShown(), "on: back")
     end)
 end)
 
-ns:Register("test", "professions: a line's tooltip and a kind's say what, how far and what a click does", function(t)
+ns:Register("test", "click: your profession step's tab says what, where and why, and its drawer opens the step", function(t)
+    local M, PD = ns.mapOverlay, ns.profDrawer
+    local goal = { key = "skill:Cooking", prof = "Cooking", text = "Buy 18 Hot Spices" }
+    router(t, function(q, tabs, drawer)
+        local step, row, top = tabs[PD.STEP], PD._Frames(), firstRow()
+        t:ok(step and step:IsShown() and row.order[1] == step, "first in the row")
+        t:ok(not _G.FlowMapRoute.profRow:IsShown(), "and no line of its own any more")
+        script(t, step, "OnEnter")
+        t:ok(M._HoverKey() == goal.key and M._OffStop().goal == goal, "its place on the map")
+        rest(q)
+        local d = drawer()
+        t:ok(open(d) and firstRow() == top, "resting there opens it, over the steps")
+        t:ok(d.head:GetText() == "Buy 18 Hot Spices" and d.leg:GetText() == "500 yd", "what, and how far")
+        has(t, d.body:GetText(), "500 yd away")
+        has(t, d.body:GetText(), "Click the tab: keep this open.")
+        local opened
+        with(ns.nav, "OpenStop", function(_, g) opened = g end, function()
+            script(t, step, "OnClick", "LeftButton")
+            t:ok(opened == nil and ns.db.nav.profPinned == PD.STEP and firstRow() < top, "a click keeps it open, as the others")
+            has(t, d.body:GetText(), "Click the tab: close this.")
+            script(t, d.lines[1], "OnEnter")
+            t:eq(M._HoverKey(), goal.key, "its line keeps the place lit")
+            script(t, d.lines[1], "OnClick", "LeftButton")
+            t:eq(opened, goal, "and opens the step, as a click on its line did")
+        end)
+        script(t, d.lines[1], "OnLeave"); q.Run()
+        script(t, tabs.Skinning, "OnEnter"); rest(q)
+        t:ok(not d.body:IsShown() and d.lines[1].step == nil and d.lines[1].kind ~= nil, "another tab: nothing of the step's left in it")
+        script(t, tabs.Skinning, "OnLeave"); q.Run()
+        ns.nav.profChoice = nil
+        M._updateList()
+        t:ok(not step:IsShown() and not open(d) and firstRow() == top, "the step done: its tab and drawer go")
+    end, { goal = goal, point = at(500), d = 500 })
+end)
+
+ns:Register("test", "professions: a kind's tooltip says what, how far and what a click does", function(t)
     local PD, all = ns.profDrawer, here()
     local function words(fn)
         local out = {}
@@ -340,10 +436,11 @@ ns:Register("test", "professions: a line's tooltip and a kind's say what, how fa
         has(t, s, "Click: keep it on the map a while.")
     end)
     t:ok(not words(function(tt) PD.FillKind(tt, all[3].kinds[1], true) end):find("Click", 1, true), "no place known: no click offered")
-    local s = words(function(tt) PD.FillProf(tt, all[2], "Click: keep the list open.") end)
+    local s = words(function(tt) PD.FillProf(tt, all[2]) end)
     has(t, s, "Highland Strider 30-31")
     has(t, s, "Medium Leather")
     t:eq(PD.KindStop(all[3].kinds[1]), nil, "and nothing for the map")
+    has(t, words(function(tt) PD.FillRest(tt, { all[2].kinds[1] }) end), "Highland", "the kinds with no room for a line are named")
     -- The herbs keep what their line did: the nearest that raises your skill, and the kinds near it.
     local M, NB = ns.mapOverlay, ns.nearby
     local function s2(name, prof, skill, x) return { name = name, prof = prof, skill = skill, cont = 1, wx = x, wy = 0, map = 1417 } end
