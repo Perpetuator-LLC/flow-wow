@@ -903,23 +903,13 @@ end
 
 -- Part of a bank stack into your bags: `n` of it are picked up and set down in
 -- an empty bag slot. (The game's own right-click moves a whole stack only.)
-local function firstEmptyBagSlot()
-    local C = C_Container
-    if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then return nil end
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
-        for slot = 1, (C.GetContainerNumSlots(bag) or 0) do
-            if not C.GetContainerItemInfo(bag, slot) then return bag, slot end
-        end
-    end
-    return nil
-end
 function B.SplitOut(bag, slot, n)
     local C = C_Container
     local split = (C and C.SplitContainerItem) or _G.SplitContainerItem
     local pick = (C and C.PickupContainerItem) or _G.PickupContainerItem
     if not (split and pick) then return false, "this client can't split a stack" end
     if CursorHasItem and CursorHasItem() then return false, "something is on your pointer" end
-    local toBag, toSlot = firstEmptyBagSlot()
+    local toBag, toSlot = ns.bagSlots.EmptySlot()
     if not toBag then return false, "no empty bag slot" end
     pcall(split, bag, slot, n)
     if not (CursorHasItem and CursorHasItem()) then return false, "the game didn't split it" end
@@ -1110,6 +1100,18 @@ local function build()
         GameTooltip:Show()
     end)
     f.both:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.52.119) Summary: a bigger bag into one of the bank's bag slots (BankBags.lua), one a click.
+    f.bag = ns.theme.PanelButton(f, "Swap bag", 96, 22)
+    f.bag:SetPoint("BOTTOMLEFT", 10, 8)
+    f.bag:SetScript("OnClick", function() ns.bankBags.Click() end)
+    if f.bag.SetMotionScriptsWhileDisabled then f.bag:SetMotionScriptsWhileDisabled(true) end   -- (grey: its tooltip says why)
+    ns.TipOnHover(f.bag, function()
+        local s = (B.swaps or {})[1]
+        if not s then return { "Swap bag", "No bag to swap." } end
+        local tip = ns.bankBags.Tip(s, ns.bankBags.Why(s))
+        table.insert(tip, 1, ns.bankBags.Line(s))
+        return tip
+    end)
     -- Withdraw, Overrides: every sell or keep override dropped at once.
     f.reset = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.reset:SetSize(76, 22)
@@ -1454,11 +1456,13 @@ function B.ViewLines(view)
         return note, out
     elseif view == "sum" then
         local put, take = B.List(), B.TakeOut()
-        local lines, ids, rows = B.SumLines(put, take)
+        local okB, swaps = pcall(function() return ns.bankBags.Swaps() end)
+        B.swaps = okB and swaps or {}
+        local lines, ids, rows = B.SumLines(put, take, B.swaps)
         B.lineIds, B.lineRows = ids, rows
         B.sumCount = #put + #take
         local first = B.FirstMove(ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil, B.BankFree(), B.Stacks(put), #take)
-        return B.SumNote(B.Stacks(put), #take, bankOpen, first), lines
+        return B.SumNote(B.Stacks(put), #take, bankOpen, first, #B.swaps), lines
     end
     local list = B.List()
     local out = {}
@@ -1784,6 +1788,12 @@ function B:Fill()
         f.go:SetEnabled(bankOpen and putCount > 0)
         f.go:SetText(bankOpen and "Deposit all" or "At a bank")
     end
+    if f.bag then
+        local swaps = B.view == "sum" and B.swaps or {}
+        f.bag:SetShown(bankOpen and #swaps > 0)
+        f.bag:SetText(swaps[1] and swaps[1].place.size == 0 and "Put bag in" or "Swap bag")
+        f.bag:SetEnabled(swaps[1] ~= nil and ns.bankBags.Why(swaps[1]) == nil)
+    end
     if f.both then
         f.both:SetShown(bankOpen and B.view == "sum")
         f.both:SetEnabled((B.sumCount or 0) > 0)
@@ -1812,11 +1822,18 @@ end
 -- both button is, and then we just show a summary of what's going to move into
 -- the bank and out of the bank, and then the user can hover over any item to
 -- see why."
--- Pure: the view's lines. put: B.List's rows; take: B.TakeOut's.
+-- Pure: the view's lines. put: B.List's rows; take: B.TakeOut's; swaps: BB.Swaps' (26.52.119: bags for its bag slots).
 --   -> lines, ids ({ [line] = itemID }, none for a heading), rows ({ [line] =
---      { dir = "in" | "out", row } })
-function B.SumLines(put, take)
+--      { dir = "in" | "out" | "bag", row } })
+function B.SumLines(put, take, swaps)
     local lines, ids, rows = {}, {}, {}
+    if #(swaps or {}) > 0 then
+        lines[1] = string.format("|cffffd100Into a bag slot of the bank|r  |cff999999(%d)|r", #swaps)
+        for _, s in ipairs(swaps) do
+            lines[#lines + 1] = "   " .. ns.bankBags.Line(s)
+            ids[#lines], rows[#lines] = s.id, { dir = "bag", row = s }
+        end
+    end
     local function add(dir, r)
         local count = (r.count or 1) > 0 and ((r.count or 1) .. " x ") or ""
         -- (0.35.813) A quest thing put away for a quest across the sea says which and where, on its line.
@@ -1838,8 +1855,12 @@ end
 -- first: B.FirstMove's.
 B.FIRST_WORDS = { put = "It puts away first.", take = "It takes out first: your bank is full.",
                   swap = "No room on either side: it swaps a thing for a thing." }
-function B.SumNote(put, take, atBank, first)
+-- bags (26.52.119): how many go into its bag slots, which has its own button.
+function B.SumNote(put, take, atBank, first, bags)
     put, take = put or 0, take or 0
+    if put + take == 0 and (bags or 0) > 0 then
+        return "Nothing else to move, but a bag you have is bigger than one in your bank." .. (atBank and "" or " At a bank, a click swaps it.")
+    end
     if put + take == 0 then return "Nothing to move: what's in your bags you carry or need soon, and nothing in your bank is wanted out." end
     local what = string.format("%d stack(s) into your bank, %d thing(s) out", put, take)
     if not atBank then return "At a bank, Move items does all of this: " .. what .. ". Point at one to see why." end
@@ -1995,6 +2016,7 @@ end
 function B:RowClick(rb, button)
     if not (rb and rb.id) then return false end
     -- Summary: a line leads to the view where it can be changed.
+    if B.view == "sum" and rb.row and rb.row.dir == "bag" then return ns.bankBags.Click(rb.row.row) end
     if B.view == "sum" then
         B:Show((rb.row and rb.row.dir) == "out" and "sell" or "put")
         return true
@@ -2037,6 +2059,7 @@ function B.RowTip(view, row)
     -- Summary: where it goes, and why.
     if view == "sum" then
         local r = row and row.row or {}
+        if row and row.dir == "bag" then return ns.bankBags.Tip(r, ns.bankBags.Why(r)) end
         if row and row.dir == "out" then
             return { "Comes out of your bank.", "Why: " .. (B.LEAVES[r.action or ""] or tostring(r.action or "Flow's choice")) .. ": " .. tostring(r.reason or "no reason given") .. ".",
                      "Click: Withdraw, where you can change it." }
@@ -2135,7 +2158,7 @@ function B.BankOpened()
         -- the window opens on it, Take out one click away (0.35.353).
         -- (0.35.456: on the Summary: both ways in one list, Do both one click away.)
         local take = B.TakeOut()
-        if #take > 0 or #B.List() > 0 then B:Show("sum") end
+        if #take > 0 or #B.List() > 0 or #ns.bankBags.Swaps() > 0 then B:Show("sum") end
     end
     local D = ns.disposition
     if D and D.WhenWarm then return D.WhenWarm(look, true) end
@@ -2229,19 +2252,20 @@ function B.WorthAStop(stacks, free, min)
     return (stacks or 0) > 0 and free ~= nil and free <= 2
 end
 
--- Pure: the step's words.
-function B.StepText(stacks, out)
+-- Pure: the step's words. bags (26.52.119): "swap a 12-slot bag in" (BB.StepWords), said with the rest, never a trip of its own.
+function B.StepText(stacks, out, bags)
+    if bags then return B.StepText(stacks, out) .. ", " .. bags end
     if (out or 0) <= 0 then return string.format("Bank: put %d stack(s) away", stacks or 0) end
     if (stacks or 0) <= 0 then return string.format("Bank: take %d thing(s) out to sell", out) end
     return string.format("Bank: put %d stack(s) away, take %d thing(s) out to sell", stacks, out)
 end
 
 -- Pure: why it's on the route, for its card (WhyHere.lua).
-function B.Because(stacks, out)
+function B.Because(stacks, out, bags)
     local a = (stacks or 0) > 0 and string.format("your bags hold %d stack%s Flow keeps for later", stacks, stacks == 1 and "" or "s") or nil
     local b = (out or 0) > 0 and string.format("your bank holds %d thing%s to sell", out, out == 1 and "" or "s") or nil
     local s = a and b and (a .. ", and " .. b) or a or b or "you pass a bank"
-    return s:sub(1, 1):upper() .. s:sub(2) .. "."
+    return s:sub(1, 1):upper() .. s:sub(2) .. "." .. (bags and " A bag you carry is bigger than one there." or "")
 end
 
 -- (0.35.796) What your bags say for the bank step: stacks to put away, slots
@@ -2363,9 +2387,11 @@ ns:Register("navGoal", "banker", {
         local points = {}
         for _, b in ipairs(at) do points[#points + 1] = { map = b.map, x = b.x, y = b.y } end
         B.stepTurns = turns
+        local okB, bags = pcall(function() return ns.bankBags.StepWords(ns.bankBags.Swaps()) end)
+        bags = okB and bags or nil
         cache.goals = { {
             key = "bank", kind = "merchant", optional = true, weight = 1, points = points,
-            title = "Flow Banker", text = B.StepText(stacks, out), because = B.Because(stacks, out),
+            title = "Flow Banker", text = B.StepText(stacks, out, bags), because = B.Because(stacks, out, bags),
             details = { "Things Flow keeps for later that nothing on your route uses now. At the banker, Flow Banker lists them: one click puts them in.",
                         out > 0 and "And things in your bank Flow would sell now (a material your skill has moved past): To sell, Take out. The Flow Seller sells them at the next vendor." or nil,
                         "Only on the route while a bank is close to the way you're going." },

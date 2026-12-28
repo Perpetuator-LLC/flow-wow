@@ -1275,10 +1275,17 @@ local bankOpen = false
 
 -- The bank's containers on this client: the main bank, the reagent bank,
 -- bank bags, and the newer bank tabs (not the warband bank).
+-- (26.52.119) Never the keyring: on Forever its number is -1, the main bank's in classic, so its 32 slots were read
+-- as bank slots, and its room as room in your bank. Pure: is this container the bank's? keyring: the keyring's
+-- number, bank: the number the game itself gives the main bank (nil: it names none)
+function SP.IsBank(id, keyring, bank) return id ~= nil and (id ~= keyring or id == bank) end
 local function bankContainers()
     local ids, seen = {}, {}
-    local function add(b) if b and not seen[b] then seen[b] = true; ids[#ids + 1] = b end end
-    add(BANK_CONTAINER or -1)
+    local main = BANK_CONTAINER or (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or nil
+    local function add(b)
+        if SP.IsBank(b, ns.infoBar and ns.infoBar.KEYRING, main) and not seen[b] then seen[b] = true; ids[#ids + 1] = b end
+    end
+    add(main or -1)
     add(REAGENTBANK_CONTAINER)
     local first = (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) + 1
     for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do add(b) end
@@ -1364,7 +1371,15 @@ function SP.ReadBank()
     local changed = false
     for id, c in pairs(items) do if old[id] ~= c then changed = true end end
     for id in pairs(old) do if items[id] == nil then changed = true end end
+    local before = ns.db.bank
     ns.db.bank = { items = items, layout = layout, seenAt = time(), parts = summary }
+    -- (26.52.119) The bags in its bag slots, so a bigger one you carry goes there and isn't sold (BankBags.lua).
+    local BB = ns.bankBags
+    if BB then
+        local okB, bags, asked = pcall(BB.ReadNow, bankContainers(), summary)
+        ns.db.bank.bags, ns.db.bank.asked = okB and bags or nil, okB and asked or { "reading the bank's bags failed: " .. tostring(bags) }
+        BB.Was(before)
+    end
     return changed
 end
 

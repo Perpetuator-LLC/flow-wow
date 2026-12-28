@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.52.119
+
+Not checked in game yet:
+
+- **A bigger bag goes into your bank before it's sold.** "It should not sell a bag that's 12 slots if I have 10-slot bags in the bank. I should swap it with one of those and then sell the 10-slot bags." Flow weighed a spare bag against the four you
+  wear and nothing else. Now it remembers the bags in your bank's bag slots, for each character, and every bag you carry gets a place: on you first, then in the bank, the biggest bags first and the smallest bag there making way.
+  - Only as many are kept as there are places for. The rest, and the bag that comes out, are sold or auctioned as before. A herb or ore bag only takes the place of its own kind.
+  - **At the bank, Flow Banker's Summary lists the swap: click "Swap bag" (or the line) and it's done**, one a click, never in a fight. If the game doesn't do it, the bag goes back where it was and Flow says to drag it yourself.
+    A bank bag with things in it: empty it first. Whether this game carries them over isn't known; Flow learns it if you swap a full one by hand.
+  - A bank step on your route says it too ("swap a 12-slot bag in"). It never makes a trip only for that.
+  - A character whose bank Flow has never seen keeps a spare bag bigger than 6 slots until you've opened the bank once.
+- **"Did we sell it?" has an answer.** The last 200 things that went to a vendor are kept for each character, with when, for how much and why, and what you sold yourself (grey items left out). They're in the diagnostics, "vendor sales".
+- **The keyring isn't your bank.** Its 32 slots were read as empty bank slots, so Flow thought your bank had more room than it has.
+
 ## 26.52.118
 
 Not checked in game yet:

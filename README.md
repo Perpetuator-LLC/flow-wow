@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag bigger than one in your bank isn't sold any more. One click on Flow
+  Banker's Summary swaps it in, and the smaller one goes instead.
 - **Emergency heals on your heal button** (26.52.117, not checked in game yet): in Bear Form its key is Frenzied
   Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then.
 - **Your heals, cures and buffs stay on one press** (26.52.115, not checked in game yet): the same in every form, in a fight and out. Change form in a fight and the small icons
@@ -1217,7 +1219,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Top right, what it is: a quest "!" for items your quests need, a profession's icon for its
   materials and tools. Along the bottom, spec marks per role. The tooltip lists every reason to keep an item (e.g. "Linen for
   First Aid"). A material your skill has moved past is let go ("your First Aid is past it"), a
-  spare bag no bigger than the ones you wear is marked to sell, and something only another
+  spare bag no bigger than the ones you wear or have in your bank is marked to sell, and something only another
   class can use ("Classes: Mage") goes to the auction house or a vendor.
 - **Leftover quest items**: a quest item no quest in your log uses is looked up in the quest
   data: kept, with the quest named, when one you can still do uses it; sold or "destroy it"
@@ -1368,6 +1370,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   to the next) and a box for how many, kept until you change them, and two buttons: "Post N"
   (the number in the box) and "Post 1", both at your price (even where Flow wouldn't list it).
   With only one to post, there's just "Post 1".
+- **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag you carry that's bigger than one in your bank's bag slots is
+  kept, and "Swap bag" on Flow Banker's Summary puts it there. The one that comes out is sold or auctioned.
 - **Flow Banker**: at a bank it opens on a Summary of what goes into the bank and what comes
   out (point at a line to see why), with Move items to move all of it; Deposit and Withdraw
   show each side, and Overrides on either lists what you switched yourself. It lists what

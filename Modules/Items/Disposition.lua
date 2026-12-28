@@ -1714,7 +1714,8 @@ reg("recipe", 29.5, function(i)
 end)
 
 -- A bag in your bags (0.35.262): worth putting on when it's bigger than one
--- you wear (or a bag slot is empty); else it's a spare taking a slot.
+-- you wear (or a bag slot is empty), or in your bank (26.52.119); else it's a
+-- spare taking a slot. The rule ("spareBag") is in Items/BankBags.lua.
 -- Pure: how many slots a bag's tooltip says ("8 Slot Bag").
 function D.BagSize(lines)
     for _, l in ipairs(lines or {}) do
@@ -1723,15 +1724,7 @@ function D.BagSize(lines)
     end
     return nil
 end
--- Pure: "wear" (bigger than your smallest, or a slot is empty: worn sizes
--- with 0 for an empty slot), else "spare".
-function D.SpareBag(size, worn)
-    if not size then return nil end
-    for _, w in ipairs(worn or {}) do
-        if w < size then return "wear" end
-    end
-    return "spare"
-end
+
 -- Pure: can a spare bag still be traded? (bound: true once it has been worn
 -- and is soulbound; nil: not known, in the bank: taken as tradeable there.)
 function D.SpareBagTrades(bound) return bound ~= true end
@@ -1740,23 +1733,6 @@ function D.WornBags()
     for bag = 1, 4 do out[#out + 1] = (numSlots and numSlots(bag)) or 0 end
     return out
 end
-reg("spareBag", 28, function(i)
-    if i.classID ~= 1 or not i.link or not (ns.gear and ns.gear.TooltipLines) then return nil end
-    local ok, lines = pcall(ns.gear.TooltipLines, ns.gear, i.link)
-    local size = ok and D.BagSize(lines) or nil
-    local what = D.SpareBag(size, D.WornBags())
-    if what == "wear" then
-        return { action = "keep", reason = string.format("a %d-slot bag, bigger than one you wear (or a bag slot is empty): put it on", size) }
-    elseif what == "spare" and (i.sellPrice or 0) > 0 then
-        local why = string.format("spare %d-slot bag: every bag you wear is as big or bigger", size)
-        -- (0.35.466: "Flow vendored a Red Woolen Bag of mine ... they're selling on
-        -- the auction house for 20 silver, and the item's price is 7 silver". A
-        -- bag you can still trade goes to the auction house when Flow has seen a
-        -- price that's worth it, like any other thing; else to the vendor.)
-        if D.SpareBagTrades(i.bound) then return auctionOrVendor(i, why) end
-        return { action = "sell", reason = why }
-    end
-end)
 
 -- Non-gear: trade goods, reagents, consumables, recipes, bags, gems... keep.
 -- (PLACEHOLDER: sell trade goods none of your professions use.)

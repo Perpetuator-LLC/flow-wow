@@ -117,7 +117,7 @@ function V:Candidates()
             local count, locked = stackCount(bag, slot)
             count = v.spare or count
             if not locked then
-                local e = { bag = bag, slot = slot, link = link, id = v.item.id, split = v.spare,
+                local e = { bag = bag, slot = slot, link = link, id = v.item.id, split = v.spare, count = count,
                             price = v.item.sellPrice * count, reason = v.reason, facts = v.price,
                             diffs = v.item.gear and v.item.gear.canUse and v.item.gear.diffs or nil }
                 if v.item.quality == 0 then junk[#junk + 1] = e else proposed[#proposed + 1] = e end
@@ -278,6 +278,7 @@ ns.perf.SetOnUpdate(runner, function(self, dt)
         local what, e, why = V.Step(q, GetTime(), V.LinkAt, V.UseItem, nil, V.StillKept)
         if what == "sold" then
             if ns.disposition and ns.disposition.ClearRefused then ns.disposition.ClearRefused(e.id) end
+            if ns.salesLog then ns.salesLog.Note(e) end   -- (26.52.119: the last 200, with why)
             if e.junk then junkSold = junkSold + 1
             else
                 sold[#sold + 1] = { link = e.link, id = e.id, price = e.price, diffs = e.diffs }
@@ -1138,6 +1139,7 @@ end
 function V.RememberBoughtBack(id)
     if not id then return false end
     ns.db.sell.never[id] = true
+    if ns.salesLog then ns.salesLog.Back(id) end
     D:Invalidate()
     return true
 end

@@ -14877,10 +14877,7 @@ ns:Register("test", "bags: a material your skill has moved past is no longer kep
     -- Spare bags.
     t:eq(D.BagSize({ { left = "Brown Leather Satchel" }, { left = "8 Slot Bag" } }), 8, "the tooltip's size")
     t:eq(D.BagSize({ { left = "Linen Cloth" } }), nil, "not a bag: no size")
-    t:eq(D.SpareBag(8, { 8, 8, 10, 8 }), "spare", "every bag you wear is as big or bigger: a spare")
-    t:eq(D.SpareBag(8, { 8, 6, 10, 8 }), "wear", "bigger than one you wear: put it on")
-    t:eq(D.SpareBag(6, { 8, 0, 10, 8 }), "wear", "an empty bag slot: put it on")
-    t:eq(D.SpareBag(nil, { 8, 8, 8, 8 }), nil, "size unknown: left alone")
+
     local ok, worn = pcall(D.WornBags)
     t:ok(ok and #worn == 4, "your four bag slots are read")
 end)

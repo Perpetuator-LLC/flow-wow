@@ -1601,6 +1601,13 @@ spell has asked for. Its advisor and its navGoal `spellReagents` (optional) are 
 `SU.Of(spell)` -> "fights" (cast lately), "keys" (your rotation), "bars" or nil: ask it before suggesting anything for a spell.
 `Modules/Items/LockedBox.lua` (`ns.lockedBox`, 26.52.79): the lock on a box is the game's "Locked" line in its bag slot's tooltip
 (`LB.Read`), never slot info's `isLocked` (the slot is busy). The `lockedBox` disposition says what opens it (a key only when `A.SkillShort(A.SkillNeeds(its tooltip), A.Skill)` is nil: 26.52.118); `LB.Pressed` watches a press of "Open".
+`Modules/Items/BankBags.lua` (`ns.bankBags`, 26.52.119): the `spareBag` disposition. `SP.ReadBank` keeps `ns.db.bank.bags` (`BB.Read`: `{ bag, size, used, inv, id,
+kind, sure }`, size 0 = a bought empty slot) and `ns.db.bank.asked` (this client's answers, for the diagnostics); a bank read before that counts by `parts`. `BB.Judge`
+(pure) gives every bag in your bags and bank a place on you, then in the bank; `BB.Now` keeps it until `D.keyGen` or the bank changes; `BB.Swaps` are those for the
+bank, `BB.Swap` does one and looks (`BB.Look`, `BB.Done`) whether the game did it. `ns.db.bankBagsMove` (the account's): a bank bag's things were seen to go along.
+`Modules/Items/BagSlots.lua` (`ns.bagSlots`) is the one place that asks for a bag's equipment slot and moves bags; Flow Top Bar's strip uses it too.
+`Modules/Items/SalesLog.lua` (`ns.salesLog`, 26.52.119): `ns.db.sales` (this character's), the last `SL.MAX` vendor sales `{ id, name, n, price, at, why, slots, back }`:
+Flow Seller's as each leaves your bags, yours from the buyback tab (`why` nil). The bank's containers are `SkillPlan.lua`'s, never the keyring (`SP.IsBank`).
 `Modules/Fight/KillCost.lua` (`ns.killCost`, 26.52.92) is what a kill costs you and so how long a drop takes. A `fightProbe` notes the mobs in the fight; `K.Judge`
 says whether it counts and how many died (any of: your target dead, its XP line, its corpse looted, which `DL.OnLoot` tells it). Then a window (`K.Open`,
 `K.Step`, fed by movement, cast and loot events, no timer) splits the time till the next pull into the mob's (`rest`), the walk and idling. `ns.db.killCost[mob]`

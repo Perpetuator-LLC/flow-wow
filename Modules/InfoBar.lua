@@ -2386,12 +2386,8 @@ end
 -- name (the pouch). Classic's 20-23 for the four bags only: the pouch's number isn't 19 + 5. nil: not known.
 function IB.BagInvSlot(bag)
     if not IB.Swappable(bag, IB.POUCH) then return nil end
-    local f = (C_Container and C_Container.ContainerIDToInventoryID) or _G.ContainerIDToInventoryID
-    if type(f) == "function" then
-        local ok, s = pcall(f, bag)
-        s = ok and num(s) or nil
-        if s then return s end
-    end
+    local inv = ns.bagSlots.InvSlot(bag)
+    if inv then return inv end
     if bag == IB.POUCH then
         local g = _G.GetInventorySlotInfo
         local ok, s
@@ -2405,7 +2401,8 @@ function IB.SlotClick(bag, hasCursor)
     if hasCursor and IB.Swappable(bag, IB.POUCH) then return "put" end
     return "open"
 end
--- The one place that touches the game's bags (tests stand in for this, never for a game function).
+-- What a click on the strip does to the game's bags (tests stand in for this, never for a game function; moving one is
+-- Items/BagSlots.lua's, shared with the bank's bags since 26.52.119).
 -- kind: "put" (the bag on the cursor into slot `bag`), "pick" (the bag in slot `bag` onto the cursor), "open".
 -- Bags aren't protected and bag windows aren't UI panels: nothing here taints.
 function IB.BagCall(kind, bag)
@@ -2415,12 +2412,7 @@ function IB.BagCall(kind, bag)
         local fn = _G.ToggleBag
         return type(fn) == "function" and pcall(fn, bag) and true or false
     end
-    local inv = IB.BagInvSlot(bag)
-    if not inv then return false end   -- (never a guessed slot: it could be one of your worn items)
-    local fn
-    if kind == "put" then fn = (C_Container and C_Container.PutItemInBag) or _G.PutItemInBag
-    elseif kind == "pick" then fn = (C_Container and C_Container.PickupBagFromSlot) or _G.PickupBagFromSlot end
-    return type(fn) == "function" and pcall(fn, inv) and true or false
+    return ns.bagSlots.Call(kind, IB.BagInvSlot(bag))
 end
 -- Swapping bags only out of a fight (opening one is fine any time). -> what was done, or nil
 function IB.BagAction(kind, bag, combat)

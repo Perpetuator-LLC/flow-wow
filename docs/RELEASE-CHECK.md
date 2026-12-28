@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.118; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.119; unchecked)
 
+- [ ] (26.52.119) Carry a 12-slot bag, wear 12s or bigger, with smaller bags in the bank's bag slots. **See:** its tooltip says it's kept, "bigger than a 10-slot one in your bank". Open the bank. **See:** Flow Banker's Summary lists it under "Into a bag
+  slot of the bank". Click "Swap bag". **See:** it's in the bank's bag slot, the 10-slot one is in your bags and marked to sell, nothing is on your pointer, and no "action blocked".
+- [ ] (26.52.119) Put something in a small bank bag and look again. **See:** the button is grey, and pointing at it says to empty the bag first. Swap it by hand: did the things stay in the new bag?
+- [ ] (26.52.119) `/reload` after the bank, and read the diagnostics' "bank bags". **See:** the bank's bags with the sizes they have, each with its item and equipment slot, and no container with the keyring's 32 slots.
+- [ ] (26.52.119) Sell one thing with Flow Seller and one by hand, buy one back, `/reload`. **See:** both in the diagnostics' "vendor sales", with why, "sold by you" and "(bought back)".
 - [ ] (26.52.118) With a locked box and a Skeleton Key you lack the Blacksmithing for, point at the box in Flow Seller. **See:** "locked: a rogue with lockpicking N opens it; your ... Skeleton Key needs Blacksmithing N (yours is N)", the numbers as on the
   key's own tooltip.
 - [ ] (26.52.117) As a druid in Bear Form, look at the heal button. **See:** its key is Frenzied Regeneration, Shift and Ctrl still Regrowth and Healing Touch. Pull, press it with some rage. **See:** it's cast and you're still a bear. Leave the

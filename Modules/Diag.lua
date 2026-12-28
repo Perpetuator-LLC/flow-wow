@@ -231,6 +231,8 @@ function D:Snapshot(reason, spread)
         { "buy steps", function() if ns.buySteps then for _, l in ipairs(ns.buySteps.Lines()) do print(l) end end end },   -- (26.52.30: BuySteps.lua)
         { "route keeps", function() if ns.routeKeep then for _, l in ipairs(ns.routeKeep.Lines()) do print(l) end end end },   -- (26.52.4: RouteKeep.lua)
         { "bag sweep", function() if ns.bagSweep then for _, l in ipairs(ns.bagSweep.Lines()) do print(l) end end end },   -- (26.52.11: BagSweep.lua: the best of each kind, every bank item's verdict)
+        { "bank bags", function() if ns.bankBags then for _, l in ipairs(ns.bankBags.Lines()) do print(l) end end end },   -- (26.52.119: BankBags.lua: the bank's bags, what goes in, what this client says)
+        { "vendor sales", function() if ns.salesLog then for _, l in ipairs(ns.salesLog.Lines()) do print(l) end end end },   -- (26.52.119: SalesLog.lua: the last 200 and why)
         { "kept worth selling", function() if ns.keptWorth then for _, l in ipairs(ns.keptWorth.Lines()) do print(l) end end end },   -- (26.51.10: KeptWorth.lua)
         { "prof plan", function() c.professions("plan") end },
         { "professions mode", function()   -- (26.52.3: ProfFocus.lua, FishSpots.lua)
