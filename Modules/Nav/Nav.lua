@@ -6428,9 +6428,12 @@ N.NEAR_IN, N.NEAR_OUT = 80, 120
 N.TRAIL_KEEP = 1.25
 N.TRAIL_OFF_SECS = 120
 N.howWhy = nil
+-- (26.53.18) held: a trail was taken for the step only seconds ago (N.WAY_HOLD): it goes on to N.NEAR_HELD yards. "Close
+-- by" was the one thing that broke the hold, and nearly every flip kept since 26.52.94 was it.
+N.NEAR_HELD = 40
 -- Pure: straight because it's close? d: yards; wasNear: it was straight for being close a moment ago.
-function N.CloseEnough(d, wasNear)
-    return d < (wasNear and N.NEAR_OUT or N.NEAR_IN)
+function N.CloseEnough(d, wasNear, held)
+    return d < (held and N.NEAR_HELD or wasNear and N.NEAR_OUT or N.NEAR_IN)
 end
 -- (26.52.12) Pure: the way the arrow leads along for a step. goal: the step; way: the quickest way to it
 -- (Transit T.Way); foot: the quickest way that starts where you stand (T.WayOnFoot; nil when `way` doesn't
@@ -6561,6 +6564,22 @@ function N.NextWay(was, key, how, now)
     return { key = key, how = how, at = now }
 end
 function N.WayOf() return wayOf end
+-- (26.53.18) Pure: would you be off this trail again in a moment? "direct: close by (after path: a trail you've walked;
+-- before that direct: no trail to it; about 100 yd away)", six flips in a day: near a step a trail came within reach at
+-- 100 yd or so, was taken, and at N.NEAR_IN the arrow went straight anyway. So a trail is worth turning onto only when it
+-- leads for longer than a way holds (N.WAY_HOLD), at the speed you travel: mounted that's twice as far as on foot.
+-- nodes: point numbers from where it starts; xs, ys: the points; px, py: you; tx, ty: the step. -> yes, the yards it leads
+function N.TrailSoonOver(nodes, xs, ys, px, py, tx, ty, speed)
+    local enough = math.max(tonumber(speed) or 0, N.RUN_SPEED) * N.WAY_HOLD
+    local led, x, y = 0, px, py
+    for _, n in ipairs(nodes or {}) do
+        if dist(x, y, tx, ty) < N.NEAR_IN then break end
+        led = led + dist(x, y, xs[n], ys[n])
+        if led >= enough then return false, led end
+        x, y = xs[n], ys[n]
+    end
+    return true, led
+end
 -- (26.52.38) Pure: is this trail no use to someone already going straight? One that would be walked in less than
 -- the hold (N.TRAIL_SHORT yards) and is about as long as straight says nothing straight doesn't, and it ends in
 -- seconds, so the arrow went straight, along it, and straight again: "Fly from Thunder Bluff to Ratchet: direct:
@@ -6601,7 +6620,9 @@ function N.Straight(p, pt, direct, key, inside)
 end
 local function steerTo(p, pt, direct, key, inside)
     if not inside and not N.TrailsOn() then route = nil; N.howWhy = "trails off" return pt.wx, pt.wy, "direct", direct end
-    if not inside and N.CloseEnough(direct, nearKey == key) then
+    local held = route ~= nil and route.goalKey == key and not route.ended and wayOf.key == key and wayOf.how == "path"
+        and GetTime() - wayOf.at < N.WAY_HOLD
+    if not inside and N.CloseEnough(direct, nearKey == key, held) then
         route, nearKey, N.howWhy = nil, key, "close by"
         return pt.wx, pt.wy, "direct", direct
     end
@@ -6662,6 +6683,12 @@ local function steerTo(p, pt, direct, key, inside)
             end
             local nothing = take and not had and N.TrailTellsNothing(trail, direct, mine and wayOf.how or nil)
             if nothing then take = false end
+            local brief = false
+            if take and not (had or inside or must) then
+                local g = graph(p.cont)
+                brief = N.TrailSoonOver(nodes, g.x, g.y, p.wx, p.wy, pt.wx, pt.wy, N.TravelSpeed())
+                if brief then take = false end
+            end
             local leads = true
             if take and not had and not inside and not sure then
                 local g, pts = graph(p.cont), {}
@@ -6676,6 +6703,8 @@ local function steerTo(p, pt, direct, key, inside)
                 N.howWhy = "the trail led off at a wide angle"
             elseif nothing then
                 N.howWhy = "a short trail, no different from straight"
+            elseif brief then
+                N.howWhy = "a trail that ends, or comes close by, within seconds"
             elseif nodes and takeWhy == "held" then
                 N.howWhy = string.format("kept straight: the way changed under %d s ago", N.WAY_HOLD)
             elseif nodes then
@@ -6823,6 +6852,16 @@ function N.InsideHeld(h, key, now, reading, secs)
     return h.val
 end
 local insideHeld = {}
+-- (26.53.18) At a gate, the way in's rule (N.PastEntrance): from ARRIVED yards straight on to the step, and it stays so until you're
+-- well away from the gate again. At exactly ARRIVED yards the arrow swapped between the gate and the step with each step
+-- you took ("Kill Dalaran Shield Guard ...: direct and gate, 5 times", fighting beside one, 27 Dec 09:32 to 09:48).
+-- was: the gate you were through a moment ago (nil: none); key: what the way is for. -> through it?, what to keep
+function N.ThroughGate(was, key, gate, d)
+    local id = string.format("%s:%d,%d", tostring(key), gate.wx, gate.wy)
+    local past = N.PastEntrance(was == id, d)
+    return past, past and id or nil
+end
+local gatePast
 -- For the route record (RW.NoteHow): the why, with what the choice of rule went by.
 function N.HowWhyFull(why, inside, lead)
     if not why then return nil end
@@ -6889,7 +6928,11 @@ local function steer(p, choice)
         local target = fly.point
         local viaM = ns.gates and target.map and ns.gates.Via(p, target) or nil
         local gate = viaM and viaM.points and viaM.points[1]
-        if gate and dist(p.wx, p.wy, gate.wx, gate.wy) > ARRIVED then target = gate end
+        if gate then
+            local past
+            past, gatePast = N.ThroughGate(gatePast, choice.goal.key .. ":fly", gate, dist(p.wx, p.wy, gate.wx, gate.wy))
+            if not past then target = gate end
+        end
         local toMaster = (gate and viaM.yards) or dist(p.wx, p.wy, fly.point.wx, fly.point.wy)
         fly.toMaster = toMaster
         N.fly, N.via = fly, nil
@@ -6916,7 +6959,9 @@ local function steer(p, choice)
     local gate = via and via.points[1]
     if gate then
         local toGate = dist(p.wx, p.wy, gate.wx, gate.wy)
-        if toGate > ARRIVED then
+        local past
+        past, gatePast = N.ThroughGate(gatePast, choice.goal.key, gate, toGate)
+        if not past then
             local wx, wy, how = steerTimed(p, gate, toGate, choice.goal.key .. ":gate", false)
             return wx, wy, how == "path" and "path" or "gate", via.yards
         end

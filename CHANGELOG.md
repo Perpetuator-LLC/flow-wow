@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.18
+
+Not checked in game yet:
+
+- **The arrow stays steady on the last stretch to a step.** Some 100 yards out it could swing onto a trail you've walked and, seconds later, straight at the step again. Now it turns onto a trail only when the trail
+  leads for a while at the speed you're going (mounted, about twice as far as on foot), and a trail it has just taken isn't dropped until you're nearly there.
+- Beside a way between two zones, it no longer swaps between that way and the step with every pace: once you've reached it, the arrow leads on to the step until you're well away again. Cave entrances already did this.
+
 ## 26.53.17
 
 - **A quest that asks you to learn something waits until you can pay for it.** With "Learning to Ride" in your log, the route sent you to the riding trainer with 52.5g for a 90g lesson, as if the trainer were a mob to kill, and then to the hand-in, while Flow's own

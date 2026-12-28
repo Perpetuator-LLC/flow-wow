@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.17; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.18; unchecked)
 
+- [ ] (26.53.18) Ride or run to a few steps with the trails on (Follow paths I've walked), the last 150 yards most of all. **See:** the arrow doesn't swing onto a trail and back near the step. In the diagnostics
+  "--- route changes" has no new "ARROW ...: its way flipped" line with (v26.53.18) or later.
 - [ ] (26.53.17) With "Learning to Ride" in your log and less gold than riding costs, look at the Flow Router, the Flow Tracker and Flow Quest Log. **See:** one locked "Learn riding" (needs 90g), the hand-in locked for the same reason, nothing at the riding trainer
   on the route, no area or mob marks there. With the gold: "Learn riding", then the hand-in; after learning, the hand-in alone. In the diagnostics "--- quests to learn something" names the kind the game gives the objective. **(unchecked)**
 - [ ] (26.53.16) At the auction house open Flow Auctions, Market. **See:** a sentence with what makes you the most gold an hour, three lists under it (zones, kill and skin, herbs and ore), and the table of items below, nothing cut off or on top of anything else. Point at a line of each list and at each heading: it says what the number is made of; a zone with under 2 hours says "only"; a herb you never picked says "not tried" and its zones. No stutter as it opens. In the diagnostics, "--- farming" ends with the same comparison and with "the view's last answer: ... the slowest N ms" (under 20). Turn Questie off and open it again: no zones for the herbs you never picked, and no error. **(unchecked)**
