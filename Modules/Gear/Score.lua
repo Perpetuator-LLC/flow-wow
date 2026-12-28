@@ -149,16 +149,19 @@ local function wearingTwoHander(self, role, linkOf)
     return mhItem and mhItem.equipLoc == "INVTYPE_2HWEAPON"
 end
 
+-- The item's number in a link; nil for no link, whether that's nil or nothing at all (G.WornLink says more).
+function G.IdOf(link) return link and tonumber(tostring(link):match("item:(%d+)")) or nil end
+
 -- (26.52.126) Is this one of the pair in the role's own saved set? Seal of Sylvanas, a ring of the Bear set, lay in the
 -- bags while the cat gear was on and was held against that set's other ring: "+5, an upgrade for Bear". It's in the set
 -- already. -> true when the set has it and you have no second one.
 function G:InOwnPair(item, role)
     local S = self.sets
     if not (item and item.link and item.slots and #item.slots > 1 and S and S:Has(role)) then return false end
-    local id = tonumber(tostring(item.link):match("item:(%d+)"))
+    local id = G.IdOf(item.link)
     if not id then return false end
     for _, slot in ipairs(item.slots) do
-        if tonumber(tostring(S:Link(role, slot)):match("item:(%d+)")) == id then return ns.api.Count(id) <= 1 end
+        if G.IdOf(S:Link(role, slot)) == id then return ns.api.Count(id) <= 1 end
     end
     return false
 end
@@ -294,7 +297,7 @@ end
 -- you have one (see Sets.lua), otherwise what you're wearing.
 function G:CompareLink(role, slot)
     if self.sets and self.sets:Has(role) then return self.sets:Link(role, slot) end
-    return GetInventoryItemLink("player", slot)
+    return (GetInventoryItemLink("player", slot))
 end
 
 -- Score of what you'd be replacing: the weaker of two ring/trinket slots;
@@ -329,8 +332,11 @@ function G.PickSlot(slots, linkOf, scoreOf)
     end
     return best, bestScore or 0, bestLink
 end
--- What you have on in a slot, whatever set is saved.
-function G.WornLink(slot) return GetInventoryItemLink("player", slot) end
+-- What you have on in a slot, whatever set is saved: its link, or nil.
+-- (26.53.3) Always one value: the brackets make a nil of it where the game gives none at all. That isn't the same to Lua's
+-- own functions: tostring(nil) is "nil", tostring() is an error, and a set stopped following your upgrades at the first
+-- slot with nothing in it. tools\lint.ps1 refuses both halves of it.
+function G.WornLink(slot) return (GetInventoryItemLink("player", slot)) end
 -- (26.52.121) Would putting it on now be better than what you have on? Scores are held against the role's saved set,
 -- which can be behind what you wear: a vest better than the set's but not than the one on you was "equip it", then
 -- the one you took off was. g: G:Compare's answer. (No set for the role: that's what it was compared with already.)

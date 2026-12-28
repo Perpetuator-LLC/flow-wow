@@ -247,6 +247,27 @@ foreach ($f in $luaFiles) {
 }
 if ($safeor -eq 0) { "no 'Safe(x) or x'" }
 
+# (26.53.3) A game function may give no value at all for an empty slot, which isn't nil: tostring() and tonumber() of it
+# are errors ("value expected"). A gear set stopped following your upgrades that way. So a link or item ID isn't put
+# straight into one of them (G.IdOf(link) gives its number), and a function that hands the game's answer on puts it in
+# brackets, which make it one value: return (GetInventoryItemLink("player", slot)).
+$noval = 0
+$balanced = '\((?>[^()]+|\((?<d>)|\)(?<-d>))*(?(d)(?!))\)'
+$linkCall = '[\w.:]*([lL]ink|[lL]inkOf|[lL]inkAt|ItemID)' + $balanced
+$noValue = @(
+    @{ pattern = '\b(tostring|tonumber|type)\(\s*' + $linkCall + '\s*\)'; say = "a link that may be no value at all, straight into tostring, tonumber or type: use ns.gear.IdOf(link), or keep it in a local first" }
+    @{ pattern = '\binsert\([^,()]+,\s*' + $linkCall + '\s*\)'; say = "a link that may be no value at all, straight into table.insert: keep it in a local first" }
+    @{ pattern = '\breturn\s+([\w.]+\.)?Get\w*(Link|ItemID)' + $balanced + '\s*(end\b|;|--|$)'; say = "this hands on no value at all when the game gives none: put the call in brackets, return (Get...(...))" }
+)
+foreach ($k in $noValue) {
+    foreach ($s in ($luaFiles | Select-String -Pattern $k.pattern -CaseSensitive)) {
+        if (($s.Line -split '--', 2)[0] -cnotmatch $k.pattern) { continue }
+        "{0}:{1}: {2}: {3}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $k.say, $s.Line.Trim()
+        $noval = 1
+    }
+}
+if ($noval -eq 0) { "no link that may be no value handed straight on" }
+
 # (0.35.920) A window is made toplevel only by Modules\Windows.lua, when it becomes a Flow window (its title
 # bar, or ns.windows.Register): a frame made toplevel by hand is raised by the game apart from the window
 # it's part of. Flow Auctions' bar and its Sell and Buy lists were three such windows, docked together:
@@ -341,5 +362,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

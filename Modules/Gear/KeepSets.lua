@@ -310,7 +310,7 @@ function K.Plan(role, opts)
     end
     -- (The set's own pieces, held against the set, are in it already: a ring of its own isn't one for its other finger.)
     for s = 1, next(own) and 19 or 0 do
-        local id = tonumber(tostring(G.WornLink(s)):match("item:(%d+)"))
+        local id = G.IdOf(G.WornLink(s))
         if id and own[id] then own[id] = own[id] > 1 and own[id] - 1 or nil end
     end
     local free, held = {}, {}
@@ -694,7 +694,7 @@ end
 function K.WentOn(wants, linkOf)
     local on, not_ = {}, {}
     for _, w in ipairs(wants or {}) do
-        local id = tonumber(tostring(linkOf(w.slot)):match("item:(%d+)"))
+        local id = G.IdOf(linkOf(w.slot))
         local list = id ~= nil and id == w.id and on or not_
         list[#list + 1] = w
     end
@@ -1030,8 +1030,9 @@ do
         pending = true
         C_Timer.After(1.5, function()
             pending = false
-            local ok, err = pcall(K.Follow)
-            if not ok then ns:Log("gear", "set follow: " .. tostring(err)) end
+            -- (26.53.3: on the list of problems too: it failed at every change of gear, and only the log had it.)
+            local ok, err = ns.problems.Call(K.Follow)
+            if not ok then ns:Log("gear", "set follow: " .. tostring(err)); ns.problems.Caught(err) end
         end)
     end)
 end
@@ -1165,6 +1166,15 @@ end)
 ns:PerCharacter("gear.keepSet")
 
 -- /flow keepsets: how it stands (also in the diagnostics).
+-- Pure: how the game answers for a slot with nothing in it: "nothing at all" isn't nil (G.WornLink).
+-- ask(unit, slot) -> what it gives for that slot
+function K.EmptyAnswer(ask, unit)
+    for slot = 1, 19 do
+        if select("#", ask(unit, slot)) == 0 then return string.format("nothing at all (slot %d)", slot) end
+        if (ask(unit, slot)) == nil then return string.format("nil (slot %d)", slot) end
+    end
+    return "you wear something everywhere"
+end
 function K.Lines()
     local out = { "Keep set for (ticks on your bags" .. (K.On() and "" or ", row off") .. "):" }
     for _, role in ipairs(G.ROLES) do
@@ -1186,6 +1196,7 @@ function K.Lines()
             end
         end
     end
+    out[#out + 1] = "  an empty slot, asked of the game: " .. K.EmptyAnswer(GetInventoryItemLink, "player")
     out[#out + 1] = "  wearing: " .. tostring(K.WornRole()) .. "; rows on: " .. (function()
         local n = {}
         for path in pairs(bars) do n[#n + 1] = path end

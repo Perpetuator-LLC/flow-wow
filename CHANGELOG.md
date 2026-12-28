@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.3
+
+Not checked in game yet:
+
+- **A gear set follows the upgrades you put on again.** Since 26.52.126 the look for better pieces stopped with an error when your gear changed, most likely whenever a slot is empty (a shirt or a tabard is enough). So a better piece you put on
+  while in a spec's set wasn't saved into that set, and nothing said so. If you put on an upgrade since then, wear that spec's gear and click the set's icon, or right-click it and save what you wear.
+- **A click on a set's icon copes with a piece the game doesn't put in an empty slot** (it asks whether to bind it, say): what did go on is saved with the set, and the other one is named. The click would have stopped halfway there for the same reason.
+- Following a party member whose name the game hides no longer stops with an error before Flow says it's following them.
+- An error while a set is brought up to date is on Flow's list of problems (`/flow problems`) now, not only in the log.
+
 ## 26.53.2
 
 Not checked in game yet:

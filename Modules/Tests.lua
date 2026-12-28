@@ -18135,7 +18135,7 @@ ns:Register("test", "gear: building a set picks the best piece a slot from your 
     t:eq(picks[1].link, "helm B", "the better of two helms, the biggest gain first")
     t:eq(picks[2].link, "ring", "then the ring")
     t:eq(#K.Fill({}, {}, judge), 0, "nothing in your bags: nothing to put on")
-    t:ok(pcall(K.Wants, "tank"), "looking through your real bags doesn't error")
+    t:runs("looking through your real bags doesn't error", K.Wants, "tank")
     local role = K.WornRole()
     t:ok(role == "dps" or role == "heal" or role == "tank", "the spec you're wearing is one of the three")
     local okL, lines = pcall(K.Lines)
@@ -18150,7 +18150,7 @@ end)
 
 ns:Register("test", "click: a Keep set tick on your bags changes what's kept, and puts it back", function(t)
     local K = ns.keepSets
-    t:ok(pcall(K.Attach, K), "the row attaches to the bag windows that exist")
+    t:runs("the row attaches to the bag windows that exist", K.Attach, K)
     local main = ns:LevelingRole()
     local other
     for _, r in ipairs(ns.gear.ROLES) do if r ~= main then other = r break end end
@@ -18170,7 +18170,7 @@ ns:Register("test", "click: a Keep set tick on your bags changes what's kept, an
         t:eq(K.Keeps(other), not before, "and flips whether its gear is kept")
         local mine = bar.ticks[main]
         mine:SetChecked(false)
-        t:ok(pcall(function() mine:GetScript("OnClick")(mine) end), "a click on your own spec's tick runs")
+        t:runs("a click on your own spec's tick runs", function() mine:GetScript("OnClick")(mine) end)
         t:ok(K.Keeps(main) and mine:GetChecked(), "and it stays ticked")
         t:ok(bar:GetWidth() > 150, "the row is as wide as its ticks and button")
         t:ok(type(bar.build:GetScript("OnClick")) == "function", "Build sets has its click")
@@ -19587,22 +19587,22 @@ ns:Register("test", "gear: each equipment set is an icon on your bags, the worn 
     t:eq(tip[3], "Click: put it on.", "and what a click does")
     t:eq(SI.Tip({ name = "x", worn = true }, false)[2], "You're wearing it.", "the worn one says so")
     t:ok(SI.Tip({ name = "x" }, true)[2]:find("after the fight", 1, true), "in a fight: not now")
-    t:ok(pcall(SI.Sets), "your own sets are read")
+    t:runs("your own sets are read", SI.Sets)
     local okL, lines = pcall(SI.Lines)
     t:ok(okL and #lines >= 2, "/flow setsicons lists them" .. (okL and "" or (": " .. tostring(lines))))
 end)
 
 ns:Register("test", "click: a gear set icon asks the game for the set; none of it errors without sets", function(t)
     local SI = ns.setIcons
-    t:ok(pcall(SI.Attach), "the icons attach to the bag windows that exist")
-    t:ok(pcall(SI.Refresh), "and draw")
+    t:runs("the icons attach to the bag windows that exist", SI.Attach)
+    t:runs("and draw", SI.Refresh)
     t:eq(SI.Use(nil, true), false, "no set: nothing asked")
     t:eq(SI.Use({ name = "x" }, true), false, "a set with no ID: nothing asked")
     for _, bar in pairs(SI._Bars()) do
         local b = bar.icons[1]
         if b then
             t:eq(type(b:GetScript("OnClick")), "function", "an icon has its click")
-            t:ok(pcall(function() b:GetScript("OnEnter")(b) end), "hovering it runs")
+            t:runs("hovering it runs", function() b:GetScript("OnEnter")(b) end)
             pcall(function() b:GetScript("OnLeave")(b) end)
             -- (Not clicked here: a click really changes what you wear.)
             t:ok(b.set == nil or type(b.set.name) == "string", "and it knows its set")
@@ -19919,8 +19919,9 @@ ns:Register("test", "gear sets: each gets a picture that matches it, yours first
     t:eq(SR.GameIcon(134400), 134400, "a picture's number goes to the game as it is")
     local fishing = ns:Get("gearSet", "fishing")
     t:ok(fishing and fishing.name == "Fishing" and fishing.icon:find("Fishing", 1, true), "Fishing is a set Flow can build, with a fishing picture")
-    t:ok(pcall(fishing.offer) and pcall(fishing.wants), "asking whether to offer it, and what goes on, doesn't error")
-    t:ok(pcall(SR.Offers), "the sets worth building are listed")
+    t:runs("asking whether to offer it doesn't error", fishing.offer)
+    t:runs("nor what goes on", fishing.wants)
+    t:runs("the sets worth building are listed", SR.Offers)
     t:ok(#SR.Choices() >= 4, "a set's menu has pictures to choose from")
     local said
     SR.Build("no-such-set", function(ok, text) said = { ok, text } end)
@@ -19943,7 +19944,7 @@ ns:Register("test", "click: a gear set icon is bigger, and its right-click menu 
     -- Size.
     local was = ns.db.gear.setIconSize
     for _, it in ipairs(items) do
-        if it.text == "Large" then t:ok(pcall(it.func), "picking Large runs") end
+        if it.text == "Large" then t:runs("picking Large runs", it.func) end
     end
     t:eq(ns.db.gear.setIconSize, "large", "and is kept")
     t:eq(SI.Size(), 34, "the icons are that big now")
@@ -20565,7 +20566,7 @@ ns:Register("test", "gear sets: a spec's set is saved with an upgrade you put on
         local s = ns.gear.sets:GameSet(role)
         if s then t:eq(K.RoleOfSet(s.name), role, "a spec's own set is known as its: " .. tostring(s.name)) end
     end
-    t:ok(pcall(K.SetOn), "which set is on whole can be read")
+    t:runs("which set is on whole can be read", K.SetOn)
 end)
 
 ns:Register("test", "click: a spec's set icon also brings the set up to date; another kind of set doesn't", function(t)
@@ -27020,7 +27021,7 @@ ns:Register("test", "gear sets: a deleted set is kept as a copy, its pieces aren
         t:ok(okL and ns.db.gear.setCopies.Restoration == nil, "letting it go forgets the copy")
     end)
     t:ok(type(SC.Lines()[1]) == "string", "/flow sets lists them")
-    t:ok(pcall(SC.Look, false), "looking at the game's sets runs")
+    t:runs("looking at the game's sets runs", SC.Look, false)
 end)
 
 -- 0.35.528: "Flow Trader opened even though Flow Auctions was already open ...

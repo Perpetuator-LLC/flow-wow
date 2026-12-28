@@ -104,7 +104,7 @@ ns:Register("test", "bags: several slots light up, the rest goes darker, and an 
     t:eq(B.Highlight({}), 0, "nothing goes on: nothing lit or dimmed")
     local ok, n = pcall(B.Highlight, { ["0:1"] = true, ["0:2"] = true })
     t:ok(ok and type(n) == "number" and n <= 2, "two slots at most: " .. tostring(n))
-    t:ok(pcall(B.HighlightBack), "and it ends")
+    t:runs("and it ends", B.HighlightBack)
     local asked = {}
     with(B, "Highlight", function(x) asked[#asked + 1] = x or "none" end, function() B.HighlightBack() end)
     t:eq(asked[1], "none", "nothing was lit before")

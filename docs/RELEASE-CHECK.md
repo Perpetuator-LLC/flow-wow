@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.2; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.3; unchecked)
 
+- [ ] (26.53.3) Click your Cat set's icon, then put on a better piece for it from your bags, by hand, with your shirt or tabard slot empty. **See:** in a second or two, "Your Feral (Cat) set now has what you're wearing", and after a
+  `/reload` the diagnostics' "--- keep sets" says how the game answers for an empty slot ("nothing at all": that was the cause; "nil": it was something else).
 - [ ] (26.53.2) In Stranglethorn with the Green Hills quests in your log, point at a Bloodscalp troll. **See:** "Flow: Green Hills pages: ... you need, about 1 in ... kills drops one" and "Hold Ctrl for details", no line about the Pendant of
   Myzrael (Questie's own green "[35] Crystal in the Mountains" stays). Hold Ctrl. **See:** which pages, which chapters, and last the pendant, "rarely"; let go: short again.
 - [ ] (26.53.2) Put one of the pages you need in your bank or mail, close it, point at the troll with Ctrl. **See:** that page isn't in the list.

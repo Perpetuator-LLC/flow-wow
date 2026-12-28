@@ -26,6 +26,7 @@ local function findLine(item, pattern)
         local a = l.left:match(pattern) or l.right:match(pattern)
         if a then return a end
     end
+    return nil   -- (said, not left out: tonumber() of nothing at all is an error)
 end
 
 -------------------------------------------------------------------------------

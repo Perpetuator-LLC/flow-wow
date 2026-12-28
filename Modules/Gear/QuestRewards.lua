@@ -210,7 +210,7 @@ local function look(n)
     end
     return R.Decide(choices, ns.keepSets.CountRoles(), n), missing
 end
-local function linkOf(i) return GetQuestItemLink("choice", i) end
+local function linkOf(i) return (GetQuestItemLink("choice", i)) end
 local function nameOf(i) local link = linkOf(i) return link and link:match("%[(.-)%]") end
 
 -- The chat line for the reward page that's open (AutoTurnIn.lua). A reward the game hasn't sent yet is waited for, half

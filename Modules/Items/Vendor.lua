@@ -234,7 +234,7 @@ end
 
 -- (Flow's own, so the tests can stand in for them.)
 function V.LinkAt(bag, slot)
-    if CC and CC.GetContainerItemLink then return CC.GetContainerItemLink(bag, slot) end
+    if CC and CC.GetContainerItemLink then return (CC.GetContainerItemLink(bag, slot)) end
     return GetContainerItemLink and GetContainerItemLink(bag, slot)
 end
 function V.UseItem(bag, slot) useItem(bag, slot) end

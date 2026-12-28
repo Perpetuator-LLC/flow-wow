@@ -47,6 +47,7 @@ function F.UnitOf(name)
         local n = unitName(u)
         if n and plain(n):lower() == plain(name):lower() then return u end
     end
+    return nil   -- (said, not left out: F:Start logs it, and tostring() of nothing at all is an error)
 end
 
 -- Party members you could follow: { name, ... }. Flow players who shared

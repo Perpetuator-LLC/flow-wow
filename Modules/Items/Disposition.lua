@@ -1993,7 +1993,7 @@ reg("emptySlot", 10.5, function(i)
     if (i.minLevel or 0) > (UnitLevel("player") or 1) then return nil end
     local role = ns:LevelingRole()
     if (g.diffs and g.diffs[role] or 0) < 0 then return nil end
-    local empty = G.EmptySlot(g.item, function(slot) return GetInventoryItemLink("player", slot) end, function(link) return G:Describe(link) end)
+    local empty = G.EmptySlot(g.item, G.WornLink, function(link) return G:Describe(link) end)
     if empty then
         return { action = "equip", emptySlot = true, reason = string.format("your %s slot is empty: put it on", G.SlotName(g.item)) }
     end

@@ -241,11 +241,11 @@ ns:Register("test", "click: a right-click on a Flow Improvements row sells it in
             local r = panel.rows[1]
             local before = r.row
             r.row = { kind = "item", item = items[1] }
-            local got = menuOf(function() t:ok(pcall(r:GetScript("OnClick"), r, "RightButton"), "the right-click doesn't fail") end)
+            local got = menuOf(function() t:runs("the right-click doesn't fail", r:GetScript("OnClick"), r, "RightButton") end)
             t:ok(entry(got, SN.LIST_LABEL) and entry(got, SN.WEAR_LABEL), "a menu with both choices")
             local left = menuOf(function() pcall(r:GetScript("OnClick"), r, "LeftButton") end)
             t:ok(entry(left, SN.LIST_LABEL) ~= nil, "a plain click opens the same")
-            t:ok(pcall(r:GetScript("OnEnter"), r), "its tooltip shows")
+            t:runs("its tooltip shows", r:GetScript("OnEnter"), r)
             GameTooltip:Hide()
             with(ns, "Print", function() end, function()
                 if entry(got, SN.LIST_LABEL) then entry(got, SN.LIST_LABEL).func() end

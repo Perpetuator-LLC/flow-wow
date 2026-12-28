@@ -7,7 +7,7 @@ local G, K, D, SX, SI, SN, SE = ns.gear, ns.keepSets, ns.disposition, ns.setChan
 
 -- Your bags, your gear and one saved set, stood in for (Flow's own functions only). Everything has a number.
 -- w: { items = { [id] = { score, loc, slots, level, train, price, choice } }, worn = { [slot] = id }, bags = { id, ... },
---   set = { items, ignored } (nil: no saved set), bank = { id, ... } }
+--   set = { items, ignored } (nil: no saved set), bank = { id, ... }, nothing = true: an empty slot gives no value at all }
 local function link(id) return id and "|cff1eff00|Hitem:" .. id .. "::::|h[Thing " .. id .. "]|h|r" end
 local function idOf(l) return tonumber(tostring(l):match("item:(%d+)")) end
 local LOCS = { INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_2HWEAPON = { 16 },
@@ -18,7 +18,10 @@ local function world(w, fn)
         return it and { link = l, equipLoc = it.loc, slots = LOCS[it.loc], stats = {}, minLevel = it.level or 1, classID = 4, subclassID = 0 }
     end
     local function scores(it) local s = w.items[idOf(it.link)].score return { dps = s, heal = s, tank = s } end
-    local function wornLink(s) return link(w.worn[s]) end
+    local function wornLink(s)
+        if w.nothing and not w.worn[s] then return end
+        return link(w.worn[s])
+    end
     local set = w.set and { id = 7, name = "Cat Test", items = w.set.items, ignored = w.set.ignored or {} }
     local list = {
         { D, "EachBagItem", function(_, each) for i, id in ipairs(w.bags) do each(0, i, link(id)) end end },
@@ -42,7 +45,10 @@ local function world(w, fn)
         { G, "CompareLink", function(_, _, s) if set and not set.ignored[s] then return link(set.items[s]) end return wornLink(s) end },
         { G.sets, "GameSet", function() return set end },
         { G.sets, "Has", function() return set ~= nil end },
-        { G.sets, "Link", function(_, _, s) return set and link(set.items[s]) end },
+        { G.sets, "Link", function(_, _, s)
+            if w.nothing and not (set and set.items[s]) then return end
+            return set and link(set.items[s])
+        end },
         { SN, "NotToWear", function(_, _, l)
             local o = w.items[idOf(l)]
             if o.choice == "list" then return "yours" end
@@ -171,6 +177,70 @@ ns:Register("test", "gear sets: what's better and stays behind is listed, each w
         t:eq(say((K.Plan("dps"))), "103>11", "chosen: the next click takes it")
         t:eq(K.MarkStates({ dps = 6 }, "0:1", 103).dps, "up", "and its arrow is green")
     end)
+end)
+
+-- (26.53.3) "looking through your real bags doesn't error" failed in the game: for a slot with nothing in it the game may
+-- give no value at all, and tostring() of that is an error.
+ns:Register("test", "gear sets: a slot you wear nothing in doesn't stop the look for better pieces", function(t)
+    local ring = "INVTYPE_FINGER"
+    local items = { [101] = { score = 3, loc = ring }, [102] = { score = 9, loc = ring }, [201] = { score = 4, loc = "INVTYPE_CHEST" }, [202] = { score = 7, loc = "INVTYPE_CHEST" } }
+    -- One ring on, the other finger, the shirt and the rest empty; the set has more than you wear.
+    local w = { nothing = true, items = items, worn = { [11] = 101 }, set = { items = { [11] = 101, [5] = 201 } }, bags = { 102, 201, 202 } }
+    world(w, function()
+        local ok, on = t:runs("the set's plan", K.Plan, "dps")
+        t:eq(ok and say(on), "102>12, 202>5", "the ring in the empty finger, the better chest piece")
+        t:runs("what it wants", K.Wants, "dps")
+        with(ns.api, "Count", function() return 1 end, function()
+            t:runs("is a ring one of the set's own", G.InOwnPair, G, { link = link(102), slots = { 12, 11 } }, "dps")
+        end)
+        local okW, went, off = pcall(K.WentOn, { { id = 101, slot = 11 }, { id = 102, slot = 12 } }, G.WornLink)
+        t:ok(okW and #went == 1 and #off == 1 and off[1].id == 102, "a click's piece the game didn't put in an empty slot is told from one that's on: " .. tostring(went))
+    end)
+    t:eq(G.IdOf(link(102)), 102, "a link's number")
+    t:eq(G.IdOf(nil), nil, "of nil, none")
+    t:eq(G.IdOf((function() end)()), nil, "of nothing at all, none")
+    -- The game's own answers, whatever you wear: one value for every slot, a link or nil.
+    for slot = 1, 19 do
+        local n = select("#", G.WornLink(slot))
+        if n ~= 1 then t:ok(false, string.format("what you wear in slot %d: %d values", slot, n)) end
+        for _, role in ipairs(G.ROLES) do
+            n = select("#", G:CompareLink(role, slot))
+            if n ~= 1 then t:ok(false, string.format("what %s is held against in slot %d: %d values", role, slot, n)) end
+        end
+    end
+    t:eq(K.EmptyAnswer(function() end, "player"), "nothing at all (slot 1)", "the diagnostics tell nothing at all")
+    t:eq(K.EmptyAnswer(function(_, s) return s < 4 and "a link" or nil end, "player"), "nil (slot 4)", "from nil")
+end)
+
+ns:Register("test", "gear sets: the set follows a better piece you put on, with a slot empty", function(t)
+    if InCombatLockdown() then return end
+    local ring = "INVTYPE_FINGER"
+    local items = { [101] = { score = 3, loc = ring }, [102] = { score = 9, loc = ring }, [103] = { score = 5, loc = ring } }
+    -- 102 went on over the set's 101, which is in your bags now.
+    local w = { nothing = true, items = items, worn = { [11] = 102 }, set = { items = { [11] = 101 } }, bags = { 101 } }
+    local held, saved, said = K.heldFor, {}, {}
+    world(w, function()
+        ns.db.gear.onRole = "dps"
+        local parts = {
+            { G.sets, "HasEquipmentManager", function() return true end }, { SE, "Busy", function() return false end }, { K, "SetOn", function() return nil end },
+            { K, "WornWorse", function() return 0 end }, { SI, "Refresh", function() end }, { ns, "Print", function(_, s) said[#said + 1] = s end },
+            { SX, "Worn", function() local o = {} for s, id in pairs(w.worn) do o[s] = { id = id, link = link(id) } end return o end },
+            { K, "Save", function(role, slots) saved[#saved + 1] = role .. (slots[11] and " 11" or "") return "Cat Test" end },
+        }
+        local function nest(i)
+            if parts[i] then return with(parts[i][1], parts[i][2], parts[i][3], function() nest(i + 1) end) end
+            t:runs("your gear changed", K.Follow)
+            t:eq(table.concat(saved, ","), "dps 11", "the set is saved with the ring")
+            t:ok(said[1] and said[1]:find("set now has what you're wearing", 1, true), "and it's said: " .. tostring(said[1]))
+            -- Something better still in your bags: the set waits for that.
+            w.bags = { 101, 103 }
+            w.worn, w.set.items = { [11] = 101 }, { [11] = 101 }
+            t:runs("with a better one in your bags", K.Follow)
+            t:eq(#saved, 1, "not saved again")
+        end
+        nest(1)
+    end)
+    K.heldFor = held
 end)
 
 ns:Register("test", "click: a set's icon says what stays, puts the rest on, saves the set and keeps a note of it", function(t)

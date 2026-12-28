@@ -95,7 +95,7 @@ function S:Link(role, slot)
     local s = blizz[role]
     if s then
         -- (A slot the set leaves alone holds whatever you wear there: not an empty one to fill.)
-        if s.ignored and s.ignored[slot] then return GetInventoryItemLink("player", slot) end
+        if s.ignored and s.ignored[slot] then return (GetInventoryItemLink("player", slot)) end
         local id = s.items[slot]
         if not id or id <= 1 then return nil end
         local worn = GetInventoryItemLink("player", slot)
