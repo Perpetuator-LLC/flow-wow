@@ -133,7 +133,15 @@ function ns.BoxOver(box, first, last, dir)
     box:SetPoint("BOTTOMRIGHT", back and first or last, "BOTTOMRIGHT", 0, 0)
 end
 -- What you see of a frame: its box, else the frame itself.
+-- (26.52.111) Two more a frame may have, for the alignment lines: frame.FlowPad = { l, r, b, t } (its own units), empty
+-- room inside its box's edge, which counts toward the gap to what's set against it; and frame.FlowRefit(), called while
+-- you drag it, to lay itself out again when where it is now changes that (the way it grows by its place).
 function ns.BoxOf(frame) return frame and frame.FlowBox or frame end
+-- (26.52.111) "Center, top to bottom in the middle, but then keep it left aligned, or let the user pick all those
+-- things." Where things stand in room they don't fill: one rule for every bar. (Which way a bar fills is ns.GrowOf.)
+-- Pure: how far from the left (or the bottom) edge they start. where: "left" "center" "right", "bottom" "middle" "top".
+local ALIGN = { left = 0, center = 0.5, right = 1, bottom = 0, middle = 0.5, top = 1 }
+function ns.AlignShift(where, free) return (ALIGN[where] or 0) * math.max(0, free or 0) end
 -- The way something grows: chosen, else by where its frame is now.
 function ns.GrowOf(chosen, frame, shape)
     if ns.IsGrow(chosen) then return chosen end
@@ -155,6 +163,13 @@ function ns.MoveKeyFor(opts)
     return ns.MoveKeyDown()
 end
 local handles = {}
+-- (26.52.111) Everything of Flow's that has a move handle, into `out`: what the alignment lines may line up with.
+-- Having a handle is joining; there is no list of names.
+function ns.MovePieces(out)
+    out = out or {}
+    for _, h in ipairs(handles) do out[#out + 1] = h.target end
+    return out
+end
 -- (0.35.608) "When we hold control ... not show like any of the special stuff, just make it show like
 -- all the spells that the user can cast. And then only if they hover the mouse over one of the flow
 -- buttons, then we show the thing underneath it, the sizes and all that." Holding Ctrl the handles are

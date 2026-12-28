@@ -198,7 +198,7 @@ ns:Register("test", "settings: a menu's choices are one row of buttons in Flow S
         local ok, list = pcall(sec.build)
         local choices = {}
         for _, r in ipairs(ok and S.ChoiceRuns(list) or {}) do if r.choice then choices[#choices + 1] = r.choice end end
-        t:eq(table.concat(choices, " | "), "How many buffs | Look | Icons per row | List width | Icon size | Grow | Debuffs | How many debuffs",
+        t:eq(table.concat(choices, " | "), "How many buffs | Look | Icons per row | List width | Icon size | Grow | Icons across | Icons up and down | Debuffs | How many debuffs",
             "every choice of the menu, each one row")
     end
 end)

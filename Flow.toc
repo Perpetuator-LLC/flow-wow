@@ -542,6 +542,7 @@ Modules\Tests\Shortfall.lua
 Modules\Tests\CraftBank.lua
 Modules\Tests\YourBuffs.lua
 Modules\Tests\BuffsCollapse.lua
+Modules\Tests\LineUp.lua
 Modules\Tests\AuraTip.lua
 Modules\Tests\ArrowEcho.lua
 Modules\Tests\MinimapFrame.lua

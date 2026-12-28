@@ -67,6 +67,10 @@
 -- "If I right click on the cooldowns, it doesn't have the menu like the flow buffs do." It has: CD.MenuRows, the
 -- same rows in Flow Edit Mode's pane and in Flow Settings. A face takes the right button and passes the others on
 -- (ns.RightOnly).
+--
+-- (26.52.111) "Let the user pick": "Line up". The row stood with its first face on its place, always; Centered, its
+-- middle is there, so it stays in the middle of what you put it under as cooldowns come and go. Left and right would
+-- be what Grow already does, and there's no "up and down": the row is one line of faces of one size.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -356,8 +360,7 @@ end
 
 -- Flow Edit Mode's window, when it shows this row's options, says what the menu or the wheel just changed.
 local function paneAgain()
-    local P = ns.editPanes
-    if P and P.selected == "cooldowns" and ns.FlowEditing and ns.FlowEditing() then pcall(P.Fill) end
+    if ns.editPanes then ns.editPanes.Again("cooldowns") end   -- (the row is made before that file loads)
 end
 -- (0.35.1020) Which way the row grows: Flow Edit Mode's Flow Cooldowns, "Grow". nil: by the half of the
 -- screen it's in (ns.GrowDefault "row").
@@ -376,6 +379,21 @@ function CD.SetScale(size)
     if type(size) ~= "number" or not (CD.handle and CD.handle.ScaleTo) then return false end
     return CD.handle:ScaleTo(size)
 end
+-- (26.52.111) "Line up": from its first face (nil, as it comes), or centered on its place.
+function CD.Centered() return cfg().line == "center" end
+function CD.SetCentered(on)
+    cfg().line = on and "center" or nil
+    CD.Layout()
+    paneAgain()
+    return true
+end
+-- Pure: where the first of n faces sits from the row's place.
+function CD.FirstAt(dir, n, centered)
+    if not centered then return 0, 0 end
+    local _, _, x, y = ns.GrowChain(dir, 1)
+    local back = ns.AlignShift("center", (n - 1) * (CD.SIZE + CD.GAP))
+    return -x * back, -y * back
+end
 -- (26.52.75) The box over the first n faces: all you see of the row, and nothing more. -> the way it grows
 local boxed
 function CD.FitBox(n)
@@ -384,24 +402,27 @@ function CD.FitBox(n)
     local key = n .. (CD.dir or "right")
     if boxed ~= key then
         boxed = key
+        local x, y = CD.FirstAt(CD.dir, n, CD.Centered())
+        faces[1]:ClearAllPoints()
+        faces[1]:SetPoint("CENTER", CD.frame, "CENTER", x, y)
         ns.BoxOver(CD.box, faces[1], faces[n], CD.dir)
     end
     return CD.dir
 end
--- Each face hangs from the one before, the chosen way; the first sits on the row's own spot.
+-- Each face hangs from the one before, the chosen way; the first sits on the row's own spot, or before it (CD.FirstAt).
 function CD.Layout()
     if not CD.frame then return end
     local dir = CD.Grow()
     CD.dir = dir
     local p, rp, x, y = ns.GrowChain(dir, CD.GAP)
-    for i = 1, CD.MAX_FACES do
+    for i = 2, CD.MAX_FACES do
         local face = faces[i]
         if face then
             face:ClearAllPoints()
-            if i == 1 then face:SetPoint("CENTER", CD.frame, "CENTER", 0, 0)
-            else face:SetPoint(p, faces[i - 1], rp, x, y) end
+            face:SetPoint(p, faces[i - 1], rp, x, y)
         end
     end
+    boxed = nil   -- (the first face and the box, whatever they were)
     CD.FitBox(CD.standing)
 end
 
@@ -416,6 +437,7 @@ local function build()
     CD.frame = f
     CD.box = CreateFrame("Frame", nil, f)
     f.FlowBox = CD.box
+    f.FlowRefit = function() if CD.Grow() ~= CD.dir then CD.Layout() end end   -- (26.52.111: dragged to the other half)
     CD.Layout()
     if ns.MoveHandle then
         CD.handle = ns:MoveHandle(f, { name = "the cooldowns", save = function() return cfg() end, edit = true, pane = "cooldowns",   -- (0.35.858: moved in edit mode)
@@ -742,7 +764,8 @@ end
 -- (26.52.75) Its right-click menu; the same rows in Flow Edit Mode's pane and in Flow Settings, at Flow Cooldowns
 -------------------------------------------------------------------------------
 CD.NAME = "Flow Cooldowns"
-CD.CHOICES = { grow = "Grow", size = "Size" }
+CD.CHOICES = { grow = "Grow", line = "Line up", size = "Size" }
+CD.LINE_TIP = "Centered: the icons spread both ways from the row's place, so its middle stays put as they come and go. Which way they follow each other is Grow."
 function CD.MenuRows()
     local C = CD.CHOICES
     local parts = {
@@ -763,11 +786,17 @@ function CD.MenuRows()
     }
     for _, part in ipairs(ns.menu.GrowParts("cooldowns", C.grow, function() return cfg().grow end, CD.SetGrow,
         "Away from the nearer side of your screen: right from the left half, left from the right half.")) do parts[#parts + 1] = part end
+    parts[#parts + 1] = function() return { title = true, text = C.line } end
+    for _, l in ipairs({ { false, "From the first" }, { true, "Centered" } }) do
+        parts[#parts + 1] = function()
+            return ns.menu.Radio("cooldowns", C.line, l[2], function() return CD.Centered() == l[1] end, function() CD.SetCentered(l[1]) end, CD.LINE_TIP)
+        end
+    end
     parts[#parts + 1] = function() return { title = true, text = C.size } end
     for _, s in ipairs(CD.SCALES) do
         parts[#parts + 1] = function()
             return ns.menu.Radio("cooldowns", C.size, string.format("%d%%", s * 100), function() return math.abs(CD.Scale() - s) < 0.01 end,
-                function() CD.SetScale(s) end, "The first face stays where it is. In Flow Edit Mode, Ctrl + wheel over it gives the sizes between.")
+                function() CD.SetScale(s) end, "The row stays where it is. In Flow Edit Mode, Ctrl + wheel over it gives the sizes between.")
         end
     end
     return ns.menu.SafeRows(parts, "cooldowns")
@@ -811,7 +840,7 @@ function CD.BoxLine()
             math.abs(math.max(first[3], last[3]) - box[3]), math.abs(math.max(first[4], last[4]) - box[4]))
         said = off < 0.5 and "over its faces" or string.format("OFF ITS FACES by %.1f", off)
     end
-    return string.format("  grows %s (%s), size %d%%, its box over %d: %s", tostring(CD.dir), ns.IsGrow(cfg().grow) and "chosen" or "by its place",
+    return string.format("  grows %s (%s), %s, size %d%%, its box over %d: %s", tostring(CD.dir), ns.IsGrow(cfg().grow) and "chosen" or "by its place", CD.Centered() and "centered" or "from the first",
         math.floor(CD.Scale() * 100 + 0.5), n, said)
 end
 function CD.Lines()
@@ -855,5 +884,5 @@ end
 ns:Register("help", "cooldowns", { order = 47.5, title = "Flow Cooldowns", lines = {
     "/flow cooldowns: whether the row is on, how many of your spells it watches, and which faces are up now.",
     "On unless you turn it off in Flow Settings (Easy keys), or in Flow Buttons (/flow jobs), How they look. To move it: right-click a face or a Flow button, Flow Edit Mode.",
-    "Right-click a face for its options: which way it grows, its size, show or hide it.",
+    "Right-click a face for its options: which way it grows, from the first icon or centered, its size, show or hide it.",
 } })

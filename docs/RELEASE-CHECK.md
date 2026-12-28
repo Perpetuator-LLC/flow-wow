@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.110; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.111; unchecked)
 
+- [ ] (26.52.111) Flow Edit Mode, Flow Buffs and Flow Cooldowns both showing. **See:** Flow Buffs' box is round all its rows and icons. Drag Flow Cooldowns under it, a little off. **See:** an upright line at
+  the left edges (or the middles), a level one where they meet, Flow Buffs outlined. Let go. **See:** it settles on both, close under with a small gap. Size one with Ctrl + wheel and do it again. **See:** as
+  exact. Drag Flow Buffs. **See:** Flow Cooldowns stays. Try a button beside a unit frame, and the arrow near one (its middle only).
+- [ ] (26.52.111) Right-click a buff with "Collapse always-on buffs" on. **See:** the plain icons at the left, as much room over them as under. "Icons across", then "Icons up and down": each choice. **See:** the icons move at
+  once, the rows with a timer don't. Set Look to Icons, fewer than fill a line. **See:** Icons across moves that line. Grow left with nothing picked. **See:** from the right, as before.
+- [ ] (26.52.111) Right-click a cooldown icon, "Line up", Centered; use two or three cooldowns. **See:** the row spreads both ways and its middle stays. Flow Edit Mode, click it, then Flow Buffs. **See:** the same choices as
+  buttons in the options window, every word inside its button.
 - [ ] (26.52.109) Open the world map with a kill or collect step first, the clean trail on. **See:** its area in colour with a small mark on each spot, not only the disc. Point at other steps in the Flow Router
   and on the Flow Tracker. **See:** that step's area lights up alone. Untick "World map: show the area of a step". **See:** discs and dashes only. Tick it again.
 - [ ] (26.52.108) Open the map in a zone where you've skinned something. **See:** under the Flow Router's title a line each for Herbalism, Mining, Skinning and Fishing (the ones you have), the steps

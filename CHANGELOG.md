@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.52.111
+
+Not checked in game yet:
+
+- **Everything you move in Flow Edit Mode lines up with everything else of Flow's.** "The buff bar and the cooldown bar should snap to each other." Drag Flow Cooldowns near Flow Buffs, or a button, a unit
+  frame, the Flow Tracker or Flow Meters near any other piece: a line shows when their edges or middles are level, and when you let go it settles exactly there, whatever size each is. Set one right on,
+  under or beside another and it keeps a small gap. Moving one later doesn't move the other.
+  - Before, only the first two Flow buttons and the middle of the arrow counted.
+  - Flow Buffs goes by what you see of it: its box in Flow Edit Mode covers every row and icon that shows, not only the first row. It stays where you put it.
+- **Choose where the icons stand in Flow Buffs.** With "Collapse always-on buffs" on, the plain icons were pushed to the bottom with a gap over them. They're in the middle of that room now, still at the left.
+  Right-click a buff: "Icons across" (left, center, right) and "Icons up and down" (top, middle, bottom). Icons across also places a line of your buffs as icons that isn't full. Which way the bar fills is
+  still Grow.
+- **Flow Cooldowns can stay centered.** Right-click a cooldown icon, "Line up": from the first icon, as it was, or centered, so its middle stays put as cooldowns come and go.
+- All three choices stand in Flow Edit Mode's options and in Flow Settings too.
+
+
 ## 26.52.110
 
 Not checked in game yet:

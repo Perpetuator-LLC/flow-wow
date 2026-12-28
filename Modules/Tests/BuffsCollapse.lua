@@ -131,10 +131,11 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             local track, mark, unsure = faceOf("Test tracking"), faceOf("Test mark"), faceOf("Test unsure")
             t:ok(form and track and mark and unsure, "every buff is still shown")
             local rowH, step = B.ROW + B.BAR, B.ROW + B.ICON_GAP
+            local mid = (B.Blank("list") + B.ALWAYS_GAP) / 2   -- (26.52.111: in the middle of their room as they come)
             local p, x, y = at(form)
-            t:ok(p == "TOPLEFT" and x == 0 and y == -(3 * rowH + B.ALWAYS_GAP), "the form is under the three rows, at the left")
+            t:ok(p == "TOPLEFT" and x == 0 and y == -(3 * rowH + B.ALWAYS_GAP - mid), "the form is under the three rows, at the left")
             p, x, y = at(track)
-            t:ok(p == "TOPLEFT" and x == step and y == -(3 * rowH + B.ALWAYS_GAP), "tracking beside it")
+            t:ok(p == "TOPLEFT" and x == step and y == -(3 * rowH + B.ALWAYS_GAP - mid), "tracking beside it")
             t:ok(wide(form, B.ROW), "as wide as an icon: " .. tostring(form:GetWidth()))
             t:ok(not form.name:IsShown() and not form.right:IsShown() and not form.under:IsShown() and not form.bar:IsShown(),
                 "plain icons: no name, no \"on\", no bar")
@@ -151,7 +152,7 @@ ns:Register("test", "click: \"Collapse always-on buffs\" turns forms and trackin
             hidden = false
             B.SetGrow("up")
             p, x, y = at(faceOf("Test form"))
-            t:ok(p == "BOTTOMLEFT" and x == 0 and y == 0, "growing up: the icons still at the very bottom")
+            t:ok(p == "BOTTOMLEFT" and x == 0 and y == mid, "growing up: the icons still at the very bottom")
             p, x, y = at(faceOf("Test thorns"))
             t:ok(p == "BOTTOMLEFT" and x == 0 and y == B.ROW + B.ALWAYS_GAP, "the soonest to run out right over them")
             B.SetGrow("down")

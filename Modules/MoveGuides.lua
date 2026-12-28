@@ -1,4 +1,4 @@
--- Alignment lines while you move Flow's buttons.
+-- Alignment lines while you move Flow's buttons, bars and frames.
 --
 -- "When the user is moving the easy buttons around, can we show alignment
 -- highlights like the WoW UI does? Centre to vertical, centre to horizontal,
@@ -6,15 +6,29 @@
 -- to centre, the same with left to right. Just something so it's easy to
 -- align and check if they're close to aligned." (0.35.327)
 --
--- While you drag the target button or the self button (Ctrl + drag), Flow
+-- While you drag anything that has a move handle (MoveHandle.lua), Flow
 -- compares its left edge, middle and right edge, and its top, middle and
 -- bottom, with:
 --   * the middle of the screen, both ways (a line right across the screen);
---   * Flow's other button, when it's on screen and isn't docked to the one
---     you're dragging: its edges and its middle;
+--   * every other Flow piece with a move handle, when it's on screen and
+--     doesn't move with the one you're dragging: edge with the same edge,
+--     middle with middle, and edge against edge when it's set beside it, on
+--     it or under it;
 --   * the middle of Flow's arrow, when it's on screen.
 -- When one is within a few pixels, a line is drawn there. Let go while a
--- line shows and the button settles exactly on it.
+-- line shows and the piece settles exactly on it.
+--
+-- (26.52.111) "It would be nice if the different flow elements align to each
+-- other ... the buff bar and the cooldown bar should snap to each other." Only
+-- the target and self buttons and the arrow were ever lined up with. Now a
+-- piece joins by having a move handle (ns.MovePieces), and goes by the box you
+-- see (ns.BoxOf): Flow Buffs' and Flow Cooldowns' frames are one line and one
+-- face in size, whatever they show. Two set against each other keep
+-- G.TOUCH between them, for the thin edges drawn round icons; empty room
+-- inside a box counts toward it (frame.FlowPad), so the icons at the bottom
+-- of Flow Buffs keep the same room above and under. An edge isn't lined up
+-- with another piece's middle: with this many pieces that was mostly noise.
+-- It's a settling in line, not a tie: move one later and the other stays.
 --
 -- 0.35.330, "they're all out of whack; I don't see what it's aligning to;
 -- maybe it should align to things that are visual, only currently
@@ -36,6 +50,7 @@ ns.guides = G
 G.SNAP = 8          -- pixels (at the screen's own scale): closer than this lines up
 G.THICK = 2
 G.REACH = 14        -- how far a line to another thing runs past the two
+G.TOUCH = 4         -- (26.52.111) left between two pieces set against each other
 
 function G.On() return not (ns.db and ns.db.settings and ns.db.settings.moveGuides == false) end
 
@@ -46,16 +61,17 @@ function G.Marks(r)
 end
 
 -- Pure: the nearest line-up one way. mine: the moving thing's three places;
--- theirs: every place it could line up with (a number, or { v = number, src
--- = what it belongs to }). -> how far to move (nil: none within `snap`), the
+-- (one that's false isn't compared); theirs: every place it could line up with
+-- (a number, or { v = number, src = what it belongs to, only = the one of mine
+-- it's for }). As near as makes no difference: the first. -> how far to move (nil: none within `snap`), the
 -- place it lines up on, and what that place belongs to (nil: the screen).
 function G.Nearest(mine, theirs, snap)
     local best, bestAt, bestSrc, bestLabel, bestDraw
-    for _, m in ipairs(mine or {}) do
+    for i, m in ipairs(mine or {}) do
         for _, at in ipairs(theirs or {}) do
             local v = type(at) == "table" and at.v or at
-            local d = v - m
-            if math.abs(d) <= (snap or G.SNAP) and (not best or math.abs(d) < math.abs(best)) then
+            local d = m and not (type(at) == "table" and at.only and at.only ~= i) and v - m or nil
+            if d and math.abs(d) <= (snap or G.SNAP) and (not best or math.abs(d) < math.abs(best) - 0.001) then
                 best, bestAt, bestSrc = d, v, type(at) == "table" and at.src or nil
                 bestLabel = type(at) == "table" and at.label or nil
                 bestDraw = type(at) == "table" and at.draw or nil   -- (0.35.626: where its line shows, when not at v)
@@ -65,9 +81,30 @@ function G.Nearest(mine, theirs, snap)
     return best, bestAt, bestSrc, bestLabel, bestDraw
 end
 
+-- Pure (26.52.111): the places another thing offers one way, into `out`: its low edge, middle and high edge, each for
+-- the same one of the moving thing's (1, 2, 3); and its far side for each edge, to be set against. gap: the room left
+-- there. beside: the two stand side by side the other way (or one over the other), so they'd touch: else edge on edge.
+function G.Offer(out, o, lo, hi, gapLo, gapHi, beside, middle)
+    out[#out + 1] = { v = (lo + hi) / 2, src = o, only = 2 }
+    if middle then return out end
+    out[#out + 1] = { v = lo, src = o, only = 1 }
+    out[#out + 1] = { v = hi, src = o, only = 3 }
+    out[#out + 1] = { v = lo - (beside and gapLo or 0), src = o, only = 3 }
+    out[#out + 1] = { v = hi + (beside and gapHi or 0), src = o, only = 1 }
+    return out
+end
+-- Pure: do two stretches overlap, or nearly?
+function G.Beside(lo1, hi1, lo2, hi2, near) return hi1 > lo2 - (near or 0) and lo1 < hi2 + (near or 0) end
+-- Pure: the room to leave where a's edge `ea` meets b's edge `eb` ("l", "r", "b", "t"): what b asks for (b.gap), less
+-- the empty room either has inside its own edge (pad).
+function G.Gap(a, ea, b, eb)
+    return math.max(0, (b.gap or 0) - ((a.pad and a.pad[ea]) or 0) - ((b.pad and b.pad[eb]) or 0))
+end
+
 -- Pure: where a rectangle would settle. rect: the moving thing; screen:
 -- { w, h }; others: rectangles to line up with ({ l, r, b, t }; one with
--- `middle = true` offers only its middle: the arrow).
+-- `middle = true` offers only its middle: the arrow; gap: the room it wants
+-- when something is set against it; pad: see G.Gap).
 --   -> { dx, dy (how far it moves; 0 when nothing's near), x, y (the upright
 --        and the level line's place, or nil), xSrc, ySrc (the rectangle each
 --        lines up with; nil: the middle of the screen), rect }
@@ -81,18 +118,14 @@ function G.Snap(rect, screen, others, snap, extraYs)
     for _, e in ipairs(extraYs or {}) do ys[#ys + 1] = e end
     for _, f in ipairs(G.SCREEN_X) do xs[#xs + 1] = { v = screen.w * f[1], label = f[2] } end
     for _, o in ipairs(others or {}) do
-        local ox, oy = G.Marks(o)
-        for i = 1, 3 do
-            -- (A thing whose own box you can't see, the arrow, lines up by
-            -- middles only, whichever of the two is the one you drag.)
-            if not (o.middle or rect.middle) or i == 2 then
-                xs[#xs + 1] = { v = ox[i], src = o }
-                ys[#ys + 1] = { v = oy[i], src = o }
-            end
-        end
+        -- (A thing whose own box you can't see, the arrow, lines up by
+        -- middles only, whichever of the two is the one you drag.)
+        local middle, near = o.middle or rect.middle, snap or G.SNAP
+        G.Offer(xs, o, o.l, o.r, G.Gap(rect, "r", o, "l"), G.Gap(rect, "l", o, "r"), G.Beside(rect.b, rect.t, o.b, o.t, near), middle)
+        G.Offer(ys, o, o.b, o.t, G.Gap(rect, "t", o, "b"), G.Gap(rect, "b", o, "t"), G.Beside(rect.l, rect.r, o.l, o.r, near), middle)
     end
     local mx, my = G.Marks(rect)
-    if rect.middle then mx, my = { mx[2] }, { my[2] } end
+    if rect.middle then mx, my = { false, mx[2], false }, { false, my[2], false } end
     local dx, x, xSrc, xLabel = G.Nearest(mx, xs, snap)
     local dy, y, ySrc, yLabel, yDraw = G.Nearest(my, ys, snap)
     return { dx = dx or 0, dy = dy or 0, x = x, y = y, xSrc = xSrc, ySrc = ySrc, rect = rect, xLabel = xLabel, yLabel = yLabel, yDraw = yDraw }
@@ -109,26 +142,29 @@ function G.Pull(cx, cy, w, h, screen, others, snap, extraYs)
     s.rect = { l = x - w / 2, r = x + w / 2, b = y - h / 2, t = y + h / 2, middle = true }
     return x, y, s
 end
--- Pure: Flow's buttons a thing you drag may line up with.
-function G.Partners(dragging, docked)
-    if dragging == "FlowNavArrow" then return { "FlowCastButton", "FlowBuffButton" } end
-    return { G.Partner(dragging, docked) }
-end
-
 -- Pure: how far a line to another thing runs: from the nearer end of the two
 -- to the further, and a little past. lo1, hi1: the moving thing; lo2, hi2: the other.
 function G.Span(lo1, hi1, lo2, hi2, reach)
     return math.min(lo1, lo2) - (reach or G.REACH), math.max(hi1, hi2) + (reach or G.REACH)
 end
 
--- Pure: which of Flow's two buttons the one you drag may line up with: the
--- other one, unless they're docked (then it moves with the one you drag).
---   dragging: "FlowCastButton" | "FlowBuffButton" | other; docked: bool
-function G.Partner(dragging, docked)
-    if docked then return nil end
-    if dragging == "FlowCastButton" then return "FlowBuffButton" end
-    if dragging == "FlowBuffButton" then return "FlowCastButton" end
-    return nil
+-- Pure (26.52.111): does this frame move with the ones in `moving` ({ [frame] = true })? It's one of them, hangs from
+-- one, or stands in one (a docked button, a bar hung under another). It would always "line up": no guide.
+function G.MovesWith(frame, moving, deep)
+    if not frame then return false end
+    if moving[frame] then return true end
+    if (deep or 0) >= 6 then return false end
+    local _, hung = nil, nil
+    if frame.GetPoint then _, hung = frame:GetPoint(1) end
+    local parent = frame.GetParent and frame:GetParent() or nil
+    if type(hung) == "table" and hung ~= frame and G.MovesWith(hung, moving, (deep or 0) + 1) then return true end
+    return parent ~= nil and parent ~= hung and G.MovesWith(parent, moving, (deep or 0) + 1)
+end
+-- Pure (26.52.111): how far apart two rectangles are (0: they touch or overlap).
+function G.Apart(a, b)
+    local dx = math.max(0, a.l - b.r, b.l - a.r)
+    local dy = math.max(0, a.b - b.t, b.b - a.t)
+    return math.sqrt(dx * dx + dy * dy)
 end
 
 -------------------------------------------------------------------------------
@@ -144,19 +180,52 @@ function G.RectOf(frame)
     return { l = l * s, r = r * s, b = b * s, t = t * s }
 end
 
--- What the frame you drag may line up with, besides the middle of the screen.
-function G.Others(target)
-    local out = {}
-    local BB = ns.buffButton
-    local docked = BB and BB.Docked and BB.Docked() and true or false
-    for _, partner in ipairs(G.Partners(target and target.GetName and target:GetName() or nil, docked)) do
-        local r = G.RectOf(_G[partner])
-        if r then r.name = partner; out[#out + 1] = r end
+-- (26.52.111) The rectangle of a whole piece: the box you see of it, with the empty room inside it, and by its middle
+-- only when it's the arrow (its frame is a box you can't see).
+function G.PieceRect(frame)
+    local r = G.RectOf(ns.BoxOf(frame))
+    if not r then return nil end
+    r.name = frame.GetName and frame:GetName() or nil
+    r.middle = frame == _G.FlowNavArrow or nil
+    local p = frame.FlowPad
+    if p then
+        local s = (frame:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+        r.pad = {}
+        for side, v in pairs(p) do r.pad[side] = v * s end
     end
-    -- The arrow: its middle only (its frame is a box you can't see).
-    local arrow = _G.FlowNavArrow
-    local a = arrow and arrow ~= target and G.RectOf(arrow) or nil
-    if a then a.middle, a.name = true, "FlowNavArrow"; out[#out + 1] = a end
+    return r
+end
+-- What a drag of this frame moves: it, and Flow's buttons that go with it. -> { [frame] = true }
+function G.Moving(target)
+    local out = {}
+    if target then out[target] = true end
+    for _, n in ipairs(G.GroupNow(target)) do
+        if _G[n] then out[_G[n]] = true end
+    end
+    return out
+end
+-- What the frame you drag may line up with, besides the middle of the screen: every Flow piece with a move handle, and
+-- the arrow, that's on screen and stays put. rect: the moving thing (the nearest piece is first: it wins a tie).
+-- Each on its own: one that can't be read is left out, the others stay.
+local pieces, seen = {}, {}
+function G.Others(target, rect)
+    local out, moving = {}, G.Moving(target)
+    for i = #pieces, 1, -1 do pieces[i] = nil end
+    for k in pairs(seen) do seen[k] = nil end
+    ns.MovePieces(pieces)
+    pieces[#pieces + 1] = _G.FlowNavArrow
+    for _, f in ipairs(pieces) do
+        if not seen[f] then
+            seen[f] = true
+            local ok, r = pcall(function() return not G.MovesWith(f, moving) and G.PieceRect(f) or nil end)
+            if ok and r then
+                r.gap = G.TOUCH
+                r.far = rect and G.Apart(rect, r) or 0
+                out[#out + 1] = r
+            end
+        end
+    end
+    if rect then table.sort(out, function(a, b) return a.far < b.far end) end
     return out
 end
 
@@ -192,25 +261,30 @@ function G.Union(rects)
     end
     return u
 end
-function G.GroupRect(target)
+-- The names that move with this frame as your buttons stand now, itself first ({} for a frame with no name).
+function G.GroupNow(target)
     local name = target and target.GetName and target:GetName()
-    if not name then return G.RectOf(ns.BoxOf(target)) end
+    if not name then return {} end
     local BB, J = ns.buffButton, ns.buttons
     local docked = BB and BB.Docked and BB.Docked() and true or false
     local layout = J and J.Layout and J.Layout() or nil
     local count = J and J.Count and J.Count() or 2
-    local rects = { G.RectOf(ns.BoxOf(target)) }   -- (26.52.75: a row that grows: all that shows of it)
-    if not rects[1] then return nil end
-    for i, n in ipairs(G.GroupNames(name, docked, layout, count)) do
-        if i > 1 then rects[#rects + 1] = G.RectOf(_G[n]) end
-    end
+    return G.GroupNames(name, docked, layout, count)
+end
+function G.GroupRect(target)
+    if target and target.FlowRefit then pcall(target.FlowRefit) end   -- (26.52.111: it grows the way it will where it is now)
+    local rect = target and G.PieceRect(target)   -- (26.52.75: a row that grows: all that shows of it)
+    local names = rect and G.GroupNow(target) or {}
+    if #names < 2 then return rect end
+    local rects = { rect }
+    for i = 2, #names do rects[#rects + 1] = G.RectOf(_G[names[i]]) end
     return G.Union(rects)
 end
 
 function G.Now(target)
     local rect = G.GroupRect(target)
     if not rect then return nil end
-    return G.Snap(rect, { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(target))
+    return G.Snap(rect, { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(target, rect))
 end
 
 local host
@@ -384,7 +458,7 @@ function G.HoldTick()
         extra = okE and type(list) == "table" and list or nil
     end
     local x, y, s = G.Pull(cx + hd.ox, cy + hd.oy, hd.w, hd.h,
-        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(hd.target), nil, extra)
+        { w = UIParent:GetWidth() or 0, h = UIParent:GetHeight() or 0 }, G.Others(hd.target, G.RectOf(hd.target)), nil, extra)
     local k = (UIParent:GetEffectiveScale() or 1) / (hd.target:GetEffectiveScale() or 1)
     hd.target:ClearAllPoints()
     hd.target:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, y * k)
@@ -415,10 +489,10 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows",
         window = { "arrow", "buttons" }, part = "looks", short = "Alignment lines while you move a button", label = "Alignment lines while you move Flow's buttons or arrow",
-        note = "(the buttons in edit mode, the arrow with Ctrl + drag)",
-        tip = "While you drag the target button or the self button (with the buttons that move with it: their box together), a line shows when its edge or middle is level with the middle of the screen, a third or a quarter of its width, "
-            .. "with Flow's other button (when they aren't docked) or with the middle of the arrow. Let go while a line shows and it settles exactly on it. "
-            .. "The arrow goes further: while you drag it, it jumps onto the line (the middle of the screen, or the middle of one of the buttons) and stays there until you pull it away.",
+        note = "(everything in Flow Edit Mode, the arrow with Ctrl + drag)",
+        tip = "While you drag something of Flow's in Flow Edit Mode (a button, with the ones that move with it; Flow Buffs, Flow Cooldowns, any other), a line shows when its edge or middle is level with the middle of the screen, a third or a quarter of its width, "
+            .. "or with any other piece of Flow's on the screen: edge with edge, middle with middle, or set right against it. Let go while a line shows and it settles exactly on it. Moving one later doesn't move the other. "
+            .. "The arrow goes further: while you drag it, it jumps onto the line (the middle of the screen, or the middle of another piece) and stays there until you pull it away.",
         get = function() return G.On() end,
         set = function(on)
             ns.db.settings = ns.db.settings or {}

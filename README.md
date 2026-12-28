@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow's pieces line up with each other** (26.52.111, not checked in game yet): in Flow Edit Mode drag Flow Cooldowns near Flow Buffs, or any piece near any other: a line shows
+  when edges or middles are level, and it settles exactly there when you let go. And choose where the icons stand: Flow Buffs' left, center or right and top,
+  middle or bottom; Flow Cooldowns from the first icon or centered. Right-click either for it.
 - **Collapse always-on buffs, in Flow Buffs** (26.52.107, off until you tick it; not checked in game yet): forms, tracking and auras become a line of
   plain icons at the bottom, under the buffs with a timer. Right-click a buff to tick it.
 - **All your gathering professions at the top of the Flow Router** (26.52.108, not checked in game yet): point at Herbalism, Mining, Skinning or Fishing and a
@@ -746,10 +749,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Ready and out of range on the target button** (since 0.35.992 the sparks are on the one fight spell to press next, on any button): sparks run round the button while its spell can be
   pressed now; a red wash and edge pulse over it, on top of any cooldown, while your target is out of
   range. Each has a tick in Flow Settings.
-- **Alignment lines**: drag a Flow button in edit mode and a line shows when it is level with the middle
-  of the screen or with Flow's other button or the arrow; let go and it settles on the line. The
-  arrow itself is a magnet: while you Ctrl + drag it, it jumps onto the middle of the screen (either
-  way) or the middle of a Flow button and stays until you pull it away.
+- **Alignment lines**: drag anything of Flow's in Flow Edit Mode (a button, Flow Buffs, Flow Cooldowns, a unit
+  frame, the Flow Tracker, Flow Meters) and a line shows when it is level with the middle of the screen or with any
+  other piece of Flow's on it: edge with edge, middle with middle, or set right against it with a small gap; let go
+  and it settles on the line (26.52.111; before, only the first two buttons and the arrow). The
+  arrow itself is a magnet: while you drag it, it jumps onto the middle of the screen (either
+  way) or the middle of another piece and stays until you pull it away.
 - **Combo points on the nameplate**: a five-section bar under your target's health bar for a rogue or a
   druid in Cat Form, in the game's combo point colour (`/flow combo`).
 - **From group to group**: in a kill or collect step's area the arrow doesn't stop at the ring.
@@ -1426,7 +1431,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   first, at most 8 rows and then "+N more". Move it in Flow Edit Mode. (26.52.2) Right-click a buff for its options:
   how many (4 to 32, or all), a list or icons in rows, icons per row, the list's width, the icon size, which way it
   grows, your debuffs (with your buffs or apart after them, and how many), sort by time left, and (26.52.107) "Collapse
-  always-on buffs": forms, tracking and auras as plain icons at the bottom, under the timed ones; the same options stand in
+  always-on buffs": forms, tracking and auras as plain icons at the bottom, under the timed ones. (26.52.111) "Icons across"
+  (left, center, right) and "Icons up and down" (top, middle, bottom of their room) say where the icons stand. The same options stand in
   Flow Settings, On their windows, Flow Buffs. Changes show at once, in a fight too. (26.52.18) Point at a buff for the
   game's own tooltip: what it does, its type and the time left; so do the buffs and debuffs on Flow Unit Frames.
   (26.52.28) "Show weapon enchants in that list" adds a row for the stone, oil or poison on each weapon: its name, the time

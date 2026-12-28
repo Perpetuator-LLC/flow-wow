@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow's pieces line up with each other:** in Flow Edit Mode drag the cooldowns near your buffs, or any piece near any other. A line shows when they're level and it settles exactly there. Choose where the icons stand too: right-click a buff or a cooldown (not checked in game yet).
 - **See where to go for a step:** point at any step and its ground lights up on the world map, with every spot known for it. The step you're on shows its own all the time (not checked in game yet).
 - **What can I gather here?** The top of the Flow Router has a line for each of your gathering professions. Point at Herbalism, Mining, Skinning or Fishing and a drawer lists what this zone has; point at a herb or a beast and the map shows where it is, and what skinning it gave you (not checked in game yet).
 - **Collapse always-on buffs:** in Flow Buffs, forms, tracking and auras become a line of plain icons at the bottom, under the buffs with a timer. Right-click a buff to tick it (not checked in game yet).

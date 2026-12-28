@@ -43,7 +43,9 @@ ns:Register("editPane", "buffs", { name = "Flow Buffs", short = "Buffs", order =
     rows = function()
         local B = ns.buffStrip
         if not B then return {} end
-        return { { text = "Show your buffs", checked = B.Shown(), func = function() B.Set(not B.Shown()) end }, B.CollapseRow() }
+        local out = { { text = "Show your buffs", checked = B.Shown(), func = function() B.Set(not B.Shown()) end }, B.CollapseRow() }
+        for _, it in ipairs(ns.menu.SafeRows(B.AlignParts(), "buffs")) do out[#out + 1] = it end   -- (26.52.111: where its icons stand)
+        return out
     end })
 ns:Register("editPane", "unitframes", { name = "Flow Unit Frames", short = "Unit Frames", order = 4,
     note = "Drag a frame to move it; Ctrl + wheel sizes it.",
@@ -194,7 +196,7 @@ local function pickRow(o, i, y, run)
     r.label:SetPoint("TOPLEFT", o, "TOPLEFT", 12, y - 4)
     r.label:SetText(run.choice)
     r.label:Show()
-    local x = 70
+    local x = math.max(70, 12 + math.ceil(r.label:GetStringWidth() or 0) + 10)   -- (26.52.111: a long name, and long words, get their room)
     for n, it in ipairs(run.items) do
         local b = r.buttons[n]
         if not b then
@@ -208,11 +210,14 @@ local function pickRow(o, i, y, run)
         end
         b.item = it
         b:SetText(tostring(it.text))
+        local words = b:GetFontString()
+        local w = math.max(60, math.ceil(words and words:GetStringWidth() or 0) + 16)
+        b:SetWidth(w)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", o, "TOPLEFT", x, y)
         if it.checked then b:LockHighlight() else b:UnlockHighlight() end
         b:Show()
-        x = x + 64
+        x = x + w + 4
     end
     for n = #run.items + 1, #r.buttons do r.buttons[n]:Hide() end
 end
@@ -274,6 +279,12 @@ function P.Fill()
         y = y - P.ROW
     end
     o:Show()
+end
+
+-- (26.52.111) An option of an element changed somewhere else (its right-click menu, the wheel): its pane, when it's the
+-- one showing in Flow Edit Mode, says so.
+function P.Again(key)
+    if P.selected == key and ns.FlowEditing and ns.FlowEditing() then pcall(P.Fill) end
 end
 
 -- Select an element's options (a click on its handle, or the switcher). at: which one of several it is (a

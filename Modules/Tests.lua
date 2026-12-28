@@ -17621,11 +17621,11 @@ end)
 
 ns:Register("test", "move: a docked partner is never lined up with; a line to another thing runs from the button to it", function(t)
     local G = ns.guides
-    t:eq(G.Partner("FlowCastButton", false), "FlowBuffButton", "on their own: the target button may line up with the self button")
-    t:eq(G.Partner("FlowBuffButton", false), "FlowCastButton", "and the other way round")
-    t:eq(G.Partner("FlowCastButton", true), nil, "docked: the self button moves with it, so it's no guide (it always 'lined up')")
-    t:eq(G.Partner("FlowBuffButton", true), nil, "docked, the other way: the same")
-    t:eq(G.Partner("FlowZoneNote", false), nil, "something else dragged: neither")
+    -- (26.52.111: every piece with a handle is a guide but the ones that move with it: G.GroupNames, G.MovesWith.)
+    t:eq(#G.GroupNames("FlowCastButton", false, nil, 2), 1, "on their own: the target button may line up with the self button")
+    t:eq(#G.GroupNames("FlowBuffButton", false, nil, 2), 1, "and the other way round")
+    t:eq(G.GroupNames("FlowCastButton", true, nil, 2)[2], "FlowBuffButton", "docked: the self button moves with it, so it's no guide (it always 'lined up')")
+    t:eq(G.GroupNames("FlowBuffButton", true, nil, 2)[2], "FlowCastButton", "docked, the other way: the same")
     local screen = { w = 1000, h = 800 }
     -- The docked case that went wrong: with no partner, the pair lines up with the screen's middle again.
     local s = G.Snap({ l = 477, r = 517, b = 100, t = 140 }, screen, {})
@@ -24739,10 +24739,7 @@ ns:Register("test", "move: the arrow jumps onto the middle of the screen while y
     t:ok(s.xSrc == button, "and the line runs to that button")
     x = G.Pull(243, 300, 56, 56, { w = 1100, h = 800 }, { button })   -- (0.35.601: not 1000 wide, where a quarter, 250, is a line too)
     t:eq(x, 243, "at the button's edge: no pull (middles only)")
-    local p = G.Partners("FlowNavArrow", true)
-    t:ok(p[1] == "FlowCastButton" and p[2] == "FlowBuffButton", "the arrow may line up with both buttons, docked or not")
-    t:eq(#G.Partners("FlowCastButton", true), 0, "a docked button: still not with its partner")
-    t:eq(G.Partners("FlowCastButton", false)[1], "FlowBuffButton", "on their own: as before")
+    t:eq(#G.GroupNames("FlowNavArrow", true, "row", 4), 1, "the arrow moves alone: it may line up with every button, docked or not")
     -- A button you drag still lines up by its edges, as before.
     s = G.Snap({ l = 477, r = 517, b = 383, t = 423 }, screen, {})
     t:ok(s.x ~= nil, "a button's middle near the screen's: a line, as before")

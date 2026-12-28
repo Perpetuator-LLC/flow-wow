@@ -126,7 +126,8 @@ line mustn't stop it opening.
 
 A bar's right-click menu (Flow Buffs, Flow Cooldowns) is one list, `X.MenuRows()`, which its `editPane` and its `settingsSection`
 draw too. Its choices of a few are `ns.menu.Radio(kind, choice, text, isOn, set, tip)`, the way it grows
-`ns.menu.GrowParts(kind, choice, get, set, auto)`, the way to Flow Edit Mode `ns.editPanes.MoveRow(key)`. An icon that opens a menu and
+`ns.menu.GrowParts(kind, choice, get, set, auto)`, the way to Flow Edit Mode `ns.editPanes.MoveRow(key)`. Where things stand in room they don't fill is `ns.AlignShift(where, free)`, and after
+a change `ns.editPanes.Again(key)` repaints its open pane (26.52.111). An icon that opens a menu and
 lets every other click through to the world takes `ns.RightOnly(frame)`, after its scripts are set (26.52.75).
 
 ## Rows you point along

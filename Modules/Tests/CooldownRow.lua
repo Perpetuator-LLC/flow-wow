@@ -35,6 +35,7 @@ local function keeping(fn)
     local had = ns.db.cooldowns
     local copy = {}
     for k, v in pairs(had) do copy[k] = v end
+    copy.line = nil   -- (from the first, as it comes: Centered has its own tests, LineUp.lua)
     ns.db.cooldowns = copy   -- (the handle and the row read the table each time)
     local ok, err = pcall(fn, CD, CD._Faces())
     ns.db.cooldowns = had
@@ -193,9 +194,10 @@ ns:Register("test", "cooldowns: the menu, Flow Edit Mode's pane and Flow Setting
         t:eq(section.build()[1].text, "the one list", "Flow Settings")
     end)
     local runs = P.PaneRows(CD.MenuRows(), pane.name, pane.grow.choice)
-    t:eq(#runs, 2, "the pane: the tick and the size (Grow has its own row, moving and settings are the menu's)")
+    t:eq(#runs, 3, "the pane: the tick, how it lines up and the size (Grow has its own row, moving and settings are the menu's)")
     t:ok(runs[1].item and runs[1].item.text == "Show the cooldown row", "the tick first")
-    t:ok(runs[2].choice == "Size" and #runs[2].items == #CD.SCALES, "the sizes on one row")
+    t:ok(runs[2].choice == CD.CHOICES.line and #runs[2].items == 2, "from the first or centered on one row")
+    t:ok(runs[3].choice == "Size" and #runs[3].items == #CD.SCALES, "the sizes on one row")
     -- What a pane leaves out, and what it keeps.
     local r = P.PaneRows({ { title = true, text = "A" }, { sep = true }, { text = "tick" }, { text = "go", menuOnly = true },
         { title = true, text = "Look" }, { choice = "Look", text = "1" }, { choice = "Look", text = "2" }, { title = true, text = "B" } }, "A", nil)
@@ -209,7 +211,7 @@ ns:Register("test", "click: Flow Edit Mode's pane for Flow Cooldowns: a size's b
         local was = BE.active
         if not was then BE.Enter() end
         P.Select("cooldowns")
-        local pick = V._Frame().pane.picks[1]
+        local pick = V._Frame().pane.picks[2]   -- (the first is Line up)
         t:ok(pick and pick.label:IsShown() and pick.label:GetText() == "Size", "its Size row")
         local asked
         if pick and CD.handle and CD.handle.ScaleTo then
@@ -218,7 +220,7 @@ ns:Register("test", "click: Flow Edit Mode's pane for Flow Cooldowns: a size's b
             end)
             t:eq(asked, CD.SCALES[2], "the second button is the second size")
         end
-        P.Select("buffs")
+        P.Select("tracker")
         t:ok(pick and not pick.label:IsShown() and not pick.buttons[1]:IsShown(), "another element's options: that row goes")
         P.Select("buttons")
         if not was then BE.Leave() end

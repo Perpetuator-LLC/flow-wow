@@ -763,6 +763,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   held, out of combat; drag to move, mouse wheel to resize. `ns.RestorePlace` puts it back.
   (26.52.75) A frame that shows one thing more at a time stays the size of its first and gives its real extent as
   `frame.FlowBox` (`ns.BoxOver(box, first, last, dir)`): the handle covers that. `h:ScaleTo(size)` sets a size as the wheel does.
+  (26.52.111) Having a handle makes a frame one the alignment lines (`ns.guides`, `Modules/MoveGuides.lua`) line up with: `ns.MovePieces`,
+  no list of names. They go by `ns.BoxOf`, leave out what moves with the dragged one (`G.MovesWith`), and keep `G.TOUCH` where two
+  meet, less the empty room a box has inside its edge (`frame.FlowPad = { b = 5 }`). `frame.FlowRefit()` is called while it's
+  dragged, for one whose layout follows its place. A frame that shows more than its own size gives a `FlowBox`; nothing else is needed.
 - `ns.problems.Note(kind, where, text)` (`Modules/Problems.lua`): what went wrong, kept once with a
   count (`ns.db.diag.problems`), in the diagnostics and `/flow problems`; shared as `E^problem`
   records scrubbed by `ns.problems.Safe`. Feed it from any check that finds trouble by itself.
@@ -1788,6 +1792,9 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   its length and its end are both 0 (`A.AlwaysOn`), never by name; `B.Split` parts those from the rest (a debuff keeps its row) and
   `B.Arrange` places rows, debuffs apart and icons, the icons lowest on the screen whichever way the bar grows. `B.Lines` (under
   "--- aura tooltips") says what the game called always on. The strip's own size never changes with it.
+  (26.52.111) Where icons stand in room they don't fill is `across` (`auto` = the side it fills from, `B.AcrossOf`) and `updown`,
+  over the one rule `ns.AlignShift(where, free)` (MoveHandle.lua), which Flow Cooldowns' "Line up" uses too (`CD.FirstAt`). The rows
+  and `used` are the same for each. `B.Box` is the box over all that shows, laid on `strip.FlowBox` by `B.FitBox`.
   A stone, oil or poison on a weapon is no aura: `B.WeaponRows` (26.52.28, off until ticked) makes rows like a buff's with a
   `slot`, named by `B.EnchantText` from the weapon's tooltip lines, and `ns.auraTip` shows the weapon (`slot` in what `get` gives).
 - **A buff's or debuff's tooltip** is `ns.auraTip` (`Modules/AuraTip.lua`, 26.52.18) in every view that draws auras: once

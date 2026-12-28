@@ -20,6 +20,14 @@
 -- are above that". What's always on is what the game says has no time (row.always, A.AlwaysOn in Compat.lua), never a
 -- list of names; one Flow can't tell about keeps its row, and so does a debuff. B.Arrange says what stands where.
 --
+-- (26.52.111) "They're left aligned, but they're also bottom aligned. I think we should do center, top to bottom in the
+-- middle, but then keep it left aligned, or let the user pick all those things." A list row keeps 7 empty units under
+-- its bar (the room to the next row), so with B.ALWAYS_GAP the icons had 11 over them and none under. That room is
+-- their band now: "Icons up and down" says where in it they stand (the middle as it comes: as much above as under), and
+-- "Icons across" where a line that isn't full stands in the bar's width (any line: the collapsed icons, icons in
+-- rows, a list side by side). Neither moves the rows, and which way the bar fills stays "Grow".
+-- What you see of the bar is strip.FlowBox (B.Box): its move handle and the alignment lines go by it.
+--
 -- Look only, and only a list: which buff is due and casting it is the self
 -- button's work (Rotation/BuffButton.lua, BB.Soonest), so nothing here says
 -- "cast it". The strip itself takes no mouse (it must not eat clicks on the
@@ -54,6 +62,8 @@ B.ICON_GAP = 3       -- icons: between two side by side
 B.SIDE_GAP = 6       -- a list growing left or right: between two rows side by side
 B.APART = 8          -- between your buffs and the debuffs shown apart
 B.ALWAYS_GAP = 4     -- between the collapsed always-on icons and what's over them
+B.TIGHT = 2          -- the least room over them, at the top of their band
+B.MORE_H = 13        -- the "+N more" line
 B.ON = "on"
 B.HERE = "Your buffs show here"   -- the one row in edit mode with no buff on you, so it can be moved
 B.MENU_HINT = "Right-click: Flow Buffs' options"
@@ -68,7 +78,10 @@ B.STYLES = { { "list", "List", "A list: each buff's icon, name, time left and a 
 B.DEBUFF_MODES = { { "off", "Off" }, { "with", "With your buffs" }, { "apart", "Apart, after them" } }
 B.DEBUFF_COUNTS = { 4, 8, 16, 0 }
 B.DEFAULTS = { style = "list", count = B.MAX, perRow = 8, width = B.WIDTH, size = B.ROW,
-               debuffs = "off", debuffCount = 8, sortTime = true, collapse = false }
+               debuffs = "off", debuffCount = 8, sortTime = true, collapse = false, across = "auto", updown = "middle" }
+-- (26.52.111) Where the icons stand. Across, "auto" (nothing picked) is the side the bar fills from: right when it grows left.
+B.ACROSS = { { "left", "Left" }, { "center", "Center" }, { "right", "Right" } }
+B.UPDOWN = { { "top", "Top" }, { "middle", "Middle" }, { "bottom", "Bottom" } }
 
 local HUGE = math.huge
 local function finite(v) return type(v) == "number" and v == v and v ~= HUGE and v ~= -HUGE end
@@ -178,7 +191,8 @@ end
 -- place and its tick are. A value that isn't one Flow can use reads as the default.
 -------------------------------------------------------------------------------
 local RANGES = { count = { 0, 40 }, perRow = { 1, 40 }, width = { 100, 600 }, size = { 10, 64 }, debuffCount = { 0, 40 } }
-local WORDS = { style = { list = true, icons = true }, debuffs = { off = true, with = true, apart = true } }
+local WORDS = { style = { list = true, icons = true }, debuffs = { off = true, with = true, apart = true },
+    across = { auto = true, left = true, center = true, right = true }, updown = { top = true, middle = true, bottom = true } }
 -- Pure: is v a value option `key` can take?
 function B.Valid(key, v)
     local r = RANGES[key]
@@ -201,8 +215,15 @@ function B.SetOpt(key, v)
     if type(ns.db.screen.buffStripLook) ~= "table" then ns.db.screen.buffStripLook = {} end
     ns.db.screen.buffStripLook[key] = v
     B.Refresh()
+    ns.editPanes.Again("buffs")
     return true
 end
+-- Pure: which side a line that isn't full keeps to: picked, else the side the bar fills from.
+function B.AcrossOf(picked, dir)
+    if picked == "left" or picked == "center" or picked == "right" then return picked end
+    return dir == "left" and "right" or "left"
+end
+function B.Across() return B.AcrossOf(B.Opt("across"), B.Grow()) end
 -- How many buffs (and debuffs shown apart) at most: math.huge for "all".
 local function cap(v) return (v == 0) and HUGE or v end
 function B.Count() return cap(B.Opt("count")) end
@@ -310,10 +331,11 @@ function B.Cols(style, dir, perRow)
     if style == "list" and (dir == "up" or dir == "down") then return 1 end
     return math.max(1, math.floor(tonumber(perRow) or 1))
 end
--- Where n cells hang. o = { style, dir, perRow, size, width, from }: `from`, room already used along the way
--- it grows (the debuffs shown apart start after the buffs). Left fills right to left, the rest left to right;
--- up stacks the lines upward, the rest downward.
--- -> { point, cols, cellW, cellH, w, h, lineW, at = { { x, y }, ... } }: every cell hangs by `point` from the
+-- Where n cells hang. o = { style, dir, perRow, size, width, from, across, room }: `from`, room already used along the
+-- way it grows (the debuffs shown apart start after the buffs). Left fills right to left, the rest left to right;
+-- up stacks the lines upward, the rest downward. across: where a line that isn't full stands in the width (room, else
+-- one full line of its own); nil: from the side it fills from.
+-- -> { point, cols, cellW, cellH, w, h, lineW, from, at = { { x, y }, ... } }: every cell hangs by `point` from the
 -- strip's same corner at x, y; w and h cover the n cells (h without `from`); lineW is one full line.
 function B.Layout(n, o)
     local dir = o.dir
@@ -323,11 +345,18 @@ function B.Layout(n, o)
     local vs = (dir == "up") and 1 or -1
     local from = o.from or 0
     local out = { point = (vs > 0 and "BOTTOM" or "TOP") .. (hs < 0 and "RIGHT" or "LEFT"),
-        cols = cols, cellW = cw, cellH = ch, at = {} }
+        cols = cols, cellW = cw, cellH = ch, from = from, at = {} }
     n = finite(n) and math.max(0, math.floor(n)) or 0
+    local room = o.room or (cols * (cw + gx) - gx)
     for i = 1, n do
         local col, line = (i - 1) % cols, math.floor((i - 1) / cols)
-        out.at[i] = { hs * col * (cw + gx), vs * (from + line * (ch + gy)) }
+        local shift = 0
+        if o.across then
+            local free = math.max(0, room - (math.min(cols, n - line * cols) * (cw + gx) - gx))
+            shift = ns.AlignShift(o.across, free)
+            if hs < 0 then shift = free - shift end   -- (counted from the right edge)
+        end
+        out.at[i] = { hs * (shift + col * (cw + gx)), vs * (from + line * (ch + gy)) }
     end
     local lines = math.ceil(n / cols)
     out.w = (n > 0) and (math.min(n, cols) * (cw + gx) - gx) or 0
@@ -351,34 +380,76 @@ end
 function B.AlwaysLayout(n, o, lineW, from)
     local step = o.size + B.ICON_GAP
     local fits = math.max(1, math.floor((lineW + B.ICON_GAP) / step))
-    return B.Layout(n, { style = "plain", dir = o.dir, perRow = fits, size = o.size, width = o.width, from = from })
+    return B.Layout(n, { style = "plain", dir = o.dir, perRow = fits, size = o.size, width = o.width, from = from, across = o.across, room = lineW })
+end
+-- Pure (26.52.111): the empty room at the bottom of a cell, under what's drawn (a list row's bar, an icon's time).
+function B.Blank(style) return style == "list" and B.BAR + 1 or (style == "icons" and 1 or 0) end
+-- Pure (26.52.111): how far over the bottom of their band the collapsed icons stand. slack: the band's room beyond them.
+function B.BandShift(updown, slack)
+    if updown == "top" then return math.max(0, slack - B.TIGHT) end
+    return ns.AlignShift(updown, slack)
 end
 -- Pure: the whole bar. nb buffs with a row, nd debuffs apart, na collapsed icons. The icons stand under the rest on the
 -- screen whichever way the bar grows: growing up they come first, at its corner, and the rest over them; else they come last.
--- -> { buffs, debuffs, always (B.Layout's answers), used = the room taken along the way it grows }
+-- o.updown (26.52.111): where in their band they stand, from what's drawn over them to the bar's end; the rows and the
+-- room taken are the same for all three. (Growing down with nothing over them there's no band: they stand at the top.)
+-- -> { buffs, debuffs, always (B.Layout's answers), used = the room taken along the way it grows, under = the room under
+--      the icons in their band }
 function B.Arrange(nb, nd, na, o)
     local function part(n, from)
-        return B.Layout(n, { style = o.style, dir = o.dir, perRow = o.perRow, size = o.size, width = o.width, from = from })
+        return B.Layout(n, { style = o.style, dir = o.dir, perRow = o.perRow, size = o.size, width = o.width, from = from, across = o.across })
     end
     local lineW = part(0, 0).lineW
-    local out, at = {}, 0   -- (at: the room taken so far)
+    local shift = na > 0 and B.BandShift(o.updown, B.Blank(o.style) + B.ALWAYS_GAP) or 0
+    local out, at = { under = shift }, 0   -- (at: the room taken so far)
     local function took(lay, from) if lay.h > 0 then at = from + lay.h end return lay end
     local function after(gap) return at > 0 and at + gap or 0 end
-    if o.dir == "up" then out.always = took(B.AlwaysLayout(na, o, lineW, 0), 0) end
+    if o.dir == "up" then out.always = took(B.AlwaysLayout(na, o, lineW, shift), 0) end
     local from = after(B.ALWAYS_GAP)
     out.buffs = took(part(nb, from), from)
     from = after(nb > 0 and B.APART or B.ALWAYS_GAP)
     out.debuffs = took(part(nd, from), from)
     if not out.always then
         from = after(B.ALWAYS_GAP)
-        out.always = took(B.AlwaysLayout(na, o, lineW, from), from)
+        if from == 0 then out.under = 0 end
+        out.always = took(B.AlwaysLayout(na, o, lineW, from - out.under), from)
     end
     out.used = at
     return out
 end
+-- Pure (26.52.111): the box over all that shows of the bar. arr: B.Arrange's answer; o: its layout options; more: the
+-- "+N more" line stands. The empty room under the last row isn't in it, the icons' own band is.
+-- -> { l, r = from the strip's left edge, lo, hi = from its corner the way it grows, under = the empty room at its
+--      bottom edge }; nil with nothing shown
+function B.Box(arr, o, more)
+    local w, up, blank = arr.buffs.lineW, o.dir == "up", B.Blank(o.style)
+    local box
+    local function add(lay, lo, hi)
+        if #lay.at == 0 then return end
+        box = box or { l = math.huge, r = -math.huge, lo = math.huge, hi = -math.huge }
+        for _, at in ipairs(lay.at) do
+            local x = o.dir == "left" and w + at[1] - lay.cellW or at[1]
+            box.l, box.r = math.min(box.l, x), math.max(box.r, x + lay.cellW)
+        end
+        box.lo, box.hi = math.min(box.lo, lo), math.max(box.hi, hi)
+    end
+    for _, lay in ipairs({ arr.buffs, arr.debuffs }) do
+        add(lay, lay.from + (up and blank or 0), lay.from + lay.h - (up and 0 or blank))
+    end
+    local a = arr.always
+    add(a, up and 0 or a.from, a.from + a.h + (up and 0 or arr.under))
+    if not box then return nil end
+    box.under = #a.at > 0 and arr.under or 0
+    if more then
+        box.hi = math.max(box.hi, arr.used + B.MORE_H)
+        if not up then box.under = 0 end
+    end
+    return box
+end
 -- The layout options as they stand.
 function B.LayoutOpts()
-    return { style = B.Opt("style"), dir = B.Grow(), perRow = B.Opt("perRow"), size = B.Opt("size"), width = B.Opt("width") }
+    return { style = B.Opt("style"), dir = B.Grow(), perRow = B.Opt("perRow"), size = B.Opt("size"), width = B.Opt("width"),
+        across = B.Across(), updown = B.Opt("updown") }
 end
 
 -------------------------------------------------------------------------------
@@ -554,17 +625,35 @@ function B.SetGrow(dir)
     if dir ~= nil and not ns.IsGrow(dir) then return false end
     place().grow = dir
     B.Refresh()
+    ns.editPanes.Again("buffs")
     return true
 end
 
 -- The strip is one full line in size (one row of a list growing up or down), whatever it lists: the rows hang
--- from it, so its place and its handle don't change with how many buffs are on you.
+-- from it, so its place doesn't change with how many buffs are on you. What you see of it is its box (B.FitBox).
 local function fit(lay)
     local w, h = math.max(1, lay.lineW), math.max(1, lay.cellH)
     if strip.w == w and strip.h == h then return end
     strip.w, strip.h = w, h
     strip:SetSize(w, h)
     if ns.RefreshMoveHandles then pcall(ns.RefreshMoveHandles) end
+end
+
+-- (26.52.111) The box over all that shows (B.Box), for its move handle and the alignment lines; the strip itself, and
+-- so its saved place, stays as it is.
+function B.FitBox(lay, o, more)
+    local b, x = B.Box(lay, o, more), strip.FlowBox
+    if not b or (x.l == b.l and x.r == b.r and x.lo == b.lo and x.hi == b.hi and x.dir == o.dir) then
+        if b then strip.FlowPad.b = b.under end
+        return b
+    end
+    x.l, x.r, x.lo, x.hi, x.dir = b.l, b.r, b.lo, b.hi, o.dir
+    strip.FlowPad.b = b.under
+    x:ClearAllPoints()
+    x:SetSize(b.r - b.l, b.hi - b.lo)
+    if o.dir == "up" then x:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", b.l, b.lo)
+    else x:SetPoint("TOPLEFT", strip, "TOPLEFT", b.l, -b.lo) end
+    return b
 end
 
 -- One read, one paint. Hidden when off or with nothing to list.
@@ -617,6 +706,8 @@ function B.Refresh()
     shownB = shownB - shownA
     local lay = B.Arrange(empty and 1 or shownB, shownD, shownA, o)
     fit(lay.buffs)
+    B.dir = o.dir
+    B.FitBox(lay, o, moreB + moreD > 0)
     if not docked then B.Place() end
     local function put(i, r, at, point, look)
         local f = face(i)
@@ -674,6 +765,9 @@ function B.Start()
         strip:SetSize(strip.w, strip.h)
         strip:SetFrameStrata("LOW")
         strip.more = strip:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        strip.FlowBox, strip.FlowPad = CreateFrame("Frame", nil, strip), {}
+        strip.FlowBox:SetAllPoints(strip)   -- (until the first rows)
+        strip.FlowRefit = function() if B.Grow() ~= B.dir then B.Refresh() end end
         strip:Hide()
         B.Place()
         if ns.Placed then ns.Placed(strip, B.Place) end
@@ -713,7 +807,7 @@ local function optRadio(choice, key, value, text, tip)
     end
 end
 B.CHOICES = { count = "How many buffs", style = "Look", perRow = "Icons per row", width = "List width",
-    size = "Icon size", grow = "Grow", debuffs = "Debuffs", debuffCount = "How many debuffs" }
+    size = "Icon size", grow = "Grow", across = "Icons across", updown = "Icons up and down", debuffs = "Debuffs", debuffCount = "How many debuffs" }
 
 -- The tick for the always-on ones: in the right-click menu, Flow Settings and Flow Edit Mode's options.
 function B.CollapseRow()
@@ -723,6 +817,22 @@ function B.CollapseRow()
         checked = B.Opt("collapse"),
         refresh = function(it) it.checked = B.Opt("collapse") end,
         func = function() B.SetOpt("collapse", not B.Opt("collapse")) end }
+end
+
+-- (26.52.111) Where the icons stand: the two choices' rows, in the menu, Flow Settings and Flow Edit Mode's options.
+B.ACROSS_TIP = "Where a line that isn't full stands in Flow Buffs' width: the collapsed always-on icons, or your buffs as icons. Which way it fills is Grow."
+B.UPDOWN_TIP = "Collapsed always-on buffs: where they stand between the buffs with a timer and the end of the bar. Middle: as much room above them as under."
+function B.AlignParts()
+    local C, parts = B.CHOICES, {}
+    parts[#parts + 1] = function() return { title = true, text = C.across } end
+    for _, a in ipairs(B.ACROSS) do
+        parts[#parts + 1] = function()
+            return radio(C.across, a[2], function() return B.Across() == a[1] end, function() B.SetOpt("across", a[1]) end, B.ACROSS_TIP)
+        end
+    end
+    parts[#parts + 1] = function() return { title = true, text = C.updown } end
+    for _, u in ipairs(B.UPDOWN) do parts[#parts + 1] = optRadio(C.updown, "updown", u[1], u[2], B.UPDOWN_TIP) end
+    return parts
 end
 
 -- For the diagnostics (with "--- aura tooltips"): what the game says is always on, and what has no end but no such
@@ -735,8 +845,8 @@ function B.Lines()
         elseif r.at == HUGE then unsure[#unsure + 1] = r.name
         else n = n + 1 end
     end
-    return { string.format("Flow Buffs: %s, collapse always-on buffs %s; %d with a timer; always on: %s; no end, but the game doesn't say it lasts for good: %s",
-        B.Opt("style"), B.Opt("collapse") and "ticked" or "not ticked", n,
+    return { string.format("Flow Buffs: %s, icons %s and %s, collapse always-on buffs %s; %d with a timer; always on: %s; no end, but the game doesn't say it lasts for good: %s",
+        B.Opt("style"), B.Across(), B.Opt("updown"), B.Opt("collapse") and "ticked" or "not ticked", n,
         #on > 0 and table.concat(on, ", ") or "none", #unsure > 0 and table.concat(unsure, ", ") or "none") }
 end
 
@@ -790,6 +900,7 @@ function B.MenuRows()
     for _, s in ipairs(B.SIZES) do parts[#parts + 1] = optRadio(C.size, "size", s, tostring(s)) end
     for _, part in ipairs(ns.menu.GrowParts("buffs", C.grow, function() return place().grow end, B.SetGrow,
         "Up from the bottom half of your screen, down from the top half.")) do parts[#parts + 1] = part end
+    for _, part in ipairs(B.AlignParts()) do parts[#parts + 1] = part end
     parts[#parts + 1] = function() return { title = true, text = C.debuffs } end
     for _, m in ipairs(B.DEBUFF_MODES) do
         parts[#parts + 1] = optRadio(C.debuffs, "debuffs", m[1], m[2], "Debuffs on you, with a red edge: mixed in with your buffs, or apart after them.")

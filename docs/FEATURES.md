@@ -438,6 +438,8 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.52.111** Every Flow piece lines up with every other while you move it (edges and middles, a small gap where two meet), and settles exactly in line whatever its size (not checked in game). *Flow Edit Mode: drag one near another; off: Flow Settings, "Alignment lines while you move Flow's buttons or arrow"*
+- **26.52.111** Where the icons stand: Flow Buffs' left, center or right and top, middle or bottom of their room; Flow Cooldowns from the first icon or centered (not checked in game). *Right-click a buff: "Icons across", "Icons up and down"; right-click a cooldown icon: "Line up"*
 - **26.52.107** Flow Buffs: collapse always-on buffs (forms, tracking, auras) into plain icons at the bottom, under the ones with a timer (off until you tick it; not checked in game). *Right-click a buff: "Collapse always-on buffs"; or Flow Settings, On their windows, Flow Buffs*
 - **26.52.78** Flow Settings in a fight: a window of Flow's own with the same page (the game's Options can't be opened then; not checked in game). *Any window's cog; `/flow settings`*
 - **26.52.75** Flow Top Bar's bag slots have the profession pouch and the keyring too; "Show the keyring" and "Open the keyring" in the bag item's menu (not checked in game yet). *Right-click the bag item, "Show bag slots"; Shift-click it for the keyring*
