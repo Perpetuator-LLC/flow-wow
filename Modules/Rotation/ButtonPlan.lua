@@ -43,8 +43,9 @@ BP.SPLIT = { "key", "shift", "ctrl", "more", "alt" }
 BP.RARE_SLOTS = { more = true, alt = true }
 
 -- Pure (0.35.694): the situation as a buff button sees it: an enemy targeted doesn't hold a buff for a friend.
+-- (26.53.4: unless it's near enough to pull: BuffCycle.lua. In a dungeon the next pull is targeted long before that.)
 function BP.BuffCtx(ctx)
-    if type(ctx) ~= "table" or not ctx.hostile then return ctx end
+    if type(ctx) ~= "table" or not ctx.hostile or ctx.near ~= false then return ctx end
     return setmetatable({ hostile = false }, { __index = ctx })
 end
 
@@ -158,7 +159,8 @@ BP.JOB_ONLY = { world = true }
 BP.ONLY_WHEN_DUE = { cure = true, rez = true }
 -- The fixed order of the conditions, for the docs, the diagnostics and the tests: each is a candidate's
 -- "from", and the scores in BP.Candidates are in this order (a higher score first).
-BP.KEY_ORDER = { "rez", "rest", "cure", "friend", "groupbuff", "buff", "buffitem", "camp" }
+-- (26.53.4) Yours before a friend's and your group's, and after the buff item the way back into your form.
+BP.KEY_ORDER = { "rez", "rest", "cure", "buff", "friend", "groupbuff", "buffitem", "back", "camp" }
 -- (26.52.25) What never lends its press: "I pressed Alt + F for Mark of the Wild and it ate my fish." A buff, a cure
 -- or bringing back the dead has a press you learn; food, a bandage, a stone or the campfire (only there while it's
 -- wanted) takes a free press or a filler's, never one of these, and a buff keeps its press while it's on the key too.
@@ -192,6 +194,10 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     local out, why = {}, {}
     local function free(id) return id and not seen[id] end
     local function open(btn, slot) return out[btn.b][slot] == nil and not (slot == "key" and btn.keyHeld) end
+    -- (26.53.4) Flow Look's key is lent, out of a fight, to what's due now (btn.lend: true, or "all" = your route's step too).
+    local function lent(btn, c)
+        return btn.lend and c.now and (c.from ~= "route" or btn.lend == "all" or c.step.atHand) and out[btn.b].key == nil and true or false
+    end
     -- (26.52.25) What a button's key took because it's wanted now, or as its default: it still gets its own press
     -- ({ [id] = button }), so Alt + F stays Mark of the Wild whatever the key shows.
     local onKey, defKey, passing = {}, {}, {}   -- (passing: [candidate] = true: takes a press by its own rule, below)
@@ -265,17 +271,18 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
         if not (c.now == true and BP.CONSUMES[c.from or ""]) then return false end
         for _, e in ipairs(list) do
             local o = e.c
-            if o.now == "soft" and o.drops and (o.score or 0) > (c.score or 0) and btn.kinds and btn.kinds[o.kind] then return true end
+            if o.now == "soft" and o.drops and not o.through and (o.score or 0) > (c.score or 0) and btn.kinds and btn.kinds[o.kind] then return true end
         end
         return false
     end
     local unplaced, waits = {}, {}   -- the passing ones that found no key; { [id] = why it's on no button }
     for _, e in ipairs(list) do
         local c = e.c
-        if c.now and not c.rare and not c.drops and free(BP.Id(c.step)) then
+        -- (c.through, 26.53.4: it takes you out of your form, and may: BuffCycle.lua's rule.)
+        if c.now and not c.rare and (not c.drops or c.through) and free(BP.Id(c.step)) then
             local done = false
             for _, btn in ipairs(buttons) do
-                if btn.kinds and btn.kinds[c.kind] and (not c.to or c.to == btn.b) and open(btn, "key") and not (c.now == "soft" and keyDue[btn.b])
+                if btn.kinds and btn.kinds[c.kind] and (not c.to or c.to == btn.b) and (open(btn, "key") or lent(btn, c)) and not (c.now == "soft" and keyDue[btn.b])
                     and not held(btn, c) and not buffFirst(btn, c) then
                     take(btn, "key", c, "now")
                     done = true
@@ -283,6 +290,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
                 end
             end
             if not done and c.now == true then unplaced[#unplaced + 1] = c; passing[c] = true end
+            if c.keyOnly then passing[c] = true; onKey[BP.Id(c.step)] = nil end   -- (your form again: the key's or nobody's)
         end
     end
     -- Has this one a press you learn (a buff, a cure, a res), and not just any spell filling an empty press (c.filler)?
@@ -514,7 +522,7 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
             for _, btn in ipairs(buttons) do
                 if btn.kinds and btn.kinds[c.kind] then
                     if held(btn, c) then just = true
-                    elseif c.from == "rest" and not done and not btn.keyHeld and not (btn.pinned and btn.pinned.key) and not buffFirst(btn, c) then
+                    elseif c.from == "rest" and not done and (not btn.keyHeld or btn.lend) and not (btn.pinned and btn.pinned.key) and not buffFirst(btn, c) then
                         local k = byId[BP.Id(out[btn.b].key)]
                         if not k or (k.now == true and k.from ~= "rest" and not k.step.urgent) then   -- (never from a line that's out)
                             if k then seen[BP.Id(k.step)] = nil end
@@ -728,7 +736,7 @@ BP.PASSING = { rest = true, camp = true, buffitem = true, route = true }
 -- (0.35.956) Due for a while and then gone again, but a spell with a press of its own: a buff of yours
 -- that's off, one a friend you target lacks, one someone in your group lacks. While due, the key.
 -- (0.35.995) And a cure while someone has that kind of thing on them, bringing back the dead while someone is.
-BP.KEY_WHEN_DUE = { buff = true, friend = true, groupbuff = true, cure = true, rez = true }
+BP.KEY_WHEN_DUE = { buff = true, friend = true, groupbuff = true, cure = true, rez = true, back = true }
 local function knows(spell) return E.Knows and E:Knows(spell) or false end
 -- (26.51.42) A yes/no the game may hide: E.Yes, "no" when it's hidden. The old copy fell through to
 -- `v and true` whenever E.Yes said no, so it tested the hidden value itself (an error on Forever).
@@ -790,6 +798,8 @@ function BP.Candidates(fight)
     -- cure, rest, camp, buff, buffitem, friend, groupbuff, other (and route, BP.Plan).
     -- (0.35.880) In a fight: never a spell the game won't cast in one (Prowl, NoFight.lua).
     local NF = ns.noFight
+    -- (26.53.4) May something due take you out of your form for its press now?
+    local through = drops ~= nil and not fight and ns.buffCycle.HeldNow(E.lastCtx) == nil
     local function add(step, kind, score, rare, due, from)
         if fight and step and step.spell and NF and NF.No(step.spell) then return end
         if step and BP.Id(step) then
@@ -797,6 +807,7 @@ function BP.Candidates(fight)
                 drops = (drops and step.spell and drops(step.spell, kind)) or nil, from = from,
                 -- (0.35.948: it takes its button's key, BP.Allocate; 0.35.956: a buff that's off too, "soft")
                 now = (due and ((BP.PASSING[from or ""] and true) or (BP.KEY_WHEN_DUE[from or ""] and "soft"))) or nil }
+            if through and out[#out].drops and out[#out].now == "soft" then out[#out].through = true end
             return out[#out]
         end
         return nil
@@ -926,14 +937,20 @@ function BP.Candidates(fight)
             add(js.recover, js.recover and js.recover.bandage and "bandage" or "food", 88, nil, true, "rest")
             local camp = add(js.camp, "food", 50, nil, true, "camp")
             if camp then camp.to = js.camp.to end   -- (26.52.54: sitting down too, on the button with Rest)
-            add(js.buffs, "buff", 75, nil, js.buffs and not js.buffs.faded, "buff")
+            -- (26.53.4: yours before a friend's and your group's. js.buffs is a friend's when you target one who lacks it.)
+            local friends = js.buffs and js.buffs.unit == "target"
+            add(js.buffs, "buff", friends and 77 or 78, nil, js.buffs and not js.buffs.faded, friends and "friend" or "buff")
             -- (0.35.956) Every other buff of yours that's off, in your rotation's order: each is due, and
             -- takes the key once the one before it is cast (BuffButton.lua BB.DueBuffs).
             for i, s in ipairs(type(js.buffsMore) == "table" and js.buffsMore or {}) do
-                add(s, "buff", 75 - i * 0.1, nil, not (js.buffs and js.buffs.faded), "buff")
+                add(s, "buff", 78 - i * 0.01, nil, not (js.buffs and js.buffs.faded), "buff")
             end
-            add(js.items, "buff", 65, nil, js.items and not js.items.faded, "buffitem")
+            -- (26.53.4: not while it would be wasted, BI.ItemStep's soon: no fight ahead, a city.)
+            if js.items and not js.items.soon then add(js.items, "buff", 65, nil, not js.items.faded, "buffitem") end
         end
+        -- (26.53.4) Everything is on, and it took you out of your form: back into it.
+        local back = add(ns.buffCycle.Back(), "buff", 64, nil, true, "back")
+        if back then back.keyOnly = true end
         mark("you: food and buffs")
         -- Your group: a friend you target, then whoever lacks a buff.
         local XB = ns.extraButtons
@@ -945,7 +962,7 @@ function BP.Candidates(fight)
             -- it's not showing me to do the buffs on the team": the next pull was always targeted).
             local okG, g = pcall(E.GroupBuff, E, BP.BuffCtx(ctx), def)
             XB._Asking(nil)
-            add(okF and f or nil, "group", 78, nil, true, "friend")
+            add(okF and f or nil, "group", okF and f and f.kind == "heal" and 79 or 76.5, nil, true, "friend")
             add(okG and g or nil, "group", 76, nil, true, "groupbuff")
         end
         mark("your group")
@@ -1230,6 +1247,13 @@ function BP.Buttons(J, keyStep, class, pins)
     end
     return out
 end
+-- (26.53.4) Pure: Flow Look's key, out of a fight, is lent to what's due now on its button: "that's my button for" buffs, and
+-- the key was Flow Look's for good, so no missing buff could ever stand on it. looking: Flow Look has a name to look for:
+-- then your route's steps leave the key to it, but for what's in reach (a corpse to skin). In a fight it's Flow Look's.
+function BP.Lend(buttons, looking)
+    for _, btn in ipairs(buttons) do if btn.lookKey then btn.lend = looking and true or "all" end end
+    return buttons
+end
 -- (0.35.878) Pure: the buttons' set-up as one string: the homes are kept while it stays the same.
 function BP.Sig(buttons)
     local parts = {}
@@ -1287,7 +1311,8 @@ function BP.Plan(fight, keyStep)
         local okW, w, to = pcall(BP.WorldStep)
         if okW and w then
             world, worldB = w, to
-            table.insert(cands, 1, { step = w, kind = "world", score = 200, due = true, from = "route", now = true, to = to })
+            -- (26.53.4: what may wait, a form to travel in or tracking, after your missing buffs.)
+            table.insert(cands, 1, { step = w, kind = "world", score = w.canWait and 60 or 200, due = true, from = "route", now = true, to = to })
         end
     end
     local due = {}
@@ -1310,6 +1335,7 @@ function BP.Plan(fight, keyStep)
     if BP.ClassOn() and not orderOn then okC, class = pcall(BP.ClassPresses, def, nil, fight) end
     local pins = BP.PinsNow and BP.PinsNow(cands, fight, keyStep) or nil   -- (0.35.910: for your form and in a fight or not)
     local buttons = BP.Buttons(J, keyStep, okC and class or nil, pins)
+    if not fight then BP.Lend(buttons, ns.look and ns.look.HasName and ns.look.HasName() or false) end
     local homes, any = BP.HomesFor(BP.Sig(buttons), BP.FormKey())
     local fights = {}
     for _, btn in ipairs(buttons) do fights[btn.b] = btn.fights end
@@ -1380,6 +1406,16 @@ function BP.OwnJob(b, step, fight)
     if why[b] and why[b].key == "yours" and plan[b] and BP.Id(plan[b].key) == id then return true end
     local c = byId[id]
     return BP.IsOwn(c and c.kind, J.KindsOf(b)) and true or false
+end
+-- (26.53.4) What the buff cycle offers on button b's key now (BuffCycle.lua BC.CYCLE), or nil. Out of a fight.
+function BP.CycleStep(b)
+    local plan, why = BP.Explain(false)
+    local s = plan[b] and plan[b].key
+    if not s or not why[b] or why[b].key ~= "now" then return nil end
+    for _, c in ipairs(cache.cands or {}) do
+        if c.step == s then return ns.buffCycle.CYCLE[c.from or ""] and s or nil end
+    end
+    return nil
 end
 -- (0.35.879) The plan worked out again at the next ask (a pin changed).
 function BP.Invalidate() cache.at = -1 end

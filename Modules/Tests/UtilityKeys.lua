@@ -160,7 +160,8 @@ ns:Register("test", "utility keys: a key holds the first of its spells whose con
     for _, from in ipairs({ "cure", "rez", "buff", "friend", "groupbuff" }) do t:ok(BP.KEY_WHEN_DUE[from], from .. " takes the key while true") end
     local at = {}
     for i, from in ipairs(BP.KEY_ORDER) do at[from] = i end
-    t:ok(at.rez < at.cure and at.cure < at.groupbuff and at.groupbuff < at.buff, "the fixed order: the dead, a cure, your group's buff, yours")
+    t:ok(at.rez < at.cure and at.cure < at.buff and at.buff < at.friend and at.friend < at.groupbuff and at.groupbuff < at.buffitem and at.buffitem < at.back,
+        "the fixed order: the dead, a cure, your buffs, your group's, a buff item, your form again")
 end)
 
 ns:Register("test", "utility keys: who is cursed, who is dead, which buff comes off next", function(t)

@@ -82,7 +82,8 @@ local JOBS = {
         tip = "This button's key does what Flow Look's key does: it targets the mob of the quest you selected in the game or Questie's tracker, else the mob your step names (or a name you gave Flow Look). "
             .. "The key only: a mouse click on the button does nothing (the game doesn't let an add-on's button run a macro). "
             .. "Flow keeps a macro of this character's named \"Flow Look\" for it, and that macro may also cast your tag spell on the mob, as Flow Look does. "
-            .. "The button's other jobs stay on Shift, Ctrl, Alt and Ctrl + Shift. Nothing changes until the button has a key. (Not checked in game yet.)",
+            .. "The button's other jobs stay on Shift, Ctrl, Alt and Ctrl + Shift; out of a fight, what's due now (a buff that's off, food, a cure) has the key until it's done. "
+            .. "Nothing changes until the button has a key. (Not checked in game yet.)",
         note = function(b)
             local L = ns.look
             return L and L.JobNote and L.JobNote(J.LookHost() == b, L.macroError, L.macroOk) or nil

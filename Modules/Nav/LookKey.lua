@@ -281,12 +281,13 @@ ns:On("SPELL_UPDATE_USABLE", function() L.tagDirty = true end)
 ns:On("RAID_TARGET_UPDATE", function() if L.watch then L.Ask() end end)
 ns:On("UPDATE_MACROS", function() L.macrosChanged = true end)
 -- The last moment the game lets Flow write the macro: with whoever you have targeted as the fight begins.
-ns:On("PLAYER_REGEN_DISABLED", function()
+function L.Pull()
     if InCombatLockdown() or not L.watch then return end
     L.fightBegins = true
     L.SafeApply()
     L.fightBegins = nil
-end)
+end
+ns:On("PLAYER_REGEN_DISABLED", function() L.Pull() end)
 
 -------------------------------------------------------------------------------
 -- Why a press cast nothing

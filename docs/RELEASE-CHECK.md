@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.3; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.4; unchecked)
 
+- [ ] (26.53.4) As a druid out of a city, alone, in Cat Form, with Mark of the Wild and Thorns off (after a death, or right-click them away): press your buffs key (F), and again. **See:** the button up with its edge pulsing; Mark of the
+  Wild, then Thorns, then Cat Form, one a press. With "Flow Look's key" on that button: after the last one F targets your step's mob again, and in a fight it did so all along.
+- [ ] (26.53.4) The same in Travel Form with Thorns off: running, nothing; stand still a second. **See:** Thorns on the key, then "Back into Travel Form".
+- [ ] (26.53.4) In a group before a dungeon, press the key over and over. **See:** each person's name under it in turn, Mark of the Wild for all, then Thorns for all, your own target unchanged. Send one far away: the others go on. Low on
+  mana: a chat line says who still lacks one. Then `/reload`: the diagnostics' "the buff cycle" have each press with "cast".
+- [ ] (26.53.4) Eat a buff food, let it run out near a kill step. **See:** that food on the key, not another kind; with it on, no elixir or scroll after it unless you used them together.
+- [ ] (26.53.4) Target a mob far off with Thorns off, then walk up. **See:** Thorns offered from afar, not once it's near enough to pull. No row of small buff icons anywhere.
 - [ ] (26.53.3) Click your Cat set's icon, then put on a better piece for it from your bags, by hand, with your shirt or tabard slot empty. **See:** in a second or two, "Your Feral (Cat) set now has what you're wearing", and after a
   `/reload` the diagnostics' "--- keep sets" says how the game answers for an empty slot ("nothing at all": that was the cause; "nil": it was something else).
 - [ ] (26.53.2) In Stranglethorn with the Green Hills quests in your log, point at a Bloodscalp troll. **See:** "Flow: Green Hills pages: ... you need, about 1 in ... kills drops one" and "Hold Ctrl for details", no line about the Pendant of
@@ -100,12 +107,6 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.114) With a finished quest whose giver has a next part, and another quest done where that part is. **See:** the hand-in comes before that quest on the route; pointing at the hand-in says "Opens ...",
   at the other "Waits for ..."; the next part isn't on the map, in the tracker or in the step count. Hand it in and take it. **See:** both are done in one visit, and the arrow doesn't turn back on the way.
 - [ ] (26.52.114) Stand among that quest's mobs instead, or put it first with its ^. **See:** it's done now, not put off. `tools\read-diag.ps1`, "--- look ahead": each hand-in, what it opens, counted or why not, both trips in yards.
-- [ ] (26.52.113) Right-click a buff of yours off (Mark of the Wild), out of a fight. **See:** within a second a small icon with an orange edge by the button with the Buffs job, unless that button's key shows it. Prowl, then
-  Travel Form, then target an enemy from Cat Form. **See:** the icon in each, the press under it ("Alt F"). Point at it. **See:** why it isn't on the key. Leave it a minute. **See:** still there. Start a fight. **See:** gone,
-  back after it. Cast it. **See:** gone.
-- [ ] (26.52.113) In a group as a druid, someone near you without Mark of the Wild, you in Cat Form. **See:** an icon with their name; the buffs button's key or its own press offers it. Cast it on them. **See:** gone.
-- [ ] (26.52.113) Carry Well Fed food and Call of the Raptor (or a scroll), neither on, outside a city. **See:** an icon for each. Use the Raptor. **See:** its icon goes and doesn't come back for its half hour. Go into an
-  inn. **See:** both gone. Flow Edit Mode. **See:** the row (or a grey sample) can be dragged.
 - [ ] (26.52.111) Flow Edit Mode, Flow Buffs and Flow Cooldowns both showing. **See:** Flow Buffs' box is round all its rows and icons. Drag Flow Cooldowns under it, a little off. **See:** an upright line at
   the left edges (or the middles), a level one where they meet, Flow Buffs outlined. Let go. **See:** it settles on both, close under with a small gap. Size one with Ctrl + wheel and do it again. **See:** as
   exact. Drag Flow Buffs. **See:** Flow Cooldowns stays. Try a button beside a unit frame, and the arrow near one (its middle only).

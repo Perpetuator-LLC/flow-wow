@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **One key for every missing buff:** out of a fight, press your buffs button again and again: your own buffs, then each one your group lacks, on each person, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing (not checked in game yet).
 - **Short tooltips on mobs:** what a mob drops for you in three lines at most, fifteen pages of one book as one line with the chance of any of them. Hold Ctrl for the rest (not checked in game yet).
 - **Build sets keeps your specs apart:** each spec's own set goes on before it's saved, your own gear comes back after, and a set saved over can go back to how it was (not checked in game yet).
 - **Warns about places full of elites:** a quest thing or a quest giver in the middle of elites waits while you're alone, and Flow says "Elites ahead" on the way when you go anyway (not checked in game yet).
@@ -37,7 +38,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Emergency heals on your heal button:** in Bear Form its key is Frenzied Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then (not checked in game yet).
 - **Your heals, cures and buffs stay on one press:** the same in every form, in a fight and out. Change form in a fight and the small icons show the new form's spells (not checked in game yet).
 - **One visit for two quests:** when handing in a quest opens another one right where you still have something to do, the route hands it in first, then has you do both together (not checked in game yet).
-- **A missing buff stays on your screen:** a small icon by your buffs button for every buff that's off, with the press that casts it, the name of a group member who lacks yours, and the food and scrolls you carry for it (not checked in game yet).
 - **Flow's pieces line up with each other:** in Flow Edit Mode drag the cooldowns near your buffs, or any piece near any other. A line shows when they're level and it settles exactly there. Choose where the icons stand too: right-click a buff or a cooldown (not checked in game yet).
 - **See where to go for a step:** point at any step and its ground lights up on the world map, with every spot known for it. The step you're on shows its own all the time (not checked in game yet).
 - **What can I gather here?** The top of the Flow Router has a tab for each of your gathering professions, all in one row. Point at Herbalism, Mining, Skinning or Fishing and a drawer lists what this zone has; point at a herb or a beast and the map shows where it is, and what skinning it gave you (not checked in game yet).

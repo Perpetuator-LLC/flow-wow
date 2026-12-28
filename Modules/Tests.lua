@@ -6319,7 +6319,10 @@ ns:Register("test", "target button: buffs your group, the right buff for each pe
     t:eq(s and (s.spell .. " on " .. s.target), "Mark of the Wild on Mage", "druid: Mark for everyone first")
     s = run({ groupBuffs = list }, dk, { ["Tank:Mark of the Wild"] = true, ["Mage:Mark of the Wild"] = true,
                                          ["Rogue:Mark of the Wild"] = true })
-    t:eq(s and (s.spell .. " on " .. s.target), "Thorns on Tank", "then Thorns for the tank, not the mage")
+    t:eq(s and (s.spell .. " on " .. s.target), "Thorns on Tank", "then Thorns, the tank first in the list")
+    s = run({ groupBuffs = list }, dk, { ["Tank:Mark of the Wild"] = true, ["Mage:Mark of the Wild"] = true,
+                                         ["Rogue:Mark of the Wild"] = true, ["Tank:Thorns"] = true })
+    t:eq(s and (s.spell .. " on " .. s.target), "Thorns on Mage", "and for everyone else (\"each person who doesn't have the buff\")")
     local old = ctx.hostile
     ctx.hostile = true
     t:eq(run(pal, pk, {}), nil, "not while you have an enemy targeted")
@@ -14200,6 +14203,7 @@ ns:Register("test", "group buffs: on Flow's key with the self button on; the rea
     t:ok(E.GroupHeld(list, false, ctx, false, true):find("turned off"), "the setting off")
     t:ok(E.GroupHeld(list, true, { inCombat = true }, false, true):find("fight"), "in a fight")
     t:ok(E.GroupHeld(list, true, { hostile = true }, false, true):find("enemy"), "an enemy targeted")
+    t:eq(E.GroupHeld(list, true, { hostile = true, near = false }, false, true), nil, "one too far to pull holds nothing")
     t:ok(E.GroupHeld(list, true, ctx, true, true):find("city"), "in a city or an inn")
     t:ok(E.GroupHeld(list, true, ctx, false, false):find("form"), "in a form that can't cast")
     -- The self button doesn't take them: its own pick never asks for the group.
@@ -24633,14 +24637,7 @@ end)
 -------------------------------------------------------------------------------
 
 ns:Register("test", "druid: Mark of the Wild and Thorns are asked for from Cat or Bear Form too, out of a fight", function(t)
-    local F = ns.DruidBuffNow
-    t:ok(F({ caster = true }), "no form, no fight: as before")
-    t:ok(F({ animal = true }), "Cat or Bear Form, nothing targeted: asked for (it takes you out of the form)")
-    t:ok(not F({ animal = true, hostile = true }), "an enemy targeted: the pull comes first")
-    t:ok(not F({ animal = true, stealthed = true }), "prowling: never (it would end it)")
-    t:ok(not F({ animal = true, inCombat = true }), "in a fight: never")
-    t:ok(not F({ caster = true, inCombat = true }), "in a fight with no form on: never, as before")
-    t:ok(not F({}), "Travel or Aquatic Form: left alone")
+    -- (The rule itself is every class's now: "buff cycle:" in Tests/BuffCycle.lua.)
     local druid = ns:Get("rotation", "DRUID")
     if not druid then return end
     local first
@@ -30130,9 +30127,11 @@ end)
 -- just all, not one, whatever button has buffs"; "there was a stronger buff on some of the members".
 ns:Register("test", "group buffs: a buff button isn't held by your target, takes your group's buffs, and says who has what", function(t)
     local BP, E = ns.buttonPlan, ns.rotation
-    local ctx = { hostile = true, inCombat = false, level = 29 }
+    local close = { hostile = true, inCombat = false, near = true }
+    t:eq(BP.BuffCtx(close).hostile, true, "an enemy near enough to pull: the fight comes first (26.53.4)")
+    local ctx = { hostile = true, inCombat = false, level = 29, near = false }
     local seen = BP.BuffCtx(ctx)
-    t:eq(seen.hostile, false, "an enemy targeted: a buff button still buffs your friends")
+    t:eq(seen.hostile, false, "one far off targeted: a buff button still buffs your friends")
     t:eq(seen.level, 29, "the rest of the situation as it is")
     t:eq(ctx.hostile, true, "(Flow's key still sees the enemy)")
     t:eq(E.GroupHeld({}, nil, seen, false, true), nil, "nothing holds the buffs then")

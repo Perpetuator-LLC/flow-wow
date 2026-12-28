@@ -479,12 +479,20 @@ ns:Register("routeKeep", "eatButton", { wants = function()
     return { { id = best.id, count = RK and RK.FOOD or 20, reason = "the Well Fed food Flow's buttons offer you to eat" } }
 end })
 
--- About to kill a lot: at a kill / loot step, or just after a fight.
+-- (26.53.4) In a dungeon or a raid: there's always a fight ahead.
+function BI.InDungeon()
+    if not IsInInstance then return false end
+    local ok, inside, kind = pcall(IsInInstance)
+    kind = ok and A.Safe(inside) and A.Safe(kind) or nil
+    return kind == "party" or kind == "raid"
+end
+-- About to kill a lot: at a kill / loot step, in a dungeon, or just after a fight.
 function BI.Killing(ctx, now)
     if IsResting and IsResting() then return false end
     local g = ctx and ctx.goal
     local kind = g and (g.kind or (ns.nav and ns.nav:StopKind(g)))
     if ctx and ctx.at and (kind == "kill" or kind == "collect") then return true end
+    if BI.InDungeon() then return true end
     return (now or GetTime()) - lastFight < RECENT_FIGHT
 end
 
@@ -556,9 +564,102 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
 end)
 ns:On("PLAYER_DEAD", function() BI.itemBuffs.used = {} end)   -- (dying takes them off)
 
+-- (26.53.4) One suggestion only. "You can have many different food buffs for different situations ... maybe we only suggest
+-- the most recent one that they used ... it's getting a little more complicated than I really wanted it to be."
+-- The buff item you used last, if you still carry one and its buff is off; what you used within BI.TOGETHER seconds of it
+-- goes with it, one after the other, in the order you used them. What you used longest ago is no guide while the newest
+-- may still be on you (BI.STILL_ON). Never used any: the best you carry for your spec (BI.Pick).
+-- Pure. items: BI.Pick's; used: { [item id] = time() of its last use }; active(spell, item) -> on?; now: time().
+-- -> the item or nil, why in words
+BI.TOGETHER = 180
+BI.STILL_ON = 1800
+function BI.Suggest(items, used, now, active, weaponSub, enchanted)
+    local newest
+    for _, at in pairs(used or {}) do if not newest or at > newest then newest = at end end
+    -- (No use of yours to go by. One on already is enough: never through the elixirs, scrolls and stones in a row.)
+    local function best(why)
+        local it = BI.Pick(items, active, weaponSub, enchanted, true)
+        local one = active(WELL_FED) or enchanted
+        for _, o in ipairs(items) do one = one or (BUFF_SUB[o.sub] and o.spell and active(o.spell, o)) end
+        if it and one then return nil, why .. ", and one is on" end
+        return it, why .. ": the best you carry"
+    end
+    if not newest then return best("you've used none yet") end
+    local have, top = {}, nil
+    for _, it in ipairs(items) do
+        local at = used[it.id]
+        if at then
+            have[#have + 1] = it
+            if not top or at > top then top = at end
+        end
+    end
+    if top ~= newest and now - newest < BI.STILL_ON then return nil, "the one you used last is gone from your bags, and may be on you still" end
+    if not top then return best("none of those you've used is in your bags") end
+    table.sort(have, function(a, b) if used[a.id] ~= used[b.id] then return used[a.id] < used[b.id] end return a.id < b.id end)
+    for _, it in ipairs(have) do
+        if top - used[it.id] <= BI.TOGETHER then
+            local on
+            if it.sub == FOOD_SUB then on = active(WELL_FED)
+            elseif it.sub == ENHANCE_SUB then on = enchanted or not BI.FitsWeapon(it.name, weaponSub)
+            else on = not it.spell or active(it.spell, it) end
+            if not on then return it, used[it.id] == top and "the one you used last" or "you used it with the one you used last" end
+        end
+    end
+    return nil, "what you used last is on"
+end
+-- Which one you used, from your bags: an item's own spell went off and one fewer of it is there. ({ [id] = time() },
+-- this character's.) Pure but for used: was / is: { [id] = { n, spell } }; cast: { [spell] = when }; at: now.
+BI.USE_SECS = 6
+function BI.NoteUsed(used, was, is, cast, at, now)
+    local id
+    for i, w in pairs(was or {}) do
+        local n = is[i] and is[i].n or 0
+        local c = w.spell and cast[w.spell]
+        if n < w.n and c and now - c < BI.USE_SECS then used[i] = at; id = i end
+    end
+    return id
+end
+ns:PerCharacter("buffItems")
+function BI.UsedNow()
+    if not ns.db then return {} end
+    ns.db.buffItems = ns.db.buffItems or {}
+    ns.db.buffItems.used = ns.db.buffItems.used or {}
+    return ns.db.buffItems.used
+end
+local countsWas, castAt = nil, {}
+local function countNow()
+    local out = {}
+    for _, it in ipairs(carried()) do out[it.id] = { n = A.Count(it.id) or 0, spell = it.spell } end
+    return out
+end
+-- (After the bags' own handler has dropped its list: a frame later.)
+ns:On("BAG_UPDATE_DELAYED", function()
+    if not ns.perf.After then return end
+    ns.perf.After(0.1, function()
+        local is = countNow()
+        BI.NoteUsed(BI.UsedNow(), countsWas, is, castAt, time(), GetTime())
+        countsWas = is
+    end)
+end)
+ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+    if unit ~= "player" then return end
+    local name = A.SpellInfo(A.Safe(spellID) or 0)
+    if not name then return end
+    for _, w in pairs(countsWas or {}) do if w.spell == name then castAt[name] = GetTime() return end end
+end)
+-- For the diagnostics.
+function BI.UsedLines()
+    local out = {}
+    for id, at in pairs(BI.UsedNow()) do out[#out + 1] = { id = id, at = at } end
+    table.sort(out, function(a, b) return a.at > b.at end)
+    local words = {}
+    for i = 1, math.min(4, #out) do words[i] = string.format("%s (%d min ago)", tostring(nameOf(out[i].id) or out[i].id), (time() - out[i].at) / 60) end
+    return { "  buff items you used last: " .. (#words > 0 and table.concat(words, ", ") or "none seen yet") .. "; now: " .. tostring(BI.suggestWhy or "not asked yet") }
+end
+
 -- (26.52.113) What you carry a buff item for and don't have on: one of each kind, so six scrolls aren't six reminders:
 -- the Well Fed food, the first elixir, scroll or other buff item (more: how many others wait), a stone for the weapon.
--- For BuffWatch.lua's small icons; what the button offers is BI.ItemStep's, by its own rules (standing still, a fight near).
+-- For the diagnostics (BuffWatch.lua); what the button offers is one of them, BI.Suggest's.
 -- Pure: items as BI.Pick's; on(it) -> bool; fed, enchanted: those two are on. -> { { kind, it, more } }
 function BI.MissingOf(items, on, fed, weaponSub, enchanted)
     local out, foods, first, more, stone = {}, {}, nil, 0, nil
@@ -587,6 +688,7 @@ end
 -- shows the next one, faded, so you can pick your moment); the step then has
 -- soon = true. Without preview, nothing until you're about to fight, so the
 -- bags aren't read ten times a second for nothing.
+-- (26.53.4) Which one: BI.Suggest, one at a time by what you used last.
 function BI.ItemStep(ctx, preview)
     if UnitIsDeadOrGhost("player") or (not preview and IsResting and IsResting()) then return nil end
     if ctx and ctx.fishing then return nil end
@@ -601,12 +703,14 @@ function BI.ItemStep(ctx, preview)
     if #items == 0 then return nil end
     local enchanted = BI.WeaponEnchanted()
     -- (0.35.588: Well Fed with under a minute left counts as gone, so its food comes up before it runs out.)
-    local it = BI.Pick(items, function(spell, item)
+    local function active(spell, item)
         if item then return itemBuffOn(item) end
         local on, left = A.Buff("player", spell)
         if spell == WELL_FED and on and BI.RefreshSoon(left) then return false end
         return on
-    end, mainHand(), enchanted, true)
+    end
+    local it
+    it, BI.suggestWhy = BI.Suggest(items, BI.UsedNow(), time(), active, mainHand(), enchanted)
     if not it then return nil end
     local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(it.id)) or (GetItemIcon and GetItemIcon(it.id))
     local weapon, food = it.sub == ENHANCE_SUB, it.sub == FOOD_SUB

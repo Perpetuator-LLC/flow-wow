@@ -394,7 +394,7 @@ end
 function X.Casts(b)
     local btn = btns[b]
     if not btn then return nil end
-    local list = X.Truth(btn.flowSteps, reader(btn), b == X.Host(), btn.flowKeyText)
+    local list = X.Truth(btn.flowSteps, reader(btn), X.LooksKey(b), btn.flowKeyText)
     return { key = list[1], shift = list[2], ctrl = list[3], alt = list[4], more = list[5] }
 end
 -- Pure: do two steps name the same spell or item (nil and nil agree)?
@@ -432,7 +432,7 @@ local function show(b, list)
     -- fight, a key held at the pull), the attribute wins and the problem "press" is noted.
     -- (26.52.115) Each small icon too, not only the key; and it's written again at the next look.
     local wanted, off = list
-    list, off = X.Truth(list, reader(btn), b == X.Host(), btn.flowKeyText)
+    list, off = X.Truth(list, reader(btn), X.LooksKey(b), btn.flowKeyText)
     for _, i in ipairs(off) do
         btn.flowText = nil
         if ns.problems and ns.problems.Note then
@@ -447,7 +447,7 @@ local function show(b, list)
     -- with "Show the modifier's spell on the big button" ticked; else the key's own, its press ringed.)
     local HR = ns.heldRing
     local mod = HR.Mod()
-    btn.isHost = (b == X.Host())   -- (The target job: set first, PaintButtonMod reads it)
+    btn.isHost = X.LooksKey(b)   -- (The target job: set first, PaintButtonMod reads it)
     X.PaintButtonMod(btn, HR.BigMod(mod), true)
     btn.icon:SetDesaturated(s == nil)
     btn:SetAlpha((s and not s.idle) and 1 or 0.55)
@@ -478,7 +478,7 @@ end
 function X.Follow(b)
     local btn = btns[b]
     if not (btn and shown[b]) then return false end
-    local list, off = X.Truth(btn.flowSteps, reader(btn), b == X.Host(), btn.flowKeyText)
+    local list, off = X.Truth(btn.flowSteps, reader(btn), X.LooksKey(b), btn.flowKeyText)
     if #off == 0 then return false end
     for _, i in ipairs(off) do if list[i] then list[i].reason = X.FORM_WORDS end end
     btn.flowStep, btn.flowSteps = list[1], list
@@ -496,7 +496,9 @@ function X.Forget()
 end
 -- (26.52.54) A step out in the world says what a press does, as on buttons 1 and 2: casting and reeling in have the
 -- same picture. One line, under the button (over it for the top one of a pair, whose presses' names are under it).
+-- (26.53.4) And a buff or a cure for somebody else says for whom.
 function X.StepWords(s)
+    if type(s) == "table" and s.target and s.unit and s.unit ~= "player" and s.kind ~= "heal" then return tostring(s.target) end
     if type(s) ~= "table" or not (s.kind == "action" or not ns.stepPress.Plain(s)) then return "" end
     return tostring(s.label or s.spell or "")
 end
@@ -521,6 +523,25 @@ function X.Host()
     local Jb = J()
     local h = Jb and Jb.LookHost and Jb.LookHost() or nil
     return (h and shown[h]) and h or nil
+end
+-- (26.53.4) Out of a fight the host's key is lent to what's due now (a buff that's off, food: ButtonPlan.lua BP.Lend), and
+-- is Flow Look's again the moment nothing is, or a fight begins. Button b's key now, is it Flow Look's? (Not while lent.)
+function X.LooksKey(b) return b == X.Host() and not btns[b].flowLent end
+-- For Flow Look, which binds the host's keys: does it cast the button's own step now? (Nav/Look.lua L.BindKeys)
+function X.LentKey(b) return b ~= nil and btns[b] ~= nil and btns[b].flowLent == true end
+-- Notes it, and has Flow Look bind the key the other way. (Out of a fight, and at the pull before it's locked.)
+function X.Lend(btn, on)
+    on = on and true or nil
+    if btn.flowLent == on or InCombatLockdown() then return false end
+    btn.flowLent = on
+    return true
+end
+-- After a press the key stays the button's a moment longer, casting nothing: letting go of it must not run Flow Look's
+-- macro (the last buff cast, and your target changed).
+X.LET_GO = 0.6
+function X.StillPressed(btn, b, now)
+    local at = ns.buttonsStay and ns.buttonsStay.pressedAt[b]
+    return btn.flowLent and at ~= nil and now - at < X.LET_GO or false
 end
 -- Pure: the host button's steps: its key casts nothing (the key runs Flow Look's macro). The plan already
 -- keeps off that press, in a fight and out of one (ButtonPlan.lua BP.Buttons: keyHeld), so its other jobs
@@ -956,6 +977,7 @@ local function refresh()
     local unlocked = not (ns.db and ns.db.rotation and ns.db.rotation.locked)
     local previewing = ns.buttonPreview and ns.buttonPreview.active or false
     local host = X.Host()
+    local handed = false   -- (the host's key changed hands)
     for b, btn in pairs(btns) do
         if shown[b] then   -- (0.35.592: a hidden one too, so it comes back when something is due)
             local list
@@ -967,10 +989,14 @@ local function refresh()
                 list = ok and l or nil
             end
             local isHost = (b == host)
-            if isHost then list = X.HostSteps(list) end   -- (the key is Flow Look's: it casts nothing of the plan's)
+            -- (The key is Flow Look's: it casts nothing of the plan's, unless it's lent: X.LooksKey.)
+            local lent = isHost and okP and plan ~= nil and list ~= nil and list[1] ~= nil
+            if isHost and not lent then list = X.HostSteps(list) end
+            handed = X.Lend(btn, lent or (isHost and X.StillPressed(btn, b, GetTime()))) or handed
             setAction(b, list)
             mark("presses")
             show(b, list)
+            X.Glow(b, okP and BP ~= nil and list ~= nil and list[1] ~= nil and BP.CycleStep(b) == list[1])
             mark("pictures")
             local why, ids = X.DueWhy(list, hostile, deadFriend)
             -- (0.35.948) A due thing shown and not pressed for a while goes quiet; a press keeps the button a
@@ -998,6 +1024,17 @@ local function refresh()
             if want ~= btn:IsShown() then btn:SetShown(want) end
         end
     end
+    if handed and ns.look and ns.look.SafeApply then ns.look.SafeApply() end
+    pcall(ns.buffCycle.Look)
+end
+-- (26.53.4) A button's edge on the beat while the buff cycle is on its key ("the little thing that flashes like it'll
+-- tell me to heal myself"); else its own colour.
+function X.Glow(b, on)
+    local btn = btns[b]
+    ns.buffCycle.Glow(btn.edge, on, function()
+        local c = edgeColour(b)
+        btn.edge:SetColorTexture(c[1] or 0.4, c[2] or 0.8, c[3] or 0.4, 0.9)
+    end)
 end
 refresh = ns.perf.Wrap(X.PERF, refresh)
 local ticker = CreateFrame("Frame")
@@ -1204,8 +1241,12 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     local BP = ns.buttonPlan
     local okP, plan = false, nil
     if BP then okP, plan = pcall(BP.Extras, true) end
-    for b in pairs(btns) do
+    -- (26.53.4) The host's key back to Flow Look, last of all that can change: bound below, once the button is set.
+    local handed = false
+    for b, btn in pairs(btns) do
         if shown[b] then
+            handed = X.Lend(btn, false) or handed
+            X.Glow(b, false)
             local list
             if okP and plan then
                 list = BP.List(plan[b])
@@ -1227,10 +1268,10 @@ ns:On("PLAYER_REGEN_DISABLED", function()
             show(b, list)
             -- (0.35.592) Hidden out of the fight with nothing due: back for the fight (the last moment
             -- the game lets a secure button show).
-            local btn = btns[b]
-            if list and next(list) and btn and not btn:IsShown() then btn:Show() end
+            if list and next(list) and not btn:IsShown() then btn:Show() end
         end
     end
+    if handed and ns.look and ns.look.Pull then ns.look.Pull() end
 end)
 ns:On("PLAYER_REGEN_ENABLED", function() if pending then X.Refresh() end end)
 ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(0.5, function() pcall(X.Refresh) end) end)

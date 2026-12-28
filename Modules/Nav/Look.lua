@@ -265,8 +265,9 @@ end
 --   button itself, whose plain key casts nothing, so it never falls through to whatever the game has on
 --   that key (your own bar's spell on a press you meant for Flow).
 -- Flow Look's own key with nothing to look for is free, as it always was. Each key once, its own first.
+-- lent (26.53.4): the host's keys cast what's due on its button (a buff that's off): a click on it, as when idle.
 -- -> { { key, how } }, and the same as one string (nil: no key)
-function L.KeyPlan(own, hostKeys, hasNames, macroOk)
+function L.KeyPlan(own, hostKeys, hasNames, macroOk, lent)
     local out, seen, parts = {}, {}, {}
     local function add(k, how)
         if type(k) ~= "string" or k == "" or seen[k] or not how then return end
@@ -275,6 +276,7 @@ function L.KeyPlan(own, hostKeys, hasNames, macroOk)
         parts[#parts + 1] = k .. "=" .. how
     end
     local live = hasNames and (macroOk and "macro" or "click") or nil
+    for _, k in ipairs(lent and hostKeys or {}) do add(k, "idle") end
     add(own, live)
     for _, k in ipairs(hostKeys or {}) do add(k, live or "idle") end
     return out, #parts > 0 and table.concat(parts, ",") or nil
@@ -971,7 +973,7 @@ function L.BindKeys(b, host, hasNames, macroOk, game)
     -- button stays that button's.
     local own = d and not L.keyRests and d.key or nil
     if own and L.KeyOwner and L.KeyOwner(own) then own = nil end
-    local plan, sig = L.KeyPlan(own, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk)
+    local plan, sig = L.KeyPlan(own, L.HostKeys(host, J and J.KeyOf), hasNames, macroOk, X and X.LentKey and X.LentKey(host))
     -- (An idle key is kept on the host button's own frame, once it's built; until then on this one.)
     local hostName = host and X and X.FrameName and X.FrameName(host) or nil
     if sig then sig = sig .. (host and ("@" .. tostring(hostName or host)) or "") end
@@ -1096,7 +1098,7 @@ function L.HostView()
     local names, _, fromStep = L.Names()
     local pic = (btn and btn.icon and btn.icon.GetTexture and btn.icon:GetTexture()) or L.ICON
     if #names == 0 then
-        return L.ICON, "Key: targets the mob your step names, or a name from /flow look. Nothing to look for now, so the key does nothing."
+        return L.ICON, "Key: targets the mob your step names, or a name from /flow look. Nothing to look for now, so the key does nothing. A buff that's off or food you need takes it while it's due."
     end
     local why = L.whyAt and GetTime() - L.whyAt < 30 and L.whyText or nil   -- (the last press cast nothing)
     return pic, "Key: target " .. table.concat(names, ", ") .. (fromStep and " (the mob your step names)." or ".") .. (why and (" Last press: " .. why .. ".") or "")

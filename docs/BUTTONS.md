@@ -70,7 +70,7 @@ done:
 | Due thing | Job | When |
 |---|---|---|
 | Rest: food, drink, a bandage | Rest | hurt or low on mana after a fight (Flow's estimate: health is hidden on Forever) |
-| A buff of yours that's off, a group buff someone lacks | Buffs | the buff is missing and you can cast it |
+| What's missing: your buffs, a targeted friend's, your group's, one buff item, then your form again | Buffs | one thing a press (26.53.4: the next section) |
 | A cure | Cures | a debuff on you (or a friend you target) that you can remove |
 | The route's thing | Out in the world | at a step that needs a press: an item, a spell, reeling in, looting, skinning, gathering, a window's button (the key of the button with the job; 26.52.54) |
 | A profession window to open ("Open your Cooking window") | Out in the world | the step is first: "Press to open Cooking" (0.35.1029, `craft:window`); the key goes back once the window is open |
@@ -83,18 +83,43 @@ Since 26.52.25 (not checked in game yet):
   such press, food after a fight takes the key from the route's thing until you've eaten; anything else waits, and the
   diagnostics' "button plan" says why ("waiting, on no button").
 - **Not within 2 seconds of a press of that button** (`BP.PRESS_HOLD`), unless it was there when you pressed.
-- **Not ahead of a missing buff** that's kept off the key only because it would take you out of your form (a buff item
-  or the campfire; food after a fight comes before buffs, as in the table further down).
+- **Not ahead of a missing buff** (food after a fight comes before buffs, as in the table further down).
 - **Not while you move**: food, drink, a bandage and sitting at a campfire (`BI.Moving`: gone at once, back after a
   second still; your speed hidden by the game counts as standing). The same in every form.
 
-**A missing buff is seen apart from the key** (26.52.113, not checked in game yet). A press has reasons to wait: you're
-prowling, in Travel Form, an enemy is targeted from Cat Form, a step out in the world has the key, the button went after
-30 s unpressed (`BS.QUIET_AFTER`). Those rules stand. But the button was also the only thing that said the buff was off,
-so each of them hid that too. Now Flow Missing Buffs (`Modules/Rotation/BuffWatch.lua`) shows a small icon by the button
-with the Buffs job for as long as the buff is off, out of a fight, with its own press under it; not when the key of a
-button on screen already offers it. A rotation's rule says the two apart: `missing(ctx)` and `held(ctx)` (`E.KeepRule`).
-For your group the same rule holds as for you: Cat and Bear Form buff others too (`groupBuffs.held`).
+#### The buff cycle (26.53.4, not checked in game yet)
+
+Press the key of the button with Buffs, and the next missing thing stands there: your buffs, your group's (one buff for
+everybody, then the next buff), one buff item, the way back into your form. Its edge pulses as for a heal that's wanted.
+It goes by the job, so with Buffs on button 1 the same runs there. `Modules/Rotation/BuffCycle.lua` (`ns.buffCycle`).
+
+**When a buff waits** (`BC.Held`; one rule for yours, your group's and a friend's, for every class):
+
+| You're | The key |
+|---|---|
+| in a fight, dead, on a flight, hidden (Prowl, Stealth) | no buffs |
+| in a form you fight from, or a stance | offers them, though casting takes you out of a form; the way back is offered next |
+| in a form for travel (one your class has no spell list for, `FormsNoList.lua`), or mounted | not while you move; once you've stood still a second (`BI.Moving`) |
+| eating, drinking, bandaging, fishing | not until you're done (it would stop that) |
+| targeting an enemy | not while it's near enough to pull: within 28 yards, or in reach of your pull; an answer the game doesn't give counts as near |
+| in a city or an inn | nothing is missing there, as before |
+
+- **Your group:** cast by unit, so your own target stays. Who has it, has a stronger one, is dead, offline or out of
+  reach is passed over; one the game says is out of reach or sight waits 10 s (`BC.SKIP`). In a raid your own party has
+  all your buffs before the rest (`E.GroupNext`). At 30% mana (`E.GROUP_MANA`; hidden: a heal you can't afford) theirs
+  stop, and one chat line says who still lacks one; yours go on.
+- **One buff item** (`BI.Suggest`): the one you used last, if you carry it and its buff is off, and what you used within
+  3 minutes of it; never used one: the best you carry for your spec, one, not one of each kind. Only with a fight ahead
+  (a kill step, just after a fight, in a dungeon) and not in a city.
+- **After a press** the buff counts as on for 2 s whatever the game's list still says (`BC.JUST`), so the next press is
+  the next thing.
+- **Flow Look's key is lent.** With "Flow Look's key" on the same button (`BP.Lend`, `X.Lend`), the key casts what's due
+  while something is, and targets your step's mob again when nothing is and from the pull on. Your route's steps take it
+  only for a corpse, herb or ore in reach, or when Flow Look has nothing to look for. Its Shift, Ctrl, Alt and Ctrl +
+  Shift never move for it.
+- **Nothing else on your screen.** The row of small icons (Flow Missing Buffs, 26.52.113 to 26.53.3) is gone.
+  `BuffWatch.lua` still finds what's missing for the diagnostics, with the one reason it isn't on the key (`W.KeyWhy`);
+  "the buff cycle" there has the last 20 things the key offered and the last 10 presses with the game's answer.
 
 They aren't situations because you can't pick a spell "for when I'm hungry": Flow picks the food.
 What you *can* choose is whether a button has the job (right-click it, or its tab in Flow Buttons).
@@ -227,16 +252,19 @@ it's worked out a few times a second; in a fight it's what was true at the pull,
 | 1 | someone is dead: a dead friend you target, or anyone of your group dead, online and in reach | your res (Revive, Rebirth...) | them | `BP.DeadNow`, `BP.DeadOf`; from `rez` |
 | 2 | food, a bandage or a drink is wanted after a fight | that item | you | from `rest` |
 | 3 | a curse, poison, disease or magic you can lift is on you or on someone of your group in reach | its cure (one for each kind) | you first, else them | `BP.Afflicted`, `BP.Cures`; from `cure` |
-| 4 | a friend you target lacks a buff of yours | that buff | them | `E:FriendTarget`; from `friend` |
-| 5 | someone of your group in reach lacks a buff of yours, and has no stronger one | that buff | them | `E:GroupBuff`; from `groupbuff` |
-| 6 | a buff of yours is off | that buff, in your rotation's order (Mark of the Wild, then Thorns) | you | `BB.DueBuffs`; from `buff` |
-| 7 | a buff item is wanted; the campfire | it | you | from `buffitem`, `camp` |
+| 4 | something in reach out in the world: a corpse, herb or ore, your step's thing (a button with that job) | that | | from `route` |
+| 5 | a buff of yours is off | that buff, in your rotation's order (Mark of the Wild, then Thorns) | you | `BB.DueBuffs`; from `buff` |
+| 6 | a friend you target lacks a buff of yours | that buff | them | `E:FriendTarget`; from `friend` |
+| 7 | someone of your group in reach lacks a buff of yours, and has no stronger one | that buff | them | `E:GroupBuff`; from `groupbuff` |
+| 8 | a buff item is wanted | it | you | `BI.Suggest`; from `buffitem` |
+| 9 | casting took you out of your form | the form | you | `BC.Back`; from `back` |
+| 10 | tracking, or a form to travel in (an action that can wait, `X.CanWait`); the campfire | it | you | from `route`, `camp` |
 | else | none of them | the default | | `BP.KeyDefault` |
 
 - **The default** of a button with Buffs: of your buffs the one that comes off next (`BP.NextOff`; with none on
   you, the first you know). It's marked standby, so it doesn't bring a quiet button up. A button with no Buffs
   job and nothing true: its first press that isn't a cure or a res goes on the key as well (and stays on its press,
-  26.52.25), else the key is empty. A missing buff that would take you out of your form goes first there.
+  26.52.25), else the key is empty.
 - **Never by default:** a cure or a res (`BP.ONLY_WHEN_DUE`, `BP.KeyOK`). A cure whose own press was the key
   before 0.35.995 is given another.
 - **The other presses don't follow conditions:** a cure, a res or a buff keeps its own press (its "home") so
@@ -278,7 +306,7 @@ What went round the buttons before, and what each meant:
 | Orange ring / edge | `FightMark.lua`, 0.35.983 | the fight spell to press next (first of the order that's due, or your rotation's pick, even on cooldown) | gone: the sparks, and only when it will cast |
 | Green ring | `HeldRing.lua`, 0.35.864 | the press the held modifier would cast | kept |
 | Gold pulsing ring | `HeldRing.lua` / `Display.lua` | Flow's advice on button 1's small icons | kept |
-| Orange pulsing edge | `Pulse.lua` | button 2 wants a heal now | kept |
+| Orange pulsing edge | `Pulse.lua` | button 2 wants a heal now; out of a fight a missing buff (or cure, buff item, your form again) is on the key, any button (26.53.4) | kept |
 | Faded, greyed picture with the blue edge through it | `BuffButton.lua` (button 2, in a fight) | the buff rotation doesn't want the spell the key holds: wrong for a fight spell | 0.35.995: a fight spell is bright; grey only means "can't be cast yet" |
 
 The swing timer is not on a face: it's the weapon's, the same for every press, and stays one icon beside button 1.
@@ -314,11 +342,11 @@ still decides something after 0.35.990; the last column says what it is in the r
 | Role (tank, healer, damage) | which jobs each button starts with | `Buttons.lua:167` (`J.Role`), `J.DEFAULTS` | Flow's default set-up, once |
 | Jobs of a button, "Only these jobs" | which kinds of spell its presses take | `Buttons.lua:45-68`, `ButtonPlan.lua:53` (`BP.KindsOf`), `:152` (`BP.Allocate`) | Flow's default |
 | Hurt or low mana out of a fight (Flow's estimate) | food, drink or a bandage takes the Rest button's key | `BuffButton.lua:202` (`BB.RestKeyOf`), `:1018`, `Display.lua:1099` (button 1's rest key) | a due thing: Rest |
-| A buff of yours off, a group buff missing | it takes the Buffs button's key in turn | `BuffButton.lua:150` (`BB.Due`), `:387` (`BB.DueBuffs`) | a due thing: Buffs |
+| A buff of yours off, a group buff missing | it takes the Buffs button's key in turn | `BuffCycle.lua` (`BC.Held`), `BuffButton.lua` (`BB.DueBuffs`), `Engine.lua` (`E.GroupNext`) | a due thing: Buffs |
 | A debuff you can remove | the cure is due (score 86, else 60) | `ButtonPlan.lua:384` (`BP.Cures`) | a due thing: Cures |
 | The route's step needs a press | it goes first on the key of the button with Out in the world, whatever the step does (`StepPress.lua`, `SP.Owner`: the first of its buttons with a key; nobody's: button 1). The campfire's go by Rest. An urgent one (your line is out) comes before a buff, a cure, food and a spell you gave that key | button 1: `Display.lua` (`X:Current`); 2 to 4: `ButtonPlan.lua` (`BP.WorldStep`, score 200, `BP.ForUrgent`) | a due thing: the route's |
 | Nothing due on button 2 | Prowl as standby, the next buff (only with the Buffs job on button 2: `BB.NextBuff`, 26.52.25), the plan's key, or hidden | `BuffButton.lua` (`BB.IdleWhat`, `BB.Standby`, `tick`) | still there: see "Not done yet" |
-| You're moving | food, drink, a bandage and the campfire aren't offered | `BuffItems.lua` (`BI.Moving`, `BI.Offer`) | part of the due thing Rest |
+| You're moving | food, drink, a bandage and the campfire aren't offered, nor buffs in a travel form or mounted | `BuffItems.lua` (`BI.Moving`, `BI.Offer`), `BuffCycle.lua` | part of the due thing Rest |
 | You pressed the button less than 2 s ago | nothing that gets used up moves onto it | `ButtonPlan.lua` (`BP.JustPressed`) | delays only |
 | Fishing pole in your hands (`[equipped:Fishing Poles]`) | the first press puts your weapon back in a fight | `BuffButton.lua:1487` | kept as it is (one override) |
 | Dead or a ghost | button 2 holds nothing | `BuffButton.lua:632` | kept |

@@ -454,9 +454,19 @@ function Au.PressWords(b, id)
     return "button " .. tostring(b) .. "'s " .. tostring(name)
 end
 local function preClick(btn, button)
-    local b, id = which(btn, button)
+    local b, id, mod = which(btn, button)
     b = b or Au.PRESSES[btn:GetName() or ""]
     if not b or button == "RightButton" then return end
+    -- (26.53.4) A buff on its way, and on whom: the next one stands on the key at once (BuffCycle.lua).
+    if ns.buffCycle and not InCombatLockdown() then
+        if b == 1 then
+            local s = E.current
+            if s then ns.buffCycle.Pressed(1, s.spell, s.unit) end
+        else
+            local okP, p = pcall(pressOf, btn, b, button, mod)
+            if okP and p.type == "spell" then ns.buffCycle.Pressed(b, p.set, p.unit) end
+        end
+    end
     ns.keyTrail.Pressed()
     if b == 1 then id = tostring(button or "LeftButton") end
     if Au.Ends(other, b, id, GetTime()) then settleOther(nil) end

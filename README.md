@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **One key for every missing buff** (26.53.4, not checked in game yet): out of a fight, press your buffs button again and again: your own buffs, then
+  each one somebody in your group lacks, on them, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing.
 - **A mob's tooltip is short** (26.53.2, not checked in game yet): what it drops for you in three lines at most, fifteen pages of one book as
   one line with the chance of any of them. Hold Ctrl for which ones, and for its rare drops.
 - **Build sets keeps your sets apart** (26.53.1, not checked in game yet): each spec's own set goes on before it's saved, nothing is saved when a
@@ -48,10 +50,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   show the new form's spells, and a press with nothing on it keeps its place.
 - **One visit for two quests** (26.52.114, not checked in game yet): when a hand-in opens a quest that's done where another
   step of yours is, the route hands it in first and does both together, instead of sending you back to a place you just left.
-- **A missing buff stays on your screen** (26.52.113, not checked in game yet): out of a fight, a small icon by your
-  buffs button for each buff of yours that's off, with the press that casts it; for each one someone in your group lacks,
-  with their name; and for Well Fed food, elixirs, scrolls and weapon stones you carry. Prowling, travelling or with
-  an enemy targeted too. On as it comes: Flow Settings, "Show missing buffs".
 - **Flow's pieces line up with each other** (26.52.111, not checked in game yet): in Flow Edit Mode drag Flow Cooldowns near Flow Buffs, or any piece near any other: a line shows
   when edges or middles are level, and it settles exactly there when you let go. And choose where the icons stand: Flow Buffs' left, center or right and top,
   middle or bottom; Flow Cooldowns from the first icon or centered. Right-click either for it.
@@ -430,9 +428,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **First time with Flow**: you start with one button. When it first appears (your first enemy targeted
   or fight), Flow Buttons asks how many buttons you'd like (one, two or three), then has you press a key
   for each, one after another (Escape skips one). Once per account.
-- **Buffs for your group**: out of a fight, with nothing else to press, the target button casts
-  your buffs straight on whoever in your party lacks one (Mark of the Wild for everyone, Thorns
-  for the tank). When the game refuses one as weaker than what they have, Flow moves on to the
+- **Buffs for your group**: out of a fight, the button with the Buffs job casts your buffs straight on
+  whoever in your party lacks one: Mark of the Wild for everyone, then Thorns for everyone (26.53.4), one person a
+  press, their name under the button. Low on mana it stops and says who's left. When the game refuses one as weaker than what they have, Flow moves on to the
   next buff or person.
 - **Craft the right amount**: on the profession window, Flow says how many to make to reach your
   target, with a Make N button for exactly that many, and tells you when to stop.

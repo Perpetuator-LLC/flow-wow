@@ -1,5 +1,21 @@
 # Changelog
 
+## 26.53.4
+
+Not checked in game yet:
+
+- **One key for every missing buff.** "Why isn't that just flashing saying, hey, you need thorns, hey, you need this other one? ... just like single button click through and it'll automatically target everybody in the group and buff them." Out of
+  a fight the key of your button with Buffs offers what's missing, one thing a press, its edge pulsing as for a heal: your own buffs, a friend's you target, your group's, one buff item, then back into the form you were in. The next one stands
+  there as soon as one is cast. Bringing back the dead, food when you're hurt, a cure and something to loot or skin in reach come first, as before.
+- **From any form you fight in**, though casting takes you out of it. In a travel form or on a mount it waits until you stand still a moment. Never while you're hidden or eating. The same for every class.
+- **An enemy you target from afar doesn't hold your buffs** any more; one near enough to pull does.
+- **Your group:** cast on each person who lacks it, Thorns for everybody and not only the tank, one buff for all and then the next. Your own target stays, and the name is under the button. In a raid your own party comes first. Low on mana
+  it stops, and one line in chat says who still lacks one.
+- **One buff item, not a list:** the food, elixir, scroll or weapon stone you used last, and what you used with it. If you've never used one, the best you carry for your spec. In a dungeon there's always a fight ahead, so it's offered there too.
+- **Flow Look's key is lent.** On a button with both jobs the key belonged to Flow Look at all times, so no missing buff could ever stand on it. Now it casts what's due while something is, and targets your step's mob again after, and in every fight.
+- **Flow Missing Buffs, the row of small icons, is gone**, with its settings: "I wanted all that folded and not a new separate thing". Your presses with Shift, Ctrl and Alt stay where they are.
+- The diagnostics have the last 20 things the key offered with why, and the game's answer to each press.
+
 ## 26.53.3
 
 Not checked in game yet:

@@ -1084,6 +1084,8 @@ local function tick()
         local okK, k = pcall(ns.buffButton.RestKey)
         if okK and k then s = k end
     end
+    -- (26.53.4) Your buffs are this button's and took you out of your form: back into it (BuffCycle.lua).
+    if not s and not InCombatLockdown() then s = ns.buffCycle.BackOn1() end
     -- (0.35.983) An enemy targeted and nothing picked (a class without a rotation in use): the first of
     -- your fight spells, the one the pull locks the key to, so the press that starts the fight casts.
     if not s and not InCombatLockdown() and ns.fightOrder and ns.fightOrder.KeyStep then
@@ -1167,6 +1169,7 @@ local function tick()
         -- (0.35.839) On the problems list too: "attempt to concatenate field 'kind'" lived only in /flow rot why.
         if ns.problems and ns.problems.Caught then pcall(ns.problems.Caught, err) end
     end
+    pcall(ns.buffCycle.Glow1, icon.border, s)   -- (26.53.4: a missing buff's edge on the beat, as on the other buttons)
     pcall(E.UpdateQueued, view and view.spell)
     -- Swords badge while auto attack is on.
     -- (Also there, dim, in a fight or with an enemy targeted while it's off:

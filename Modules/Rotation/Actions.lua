@@ -1642,6 +1642,11 @@ function X.OnBuffOnly(step, buffFishes, onTarget)
     return (step ~= nil and step.fish == true and buffFishes == true and onTarget ~= true) and true or false
 end
 
+-- (26.53.4) Pure: an action asked for last (order 70 on) is for when there's nothing else: your missing buffs go before it.
+X.WAITS_FROM = 70
+function X.CanWait(a) return (a.order or 0) >= X.WAITS_FROM or nil end
+X.AT_HAND = { ["loot:corpse"] = true, ["gather:corpse"] = true, ["gather:interact"] = true, ["gather:cultivate"] = true, ["res:target"] = true }
+
 -- b: the button that asks (nil: 1). (26.52.54) Each step is the button's that has its job, whatever the step does:
 -- a spell, an item, or the game's Interact (reeling in): StepPress.lua SP.Owner. An action says its job when it isn't
 -- "Out in the world" (job = "rest"); those reach buttons 2 to 4 by their own way (the campfire: BuffButton.lua).
@@ -1669,6 +1674,8 @@ function X:Current(b)
         if ok and s and s.item and ns.starterItems and not ns.starterItems.Offer(s) then s = nil end
         if ok and s then
             s.kind, s.key = "action", e.key
+            -- (26.53.4) What may wait until your buffs are on (tracking, a form to travel in), and what's in reach now.
+            s.canWait, s.atHand = X.CanWait(e.a), X.AT_HAND[e.key]
             return s
         end
     end

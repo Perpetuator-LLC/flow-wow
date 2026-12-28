@@ -372,6 +372,7 @@ local liveNextAt = -math.huge
 -- In towns and inns too: the button only shows it (faded), you choose.
 local function ready(rule, ctx)
     if not E:Knows(rule.spell) then return false end
+    if rule.kind == "buff" and ns.buffCycle.JustMine(rule.spell) then return false end   -- (26.53.4: cast a moment ago: on)
     if rule.when then
         local ok, w = pcall(rule.when, ctx)
         if not ok or not w then return false end
@@ -461,6 +462,7 @@ function BB.BuffLines()
     if E.GroupReadLine then out[#out + 1] = "  " .. E.GroupReadLine() end
     local W = ns.buffWatch
     if W then for _, l in ipairs(W.Lines()) do out[#out + 1] = l end end
+    for _, l in ipairs(ns.buffCycle.Lines()) do out[#out + 1] = l end
     return out
 end
 
@@ -1014,9 +1016,9 @@ function BB.RestKey()
     if not BB.On() or not BB.restAt or GetTime() - BB.restAt > 1 then return nil end
     local ctx = E.lastCtx
     local J = ns.buttons
-    -- (0.35.843: only while button 1 has the Rest job: the jobs on its menu are what it casts.)
-    local planned1 = J ~= nil and J.Has ~= nil and not J.Has(1, "rest") or false
-    return BB.RestKeyOf(BB.restList, BB.RestKeyOn(), InCombatLockdown(), ctx ~= nil and ctx.hostile == true, planned1)
+    -- (0.35.843: only while button 1 has the Rest job: the jobs on its menu are what it casts. 26.53.4: or the Buffs job.)
+    local planned1 = J ~= nil and J.Has ~= nil and not (J.Has(1, "rest") or J.Has(1, "buffs")) or false
+    return BB.RestKeyOf(BB.restList, BB.RestKeyOn(), InCombatLockdown(), ctx ~= nil and ctx.hostile == true and ctx.near ~= false, planned1)
 end
 
 local function build()
@@ -1238,14 +1240,25 @@ end)
 
 local function fresh() return liveBuff and GetTime() - liveAt < 1 and liveBuff or nil end
 
+-- Pure: a buff item, unless it would be wasted now (BI.ItemStep's soon: no fight ahead, a city).
+function BB.NotSoon(s) return s and not s.soon and s or nil end
+-- (26.53.4) Pure: your buffs as worked out a tenth of a second ago, less the one you cast since: the next one stands on the
+-- key at once, so a second press never casts the first again. just(spell) -> cast on yourself a moment ago?
+function BB.Uncast(first, more, just)
+    local out = {}
+    for _, s in ipairs(more or {}) do if not just(s.spell) then out[#out + 1] = s end end
+    if first and first.unit ~= "target" and just(first.spell) then first = table.remove(out, 1) end
+    return first, more and out or nil
+end
 -- (0.35.567) What each of the jobs about you would do now, for button 3 or 4
 -- (ExtraButton.lua): { buffs, items, recover, cure, camp } (each a step or nil).
 function BB.JobSteps()
     local ctx = actionCtx()
     local now = GetTime() - liveAt < 1
+    local buffs, more = BB.Uncast(fresh(), now and liveBuffs or nil, ns.buffCycle.JustMine)
     return {
-        buffs = fresh(),
-        buffsMore = now and liveBuffs or nil,
+        buffs = buffs,
+        buffsMore = more,
         items = pickItem(ctx),
         recover = now and BI.Offer(liveRecover) or nil,
         cure = now and liveCure or nil,
@@ -1281,6 +1294,7 @@ local function tick(_, dt)
     local live = jobHere("buffs") and fresh() or nil
     if live and live.spell then buffSpells[live.spell] = true end
     if InCombatLockdown() then
+        BB.Glow(false)
         -- The button holds what it was set to at the pull; bright when the
         -- rotation wants that spell again.
         local held = btn:GetAttribute("spell")
@@ -1344,9 +1358,10 @@ local function tick(_, dt)
     -- (0.35.845) With the plan: from button 1's own jobs, never this button's pick (BB.RestOptions).
     local J = ns.buttons
     local planned = ns.buttonPlan ~= nil and J ~= nil and J.Has ~= nil
+    if itemBuff and itemBuff.soon and planned then itemBuff = nil end   -- (26.53.4: it would be wasted now)
     local okL, list = pcall(BB.RestList, BB.RestOptions(planned and function(job) return J.Has(1, job) end or nil, {
         pick = s, cure = liveCure, rest = GetTime() - liveAt < 1 and liveRest or nil, buff = live,
-        item = itemBuff or ((planned and J.Has(1, "buffs")) and pickItem(ctx) or nil) }))
+        item = itemBuff or ((planned and J.Has(1, "buffs")) and BB.NotSoon(pickItem(ctx)) or nil) }))
     BB.restList, BB.restAt = okL and list or nil, GetTime()
     -- (Without the plan: when button 1 took this button's pick, the next one is this button's. With it,
     -- the plan already keeps whatever button 1's key holds off this button: BP.Plan pins it.)
@@ -1448,7 +1463,12 @@ local function tick(_, dt)
     BB.hiddenPaint = nil
     paint(current, BB.lastBright)
     if not btn:IsShown() then btn:Show() end
+    BB.Glow(ns.buttonPlan ~= nil and s ~= nil and ns.buttonPlan.CycleStep(2) == s)
     BB.NoteUp(true, BB.keyWhy)
+end
+-- (26.53.4) Its edge on the beat while the buff cycle is on its key; else its own blue.
+function BB.Glow(on)
+    ns.buffCycle.Glow(edge, on, function() edge:SetColorTexture(0.1, 0.6, 1, 0.9) end)
 end
 -- (0.35.935) Why button 2 is up or not, kept with buttons 3 and 4's (ExtraButton.lua X.NoteUp: the
 -- diagnostics' "buttons up").

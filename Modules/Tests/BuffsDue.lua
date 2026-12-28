@@ -149,11 +149,14 @@ ns:Register("test", "buffs: a buff that's off takes its button's key, the next o
     c[#c + 1] = { step = { spell = "Mark of the Wild", kind = "buff", unit = "party2", target = "Tessa" }, kind = "group", score = 76, due = true, now = "soft" }
     plan = BP.Allocate(c, buttons(), {}, homes)
     t:ok(plan[4].key.spell == "Mark of the Wild" and plan[4].key.unit == "party2", "someone in your group lacks it: on the key, cast on them")
-    -- One that would take you out of your form never takes the key this way.
+    -- One that would take you out of your form takes the key only while it may be cast (26.53.4: BuffCycle.lua's rule).
     c = cands("on", nil)
     c[#c + 1] = { step = { spell = "Thorns", kind = "buff" }, kind = "buff", score = 75, due = true, now = "soft", drops = true }
     plan = BP.Allocate(c, buttons(), {}, homes)
-    t:ok(plan[4].key.spell ~= "Thorns", "a buff that drops your form doesn't take the key")
+    t:ok(plan[4].key.spell ~= "Thorns", "a buff that drops your form and must wait doesn't take the key")
+    c[#c].through = true
+    plan = BP.Allocate(c, buttons(), {}, homes)
+    t:eq(plan[4].key.spell, "Thorns", "Cat Form, nobody near: Thorns is on the key (\"hey, you need thorns\")")
 end)
 
 ns:Register("test", "buffs: someone with a stronger one is covered, and what was read is counted", function(t)

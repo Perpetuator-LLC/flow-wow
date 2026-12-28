@@ -30,10 +30,10 @@ end
 
 -- (26.52.113) A buff you keep up, in two halves, so that "it's off" and "the key may offer it now" are two answers:
 --   rule.missing(ctx) -> it's off you, or about to run out
---   rule.held(ctx)    -> why the key doesn't offer it this moment, in words (prowling, a form, a fight), or nil
+--   rule.held(ctx)    -> why the key doesn't offer it this moment, in words (hidden, on the move, a fight), or nil
 -- They were one `when`: prowling between pulls, a druid had Mark of the Wild and Thorns both off and nothing said so
 -- ("there's no indicator. It used to pop up and say, hey, cast this because your buff's down"). The key still goes by
--- `when`; BuffWatch.lua shows what's missing by `missing`, whatever holds the key.
+-- `when`; the diagnostics say what's missing by `missing`, whatever holds the key (BuffWatch.lua).
 function E.KeepRule(rule)
     rule.kind = "buff"
     rule.when = function(c)
@@ -42,8 +42,9 @@ function E.KeepRule(rule)
     end
     return rule
 end
--- Pure: the usual `held` of a class without forms: in a fight only.
-function E.HeldInFight(c) return c and c.inCombat and "you're in a fight" or nil end
+-- The `held` of every buff you keep up, whatever your class (26.53.4: BuffCycle.lua BC.Held; it was a fight only here, and
+-- a rule of the druid's own that kept Thorns off the key in every form but Cat and Bear).
+function E.HeldInFight(c) return ns.buffCycle.HeldNow(c) end
 
 local known = {}
 local GCD = 1.5
@@ -115,6 +116,8 @@ function E:Context()
     -- (How many enemies are on you: the fight's kind goes by it, and so does E:Overwhelmed.)
     local okI, info = pcall(function() return ns.fight and ns.fight:Info() or nil end)
     if not okI then info = nil end
+    local hostile, inCombat, near = hostileTarget(), UnitAffectingCombat("player"), nil
+    if hostile and not inCombat then near = ns.buffCycle.EnemyNear() end   -- (26.53.4: true, false, nil = not said)
     return {
         attackers = info and tonumber(info.attackers) or 0,
         hp = hp,
@@ -124,8 +127,9 @@ function E:Context()
         selfTTD = dtps > 0 and hp / dtps or math.huge,
         targetTTD = okT and ttd or math.huge,
         latency = A.Latency(),
-        inCombat = UnitAffectingCombat("player"),
-        hostile = hostileTarget(),
+        inCombat = inCombat,
+        hostile = hostile,
+        near = near,
         casting = A.Casting(),
         fightType = ns.fight and ns.fight:Classify(info) or "normal",
         role = ns.LevelingRole and ns:LevelingRole() or "dps",
@@ -1210,6 +1214,11 @@ function E:Choose()
             i = i + 1
         end
     end
+    -- (26.53.4) One too far off to pull holds nobody's buffs: your group's go on before what you'd open with.
+    if ctx.hostile and ctx.near == false and not ctx.inCombat then
+        local okG, g = pcall(self.GroupBuff, self, ctx, def)
+        if okG and g then return g end
+    end
     -- An enemy targeted but too far for anything: show what you'd open with,
     -- red (out of range), so the button is up as soon as you pick a target.
     if ctx.hostile then
@@ -1249,13 +1258,13 @@ end
 --   { spell, aura = { names that count } (default the spell), minutes (how
 --     long it lasts), rebuff (seconds left to re-cast at), who = fn(u) -> bool,
 --     group = "blessing" (one of the group per person: the first that fits) }
---   groupBuffs.canCast = fn() -> bool (e.g. a druid in caster form)
---   groupBuffs.held = fn() -> why not now, in words, or nil (26.52.113): asked for the buffs instead of canCast where
---     it's there. A druid buffs others from Cat and Bear Form as they do themself: casting takes them out of it.
+--   groupBuffs.canHeal = fn() -> bool: may a friend you target be healed now? (a druid in caster form)
+--   groupBuffs.canCast = fn() -> bool: may you buff others at all now? (nil: by the rule for your own, BuffCycle.lua)
 -- u = { unit, name, guid, class, kind = "tank" | "healer" | "melee" | "caster" | "ranged" }.
--- Out of combat, with no enemy targeted, not resting, and nothing else to
+-- Out of combat, with no enemy near targeted, not resting, and nothing else to
 -- press: each buff in order, for everyone it fits who's missing it (or it's
--- running out), alive and in range. Yourself: your own priority list.
+-- running out), alive and in range: one buff for everybody, then the next. In a
+-- raid your own party gets all of it first. Yourself: your own priority list.
 -- Setting: "Target button buffs your group" (/flow settings).
 
 -- What someone in your group does, for picking their buff: the role they
@@ -1301,6 +1310,7 @@ function E.GroupUnits()
     local raid = IsInRaid and IsInRaid()
     local n = raid and GetNumGroupMembers() or (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0)
     local Yes = E.Yes
+    local mine = raid and E.SubgroupNow(n) or nil
     for i = 1, n do
         local unit = (raid and "raid" or "party") .. i
         if Yes(UnitExists(unit), true) and not Yes(UnitIsUnit(unit, "player"), false)
@@ -1311,9 +1321,24 @@ function E.GroupUnits()
             class = A.Safe(class)
             local assigned = A.Safe(UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit)) or "NONE"
             out[#out + 1] = { unit = unit, name = A.Safe(UnitName(unit)) or unit, guid = A.Safe(UnitGUID(unit)),
-                              class = class, kind = E.UnitKind(class, assigned, A.Safe(UnitPowerType(unit))) }
+                              class = class, kind = E.UnitKind(class, assigned, A.Safe(UnitPowerType(unit))),
+                              rest = mine and not mine[i] or nil }
         end
     end
+    return out
+end
+-- In a raid: who's in your own party ({ [raid number] = true }; nil: the game won't say).
+function E.SubgroupNow(n)
+    if not GetRaidRosterInfo then return nil end
+    local sub, me = {}, nil
+    for i = 1, n do
+        local ok, _, _, party = pcall(GetRaidRosterInfo, i)
+        sub[i] = ok and A.Safe(party) or nil
+        if E.Yes(UnitIsUnit("raid" .. i, "player"), false) then me = sub[i] end
+    end
+    if not me then return nil end
+    local out = {}
+    for i = 1, n do out[i] = sub[i] == me or nil end
     return out
 end
 
@@ -1392,6 +1417,10 @@ function E.GroupCovered(u, rule, now, read)
     -- The game refused it a moment ago ("A more powerful spell is already
     -- active"): they're covered, by something stronger than yours.
     if E.Bounced(u, rule.spell, now) then return true end
+    -- (26.53.4) Cast on them a moment ago: they have it, though the game's list may not say so yet, or the next
+    -- press would go on the same person again.
+    local m = u.guid and E.buffMemory[u.guid] and E.buffMemory[u.guid][rule.spell]
+    if m and now - m >= 0 and now - m < ns.buffCycle.JUST then return true end
     local names = {}
     for _, n in ipairs(rule.aura or { rule.spell }) do names[n] = true end
     local up, left = (read or auraOn)(u.unit, names)
@@ -1404,23 +1433,25 @@ function E.GroupCovered(u, rule, now, read)
         return up and left > rebuff
     end
     if R then R.hidden = R.hidden + 1 end
-    local m = u.guid and E.buffMemory[u.guid] and E.buffMemory[u.guid][rule.spell]
     return m ~= nil and (now - m) < ((rule.minutes or 5) * 60 - rebuff)
 end
 
--- May you cast your buffs on others now? -> true, false, or why not in words (list.held).
+-- May you cast your buffs on others now? -> true, false, or why not in words. (26.53.4: by the one rule for your own
+-- buffs, whatever your class: BuffCycle.lua BC.Held. A fight and an enemy targeted are E.GroupHeld's.)
 function E.GroupCan(list)
     if not list then return true end
-    if list.held then return list.held() or true end
+    local held = ns.buffCycle.HeldNow(nil)
+    if held then return held end
     if list.canCast then return list.canCast() and true or false end
     return true
 end
 -- Pure: why Flow isn't buffing your group right now (nil: it is looking). canCast: E.GroupCan's answer.
+-- ctx.near == false: the enemy you target is too far to pull.
 function E.GroupHeld(list, on, ctx, resting, canCast)
     if not list then return "Flow has no buffs for others for your class yet" end
     if on == false then return "turned off (Flow Settings: Target button buffs your group)" end
     if ctx.inCombat then return "you're in a fight" end
-    if ctx.hostile then return "an enemy is targeted" end
+    if ctx.hostile and ctx.near ~= false then return "an enemy is targeted" end
     if resting then return "you're in a city or an inn (Flow doesn't buff there)" end
     if canCast == false then return "you're in a form that can't cast them" end
     if type(canCast) == "string" then return canCast end
@@ -1447,7 +1478,7 @@ end
 function E:GroupWhy(ctx, def)
     if not (IsInGroup and IsInGroup()) then return {} end
     local list = def and def.groupBuffs
-    local out = { "group buffs (on Flow's key, out of a fight, when nothing else is to press):" }
+    local out = { "group buffs (on the key of the button with Buffs, out of a fight):" }
     local held = E.GroupHeld(list, ns.db.rotation.groupBuffs, ctx, E.Resting(), E.GroupCan(list))
     if held then out[#out + 1] = "  held: " .. held end
     if not list then return out end
@@ -1458,7 +1489,7 @@ function E:GroupWhy(ctx, def)
     for _, u in ipairs(units) do
         for _, rule in ipairs(list) do
             local state = self:GroupState(u, rule, now)
-            if state == "missing" then state = "MISSING: Flow's key gives it" end
+            if state == "missing" then state = "MISSING: the key gives it" end
             out[#out + 1] = string.format("  %s (%s, %s) %s: %s", tostring(u.name), tostring(u.class), tostring(u.kind), rule.spell, state)
         end
     end
@@ -1471,6 +1502,7 @@ function E:GroupState(u, rule, now)
     if not rule.who(u) then return "not for them" end
     if E.Bounced(u, rule.spell, now) then return "has a more powerful one (the game refused yours)" end
     if E.GroupCovered(u, rule, now) then return "has it" end
+    if ns.buffCycle.Skipped(u, rule.spell, now) then return "missing, out of reach a moment ago" end
     if not self:Ready(rule.spell, u.unit) then return "missing, can't cast now (range, mana or sight)" end
     return "missing"
 end
@@ -1510,6 +1542,34 @@ function E:GroupShort(def)
     return E.GroupShortLines(people)
 end
 
+-- (26.53.4) Pure: the next press of your group's buffs. units: E.GroupUnits'; wants: E:GroupWants'; covered(u, rule);
+-- ready(rule, u): may it go on them now? One buff for everybody, then the next buff; in a raid your own party (not
+-- u.rest) gets all of them before anybody else. -> rule, u (nil: nobody), and everyone who still lacks one, by name
+function E.GroupNext(list, units, wants, covered, ready)
+    local first, on, lacks, named = nil, nil, {}, {}
+    for pass = 1, 2 do
+        for _, rule in ipairs(list) do
+            for i, u in ipairs(units) do
+                if (u.rest and 2 or 1) == pass and wants[i][rule] and not covered(u, rule) and ready(rule, u) then
+                    if not first then first, on = rule, u end
+                    if not named[i] then named[i] = true; lacks[#lacks + 1] = u.name end
+                end
+            end
+        end
+    end
+    return first, on, lacks
+end
+-- Your group's buffs stop at this share of your mana (hidden: with a heal of yours out of reach): yours come first,
+-- and a drink is on the key by then if you carry one. E.groupStop says so while it does.
+E.GROUP_MANA = 0.3
+-- Pure: names: who still lacks one. -> words
+function E.GroupStopText(names)
+    local n = #names
+    local who = n == 0 and "nobody" or n == 1 and tostring(names[1]) or n == 2 and (names[1] .. " and " .. names[2])
+        or string.format("%s, %s and %d more", names[1], names[2], n - 2)
+    return "low on mana: your group's buffs wait (" .. who .. " still " .. (n == 1 and "lacks" or "lack") .. " one)"
+end
+
 local groupCache   -- { at, s }: reading 40 people's buffs 10 times a second is too much
 function E:GroupBuff(ctx, def, now)
     local list = def and def.groupBuffs
@@ -1526,22 +1586,30 @@ function E:GroupBuff(ctx, def, now)
     elseif not held then
         E.lastGroupHeld = nil
     end
-    if held then return nil end
+    if held then E.groupStop = nil return nil end
     now = now or GetTime()
     if groupCache and now - groupCache.at < 1 then return groupCache.s end
     local units = E.GroupUnits()
     local wants = self:GroupWants(list, units)
     local s
-    for _, rule in ipairs(list) do
-        for i, u in ipairs(units) do
-            if wants[i][rule] and not E.GroupCovered(u, rule, now) and self:Ready(rule.spell, u.unit) then
-                s = { spell = rule.spell, kind = "buff", unit = u.unit, target = u.name, guid = u.guid,
-                      fightType = ctx.fightType,
-                      reason = string.format("%s for %s (%s): missing or running out", rule.spell, u.name, u.kind) }
-                break
+    local rule, u, lacks = E.GroupNext(list, units, wants, function(x, r) return E.GroupCovered(x, r, now) end,
+        function(r, x) return not ns.buffCycle.Skipped(x, r.spell, now) and self:Ready(r.spell, x.unit) end)
+    local was = E.groupStop
+    E.groupStop = nil
+    if rule then
+        local share = E.ManaShare()
+        if E.CanSpare(share, share == nil and E.CantAfford(def), E.GROUP_MANA) then
+            s = { spell = rule.spell, kind = "buff", unit = u.unit, target = u.name, guid = u.guid,
+                  fightType = ctx.fightType,
+                  reason = string.format("%s for %s (%s): missing or running out", rule.spell, u.name, u.kind) }
+        else
+            E.groupStop = E.GroupStopText(lacks)
+            -- (Said in chat once, when it stops with people left: a silent key looks like everybody has them.)
+            if not was and not testing and now - (E.groupStopSaid or -math.huge) > 120 then
+                E.groupStopSaid = now
+                ns:Print(E.groupStop)
             end
         end
-        if s then break end
     end
     groupCache = { at = now, s = s }
     -- For "is it buffing correctly in a group?": each new suggestion, once,
@@ -1637,7 +1705,10 @@ function E:FriendTarget(ctx, def, now)
     -- over time on everyone you click in town is too much.
     local resting = E.Resting() and true or false
     local list = def.groupBuffs
-    if list and list.canCast and not list.canCast() then return nil end   -- (a druid in a form casts neither)
+    -- (26.53.4: your buffs by the rule for your own, from the form you fight in too; a heal as before.)
+    local buffsNow = E.GroupCan(list) == true
+    local healsNow = not (list and list.canHeal and not list.canHeal())
+    if not (buffsNow or healsNow) then return nil end
     local Yes = E.Yes
     if not (Yes(UnitExists("target"), false) and Yes(UnitIsPlayer("target"), false)) then return nil end
     if Yes(UnitIsUnit("target", "player"), false) or not Yes(UnitIsFriend("player", "target"), false)
@@ -1669,7 +1740,8 @@ function E:FriendTarget(ctx, def, now)
     local direct = ns.cast and ((ns.cast.AnyHeal and ns.cast:AnyHeal()) or (ns.cast.HealSpell and ns.cast:HealSpell()))
     if direct and self:Ready(direct, "target") then heal.direct = direct end
     local share, cant = E.ManaShare(), E.CantAfford(def)
-    local pick = E.FriendStep(f, buffs, heal, E.CanSpare(share, cant, E.FRIEND_MANA), (not resting) and E.CanSpare(share, cant, E.FRIEND_HEAL_MANA))
+    local pick = E.FriendStep(f, buffs, heal, buffsNow and E.CanSpare(share, cant, E.FRIEND_MANA),
+        healsNow and (not resting) and E.CanSpare(share, cant, E.FRIEND_HEAL_MANA))
     local s
     if pick then
         s = { spell = pick.spell, kind = pick.kind, unit = "target", target = name, guid = guid,
@@ -1714,7 +1786,7 @@ function E:BuffForTarget(step, def, now)
     now = now or GetTime()
     local missing = {}
     for _, rule in ipairs(list) do
-        if self:Knows(rule.spell) and not E.GroupCovered(u, rule, now) and self:Ready(rule.spell, "target") then
+        if self:Knows(rule.spell) and not E.GroupCovered(u, rule, now) and not ns.buffCycle.Skipped(u, rule.spell, now) and self:Ready(rule.spell, "target") then
             missing[#missing + 1] = rule.spell
         end
     end
