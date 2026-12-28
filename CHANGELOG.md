@@ -1,6 +1,6 @@
 # Changelog
 
-## 26.53.10
+## 26.53.11
 
 Not checked in game yet:
 
@@ -17,6 +17,20 @@ Not checked in game yet:
 - **What a kept material waits for is said.** It names the better recipe, that you haven't got it, and who sells it, or that Flow doesn't know. Flow Professions counts what you hold for such recipes, and pointing at a profession's button lists them.
 - **Flow learns who sells a recipe** when you open a vendor's window: that vendor is then a place the route can send you to buy it, beside the quest data's. `/flow places share` passes it on.
 - The diagnostics print what a kept piece of gear asks of you, and which food is the one.
+
+## 26.53.10
+
+Not checked in game yet:
+
+- **A dungeon you pick counts its quests however low they are for you.** City of Dalaran at level 40 had one quest to get in Flow Dungeon Map and was "all done" in the Dungeons menu: a quest more than five levels under you was left out there.
+  Set as your custom route, the dungeon was over the moment you clicked and your usual route came back. Now it's that dungeon alone: the quest that opens its last one, that quest, the hand-ins and the entrance. Flow still doesn't suggest a dungeon for quests far below you.
+- **Every place says the same number**: Flow Dungeon Map, the Dungeons menu, `/flow dungeons` and the route count the dungeon's own quests, those for later too; other quests that come first are said beside it ("1 to pick up (1 other quest comes first)").
+- **A dungeon with nothing left can still be your route**: tick it or set it as your custom route and its entrance is the step, until you've been.
+- **When your custom route can't do anything now, it says why** where you look: in the Flow Router, on the bar under the Flow Tracker, and in Flow Dungeon Map. It was a line in chat, once. A dungeon across the sea brings the zeppelin or boat to it along.
+- **Click a quest in Flow Dungeon Map** and Flow Quest Line opens on it: what it asks, who gives it and takes it, what to do now, how far that is, and a button for your waypoint. Click a part of the line for that part's. The same from a chain's badge in the Flow Router.
+  (A click set your waypoint on the giver before; that's the button now.)
+- **"My dungeons" and "My level" both ticked: yours stand first, the others at your level under them**, each under its name.
+- **Each dungeon in that list says how far it is from your level** ("5 levels below you"), in the game's colour for it, when it's more than two; and one of yours says when nothing is left to do there.
 
 ## 26.53.9
 

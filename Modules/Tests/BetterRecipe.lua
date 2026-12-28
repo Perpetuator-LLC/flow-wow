@@ -1,4 +1,4 @@
--- Materials that wait for a better recipe (Crafting/BetterRecipe.lua) and who sells one (Crafting/Sellers.lua), 26.53.10.
+-- Materials that wait for a better recipe (Crafting/BetterRecipe.lua) and who sells one (Crafting/Sellers.lua), 26.53.11.
 local _, ns = ...
 
 local STEPS = {
@@ -7,7 +7,7 @@ local STEPS = {
     { recipe = "Roast Raptor", learn = 175, yellow = 215, green = 235, grey = 255, mats = { [12184] = 1, [2692] = 1 }, recipeItem = 12228 },
 }
 
-ns:Register("test", "crafting: a green recipe doesn't use up what a better one only wants learning for (26.53.10)", function(t)
+ns:Register("test", "crafting: a green recipe doesn't use up what a better one only wants learning for (26.53.11)", function(t)
     local BR = ns.betterRecipe
     local known = { ["Silk Bandage"] = { diff = "easy" } }
     local function sold(id) return id == 2692 end
@@ -27,7 +27,7 @@ ns:Register("test", "crafting: a green recipe doesn't use up what a better one o
     t:eq(#ns.skillPlan.MakeNowSkillUps(recipes, bags), 2, "without that question: both, as before")
 end)
 
-ns:Register("test", "crafting: a kept material says which recipe is missing and who sells it (26.53.10)", function(t)
+ns:Register("test", "crafting: a kept material says which recipe is missing and who sells it (26.53.11)", function(t)
     local BR = ns.betterRecipe
     t:eq(BR.Words(STEPS[2], { prof = "First Aid", rank = 202, item = "Manual: Heavy Silk Bandage", where = "sold by Someone in Somewhere" }),
         "you haven't got Manual: Heavy Silk Bandage; sold by Someone in Somewhere", "who sells it")
@@ -44,7 +44,7 @@ ns:Register("test", "crafting: a kept material says which recipe is missing and 
     for _, p in ipairs(ns.api.Professions() or {}) do t:runs(p.name, BR.HeldFor, p.name) end
 end)
 
-ns:Register("test", "crafting: who sells a recipe is learned at the vendor's window, and shared (26.53.10)", function(t)
+ns:Register("test", "crafting: who sells a recipe is learned at the vendor's window, and shared (26.53.11)", function(t)
     local SL, F = ns.sellers, ns.facts
     t:eq(SL.Worth(9, nil), true, "a recipe")
     t:eq(SL.Worth(7, { vendor = true }), true, "a spice a guide buys")

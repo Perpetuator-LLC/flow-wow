@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Crafting/Sellers.lua
--- Who sells a recipe, learned from the vendor's own window (26.53.10).
+-- Who sells a recipe, learned from the vendor's own window (26.53.11).
 --
 -- Flow asked only the quest data (Questie) who sells a recipe. Without it, or for a vendor of Forever's own, "Buy
 -- Recipe: Roast Raptor" had no place. Now every vendor's window you open says what it sells: recipes, and the spices,

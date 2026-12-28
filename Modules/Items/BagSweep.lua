@@ -14,7 +14,7 @@
 --     taken out: "Restores # to # health." is one kind, "Heals # damage over # sec." another). The best one you
 --     can use (its numbers, then its level) is kept, a stack (bandages: a stack with you and a stack in the bank);
 --     the weaker ones of that kind go once you hold BS.MIN_BEST of the best.
---   * (the same rule) food and drink, by what they restore: one food (26.53.10: OneFood.lua picks it, for the Eat button
+--   * (the same rule) food and drink, by what they restore: one food (26.53.11: OneFood.lua picks it, for the Eat button
 --     and the XP bonuses too) and the best drink, a stack each. What a step of your route just made is kept before this
 --     (RouteKeep.lua), and so is what a quest, Flow Trader or your own choice holds.
 --   * questStarter: something that begins a quest keeps one copy; all of it goes once you've done that quest, or
@@ -233,7 +233,7 @@ function BS.Static(id)
     s = { id = id, name = name, kind = kind, level = tonumber(minLevel) or 0, stack = tonumber(maxStack) or 1 }
     if kind == "food" or kind == "drink" then
         s.group, s.power = kind, D.RestoreOf and D.RestoreOf(lines, kind) or nil
-        s.percent = not s.power and D.RestorePercent(lines, kind) or nil   -- (26.53.10: a share of your health: BS.Entry)
+        s.percent = not s.power and D.RestorePercent(lines, kind) or nil   -- (26.53.11: a share of your health: BS.Entry)
         s.noSale = (tonumber(sellPrice) or 0) <= 0
         if kind == "food" and lines then
             local BI, text = ns.buffItems, {}
@@ -306,7 +306,7 @@ function BS.Check(i)
     if not e or not BS.On(BS.SETTING[e.kind] or "") then return nil end
     -- (A hunter's pet eats what its master wouldn't: food is left to the other rules.)
     if e.kind == "food" and select(2, UnitClass("player")) == "HUNTER" then return nil end
-    -- (26.53.10) One food, the one the Eat button and the XP bonuses go by too (OneFood.lua).
+    -- (26.53.11) One food, the one the Eat button and the XP bonuses go by too (OneFood.lua).
     if e.kind == "food" then
         if professionKeeps(i) then return nil end
         return ns.oneFood.Verdict(i, e, function(what) return D.SaleOf(i, what) end)

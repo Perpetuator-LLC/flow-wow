@@ -1,4 +1,4 @@
--- One food (Items/OneFood.lua, 26.53.10), and what keeps its place beside it.
+-- One food (Items/OneFood.lua, 26.53.11), and what keeps its place beside it.
 local _, ns = ...
 
 local function foods()
@@ -11,7 +11,7 @@ local function foods()
 end
 local function id(e) return e and e.id end
 
-ns:Register("test", "one food: the one that heals about as well and makes you Well Fed is kept, another only while it's nearly out (26.53.10)", function(t)
+ns:Register("test", "one food: the one that heals about as well and makes you Well Fed is kept, another only while it's nearly out (26.53.11)", function(t)
     local OF = ns.oneFood
     local o = { level = 40, xp = true, dish = true }
     local f = foods()
@@ -32,7 +32,7 @@ ns:Register("test", "one food: the one that heals about as well and makes you We
     t:ok(id(c.pick) == 8364 and not c.backup and not c.dish, "enough of it: that one alone")
 end)
 
-ns:Register("test", "one food: a weak Well Fed dish doesn't take the healing food's place (26.53.10)", function(t)
+ns:Register("test", "one food: a weak Well Fed dish doesn't take the healing food's place (26.53.11)", function(t)
     local OF = ns.oneFood
     local f = { foods()[1], foods()[3] }
     local c = OF.Choose(f, { level = 40, xp = true })
@@ -57,7 +57,7 @@ ns:Register("test", "one food: a weak Well Fed dish doesn't take the healing foo
     t:eq(id(OF.Choose({ foods()[1] }, { level = 10 }).pick), nil, "one you can't eat yet isn't it")
 end)
 
-ns:Register("test", "one food: the Eat button offers only what the bags keep (26.53.10)", function(t)
+ns:Register("test", "one food: the Eat button offers only what the bags keep (26.53.11)", function(t)
     local BI = ns.buffItems
     local function gone(i) return i == 4593 end
     local out = BI.Agreed({ { id = 8364, sub = 5 }, { id = 4593, sub = 5 }, { id = 9, sub = 2 }, { id = 4593, kind = "food", buff = true },
@@ -70,7 +70,7 @@ ns:Register("test", "one food: the Eat button offers only what the bags keep (26
     t:eq(ns.oneFood.Goes(-1), false, "something you don't hold isn't going")
 end)
 
-ns:Register("test", "one food: a food that gives back a share of your health is read (26.53.10)", function(t)
+ns:Register("test", "one food: a food that gives back a share of your health is read (26.53.11)", function(t)
     local D = ns.disposition
     local cake = "Use: Restores 5% of your health and mana per second for 20 sec.  Must remain seated while eating.  You should also probably like the taste of fruitcake."
     t:eq(D.RestorePercent({ { left = cake } }, "food"), 100, "5% a second for 20 seconds: all of it")
@@ -83,7 +83,7 @@ ns:Register("test", "one food: a food that gives back a share of your health is 
     t:ok(D.UnsellableAdvice({ { left = cake } }):find("^eat it"), "one vendors won't buy: it says to eat it")
 end)
 
-ns:Register("test", "leftovers: a quest coming up doesn't keep what's cheap to buy back (26.53.10)", function(t)
+ns:Register("test", "leftovers: a quest coming up doesn't keep what's cheap to buy back (26.53.11)", function(t)
     local D = ns.disposition
     local far = { quest = "A Writ", level = 60 }
     t:eq(D.ComingLetGo(far, 40, 7, 31, false, false), true, "7 Lesser Mana Potions at 31c for a level 60 quest at 40: 2.17s, let go")
@@ -103,7 +103,7 @@ ns:Register("test", "leftovers: a quest coming up doesn't keep what's cheap to b
     t:ok(map[777].quest == "Soon" and map[777].level == 42 and map[777].questID == 2, "two coming up ask for it: the nearer one is gone by")
 end)
 
-ns:Register("test", "gear: what needs a profession you don't have isn't an upgrade, nor kept (26.53.10)", function(t)
+ns:Register("test", "gear: what needs a profession you don't have isn't an upgrade, nor kept (26.53.11)", function(t)
     local G, D = ns.gear, ns.disposition
     local skills = { Tailoring = 150 }
     local function skill(n) return skills[n], skills[n] and 225 end

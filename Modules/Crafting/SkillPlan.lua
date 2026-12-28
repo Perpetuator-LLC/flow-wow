@@ -330,7 +330,7 @@ local function vendorPoints(itemId)
         end
     end
     local pts, onMap = spawnPoints(spawns)
-    -- (26.53.10) And the vendors whose window said they sell it (Sellers.lua), yours or another player's.
+    -- (26.53.11) And the vendors whose window said they sell it (Sellers.lua), yours or another player's.
     local named, mapNow = {}, here()
     for _, n in ipairs(names) do named[n] = true end
     for _, s in ipairs(ns.sellers.Known(itemId)) do
@@ -465,7 +465,7 @@ end
 -- Ranked by whole points, and on a tie the surer recipe first: orange gives
 -- a point every time, while 2 yellows can give none (owner made 2 yellow
 -- Copper Chain Pants, listed above 2 orange belts, and got nothing).
--- bagsOf(itemID) -> count (tests); default: your bags. skip(recipe, its row) -> true: not this one (26.53.10: its
+-- bagsOf(itemID) -> count (tests); default: your bags. skip(recipe, its row) -> true: not this one (26.53.11: its
 -- materials wait for a better recipe, BetterRecipe.lua BR.Skipper).
 -- -> { { recipe, item, reagents, diff, count, points, chance } }
 function SP.MakeNowSkillUps(known, bagsOf, skip)
@@ -1914,7 +1914,7 @@ local function planProfession(prof, t, out, pause)
             local kr = known[name]
             local c = type(kr) == "table" and HM.CHANCE[kr.diff] or 0
             if c > 0 and not onNow[name] and not kr.partial and type(kr.reagents) == "table" and next(kr.reagents)
-                -- (26.53.10) "Make 8 Silk Bandage (First Aid 202 to about 203)": not while the guide's better recipe
+                -- (26.53.11) "Make 8 Silk Bandage (First Aid 202 to about 203)": not while the guide's better recipe
                 -- for the same material only wants learning (BetterRecipe.lua).
                 and not ns.betterRecipe.Waits(kr, c, steps, rank, max, known) then
                 cands[#cands + 1] = { recipe = name, reagents = kr.reagents, chance = c, diff = kr.diff, cap = HM.CAP[kr.diff] }

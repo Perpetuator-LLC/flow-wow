@@ -164,7 +164,7 @@ foreach ($l in $lines) {
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$before) -or $before -le 0 -or $before -eq $quest) { $bad++; continue }
         $inLead["$quest|$before"] = @{ quest = $quest; before = $before }
     } elseif ($f[0] -eq 'V' -and $f.Count -eq 9) {
-        # Who sells a recipe, or something a guide of Flow's buys (Flow 26.53.10, Crafting/Sellers.lua).
+        # Who sells a recipe, or something a guide of Flow's buys (Flow 26.53.11, Crafting/Sellers.lua).
         $item = 0; $npc = 0; $map = 0; $price = 0
         if (-not [int]::TryParse($f[1], [ref]$item) -or $item -le 0 -or -not [int]::TryParse($f[2], [ref]$npc) -or $npc -le 0 `
             -or -not [int]::TryParse($f[3], [ref]$map) -or $map -le 0 -or -not [int]::TryParse($f[6], [ref]$price) -or $price -lt 0 `

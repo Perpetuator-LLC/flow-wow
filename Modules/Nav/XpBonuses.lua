@@ -146,7 +146,7 @@ end
 function XB.Foods()
     local out = {}
     for _, it in ipairs(BN.BagItems()) do
-        -- (26.53.10: not one the bags let go, OneFood.lua: they'd be kept for this, or counted and then gone.)
+        -- (26.53.11: not one the bags let go, OneFood.lua: they'd be kept for this, or counted and then gone.)
         if type(it.line) == "string" and it.line:lower():find("well fed", 1, true) and not ns.oneFood.Goes(it.id) then
             out[#out + 1] = { id = it.id, name = it.name, n = it.n }
         end

@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Crafting/BetterRecipe.lua
--- Materials wait for the recipe that levels you, when only that recipe is missing (26.53.10).
+-- Materials wait for the recipe that levels you, when only that recipe is missing (26.53.11).
 --
 -- "I almost want to keep the silk for that [Heavy Silk Bandage], because that's what we'll use to level it all up,
 -- right?" The route said "Make 8 Silk Bandage (First Aid 202 to about 203)": a green recipe, a stack of silk for about

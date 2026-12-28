@@ -208,7 +208,7 @@ function G.TipLine(link, rule, s)
     local said = {}
     for _, l in ipairs(s.lines or {}) do
         local t = type(l.left) == "string" and l.left or ""
-        -- (26.53.10: and what it asks of you: "Servomechanic Sledgehammer requires engineering" wasn't in a save.)
+        -- (26.53.11: and what it asks of you: "Servomechanic Sledgehammer requires engineering" wasn't in a save.)
         if t:find("^Equip:") or t:find("^Use:") or t:find("^Chance on hit:") or t:find("^Requires ") then said[#said + 1] = t end
     end
     return string.format("  %s {%s}: %d line(s), %s%s%s; %s", tostring(link), tostring(rule), #(s.lines or {}),

@@ -289,6 +289,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.10** A dungeon you pick is planned however low it is, and its entrance even with nothing left; a click on a quest in Flow Dungeon Map opens its quest line with what to do now and the way; the list says how far from your level each dungeon is, yours first; a waiting custom route says why (not checked in game yet). *`/flow dungeonmap`, Quests; the Flow Router's title*
 - **26.53.7** Flow Dungeon Map's list: a box on each dungeon puts it on your route; two filters, My dungeons and My level; counts in words ("all 5 quests done"). One tick and one custom route entry in place of three choices (not checked in game yet). *`/flow dungeonmap`, the list at the left; Ctrl + "Add this dungeon to my custom route" clears it first*
 - **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; Flow Settings, In a group, "Say what's left before you leave a dungeon"*
 - **26.52.81** Each dungeon's row in the Flow menu has a box that puts it on your route or takes it off; its name opens its menu; "Only those I have quests for" unticks the rest (not checked in game yet). *The Flow menu, Dungeons; Ctrl + click a row*
@@ -344,8 +345,8 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
-- **26.53.10** One food: the one that heals about as well as your best and makes you Well Fed, for the bags, the Eat button and the XP bonuses alike; another stays only while you have fewer than 5 of it (not checked in game yet). *Point at a food in your bags; Flow Settings, Loot and selling: Keep only your best food and drink*
-- **26.53.10** What needs a profession you don't have (gear, bombs) goes, and so does what's cheap to buy back for a quest more than 5 levels away (not checked in game yet). *Point at the item: the reason says which*
+- **26.53.11** One food: the one that heals about as well as your best and makes you Well Fed, for the bags, the Eat button and the XP bonuses alike; another stays only while you have fewer than 5 of it (not checked in game yet). *Point at a food in your bags; Flow Settings, Loot and selling: Keep only your best food and drink*
+- **26.53.11** What needs a profession you don't have (gear, bombs) goes, and so does what's cheap to buy back for a quest more than 5 levels away (not checked in game yet). *Point at the item: the reason says which*
 - **26.53.5** Flow Seller keeps things for quests you can take now, and buys back what it sold when a quest asks for it (not checked in game yet). At any vendor, while it's in the buyback tab.
 - **26.52.119** A bag bigger than one in your bank is kept and swapped in there: "Swap bag" on Flow Banker's Summary; the bag that comes out is sold or auctioned (not checked in game yet). *At a bank, Flow Banker*
 - **26.52.119** The last 200 vendor sales of each character, with when, the price and why, yours too (not checked in game yet). *The diagnostics, "vendor sales"*
@@ -379,8 +380,8 @@ list to walk through.
 
 ## Professions
 
-- **26.53.10** A green recipe doesn't use up a material the levelling guide's better recipe takes when you only have to learn that one; the material names it and who sells it (not checked in game yet). *Point at the material; Flow Professions, point at a profession's button*
-- **26.53.10** Who sells a recipe is learned from the vendors you open, for the route's buying steps, and shared with `/flow places share` (not checked in game yet)
+- **26.53.11** A green recipe doesn't use up a material the levelling guide's better recipe takes when you only have to learn that one; the material names it and who sells it (not checked in game yet). *Point at the material; Flow Professions, point at a profession's button*
+- **26.53.11** Who sells a recipe is learned from the vendors you open, for the route's buying steps, and shared with `/flow places share` (not checked in game yet)
 - **26.52.3** Professions mode: tick which professions (or all) and the whole route is raising them, to 300, no quests, until you stop it; a cap or a high level area is said plainly; Buy what it needs is a tick (not checked in game). *The Flow menu, Professions; the violet bar under the Flow Tracker stops it; `/flow prof focus fishing|all|buy|off`*
 - **26.52.3** Where to fish: the nearest water your skill can fish, learned from your own catches (not checked in game). *Professions mode, Fishing*
 - **26.52.3** A profession's next tier (Journeyman Cooking) is a route step under the Trainers tick, on by default (not checked in game). *The Flow menu, Route, Trainers*

@@ -316,7 +316,7 @@ local function verdictOf(item, key, mark)
                 v.reason = table.concat(reasons, "; ")
             end
             v = refusedGuard(v, item)
-            -- (26.53.10: a quest coming up wants it, and it's cheap to buy back: said where it goes.)
+            -- (26.53.11: a quest coming up wants it, and it's cheap to buy back: said where it goes.)
             if item.cheapLater and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.cheapLater end
             cache[key] = v
             return v
@@ -688,7 +688,7 @@ function D.UnsellableAdvice(lines, ahPrice, money)
         if text:find("This Item Begins a Quest", 1, true) then return "it begins a quest: right-click it to read it" end
         if not use and text:find("^Use: ") then use = text:sub(6) end
     end
-    if use and use:find("while eating", 1, true) then return "eat it (right-click), vendors won't buy it: " .. use end   -- (26.53.10)
+    if use and use:find("while eating", 1, true) then return "eat it (right-click), vendors won't buy it: " .. use end   -- (26.53.11)
     if use then return "use it (right-click): " .. use end
     if ahPrice and ahPrice > 0 then
         return string.format("vendors won't buy it; about %s at the auction house", (money or tostring)(ahPrice))
@@ -774,7 +774,7 @@ reg("quest", 5, function(i)
     if i.classID == 12 then return questMarks(i, "quest item") end
 end)
 
--- (26.53.10) A quest coming up doesn't keep what's cheap to buy back when its time comes: "I don't know that we
+-- (26.53.11) A quest coming up doesn't keep what's cheap to buy back when its time comes: "I don't know that we
 -- necessarily want to keep things that are easy to buy at the AH and that are cheap. So maybe we add a threshold."
 -- Seven Lesser Mana Potions sat in the bags and bank of a level 40 for a level 60 writ. Not kept when all of it holds:
 -- its quest isn't in your log, it's more than D.COMING_LEVELS levels above you, and what you hold of it costs less
@@ -925,7 +925,7 @@ local function professionMaterial(i)
                 end
             end
         end
-        -- (26.53.10) Kept for the guide's better recipe, which you haven't got: that one is named, and what's missing.
+        -- (26.53.11) Kept for the guide's better recipe, which you haven't got: that one is named, and what's missing.
         -- "for First Aid: Silk Bandage" was said of an amount that's Heavy Silk Bandage's.
         if ns.api.Skill(prof) then
             local okB, better, why = pcall(ns.betterRecipe.For, prof, i.id)
@@ -1670,7 +1670,7 @@ function D.RestoreOf(lines, kind)
     end
     return nil
 end
--- (26.53.10) Pure: the share of your health (or mana) one gives back, in percent, when its tooltip says it that way:
+-- (26.53.11) Pure: the share of your health (or mana) one gives back, in percent, when its tooltip says it that way:
 -- "Restores 5% of your health and mana per second for 20 sec." is 100. A fruitcake read as "?" and was called weaker
 -- than a Wild Hog Shank.
 function D.RestorePercent(lines, kind)
@@ -1867,7 +1867,7 @@ reg("needsTraining", 35, function(i)
     end
 end)
 
--- (26.53.10) Gear that needs more of a profession you have, or one you mean to learn: kept, and it says for what. One
+-- (26.53.11) Gear that needs more of a profession you have, or one you mean to learn: kept, and it says for what. One
 -- you don't have and don't plan: "unneededGear" below lets it go.
 reg("needsProfession", 34, function(i)
     local n = i.gear and i.gear.needsProf

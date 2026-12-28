@@ -211,7 +211,7 @@ function BI.FoodFor()
     return class, (ns.LevelingRole and ns:LevelingRole() or nil)
 end
 
--- (26.53.10) Only the Well Fed food the bags keep is offered (OneFood.lua): the button had its own favourite, and the
+-- (26.53.11) Only the Well Fed food the bags keep is offered (OneFood.lua): the button had its own favourite, and the
 -- bags sold it, or kept a second one for it. Everything else in the list passes. goes(id) -> bool (tests; nil: OF.Goes)
 function BI.Agreed(items, goes)
     goes = goes or ns.oneFood.Goes

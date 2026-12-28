@@ -254,7 +254,7 @@ G.CLASS_PROFICIENCY = {
     DRUID   = { [4] = set(0, 1, 2, 8), [2] = set(4, 5, 6, 10, 13, 15, 20) },
 }
 
--- (26.53.10) Gear that asks for a profession: "Servomechanic Sledgehammer requires engineering", and Flow kept it for
+-- (26.53.11) Gear that asks for a profession: "Servomechanic Sledgehammer requires engineering", and Flow kept it for
 -- an effect it couldn't score, and would have offered it as an upgrade. The game's tooltip says so ("Requires
 -- Engineering", "Requires Engineering (200)"), and only that is gone by.
 -- Pure: the profession those needs ask for that you can't meet, or nil. needs: ns.api.SkillNeeds'; skill(name) ->

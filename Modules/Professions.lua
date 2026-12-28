@@ -157,7 +157,7 @@ local function build()
             end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
-            -- (26.53.10) "We're just not cooking. Like, what's going on there?": what waits for a recipe (BetterRecipe.lua).
+            -- (26.53.11) "We're just not cooking. Like, what's going on there?": what waits for a recipe (BetterRecipe.lua).
             if PC.Of(self.prof) ~= PC.NOTNOW then
                 for _, r in ipairs(ns.betterRecipe.HeldFor(self.prof)) do GameTooltip:AddLine(ns.betterRecipe.HeldText({ r }), 1, 0.82, 0.4, true) end
             end

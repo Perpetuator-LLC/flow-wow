@@ -528,7 +528,7 @@ function H.Lines()
                 if entries and n > 0 then
                     local uses = H.Uses(prof, id, entries, ctx)
                     local op = H.Opinion(uses, nil, ctx.rank, ctx.npc)
-                    local better, whyBetter = ns.betterRecipe.For(prof, id)   -- (26.53.10)
+                    local better, whyBetter = ns.betterRecipe.For(prof, id)   -- (26.53.11)
                     local parts = {}
                     for i = 1, math.min(#uses, 3) do parts[#parts + 1] = H.UseText(uses[i], nameOf, money) end
                     if #uses > 3 then parts[#parts + 1] = string.format("+%d more", #uses - 3) end
