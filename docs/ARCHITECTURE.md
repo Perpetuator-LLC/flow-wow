@@ -212,7 +212,7 @@ under "--- pull".
 `FF.Casts(b)` read what a button casts from its attributes; paint from those, never from the plan. `FF.Follow` repaints in a fight, `FF.Forget` drops what was
 remembered as written. An empty press's picture is `EP.Place(frame, empty)`. **Steady presses** (`Modules/Rotation/SteadyPress.lua`): `BP.SteadyCands(o)`,
 `BP.SteadyHomes(cands, buttons)`, `BP.HomesPut` / `BP.HomesKeep` (pure), `BP.LayoutKey()` (kept on each pull as `rec.layout`), `PW.Strays(list, only)`.
-`Au.HeldNow()`, `Au.combos`: the modifier keys the game says are down.
+`Au.HeldNow()`, `Au.combos`: the modifier keys the game says are down. (26.52.116) `ns.keyTrail` (KeyTrail.lua): `KT.Key`, `KT.Click`, `KT.Pressed`, `KT.Lines`.
 
 (0.35.996) **The editor's rules** (`Situations.lua`, `ButtonPins.lua`): a choice is a spell, an item or `{ pick = true }` (follow Flow's pick);
 `S.IdOf`, `S.Swap(tab, b, slot, pin)` and `P.Choose` (a swap), `S.MineOn` / `S.SetMine` (Flow's choices or yours, per mode), `P.Pinnable` is true

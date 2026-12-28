@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.52.116
+
+Not checked in game yet:
+
+- **The diagnostics follow the keys of buttons 2 to 4 from the keyboard to the cast**, to find out why Ctrl + Shift + F cast Thorns. What was kept so far couldn't tell Ctrl + Shift let go a moment before F from F alone,
+  or from three keys held, and said nothing of a press that never reached Flow's button. Now each step is a line: the key going down with every Ctrl, Shift and Alt held and what the game has it bound to, the click that reached
+  the button, and any cast of yours that came by none of Flow's four buttons. The cause itself isn't known yet, and nothing here changes what a key does.
+
 ## 26.52.115
 
 Not checked in game yet:

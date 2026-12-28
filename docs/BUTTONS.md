@@ -117,6 +117,12 @@ diagnostics' "presses of buttons 2 to 4". Since 26.52.115 each says which Ctrl, 
 has no press for Ctrl + Alt or all three, and reads those as none), and a line above them counts every combination the
 game has reported.
 
+Under them, since 26.52.116 (`KeyTrail.lua`): what the game has each of their keys bound to, and each key from the keyboard to
+the cast: it went down (what was held), a click reached the button (its name, going down or coming up), a cast that came by none of
+Flow's buttons. The game casts as the key goes down (its own setting); the click of the key coming up is kept too, and with
+Ctrl + Shift let go first it reads as the plain key: it says "(the key coming up)". Buttons 3 and 4 have one click name, so a press
+is named by what's held; button 2's presses have names of their own.
+
 ### One press for each heal, cure and buff (26.52.115)
 
 On a button without Fight a spell's press doesn't depend on your form, on a fight, on what's due or on a `/reload`

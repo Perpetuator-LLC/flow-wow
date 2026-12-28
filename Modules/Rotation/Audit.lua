@@ -245,7 +245,8 @@ function Au.PressLine(r)
     local set = (r.set and (r.type or "?") .. " " .. named(r.set) .. (r.unit and (" on " .. tostring(r.unit)) or ""))
         or (ns.emptyPress.Empty(r.type) and "nothing") or tostring(r.type)
     if r.slot then set = set .. " on your equipment slot " .. tostring(r.slot) end
-    return string.format("%s button %s %s: icon %s; set to %s; %s; %s%s; sent %s%s%s", tostring(r.at), tostring(r.b), Au.PressName(r.press),
+    return string.format("%s button %s %s%s: icon %s; set to %s; %s; %s%s; sent %s%s%s", tostring(r.at), tostring(r.b), Au.PressName(r.press),
+        r.down == false and " (the key coming up)" or "",
         r.icon and named(r.icon) or r.words or "empty", set,
         r.speed == nil and "moving: the game doesn't say" or (r.speed > 0 and string.format("moving (%.1f yd/s)", r.speed) or "standing still"),
         r.form or "no form", r.combat and ", in a fight" or "", tostring(r.sent or "nothing"),
@@ -311,6 +312,7 @@ function Au.PressLines()
     out[#out + 1] = Au.ComboLine()
     if #Au.presses == 0 then out[#out + 1] = "  none yet" end
     for _, r in ipairs(Au.presses) do out[#out + 1] = "  " .. Au.PressLine(r) end
+    for _, l in ipairs(ns.keyTrail.Lines()) do out[#out + 1] = l end   -- (26.52.116)
     return out
 end
 local function noteFaults(r, kind)
@@ -405,10 +407,11 @@ local function which(btn, button)
     return Au.OTHERS[btn:GetName() or ""], Au.PressId(button, mod), mod
 end
 
-local function onClick(btn, button)
+local function onClick(btn, button, down)
     local b, id, mod = which(btn, button)
     if not b or button == "RightButton" then return end
     local now = GetTime()
+    ns.keyTrail.Click(b, iconOf[btn] and id or button, down)
     if Au.SamePress(other, b, id, now) then return end
     if other then settleOther(nil) end
     local okP, p = pcall(pressOf, btn, b, button, mod)
@@ -417,7 +420,7 @@ local function onClick(btn, button)
     local okF, form = pcall(A.Form)
     local main = _G[b == 2 and "FlowBuffButton" or ("FlowButton" .. b)]
     other.rec = Au.KeepPress({ at = date("%H:%M:%S"), b = b, press = id, icon = p.icon, type = p.type, set = p.set, unit = p.unit, still = p.still,
-        slot = p.slot, words = p.words, held = Au.HeldNow(),
+        slot = p.slot, words = p.words, held = Au.HeldNow(), down = down,
         speed = ns.buffItems and ns.buffItems.Speed() or nil, form = okF and form or nil, combat = other.combat,
         mod = (not iconOf[btn] and button ~= ns.emptyPress.KEY and Au.PressName(id) ~= "key") or nil,
         keyItem = main and main:GetAttribute("type") == "item" and main:GetAttribute("item") or nil })
@@ -454,6 +457,7 @@ local function preClick(btn, button)
     local b, id = which(btn, button)
     b = b or Au.PRESSES[btn:GetName() or ""]
     if not b or button == "RightButton" then return end
+    ns.keyTrail.Pressed()
     if b == 1 then id = tostring(button or "LeftButton") end
     if Au.Ends(other, b, id, GetTime()) then settleOther(nil) end
     -- (A cast sent before a new press began was an earlier press's: its PostClick mustn't take it. The key's

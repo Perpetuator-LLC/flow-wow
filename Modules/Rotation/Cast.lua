@@ -1541,6 +1541,7 @@ if spy.SetPropagateKeyboardInput then
     spy:EnableKeyboard(true)
 end
 spy:SetScript("OnKeyDown", function(_, key)
+    pcall(ns.keyTrail.Key, key)   -- (26.52.116: buttons 2 to 4's keys, KeyTrail.lua)
     local mine
     for _, k in ipairs(ns.db and ns.db.cast and C.KeysOf(ns.db.cast) or {}) do
         if key == k:match("[^-]+$") then mine = k end
@@ -1570,6 +1571,7 @@ local MOUSE_KEY = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BU
 ns:On("GLOBAL_MOUSE_DOWN", function(button)
     local key = MOUSE_KEY[button or ""]
     if not key or not (ns.db and ns.db.cast) then return end
+    pcall(ns.keyTrail.Key, key)
     for _, k in ipairs(C.KeysOf(ns.db.cast)) do
         if k:match("[^-]+$") == key then
             if E.NoteKeyPress then E.NoteKeyPress() end

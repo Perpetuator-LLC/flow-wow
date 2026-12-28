@@ -281,6 +281,48 @@ ns:Register("test", "press watch: a heal or a buff that moved between forms is s
     t:ok(#PW.Strays({ a, b }, b) == 1 and #PW.Strays({ a, b }, a) == 0, "said at the pull that moved it")
 end)
 
+ns:Register("test", "press audit: every press of button 4 is kept under its own name, Ctrl + Shift too", function(t)
+    local Au, HR = ns.audit, ns.heldRing
+    local btn = _G.FlowButton4
+    if InCombatLockdown() or not btn or Au._Other() then t:ok(true, "no button 4, or a press waiting: skipped") return end
+    local mod, note, presses, trail = HR.Mod, ns.problems.Note, Au.presses, ns.keyTrail.list
+    Au.presses, ns.keyTrail.list = {}, {}
+    ns.problems.Note = function() end
+    local ok, err = pcall(function()
+        for _, m in ipairs({ { "shift", "Shift" }, { "ctrl", "Ctrl" }, { "alt", "Alt" }, { "more", "Ctrl + Shift" }, { nil, "key" } }) do
+            HR.Mod = function() return m[1] end
+            Au._OnClick(btn, "LeftButton", true)
+            local r = Au.presses[#Au.presses]
+            t:eq(r and Au.PressName(r.press), m[2], m[2] .. ": kept")
+            Au._ForgetOther()
+        end
+        -- Ctrl + Shift let go before F: the click of the key coming up is no press of the plain key.
+        Au._OnClick(btn, "LeftButton", false)
+        Au._ForgetOther()
+        local line = Au.PressLine(Au.presses[#Au.presses])
+        t:ok(line:find("button 4 key (the key coming up)", 1, true) ~= nil, "the key coming up says so: " .. line)
+        t:eq(#ns.keyTrail.list, 6, "and each click is on the trail")
+    end)
+    HR.Mod, ns.problems.Note, Au.presses, ns.keyTrail.list = mod, note, presses, trail
+    Au._ForgetOther()
+    t:ok(ok, tostring(err))
+end)
+
+ns:Register("test", "press audit: a key from the keyboard to the cast", function(t)
+    local KT = ns.keyTrail
+    t:eq(KT.Combo("F", true, true, false), "CTRL-SHIFT-F", "Ctrl + Shift")
+    t:eq(KT.Combo("F", true, true, true), "ALT-CTRL-SHIFT-F", "all three, in the game's order")
+    local mine = { { 2, "SHIFT-E" }, { 3, "R" }, { 4, "F" } }
+    t:ok(KT.ButtonOf("F", mine) == 4 and KT.ButtonOf("E", mine) == 2 and KT.ButtonOf("W", mine) == nil, "whose key it is, whatever is held")
+    local line = KT.KeyLine("19:49:58", "F", 4, "left Ctrl + left Shift", "CTRL-SHIFT-F", "")
+    t:ok(line:find("CTRL-SHIFT-F bound to nothing", 1, true) ~= nil, "a combination nobody has: " .. line)
+    t:ok(KT.ByFlow(10, 10.4) and not KT.ByFlow(10, 13) and not KT.ByFlow(nil, 10), "a cast 3 s after a press isn't that press's")
+    local list = {}
+    for i = 1, KT.KEEP + 5 do KT.Add("l" .. i, list) end
+    t:ok(#list == KT.KEEP and list[1] == "l6", "the newest are kept")
+    t:runs("the lines", KT.Lines)
+end)
+
 ns:Register("test", "press audit: the modifier keys the game says are down, each by itself", function(t)
     local Au = ns.audit
     t:eq(Au.HeldWords({}), "none", "none")
