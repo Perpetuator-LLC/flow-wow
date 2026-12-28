@@ -185,6 +185,13 @@ function S.FactRecords(lines)
                 out[#out + 1] = line("fact", { { "type", "repnone" }, { "npc", tonumber(npc) }, { "kills", tonumber(kills) },
                     { "name", name ~= "" and name or nil } })
             end
+        elseif t == "I" then
+            -- (26.52.120) Where a quest's thing lies inside a dungeon (DungeonPickups.lua).
+            local quest, i, area, boss, name = l:match("^I|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$")
+            if quest then
+                out[#out + 1] = line("fact", { { "type", "pickup" }, { "quest", tonumber(quest) }, { "i", i }, { "area", area },
+                    { "boss", tonumber(boss) ~= 0 and tonumber(boss) or nil }, { "name", name ~= "" and name or nil } })
+            end
         elseif t == "A" then
             -- (0.35.869) The strongest enemy that attacked an escort (EscortFoes.lua).
             local quest, lv, name = l:match("^A|([^|]*)|([^|]*)|([^|]*)$")

@@ -23,7 +23,7 @@
 -- Leaving: inside, the game says nothing of where you stand (the diagnostics'
 -- "said where you were in 0 of 18021 look(s)"), so heading for the way out can't
 -- be told. When you come out alive with a quest of the dungeon not done, Flow says
--- so once: "Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber".
+-- so once: "Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber". (26.52.120: while you're still inside, DungeonLeft.lua.)
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -32,6 +32,7 @@ ns.dungeonTracker = DT
 
 DT.MAX_LOOT = 3   -- drop rows at most
 DT.READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
+DT.LEFT = "Interface\\RaidFrame\\ReadyCheck-NotReady"   -- (26.52.120) still to do with the last boss dead
 DT.BOSS = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 DT.REBUILD = 30   -- seconds before the boss list is read again (sooner after a kill, never in a fight unless there's none)
 
@@ -65,29 +66,33 @@ function DT.Short(text)
 end
 
 -- Pure: what's left of a quest, its objectives not done, in short words. -> list
+-- (26.52.120: only what's done in the wing you're in, when the log was read for it: DungeonLeft.lua DL.Adjust. A thing
+-- that lies there says so: "pick up Beginnings of the Undead Threat (0/1)".)
 function DT.Left(q)
     local out = {}
     for _, o in ipairs(q and q.objectives or {}) do
-        if not o.finished then out[#out + 1] = DT.Short(o.text) end
+        if not o.finished and not o.elsewhere then out[#out + 1] = ns.dungeonLeft.Words(o) end
     end
     return out
 end
 
--- Pure: a quest's state: "failed", "done" (finished: hand it in) or "todo".
+-- Pure: a quest's state: "failed", "done" (finished: hand it in), "todo", or "else" (the rest of it is in another wing).
 function DT.State(q)
     if q.failed then return "failed" end
-    if q.complete or (#(q.objectives or {}) > 0 and #DT.Left(q) == 0) then return "done" end
+    if q.complete then return "done" end
+    if #(q.objectives or {}) > 0 and #DT.Left(q) == 0 then return ns.dungeonLeft.Rest(q) and "else" or "done" end
     return "todo"
 end
 
--- Pure: a quest's row. name: the dungeon's.
-function DT.QuestRow(q, name)
+-- Pure: a quest's row. name: the dungeon's; over: the wing's last boss is dead, so what's left stands out (26.52.120).
+function DT.QuestRow(q, name, over)
     local state = DT.State(q)
     local title = tostring(q.title or ("quest " .. tostring(q.id)))
     local tip = { title .. (q.level and string.format(" (level %d)", q.level) or "") }
     for _, o in ipairs(q.objectives or {}) do
         tip[#tip + 1] = (o.finished and string.format("|T%s:12:12|t |cff66ff66", DT.READY) or "|cffffffff- ")
-            .. DT.Short(o.text) .. "|r"
+            .. DT.Short(o.text) .. "|r" .. (o.elsewhere and not o.finished and ("  |cff888888(in " .. o.elsewhere .. ")|r") or "")
+        if o.where and not o.finished then tip[#tip + 1] = "    " .. o.where end
     end
     local text
     if state == "failed" then
@@ -95,9 +100,17 @@ function DT.QuestRow(q, name)
         tip[#tip + 1] = "Failed: abandon it in your quest log and take it again."
     elseif state == "done" then
         text = string.format("|T%s:12:12|t |cff66ff66%s: done|r", DT.READY, title)
-        tip[#tip + 1] = "Done: hand it in (the route takes you there once you're out)."
+        tip[#tip + 1] = q.parked and "Done: its things are in your bank, kept for the hand-in (Flow Banker)."
+            or "Done: hand it in (the route takes you there once you're out)."
+    elseif state == "else" then
+        text = string.format("|cff888888%s: the rest is in %s|r", title, ns.dungeonLeft.Rest(q))
+        tip[#tip + 1] = "Nothing left for it here: the rest is in " .. ns.dungeonLeft.Rest(q) .. "."
     else
         text = string.format("|cffffd200%s|r  %s", title, table.concat(DT.Left(q), ", "))
+        if over then
+            local hex = ns.theme.arrow.hex or "ff9040"
+            text = string.format("|T%s:12:12|t |cff%sStill here: %s|r  %s", DT.LEFT, hex, title, table.concat(DT.Left(q), ", "))
+        end
         tip[#tip + 1] = "Done in " .. tostring(name) .. ": finish it before you leave."
         tip[#tip + 1] = "Shift-click: Flow Dungeon Map on this quest (its marks and its boss lit)."
     end
@@ -123,6 +136,15 @@ function DT.Ahead(built, killed, killedNames)
     return out, all
 end
 
+-- (26.52.120) Pure: the boss list of one wing. "Next boss: Interrogator Vishas, 8 of 12" stood there in the Library: he's in
+-- the Graveyard, and the 12 were all four wings'. A wing none of the list is filed under: the whole list.
+function DT.OfWing(built, wing)
+    if not (built and wing) then return built end
+    local out = {}
+    for _, b in ipairs(built.bosses or {}) do if b.wing == wing then out[#out + 1] = b end end
+    return #out > 0 and { bosses = out } or built
+end
+
 -- Pure: the drops of the bosses ahead worth a look: an upgrade for the spec judged, or a quest of your log's.
 -- -> { { row, boss = entry } }, at most max, the next boss's first.
 function DT.Loot(ahead, max)
@@ -138,20 +160,22 @@ end
 
 -- Pure: the group's rows. name: the dungeon; log: ns.quests.Log's list; opts (all optional): dungeonOf(id),
 -- built (DB.Build), killed, killedNames, role (the spec drops are judged for), max (rows at most),
--- rowText(r, role) (a drop's words). -> rows, title words ("in Razorfen Kraul, 2 to do")
+-- rowText(r, role) (a drop's words), over (the wing's last boss is dead), wing (only its bosses).
+-- -> rows, title words ("in Razorfen Kraul, 2 to do")
 -- Each row: { kind = "head"|"quest"|"more"|"boss"|"loot", text, tip = { lines }, key, quest, open = "quests"|"map" }.
 function DT.Rows(name, log, opts)
     opts = opts or {}
     local max = opts.max or 10
     local quests, todo = {}, 0
     for _, q in ipairs(log or {}) do
-        if DT.Belongs(q, name, opts.dungeonOf) then quests[#quests + 1] = DT.QuestRow(q, name) end
+        if DT.Belongs(q, name, opts.dungeonOf) then quests[#quests + 1] = DT.QuestRow(q, name, opts.over) end
     end
     -- What's left to do first, then what's done (it ticks off to the bottom), each in your log's order.
     local ordered = {}
-    for _, r in ipairs(quests) do if r.state ~= "done" then ordered[#ordered + 1] = r; todo = todo + 1 end end
+    for _, r in ipairs(quests) do if r.state ~= "done" and r.state ~= "else" then ordered[#ordered + 1] = r; todo = todo + 1 end end
+    for _, r in ipairs(quests) do if r.state == "else" then ordered[#ordered + 1] = r end end
     for _, r in ipairs(quests) do if r.state == "done" then ordered[#ordered + 1] = r end end
-    local ahead, all = DT.Ahead(opts.built, opts.killed, opts.killedNames)
+    local ahead, all = DT.Ahead(DT.OfWing(opts.built, opts.wing), opts.killed, opts.killedNames)
     local loot = DT.Loot(ahead, DT.MAX_LOOT)
     local bossRows = all > 0 and 1 or 0
     -- Room: the head, the boss line, at least one drop when there is one; the quests take the rest.
@@ -267,7 +291,11 @@ function DT.Collect(max)
     if not name then return nil end
     local okL, log = pcall(ns.quests and ns.quests.Log or function() return {} end)
     if not okL then ns:Log("dungeon", "tracker: quest log: " .. tostring(log)) log = {} end
-    local killed, names = DT.Killed(name)
+    -- (26.52.120) This visit's own kills, and your log read for the wing you're in (DungeonLeft.lua).
+    local visit = ns.dungeonLeft.VisitFor(name)
+    log = ns.dungeonLeft.Log(name, log)
+    local killed, names
+    if visit then killed, names = ns.dungeonLeft.KillsOf(visit) else killed, names = DT.Killed(name) end
     local n = 0
     for _ in pairs(killed) do n = n + 1 end
     for _ in pairs(names) do n = n + 1 end
@@ -276,6 +304,7 @@ function DT.Collect(max)
     local rows, title = DT.Rows(name, log, {
         dungeonOf = ns.dungeons and ns.dungeons.DoneIn,   -- (26.52.74: not one given in here and done outside)
         built = DT.Built(name, n), killed = killed, killedNames = names, role = role, max = max,
+        over = visit and visit.over ~= nil, wing = visit and visit.wing,
         rowText = F and F.RowText,
         tipLines = DB and DB.TipLines and function(r) return DB.TipLines(r, DB.TipName and DB.TipName() or nil) end,   -- (0.35.962: several specs ticked: each named)
     })
@@ -332,10 +361,17 @@ end
 local function moved()
     local ghost = UnitIsDeadOrGhost and ns.api and ns.api.Safe and ns.api.Safe(UnitIsDeadOrGhost("player")) == true or false
     local okL, log = pcall(ns.quests and ns.quests.Log or function() return {} end)
-    local was, lines = DT.Moved(DT.Inside(), ghost, okL and log or {}, ns.dungeons and ns.dungeons.DoneIn)
+    -- (26.52.120) What's left in the wing you were in, not the whole dungeon; and to go back in while that can be done.
+    log = ns.dungeonLeft.Log(DT.wasIn, okL and log or {})
+    local was, lines = DT.Moved(DT.Inside(), ghost, log, ns.dungeons and ns.dungeons.DoneIn)
     if not was then return end
-    ns:Print(string.format("you left %s with %s of its quests not done:", was, #lines == 1 and "one" or tostring(#lines)))
+    local v = ns.dungeonLeft.cur
+    if v and v.name ~= was then v = nil end
+    ns:Print(string.format("you left %s with %s of its quests not done:", v and ns.dungeonLeft.Place(v) or was, #lines == 1 and "one" or tostring(#lines)))
     for _, l in ipairs(lines) do print("  " .. l) end
+    if not (v and v.reset) then
+        print("  Go back in while the run is still there." .. (v and ns.dungeonLeft.OnRoute(v.key) and " Your route keeps the way in." or ""))
+    end
     if UIErrorsFrame and UIErrorsFrame.AddMessage then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, lines[1], 1, 0.82, 0) end
     ns:Log("dungeon", "tracker: left " .. tostring(was) .. " with " .. #lines .. " quest(s) not done")
     DT.lastLeft = { name = was, n = #lines, at = time() }
@@ -343,6 +379,7 @@ end
 local function soon() if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(moved) end) end end
 ns:On("PLAYER_ENTERING_WORLD", soon)
 ns:On("ZONE_CHANGED_NEW_AREA", soon)
+ns:On("PLAYER_UNGHOST", soon)   -- (26.52.120: brought back outside is leaving too)
 -- A count that moves shows at once, not at the tracker's next look (every 2 s in a dungeon). The game sends
 -- this many times a kill: one refresh for a burst of them.
 local queued = false

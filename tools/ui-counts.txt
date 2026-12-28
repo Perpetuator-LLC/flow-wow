@@ -58,6 +58,7 @@ close Modules\Items\PriceChart.lua 1
 close Modules\Items\PriceExperiments.lua 1
 close Modules\Items\PriceLadder.lua 1
 close Modules\Nav\DungeonMap.lua 1
+close Modules\Nav\DungeonNotice.lua 1
 close Modules\Nav\Nav.lua 2
 close Modules\Nav\PlanView.lua 1
 close Modules\Nav\QuestLine.lua 1

@@ -1331,18 +1331,32 @@ function D.QuestParts(id)
     if s.NPC and s.NPC[1] then parts.giver = place(s.NPC[1])
     elseif s.GameObject and s.GameObject[1] then parts.giver = place(s.GameObject[1], true)
     elseif s.Item and s.Item[1] then parts.drops, parts.item = dropped(s.Item[1]) end
-    for _, o in ipairs(q.ObjectiveData or {}) do
+    for i, o in ipairs(q.ObjectiveData or {}) do
         local from, what = {}, nil
         if o.Type == "monster" and o.Id then from[1] = place(o.Id)
         elseif o.Type == "object" and o.Id then from[1] = place(o.Id, true)
         elseif o.Type == "killcredit" then for _, n in ipairs(o.IdList or {}) do from[#from + 1] = place(n) end
         elseif o.Type == "item" and o.Id then from, what = dropped(o.Id) end
-        if what or #from > 0 then parts.needs[#parts.needs + 1] = { what = what, from = from } end
+        if what or #from > 0 then parts.needs[#parts.needs + 1] = { what = what, from = from, i = i, type = o.Type } end
     end
     local fin = ns.quests.FinisherOf(q)
     if fin.NPC and fin.NPC[1] then parts.ender = place(fin.NPC[1])
     elseif fin.GameObject and fin.GameObject[1] then parts.ender = place(fin.GameObject[1], true) end
     return parts
+end
+-- (26.52.120, DungeonLeft.lua) A quest done in a dungeon: what it needs (QuestParts' needs) and the wings it has
+-- something in (none: a dungeon without wings, or not known). nil: Questie doesn't say, or isn't read yet.
+function D.NeedsOf(id)
+    local p = dungeonFor(id)
+    if not p then return nil end
+    local parts = D.QuestParts(id)
+    return { needs = parts and parts.needs or {}, wings = p.wings }
+end
+-- A boss that isn't always there (Questie's rank: 2 a rare elite, 4 a rare).
+function D.IsRare(id)
+    local n = npc(id)
+    local rank = n and tonumber(n.rank)
+    return rank == 2 or rank == 4
 end
 -- D.FitOf for a quest at your level (level: another's), or nil when no dungeon decides.
 function D.Fit(id, level)
@@ -2098,6 +2112,7 @@ local function currentDungeon()
 end
 
 D.Current = currentDungeon   -- (the key of the dungeon you're in, or nil)
+function D.NameOf(key) local d = key and dungeons and dungeons[key] return d and d.name or nil end
 
 -------------------------------------------------------------------------------
 -- Walking in: which of this dungeon's quests you have, and which you don't
@@ -2170,8 +2185,12 @@ local function onEnter()
     if not here then saidFor = nil return end
     if here == saidFor then return end
     saidFor = here
+    -- (26.52.120: what's yours to do in this wing is said by DungeonLeft.lua, a line for each thing: not the names twice.)
+    local theirs = ns.dungeonLeft.Says(here)
     for i, l in ipairs(lines) do
-        if i == 1 then ns:Print(l) else print("  " .. l) end
+        if i == 1 and not theirs then ns:Print(l)
+        elseif i == 2 and theirs then ns:Print(tostring(D.NameOf(here)) .. ": " .. l:sub(1, 1):lower() .. l:sub(2))
+        elseif i > 1 then print("  " .. l) end
         ns:Log("quests", "dungeon entry: " .. l)
     end
     -- (DungeonVisit.lua: your last run here, and the bosses this visit has beaten already.)
@@ -2408,6 +2427,22 @@ function D.WorkInside(run, complete)
     return false
 end
 
+-- (26.52.120) Pure: is a quest of a run in your log and not finished? finished: { [id] = true }.
+function D.QuestsLeft(run, finished)
+    for _, id in ipairs(run and run.ready or {}) do if not finished[id] then return true end end
+    return false
+end
+-- (26.52.120) Pure: your runs once you've been in a dungeon and out of it a while. Every run of that dungeon used to go, the
+-- wings you hadn't been in and other dungeons' runs too. Now only a run you were in with nothing of yours left goes.
+-- rec: the saved record; key: the dungeon's; runOf(run key) -> the run now, or nil; done(run) -> you were in and it's over.
+function D.AfterRun(rec, key, runOf, done)
+    for _, k in ipairs(D.KeysOf(rec)) do
+        local mine = (k == rec.key and rec) or (rec.also and rec.also[k]) or {}
+        if mine.dungeon == key and done(runOf(k)) then rec = D.WithoutRun(rec, k) end
+    end
+    return rec
+end
+
 -- Pure: the quests Flow Banker holds things for (parked: { [itemID] = { quest = id } }).
 function D.HeldQuests(parked)
     local out = {}
@@ -2604,7 +2639,10 @@ ns:Register("navGoal", "dungeon", {
         -- (0.35.929: a run with no quest for you, put on your route by hand, is the
         -- entrance alone: you're going for the fights and the loot.)
         local inside = run.empty or D.WorkInside(run, function(id) return finished[id] == true end)
-        if run.entrance and inside and not currentDungeon() and not (been and been.key == run.dungeon) then
+        -- (26.52.120) Just came out, and a quest of your log isn't done in there: the step stays, to go back in for it, or on
+        -- to the next wing. (Out as a ghost: you're on your way back already.)
+        local just = been ~= nil and been.key == run.dungeon and not (been.left and D.QuestsLeft(run, finished) and not ns.dungeonLeft.Ghost())
+        if run.entrance and inside and not currentDungeon() and not just then
             local details = { run.empty and D.EMPTY_STEP or string.format("%d quests for this run.", run.count) }
             local picks = #needed
             for _ in pairs(soft) do picks = picks - 1 end
@@ -2613,6 +2651,7 @@ ns:Register("navGoal", "dungeon", {
             if #needed == 0 then details[#details + 1] = D.READY_LINE end
             if #keys > 1 then details[#details + 1] = D.OthersLine(#keys - 1) end
             for _, u in ipairs(unplaced) do details[#details + 1] = "Not on the map (find the giver yourself): " .. u .. "." end
+            for _, l in ipairs(ns.dungeonLeft.RouteLines(run.dungeon, run.wing)) do details[#details + 1] = l end
             goals[#goals + 1] = {
                 key = "dungeon:" .. run.key, weight = 0.8, kind = "waypoint", points = { run.entrance },
                 title = run.name, text = "Enter " .. run.name, deps = #needed > 0 and needed or nil, softDeps = next(soft) and soft or nil,
@@ -3685,12 +3724,21 @@ end
 local function finishRun()
     local inn = ns.db.nav.dungeonIn
     if not (inn and inn.key and inn.left and time() - inn.left >= 600) then return end
+    if indexState == "building" then return end   -- (26.52.120: which runs have something left isn't known yet; the next zone asks again)
     local times = charData("dungeonTimes")
     local minutes = (inn.left - inn.t) / 60
     times[inn.key] = D.LearnTime(times[inn.key], minutes)
-    local run = ns.db.nav.dungeonRun
     -- (While a route mode is on its runs were the ones in force: yours waits as it is.)
-    if run and run.dungeon == inn.key and not ns.routeMode.On() then ns.db.nav.dungeonRun = {}; ns.db.nav.dungeonOnly = nil end
+    if ns.db.nav.dungeonRun and not ns.routeMode.On() then
+        local finished = {}
+        for _, q in ipairs(ns.quests.LogEntries()) do if q.complete then finished[q.id] = true end end
+        for id in pairs(D.HeldQuests(ns.db.banker and ns.db.banker.parked)) do finished[id] = true end
+        ns.db.nav.dungeonRun = D.AfterRun(ns.db.nav.dungeonRun, inn.key, function(k) return D:Run(k) end, function(run)
+            if not run then return true end
+            return not D.QuestsLeft(run, finished) and ns.dungeonLeft.WasIn(run.dungeon, run.wing, inn.t)
+        end)
+        if not ns.db.nav.dungeonRun.key then ns.db.nav.dungeonOnly = nil end
+    end
     ns.db.nav.dungeonIn = {}
     D.dirty = true
 end

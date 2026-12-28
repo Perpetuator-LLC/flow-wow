@@ -283,6 +283,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.52.120** Flow Dungeon Reminder: what your quests still want in this wing, before you leave it (its last boss dead, your hearthstone begun, the group breaking up, coming out), things to pick up first; the Flow Tracker marks them, the route keeps the wing, and where things lie is learned and shared (not checked in game yet). *Just happens; `/flow dungeonleft`; Flow Settings, In a group, "Say what's left before you leave a dungeon"*
 - **26.52.81** Each dungeon's row in the Flow menu has a box that puts it on your route or takes it off; its name opens its menu; "Only those I have quests for" unticks the rest (not checked in game yet). *The Flow menu, Dungeons; Ctrl + click a row*
 - **26.52.74** Flow Dungeon Map and Flow Dungeon Quests in one window; wings named; pointing at a boss, drop or quest turns the picture to its floor; a quest given inside and done outside says where (not checked in game yet). *The map button on the Flow Tracker in a dungeon; `/flow dungeonmap [name or wing]`, `/flow dungeonwindow [name]`*
 - **26.52.73** Flow Dungeon Map and Flow Dungeon Quests open on the dungeon you're going to, and picking another is a short list: yours, near your level, the rest (not checked in game yet). *Right-click the Flow Tracker, Dungeons; "Dungeons..." on Flow Dungeon Map*
@@ -553,6 +554,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |
 | Flow Dungeon Map | its tab on the world map; `/flow dungeonmap`; its key | 0.35.481 |
+| Flow Dungeon Reminder | by itself before you leave a dungeon with something of yours left in it; `/flow dungeonleft` | 26.52.120 |
 | Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |
 | Flow Buttons | right-click a Flow button, Set up this button; `/flow jobs` | 0.35.554 |

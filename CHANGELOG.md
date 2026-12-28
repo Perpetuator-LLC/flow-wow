@@ -1,5 +1,25 @@
 # Changelog
 
+## 26.52.120
+
+Not checked in game yet:
+
+- **Flow says what's left before you leave a dungeon.** "I believe one of those books is just sitting in the library and I didn't get it. ... Just make sure I don't leave here and miss them. And then we should also see if we can find a way to
+  get Flow to tell the user to get these done before you leave. Make it clear." Only for what's yours, in the wing you're in:
+  - **Going in**, once in chat: what your quests want here, and first of all the things that lie there to pick up ("Don't miss: pick up Beginnings of the Undead Threat (0/1), for Test of Lore").
+  - **While you can still do it**, a new small window, **Flow Dungeon Reminder**: "Before you leave the Library", a line for each thing, and where it is when Flow knows. It comes up when the wing's last boss is dead (or every boss your quests ask
+    for), when you begin your hearthstone, a teleport or a portal, when a summons is offered, and when you leave the group or most of it has left. Never over a fight: it waits for the end.
+  - It stays until it's done or you close it, and closed is closed for that visit. `/flow dungeonleft` shows it again.
+  - **The Flow Tracker marks what's left** once the last boss is dead ("Still here: Test of Lore").
+  - **You came out all the same:** it says to go back in, and a dungeon run on your route keeps that wing, with what's still in there. It used to hide the way in for ten minutes and then drop every wing of the dungeon, and your other dungeons' runs too.
+  - Off in *Flow Settings, In a group, "Say what's left before you leave a dungeon"*.
+- **A quest whose things Flow Banker keeps in your bank is finished.** Compendium of the Fallen was never missing: the book was in the bank for its hand-in across the sea, the game then counts it 0/1 again, and Flow's tracker and its message on
+  leaving called it not done.
+- **A quest over several wings says what's left for this one**, and names the wings the rest is in.
+- **The Flow Tracker's "Next boss" is one of this wing's**, and counts this run's kills only. In the Library it said "Interrogator Vishas, 8 of 12": he's in the Graveyard, and the 12 were all four wings'.
+- **Flow learns where things lie in a dungeon.** The game gives no position in there, but it names the place you stand in ("Gallery of Treasures"). When you pick up a quest's thing with no kill behind it, Flow keeps that name, and `/flow places
+  share` shares it like the other game facts. For two books there are a guide's words until then, and Flow says they're a guide's and not checked.
+
 ## 26.52.119
 
 Not checked in game yet:

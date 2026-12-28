@@ -118,7 +118,7 @@ end
 -- The quest the map shows for a dungeon: the one picked, else your next. -> DF.Make's, or nil
 function DF.FocusFor(name)
     if not name then return nil end
-    local list = log()
+    local list = ns.dungeonLeft.Log(name, log())   -- (26.52.120: read for the wing you're in, and for what's in your bank)
     local q, inLog
     local a = DF.asked
     if a and plain(a.dungeon) == plain(name) then

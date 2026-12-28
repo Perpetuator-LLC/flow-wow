@@ -266,6 +266,7 @@ function D:Snapshot(reason, spread)
         { "hearthstone", function() if ns.hearthWhere then for _, l in ipairs(ns.hearthWhere.Lines()) do print(l) end end end },   -- (HearthWhere.lua)
         { "dungeon map", function() if c.dungeonmap then c.dungeonmap("print") end end },
         { "dungeon tracker", function() if ns.dungeonTracker then for _, l in ipairs(ns.dungeonTracker.Lines()) do print(l) end end end },   -- (0.35.916: DungeonTracker.lua)
+        { "left in a dungeon", function() for _, l in ipairs(ns.dungeonLeft.Lines()) do print(l) end end },   -- (26.52.120: DungeonLeft.lua, DungeonPickups.lua)
         { "minimap tiles", function() if ns.mapTiles then for _, l in ipairs(ns.mapTiles.Lines()) do print(l) end end end },   -- (0.35.633: MapTiles.lua)
         { "tab complete", function() for i, l in ipairs(ns.tabComplete and ns.tabComplete.Lines() or {}) do if i == 1 then ns:Print(l) else print(l) end end end },
         { "minimap tracking", function() if c.tracking then c.tracking("") end end },

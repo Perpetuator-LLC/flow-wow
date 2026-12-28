@@ -559,6 +559,7 @@ end
 
 -- A boss beaten in the dungeon you're in.
 function DB.Beaten(dungeon, instID, npc)
+    ns.dungeonLeft.Killed(npc)   -- (26.52.120: this visit's own list, whatever this run's has already)
     local s = store()
     local cur, new = DB.RunFor(runNow().cur, dungeon, time())
     runNow().cur = cur

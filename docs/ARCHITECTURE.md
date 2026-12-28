@@ -1822,10 +1822,17 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   the shop line, then the only line (`ns.oneChoice`, `OC.Kind` from `VT.IsOther`, `OC.Risky` refuses
   words such as unlearn or bind), one modifier check, one guard against picking twice (`VT.TooSoon`).
 - **Flow Dungeon Quests' visit lines** come from `Modules/Nav/DungeonVisit.lua` (`V.For(name)`, `V.KillLine`,
-  `V.LastLine`, `V.TimeText`), the same record as the chat line on entering. Four clocks still say what
+  `V.LastLine`, `V.TimeText`), the same record as the chat line on entering. Five clocks still say what
   "a run" is, with different gaps: `nav.dungeonIn` (Dungeons.lua, 10 min), `dungeonVisits` (15 min),
   `meterRuns` (MeterRuns.lua, 30 min, the best defined: instance and difficulty) and `bossRun`
-  (DungeonBosses.lua, 3 h). They should become one.
+  (DungeonBosses.lua, 3 h), and `dungeonLeft.visits` (below: one wing of one copy, told by the copy's number in a
+  creature's GUID, else 30 min). They should become one, that last one's way.
+- **What a dungeon still has of yours** (26.52.120) is `Modules/Nav/DungeonLeft.lua` (`ns.dungeonLeft`): `DL.Log(name, log)` reads your quest
+  log for the wing you're in (`DL.Adjust`, with `D.NeedsOf` for what each quest needs and where: each open objective gets `pick`, `where`,
+  `elsewhere`; a quest whose things Flow Banker holds is finished), and the Flow Tracker's group, Flow Dungeon Map's next quest, the message on
+  leaving and the reminder all go by it. `DL.Moment(why)` is the one way the reminder comes up: a new moment is a line in `DL.MOMENTS`
+  and a call; the window (`DungeonNotice.lua`) only draws what the visit says (`v.open`, `DL.Refresh`). Where things lie is `DungeonPickups.lua`: learned
+  (`ns.db.facts.pickups`, shared as `I|quest|objective|area|boss|object`) and two hints of a guide's, said to be that until learned.
 - **What a recipe is short of** is `SP.Stock` (bags, bank, bars from ore), also for Flow Batch's "Almost"
   (`Modules/Crafting/Shortfall.lua`, `S.Short`) and the "Used in" tooltip lines (`S.TipLines`, off).
 - **Aura lists**: `A.Auras(unit, "HELPFUL" | "HARMFUL", into)` in `Modules/Rotation/Compat.lua` (`A.Buffs`, `A.Debuffs`,

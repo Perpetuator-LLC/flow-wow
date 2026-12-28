@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.119; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.120; unchecked)
 
+- [ ] (26.52.120) Go into a dungeon with a quest of yours to do in that wing (Scarlet Monastery Library with Test of Lore is a good one). **See:** in chat, within about ten seconds, "in the Library, yours to do:" and a line for each thing,
+  "Don't miss" on what lies there to pick up. The Flow Tracker's "Next boss" is one of this wing's.
+- [ ] (26.52.120) Beat the wing's last boss with something left. **See:** two seconds after the fight, Flow Dungeon Reminder in the middle of the screen with each thing left, and the tracker's rows marked "Still here". Pick the thing up. **See:** the
+  window goes by itself.
+- [ ] (26.52.120) With something left, begin your hearthstone inside and stop it. **See:** the reminder at once. Press Got it, begin it again. **See:** nothing more this visit. `/flow dungeonleft` shows it again.
+- [ ] (26.52.120) Walk out with something left. **See:** "Something of yours is still in the Library: go back in." With that wing on your route, its entrance is a step with "Still in there: ...". Die inside and walk back. **See:** no such message.
+- [ ] (26.52.120) Pick up a quest's thing inside, `/reload`, and read the diagnostics' "left in a dungeon". **See:** the visit with what was left and when each notice came or why it didn't, a copy number ("189-..."), and under "things picked up in
+  dungeons" the place by the game's name. Reset the dungeon and go in again: a new visit, with no boss beaten.
 - [ ] (26.52.119) Carry a 12-slot bag, wear 12s or bigger, with smaller bags in the bank's bag slots. **See:** its tooltip says it's kept, "bigger than a 10-slot one in your bank". Open the bank. **See:** Flow Banker's Summary lists it under "Into a bag
   slot of the bank". Click "Swap bag". **See:** it's in the bank's bag slot, the 10-slot one is in your bags and marked to sell, nothing is on your pointer, and no "action blocked".
 - [ ] (26.52.119) Put something in a small bank bag and look again. **See:** the button is grey, and pointing at it says to empty the bag first. Swap it by hand: did the things stay in the new bag?

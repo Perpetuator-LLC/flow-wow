@@ -37,6 +37,9 @@ Since 0.35.220 the same command also lists the **game facts** your Flow has lear
   Not when you saw them: those clock times stay with you.
 - a dungeon's levels as the game's group finder lists them (0.35.957): the area's number, the wing, the lowest and
   highest level, so a dungeon the game doesn't list for you still has the game's levels.
+- where a quest's thing was picked up inside a dungeon (26.52.120): the quest's number, which of its objectives, the
+  game's name for the place ("Gallery of Treasures"), the boss beaten before it and what it lay in, so every player's
+  Flow can say where to look. The game gives no position inside, so there's none in it.
 - a quest an NPC offered although the quest data puts another one before it (26.52.87): the two quest numbers, so
   no player's Flow keeps it back for that one.
 - recipes a profession trainer's whole list didn't have (0.35.1049): the profession, the recipe and the skill the

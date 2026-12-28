@@ -15,6 +15,7 @@
     A  the strongest enemy that attacked an escort (quest, its level, its name)
     B  a quest an NPC offered though the quest data puts another before it (two quest numbers)
     D  a dungeon's levels as the game's group finder listed them (area number, wing, lowest, highest)
+    I  where a quest's thing was picked up inside a dungeon (quest, objective, the game's name for the place, boss number, object)
     W  how long a group that walks a path takes to come round, and from one end to the other (NPC number, seconds)
   Nothing about the player.
 
@@ -89,7 +90,7 @@ function Test-Coord([string]$s) {
     return [math]::Round($v, 4)
 }
 
-$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $bad = 0
+$inSpells = @{}; $inLacks = @{}; $inSpots = @{}; $inFirst = @{}; $inOffers = @{}; $inRep = @{}; $inNone = @{}; $inGivers = @{}; $inFoes = @{}; $inLevels = @{}; $inXp = @{}; $inTalent = @{}; $inProf = @{}; $inWalk = @{}; $inLead = @{}; $inPick = @{}; $bad = 0
 foreach ($l in $lines) {
     $f = $l -split '\|'
     if ($f[0] -eq 'T' -and $f.Count -eq 3) {
@@ -162,6 +163,13 @@ foreach ($l in $lines) {
         $quest = 0; $before = 0
         if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$before) -or $before -le 0 -or $before -eq $quest) { $bad++; continue }
         $inLead["$quest|$before"] = @{ quest = $quest; before = $before }
+    } elseif ($f[0] -eq 'I' -and $f.Count -eq 6) {
+        # Where a quest's thing lies inside a dungeon (Flow 26.52.120, Nav/DungeonPickups.lua): the boss beaten before it
+        # (0 = none), what it lay in (may be empty).
+        $quest = 0; $index = 0; $boss = 0
+        if (-not [int]::TryParse($f[1], [ref]$quest) -or $quest -le 0 -or -not [int]::TryParse($f[2], [ref]$index) -or $index -lt 1 -or $index -gt 20 `
+            -or -not (Test-Name $f[3]) -or -not [int]::TryParse($f[4], [ref]$boss) -or $boss -lt 0 -or ($f[5] -ne '' -and -not (Test-Name $f[5]))) { $bad++; continue }
+        $inPick["$quest|$index|$($f[3])"] = @{ quest = $quest; index = $index; area = $f[3]; boss = $boss; name = $f[5] }
     } elseif ($f[0] -eq 'W' -and ($f.Count -eq 4 -or $f.Count -eq 6)) {
         # How long a walking group takes to come round, and from one end to the other, in seconds; 0 = not known (Flow 26.51.7, GiverEnds.lua).
         # Flow 26.51.26 (WalkerLog.lua) adds two when known: seconds until they came back by the other way, and the way they offer their quest.
@@ -202,7 +210,7 @@ foreach ($l in $lines) {
 }
 
 # --- What Flow already ships --------------------------------------------------
-$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}
+$spells = @{}; $lacks = @{}; $spots = @{}; $first = @{}; $offers = @{}; $rep = @{}; $none = @{}; $givers = @{}; $foes = @{}; $levels = @{}; $xp = @{}; $talent = @{}; $prof = @{}; $walk = @{}; $lead = @{}; $pick = @{}
 if (Test-Path $Out) {
     foreach ($l in (Get-Content $Out -Encoding UTF8)) {
         $m = [regex]::Match($l, '^\s*-- T\|([A-Z]+)\|([^|]+?)\s*$')
@@ -236,6 +244,12 @@ if (Test-Path $Out) {
         $m = [regex]::Match($l, '^\s*-- B\|(\d+)\|(\d+)\s*$')
         if ($m.Success) {
             $lead[$m.Groups[1].Value + '|' + $m.Groups[2].Value] = @{ quest = [int]$m.Groups[1].Value; before = [int]$m.Groups[2].Value }
+            continue
+        }
+        $m = [regex]::Match($l, '^\s*-- I\|(\d+)\|(\d+)\|([^|]+)\|(\d+)\|(.*?)\s*$')
+        if ($m.Success) {
+            $pick[$m.Groups[1].Value + '|' + $m.Groups[2].Value + '|' + $m.Groups[3].Value] = @{ quest = [int]$m.Groups[1].Value
+                index = [int]$m.Groups[2].Value; area = $m.Groups[3].Value; boss = [int]$m.Groups[4].Value; name = $m.Groups[5].Value }
             continue
         }
         $m = [regex]::Match($l, '^\s*-- A\|(\d+)\|(\d+)\|(.*?)\s*$')
@@ -368,6 +382,15 @@ foreach ($key in $inFoes.Keys) {
     elseif ($n.hi -gt $foes[$key].hi) { $foes[$key] = $n; $updated++ }
 }
 foreach ($key in $inLead.Keys) { if (-not $lead.ContainsKey($key)) { $lead[$key] = $inLead[$key]; $added++ } }
+# A thing picked up in a dungeon: a place not known yet is added; one that is gets the boss or the object it lacked.
+foreach ($key in $inPick.Keys) {
+    $n = $inPick[$key]
+    if (-not $pick.ContainsKey($key)) { $pick[$key] = $n; $added++; continue }
+    $o = $pick[$key]; $changed = $false
+    if ($o.boss -eq 0 -and $n.boss -ne 0) { $o.boss = $n.boss; $changed = $true }
+    if (-not $o.name -and $n.name) { $o.name = $n.name; $changed = $true }
+    if ($changed) { $updated++ }
+}
 # An XP buff's text: the game's latest word wins.
 foreach ($key in $inXp.Keys) {
     $x = $inXp[$key]
@@ -441,6 +464,8 @@ $foeKeys = @($foes.Keys | Sort-Object { [int]$_ })
 foreach ($key in $foeKeys) { $e = $foes[$key]; [void]$sb.AppendLine(('-- A|{0}|{1}|{2}' -f $e.quest, $e.hi, $e.name)) }
 $leadKeys = @($lead.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) })
 foreach ($key in $leadKeys) { [void]$sb.AppendLine("-- B|$key") }
+$pickKeys = @($pick.Keys | Sort-Object { [int](($_ -split '\|')[0]) }, { [int](($_ -split '\|')[1]) }, { ($_ -split '\|')[2] })
+foreach ($key in $pickKeys) { $e = $pick[$key]; [void]$sb.AppendLine(('-- I|{0}|{1}|{2}|{3}|{4}' -f $e.quest, $e.index, $e.area, $e.boss, $e.name)) }
 $walkKeys = @($walk.Keys | Sort-Object { [int]$_ })
 foreach ($key in $walkKeys) {
     $e = $walk[$key]
@@ -545,6 +570,19 @@ foreach ($key in $foeKeys) {
 foreach ($quest in @($lead.Values | ForEach-Object { $_.quest } | Sort-Object -Unique)) {
     $befores = @($leadKeys | Where-Object { $lead[$_].quest -eq $quest } | ForEach-Object { $lead[$_].before }) -join ', '
     [void]$sb.AppendLine("        [$quest] = { $befores },")
+}
+[void]$sb.AppendLine('    },')
+[void]$sb.AppendLine('    pickups = {')
+foreach ($quest in @($pick.Values | ForEach-Object { $_.quest } | Sort-Object -Unique)) {
+    [void]$sb.AppendLine("        [$quest] = {")
+    foreach ($index in @($pick.Values | Where-Object { $_.quest -eq $quest } | ForEach-Object { $_.index } | Sort-Object -Unique)) {
+        $places = @($pickKeys | Where-Object { $pick[$_].quest -eq $quest -and $pick[$_].index -eq $index } | ForEach-Object {
+            $e = $pick[$_]
+            '{{ area = "{0}"{1}{2} }}' -f $e.area, $(if ($e.boss) { ", after = $($e.boss)" } else { '' }), $(if ($e.name) { ", name = `"$($e.name)`"" } else { '' })
+        }) -join ', '
+        [void]$sb.AppendLine("            [$index] = { $places },")
+    }
+    [void]$sb.AppendLine('        },')
 }
 [void]$sb.AppendLine('    },')
 [void]$sb.AppendLine('    walkers = {')

@@ -25,6 +25,8 @@
 --            (Quests/EscortFoes.lua, 0.35.869)
 --   walkers  a group that walks a path (a caravan): when it was at each end, a new spawn of it there,
 --            and how long it takes to come round (Quests/GiverEnds.lua, 26.51.7; only the times round are shared)
+--   pickups  where a quest's thing was picked up inside a dungeon: the game's name for the place, the boss
+--            beaten before it, what it lay in      (Nav/DungeonPickups.lua, 26.52.120)
 --   dungeonLevels  a dungeon's levels as the game's group finder lists them
 --            (Nav/DungeonLevels.lua, 0.35.957)
 --   talentSpells  a spell a class trainer shows red until you take its talent
@@ -311,6 +313,7 @@ function F.Shared()
         -- (0.35.957) A dungeon's levels as the game listed them (Nav/DungeonLevels.lua).
         if ns.dungeonLevels then ns.dungeonLevels.SharedInto(shared, data) end
         if ns.boons and ns.boons.SharedInto then ns.boons.SharedInto(shared, data) end   -- (0.35.1030)
+        ns.dungeonPickups.SharedInto(shared, data)   -- (26.52.120: where things lie in dungeons)
         -- (0.35.869) The strongest enemy that attacked an escort (EscortFoes.lua): the highest level wins.
         for quest, e in pairs(data.escortFoes or {}) do
             if type(quest) == "number" and type(e) == "table" and tonumber(e.hi) then
@@ -460,6 +463,9 @@ end
 --                                     seconds) or the way they offered their quest heading (WalkerLog.lua, 26.51.26)
 --   "D|areaID|wing|lo|hi"            a dungeon's levels as the game's group finder listed them (the wing may be
 --                                     empty, hi 0 when the game gave no top) (Nav/DungeonLevels.lua, 0.35.957)
+--   "I|questID|objective|area|bossID|object"  a quest's thing picked up inside a dungeon: the game's name for the place,
+--                                     the boss beaten before it (0: none) and what it lay in (may be empty)
+--                                     (Nav/DungeonPickups.lua, 26.52.120)
 --   "X|boon|pct|on|secs"              what an XP buff's own text said (Boons.lua, 0.35.1030)
 -- Pure: only what it's given. (26.52.84: the XP buffs were read from the saved data in here, so "nothing learned"
 -- listed one, four self-tests counted a line too many, and nobody saw it in a game with none.)
@@ -557,6 +563,8 @@ function F.ShareLines(facts, spots, boons)
     if ns.giverEnds then
         for _, l in ipairs(ns.giverEnds.ShareLines(facts and facts.walkers)) do lines[#lines + 1] = l end
     end
+    -- (26.52.120) Where a quest's thing lies inside a dungeon: "I|quest|objective|area|boss|object" (Nav/DungeonPickups.lua).
+    for _, l in ipairs(ns.dungeonPickups.ShareLines(facts and facts.pickups)) do lines[#lines + 1] = l end
     -- (0.35.1030) What an XP buff's own text said: "X|boon|pct|on|secs" (Boons.lua BN.ShareLines).
     if boons and ns.boons and ns.boons.ShareLines then
         for _, l in ipairs(ns.boons.ShareLines(boons)) do lines[#lines + 1] = l end
@@ -589,6 +597,7 @@ function F.Lines()
     out[#out + 1] = string.format("  reputation a kill: %d creature(s) of yours, %d came with Flow (/flow rep)", n(own.rep), n(sh.rep))
     out[#out + 1] = string.format("  where givers who walk a path offer their quests: %d quest(s) of yours, %d came with Flow", n(own.givers), n(sh.givers))
     out[#out + 1] = string.format("  walking groups' times round: %d of yours, %d came with Flow", n(own.walkers), n(sh.walkers))
+    out[#out + 1] = string.format("  things picked up in dungeons, and where: %d quest(s) of yours, %d came with Flow", n(own.pickups), n(sh.pickups))
     out[#out + 1] = string.format("  quests offered without the one before them: %d of yours, %d came with Flow", n(own.notNeeded), n(sh.notNeeded))
     for class, list in pairs(own.lacks or {}) do
         for name, lv in pairs(list) do

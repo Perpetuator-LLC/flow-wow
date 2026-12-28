@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What's left before you leave a dungeon** (26.52.120, not checked in game yet): when the wing's last boss is dead, or you begin your
+  hearthstone, Flow Dungeon Reminder names each thing of yours still in there, the ones to pick up first.
 - **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag bigger than one in your bank isn't sold any more. One click on Flow
   Banker's Summary swaps it in, and the smaller one goes instead.
 - **Emergency heals on your heal button** (26.52.117, not checked in game yet): in Bear Form its key is Frenzied
@@ -462,6 +464,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   are better for you or that a quest of yours needs. Click it for Flow Dungeon Quests, Shift-click or click the
   boss for Flow Dungeon Map: in a fight too. Leaving with one of its quests not done, Flow says so
   ("Blueleaf Tubers isn't done: 3/6 Blueleaf Tuber"). Off in Flow Settings, In a group. `/flow dungeontracker`.
+- **What's left before you leave a dungeon** (26.52.120, not checked in game yet): going in, Flow says once in chat what your
+  quests want in this wing, the things that lie there to pick up first. When the wing's last boss is dead, when you begin your
+  hearthstone or a teleport, when your group breaks up or you come out, and something of yours is still in there, **Flow Dungeon
+  Reminder** says what, and where when that's known. It waits for a fight's end and stays until it's done or you close it. The Flow
+  Tracker marks the same rows. A wing with something left stays on your route. Flow learns where things lie in there by the
+  game's own name for the place, and shares it if you share places. `/flow dungeonleft` shows it again; off in Flow Settings, In a group.
 - **Flow Dungeon Map in one press, on the quest you need next** (0.35.928): inside a dungeon, the map button on
   the Flow Tracker's title bar and on the dungeon's line (or your key: "Flow Dungeon Map" in Flow Key Bindings,
   `/flow bind`, or the game's Key Bindings under Flow) opens Flow Dungeon Map, and again closes it, in a fight too.
@@ -1577,7 +1585,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
 - **For a report, and for developers:** `/flow problems`, `/flow dump`, `/flow test`, `/flow perf`,
   `/flow export`, `/flow api`, `/flow skills`, `/flow under`, `/flow questdata`, `/flow questlevels`,
   and a printout of one part each: `/flow bagroom`, `/flow comingback`, `/flow cultivation`,
-  `/flow drops`, `/flow dungeonquests`, `/flow dungeontracker`, `/flow forms`, `/flow height`,
+  `/flow drops`, `/flow dungeonquests`, `/flow dungeonleft`, `/flow dungeontracker`, `/flow forms`, `/flow height`,
   `/flow hideeat`, `/flow menusections`, `/flow powerbar`, `/flow questicons`, `/flow setsicons`,
   `/flow stops`, `/flow transit`.
 
