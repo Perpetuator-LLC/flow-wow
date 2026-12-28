@@ -31,6 +31,9 @@
 --   the hearthstone (Hearth),   G.Measure: through as many maps as lie between
 --   the flight step             (G.Route, the shortest chain of ways), or the
 --                               long way round when no chain joins them
+--                               (26.53.25) each leg of that chain is as long as
+--                               the ground you've walked, where it joins the
+--                               leg's ends (TrailWalk.lua), else a straight line
 --
 -- Toward one travel graph (flights, rides, casts and the gates together): the
 -- gates are already one here, G.Graph, a node per way crossed in one direction.
@@ -166,25 +169,10 @@ end
 -- ("through this gate into that map"); from it you can walk, in a straight line inside the map you're
 -- in, to any other gate of that map. All the shortest walks between nodes are worked out at once.
 --   list: gates { cont, wx, wy, a, b } -> { nodes = { { g, into, from } }, D = { [i][j] = yards }, nx = { [i][j] = next } }
-function G.Graph(list)
-    local nodes = {}
-    for _, g in ipairs(list or {}) do
-        if g.a and g.b and g.a ~= g.b and g.wx then
-            nodes[#nodes + 1] = { g = g, into = g.b, from = g.a }
-            nodes[#nodes + 1] = { g = g, into = g.a, from = g.b }
-        end
-    end
-    local n, D, nx = #nodes, {}, {}
-    for i = 1, n do
-        local row, nrow, s = {}, {}, nodes[i]
-        for j = 1, n do
-            local t = nodes[j]
-            if i == j then row[j], nrow[j] = 0, j
-            elseif t.g ~= s.g and t.from == s.into then row[j], nrow[j] = between2(s.g, t.g), j
-            else row[j] = huge end
-        end
-        D[i], nx[i] = row, nrow
-    end
+-- (26.53.25) leg(a, b, zone) -> yards, "trail" | "part" | nil: how far one leg inside a zone is (G.LegsOf: along your own
+-- trails); without it the straight line. Then the graph is worked out twice: by any legs (D), and by the ones that are your
+-- trails all the way (T), so a way you've walked whole isn't beaten by a straight line that only looks shorter (G.Chain).
+local function allPairs(D, nx, n, pause)
     for k = 1, n do
         local Dk = D[k]
         for i = 1, n do
@@ -198,39 +186,117 @@ function G.Graph(list)
                 end
             end
         end
+        if pause then pause() end
     end
-    return { nodes = nodes, D = D, nx = nx }
 end
-
--- Pure: the shortest way through a graph (G.Graph) from spot a in region ra to spot b in rb.
--- -> { points, yards, through } or nil
-function G.Chain(graph, a, b, ra, rb)
-    if not (graph and a and b and a.wx and b.wx) or ra == rb then return nil end
-    local nodes, D = graph.nodes, graph.D
-    local starts, ends = {}, {}
-    for i, s in ipairs(nodes) do
-        if s.from == ra and s.g.cont == a.cont then starts[#starts + 1] = i end
-        if s.into == rb then ends[#ends + 1] = i end
-    end
-    local bestD, bs, bt
-    for _, i in ipairs(starts) do
-        local toS, row = between2(a, nodes[i].g), D[i]
-        for _, j in ipairs(ends) do
-            if row[j] < huge then
-                local d = toS + row[j] + between2(nodes[j].g, b)
-                if not bestD or d < bestD then bestD, bs, bt = d, i, j end
-            end
+function G.Graph(list, leg, pause)
+    local nodes = {}
+    for _, g in ipairs(list or {}) do
+        if g.a and g.b and g.a ~= g.b and g.wx then
+            nodes[#nodes + 1] = { g = g, into = g.b, from = g.a }
+            nodes[#nodes + 1] = { g = g, into = g.a, from = g.b }
         end
     end
-    if not bs then return nil end
-    local points, through, i = {}, {}, bs
+    local n, D, nx = #nodes, {}, {}
+    local T, nt, kinds = leg and {} or nil, leg and {} or nil, leg and {} or nil
+    for i = 1, n do
+        local row, nrow, s = {}, {}, nodes[i]
+        local trow, tnrow, krow = {}, {}, {}
+        for j = 1, n do
+            local t = nodes[j]
+            trow[j] = huge
+            if i == j then row[j], nrow[j], trow[j], tnrow[j] = 0, j, 0, j
+            elseif t.g ~= s.g and t.from == s.into then
+                local d, kind
+                if leg then d, kind = leg(s.g, t.g, s.into) end
+                row[j], nrow[j], krow[j] = d or between2(s.g, t.g), j, kind
+                if kind == "trail" then trow[j], tnrow[j] = d, j end
+            else row[j] = huge end
+        end
+        D[i], nx[i] = row, nrow
+        if leg then T[i], nt[i], kinds[i] = trow, tnrow, krow end
+        if pause then pause() end
+    end
+    allPairs(D, nx, n, pause)
+    if leg then allPairs(T, nt, n, pause) end
+    return { nodes = nodes, D = D, nx = nx, T = T, nt = nt, kinds = kinds, leg = leg, ends = {}, endsN = 0 }
+end
+
+-- The ways out of (or into) the zone a spot is in, with how far each is: { node, yards, kind, ... }. Kept for the spot: the
+-- route's order asks about each of its steps with every other. (back: from the gate to the spot.)
+G.ENDS_KEEP = 2000
+local function ends(graph, spot, zone, back)
+    local TW = ns.trailWalk
+    local key = graph.leg and TW and (TW.HubKey(spot.wx, spot.wy) * 2 + (back and 1 or 0))
+    local kept = key and graph.ends[key]
+    if kept and kept.zone == zone and kept.wx == spot.wx and kept.wy == spot.wy and kept.cont == spot.cont then return kept end
+    local out = { zone = zone, wx = spot.wx, wy = spot.wy, cont = spot.cont }
+    for i, s in ipairs(graph.nodes) do
+        if (back and s.into == zone) or (not back and s.from == zone and s.g.cont == spot.cont) then
+            local d, kind
+            if graph.leg then
+                if back then d, kind = graph.leg(s.g, spot, zone) else d, kind = graph.leg(spot, s.g, zone) end
+            else d = between2(spot, s.g) end
+            local n = #out
+            out[n + 1], out[n + 2], out[n + 3] = i, d, kind or false
+        end
+    end
+    if key then
+        if graph.endsN >= G.ENDS_KEEP then graph.ends, graph.endsN = {}, 0 end
+        graph.ends[key], graph.endsN = out, graph.endsN + 1
+    end
+    return out
+end
+
+-- The way through that's your trails all along is taken while it's no longer than this many times the shortest way by any
+-- legs: a straight line is what a walk is at best, and real ground is seldom half as long again.
+G.TRAIL_FIRST = 1.5
+-- Pure: the shortest way through a graph (G.Graph) from spot a in region ra to spot b in rb.
+-- -> { points, yards, through } or nil; (26.53.25) with trails also how = "trail" (all of it along your trails), "part"
+-- (some of it) or "lines" (none), and first, last: the kind of its first and its last leg
+function G.Chain(graph, a, b, ra, rb)
+    if not (graph and a and b and a.wx and b.wx) or ra == rb then return nil end
+    local nodes = graph.nodes
+    local from, to = ends(graph, a, ra, false), ends(graph, b, rb, true)
+    local function shortest(D, trails)
+        local bestD, bs, bt
+        for x = 1, #from, 3 do
+            local toS, row = from[x + 1], D[from[x]]
+            if toS < huge and (not trails or from[x + 2] == "trail") then
+                for y = 1, #to, 3 do
+                    local j = to[y]
+                    if row[j] < huge and (not trails or to[y + 2] == "trail") then
+                        local d = toS + row[j] + to[y + 1]
+                        if d < huge and (not bestD or d < bestD) then bestD, bs, bt = d, x, y end
+                    end
+                end
+            end
+        end
+        return bestD, bs, bt
+    end
+    local yards, x, y = shortest(graph.D)
+    local nx = graph.nx
+    if graph.T then
+        local walked, wx, wy = shortest(graph.T, true)
+        if walked and (not yards or walked <= yards * G.TRAIL_FIRST) then yards, x, y, nx = walked, wx, wy, graph.nt end
+    end
+    if not yards then return nil end
+    local first, last = from[x + 2] or nil, to[y + 2] or nil
+    local points, through, i, stop = {}, {}, from[x], to[y]
+    local all, some = first == "trail" and last == "trail", (first or last) and true or false
     for _ = 1, #nodes do
         points[#points + 1] = nodes[i].g
-        if i == bt then break end
+        if i == stop then break end
         through[#through + 1] = nodes[i].into
-        i = graph.nx[i][bt]
+        local on = nx[i][stop]
+        local kind = graph.kinds and graph.kinds[i][on] or nil
+        if kind ~= "trail" then all = false end
+        if kind then some = true end
+        i = on
     end
-    return { points = points, yards = bestD, through = through }
+    local out = { points = points, yards = yards, through = through }
+    if graph.leg then out.how, out.first, out.last = all and "trail" or some and "part" or "lines", first, last end
+    return out
 end
 
 -- The gates of the maps joined to ra by the ways Flow knows, on one continent (touching(r) -> gates),
@@ -261,9 +327,10 @@ end
 -- Each set of ways is made a graph once (G.Forget starts again; a stand-in touching, as the tests pass,
 -- has its own).
 local graphs = setmetatable({}, { __mode = "k" })
+local waysOf   -- (below: the ways by your trails, or nil)
 function G.Route(a, b, ra, rb, _, touching)
     if not (a and b and a.wx and b.wx and ra and rb) or ra == rb then return nil end
-    local mine = graphs[touching]
+    local mine = waysOf(a.cont, touching) or graphs[touching]
     if not mine then mine = { comp = {} }; graphs[touching] = mine end
     -- (Which gates join ra is kept too: the arrow and the walk-or-fly choice ask several times a second.)
     local ck = tostring(a.cont) .. ":" .. tostring(ra)
@@ -275,7 +342,7 @@ function G.Route(a, b, ra, rb, _, touching)
     end
     if #comp.list == 0 then return nil end
     local graph = mine[comp.key]
-    if not graph then graph = G.Graph(comp.list); mine[comp.key] = graph end
+    if not graph then graph = G.Graph(comp.list, mine.leg); mine[comp.key] = graph end
     return G.Chain(graph, a, b, ra, rb)
 end
 
@@ -307,7 +374,7 @@ local function pairKey(a, b)
     return a * 100000 + b
 end
 local function build()
-    index = { by = {}, touching = {}, n = 0 }
+    index = { by = {}, touching = {}, n = 0, all = {} }
     -- (0.35.494) Ways that can't be: forgotten, and said in the log.
     local list = store()
     for i = #list, 1, -1 do
@@ -331,6 +398,7 @@ local function build()
             table.insert(index.touching[r], e)
         end
         index.n = index.n + 1
+        index.all[index.n] = e
     end
     for _, g in ipairs(store()) do add(g) end
     for _, g in ns:Each("navGate") do add(g) end
@@ -346,6 +414,58 @@ end
 function G.Count()
     if not index then build() end
     return index.n
+end
+function G.All()   -- every gate, its two sides as regions
+    if not index then build() end
+    return index.all
+end
+
+-- (26.53.25) How long a leg is by the ground you've walked (TrailWalk.lua). w: what was worked out for its continent.
+-- -> leg(a, b, zone) -> yards, "trail" | "part" | nil (the straight line). A gate that's no way into this zone
+-- (TW.Aside) counts along your trails whatever they come to; with none, the straight line and the way round.
+function G.LegsOf(w)
+    local TW = ns.trailWalk
+    local function aside(s, zone)
+        local z = w.aside[TW.HubKey(s.wx, s.wy)]
+        return z and z[zone]
+    end
+    return function(a, b, zone)
+        local straight = between2(a, b)
+        local yards, kind = TW.LegOf(w, a.wx, a.wy, b.wx, b.wy, straight)
+        local out = aside(a, zone) or aside(b, zone)
+        if out then return yards or TW.AsideYards(straight, out.extra), kind end
+        if yards then return TW.Bound(yards, straight), kind end
+        return straight, nil
+    end
+end
+-- The ways of one continent with those legs, kept with what they were worked out from. Not when other gates are asked
+-- about (touching: a test's own), which know nothing of your trails.
+local ownTouching = G.Touching
+function waysOf(cont, touching)
+    local w = touching == ownTouching and ns.trailWalk and ns.trailWalk.Of(cont) or nil
+    if not w then return nil end
+    if not index then build() end
+    if not (w.ways and w.ways.index == index) then w.ways = { index = index, comp = {}, leg = G.LegsOf(w) } end
+    return w.ways
+end
+-- The same, all made at once while the trails are worked out (TrailWalk.lua, a little a frame): the first walk asked about
+-- doesn't pay for them.
+function G.Ready(cont, w, pause)
+    if not index then build() end
+    local ways = { index = index, comp = {}, leg = G.LegsOf(w) }
+    for r in pairs(index.touching) do
+        local list, key = G.Component(r, cont, ownTouching)
+        ways.comp[tostring(cont) .. ":" .. tostring(r)] = { list = list, key = key }
+        if #list > 0 and not ways[key] then ways[key] = G.Graph(list, ways.leg, pause) end
+    end
+    return ways
+end
+-- Two spots with no way between zones to pass (one zone): the straight line, but from where a flight lands along your
+-- trails, as the other flights' walks are counted (TW.FromLanding). -> yards, kind; nil: the straight line
+function G.FromLanding(a, b, straight)
+    local TW = ns.trailWalk
+    if not TW or G.Touching ~= ownTouching then return nil end
+    return TW.FromLanding(a, b, straight)
 end
 function G.Forget()   -- (after a change to the list)
     index = nil
@@ -472,7 +592,9 @@ function G.Via(a, b)
             local out = not into and za and za ~= rb and G.Route(a, b, za, rb, G.Between, G.Touching) or nil
             local leg = into or out
             if leg then
-                r.points, r.yards, r.through = leg.points, leg.yards, leg.through
+                r.points, r.yards, r.through, r.how = leg.points, leg.yards, leg.through, leg.how
+                -- (26.53.25: your trails join the city to that way: its lift or gate is in them.)
+                r.byTrail = (into and leg.last == "trail") or (out and leg.first == "trail") or nil
                 if into then r.through[#r.through + 1] = zb else table.insert(r.through, 1, za) end
             end
         end
@@ -498,7 +620,7 @@ function G.Measure(via, straight)
     if type(straight) ~= "number" then return straight end
     if via and via.unknown then
         local known = tonumber(via.yards)
-        if known and known > 0 then return math.max(straight, known + G.CITY_EXIT) end
+        if known and known > 0 then return math.max(straight, known + (via.byTrail and 0 or G.CITY_EXIT)) end
         if via.walked then return straight + G.CITY_EXIT end   -- (26.52.50: you've walked it: the city's own way, not a guess three times as far)
         return G.UnknownWalk(straight)
     end
@@ -512,6 +634,11 @@ end
 -- straight line out of a walled city: a spot Flow can't place, seen from inside one, is the long way round.
 -- -> yards, kind (words for the log), via (G.Via's answer)
 G.CITY_NEAR = 400   -- yards: a spot this near a city you stand in may be in it
+-- Pure (26.53.25): what a way's yards were measured along, in words (via.how, G.Chain).
+function G.HowWords(how)
+    return (how == "trail" and "along your trails") or (how == "part" and "part along your trails, the rest in straight lines")
+        or "gate to gate in straight lines"
+end
 function G.Estimate(a, b, straight)
     if not (a and b and a.wx and b.wx and a.cont == b.cont) then return straight, "not on one continent", nil end
     straight = straight or between2(a, b)
@@ -521,13 +648,16 @@ function G.Estimate(a, b, straight)
         local known = tonumber(via.yards)
         if via.unknown and via.open then return yards, "no way joins the two zones: the long way round", via end
         if via.unknown and known and known > 0 then
-            return yards, string.format("the city's way out isn't learned: the ways from its zone and %d yd", G.CITY_EXIT), via
+            if via.byTrail then return yards, "the city's way out isn't learned, but your trails lead there: the ways from its zone, " .. G.HowWords(via.how), via end
+            return yards, string.format("the city's way out isn't learned: the ways from its zone and %d yd (%s)", G.CITY_EXIT, G.HowWords(via.how)), via
         end
         if via.unknown and via.walked then return yards, string.format("your trails lead into the city: straight and %d yd", G.CITY_EXIT), via end
         if via.unknown then return yards, "no way into the city known: the long way round", via end
         if via.partial then return yards, "the city's nearest way, then straight", via end
-        return yards, "by the ways between zones", via
+        return yards, "by the ways between zones, " .. G.HowWords(via.how), via
     end
+    local landed, kind = G.FromLanding(a, b, straight)
+    if landed then return landed, "from the flight master, " .. G.HowWords(kind), nil end
     local ra, rb = G.Regions(a, b)
     if ra and rb and ra == rb then return yards, "one zone or city: the straight line", nil end
     if ra and rb then return yards, "two zones, no way out of one learned: the straight line", nil end
@@ -543,7 +673,7 @@ function G.Walk(a, b)
     if not (a and b and a.wx and b.wx and a.cont == b.cont) then return nil end
     local straight = between2(a, b)
     local via = G.Via(a, b)
-    return G.Measure(via, straight), via, straight
+    return (not via and G.FromLanding(a, b, straight)) or G.Measure(via, straight), via, straight
 end
 
 -- A leg between two open zones (the walk to a flight master, on from where you land; Transit.lua):
@@ -551,7 +681,8 @@ end
 function G.OpenWalk(a, b, d)
     if not d then return d end
     local via = G.Via(a, b)
-    if not via or G.Walled(via.from) or G.Walled(via.to) then return d end
+    if not via then return G.FromLanding(a, b, d) or d end
+    if G.Walled(via.from) or G.Walled(via.to) then return d end
     return G.Measure(via, d)
 end
 
@@ -618,7 +749,8 @@ G.walkStats = { asked = 0, worked = 0 }
 local function walkYards(a, b)
     -- (26.51.25: by G.Measure, as the arrow and the walk-or-fly choice count it)
     local via = G.Via(a, b)
-    return via and G.Measure(via, between2(a, b)) or false
+    if via then return G.Measure(via, between2(a, b)) end
+    return a.cont == b.cont and a.wx and b.wx and G.FromLanding(a, b, between2(a, b)) or false   -- (one number, not its kind too)
 end
 -- Pure: a spot's place, as a key (the same spot, the same key; any part different, another key).
 function G.PlaceKey(s)
@@ -633,8 +765,10 @@ local function placeKey(s)
 end
 -- Pure: are the kept walks still good? head: what they were worked out with (the ways learned, and the
 -- functions they were read through: a test's stand-ins are other ways).
-function G.WalkKeptGood(head, gen, region, touching, between, spotMap)
+-- (26.53.25) And your walked ways as they were worked out then (TrailWalk.lua TW.built: another table each time).
+function G.WalkKeptGood(head, gen, region, touching, between, spotMap, trails)
     return head ~= nil and head.gen == gen and head.r == region and head.t == touching and head.b == between and head.s == spotMap
+        and head.w == trails
 end
 function G.PlanWalk()
     return function(a, b)
@@ -642,8 +776,9 @@ function G.PlanWalk()
         st.asked = st.asked + 1
         if not (a.map or b.map) then st.worked = st.worked + 1 return walkYards(a, b) or nil end
         local spotMap = ns.nav and ns.nav.SpotMap
-        if not G.WalkKeptGood(walkKept.head, G.walkGen, G.Region, G.Touching, G.Between, spotMap) or walkKept.n > G.WALK_KEEP_MAX then
-            walkKept = { n = 0, head = { gen = G.walkGen, r = G.Region, t = G.Touching, b = G.Between, s = spotMap } }
+        local trails = ns.trailWalk and ns.trailWalk.built
+        if not G.WalkKeptGood(walkKept.head, G.walkGen, G.Region, G.Touching, G.Between, spotMap, trails) or walkKept.n > G.WALK_KEEP_MAX then
+            walkKept = { n = 0, head = { gen = G.walkGen, r = G.Region, t = G.Touching, b = G.Between, s = spotMap, w = trails } }
         end
         local ka, kb = placeKey(a), placeKey(b)
         local row = walkKept[ka]
@@ -796,6 +931,7 @@ ns.commands.gates = function(arg)
     local lines = G.Lines()
     ns:Print(string.format("ways between maps Flow has learned from your walking: %d (it learns one each time you walk or ride from one map into another)", #lines))
     for _, l in ipairs(lines) do print("  " .. l) end
+    if ns.trailWalk then for _, l in ipairs(ns.trailWalk.Lines()) do print("  " .. l) end end
     -- Ways by air: the flight masters you know, and the people who carry you.
     local rides = {}
     if ns.rides then

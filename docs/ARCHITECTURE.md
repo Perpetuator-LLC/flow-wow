@@ -403,7 +403,9 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    hearthstone is set to, where each travel spell you know lands. Ways, each costing its seconds:
    walks, flights, your hearthstone (you to your inn, when the game says it's ready), a travel
    spell (from anywhere to where it lands). Dijkstra's algorithm (`T.Shortest`) gives the quickest
-   way, so "hearthstone, then fly" is found when that's it. A way that starts with a flight sends
+   way, so "hearthstone, then fly" is found when that's it. **Two flights about as quick** (26.53.25): the one chosen for a step's
+   spot (`T.stays`, not saved; a `testAside`) stays unless another way saves more than `T.CLOSE` of it (`T.Plan`'s `stay`); the runner-up
+   (`T.OtherFlight`: the quickest way with another landing) is in `T.lastBest.other` and named with its time in the log. A way that starts with a flight sends
    the arrow to the flight master (`N.fly`); one that starts with a cast is said on the arrow's
    line (`N.jump`), and Flow never casts for you. A flight or travel spell has to take under
    `T.SAVES` of the walk; a way with the hearthstone in it has to save `T.HEARTH_SAVE` seconds.
@@ -418,7 +420,20 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    two zones you've walked out of are joined by no way you've crossed, else the straight line. `G.Walk(a, b)`
    gives it for two spots; the arrow (`N.GateWalk`), walk or fly (`T.OnFoot` for the legs, `G.OpenWalk`), the
    hearthstone (`H:Saves`, `N.WalkYards`), the Moonglade ride (`R.Way`) and the planner (`G.PlanWalk`) all use
-   it. **A walled city with no lift or gate learned** (26.52.50): `G.CityWalked(city, into)` asks your trail network whether it
+   it. **How long the walk is** (26.53.25, `Modules/Nav/TrailWalk.lua`, `ns.trailWalk`): each leg of a way (a spot to a gate, gate to
+   gate, a flight master on to a spot) is the shortest way along the ground you've walked where your trails join its ends
+   (`TW.LegOf`; within `TW.NEAR` of a trail), part trail and part straight line where the gap is under `TW.PART`, else the straight line. `via.how`
+   says which ("trail", "part", "lines"; `G.HowWords`). The ground is the raw walks (`Walks.lua`) and the network together (`TW.Net`: the network
+   forgets roads, the walks don't), one way down a drop unless that very stretch was once walked up. A trail counts for at most
+   `TW.WIND` times the line and `TW.WIND_ADD` yards. Nothing is searched when a walk is asked for: the yards from every gate and
+   flight master to every `TW.ANCHOR` yards of trail are worked out by a job in slices of `TW.MS` ms a frame (`TW.Slice`; never in a fight),
+   `TW.FIRST` seconds after login and again when a gate or flight master is learned or you've walked `TW.AGAIN_POINTS` more points
+   (`TW.Stale`); until then it's gate to gate in straight lines. A flight master is measured like a gate, so a flight's landing is too (`G.FromLanding`, also in one zone); two other spots
+   in one zone stay the straight line. **A gate set aside** (`TW.Aside`): a spot where only the map's name changes. The rule is where your trails lead,
+   not whether it's indoors: into that zone they go on only back by another gate of the zone you came from, within `TW.BY` yards, and
+   it hides at least `TW.BACK` yards. A real tunnel or pass has trails going on from its far side; no trail from it is no evidence,
+   and it counts. Set aside, its legs into that zone are the trail's yards or the line and the way round (`TW.AsideYards`); it's worked out
+   again each time, never saved or deleted. `/flow gates` lists them. **A walled city with no lift or gate learned** (26.52.50): `G.CityWalked(city, into)` asks your trail network whether it
    joins the city's flight master to ground outside the city's map, one way or the other (`G.TrailOut`, respecting `Drops.lua`;
    the answer is kept until the network changes). Then `via.walked` is set, the walk is the straight line and `G.CITY_EXIT`
    instead of the guess, and the arrow follows the trail whatever its length (`N.mustTrail`, `N.TrailToAny`).
@@ -888,7 +903,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   offline (`tools/path-lab.ps1`: thicken the tracks into roads, fill small holes, thin to middle
   lines, prune short dead ends, keep the shortest ways between known places; a picture of each
   stage). The diagnostics' "walks" section counts points per zone.
-- Drops (`Modules/Nav/Drops.lua`, 0.35.728): ground you can go down but not back up. The game gives
+- Drops (`Modules/Nav/Drops.lua`, 0.35.728; a "fall" faster than anything falls is a teleport and no drop, `D.Real`, 26.53.25): ground you can go down but not back up. The game gives
   no height, so a fall gives a cliff away: `IsFalling` is looked at every `D.TICK` seconds, and a fall
   of `D.SECS` or more (not on a flight, not starting in water) is kept as
   `ns.db.nav.drops[cont] = { { tx, ty, bx, by, secs, n, t, water } }` (top, bottom, the longest fall,

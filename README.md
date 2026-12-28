@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Walks counted by the ground you've walked** (26.53.25, not checked in game yet): how far it is to the next zone is the way along your own trails, not straight lines over the hills, so the choice
+  between walking, a flight and another flight is right more often. A spot where the map only changes its name is no way through.
 - **Post anything you pick** (26.53.24, not checked in game yet): with Flow Auctions open, right-click an item in your bags or drag it onto the
   window, and it's the first thing to post, at Flow's price, even if Flow would have kept it. Outgrown reagents in your profession pouch are offered too.
 - **What makes you the most gold an hour** (26.53.16, not checked in game yet): at the top of Flow Auctions' Market view. Your zones and dungeons, the beasts you
@@ -634,7 +636,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   how to cross. Each trail stretch remembers the quickest you've covered it, so of two known
   ways the arrow takes the faster; a nearly full trail network thins its straight runs, and a full one forgets its least-walked tracks so it keeps learning.
 - **Ways between maps**: Flow learns where you cross from one map into another on foot or by
-  lift (up Thunder Bluff, through a pass into the next zone). A step in another part of the
+  lift (up Thunder Bluff, through a pass into the next zone). How far it is that way is counted along
+  the trails you've walked, where they join it up, and a spot where the map only changes its name, with
+  no way on from it, is set aside. A step in another part of the
   map goes by the way you've used: the arrow leads to the lift, the route counts the ride (so
   steps on the bluff are done together), and the map's dotted path bends through it. Capital
   cities are walled: where Flow knows no way in yet, it says so. `/flow gates`. Flight paths

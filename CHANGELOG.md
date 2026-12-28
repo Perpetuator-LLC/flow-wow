@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.25
+
+Not checked in game yet:
+
+- **A walk between two zones is counted by the ground you've really walked.** Flow counted it from one way between zones to the next in straight lines, through hills and over canyons. Now, where your own trails join the two ends, it's the shortest
+  way along them, never up a cliff you only ever fell down. Where they join part of it, that part. Where you've never been, as before. The arrow, walk or fly, the route's order, the hearthstone and the flights all use the same number.
+  From Freewind Post to Razorfen Downs that's about 1,140 yards instead of 695, and from Brackenwall Village 2,360 instead of 1,710.
+- So the flight is judged better: from Orgrimmar to Razorfen Downs it's now Freewind Post (about 7m 30s) before Brackenwall Village (7m 45s). It was the other way round.
+- **A spot where the map only changes its name is no longer a way into the next zone.** On the hill above Razorfen Downs the map says Thousand Needles, but there's no way down from there. Flow sets such a spot aside when your trails from it
+  only lead back the way you came. Nothing is deleted: walk on from it once and it counts again. Tunnels and passes stay.
+- A trail that wanders from camp to camp counts for at most one and a half times the straight line and 500 yards.
+- **Two flights about as quick don't take turns.** The one Flow chose stays unless another saves more than 5 in 100. The log names the next best flight with its time, and says how the walk was measured. `/flow gates` lists the spots set aside.
+
 ## 26.53.24
 
 Not checked in game yet:

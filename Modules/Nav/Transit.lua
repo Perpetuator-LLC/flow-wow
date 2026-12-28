@@ -59,6 +59,7 @@ T.CAST, T.LOAD = 10, 10               -- seconds: a cast, and a guess at the loa
 T.HEARTH_SAVE, T.HEARTH_SHARE = 120, 0.25   -- your hearthstone: only when it saves 2 minutes and a quarter of the trip
 T.NEAR = 3           -- the planner tries this many places nearest each end of a trip
 T.YOU, T.STEP = "@you", "@step"
+T.CLOSE = 0.05       -- (26.53.25) the flight chosen for a step stays while no other is more than this share quicker
 
 local sqrt, huge = math.sqrt, math.huge
 local function dist(ax, ay, bx, by)
@@ -238,6 +239,39 @@ function T.ShortestNotOnFoot(ways)
     return total, out
 end
 
+-- Pure (26.53.25): the same way with another flight from the same flight master, on foot from where it lands: the quickest
+-- one, or the one to `want`. ways: T.Edges; path, total: the quickest way of all (T.ShortestNotOnFoot).
+-- -> { from, to, sec, hops } or nil (no flight at the end of it, or no other)
+-- To Razorfen Downs from Orgrimmar, Freewind Post and Brackenwall Village are 13 seconds apart in seven and a half
+-- minutes: the log said the one and not that there was another, and a change of speed could turn the route round.
+function T.OtherFlight(ways, path, total, want)
+    local first
+    for i, w in ipairs(path) do if w.kind == "fly" then first = i break end end
+    local n = #path
+    if not first or n <= first or path[n].kind ~= "walk" or path[n].b ~= T.STEP then return nil end
+    local tail = 0
+    for i = first, n do
+        if i < n and path[i].kind ~= "fly" then return nil end
+        tail = tail + path[i].sec
+    end
+    local from, to, on = path[first].a, path[n].a, {}
+    for _, w in ipairs(ways) do
+        if w.kind == "walk" and w.b == T.STEP and (not on[w.a] or w.sec < on[w.a].sec) then on[w.a] = w end
+    end
+    local best, fly
+    for _, w in ipairs(ways) do
+        if w.kind == "fly" and w.a == from and w.b ~= to and on[w.b] and (want == nil or w.b == want) then
+            local sec = w.sec + on[w.b].sec
+            if not best or sec < best then best, fly = sec, w end
+        end
+    end
+    if not fly then return nil end
+    local hops = {}
+    for i = 1, first - 1 do hops[i] = path[i] end
+    hops[first], hops[first + 1] = fly, on[fly.b]
+    return { from = from, to = fly.b, sec = total - tail + best, hops = hops }
+end
+
 -- Pure: the quickest way for this leg when it isn't simply walking, or nil
 -- when walking is the way (or about as quick: it has to take less than
 -- `saves` of the walk; a way with your hearthstone in it has to save
@@ -245,7 +279,9 @@ end
 --   -> { sec, walkSec, kind = the first hop that isn't a walk ("fly" | "hearth" | "cast"),
 --        from, to = the first and last flight master flown between (nil: no flight),
 --        hops = { the ways, in order } }
-function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot)
+-- (26.53.25) stay: the flight chosen for this step before ({ from, to }): it stays the way while it's a flight from the
+-- same flight master and no other is more than T.CLOSE quicker.
+function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot, stay)
     if not (p and pt and p.wx and pt.wx and p.cont ~= nil and pt.cont ~= nil) then return nil end
     speed = (type(speed) == "number" and speed > 0) and speed or 7
     if p.cont == pt.cont then walkYd = walkYd or dist(p.wx, p.wy, pt.wx, pt.wy) end
@@ -273,8 +309,17 @@ function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot)
             for _, w in ipairs(ways) do if w.kind ~= "hearth" then kept[#kept + 1] = w end end
             ways = kept
         else
+            local other, kept = T.OtherFlight(ways, path, total), nil
+            if stay and other and stay.from == other.from and stay.to ~= to then
+                local same = stay.to == other.to and other or T.OtherFlight(ways, path, total, stay.to)
+                if same and same.sec <= total * (1 + T.CLOSE) then
+                    other, kept = { from = other.from, to = path[#path].a, sec = total }, true
+                    path, total, to = same.hops, same.sec, same.to
+                end
+            end
             -- (0.35.685: kept for the log, taken or not: "it didn't tell me to fly from Sun Rock".)
-            T.lastBest = { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to, name = first.name }
+            T.lastBest = { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to, name = first.name,
+                           other = other and { to = other.to, sec = other.sec } or nil, kept = kept }
             if total >= walkSec * (saves or T.SAVES) then return nil end
             return { sec = total, walkSec = walkSec, kind = first.kind, from = from, to = to, hops = path,
                      dock = first.kind == "ride" and first.a or nil, name = first.name }
@@ -492,8 +537,11 @@ function T.ChoiceLine(walkSec, best, saves, fmt, taken, how)
     -- (26.52.86) Standing on the flight master's own spot the walk is a hair over nothing, and the share a number the game's %d
     -- refuses ("integer overflow"): under a second counts as one.
     local share = (walkSec and walkSec > 0) and math.floor(best.sec / math.max(1, walkSec) * 100 + 0.5) or 0
-    return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s%s",
-        fmt(walkSec or 0), what, fmt(best.sec), share, math.floor(saves * 100 + 0.5), taken and "taken" or "walking", said)
+    -- (26.53.25) The next best flight and its time: two that are close say so.
+    local other = best.other and string.format("; the next best flight: to %s, %s%s", tostring(best.other.to), fmt(best.other.sec),
+        best.kept and string.format(" (the one chosen before stays: no more than %d%% between them)", math.floor(T.CLOSE * 100 + 0.5)) or "") or ""
+    return string.format("walk or fly: on foot %s; quickest other way: %s, %s (%d%% of the walk; Flow takes it under %d%%): %s%s%s",
+        fmt(walkSec or 0), what, fmt(best.sec), share, math.floor(saves * 100 + 0.5), taken and "taken" or "walking", other, said)
 end
 
 -- Logged once a step's spot, and again when the walk to it changes by more than T.WALK_CHANGE (26.52.21: from
@@ -502,8 +550,10 @@ end
 T.WALK_CHANGE, T.WALK_NOTE_SECS = 0.25, 10
 -- Pure: log this choice? noted: { key, walkSec, at } (the last logged); -> true when it's a new spot, or the
 -- same spot's walk changed by more than T.WALK_CHANGE and the last line is T.WALK_NOTE_SECS old.
-function T.NoteAgain(noted, key, walkSec, now)
+-- (26.53.25) Or the flight is to somewhere else than the one last logged (to).
+function T.NoteAgain(noted, key, walkSec, now, to)
     if not (noted and noted.key == key) then return true end
+    if to and noted.to and to ~= noted.to then return now - (noted.at or -math.huge) >= T.WALK_NOTE_SECS end
     local was, is = tonumber(noted.walkSec), tonumber(walkSec)
     if not (was and is) then return false end
     local changed = math.abs(is - was) > T.WALK_CHANGE * math.max(was, is, 1)
@@ -517,12 +567,25 @@ function T.NoteChoice(pt, way, best, how)
     local N = ns.nav
     local walkSec = (way and way.walkSec) or (best and best.walkSec) or T.lastWalkSec
     local now = GetTime()
-    if not T.NoteAgain(T.noted, key, walkSec, now) then return end
-    T.noted = { key = key, walkSec = walkSec, at = now }
+    if not T.NoteAgain(T.noted, key, walkSec, now, best and best.to) then return end
+    T.noted = { key = key, walkSec = walkSec, at = now, to = best and best.to }
     T.notedAt = key
     T.lastChoice = T.ChoiceLine(walkSec, best, nil, N and N.FormatSeconds, way ~= nil, how)
     ns:Log("nav", T.lastChoice)
 end
+
+-- (26.53.25) The flight chosen for a step's spot, by the spot (100 yards across): T.Plan's `stay`.
+T.stays, T.staysN = {}, 0
+local function stayKey(pt) return tostring(pt.cont) .. ":" .. math.floor(pt.wx / 100) .. ":" .. math.floor(pt.wy / 100) end
+local function noteStay(key, way)
+    if not (way and way.from and way.to and way.kind ~= "ride") then return end
+    if not T.stays[key] then
+        if T.staysN >= 60 then T.stays, T.staysN = {}, 0 end
+        T.staysN = T.staysN + 1
+    end
+    T.stays[key] = { from = way.from, to = way.to }
+end
+ns:Register("testAside", "flight choice", { of = function() return T end, empty = { "stays" }, keep = { "staysN" } })
 
 -- The quickest way for the leg from p to pt now, or nil: T.Plan over what
 -- you know. (Not while you're on a flight: then you're already on your way.)
@@ -561,7 +624,9 @@ function T.Now(p, pt, walkYd, speed, onFoot, how)
     for _, r in ipairs(carries) do extra[#extra + 1] = r end
     -- (The way on foot leaves the diagnostics' last choice as the arrow's own: T.lastBest is put back.)
     local best, walkSec = T.lastBest, T.lastWalkSec
-    local way = T.Plan(p, pt, places, speedNow, N.FlightSeconds, walkYd, nil, extra, T.OnFoot)
+    local spot = stayKey(pt)
+    local way = T.Plan(p, pt, places, speedNow, N.FlightSeconds, walkYd, nil, extra, T.OnFoot, T.stays[spot])
+    noteStay(spot, way)
     if onFoot then T.lastBest, T.lastWalkSec = best, walkSec else T.NoteChoice(pt, way, T.lastBest, how) end
     if way and (way.kind == "fly" or way.kind == "ride") then
         local at = way.kind == "ride" and way.dock or way.from
@@ -751,7 +816,7 @@ function T.PlanCost()
         for _, e in ipairs(list) do
             local m = not e.cast and places[e.i] or nil
             local at = m and not m.walled and T.PlaceSpot(m, pt.map) or nil
-            if at and at.map and at.map ~= pt.map then
+            if at and at.map then   -- (26.53.25: in one zone too: from where a flight lands your trails are known)
                 local ok, yards
                 if onward then ok, yards = pcall(walk, at, pt) else ok, yards = pcall(walk, pt, at) end
                 if ok and type(yards) == "number" then e.sec = math.max(e.sec, yards / speed) end
@@ -867,7 +932,7 @@ function T.Lines()
     end
     out[#out + 1] = string.format("  the walk: %d yd (%s), %s", walkYd, (via and via.unknown and via.walked) and "your trails lead there"
         or (via and via.unknown) and "no known way on foot: the long way round"
-        or (via and via.yards) and "by the ways between zones" or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
+        or (via and via.yards) and ("by the ways between zones, " .. (ns.gates and ns.gates.HowWords and ns.gates.HowWords(via.how) or "")) or "your paths, or the straight line", N.FormatSeconds(walkYd / speed))
     -- (26.51.25) Which way on foot: "via Stonetalon Mountains, The Barrens into Mulgore, 8274 yd" (Gates.lua G.ViaWords).
     local G = ns.gates
     local words = via and G and G.ViaWords and G.ViaWords(via, G.Name)
@@ -877,7 +942,8 @@ function T.Lines()
         out[#out + 1] = string.format("  on foot: no way between maps to pass (the same map, or one Flow has never seen you walk out of)%s",
             cur.point.map and "" or "; the step has no map of its own, so Flow places it by its world yards")
     end
-    local total, path = T.ShortestNotOnFoot(T.Edges(p, cur.point, places, speed, N.FlightSeconds, walkYd, extra, T.OnFoot))
+    local ways = T.Edges(p, cur.point, places, speed, N.FlightSeconds, walkYd, extra, T.OnFoot)
+    local total, path = T.ShortestNotOnFoot(ways)
     if not total then out[#out + 1] = "  no other way than walking (no flight, ride or cast reaches it)" else
         out[#out + 1] = "  the quickest other way:"
         for _, w in ipairs(path) do
@@ -886,6 +952,8 @@ function T.Lines()
         end
         out[#out + 1] = string.format("  in all %s (%d%% of the walk; taken under %d%%)", N.FormatSeconds(total),
             math.floor(total / math.max(1, walkYd / speed) * 100 + 0.5), math.floor(T.SAVES * 100 + 0.5))
+        local other = T.OtherFlight(ways, path, total)
+        if other then out[#out + 1] = string.format("  the next best flight: to %s, %s in all", tostring(other.to), N.FormatSeconds(other.sec)) end
     end
     local way = T.Now(p, cur.point, walkYd, nil, nil, estHow)
     out[#out + 1] = (way and way.kind == "fly" and ("  the arrow: to the flight master at " .. tostring(way.from) .. ", then fly to " .. tostring(way.to)))

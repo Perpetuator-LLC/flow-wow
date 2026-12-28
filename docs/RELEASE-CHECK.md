@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.24; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.25; unchecked)
+
+- [ ] (26.53.25) Log in, wait half a minute out of a fight, then `/flow gates`. **See:** at the end "walked ways": your continent with its points, "worked out in ... ms over ... frames, the longest ... ms" (a few ms), and the ways set aside. No stutter while it
+  works; `/reload` and "--- reload" names no long frame of it. **(unchecked)**
+- [ ] (26.53.25) In Orgrimmar with a step at Razorfen Downs first. **See:** "Fly from Orgrimmar to Freewind Post". The log's "walk or fly" line names the next best flight with its time. Walk about the city, mount and dismount. **See:** the flight doesn't change. **(unchecked)**
+- [ ] (26.53.25) Land at Freewind Post and follow the arrow to Razorfen Downs. **See:** it leads by the road you've walked there before, not to the hill above the dungeon; the walk it gives (about 1,140 yd) is near what you walk. **(unchecked)**
 
 - [ ] (26.53.24) At an auction house open Flow Auctions, then right-click something in your bags Flow would keep (cloth for First Aid). **See:** the Sell page, with it on top, "Flow would keep it: ..." on its row, and "reading price..." until the look-up
   answers. Post it. **See:** "Posted", the row gone, and the rest of its kind marked as before in your bags. The game's own window behind shows the item in its sell slot and no error after the post. **(unchecked)**

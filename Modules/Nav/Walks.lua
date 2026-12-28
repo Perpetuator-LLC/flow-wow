@@ -102,6 +102,31 @@ function W.Decode(s)
     return out
 end
 
+-- Pure (26.53.25): the same points, one call each: fn(x, y, indoor). No table a point: TrailWalk.lua reads every walk you've
+-- kept at once.
+function W.Read(s, fn)
+    if type(s) ~= "string" then return end
+    local x, y, rest = s:match("^(%-?%d+),(%-?%d+):()")
+    if not x then return end
+    x, y = tonumber(x), tonumber(y)
+    local indoor, i, n = false, rest, #s
+    if s:sub(i, i) == W.INDOOR then indoor = true; i = i + 1 end
+    fn(x, y, indoor)
+    while i <= n do
+        local c = s:sub(i, i)
+        if c == W.INDOOR then
+            indoor = not indoor
+            i = i + 1
+        else
+            local dx, dy = valueOf[c], valueOf[s:sub(i + 1, i + 1)]
+            if not (dx and dy) then return end
+            x, y = x + dx, y + dy
+            fn(x, y, indoor)
+            i = i + 2
+        end
+    end
+end
+
 -- Pure: how many points a track holds (without reading it all).
 function W.Count(s)
     local rest = type(s) == "string" and s:match(":(.*)$")

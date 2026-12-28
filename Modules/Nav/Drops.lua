@@ -46,6 +46,8 @@ D.MAX = 500         -- drops kept per continent (the oldest go)
 D.CELL = 64         -- yards a cell of the search's lookup
 D.COS = 0.5         -- a join within 60 degrees of a drop's direction goes along it
 D.TICK = 0.1        -- seconds between looks at whether you're falling
+D.FAST = 20         -- yards a second: nobody falls further along the ground than this (on a mount), and D.SLACK yards
+D.SLACK = 10
 
 local sqrt, floor, max, min = math.sqrt, math.floor, math.max, math.min
 
@@ -133,6 +135,7 @@ function D.Look(st, falling, now, pos, aloft, swim)
     local cont, x, y = st.cont, st.x, st.y
     st.at = nil
     if secs < D.SECS or not (pos and pos.wx) or pos.cont ~= cont then return nil end
+    if not D.Real({ x, y, pos.wx, pos.wy, secs }) then return nil end   -- (carried off while falling: a portal, a summons)
     return { cont = cont, tx = x, ty = y, bx = pos.wx, by = pos.wy, secs = secs, water = swim and true or nil }
 end
 
@@ -150,10 +153,18 @@ D.List = list
 
 local function cellKey(i, j) return i * 100003 + j end
 
+-- (26.53.25) Pure: can this be one fall? One was kept 1,237 yd long, 3.5 s: a teleport while falling. As a "cliff" across
+-- half of Thousand Needles it closed every trail that crossed it, one way.
+function D.Real(d)
+    return sqrt((d[3] - d[1]) ^ 2 + (d[4] - d[2]) ^ 2) <= (d[5] or 0) * D.FAST + D.SLACK
+end
+
 -- Pure: a lookup of drops by cell (each drop in every cell near it).
 function D.Grid(drops)
     local cells, pad = {}, D.NEAR + D.CELL
-    for _, d in ipairs(drops or {}) do
+    local real = {}
+    for _, d in ipairs(drops or {}) do if D.Real(d) then real[#real + 1] = d end end
+    for _, d in ipairs(real) do
         local x0, x1 = floor((min(d[1], d[3]) - pad) / D.CELL), floor((max(d[1], d[3]) + pad) / D.CELL)
         local y0, y1 = floor((min(d[2], d[4]) - pad) / D.CELL), floor((max(d[2], d[4]) + pad) / D.CELL)
         for i = x0, x1 do
@@ -168,13 +179,18 @@ function D.Grid(drops)
 end
 
 -- Pure: may the search take the join (ax, ay) -> (bx, by)? cells: D.Grid.
-function D.Allowed(cells, ax, ay, bx, by)
+-- climbed (26.53.25): you've walked this very join this way, so no cliff stops you there: a ramp beside the ledge you
+-- once jumped off lies within D.NEAR yards of it. (Down a drop that hurts is still refused.)
+function D.Allowed(cells, ax, ay, bx, by, climbed)
     -- (26.52.47) A join no longer than a cell (nearly all): one cell to look in, and most have no drop. The trail
     -- search asks this thousands of times, and made a function and a list for each.
     if (bx - ax) ^ 2 + (by - ay) ^ 2 <= D.CELL * D.CELL then
         local here = cells[cellKey(floor(ax / D.CELL), floor(ay / D.CELL))]
         if here then
-            for i = 1, #here do if D.Blocks(ax, ay, bx, by, here[i]) then return false end end
+            for i = 1, #here do
+                local why = D.Blocks(ax, ay, bx, by, here[i])
+                if why == "hurts" or (why == "up" and not climbed) then return false end
+            end
         end
         return true
     end
@@ -185,7 +201,8 @@ function D.Allowed(cells, ax, ay, bx, by)
             if not (seen and seen[d]) then
                 seen = seen or {}
                 seen[d] = true
-                if D.Blocks(ax, ay, bx, by, d) then return false end
+                local why = D.Blocks(ax, ay, bx, by, d)
+                if why == "hurts" or (why == "up" and not climbed) then return false end
             end
         end
         return true
@@ -205,7 +222,7 @@ function D.EdgeTest(cont)
         grids[cont] = gr
     end
     local cells = gr.cells
-    return function(ax, ay, bx, by) return D.Allowed(cells, ax, ay, bx, by) end
+    return function(ax, ay, bx, by, climbed) return D.Allowed(cells, ax, ay, bx, by, climbed) end
 end
 
 -------------------------------------------------------------------------------
