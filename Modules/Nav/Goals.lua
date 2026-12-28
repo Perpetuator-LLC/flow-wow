@@ -375,6 +375,14 @@ local function questGoals(db, q, goals, opts)
                 if what then mobIds[#mobIds + 1] = od.Id end
                 -- Elite mobs (Questie rank 1+): flagged and planned later; bring a friend.
                 if npcRaw and (npcRaw.rank or 0) >= 1 then elite = true end
+                -- (26.53.20) Not everyone an objective is about is there to be killed: QuestGivers.lua, QG.Deed.
+                local deed = ns.questGivers.DeedOf(od, obj.text, quest, targets)
+                verb = deed == "talk" and "Speak with" or deed == "use" and "Use" or "Kill"
+                -- (Healed, tamed, looked at, waited for: no fight to be too hard. Someone to wait for is no mob at all.)
+                if deed == "use" then
+                    elite = false
+                    if od.Icon == ns.questGivers.ICON.event then mobs, mobIds = {}, {} end
+                end
             elseif od.Type == "object" then
                 what = objectSpawns(db, spawns, od.Id); verb = "Use"
             elseif od.Type == "killcredit" then
@@ -399,7 +407,8 @@ local function questGoals(db, q, goals, opts)
                 local toolId = ns.quests.ToolOf(quest)
                 local tool = toolId and call(db, "GetItem", toolId)
                 toolName = tool and tool.name or (toolId and "what the quest gave you") or nil
-                verb = toolId and "Use" or "Kill"
+                local deed = ns.questGivers.DeedOf(od, obj.text, quest, targets)   -- (26.53.20)
+                verb = deed == "talk" and "Speak with" or (toolId or deed == "use") and "Use" or "Kill"
                 what = #targets > 0 and ns.quests.OrList(targets) or od.Text
             elseif od.Type == "event" and type(od.Coordinates) == "table" then
                 -- "Cleanse the Thunderhorn Water Well": something to do at a
@@ -485,13 +494,16 @@ local function questGoals(db, q, goals, opts)
                     end
                 end
             end
+            -- (26.53.20) Someone to speak to is no fight: not elite, no mobs to look for or time, and no level to wait for.
+            local talk = verb == "Speak with"
+            if talk then elite, mobs, mobIds = false, {}, {} end
             local points, known = pointsFrom(spawns)
             -- A quest 3+ levels above you (orange or red): its mobs hit hard.
             -- Planned later, like elites, so the easier ones come first.
             local myLevel = opts.level or UnitLevel("player")
             -- (26.52.43: a dungeon's quest goes by its dungeon's levels: Q.LevelFits.)
             local within, fit = ns.quests.LevelFits(q.id, quest.level, myLevel)
-            local hard = not within
+            local hard = not within and not talk
             local hardWords = fit and (fit.words .. ", so its mobs hit hard.")
                 or string.format("Level %d: above your limit for quest levels (Flow menu, Quest levels), so its mobs hit hard.", quest.level or 0)
             -- Solo, these stay off the route (listed, locked) until you can do
@@ -574,7 +586,7 @@ local function questGoals(db, q, goals, opts)
             elseif verb and #points > 0 then
                 table.insert(turnIn.deps, key)
                 -- A party member's objective has no text of its own: "Kill X 3/10".
-                local objText = obj.text or string.format("%s %s%s", verb, what or "",
+                local objText = obj.text or string.format("%s %s%s", (verb == "Use" and od.Type == "monster") and "Go to" or verb, what or "",
                     obj.need and string.format(" %d/%d", obj.have or 0, obj.need) or "")
                 -- (0.35.984) A collect step whose item drops from mobs names them first: "Kill Rok'Alim the
                 -- Pounder (elite) for Fragments of Rok'Alim 0/1" (DropperText.lua); the log's words go to the tooltip.
@@ -585,7 +597,8 @@ local function questGoals(db, q, goals, opts)
                         key = key, points = points, known = known, title = title, level = quest.level,
                         weight = (elite or hard) and 1.6 or nil,
                         elite = elite or nil, hard = hard or nil, helping = opts.who,
-                        npcs = #targets > 0 and targets or nil, area = true, target = what,
+                        npcs = #targets > 0 and targets or nil, target = what,
+                        area = (not talk or (needN or 1) > 1) or nil,   -- (one person: a place to go to, no area to search)
                         -- (How many are still to get: the planner sizes its visits by it.)
                         left = obj.need and math.max(0, obj.need - (obj.have or 0)) or nil,
                         -- (The item it collects: a step to get a thing that lies in your bank isn't one, QuestBags.lua.)
@@ -594,17 +607,19 @@ local function questGoals(db, q, goals, opts)
                         inWorld = #holders > 0 or nil,   -- (26.53.5: picked up in the world too: RareDrops.lua)
                         droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
                         mobIds = #mobIds > 0 and mobIds or nil,   -- (0.35.802: HeldTip.lua)
-                        kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or "use",
+                        kind = isDaily(quest) and "daily" or (verb == "Kill" and "kill") or (verb == "Collect" and "collect") or (talk and "talk") or "use",
                         text = whose .. (dropText or ((elite and "[Elite] " or "") .. (title and (title .. ": ") or "") .. ns.ProgressText(objText))),
                         -- (A single named mob seen at a few places: the arrow says "not here" as it moves on, AreaHop.lua.)
                         roams = roam,
                         details = (function()
                             -- (Named in the step: the quest log's own words shown in the tooltip, not hidden as a repeat.)
                             local d = { "Quest: " .. (title or "?"), (dropText and "Quest log: " or "Objective: ") .. (ns.ProgressText(objText) or "?") }
+                            -- (Its words may not say who: "Find Mankrik's wife".)
+                            if talk and what and not tostring(objText):lower():find(what:lower(), 1, true) then d[#d + 1] = "Talk to " .. what .. "." end
                             if roam then d[#d + 1] = ns.quests.RoamLine(mobs[1].name, roam) end
-                            if opts.who then d[#d + 1] = opts.who .. "'s quest: you're helping them (kill credit is shared in a party)." end
+                            if opts.who then d[#d + 1] = opts.who .. (talk and "'s quest: they have to do the talking." or "'s quest: you're helping them (kill credit is shared in a party).") end
                             if #givers > 0 then d[#d + 1] = "You get it from " .. ns.quests.AndList(givers) .. ": talk to them." end
-                            if od.Type == "killcredit" then d[#d + 1] = ns.quests.WorkLine(toolName, what) end
+                            if od.Type == "killcredit" and not talk then d[#d + 1] = ns.quests.WorkLine(toolName, what) end
                             -- (26.52.41) Mobs the data calls friendly: can they be fought at all? (MobSides.lua)
                             if ns.mobSides and #mobs > 0 and (verb == "Collect" or (verb == "Kill" and tostring(obj.text or ""):find("slain", 1, true))) then
                                 local okM, line = pcall(ns.mobSides.StepLine, mobs)
@@ -642,7 +657,7 @@ local function questGoals(db, q, goals, opts)
                     local okB, line = pcall(ns.questBuy.LineFor, od.Id, what, ns.questBuy.LeftOf(q.id, i))
                     if okB and line then buy = line end
                 end
-                missing[#missing + 1] = { key = key, text = obj.text, why = why, kind = verb == "Collect" and "collect" or "use", buy = buy }
+                missing[#missing + 1] = { key = key, text = obj.text, why = why, kind = verb == "Collect" and "collect" or talk and "talk" or "use", buy = buy }
             elseif od then
                 local why = string.format("it's a kind Flow can't place (%s)", tostring(od.Type))
                 cant(string.format("objective %d (%s): a kind Flow can't place (%s)", i, tostring(obj.text or "?"), tostring(od.Type)))

@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.18; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.20; unchecked)
 
+- [ ] (26.53.20) Take a quest that asks you to speak with or listen to someone, and look at its step in the Flow Router and on the map. **See:** a speech bubble, not a skull; no "[Elite]", no area round it, no "back on the route at level ..."; the arrow goes to the person,
+  and after talking the hand-in follows. A quest to kill something looks as before. **(unchecked)**
 - [ ] (26.53.18) Ride or run to a few steps with the trails on (Follow paths I've walked), the last 150 yards most of all. **See:** the arrow doesn't swing onto a trail and back near the step. In the diagnostics
   "--- route changes" has no new "ARROW ...: its way flipped" line with (v26.53.18) or later.
 - [ ] (26.53.17) With "Learning to Ride" in your log and less gold than riding costs, look at the Flow Router, the Flow Tracker and Flow Quest Log. **See:** one locked "Learn riding" (needs 90g), the hand-in locked for the same reason, nothing at the riding trainer

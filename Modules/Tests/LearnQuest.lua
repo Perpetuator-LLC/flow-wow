@@ -114,8 +114,8 @@ ns:Register("test", "learn quest: it's a trainer's step, not a mob to kill", fun
     local db = questDb()
     local log = { { text = RIDE, type = "monster", finished = false, numFulfilled = 0, numRequired = 1 } }
     t:eq(L.SelectedSpec(ID, db.GetQuest(), log, db), nil, "nor from the quest you picked in the game")
-    local other = steps({}, "Test Trainer slain: 0/1", 0)
-    t:ok(other and other.kind == "kill" and other.area, "a creature to kill is one still")
+    local other = steps({}, "Speak with Test Trainer")
+    t:ok(other and other.kind == "talk" and other.cost == nil, "a trainer to speak to is no lesson: TalkSteps.lua")
     for _, words in ipairs({ "Report to Test Trainer", "Speak with Test Trainer", "Bring the Unstable Potion to Test Trainer", "Perform the Shattered Salute" }) do
         t:eq(LQ.Lesson({ text = words, type = "monster" }, { Type = "monster" }, { trainer = true, knows = function() return false end }), nil, words .. ": a trainer, but no lesson")
     end

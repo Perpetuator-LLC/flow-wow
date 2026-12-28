@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.20
+
+- **"Speak with ..." is a step to talk to someone, not a mob to kill.** The quest data lists everyone a quest is about as a creature, so "Listen to Thrall" had the skull of a kill, a search area and "[Elite]", and waited until you were high enough to beat him.
+  Now it has the speech bubble, the arrow goes to the person, their level no longer holds it back, and its details name who to talk to when the quest's words don't.
+- Someone to heal, a beast to tame, a mount to look at or a person to wait for is no longer "Kill" either, and never waits as an elite. What you do have to kill is as it was. Flow Look no longer picks such a creature by itself from the quest you selected.
+  Tried offline; not checked in game.
+
 ## 26.53.19
 
 - **Healing potions and bandages work in Bear and Cat Form, and you keep the form.** 26.52.117 said that wasn't known. The combat logs had the answer: 5 healing potions and 7 bandages used in Bear Form, 12 and 19 in Cat Form, none refused for

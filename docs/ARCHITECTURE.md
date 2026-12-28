@@ -540,6 +540,15 @@ their own (`EA.Counts`: things, places, people, pickups, hand-ins) by who lives 
 
 Steps that stand together (within `P.RUN_YARDS`) also move together when the planner polishes an order (`moveRun`).
 
+### What an objective has you do to its creature
+
+`QG.Deed` (`Modules/Quests/QuestGivers.lua`, 26.53.20, pure): `kill`, `talk` or `use`. The quest data files everyone an objective is about as `Type = "monster"`. What tells them apart is the objective's own mark (`od.Icon`, `QG.ICON`), never `friendlyToFaction`: half the
+other side's mobs are filed friendly.
+
+- `talk` (5) is always talk. Another mark, or none: talk when the log's or the quest's words say "speak with", "listen to" and the like of that creature. No mark, or `slay`: a kill. `event` (3), `interact` (17), `object` (4): `use`, unless the log says "slain" (the client's own word,
+  `QG.SlainWord`) or the quest says to kill it: a few kills carry the wrong mark. Checked over the whole quest data: every objective with no mark stayed a kill.
+- In `questGoals` a talk is kind `talk`: no `mobIds`, no `droppers`, never `elite` or `hard`, and an `area` only when several are asked for. Flow Look takes it for a person (`E.Spec`). A `use` is never `elite`. `L.SelectedSpec` takes kills only. Tests: `Modules/Tests/TalkSteps.lua`.
+
 ### Quests to learn something
 
 `Modules/Quests/LearnQuest.lua` (`ns.learnQuest`, 26.53.17). The quest data files "Learn: Apprentice Riding" as a creature, the trainer, so it was a mob to kill.

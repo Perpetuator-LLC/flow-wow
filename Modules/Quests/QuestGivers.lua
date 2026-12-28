@@ -132,6 +132,53 @@ function QG.GroupKind(group)
     return "use"
 end
 
+-- (26.53.20) What you do to an objective's creature. The quest data files everyone an objective is about as a creature,
+-- whether you kill it, speak to it or heal it, so "Listen to Thrall" was a mob to kill, an elite at that, and waited for
+-- a level or a group. The mark the data gives the objective tells them apart; that a creature is friendly doesn't
+-- (half the mobs of the other side are filed so).
+local SPEAK = { "speak with ", "speak to ", "talk to ", "talk with ", "listen to " }
+local SLAY = { "kill ", "slay ", "defeat ", "hunt down and destroy " }
+QG.VERB_GAP = 30   -- letters between the verb and the name: "Listen to what <name>", "Kill 6 <one> and 6 <other>"
+-- Pure: do these words say to do one of `verbs` to one of `names`? "Speak with Ann to learn how to kill Bob" says it of Ann.
+local function says(words, verbs, names)
+    if type(words) == "table" then words = table.concat(words, " ") end
+    if type(words) ~= "string" then return false end
+    local l = words:lower():gsub("%s+", " ")
+    for _, verb in ipairs(verbs) do
+        local from = 1
+        while true do
+            local _, e = l:find(verb, from, true)
+            if not e then break end
+            for _, name in ipairs(names or {}) do
+                local a = l:find(name:lower(), e + 1, true)
+                if a and a - e - 1 <= QG.VERB_GAP and not (" " .. l:sub(e + 1, a - 1)):find("[%.;!%?]") and not (" " .. l:sub(e + 1, a - 1)):find(" to ", 1, true) then return true end
+            end
+            from = e + 1
+        end
+    end
+    return false
+end
+-- Pure: the word a client ends a kill's count with ("slain"), from its own line for one ("%s slain: %d/%d").
+function QG.SlainWord(line)
+    local w = tostring(line or ""):gsub("%%%d*%$?[sd]", " "):gsub("[%d%p%s]+", " "):gsub("^ ", ""):gsub(" $", ""):lower()
+    return w ~= "" and w or "slain"
+end
+-- Pure: "kill", "talk" or "use" (healed, tamed, looked at, waited for).
+--   od: the quest data's objective ({ Icon, ... }); words: the quest log's words for it (nil: not in your log);
+--   said: the quest's own text; names: its creatures; slain: the client's word for a kill (QG.SlainWord)
+function QG.Deed(od, words, said, names, slain)
+    local icon = type(od) == "table" and tonumber(od.Icon) or 0
+    if icon == QG.ICON.talk or says(words, SPEAK, names) then return "talk" end
+    if type(words) == "string" and words:lower():find(slain or "slain", 1, true) then return "kill" end
+    if says(said, SPEAK, names) then return "talk" end
+    if icon == 0 or icon == QG.ICON.slay or says(said, SLAY, names) then return "kill" end   -- (some kills are marked "interact")
+    return "use"
+end
+-- The same for an objective as the quest data has it, with this client's word. quest: the data's; names: its creatures'
+function QG.DeedOf(od, words, quest, names)
+    return QG.Deed(od, words, type(quest) == "table" and quest.Description or nil, names, QG.SlainWord(QUEST_MONSTERS_KILLED))
+end
+
 -- Pure: the steps still to do: { { entry, item, text, why } }.
 --   carried(id) -> you have that item; talked(name) -> you've talked to them
 --   person(entry, item) -> a person to see (0.35.835; nil: everyone marked is, as before)

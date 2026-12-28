@@ -107,7 +107,7 @@ function E.Spec(goal, o)
         if not E.Named(m.rank or (e and e.rank), m.spots or (e and e.spawns), o.need, #mobs == 1, goal.dungeonStep) then named = false end
     end
     local friendly
-    if #mobs == 0 and (goal.kind == "collect" or goal.kind == "use") then
+    if #mobs == 0 and (goal.kind == "collect" or goal.kind == "use" or goal.kind == "talk") then
         -- (Nobody drops it: whoever hands it over, by name; or whoever you're to talk to.)
         for _, n in ipairs(goal.npcs or {}) do add(n) end
         named, friendly = #names > 0, true
