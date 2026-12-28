@@ -5,7 +5,8 @@
 -- I should roll Need or Greed." (0.35.212)
 --
 -- The same verdict as the bag icons (Gear/Score.lua: at least +0.5 for your
--- levelling role, and something you can wear): a line on the game's roll
+-- levelling role, or (26.52.123) for another spec whose set you keep, which it then
+-- names; and something you can wear): a line on the game's roll
 -- window, green "Flow: upgrade +2.1: Need" or grey "Flow: not an upgrade:
 -- Greed", and for an upgrade one line in chat too, since the roll window can
 -- be gone in a moment. Flow never rolls for you.
@@ -23,20 +24,20 @@ local _, ns = ...
 local R = {}
 ns.rollHint = R
 
-R.MIN_GAIN = 0.5   -- as the bag icons: below this it isn't called an upgrade
-
 function R.On() return not (ns.db.gear and ns.db.gear.rollHints == false) end
 
 -- Pure: the verdict. cmp: ns.gear:Compare's ({ canUse, diffs = { [role] = n } })
--- or nil (not gear, or not loaded). -> { roll = "need" | "greed", text, r, g, b } or nil.
-function R.Verdict(cmp, role, minGain)
+-- or nil (not gear, or not loaded). roles: the specs that count, yours first (K.CountRoles), or one role.
+-- -> { roll = "need" | "greed", text, gain, who, r, g, b } or nil. who: " for Feral (Bear)" when it's another kept spec's.
+function R.Verdict(cmp, roles)
     if not cmp then return nil end
     if not cmp.canUse then
         return { roll = "greed", text = "you can't wear it: Greed", r = 0.7, g = 0.7, b = 0.7 }
     end
-    local gain = cmp.diffs and cmp.diffs[role or "dps"]
-    if gain and gain >= (minGain or R.MIN_GAIN) then
-        return { roll = "need", text = string.format("upgrade +%.1f: Need", gain), gain = gain, r = 0.3, g = 1, b = 0.3 }
+    local role, gain = ns.keepSets.BestGain(cmp.diffs, roles)
+    if role then
+        local who = ns.keepSets.ForText(role, roles)
+        return { roll = "need", text = string.format("upgrade +%.1f%s: Need", gain, who), gain = gain, who = who, r = 0.3, g = 1, b = 0.3 }
     end
     return { roll = "greed", text = "not an upgrade: Greed", r = 0.7, g = 0.7, b = 0.7 }
 end
@@ -47,7 +48,7 @@ function R.Judge(link)
     if not (link and ns.gear and ns.gear.Compare) then return nil end
     local ok, cmp = pcall(ns.gear.Compare, ns.gear, link)
     if not ok then return nil end
-    return R.Verdict(cmp, ns.LevelingRole and ns:LevelingRole() or "dps"), cmp
+    return R.Verdict(cmp, ns.keepSets.CountRoles()), cmp
 end
 function R.For(link) return (R.Judge(link)) end
 
@@ -200,7 +201,8 @@ local function onRoll(rollID)
         #frames, o and (" on " .. tostring(o.which)) or ""))
     if v and v.roll == "need" and not R.said[rollID] then
         R.said[rollID] = true
-        ns:Print(string.format("%s is an upgrade for you (+%.1f): Flow suggests Need. (It never rolls for you.)", tostring(link), v.gain or 0))
+        ns:Print(string.format("%s is an upgrade%s (+%.1f): Flow suggests Need. (It never rolls for you.)", tostring(link),
+            (v.who or "") ~= "" and v.who or " for you", v.gain or 0))
     end
 end
 ns:On("START_LOOT_ROLL", function(rollID)
@@ -226,8 +228,8 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "group", topic = "gear.loot",
         label = "Roll hints: Need or Greed on loot rolls", editMode = true,
-        tip = "When a roll comes up, Flow writes on the roll window whether the item is an upgrade for you (Need) or not (Greed), "
-            .. "by the same scores as the icons in your bags. It never rolls for you.",
+        tip = "When a roll comes up, Flow writes on the roll window whether the item is an upgrade for you (Need) or not (Greed): for the spec you level as, "
+            .. "or another whose set you keep (it says which), by the same scores as the icons in your bags. It never rolls for you.",
         get = function() return R.On() end,
         set = function(on)
             ns.db.gear = ns.db.gear or {}

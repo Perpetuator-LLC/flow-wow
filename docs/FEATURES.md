@@ -313,6 +313,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.52.123** An upgrade for any spec whose set you keep counts as one: quest rewards say which one Flow picks and for which spec, and loot rolls, vendors, crafts, weapon skills and boss drops go by the same specs (not checked in game yet). *A quest's rewards: point at one; "Keep set for" on your bags*
 - **26.52.83** A gear set's icon on your bags shows what it would put on: those pieces light up in your bags, and its tooltip lists what goes on, what it replaces and what isn't with you (not checked in game yet). *Point at the icon*
 - **26.52.83** Your gear sets in your own order, and edited from your bags: a slot left alone, what you're wearing put in, saved, renamed, deleted (not checked in game yet). *Drag a set's icon; right-click it*
 - **26.52.80** What an item's tooltip says is read again until it's whole, so gear for a profession always has that profession's picture in your bags (not checked in game yet). *Your bags; "kept gear's tooltips" in the diagnostics*

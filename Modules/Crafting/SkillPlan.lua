@@ -1170,7 +1170,7 @@ SP._recipeStop = recipeStop  -- for /flow test
 -------------------------------------------------------------------------------
 -- Gear you can make: recipes you know whose item would be an upgrade for
 -- you (the same verdict as your bags: at least +0.5 score for your levelling
--- role, and wearable at your level). Shown beside the skill plan, never
+-- role, or another whose set you keep (26.52.123), and wearable at your level). Shown beside the skill plan, never
 -- instead of it: the fastest way up stays the route either way.
 -------------------------------------------------------------------------------
 
@@ -1178,12 +1178,16 @@ SP._recipeStop = recipeStop  -- for /flow test
 -- profession window don't say where; the guide's own steps do.)
 local PROF_STATION = { Blacksmithing = "anvil" }
 local gainCache = {}      -- item ID -> { gain, role, link, slot } or false (not an upgrade)
+local gainRoles           -- the specs it was filled for: other ones (a tick, a role chosen), and it's read again
 local pendingItems = {}   -- item IDs the game hadn't loaded: re-plan once it has
 
 -- How much better item `id` is for you than what you wear: gain, role, link,
 -- slot; nil when it isn't an upgrade (or you already carry one).
 function SP.UpgradeGain(id)
     if not (id and ns.gear) or count(id) > 0 then return nil end
+    local roles = ns.keepSets.CountRoles()
+    local key = table.concat(roles, ",")
+    if key ~= gainRoles then gainRoles = key; wipe(gainCache) end
     local c = gainCache[id]
     if c == nil then
         local link = A.ItemInfo and select(2, A.ItemInfo(id))
@@ -1194,9 +1198,8 @@ function SP.UpgradeGain(id)
         end
         c = false
         local cmp = ns.gear:Compare(link)
-        local role = ns:LevelingRole() or "dps"
-        local gain = cmp and cmp.canUse and cmp.diffs and cmp.diffs[role]
-        if gain and gain >= 0.5 and (cmp.item.minLevel or 0) <= UnitLevel("player") then
+        local role, gain = ns.keepSets.BestGain(cmp and cmp.canUse and cmp.diffs or nil, roles)
+        if role and (cmp.item.minLevel or 0) <= UnitLevel("player") then
             c = { gain, role, link, cmp.item.equipLoc }
         end
         gainCache[id] = c
@@ -1204,14 +1207,14 @@ function SP.UpgradeGain(id)
     if c then return c[1], c[2], c[3], c[4] end
 end
 
--- The best upgrade per slot from `cands` ({ recipe, item, reagents, diff,
+-- The best upgrade per slot and spec (26.52.123: your bear set's belt doesn't hide your own) from `cands` ({ recipe, item, reagents, diff,
 -- station }), biggest gain first. gainOf(itemID) -> gain, role, link, slot.
 function SP.PickUpgrades(cands, gainOf)
     local best = {}
     for _, c in ipairs(cands) do
         local gain, role, link, slot = gainOf(c.item)
         if gain then
-            slot = slot or c.item
+            slot = (slot or c.item) .. "|" .. tostring(role)
             if not best[slot] or gain > best[slot].gain then
                 best[slot] = { recipe = c.recipe, item = c.item, reagents = c.reagents or {}, diff = c.diff,
                                station = c.station, gain = gain, role = role, link = link, partial = c.partial }
@@ -1246,7 +1249,7 @@ function SP.Upgrades(prof, gainOf)
 end
 
 -- What you wear or your level changed: every verdict may have.
-for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_SPECIALIZATION_CHANGED" }) do
+for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_SPECIALIZATION_CHANGED", "EQUIPMENT_SETS_CHANGED" }) do
     ns:On(ev, function() wipe(gainCache) end)
 end
 -- The game answered about an item an upgrade check asked for. Loaded: re-plan
@@ -2146,14 +2149,17 @@ local function planProfession(prof, t, out, pause)
     for _, u in ipairs(SP.Upgrades(prof)) do
         watched[u.item] = true
         local tag = string.format("+%d %s", math.floor(u.gain + 0.5), ns.ROLE_LABEL[u.role] or u.role)
+        -- (26.52.123) For another spec whose set you keep: named, and kept for it, not put on.
+        local mine = ns.keepSets.ForText(u.role, ns:LevelingRole()) == ""
+        local whom = mine and "you" or ns:RoleName(u.role)
         local onPlan
         for _, goal in ipairs(out) do
             if goal.key == "craft:" .. prof .. ":" .. u.recipe then onPlan = goal end
         end
         if onPlan then
-            onPlan.text = onPlan.text .. " (an upgrade for you)"
+            onPlan.text = onPlan.text .. " (an upgrade for " .. whom .. ")"
             onPlan.upgrade = u.link
-            onPlan.details[#onPlan.details + 1] = string.format("One of them is an upgrade for you (%s): equip it.", tag)
+            onPlan.details[#onPlan.details + 1] = string.format("One of them is an upgrade for %s (%s): %s.", whom, tag, mine and "equip it" or "keep it for that set")
         else
             local try, takes, missing = stock:Fork(), {}, {}
             for _, id in ipairs(sortedIds(u.reagents)) do
@@ -2173,7 +2179,7 @@ local function planProfession(prof, t, out, pause)
                 local anywhere = not u.station
                 local pts = u.station and stationPoints(u.station) or (anywhere and { playerPoint() }) or nil
                 local details = {
-                    string.format("%s is an upgrade for you (%s). Equip it once it's made.", u.link or u.recipe, tag),
+                    string.format("%s is an upgrade for %s (%s). %s once it's made.", u.link or u.recipe, whom, tag, mine and "Equip it" or "Keep it for that set"),
                     string.format("Not needed for %s %d: the fastest way there is planned without it, so skip it if you like.",
                         prof, t.target),
                 }
@@ -2191,7 +2197,7 @@ local function planProfession(prof, t, out, pause)
                       optional = true, weight = 1.5, upgrade = u.link, extra = "upgrade", deps = deps, reagents = u.reagents,
                       icon = profIcon(prof), station = u.station,
                       prof = prof, recipe = u.recipe, makeCount = 1, planned = 1, rank = rank,
-                      text = string.format("Make |cffffd1001|r x %s: an upgrade for you (%s)", u.recipe, tag),
+                      text = string.format("Make |cffffd1001|r x %s: an upgrade for %s (%s)", u.recipe, whom, tag),
                       details = details,
                       blockedBy = blocked })
             end

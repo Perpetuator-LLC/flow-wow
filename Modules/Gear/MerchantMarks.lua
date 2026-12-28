@@ -5,8 +5,8 @@
 -- slots and quest rewards (Gear/SpecBadge.lua): one small icon per spec with
 -- a green arrow up (better than what that spec wears), a red one down
 -- (worse) or a grey dash (the same). Gear you can't use gets none. When
--- something for sale is better for the spec you're levelling as, Flow says
--- so once in chat, with the price.
+-- something for sale is better for the spec you're levelling as, or (26.52.123)
+-- for another whose set you keep, Flow says so once in chat, with the price.
 --
 -- Flow only adds a badge to the vendor's own item buttons (a child frame)
 -- and reads what's for sale; it calls nothing of the vendor window's. The
@@ -36,24 +36,23 @@ function MM.Diffs(cmp)
     return cmp.diffs
 end
 
--- Is it an upgrade for the spec you level as? The gain, or nil.
-function MM.UpgradeFor(cmp, role)
-    local d = MM.Diffs(cmp)
-    local gain = d and d[role]
-    if gain and ns.SpecTrend(gain) == "up" then return gain end
-    return nil
+-- Is it an upgrade for a spec that counts (roles: K.CountRoles', yours first; or one role)? -> the gain, the spec; or nil.
+function MM.UpgradeFor(cmp, roles)
+    local role, gain = ns.keepSets.BestGain(MM.Diffs(cmp), roles)
+    return gain, role
 end
 
 -- "for sale here, better for you: [Item] (+3 DPS, 2s 40c)": the line said
--- once a vendor. ups: { { link, gain, price, afford } }.
+-- once a vendor. ups: { { link, gain, price, afford, who } }; who: the spec it's for when that isn't the one you level as.
 function MM.Line(ups, roleLabel, money)
     if #ups == 0 then return nil end
-    local bits = {}
+    local bits, other = {}, false
     for _, u in ipairs(ups) do
-        bits[#bits + 1] = string.format("%s (+%d %s%s%s)", u.link, u.gain + 0.5, roleLabel or "",
+        if u.who then other = true end
+        bits[#bits + 1] = string.format("%s (+%d %s%s%s)", u.link, math.floor(u.gain + 0.5), u.who and ("for " .. u.who) or roleLabel or "",
             u.price and (", " .. money(u.price)) or "", (u.price and u.afford == false) and ", more than you have" or "")
     end
-    return "for sale here, better than what you wear: " .. table.concat(bits, "; ")
+    return (other and "for sale here, better for a set you keep: " or "for sale here, better than what you wear: ") .. table.concat(bits, "; ")
 end
 
 -------------------------------------------------------------------------------
@@ -102,7 +101,8 @@ local function update()
     local perPage = MERCHANT_ITEMS_PER_PAGE or 10
     local page = MerchantFrame.page or 1
     local total = GetMerchantNumItems and GetMerchantNumItems() or 0
-    local role = ns:LevelingRole()
+    local roles = ns.keepSets.CountRoles()
+    local role = roles[1]
     local money = GetMoney and GetMoney() or 0
     local missing, marked, ups = false, 0, {}
     for i = 1, MM.BUTTONS do
@@ -117,11 +117,12 @@ local function update()
             if diffs then
                 badgeFor(b):Set(diffs)
                 marked = marked + 1
-                local gain = MM.UpgradeFor(cmp, role)
+                local gain, who = MM.UpgradeFor(cmp, roles)
                 if gain and not said[link] then
                     said[link] = true
                     local price = priceOf(index)
-                    ups[#ups + 1] = { link = link, gain = gain, price = price, afford = price and price <= money }
+                    ups[#ups + 1] = { link = link, gain = gain, price = price, afford = price and price <= money,
+                        who = who ~= role and ns:RoleName(who) or nil }
                 end
             elseif b.flowSpecs then
                 b.flowSpecs:Hide()

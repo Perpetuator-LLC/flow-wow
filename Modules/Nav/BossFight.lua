@@ -11,7 +11,7 @@
 -- armour and weapon type by class, via DB.ReadItem); a "Classes: ..." line on an item's tooltip is NOT read.
 -- Not tested in game, so both are off until you turn them on (Flow Settings, Loot and selling).
 --
--- "Your specs" are the ones ticked at the top of Flow Dungeon Map (DB.ViewRole), the role Flow plays you as
+-- "Your specs" are the ones ticked at the top of Flow Dungeon Map (DB.ViewRole), the spec you level as and those whose sets you keep
 -- until you tick any: the same specs its upgrades are for, with or without the second tick.
 --
 -- When it shows: the game's ENCOUNTER_START / ENCOUNTER_END events, and, in case they don't come for every

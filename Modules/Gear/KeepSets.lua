@@ -62,6 +62,49 @@ function K.KeptOf(roles, keeps)
     return out
 end
 
+-- (26.52.123) The specs an upgrade counts for: the one you level as, first, then every other you keep a set for. "It
+-- didn't suggest one of my quest rewards that was an upgrade to my bear ... I think we should consider it an upgrade if
+-- it's an upgrade to any one of my sets." Asked wherever Flow says "that's an upgrade": quest rewards, loot rolls,
+-- vendors, what you can make, weapon skills to train, a dungeon's drops. Not where it means "put it on now": that goes
+-- by the spec you play. Nor what's kept in your bags (K.Keeps): that takes a spec you never ticked or unticked too.
+-- Pure. specs: your class's ({ [role] = ... }; nil: every role); saved, offspec: as K.Kept's; hasSet(role): it has a
+-- saved set. A spec you neither ticked nor unticked counts once it has a set, so with none it's your levelling spec only.
+function K.Counting(main, roles, specs, saved, offspec, hasSet)
+    local out = { main }
+    for _, r in ipairs(roles or {}) do
+        if r ~= main and (not specs or specs[r]) and K.Kept(r, saved, offspec, main)
+            and ((saved and saved[r]) or hasSet(r)) then
+            out[#out + 1] = r
+        end
+    end
+    return out
+end
+function K.CountRoles()
+    local g, d = ns.db and ns.db.gear or {}, ns:ClassData()
+    return K.Counting(ns:LevelingRole() or "dps", G.ROLES, d and d.specs, g.keepSet, g.keepOffspec,
+        function(r) return G.sets ~= nil and G.sets:Has(r) end)
+end
+-- Pure: the spec a piece is an upgrade for: the first of the roles (yours) when it's one for it, else the one of the
+-- others that gains most. The gains may be held against each other: every spec's weights count its own main stat as 1.
+--   diffs: G:Compare's; roles: K.CountRoles', or one role -> role, gain (nil: an upgrade for none)
+function K.BestGain(diffs, roles)
+    if type(roles) == "string" then roles = { roles } end
+    local best
+    for i, r in ipairs(roles or {}) do
+        local d = diffs and diffs[r]
+        if d and ns.SpecTrend(d) == "up" then
+            if i == 1 then return r, d end
+            if not best or d > diffs[best] then best = r end
+        end
+    end
+    return best, best and diffs[best]
+end
+-- Pure: "" for your own spec (the first role), " for Feral (Bear)" for another you keep a set for.
+function K.ForText(role, roles)
+    if not role or role == (type(roles) == "table" and roles[1] or roles) then return "" end
+    return " for " .. tostring(ns:RoleName(role))
+end
+
 -- (26.52.121) Why gear that none of your kept specs wants goes, when a spec you don't keep would want it. "Not better
 -- than your gear for any role" was said of an Inventor's League Ring out of the saved Restoration set, unticked.
 K.TICK_WORDS = "\"Keep set for\" on your bags"

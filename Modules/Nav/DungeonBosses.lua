@@ -28,7 +28,7 @@
 -- under a header, in columns: the item, its slot or type, how often it dropped (opt-in, below) and how
 -- much better it is for the specs ticked at the top ("For: ..."; a tick box for each of your class's specs since
 -- 0.35.962, any number ticked and one at least, a drop counting when it's better for any of them, the column
--- saying for which; starting at the role Flow plays you as; kept per character in ns.db.bossView.roles). "Upgrades only" hides
+-- saying for which; starting at the spec you level as and those whose sets you keep; kept per character in ns.db.bossView.roles). "Upgrades only" hides
 -- the rest. Drop chances: the game doesn't give them and Flow ships none, so they're learned from the
 -- corpses you loot (ns.db.dungeonBosses.loots, per boss): "-" with none, "2 of 5" until DB.DROP_MIN
 -- looted, then a share. Off by default and marked not tested (Flow Settings, Loot and selling).
@@ -414,12 +414,12 @@ function DB.Specs(specs, label)
     return out
 end
 
--- The spec picked at the top (else the role Flow plays you as).
+-- The spec picked at the top (else the ones that count, K.CountRoles).
 -- (0.35.962) "Should allow the user to check boxes for each spec in case they play more than 1": the specs
 -- ticked are a set ({ dps = true, heal = true }, ns.db.bossView.roles, this character's), never empty.
 -- Pure: the set from what's saved. v: { roles = set, role = the one picked before 0.35.962 ("any": all) };
 -- have: the roles this class has a spec for ({ dps = true, ... }; nil: all three); leveling: the role Flow
--- plays you as, ticked when nothing is.
+-- plays you as, ticked when nothing is; or (26.52.123) the specs that count, those whose sets you keep (K.CountRoles).
 function DB.RolesFrom(v, have, leveling)
     v = v or {}
     local set, n = {}, 0
@@ -429,7 +429,7 @@ function DB.RolesFrom(v, have, leveling)
         if v.role == "any" then for _, r in ipairs(DB.ROLES) do tick(r) end
         elseif v.role == "dps" or v.role == "tank" or v.role == "heal" then tick(v.role) end
     end
-    if n == 0 then set[leveling or "dps"] = true end
+    if n == 0 then for _, r in ipairs(type(leveling) == "table" and leveling or { leveling or "dps" }) do set[r] = true end end
     return set
 end
 -- Pure: a tick flipped. The last one stays: at least one spec is judged for. -> the new set, changed?
@@ -452,7 +452,7 @@ local function classRoles()
     return next(have) and have or nil
 end
 function DB.ViewRoles()
-    return DB.RolesFrom(view(), classRoles(), ns.LevelingRole and ns:LevelingRole() or "dps")
+    return DB.RolesFrom(view(), classRoles(), ns.keepSets.CountRoles())
 end
 -- The spec picked at the top: its role when one is ticked, the set when several are (DB.GainFor, DB.UpText
 -- and DB.Build take either).
@@ -1102,7 +1102,7 @@ function DB.Controls(f)
     end)
     spec:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
-        ns.TipLines(GameTooltip, { "Which specs the drops are judged for", "Starts as the role Flow plays you as. Tick every spec you play: the Upgrade column, the green lines and \"Upgrades only\" count a drop that's better for any of them." })
+        ns.TipLines(GameTooltip, { "Which specs the drops are judged for", "Starts as the spec you level as and those whose sets you keep. Tick every spec you play: the Upgrade column, the green lines and \"Upgrades only\" count a drop that's better for any of them." })
         GameTooltip:Show()
     end)
     spec:SetScript("OnLeave", function() GameTooltip:Hide() end)

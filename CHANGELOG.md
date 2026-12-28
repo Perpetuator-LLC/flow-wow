@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.52.123
+
+Not checked in game yet:
+
+- **An upgrade for any set you keep is an upgrade, on quest rewards first.** "It didn't suggest one of my quest rewards that was an upgrade to my bear ... I think we should consider it an upgrade if it's an upgrade to any one of my sets." The green
+  arrow went by the spec you level as alone, so with nothing better for the cat, the gold coin sat on whatever sold best. Now the arrow goes on the biggest upgrade for your levelling spec, else on the biggest for another spec whose set you
+  keep ("Keep set for" on your bags). The coin only shows when nothing is better for any of them. A spec you unticked doesn't count, and with no sets it's as before.
+- **It says why.** The reward's tooltip reads "Flow's pick: better for Feral (Bear), +6", and so does the chat line when you turn the quest in. When another reward is better for another set you keep, both say that too: "Better for Feral (Bear): Heavy Belt, +7".
+- **The same everywhere Flow says "that's an upgrade":** Need or Greed on a loot roll ("upgrade +4.0 for Feral (Bear): Need"), the chat line at a vendor, gear you can craft, a weapon whose skill you could train (kept, and the weapon master's step), and
+  the specs Flow Dungeon Map and the boss panel start with. What Flow tells you to put on now still goes by the spec you play.
 ## 26.52.122
 
 Not checked in game yet:

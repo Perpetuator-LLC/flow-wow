@@ -1746,9 +1746,11 @@ end)
 reg("needsTraining", 35, function(i)
     local g = i.gear
     if not (g and g.needsTraining) then return nil end
-    local main = ns:LevelingRole()
-    if (g.diffs and g.diffs[main] or 0) >= 0.5 then
-        return { action = "keep", role = main, reason = "upgrade once you train " .. (g.skill or "its weapon skill") .. " (weapon master)" }
+    -- (26.52.123: for any spec whose set you keep, not only the one you level as.)
+    local roles = ns.keepSets.CountRoles()
+    local role = ns.keepSets.BestGain(g.diffs, roles)
+    if role then
+        return { action = "keep", role = role, reason = "upgrade" .. ns.keepSets.ForText(role, roles) .. " once you train " .. (g.skill or "its weapon skill") .. " (weapon master)" }
     end
 end)
 

@@ -1108,7 +1108,10 @@ Every game call goes through `B.Ask`, `B.AskState`, `B.AskTarget` and `B.Hidden`
 `Modules/Gear/KeepSets.lua` (`ns.keepSets`): the "Keep set for" row on the bag windows. `K.Keeps(role)`
 (per character, `ns.db.gear.keepSet`) is asked by the `inSet` and `laterOrOtherRole` disposition rules and the
 item tooltip; `K:Build(role)` makes the game's equipment set for a role (puts on what's better from the bags,
-saves, switches back).
+saves, switches back). `K.CountRoles()` (26.52.123) is the one answer to "whose upgrade is an upgrade": the levelling role
+first, then each other role that's ticked, or unticked-as-yet with a saved set (pure: `K.Counting`). `K.BestGain(diffs, roles)` picks the
+role a piece is for (yours first, else the biggest gain), `K.ForText` names it. Quest rewards, loot rolls, vendor lines, crafts, weapon
+skills and the boss drops' starting ticks ask these. What to wear now asks `ns:LevelingRole()`, and what bags keep asks `K.Keeps`.
 
 Where prices are kept (0.35.772, `Modules/Items/Auction.lua`): the latest price and time per item in FlowDB
 (`ns.db.ah.now[realm] = { p = { [id] = copper }, t = { [id] = time } }`, read by `AH:Price(id)` and `AH:Known()`, never

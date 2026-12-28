@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **An upgrade for any set you keep:** a quest reward that's better for your bear gets Flow's green arrow too, not only one for the spec you level as, and it says for which. Loot rolls, vendors, crafts and boss drops go by the same specs (not checked in game yet).
 - **Nothing of yours left behind in a dungeon:** when the last boss is dead, or you begin your hearthstone, Flow names each thing your quests still want in there, the ones to pick up first (not checked in game yet).
 - **Bigger bags for your bank:** a bag bigger than one in your bank isn't sold any more. One click at the bank swaps it in, and the smaller one goes instead (not checked in game yet).
 - **Emergency heals on your heal button:** in Bear Form its key is Frenzied Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then (not checked in game yet).
@@ -87,9 +88,6 @@ each marked "not checked in game yet": reports are very welcome.
 
 - **One Flow Edit Mode:** right-click a Flow button, Flow Edit Mode, and drag anything Flow shows (buttons,
   cooldowns, buffs, unit frames, tracker, arrow, meters); Ctrl + wheel sizes it; click one for its options.
-- **Flow Top Bar:** XP and reputation strips, one bag button, the minimap in the bar with mail, calendar, add-on
-  buttons and coordinates, a clock in server or local time; Flow Unit Frames you set up from Flow Edit Mode (each off
-  until you tick it; not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.52.122; unchecked)
+## 00. Landed last (0.35.1041 to 26.52.123; unchecked)
 
+- [ ] (26.52.123) With Cat and Bear ticked under "Keep set for", open a quest whose rewards are better only for the bear. **See:** the green arrow on it, no coin, and on its tooltip "Flow's pick: better for Feral (Bear)" with the gain. Turn it in.
+  **See:** the same words in chat. Untick Bear and open it again. **See:** the coin on the one that sells for most.
+- [ ] (26.52.123) A loot roll, or `/flow roll` and a Shift-clicked item, on gear better only for a set you keep. **See:** "upgrade ... for" that spec, Need.
 - [ ] (26.52.122) With a quest's thing in your bank (Compendium of the Fallen), look at Flow Quest Log, its text, Flow Dungeon Quests, and the Flow Tracker inside that dungeon. **See:** ready to hand in, "in your bank", nowhere "to do". Take it out.
   **See:** the words about the bank are gone.
 - [ ] (26.52.122) Leave something a quest collects in your mailbox (cloth, say) and close it. **See:** no step to collect it, one to take it out of the mail.

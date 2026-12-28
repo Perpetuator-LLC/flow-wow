@@ -1593,7 +1593,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     -- Quests: at the NPC.
     addRow("quests", "travel", function()
         _, y = check(f, y, "Turn in finished quests for you", "(hold Ctrl at the NPC to skip)",
-            "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick). Quests that take gold are left to you.",
+            "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick: its tooltip says why). Quests that take gold are left to you.",
             function() return ns.db.quests.autoTurnIn ~= false end,
             function(on) ns.db.quests.autoTurnIn = on end)
         -- (0.35.791) The same two ticks as on the quest window (Quests/AcceptBar.lua).

@@ -1,5 +1,5 @@
 -- Weapon skills you can learn: when a weapon in your bags would be an upgrade
--- for your levelling spec but you haven't trained its skill yet (a sword
+-- for your levelling spec (or another whose set you keep, 26.52.123) but you haven't trained its skill yet (a sword
 -- before you've learned Swords), the route gets a step at a weapon master who
 -- teaches it. Weapons your class can never use (guns for a paladin) never
 -- get one: the gear check marks those "your class can't use this".
@@ -41,23 +41,23 @@ function W.MastersFor(sub)
     return out
 end
 
--- Skills worth training now: { [subclassID] = { skill, item, diff } } for
+-- Skills worth training now: { [subclassID] = { skill, item, diff, who } } (who: K.ForText's) for
 -- weapons in your bags that would be upgrades once trained.
 function W.Wanted()
     local D, G = ns.disposition, ns.gear
     local want = {}
     if not (D and G and D.EachBagItem) then return want end
-    local role, level = ns:LevelingRole(), UnitLevel("player")
+    local roles, level = ns.keepSets.CountRoles(), UnitLevel("player")
     local SN = ns.sellNotWear
     D:EachBagItem(function(bag, slot, link)
         local ok, g = pcall(G.Compare, G, link)
         -- (26.52.76) Not for one you chose to sell.
         if ok and g and g.needsTraining and SN and SN.NotToWear(bag, slot, link) == "yours" then return end
-        if ok and g and g.needsTraining and g.diffs and (g.diffs[role] or 0) >= 0.5
-            and (g.item.minLevel or 0) <= level then
+        if ok and g and g.needsTraining and (g.item.minLevel or 0) <= level then
+            local role, gain = ns.keepSets.BestGain(g.diffs, roles)
             local cur = want[g.subclassID]
-            if not cur or g.diffs[role] > cur.diff then
-                want[g.subclassID] = { skill = g.skill, item = link:match("%[(.-)%]") or "it", diff = g.diffs[role] }
+            if role and (not cur or gain > cur.diff) then
+                want[g.subclassID] = { skill = g.skill, item = link:match("%[(.-)%]") or "it", diff = gain, who = ns.keepSets.ForText(role, roles) }
             end
         end
     end)
@@ -79,9 +79,9 @@ ns:Register("navGoal", "weaponskill", {
                     key = "weaponskill:" .. sub, kind = "classtrainer", points = points, npcs = names,
                     optional = true, weight = 1.2, cost = TRAIN_COST,
                     text = string.format("Learn %s (weapon master) to use %s", w.skill or "the skill", w.item),
-                    because = string.format("You have %s, an upgrade once you've learned %s.", w.item, w.skill or "its weapon skill"),
-                    details = { string.format("%s is an upgrade for you (+%d) once you've trained %s.",
-                                    w.item, math.floor(w.diff + 0.5), w.skill or "its weapon skill"),
+                    because = string.format("You have %s, an upgrade%s once you've learned %s.", w.item, w.who, w.skill or "its weapon skill"),
+                    details = { string.format("%s is an upgrade%s (+%d) once you've trained %s.",
+                                    w.item, w.who ~= "" and w.who or " for you", math.floor(w.diff + 0.5), w.skill or "its weapon skill"),
                                 "Weapon masters: " .. table.concat(names, ", ") .. ". About 10 silver." },
                     blockedBy = #points == 0 and ("Flow doesn't know where " .. table.concat(names, " / ") .. " is yet") or nil,
                 }

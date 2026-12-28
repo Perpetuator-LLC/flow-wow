@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **An upgrade for any set you keep** (26.52.123, not checked in game yet): a quest reward that's better for your bear gets
+  the green arrow too, and says so; loot rolls, vendors, crafts and boss drops go by the same specs.
 - **What's left before you leave a dungeon** (26.52.120, not checked in game yet): when the wing's last boss is dead, or you begin your
   hearthstone, Flow Dungeon Reminder names each thing of yours still in there, the ones to pick up first.
 - **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag bigger than one in your bank isn't sold any more. One click on Flow
@@ -1217,10 +1219,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   yellow dot shows inside when one is up; grey while too far to tell, `/flow nodes seen <yd>`); the one the
   profession pointer aims at gets a ring of eight violet dots.
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
-  on the best upgrade for the spec you're levelling, or, when none is one, a gold coin on the
-  one that sells for most (wearable or not).
+  on the best upgrade for the spec you're levelling, else for another whose set you keep, or, when none is one, a gold
+  coin on the one that sells for most (wearable or not). The reward's tooltip and the chat line say why, and for which spec.
 - **Upgrades at vendors**: the same badge on gear a vendor sells, and one line in chat when
-  something for sale is better for the spec you level as, with its price.
+  something for sale is better for the spec you level as, or another whose set you keep, with its price.
 - **Bag icons**: top left, what Flow will do with it: the (o) marker on an item your current
   step wants you to use, a bank icon on what Flow Banker will put in your bank at your next
   visit, the gold coin to sell, the auctioneer's mark for the auction house, DE to disenchant.

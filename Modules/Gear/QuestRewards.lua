@@ -2,30 +2,58 @@
 --   spec badge (bottom of the icon) = one icon per spec with an arrow above:
 --     up = better than what that spec wears, down = worse, flat = about the
 --     same (Gear/SpecBadge.lua, the same marks as in your bags)
---   gold coin (top left) = nothing is an upgrade for the spec you're
---     levelling: take this one to sell (highest vendor price, whether you can
+--   gold coin (top left) = nothing is an upgrade for a spec that counts, the
+--     one you're levelling or another whose set you keep: take this one to sell (highest vendor price, whether you can
 --     wear it or not). Until 0.35.322 it needed nothing to be an upgrade for
 --     ANY spec: "The Disruption Ends" offered a Binding Girdle (better only
 --     for healing) and a mail Cinch Belt (more gold), and neither mark showed.
 --     The spec marks still show the girdle's healing arrow.
 --   big green arrow (top left) = the best pick for you: the biggest upgrade
---     for the spec you're levelling (the same arrow as "equip this" in your
---     bags). Shown when you're offered the quest and when you turn it in.
+--     for the spec you're levelling, else (26.52.123) the biggest for another
+--     spec whose set you keep: "It didn't suggest one of my quest rewards that
+--     was an upgrade to my bear ... it's just marking the one that's the best
+--     to sell. ... I think we should consider it an upgrade if it's an upgrade
+--     to any one of my sets." Which specs count is K.CountRoles
+--     (Gear/KeepSets.lua): a healing girdle still isn't one for a player who
+--     keeps no healing set. Why it was picked is on the reward's tooltip and in
+--     the chat line at the turn-in, with what's better for your other sets. Shown when you're offered the quest and when you turn it in.
 
 local _, ns = ...
 local G = ns.gear
 local R = {}
 ns.questRewards = R
 
--- The choice to take: the biggest upgrade for `role` among the ones you can
--- use (choices[i] = G:Compare result). nil when none is an upgrade for it.
-function R.Best(choices, role)
-    local best, bestDiff
+-- Pure: the biggest upgrade for one spec among the choices you can use, and its gain; nil when none is one.
+local function bestFor(choices, role)
+    local best, gain
     for i, c in pairs(choices) do
         local d = c.canUse and c.diffs and c.diffs[role]
-        if d and ns.SpecTrend(d) == "up" and (not bestDiff or d > bestDiff) then best, bestDiff = i, d end
+        if d and ns.SpecTrend(d) == "up" and (not gain or d > gain or (d == gain and i < best)) then best, gain = i, d end
     end
-    return best
+    return best, gain
+end
+local function listOf(roles) return type(roles) == "table" and roles or { roles } end
+-- Pure: the choice to take (choices[i] = G:Compare result): the biggest upgrade for the first of `roles` (the spec
+-- you level as), else the biggest for any of the others. roles: K.CountRoles', or one role.
+--   -> its number, the spec it's for, the gain (nil when none is an upgrade for any of them)
+function R.Best(choices, roles)
+    local pick, who, gain
+    for n, role in ipairs(listOf(roles)) do
+        local i, d = bestFor(choices, role)
+        if i and n == 1 then return i, role, d end
+        if i and (not gain or d > gain) then pick, who, gain = i, role, d end
+    end
+    return pick, who, gain
+end
+-- Pure: what's better for your other sets than the choice picked: { { index, role, gain } }, one a spec.
+function R.Others(choices, roles, pick)
+    local out = {}
+    if not pick then return out end
+    for _, role in ipairs(listOf(roles)) do
+        local i, d = bestFor(choices, role)
+        if i and i ~= pick then out[#out + 1] = { index = i, role = role, gain = d } end
+    end
+    return out
 end
 
 local function rewardButton(i)
@@ -80,10 +108,10 @@ local function hideAll()
 end
 
 -- Pure: the choice to take to sell: the highest vendor price, when none is
--- an upgrade for `role` (the spec you're levelling). nil when one is.
+-- an upgrade for any of `roles` (as R.Best's). nil when one is.
 --   choices[i] = G:Compare result ({ canUse, diffs, item = { sellPrice } })
-function R.SellChoice(choices, role)
-    if R.Best(choices, role) then return nil end
+function R.SellChoice(choices, roles)
+    if R.Best(choices, roles) then return nil end
     local sell, price
     for i, c in pairs(choices) do
         local p = c.item and c.item.sellPrice or 0
@@ -92,10 +120,87 @@ function R.SellChoice(choices, role)
     return sell
 end
 
--- For each choice: its comparison (diffs per spec), and which one to take to
--- sell when none is an upgrade for your levelling spec. Returns choices,
--- sellIndex, missingInfo.
-local function pick(n)
+-- Pure: everything decided about a quest's choices. n: how many there are; one is no choice, so it gets no arrow or coin.
+--   -> { n, choices, roles, pick, role, gain, others, sell }
+function R.Decide(choices, roles, n)
+    local p = { n = n, choices = choices, roles = roles, others = {} }
+    if n < 2 then return p end
+    p.pick, p.role, p.gain = R.Best(choices, roles)
+    p.others = R.Others(choices, roles, p.pick)
+    p.sell = R.SellChoice(choices, roles)
+    return p
+end
+
+local function plus(gain) return string.format("+%d", math.floor(gain + 0.5)) end
+-- Pure: "better for Feral (Cat), +3, and for Feral (Bear), +6": the specs that count which this choice is an upgrade
+-- for, the one it was picked for first.
+local function betterFor(p, i)
+    local c, bits = p.choices[i], {}
+    local function add(role)
+        local d = c and c.canUse and c.diffs and c.diffs[role]
+        if d and ns.SpecTrend(d) == "up" then bits[#bits + 1] = string.format("%s, %s", tostring(ns:RoleName(role)), plus(d)) end
+    end
+    if i == p.pick then add(p.role) end
+    for _, role in ipairs(p.roles) do if not (i == p.pick and role == p.role) then add(role) end end
+    return #bits > 0 and "better for " .. table.concat(bits, ", and for ") or nil
+end
+local function noneFor(p)
+    local names = {}
+    for _, role in ipairs(p.roles) do names[#names + 1] = tostring(ns:RoleName(role)) end
+    return "none is an upgrade for " .. table.concat(names, " or ")
+end
+-- Pure: what a choice's tooltip says of it: why it's Flow's pick (and what's better for another set you keep), that
+-- it's the better one for such a set, or that it's the one to sell. name(i): a choice's name. -> lines
+function R.TipLines(p, i, name)
+    local out = {}
+    if i == p.pick then
+        out[1] = "Flow's pick: " .. betterFor(p, i)
+        for _, o in ipairs(p.others) do
+            out[#out + 1] = string.format("Better for %s: %s, %s", tostring(ns:RoleName(o.role)), tostring(name(o.index)), plus(o.gain))
+        end
+    elseif i == p.sell then
+        out[1] = "Flow's pick to sell: " .. noneFor(p)
+    else
+        for _, o in ipairs(p.others) do
+            if o.index == i then out[1] = "Not Flow's pick, but " .. betterFor(p, i) break end
+        end
+    end
+    return out
+end
+-- Pure: the chat line at the turn-in, when the choice is left to you. p: R.Decide's, or nil (gear scores off, or the
+-- rewards aren't loaded).
+function R.ChatLine(title, p, name)
+    local line = "pick your reward for " .. tostring(title)
+    if p and p.pick then
+        line = line .. string.format(": Flow's pick is %s, %s (the green arrow)", tostring(name(p.pick)), betterFor(p, p.pick))
+        for _, o in ipairs(p.others) do
+            line = line .. string.format(". Better for %s: %s, %s", tostring(ns:RoleName(o.role)), tostring(name(o.index)), plus(o.gain))
+        end
+    elseif p and p.sell then
+        line = line .. string.format(": %s; %s sells for the most (the coin)", noneFor(p), tostring(name(p.sell)))
+    end
+    return line
+end
+-- Pure: the choices for the diagnostics: each one's name and what it changes for every spec that counts, what was
+-- picked and why.
+function R.LogText(p, name)
+    local bits = {}
+    for i = 1, p.n do
+        local c = p.choices[i]
+        local d = {}
+        for _, role in ipairs(p.roles) do d[#d + 1] = string.format("%s %+.1f", role, c and c.diffs and c.diffs[role] or 0) end
+        bits[i] = string.format("%d %s (%s)", i, tostring(name(i) or "?"), not c and "not gear, or not loaded"
+            or not c.canUse and "can't use it" or table.concat(d, ", "))
+    end
+    local why = p.pick and string.format("arrow on %d for %s %+.1f%s", p.pick, p.role, p.gain, p.role ~= p.roles[1] and " (none for " .. p.roles[1] .. ")" or "")
+        or p.sell and string.format("no upgrade for a spec that counts: coin on %d", p.sell) or "no arrow or coin"
+    for _, o in ipairs(p.others) do why = why .. string.format("; %d is better for %s %+.1f", o.index, o.role, o.gain) end
+    return string.format("specs that count: %s; %s; %s", table.concat(p.roles, ", "), table.concat(bits, "; "), why)
+end
+
+-- The choices on the quest window now: each compared (diffs per spec), and what Flow makes of them.
+--   -> R.Decide's answer, whether some weren't loaded yet
+local function look(n)
     local choices, missing = {}, false
     for i = 1, n do
         local link = GetQuestItemLink("choice", i)
@@ -103,7 +208,22 @@ local function pick(n)
         if link and not c then missing = true end
         if c then choices[i] = c end
     end
-    return choices, R.SellChoice(choices, ns:LevelingRole()), missing
+    return R.Decide(choices, ns.keepSets.CountRoles(), n), missing
+end
+local function linkOf(i) return GetQuestItemLink("choice", i) end
+local function nameOf(i) local link = linkOf(i) return link and link:match("%[(.-)%]") end
+
+-- The chat line for the reward page that's open (AutoTurnIn.lua). A reward the game hasn't sent yet is waited for, half
+-- a second, once.
+function R.SayPick(title, again)
+    local n = GetNumQuestChoices and GetNumQuestChoices() or 0
+    local p, missing
+    if ns.db.gear.enabled and n > 0 then p, missing = look(n) end
+    if missing and not again then
+        C_Timer.After(0.5, function() pcall(R.SayPick, title, true) end)
+        return
+    end
+    ns:Print(R.ChatLine(title, p, linkOf))
 end
 
 local retried = false
@@ -115,23 +235,23 @@ local function update(why)
     -- buttons but the choice APIs below don't describe it.
     if not (QuestFrame and QuestFrame:IsShown()) then return end
     local n = GetNumQuestChoices and GetNumQuestChoices() or 0
+    R.now = nil
     if n < 1 then return end
-    local choices, sellIndex, missing = pick(n)
-    local best = n > 1 and R.Best(choices, ns:LevelingRole()) or nil
+    local p, missing = look(n)
+    R.now = p
     local marked = 0
-    for i, c in pairs(choices) do
+    for i, c in pairs(p.choices) do
         local b = rewardButton(i)
         if b then
             local m = marksFor(b)
             marked = marked + 1
             if c.canUse then m.specs:Set(c.diffs) else m.specs:Hide() end
-            m.coin:SetShown(i == sellIndex and n > 1)
-            m.best:SetShown(i == best)
+            m.coin:SetShown(i == p.sell)
+            m.best:SetShown(i == p.pick)
         end
     end
     -- (for the diagnostics: which reward was marked, and whether its button was found)
-    local line = string.format("%s: %d choice(s), best for you %s, to sell %s, marked %d", tostring(why), n, tostring(best),
-        tostring(n > 1 and sellIndex or nil), marked)
+    local line = string.format("%s: %d choice(s), marked %d; %s", tostring(why), n, marked, R.LogText(p, nameOf))
     if line ~= lastLogged then lastLogged = line; ns:Log("rewards", line) end
     -- Item info may not be loaded the first time; try once more shortly.
     if missing and not retried then
@@ -146,4 +266,19 @@ end
 
 ns:On("QUEST_COMPLETE", function() schedule("turn in") end)
 ns:On("QUEST_DETAIL", function() schedule("offered") end)
+-- Why, on the choice's own tooltip.
+ns:Register("itemTipPart", "reward", { order = 15, write = function(tooltip, link, id)
+    local p = R.now
+    if not (p and id and QuestFrame and QuestFrame:IsShown()) then return end
+    for i = 1, p.n do
+        if tonumber(tostring(linkOf(i) or ""):match("item:(%d+)")) == id then
+            for _, l in ipairs(R.TipLines(p, i, nameOf)) do tooltip:AddLine(l, 0.4, 1, 0.4, true) end
+            return
+        end
+    end
+end, brief = function(lines)
+    local all = {}
+    for i = 1, #lines do all[i] = i end
+    return all
+end })
 if QuestInfo_Display then hooksecurefunc("QuestInfo_Display", function() schedule("shown") end) end

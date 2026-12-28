@@ -553,7 +553,7 @@ ns:On("QUEST_COMPLETE", function()
     local pick = AT.Reward(n)
     local title = GetTitleText and GetTitleText()
     if not pick then
-        ns:Print("pick your reward for " .. tostring(title) .. " (the green arrow is Flow's pick for you)")
+        ns.questRewards.SayPick(title)
         log("waiting for you to pick a reward: " .. tostring(title))
         return
     end
