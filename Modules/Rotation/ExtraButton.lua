@@ -890,7 +890,7 @@ X.PRESS_NAME = { "its key", "Shift", "Ctrl", "Alt", "Ctrl + Shift" }
 function X.DueWhy(list, hostile, deadFriend)
     if not list then return nil end
     if hostile then return next(list) ~= nil and "an enemy is targeted (a fight is near)" or nil end
-    local first, ids, urgent = nil, {}, false
+    local first, ids, urgent, due = nil, {}, false, {}
     for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
         local s = list[i]
         if s and (s.spell or s.item or ns.stepPress.Id(s)) and not (s.idle or s.standby or s.faded or s.pinned) then
@@ -912,12 +912,13 @@ function X.DueWhy(list, hostile, deadFriend)
             if why then
                 first = first or why
                 urgent = urgent or s.urgent == true
+                due[#due + 1] = s
                 ids[#ids + 1] = ns.stepPress.Id(s) or s.spell and ("spell:" .. s.spell) or ("item:" .. (tostring(s.item):match("(%d+)") or tostring(s.item)))
             end
         end
     end
     if not first then return nil end
-    return first, not urgent and ids or nil   -- (26.52.54: your line is out: that never goes quiet)
+    return first, not urgent and ids or nil, due   -- (26.52.54: your line is out: that never goes quiet)
 end
 function X.Due(list, hostile, deadFriend) return X.DueWhy(list, hostile, deadFriend) ~= nil end
 
@@ -1012,13 +1013,13 @@ local function refresh()
             show(b, list)
             X.Glow(b, okP and BP ~= nil and list ~= nil and list[1] ~= nil and BP.CycleStep(b) == list[1])
             mark("pictures")
-            local why, ids = X.DueWhy(list, hostile, deadFriend)
+            local why, ids, due = X.DueWhy(list, hostile, deadFriend)
             -- (0.35.948) A due thing shown and not pressed for a while goes quiet; a press keeps the button a
             -- few seconds; "Always show" keeps it for good, with its key's spell (ButtonsStay.lua).
             local BS = ns.buttonsStay
             local quiet, kept = false, nil
             if BS then
-                local okQ, q = pcall(BS.Quiet, b, (why and not hostile) and ids or nil, GetTime(), hostile)
+                local okQ, q = pcall(BS.Quiet, b, (why and not hostile) and ids or nil, GetTime(), hostile, due)
                 quiet = okQ and q == true
                 local okK, k = pcall(BS.KeptWhy, b, GetTime())
                 kept = okK and k or nil

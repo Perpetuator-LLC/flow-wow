@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A missing buff stays on screen until you cast it** (26.53.41, not checked in game yet): out of a fight, out in the world, the button with Buffs has it on its plain key,
+  before a quest's item, loot, a snack or an elixir. Two off: one press each, then what was there before.
 - **A gear set clicked in a fight goes on as soon as it ends** (26.53.40, not checked in game yet): its icon glows gold with a small clock while it waits; click again to cancel. "Wear it" on an
   upgrade and a bag dropped on Flow Top Bar's bag slots wait the same way.
 - **A step says what to do first** (26.53.38, not checked in game yet): "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw", with the arrow at the flame until you've done it, and
@@ -406,7 +408,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Alt icon on a button that didn't come up for it; the key's own spell waits on a free press meanwhile).
   A button up for something that's due goes away when it has been shown 30 seconds and you haven't pressed
   it, and comes back at a fight, when you leave a city or inn, when something else is due, or when you press
-  its key. Every press of buttons 2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has one choice on its
+  its key. A buff of yours that's off out in the world, and a quest's item where you use it, keep it up for as long as they're due (26.53.41,
+  not checked in game yet). Every press of buttons 2 to 4 keeps the button 7 seconds from that press. Each of buttons 2 to 4 has one choice on its
   tab in Flow Buttons and in Flow Settings, On your screen: hide with nothing to do (as it comes), stay while something is due, or
   always show
   (`Modules/Rotation/ButtonsStay.lua`). The diagnostics say after every fight whether food was offered, on
@@ -613,7 +616,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   nearest repair vendor Flow knows) and the route gets a Repair step. When a service is far away,
   Flow says if your hearthstone then a run looks clearly quicker (an estimate; it never uses it
   for you).
-- **Buffs while questing**: keeps your seal, blessing and aura up; quiet in cities and inns.
+- **Buffs while questing**: keeps your seal, blessing and aura up; quiet in cities and inns. A buff that's off is on the plain key of the
+  button with Buffs, on screen, until you cast it, before a quest's item, loot, a snack or an elixir (26.53.41, not checked in game yet).
   Remembers what you cast when the game hides your auras.
 - **Heals when your health is hidden** (WoW: Forever hides it from add-ons): the game's own
   red low-health warning triggers your fastest heal; after any fight of 6 s or more a heal is

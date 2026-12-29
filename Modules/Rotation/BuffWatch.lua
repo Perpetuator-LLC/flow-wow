@@ -7,6 +7,9 @@
 --   group     each of your buffs someone near you in your group lacks, with their name
 --   items     food that makes you Well Fed, an elixir, scroll or other buff item, a stone for your weapon: what you carry
 --             and don't have on (not in a city or an inn, where it would only run down)
+-- (26.53.41) And the session's sums for each buff of yours: how long it was off out of a fight in the world, how much of
+-- that it stood on a key you see, and why not for the rest. One that could be cast and stood on no key you see for
+-- W.MISSED seconds is on the problems list by itself, so a third report of it can't be the first Flow knows of it.
 -- It shows nothing (26.53.4: its row of small icons is gone, "I wanted all that folded and not a new separate thing":
 -- the Buffs button's key goes through them, BuffCycle.lua). The diagnostics ("your buffs") say for each one since when
 -- it's off and the ONE reason it isn't on a key.
@@ -22,6 +25,7 @@ ns.buffWatch = W
 W.EVERY = 1        -- seconds between two looks
 W.PEOPLE = 5       -- group members read each second (a raid takes turns)
 W.LOG = 12         -- changes kept for the diagnostics
+W.MISSED = 60      -- seconds a buff that could be cast is on no key you see before it's a problem
 
 -------------------------------------------------------------------------------
 -- What's missing (pure: what's read is handed in)
@@ -104,6 +108,7 @@ function W.KeyWhy(o)
     end
     if o.held then return o.held end
     if o.ready == false then return "it can't be cast now (mana, a cooldown, your form)" end
+    if o.off then return o.off end
     if o.one then return o.one end
     if o.waits then return o.waits end
     if p then return o.onKey and string.format("%s has button %d's key", o.onKey, p.b) or string.format("button %d's key is for something else", p.b) end
@@ -137,6 +142,39 @@ function W.Follow(st, log, entries, now, clock)
         if not here[id] then say(s.e, string.format("on again after %d s", now - s.off)); st[id] = nil end
     end
     while #log > W.LOG do table.remove(log, 1) end
+end
+
+-- (26.53.41) Pure but for the store: the session's sums, own buffs only: totals[spell] = { off, key, why = { [words] = s } }.
+-- secs: since the last look; world: not in a city or an inn (there a buff may wait).
+function W.Count(totals, entries, secs, world)
+    if not world or (secs or 0) <= 0 then return end
+    for _, e in ipairs(entries or {}) do
+        if e.kind == "own" then
+            local r = totals[e.spell]
+            if not r then r = { off = 0, key = 0, why = {} }; totals[e.spell] = r end
+            r.off = r.off + secs
+            if e.why then r.why[e.why] = (r.why[e.why] or 0) + secs else r.key = r.key + secs end
+        end
+    end
+end
+-- Pure: should it have been on a key you see, and isn't? Not while it waits for a reason of its own (e.held, no mana, a
+-- cooldown), for its turn (e.turn: another buff of yours, food when you're hurt, a cure, a res is on the key, or a spell
+-- you put there yourself), nor where your own set-up leaves it out (e.off, no button with Buffs).
+function W.IsMissed(e, world)
+    return world and e.kind == "own" and e.why ~= nil and not e.held and e.ready ~= false and not e.turn and not e.off and not e.noJob or false
+end
+-- Adds this look to each one's time; note(e, seconds) once for each time it goes off.
+function W.Missed(st, entries, secs, world, note)
+    for _, e in ipairs(entries or {}) do
+        local s = st[e.id]
+        if s and (secs or 0) > 0 and W.IsMissed(e, world) then
+            s.missed = (s.missed or 0) + secs
+            if s.missed >= W.MISSED and not s.noted then s.noted = true; note(e, s.missed) end
+        end
+    end
+end
+function W.MissedWords(e)
+    return string.format("%s was off and could be cast for %d s out of a fight, on no key you see: %s", tostring(e.spell), W.MISSED, tostring(e.why))
 end
 
 function W.Title(e)
@@ -206,21 +244,40 @@ function W.Read(def, ctx, now)
     return out
 end
 
+-- (26.53.41) Pure: does what's on the key come before your buffs by the plan's own order? c: its candidate (ButtonPlan.lua);
+-- pass: why it's there. Then a missing buff only waits its turn.
+function W.TurnOf(c, pass, before)
+    if pass == "yours" then return true end   -- (you put it there)
+    if not c then return false end
+    if c.step.keepUp or c.from == "rez" or c.from == "cure" or c.holds == true then return true end
+    if c.from == "rest" then return (c.score or 0) > 78 end
+    return c.from == "route" and before[c.step.key or ""] == true
+end
+-- Why no button could offer your buffs at all, by your own settings, or nil.
+function W.OffWhy()
+    local r = ns.db and ns.db.rotation
+    if r and r.enabled == false then return "the rotation helper is off (Flow Settings), so Flow offers no buffs" end
+    return nil
+end
 local function frameOf(b) return _G[b == 1 and "FlowCastButton" or b == 2 and "FlowBuffButton" or ("FlowButton" .. b)] end
 W.FrameOf = frameOf
 -- Each entry's press, and why it isn't on a key.
 function W.Reason(entries)
     local J, BP, BS = ns.buttons, ns.buttonPlan, ns.buttonsStay
-    local rows, up = {}, {}
+    local rows, up, passes, byId = {}, {}, {}, {}
     if J and BP then
-        local okP, plan = pcall(BP.Plan, false)
-        if not okP then plan = {} end
+        local okP, plan, why, cands = pcall(BP.Explain, false)
+        if not okP then plan = {} else passes, byId = why, cands end
         for b = 1, J.Count() do
             local f = frameOf(b)
             rows[b], up[b] = plan[b], f ~= nil and f:IsVisible() and true or false
         end
     end
     local one = ns.buffItems and ns.buffItems.suggestWhy
+    local wait = ns.buffButton.ItemsWait()
+    one = wait or one and ("one buff item at a time: " .. one) or nil
+    local home = J and J.Where("buffs") or 0
+    local off = W.OffWhy()
     for _, e in ipairs(entries) do
         local step = { spell = e.spell, item = e.item, kind = "buff", unit = e.kind ~= "group" and "player" or nil }
         local p = BP and W.PressOf(e, rows, BP.SLOTS, BP.Id, up) or nil
@@ -228,9 +285,13 @@ function W.Reason(entries)
         local onKey = p and rows[p.b] and rows[p.b].key
         local okW, waits = pcall(function() return BP and BP.WaitsWhy(step) or nil end)
         local quiet = p and BS and BS.state[p.b] and BS.state[p.b].quiet or false
-        e.why = W.KeyWhy({ press = p, held = e.held, ready = e.ready, one = e.item and one and ("one buff item at a time: " .. one) or nil, waits = okW and waits or nil, quiet = quiet,
-                           onKey = onKey and tostring(onKey.spell or onKey.label or onKey.item or "a step") or nil,
-                           noJob = J ~= nil and J.Where("buffs") == 0 })
+        e.off, e.noJob = off, J ~= nil and home == 0 or nil
+        -- (Whose turn is it on the key it would take: its own press's button, else the first with Buffs?)
+        local b = p and p.b or home
+        local there = rows[b] and rows[b].key
+        e.turn = not (p and p.slot == "key") and there ~= nil and W.TurnOf(byId[BP.Id(there)], passes[b] and passes[b].key, BP.BEFORE_BUFFS) or nil
+        e.why = W.KeyWhy({ press = p, held = e.held, ready = e.ready, one = e.item and one or nil, waits = okW and waits or nil, quiet = quiet, off = off,
+                           onKey = onKey and tostring(onKey.spell or onKey.label or onKey.item or "a step") or nil, noJob = e.noJob })
     end
     return entries
 end
@@ -244,9 +305,12 @@ function W.PausedWhy(o)
 end
 
 W.entries, W.state, W.log, W.auras = {}, {}, {}, {}   -- (auras: the list read again each second, its rows reused)
+W.totals = {}      -- (26.53.41: this session's sums, W.Count)
+local lookedAt     -- when it last looked, a pause in between forgets it
 -- Nothing read (a fight): what was off stays known, and the time until the next look counts for no reason.
 function W.Pause()
     for _, s in pairs(W.state) do s.at = nil end
+    lookedAt = nil
 end
 function W.Look()
     if not ns.db then return end
@@ -260,6 +324,13 @@ function W.Look()
     W.stale = stale
     W.entries = W.Reason(entries)
     W.Follow(W.state, W.log, W.entries, now, date("%H:%M:%S"))
+    -- (A look late by more than a few seconds, a loading screen, counts for no more than that.)
+    local secs, world = lookedAt and math.min(now - lookedAt, 3 * W.EVERY) or 0, not E.Resting()
+    lookedAt = now
+    W.Count(W.totals, W.entries, secs, world)
+    W.Missed(W.state, W.entries, secs, world, function(e)
+        if ns.problems then ns.problems.Note("buffs", "a missing buff on no key", W.MissedWords(e)) end
+    end)
 end
 function W.Safely()
     local ok, err = pcall(W.Look)
@@ -272,6 +343,26 @@ end
 -------------------------------------------------------------------------------
 -- The diagnostics ("your buffs")
 -------------------------------------------------------------------------------
+-- The biggest three reasons of { [words] = seconds }, in words.
+function W.WhyWords(secs)
+    local parts, words = {}, {}
+    for why, s in pairs(secs or {}) do if s >= 1 then parts[#parts + 1] = { why = why, secs = s } end end
+    table.sort(parts, function(a, b) return a.secs > b.secs end)
+    for i = 1, math.min(3, #parts) do words[i] = string.format("%d s %s", parts[i].secs, parts[i].why) end
+    return table.concat(words, "; ")
+end
+-- (26.53.41) This session's sums for each buff of yours, the longest off first.
+function W.TotalLines(totals)
+    local rows = {}
+    for spell, r in pairs(totals or {}) do rows[#rows + 1] = { spell = spell, r = r } end
+    table.sort(rows, function(a, b) if a.r.off ~= b.r.off then return a.r.off > b.r.off end return a.spell < b.spell end)
+    local out = { "    this session, out of a fight and not in a city or an inn:" .. (#rows == 0 and " no buff of yours was off" or "") }
+    for _, x in ipairs(rows) do
+        local why = W.WhyWords(x.r.why)
+        out[#out + 1] = string.format("      %s: off %d s, %d s of them on a key you see%s", x.spell, x.r.off, x.r.key, why ~= "" and ("; else: " .. why) or "")
+    end
+    return out
+end
 function W.Lines(now)
     now = now or GetTime()
     local out = { string.format("  what's missing: %s%s", W.paused and ("not looked at: " .. W.paused) or string.format("%d, looked at each second", #(W.entries or {})),
@@ -280,16 +371,13 @@ function W.Lines(now)
     for _, e in ipairs(W.entries or {}) do
         local s = W.state[e.id]
         if s then
-            local parts = {}
-            for why, secs in pairs(s.secs) do if secs >= 1 then parts[#parts + 1] = { why = why, secs = secs } end end
-            table.sort(parts, function(a, b) return a.secs > b.secs end)
-            local words = {}
-            for i = 1, math.min(3, #parts) do words[i] = string.format("%d s %s", parts[i].secs, parts[i].why) end
+            local words = W.WhyWords(s.secs)
             out[#out + 1] = string.format("    %s: off %d s%s; %s%s", W.Title(e), now - s.off, e.word and (", " .. e.word) or "",
                 s.why and ("not on a key: " .. s.why) or "on a key",
-                #words > 0 and (" (so far: " .. table.concat(words, "; ") .. ")") or "")
+                words ~= "" and (" (so far: " .. words .. ")") or "")
         end
     end
+    for _, l in ipairs(W.TotalLines(W.totals)) do out[#out + 1] = l end
     if #W.log > 0 then
         out[#out + 1] = "    last changes:"
         for _, l in ipairs(W.log) do out[#out + 1] = "      " .. l end

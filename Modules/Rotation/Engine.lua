@@ -241,6 +241,7 @@ end
 local function suggest(rule, ctx, note)
     return { spell = rule.spell, kind = rule.kind or "damage",
              reason = (rule.reason or rule.spell) .. (note or ""),
+             keepUp = rule.missing and true or nil,   -- (26.53.41: a buff of yours you keep up: before the rest, BP.BuffsFirst)
              fightType = ctx.fightType }
 end
 
@@ -613,6 +614,12 @@ function E.HealthFine(ctx)
     return ctx ~= nil and (ctx.maxHp or 0) > 0 and (ctx.hpPct or 0) > E.HEAL_ABOVE_NONE
 end
 E.FOOD_PCT = 0.6   -- eat at or below this share of your health (where it's shown)
+-- (26.53.41) Hurt enough that healing up comes before your buffs: Flow's estimate at the big mark, the game's low-health
+-- warning, or your real health where it shows. One answer for the food, the plan and the check of both (RestWhy.lua).
+function E.QuiteHurt(ctx)
+    ctx = ctx or {}
+    return (E.hurt or 0) >= E.HURT.outBig or ctx.lowHealth == true or ((ctx.maxHp or 0) > 0 and (ctx.hpPct or 1) <= E.FOOD_PCT) or false
+end
 -- (Two small looks at the game, on their own so the tests can stand in.)
 function E.RecoverBusy(ctx)
     return UnitIsDeadOrGhost("player") or eating() or ctx.casting or (UnitChannelInfo and UnitChannelInfo("player")) or false
@@ -790,7 +797,7 @@ function E:Recover(ctx, def, part, all)
     -- so a heal spell never jumps ahead of the bandage you put first, and
     -- "Cast heals" off means no heal spell at all out of a fight.
     local direct = def.heals and (self:HealDecision(ctx, def.heals) or self:LowHealthHeal(ctx, def.heals, def.hots)) or nil
-    local quite = E.hurt >= E.HURT.outBig or ctx.lowHealth or (ctx.maxHp > 0 and ctx.hpPct <= E.FOOD_PCT)
+    local quite = E.QuiteHurt(ctx)
     if not (E.hurt >= E.HURT.outStart or direct or quite) then return nil end
     local BI, r = ns.buffItems, ns.db.rotation
     local mounted = E.Mounted()

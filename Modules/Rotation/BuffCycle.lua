@@ -32,6 +32,13 @@ BC.ANSWERS = 10    -- presses and the game's answers, kept too
 -- When a buff waits
 -------------------------------------------------------------------------------
 BC.NEAR_WORDS = "an enemy is targeted and near: the pull comes first"
+-- (26.53.41) Does an enemy you target hold your buffs? Only when Buffs is button 1's job: its key is your opener's. On any
+-- other button the buff takes no press from the pull, and out in the world the next mob is nearly always targeted: "as
+-- long as I'm out of combat". The same for every class: it goes by your buttons.
+function BC.PullFirst()
+    local J = ns.buttons
+    return not (J and J.Where) or J.Where("buffs") <= 1
+end
 -- Pure. s: { inCombat, taxi, busy (you eat, drink or bandage), stealthed, mounted, travel = the name of a form with no
 -- fight of its own, moving, hostile, near = true | false | nil (the game won't say: counts as near) }.
 -- A form you fight from (or a stance) doesn't hold it: casting takes you out, as a heal does, and the way back is next.
@@ -108,7 +115,7 @@ function BC.ForgetState() stateAt = -1 end
 -- Why your buffs wait now, or nil. c: the rotation's context ({ inCombat, hostile, near }; nil: only you are asked about).
 function BC.HeldNow(c)
     local s = read()
-    return BC.Held({ inCombat = c and c.inCombat, hostile = c and c.hostile, near = c and c.near, taxi = s.taxi, busy = s.busy,
+    return BC.Held({ inCombat = c and c.inCombat, hostile = c and c.hostile and BC.PullFirst(), near = c and c.near, taxi = s.taxi, busy = s.busy,
                      stealthed = s.stealthed, mounted = s.mounted, travel = s.travel, moving = s.moving })
 end
 
@@ -229,6 +236,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if p and p.guid then
         E.buffMemory[p.guid] = E.buffMemory[p.guid] or {}
         E.buffMemory[p.guid][name] = now
+        A.CastOnOther(name)
     elseif not (E.current and E.current.spell == name and E.current.unit and E.current.unit ~= "player") or (p and not p.unit) then
         BC.mine[name] = now
     end

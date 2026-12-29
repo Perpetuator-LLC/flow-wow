@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A missing buff stays on screen until you cast it:** out of a fight the buff button has it on its plain key, before a quest's item, loot or a snack; two off, one press each (not checked in game yet).
 - **Switch gear sets in a fight:** click a set's icon on your bags and it goes on the moment the fight ends; it glows with a small clock while it waits, and a second click takes it back (not checked in game yet).
 - **A step says what to do first:** when a quest's mob comes only after you use something somewhere, the step says so, the arrow goes there first, and its tooltip says whether you have the item (not checked in game yet).
 - **Pause or stop the price read:** two small buttons on the auction house's reading bar; leave and come back and it goes on, and each item is looked up again only after 15 minutes (not checked in game yet).

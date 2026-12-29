@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.41** A buff of yours that's off stays on the plain key of the button with Buffs, on screen, until you cast it: out of a fight, out in the world, for every class. Before a quest's item, loot, a snack or an elixir; after a dead friend, a cure, and healing up when you're really hurt. A quest's item doesn't go quiet where you use it (Flow Buttons, the Buffs job; not checked in game yet).
 - **26.53.30** Tanking in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that ends your form or has a cast time; any class, and your heals stay on their buttons (not checked in game yet). *Just happens; `/flow rot why` says when*
 - **26.53.23** The keys held as you press a button's key decide the spell, on all four buttons, however quickly they're let go; the mouse, your own bindings and macros work as before (not checked in game yet). *Just happens*
 - **26.53.4** The buff key: out of a fight the key of the button with Buffs offers what's missing, one thing a press, its edge pulsing: your buffs, then each one your group lacks on each person (their name under it), the food, elixir, scroll or stone you used last, then your form again. From Cat and Bear Form too; it borrows Flow Look's key while something is missing. In place of the row of small icons (not checked in game yet). *Just happens; the Buffs job on a Flow button*

@@ -1076,7 +1076,7 @@ local function tick()
     -- there's no spell to suggest, or before it when it's urgent (reel in).
     if not InCombatLockdown() and ns.actions then
         local okA, a = pcall(timedActions)
-        if okA and a and (a.urgent or not s) then s = a end
+        if okA and a and ns.buttonPlan.ActionFirst(a, s) then s = a end   -- (26.53.41: not before a buff of yours that's off)
     end
     -- (0.35.837) Nothing to fight after a kill: the key rests you (the drink, the food, your heal, a
     -- buff: the first of what's due about you; button 2 takes the next). BuffButton.lua, BB.RestKey.

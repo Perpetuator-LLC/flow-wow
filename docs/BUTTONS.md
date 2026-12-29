@@ -87,6 +87,25 @@ Since 26.52.25 (not checked in game yet):
 - **Not while you move**: food, drink, a bandage and sitting at a campfire (`BI.Moving`: gone at once, back after a
   second still; your speed hidden by the game counts as standing). The same in every form.
 
+#### A buff that's off is on the key, on screen, until it's cast (26.53.41, not checked in game yet)
+
+Out of a fight, for every class and every buff its rotation keeps up:
+
+- **Its button never goes quiet** out in the world. `BS.Keeps` (`ButtonsStay.lua`) is the one place that says what never does: a buff of
+  yours that's off or about to run out (`s.keepUp`, not in a city or an inn), and a quest's item while you stand where it's used (`s.here`).
+- **It comes first on the plain key** (`BP.BuffsFirst`): before a quest's item, loot and the rest of "Out in the world", a drink or
+  food for a scratch, and buff items. Before it: the dead, a cure, healing up when you're really hurt (`E.QuiteHurt`), and
+  `BP.BEFORE_BUFFS` (your line is out, the fishing pole off before a fight). The rest is back on the key as soon as your buffs are on. A
+  heal or an attack whose own press is the key keeps it only when you're really hurt, or with an enemy near enough to pull.
+- **An enemy you target holds it only on button 1** (`BC.PullFirst`): that key is your opener's.
+- **Food and buff items wait** while one of yours only waits a moment (`BB.ItemsWait`), and for the first moment after a fight.
+- **The diagnostics** ("your buffs") add up for each buff how long it was off in the world, how much of that it was on a key on screen,
+  and why not for the rest (`W.Count`). One that could be cast and was on no key you see for `W.MISSED` (60) seconds is a problem
+  (`W.IsMissed`), once each time it's off.
+
+A spell you gave that key yourself stays on it. A class whose rotation isn't in use (not checked in game yet, and not turned on in Flow
+Settings) has no buffs to offer.
+
 #### The buff cycle (26.53.4, not checked in game yet)
 
 Press the key of the button with Buffs, and the next missing thing stands there: your buffs, your group's (one buff for
@@ -101,7 +120,7 @@ It goes by the job, so with Buffs on button 1 the same runs there. `Modules/Rota
 | in a form you fight from, or a stance | offers them, though casting takes you out of a form; the way back is offered next |
 | in a form for travel (one your class has no spell list for, `FormsNoList.lua`), or mounted | not while you move; once you've stood still a second (`BI.Moving`) |
 | eating, drinking, bandaging, fishing | not until you're done (it would stop that) |
-| targeting an enemy | not while it's near enough to pull: within 28 yards, or in reach of your pull; an answer the game doesn't give counts as near |
+| targeting an enemy | offers them; with Buffs on button 1 (26.53.41: only there) not while it's near enough to pull: within 28 yards, or in reach of your pull; an answer the game doesn't give counts as near |
 | in a city or an inn | nothing is missing there, as before |
 
 - **Your group:** cast by unit, so your own target stays. Who has it, has a stronger one, is dead, offline or out of
@@ -285,10 +304,10 @@ it's worked out a few times a second; in a fight it's what was true at the pull,
 | Order | Condition, true now | The key holds | On whom | In the code (`ButtonPlan.lua`) |
 |---|---|---|---|---|
 | 1 | someone is dead: a dead friend you target, or anyone of your group dead, online and in reach | your res (Revive, Rebirth...) | them | `BP.DeadNow`, `BP.DeadOf`; from `rez` |
-| 2 | food, a bandage or a drink is wanted after a fight | that item | you | from `rest` |
+| 2 | food, a bandage or a drink is wanted after a fight (26.53.41: with a buff of yours off, only when you're really hurt; else after it) | that item | you | from `rest` |
 | 3 | a curse, poison, disease or magic you can lift is on you or on someone of your group in reach | its cure (one for each kind) | you first, else them | `BP.Afflicted`, `BP.Cures`; from `cure` |
-| 4 | something in reach out in the world: a corpse, herb or ore, your step's thing (a button with that job) | that | | from `route` |
-| 5 | a buff of yours is off | that buff, in your rotation's order (Mark of the Wild, then Thorns) | you | `BB.DueBuffs`; from `buff` |
+| 4 | a buff of yours is off | that buff, in your rotation's order (Mark of the Wild, then Thorns) | you | `BB.DueBuffs`, `BP.BuffsFirst`; from `buff` |
+| 5 | something in reach out in the world: a corpse, herb or ore, your step's thing (a button with that job). With your buffs on it's first of all, as before | that | | from `route` |
 | 6 | a friend you target lacks a buff of yours | that buff | them | `E:FriendTarget`; from `friend` |
 | 7 | someone of your group in reach lacks a buff of yours, and has no stronger one | that buff | them | `E:GroupBuff`; from `groupbuff` |
 | 8 | a buff item is wanted | it | you | `BI.Suggest`; from `buffitem` |
@@ -389,7 +408,7 @@ still decides something after 0.35.990; the last column says what it is in the r
 | Target casting (an interrupt usable) | the interrupt is a fight candidate (92) | `ButtonPlan.lua:534`, `:544` | not a condition any more for a press's place: `FightKinds.lua` gives interrupts their press (0.35.988) |
 | Cooldown, usable, range, energy, combo points | the ring and the countdown on a press; never which spell it holds | `FightOrder.lua:450` (`FO.DueOf`), `FightMark.lua` | not a condition on the spell |
 | A modifier held | which press the big icon shows (a setting) | `HeldRing.lua`, `ExtraButton.lua` (`X.PaintButtonMod`) | a picture only |
-| Nobody pressed a due thing for half a minute | the button goes quiet | `ButtonsStay.lua:46` (`BS.QuietStep`), unless that button is set to stay while something is due (`BS.Show(b)`; `ns.db.buttonsQuiet` until it has a choice of its own) | shown or hidden only |
+| Nobody pressed a due thing for half a minute | the button goes quiet; never with a buff of yours off out in the world, or a quest's item where it's used (`BS.Keeps`) | `ButtonsStay.lua` (`BS.QuietStep`), unless that button is set to stay while something is due (`BS.Show(b)`; `ns.db.buttonsQuiet` until it has a choice of its own) | shown or hidden only |
 | "Always show" on a button | it stays up with its key's spell; button 2 also with "always shows my next buff" and the Buffs job. One answer for the menu, Flow Settings and the diagnostics: `BS.Always` | `ButtonsStay.lua` (`BS.AlwaysOf`, `BS.Words`) | shown or hidden only |
 | Edit mode, the first-time set-up | every button shows | `ButtonsView.lua` (`BE.Enter`), `ButtonPreview.lua` | shown or hidden only |
 | Your own choice for a press | that press casts it | `ButtonPins.lua` (`BP.PinsNow`, `P.Overlay`), `Situations.lua` | the rule's first half |

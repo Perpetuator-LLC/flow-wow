@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.41
+
+Not checked in game yet:
+
+- **A buff of yours that's off stays on screen until you cast it.** Out in the world, out of a fight, the button with Buffs shows the missing buff on its plain key and stays up. Before, it went away after 30 seconds without a press, and one buff could be off for minutes with no button on screen. In a city or an inn it still goes away when you leave it alone, and is back when you leave.
+- **Your buffs come first on that key.** Two off: the first, then the second, one press each. After them comes what was there: a quest's item, something to loot, food when you're only a little hurt, an elixir. A dead friend, a poison or curse, and food or a heal when you're really hurt still come before your buffs, and so does your line in the water.
+- **Targeting a mob no longer takes the buff away.** With Buffs on button 2, 3 or 4 the missing buff stays on the key until the fight starts. On button 1 the pull still comes first when the mob is near, because that key is your opener.
+- **Food and elixirs wait with your buffs.** While a buff waits because you're prowling or riding, or in the first moment after a fight, Flow no longer offers a fish or an elixir in its place.
+- **A quest's item stays on screen where you use it.** It doesn't go away after 30 seconds while you stand at the place; your missing buffs come before it.
+- Buffs still wait while you're hidden, riding or running in a travel form, eating, on a flight, out of mana or on a cooldown. Each comes back by itself, no fight needed. After you die, Flow no longer counts a buff from before as still on you.
+- Mage: Arcane Intellect is asked for after a fight with several mobs too.
+- The diagnostics' "your buffs" now add up, for each buff, how long it was off and how much of that it stood on a key you see. A buff you could cast that's on no such key for a minute is on the problems list by itself.
+
 ## 26.53.40
 
 Not checked in game yet:

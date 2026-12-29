@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.40; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.41; unchecked)
 
+- [ ] (26.53.41) Out in the world, let a buff of yours run out or right-click it off, and don't press anything for two minutes. **See:** the button with Buffs shows
+  that buff on its plain key all the time, its edge pulsing; its tooltip is the spell's. Target a mob near you without attacking. **See:** still the buff (with Buffs on button 1: your opener). **(unchecked)**
+- [ ] (26.53.41) Two buffs off, standing where a quest's item is used. **See:** press, press: the two buffs, then the item, and it stays there while you read the quest. **(unchecked)**
+- [ ] (26.53.41) A buff off: prowl or ride, then stop. **See:** no fish or elixir on the key meanwhile, and the buff on it at once after, no fight in between. Into a city: the button
+  goes after half a minute; out of it: back. **(unchecked)**
+- [ ] (26.53.41) After an evening's play, `/reload` and read "your buffs" in the diagnostics. **See:** for each buff, most of its time off "on a key you see", and no "buffs" line under problems. **(unchecked)**
 - [ ] (26.53.40) In a fight, open your bags and click the icon of a set you aren't wearing. **See:** a pulsing gold glow round it and a small clock in its corner, one line in chat; at the smallest icon size too (right-click, Icon size), and it can't be
   taken for the thin gold edge of the set you wear. Point at it: "Goes on when the fight ends. Click again to cancel." End the fight. **See:** the set goes on within a second, the glow goes, and it's brought up to date from your bags as after any click. **(unchecked)**
 - [ ] (26.53.40) In a fight click one set, then another, then that one again. **See:** the glow moves, then goes; nothing is put on after the fight. Right-click an icon in a fight. **See:** "Put it on" can be clicked, then reads "Don't put it on". **(unchecked)**

@@ -363,6 +363,7 @@ end
 
 local liveBuff, liveAt = nil, 0   -- the rotation's buff suggestion, and when it was worked out
 local liveBuffs = {}               -- (0.35.956) your other buffs that are off, after that one
+local liveHeld, liveFight          -- (26.53.41) one that's off and waits a moment ("Thorns: you're hidden ..."); was it read in a fight?
 local liveRecover                 -- hurt after a fight: the bandage or food to use (same moment)
 local liveCure                    -- a poison, curse... on you that you can remove (the split, below)
 local liveRest                    -- (0.35.837) every way to heal up now, in your order, the drink among them
@@ -401,10 +402,36 @@ function BB.DueBuffs(def, ctx)
     for _, rule in ipairs(list) do
         if rule.kind == "buff" and rule.spell and not seen[rule.spell] and not BB.OnAction(rule) and ready(rule, ctx) then
             seen[rule.spell] = true
-            out[#out + 1] = { spell = rule.spell, kind = "buff", reason = rule.reason or rule.spell }
+            -- (keepUp, 26.53.41: one you keep up, not one for the moment (Prowl): it doesn't go quiet, BS.Keeps.)
+            out[#out + 1] = { spell = rule.spell, kind = "buff", reason = rule.reason or rule.spell, keepUp = rule.missing and true or nil }
         end
     end
     return out
+end
+-- (26.53.41) The first buff you keep up that's off and only has to wait a moment, in words, or nil. Food and buff items
+-- wait with it: "Call of the Raptor" and a fish took the key while Mark of the Wild waited out a Prowl.
+function BB.HeldBuff(def, ctx)
+    for _, rule in ipairs((def.priorities and def.priorities[ctx.fightType]) or def.priority or {}) do
+        if rule.kind == "buff" and rule.missing and rule.held and not BB.OnAction(rule) and E:Knows(rule.spell) and not ns.buffCycle.JustMine(rule.spell) then
+            local okH, held = pcall(rule.held, ctx)
+            if okH and held then
+                local okM, off = pcall(rule.missing, ctx)
+                if okM and off then return rule.spell .. ": " .. tostring(held) end
+            end
+        end
+    end
+    return nil
+end
+-- Pure: why your buff items and Well Fed food aren't offered this moment, or nil. held: BB.HeldBuff's; inFight: your buffs
+-- were last read in a fight that's over (for a tick after it nothing was known to be off, and the fish had the key).
+function BB.ItemsWaitFor(held, inFight)
+    if inFight then return "a fight has just ended: your own buffs are looked at first" end
+    if held then return "your own buffs come first (" .. held .. ")" end
+    return nil
+end
+function BB.ItemsWait()
+    if GetTime() - liveAt >= 1 then return nil end
+    return BB.ItemsWaitFor(liveHeld, liveFight and not InCombatLockdown())
 end
 -- Pure: the due buffs after the one the button already has (first: the step shown, or nil).
 function BB.MoreBuffs(all, first)
@@ -583,6 +610,10 @@ function E:Choose()
         end
         liveBuff, liveAt = b, GetTime()
         liveBuffs = BB.MoreBuffs(all, b)   -- (0.35.956: the others that are off, for the plan)
+        liveFight = ctx.inCombat and true or false
+        local okW, waiting = true, nil
+        if not ctx.inCombat then okW, waiting = pcall(BB.HeldBuff, def, ctx) end
+        liveHeld = okW and waiting or nil
         -- Hurt: this button's part of healing up. Yours altogether (the split):
         -- the whole order, heal spell included, and a drink.
         local okR, rec
@@ -655,7 +686,7 @@ BB._PickCamp = pickCamp   -- (tests)
 local BI = ns.buffItems
 local itemAt, itemCache, itemMoving = -10, nil, nil
 local function pickItem(ctx)
-    if not ctx then return nil end
+    if not ctx or BB.ItemsWait() then return nil end
     if not (BI and BI.ItemStep) then
         if not itemGet then return nil end
         local ok, s = pcall(itemGet, ctx)
@@ -1349,6 +1380,8 @@ local function tick()
         local okR, row, anyDue = pcall(ns.buttonPlan.RowDue, 2, false)
         planKey = okR and row and row.key or nil
         s = okR and row and anyDue and row.key or nil
+        -- (26.53.41: a buff of yours that's off goes on before you cast your line; while it's out, buffs wait.)
+        if fish and not ns.buttonPlan.ActionFirst(fish.urgent and { urgent = true, key = "fish:reel" } or fish, s and s.keepUp and s or nil) then fish = nil end
         if fish then s = fish end
     end
     -- (0.35.837) What's due about you, for button 1's key after a kill (BB.RestKey).
@@ -1381,8 +1414,8 @@ local function tick()
     local gone
     if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not (fish or (s and (s.urgent or s.fish))) then   -- (26.52.54: never while you fish)
         local hostileNow = E.lastCtx ~= nil and E.lastCtx.hostile == true
-        local okI, ids = pcall(ns.buttonPlan.DueIds, 2, false)
-        local okQ, q = pcall(BS.Quiet, 2, (s and not hostileNow and okI) and ids or nil, GetTime(), hostileNow)
+        local okI, ids, due = pcall(ns.buttonPlan.DueIds, 2, false)
+        local okQ, q = pcall(BS.Quiet, 2, (s and not hostileNow and okI) and ids or nil, GetTime(), hostileNow, okI and due or nil)
         if s and okQ and q == true then gone = BS.QuietWords(BB.keyWhy); s = nil end
     end
     if not s then

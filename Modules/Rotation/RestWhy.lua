@@ -104,7 +104,7 @@ function R.Read()
     o.eating = E.EatingNow()
     o.casting = ctx.casting and true or false
     o.fine = E.HealthFine(ctx)
-    o.quite = (E.hurt >= H.outBig or ctx.lowHealth == true or ((ctx.maxHp or 0) > 0 and (ctx.hpPct or 1) <= E.FOOD_PCT)) and true or false
+    o.quite = E.QuiteHurt(ctx)
     o.off = r.recoverFood == false
     o.mounted = E.Mounted()
     o.hostile = ctx.hostile == true

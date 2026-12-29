@@ -59,12 +59,14 @@ local function moment(due, look, looking)
     local cands = { { step = { spell = "Mark of the Wild", standby = true }, kind = "buff", score = 19, from = "nextoff" } }
     for i, d in ipairs(due) do
         local f = FROM[d[1]]
+        if d[1] == "buff" then d[2].keepUp = true end
         cands[#cands + 1] = { step = d[2], kind = f[1], score = f[2] - i * 0.01, due = true, from = d[1] == "wait" and "route" or d[1], now = f[3] or "soft",
                               drops = d.drops, through = d.through, keyOnly = d[1] == "back" or nil }
     end
     local buttons = { { b = 1, kinds = { attack = true }, fights = true, keyHeld = true },
                       { b = 4, kinds = { cure = true, buff = true, group = true, food = true, world = true, rez = true }, keyHeld = look, lookKey = look } }
     if look then BP.Lend(buttons, looking) end
+    BP.BuffsFirst(cands, { low = true, near = false, buffsOn = function(b) return b == 4 end })
     local plan, why = BP.Allocate(cands, buttons, {}, {})
     return plan[4].key, plan[4], why[4]
 end
@@ -82,7 +84,9 @@ ns:Register("test", "buff cycle: the order on the key, one thing a press until a
         table.remove(all, 1); table.remove(want, 1)
         if #want == 0 then break end
     end
-    t:eq(moment({ { "route", { item = "item:21" } }, { "buff", { spell = "Thorns" } } }).item, "item:21", "something to loot in reach: before your buffs")
+    -- (26.53.41: "own buffs before the rest of Out in the world": it was the other way round.)
+    t:eq(moment({ { "route", { item = "item:21" } }, { "buff", { spell = "Thorns" } } }).spell, "Thorns", "something to do in reach: after your buffs")
+    t:eq(moment({ { "route", { item = "item:21" } } }).item, "item:21", "and there the moment they're on")
     t:eq(moment({ { "wait", { spell = "Travel Form", canWait = true } }, { "buff", { spell = "Thorns" } } }).spell, "Thorns", "a form to travel in waits for them")
     t:eq(moment({ { "buff", { spell = "Thorns" }, drops = true, through = true } }).spell, "Thorns", "one that may is")
     t:eq(moment({ { "buff", { spell = "Thorns" }, drops = true, through = true }, { "rest", { item = "item:1", rest = true } } }).item, "item:1", "hurt: food first, as before")

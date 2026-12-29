@@ -154,6 +154,7 @@ register("MAGE", {
     priorities = {
         aoe = join(
             oneOf({ "Mage Armor", "Ice Armor", "Frost Armor" }, 30, "No armor on"),
+            { upkeep("Arcane Intellect", { "Arcane Intellect", "Arcane Brilliance" }, 60, "Arcane Intellect missing or running out") },
             { { spell = "Arcane Explosion", reason = "Several enemies", when = inFight } },
             { hit("Fire Blast", "Fire Blast: instant damage"), hit("Frostbolt", "Frostbolt"),
               hit("Fireball", "Fireball", function(c) return c.hostile and not c.engine:Knows("Frostbolt") end) }),

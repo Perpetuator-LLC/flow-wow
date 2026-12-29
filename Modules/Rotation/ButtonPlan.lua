@@ -179,6 +179,37 @@ function BP.KeyOK(c, fight)
     if fight and (c.kind == "buff" or c.kind == "group") and not c.due then return false end
     return true
 end
+-- (26.53.41) Your own buffs first. "In the world one or the buff one should just automatically default become the buff I
+-- need at the time": out of a fight a buff of yours that's off comes before a quest's item, food for a scratch and the
+-- rest of "Out in the world"; each is back on the key the moment your buffs are on. The quest's item stood at 200, over
+-- everything, so standing at its place no missing buff ever reached the key.
+-- What stays before them: bringing back the dead, a cure, healing up when you're really hurt, and these out in the world:
+BP.BEFORE_BUFFS = { ["res:target"] = true, ["arm:enemy"] = true, ["fish:reel"] = true }   -- (the fishing pole off before the fight; your line is out)
+BP.AFTER_BUFFS = { route = 77.5, rest = 77.6 }   -- (their scores then: under your own buffs, over a friend's and your group's)
+-- Is this a buff of yours that's off and may be cast this moment?
+function BP.OwnDue(c)
+    return c.step ~= nil and c.step.keepUp == true and c.due == true and c.now ~= nil and (not c.drops or c.through == true)
+end
+-- Pure but for the candidates given. o: { low = you're really hurt (E.QuiteHurt); near = an enemy near enough to pull is
+-- targeted; buffsOn(b) = has button b the Buffs job? }. A heal or an attack that's due keeps its button's key from a
+-- missing buff only then (c.holds): Flow's estimate of a scratch lasts a minute and more after a fight.
+function BP.BuffsFirst(cands, o)
+    local mine = false
+    for _, c in ipairs(cands) do if BP.OwnDue(c) then mine = true break end end
+    for _, c in ipairs(cands) do
+        if c.kind == "heal" then c.holds = o.low and true or false
+        elseif c.kind == "attack" then c.holds = o.near and true or false end
+        if mine and ((c.from == "route" and not BP.BEFORE_BUFFS[c.step.key or ""] and (not c.to or o.buffsOn(c.to))) or (c.from == "rest" and not o.low)) then
+            c.score = math.min(c.score or 0, BP.AFTER_BUFFS[c.from])
+        end
+    end
+    return cands
+end
+-- Pure: button 1, a step out in the world (a) or what your rotation picked (s)? The same rule.
+function BP.ActionFirst(a, s)
+    if not s then return true end
+    return a.urgent and (not s.keepUp or BP.BEFORE_BUFFS[a.key or ""]) and true or false
+end
 function BP.Allocate(cands, buttons, seen, homes, fight)
     seen = seen or {}
     buttons = buttons or {}
@@ -251,7 +282,8 @@ function BP.Allocate(cands, buttons, seen, homes, fight)
     local keyDue = {}
     for _, e in ipairs(list) do
         local c = e.c
-        local h = homes and c.due and not c.now and homes[BP.Id(c.step)]
+        -- (c.holds == false, 26.53.41: due, but not so that a missing buff should wait for it: BP.BuffsFirst.)
+        local h = homes and c.due and not c.now and c.holds ~= false and homes[BP.Id(c.step)]
         if h and h.slot == "key" then keyDue[h.b] = true end
     end
     -- (26.52.25) Each thing's candidate, by its id (for whose press is whose, below).
@@ -1314,6 +1346,9 @@ function BP.Plan(fight, keyStep)
             -- (26.53.4: what may wait, a form to travel in or tracking, after your missing buffs.)
             table.insert(cands, 1, { step = w, kind = "world", score = w.canWait and 60 or 200, due = true, from = "route", now = true, to = to })
         end
+        local ctx = E.lastCtx
+        BP.BuffsFirst(cands, { low = not E.HealthFine(ctx) and E.QuiteHurt(ctx), near = ctx == nil or (ctx.hostile and ctx.near ~= false),
+                               buffsOn = function(b) return J.KindsOf(b).buff == true end })
     end
     local due = {}
     for _, c in ipairs(cands) do
@@ -1447,15 +1482,16 @@ function BP.DueWords(row, due)
     end
     return table.concat(out, ", ")
 end
--- (0.35.948) The ids of button b's presses that are due now (ButtonsStay.lua: a due thing left unpressed).
+-- (0.35.948) The ids of button b's presses that are due now (ButtonsStay.lua: a due thing left unpressed), and the steps.
 function BP.DueIds(b, fight)
     local plan, due = BP.Plan(fight)
-    local out = {}
+    local out, steps = {}, {}
     for _, slot in ipairs(BP.SLOTS) do
-        local id = BP.Id(plan and plan[b] and plan[b][slot])
-        if id and due and due[id] then out[#out + 1] = id end
+        local s = plan and plan[b] and plan[b][slot]
+        local id = BP.Id(s)
+        if id and due and due[id] then out[#out + 1] = id; steps[#steps + 1] = s end
     end
-    return out
+    return out, steps
 end
 function BP.DueNames(b, fight)
     local plan, due = BP.Plan(fight)

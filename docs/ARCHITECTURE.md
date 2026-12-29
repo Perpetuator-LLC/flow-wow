@@ -157,6 +157,12 @@ for when a buff waits (`E.HeldInFight`, `E.GroupCan`), read by `BC.HeldNow`; `ct
 In the plan a candidate with `through` may leave your form for the key, `keyOnly` takes no other press, and `btn.lend` lends Flow Look's
 key (`BP.Lend`, `X.Lend`, `X.LooksKey`, `L.KeyPlan`'s fifth argument). `E.GroupNext` picks the person; `BI.Suggest` the one buff item, by
 `ns.db.buffItems.used` (this character's: `BI.NoteUsed`). `BC.Glow` pulses the edge. docs/BUTTONS.md, "The buff cycle".
+(26.53.41) **Your buffs first, and on screen.** `BB.DueBuffs` marks a step `keepUp` when its rule has `missing`; `BP.BuffsFirst(cands, o)` puts what's
+from `route` (but `BP.BEFORE_BUFFS`) and food for a scratch under it, and `c.holds` says whether a due heal or attack may keep the key from it
+(`BP.ActionFirst` is the same rule for button 1). `BS.Keeps(s, resting)` alone decides what never goes quiet; `BS.Quiet` takes the due steps as its
+fifth argument (`X.DueWhy`'s third result, `BP.DueIds`' second). `BC.PullFirst`: an enemy holds buffs only where Buffs is button 1's.
+`BB.HeldBuff` / `BB.ItemsWait` keep buff items off while one of yours waits. `E.QuiteHurt(ctx)` is the one "really hurt". `A.ForgetCasts` (you
+died) and `A.CastOnOther` keep the memory of your casts true. `W.Count`, `W.Missed`, `W.TotalLines`: the session's sums and the problem "buffs".
 (26.52.113) `ns.buffWatch` (`Modules/Rotation/BuffWatch.lua`) is for the diagnostics only since 26.53.4 (it drew a row of icons): once a second
 out of a fight it lists what's off (`W.Read`: yours by `BB.BuffRows`, your group's by `E:GroupWants` and `E.GroupCovered` a few people at a
 time, items by `BI.Missing`), finds each one's press in the plan and the one reason it isn't on a key (`W.Reason`, the pure `W.KeyWhy`).
@@ -166,7 +172,7 @@ which makes its `when`; a `kind = "buff"` rule without `missing` (Prowl) is for 
 `def.groupBuffs.canHeal` says when a friend may be healed (a druid as themself). `BI.BuffUse(lines)` knows a buff item by its tooltip.
 (0.35.948) How long buttons 2 to 4 stay up out of a fight is `ns.buttonsStay` (`Modules/Rotation/ButtonsStay.lua`),
 asked by their own show and hide (ExtraButton.lua's `refresh`, BuffButton.lua's `tick`; never in a fight):
-`BS.Quiet(b, ids, now, hostile)` over the pure `BS.QuietStep` lets a due thing go quiet after `BS.QUIET_AFTER`
+`BS.Quiet(b, ids, now, hostile, steps)` over the pure `BS.QuietStep` lets a due thing go quiet after `BS.QUIET_AFTER`
 (30) seconds unpressed (`X.DueWhy`'s second result and `BP.DueIds` say what's due; `BS.Wake` at a fight's
 start and end and on leaving a rest area, `BS.LeftRest`; `ns.db.buttonsQuiet == false` turns it off);
 `BS.Pressed(b)` from a PostClick hook on each button and its small icons keeps that button `AF.SECS` (7)

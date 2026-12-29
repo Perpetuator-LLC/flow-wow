@@ -16,6 +16,10 @@
 --     when something changes: a fight starts or ends, you leave a city or rest area, something else
 --     becomes due, the same thing is done and due again, or you press the button. An enemy targeted
 --     never goes quiet (that's a fight near, not a job waiting).
+--     (26.53.41) Nor does a buff of yours that's off out in the world, or the quest's item while you stand where
+--     it's used: BS.Keeps, the one place that says what never goes quiet. "The flow buttons still aren't suggesting
+--     that I use the buffs when my buffs fall off": Mark of the Wild was off 22 minutes, 8 of them on the key of a
+--     button that had gone quiet after its 30 seconds.
 --   Staying after a press. Any press of a button (its key, a modifier, a click on a small icon) keeps it
 --     AF.SECS seconds from that press, so it stays while you keep using it and goes when you stop. After
 --     a fight, while every button is up, a press restarts that time for all of them (AfterFight.lua).
@@ -24,7 +28,8 @@
 -- (26.52.57) Going quiet and Always show are two things (one is about something due that you leave alone, the
 -- other about nothing being due), but a player has one question: when does this button show? So it's one
 -- choice per button, on its tab in Flow Buttons (BS.CHOICES), from least to most on screen:
---   "Hide with nothing to do"      goes with nothing due, and quiet when what's due is left alone (as it comes)
+--   "Hide with nothing to do"      goes with nothing due, and quiet when what's due is left alone (as it comes;
+--                                  never with a buff of yours off out in the world: BS.Keeps)
 --   "Stay while something is due"  goes with nothing due, never quiet
 --   "Always show"                  stays (what's due is still said quietly after a while)
 -- It was two ticks for button 2, one each for 3 and 4, and one for going quiet on every button at once
@@ -82,6 +87,25 @@ function BS.QuietStep(st, ids, now, wake, pressedAt)
     return st.quiet
 end
 
+-- (26.53.41) Pure: a due step that never goes quiet, and why, in words; nil: it may. The one place that decides it.
+--   s.keepUp: a buff your rotation keeps up that's off or about to run out (any class's: E.KeepRule). Not in a city or
+--   an inn (resting), where it would only run down.
+--   s.here: a quest's item, and you stand where the step you're on uses it.
+function BS.Keeps(s, resting)
+    if type(s) ~= "table" then return nil end
+    if s.keepUp and not resting then return "a buff of yours is off" end
+    if s.here then return "you stand where that quest's item is used" end
+    return nil
+end
+-- The first of a button's due steps that keeps it up: -> why, the step.
+function BS.KeepsAny(steps, resting)
+    for _, s in ipairs(steps or {}) do
+        local why = BS.Keeps(s, resting)
+        if why then return why, s end
+    end
+    return nil
+end
+
 BS.state = {}       -- [b] = st
 BS.wakeAt = 0       -- when something last changed (a fight began or ended, you left a rest area)
 BS.wakeWhy = nil
@@ -93,11 +117,13 @@ function BS.Wake(why, now)
     BS.wakeAt, BS.wakeWhy = now or GetTime(), why
 end
 -- Button b now: is what's due on it left alone long enough to go quiet? hostile: an enemy is targeted
--- (never quiet, and the wait starts again after). Set to stay while something is due: never.
-function BS.Quiet(b, ids, now, hostile)
+-- (never quiet, and the wait starts again after). Set to stay while something is due: never. steps: the due steps
+-- themselves: with one that never goes quiet (BS.Keeps) the button stays, and what's left after it is shown afresh.
+function BS.Quiet(b, ids, now, hostile, steps)
     local st = BS.state[b]
     if not st then st = {}; BS.state[b] = st end
-    if hostile or not BS.QuietOn(b) then
+    st.keeps = not hostile and steps and BS.KeepsAny(steps, ns.rotation.Resting()) or nil
+    if hostile or st.keeps or not BS.QuietOn(b) then
         st.seen, st.since, st.quiet = nil, nil, false
         return false
     end
@@ -244,10 +270,11 @@ end
 BS.CHOICES = {
     { key = "hide", text = "Hide with nothing to do",
       tip = "As it comes: this button is on screen while something of its jobs is due, for a few seconds after you press it, after a fight, and while you hold Shift, Ctrl or Alt. "
-          .. "Something due that you leave alone for " .. BS.QUIET_AFTER .. " seconds (a buff, in town) doesn't hold it up; it comes back at a fight, when you leave a city or inn, "
+          .. "Out in the world a buff of yours that's off keeps it on screen until you cast it, and so does a quest's item where you use it. "
+          .. "Anything else due that you leave alone for " .. BS.QUIET_AFTER .. " seconds (food, or a buff in a city or inn) doesn't hold it up; it comes back at a fight, when you leave a city or inn, "
           .. "when something else is due, or when you press its key. Its key still casts what it would show." },
     { key = "due", text = "Stay while something is due",
-      tip = "It goes with nothing to do, but stays for as long as a buff, food or a cure is due, also when you leave it alone." },
+      tip = "It goes with nothing to do, but stays for as long as a buff, food or a cure is due, also when you leave it alone, and in a city or inn too." },
     { key = "always", text = "Always show",
       tip = "This button stays on screen out of a fight too, showing what its key casts when nothing is due." },
 }
@@ -264,7 +291,7 @@ end
 function BS.Lines(now)
     now = now or GetTime()
     local out = {}
-    out[#out + 1] = string.format("  a due thing shown %d s and not pressed goes quiet, unless a button stays while something is due; a press keeps a button %d s; last wake: %s",
+    out[#out + 1] = string.format("  a due thing shown %d s and not pressed goes quiet, unless a button stays while something is due; never a buff of yours that's off out in the world, or a quest's item where it's used; a press keeps a button %d s; last wake: %s",
         BS.QUIET_AFTER, BS.PressSecs(),
         BS.wakeWhy and string.format("%s, %.0f s ago", BS.wakeWhy, now - BS.wakeAt) or "none this session")
     for b = 2, J() and J().Count() or 1 do
@@ -274,7 +301,7 @@ function BS.Lines(now)
         table.sort(due)
         out[#out + 1] = string.format("    button %d: %s; due and waiting: %s%s; gone quiet %d time(s); last pressed: %s", b,
             BS.Words(b),
-            #due > 0 and table.concat(due, ", ") or "nothing",
+            st.keeps and ("it stays: " .. st.keeps) or #due > 0 and table.concat(due, ", ") or "nothing",
             st.since and string.format(" for %.0f s%s", now - st.since, st.quiet and " (quiet)" or "") or "",
             BS.quietCount[b] or 0,
             BS.pressedAt[b] and string.format("%.0f s ago", now - BS.pressedAt[b]) or "not this session")
@@ -297,7 +324,8 @@ if ns.settings and ns.settings.AddCheck then
             label = string.format("Button %d stays while something is due", b),
             note = "(off: it goes when you leave it alone)",
             synonyms = { "nobody presses", "half a minute", "goes away", "hide", "quiet" },
-            tip = "Off (as it comes): up for something that's due (a buff, food, a cure), the button goes away when it has been shown " .. BS.QUIET_AFTER .. " seconds and you haven't pressed it. "
+            tip = "Off (as it comes): up for something that's due (food, a cure, a buff in a city or inn), the button goes away when it has been shown " .. BS.QUIET_AFTER .. " seconds and you haven't pressed it. "
+                .. "Out in the world a buff of yours that's off keeps it up until you cast it, and so does a quest's item where you use it. "
                 .. "It comes back at a fight, when you leave a city or inn, when something else is due, or when you press its key. "
                 .. "On: it stays for as long as the thing is due. Also in Flow Buttons, on the button's tab.",
             get = function() return not BS.QuietOn(b) end,

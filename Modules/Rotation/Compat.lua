@@ -200,12 +200,23 @@ local function remember(name)
     for pat, d in pairs(DURATION) do
         if name:find(pat) then
             if pat == " Aura$" then for n in pairs(cast) do if n:find(pat) then cast[n] = nil end end end
-            cast[name] = { at = GetTime(), ends = GetTime() + d }
+            local was = cast[name]
+            if was then was.was = nil end
+            cast[name] = { at = GetTime(), ends = GetTime() + d, was = was }
             return
         end
     end
 end
 A.RememberCast = remember
+-- (26.53.41) It went on somebody else: yours is as it was (BuffCycle.lua knows who a press was for).
+function A.CastOnOther(name)
+    if cast[name] then cast[name] = cast[name].was end
+end
+-- (26.53.41) Dying takes your buffs with it. Where the game hides your list, one cast before you died still counted as on
+-- you, and wasn't asked for again until its time had run out. (An aura, with no end, may stay.)
+function A.ForgetCasts()
+    for name, c in pairs(cast) do if c.ends ~= math.huge then cast[name] = nil end end
+end
 A._castMemory = cast  -- for /flow test
 
 local function fromMemory(match)  -- also A._fromMemory (tests)
@@ -815,6 +826,7 @@ function A.TrackingTexture()
     return tex
 end
 
+ns:On("PLAYER_DEAD", A.ForgetCasts)
 -- Feeds A.Buff's and A.Debuff's fallbacks: your successful casts.
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if unit ~= "player" then return end
