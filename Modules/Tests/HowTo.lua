@@ -210,15 +210,7 @@ ns:Register("test", "how to: without the data's words, the item's own; and mobs 
     t:eq(H.Comes({ desc = "Open the cage", icon = 4, names = { "Cage" } }, "Open the cage", { { name = "Bog Beast", spots = 1 } }, {}, 3), "behind", "in a cage: it is there")
 end)
 
-ns:Register("test", "how to: where a quest's item is used its button doesn't go quiet, and the row isn't folded away", function(t)
-    local X, BS = ns.extraButtons, ns.buttonsStay
-    local use = { type = "item", item = "item:" .. BAIT, kind = "action", label = "Use Frozen Haunch", here = true }
-    local why, ids = X.DueWhy({ use }, false, false)
-    t:ok(why ~= nil and ids == nil, "at the place: up, with nothing that goes quiet")
-    t:ok(not BS.QuietStep({ since = 0, seen = {} }, ids, BS.QUIET_AFTER * 5, false, nil), "however long you read the quest there")
-    use.here = nil
-    why, ids = X.DueWhy({ use }, false, false)
-    t:ok(why ~= nil and ids ~= nil and #ids == 1, "elsewhere: as any other thing that's due")
+ns:Register("test", "how to: a quest's item is marked where it's used, and the row isn't folded away", function(t)
     local A, QI, def = ns.api, ns.questItems, ns:Get("action", "quest:item")
     local count, itemFor = A.Count, QI.ItemFor
     A.Count, QI.ItemFor = function() return 1 end, function() return BAIT end

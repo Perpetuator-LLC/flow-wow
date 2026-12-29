@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.39
+
+- **Your "Out in the world" button goes quiet after 30 seconds again,** also where a quest's item is used. 26.53.38 kept it up there; that comes back together with the same change for your buffs. The rest of 26.53.38 is as it was.
+
 ## 26.53.38
 
 Not checked in game yet:

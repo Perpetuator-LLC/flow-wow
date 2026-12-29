@@ -15,8 +15,7 @@
 --     held button 4 up for the whole visit (the diagnostics of 13 Dec: "UP for 3 min 7 s"). It comes back
 --     when something changes: a fight starts or ends, you leave a city or rest area, something else
 --     becomes due, the same thing is done and due again, or you press the button. An enemy targeted
---     never goes quiet (that's a fight near, not a job waiting). Nor does a quest's item while you stand
---     where it's used (26.53.38): it's offered because you're there, and goes when you walk away.
+--     never goes quiet (that's a fight near, not a job waiting).
 --   Staying after a press. Any press of a button (its key, a modifier, a click on a small icon) keeps it
 --     AF.SECS seconds from that press, so it stays while you keep using it and goes when you stop. After
 --     a fight, while every button is up, a press restarts that time for all of them (AfterFight.lua).

@@ -1457,16 +1457,6 @@ function BP.DueIds(b, fight)
     end
     return out
 end
--- (26.53.38) Is something on the button due only because you stand where it's done (a quest's item)? Then it stays.
-function BP.DueHere(b)
-    local plan, due = BP.Plan(false)
-    for _, slot in ipairs(BP.SLOTS) do
-        local s = plan and plan[b] and plan[b][slot]
-        local id = s and s.here and BP.Id(s)
-        if id and due and due[id] then return true end
-    end
-    return false
-end
 function BP.DueNames(b, fight)
     local plan, due = BP.Plan(fight)
     return BP.DueWords(plan and plan[b], due)

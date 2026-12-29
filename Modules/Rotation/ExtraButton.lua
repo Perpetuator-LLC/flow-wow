@@ -890,7 +890,7 @@ X.PRESS_NAME = { "its key", "Shift", "Ctrl", "Alt", "Ctrl + Shift" }
 function X.DueWhy(list, hostile, deadFriend)
     if not list then return nil end
     if hostile then return next(list) ~= nil and "an enemy is targeted (a fight is near)" or nil end
-    local first, ids, stays = nil, {}, false
+    local first, ids, urgent = nil, {}, false
     for i = 1, 5 do   -- key, Shift, Ctrl, Alt, Ctrl + Shift
         local s = list[i]
         if s and (s.spell or s.item or ns.stepPress.Id(s)) and not (s.idle or s.standby or s.faded or s.pinned) then
@@ -911,15 +911,13 @@ function X.DueWhy(list, hostile, deadFriend)
             end
             if why then
                 first = first or why
-                -- (26.53.38) s.here: offered only because you stand where it's done, on the step you're at. "Shown 30 s
-                -- and not pressed" is reading the quest there; it goes when you walk away or it's done.
-                stays = stays or s.urgent == true or s.here == true
+                urgent = urgent or s.urgent == true
                 ids[#ids + 1] = ns.stepPress.Id(s) or s.spell and ("spell:" .. s.spell) or ("item:" .. (tostring(s.item):match("(%d+)") or tostring(s.item)))
             end
         end
     end
     if not first then return nil end
-    return first, not stays and ids or nil   -- (26.52.54: your line is out: that never goes quiet)
+    return first, not urgent and ids or nil   -- (26.52.54: your line is out: that never goes quiet)
 end
 function X.Due(list, hostile, deadFriend) return X.DueWhy(list, hostile, deadFriend) ~= nil end
 
