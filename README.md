@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Hand-ins when your quest log needs room** (26.53.46, not checked in game yet): while the log is nearly full, a place with several finished quests comes earlier on the route, if it's worth
+  the walk, and no accept step comes while there's no slot for it. The Flow Router says so in one line.
 - **A leaner quest log** (26.53.44, not checked in game yet): with 10 free slots or fewer Flow finishes what you have before it takes new quests, and it fetches the quests of one dungeon at a time, the
   one nearest to ready. It says so in the Flow Router, on the quest window and in Flow Quest Log; you can always accept a quest yourself.
 - **Train before you leave town, and right-click any profession step** (26.53.42, not checked in game yet): training you can do now goes before the zeppelin, boat, flight or long ride, with one trainer named. A
@@ -969,6 +971,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   put on the route yourself or were walking to, and what your next dungeon needs. Of several ticked dungeons one is next: the
   one with most of its quests held or done, then the one at your level, then the nearest. It stays next until it's done or
   you put another first, go in, or join a group for it; the others say "after" it and keep the quests you hold for them.
+  The route counts your quests as it goes (26.53.46): an accept with no slot comes after the hand-ins that make one, your own
+  picks too, and while room is short a place with several hand-ins comes earlier, by the slots it frees against the extra walk.
 - **Shared quests are chosen** (0.35.950): a quest your party shares is accepted when it's on your route,
   or it's about your level (3 above to 5 below), your log keeps more than 10 slots free, and it's a dungeon's
   quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,

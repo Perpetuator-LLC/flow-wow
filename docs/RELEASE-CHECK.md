@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.44; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.46; unchecked)
 
+- [ ] (26.53.46) With a full quest log (or one or two slots free) and several finished quests handed in at one camp of the zone you're in, `/reload`. **See:** that camp is first on the route, "40 of 40 quests: handing in 6 first to make room" under the
+  Flow Router's title, the same on the step's tooltip; no accept step before it. Walk there. **See:** it stays first all the way, and the steps you passed come after it. **(unchecked)**
+- [ ] (26.53.46) With a full log click the ^ on a quest to accept. **See:** the hand-ins that make room go first ("Makes room for ..."), then your quest. **(unchecked)**
+- [ ] (26.53.46) With three free slots talk to someone with several quests of your next dungeon or a chain. **See:** Flow accepts no more than fit, and the quest window says the last slots are for others. **(unchecked)**
+- [ ] (26.53.46) `/reload` and read "log along the route" under "quest log" in the diagnostics. **See:** the count after each hand-in and accept, never over your log's size. **(unchecked)**
 - [ ] (26.53.44) With 10 or fewer slots free in your quest log, look at the Flow Router. **See:** under the title "Finishing what you have first: 36 of 40 quests", no "accept" step but for a chain you're doing, a class quest or your next dungeon, and one
   line "N new quests for later" at the bottom that opens on a click, each with why it waits. **(unchecked)**
 - [ ] (26.53.44) Talk to someone with a new quest that isn't one of those. **See:** Flow doesn't accept it, and a line on the quest window says your quest log is nearly full. Click Accept yourself. **See:** it's taken, and it's on your route. **(unchecked)**

@@ -343,6 +343,9 @@ function LL.AtOnce(raw, finisher)
     return false
 end
 
+-- Were you on your way to this step when a rule began? (It stays.)
+function LL.Kept(key) return (store().keep or {})[key] ~= nil end
+
 -- For a batch of quests: judge(id, raw, continues) -> the words and "log" | "run" when it waits, else nil. continues():
 -- is it the next part of a chain you're doing (PickupRules' R.continues; nil: asked for when it matters).
 -- nil: nothing waits now, so there's nothing to ask.
@@ -402,16 +405,18 @@ end
 -------------------------------------------------------------------------------
 -- Words
 -------------------------------------------------------------------------------
--- Pure: the Flow Router's line. steps: how many steps the route has.
-function LL.Line(have, max, steps)
+-- Pure: the Flow Router's line. steps: how many steps the route has; first: how many hand-ins went forward (LogRoom.lua; nil: none).
+function LL.Line(have, max, steps, first)
+    if first then return string.format("%d of %d quests: handing in %d first to make room", have, max, first) end
     return string.format("Finishing what you have first: %d of %d quests%s", have, max,
         steps == 0 and ". None can be done now: drop some in Flow Quest Log, or take new ones yourself." or "")
 end
 -- The line while rule 1 holds, or nil.
 function LL.RouterLine(steps)
-    if not LL.Holds() then return nil end
+    local first = ns.logRoom.First()
+    if not (LL.Holds() or first) then return nil end
     local free, max = LL.Slots()
-    return LL.Line(max - free, max, steps)
+    return LL.Line(max - free, max, steps, first)
 end
 -- A waiting run in a list ("after Gnomeregan"), or nil.
 function LL.After(key)
@@ -445,7 +450,7 @@ LL.page = nil
 function LL.PageLine()
     local p = LL.page
     if not p then return nil end
-    if p.words ~= LL.LOG_WORDS then return tostring(p.title) .. " " .. p.words .. ". Flow leaves it to you: accept it if you want it now." end
+    if p.words ~= LL.LOG_WORDS then return tostring(p.title or "This quest") .. " " .. p.words .. ". Flow leaves it to you: accept it if you want it now." end
     local free, max = LL.Slots()
     return string.format("Your quest log is nearly full (%d of %d): Flow leaves new quests to you until there's room.", max - free, max)
 end

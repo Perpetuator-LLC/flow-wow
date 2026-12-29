@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.46
+
+Not checked in game yet:
+
+- **Flow goes to hand in when your quest log needs the room.** While it's nearly full, a place where several finished quests are handed in comes earlier on your route, if it's worth the walk. The more slots it frees, the further Flow goes for it; it never crosses the world for one. The Flow Router says "40 of 40 quests: handing in 6 first to make room", and the step's tooltip says it too.
+- **No more accept step you can't do.** With a full log the route could start with a quest to accept, for a dungeon you'd ticked, and the arrow stayed on it. Now a quest your log has no room for comes after the hand-ins that make some. That holds for dungeon quests, class quests and your own picks: for a pick of yours the hand-ins go first and say what they make room for. If nothing you have can be handed in, the quest waits and says why.
+- **The last free slots go to what matters most:** your own picks, then the next part of a chain you're doing and class quests, then your next dungeon's quests, then what's nearest to the steps you already have. Two slots stay free for what a hand-in opens. Flow doesn't accept more than fits.
+- **At one place you hand in first, then accept,** while room is short.
+- What you put first, your custom route, and a step you're already on your way to stay first. With room in your log nothing changes.
+
 ## 26.53.45
 
 - Nothing changes in how Flow plays. Two of its self-tests failed for reasons of their own: one counted your own profession steps too, the other minded which of Flow Settings' two pages (by what you're doing, or by subject) was opened first.

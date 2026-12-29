@@ -1767,6 +1767,15 @@ crossings, `HearthWhere` and Flow Plan pass them over). What you were walking to
 `LL.OwnRuns` name what chooses its quests itself (Flow Plan, Focus, professions mode, a party's route, a custom route). Auto accept has the
 verdict "lean" (`LL.Offer`), the quest window `LL.PageLine`, the Flow Router `LL.RouterLine`, a waiting run `LL.After` / `LL.RunTip`, the
 diagnostics' "quest log" `LL.Lines`. A self-test has room and no next run (`LL.stand`, a `testAside`).
+`Modules/Nav/LogRoom.lua` (`ns.logRoom`, 26.53.46): the log's room along the route. `LR.Gather` in `N:Collect` (after Overlap; `LR.Fit`, pure) sets the
+quests to pick up, by worth (`LR.Tiers`, `LR.Before`), against the free slots: one without a slot gets the hand-ins that make it as `goal.deps`
+(soft; `goal.roomAfter`; `LR.Undo` takes them off again), so whatever puts a step first goes to the hand-in (`P.ReadyDep`), and one no hand-in makes room
+for is held (`leanHeld = "full"`). **A source of pickups needs no full-log check of its own.** `LR.Order` in the planner (`OPT.room`, the route's own plan
+only, before Beside.lua) moves groups of ready hand-ins forward while room is short: an order's score is its yards plus `LR.EARLY` for each slot and yard
+it's freed later (`LR.WORK` a step's own work), `LR.PER_SLOT` the extra yards a slot may cost. It never goes before a step asked for, a costly one or one you're
+on your way to; with `LL.Own` nothing moves. `LR.on` is what went forward, kept more easily than won. Its last act takes an accept without a slot off
+the plan (off code "full"). `LR.Opens(id)`: a hand-in whose next part is taken there frees none. Shown by `LL.Line`, the stepNote `logRoom`, auto accept
+(`LR.Waits`, verdict "lean") and the diagnostics' "quest log" (`LR.Lines`: the count after each step, what moved, what it cost).
 `Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
 `QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
 `LL.STOP`'s log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`

@@ -1895,8 +1895,7 @@ do
             if pause then pause(out, back) markPickups() end
         end
         local list = ns.quests:Missed()
-        -- Quest log full: picking up more is pointless.
-        if ns.quests.FreeSlots and ns.quests:FreeSlots() == 0 then return nil end
+        -- (A full log: those that may come after a hand-in are gathered all the same, LogRoom.lua.)
         local rules = ns.quests.PickupRules()
         if not rules then return nil end
         local waits = ns.leanLog.Judge()   -- (a nearly full log, one dungeon at a time: LeanLog.lua; nil: nothing waits)

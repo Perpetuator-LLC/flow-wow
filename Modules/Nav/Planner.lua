@@ -85,6 +85,7 @@ end
 --   challenger = function(key) -> may key take over the first step now? (the settling window,
 --           RouteSettle.lua RS.Challenger; nil key: none this plan)
 --   beside = what the steps beside you may go before (Beside.lua B.Opts); only the route's own plan sets it
+--   room  = your quest log's room (LogRoom.lua LR.Opts); the same
 --   (set by P:Plan: after = the step a travel step asked first leads to: it comes straight after it)
 local OPT = {}
 
@@ -1229,7 +1230,7 @@ function P.KeepWhy(keep, asked, firstKey, stops)
         if d and dep ~= keep then
             local soft = type(g.softDeps) == "table" and g.softDeps[dep]
             return { key = keep, code = "waits", dep = dep, text = "it waited for " .. tostring(d.goal and d.goal.text or dep)
-                .. (soft and " (put before it: an escort, a pickup on its way, or a hand-in that opens a quest in the same place)" or "") }
+                .. (soft and " (put before it: an escort, a pickup on its way, a hand-in that opens a quest in the same place, or one that makes room in your quest log)" or "") }
         end
     end
     return { key = keep, code = "weighed" }
@@ -1364,6 +1365,7 @@ function P:Plan(p, goals, opts)
     planMark()
     P.firstRefused = nil   -- (this plan's own, below)
     P.keepWhy = nil        -- (the same)
+    P.room = nil           -- (the same: LogRoom.lua)
     OPT = {}   -- (a copy: the area rule adds to it)
     for k, v in pairs(opts or {}) do OPT[k] = v end
     OPT.near = nil
@@ -1539,6 +1541,31 @@ function P:Plan(p, goals, opts)
         local okT, together = pcall(P.Together, order, function(s) return s.goal and s.goal.areaGroup end,
             function(s) return s.goal and s.goal.deps end)
         if okT and together ~= order and valid(together) then order = together end
+    end
+    -- Your quest log's room: hand-ins that make some come earlier while it's short, and no accept without a slot (LogRoom.lua).
+    -- The step first until now gives way unless it was asked for, it's a costly one, or you're on your way to it.
+    if OPT.room then
+        local o, first = OPT.room, OPT.first
+        local key = first or OPT.keep
+        local lead = key and order[1] and order[1].key == key and order[1] or nil
+        local after = OPT.after or not first and OPT.keepAfter or nil
+        local hold = lead and (first and not keptFirst or after or OPT.keepCostly) and true or false
+        if lead and not hold and OPT.beside then
+            local pt = nearest(p, lead)
+            hold = OPT.beside.going(key, dist(p.wx, p.wy, pt.wx, pt.wy)) and true or false
+        end
+        if lead and not hold then OPT.first = nil end
+        local okR, new, info = pcall(ns.logRoom.Order, order, { have = o.have, max = o.max, short = o.short, own = o.own, on = o.on, opens = o.opens,
+            me = p, leg = nearest, valid = valid, from = hold and (after and order[2] and order[2].key == after and 3 or 2) or 1 })
+        if okR then
+            order, P.room = new, info
+            for _, k in ipairs(info.dropped) do leftOff[k] = { code = "full" } end
+            if order[1] and order[1].key == first then OPT.first = first else OPT.first, OPT.after = nil, nil end
+        else
+            ns:Log("nav", "log room: " .. tostring(new))
+            OPT.first = first
+        end
+        planMark("room in the quest log")
     end
     -- (26.52.17) A long way off first, and steps beside you the plan would come back for: those first (Beside.lua).
     if OPT.beside and ns.beside then

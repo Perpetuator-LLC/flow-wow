@@ -1369,6 +1369,18 @@ function N:Collect(gathered)
         local okO, errO = pcall(ns.overlap.Apply, shown)
         if not okO then ns:Log("nav", "overlap failed: " .. tostring(errO)) end
     end
+    -- A quest to pick up that your log has no slot for comes after the hand-ins that make one, or waits (LogRoom.lua).
+    do
+        local okR, keptR, heldR = pcall(ns.logRoom.Gather, shown, N:PlayerPos())
+        if not okR then ns:Log("nav", "log room: " .. tostring(keptR))
+        elseif #heldR > 0 then
+            for _, g in ipairs(heldR) do leanHeld[#leanHeld + 1] = g end
+            local waitR
+            shown, waitR = N.HoldForDropped(keptR, present)
+            for _, g in ipairs(waitR) do blockedGoals[#blockedGoals + 1] = g end
+            left("held", shown)
+        end
+    end
     -- What the hand-ins on it open, worked out on the frames after this one (LookAhead.lua, 26.52.114).
     if ns.lookAhead then
         local okL, errL = pcall(ns.lookAhead.Look, shown)
@@ -6096,7 +6108,8 @@ function N:Options(sel)
              -- a trip already spent, urgent, or frozen: Planner.lua OPT.release.)
              release = (not picks and (by == "flight step" or by == "arrived" or by == "settling")) or nil,
              -- (26.52.17) Steps beside you before a long way off (Beside.lua). Your party's shared route keeps its order.
-             beside = main and ns.beside and not (ns.party and ns.party:Following()) and ns.beside.Opts(asked, spent) or nil }
+             beside = main and ns.beside and not (ns.party and ns.party:Following()) and ns.beside.Opts(asked, spent) or nil,
+             room = main and ns.logRoom.Opts() or nil }
 end
 
 -- A plan as if you had picked this step (for previews on the map / advice list).
@@ -6274,6 +6287,7 @@ local function choose(p)
         if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
         if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
         if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)); pcall(ns.beside.NoteCamp, ns.beside.camp) end   -- (26.52.17)
+        if ok and result and not shared then pcall(ns.logRoom.After, ns.planner.room, result) end   -- (your quest log's room)
         if ok and result and N.zonePick then pcall(N.NotePicked, result) end   -- (26.52.17)
         if ok and result and result[1] then pcall(N.NoteFirst, result, pp) end
         -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)

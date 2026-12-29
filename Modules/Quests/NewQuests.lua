@@ -208,7 +208,6 @@ ns:Register("navGoal", "newQuests", {
     collect = function()
         local N = ns.nav
         if not (N and N.Includes and (N:Includes("newQuests") or N:Includes("lowQuests"))) then return nil end
-        if ns.quests.FreeSlots and ns.quests:FreeSlots() == 0 then return nil end
         local level = UnitLevel("player")
         local floor = N:Includes("lowQuests") and -math.huge or level - (N.LOW_QUEST_BELOW or 4)
         local ceiling = level + ns.quests.HardAbove() - 1

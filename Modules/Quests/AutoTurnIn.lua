@@ -167,7 +167,8 @@ end
 -- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds),
 -- rival (words: it undoes a quest you're on, Rivals.lua), sharedAll, fit, fitWhy (a shared quest: QS.Fit),
 -- starts (words: it starts an escort or a fight at once, StartsNow.lua), list (offered in an NPC's list, not on its page),
--- lean (words: your log is nearly full, or its dungeon waits its turn, LeanLog.lua) }
+-- lean (words: your log is nearly full, or its dungeon waits its turn, LeanLog.lua),
+-- room (words: the slots left are for others on the route, or a hand-in comes first, LogRoom.lua) }
 -- -> "accept" | "wait" | "leave" (yours: not Flow's kind of quest) | "rival" (it undoes a quest you're on:
 -- Rivals.lua says so) | "hold" (it starts at once: Accept is yours to press) | "lean" (it waits: finish what you have
 -- first) | "skip" (Flow isn't to act), and why.
@@ -194,9 +195,10 @@ function AT.Decide(o)
     if o.rival then return "rival", o.rival end
     -- Your log is nearly full, or its dungeon waits: not taken for you, Accept everything or not. (One still on the route is:
     -- you were on your way to it.)
-    if o.lean and not o.onRoute and not o.fromItem then
+    local lean = o.room or not o.onRoute and o.lean or nil
+    if lean and not o.fromItem then
         if AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then return "wait", "the route hasn't read your quests since the last one turned in or accepted" end
-        return "lean", o.lean
+        return "lean", lean
     end
     -- (26.53.31) On its page: held, on the route or not. In a list: only one Flow would have taken is opened, to be held there.
     if o.starts and not o.list then return "hold", o.starts end
@@ -225,7 +227,7 @@ function AT.Facts(id, title, fromItem, waited, at)
     local kind, by = ns.startsNow.Now(id or at.number, title, at.page)
     local okL, lean = pcall(ns.leanLog.Offer, type(id) == "number" and id or nil, title, AT.AllOn())
     if not okL then ns:Log("quests", "lean log: " .. tostring(lean)); lean = nil end
-    return { lean = lean, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
+    return { lean = lean, room = type(id) == "number" and ns.logRoom.Waits("pickup:" .. id) or nil, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
              onRoute = AT.PickupOnRoute(N and N.plan, id, title), fromItem = fromItem and true or false,
              behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival }
 end

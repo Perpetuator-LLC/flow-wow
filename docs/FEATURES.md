@@ -111,6 +111,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.46** The route counts your quest log's room: hand-ins that free several slots come earlier while it's nearly full, an accept with no slot comes after them (your own picks too), and the last slots go to what matters most (not checked in game yet). *Just happens; the Flow Router's line and the step's tooltip say so*
 - **26.53.44** A lean quest log: with 10 slots free or fewer no new quests on the route or accepted for you, back at 13; of several ticked dungeons one is next and only its quests are fetched, the others say "after" it (not checked in game yet). *Just happens; put a dungeon first, go in or join a group for it to make it next*
 - **26.53.42** Training you can do now is a step of the route however profession steps show, before you leave the town you're in; elsewhere it waits until the route passes a trainer; the step names the one it goes to (not checked in game yet). *Just happens; the Trainers tick under Route*
 - **26.53.37** "On your way": one heading for the kills and items you get in passing and what your professions can gather here, the same in both windows; the tooltip says where most of them are; the zones being finished are named in the Flow Router only (not checked in game yet). *The top of the Flow Router, with the map open; the Flow Tracker, under your steps; click "and N more on the way" for the rest*

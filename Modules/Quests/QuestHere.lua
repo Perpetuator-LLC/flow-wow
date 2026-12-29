@@ -334,5 +334,7 @@ function QH.Lines()
     out[#out + 1] = string.format("  worth dropping: %d%s", #drops, #drops > 0 and (": " .. ns.handIns.Names(drops, QH.NAMED)) or "")
     local okL, lean = pcall(ns.leanLog.Lines)
     for _, line in ipairs(okL and lean or { "  lean log failed: " .. tostring(lean) }) do out[#out + 1] = line end
+    local okR, room = pcall(ns.logRoom.Lines)
+    for _, line in ipairs(okR and room or { "  log room failed: " .. tostring(room) }) do out[#out + 1] = line end
     return out
 end
