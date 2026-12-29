@@ -200,13 +200,13 @@ end
 -- drop: a quest that starts from a drop near you ({ item, mob }), shown
 -- first: one line instead of Questie's "!" at every spawn of those mobs.
 local DROP_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
+function NB.DropWords(drop)
+    return string.format("|T%s:12:12|t |cffffd200quest drop:|r %s%s", DROP_ICON, drop.item, drop.mob and (" (" .. drop.mob .. ")") or "")
+end
 function NB.Line(counts, max, drop)
     if #counts == 0 and not drop then return nil end
     local parts = {}
-    if drop then
-        parts[#parts + 1] = string.format("|T%s:12:12|t |cffffd200quest drop:|r %s%s", DROP_ICON, drop.item,
-            drop.mob and (" (" .. drop.mob .. ")") or "")
-    end
+    if drop then parts[#parts + 1] = NB.DropWords(drop) end
     for i, e in ipairs(counts) do
         if i > (max or 3) then parts[#parts + 1] = "..." break end
         parts[#parts + 1] = string.format("|T%s:12:12|t %s x%d%s", NB.ICON[e.prof] or "", e.name, e.n,

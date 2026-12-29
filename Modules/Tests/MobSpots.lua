@@ -18,7 +18,7 @@ ns:Register("test", "mob spots: the step's spots become pins, the lead first, be
     t:eq(MS.Pins({ a, b }, nil, nil)[1].kind, "spot", "no lead: none marked")
     t:eq(#MS.Pins({ a, b, c }, nil, nil, 2), 2, "capped")
     t:eq(MS.Drawing(2, 0), "spots", "two spots: pins")
-    t:eq(MS.Drawing(8, 0), "area", "many: pins and an outline")
+    t:eq(MS.Drawing(8, 0), "area", "many: an area")
     t:eq(MS.Drawing(2, 5), "path", "waypoints: the path")
     t:eq(MS.Drawing(1, 0), "none", "one spot: nothing more")
 end)
@@ -74,15 +74,8 @@ ns:Register("test", "mob spots: the tooltip says where it's seen, whether it wal
     t:eq(MS.Line(nil, nil, 3, true, 0), nil, "no name: nothing")
 end)
 
-ns:Register("test", "mob spots: the outline pads round every spot", function(t)
-    local MS, M = ns.mobSpots, ns.mapOverlay
-    if not (M and M._hull) then t:ok(true, "(no map module)") return end
-    local edge = MS.Outline({ { 0, 0 }, { 100, 0 }, { 50, 80 } }, 10, M._hull)
-    t:ok(#edge >= 6, "an outline: " .. #edge .. " corners")
-    local minX = math.huge
-    for _, p in ipairs(edge) do if p[1] < minX then minX = p[1] end end
-    t:near(minX, -10, 0.01, "padded 10 out from the leftmost spot")
-    t:eq(#MS.Outline({}, 10, M._hull), 0, "no spots: none")
+ns:Register("test", "mob spots: a path is cut at the minimap's edge", function(t)
+    local MS = ns.mobSpots
     local x1, y1, x2, y2 = MS.ClipCircle(-100, 0, 100, 0, 50)
     t:near(x1, -50, 0.01, "a line across the minimap starts at its edge"); t:near(x2, 50, 0.01, "and ends at it")
     t:eq(y1, 0); t:eq(y2, 0)

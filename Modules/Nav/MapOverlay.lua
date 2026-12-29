@@ -690,11 +690,19 @@ function M.IsChosen(key)
     return ns.picks.Is(key)
 end
 
--- Areas: a step that's a whole area (mobs to kill, things to loot, a farm
--- step) shows where its mobs live as soft discs in the route colour, under
--- the lines, instead of only the one point the route passes. Drawn for the
--- next step and the one you're pointing at.
+-- Areas: a step that's a whole area (mobs to kill, things to loot, a farm step) shows the ground where its mobs live,
+-- under the lines, instead of only the one point the route passes. Whose are drawn: MapAreas.lua.
+-- (26.53.37) As regions, as the game draws a quest's area: "it just shows the dot circles of where to go, and I'd like
+-- it if those showed the whole regions." Each spot was a see-through disc of its own, so an area was a heap of
+-- circles. Now each patch (AreaShapes.lua, the minimap's) is one filled outline, more solid where mobs stand thick,
+-- and the spots in it are MobSpots.lua's dots. Three things make one:
+--   fills   the strips it's filled with, pictures only (the game can't draw a filled shape)
+--   lines   its outline
+--   blobs   a button at each spot, not drawn, for the mouse: a frame over a whole region would take every click and
+--           right-click on that part of the game's map. A spot alone in its region is drawn by its button: a round one.
 local blobs, nBlobs = {}, 0
+local fills, nFills = {}, 0
+local drawn, nDrawn = {}, 0   -- the regions drawn, a step each: { goal, color, alpha, from, to (its fills), blobFrom, blobTo }
 local AREA_YARDS = 45                       -- same radius as the arrow's ring (Nav.lua)
 local function blobRadius(c, mapID)
     local w
@@ -705,26 +713,39 @@ local function blobRadius(c, mapID)
     local frac = (w and w > 0) and (AREA_YARDS / w) or 0.015
     return math.max(6, math.min(frac * c:GetWidth(), 60))
 end
--- How solid an area's discs are, and its border: the one pointed at in a list (lit), the step the arrow
--- leads to (plain), a later step (faint), any other while one is pointed at (dim). HOT: under the mouse.
-M.AREA_LEVELS = { lit = { 0.4, 0.9 }, plain = { 0.28, 0.9 }, faint = { 0.1, 0.6 }, dim = { 0.06, 0.35 } }
-M.AREA_HOT, M.AREA_FADE = 0.45, 0.5
+-- How solid a region is where mobs stand thin, and its border: the one pointed at in a list (lit), the step the arrow
+-- leads to (plain), a later step (faint), any other while one is pointed at (dim). HOT: under the mouse. Where they
+-- stand thick there's as much again on top (SH.Weight).
+M.AREA_LEVELS = { lit = { 0.26, 0.95 }, plain = { 0.18, 0.9 }, faint = { 0.08, 0.6 }, dim = { 0.05, 0.35 } }
+M.AREA_HOT, M.AREA_FADE = 0.32, 0.5
+M.AREA_FILLS = 1500      -- strips at most, all the regions together
+M.AREA_ROWS = 120        -- ... and one outline's
+M.AREA_JOIN = 24         -- pixels on screen: spots nearer than this can't be told apart, so they're one region
+M.AREA_LONE = 12         -- pixels on screen: at least this far round a step's only spot (its pin covers the middle)
 M.drawnAreas = {}   -- the steps whose areas are on the map now
 -- Lights the areas of these steps ({ step's entry }, n of them: AreaTip.lua) and fades the rest; n = 0: as they were.
 local function lightBlobs(found, n)
-    for i = 1, nBlobs do
-        local b = blobs[i]
+    for i = 1, nDrawn do
+        local d = drawn[i]
         local on = false
         for k = 1, n do
             local e = found[k]
             for j = 1, e.members and #e.members or 1 do
                 local g = e.members and e.members[j] or e.goal
-                on = on or g == b.goal or g.key == b.goal.key
+                on = on or g == d.goal or g.key == d.goal.key
             end
         end
-        b.tex:SetVertexColor(b.color[1], b.color[2], b.color[3], on and M.AREA_HOT or b.alpha * (n > 0 and M.AREA_FADE or 1))
+        local col, times = d.color, on and M.AREA_HOT / d.alpha or n > 0 and M.AREA_FADE or 1
+        d.times = times
+        for j = d.from, d.to do
+            local t = fills[j]
+            t.now = t.alpha * times
+            t:SetColorTexture(col[1], col[2], col[3], t.now)
+        end
+        for j = d.blobFrom, d.blobTo do blobs[j].tex:SetVertexColor(col[1], col[2], col[3], blobs[j].alpha * times) end
     end
 end
+M._Areas = function() return drawn, nDrawn, fills, nFills, blobs, nBlobs end   -- (tests)
 local onlyMe = { {} }
 -- Hovering a disc: every area under the mouse lights up, and the tooltip says
 -- which step it is and what you need there (Loot Stringy Wolf Meat 9/66);
@@ -792,6 +813,13 @@ ns.perf.SetOnUpdate(blobWatch, function(self, elapsed)
     if ok and n > 0 and M.UnderKey(found, n) ~= b.under then blobEnter(b) end
 end)
 function M.WatchDisc(b) blobWatch.disc = b; blobWatch:Show() end
+-- (26.53.37) The same for a dot in an area (MobSpots.lua): its region lights, and a click does what one beside it does.
+function M.DotEnter(dot)
+    local okU, found, _, n = pcall(ns.areaTip.MapUnder, dot)
+    if not okU or n == 0 then onlyMe[1].goal = dot.goal; found, n = onlyMe, 1 end
+    lightBlobs(found, n)
+end
+function M.DotLeave() lightBlobs(nil, 0) end
 local function blobLeave(self)
     blobWatch:Hide()
     lightBlobs(nil, 0)
@@ -817,6 +845,7 @@ local function blobClick(self, button)
     end
     ns.nav:OpenStop(g, self)
 end
+M.DotClick = blobClick
 
 -- Convex hull (monotone chain) of {x, y} points, counter-clockwise.
 local function hull(p)
@@ -879,74 +908,132 @@ local function routePatch(groups, rx, ry)
 end
 M._routePatch = routePatch  -- (tests)
 
--- An area's shape (its discs and the border round each patch) as flat lists
--- of 0-1 map positions: discs = x1, y1, x2, y2...; edges = x1, y1, x2, y2 per
--- border piece. Working it out is the slow part (grouping up to 80 spawns,
--- then a hull over 12 points round each), so it's kept per step and map
--- and only worked out again when its spawns, its route spot, the map or
--- the zoom change. Shapes not drawn in a full redraw are dropped.
+-- An area's shape on this map, in 0-1 map positions: discs = its spots, x1, y1, x2, y2...; lone[i]: spot i is a region
+-- by itself; edges = x1, y1, x2, y2 per border piece; fills = { { rows = strips (SH.Strips), weight = nil for the ground,
+-- else how thick the group on it stands } }; n regions. Working it out is the slow part (grouping up to 80 spawns, then a
+-- hull over 12 points round each), so it's kept per step and map and only worked out again when its spawns, its route
+-- spot, the map or how far it's joined at this zoom change. Shapes not drawn in a full redraw are dropped, but for the
+-- last few you pointed at (shapesWarm): going up and down a list works each one out once.
 local shapes, shapesNext = {}, {}
+local shapesWarm, nWarm = {}, 0
+M.SHAPES_WARM = 60   -- kept beside the ones drawn (then all of them are let go)
 M._shapeBuilds = 0   -- (tests)
+local lonePt = {}    -- (a step with one place: its only spot, for the length of a call)
 local function areaShape(c, mapID, goal, routePt, allPatches)
-    local r = blobRadius(c, mapID)
+    local SH = ns.areaShapes
+    local r, scale = blobRadius(c, mapID), canvasScale()
     local w, h = c:GetWidth(), c:GetHeight()
-    local n, sum = #goal.points, 0
-    for _, pt in ipairs(goal.points) do sum = sum + (pt.x or pt.wx or 0) * 7 + (pt.y or pt.wy or 0) end
+    local pts = goal.area and goal.points or nil
+    if not (pts and pts[1]) then lonePt[1] = routePt or goal.points and goal.points[1]; pts = lonePt end
+    local n, sum = #pts, 0
+    for _, pt in ipairs(pts) do sum = sum + (pt.x or pt.wx or 0) * 7 + (pt.y or pt.wy or 0) end
+    if n == 1 then r = math.max(r, M.AREA_LONE / scale) end
     local rx, ry = toMap(routePt, mapID)
+    local join, fine = SH.Join(r, M.AREA_JOIN / scale), math.max(1, math.floor(scale))
     local key = goal.key .. (allPatches and "|all|" or "|") .. tostring(mapID)
-    local s = shapesNext[key] or shapes[key]
-    if s and s.n == n and s.sum == sum and s.r == r and s.w == w and s.h == h
+    local s = shapesNext[key] or shapes[key] or shapesWarm[key]
+    if s and s.n == n and s.sum == sum and s.r == r and s.w == w and s.h == h and s.join == join and s.fine == fine
         and (allPatches or (s.rx == rx and s.ry == ry)) then
         shapesNext[key] = s
         return s
     end
     M._shapeBuilds = M._shapeBuilds + 1
     local all = {}
-    for _, pt in ipairs(goal.points) do
+    for _, pt in ipairs(pts) do
         local x, y = toMap(pt, mapID)
         if x then all[#all + 1] = { x * w, y * h } end
     end
-    local groups = clusters(all, r * 3)
-    local keep = not allPatches and routePatch(groups, rx and rx * w, ry and ry * h)
-    if keep then groups = { groups[keep] } end
-    s = { n = n, sum = sum, r = r, w = w, h = h, rx = rx, ry = ry, discs = {}, edges = {} }
-    for _, group in ipairs(groups) do
-        for _, p in ipairs(group) do
+    local regions = SH.Regions(all, r, join, goal.separate or goal.nearby or goal.fill)
+    if not allPatches and rx then
+        local groups = {}
+        for i, region in ipairs(regions) do groups[i] = region.spots end
+        local at = routePatch(groups, rx * w, ry * h)
+        if at then regions = { regions[at] } end
+    end
+    s = { n = n, sum = sum, r = r, w = w, h = h, rx = rx, ry = ry, join = join, fine = fine, discs = {}, lone = {}, edges = {}, fills = {},
+          regions = #regions }
+    local function fillWith(edge, weight)
+        local lo, hi = math.huge, -math.huge
+        for _, v in ipairs(edge) do lo, hi = math.min(lo, v[2]), math.max(hi, v[2]) end
+        local rows = SH.Strips(edge, math.max(2 / fine, (hi - lo) / M.AREA_ROWS))
+        for i = 1, #rows, 2 do rows[i], rows[i + 1] = rows[i] / w, rows[i + 1] / h end
+        s.fills[#s.fills + 1] = { rows = rows, weight = weight }
+    end
+    for _, region in ipairs(regions) do
+        for _, p in ipairs(region.spots) do
             s.discs[#s.discs + 1] = p[1] / w
             s.discs[#s.discs + 1] = p[2] / h
+            s.lone[#s.discs / 2] = region.n == 1
         end
-        -- A border around each patch: the outline of its discs.
-        local ring = {}
-        for _, p in ipairs(group) do
-            for k = 0, 11 do
-                local a = k * math.pi / 6
-                ring[#ring + 1] = { p[1] + r * math.cos(a), p[2] + r * math.sin(a) }
-            end
+        if region.n > 1 then
+            fillWith(region.edge)
+            for _, g in ipairs(region.thick) do fillWith(g.edge, SH.Weight(g.n)) end
         end
-        local edge = hull(ring)
+        local edge, e = region.edge, s.edges
         for i = 1, #edge do
             local a, b = edge[i], edge[i % #edge + 1]
-            local e = s.edges
             e[#e + 1], e[#e + 2], e[#e + 3], e[#e + 4] = a[1] / w, a[2] / h, b[1] / w, b[2] / h
         end
     end
     shapesNext[key] = s
+    if allPatches then
+        if shapesWarm[key] == nil then nWarm = nWarm + 1 end
+        if nWarm > M.SHAPES_WARM then shapesWarm, nWarm = {}, 1 end
+        shapesWarm[key] = s
+    end
     return s
 end
 M._areaShape = areaShape   -- (tests)
 
+-- A shape's strips on the map. A strip that is where it was in the last redraw is left alone: you walking redraws the map
+-- every second, and only what changed is set again.
+local function fill(c, rows, color, alpha)
+    local w, h, ck = c:GetWidth(), c:GetHeight(), colKey(color)
+    for i = 1, #rows - 3, 4 do
+        if nFills >= M.AREA_FILLS then return end
+        nFills = nFills + 1
+        local t = fills[nFills]
+        if not t then
+            t = host:CreateTexture(nil, "BACKGROUND")
+            fills[nFills] = t
+        end
+        if t.rows ~= rows or t.at ~= i or t.w ~= w or t.h ~= h then
+            t.rows, t.at, t.w, t.h = rows, i, w, h
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", c, "TOPLEFT", rows[i] * w, -rows[i + 1] * h)
+            t:SetPoint("BOTTOMRIGHT", c, "TOPLEFT", rows[i + 2] * w, -rows[i + 3] * h)
+        end
+        if t.now ~= alpha or t.ck ~= ck then
+            t.now, t.ck = alpha, ck
+            t:SetColorTexture(color[1], color[2], color[3], alpha)
+        end
+        t.alpha = alpha
+        if not t.on then t.on = true; t:Show() end
+    end
+end
+
 -- routePt: where the route goes for this step. Only that patch is drawn,
 -- unless allPatches (the step you point at: every place its mobs live).
--- level: M.AREA_LEVELS. Its colour is the step's own (AreaColors.lua), as on the minimap.
+-- level: M.AREA_LEVELS. Its colour is the step's own (AreaColors.lua), as on the minimap; one with no colour (a step at
+-- one place, one that isn't on the route) has the arrow's, or the pointed-at one's.
+-- A step at one place has a small region round it, when it's the one you're on or point at.
 local function drawArea(c, mapID, goal, level, label, routePt, allPatches)
-    if not (goal and goal.area and goal.points) then return end
-    local color, look = ns.areaColors.Of(goal), M.AREA_LEVELS[level]
+    if not goal then return end
     local strong = level == "lit" or level == "plain"
+    if not (goal.area and goal.points and goal.points[1]) and not (strong and (routePt or goal.points and goal.points[1])) then return end
+    local color, look = ns.areaColors.Of(goal) or (level == "lit" and theme().hover or theme().route), M.AREA_LEVELS[level]
     local s = areaShape(c, mapID, goal, routePt, allPatches)
     local r, w, h = s.r, s.w, s.h
     local alpha = look[1]
     local discs = s.discs
-    if #discs > 0 then M.drawnAreas[#M.drawnAreas + 1] = goal end
+    if #discs == 0 then return end
+    M.drawnAreas[#M.drawnAreas + 1] = goal
+    nDrawn = nDrawn + 1
+    local d = drawn[nDrawn]
+    if not d then d = {}; drawn[nDrawn] = d end
+    d.goal, d.color, d.alpha, d.from, d.blobFrom, d.times, d.level = goal, color, alpha, nFills + 1, nBlobs + 1, 1, level
+    for _, f in ipairs(s.fills) do fill(c, f.rows, color, f.weight and alpha * f.weight or alpha) end
+    d.to = nFills
     for i = 1, #discs - 1, 2 do
         local x, y = discs[i], discs[i + 1]
         if nBlobs < 300 then
@@ -963,16 +1050,17 @@ local function drawArea(c, mapID, goal, level, label, routePt, allPatches)
                 b:SetScript("OnClick", blobClick)
                 blobs[nBlobs] = b
             end
-            b.goal, b.label, b.color, b.alpha = goal, label, color, alpha
+            b.goal, b.label, b.alpha = goal, label, s.lone[(i + 1) / 2] and alpha or 0
             b:SetFrameStrata(host:GetFrameStrata())
             b:SetFrameLevel(host:GetFrameLevel() + (strong and 3 or 1))   -- under the route's pins
             b:SetSize(r * 2, r * 2)
             b:ClearAllPoints()
             b:SetPoint("CENTER", c, "TOPLEFT", x * w, -y * h)
-            b.tex:SetVertexColor(color[1], color[2], color[3], b:IsMouseOver() and M.AREA_HOT or alpha)
+            b.tex:SetVertexColor(color[1], color[2], color[3], b.alpha)
             b:Show()
         end
     end
+    d.blobTo = nBlobs
     local e = s.edges
     for i = 1, #e - 3, 4 do
         line(c, e[i], e[i + 1], e[i + 2], e[i + 3], color, look[2])
@@ -1170,24 +1258,36 @@ end
 -- move it down if the text got too long above it". Only the rows moved down: your waypoint's line and the
 -- professions' stood at a fixed height, on the title's second line).
 --   titleHeight: the title's words as they stand; wp, prof: whether each standing line is there; tabs: whether your
---   professions' row of tabs is (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open
---   -> { wp, prof, tabs (nil: not there), drawer (where it opens), rows } as offsets from the Router's top
+--   professions' row of tabs is (ProfDrawer.lua); drawer: how tall their open drawer is when it's kept open;
+--   way: "On your way" (26.53.37, OnYourWay.lua), nil: no such section, else { rows = steps done in passing listed in it }:
+--   its heading stands over the professions, its rows under them
+--   -> { wp, way, prof, tabs (nil: not there), drawer (where it opens), ways (its first row), rows } as offsets from the Router's top
 M.TITLE_TOP, M.TITLE_GAP = 84, 5   -- the title's own offset, and the room under one line of it
-function M.HeadLayout(titleHeight, wp, prof, tabs, drawer)
+M.WAY_PAD = 5                      -- under the section, before the steps in order
+function M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)
     local out = {}
     local y = M.TITLE_TOP + M.TITLE_LINE + M.TITLE_GAP + M.TitleExtra(titleHeight, M.TITLE_LINE)
     if wp then out.wp = -y; y = y + M.ROW_H end
-    if prof then
+    if way then
         y = y + M.PROF_PAD
+        out.way = -y
+        y = y + ns.onYourWay.HEAD_H + 2
+    end
+    if prof then
+        if not way then y = y + M.PROF_PAD end
         out.prof = -y
         y = y + M.ROW_H
     end
     if tabs then
-        if not prof then y = y + M.PROF_PAD end
+        if not (prof or way) then y = y + M.PROF_PAD end
         out.tabs = -y
         y = y + M.ROW_H
         out.drawer = -y
         y = y + (drawer or 0)
+    end
+    if way then
+        out.ways = -y
+        y = y + (way.rows or 0) * M.ROW_H + M.WAY_PAD
     end
     out.rows = -y
     return out
@@ -2419,7 +2519,9 @@ local function buildList()
     -- the rows for a moment (HoverList.lua): no flicker of your step between rows.
     M.hover = M.hover or ns.hoverList.New("Flow Router", function() M.HoverClear() end)
     local hover = M.hover
-    for i = 1, MAX_ROWS do
+    f.way = M.MakeWayHead(f)   -- (26.53.37: "On your way", over the professions and what's done in passing)
+    f.ways = {}
+    function f.NewRow(i)
         local r = CreateFrame("Button", nil, f)
         r:SetHeight(ROW_H - 2)
         r:SetPoint("TOPLEFT", 8, -102 - (i - 1) * ROW_H)
@@ -2502,6 +2604,12 @@ local function buildList()
         r.text:SetJustifyH("LEFT")
         r.text:SetWordWrap(false)
         r:SetScript("OnEnter", function(self)
+            if self.more then
+                ns.Tip(self, "ANCHOR_RIGHT")
+                for k, l in ipairs(self.more) do GameTooltip:AddLine(l, k == 1 and 1 or 0.85, k == 1 and 1 or 0.85, k == 1 and 1 or 0.85, true) end
+                GameTooltip:Show()
+                return
+            end
             if self.fold then
                 ns.Tip(self, "ANCHOR_RIGHT")
                 GameTooltip:AddLine((M.FoldWords(self.fold, self.foldSteps or {}, M.openFolds[self.fold])), 1, 1, 1)
@@ -2523,12 +2631,8 @@ local function buildList()
             if not self.blocked then ns.nav:ClickCursor(true) end
             ns.nav:FillTooltip(GameTooltip, g, footer)
             GameTooltip:Show()
-            if not (self.isHidden or self.blocked) then
-                hover:Enter(self)
-                hoverKey, hoverSolo, previewKey = self.key, true, nil   -- (a dot's preview, from this row or the last, goes)
-                if ns.minimapPin then ns.minimapPin:SetHover(g) end   -- (its area lights up on the minimap too, as from the Flow Tracker)
-                M:Redraw()
-            end
+            hover:Enter(self)
+            M.PointAt(self.key, g)
         end)
         r:SetScript("OnLeave", function(self)
             GameTooltip:Hide()
@@ -2538,6 +2642,12 @@ local function buildList()
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetScript("OnClick", function(self, button)
             M:Preview(nil)
+            if self.more then   -- (26.53.37: the rest of what's done on the way)
+                M.waysOpen = not M.waysOpen
+                GameTooltip:Hide()
+                M._updateList()
+                return
+            end
             if self.fold then   -- (0.35.708) open or close the fold
                 M.openFolds[self.fold] = not M.openFolds[self.fold] or nil
                 GameTooltip:Hide()
@@ -2574,9 +2684,51 @@ local function buildList()
             end
             M:Redraw()
         end)
-        f.rows[i] = r
+        return r
     end
+    for i = 1, MAX_ROWS do f.rows[i] = f.NewRow(i) end
     return f
+end
+
+-- (26.53.37) The Flow Router's "On your way": its heading (a click folds the section away, and brings it back), your
+-- professions' tabs under it, then the steps done in passing. What's in it is OnYourWay.lua's, the same as in the Flow Tracker.
+M.waysOpen = false     -- "and N more" clicked
+M.WAY_LEAVE = 4        -- rows of the ordered steps there's always room for under it
+function M.WayFolded() return ns.db.nav.wayFolded == true end
+function M.MakeWayHead(f)
+    local w = CreateFrame("Button", nil, f)
+    w:SetHeight(ns.onYourWay.HEAD_H)
+    w.text = w:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    w.text:SetPoint("LEFT", 0, 0); w.text:SetPoint("RIGHT", 0, 0)
+    w.text:SetJustifyH("LEFT"); w.text:SetWordWrap(false)
+    w.hl = w:CreateTexture(nil, "HIGHLIGHT"); w.hl:SetAllPoints()
+    w.hl:SetColorTexture(1, 1, 1, 0.08)
+    w:SetScript("OnClick", function()
+        ns.db.nav.wayFolded = not M.WayFolded() or nil
+        GameTooltip:Hide()
+        M._updateList()
+    end)
+    ns.TipOnHover(w, function()
+        return { ns.onYourWay.TITLE, "Your professions here, and what your quests need that's found all over the area. Get it while you go to the steps below; the arrow doesn't lead to it. Point at one to see where it is.",
+            M.WayFolded() and "Click: open it." or "Click: fold it away." }
+    end)
+    w:Hide()
+    return w
+end
+-- Pure: the section's rows. list: OnYourWay.lua's OW.List; open: "and N more" clicked; most: rows there's room for
+-- -> { { goal, i } | { more = its words, tip = its tooltip's lines } }
+function M.WayRows(list, open, most)
+    local OW, out = ns.onYourWay, {}
+    if #list == 0 or most < 1 then return out end
+    local show, last = OW.Cut(#list, open, most)
+    for k = 1, show do out[k] = list[k] end
+    if last then
+        local rest = {}
+        for k = show + 1, #list do rest[#rest + 1] = list[k].goal end
+        local words, tip = OW.MoreWords(rest, last == "fewer", show == 0)
+        out[#out + 1] = { more = words, tip = tip }
+    end
+    return out
 end
 
 -- (0.35.708) "Is there anything we can do about these gray quests at the bottom?" 18 steps held off the
@@ -2698,6 +2850,28 @@ function M.ScrollNote(offset, fit, total, steps, held)
     return string.format("Rows %d-%d of %d: scroll with the mouse wheel", offset + 1, last, total)
 end
 
+-- One row of "On your way". e: M.WayRows'
+function M.FillWayRow(r, e)
+    r.fold, r.foldSteps, r.members, r.isHidden, r.blocked = nil, nil, nil, false, nil
+    r.more = e.more and e.tip or nil
+    r.leg:SetWidth(0)
+    r.leg:SetText("")
+    if e.more then
+        r.key, r.goal = "ways", nil
+        r.go:Hide()
+        r.text:SetText("|cff888888" .. e.more .. "|r")
+    else
+        r.key, r.goal = e.goal.key, e.goal
+        r.go.active, r.go.selected = false, M.IsGameQuest(e.goal.key, M.GameQuest())
+        r.go:Paint(r.go:IsMouseOver())
+        r.go:Show()
+        r.text:SetText(ns.onYourWay.Row(e.goal))
+    end
+    r:Show()
+    if r.badge and ns.questLine then ns.questLine.SetBadge(r.badge, r.goal) end
+end
+function M._WayRows() return list and list.ways, list and list.way end   -- (tests)
+
 local function updateList()
     list = list or buildList()
     -- (Before anything else can fail: the list opens or closes.)
@@ -2737,6 +2911,8 @@ local function updateList()
         for i = 1, MAX_ROWS do list.rows[i]:Hide() end
         list.wp:Hide()
         if list.profRow then list.profRow:Hide() end
+        list.way:Hide()
+        for _, r in ipairs(list.ways) do r:Hide() end
         if ns.profDrawer then ns.profDrawer.HideAll() end
         if list.more then list.more:Hide() end
         return
@@ -2749,6 +2925,7 @@ local function updateList()
     local fold = ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(plan)
     -- (26.53.5) Things that drop rarely from everything around: one step for all of them, after the route's (RareDrops.lua).
     local rare = ns.rareDrops.OnWay()
+    local wayList = ns.onYourWay.List(plan, ns.rareDrops.OnWay(true))   -- (26.53.37: the groups found here; one elsewhere stays after the steps)
     list.title:SetText(string.format("%s: %d steps, about %d yd%s%s",
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         (fold and #fold.rows or #plan) + #rare, plan[#plan] and plan[#plan].cum or 0,
@@ -2773,20 +2950,33 @@ local function updateList()
     local okR, profShown = pcall(list.profRow.Update, list.profRow)
     if not okR then M.NoteError("the professions' line", profShown); list.profRow:Hide() end
     local tall = list.title:GetStringHeight()
-    local head = M.HeadLayout(tall, wpShown, okR and profShown)
+    -- (26.53.37) All of it is one section, "On your way": your professions, then the steps done in passing. Folded: its
+    -- heading only. Nothing in it: not even that.
+    local folded = M.WayFolded()
+    profShown = okR and profShown or false
+    local anyProf = profShown
+    if folded then list.profRow:Hide(); profShown = false end
+    local function layout(tabs, kept, n)
+        return M.HeadLayout(tall, wpShown, profShown, tabs, kept, (anyProf or tabs or #wayList > 0) and { rows = n } or nil)
+    end
     -- (26.52.125) Your professions, a tab each in one row, and the drawer under them (ProfDrawer.lua).
     local PD = ns.profDrawer
+    local tabs, kept = false, 0
     if PD then
         local okD, errD = pcall(function()
-            local tabs = PD.Fill(list)
-            local h = M.HeadLayout(tall, wpShown, okR and profShown, tabs)
-            local kept = PD.FillDrawer(list, M.HeadFit(list:GetHeight(), h, 99))
-            if kept > 0 then h = M.HeadLayout(tall, wpShown, okR and profShown, tabs, kept) end
-            PD.Place(h)
-            head = h
+            if folded then
+                anyProf = anyProf or #PD.Tabs() > 0
+                PD.HideAll()
+                return
+            end
+            tabs = PD.Fill(list)
+            kept = PD.FillDrawer(list, M.HeadFit(list:GetHeight(), layout(tabs, 0, 0), 99))
         end)
-        if not okD then M.NoteError("your professions' tabs", errD); PD.HideAll() end
+        if not okD then M.NoteError("your professions' tabs", errD); PD.HideAll(); tabs, kept = false, 0 end
     end
+    local wayRows = folded and {} or M.WayRows(wayList, M.waysOpen, M.HeadFit(list:GetHeight(), layout(tabs, kept, 0), 99) - M.WAY_LEAVE)
+    local head = layout(tabs, kept, #wayRows)
+    if tabs then PD.Place(head) end
     local function put(r, y)
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 8, y)
@@ -2794,6 +2984,18 @@ local function updateList()
     end
     if head.wp then put(list.wp, head.wp) end
     if head.prof then put(list.profRow, head.prof) end
+    list.way:SetShown(head.way ~= nil)
+    if head.way then
+        put(list.way, head.way)
+        list.way.text:SetText((folded and "+ " or "- ") .. ns.onYourWay.TITLE .. (folded and #wayList > 0 and string.format(" (%d)", #wayList) or ""))
+    end
+    for k, e in ipairs(wayRows) do
+        local r = list.ways[k]
+        if not r then r = list.NewRow(k); list.ways[k] = r end
+        put(r, head.ways - (k - 1) * ROW_H)
+        M.FillWayRow(r, e)
+    end
+    for k = #wayRows + 1, #list.ways do list.ways[k]:Hide() end
     for i = 1, MAX_ROWS do put(list.rows[i], head.rows - (i - 1) * ROW_H) end
     M.listHead = head   -- (tests)
     local labels = ns.nav:PlanLabels(plan)
@@ -2807,8 +3009,9 @@ local function updateList()
     -- can't push them out of sight.
     local entries = {}
     -- (An area's kills: one row, at the first of them, its yards all of theirs.)
-    for _, e in ipairs(M.RouteEntries(plan, fold)) do entries[#entries + 1] = e end
-    for _, g in ipairs(rare) do entries[#entries + 1] = { way = g } end
+    -- (26.53.37) What's done on the way is in the section above, not among the numbered steps; these keep their numbers.
+    for _, e in ipairs(M.RouteEntries(plan, fold)) do if not ns.onYourWay.Is(e.stop, e.i) then entries[#entries + 1] = e end end
+    for _, g in ipairs(rare) do if not ns.rareDrops.Here(g) then entries[#entries + 1] = { way = g } end end
     local nRoute = #entries
     for _, e in ipairs(M.FoldBlocked(blocked, M.openFolds)) do entries[#entries + 1] = e end
     for _, a in ipairs(away) do entries[#entries + 1] = { away = a } end
@@ -2868,7 +3071,7 @@ local function updateList()
             r.go:Show()
             r.text:SetText(ns.nav:FormatStop(0, g))
             r.leg:SetWidth(0)
-            r.leg:SetText(ns.rareDrops.Here(g) and "" or ("|cff888888" .. (ns.rareDrops.ZoneWords(g) or "elsewhere") .. "|r"))
+            r.leg:SetText("|cff888888" .. (ns.rareDrops.ZoneWords(g) or "elsewhere") .. "|r")
             r:Show()
         elseif e and i <= fit and e.blocked then
             local b = e.blocked
@@ -2920,11 +3123,35 @@ end
 -- Pointing at a step somewhere else (a row of the Flow Tracker): the map,
 -- when it's open, lights that step the way pointing at it in the Flow Router
 -- does. nil: none.
-function M.Hover(key)
+-- goal: the step itself, for one that isn't in the route's order (M.OffPlan).
+function M.Hover(key, goal)
+    local off = offStop
     M.LeaveProf()
-    if hoverKey == key then return end
+    if hoverKey == key then
+        if off and off.goal.key == key then offStop = off end   -- (the same row again: still shown)
+        return
+    end
     hoverKey, hoverSolo = key, key ~= nil
-    if WorldMapFrame and WorldMapFrame:IsShown() then pcall(M.Redraw, M) end
+    M.OffPlan(goal)
+    if M.MapOpen() then pcall(M.Redraw, M) end
+end
+-- (26.53.37) The step pointed at isn't in the route's order (held back, hidden, a group of rare things): the map shows its
+-- places alone, as it does a step's. Pointing at one of those lit nothing: the map only looked for it among the route's.
+-- None of them on this map: the map stays as it is.
+function M.OffPlan(goal)
+    if not (goal and hoverKey and M.MapOpen()) or M.SoloAt(ns.nav.plan, hoverKey) then return end
+    local mapID = WorldMapFrame:GetMapID()
+    local ok, stop = pcall(ns.onYourWay.StopFor, goal, mapID, function(pt) return toMap(pt, mapID) ~= nil end)
+    if not ok then M.NoteError("where a step is", stop) end
+    if ok and stop then offStop = stop else hoverKey, hoverSolo = nil, false end
+end
+-- The same from a row of the Flow Router, on the minimap too.
+function M.PointAt(key, goal)
+    M.LeaveProf()
+    hoverKey, hoverSolo, previewKey = key, true, nil   -- (a dot's preview, from this row or the last, goes)
+    M.OffPlan(goal)
+    if ns.minimapPin then ns.minimapPin:SetHover(ns.onYourWay.Placed(goal, (ns.nav:PlayerPos() or {}).map)) end
+    M:Redraw()
 end
 function M._HoverKey() return hoverKey end
 function M._PreviewKey() return previewKey end
@@ -3325,8 +3552,8 @@ local function fullDraw()
     links.n = 0
     targetPin = nil
     nLines, nPins = 0, 0
-    local oldBlobs = nBlobs
-    nBlobs = 0
+    local oldBlobs, oldFills = nBlobs, nFills
+    nBlobs, nFills, nDrawn = 0, 0, 0
     for i = #M.drawnAreas, 1, -1 do M.drawnAreas[i] = nil end
     if ns.mobSpots then ns.mobSpots.MapBegin() end   -- (0.35.986: its own pin pool, MobSpots.lua)
     local oldGroups = nGroups
@@ -3406,6 +3633,8 @@ local function fullDraw()
     for i = nPins + 1, oldPins do pins[i]:Hide() end
     if not trailOn() then pcall(declutter) end   -- labels push apart (a disc has no label to place)
     for i = nBlobs + 1, oldBlobs do blobs[i]:Hide() end
+    for i = nFills + 1, oldFills do fills[i]:Hide(); fills[i].on = false end
+    if blobWatch:IsShown() and blobWatch.disc and blobWatch.disc:IsShown() then M.DotEnter(blobWatch.disc) end   -- (still under the mouse: still lit)
     if ns.mobSpots then ns.mobSpots.MapEnd() end
     for i = nGroups + 1, math.max(oldGroups, #groupPins) do if groupPins[i] then groupPins[i]:Hide() end end
     shapes = shapesNext   -- area shapes not drawn this time are dropped

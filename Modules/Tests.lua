@@ -28580,7 +28580,7 @@ end)
 
 -- 0.35.586: "professions on but no arrow ... show the places ... on the minimap, but it will not impact the actual
 -- steps ... that should almost be the default mode ... maybe they show above the top focused item ... a side-by-side arrow".
-ns:Register("test", "professions: nodes only by default, the Nearby line above your top step, the faint arrow beside the main one", function(t)
+ns:Register("test", "professions: nodes only by default, the Nearby line above your top step if you want it, the faint arrow beside the main one", function(t)
     local N, RT = ns.nav, ns.routeTracker
     local def = ns:Get("routeKind", "professions")
     t:ok(def and def.default == false, "Professions isn't on the route unless you tick it")
@@ -28588,7 +28588,8 @@ ns:Register("test", "professions: nodes only by default, the Nearby line above y
     t:eq(RT.NearbyTop(true, true), 17 + RT.NEARBY_PAD, "the Nearby line above: the steps move down a line and a little (0.35.649)")
     t:eq(RT.NearbyTop(true, false), 0, "under the steps: they stay")
     t:eq(RT.NearbyTop(false, true), 0, "no Nearby line: nothing moves")
-    with(ns.db.tracker, "nearbyBelow", nil, function() t:ok(RT.NearbyAbove(), "above unless you turn it off") end)
+    with(ns.db.tracker, "nearbyBelow", nil, function() t:ok(not RT.NearbyAbove(), "as it comes: under \"On your way\" (26.53.37)") end)
+    with(ns.db.tracker, "nearbyBelow", false, function() t:ok(RT.NearbyAbove(), "above when you ticked that") end)
     with(ns.db.nav, "profArrowSide", true, function() t:ok(N.ProfSide(), "the side arrow when ticked") end)
     with(ns.db.nav, "profArrowSide", nil, function() t:ok(not N.ProfSide(), "under the main arrow otherwise") end)
     local f = N.arrowFrame

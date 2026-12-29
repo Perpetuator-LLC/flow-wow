@@ -24,7 +24,8 @@ end
 
 local function db() return ns.db.tracker end
 -- (0.35.586) Where "Nearby: Peacebloom x3" goes: above your top step (unless you turn it off) or under the steps.
-function RT.NearbyAbove() return not (ns.db and ns.db.tracker and ns.db.tracker.nearbyBelow == true) end
+-- (26.53.37) Only when you ticked it yourself: as it comes, it's under "On your way" with what else you do in passing.
+function RT.NearbyAbove() return (ns.db and ns.db.tracker and ns.db.tracker.nearbyBelow == false) or false end
 -- Pure: how far the steps move down for it. shown: the line is there; above: it goes above them.
 -- (0.35.649: and a little room above it: "a little buffer or padding above the herbalism or professions thing ...
 -- It just like is touching".)
@@ -228,14 +229,13 @@ end
 -- way", that opens them on a click (then the steps make room, all but the first).
 --   idx, nRows: RT.RowIndexes'; groups: RareDrops.lua's; open: you clicked that row
 -- -> { { i = plan index } | { goal = a group } | { more = n, goals } | { fewer = true } }, how many rows in all may be used
-RT.WAYS = 3
+-- way = true on those under the heading "On your way" (26.53.37, OnYourWay.lua: the Flow Router lists the same).
+RT.WAYS = ns.onYourWay.FEW
 function RT.Rows(plan, idx, nRows, groups, open)
-    local out, ways = {}, {}
-    for i, s in ipairs(plan or {}) do if s.along then ways[#ways + 1] = { i = i, goal = s.goal } end end
-    for _, g in ipairs(groups or {}) do ways[#ways + 1] = { goal = g } end
+    local out, ways = {}, ns.onYourWay.List(plan, groups)
     local had = 0   -- (those that had a row already)
     for _, i in ipairs(idx) do
-        if plan[i].along then had = had + 1
+        if ns.onYourWay.Is(plan[i], i) then had = had + 1
         elseif #out < nRows then out[#out + 1] = { i = i } end
     end
     if #ways == 0 then return out, nRows end
@@ -244,15 +244,13 @@ function RT.Rows(plan, idx, nRows, groups, open)
     if show > RT.WAYS or show > ROWS - #out then
         if open then show = math.min(show, ROWS - 2); keep(ROWS - show - 1)
         else keep(ROWS - 1); show = math.min(show, RT.WAYS, ROWS - #out - 1) end
-        for k = 1, show do out[#out + 1] = ways[k] end
-        if open then out[#out + 1] = { fewer = true }
-        else
-            local rest = {}
-            for k = show + 1, #ways do rest[#rest + 1] = ways[k].goal end
-            out[#out + 1] = { more = #rest, all = show == 0, goals = rest }
-        end
+        local rest = {}
+        for k = show + 1, #ways do rest[#rest + 1] = ways[k].goal end
+        for k = 1, show do ways[k].way = true; out[#out + 1] = ways[k] end
+        if open then out[#out + 1] = { fewer = true, way = true, goals = rest }
+        else out[#out + 1] = { more = #rest, way = true, all = show == 0, goals = rest } end
     else
-        for k = 1, show do out[#out + 1] = ways[k] end
+        for k = 1, show do ways[k].way = true; out[#out + 1] = ways[k] end
     end
     return out, math.min(ROWS, #out + math.max(0, spare))
 end
@@ -260,15 +258,36 @@ end
 RT.waysOpen = false
 function RT.WayEntry(row)
     local e = { key = "ways", click = function() RT.waysOpen = not RT.waysOpen; GameTooltip:Hide(); RT:Refresh() end }
-    if row.fewer then
-        e.text, e.tip = "|cff888888fewer on the way|r", { "Fewer on the way", "Click: only the first few of what you do on the way are listed again." }
-        return e
-    end
-    e.text = string.format("|cff888888%s%d%s on the way|r", row.all and "" or "and ", row.more, row.all and "" or " more")
-    e.tip = { string.format("%d more to do on the way", row.more) }
-    for _, g in ipairs(row.goals) do e.tip[#e.tip + 1] = "- " .. ((g.rare and ns.rareDrops.Words(g) or (ns.spread.Words(g))):gsub("^On the way: ", "")) end
-    e.tip[#e.tip + 1] = "Click: list them."
+    local words, tip = ns.onYourWay.MoreWords(row.goals or {}, row.fewer == true, row.all)
+    e.text, e.tip = "|cff888888" .. words .. "|r", tip
     return e
+end
+-- Pure: where each thing in the tracker's list stands, in pixels under its header.
+--   top: the professions' line stands above the steps (RT.NearbyTop); steps: rows of steps you go to; ways: rows done in
+--   passing; prof: the professions' line is there (under them, unless top)
+--   -> { steps, head (nil: no heading), ways, prof, tail (what stands under it all) }
+function RT.Places(top, steps, ways, prof)
+    local out = { steps = 4 + top }
+    local y = out.steps + steps * 17
+    local under = prof and top == 0
+    if ways > 0 or under then
+        out.head = y + (steps > 0 and RT.HEAD_GAP or 0)
+        y = out.head + ns.onYourWay.HEAD_H
+    end
+    out.ways = y
+    y = y + ways * 17
+    if under then out.prof = y; y = y + 17 elseif prof then out.prof = 4 + RT.NEARBY_PAD end
+    out.tail = y
+    return out
+end
+RT.HEAD_GAP = 1
+-- A row's step lights up on the minimap and, when it's open, on the world map.
+function RT.Light(row)
+    local g = row.goal
+    if ns.minimapPin and ns.minimapPin.SetHover then
+        pcall(function() ns.minimapPin:SetHover(ns.onYourWay.Placed(g, (ns.nav:PlayerPos() or {}).map)) end)
+    end
+    if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(row.key, g) end
 end
 RT._Frame = function() return frame end   -- (tests)
 function RT:SetHere(on) ns.nav:SetArea(on) end
@@ -462,9 +481,7 @@ local function build()
         r:SetScript("OnClick", function(self, button)
             if self.entry then return RT.ClickEntry(self, button) end   -- (a group's row: DungeonTracker.lua)
             if not self.goal then return end
-            -- Its area lights up on the minimap (hover colour), next to the current step's.
-            if ns.minimapPin and ns.minimapPin.SetHover then pcall(ns.minimapPin.SetHover, ns.minimapPin, self.goal) end
-            if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(self.key) end   -- (and on the map, when it's open)
+            RT.Light(self)
             local g = self.goal
             if button == "RightButton" then
                 local items = {
@@ -510,9 +527,7 @@ local function build()
             end
             if not self.goal then return end
             hover:Enter(self)
-            -- Its area lights up on the minimap (hover colour), next to the current step's.
-            if ns.minimapPin and ns.minimapPin.SetHover then pcall(ns.minimapPin.SetHover, ns.minimapPin, self.goal) end
-            if ns.mapOverlay and ns.mapOverlay.Hover then ns.mapOverlay.Hover(self.key) end   -- (and on the map, when it's open)
+            RT.Light(self)
             ns.Tip(self, "ANCHOR_LEFT")
             -- Clickable rows say so: hand cursor and an "open" hint.
             if not self.blocked then self.open:Show(); ns.nav:ClickCursor(true) end
@@ -528,8 +543,13 @@ local function build()
         end)
         f.rows[i] = r
     end
-    -- Under the steps: ore and herbs you can gather around you and your next
-    -- step (Crafting/Nearby.lua). Not a step, just "while you're here".
+    -- (26.53.37) The heading over what's done in passing: OnYourWay.lua.
+    f.way = f.body:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.way:SetJustifyH("LEFT"); f.way:SetHeight(ns.onYourWay.HEAD_H)
+    f.way:SetText(ns.onYourWay.TITLE)
+    f.way:Hide()
+    -- Your professions' line there: the ore and herbs you can gather around you and your next
+    -- step (Crafting/Nearby.lua), then what else this zone has. Not a step, just "while you're here".
     local nb = CreateFrame("Button", nil, f.body)
     nb:SetHeight(16)
     nb.text = nb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -559,6 +579,15 @@ local function build()
         if #(self.counts or {}) > 0 then
             GameTooltip:AddLine("Where they spawn within " .. ns.nearby.RADIUS .. " yd of you and your next step: the rings on the minimap. Not a step of its own.", 0.8, 0.8, 0.8, true)
         end
+        -- (26.53.37) And what else to look for in this zone.
+        local first = true
+        for _, k in ipairs(self.kinds or {}) do
+            if not k.n then
+                if first then GameTooltip:AddLine("Elsewhere in this zone"); first = false end
+                GameTooltip:AddDoubleLine(string.format("|T%s:14:14|t %s", ns.onYourWay.Icon(k.prof), k.name),
+                    k.need and "your route needs it" or k.up and "raises your skill" or " ", 1, 1, 1, 0.8, 0.8, 0.8)
+            end
+        end
         GameTooltip:Show()
     end
     -- (26.52.64) Pointing at it: the world map, when it's open, shows the place, as the Flow Router's line does.
@@ -573,8 +602,9 @@ local function build()
     end)
     nb:Hide()
     f.nearby = nb
-    -- "Finishing Elwynn Forest first": the route stays in this zone until its
-    -- quests are done (Nav.lua N.AreaSplit).
+    -- "Your picked zones are done: next, Desolace": it needs you, so it's said here too. (26.53.37: "Finishing Elwynn
+    -- Forest first" was here as well. "I don't even know if we want that to be in the flow tracker. That's fine in
+    -- the flow router": it's in the Flow Router's title.)
     f.zone = f.body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     f.zone:SetJustifyH("LEFT")
     f.zone:Hide()
@@ -762,7 +792,7 @@ function RT:Refresh()
     end
     h.pm:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
     frame.body:SetShown(open)
-    local shown = 0
+    local shown, nWays = 0, 0
     if open and group then
         for i = 1, ROWS do
             local r, e = frame.rows[i], group[i]
@@ -789,13 +819,16 @@ function RT:Refresh()
             here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or nil)
         local rows
         rows, nRows = RT.Rows(plan, idx, nRows, rareHere, RT.waysOpen)
-        local nPlan = #rows
+        -- The locked ones stand with the steps, over what's done on the way.
+        local at = #rows + 1
+        for k, row in ipairs(rows) do if row.way then at = k; nWays = #rows - k + 1 break end end
+        for k = 1, here and 0 or math.min(#blocked, nRows - #rows) do table.insert(rows, at + k - 1, { blocked = blocked[k] }) end
         for i = 1, ROWS do
             local r = frame.rows[i]
             local row = rows[i]
             local pi = row and row.i or nil
-            local s = pi and plan[pi] or nil
-            local bl = (not row and not here and i <= nRows) and blocked[i - nPlan] or nil
+            local s = pi and not row.way and plan[pi] or nil
+            local bl = row and row.blocked or nil
             r.entry = nil
             RT.SetButton(r.btn, nil)
             if s then
@@ -807,19 +840,19 @@ function RT:Refresh()
                 shown = i
             elseif row and row.goal then
                 r.key, r.goal, r.blocked, r.members = row.goal.key, row.goal, nil, nil
-                r.text:SetText(ns.nav:FormatStop(0, row.goal))
-                r:Show()
-                shown = i
-            elseif row then
-                r.entry = RT.WayEntry(row)
-                r.key, r.goal, r.blocked, r.members = r.entry.key, nil, nil, nil
-                r.text:SetText(r.entry.text)
+                r.text:SetText(ns.onYourWay.Row(row.goal))
                 r:Show()
                 shown = i
             elseif bl then
                 r.key, r.goal, r.blocked, r.members = bl.key, bl, bl, nil
                 local text, why = ns.nav:FormatBlocked(bl)
                 r.text:SetText(text .. "  " .. why)
+                r:Show()
+                shown = i
+            elseif row then
+                r.entry = RT.WayEntry(row)
+                r.key, r.goal, r.blocked, r.members = r.entry.key, nil, nil, nil
+                r.text:SetText(r.entry.text)
                 r:Show()
                 shown = i
             else
@@ -853,9 +886,9 @@ function RT:Refresh()
         local btn = r.btn and r.btn:IsShown() and (r.btn:GetWidth() + 4) or 0
         r.open:SetPoint("RIGHT", (items[i] and -(RT.ITEM_ROOM) or -btn) - (eyes[i] or 0), 0)
     end
-    -- "Nearby: Iron Deposit x3 +skill" under the steps (not part of the rail).
-    local line, counts, drop
-    if open and ns.nearby and not group then line, counts, drop = ns.nearby.Now() end
+    -- "Iron Deposit x3 +skill, Goldthorn": what to look for here for your professions (not part of the rail).
+    local line, kinds, counts, drop
+    if open and ns.nearby and not group then line, kinds, counts, drop = ns.onYourWay.Prof() end
     -- (0.35.632) On the minimap only, the next profession step leads the line: "It should still be at
     -- the top, just above my next step."
     local NV = ns.nav
@@ -863,56 +896,56 @@ function RT:Refresh()
     local profText = RT.ProfLine(profChoice)
     if profText then line = line and (profText .. "  |cff888888-|r  " .. line) or profText end
     local nb = frame.nearby
-    -- (0.35.586) Above your top step by default: "they're kind of like secondary objectives ... maybe they
-    -- show above the top focused item. We're not going to point you to them, but ... you should go to them
-    -- when it's convenient." The steps move down a line for it.
+    -- (0.35.586) Above your top step if you ticked that: "they're kind of like secondary objectives ... maybe they
+    -- show above the top focused item." The steps move down a line for it. Else under "On your way" (26.53.37).
     local top = RT.NearbyTop(line ~= nil, RT.NearbyAbove())
+    local nSteps_ = shown - nWays
+    local P = RT.Places(top, nSteps_, nWays, line ~= nil)
+    local function place(region, y)
+        if region.placedAt == y then return end
+        region.placedAt = y
+        region:ClearAllPoints()
+        region:SetPoint("TOPLEFT", 8, -y)
+        region:SetPoint("TOPRIGHT", -6, -y)
+    end
+    for i = 1, shown do place(frame.rows[i], i <= nSteps_ and P.steps + (i - 1) * 17 or P.ways + (i - nSteps_ - 1) * 17) end
     if frame.rowTop ~= top then
         frame.rowTop = top
-        for i = 1, ROWS do
-            local r = frame.rows[i]
-            r:ClearAllPoints()
-            r:SetPoint("TOPLEFT", 8, -4 - top - (i - 1) * 17)
-            r:SetPoint("TOPRIGHT", -6, -4 - top - (i - 1) * 17)
-        end
         frame.body.rail:ClearAllPoints()
         frame.body.rail:SetPoint("TOPLEFT", 3, -6 - top)
     end
+    frame.way:SetShown(P.head ~= nil)
+    if P.head then place(frame.way, P.head) end
     if line then
-        nb.text:SetText(line)
-        nb.counts, nb.drop = counts, drop
-        nb:ClearAllPoints()
-        local y = top > 0 and (-4 - RT.NEARBY_PAD) or (-4 - shown * 17)
-        nb:SetPoint("TOPLEFT", 8, y)
-        nb:SetPoint("TOPRIGHT", -6, y)
+        nb.text:SetText(top > 0 and ("|cffd0b070Nearby:|r " .. line) or line)   -- (alone over the steps it says what it is)
+        nb.counts, nb.drop, nb.kinds = counts, drop, kinds
+        place(nb, P.prof)
         nb:Show()
     else
         nb:Hide()
     end
-    local extra = line and (17 + (top > 0 and RT.NEARBY_PAD or 0)) or 0   -- (0.35.649: the room above it too)
-    local note = open and not group and ns.nav and ns.nav.zoneNote
+    local tail = P.tail
+    local note = open and not group and ns.nav and ns.nav.zoneNoteDone and ns.nav.zoneNote
     if note then
-        frame.zone:SetText(note .. (ns.nav.zoneNoteDone and "" or ", then the next zone"))   -- (26.51.21: not after "done: next, X")
-        frame.zone:ClearAllPoints()
-        frame.zone:SetPoint("TOPLEFT", 8, -4 - shown * 17 - extra)   -- (above or under: the same height in all)
-        frame.zone:SetPoint("TOPRIGHT", -6, -4 - shown * 17 - extra)
+        frame.zone:SetText(note)
+        place(frame.zone, tail)
         frame.zone:Show()
-        extra = extra + RT.NoteRoom(frame.zone:GetStringHeight())
+        tail = tail + RT.NoteRoom(frame.zone:GetStringHeight())
     else
         frame.zone:Hide()
     end
-    frame.body:SetHeight(8 + shown * 17 + extra)
-    -- The order rail: as long as the list, chevron at the bottom (only with 2+ steps).
-    local railLen = math.max(0, shown * 17 - 6)
+    frame.body:SetHeight(tail + 4)
+    -- The order rail: as long as the steps in order, chevron at the bottom (only with 2+ steps).
+    local railLen = math.max(0, nSteps_ * 17 - 6)
     local rail = frame.body.rail
     rail:SetHeight(math.max(1, railLen))
-    rail:SetShown(shown > 1)
+    rail:SetShown(nSteps_ > 1)
     for k, l in ipairs(frame.body.chev) do
         l:SetStartPoint("TOPLEFT", frame.body, 3 + (k == 1 and -2.5 or 2.5), -6 - top - railLen + 3)
         l:SetEndPoint("TOPLEFT", frame.body, 3.5, -6 - top - railLen)
-        l:SetShown(shown > 1)
+        l:SetShown(nSteps_ > 1)
     end
-    frame:SetHeight(24 + (open and (8 + shown * 17 + extra) or 0))
+    frame:SetHeight(24 + (open and tail + 4 or 0))
 end
 
 ns:OnLoad(function(saved)
@@ -1014,7 +1047,7 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({ group = "route", topic = "travel.route", window = "tracker", label = "Nearby herbs and ore above your top step",   -- (not in edit mode: off moves it, it doesn't hide it)
         note = "(in the Flow Tracker)",
         tip = "The Flow Tracker's \"Nearby\" line (herbs, ore and quest drops near you and your next step) above your top step, "
-            .. "where you see it with it: things to pick up on the way, not steps. Off: under the steps.",
+            .. "where you see it with it: things to pick up on the way, not steps. Off (as it comes): under \"On your way\", with the rest of what you do in passing.",
         get = function() return RT.NearbyAbove() end,
         set = function(on)
             ns.db.tracker = ns.db.tracker or {}

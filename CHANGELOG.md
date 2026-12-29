@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.37
+
+Not checked in game yet:
+
+- **Pointing at a step shows its whole region on the world map.** Go down the Flow Router or the Flow Tracker, or point at a spot on the map: the step lights a few filled regions with an outline, like the game's own quest areas, and the small dots stay where the mobs and items are. It's thicker where many stand together. The step you're on shows its region the same way, and a step with one place gets a small one round it.
+- Before, each spot was a see-through circle of its own and only the closest packed groups had an outline, so a quest all over a zone was a pile of circles. Things that drop rarely, such as the Green Hills pages, and steps held back or hidden lit nothing at all. Now they do.
+- **"On your way" in the Flow Router.** At the top, over the numbered steps: your profession tabs as they were, and under them the kills and items you get in passing. Point at one to see its region; its tooltip says what's left and where most of them are. Three are shown, and "and N more on the way" opens the rest. Click the heading to fold it away. They're no longer in the numbered list, and the numbers of the other steps are the same as before, so one may be missing.
+- **"On your way" in the Flow Tracker.** The same steps under the ones you go to, without "On the way:" before each, and one line with what your professions can find here, by name: what's near you first with its count, and what raises your skill or what you need before the rest. With nothing to say there's no heading. The "Nearby" line that stood on top is this line now; the setting puts it back on top.
+- The Flow Tracker no longer says "Finishing Stranglethorn Vale, Desolace, Alterac Mountains first, then the next zone". The Flow Router says it, beside your route's length. When your picked zones are done, the Flow Tracker still says so and names the next one.
+- **Two ticks where you'd look for them:** "Quest areas" and "Paths you've walked" are in the Flow menu under "On the map" too. They're the same two as in the menu of the Flow button on the world map and in Flow Settings.
+- Something to do in passing in another zone stays with that zone's steps in the list until you're there.
+
 ## 26.53.36
 
 Not checked in game yet:

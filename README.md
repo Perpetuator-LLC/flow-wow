@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What you do on your way, under one heading, and whole regions on the map** (26.53.37, not checked in game yet): the Flow Tracker and the Flow Router list kills, items and
+  professions done in passing under "On your way". Point at any step and the world map lights its whole region, not a pile of circles.
 - **Pause or stop the price read, and it goes on when you're back** (26.53.36, not checked in game yet): two small buttons on the auction house's reading bar. Each item is looked up again only after 15 minutes, a read you left
   goes on next time, and the bar no longer waits for a list that never comes. Posting makes less stutter too.
 - **Ctrl makes the whole visit yours** (26.53.35, not checked in game yet): hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you're done, the key let go or not. Their tooltip and a line over the quest
@@ -104,7 +106,9 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Point at an area on the minimap** (26.52.96, not checked in game yet) and it says what to look for there: the quest, the count, who drops it, and
   which step it is. Areas over each other are each named, in their own colours, which the world map, the Flow Tracker and the Flow Router share.
 - **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
-  spiders that are everywhere come along: "On the way: Surgical Spidersilk 5/12". What's left of them comes last, before the hand-in.
+  spiders that are everywhere come along: "Surgical Spidersilk 5/12" under "On your way". What's left of them comes last, before the hand-in.
+- **"On your way"** (26.53.37, not checked in game yet): one heading in the Flow Tracker and the Flow Router for what you do in passing. In the Flow Router it's at the top, with
+  your profession tabs; in the Flow Tracker under your steps, with a line of herbs, ore and beasts to look for here. Point at a row: its region lights up on the map, and the tooltip says where most of them are.
 - **An eye beside your step's mobs** (26.52.94, not checked in game yet): click the eye on a row in the Flow Tracker and Flow Look's key targets those
   mobs, with a sound when a named one shows. Click again: off. Several can be on at once (26.52.100): one key then
   targets the nearest free mob of any of them. Ctrl + click: only that one; right-click: every mob of its quest.
@@ -216,8 +220,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   already have 2 of 2"), your press goes first in line even while Flow reads prices, and the button names the next
   step (Buy, Buy 2, Pay), greyed with its reason when it can't. Flow keeps a log of what it did there
   (`/flow buylog`, the diagnostics), and a loop or a stale row goes on its problems list by itself.
-- **Picked zones that are done for now drop off the Tracker's line** (26.51.21, not checked in game yet): with
-  "Finish the selected zones first" on, the Flow Tracker names the zones you're working ("Finishing Desolace, Thousand
+- **Picked zones that are done for now drop off the line of zones** (26.51.21, not checked in game yet): with
+  "Finish the selected zones first" on, the Flow Router names the zones you're working ("Finishing Desolace, Thousand
   Needles, The Barrens and 1 more first"). A picked zone with nothing left at your level is marked "done for now" in
   the Zones list and keeps its tick; it comes back by itself when there's a quest there for your level again.
 - **Click-cast macros kept up to date** (26.51.20, not checked in game yet): Flow makes one character macro per heal,
@@ -859,8 +863,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   red when you'd catch nothing (26.52.60, not checked in game yet). Hold Ctrl for the fish and how often.
 - **Clean trail on the world map** (on; untick it in Flow Settings, Finding your way, for the dots and labels): the route as
   still dashes, each step a numbered disc, a gold ring on the step you're heading to.
-- **The area of a step on the world map** (on; 26.52.109, not checked in game yet): the step you're on shows the ground its mobs or things
-  are on, and so does any step you point at, in either look. Flow Settings, "World map: show the area of a step".
+- **Quest areas on the world map** (on; 26.52.109, whole regions since 26.53.37, not checked in game yet): the step you're on shows the region its mobs or things
+  are in, with a dot at each spot, and so does any step you point at, in either look. Where many stand close together it's thicker. Tick "Quest areas" in the Flow menu, under "On the map".
 - **Hard and elite quests wait while you're solo**: a quest 3 or more levels above you, or an elite
   one, is held off the route (listed, locked) until you can do it or you're in a group.
 - **Steps among elites** (26.52.127, not checked in game yet): a step to pick something up, use something or talk to somebody where at least half
@@ -1028,8 +1032,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   find, and a row cut short still names them. A giver who walks a path is a step along that path,
   marked "walks a path" with where you last saw them; a giver who showed you no quests, or a list
   without yours, says so on the step instead of the route quietly moving on.
-- **Things that drop rarely from nearly everything are one step** (26.53.5): the Green Hills pages, about 1 in 100 each from a hundred kinds of mob, are "On the way: Green Hills
-  pages, 15 to get". Nobody is walked to for them. Its card has what's missing by quest, with the price of each, and when they cost little against what the quests pay, buying them is one step
+- **Things that drop rarely from nearly everything are one step** (26.53.5): the Green Hills pages, about 1 in 100 each from a hundred kinds of mob, are "Green Hills
+  pages, 15 to get" under "On your way". Nobody is walked to for them. Its card has what's missing by quest, with the price of each, and when they cost little against what the quests pay, buying them is one step
   at the auction house whose prices they are.
 - **How fast you kill** (`/flow speed`): your time per kill for each mob near your level, and by how many levels the
   mob was above you, from your own fights (one mob, killed). The start of routing by quest speed.

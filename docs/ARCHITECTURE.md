@@ -397,7 +397,7 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    (`MS.MobOf`: `goal.mobIds` of one) for step 1 and the step you point at: `MS.Pins` (lead, spot, been:
    `H.Been`, AreaHop's worked groups), the mob's Questie `waypoints` as paths in the data's order
    (`MS.Paths`, `MS.Legs`, a loop when its ends are within `MS.LOOP_YARDS`, `MS.Chevron` for the way it
-   walks), one padded outline round many spots (`MS.Outline`). The world map calls `MS.MapBegin`,
+   walks). The region round them is the step's area (`AreaShapes.lua`), not drawn here. The world map calls `MS.MapBegin`,
    `MS.Map`, `MS.MapEnd` (its own pin pool on the map's host frame, the map's own `line`); the minimap
    `MS.MiniBegin`, `MS.Mini`, `MS.MiniEnd` (clipped by `MS.ClipCircle`). AreaHop's tick asks
    `MS.Patrol` first: near a path the arrow goes to `MS.Nearest`'s point. Tooltip: registry
@@ -522,6 +522,18 @@ mob to find (`need` 1, `goal.roams`), however many places it was seen. No list o
 - It replaced a weight for 20 spots or more (0.35.233), `P.CertainFirst` (0.35.437) and near-first's 1.5x for item drops.
 - The export says `spread` on a goal, `along` and `after` on the plan's row; `tools\route-check.ps1` keeps the same rule.
 - The diagnostics' "--- route settling" has a line for each. Tests: `Modules/Tests/Spread.lua`.
+
+### "On your way": where they're listed
+
+`Modules/Nav/OnYourWay.lua` (`ns.onYourWay`, 26.53.37) is the one list both windows show under "On your way", so they can't differ: `OW.List(plan)` is the spread steps
+taken along, then the groups of rare drops; `OW.Row` words a row (no "On the way:": the heading says it; `SP.What`, `RD.What`), `OW.Cut` keeps `OW.FEW` and counts the rest.
+
+- `OW.Here(goal)`: only what has a spot in your zone or near you stands there. A step done in passing in another zone stays among that zone's steps, with "On the way:" before it.
+- The Flow Router (`M.WayRows`, `M.FillWayRow`, a place in `M.HeadLayout`): the heading, the profession tabs, the steps, over the numbered list. `OW.Is(s, i)` leaves them out of that list; the
+  numbers are the plan's own, so one is missing where such a step was. The plan, the export and "why it's here" don't know of any of this.
+- The Flow Tracker (`RT.Places`, `RT.WayEntry`): the heading, `RT.WAYS` of them, the professions' line (`OW.Prof`: `OW.Kinds` puts what you need or raises a skill first, near you before the zone's).
+- `goal.points` of a group is empty: `OW.Placed(goal, map)` gives a stand-in with the places of its parts on one map, which the map draws. The tooltip's "most of them" line is the `stepNote` "thickest" (`OW.Thickest`).
+- Tests: `Modules/Tests/OnYourWay.lua`.
 
 ### Quests a hand-in opens
 
@@ -861,8 +873,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `HL.New(name, clear)` gives a list `Enter(row)` / `Leave(row)`, and `clear()` (back to your step)
   runs only `HL.GRACE` (0.15 s) after a leave with no other row entered. A new list that does something
   on hover uses both; the self-test "hover list: neighbouring rows' mouse areas touch" checks the lists.
-- The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof, tabs, drawer)` says where your
-  waypoint's line, the one line for professions, their row of tabs, its drawer and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
+- The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)` says where your
+  waypoint's line, the heading "On your way", the one line for professions, their row of tabs, its drawer, the steps done in passing and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
   `updateList` asks once the title has its final words. A new standing line goes in there, never at a height of its own.
 - `ns.profTarget` (`Modules/Nav/ProfTarget.lua`, 26.52.64): where your professions send you now, one answer for the
   profession arrow and the minimap's pointer (`updateProf`), the Flow Router's professions line, its tooltip and the map.
@@ -1070,7 +1082,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   "Map Pin" (`MK.OnGameTip`; overlays on a game frame: `MK.Overlay(key, fn(tt, owner))`). A new mark uses
   these, not its own lines.
 - Step areas (26.52.96), three files. `Modules/Nav/AreaShapes.lua` (`ns.areaShapes`): a step's shape in the world's yards, worked out once and kept
-  (`SH.Patches(goal, cont)`), whether a place is in it (`SH.Hit`), and the minimap's pixels to yards and back (`SH.ToMini`, `SH.FromMini`).
+  (`SH.Patches(goal, cont)`; for the world map `SH.Regions` (26.53.37): the same shapes, spots joined further apart the further out the map is and until about `SH.FEW` are left, each with its
+  thick parts, and `SH.Strips` to fill them), whether a place is in it (`SH.Hit`), and the minimap's pixels to yards and back (`SH.ToMini`, `SH.FromMini`).
   `Modules/Nav/AreaColors.lua` (`ns.areaColors`): the one source of a step area's colour. `AC.Of(goal)`: the arrow's step the route's colour, any other one of
   `ns.theme.areas` (a list in each palette, less those too like the route's: `AC.Usable`), kept for each step and never shared by steps within
   `AC.NEAR` yards (`AC.Assign`); `AC.Hex` for a row's number (`N:FormatStop`). Draw an area or name it in a list with these, never `theme.route` or `theme.hover`.
@@ -1078,7 +1091,8 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   a driver looks at which steps lie under the cursor (`AT.Look`, `AT.Steps` in order: the arrow's, the route's, on the way, your professions', off the route).
   It says so in its own tooltip, `FlowAreaTip`, beside the game's when that's up; it never writes into `GameTooltip`, and is silent over any other frame
   (`AT.Free`). `AT.lit` are the steps lit; `P.WhatToDraw` (MinimapPin.lua) turns those, or the row pointed at in a list, into levels (`P.LEVELS`:
-  lit, plain, dim), and the world map has its own (`M.AREA_LEVELS`), its discs calling `AT.FillMap`. Words: `AT.What`, `AT.From`, `AT.Role`, `AT.Lines`
+  lit, plain, dim), and the world map has its own (`M.AREA_LEVELS`), its spots calling `AT.FillMap`. The world map keeps the last 60 shapes
+  (`areaShape` in MapOverlay.lua) and only recolours them as you go down a list. Words: `AT.What`, `AT.From`, `AT.Role`, `AT.Lines`
   (pure). A new way for a step to be on the route needs a role there. Diagnostics: "areas pointed at" (`AT.DiagLines`).
 - Menus (`Modules/Menu.lua`, `ns.menu:Open(items, opts)`): a row with `opens = true` opens a menu of
   its own, one level down. Every level below the first starts with "< <the level above>" and, two or

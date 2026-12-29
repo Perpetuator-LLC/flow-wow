@@ -25,9 +25,9 @@ if not N then return end
 local MS = {}
 ns.mobSpots = MS
 
-MS.PIN_MAX = 30        -- spots drawn as pins (more: the area's discs and outline say it)
-MS.HULL_MIN = 6        -- spots from which the whole area gets one outline
-MS.HULL_PAD = 40       -- yards round the outermost spots
+MS.PIN_MAX = 80        -- spots drawn as dots (26.53.37: it was 30, with a disc under every spot; the regions have none)
+MS.MINI_MAX = 30       -- ... and on the minimap
+MS.MANY = 6            -- spots from which it's an area rather than a few places (diagnostics)
 MS.LOOP_YARDS = 60     -- a path whose ends are this close is a loop
 MS.ON_PATH = 45        -- yards from the path: you're on it (the arrow's ring)
 MS.NEAR_PATH = 900     -- yards: nearer than this, the arrow goes to the path, not by the route
@@ -151,25 +151,10 @@ function MS.Nearest(paths, x, y, cont)
     return best, bestD, bestP, bestL
 end
 
--- Pure: one outline round points ({ x, y } in any flat units), padded by pad: the convex hull of a
--- ring round each. hullFn: the map's own (MapOverlay's monotone chain).
-function MS.Outline(pts, pad, hullFn)
-    if not hullFn or #(pts or {}) == 0 then return {} end
-    local ring = {}
-    for _, p in ipairs(pts) do
-        for k = 0, 11 do
-            local a = k * math.pi / 6
-            ring[#ring + 1] = { p[1] + pad * math.cos(a), p[2] + pad * math.sin(a) }
-        end
-    end
-    return hullFn(ring)
-end
-
--- Pure: which drawing a step gets: "path" (waypoints), "spots" (a few pins), "area" (pins and one
--- outline round many), "none".
+-- Pure: which drawing a step gets: "path" (waypoints), "spots" (a few pins), "area" (many), "none".
 function MS.Drawing(nSpots, nPathPoints)
     if (nPathPoints or 0) >= 2 then return "path" end
-    if (nSpots or 0) >= MS.HULL_MIN then return "area" end
+    if (nSpots or 0) >= MS.MANY then return "area" end
     if (nSpots or 0) >= 2 then return "spots" end
     return "none"
 end
@@ -319,8 +304,11 @@ local function mapPin(host, c, x, y, size, color, alpha, goal, pt)
             elseif spot and ns.markTip then ns.markTip.Node(GameTooltip, spot)
             elseif not (ns.areaTip and ns.areaTip.FillMap(GameTooltip, self)) then ns.nav:FillTooltip(GameTooltip, self.goal) end
             GameTooltip:Show()
+            ns.mapOverlay.DotEnter(self)
         end)
-        f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f:SetScript("OnLeave", function() GameTooltip:Hide(); ns.mapOverlay.DotLeave() end)
+        f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        f:SetScript("OnClick", function(self, button) ns.mapOverlay.DotClick(self, button) end)
         mapPins[nMapPins] = f
     end
     f.goal, f.pt = goal, pt
@@ -360,23 +348,8 @@ function MS.Map(c, mapID, goal, entry, color, M)
             end
         end
     end
-    -- Many spots: one outline round them all, the ground to ride through.
-    -- (Not herbs, ore or beasts to skin: each spot is a place of its own, with nothing to ride through between them.)
-    if how == "area" and M._hull and not (goal.nearby or goal.fill) then
-        local pts, yardsPx
-        pts = {}
-        for _, pt in ipairs(goal.points) do
-            local x, y = toMap(pt, mapID)
-            if x then pts[#pts + 1] = { x * w, y * h } end
-        end
-        local okW, width = pcall(C_Map.GetMapWorldSize, mapID)
-        yardsPx = (okW and width and width > 0) and (w / width) or 0.5
-        local edge = MS.Outline(pts, MS.HULL_PAD * yardsPx, M._hull)
-        for i = 1, #edge do
-            local a, b = edge[i], edge[i % #edge + 1]
-            line(c, a[1] / w, a[2] / h, b[1] / w, b[2] / h, color, 0.45)
-        end
-    end
+    -- (The outline round all of them, 0.35.986, was how you saw the ground they're on: the step's regions are that now,
+    -- MapOverlay.lua.)
     -- A patrol: its path, the way it walks.
     for _, path in ipairs(paths or {}) do
         for _, leg in ipairs(MS.Legs(path)) do
@@ -461,7 +434,7 @@ function MS.Mini(p, goal, color, host, toMini, level)
     local square = ns.areaShapes.Square()
     local dim = ns.theme and (ns.theme.changed or ns.theme.muted) or { 0.6, 0.6, 0.6 }
     local lead = N.LeadSpot({ goal = goal, point = N.current and N.current.goal == goal and N.current.point or nil })
-    for _, pin in ipairs((MS.Pins(goal.points, lead, been(goal)))) do
+    for _, pin in ipairs((MS.Pins(goal.points, lead, been(goal), MS.MINI_MAX))) do
         local pt = pin.pt
         if pin.kind ~= "lead" and pt.wx and pt.cont == p.cont then
             local x, y = toMini(p, pt.wx, pt.wy)

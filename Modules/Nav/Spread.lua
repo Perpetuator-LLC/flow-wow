@@ -398,7 +398,8 @@ function SP.Around(points, p)
 end
 -- "On the way: Surgical Spidersilk 5/12", "all around here". What you get and how many first, never whom you kill
 -- (26.53.5: "Kill Bookie Herod, Murkgill Oracle or oth..." was all a row had room for): the mobs are in its tooltip.
-function SP.Words(goal, p)
+-- (26.53.37) SP.What: the same without "On the way:", under a heading that says so (OnYourWay.lua).
+function SP.What(goal, p)
     local have, need, name = ns.areas.Count(goal)
     local what
     if need and name then what = string.format("%s %d/%d", name, have or 0, need)
@@ -406,7 +407,11 @@ function SP.Words(goal, p)
         local left = tonumber(goal.left)
         what = goal.target .. ((left or 0) > 1 and string.format(", %d to get", left) or "")
     else what = goal.text or goal.title or "?" end
-    return "On the way: " .. what, SP.Around(goal.points, p)
+    return what, SP.Around(goal.points, p)
+end
+function SP.Words(goal, p)
+    local what, around = SP.What(goal, p)
+    return "On the way: " .. what, around
 end
 
 -- Pure: why the arrow doesn't lead to it, and when it will. r: SP.Place's record

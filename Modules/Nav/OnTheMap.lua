@@ -80,7 +80,27 @@ function OM.StepItems()
     return items
 end
 
--- The menu's section: a heading and its choices, twice.
+-- (26.53.37) Two of the Flow button's ticks on the world map (MapButton.lua), here as well: "somewhere just a toggle that
+-- says ... follow paths I walked ... and another option that shows like areas for the quests". They were there and in
+-- Flow Settings, and weren't found. The same registration, so the same words and the same setting.
+OM.TICKS = { "areas", "paths" }
+-- Ticked: it's drawn (with the Flow button on the map off, nothing of Flow's is, whatever its own tick says; ticking it
+-- here turns that on again).
+function OM.TickItem(key)
+    local MB, def = ns.mapButton, ns:Get("mapLayer", key)
+    local it = { text = def.label, tip = def.tip, stay = true, layer = key }
+    local function on() return MB.Shows(key) and (not def.under or MB.Shows(def.under)) end
+    it.refresh = function(row) row.checked = on() end
+    it.func = function()
+        local want = not on()
+        if want and def.under and not MB.Ticked(ns:Get("mapLayer", def.under)) then MB.SetLayer(def.under, true) end
+        MB.SetLayer(key, want)
+    end
+    it.refresh(it)
+    return it
+end
+
+-- The menu's section: a heading and its choices, twice, then the two ticks.
 function OM.Items()
     local items = { heading("out") }
     if ns.mapOverlay.OverviewOn() then
@@ -89,5 +109,7 @@ function OM.Items()
     items[#items + 1] = { rule = true }
     items[#items + 1] = heading("in")
     for _, it in ipairs(OM.StepItems()) do items[#items + 1] = it end
+    items[#items + 1] = { rule = true }
+    for _, key in ipairs(OM.TICKS) do items[#items + 1] = OM.TickItem(key) end
     return items
 end

@@ -1926,7 +1926,7 @@ end
 -- done is "all done" (Dungeons.lua), a picked zone is done for now when the route has nothing there you
 -- can do at your level: no step at your level (N.StepAtLevel) that isn't waiting for a step in another
 -- zone, and no quest to pick up there at your level (WhereNext.lua). Your tick stays: a done zone only
--- leaves the focus the Flow Tracker names ("Finishing Desolace, Thousand Needles and The Barrens first")
+-- leaves the focus the Flow Router names ("Finishing Desolace, Thousand Needles and The Barrens first")
 -- and is marked in the Zones list, and comes back by itself when a step at your level appears there (you
 -- level into its quests, or a quest leads you back). The route's split still reads every picked zone
 -- (N:Options says why), so a zone turning done moves no step; and the zone of the step you're heading to
@@ -1975,8 +1975,8 @@ function N.DoneZones(work)
     for zone, row in pairs(work or {}) do if row.done then out[zone] = true end end
     return out
 end
-N.FOCUS_NAMES = 3   -- zones named on the Flow Tracker's line; the rest "and N more"
--- Pure: the Flow Tracker's line for it. picked: { [zone] = true } (the zones being worked); nameOf(zone) -> name;
+N.FOCUS_NAMES = 3   -- zones named in the Flow Router's title; the rest "and N more"
+-- Pure: the Flow Router's words for it (26.53.37: the Flow Tracker had them too). picked: { [zone] = true } (the zones being worked); nameOf(zone) -> name;
 -- order: N.ZoneWork's working rows (most to do first; nil: by name).
 -- "Finishing Desolace, Thousand Needles and The Barrens first"; past three, "... and 2 more first".
 function N.PickedNote(picked, nameOf, order)
@@ -4384,10 +4384,11 @@ end
 -- points at now, in its area's colour for one with an area (AreaColors.lua: as on the minimap and
 -- the map), grey for the rest; the text takes the kind's colour.
 -- members: the steps of an area's row (Areas.lua, AR.FoldOf), nil for a step's own row.
-function N:FormatStop(i, goal, label, members)
+-- onWay: it's listed under "On your way" (OnYourWay.lua), which says that much for it.
+function N:FormatStop(i, goal, label, members, onWay)
     -- (26.52.95) One done on the way to the others, not led to: said so, with no number of its own (Spread.lua).
     if ns.spread and ns.spread.IsAlong(goal.key) then
-        local text, around = ns.spread.Words(goal, self:PlayerPos())
+        local text, around = (onWay and ns.spread.What or ns.spread.Words)(goal, self:PlayerPos())
         local k = ns.theme.kinds[self:StopKind(goal)]
         -- (A square in its area's colour, where another step has its number: AreaColors.lua.)
         local area = ns.areaColors and ns.areaColors.Of(goal)
@@ -4398,7 +4399,7 @@ function N:FormatStop(i, goal, label, members)
     -- (26.53.5) Things that drop rarely from everything around: one line for all of them (RareDrops.lua).
     if goal.rare and goal.along then
         local k = ns.theme.kinds[self:StopKind(goal)]
-        return string.format("%s|cff%s%s|r", k and k.icon and string.format("|T%s:13:13|t ", k.icon) or "", k and k.color.hex or "ffffff", ns.rareDrops.Words(goal))
+        return string.format("%s|cff%s%s|r", k and k.icon and string.format("|T%s:13:13|t ", k.icon) or "", k and k.color.hex or "ffffff", (onWay and ns.rareDrops.What or ns.rareDrops.Words)(goal))
     end
     local kindName = self:StopKind(goal)
     local kind = ns.theme.kinds[kindName]
@@ -4451,8 +4452,8 @@ end
 --     trainer (a milestone): short trips that don't wait
 --   * a step here that needs one over there first (its objectives are in the
 --     next zone) can't hold you here either
--- The waiting steps say "(Westfall, after this zone)", and the Flow Router and
--- Tracker say "Finishing Elwynn Forest first". Setting: /flow settings.
+-- The waiting steps say "(Westfall, after this zone)", and the Flow Router
+-- says "Finishing Elwynn Forest first". Setting: /flow settings.
 -------------------------------------------------------------------------------
 
 local BRIEF = 150
@@ -6019,7 +6020,7 @@ function N:Options(sel)
         if next(picked) then
             if here and away then N.zoneNote = N.PickedNote(picked, zoneName, N.zoneWorking) end
         else
-            -- (26.51.21) Every picked zone done for now: the next suggested one, said once (no "then the next zone").
+            -- (26.51.21) Every picked zone done for now: the next suggested one.
             local W = ns.whereNext
             N.zoneNote = N.DoneNote(N.NextSuggested(W and W.byUi, chosen))
             N.zoneNoteDone = N.zoneNote ~= nil or nil
@@ -7517,9 +7518,11 @@ local function showPanel()
     local onWay = ns.spread and ns.spread.List(N.plan) or {}
     if #onWay + #(N.alongGoals or {}) > 0 then
         lines[#lines + 1] = " "
-        lines[#lines + 1] = "|cffffd200Along the way|r |cff888888(do these when you meet them; no detour)|r"
-        for _, a in ipairs(onWay) do lines[#lines + 1] = "  " .. N:FormatStop(0, a) end   -- (26.52.95)
-        for _, a in ipairs(N.alongGoals or {}) do lines[#lines + 1] = "  |cffcccccc" .. (a.text or a.title or "?") .. "|r" end
+        lines[#lines + 1] = "|cffffd200" .. ns.onYourWay.TITLE .. "|r |cff888888(do these when you meet them; no detour)|r"
+        for _, a in ipairs(onWay) do lines[#lines + 1] = "  " .. ns.onYourWay.Row(a) end   -- (26.52.95)
+        for _, a in ipairs(N.alongGoals or {}) do
+            lines[#lines + 1] = "  " .. (a.rare and ns.onYourWay.Row(a) or "|cffcccccc" .. (a.text or a.title or "?") .. "|r")
+        end
     end
     lines[#lines + 1] = " "
     lines[#lines + 1] = "|cff888888Right-click the arrow for options. Click the arrow or the ^ tab to fold this away.|r"

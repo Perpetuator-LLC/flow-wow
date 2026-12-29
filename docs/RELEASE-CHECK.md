@@ -27,8 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.36; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.37; unchecked)
 
+- [ ] (26.53.37) Open the world map in a zone with several of your quests and move slowly down the Flow Router's list, then the Flow Tracker's. **See:** each step lights a few filled regions with an outline and a dot at each spot, thicker where many
+  stand together; a hand-in a small one round its place. No loose circles, no stutter. Point at a step of another zone: the map stays where it is. Zoom in and out: the regions join and part. **(unchecked)**
+- [ ] (26.53.37) Look at the top of the Flow Router. **See:** "On your way", your profession tabs, under them up to three steps done in passing and "and N more on the way"; click that and the rest opens. None of them is in the numbered list. Rest on one:
+  what's left, and where most of them are. Click the heading: it folds away. **(unchecked)**
+- [ ] (26.53.37) Look at the Flow Tracker in the same place. **See:** no "Finishing ... first" line; under your steps "On your way" with the same three, and a line of herbs, ore or beasts by name, those near you first. In a city with nothing to do in passing: no heading. **(unchecked)**
+- [ ] (26.53.37) Right-click the Flow button at the minimap, "On the map". **See:** "Quest areas" and "Paths you've walked", ticked as in the map button's own menu. Untick each with the map open: the regions, then the paths, are gone. Tick them again. **(unchecked)**
 - [ ] (26.53.36) At an auction house, while the bar fills, press pause at its right end. **See:** "Paused." and how far; the button turns into an arrow. Post something from Flow Auctions, Sell. **See:** a row with an old price says "old price: Post looks it up first",
   the first press looks it up, the next posts. Press the arrow. **See:** the read goes on. The bar's words never run under its buttons, over Flow Auctions and over the game's own window. **(unchecked)**
 - [ ] (26.53.36) Press the X. **See:** the bar goes; posting still works. Press Read prices. **See:** the bar again. **(unchecked)**

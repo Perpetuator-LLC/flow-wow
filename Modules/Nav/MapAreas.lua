@@ -7,7 +7,7 @@
 --
 -- Until then the areas went with a look: "Clean trail on the world map" (MapTrail.lua) drew none, and that look was made
 -- the default (0.35.882), so they were gone for everyone. Two players want two things here: PLEASE DON'T FLIP THE DEFAULT.
--- It's on. Who likes the bare map unticks "World map: show the area of a step"; it stays unticked, updates and all.
+-- It's on. Who likes the bare map unticks "Quest areas"; it stays unticked, updates and all.
 --   With the clean trail: the step you're on and the one you point at, so the map stays clean.
 --   With dots and labels: the later steps' too, faint, as before.
 --   Off as it comes for one case: Z-Flow is among your add-ons and the clean trail, which is its look, is on. (As Flow Top Bar
@@ -17,9 +17,12 @@ local _, ns = ...
 local MA = {}
 ns.mapAreas = MA
 
-MA.LABEL = "World map: show the area of a step"
-MA.TIP = "Point at a step, in the Flow Router, on the Flow Tracker or on the map, and the ground where its mobs or things are lights up, "
-    .. "with every spot known for them. The step you're on shows its own all the time. Off: only the steps' points."
+-- (26.53.37: the game's words for it. "Another option that shows like areas for the quests ... it's like quest objectives
+-- is the default one for the game.")
+MA.NAME = "Quest areas"
+MA.LABEL = "World map: quest areas"
+MA.TIP = "Point at a step, in the Flow Router, on the Flow Tracker or on the map, and the region where its mobs or things are lights up, "
+    .. "with a dot at every spot known for them. The step you're on shows its own all the time. Off: only the steps' points."
 MA.BARE_MAP_ADDON = "ZFlow"
 
 -- Pure: on as it comes?
@@ -87,7 +90,7 @@ function MA.Plan(o)
 end
 
 -- Under the route's tick in the Flow button's right-click menu on the world map (MapButton.lua).
-ns:Register("mapLayer", "areas", { order = 11.5, under = "route", label = "The area of a step", tip = MA.TIP, get = MA.On, set = MA.SetOn })
+ns:Register("mapLayer", "areas", { order = 11.5, under = "route", label = MA.NAME, tip = MA.TIP, get = MA.On, set = MA.SetOn })
 
 ns:OnLoad(function()
     if not (ns.settings and ns.settings.AddCheck) then return end

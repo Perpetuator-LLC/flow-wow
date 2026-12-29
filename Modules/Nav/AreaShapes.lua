@@ -78,6 +78,107 @@ local function circle(ring, x, y, r)
     end
 end
 
+-- Pure: spots ({ x, y }, in yards or in a map's pixels) as patches: spots nearer each other than gap are one, and its
+-- outline goes round a circle of r at each. separate: a patch a spot.
+-- -> { { edge = outline, x, y (its middle), n = how many spots, spots } }
+function SH.Group(pts, r, gap, separate)
+    local M, out, groups = ns.mapOverlay, {}, {}
+    if separate then for i, q in ipairs(pts) do groups[i] = { q } end
+    else groups = M._clusters(pts, gap) end
+    for _, group in ipairs(groups) do
+        local ring = {}
+        for _, q in ipairs(group) do circle(ring, q[1], q[2], r) end
+        local edge = M._hull(ring)
+        local cx, cy = 0, 0
+        for _, v in ipairs(edge) do cx, cy = cx + v[1], cy + v[2] end
+        out[#out + 1] = { edge = edge, x = cx / #edge, y = cy / #edge, n = #group, spots = group }
+    end
+    return out
+end
+
+-- The world map's regions of a step (26.53.37): the minimap's patches, joined further when the map is too far out to
+-- tell them apart or when there are many of them, so a quest all over a zone is a few regions and not eighty
+-- circles. In each, the groups that stand thick: forty mobs read as more than two.
+SH.FEW = 8          -- regions of one step, about
+SH.WIDEN = 1.15     -- each try joins spots this much further apart
+SH.WIDEST = 12      -- ... up to this many circles' radii (540 yards)
+SH.THICK = 4        -- this many spots whose circles touch are a thick group
+SH.FULL = 13        -- ... and this many are as solid as it gets
+-- Pure: how far apart spots are joined on a map where less than `gap` between them can't be told apart. By steps, so a
+-- shape is only worked out again when zooming in or out makes a difference.
+function SH.Join(r, gap)
+    local join = r * SH.GAP
+    while join < gap and join * SH.WIDEN <= r * SH.WIDEST do join = join * SH.WIDEN end
+    return join
+end
+-- Pure. pts: { x, y } on the map; r: a spot's circle; join: SH.Join's (nil: as on the minimap);
+-- apart: herbs, ore, beasts to skin (places of their own: never joined further than on the minimap)
+-- -> SH.Group's patches, each with thick = { { edge, n, whole (true: it's the whole region) } }; the gap used
+function SH.Regions(pts, r, join, apart)
+    local M, most = ns.mapOverlay, r * SH.WIDEST
+    if apart or not join then join = r * SH.GAP end
+    local groups = M._clusters(pts, join)
+    while not apart and #groups > SH.FEW and join * SH.WIDEN <= most do
+        join = join * SH.WIDEN
+        groups = M._clusters(pts, join)
+    end
+    local out = SH.Group(pts, r, join)
+    for _, region in ipairs(out) do
+        region.thick = {}
+        if region.n >= SH.THICK then
+            for _, g in ipairs(SH.Group(region.spots, r, r * 2)) do
+                if g.n >= SH.THICK then region.thick[#region.thick + 1] = { edge = g.edge, n = g.n, whole = g.n == region.n } end
+            end
+        end
+    end
+    return out, join
+end
+-- Pure: an outline filled with strips `tall` high that touch and never overlap: a flat list x1, y1, x2, y2, ... (The
+-- game has no way to draw a filled shape, and see-through strips that overlap would show.)
+function SH.Strips(edge, tall)
+    local row, out = ns.minimapPin.ShapeRow, {}
+    local lo, hi = math.huge, -math.huge
+    for _, v in ipairs(edge) do lo, hi = math.min(lo, v[2]), math.max(hi, v[2]) end
+    local n = math.max(1, math.ceil((hi - lo) / tall))
+    for i = 1, n do
+        local y1, y2 = lo + (hi - lo) * (i - 1) / n, lo + (hi - lo) * i / n
+        local x1, x2 = row(edge, (y1 + y2) / 2)
+        if x1 and x2 > x1 then
+            local k = #out
+            out[k + 1], out[k + 2], out[k + 3], out[k + 4] = x1, y1, x2, y2
+        end
+    end
+    return out
+end
+-- Pure: how much more solid a thick group of n spots is than the ground round it, 0 to 1.
+function SH.Weight(n) return math.max(0, math.min(1, ((n or 0) - 1) / (SH.FULL - 1))) end
+
+-- Pure: at most `max` of many spots, one for each square of ground that has any, the fullest squares first. (What drops
+-- from nearly everything stands at thousands of places.) -> { spot, ... }, { [spot] = how many it stands for }
+SH.SQUARE = 60
+function SH.Thin(points, max)
+    local side = SH.SQUARE
+    while true do
+        local at, out, count, place = {}, {}, {}, {}
+        for _, pt in ipairs(points or {}) do
+            if pt.wx and pt.wy and pt.cont then
+                local key = string.format("%s:%d:%d", tostring(pt.cont), math.floor(pt.wx / side), math.floor(pt.wy / side))
+                local first = at[key]
+                if first then count[first] = count[first] + 1
+                else out[#out + 1] = pt; at[key], count[pt], place[pt] = pt, 1, #out end
+            end
+        end
+        if #out <= max then
+            table.sort(out, function(a, b)
+                if count[a] ~= count[b] then return count[a] > count[b] end
+                return place[a] < place[b]
+            end)
+            return out, count
+        end
+        side = side * 1.5
+    end
+end
+
 local byGoal = setmetatable({}, { __mode = "k" })   -- [goal] = its shape (a goal is made again with each route)
 local byKey, nKeys = {}, 0
 SH.builds = 0   -- (tests, diagnostics)
@@ -119,7 +220,7 @@ function SH.Of(goal)
     return e
 end
 
--- Its patches on a continent: { { edge = outline, core = the smaller one, x, y (middle), r (how far it reaches) } }.
+-- Its patches on a continent: SH.Group's, each with core (a smaller outline) and r (how far it reaches).
 function SH.Patches(goal, cont)
     local e = SH.Of(goal)
     if not e or cont == nil then return nil end
@@ -131,28 +232,15 @@ function SH.Patches(goal, cont)
     for _, pt in ipairs(goal.points) do
         if pt.wx and pt.wy and pt.cont == cont then pts[#pts + 1] = { pt.wx, pt.wy } end
     end
-    local out = {}
     -- (Herb and ore spots: a disc each, 0.35.622.)
-    local groups
-    if e.separate then
-        groups = {}
-        for i, q in ipairs(pts) do groups[i] = { q } end
-    else
-        groups = M._clusters(pts, SH.YARDS * SH.GAP)
-    end
-    for _, group in ipairs(groups) do
-        local ring = {}
-        for _, q in ipairs(group) do circle(ring, q[1], q[2], SH.YARDS) end
-        local edge = M._hull(ring)
-        local cx, cy, r = 0, 0, 0
-        for _, v in ipairs(edge) do cx, cy = cx + v[1], cy + v[2] end
-        cx, cy = cx / #edge, cy / #edge
-        local core = {}
-        for i, v in ipairs(edge) do
-            core[i] = { cx + (v[1] - cx) * SH.CORE, cy + (v[2] - cy) * SH.CORE }
-            r = math.max(r, math.sqrt((v[1] - cx) ^ 2 + (v[2] - cy) ^ 2))
+    local out = SH.Group(pts, SH.YARDS, SH.YARDS * SH.GAP, e.separate)
+    for _, patch in ipairs(out) do
+        local core, r = {}, 0
+        for i, v in ipairs(patch.edge) do
+            core[i] = { patch.x + (v[1] - patch.x) * SH.CORE, patch.y + (v[2] - patch.y) * SH.CORE }
+            r = math.max(r, math.sqrt((v[1] - patch.x) ^ 2 + (v[2] - patch.y) ^ 2))
         end
-        out[#out + 1] = { edge = edge, core = core, x = cx, y = cy, r = r }
+        patch.core, patch.r = core, r
     end
     e.patches[cont] = #out > 0 and out or false
     return e.patches[cont] or nil

@@ -133,10 +133,11 @@ function RD.Lines(members, noun, left, cost, coin)
     end
     return out
 end
--- "On the way: Green Hills pages, 15 to get"
-function RD.Words(g)
-    return "On the way: " .. tostring(g.title) .. ((g.left or 0) > 0 and string.format(", %d to get", g.left) or ", on their way to you")
+-- "Green Hills pages, 15 to get" (under a heading that says it's on the way: OnYourWay.lua), and with those words
+function RD.What(g)
+    return tostring(g.title) .. ((g.left or 0) > 0 and string.format(", %d to get", g.left) or ", on their way to you")
 end
+function RD.Words(g) return "On the way: " .. RD.What(g) end
 
 -------------------------------------------------------------------------------
 -- Pure: what's worth buying
