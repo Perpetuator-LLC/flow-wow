@@ -2135,6 +2135,9 @@ function S.ShowPage(filing, options)
         end
     end
     frame = set[filing]
+    -- (26.53.45) The page by use and the one by subject both ask for this name, and the game leaves a name with the first
+    -- that had it: after a switch it was the page you no longer see. It's the one in use.
+    if set == pages then _G.FlowSettings = frame end
     return frame
 end
 -- (26.52.78) Flow's own window for the page: body, the frame its pages hang on (SettingsWindow.lua makes it once).

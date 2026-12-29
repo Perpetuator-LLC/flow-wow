@@ -9279,6 +9279,18 @@ ns:Register("test", "settings: sub-pages under Flow in Options > AddOns, one per
     main = S._Build()
     t:ok(main and main.keyValue ~= nil and main.search ~= nil, "the main page keeps the keys and the search")
     t:eq(_G.FlowSettings, main, "and the global name stays the main page's")
+    -- (26.53.45) Whichever of the two main pages was built first, and whichever you switch to; no sub-page takes it.
+    for _, filing in ipairs({ "subject", "use", "subject" }) do
+        local page = S._Build(filing)
+        t:ok(page.filing == filing and _G.FlowSettings == page, "filed by " .. filing .. ": the name is that page's")
+        S._BuildSub("general")
+        t:ok(_G.FlowSettings == page, "and still is with a sub-page open")
+    end
+    main = S._Build()
+    t:eq(_G.FlowSettings, main, "yours again")
+    if not main:IsVisible() then
+        t:eq(ns.diag._context():find("FlowSettings open", 1, true), nil, "Options closed: the diagnostics don't say it's open")
+    end
 end)
 
 ns:Register("test", "tracker: WoW's own quest tracker, shown or hidden as you set it", function(t)

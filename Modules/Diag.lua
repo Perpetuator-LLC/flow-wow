@@ -563,13 +563,15 @@ ns:Register("help", "diag", { order = 90, title = "Diagnostics", lines = {
 
 D.blocked = {}
 
+-- (26.53.45: seen, not shown: Flow Settings' page counts as shown inside the game's Options when those are closed, so
+-- every line said it was open once it had been looked at.)
 local function context()
     local bits = {}
     if InCombatLockdown() then bits[#bits + 1] = "in combat" end
     for _, name in ipairs({ "GameMenuFrame", "SettingsPanel", "WorldMapFrame", "QuestLogFrame",
                             "FlowStopCard", "FlowNavPanel", "FlowSetup", "FlowSettings", "FlowSettingsWindow" }) do
         local f = _G[name]
-        if f and f.IsShown and f:IsShown() then bits[#bits + 1] = name .. " open" end
+        if f and f.IsVisible and f:IsVisible() then bits[#bits + 1] = name .. " open" end
     end
     return #bits > 0 and table.concat(bits, ", ") or "nothing special open"
 end
@@ -592,6 +594,7 @@ end
 ns:On("ADDON_ACTION_BLOCKED", onBlocked("BLOCKED"))
 ns:On("ADDON_ACTION_FORBIDDEN", onBlocked("FORBIDDEN"))
 D._onBlocked = onBlocked  -- (tests)
+D._context = context
 
 -- (0.35.771) Pure: how long this session's loading took. c: ns.loadClock ({ start, files, saved, setup, world },
 -- milliseconds); prices: how many items have a price (the largest part of the saved data). "Reloading

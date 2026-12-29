@@ -136,7 +136,14 @@ ns:Register("test", "off the route: a step a cut took says which cut, and one he
             t:eq(WO.Of({ key = "x", blockedBy = "needs 5s" }), "needs 5s", "one held back: its own words")
             local all = WO.List()
             t:eq(#all, 2, "both off it are listed, the one on it isn't")
-            t:ok(#WO.Lines() == 3, "a line each, and how many of each")
+            -- (26.53.45: your own profession steps beside the route have lines here too, as many as you have.)
+            local beside = {}
+            with(N, "ProfPlaceLines", function() return beside end, function()
+                t:eq(#WO.Lines(), 3, "a line each, and how many of each")
+                beside = { "  Buy a manual [buy:1]: beside the route: x", "  Get cloth [bank:x]: beside the route: x" }
+                local lines = WO.Lines()
+                t:ok(#lines == 5 and lines[5] == beside[2] and lines[1]:find("2 step(s)", 1, true), "what's beside the route comes after them, not counted among them")
+            end)
         end)
     end)
     WO.cut, N.plan, N.blockedGoals, N.hiddenGoals = was, plan0, blocked, hid

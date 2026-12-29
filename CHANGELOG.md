@@ -1,5 +1,10 @@
 # Changelog
 
+## 26.53.45
+
+- Nothing changes in how Flow plays. Two of its self-tests failed for reasons of their own: one counted your own profession steps too, the other minded which of Flow Settings' two pages (by what you're doing, or by subject) was opened first.
+- When the game blocks an action, Flow's diagnostics no longer say Flow Settings was open when it wasn't.
+
 ## 26.53.44
 
 Not checked in game yet:
