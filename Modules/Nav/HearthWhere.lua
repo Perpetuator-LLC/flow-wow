@@ -321,7 +321,9 @@ function W.Steps()
         end
     end
     add(N and N:Goals())
-    add(N and N.blockedGoals)
+    local waiting = {}   -- (a new quest that waits doesn't count: LeanLog.lua)
+    for _, g in ipairs(N and N.blockedGoals or {}) do if not g.leanHeld then waiting[#waiting + 1] = g end end
+    add(waiting)
     return out
 end
 

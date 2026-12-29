@@ -27,7 +27,7 @@ OR.POLL = 0.25
 -------------------------------------------------------------------------------
 -- Pure: why a quest isn't a step
 -------------------------------------------------------------------------------
--- f = { step (it is one), profs, custom, hidden, held (words), repeatable, logFull, level, myLevel, above,
+-- f = { step (it is one), profs, custom, hidden, held (words), lean (words: it waits, LeanLog.lua), repeatable, logFull, level, myLevel, above,
 --       fit (D.Fit's answer when a dungeon decides about its level), why (Q:WhyNot's code), whyText,
 --       unpicked (D:Unpicked's answer: for a dungeon that isn't one of your runs), known (in the quest data), giver (its place is known), run (a dungeon run it's part of), handOver, floor, lowOn, newOn, zoneOn, zoneName, declined, cityQuest,
 --       scanning, looked (its zone was looked through), after (the name of the lead-in it waits for, and afterWhy: LeadIns.lua), missed (Flow has it
@@ -47,6 +47,7 @@ function OR.Reason(f)
     if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Flow Plan)
     if f.custom then return r("custom", "you're on a custom route", nil, yours) end
     if f.held then return r("held", tostring(f.held)) end
+    if f.lean then return r("lean", f.lean, nil, { quiet = true }) end   -- (LeanLog.lua: the quest window says it)
     if f.repeatable then return r("repeatable", "a repeatable hand-in: those are yours to take", nil, yours) end
     if f.logFull then return r("full", "your quest log is full") end
     if f.unpicked then   -- (26.52.44: the dungeon isn't one of your runs: that's why, not its level; said below)
@@ -149,7 +150,8 @@ function OR.Facts(id, offer)
     f.mode = ns.routeMode.Ask("refuses", id)
     f.hidden = (hasKey(N.hiddenGoals, key) or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false
     local held = hasKey(N.blockedGoals, key)
-    f.held = held and (held.blockedBy or "it waits") or nil
+    f.held = held and not held.leanHeld and (held.blockedBy or "it waits") or nil
+    f.lean = held and held.leanHeld and held.blockedBy or nil
     f.logFull = Q:FreeSlots() == 0
     f.newOn, f.lowOn = N:Includes("newQuests") and true or false, N:Includes("lowQuests") and true or false
     f.scanning = Q:MissedScanning()

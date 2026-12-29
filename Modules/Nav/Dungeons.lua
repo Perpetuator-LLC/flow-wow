@@ -1414,6 +1414,11 @@ function D.UnpickedWords(name, lo, hi, fits)
     return string.format("it's for %s%s, which %s", tostring(name or "a dungeon"), levels,
         fits == false and "is above your level and isn't one of your dungeon runs" or "isn't one of your dungeon runs")
 end
+-- Is a quest for one of these runs' dungeons (LeanLog.lua: the runs that wait)?
+function D.PickedOf(id, keys)
+    local p, top = dungeonFor(id)
+    return p ~= nil and D.PickedIn(keys, top, p.wings) or false
+end
 -- nil: not a dungeon's quest, or for a run of yours; else { name, words }. While the quest data is still being read for
 -- its dungeons, one the game tags as a dungeon's gives { reading = true }, so it isn't a step for a moment and then gone.
 function D:Unpicked(id)
@@ -2143,17 +2148,21 @@ function D:Claims(id)
     if #keys == 0 then return false end
     -- (Every run on your route claims its own: 0.35.476. Worked out again when the set, or a run's list, changes.)
     local runs, sig = {}, {}
+    -- (One that waits its turn, LeanLog.lua, claims its own quests only: one that opens them is an ordinary quest meanwhile.)
+    local first = ns.leanLog.Others()
     for _, key in ipairs(keys) do
         local run = self:Run(key)
         if run then runs[#runs + 1] = run; sig[#sig + 1] = tostring(run) end
     end
+    sig[#sig + 1] = first and first.key or ""
     local now = table.concat(sig, "|")
     if now ~= claimedFor then
         claimedFor, claimed = now, {}
         for _, run in ipairs(runs) do
             for _, q in ipairs(run.pickups or {}) do claimed[q] = true end
-            for _, st in ipairs(run.leadIns or {}) do claimed[st.id] = true end
-            for _, b in ipairs(run.breadcrumbs or {}) do claimed[b.id] = true end
+            local mine = not ns.leanLog.RunWaits(run.key)
+            for _, st in ipairs(mine and run.leadIns or {}) do claimed[st.id] = true end
+            for _, b in ipairs(mine and run.breadcrumbs or {}) do claimed[b.id] = true end
         end
     end
     return claimed[id] == true
@@ -2656,6 +2665,10 @@ ns:Register("navGoal", "dungeon", {
         local run = D:Run(key)
         if run and D.OnRouteNow(custom, anyLine, anyLine and F.HasDungeon(key)) then
         local needed, unplaced = {}, {}
+        -- (One dungeon at a time, LeanLog.lua: a run that waits its turn has its own quests listed as waiting, and its entrance
+        -- while any is missing. The ones you were on your way to stay.)
+        local first = ns.leanLog.RunWaits(key)
+        local lean = first and { ns.leanLog.RunWords(first), "run" } or nil
         local function pickup(id, why, optional, role, other)
             local q = quest(id)
             if not q or ns.quests:InLog(id) then return end
@@ -2690,7 +2703,7 @@ ns:Register("navGoal", "dungeon", {
             if not optional then needed[#needed + 1] = "pickup:" .. id end
         end
         for _, id in ipairs(run.pickups) do pickup(id, "for " .. run.name, nil, "own") end
-        for _, st in ipairs(run.leadIns) do pickup(st.id, "unlocks " .. (st.unlocks or "a dungeon quest"), nil, "before", st.unlocks) end
+        for _, st in ipairs(lean and {} or run.leadIns) do pickup(st.id, "unlocks " .. (st.unlocks or "a dungeon quest"), nil, "before", st.unlocks) end
         -- (26.52.39) A finished quest whose hand-in opens one of this run's: handed in before you go in.
         local soft, handIns = {}, {}
         for _, u in ipairs(run.opens or {}) do
@@ -2710,7 +2723,7 @@ ns:Register("navGoal", "dungeon", {
             after[#after + 1] = tostring(u.name or "one of its quests")
         end
         -- Breadcrumbs: picked up only on the way, never part of the chain.
-        for _, b in ipairs(run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true, "crumb", b.leadsTo) end
+        for _, b in ipairs(not lean and run.breadcrumbs or {}) do pickup(b.id, "leads to " .. (b.leadsTo or "a dungeon quest"), true, "crumb", b.leadsTo) end
         -- The entrance, after the pickups (optional breadcrumbs don't hold
         -- it back), so the whole trip shows; not while you're in there or
         -- just came out. (It used to appear only once every pickup was in
@@ -2747,6 +2760,7 @@ ns:Register("navGoal", "dungeon", {
             goals[#goals + 1] = {
                 key = "dungeon:" .. run.key, weight = 0.8, kind = "waypoint", points = { run.entrance },
                 title = run.name, text = "Enter " .. run.name, deps = #needed > 0 and needed or nil, softDeps = next(soft) and soft or nil,
+                lean = lean and #run.pickups + #run.leadIns > 0 and lean or nil,
                 details = details, forRun = { name = run.name, wing = run.wing, dungeon = run.dungeon, role = "entrance" },
             }
         end
@@ -3505,6 +3519,11 @@ function D.FromWords(from)
     return ""
 end
 
+-- (One of yours that waits its turn says after which: "Uldaman 41-51: 0 of 14, after Gnomeregan".)
+local function rowText(run, where, levels)
+    local after = D:IsPrepared(run.key) and ns.leanLog.After(run.key)
+    return D.RowText(run.name, where, levels, (run.empty and D.EMPTY_TEXT or D.CountText(run)) .. (after and (", " .. after) or ""), muted)
+end
 -- One dungeon's row (the Dungeons list and Lower level dungeons).
 local function runRow(run)
     local DQ = ns.dungeonQuests
@@ -3515,14 +3534,16 @@ local function runRow(run)
     if not run.empty then lines[#lines + 1] = "- about " .. ratioText(run) .. " your questing XP per hour" end
     if levels then table.insert(lines, 2, "- level " .. levels .. D.FromWords(run.lo and run.levelsFrom)) end
     if where then table.insert(lines, 2, "- its entrance: " .. where) end
+    local turn = D:IsPrepared(run.key) and ns.leanLog.RunTip(run.key)
+    if turn then lines[#lines + 1] = "- " .. turn end
     lines[#lines + 1] = D:IsPrepared(run.key) and "On your route. Its menu: its quests, one by one, and how it's on your route."
         or (run.empty and "Its menu: its entrance and its map." or "Its menu: its quests, one by one, and its map.")
     return {
-        text = D.RowText(run.name, where, levels, run.empty and D.EMPTY_TEXT or D.CountText(run), muted),
+        text = rowText(run, where, levels),
         tipLines = lines, zone = zone, empty = run.empty or nil,
         checked = D:IsPrepared(run.key), state = run.name, opens = true, run = run.key,
         tick = function() D:SetRunMode(run, D:IsPrepared(run.key) and "off" or "with") end,   -- (its box, or Ctrl + click: Menu.Tick)
-        refresh = function(it) it.checked = D:IsPrepared(run.key) end,   -- (back here from its menu: its tick as it is now)
+        refresh = function(it) it.checked, it.text = D:IsPrepared(run.key), rowText(run, where, levels) end,   -- (back here from its menu: its tick as it is now)
         func = function() C_Timer.After(0.05, function() runMenu(run) end) end,
     }
 end

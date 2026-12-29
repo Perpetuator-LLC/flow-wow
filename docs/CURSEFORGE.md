@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A leaner quest log:** with 10 free slots or fewer Flow finishes the quests you have before it takes new ones, and it fetches the quests of one dungeon at a time, the one nearest to ready (not checked in game yet).
 - **Train before you leave town:** training you can do now goes before the zeppelin, boat, flight or long ride, with the trainer named; right-click any profession step to point the arrow there or at the trainer, hide it, or do only that profession for now (not checked in game yet).
 - **A missing buff stays on screen until you cast it:** out of a fight the buff button has it on its plain key, before a quest's item, loot or a snack; two off, one press each (not checked in game yet).
 - **Switch gear sets in a fight:** click a set's icon on your bags and it goes on the moment the fight ends; it glows with a small clock while it waits, and a second click takes it back (not checked in game yet).

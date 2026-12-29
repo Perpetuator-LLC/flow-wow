@@ -1899,6 +1899,7 @@ do
         if ns.quests.FreeSlots and ns.quests:FreeSlots() == 0 then return nil end
         local rules = ns.quests.PickupRules()
         if not rules then return nil end
+        local waits = ns.leanLog.Judge()   -- (a nearly full log, one dungeon at a time: LeanLog.lua; nil: nothing waits)
         local new, low, reps, floor, ceiling = rules.new, rules.low, rules.reps, rules.floor, rules.ceiling
         local dungeonsOwn, continues, boonOf, XB = rules.dungeonsOwn, rules.continues, rules.boonOf, ns.xpBonus
         local goals = {}
@@ -1954,9 +1955,9 @@ do
             if not okW or not code then return nil end
             return QD.WhyText(code, arg, UnitLevel("player"), function(id) local r = QD:QuestieGet("GetQuest", id) return r and r.name end)
         end
-        local function pickupGoal(q)
+        local function pickupGoal(q, lean)
             local g = {
-                key = "pickup:" .. q.id, weight = 0.9, level = q.level,
+                key = "pickup:" .. q.id, weight = 0.9, level = q.level, lean = lean,
                 npcs = q.starter.name and { q.starter.name } or nil,
                 kind = isDaily(q.raw) and "daily" or "accept",
                 points = spawnPoints(q.starter.spawns),
@@ -1965,6 +1966,11 @@ do
                 details = { string.format("Level %d quest from %s.", q.level or 0, q.starter.name or "?"),
                             "You haven't done it yet and it's still worth the XP." },
             }
+            -- (One that waits isn't walked to: only what says which it is and where, not who walks which path.)
+            if lean then
+                g.questKind = ns.nav.QuestKind(q.raw)
+                return g
+            end
             local D = ns.dungeons
             local fit = D and D.Fit and D.Fit(q.id)
             if fit then
@@ -2021,7 +2027,11 @@ do
                 c.starter = q.objectStarter
                 q = c
             end
-            if wanted(q) then goals[#goals + 1] = pickupGoal(q) end
+            if wanted(q) then
+                local words, code = nil, nil
+                if waits then words, code = waits(q.id, q.raw, function() return continues(q) end) end
+                goals[#goals + 1] = pickupGoal(q, words and { words, code } or false)
+            end
             part("each quest's step")
         end
         -- (0.35.860) A quest its giver didn't offer when you talked is held, with
@@ -2317,14 +2327,19 @@ local function low(g, level) return not g.chain and not g.boon and (g.level or 0
 -- steps Flow can't place ("from battlegrounds"), the ones to pick up as trips
 -- to a battlemaster. Now they're a kind of their own, off until you tick it.
 --   A quest is one when the quest data files it under a battleground or
---   under "Battlegrounds", or when the step itself asks for a Mark of Honor.
-ns.quests.BG_ZONES = { [2597] = "Alterac Valley", [3277] = "Warsong Gulch", [3358] = "Arathi Basin" }
+--   under "Battlegrounds", or when it, or the step itself, asks for Marks of Honor.
+-- (Conflict at Darkspear Islands was none of these: that battleground is WoW: Forever's own, so its zone wasn't in the
+-- list, and the quest's words weren't read. Now they are, so the next new battleground's quests are known by theirs.)
+ns.quests.BG_ZONES = { [2597] = "Alterac Valley", [3277] = "Warsong Gulch", [3358] = "Arathi Basin", [16606] = "Darkspear Islands" }
 ns.quests.BG_SORT = -25   -- the quest data's "Battlegrounds" heading
--- Pure: raw: the quest's data ({ zoneOrSort }); text: a step's words.
+local function asksMarks(text) return type(text) == "string" and text:lower():find("marks? of honor") ~= nil end
+-- Pure: raw: the quest's data ({ zoneOrSort, objectivesText }); text: a step's words.
 function ns.quests.IsBattleground(raw, text)
     local z = type(raw) == "table" and tonumber(raw.zoneOrSort) or nil
     if z and (ns.quests.BG_ZONES[z] or z == ns.quests.BG_SORT) then return true end
-    return type(text) == "string" and text:lower():find("mark of honor", 1, true) ~= nil
+    local asks = type(raw) == "table" and raw.objectivesText or nil
+    for _, line in ipairs(type(asks) == "table" and asks or { asks }) do if asksMarks(line) then return true end end
+    return asksMarks(text)
 end
 local bgMemo = {}
 local function battleground(g)

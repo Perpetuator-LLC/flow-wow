@@ -17,7 +17,7 @@
 --             held for your level, or 4+ levels above you: nothing on your
 --             route needs it, and its giver can give it again
 -- A finished quest is never one to drop: it only wants handing in (HandIns.lua says where it stands). And one
--- that's only too hard for now is one to drop only while your quest log is nearly full (QR.ROOM, 26.52.13).
+-- that's only too hard for now is one to drop only while your quest log is nearly full (LeanLog.lua's number, 26.52.13).
 --
 -- The window: one row per quest, its word, its badge (D or 2/10, QuestLine.lua),
 -- its level, where it is and the reason. Click a row: Flow Quest Line. The
@@ -46,7 +46,7 @@ ns.questReview = QR
 QR.HIGH = 4          -- levels above you that make a quest on its own one to drop
 QR.OLD = 5           -- (0.35.950) a dungeon's quest more than this many levels under you: could drop (Dungeons.lua's floor)
 QR.GREY = 10         -- (0.35.950) any quest on its own this many under you and off your route: could drop (QuestLevels.lua's grey)
-QR.ROOM = 5          -- (26.52.13) this many quest log slots free or fewer: the log is nearly full (QuestShare.lua keeps as many)
+
 QR.ROWS = 16
 QR.ROW_H = 18
 QR.WORDS = { now = "Do now", later = "Later", run = "Run", drop = "Could drop" }
@@ -87,8 +87,9 @@ function QR.Matters(i)
     return s
 end
 
--- (26.52.13) Pure: is your quest log nearly full? free: its free slots (nil: not known, so no).
-function QR.LogFull(free) return type(free) == "number" and free <= QR.ROOM end
+-- (26.52.13) Pure: is your quest log nearly full? free: its free slots (nil: not known, so no); max: its size. (The number
+-- is the one new quests stop at, LeanLog.lua: it was 5 of 40, and the log filled up before anything was suggested.)
+function QR.LogFull(free, max) return ns.leanLog.Nearly(free, max) end
 -- (26.52.13) Pure: why a quest above you waits, said as it is: "elite, too hard to solo until level 43 (or in a
 -- group)", and in a few words ("elite, until level 43"). "on its own, level 40 (you're 36): you can take it
 -- again" was no reason to drop The Corrupter. i.heldWhy: "elite" | "level" (Goals.lua) | "elites" (Nav/EliteAreas.lua).
@@ -131,8 +132,16 @@ end
 --   level, myLevel, chainAfter (a quest follows it), cont, myCont, giver, giverZone, parked,
 --   deliver (nothing to do but bring it to someone), logFull (QR.LogFull),
 --   purpose (what it's needed for, Purpose.lua: then it's never one to drop for its level),
+--   nextRun (the dungeon run that's next, when it needs it, LeanLog.lua: never one to drop while it can be done),
 --   modeWhy, modeDrop (why a route mode such as Focus leaves it off your route, and whether nothing needs it) }
 function QR.Verdict(i)
+    local word, why, more, short = QR.VerdictOf(i)
+    if word == "drop" and i.nextRun and not i.eventOver and not i.gone and type(i.rival) ~= "table" then
+        return "run", "for " .. tostring(i.nextRun) .. ", the dungeon run that's next"
+    end
+    return word, why, more, short
+end
+function QR.VerdictOf(i)
     if type(i) ~= "table" then return "later", "Flow knows nothing of it" end
     -- (0.35.950) A finished quest is one to hand in, a dungeon's too ("Run" hid Chief Engineer Scooty's and
     -- Elder Knowledge's hand-ins); (26.52.13) and before every reason to drop one: a rival, an event that's over.
@@ -259,7 +268,8 @@ function QR.Facts()
     local myLevel = UnitLevel("player")
     local src = Q and Q.Source and Q:Source()
     local srcOf = {}   -- (the quest data's entry for each: ZQ.Places)
-    local logFull = QR.LogFull(Q and Q.FreeSlots and (Q:FreeSlots()) or nil)
+    local logFull = QR.LogFull(ns.leanLog.Slots())
+    local nextRun = ns.leanLog.Next()
     for _, q in ipairs(log) do
         local raw = src and src.get and select(2, pcall(src.get, q.id)) or nil
         if type(raw) ~= "table" then raw = nil end
@@ -373,6 +383,7 @@ function QR.Facts()
     -- (26.52.85) What it's needed for, and why a route mode leaves it off your route.
     for id, f in pairs(facts) do
         f.purpose = not f.complete and ns.questPurpose.Say(id, tonumber(f.level)) or nil
+        f.nextRun = nextRun and ns.leanLog.ForNext(id) and nextRun.name or nil
         f.modeWhy, f.modeDrop = ns.routeMode.Ask("parked", id)
     end
     -- Its chain: does a quest follow it? How far along its quest line are you?

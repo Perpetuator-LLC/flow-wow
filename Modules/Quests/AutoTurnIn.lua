@@ -97,7 +97,7 @@ AT.LEFT_WORDS = "Flow accepts only its route's quests for you; the others are yo
 -- too (AT.Decide: ok, why, verdict); the third value is the first worth
 -- taking that it said no to, then why and its verdict ("wait" first, then
 -- "hold": a quest that starts at once is opened after the others).
-local RANK = { wait = 3, hold = 2, shown = 0 }   -- (any other: 1)
+local RANK = { wait = 4, hold = 3, lean = 2, shown = 0 }   -- (any other: 1)
 function AT.PickAvailable(list, allow, grey)
     local refused, why, verdict
     for i, q in ipairs(list or {}) do
@@ -166,9 +166,11 @@ end
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
 -- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds),
 -- rival (words: it undoes a quest you're on, Rivals.lua), sharedAll, fit, fitWhy (a shared quest: QS.Fit),
--- starts (words: it starts an escort or a fight at once, StartsNow.lua), list (offered in an NPC's list, not on its page) }
+-- starts (words: it starts an escort or a fight at once, StartsNow.lua), list (offered in an NPC's list, not on its page),
+-- lean (words: your log is nearly full, or its dungeon waits its turn, LeanLog.lua) }
 -- -> "accept" | "wait" | "leave" (yours: not Flow's kind of quest) | "rival" (it undoes a quest you're on:
--- Rivals.lua says so) | "hold" (it starts at once: Accept is yours to press) | "skip" (Flow isn't to act), and why.
+-- Rivals.lua says so) | "hold" (it starts at once: Accept is yours to press) | "lean" (it waits: finish what you have
+-- first) | "skip" (Flow isn't to act), and why.
 function AT.Decide(o)
     o = o or {}
     if o.held then return "skip", "you're doing this visit by hand (Ctrl or Shift)" end
@@ -190,6 +192,12 @@ function AT.Decide(o)
     if not (o.route or o.all) then return "skip", "accepting quests is off" end
     -- (0.35.844) A rival of a quest you're on (Rivals.lua): never taken for you, Accept everything or not.
     if o.rival then return "rival", o.rival end
+    -- Your log is nearly full, or its dungeon waits: not taken for you, Accept everything or not. (One still on the route is:
+    -- you were on your way to it.)
+    if o.lean and not o.onRoute and not o.fromItem then
+        if AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then return "wait", "the route hasn't read your quests since the last one turned in or accepted" end
+        return "lean", o.lean
+    end
     -- (26.53.31) On its page: held, on the route or not. In a list: only one Flow would have taken is opened, to be held there.
     if o.starts and not o.list then return "hold", o.starts end
     if AT.Allows(o.all, o.route, o.onRoute, o.fromItem) then
@@ -215,7 +223,9 @@ function AT.Facts(id, title, fromItem, waited, at)
     end
     at = at or {}
     local kind, by = ns.startsNow.Now(id or at.number, title, at.page)
-    return { starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
+    local okL, lean = pcall(ns.leanLog.Offer, type(id) == "number" and id or nil, title, AT.AllOn())
+    if not okL then ns:Log("quests", "lean log: " .. tostring(lean)); lean = nil end
+    return { lean = lean, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
              onRoute = AT.PickupOnRoute(N and N.plan, id, title), fromItem = fromItem and true or false,
              behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival }
 end
@@ -354,6 +364,9 @@ local function settle(kind, page, verdict, title, why, since, again, id, level)
         leftToYou(title, why .. (waited > 0 and string.format(" (the route was waited for %.1f s)", waited) or ""))
     elseif verdict == "rival" then   -- (0.35.844: Rivals.lua says why in chat, once a quest)
         logAccept("not taken, a rival quest: " .. tostring(why))
+    elseif verdict == "lean" then   -- (the quest window says why: LeanLog.lua)
+        logAccept("left to you (" .. tostring(why) .. "): " .. tostring(title))
+        ns.leanLog.Page(title, why)
     elseif verdict == "hold" then   -- (26.53.31: the bar on the quest window says why, StartsNow.lua)
         logAccept("its page is yours to accept (" .. tostring(why) .. "): " .. tostring(title))
     end

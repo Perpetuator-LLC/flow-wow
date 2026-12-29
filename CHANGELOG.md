@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.44
+
+Not checked in game yet:
+
+- **Your quest log stays leaner: Flow finishes what you have before it starts more.** With 10 free slots or fewer, no new quest is on your route and Flow doesn't accept any for you. Hand-ins and the quests you have go on. At 13 free slots new quests come back by themselves. The Flow Router says so in one line: "Finishing what you have first: 36 of 40 quests".
+- **Some still come:** the next part of a chain you're doing, your class quests, one you put on the route yourself, one you were already walking to, one a quest in your log needs, one handed in on the spot, and what your next dungeon needs. You can always accept a quest yourself.
+- **One dungeon at a time.** With several dungeons ticked, Flow fetches the quests of one: the one nearest to ready. The others stay ticked and say "after Gnomeregan" in the Dungeons menu and on Flow Dungeon Map. What you already have for them stays on your route. When the first is done, the next one follows.
+- **You choose which is next** by putting a dungeon first or on your custom route, joining a group for it in the group finder, or going in.
+- **It says why.** At a quest giver a line on the quest window tells you why Flow leaves a quest to you. Flow Quest Log's Zones tab has the same words: "waits: your quest log is nearly full" or "waits: Gnomeregan first". In the Flow Router's list the waiting quests are one line you can open.
+- **Quests you could drop are suggested earlier,** from 10 free slots instead of 5. Never one your next dungeon needs. Flow still drops nothing by itself.
+- **Every battleground's quests count as battleground quests now.** Those of Darkspear Islands didn't, so with battlegrounds off your route they weren't among the ones to drop.
+- Quests your party shares are left to you from 10 free slots too, instead of 5.
+- Flow Plan, Focus, professions mode, a party's route and a custom route choose their quests as before.
+
 ## 26.53.43
 
 - Nothing changes in how Flow plays. Two of its self-tests failed when you reloaded while running in Travel Form, or with both filters of the dungeon list ticked. Flow itself was right both times: buffs for your group wait while you're on the move in a travel form and are back once you stand still, and the space in the dungeon list is its heading "At my level". The tests now give the same answer however you stand, in every class. So do three more that would have failed when you were dead, hidden, or had things "On your way" in the Flow Tracker.

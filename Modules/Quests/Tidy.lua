@@ -317,7 +317,7 @@ function T.Now()
             ctx.asideN = math.max(0, (F.of or #all) - (F.kept or 0))
         end
     end
-    if Q and Q.FreeSlots then ctx.free, ctx.max = Q:FreeSlots() end
+    if Q and Q.FreeSlots then ctx.free, ctx.max = ns.leanLog.Slots() end
     if ns.leftovers and ns.leftovers.Now then
         local okL, left = pcall(ns.leftovers.Now)
         ctx.leftovers = okL and left or {}
@@ -388,7 +388,7 @@ function T.Advice(b)
             text = string.format("%d finished quest%s with no way onto your route: %s.", #lost, #lost == 1 and "" or "s", T.NamesWhy(lost)),
             openLabel = "Flow Quest Log on them", onClick = function() T.Open() end }
     end
-    if #b.drop > 0 and ns.questReview.LogFull(b.free) then
+    if #b.drop > 0 and ns.questReview.LogFull(b.free, b.max) then
         out[#out + 1] = { importance = 35, improves = { "Quest log" }, what = "tidydrop",
             text = string.format("Your quest log is nearly full (%d free). %d unfinished quest%s you could drop: %s.", b.free, #b.drop,
                 #b.drop == 1 and "" or "s", T.NamesWhy(b.drop)),

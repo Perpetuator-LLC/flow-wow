@@ -692,6 +692,7 @@ end
 function C.Waiting(me)
     local N = ns.nav
     return C.Gather({ N:Goals() or {}, N.blockedGoals or {}, ns.focus and ns.focus.all or {} }, function(g)
+        if g.leanHeld then return nil end   -- (a new quest that waits is no reason to cross: LeanLog.lua)
         local ok, cont = pcall(N.AwayCont, g, me.cont)
         return ok and cont or nil
     end)

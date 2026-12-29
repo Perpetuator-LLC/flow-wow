@@ -120,7 +120,7 @@ end
 function B.Line()
     local AT = ns.autoTurnIn
     local hand = (AT.AcceptOn() or AT.TurnInOn()) and ns.visit.Line() or nil
-    local page = ns.startsNow.PageLine(hand ~= nil)
+    local page = ns.startsNow.PageLine(hand ~= nil) or ns.leanLog.PageLine()
     return hand and page and (hand .. "\n" .. page) or hand or page
 end
 function B.SetLine(bar, text)

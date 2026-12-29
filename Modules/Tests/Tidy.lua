@@ -33,9 +33,9 @@ ns:Register("test", "shared quests: a quest your party shares is taken only when
     t:ok(not ok and why:find("quest data", 1, true) ~= nil, "a quest the quest data doesn't have: left: " .. tostring(why))
     t:ok(not fit({ level = 34, battleground = true, dungeon = nil, zone = 1, zoneOn = true }), "a battleground's quest with battlegrounds off your route: left")
     t:ok(fit({ level = 34, battleground = true, bgOn = true, zone = 1, zoneOn = true }), "with battlegrounds on: taken")
-    ok, why = fit({ level = 34, free = QS.ROOM, zone = 1, zoneOn = true })
+    ok, why = fit({ level = 34, free = ns.leanLog.STOP, max = 40, zone = 1, zoneOn = true })
     t:ok(not ok and why:find("slot", 1, true) ~= nil, "a quest log nearly full keeps its last slots for your route: " .. tostring(why))
-    t:ok(fit({ level = 34, free = QS.ROOM + 1, zone = 1, zoneOn = true }), "one slot more: taken")
+    t:ok(fit({ level = 34, free = ns.leanLog.STOP + 1, max = 40, zone = 1, zoneOn = true }), "one slot more: taken")
     t:ok(not fit({ level = 34 }), "nowhere Flow knows it's done: left")
     t:ok(fit({ zone = 1, zoneOn = true }), "a quest with no level in the data is judged by the rest")
     -- The one decision (AT.Decide).

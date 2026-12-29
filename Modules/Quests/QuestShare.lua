@@ -160,8 +160,8 @@ end)
 -- been shared, quest by quest (QS:ShareMissing above), and every one was accepted.
 --
 -- Now a shared quest is taken when it fits you (QS.Fit): it's a pickup on your route; or Flow's quest
--- data has it, its level is yours (no more than QS.ABOVE above, QS.BELOW below), your log keeps more
--- than QS.ROOM slots free, and it's a dungeon's quest or is done in a zone you've picked or the one
+-- data has it, its level is yours (no more than QS.ABOVE above, QS.BELOW below), your log isn't nearly
+-- full (LeanLog.lua), and it's a dungeon's quest or is done in a zone you've picked or the one
 -- you're in. Anything else stays on its window for you to accept or decline, and one line in chat
 -- says which were left and why. A rival of a quest you're on is never taken. "Accept everything my
 -- party shares" (In a group, off) is the old behaviour. Without quest data nothing is known of a
@@ -169,12 +169,12 @@ end)
 -------------------------------------------------------------------------------
 QS.ABOVE = 3     -- a shared quest this many levels above you is still taken (4 above: Flow Quest Log's "could drop")
 QS.BELOW = 5     -- and this many below (Dungeons.lua's floor: further down isn't worth the slot)
-QS.ROOM = 5      -- quest log slots kept free for your route's own quests
+-- (And a log that's nearly full keeps its free slots for your route's own quests: LeanLog.lua's number, LL.Nearly.)
 
 function QS.AllOn() return ns.db.quests.shareAll == true end
 
 -- Pure: does a shared quest fit you? o: { onRoute (a pickup step of your route), known (the quest data
--- has it), battleground, bgOn (battlegrounds are on your route), level, myLevel, free (log slots),
+-- has it), battleground, bgOn (battlegrounds are on your route), level, myLevel, free (log slots), max (its size),
 -- dungeon (its name), zone (where it's done, nil: not known), zoneName, zoneOn (a zone you picked),
 -- here (the zone you're in), fit (D.Fit's answer when a dungeon decides about its level: 26.52.43) } -> fits, why
 function QS.Fit(o)
@@ -186,7 +186,7 @@ function QS.Fit(o)
     if o.fit and not o.fit.ok then return false, o.fit.why end
     if d and d > QS.ABOVE and not o.fit then return false, string.format("a level %d quest, and you're %d", o.level, o.myLevel) end
     if d and d < -QS.BELOW then return false, string.format("a level %d quest, well below you (%d)", o.level, o.myLevel) end
-    if o.free ~= nil and o.free <= QS.ROOM then
+    if ns.leanLog.Nearly(o.free, o.max) then
         return false, string.format("only %d quest log slot(s) free: kept for your route's own quests", o.free)
     end
     if o.dungeon then return true, "for " .. tostring(o.dungeon) end
@@ -206,7 +206,8 @@ function QS.Facts(id)
     local ok, q = pcall(src.get, id)
     q = ok and type(q) == "table" and q or nil
     local AT = ns.autoTurnIn
-    local o = { known = q ~= nil, myLevel = UnitLevel("player"), free = Q.FreeSlots and Q:FreeSlots() or nil,
+    local free, max = ns.leanLog.Slots()
+    local o = { known = q ~= nil, myLevel = UnitLevel("player"), free = free, max = max,
                 onRoute = AT and AT.PickupOnRoute and AT.PickupOnRoute(N and N.plan, id) or false }
     if not q then return o end
     local level = tonumber(q.level)
@@ -256,7 +257,7 @@ function QS.Note(id, title, who, verdict, why)
 end
 function QS.Lines()
     local out = { string.format("shared quests: sharing %s; accept everything my party shares: %s; otherwise taken when it fits (level %d below to %d above yours, more than %d log slots free, a dungeon's or in your zones)",
-        QS.Enabled() and "on" or "off", QS.AllOn() and "on" or "off", QS.BELOW, QS.ABOVE, QS.ROOM) }
+        QS.Enabled() and "on" or "off", QS.AllOn() and "on" or "off", QS.BELOW, QS.ABOVE, (ns.leanLog.Numbers(select(2, ns.leanLog.Slots())))) }
     if #QS.seen == 0 then out[#out + 1] = "  none shared with you this session" end
     for _, e in ipairs(QS.seen) do
         out[#out + 1] = string.format("  %s %s [%s] from %s: %s (%s)", date("%H:%M:%S", e.at), tostring(e.title), tostring(e.id),
@@ -355,7 +356,7 @@ end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "group", topic = "party", label = "Accept everything my party shares",
         note = "(off: only the quests that fit you)",
-        tip = "Off: a quest your party shares is accepted when it's on your route, or it's about your level (up to 3 above, 5 below), your quest log keeps more than 5 slots free, "
+        tip = "Off: a quest your party shares is accepted when it's on your route, or it's about your level (up to 3 above, 5 below), your quest log keeps more than 10 slots free, "
             .. "and it's a dungeon's quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you to accept or decline, and a line in chat says why. "
             .. "On: every quest your party shares is accepted while your log has room, as before 0.35.950. A quest that undoes one you're on is never taken. Not checked in game yet.",
         synonyms = { "shared quest", "share", "party quest", "quest log full", "auto accept" },

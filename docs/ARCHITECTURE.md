@@ -1729,7 +1729,7 @@ you picked, the Battlegrounds tick, the holds for a step before them, the planne
 took it (`H.STAGES`: your choice, a wait, no way, or a mistake, which goes on the problems list); a new cut gets its
 own call and stage. `H.Stand` / `H.Now` say where a hand-in stands ("route", "wait", "you", "none"): Flow Quest Log's
 rows carry it (`stand`, `standWhy`, `over`), `H.CrossingLines` names those a crossing's step waits with, and `T.Advice`
-speaks only of "none", and of unfinished quests to drop only while `QR.LogFull` (`QR.ROOM` slots free or fewer).
+speaks only of "none", and of unfinished quests to drop only while `QR.LogFull` (`LL.Nearly`, LeanLog.lua: 10 slots free of 40 or fewer).
 `Modules/Quests/LeadIns.lua` (`ns.leadIns`, 26.52.87): whether a quest waits for the one that leads to it. The quest data's
 "next quest in the chain" is no requirement (that's `Q:WhyNot`'s "needs"); the scan keeps who leads to whom in `Q.prevOf` and
 holds nothing back itself. `L.Hold(id)` is the one answer (`Q:Missed`, `OR.Facts`, `ZQ.Row`, `W.Kind` and ZonesLeft's `L.Kind` ask it), kept
@@ -1757,9 +1757,19 @@ few planned steps every 5 s and notes one with no reason as a problem: give its 
 carries `left = { [key] = { code, ... } }`. **A new cut calls `left` with a stage worded in `WO.STAGES`; a new place in Planner.lua that drops a step writes
 `leftOff`.** A step with no reason is a problem entry. Shown by `/flow nav why`, "--- off the route" and the export's `off` / `offcode` (route-check.ps1).
 `P.HeldPlaces` (Planner.lua): up to `P.HELD_PLACES` steps of quests in the log that miss the 30 nearest take the places of the farthest quests to pick up.
+`Modules/Quests/LeanLog.lua` (`ns.leanLog`, 26.53.44): the one place that says whether a new quest waits. Two rules: the log nearly full
+(`LL.Numbers(max)`: stop at 10 free of 40, start at 13, the same share of another size; `LL.Look` keeps the state, `quests.lean`, per
+character), and one dungeon at a time (`LL.Next`: the run that's next, worked out once a second; `LL.Chosen` what you chose by what you
+did, else the saved one, else `LL.Before`'s order). `LL.Judge()` gives a function for a batch of quests, `judge(id, raw, continues)` -> the
+words and "log" / "run", or nil; every exception is in it. A source of pickups that has judged a quest writes `goal.lean` (`{ words, code }`,
+or false); `LL.Hold` in `N:Collect`, after your zones, takes the waiting ones off as held steps (`blockedBy`, and `goal.leanHeld`, by which the
+crossings, `HearthWhere` and Flow Plan pass them over). What you were walking to when a rule began stays (`LL.Walking`, `lean.keep`). `LL.Own` and
+`LL.OwnRuns` name what chooses its quests itself (Flow Plan, Focus, professions mode, a party's route, a custom route). Auto accept has the
+verdict "lean" (`LL.Offer`), the quest window `LL.PageLine`, the Flow Router `LL.RouterLine`, a waiting run `LL.After` / `LL.RunTip`, the
+diagnostics' "quest log" `LL.Lines`. A self-test has room and no next run (`LL.stand`, a `testAside`).
 `Modules/Quests/QuestShare.lua` (0.35.950): a shared quest goes through `AT.Decide` with `fit` / `fitWhy` from
 `QS.Fit(QS.Facts(id))` (on the route; else known to the quest data, level within `QS.BELOW` / `QS.ABOVE`, more than
-`QS.ROOM` log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`
+`LL.STOP`'s log slots free, a dungeon's or in a picked zone or the one you're in), `sharedAll`
 (`ns.db.quests.shareAll`, the In a group tick) and `rival` (never taken). One left to you is logged, noted for the
 diagnostics (`QS.Lines`, "shared quests") and said once in one line (`QS.Left`, `QS.LeftText`).
 Since 0.35.806 the window has two views (`QR.view`: "log", "zones") and a header a column (`QR.HEADS`; `QR.HeaderItems`

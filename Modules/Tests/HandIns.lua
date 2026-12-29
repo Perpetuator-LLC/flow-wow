@@ -135,7 +135,7 @@ local function snapshot(free)
     add(6, "Test of Lore", 30, { complete = true, onRoute = true, word = "now", stand = "route" })
     local QR = ns.questReview
     local function verdict(id, title, i)
-        i.myLevel, i.myCont, i.logFull = 36, 1, QR.LogFull(free)
+        i.myLevel, i.myCont, i.logFull = 36, 1, QR.LogFull(free, 40)
         local word, why, _, short = QR.Verdict(i)
         add(id, title, i.level, { word = word, why = why, short = short })
     end
@@ -148,8 +148,8 @@ end
 
 ns:Register("test", "tidy: finished quests behind a crossing are named there, and the unfinished to drop are a line of their own", function(t)
     local T = ns.tidy
-    -- 12 slots free.
-    local b = snapshot(12)
+    -- 14 slots free.
+    local b = snapshot(14)
     t:eq(#b.handin, 6, "six to hand in")
     t:eq(#b.drop, 2, "two runs far under you to drop; the elites you grow into aren't, with room in your quest log")
     t:eq(#T.Advice(b), 0, "nothing needs you: Flow Improvements is quiet")
@@ -170,7 +170,8 @@ ns:Register("test", "tidy: finished quests behind a crossing are named there, an
             t:ok(e.text:find("elite, too hard to solo until level 43", 1, true) ~= nil and e.text:find("Takata Steelblade, Desolace", 1, true) ~= nil, "in full: " .. e.text)
         end
     end
-    t:ok(not ns.questReview.LogFull(nil) and ns.questReview.LogFull(ns.questReview.ROOM) and not ns.questReview.LogFull(ns.questReview.ROOM + 1), "nearly full: QR.ROOM slots or fewer")
+    local stop, LogFull = ns.leanLog.STOP, ns.questReview.LogFull
+    t:ok(not LogFull(nil) and LogFull(stop, 40) and not LogFull(stop + 1, 40), "nearly full: the slots new quests stop at, or fewer")
     -- One with no way onto the route.
     b.handin = { { title = "Rig Wars", stand = "none", standWhy = "Flow doesn't know where it's handed in" }, { title = "Hidden", stand = "you" }, { title = "Sea", stand = "wait" } }
     b.drop = {}

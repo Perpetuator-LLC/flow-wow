@@ -139,7 +139,7 @@ function PS.Read(goals, rows, o)
             for _, p in ipairs(g.points or {}) do pt = pt or o.spot(p) end
             local inside = f and f.dungeon and not hand and not pickup
             local p = inside and r.DungeonPlace(f.dungeon, f.dungeonName) or (not inside and pt and zonePlace(pt)) or nil
-            local held = g.heldAt or (g.blockedBy and not (inside and tostring(g.blockedBy):find(PS.INSIDE)))
+            local held = g.heldAt or (g.blockedBy and not g.leanHeld and not (inside and tostring(g.blockedBy):find(PS.INSIDE)))   -- (leanHeld: a plan chooses its own quests, LeanLog.lua)
             local job = { key = g.key, quest = id, title = f and f.title or g.title or g.text, level = f and f.level or g.level,
                 purpose = f and f.purpose, what = pickup and "take" or hand and "hand" or "do", place = p and p.key, spot = pt, needs = {},
                 to = type(g.npcs) == "table" and type(g.npcs[1]) == "string" and g.npcs[1] or nil, held = held and true or nil,

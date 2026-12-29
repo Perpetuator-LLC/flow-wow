@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.42; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.44; unchecked)
 
+- [ ] (26.53.44) With 10 or fewer slots free in your quest log, look at the Flow Router. **See:** under the title "Finishing what you have first: 36 of 40 quests", no "accept" step but for a chain you're doing, a class quest or your next dungeon, and one
+  line "N new quests for later" at the bottom that opens on a click, each with why it waits. **(unchecked)**
+- [ ] (26.53.44) Talk to someone with a new quest that isn't one of those. **See:** Flow doesn't accept it, and a line on the quest window says your quest log is nearly full. Click Accept yourself. **See:** it's taken, and it's on your route. **(unchecked)**
+- [ ] (26.53.44) Hand in until 13 slots are free. **See:** the line goes and new quests are on the route again; take one or two. **See:** they don't go away again until 10 are free. **(unchecked)**
+- [ ] (26.53.44) Tick two or three dungeons with quests left to fetch. **See:** in the Flow menu, Dungeons, and at the left of Flow Dungeon Map all but one say "after" the one that's next, and only that one's quests are fetched. Put another one first,
+  or join a group for it in the group finder. **See:** now that one is next. **(unchecked)**
+- [ ] (26.53.44) With battlegrounds off your route and Conflict at Darkspear Islands in your log, open Flow Quest Log and tick Worth dropping. **See:** it's there, "for a battleground"; none is for the dungeon that's next. **(unchecked)**
 - [ ] (26.53.42) In a city with a trainer for a profession of yours that's within 25 of its cap (Herbalism 210/225 in Undercity), with a zeppelin, boat or flight as the next step. **See:** "Train Artisan Herbalism (one name)" comes first, the way out
   second, whatever way profession steps show; its tooltip has the other trainers, none of the other faction. Train. **See:** the zeppelin is first again. Untick Trainers. **See:** no training on the route. **(unchecked)**
 - [ ] (26.53.42) The same profession out in the world, no trainer near. **See:** no detour for it; "off the route" in the diagnostics says it waits for the next town you pass with a trainer. **(unchecked)**
@@ -787,8 +794,8 @@ master. Parts 1 to 4 are the ones that must pass.
 
 - [ ] (26.52.13) On one continent, with finished quests to hand in on the other. **See:** the zeppelin's or boat's step
   card starts "5 finished quests to hand in there:" and names them; `/flow tidy` says each
-  "waits for your crossing"; Flow Improvements has no line about them. With more than 5 quest log slots free it has no
-  line about quests to drop either; with 5 or fewer, "Your quest log is nearly full (3 free). N unfinished quests you
+  "waits for your crossing"; Flow Improvements has no line about them. With more than 10 quest log slots free it has no
+  line about quests to drop either; with 10 or fewer, "Your quest log is nearly full (3 free). N unfinished quests you
   could drop: ..." with each one's reason (an elite one: "elite, until level 43"), none of them a finished one. Click
   the line: Flow Quest Log opens on the list.
 - [ ] (26.52.13) Finish a quest in a zone you then untick (with "finish the selected zones first" off), or a low-level

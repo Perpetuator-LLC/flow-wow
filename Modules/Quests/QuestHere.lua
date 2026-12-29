@@ -332,5 +332,7 @@ function QH.Lines()
     out[#out + 1] = string.format("  now: %s, %d of %d quest(s) here%s", here and here.name or "the zone isn't known", #names, #rows,
         #names > 0 and (": " .. ns.handIns.Names(names, QH.NAMED)) or "")
     out[#out + 1] = string.format("  worth dropping: %d%s", #drops, #drops > 0 and (": " .. ns.handIns.Names(drops, QH.NAMED)) or "")
+    local okL, lean = pcall(ns.leanLog.Lines)
+    for _, line in ipairs(okL and lean or { "  lean log failed: " .. tostring(lean) }) do out[#out + 1] = line end
     return out
 end

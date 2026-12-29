@@ -2707,12 +2707,14 @@ M.FOLDS = {
     { kind = "dungeon", match = { "^Inside ", "^Handed in inside " } },
     { kind = "level", match = { "^elite, hard to solo", "^level %d+ quest" } },
     { kind = "turnin", match = { "^Its quest isn't finished yet" } },
+    { kind = "lean", match = {} },   -- (new quests that wait: goal.leanHeld, LeanLog.lua)
 }
 M.openFolds = M.openFolds or {}
 -- Pure: which fold a held step goes in, or nil (its own row).
 function M.FoldOf(goal)
     local why = type(goal) == "table" and goal.blockedBy
     if type(why) ~= "string" then return nil end
+    if goal.leanHeld then return "lean" end
     for _, f in ipairs(M.FOLDS) do
         for _, pat in ipairs(f.match) do if why:find(pat) then return f.kind end end
     end
@@ -2743,6 +2745,8 @@ function M.FoldWords(kind, steps, open)
         end
         local at = lo and (lo == hi and string.format("at level %d", lo) or string.format("at level %d-%d", lo, hi)) or "later"
         return sign .. string.format("|cff9a9a9a%d step%s until you level or group|r", n, n == 1 and "" or "s"), "|cffff7070" .. at .. "|r"
+    elseif kind == "lean" then
+        return sign .. string.format("|cff9a9a9a%d new quest%s for later|r", n, n == 1 and "" or "s"), "|cffff7070finish yours first|r"
     end
     return sign .. string.format("|cff9a9a9a%d turn-in%s waiting for their quest|r", n, n == 1 and "" or "s"), "|cffff7070click to show|r"
 end
@@ -2911,6 +2915,9 @@ local function updateList()
     -- (26.53.9) Your custom route waits: why, in the title, not only once in chat (Focus.lua).
     local waits = not following and ns.focus.WaitText()
     if waits then list.title:SetText((list.title:GetText() or "") .. "\n" .. ns.theme:ModeText("custom", waits)) end
+    -- Your quest log is nearly full: no new quests for now (LeanLog.lua).
+    local lean = ns.leanLog.RouterLine(#plan)
+    if lean then list.title:SetText((list.title:GetText() or "") .. "\n|cff9a9a9a" .. lean .. "|r") end
     -- The title has its words now, and it can take two lines or more ("... (4 blocked, listed below)  Finish the
     -- Barrens first"): your waypoint's line, your professions' (0.35.623) and the rows go under it, one under
     -- another (0.35.279: "it runs into the first line under it").

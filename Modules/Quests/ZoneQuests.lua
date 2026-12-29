@@ -60,7 +60,7 @@ ZQ.FROM_WHY = { high = "high", outgrown = "past", gone = "over", race = "notyou"
 
 -- Pure: a quest's word, its reason in a few words, and the whole reason (the tooltip). i = {
 --   inLog, logWord, logWhy (Flow Quest Log's), done, why, whyText (Q:WhyNot, Q.WhyText), dungeon,
---   onRoute, held, heldLong, heldAt, hidden, zoneOn (false: not one of your zones), zoneName,
+--   onRoute, held, heldLong, heldAt, lean (words: it waits, LeanLog.lua), hidden, zoneOn (false: not one of your zones), zoneName,
 --   logFull, level, myLevel, ceiling, floor, newOn, lowOn, noGiver, dropItem, chainAfter (the name of the lead-in it waits for, and chainWhy: LeadIns.lua),
 --   unpicked (D:Unpicked's words: a dungeon that isn't one of your runs: 26.52.44), notLooked (not among the quests Flow looks at), isGoal, fit (D.Fit's answer when a dungeon decides: 26.52.43) }
 function ZQ.Word(i)
@@ -75,6 +75,9 @@ function ZQ.Word(i)
         local long = "You can't take it now: " .. text .. "."
         if word == "high" then long = long .. " It comes onto your route when you reach that level, if " .. tostring(i.zoneName or "its zone") .. " is one of your zones." end
         return word, text, long
+    end
+    if i.lean then   -- (LeanLog.lua: finish what you have first, one dungeon at a time)
+        return "held", i.lean, "You could take it, but it " .. i.lean .. ". It comes onto your route by itself then. Taking it yourself is fine."
     end
     if i.dungeon then
         if i.onRoute then return "pick", "on your route, for " .. tostring(i.dungeon), "A step on your route: Flow sends you to pick it up, for " .. tostring(i.dungeon) .. "." end
@@ -493,6 +496,7 @@ function ZQ.Row(ent, c, src)
         if held then
             i.held = (N.ShortBlocked and N.ShortBlocked(held, 60)) or held.blockedShort or "held"
             i.heldLong, i.heldAt = held.blockedBy, held.heldAt
+            i.lean = held.leanHeld and held.blockedBy or nil
         end
         i.hidden = c.hidden[key] and true or nil
         i.isGoal = c.goals[key] and true or nil

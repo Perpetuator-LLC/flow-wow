@@ -19315,6 +19315,9 @@ ns:Register("test", "route kinds: battleground quests have their own tick, off u
     t:ok(Q.IsBattleground({ zoneOrSort = 2597 }) and Q.IsBattleground({ zoneOrSort = 3358 }), "Alterac Valley and Arathi Basin too")
     t:ok(Q.IsBattleground({ zoneOrSort = -25 }), "one under the quest data's Battlegrounds heading")
     t:ok(Q.IsBattleground(nil, "Battle of Warsong Gulch: 0 -> 3 Warsong Gulch Mark of Honor"), "a step that asks for marks of honor")
+    t:ok(Q.IsBattleground({ zoneOrSort = 16606 }), "Darkspear Islands, WoW: Forever's own")
+    t:ok(Q.IsBattleground({ zoneOrSort = 1, objectivesText = { "Bring 3 Marks of Honor from the new battleground." } }), "and one filed anywhere whose own words ask for marks")
+    t:ok(not Q.IsBattleground({ zoneOrSort = 1, objectivesText = { "Mark the graves of honor." } }), "but not any words of the kind")
     t:ok(not Q.IsBattleground({ zoneOrSort = 17 }, "Harpy Lieutenants: 2 -> 6 Harpy Lieutenant Ring"), "an ordinary Barrens quest isn't one")
     t:ok(not Q.IsBattleground(nil, nil), "nothing known: not one")
 

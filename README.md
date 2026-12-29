@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A leaner quest log** (26.53.44, not checked in game yet): with 10 free slots or fewer Flow finishes what you have before it takes new quests, and it fetches the quests of one dungeon at a time, the
+  one nearest to ready. It says so in the Flow Router, on the quest window and in Flow Quest Log; you can always accept a quest yourself.
 - **Train before you leave town, and right-click any profession step** (26.53.42, not checked in game yet): training you can do now goes before the zeppelin, boat, flight or long ride, with one trainer named. A
   right-click on a profession's tab, line, arrow or mark opens that step's menu: point the arrow there or at the trainer, put it on your custom route, hide it, or do only that profession for now.
 - **A missing buff stays on screen until you cast it** (26.53.41, not checked in game yet): out of a fight, out in the world, the button with Buffs has it on its plain key,
@@ -962,8 +964,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow Improvements carries a line only for a finished quest with no way onto your route (and why), and,
   while your quest log is nearly full, one for the unfinished quests you could drop. A finished quest is
   always handed in, however little XP it gives, and never one to drop. Flow never drops a quest by itself.
+- **A lean quest log** (26.53.44, not checked in game yet): with 10 of 40 slots free or fewer, no new quest is a step and Flow
+  accepts none for you, until 13 are free again. Still taken: the next part of a chain you're doing, class quests, what you
+  put on the route yourself or were walking to, and what your next dungeon needs. Of several ticked dungeons one is next: the
+  one with most of its quests held or done, then the one at your level, then the nearest. It stays next until it's done or
+  you put another first, go in, or join a group for it; the others say "after" it and keep the quests you hold for them.
 - **Shared quests are chosen** (0.35.950): a quest your party shares is accepted when it's on your route,
-  or it's about your level (3 above to 5 below), your log keeps more than 5 slots free, and it's a dungeon's
+  or it's about your level (3 above to 5 below), your log keeps more than 10 slots free, and it's a dungeon's
   quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,
   and a chat line says which were left and why. "Accept everything my party shares" (Flow Settings, In
   a group; `/flow questshare all`) takes them all, as before.

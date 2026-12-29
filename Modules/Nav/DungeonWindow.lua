@@ -256,13 +256,26 @@ function DW.LevelWords(d, level)
     return string.format("|cff%s%d levels %s you|r", ns.questLevels.TIERS[ns.questLevels.Tier(near, level)].hex, n, near < level and "below" or "above")
 end
 -- Pure: a row's third line (nil: none, and the row is as short as it was). on: it's on your route, so it says too when
--- nothing is left to do there. c: DW.WholeCounts (nil: not counted yet). -> it, and a shorter one
-function DW.FitLine(words, on, c)
+-- nothing is left to do there. c: DW.WholeCounts (nil: not counted yet); after: it waits its turn ("after Gnomeregan",
+-- LeanLog.lua). -> it, and a shorter one
+function DW.FitLine(words, on, c, after)
     local left
     if on and c and c.forYou > 0 and c.log + c.get == 0 then left = c.done >= c.forYou and "nothing left to do" or "nothing to do there now" end
+    local short = left and (c.done >= c.forYou and "done" or "later")
+    if on and not left and after then left, short = after, after end
     if not (words or left) then return nil end
     local dot = words and left and " \194\183 " or ""
-    return (words or "") .. dot .. (left or ""), (words or "") .. dot .. (left and (c.done >= c.forYou and "done" or "later") or "")
+    return (words or "") .. dot .. (left or ""), (words or "") .. dot .. (short or "")
+end
+-- "after <run>" when every run of yours in a dungeon waits its turn, or nil. on: its runs on your route.
+function DW.AfterText(on)
+    local after
+    for _, r in ipairs(on or {}) do
+        local a = ns.leanLog.After(r.key)
+        if not a then return nil end
+        after = after or a
+    end
+    return after
 end
 
 -- Pure: why a dungeon's box can't be ticked: d: a row of the list (D:Catalog); level: yours; above: how far above you one
@@ -556,7 +569,8 @@ function DW:Signature()
     -- (A boss beaten this visit: its line names it at the next look, within a second.)
     local V = ns.dungeonVisit
     local beaten = V and V.Beaten and V.Beaten() or 0
-    return tostring(ns.focus.WaitText()) .. "|" .. UnitLevel("player") .. "|" .. (D.gen or 0) .. "|" .. dirty .. "|" .. keys .. "|" .. tostring(DW.selected) .. "|" .. beaten
+    local nxt = ns.leanLog.Next()   -- (the run that's next: the others say "after" it)
+    return tostring(nxt and nxt.key) .. tostring(ns.leanLog.OwnRuns()) .. "|" .. tostring(ns.focus.WaitText()) .. "|" .. UnitLevel("player") .. "|" .. (D.gen or 0) .. "|" .. dirty .. "|" .. keys .. "|" .. tostring(DW.selected) .. "|" .. beaten
 end
 
 local function leftRow(f, i)
@@ -797,10 +811,14 @@ end
 -- Pure: a box's tooltip. on: its runs on your route (nil: none); runs: those it has; why: why it can't be ticked (nil: it can).
 function DW.BoxTip(name, on, runs, why)
     if on then
+        local turn = ns.leanLog.RunTip(on[1] and on[1].key)
         local wings = {}
         for _, r in ipairs(on) do if r.wing then wings[#wings + 1] = r.wing end end
         table.sort(wings)
-        return { name, "On your route" .. (#wings > 0 and (": " .. table.concat(wings, ", ")) or "") .. ".", "Click: off your route." }
+        local tip = { name, "On your route" .. (#wings > 0 and (": " .. table.concat(wings, ", ")) or "") .. "." }
+        if turn then tip[#tip + 1] = turn end
+        tip[#tip + 1] = "Click: off your route."
+        return tip
     end
     if why then return { name, "Not on your route.", why } end
     return { name, "Not on your route.", #(runs or {}) > 1 and "Click: on your route, with your questing: every wing with something left for you."
@@ -958,7 +976,7 @@ function DW:Refresh()
         local line, short = "counting...", nil
         if c then line, short = DW.LeftLine(c) end
         putFit(b.counts, line, short)
-        local fit, shortFit = DW.FitLine(DW.LevelWords(d, level), on ~= nil, c)
+        local fit, shortFit = DW.FitLine(DW.LevelWords(d, level), on ~= nil, c, DW.AfterText(on))
         b.fitText = fit
         putFit(b.fit, fit, shortFit)
         local h = DW.LEFT_ROW_H + (fit and DW.FIT_H or 0)
@@ -1002,7 +1020,8 @@ function DW:Refresh()
     if ok then tally = DQ.Tally(dqRows) end
     f.tally:SetText(tally)
     local runs = by[picked.key] or {}
-    f.runLine:SetText(DW.RunText(runs))
+    local after = DW.AfterText(routed[picked.key])
+    f.runLine:SetText(DW.RunText(runs) .. (after and (", " .. after) or ""))
     showRoute(f, routed[picked.key], runs, #runs == 0 and DW.WhyNoRun(picked, level, D.LEVEL_ABOVE) or nil)
     -- (26.53.9) Your custom route has this dungeon and waits: why, where you clicked it.
     local waits

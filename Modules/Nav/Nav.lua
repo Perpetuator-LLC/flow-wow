@@ -1321,6 +1321,12 @@ function N:Collect(gathered)
     end
     shown = PK.Keep(shown, unhidden, picked)
     left("zones", shown)
+    -- New quests that wait: your log is nearly full, or their dungeon isn't the next one (LeanLog.lua). Listed last of what's held.
+    local leanHeld = {}
+    do
+        local okL, keptL, heldL = pcall(ns.leanLog.Hold, shown, picked)
+        if okL then shown, leanHeld = keptL, heldL else ns:Log("nav", "lean log: " .. tostring(keptL)) end
+    end
     -- A step that waits for one you hid (a quest's hand-in, its objective
     -- hidden) can't be done yet either: off the route, with the reason
     -- (0.35.240: "Turn in: Centaur Bracers" at 10/15, its collect step hidden).
@@ -1410,6 +1416,7 @@ function N:Collect(gathered)
     local held
     shown, held = N.HoldCrafts(shown, present)
     for _, g in ipairs(held) do blockedGoals[#blockedGoals + 1] = g end
+    for _, g in ipairs(leanHeld) do blockedGoals[#blockedGoals + 1] = g end
     -- Profession steps (training, skill-ups) get their own faint arrow when
     -- it's on, so the quest arrow never sends you off to them.
     -- (On a custom route a profession step you picked is the route: the main arrow has it.)
