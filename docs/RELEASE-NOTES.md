@@ -9,6 +9,101 @@ How to cut a release: docs/PUBLISHING.md.
 
 # Release notes
 
+## Since 26.52.110
+
+**Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**
+In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
+and realm are taken out).
+
+Two busy days of changes (26.52.111 to 26.53.48). **What hasn't been tried:** all of it is self-tested, but none of it has
+been checked in the game yet, so every heading here says *(new, not checked in game)*. The one exception is marked. If
+something misbehaves, please open an issue.
+
+### Your quests and your route *(new, not checked in game)*
+- **Flow finishes what you have before it takes more.** With 10 free slots or fewer in your quest log, no new quests come
+  until 13 are free. The next part of a chain, class quests and your own picks still do, and you can accept any quest
+  yourself.
+- **It hands in when you need the room**: with a nearly full log, a place that takes several finished quests comes earlier,
+  if it's worth the walk. The arrow no longer leads to a quest you have no slot for.
+- **A step says what to do first**: "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw". The arrow goes to the
+  flame first, and the tooltip says whether you have the item or where it is.
+- **Whole areas on the world map**: point at a step and its regions light up, with a dot at each spot.
+- **"On your way"**, in the Flow Tracker and the Flow Router: what you do in passing, apart from the steps you walk to.
+  Things nearly every mob drops now and then, like the Green Hills pages, are one line there.
+- **One visit for two quests**: when a hand-in opens a quest right where you still have something to do, you hand in first,
+  then do both.
+- **Places full of elites wait while you're alone**, and Flow warns you on the way if you go anyway.
+- **Training is there and back**: when your class trainer is across the sea and worth it, the route has the way there, the
+  trainer, what else you have in that town, and the way home.
+- **Walk or fly is judged better**: by the ground you've really walked and how fast you usually travel. The arrow swings
+  less on the last stretch.
+- **Hold Ctrl as you click an NPC and the whole visit is yours**: Flow accepts, hands in and picks nothing there until you
+  close it and click again.
+- **Quest items in your bank or your mail count as yours**, and a quest to learn something waits until you can pay for it.
+
+### Dungeons and groups *(new, not checked in game)*
+- **See where each boss stands**: point at a boss in Flow Dungeon Map and a circle shows it on the picture. Every boss is a
+  numbered skull, dimmed once beaten; a rough spot says "about here". 193 bosses in 19 dungeons; Scholomance and the new
+  dungeons have none yet. The spots come from EzWoW Dungeon Route Guide: thank you to its authors, and to the CMaNGOS
+  project it builds on.
+- **One dungeon at a time**: with several ticked, Flow fetches the quests of the one nearest to ready. Put another first
+  and it's that one.
+- **Tick your dungeons in Flow Dungeon Map's list**, show only yours or those at your level, and click a quest for its
+  quest line and what to do now.
+- **Nothing left behind**: when the last boss is dead or you begin your hearthstone, Flow Dungeon Reminder names what your
+  quests still want in there.
+- **"What's next?" inside a dungeon**: a small panel in the arrow's place names your next step outside and the quickest way
+  to it.
+- **Escorts wait for you**: Flow leaves starting one to you. When someone in your group starts one, it says yes to "Join?" for
+  you; when you do, you hear who isn't on it.
+- **Tanks keep tanking**: with a healer near, Flow no longer tells you to cast a heal that ends your form or takes time.
+- **Threat bars stay on**: they could go out for the rest of a dungeon.
+- **Lighter in dungeons and raids**: your route and plans wait until you're out.
+
+### Your buttons *(new, not checked in game)*
+- **One key for every missing buff**: out of a fight, press your buffs button again and again for your own buffs, then your
+  group's, then the food or elixir you used last. Your own missing buff stays on the key until you cast it.
+- **Emergency heals on your heal button**: Frenzied Regeneration in Bear Form, and your healthstone, potion or bandage in a
+  fight. Potions and bandages work in Bear and Cat Form and don't end the form *(checked, in combat logs)*.
+- **Each heal, cure and buff has one press**, the same in every form, in a fight and out. Yours may move once with this
+  version, then they stay; a press you chose yourself doesn't move.
+- **Quick fingers get the right spell**: the Shift, Ctrl and Alt you hold as you press decide it, however fast you let go.
+- **Several enemies on you**: Flow stays with the spell you keep casting, such as Swipe.
+
+### Gear and bags *(new, not checked in game)*
+- **One click puts on all your best gear for a spec**: both rings and trinkets too. What stays in your bags is named, with
+  why.
+- **Click a set in a fight** and it goes on as soon as the fight ends; click again to cancel.
+- **Tooltips say what gear changes for you**: a green plus, a red minus or a yellow 0 for each spec.
+- **An upgrade for any set you keep gets the green arrow**, on quest rewards, rolls and boss drops, not only for the spec you
+  level as.
+- **Build sets keeps your specs apart**, and a set saved over can go back to how it was. A set saved wrong before this version
+  can't, so look yours over once.
+- **Bigger bags go to your bank**: one click there swaps one in, and the smaller one is sold instead.
+- **Tidier bags**: one good food instead of four; gear and bombs for a profession you don't have go; and materials wait for
+  the recipe that levels you, which is named with who sells it.
+- **Short tooltips on mobs**: three lines at most for what one drops for you. Hold Ctrl for the rest.
+
+### Professions *(new, not checked in game)*
+- **Train before you leave town**: training you can do now comes before the zeppelin, the boat, the flight or a long ride.
+- **Right-click any profession step**: point the arrow there or at the trainer, hide it, or "Do only Herbalism for now".
+- **Your professions are one row of tabs** at the top of the Flow Router. Rest on one to look, click to keep it open.
+
+### Auction house and gold *(new, not checked in game)*
+- **What makes you the most gold an hour**, at the top of Flow Auctions' Market view: your zones and dungeons, the beasts you
+  skin, and the herbs and ore you can gather.
+- **Post anything you pick**: right-click an item in your bags, or drag it onto Flow Auctions, and post it at Flow's price.
+- **Pause or stop the price read** with two small buttons on its bar. Leave and come back and it goes on, the bar no longer
+  hangs, and posting stutters less.
+- **Nothing marked for the auction house gets stuck in your bags**: it's posted, or it's a vendor's.
+
+### Your screen *(new, not checked in game)*
+- **Flow's pieces line up with each other** in Flow Edit Mode: a line shows when two are level, and the one you drag settles
+  there. Right-click a buff or a cooldown to choose where the icons stand.
+
+- Every feature, with where to click and the version it came in: [docs/FEATURES.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
+  Every version's own notes: [CHANGELOG.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/CHANGELOG.md).
+
 ## Since 26.51.24
 
 **Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**

@@ -58,6 +58,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   Trips are weighed at the speed of your long walks (26.53.26), so a few steps in another form don't change the flight.
 - **Post anything you pick** (26.53.24, not checked in game yet): with Flow Auctions open, right-click an item in your bags or drag it onto the
   window, and it's the first thing to post, at Flow's price, even if Flow would have kept it. Outgrown reagents in your profession pouch are offered too.
+- **Quick fingers get the right spell** (26.53.23, not checked in game yet): the keys you hold as you press a button's key
+  decide the spell, however fast you let go. Ctrl + Shift + F could cast plain F's.
 - **What makes you the most gold an hour** (26.53.16, not checked in game yet): at the top of Flow Auctions' Market view. Your zones and dungeons, the beasts you
   skin, and the herbs and ore you can gather, tried or not, best first, with how much time is behind each number.
 - **A trip across the sea does the town too** (26.53.15, not checked in game yet): trained in Moonglade and flown on to Thunder Bluff, the route has your bank and hand-in there before
@@ -93,8 +95,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   hearthstone, Flow Dungeon Reminder names each thing of yours still in there, the ones to pick up first.
 - **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag bigger than one in your bank isn't sold any more. One click on Flow
   Banker's Summary swaps it in, and the smaller one goes instead.
-- **Quick fingers get the right spell** (26.53.23, not checked in game yet): the keys you hold as you press a button's key
-  decide the spell, however fast you let go. Ctrl + Shift + F could cast plain F's.
 - **Emergency heals on your heal button** (26.52.117, not checked in game yet): in Bear Form its key is Frenzied
   Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then.
 - **Your heals, cures and buffs stay on one press** (26.52.115, not checked in game yet): the same in every form, in a fight and out. Change form in a fight and the small icons
@@ -121,8 +121,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   which step it is. Areas over each other are each named, in their own colours, which the world map, the Flow Tracker and the Flow Router share.
 - **Quests spread over a whole zone are done on the way** (26.52.95, not checked in game yet): the arrow goes by the steps that have one place, and the
   spiders that are everywhere come along: "Surgical Spidersilk 5/12" under "On your way". What's left of them comes last, before the hand-in.
-- **"On your way"** (26.53.37, not checked in game yet): one heading in the Flow Tracker and the Flow Router for what you do in passing. In the Flow Router it's at the top, with
-  your profession tabs; in the Flow Tracker under your steps, with a line of herbs, ore and beasts to look for here. Point at a row: its region lights up on the map, and the tooltip says where most of them are.
 - **An eye beside your step's mobs** (26.52.94, not checked in game yet): click the eye on a row in the Flow Tracker and Flow Look's key targets those
   mobs, with a sound when a named one shows. Click again: off. Several can be on at once (26.52.100): one key then
   targets the nearest free mob of any of them. Ctrl + click: only that one; right-click: every mob of its quest.
@@ -210,8 +208,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   quest items no quest of yours needs, spare quest starters and reagents nothing of yours uses go too, and library
   books become a step to the librarian. Each is a tick under Loot and selling; your own keep or sell choice still wins.
 
-- **Pause, stop or leave the price read** (26.53.36, not checked in game yet): the bar has pause and X at its right end. Paused, nothing more is asked until you go on; X ends it for this visit and Read prices starts it again. Posting, buying and your
-  own auctions go on either way. Opening the auction house looks up only what Flow hasn't seen there for 15 minutes, item by item, and a read you walked away from goes on where it stopped.
 - **See Flow read prices, and post at this visit's** (26.52.9, not checked in game yet): at the auction house a bar shows
   at once how far Flow is reading prices, your bags' things to post first (green), then the market; each Sell row in Flow
   Auctions says "reading price..." with Post greyed until its price is read, then shows it. Chat says when Flow skips a

@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.51.4.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.48.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -30,30 +30,28 @@ each marked "not checked in game yet": reports are very welcome.
 - **Hand-ins when your quest log needs room:** while it's nearly full, a place with several finished quests comes earlier on your route, if it's worth the walk, and the arrow never leads to a quest you have no slot for (not checked in game yet).
 - **A leaner quest log:** with 10 free slots or fewer Flow finishes the quests you have before it takes new ones, and it fetches the quests of one dungeon at a time, the one nearest to ready (not checked in game yet).
 - **Train before you leave town:** training you can do now goes before the zeppelin, boat, flight or long ride, with the trainer named; right-click any profession step to point the arrow there or at the trainer, hide it, or do only that profession for now (not checked in game yet).
-- **A missing buff stays on screen until you cast it:** out of a fight the buff button has it on its plain key, before a quest's item, loot or a snack; two off, one press each (not checked in game yet).
-- **Switch gear sets in a fight:** click a set's icon on your bags and it goes on the moment the fight ends; it glows with a small clock while it waits, and a second click takes it back (not checked in game yet).
+- **One key for every missing buff, and it stays until you cast it:** out of a fight, press your buffs button again and again: your own buffs, then each one your group lacks, on each person, then the food or elixir you used last, then back into your form (not checked in game yet).
+- **One click, all your best gear, in a fight too:** a gear set's icon on your bags puts on every upgrade for that spec, both rings and trinkets too, and names what stays behind and why. Clicked in a fight, it glows with a small clock and goes on the moment the fight ends (not checked in game yet).
 - **A step says what to do first:** when a quest's mob comes only after you use something somewhere, the step says so, the arrow goes there first, and its tooltip says whether you have the item (not checked in game yet).
+- **See where to go for a step:** point at any step and its whole region lights up on the world map, with a dot at each spot. The step you're on shows its own all the time, and what you do in passing stands under "On your way" in the Flow Tracker and the Flow Router (not checked in game yet).
 - **Pause or stop the price read:** two small buttons on the auction house's reading bar; leave and come back and it goes on, and each item is looked up again only after 15 minutes (not checked in game yet).
 - **Ctrl makes the whole visit yours:** hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you close it and click again; the tooltip and the quest window say so (not checked in game yet).
-- **Nobody misses the escort:** when someone in your group starts one, Flow says yes to "Join?" at once; start one yourself and a line in your chat names who isn't on it (not checked in game yet).
+- **Escorts wait for you, and nobody misses one:** Flow leaves a quest that starts an escort or a fight open until you press Accept. When someone in your group starts one, it says yes to "Join?" at once; when you do, a line in your chat names who isn't on it (not checked in game yet).
 - **"What's next?" inside a dungeon:** a small panel in the arrow's place says what's left of yours in there; one press names your next step outside and the quickest way to it: run out, hearthstone, a travel spell, or a portal to ask the mage for (not checked in game yet).
 - **Lighter in dungeons and raids:** your route, trails, profession plans and improvements wait until you're out; buttons, heals, threat bars and meters run as before (not checked in game yet).
-- **Escorts wait for you:** a quest that starts an escort or a fight the moment it's accepted is never accepted for you; its page stays open until you and your group are ready (not checked in game yet).
 - **Tanks keep tanking:** in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that would end your form or take time to cast (not checked in game yet).
 - **Walks counted by the ground you've walked:** how far the next zone is goes by your own trails, not straight lines over the hills, so walking or flying is judged better (not checked in game yet).
 - **Post anything you pick:** with Flow Auctions open, right-click an item in your bags or drag it onto the window, and post it at Flow's price, even if Flow would have kept it (not checked in game yet).
+- **Quick fingers get the right spell:** the Shift, Ctrl and Alt you hold as you press a button's key decide the spell, however fast you let go (not checked in game yet).
 - **What makes you the most gold an hour:** Flow Auctions' Market view compares your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not (not checked in game yet).
-- **A trip across the sea does the town too:** on a training trip, the bank, hand-ins and quests to pick up in the city you're in, or a short walk away, come before the hearthstone home (not checked in game yet).
+- **Training trips go there and back:** when your class trainer is across the sea and worth it, the route has the way there, the trainer, the bank and hand-ins of the town you're in, and the way home, then carries on where you were (not checked in game yet).
 - **Tidier bags and crafting:** one food instead of four, gear and bombs for a profession you don't have go, and materials wait for the recipe that levels you, which is named with who sells it (not checked in game yet).
-- **See what a dungeon still wants from you:** click a quest in Flow Dungeon Map for its quest line, what to do now and the way there; the list says how far below or above you each dungeon is (not checked in game yet).
-- **Training trips go there and back:** when your class trainer is across the sea and worth it, the route has the teleport, the trainer and the hearthstone home as its next steps, then carries on where you were (not checked in game yet).
-- **Tick the dungeons you're doing:** each dungeon in Flow Dungeon Map's list has a box that puts it on your route, and two filters show only your dungeons, or only those at your level (not checked in game yet).
+- **Tick the dungeons you're doing:** each dungeon in Flow Dungeon Map's list has a box that puts it on your route; show only yours, or only those at your level. Click a quest there for its quest line, what to do now and the way there (not checked in game yet).
 - **Rare drops are one step:** things nearly every mob around drops now and then, like the Green Hills pages, are one line "on the way" and one step to buy them when they're cheap, not a dozen walks (not checked in game yet).
-- **One key for every missing buff:** out of a fight, press your buffs button again and again: your own buffs, then each one your group lacks, on each person, then the food or elixir you used last, then back into your form. Its edge pulses while something's missing (not checked in game yet).
 - **Short tooltips on mobs:** what a mob drops for you in three lines at most, fifteen pages of one book as one line with the chance of any of them. Hold Ctrl for the rest (not checked in game yet).
 - **Build sets keeps your specs apart:** each spec's own set goes on before it's saved, your own gear comes back after, and a set saved over can go back to how it was (not checked in game yet).
 - **Warns about places full of elites:** a quest thing or a quest giver in the middle of elites waits while you're alone, and Flow says "Elites ahead" on the way when you go anyway (not checked in game yet).
-- **One click, all your best gear:** a gear set's icon on your bags puts on every upgrade for that spec, both rings and trinkets too. What stays behind is named with why, and a yellow arrow marks an upgrade that waits for you (not checked in game yet).
+- **What can I gather here?** The top of the Flow Router has a tab for each of your gathering professions, all in one row. Point at Herbalism, Mining, Skinning or Fishing and a drawer lists what this zone has; point at a herb or a beast and the map shows where it is, and what skinning it gave you (not checked in game yet).
 - **Tooltips say what gear changes for you:** each spec's icon with a green plus, a red minus or a yellow 0 against what you have, instead of the item's own score (not checked in game yet).
 - **An upgrade for any set you keep:** a quest reward that's better for your bear gets Flow's green arrow too, not only one for the spec you level as, and it says for which. Loot rolls, vendors, crafts and boss drops go by the same specs (not checked in game yet).
 - **Nothing of yours left behind in a dungeon:** when the last boss is dead, or you begin your hearthstone, Flow names each thing your quests still want in there, the ones to pick up first (not checked in game yet).
@@ -62,8 +60,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Your heals, cures and buffs stay on one press:** the same in every form, in a fight and out. Change form in a fight and the small icons show the new form's spells (not checked in game yet).
 - **One visit for two quests:** when handing in a quest opens another one right where you still have something to do, the route hands it in first, then has you do both together (not checked in game yet).
 - **Flow's pieces line up with each other:** in Flow Edit Mode drag the cooldowns near your buffs, or any piece near any other. A line shows when they're level and it settles exactly there. Choose where the icons stand too: right-click a buff or a cooldown (not checked in game yet).
-- **See where to go for a step:** point at any step and its whole region lights up on the world map, with a dot at each spot, thicker where many stand together. The step you're on shows its own all the time (not checked in game yet).
-- **What can I gather here?** The top of the Flow Router has a tab for each of your gathering professions, all in one row. Point at Herbalism, Mining, Skinning or Fishing and a drawer lists what this zone has; point at a herb or a beast and the map shows where it is, and what skinning it gave you (not checked in game yet).
 - **Collapse always-on buffs:** in Flow Buffs, forms, tracking and auras become a line of plain icons at the bottom, under the buffs with a timer. Right-click a buff to tick it (not checked in game yet).
 - **Find the quest giver:** click the eye beside a step to accept or hand in a quest, press Flow Look's key, and they're targeted with a star over their head. Your "Out in the world" button does it too, with no extra key (not checked in game yet).
 - **Flow Look borrows its key:** pick any key, also one your action bar has. It targets the mob while Flow Look looks for one, and it's your action bar's again when it doesn't (not checked in game yet).
@@ -98,14 +94,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Flow Buffs, your way:** right-click a buff for how many to show, a list or icons in rows, icons per row, the width, the icon size, which way it grows, your debuffs with your buffs or apart, and sort by time left; it changes at once, in a fight too (not checked in game yet).
 - **Flow windows in a fight:** every Flow window and right-click menu opens, moves and takes your changes while you're being hit; what the game locks then (a key, a button's set-up) is applied when the fight ends (not checked in game yet).
 - **Buying for your route without the loop:** what you bought comes off the list at once, a step never buys past what it needs ("You already have 2 of 2"), your press goes first even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game yet).
-- **Picked zones done for now:** the Flow Router names the zones you're working ("Finishing Desolace, Thousand Needles, The Barrens and 1 more first"); a picked zone with nothing left at your level is marked done in the Zones list, keeps its tick and comes back by itself (not checked in game yet).
-- **Click-cast macros that always cast your best rank:** Flow makes an "F Thorns" macro for each heal, cure, buff for others and resurrection, keeps them up to date by itself, and you drag each onto its click in Click Casting once (not checked in game yet).
-- **"Add to my custom route" everywhere, Ctrl to start over:** every place that adds to your custom route says so; hold Ctrl and it reads "Set as my custom route (clears it first)". And "Later: hide for 2 levels" puts a step away until you've grown into it (not checked in game yet).
-- **Flow Look sets up its own macro and key:** `/flow look` picks the mob (by its whole name, learned when Flow sees it), the spell and the key, then makes the macro and binds the key in two steps; spam it and it targets and tags the rare the moment it's in reach. A Look item on Flow Top Bar
-- **Waylaid Crates, weighed in numbers:** sold empty unless a quest wants them or you'd spend the Merchant's Favor on recipes for your professions; then the cheapest are filled first, and the reason says what each costs (not checked in game yet).
-- **Kept things worth selling:** Flow Improvements names food and other things Flow keeps that the auction house pays well for, such as Deviate Fish; Flow never sells them for you (not checked in game yet).
-- **Flow Top Bar items with options of their own:** right-click any item; bag slots (your profession pouch and keyring too) to drag bags on and off, a click on the hearthstone's icon to hearth, durability item by item with a repair estimate (not checked in game yet).
-- **Get my XP bonuses:** one tick in the route menu puts the Cozy Sleeping Bag's quest chain, Well Fed food to cook
   or buy, and a quiet bag reminder on your route (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
@@ -115,7 +103,10 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
 **The easy buttons**
 - An icon shows the spell to press next; one key casts it. Shift, Ctrl and Alt + the key are
   your heal, your second attack and your potion.
-- A second button for buffs, food, drink and bandages between fights; up to four in all.
+- A second button for buffs, food, drink and bandages between fights; up to four in all. Out of a
+  fight, press the buffs button until you and your group have every buff.
+- Emergency heals on the heal button: your form's or class's own, then the healthstone, potion or
+  bandage you carry. Click-cast macros for your heals and buffs, kept at your best rank.
 - Out of a fight the key does your step's action: loot, skin, gather, fish, use a quest's item.
 - Flow Cooldowns (right-click an icon for its options), a threat bar and combo points on nameplates.
 
@@ -126,39 +117,55 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
   and the route drawn on the world map.
 - It sticks with the step it sent you to. It learns the paths you walk, how long your trips
   take, the game's flight routes and where NPCs stand.
-- You choose the zones, the kinds of step, and can build a custom route of your own.
+- Point at a step and its whole region lights up on the world map. "On your way" lists what you do in
+  passing.
+- When your quest log is nearly full it hands in first; it keeps you out of places full of elites
+  while you're alone.
+- You choose the zones, the kinds of step, and can build a custom route of your own, or let Flow Plan
+  make one from what you want to do.
 
 **Quests**
-- Accepts the quests on your route and turns in finished ones (two ticks on the quest window).
+- Accepts the quests on your route and turns in finished ones (two ticks on the quest window). Hold
+  Ctrl as you click an NPC and the whole visit is yours; an escort waits until you press Accept.
+- Says what to do first when a mob has to be called: use this there, then kill it.
 - Marks on nameplates: kill, drops what you need, talk. A mob's tooltip says what it drops for
   your quests and how often; with Ctrl, what skinning it gives you and what it has dropped for you.
 - Flow Quest Log, Flow Quest Line, quest items kept or banked until they're needed.
 
 **Dungeons**
 - Flow Dungeon Map: every dungeon in one window, with its picture, quests, bosses in order and loot judged for your spec.
-  Tick the dungeons you're doing: they go on your route, with their quests picked up first.
+  Tick the dungeons you're doing: they go on your route, with their quests picked up first, one dungeon
+  at a time. Point at a boss and a circle shows where it stands on the picture.
+- Flow Dungeon Reminder: what your quests still want in there, before you leave. "What's next?" names
+  your next step outside and the quickest way to it.
 
 **Gear, bags and the bank**
-- A score for each role on item tooltips; gear sets kept for your other specs; Need or Greed
-  hints on rolls; Flow Talents lays a levelling build over the trees.
+- What an item changes for each of your specs on its tooltip: a green plus, a red minus or a yellow 0.
+  Gear sets kept for your specs, put on with one click, also in a fight (they go on when it ends).
+  Need or Greed hints on rolls; Flow Talents lays a levelling build over the trees.
 - Marks on bag items (equip, sell, auction, quest, crafting); Flow Seller lists what to sell and
-  why; Flow Banker says what to put in the bank and what's there.
+  why; Flow Banker says what to put in the bank and what's there, and swaps bigger bags in.
 
 **Professions**
 - Flow Professions, Flow Crafting Plan (what to make, what to buy, where to learn it) and Flow
   Batch (tick what your bags can make, press Make). Skill-ups become steps on your route.
+- A row of tabs at the top of the Flow Router: what this zone has to gather, and where. Training you
+  can do now comes before you leave town.
 
 **Auctions and gold**
 - Flow Auctions: what to post and at what price, deals worth buying, the market in one table.
   Flow Prices charts an item's price over time. A ledger says whether the auction house is paying.
+- Post anything you pick at Flow's price, and see what makes you the most gold an hour.
 
 **In a group**
 - Flow Meters (threat, damage, healing, deaths, a whole run) and Flow Deaths (how each death
-  went). A party route, group buffs on your key, quests shared.
+  went). A threat bar under each enemy's health bar. A party route, group buffs on your key, quests
+  shared.
 
 **Yours to arrange**
 - Flow Settings (searchable), Flow Setup (the game settings Flow suggests), Flow Edit Mode (show,
-  hide and move every piece). Hold Ctrl and drag anything of Flow's.
+  hide and move every piece; they line up with each other). Hold Ctrl and drag anything of Flow's.
+- Flow Top Bar, Flow Unit Frames and Flow Buffs, each off until you tick it.
 
 ## Install
 
