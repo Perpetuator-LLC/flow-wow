@@ -29,6 +29,7 @@ ns:Register("test", "buff cycle: when a buff waits, for every class: each form, 
     t:eq(N(false, true), true, "your pull reaches it: near")
     t:eq(N(false, nil), false, "not within 28 yards: far")
     t:eq(N(nil, nil), nil, "not said")
+    ns.buffCycle.stand = nil   -- (the game asked, not a test's own state)
     t:runs("your own state now", ns.buffCycle.HeldNow, {})
     -- Travel or Aquatic Form go by what the form is for (FormsNoList.lua), so no form's name stands in the rule.
 end)

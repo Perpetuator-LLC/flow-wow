@@ -894,6 +894,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   `HL.New(name, clear)` gives a list `Enter(row)` / `Leave(row)`, and `clear()` (back to your step)
   runs only `HL.GRACE` (0.15 s) after a leave with no other row entered. A new list that does something
   on hover uses both; the self-test "hover list: neighbouring rows' mouse areas touch" checks the lists.
+  `HL.WidestGap(rows, all, heads)`: the space a heading stands in between two groups of rows is no gap (26.53.43).
 - The Flow Router's head (`Modules/Nav/MapOverlay.lua`, 26.52.64): `M.HeadLayout(titleHeight, wp, prof, tabs, drawer, way)` says where your
   waypoint's line, the heading "On your way", the one line for professions, their row of tabs, its drawer, the steps done in passing and the rows go, each under the one before, and `M.HeadFit` how many rows fit.
   `updateList` asks once the title has its final words. A new standing line goes in there, never at a height of its own.
@@ -2035,6 +2036,8 @@ both windows as the player left them after.
 - **What you're in the middle of is put aside for each test** (26.53.12, `Modules/TestAside.lua`): `ns.tests.RunOne` calls `A.Take` before a test and `A.Back` after it, `R.MendLight` calls `A.BackAll` for one that was stopped.
   The trip there and back, picks, custom route, hidden steps, a crossing or flight set off with, and the crossings on the route are gone during a test, so a made-up step is picked as itself whichever continent you're on; the route's steps and plan
   stay and are put back. It matters most at a reload: the tests run before the step you were on and your picks are saved (the order in `Flow.toc`). Where you stand isn't stood in for: a test that needs a place stands in `N.PlayerPos`.
+- **A test starts standing still, however you are** (26.53.43, `Modules/Rotation/BuffCycle.lua`): `BC.State`, what the buffs' rule `BC.Held` goes by (form, moving, riding, hidden, eating, on a flight), gives `BC.stand` when it's set,
+  and a `testAside` sets it to `BC.STILL`. A test of another state puts its own there; one that wants the game asked sets it to nil.
 - **A test starts outside, wherever you are** (26.53.27, `Modules/Inside.lua`, `ns.inside`): the one place that asks the game whether you're in a dungeon. `I.Where()` gives inside or not and the kind (`party`, `raid`, `pvp`, ..., `none`),
   `I.Info()` its name, difficulty and number. Each caller keeps its own meaning (a dungeon only, a raid too, anything inside). `I.stand` is a test's own place (`{ kind, name, difficulty, id, map }`), put aside by a `testAside`; light mode's one-second
   answer isn't carried between the two. `tools/lint.ps1` refuses `IsInInstance` and `GetInstanceInfo` in any other file.

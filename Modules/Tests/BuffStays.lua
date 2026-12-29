@@ -160,6 +160,7 @@ ns:Register("test", "buff stays: an enemy you target holds them only where the k
     local ctx = { hostile = true, near = true }
     local where = 4
     with(J, "Where", function() return where end, function() with(BC, "Held", function(s) return s.hostile and s.near ~= false and BC.NEAR_WORDS or nil end, function()
+        BC.stand = nil   -- (the game asked, not a test's own state)
         t:runs("your own state is read", BC.State)
         for _, b in ipairs({ 2, 3, 4 }) do where = b; t:eq(BC.HeldNow(ctx), nil, "Buffs on button " .. b .. ": a mob targeted and near holds nothing") end
         where = 1

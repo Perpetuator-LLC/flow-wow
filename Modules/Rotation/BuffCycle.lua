@@ -86,7 +86,10 @@ ns:On("PLAYER_TARGET_CHANGED", BC.ForgetNear)
 
 -- Your own state now, read once for a moment (asked for every buff rule, ten times a second).
 local state, stateAt = {}, -1
+-- (26.53.43: a self-test has a state of its own, BC.stand: a druid reloaded running in Travel Form, and the test of the
+-- group's buffs failed because they rightly wait then.)
 local function read()
+    if BC.stand then return BC.stand end
     local now = GetTime()
     if now - stateAt < 0.1 and now >= stateAt then return state end
     stateAt = now
@@ -111,6 +114,16 @@ local function read()
 end
 BC.State = read
 function BC.ForgetState() stateAt = -1 end
+-- Self-tests start standing still in no form, on foot, not hidden, eating or on a flight, however you really are; one that
+-- wants something else puts it in BC.stand: { form, travel, moving, mounted, stealthed, taxi, busy }, or nil to ask the game.
+BC.stand = nil
+BC.STILL = {}
+ns:Register("testAside", "body", {
+    of = function() return BC end,
+    none = { "back" },
+    keep = { "stand" },
+    start = function() BC.stand = BC.STILL end,
+})
 
 -- Why your buffs wait now, or nil. c: the rotation's context ({ inCombat, hostile, near }; nil: only you are asked about).
 function BC.HeldNow(c)

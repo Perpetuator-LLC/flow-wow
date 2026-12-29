@@ -187,6 +187,12 @@ local function rowsOf(f)
     for _, b in ipairs(f.listRows) do if b:IsShown() then by[b.key] = b; names[#names + 1] = b.dungeonName:match("(%a+)$") end end
     return by, table.concat(names, " ")
 end
+-- (26.53.43) Every row starts where the one above it ends, and what stands between two is the heading's own line.
+local function noGap(t, f, what)
+    local HL, DW = ns.hoverList, ns.dungeonWindow
+    t:near((HL.WidestGap(f.listRows, false, f.listHeads)), 0, 0.01, what .. ": no gap to point at but where a heading stands")
+    t:ok((HL.WidestGap(f.listRows)) <= DW.HEAD_H + 0.01, what .. ": and no wider there than its line")
+end
 local function click(t, b, what)
     b:SetChecked(not b:GetChecked())   -- (as the game does before the click is told)
     t:runs("a click runs: " .. what, b:GetScript("OnClick"), b, "LeftButton")
@@ -199,9 +205,11 @@ ns:Register("test", "click: the dungeon list's two filters, My dungeons and My l
         t:eq(#f.filters, 2, "two filters, no more")
         t:eq(select(2, rowsOf(f)), "Abbey Burrow Crypt Eyrie", "both off: every dungeon")
         t:ok(not mine:GetChecked() and not level:GetChecked(), "and neither is ticked")
+        noGap(t, f, "no filter")
         click(t, level, "My level")
         t:eq(select(2, rowsOf(f)), "Abbey Burrow", "those the Dungeons menu lists")
         t:ok(nav.dungeonListLevel == true, "remembered")
+        noGap(t, f, "My level")
         click(t, mine, "My dungeons, with it")
         t:eq(select(2, rowsOf(f)), "Abbey Burrow", "nothing on your route: still those at your level")
         nav.dungeonRun = { key = C .. ":", dungeon = C, name = "Test Crypt" }
@@ -213,9 +221,11 @@ ns:Register("test", "click: the dungeon list's two filters, My dungeons and My l
         local _, _, _, _, y2 = by[A]:GetPoint(1)
         local _, _, _, _, y0 = by[C]:GetPoint(1)
         t:ok(y0 - by[C]:GetHeight() >= y1 and y1 > y2, "the second between the two, over no row")
+        noGap(t, f, "both, a heading over each")
         click(t, level, "My level off")
         t:eq(select(2, rowsOf(f)), "Crypt", "only your dungeons")
         t:ok(not f.listHeads[1]:IsShown() and not f.listHeads[2]:IsShown(), "one filter: no headings")
+        noGap(t, f, "My dungeons")
         t:ok(nav.dungeonListLevel == nil, "remembered as off")
         t:ok(DW.selected == B and f.summary:GetText() ~= "" and f.addRoute:IsEnabled(), "the picked dungeon is still shown and usable, though its row isn't")
         DW.searchText = "burr"

@@ -6302,10 +6302,11 @@ ns:Register("test", "target button: buffs your group, the right buff for each pe
         with(E, "GroupCovered", function(x, r) return covered[x.name .. ":" .. r.spell] == true end, function()
         with(E, "Knows", function(_, sp) return knows[sp] == true end, function()
         with(E, "Ready", function() return true end, function()
+        with(E, "ManaShare", function() return 1 end, function()
             E.ClearGroupCache()
             s = E:GroupBuff(ctx, def, 1000)
             E.ClearGroupCache()
-        end) end) end) end) end) end)
+        end) end) end) end) end) end) end)
         return s
     end
     local pal = ns:Get("rotation", "PALADIN")
@@ -6335,6 +6336,28 @@ ns:Register("test", "target button: buffs your group, the right buff for each pe
     ctx.hostile = true
     t:eq(run(pal, pk, {}), nil, "not while you have an enemy targeted")
     ctx.hostile = old
+    -- (26.53.43) However you are yourself: they wait on the move in a travel form, riding, hidden, eating or on a flight, and
+    -- are there again once you stand still, for every class that has some. A buff of your own that's off never holds them.
+    local BC, every = ns.buffCycle, {}
+    for class, def in ns:Each("rotation") do
+        if def.groupBuffs then
+            local all = {}
+            for _, r in ipairs(def.groupBuffs) do all[r.spell] = true end
+            every[class] = { def = { groupBuffs = { unpack(def.groupBuffs) } }, knows = all }
+        end
+    end
+    t:ok(every.DRUID and every.PALADIN, "druids and paladins have buffs for others")
+    for class, c in pairs(every) do
+        for _, me in ipairs({ { travel = "Travel Form", moving = true }, { mounted = true, moving = true }, { stealthed = true }, { busy = true }, { taxi = true } }) do
+            BC.stand = me
+            t:eq(run(c.def, c.knows, {}), nil, class .. ": they wait (" .. tostring(BC.HeldNow(nil)) .. ")")
+        end
+        for _, me in ipairs({ {}, { travel = "Travel Form" }, { mounted = true }, { form = "Cat Form", moving = true } }) do
+            BC.stand = me
+            t:ok(run(c.def, c.knows, {}) ~= nil, class .. ": and are offered " .. (me.form or me.travel or me.mounted and "on a mount" or "in no form") .. (me.moving and ", running" or ", standing still"))
+        end
+    end
+    BC.stand = BC.STILL
     t:eq(ns.cast._describe({ spell = "Thorns", kind = "buff", unit = "party1" }), "/cast [@party1] Thorns", "the press casts on them")
     end
     if not J then return body() end

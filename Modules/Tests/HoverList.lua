@@ -38,17 +38,31 @@ ns:Register("test", "hover list: neighbouring rows' mouse areas touch, in every 
     t:eq(top, -100, "its top where it was")
     t:eq(bottom, -118, "its bottom where the next row starts")
     t:eq(HL.Cover(fakeRow(0, 18, parent), 18, 18), 0, "rows that touch: nothing to cover")
+    -- (26.53.43) A heading between two groups of rows is no gap; a hidden one, another list's or one elsewhere explains none.
+    local above, under, head = fakeRow(0, 32, parent), fakeRow(-52, 32, parent), fakeRow(-36, 12, parent)
+    t:eq((HL.WidestGap({ above, under })), 20, "20 with nothing in it: a gap")
+    t:eq((HL.WidestGap({ above, under }, false, { head })), 0, "a heading stands there: none")
+    t:eq((HL.WidestGap({ above, under, fakeRow(-90, 32, parent) }, false, { head })), 6, "the gap after it still counts")
+    t:eq((HL.WidestGap({ above, under }, false, { fakeRow(4, 12, parent), fakeRow(-36, 12, {}) })), 20, "a heading over the list, or in another: still a gap")
+    head.IsShown = function() return false end
+    t:eq((HL.WidestGap({ above, under }, false, { head })), 20, "one that's hidden: still a gap")
     -- The lists themselves, as built (all rows: the ones past the end stand where they'd go).
-    local function check(name, rows, shownOnly)
+    local function check(name, rows, shownOnly, heads)
         if not rows or #rows < 2 then return end
-        local gap, n = HL.WidestGap(rows, not shownOnly)
+        local gap, n = HL.WidestGap(rows, not shownOnly, heads)
         -- (0.35.863) Within a hundredth of a pixel: the game's sizes come back with float noise
         -- (7e-05 in Flow Router at UI scale 0.64), a gap no mouse falls into.
         if n >= 2 then t:near(gap, 0, 0.01, name .. ": no gap between rows (" .. n .. " rows)") end
     end
     local M = ns.mapOverlay
     check("Flow Router", M and M._ListRows and M._ListRows())
-    check("Flow Tracker", _G.FlowTracker and _G.FlowTracker.rows)
+    -- (26.53.43: only the rows shown. Since "On your way" the others stay where they last were, above or under its heading.)
+    local FT = _G.FlowTracker
+    check("Flow Tracker", FT and FT.rows, true, FT and { FT.way })
+    for i, r in ipairs(FT and FT.rows or {}) do
+        local from, to = HL.HitSpan(r)
+        if from then t:near(from - to, 17, 0.01, "Flow Tracker: row " .. i .. " reaches down to the next") end
+    end
     local QRf = ns.questReview and ns.questReview._Frame and ns.questReview._Frame()
     check("Flow Quest Log", QRf and QRf.rows)
     local QLf = ns.questLine and ns.questLine._Frame and ns.questLine._Frame()
@@ -59,7 +73,7 @@ ns:Register("test", "hover list: neighbouring rows' mouse areas touch, in every 
         for _, h in ipairs(DWf.headers or {}) do both[#both + 1] = h end
         for _, r in ipairs(DWf.rows or {}) do both[#both + 1] = r end
         check("Flow Dungeon Quests", both, true)
-        check("Flow Dungeon Quests' dungeons", DWf.listRows, true)
+        check("Flow Dungeon Quests' dungeons", DWf.listRows, true, DWf.listHeads)
     end
     -- A menu with a line across, as it's laid out.
     local Menu = ns.menu

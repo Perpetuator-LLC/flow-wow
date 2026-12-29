@@ -47,6 +47,8 @@ registry first, or add one.
   back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
   The route you're in the middle of (a trip, picks, a custom route, hidden steps, the crossings) is put aside for every test and back after it
   (26.53.12, `Modules/TestAside.lua`): register new state of that kind as a `testAside`.
+  A test starts standing still in no form, on foot, not hidden or eating (26.53.43, `ns.buffCycle.stand`; nil there asks the game): the buffs' own rule only.
+  Mana, being dead and a group are still the player's: stand in for Flow's own function (`E.ManaShare`, `DL.Ghost`).
   A test also starts outside, wherever the player is (26.53.27): Flow asks "in a dungeon?" only through `ns.inside.Where()` / `ns.inside.Info()`
   (`Modules/Inside.lua`; lint refuses the game's own calls elsewhere), and a test that wants a dungeon stands in `ns.inside.stand`.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").

@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.43
+
+- Nothing changes in how Flow plays. Two of its self-tests failed when you reloaded while running in Travel Form, or with both filters of the dungeon list ticked. Flow itself was right both times: buffs for your group wait while you're on the move in a travel form and are back once you stand still, and the space in the dungeon list is its heading "At my level". The tests now give the same answer however you stand, in every class. So do three more that would have failed when you were dead, hidden, or had things "On your way" in the Flow Tracker.
+
 ## 26.53.42
 
 Not checked in game yet:

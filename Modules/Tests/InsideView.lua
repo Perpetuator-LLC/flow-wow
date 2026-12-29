@@ -197,6 +197,7 @@ local function inside(fn)
     local ok, err
     swaps({ { DL, "cur", visit }, { DL, "looked", { 1, 2 } }, { DL, "lookedAt", visit }, { DT, "BossesAhead", function() return { { name = "The Last" } }, 3 end },
         { D, "Indexing", function() return false end }, { ns, "InFight", function() return calls.fight == true end },
+        { DL, "Ghost", function() return false end },   -- (26.53.43: reloaded as a ghost, you're "in there" until you're back in your body)
         { IV, "Spot", function() return at, true end }, { N, "litePending", nil }, { ns.reveal, "Shown", function() return true end }, { N, "intro", nil },
         { ns.db.nav, "enabled", true }, { ns.db.nav, "insidePanel", nil }, { ns.quests, "LogEntries", function() return calls.log end },
         { N, "Gatherer", function() local n = 0 return function() n = n + 1; calls.at = N.standAt; return n == 3, {} end end },

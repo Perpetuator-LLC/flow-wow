@@ -138,7 +138,10 @@ ns:Register("test", "click: Copy to and Reset, for one situation and for all", f
         for _, it in ipairs(got.items or {}) do
             if it.func then n = n + 1; if it.text == S.Name(other) then row = it end end
         end
-        t:eq(n, #S.Keys() - 1, "every other situation, not itself")
+        -- (26.53.43: counted, not one less than all: hidden by Shadowmeld you're in one that isn't on your class's list.)
+        local others = 0
+        for _, k in ipairs(S.Keys()) do if k ~= now then others = others + 1 end end
+        t:eq(n, others, "every other situation, not itself")
         if row then pcall(row.func) end
         t:eq(P.Of(b, "shift", other) and P.Of(b, "shift", other).spell, "Flow Test Spell", "copied: the other has it")
         t:ok(P.Of(b, "shift", now) ~= nil, "and this one keeps it")

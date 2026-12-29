@@ -5,6 +5,20 @@ local _, ns = ...
 local with = ns.tests.With
 local A = ns.testAside
 
+ns:Register("test", "tests: each starts standing still in no form, however you are yourself (26.53.43)", function(t)
+    local BC = ns.buffCycle
+    t:eq(BC.HeldNow(nil), nil, "nothing of yours holds a buff in a test")
+    local mine, way = { travel = "Travel Form", moving = true }, { form = "Cat Form", at = GetTime() }
+    BC.stand, BC.back = mine, way
+    t:ok(BC.HeldNow(nil) ~= nil, "running in Travel Form: they wait")
+    A.Take()
+    local held, back = BC.HeldNow(nil), BC.back
+    BC.stand, BC.back = { taxi = true }, { form = "Bear Form", at = 0 }
+    A.Back()
+    t:ok(held == nil and back == nil, "during a test: standing still, no way back into a form")
+    t:ok(BC.stand == mine and BC.back == way, "after it: as it was")
+end)
+
 ns:Register("test", "tests: a trip, picks and a custom route of yours are put aside for each test, and back exactly", function(t)
     local N, C, RT, PK, F = ns.nav, ns.crossings, ns.roundTrip, ns.picks, ns.focus
     -- Yours: over there on a trip, a custom route of a line, a step put first, a crossing on the route.

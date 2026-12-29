@@ -55,7 +55,9 @@ end
 -- touch or overlap), and how many rows it looked at. Only rows that hang from the
 -- same frame count, and only the shown ones unless all (rows past a list's end
 -- still stand where they'd go).
-function HL.WidestGap(rows, all)
+-- heads (26.53.43): the list's headings ("At my level"). The space a shown one stands in is no gap: it's a line of its
+-- own between two groups, with nothing to point at.
+function HL.WidestGap(rows, all, heads)
     local spans, parent = {}, nil
     for _, r in ipairs(rows or {}) do
         if all or r:IsShown() then
@@ -66,10 +68,17 @@ function HL.WidestGap(rows, all)
         end
     end
     table.sort(spans, function(a, b) return a[1] > b[1] end)
+    local function headed(from, to)
+        for _, h in ipairs(heads or {}) do
+            local _, rel, _, _, y = h:GetPoint(1)
+            if h:IsShown() and rel == parent and y and y <= from and y > to then return true end
+        end
+        return false
+    end
     local widest = 0
     for i = 2, #spans do
-        local gap = spans[i - 1][2] - spans[i][1]
-        if gap > widest then widest = gap end
+        local from, to = spans[i - 1][2], spans[i][1]
+        if from - to > widest and not headed(from, to) then widest = from - to end
     end
     return widest, #spans
 end
