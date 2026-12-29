@@ -696,7 +696,8 @@ local function onRoster()
     end
     -- Someone left: drop their progress; someone joined: they get ours.
     for name in pairs(progress) do
-        if not ((UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name))) then
+        -- (26.53.35: by the group's own names too; "First Last" may not be a name the first two know.)
+        if not ((UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name)) or ns.escortParty.UnitOf(name)) then
             progress[name], joinedBy[name] = nil, nil
             if scope == "theirs" and focus == name then H:Stop(name .. " left the group") end
             if scope == "combined" then changed() end

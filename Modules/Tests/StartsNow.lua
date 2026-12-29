@@ -1,6 +1,6 @@
 -- Self-tests: a quest that starts an escort or a fight the moment it's accepted waits for you (Quests/StartsNow.lua).
--- Same harness as Modules/Tests.lua (ns:Register("test", ...)); what they touch is put back (the held page, the visit
--- and the lines said by the testAside "starts at once").
+-- Same harness as Modules/Tests.lua (ns:Register("test", ...)); what they touch is put back (the held page, the lines
+-- said and the visit by the testAsides "starts at once" and "visit to an NPC").
 local _, ns = ...
 
 local with = ns.tests.With
@@ -19,7 +19,7 @@ local function stand(o, fn)
     local said, took = {}, {}
     local plan = {}
     for _, id in ipairs(o.route or {}) do plan[#plan + 1] = { goal = { key = "pickup:" .. id, title = RECORDS[id].name } } end
-    ns.startsNow.page, ns.startsNow.visit, ns.startsNow.said = nil, nil, {}
+    ns.startsNow.page, ns.visit.now, ns.startsNow.said = nil, nil, {}
     local wait, route, all = q.waitEscort, q.autoAccept, q.acceptAll
     q.waitEscort, q.autoAccept, q.acceptAll = not o.off, o.routeTick ~= false, o.all == true
     local ok, err = pcall(function()
@@ -52,13 +52,14 @@ local function npc(ids)
         return list
     end, SelectAvailableQuest = function(id) opened[#opened + 1] = id end }, opened
 end
+local function who(name) return { there = true, name = name } end
 local PAGE = { title = "Extinguishing the Test", text = "Protect Testnistrasz while he performs the ritual." }
 
 ns:Register("test", "starts at once: the NPC's ordinary quest is taken, then the escort's page waits for you, under both ticks", function(t)
     local AT, SN = ns.autoTurnIn, ns.startsNow
     for _, o in ipairs({ { all = true, routeTick = false, name = "everything" }, { route = { FIRST, IDOL }, name = "Flow's route" } }) do
         stand(o, function(said, took)
-            SN.Window("Testnistrasz", 100)
+            ns.visit.Window(true, 100, who("Testnistrasz"))
             local G, opened = npc({ IDOL, FIRST })   -- (the escort first in his list)
             AT._gossipNew(G)
             t:eq(opened[1], FIRST, o.name .. ": the ordinary one is opened first")
@@ -73,9 +74,10 @@ ns:Register("test", "starts at once: the NPC's ordinary quest is taken, then the
             t:ok(#said == 1 and said[1]:find("escort", 1, true), o.name .. ": one line in chat")
             t:ok(AT.trail[#AT.trail]:find("hold", 1, true) and AT.trail[#AT.trail]:find("quest's words", 1, true), "the diagnostics say why: " .. tostring(AT.trail[#AT.trail]))
             -- Declined: the list comes back at once, and nothing opens it again. A click of yours shows the line, not the chat.
-            SN.Closed(true, 110)
+            ns.visit.Closed(false, 110)
+            SN.PageGone()
             t:ok(not SN.page, "the line goes with the page")
-            SN.Window("Testnistrasz", 110.2)
+            ns.visit.Window(true, 110.2, who("Testnistrasz"))
             AT._gossipNew(G)
             t:eq(#opened, 1, o.name .. ": closed by you, it isn't opened again")
             AT._detailOffer(IDOL, nil, PAGE)
@@ -158,20 +160,6 @@ ns:Register("test", "starts at once: one decision for every way it's offered", f
     t:ok(pick(4) == "wait" and pick(3) == "hold" and pick(2) == "leave", "which one a list settles on")
 end)
 
-ns:Register("test", "starts at once: one a party member started is still joined for you", function(t)
-    local QS, q = ns.questShare, ns.db.quests
-    local joined = 0
-    local share, wait = q.share, q.waitEscort
-    q.share, q.waitEscort = true, true
-    with(QS, "Join", function() joined = joined + 1 end, function()
-        t:ok(QS.Asked(true) and joined == 1, "\"Join?\" from your group: yes, the setting on")
-        t:ok(not QS.Asked(false) and joined == 1, "from anyone else: left to you")
-        q.share = false
-        t:ok(not QS.Asked(true) and joined == 1, "sharing off: left to you, as before")
-    end)
-    q.share, q.waitEscort = share, wait
-end)
-
 ns:Register("test", "starts at once: a quest a party member started is learned from the game's question", function(t)
     local SN, F, S = ns.startsNow, ns.facts, ns.share
     local store = {}
@@ -183,6 +171,10 @@ ns:Register("test", "starts at once: a quest a party member started is learned f
     t:ok(not SN.Took(987654105, "Testing the Bridge", nil, store, 100 + SN.JOIN_WAIT + 1), "too long after")
     SN.Asked("Testing the Bridge", 100)
     t:ok(not SN.Took(987654106, "Testing the Bridge", { questFlags = 2 }, store, 101) and not store[987654106], "the data says it already: not kept")
+    SN.Asked(nil, 100, 987654107)
+    t:ok(not SN.Took(987654108, "Testing the Bridge", nil, store, 101), "the question gave a number: another quest isn't it")
+    t:ok(SN.Took(987654107, nil, nil, store, 101) and store[987654107], "that number is, whatever it's called")
+    store[987654107] = nil
     SN.Asked(nil)
     t:eq(SN.asked, nil, "no name given: nothing to match")
     -- Held from then on.
@@ -204,15 +196,15 @@ ns:Register("test", "starts at once: a quest a party member started is learned f
 end)
 
 ns:Register("test", "starts at once: a visit to an NPC ends when their windows have been closed a while", function(t)
-    local SN = ns.startsNow
-    SN.Window("A", 10); SN.MarkShown(1, "One")
-    t:ok(SN.WasShown(1) and SN.WasShown(nil, "One") and not SN.WasShown(2, "Two"), "by number, or by name in a list with no numbers")
-    SN.Closed(false, 11); SN.Window("A", 11.1)
-    t:ok(SN.WasShown(1), "the next window at once: the same visit")
-    SN.Closed(true, 60); SN.Window("A", 60 + SN.GAP + 1)
-    t:ok(not SN.WasShown(1), "you came back later: a new one")
-    SN.MarkShown(1); SN.Window("B", 63)
-    t:ok(not SN.WasShown(1), "someone else: a new one")
+    local V = ns.visit
+    V.Window(true, 10, who("A")); V.MarkShown(1, "One")
+    t:ok(V.WasShown(1) and V.WasShown(nil, "One") and not V.WasShown(2, "Two"), "by number, or by name in a list with no numbers")
+    V.Closed(true, 11); V.Window(false, 11.1, who("A"))
+    t:ok(V.WasShown(1), "the next window at once: the same visit")
+    V.Closed(false, 60); V.Window(true, 60 + V.GAP + 1, who("A"))
+    t:ok(not V.WasShown(1), "you came back later: a new one")
+    V.MarkShown(1); V.Window(true, 63, who("B"))
+    t:ok(not V.WasShown(1), "someone else: a new one")
 end)
 
 ns:Register("test", "starts at once: the line stands over the quest window's bar, and goes with the page", function(t)
@@ -229,9 +221,7 @@ ns:Register("test", "starts at once: the line stands over the quest window's bar
             with(ns, "Print", function() end, function() SN.Hold(IDOL, "Extinguishing the Test", "escort", 100) end)
             t:ok(bar.line:IsShown() and tostring(bar.line.text:GetText()):find("This starts an escort", 1, true), "held: it says why")
             t:ok((bar.line:GetHeight() or 0) >= 10, "with room for its words")
-            SN.Closed(false, 101)
-            t:ok(bar.line:IsShown(), "the NPC's list closing behind the page leaves it")
-            SN.Closed(true, 102)
+            SN.PageGone()
             t:ok(not bar.line:IsShown(), "the page closed: gone")
         end)
         bar:Hide()

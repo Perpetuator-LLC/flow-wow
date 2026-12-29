@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.35
+
+Not checked in game yet:
+
+- **Hold Ctrl as you click an NPC and the whole visit is yours.** Until now Ctrl only counted while it was down: let it go, press Accept yourself, and Flow handed the quest in and opened the next one. Now nothing is accepted, handed in or picked
+  from their list for you until the visit is over: the window closed and you click them again, let the target go, or talk to someone else. Then Flow is back by itself. Ctrl pressed halfway makes the rest of the visit yours. Shift works too, held as you click.
+- It says so. An NPC's tooltip has one line about Ctrl wherever Flow would do something for you: also at a finished quest that isn't on your route, or a vendor whose shop Flow opened for you before. While a visit is yours, the tooltip and a line
+  over the quest window say that, and how to have Flow back.
+- **When someone in your group starts an escort, you're on it.** The game asks "Join?" and Flow says yes at once: in a fight, with Ctrl down, in a visit you do by hand. Before, Flow could leave that question standing without a word when it didn't
+  know the name in it, which can happen with first and last names. With a full quest log Flow says so and joins the moment you drop a quest. If the quest doesn't come, one line says so, with the game's reason when it gives one.
+- **When you start one, you hear who isn't on it.** A few seconds later one line in your own chat names them, whether they have Flow or not, if the game tells. Before you accept, the line over the quest window names who is too far away or too low a
+  level and, among Flow players, who still has the quest before it to hand in. Only what's known is said, and nothing is written to the party.
+- Selling and repairing at a shop's window go by their own ticks, as before: Ctrl at the click is about the talk, not the shop.
+
 ## 26.53.34
 
 Not checked in game yet:

@@ -7,8 +7,8 @@
 -- a window that holds a single line: the one thing they do. Flow picks it, so
 -- the bank, the trainer's list, the flight map or the auction house opens at
 -- once. It leaves the window alone when:
---   * you hold Ctrl or Shift as you click the NPC (the same keys that keep
---     Flow from accepting quests and from opening a shop);
+--   * you hold Ctrl or Shift as you click the NPC: the whole visit is yours
+--     then (Quests/Visit.lua);
 --   * the NPC has a quest for you or one of yours to hand in;
 --   * there is more than one line: you choose;
 --   * the one line is anything else: an inn (makes it your home), a battlemaster,
@@ -93,7 +93,7 @@ ns.commands.onechoice = function(arg)
         ns.db.sell = ns.db.sell or {}
         ns.db.sell.oneChoice = (arg == "on")
     end
-    ns:Print(string.format("pick the only line when an NPC offers just one (bank, trainer, flight, auction; not checked in game yet): %s (hold Ctrl as you click the NPC to see the list instead). Last greeting: %s",
+    ns:Print(string.format("pick the only line when an NPC offers just one (bank, trainer, flight, auction; not checked in game yet): %s (" .. ns.autoTurnIn.HOLD_ALSO .. "). Last greeting: %s",
         OC.On() and "on" or "off", tostring(OC.last or "none this session")))
 end
 
@@ -101,8 +101,8 @@ if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "loot", topic = "bags",
         label = "Pick the only line when an NPC offers just one (not checked in game yet)",
-        note = "(bank, trainer, flight master, auction house; hold Ctrl to see the list)",
-        tip = "A banker, trainer, flight master or auctioneer whose window holds a single line: Flow picks it, so the bank, the trainer's list, the flight map or the auction house opens at once. Not when there is more than one line, when the NPC has a quest for you, when the one line is anything else (an inn, a battlemaster, a petition), or when its words say unlearn, reset, forget, bind or home. Hold Ctrl or Shift as you click the NPC and Flow leaves the window alone. Off unless you tick it: nobody has run it in the game yet.",
+        note = "(bank, trainer, flight master, auction house; hold Ctrl as you click them: that visit is yours)",
+        tip = "A banker, trainer, flight master or auctioneer whose window holds a single line: Flow picks it, so the bank, the trainer's list, the flight map or the auction house opens at once. Not when there is more than one line, when the NPC has a quest for you, when the one line is anything else (an inn, a battlemaster, a petition), or when its words say unlearn, reset, forget, bind or home. " .. ns.autoTurnIn.HOLD .. ". Off unless you tick it: nobody has run it in the game yet.",
         synonyms = { "gossip", "single option", "only option", "bank", "trainer", "auto select", "talk" },
         get = function() return OC.On() end,
         set = function(on)

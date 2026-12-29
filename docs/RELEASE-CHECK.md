@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.34; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.35; unchecked)
 
+- [ ] (26.53.35) Hold Ctrl, right-click an NPC with a finished quest and a new one, let Ctrl go, and press through it all yourself. **See:** nothing happens that you didn't press; over the quest window "By hand: Flow does nothing here for you..."; the
+  same in their tooltip. Close it, right-click again without Ctrl. **See:** Flow hands in and accepts, as before. Then press Ctrl halfway through a talk. **See:** the line comes up, and Flow stops. **(unchecked)**
+- [ ] (26.53.35) Point at an NPC with a finished quest of yours, one with nothing for you, and a mob. **See:** "Flow clicks through this NPC for you. Hold Ctrl as you click to do the whole visit yourself." at the first only. **(unchecked)**
+- [ ] (26.53.35) In a group, have someone else accept an escort, once with you near and once while you fight or stand in an NPC's window by hand. **See:** the quest in your log at once, no question left standing. After `/reload`, "shared quests" in the
+  diagnostics has a "Join?" line each with whether the quest came, and how the name was matched. **(unchecked)**
+- [ ] (26.53.35) In a group, open an escort's page with one member far away. **See:** "Too far away to join: ..." on the line, gone within 2 seconds of them coming near. Accept it with someone who doesn't press Yes. **See:** after 6 seconds "... has
+  started. Not on it: ..." in your chat only. If nothing comes, the diagnostics say whether the game could be asked. **(unchecked)**
 - [ ] (26.53.34) In Bear Form with three or more on you and Demoralizing Roar on your target, press Swipe over and over for 15 seconds or more. **See:** button 1's advice stays on Swipe. Then stop pressing it but stay in the fight. **See:** after 3 seconds it moves on, and Swipe
   is back 12 seconds later, or at once when you press it. After `/reload` the log has "Swipe shown 3 s and not cast" only for the time you didn't press it. **(unchecked)**
 - [ ] (26.53.33) Go into a dungeon. **See:** where the arrow stood, a panel with the dungeon's name, what's left of yours, the next boss and "What's next?"; no arrow. Move it with Ctrl + drag, come out: the arrow stands there too. **(unchecked)**

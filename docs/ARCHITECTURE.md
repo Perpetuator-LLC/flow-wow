@@ -1412,18 +1412,28 @@ Auto-accept (`Modules/Quests/AutoTurnIn.lua`, 0.35.791) goes by two ticks, `ns.d
 route, on unless turned off) and `ns.db.quests.acceptAll` (everything, grey quests too): `AT.Allows(all, route,
 onRoute, fromItem)`, where `onRoute` is a `pickup:` step of `N.plan` (`AT.PickupOnRoute`, by id or, for lists
 without ids, by title) and `fromItem` a quest with no NPC (an item started it). Repeatable hand-ins are never
-taken; Ctrl or Shift held (`AT.Paused`) leaves it all to the player. The ticks stand on the game's gossip and quest
+taken; a visit the player does by hand (`AT.Paused`, below) leaves it all to them. The ticks stand on the game's gossip and quest
 windows (`Modules/Quests/AcceptBar.lua`, `ns.acceptBar`: a child frame on each window's top edge, like
 GameButtons.lua's tabs, off with "Flow buttons on WoW's windows"), in Flow Settings (Quests) and in
 `/flow accept route | all | off`.
+**One visit to an NPC** (`Modules/Quests/Visit.lua`, `ns.visit`, 26.53.35) runs from their first window (`V.Window`) until the windows have been
+closed for `V.GAP` seconds, the target is let go or they're clicked again after that close, or someone else's window comes up. Ctrl or Shift held at
+the first window, or Ctrl pressed later, makes it by hand (`V.ByHand`) to its end. **Anything Flow does by itself at an NPC asks `AT.Paused()`**, never the keys: quests, the
+one gossip picker (`VendorTalk.lua`, `OneChoice.lua`), a party member's shared quest (its window is a visit of its own). What Flow would have done is
+noted with `V.Left(what)` for "auto accept" in the diagnostics. The same visit keeps which pages were opened (`V.MarkShown`, `V.WasShown`). Not part of it: selling and
+repairing (a shop's window, with their own ticks) and "Join?" (always yes). The tooltip's line is `AT.TIP` where `AT.QuestNpcs` or `AT.ActsNow` (the quest data's NPC, or a line
+picked before) says Flow would act, `V.Line` while it's by hand, which `B.Line` also puts over the accept bar. Everywhere else the words are `AT.HOLD`.
 **A quest that starts something the moment it's accepted** (`Modules/Quests/StartsNow.lua`, `ns.startsNow`, 26.53.31) is held on every
 one of those paths and for a shared one: `AT.Decide` gets `starts` (why) and answers "hold", so its page stays open, `SN.Hold` puts a
-line over the accept bar (`bar.line`) and one in chat, and a list opens it last, once a visit (`SN.Window`, `SN.Closed`). `SN.Of(facts)`
+line over the accept bar (`bar.line`) and one in chat, and a list opens it last, once a visit (Visit.lua). `SN.Of(facts)`
 is the one pure rule: the quest's words (`SN.Words`: escort, protect, defend), else the quest data's flag 2 (the party is asked) when an
 objective begins with a fight, or Questie's own never-accept list (read at runtime) has it, else what was learned. The flag alone isn't
 enough: stories and errands carry it. Learned: `QUEST_ACCEPT_CONFIRM` followed by that quest in your log, `ns.db.facts.startsNow`, shared
-as `E|questID` (`tools/share-facts.ps1`, `startsNow` in `Learned/Facts.lua`). Off with `ns.db.quests.waitEscort = false`. "Join?" from
-your group is still answered (`QS.Asked`).
+as `E|questID` (`tools/share-facts.ps1`, `startsNow` in `Learned/Facts.lua`). Off with `ns.db.quests.waitEscort = false`. **"Join?"** from
+your group (`Modules/Quests/EscortParty.lua`, `ns.escortParty`, 26.53.35) is answered yes whatever else goes on (`EP.Decide`; a full log waits for a free slot, `EP.Room`); whether the
+quest came is checked (`EP.Check`) and kept for the diagnostics (`EP.Lines`, under "shared quests"). Names go through `EP.Same`: on Forever `UnitName` gives a first and a last name, messages
+"First Last", the combat log "First-Last-Realm". You starting one: `EP.Count` names who isn't on it (`EP.Way`: a way of asking the game is believed only when it knows *you* are on it), and
+`EP.HoldLine` adds to the held page's line who is known not to be able to join. Never written to the party.
 
 `Modules/Nav/Crossings.lua` (`ns.crossings`, registry `crossing`): `{ how, faction, a = { name, place, map, x, y }, b = ... }`,
 a zeppelin or boat between two continents. Its `navGoal` gives one step a continent where steps of yours wait

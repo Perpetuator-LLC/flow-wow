@@ -13,7 +13,8 @@
 --   * Everything: every quest anyone offers, grey ones too (not repeatable hand-ins: they spend things).
 --     Flow's route greys out under it, since everything includes it.
 --   * Neither: nothing is accepted for you; finished quests are still handed in (its own setting).
---   * Holding Ctrl (or Shift) as you click the NPC leaves it all to you, whatever is ticked.
+--   * Holding Ctrl (or Shift) as you click the NPC leaves the whole visit to you, whatever is ticked (Visit.lua): a
+--     line over the bar says so, and how to have Flow back (26.53.35).
 -- The bar is a child of the game's window, so the game shows and hides it with the window; Flow never
 -- moves, shows, hides or calls anything on the game's window (the same as GameButtons.lua). While the quest's
 -- page has one that starts an escort or a fight at once, a line over the bar says it's yours to accept (26.53.31,
@@ -32,10 +33,10 @@ B.bars = {}
 
 B.ROUTE_TIP = { "Accept Flow's route",
     "Flow accepts the quests your route has you pick up: in your zones, and from a city your class quests and the ones leading into your zones. Any other quest is yours to take.",
-    "Hold Ctrl as you click an NPC to do it all yourself." }
+    ns.autoTurnIn.HOLD .. "." }
 B.ALL_TIP = { "Accept everything",
     "Flow accepts every quest an NPC offers you, grey ones too. Repeatable hand-ins stay yours (they spend things).",
-    "Hold Ctrl as you click an NPC to do it all yourself." }
+    ns.autoTurnIn.HOLD .. "." }
 
 function B.On()
     local GB = ns.gameButtons
@@ -97,7 +98,7 @@ function B.Build(frame)
     local GB = ns.gameButtons
     if GB and GB.PlaceTab then GB.PlaceTab(bar, GB.Window(frame), { side = "LEFT", x = B.X })
     else bar:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", B.X, 0) end
-    -- The line over it, as wide as the bar: only for a quest's page that waits for you.
+    -- The line over it, as wide as the bar: a visit you do by hand, a quest's page that waits for you.
     local line = CreateFrame("Frame", nil, bar)
     line:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 0)
     line:SetWidth(w)
@@ -114,7 +115,14 @@ function B.Build(frame)
     return bar
 end
 
--- The line for the page that's up (nil: none).
+-- The line for what's up (nil: none): that you're doing this visit by hand, when Flow would do something otherwise, and
+-- a page whose quest starts something at once.
+function B.Line()
+    local AT = ns.autoTurnIn
+    local hand = (AT.AcceptOn() or AT.TurnInOn()) and ns.visit.Line() or nil
+    local page = ns.startsNow.PageLine(hand ~= nil)
+    return hand and page and (hand .. "\n" .. page) or hand or page
+end
 function B.SetLine(bar, text)
     if text then
         bar.line.text:SetText(text)
@@ -134,7 +142,7 @@ function B.Show(bar)
     bar.all:SetChecked(a)
     bar.route:SetAlpha(dim and 0.45 or 1)
     bar.route.label:SetAlpha(dim and 0.45 or 1)
-    B.SetLine(bar, ns.startsNow.PageLine())
+    B.SetLine(bar, B.Line())
     bar:SetShown(B.On())
 end
 function B.Refresh()

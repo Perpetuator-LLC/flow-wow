@@ -1592,17 +1592,17 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
 
     -- Quests: at the NPC.
     addRow("quests", "travel", function()
-        _, y = check(f, y, "Turn in finished quests for you", "(hold Ctrl at the NPC to skip)",
+        _, y = check(f, y, "Turn in finished quests for you", "(hold Ctrl as you click an NPC: that visit is yours)",
             "Talk to the NPC and Flow picks the finished quest, completes it and takes the reward. With several rewards to choose from, you pick (the green arrow is Flow's pick: its tooltip says why). Quests that take gold are left to you.",
             function() return ns.db.quests.autoTurnIn ~= false end,
             function(on) ns.db.quests.autoTurnIn = on end)
         -- (0.35.791) The same two ticks as on the quest window (Quests/AcceptBar.lua).
         local function barNow() if ns.acceptBar and ns.acceptBar.Refresh then pcall(ns.acceptBar.Refresh) end end
-        _, y = check(f, y, "Accept Flow's route quests for you", "(hold Ctrl at the NPC to skip)",
+        _, y = check(f, y, "Accept Flow's route quests for you", "(hold Ctrl as you click an NPC: that visit is yours)",
             "Talk to a quest giver and Flow opens and accepts the quests your route has you pick up (after turning in any finished ones): in your zones, and from a city your class quests and the ones leading into your zones. Any other quest is yours to take; take one in a zone you haven't ticked and Flow asks if you want to quest there. Nothing is accepted with your quest log full. Also a tick on the quest window.",
             function() return ns.db.quests.autoAccept ~= false end,
             function(on) ns.db.quests.autoAccept = on; barNow() end)
-        _, y = check(f, y, "Accept every quest for you", "(hold Ctrl at the NPC to skip)",
+        _, y = check(f, y, "Accept every quest for you", "(hold Ctrl as you click an NPC: that visit is yours)",
             "Flow accepts every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins stay yours (they spend things). Also a tick on the quest window.",
             function() return ns.db.quests.acceptAll == true end,
             function(on) ns.db.quests.acceptAll = on; barNow() end)

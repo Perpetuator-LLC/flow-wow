@@ -19,15 +19,15 @@
 --   * what Flow has seen: the game's "<name> has started ... Join?" (ns.db.facts.startsNow, quest numbers only, shared).
 -- A quest none of these tells is accepted as before.
 --
--- Accepting for a party member who started one ("Join?") stays as it was (QuestShare.lua): missing it is missing the quest.
+-- Accepting for a party member who started one ("Join?") is always yes (EscortParty.lua): missing it is missing the quest.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local SN = {}
 ns.startsNow = SN
 
-SN.GAP = 1.5         -- seconds without a quest window that end a visit to an NPC
 SN.SAY_AGAIN = 600   -- seconds before the same quest is said in chat again
+SN.LOOK = 2          -- seconds between two looks at who in the group is near, while a page is held
 SN.JOIN_WAIT = 90    -- seconds a "Join?" may stand before the quest it brings is no longer taken for it
 
 function SN.On() return ns.db.quests.waitEscort ~= false end
@@ -141,10 +141,10 @@ SN.BY = { words = "by the quest's words", flag = "the game asks the whole party 
 function SN.Why(kind, by)
     return (kind == "escort" and "it starts an escort at once" or "it starts something at once") .. ": " .. (SN.BY[by] or tostring(by))
 end
--- Pure: the line over Flow's bar on the quest window.
-function SN.Line(kind, grouped)
+-- Pure: the line over Flow's bar on the quest window. byHand: the line above it says already that all of it is yours.
+function SN.Line(kind, grouped, byHand)
     return (kind == "escort" and "This starts an escort" or "This starts a fight or an event at once")
-        .. ": Flow leaves it to you. Accept it when " .. (grouped and "everyone's" or "you're") .. " ready."
+        .. (byHand and "" or ": Flow leaves it to you") .. ". Accept it when " .. (grouped and "everyone's" or "you're") .. " ready."
 end
 
 -------------------------------------------------------------------------------
@@ -162,9 +162,12 @@ function SN.Learned(id)
     return id ~= nil and ((own and own[id]) or ns.facts.Shared().startsNow[id]) and true or false
 end
 -- id, title: what the window gives (either may be nil); page: the objectives on the quest's page.
--- -> kind, by, or nil: it doesn't start at once, or the setting is off.
+-- -> kind, by, or nil: it doesn't start at once. Now: nil with the setting off, too.
 function SN.Now(id, title, page)
     if not SN.On() then return nil end
+    return SN.Kind(id, title, page)
+end
+function SN.Kind(id, title, page)
     id = type(id) == "number" and id > 0 and id or nil
     local raw, leaves = id and ns.quests:QuestieGet("GetQuest", id) or nil, SN.QuestieLeaves()
     local ok, kind, by = pcall(SN.Of, { raw = raw, title = title, page = page, never = id and leaves and leaves[id] == true or false,
@@ -174,81 +177,83 @@ function SN.Now(id, title, page)
 end
 
 -------------------------------------------------------------------------------
--- The page that's held, and the visit to its NPC
+-- The page that's held (which pages were opened already is kept by the visit to the NPC: Visit.lua)
 -------------------------------------------------------------------------------
 SN.page = nil    -- { id, title, kind }: the quest held on the page that's up
-SN.visit = nil   -- { npc, shown = { [id or title] = true }, said, closedAt }
 SN.said = {}     -- [id or title] = GetTime() of its line in chat
 
 local function barNow() if ns.acceptBar then pcall(ns.acceptBar.Refresh) end end
 
--- A quest window came up at `npc` (AT.Saw). A window straight after another closed (Decline brings the NPC's list
--- back) is the same visit, so what was shown in it isn't opened again.
-function SN.Window(npc, now)
-    now = now or GetTime()
-    local v = SN.visit
-    if not v or v.npc ~= npc or (v.closedAt and now - v.closedAt > SN.GAP) then
-        SN.visit = { npc = npc, shown = {} }
-    else
-        v.closedAt = nil
-    end
+-- Another window came up, or the page closed (an NPC's list closes as the quest's page opens: the line stays then).
+function SN.PageGone()
     if SN.page then SN.page = nil; barNow() end
 end
--- gone: the page itself closed (a list closes as the quest's page opens: its line stays).
-function SN.Closed(gone, now)
-    if SN.visit then SN.visit.closedAt = now or GetTime() end
-    if gone and SN.page then SN.page = nil; barNow() end
-end
-function SN.WasShown(id, title)
-    local s = SN.visit and SN.visit.shown
-    return s ~= nil and ((id ~= nil and s[id]) or (title ~= nil and s[title])) and true or false
-end
-function SN.MarkShown(id, title)
-    SN.visit = SN.visit or { shown = {} }
-    if id ~= nil then SN.visit.shown[id] = true end
-    if title ~= nil then SN.visit.shown[title] = true end
+for _, ev in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_FINISHED" }) do
+    ns:On(ev, SN.PageGone)   -- (before AutoTurnIn.lua and QuestShare.lua look at the new page: Flow.toc's order)
 end
 
 -- A quest's page is left to you: the line over the bar, and one line in chat a visit (not again for the same quest
 -- within SN.SAY_AGAIN).
 function SN.Hold(id, title, kind, now)
     now = now or GetTime()
-    SN.MarkShown(id, title)
-    SN.page = { id = id, title = title, kind = kind }
-    barNow()
-    local key = id or title or "?"
-    if SN.visit.said or (SN.said[key] and now - SN.said[key] < SN.SAY_AGAIN) then return end
-    SN.visit.said, SN.said[key] = true, now
+    ns.visit.MarkShown(id, title)
+    SN.Page(id, title, kind)
+    local key, visit = id or title or "?", ns.visit.now
+    if visit.said or (SN.said[key] and now - SN.said[key] < SN.SAY_AGAIN) then return end
+    visit.said, SN.said[key] = true, now
     ns:Print(tostring(title or "This quest") .. ": " .. SN.PageLine())
 end
+-- Only the line over the bar: a page you opened in a visit you do by hand (Visit.lua). It's yours anyway, and what it
+-- starts is still worth knowing.
+function SN.Page(id, title, kind)
+    local p = { id = id, title = title, kind = kind }
+    SN.page = p
+    barNow()
+    local function again()   -- (someone comes closer: the line says who's still far away)
+        if SN.page ~= p or not ns.party:InGroup() then return end
+        barNow()
+        C_Timer.After(SN.LOOK, again)
+    end
+    if ns.party and ns.party:InGroup() then C_Timer.After(SN.LOOK, again) end
+end
 -- The line for the page that's up, or nil.
-function SN.PageLine()
-    return SN.page and SN.Line(SN.page.kind, ns.party and ns.party:InGroup() or false) or nil
+function SN.PageLine(byHand)
+    local p = SN.page
+    if not p then return nil end
+    local grouped = ns.party and ns.party:InGroup() or false
+    local line = SN.Line(p.kind, grouped, byHand)
+    -- (Who in the group is known not to be able to join: EscortParty.lua.)
+    local ok, who = pcall(ns.escortParty.HoldLine, p.id)
+    return grouped and ok and who and (line .. " " .. who) or line
 end
 
 -------------------------------------------------------------------------------
 -- Learning: "<name> has started <quest>. Join?"
 -------------------------------------------------------------------------------
--- The question gives the quest's name only. When you join, the game's next word is the quest's number: with the same name,
--- that's the one. No match, nothing is learned.
-SN.asked = nil   -- { title, at }
-function SN.Asked(title, now)
-    SN.asked = type(title) == "string" and title ~= "" and { title = title, at = now or GetTime() } or nil
+-- The question gives the quest's name, and its number where this client says it. When you join, the game's next word is the
+-- quest's number: the same one, or with the same name, that's it. No match, nothing is learned.
+SN.asked = nil   -- { title, id, at }
+function SN.Asked(title, now, id)
+    title = type(title) == "string" and title ~= "" and title or nil
+    id = type(id) == "number" and id > 0 and id or nil
+    SN.asked = (title or id) and { title = title, id = id, at = now or GetTime() } or nil
 end
--- Pure: does quest `title`, taken at `now`, answer the question?
-function SN.Answers(asked, title, now)
-    return type(asked) == "table" and type(title) == "string" and asked.title == title and now - asked.at <= SN.JOIN_WAIT
+-- Pure: does quest `title`, `id`, taken at `now`, answer the question?
+function SN.Answers(asked, title, now, id)
+    if type(asked) ~= "table" or now - asked.at > SN.JOIN_WAIT then return false end
+    if asked.id and id then return asked.id == id end
+    return type(title) == "string" and asked.title == title
 end
 -- A quest was taken. raw: the quest data's record: one whose flag says the same already isn't kept.
 function SN.Took(id, title, raw, store, now)
-    if type(id) ~= "number" or not SN.Answers(SN.asked, title, now or GetTime()) then return false end
+    if type(id) ~= "number" or not SN.Answers(SN.asked, title, now or GetTime(), id) then return false end
     SN.asked = nil
     if store[id] or select(2, SN.Flags(raw and raw.questFlags)) then return false end
     store[id] = true
-    ns:Log("facts", string.format("%s (%d) starts at once: the game asked the party to join it", title, id))
+    ns:Log("facts", string.format("%s (%d) starts at once: the game asked the party to join it", tostring(title), id))
     return true
 end
-ns:On("QUEST_ACCEPT_CONFIRM", function(_, title) SN.Asked(ns.api.Safe(title)) end)
+ns:On("QUEST_ACCEPT_CONFIRM", function(_, title, id) SN.Asked(ns.api.Safe(title), nil, ns.api.Safe(id)) end)
 ns:On("QUEST_ACCEPTED", function(a, b)
     if not SN.asked then return end
     local id = tonumber(b) or tonumber(a)   -- (questLogIndex, questID) on older clients, (questID) on newer
@@ -264,7 +269,7 @@ ns:OnLoad(function(saved)
     saved.facts.startsNow = saved.facts.startsNow or {}
 end)
 
-ns:Register("testAside", "starts at once", { of = function() return SN end, none = { "page", "visit", "asked" }, empty = { "said" } })
+ns:Register("testAside", "starts at once", { of = function() return SN end, none = { "page", "asked" }, empty = { "said" } })
 
 ns.settings:AddCheck{ group = "quests", topic = "travel", label = "Wait for me before starting an escort",
     note = "(and a fight or a ritual you must defend)",

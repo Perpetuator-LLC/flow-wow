@@ -3,7 +3,7 @@
 --   * Several rewards to choose from: Flow stops and lets you pick (the big
 --     green arrow marks its pick, Gear/QuestRewards.lua).
 --   * A quest that takes gold from you: left to you.
---   * Hold Ctrl (or Shift) while you talk to the NPC to do it yourself this time.
+--   * Hold Ctrl (or Shift) as you click the NPC and the whole visit is yours (26.53.35, Visit.lua).
 -- On by default; the box in /flow settings, or /flow turnin on|off.
 --
 -- New quests are accepted for you too (since 0.35.106; before, only quests
@@ -11,7 +11,7 @@
 -- new quest (not grey, not repeatable) and accepts it. A quest offered any
 -- other way (an item that starts one) is accepted too. Not with your quest
 -- log full, and not quests another player offers (QuestShare.lua does your
--- party's). Hold Shift to do it yourself. /flow accept on|off.
+-- party's). /flow accept on|off.
 -- 0.35.779: only in the zones you've ticked; 0.35.791: only your route's
 -- quests, or everything (two ticks on the quest window, AcceptBar.lua).
 -- 0.35.826: every offer goes through AT.Decide, and one the route hasn't
@@ -29,9 +29,10 @@ ns.autoTurnIn = AT
 -- as the one box was before); ns.db.quests.acceptAll is Everything (off until you tick it).
 function AT.RouteOn() return ns.db.quests.autoAccept ~= false end
 function AT.AllOn() return ns.db.quests.acceptAll == true end
+function AT.AcceptOn() return AT.RouteOn() or AT.AllOn() end
 function AT.AcceptEnabled()
-    if not (AT.RouteOn() or AT.AllOn()) then return false end
-    if AT.Paused() then return false end   -- (Shift or Ctrl held: yours to do)
+    if not AT.AcceptOn() then return false end
+    if AT.Paused() then return false end   -- (this visit is yours to do)
     return true
 end
 
@@ -135,8 +136,8 @@ local function canTakeMore() return AT.ShouldAccept(AT.AcceptEnabled(), false, f
 -- Now every offer (an NPC's gossip list, a plain list, the quest a turn-in opens, a quest an item starts,
 -- a quest your party shares) goes through AT.Decide. A quest the route refuses while the route is behind
 -- the game (a quest was turned in or accepted after the route last read your quests) waits for it, up to
--- AT.ROUTE_WAIT seconds, and is decided again, while the same window is up. Ctrl or Shift held (at the
--- click or while it waits) still leaves it to you.
+-- AT.ROUTE_WAIT seconds, and is decided again, while the same window is up. Ctrl held (at the click or
+-- pressed while it waits) still leaves it to you.
 -------------------------------------------------------------------------------
 AT.ROUTE_WAIT, AT.ROUTE_POLL = 6, 0.25
 AT.changedAt = nil   -- GetTime() of the last quest turned in or accepted
@@ -160,7 +161,7 @@ function AT.OnRefuse(behind, waited, limit)
     if behind and (waited or 0) < (limit or AT.ROUTE_WAIT) then return "wait" end
     return "leave"
 end
--- Pure: the one auto-accept decision. o: { held (Ctrl or Shift), free (quest log slots, nil: can't tell),
+-- Pure: the one auto-accept decision. o: { held (the visit is by hand: Visit.lua), free (quest log slots, nil: can't tell),
 -- fromPlayer (another player offers it), party (they're in your group), shared (accepting your party's
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
 -- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds),
@@ -170,7 +171,7 @@ end
 -- Rivals.lua says so) | "hold" (it starts at once: Accept is yours to press) | "skip" (Flow isn't to act), and why.
 function AT.Decide(o)
     o = o or {}
-    if o.held then return "skip", "Ctrl or Shift held: yours this time" end
+    if o.held then return "skip", "you're doing this visit by hand (Ctrl or Shift)" end
     if o.free ~= nil and o.free <= 0 then return "skip", "your quest log is full" end
     if o.fromPlayer then
         if o.party and o.shared then
@@ -201,7 +202,8 @@ function AT.Decide(o)
     return "leave", "not on Flow's route"
 end
 -- The facts for AT.Decide, from the game and Flow's route. at: { list = true (in an NPC's list), number (the quest's, when
--- the list gives its place there as id), page (the objectives on the quest's page) }.
+-- the list gives its place there as id), page (the objectives on the quest's page), anyway (what Flow would do if the
+-- visit weren't by hand) }.
 function AT.Facts(id, title, fromItem, waited, at)
     local N = ns.nav
     -- (A quest that waited for its lead-in, offered now: it waits for nothing, and the route is behind: LeadIns.lua.)
@@ -213,7 +215,7 @@ function AT.Facts(id, title, fromItem, waited, at)
     end
     at = at or {}
     local kind, by = ns.startsNow.Now(id or at.number, title, at.page)
-    return { starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
+    return { starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
              onRoute = AT.PickupOnRoute(N and N.plan, id, title), fromItem = fromItem and true or false,
              behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival }
 end
@@ -237,7 +239,6 @@ function AT.Saw(event)
         if lastPage == "QUEST_COMPLETE" and event ~= "QUEST_COMPLETE" then AT.NoteChange() end
         AT.page = AT.page + 1
         lastPage = event
-        ns.startsNow.Window(ns.api.Safe(UnitName("npc")))
     end
 end
 for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED" }) do
@@ -246,7 +247,6 @@ end
 for _, ev in ipairs({ "QUEST_FINISHED", "GOSSIP_CLOSED" }) do
     ns:On(ev, function()
         if lastPage == "QUEST_COMPLETE" then AT.NoteChange() end   -- (the reward page closed: taken, most likely)
-        ns.startsNow.Closed(ev == "QUEST_FINISHED")
         trail(ev)
     end)
 end
@@ -363,7 +363,7 @@ local function allowFor(since, byTitle)
     local waited = since and (GetTime() - since) or 0
     return function(q)
         local v, why = AT.Decide(AT.Facts(not byTitle and q.id or nil, q and q.title, false, waited, { list = true, number = q.number }))
-        if v == "hold" and ns.startsNow.WasShown(q.number or (not byTitle and q.id) or nil, q.title) then v, why = "shown", "its page was up already: open it when you're ready" end
+        if v == "hold" and ns.visit.WasShown(q.number or (not byTitle and q.id) or nil, q.title) then v, why = "shown", "its page was up already: open it when you're ready" end
         return v == "accept", why, v
     end
 end
@@ -372,11 +372,25 @@ end
 -- held there (detailOffer). open(): the game's own way to open it. -> true when it did.
 local function openHeld(kind, q, verdict, why, since, open)
     if verdict ~= "hold" then return false end
-    ns.startsNow.MarkShown(q.number or (kind == "gossip" and q.id) or nil, q.title)
+    ns.visit.MarkShown(q.number or (kind == "gossip" and q.id) or nil, q.title)
     note(kind, q.title, "opening, not accepting", why .. (since and (", " .. after(since)) or ""))
     logAccept("opening " .. tostring(q.title) .. " last, for you to accept")
     open()
     return true
+end
+
+-- A visit you do by hand: what Flow would have done, for the diagnostics (Visit.lua, V.Left). list, byTitle: as allowFor's.
+local function leftNew(list, byTitle)
+    if not AT.ShouldAccept(AT.AcceptOn(), false, freeSlots()) then return end
+    for _, q in ipairs(list) do
+        if (AT.AllOn() or not q.trivial) and not q.repeatable then
+            local v = AT.Decide(AT.Facts(not byTitle and q.id or nil, q.title, false, 0, { list = true, number = q.number, anyway = true }))
+            if v == "accept" then ns.visit.Left("accept " .. tostring(q.title)) end
+        end
+    end
+end
+local function leftHandIn(title)
+    if AT.TurnInOn() then ns.visit.Left("hand in " .. tostring(title)) end
 end
 
 -- Lines for the diagnostics.
@@ -388,14 +402,16 @@ function AT.Lines()
         type(read) == "number" and string.format("%.2f", read) or "never",
         AT.changedAt and string.format("%.2f", AT.changedAt) or "none",
         AT.RouteBehind(AT.changedAt, read) and "behind" or "caught up")
+    for _, l in ipairs(ns.visit.Lines()) do out[#out + 1] = "  " .. l end
     if #AT.trail == 0 then out[#out + 1] = "  nothing offered since the reload" end
     for _, l in ipairs(AT.trail) do out[#out + 1] = "  " .. l end
     return out
 end
 
+function AT.TurnInOn() return ns.db.quests.autoTurnIn ~= false end
 function AT.Enabled()
-    if ns.db.quests.autoTurnIn == false then return false end
-    if AT.Paused() then return false end   -- (Shift or Ctrl held: yours to do)
+    if not AT.TurnInOn() then return false end
+    if AT.Paused() then return false end   -- (this visit is yours to do)
     return true
 end
 
@@ -456,24 +472,27 @@ local function log(what) ns:Log("quests", "auto turn-in: " .. what) end
 
 -- Gossip NPC (the chat window with several options): open a finished quest;
 -- with none, open a new one (accepted on the next page, QUEST_DETAIL).
-local function gossipTurnIn(G)
+-- hand: you're doing this visit by hand; only note it.
+local function gossipTurnIn(G, hand)
     if G and G.GetActiveQuests and G.SelectActiveQuest then
         local list = {}
         for _, q in ipairs(G.GetActiveQuests() or {}) do
             list[#list + 1] = { id = q.questID, complete = q.isComplete, title = q.title, repeatable = AT.RepeatNow(q.questID, q.repeatable) }
         end
         local i, id = AT.PickFinished(list)
+        if hand then if i then leftHandIn(list[i].title) end return end
         if id then log("opening " .. tostring(list[i].title)); G.SelectActiveQuest(id); return true end
     elseif GetGossipActiveQuests and SelectGossipActiveQuest then
         -- Older clients: name, level, trivial, complete, ... (6 values per quest).
         local raw, list = { GetGossipActiveQuests() }, {}
         for k = 1, #raw, 6 do list[#list + 1] = { id = (k + 5) / 6, complete = raw[k + 3], title = raw[k] } end
         local i = AT.PickFinished(list)
+        if hand then if i then leftHandIn(list[i].title) end return end
         if i then log("opening " .. tostring(list[i].title)); SelectGossipActiveQuest(i); return true end
     end
 end
--- since: when a wait for the route began (settle), nil on the first look.
-local function gossipNew(G, since)
+-- since: when a wait for the route began (settle), nil on the first look. hand: as gossipTurnIn's.
+local function gossipNew(G, since, hand)
     local page = AT.page
     local again = function(s) gossipNew(G, s) end
     if G and G.GetAvailableQuests and G.SelectAvailableQuest then
@@ -482,6 +501,7 @@ local function gossipNew(G, since)
             list[#list + 1] = { id = q.questID, title = q.title, trivial = q.isTrivial, level = q.questLevel,
                                 repeatable = AT.RepeatNow(q.questID, q.repeatable or (q.frequency and q.frequency > 0)) }
         end
+        if hand then return leftNew(list) end
         local i, id, refused, why, verdict = AT.PickAvailable(list, allowFor(since), AT.AllOn())
         if id then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
         elseif refused and not openHeld("gossip", refused, verdict, why, since, function() G.SelectAvailableQuest(refused.id) end) then settle("gossip", page, verdict, refused.title, why, since, again, refused.id, refused.level) end
@@ -491,6 +511,7 @@ local function gossipNew(G, since)
         for k = 1, #raw, 7 do
             list[#list + 1] = { id = (k + 6) / 7, title = raw[k], trivial = raw[k + 2], repeatable = raw[k + 4] }
         end
+        if hand then return leftNew(list, true) end
         -- (Only names here, and a place in the list for an id.)
         local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true), AT.AllOn())
         if i then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i)
@@ -500,12 +521,13 @@ end
 ns:On("GOSSIP_SHOW", function()
     AT.Saw("GOSSIP_SHOW")
     local G = C_GossipInfo
+    if AT.Paused() then gossipTurnIn(G, true); gossipNew(G, nil, true) return end
     if AT.Enabled() and gossipTurnIn(G) then return end
     if canTakeMore() then gossipNew(G) end
 end)
 
 -- A plain list's new quests (no gossip); the same as gossipNew.
-local function greetingNew(since)
+local function greetingNew(since, hand)
     if not (GetNumAvailableQuests and GetAvailableTitle and SelectAvailableQuest) then return end
     local page = AT.page
     local list = {}
@@ -516,6 +538,7 @@ local function greetingNew(since)
         list[#list + 1] = { id = i, number = type(number) == "number" and number > 0 and number or nil, title = GetAvailableTitle(i), trivial = trivial,
                             repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
     end
+    if hand then return leftNew(list, true) end
     local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true), AT.AllOn())
     if i then note("greeting", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i)
     elseif refused and not openHeld("greeting", refused, verdict, why, since, function() SelectAvailableQuest(refused.id) end) then settle("greeting", page, verdict, refused.title, why, since, greetingNew) end
@@ -524,16 +547,18 @@ end
 -- Quest NPC with a plain list of quests (no gossip): a finished one, else a new one.
 ns:On("QUEST_GREETING", function()
     AT.Saw("QUEST_GREETING")
-    if AT.Enabled() and GetNumActiveQuests and GetActiveTitle and SelectActiveQuest then
+    local hand = AT.Paused()
+    if (hand or AT.Enabled()) and GetNumActiveQuests and GetActiveTitle and SelectActiveQuest then
         local list = {}
         for i = 1, GetNumActiveQuests() or 0 do
             local title, complete = GetActiveTitle(i)
             list[#list + 1] = { id = i, complete = complete, title = title }
         end
         local i = AT.PickFinished(list)
-        if i then log("opening " .. tostring(list[i].title)); SelectActiveQuest(i); return end
+        if hand then if i then leftHandIn(list[i].title) end
+        elseif i then log("opening " .. tostring(list[i].title)); SelectActiveQuest(i); return end
     end
-    if canTakeMore() then greetingNew() end
+    if hand then greetingNew(nil, true) elseif canTakeMore() then greetingNew() end
 end)
 
 -- A quest offered to you on its own page (from an NPC's list, straight after a turn-in, or an item that
@@ -557,9 +582,21 @@ local function detailOffer(id, since, on)
     settle("detail", page, v, title, why, since, function(s) detailOffer(id, s, on) end, id)
 end
 AT._gossipNew, AT._detailOffer = gossipNew, detailOffer   -- (tests)
+-- The same page in a visit you do by hand: nothing is pressed or said; the line over the bar still tells an escort's.
+function AT.DetailByHand(id, on)
+    local facts = AT.Facts(id, on.title, not UnitExists("npc"), 0, { page = on.text, anyway = true })
+    if facts.startsKind then ns.startsNow.Page(id, on.title, facts.startsKind) end
+    if AT.ShouldAccept(AT.AcceptOn(), false, freeSlots()) and AT.Decide(facts) == "accept" then ns.visit.Left("accept " .. tostring(on.title)) end
+end
 ns:On("QUEST_DETAIL", function()
     AT.Saw("QUEST_DETAIL")
     local fromPlayer = UnitExists("npc") and UnitIsPlayer("npc") and true or false
+    if AT.Paused() and not fromPlayer then
+        if not (AT.RepeatNow(GetQuestID and GetQuestID())) then
+            AT.DetailByHand(GetQuestID and GetQuestID(), { title = GetTitleText and GetTitleText(), text = GetObjectiveText and ns.api.Safe(GetObjectiveText()) or nil })
+        end
+        return
+    end
     if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer, freeSlots()) then return end   -- (a player's: QuestShare.lua)
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
     if leftRepeat() then return end
@@ -569,7 +606,9 @@ end)
 -- "Have you finished?": press Complete (not for quests that take your gold).
 ns:On("QUEST_PROGRESS", function()
     AT.Saw("QUEST_PROGRESS")
-    if not (AT.Enabled() and IsQuestCompletable and IsQuestCompletable()) then return end
+    if not (IsQuestCompletable and IsQuestCompletable()) then return end
+    if AT.Paused() then if not AT.RepeatNow(GetQuestID and GetQuestID()) then leftHandIn(GetTitleText and GetTitleText()) end return end
+    if not AT.Enabled() then return end
     if leftRepeat(true) then return end
     if GetQuestMoneyToGet and (GetQuestMoneyToGet() or 0) > 0 then
         log("left to you (it takes gold): " .. tostring(GetTitleText and GetTitleText()))
@@ -581,6 +620,7 @@ end)
 -- The reward page: take it, unless there's a choice to make.
 ns:On("QUEST_COMPLETE", function()
     AT.Saw("QUEST_COMPLETE")
+    if AT.Paused() then if not AT.RepeatNow(GetQuestID and GetQuestID()) then leftHandIn(GetTitleText and GetTitleText()) end return end
     if not AT.Enabled() then return end
     if leftRepeat() then return end
     local n = GetNumQuestChoices and GetNumQuestChoices() or 0
@@ -610,18 +650,18 @@ ns.commands.accept = function(arg)
     elseif arg == "off" then ns.db.quests.autoAccept, ns.db.quests.acceptAll = false, false end
     if ns.acceptBar and ns.acceptBar.Refresh then pcall(ns.acceptBar.Refresh) end
     ns:Print(AT.AcceptWords(AT.RouteOn(), AT.AllOn())
-        .. "  (hold Ctrl at the NPC to do it yourself; /flow accept route | all | off)")
+        .. "  (" .. AT.HOLD_ALSO .. "; /flow accept route | all | off)")
 end
 
 ns.commands.turnin = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then ns.db.quests.autoTurnIn = (arg == "on") end
     ns:Print("turn in finished quests for you: " .. (ns.db.quests.autoTurnIn == false and "off" or "on")
-        .. "  (hold Ctrl at the NPC to do it yourself; /flow turnin on|off)")
+        .. "  (" .. AT.HOLD_ALSO .. "; /flow turnin on|off)")
 end
 
 -------------------------------------------------------------------------------
--- Hold Ctrl (or Shift) to look first (0.35.400)
+-- Hold Ctrl (or Shift) to do it yourself (0.35.400), the whole visit through (26.53.35)
 --
 -- "When I get to Mangletooth and try to talk to him, there's like six quests
 -- ... it just automatically goes through the quest. If we hit Control, it
@@ -629,21 +669,65 @@ end
 -- quests. I just want to look at them. Show it in the tooltip: hold Control
 -- to not auto complete." Shift did this already; Ctrl does now too, and the
 -- NPC's tooltip says so for anyone Flow would act at.
+-- 26.53.35: "if I just did control, that means I'm in a cautious mode and I don't want it auto accepting or
+-- auto completing. I want to do everything manual in that session." The key was asked again at each window,
+-- so letting it go handed the next one back to Flow. Now it counts for the visit (Visit.lua).
 -------------------------------------------------------------------------------
--- Pure: is a key held that tells Flow to leave the NPC's quests to you?
-function AT.Held(shift, ctrl) return (shift or ctrl) and true or false end
-function AT.Paused()
-    return AT.Held(IsShiftKeyDown and IsShiftKeyDown() or false, IsControlKeyDown and IsControlKeyDown() or false)
-end
-AT.TIP = "Flow accepts and hands in quests here for you. Hold Ctrl as you click to look at them yourself."
--- Pure: the tooltip's line for an NPC, or nil. quests: Flow has a step at them
--- to accept or hand in; accept, turnIn: the two settings.
-function AT.TipFor(quests, accept, turnIn)
-    if not quests or not (accept or turnIn) then return nil end
-    return AT.TIP
+-- Is this visit to the NPC yours to do (or the key down now)? Asked by everything that acts at an NPC.
+function AT.Paused() return ns.visit.Key() ~= nil or ns.visit.ByHand() ~= nil end
+AT.HOLD = "Hold Ctrl as you click an NPC to do the whole visit yourself"   -- (the same words everywhere it's told)
+AT.HOLD_ALSO = "h" .. AT.HOLD:sub(2)   -- (in the middle of a line)
+AT.TIP = "Flow clicks through this NPC for you. Hold Ctrl as you click to do the whole visit yourself."
+-- Pure: the tooltip's line for an NPC, or nil. acts: Flow would do something at them; byHand: V.Line's words, when
+-- you're on a visit to them that you do yourself.
+function AT.TipFor(acts, byHand)
+    if not acts then return nil end
+    return byHand or AT.TIP
 end
 
--- The NPCs your route has you accept from or hand in to: { [lower name] = true }.
+-- Pure: would Flow accept or hand in anything at an NPC, by the quest data? o: { starts, ends (their quests' numbers),
+-- done(id) (finished, in your log), on(id) (in your log), raw(id), available(raw), isRepeat(raw), turnIn, all, route, onRoute(id) }
+function AT.ActsAt(o)
+    if o.turnIn then
+        for _, id in ipairs(o.ends or {}) do
+            local raw = o.done(id) and o.raw(id)
+            if raw and not o.isRepeat(raw) then return true end
+        end
+    end
+    if o.all or o.route then
+        for _, id in ipairs(o.starts or {}) do
+            local raw = not o.on(id) and (o.all or o.onRoute(id)) and o.raw(id)
+            if raw and not o.isRepeat(raw) and o.available(raw) then return true end
+        end
+    end
+    return false
+end
+-- The same from the game, kept a moment (a tooltip is written again every fifth of a second).
+local acts = {}   -- [npc id] = { at, yes }
+function AT.ActsNow(npcId)
+    if not npcId then return false end
+    local talk = ns.visit.acted[npcId]   -- (a line of theirs Flow picked before: VendorTalk.lua)
+    if (talk == "shop" and ns.vendorTalk.On()) or (talk == "one" and ns.oneChoice.On()) then return true end
+    local c, now = acts[npcId], GetTime()
+    if c and now - c.at < 2 then return c.yes end
+    local Q, N, R = ns.quests, ns.nav, ns.repeatables
+    local npc = Q:QuestieGet("GetNPC", npcId)
+    local yes = false
+    if npc then
+        local ok, r = pcall(AT.ActsAt, { starts = npc.questStarts, ends = npc.questEnds, turnIn = AT.TurnInOn(), all = AT.AllOn(), route = AT.RouteOn(),
+            done = function(id) return Q:InLog(id) and C_QuestLog and C_QuestLog.IsComplete and ns.api.Safe(C_QuestLog.IsComplete(id)) == true end,
+            on = function(id) return Q:InLog(id) end, raw = function(id) return Q:QuestieGet("GetQuest", id) end,
+            available = function(raw) return Q:Available(raw) end, isRepeat = function(raw) return R and R.Is and R.Is(raw) == true or false end,
+            onRoute = function(id) return AT.PickupOnRoute(N and N.plan, id) end })
+        yes = ok and r == true
+    end
+    if not c then c = {}; acts[npcId] = c end
+    c.at, c.yes = now, yes
+    return yes
+end
+
+-- The NPCs your route has you accept from or hand in to, as far as Flow does it for you: { [lower name] = true }.
+-- (The route's own plan for what's accepted, as AT.MayTakeHere asks it; a hand-in from any step.)
 local npcs, npcsAt = {}, 0
 function AT.QuestNpcs()
     local now = GetTime()
@@ -651,14 +735,20 @@ function AT.QuestNpcs()
     npcsAt = now
     wipe(npcs)
     local N = ns.nav
-    for _, list in ipairs({ N and N.Goals and N:Goals() or {}, N and N.blockedGoals or {} }) do
-        for _, g in ipairs(list) do
-            local key = type(g.key) == "string" and g.key or ""
-            if g.kind == "accept" or key:find("^pickup:") or key:find(":done$") or key:find(":giver:", 1, true) then
-                for _, name in ipairs(type(g.npcs) == "table" and g.npcs or {}) do
-                    if type(name) == "string" then npcs[name:lower()] = true end
-                end
-            end
+    local function add(g)
+        for _, name in ipairs(type(g.npcs) == "table" and g.npcs or {}) do
+            if type(name) == "string" then npcs[name:lower()] = true end
+        end
+    end
+    if AT.AcceptOn() then
+        for _, s in ipairs(N and N.plan or {}) do
+            local g = s.goal
+            if g and type(g.key) == "string" and g.key:find("^pickup:") then add(g) end
+        end
+    end
+    if AT.TurnInOn() then
+        for _, g in ipairs(N and N.Goals and N:Goals() or {}) do
+            if type(g.key) == "string" and g.key:find(":done$") then add(g) end
         end
     end
     return npcs
@@ -667,10 +757,14 @@ local function addTip(tt)
     if not (tt and tt.GetUnit) then return end
     local ok, _, unit = pcall(tt.GetUnit, tt)
     unit = ok and ns.api.Safe(unit) or nil
-    if type(unit) ~= "string" or ns.api.Safe(UnitIsPlayer(unit)) then return end
+    if type(unit) ~= "string" or ns.api.Safe(UnitIsPlayer(unit)) or (UnitIsEnemy and ns.api.Safe(UnitIsEnemy("player", unit))) then return end
     local name = ns.api.Safe(UnitName(unit))
     if type(name) ~= "string" then return end
-    local line = AT.TipFor(AT.QuestNpcs()[name:lower()] == true, ns.db.quests.autoAccept ~= false, ns.db.quests.autoTurnIn ~= false)
+    local V = ns.visit
+    local hand = V.HandAt(unit) and V.Line() or nil
+    -- (By hand: said at the one you're with, whatever they have left; else where a quest or their list has something for Flow.)
+    local would = (hand and (AT.AcceptOn() or AT.TurnInOn())) or AT.QuestNpcs()[name:lower()] == true or AT.ActsNow(ns.whoGives.NpcIdOf(unit))
+    local line = AT.TipFor(would, hand)
     if line then tt:AddLine(line, 0.6, 0.8, 1, true) end
 end
 AT._addTip = addTip   -- (tests)

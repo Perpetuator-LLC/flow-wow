@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Ctrl makes the whole visit yours** (26.53.35, not checked in game yet): hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you're done, the key let go or not. Their tooltip and a line over the quest
+  window say so. Click them again without Ctrl and Flow is back.
+- **Nobody misses the escort** (26.53.35, not checked in game yet): when someone in your group starts one, Flow answers the game's "Join?" with yes at once, whatever you're doing. Start one yourself and a line in your chat names who isn't on it.
 - **"What's next?" inside a dungeon** (26.53.33, not checked in game yet): in the arrow's place stands a small panel with what's left of yours in there and the next boss. One press names your next step outside and
   the ways to it, the quickest first: run out, your hearthstone, a travel spell, a portal to ask your group's mage for, with the quests you can hand in where each one lands.
 - **Next to nothing runs in a dungeon but what you use there** (26.53.32, not checked in game yet): your route, trails, profession plans and improvements wait until you're out, and your bags are judged only for
@@ -1566,8 +1569,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   waits for you to press Accept (26.53.31). Repeatable hand-ins are always yours.
   The quest a turn-in opens is taken too: Flow waits a moment for the route to hear of it.
   A quest you take yourself in a zone you haven't ticked asks if you want to quest there. Hold Ctrl
-  (or Shift) as you click the NPC to do it yourself; `/flow turnin on|off` and
-  `/flow accept route | all | off` set them too.
+  (or Shift) as you click an NPC to do the whole visit yourself: nothing is accepted, handed in or picked for
+  you, through every window, until it's closed and you click again without Ctrl (26.53.35). `/flow turnin on|off` and
+  `/flow accept route | all | off` set the ticks too.
 - **Nearest repair, vendor, flight master, innkeeper, banker, auctioneer or mailbox**: right-click
   the arrow, or `/flow way repair` / `vendor` / `flight` / `inn` / `bank` / `auction` / `mail`.
 - **Learns where things are as you play** (every NPC you talk to and what they do, for all your

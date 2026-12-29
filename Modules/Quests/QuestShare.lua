@@ -6,7 +6,8 @@
 --     you have and they don't are shared one at a time, a few seconds apart.
 --   * Quests a party member shares with you are accepted for you when they
 --     fit you (0.35.950, QS.Fit below; everything, with "Accept everything my
---     party shares"), escort quests they start too, unless your quest log is full.
+--     party shares"), unless your quest log is full. An escort they start is
+--     joined at once ("Join?", EscortParty.lua).
 --     A shared one that would start an escort or a fight waits for you (StartsNow.lua).
 -- The game decides who can take a quest ("not eligible", "already has it");
 -- each quest is offered to each person once per group. Out of combat only.
@@ -233,7 +234,8 @@ local function fromParty(unit)
 end
 
 -- (0.35.826) The same decision as every other offer (AutoTurnIn.lua, AT.Decide): so Ctrl or Shift held
--- leaves a shared quest to you too, as it does an NPC's. (0.35.950) pick: { all (Accept everything my
+-- leaves a shared quest to you too, as it does an NPC's. (Its window is a visit of its own: Visit.lua, 26.53.35. An NPC's
+-- visit you do by hand has no say in it, nor it in theirs.) (0.35.950) pick: { all (Accept everything my
 -- party shares), fit, why (QS.Fit's), rival (Rivals.lua's words), starts (StartsNow.lua's words) }; nil: taken as before.
 --   -> take, verdict, why
 function QS.TakeShared(enabled, party, held, free, pick)
@@ -260,6 +262,7 @@ function QS.Lines()
         out[#out + 1] = string.format("  %s %s [%s] from %s: %s (%s)", date("%H:%M:%S", e.at), tostring(e.title), tostring(e.id),
             tostring(e.who), tostring(e.verdict), tostring(e.why))
     end
+    for _, l in ipairs(ns.escortParty.Lines()) do out[#out + 1] = l end
     return out
 end
 
@@ -307,7 +310,12 @@ ns:On("QUEST_DETAIL", function()
     -- it's accepted isn't known, and pressing Accept costs less than a group that wasn't ready.
     local kind, by = ns.startsNow.Now(id, title, GetObjectiveText and ns.api.Safe(GetObjectiveText()) or nil)
     pick.starts = kind and ns.startsNow.Why(kind, by) or nil
-    local take, verdict, why = QS.TakeShared(QS.Enabled(), true, held, ns.quests.FreeSlots and ns.quests:FreeSlots(), pick)
+    local free = ns.quests.FreeSlots and ns.quests:FreeSlots()
+    local take, verdict, why = QS.TakeShared(QS.Enabled(), true, held, free, pick)
+    if held then   -- (yours by hand: the escort's line still shows, and what Flow would have done is noted)
+        if kind then ns.startsNow.Page(id, title, kind) end
+        if QS.TakeShared(QS.Enabled(), true, false, free, pick) then ns.visit.Left("accept " .. tostring(title)) end
+    end
     QS.Note(id, title, who, verdict, why)
     if not take then
         -- Left on its window: yours to accept or decline. (Sharing off, Ctrl held, a full log: no line.)
@@ -325,21 +333,7 @@ ns:On("QUEST_DETAIL", function()
     AcceptQuest()
 end)
 
--- "<name> has started the escort quest ... Join?": yes, for your party. "Wait for me before starting an escort"
--- (StartsNow.lua) has no say here: it has started already, and a late yes leaves you without the quest.
-function QS.Join()
-    ConfirmAcceptQuest()
-    if StaticPopup_Hide then pcall(StaticPopup_Hide, "QUEST_ACCEPT") end
-end
-function QS.Asked(theirs)
-    if not (QS.Enabled() and theirs) then return false end
-    QS.Join()
-    return true
-end
-ns:On("QUEST_ACCEPT_CONFIRM", function(name)
-    if not ConfirmAcceptQuest then return end
-    QS.Asked(name and ((UnitInParty and UnitInParty(name)) or (UnitInRaid and UnitInRaid(name))) and true or false)
-end)
+-- ("<name> has started ... Join?": EscortParty.lua.)
 
 -------------------------------------------------------------------------------
 

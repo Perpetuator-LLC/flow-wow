@@ -9,8 +9,8 @@
 -- Some vendors greet you with a list of things to say, one of them their
 -- shop. Flow picks that line for you, so the shop (and the Flow Seller) opens
 -- at once. It leaves the list alone when:
---   * you hold Ctrl or Shift as you click the vendor (the same keys that keep
---     Flow from accepting quests: AutoTurnIn.lua);
+--   * you hold Ctrl or Shift as you click the vendor: the whole visit is yours
+--     then (Quests/Visit.lua), quests and this line alike;
 --   * the vendor has a quest for you or one of yours to hand in (those come
 --     first: Flow's quest handling, or you, decide);
 --   * the list also offers something you may have come for instead: to make
@@ -120,12 +120,21 @@ ns:On("GOSSIP_SHOW", function()
     local pick, who, why, kind = VT.Decide(options, quests, paused, VT.On(), oneOn, OC and OC.Pick, now, VT.lastAt)
     VT.last = who == "shop" and ("opened the shop: " .. tostring(pick.name)) or ("left alone: " .. tostring(why))
     if oneOn and OC.Note and who ~= "shop" then OC.Note(who == "one" and pick or nil, kind) end
-    if not pick then return end
+    local V = ns.visit
+    if not pick then
+        if paused then   -- (a visit you do by hand: what Flow would have picked, for the diagnostics)
+            local p, w = VT.Decide(options, quests, false, VT.On(), oneOn, OC and OC.Pick, now, VT.lastAt)
+            if p then V.Left(w == "shop" and "open the shop" or "pick their only line") end
+        end
+        return
+    end
+    local npcId = ns.whoGives.NpcIdOf("npc")
+    if npcId then V.acted[npcId] = who end   -- (their tooltip says so from now on: AutoTurnIn.lua, AT.ActsNow)
     VT.lastAt = now
     if who == "shop" then
-        ns:Log("vendor", "talk: opening the shop (\"" .. tostring(pick.name) .. "\"); hold Ctrl to see the list instead")
+        ns:Log("vendor", "talk: opening the shop (\"" .. tostring(pick.name) .. "\"); " .. AT.HOLD_ALSO)
     else
-        ns:Log("onechoice", "talk: picking the only line (" .. tostring(kind) .. "); hold Ctrl to see the list instead")
+        ns:Log("onechoice", "talk: picking the only line (" .. tostring(kind) .. "); " .. AT.HOLD_ALSO)
     end
     local G = C_GossipInfo
     if G and G.SelectOption and pick.id then
@@ -140,16 +149,16 @@ ns.commands.vendortalk = function(arg)
     if arg == "on" or arg == "off" then
         ns.db.sell.vendorTalk = (arg == "on")
     end
-    ns:Print(string.format("open a vendor's shop as soon as you talk to them: %s (hold Ctrl as you click the vendor to see their list instead). Last greeting: %s",
-        VT.On() and "on" or "off", tostring(VT.last or "none this session")))
+    ns:Print(string.format("open a vendor's shop as soon as you talk to them: %s (%s). Last greeting: %s",
+        VT.On() and "on" or "off", ns.autoTurnIn.HOLD_ALSO, tostring(VT.last or "none this session")))
 end
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({
         group = "loot", topic = "bags",
         label = "Open a vendor's shop as soon as you talk to them",
-        note = "(hold Ctrl to see their other lines)",
-        tip = "A vendor who greets you with a list of things to say: Flow picks the shop for you. Not when they have a quest for you, or the list also offers an inn, a trainer, a flight, the bank or the auction house. Hold Ctrl or Shift as you click the vendor and Flow leaves the list alone.",
+        note = "(hold Ctrl as you click them: that visit is yours)",
+        tip = "A vendor who greets you with a list of things to say: Flow picks the shop for you. Not when they have a quest for you, or the list also offers an inn, a trainer, a flight, the bank or the auction house. " .. ns.autoTurnIn.HOLD .. ".",
         get = function() return VT.On() end,
         set = function(on) ns.db.sell.vendorTalk = on and true or false end,
     })

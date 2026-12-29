@@ -133,7 +133,7 @@ ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Buttons: /flow jobs (edit them; swap 2 3, default), /flow action on|off, /flow buffkey2 <key>, /flow newspell on|off, /flow sheen on|off, /flow healthfade on|off",
     "Route: /flow zones, /flow where, /flow hearth on|off, /flow nearfirst on|off, /flow hop on|off, /flow mob <npc id>, /flow way repair|vendor|flight|inn|bank|auction|mail",
     "Map: /flow paths on, off, clean or tidy, /flow cleanmap on|off|defaults, /flow nodes seen <yards>",
-    "Quests: /flow accept route|all|off, /flow turnin on|off, /flow leftovers, /flow questshare on|off",
+    "Quests: /flow accept route|all|off, /flow turnin on|off (hold Ctrl as you click an NPC to do the whole visit yourself), /flow leftovers, /flow questshare on|off",
     "Dungeons: /flow dungeons [name|leave|back|off], /flow dungeon",
     "Bags: /flow find <part of a name>, /flow loot nojunk|junk, /flow lootroom on|off, /flow vendortalk on|off, /flow bagborders on|off, /flow keepsets, /flow gather <profession> sell|keep",
     "Gold: /flow ah (watch <item>, scan), /flow market, /flow posts, /flow pricing (what it has learned to ask), /flow buylog (what Flow did buying at the auction house), /flow book <item>, /flow farming, /flow money on|off",

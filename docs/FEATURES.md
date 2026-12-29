@@ -242,6 +242,8 @@ list to walk through.
 
 ## Quests
 
+- **26.53.35** Hold Ctrl as you click an NPC and the whole visit is yours: nothing is accepted, handed in or picked for you until you close it and click again; the tooltip and the quest window say so (not checked in game yet). *Hold Ctrl and right-click an NPC*
+- **26.53.35** An escort someone in your group starts is joined for you at once, and when you start one a line names who isn't on it (not checked in game yet). *Just happens, in a group*
 - **26.53.31** A quest that starts an escort or a fight the moment it's accepted waits for you: its page stays open, a line says why, the NPC's other quests go first (not checked in game yet). *Just happens; Flow Settings, Quests: "Wait for me before starting an escort"*
 - **26.53.2** A mob's tooltip says what it drops for you in three lines at most: things for one quest or with one name but a number are one line with the chance of any of them, and rare quest drops wait for Ctrl (not checked in game yet). *Point at a mob, hold Ctrl for the rest*
 - **26.52.122** A quest's thing in your bank or mail counts as one you have in every list: "in your bank: take it out before you hand it in", never "to do" (not checked in game yet). *Just happens*
