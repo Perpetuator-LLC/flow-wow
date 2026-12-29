@@ -21,6 +21,13 @@
 --     start = fn(tbl),      -- after those, for what's neither
 --   })
 --
+-- What isn't a value in a table (26.53.48: the keys Flow has bound, Rotation/Binds.lua) says how instead:
+--
+--   ns:Register("testAside", key, {
+--     take = fn() -> what's there now,
+--     back = fn(that) -> nil, or what of it a test had changed, in words (put back by then),
+--   })
+--
 -- Only which value a name holds is put back, not what a test changed inside a table it was given (keep): a test that
 -- writes into one of yours stands its own in, as ever.
 -------------------------------------------------------------------------------
@@ -53,14 +60,16 @@ ns:Register("testAside", "route settle", { of = function() return ns.routeSettle
 ns:Register("testAside", "beside", { of = function() return ns.beside end, none = { "owed" } })
 ns:Register("testAside", "login", { of = function() return ns.loginPromise end, none = { "login" } })
 
-local list
+local list, takers
 function A.Forget() list = nil end   -- (a test that registers one)
 local function all()
     if not list then
-        list = {}
-        for _, def in ns:Each("testAside") do list[#list + 1] = def end
+        list, takers = {}, {}
+        for key, def in ns:Each("testAside") do
+            if def.take then takers[#takers + 1] = { key = key, def = def } else list[#list + 1] = def end
+        end
     end
-    return list
+    return list, takers
 end
 
 -- The tests running now (one, or a test that runs another): what each put aside, as table, name, value one after
@@ -77,8 +86,11 @@ end
 local NONE = {}
 -- Puts it all aside. -> how many are open
 function A.Take()
-    local defs = all()
+    local defs, takes = all()
     local kept, n = open[depth + 1] or {}, 0
+    local took = kept.took or {}
+    kept.took, took.by = took, takes
+    for i = 1, #takes do took[i] = takes[i].def.take() end
     for i = 1, #defs do
         local def = defs[i]
         local tbl = def.of()
@@ -103,7 +115,8 @@ function A.Take()
     end
     return depth
 end
--- Puts back what the last A.Take put aside, whatever the test made of it. -> true when there was one
+-- Puts back what the last A.Take put aside, whatever the test made of it. -> true when there was one, and what the
+-- `back`s say the test had changed: { [key] = words }, or nil
 function A.Back()
     local kept = open[depth]
     if depth == 0 then return false end
@@ -118,7 +131,15 @@ function A.Back()
     end
     kept.goals = nil
     depth = depth - 1
-    return true
+    -- (Last: these go by your settings, which are back by now.)
+    local took, left = kept.took, nil
+    for i, e in ipairs(took.by) do
+        local ok, words = pcall(e.def.back, took[i])
+        took[i] = nil
+        if not ok then words = "not put back: " .. tostring(words) end
+        if words then left = left or {}; left[e.key] = words end
+    end
+    return true, left
 end
 -- Every one still open, from the n-th (the game stopped the run: all). -> how many
 function A.BackAll(from)

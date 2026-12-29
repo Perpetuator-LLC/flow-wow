@@ -100,7 +100,8 @@ function EP.RestKeys(keys, now, own)
     return out
 end
 EP.rest = {}
-local restOwner, restLater
+local nothing, restLater   -- (nothing: the button they click)
+local restKeys = ns.binds.Owner("nothing on them", { state = function() return EP.rest end, back = function(was) EP.rest = was end })
 function EP.FlowKeys()
     local J, out = ns.buttons, {}
     for b = 1, J and J.Count and J.Count() or 0 do
@@ -119,13 +120,13 @@ function EP.BindRest()
     restLater = nil
     local keys = EP.RestKeys(EP.FlowKeys(), function(k) return GetBindingAction(k, true) end, function(k) return GetBindingAction(k) end)
     if table.concat(keys, " ") == table.concat(EP.rest, " ") then return false end
-    if not restOwner then
-        restOwner = CreateFrame("Button", EP.NOTHING, UIParent)
-        restOwner:Hide()
+    if not nothing then
+        nothing = CreateFrame("Button", EP.NOTHING, UIParent)
+        nothing:Hide()
     end
     EP.rest = keys   -- (before the bindings: the game may tell of each as it's made)
-    ClearOverrideBindings(restOwner)
-    for _, k in ipairs(keys) do SetOverrideBindingClick(restOwner, false, k, EP.NOTHING, "LeftButton") end
+    ns.binds.Clear(restKeys)
+    for _, k in ipairs(keys) do ns.binds.Click(restKeys, false, k, EP.NOTHING, "LeftButton") end
     return true
 end
 ns:On("UPDATE_BINDINGS", function() EP.BindRest() end)

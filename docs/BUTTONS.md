@@ -186,6 +186,9 @@ in between cast plain F's spell, and plain F with a modifier pressed in between 
 - The press record (`Au.PressId`) goes by the click's name; "keys held" on its line is what was held at the click, and the line
   "F went down" under it says what was held as the key went down.
 - A self-test's presses go into lists of its own (`testAside`), and no screenshot is taken while one runs.
+- Every key is bound through `ns.binds` (`Binds.lua`, 26.53.48; lint refuses the game's own calls elsewhere): an owner a file, `B.Clear`,
+  `B.Click`, `B.Command`, `B.Macro`. So a self-test that changes your keys, or how many buttons there are, has them put back in the same frame,
+  and the run names it ("changed the keys Flow has bound for you").
 
 ### One press for each heal, cure and buff (26.52.115)
 

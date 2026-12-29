@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.48
+
+Not checked in game yet:
+
+- **Your Flow keys keep working while and after you type `/flow test`.** One of Flow's self-tests sets Flow Buttons to one button for a moment, and the keys of buttons 3 and 4, and the buttons themselves, weren't put back after it. They could stay dead until the next loading screen or `/reload`. Now your keys and buttons are put back right after each self-test. If you never type `/flow test`, this didn't affect you.
+
 ## 26.53.47
 
 Not checked in game yet:

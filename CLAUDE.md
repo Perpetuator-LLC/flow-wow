@@ -48,6 +48,8 @@ registry first, or add one.
   The route you're in the middle of (a trip, picks, a custom route, hidden steps, the crossings) is put aside for every test and back after it
   (26.53.12, `Modules/TestAside.lua`): register new state of that kind as a `testAside`.
   A test starts standing still in no form, on foot, not hidden or eating (26.53.43, `ns.buffCycle.stand`; nil there asks the game): the buffs' own rule only.
+  The keys Flow has bound, and buttons 3 and 4 on the screen, are put back after every test, and the run names the test that changed them
+  (26.53.48): bind only through `ns.binds` (`Modules/Rotation/Binds.lua`; lint refuses the game's own calls elsewhere).
   Mana, being dead and a group are still the player's: stand in for Flow's own function (`E.ManaShare`, `DL.Ghost`).
   A test also starts outside, wherever the player is (26.53.27): Flow asks "in a dungeon?" only through `ns.inside.Where()` / `ns.inside.Info()`
   (`Modules/Inside.lua`; lint refuses the game's own calls elsewhere), and a test that wants a dungeon stands in `ns.inside.stand`.

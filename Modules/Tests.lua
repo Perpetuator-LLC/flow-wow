@@ -58,7 +58,11 @@ local function runOne(name, fn, acc)
     forget()
     local ok, err = pcall(fn, t)
     forget()
-    if aside then pcall(aside.Back) end
+    if aside then
+        local okA, _, left = pcall(aside.Back)
+        -- (26.53.48) The keys it had bound anew, back by now: the run says which test did (TestRun.lua R.KeysText).
+        acc.keysNow = okA and left and left["your keys"] or nil
+    end
     if D then
         local okB, forgot = pcall(D.TestBack)
         if okB and forgot then acc.forgot = (acc.forgot or 0) + 1; acc.forgotNow = true end

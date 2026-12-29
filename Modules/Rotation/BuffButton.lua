@@ -1246,13 +1246,14 @@ end
 -- Key: an override binding, like Flow's own key (your bindings never change).
 -- While its step is one the game does by a key (your line is out: Interact reels it in; a campfire: Sit/Stand), the
 -- key is that command instead (keyCommand, StepPress.lua SP.Command); else it clicks this button.
-local owner = CreateFrame("Frame")
 local pendingKey = false
 local keyCommand
-local function applyKey()
+local applyKey
+local owner = ns.binds.Owner("button 2", { state = function() return keyCommand end, back = function(was) keyCommand = was end, remake = function() applyKey() end })
+applyKey = function()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
-    ClearOverrideBindings(owner)
+    ns.binds.Clear(owner)
     for _, key in ipairs(BB.On() and BB.Keys() or {}) do
         ns.stepPress.Bind(owner, key, keyCommand, "FlowBuffButton", ns.emptyPress.ClickFor(key))
     end

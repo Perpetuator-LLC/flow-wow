@@ -254,9 +254,10 @@ end
 -------------------------------------------------------------------------------
 -- The secure side: attributes on the self button, bindings on its key
 -------------------------------------------------------------------------------
-local owner = CreateFrame("Frame")
 local slotText, slotStep = {}, {}
 local boundKey, boundSet, boundAll
+local owner = ns.binds.Owner("button 2's presses", { state = function() return boundKey, boundSet, boundAll end,
+    back = function(key, set, all) boundKey, boundSet, boundAll = key, set, all end })
 local icons = {}
 K.plan = nil
 
@@ -278,7 +279,7 @@ end
 local function keysText() return K.Active() and table.concat(BB.Keys(), "+") or nil end
 -- all: every press, empty ones too (in a fight a change of form may fill one: FormFollow.lua).
 local function bind(all)
-    ClearOverrideBindings(owner)
+    ns.binds.Clear(owner)
     boundAll = all
     local set = {}
     -- (Each of the button's keys, one or two, gets the same modifier presses.)
@@ -286,7 +287,7 @@ local function bind(all)
         for _, slot in ipairs(K.SLOTS) do
             local modKey = (all or slotText[slot]) and K.KeyFor(key, slot)
             if modKey then
-                SetOverrideBindingClick(owner, true, modKey, "FlowBuffButton", K.BUTTON[slot])
+                ns.binds.Click(owner, true, modKey, "FlowBuffButton", K.BUTTON[slot])
                 set[#set + 1] = slot
             end
         end

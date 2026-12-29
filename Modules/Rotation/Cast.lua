@@ -487,7 +487,9 @@ end
 -- changed, and clearing Flow's key gives the key back to whatever it did.
 -------------------------------------------------------------------------------
 
-local owner = CreateFrame("Frame")
+local appliedSig   -- the set of presses the bindings were last made for (C:ApplyKey)
+local owner = ns.binds.Owner("button 1", { state = function() return keyCommand, appliedSig end, back = function(cmd, sig) keyCommand, appliedSig = cmd, sig end,
+    remake = function() C:ApplyKey() end })
 local pendingKey = false
 
 -- Shift + your key: your heal, on you, any time, fights included. The key
@@ -592,7 +594,6 @@ end
 function C.KeysStale(applied, set, plan, last)
     return applied ~= C.BoundSig((C.BoundSlots(set, plan, last)))
 end
-local appliedSig   -- the set of presses the bindings were last made for (C:ApplyKey)
 function C.KeysApplied() return appliedSig end
 function C.KeysStaleNow() return C.KeysStale(appliedSig, slotText, C.formPlan) end
 
@@ -749,7 +750,7 @@ function C:Keys() return C.KeysOf(ns.db.cast) end
 function C:ApplyKey()
     if InCombatLockdown() then pendingKey = true return end
     pendingKey = false
-    ClearOverrideBindings(owner)
+    ns.binds.Clear(owner)
     -- (26.52.25) A click with a modifier held does nothing, as Shift and Ctrl with the mouse always did. A modifier that
     -- is part of the key itself (Shift + Q as the Flow key) is left as the key's. (26.53.23: for the mouse and for your
     -- own bindings; the key's own click has a name, and a modifier Flow bound nothing to is EmptyPress.lua EP.BindRest's.)
@@ -768,9 +769,9 @@ function C:ApplyKey()
         -- (0.35.983) A macro of the game's own (the pet's, PetSend.lua): by its name where the game has
         -- that call (as Flow Look's key), else as the binding command "MACRO name".
         local macroName = keyCommand and keyCommand:match("^MACRO (.+)$")
-        if macroName and SetOverrideBindingMacro then SetOverrideBindingMacro(owner, true, key, macroName)
-        elseif keyCommand then SetOverrideBinding(owner, true, key, keyCommand)
-        else SetOverrideBindingClick(owner, true, key, "FlowCastButton", ns.emptyPress.ClickFor(key)) end
+        if macroName and SetOverrideBindingMacro then ns.binds.Macro(owner, true, key, macroName)
+        elseif keyCommand then ns.binds.Command(owner, true, key, keyCommand)
+        else ns.binds.Click(owner, true, key, "FlowCastButton", ns.emptyPress.ClickFor(key)) end
         -- The queue: a modifier is bound while its slot has something on it, or
         -- a form you can change to in a fight has (C.BoundSlots, 0.35.942).
         -- While the key is the game's Start Attack (the first press at a new
@@ -781,9 +782,9 @@ function C:ApplyKey()
         for _, slot in ipairs(C.SLOTS) do
             local modKey = C.SlotKey(key, slot)
             if modKey and C.ModsStartAttack(keyCommand) then
-                SetOverrideBinding(owner, true, modKey, keyCommand)
+                ns.binds.Command(owner, true, modKey, keyCommand)
             elseif modKey and bound[slot] then
-                SetOverrideBindingClick(owner, true, modKey, "FlowCastButton", SLOT_BUTTON[slot])
+                ns.binds.Click(owner, true, modKey, "FlowCastButton", SLOT_BUTTON[slot])
             end
         end
     end

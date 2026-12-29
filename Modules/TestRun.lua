@@ -51,7 +51,7 @@ end
 --       last (the last one's name), now, nowAt (the test it's in, and its number), passed, failed, checks, out, ms,
 --       failing = { names }, again = { [name] = true } (failed, and passed when tried again),
 --       times = { [name] = ms } (the slow ones), areas (ns.tests.AddArea), why = { [name] = the dearest it set off },
---       forgot, forgotMs, parts, cuts = { [name] = times cut off }, cut = { name, ms, at } (the last time the game
+--       forgot, forgotMs, keys = { { name, the keys } } (tests that changed yours; put back after each), parts, cuts = { [name] = times cut off }, cut = { name, ms, at } (the last time the game
 --       stopped it), pace, rows (R.AddRows), leftMs (what's left should take) }
 function R.New(version, total, sign)
     return { version = version, total = total, sign = sign, i = 0, done = {}, passed = 0, failed = 0, checks = 0, out = {}, ms = 0,
@@ -79,6 +79,10 @@ function R.Count(st, at, name, one, ms)
     ns.tests.AddArea(st.areas, name, ms)
     if ms >= R.SHOW then st.times[name] = math.floor(ms * 10 + 0.5) / 10 end
     if one.forgotNow then st.forgot, st.forgotMs = st.forgot + 1, st.forgotMs + ms end
+    if one.keysNow then
+        st.keys = st.keys or {}
+        st.keys[#st.keys + 1] = { name, one.keysNow }
+    end
     if one.failed > 0 then st.failing[#st.failing + 1] = name end
     for _, l in ipairs(one.out) do
         if #st.out < R.OUT_KEEP then st.out[#st.out + 1] = l end
@@ -273,11 +277,12 @@ end
 -- take back what you did since.) The diagnostics and the run itself are left alone: they're being written.
 R.LEAVE = { diag = true, tests = true, reloads = true, reloadOut = true }
 function R.Keeper()
-    local data, fns = R.Copy(ns.db, R.LEAVE), R.Functions(ns)
+    local data, fns, keys = R.Copy(ns.db, R.LEAVE), R.Functions(ns), ns.binds.Take()
     return function()
         R.MendLight()
         R.FunctionsBack(fns)
         R.PutBack(data)
+        pcall(ns.binds.Back, keys)   -- (once more: buttons 3 and 4 go by the settings just put back)
     end
 end
 
@@ -361,6 +366,19 @@ function R.Top()
     local T = ns.db and ns.db.tests or {}
     return R.TopLine(T.run, T.last, ns.tests.Version())
 end
+-- Pure (26.53.48): the tests that changed the keys Flow has bound for you, or nil. Not a failure: they're back before the next
+-- frame. But a key that's dead later, or a test about keys that fails, starts here. keys: { { name, "R, SHIFT-R" } }
+R.KEYS_SHOWN = 12
+function R.KeysText(keys)
+    if type(keys) ~= "table" or #keys == 0 then return nil end
+    local bits = {}
+    for i = 1, math.min(#keys, R.KEYS_SHOWN) do
+        local k = tostring(keys[i][2])
+        bits[i] = tostring(keys[i][1]):sub(1, 70) .. " (" .. (#k > 40 and k:sub(1, 40) .. "..." or k) .. ")"
+    end
+    return string.format("%d test(s) changed the keys Flow has bound for you (put back after each): %s%s", #keys, table.concat(bits, "; "),
+        #keys > #bits and string.format("; and %d more", #keys - #bits) or "")
+end
 -- A run's lines: whole (its results as they always read) or so far.
 function R.Lines(st, whole, slowest)
     local lines = {}
@@ -378,6 +396,8 @@ function R.Lines(st, whole, slowest)
     if slow then lines[#lines + 1] = "  " .. slow end
     local rows = R.RowsText(st.rows, 12)
     if rows then lines[#lines + 1] = "  " .. rows end
+    local keys = R.KeysText(st.keys)
+    if keys then lines[#lines + 1] = "  " .. keys end
     local pace = R.PaceText(st.pace, ns.db.tests.pace)
     if pace then lines[#lines + 1] = "  " .. pace end
     for _, l in ipairs(st.out) do lines[#lines + 1] = l end

@@ -956,10 +956,11 @@ end
 ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer and C_Timer.After then C_Timer.After(1, function() L.Ask() end) end end)
 -- Binds the keys (L.KeyPlan) on the button b, when what they should do changed. game: the game's binding functions
 -- { clear, macro, click } (the tests pass their own). -> true when it bound anything anew
+local keys = ns.binds.Owner("Flow Look", { state = function() return btn and btn.key end, back = function(was) if btn then btn.key = was end end })
 local GAME = {
-    clear = function(b) ClearOverrideBindings(b) end,
-    macro = function(b, key) SetOverrideBindingMacro(b, true, key, L.MACRO) end,
-    click = function(b, key, name, button) SetOverrideBindingClick(b, true, key, name, button) end,
+    clear = function() ns.binds.Clear(keys) end,
+    macro = function(_, key) ns.binds.Macro(keys, true, key, L.MACRO) end,
+    click = function(_, key, name, button) ns.binds.Click(keys, true, key, name, button) end,
 }
 function L.BindKeys(b, host, hasNames, macroOk, game)
     game = game or GAME

@@ -77,10 +77,10 @@ function SP.Attrs(s, unit)
     return out
 end
 
--- Binds a button's own key: the game command its step needs, or a click on the button. Out of a fight only.
+-- Binds a button's own key: the game command its step needs, or a click on the button. Out of a fight only. owner: Binds.lua's.
 function SP.Bind(owner, key, cmd, frame, click)
-    if cmd then SetOverrideBinding(owner, true, key, cmd)
-    else SetOverrideBindingClick(owner, true, key, frame, click) end
+    if cmd then ns.binds.Command(owner, true, key, cmd)
+    else ns.binds.Click(owner, true, key, frame, click) end
 end
 
 -- Pure: which of a job's buttons a step goes to. list: the buttons with the job, in order; keyed(b): has it a key

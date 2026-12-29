@@ -803,7 +803,8 @@ end
 -------------------------------------------------------------------------------
 -- Keys
 -------------------------------------------------------------------------------
-local owner = CreateFrame("Frame")
+-- (After a self-test that changed their keys or how many there are: shown, placed and bound again for your settings.)
+local owner = ns.binds.Owner("buttons 3 and 4", { state = function() return shown[3] == true, shown[4] == true end, remake = function() X.Refresh() end })
 local pending
 -- (26.52.54) Pure but for the buttons given: no key of theirs is a game command any more. -> did one have one?
 function X.ForgetCommands(list)
@@ -815,7 +816,7 @@ end
 function X.BindKeys()
     if InCombatLockdown() then pending = true return false end
     pending = nil
-    ClearOverrideBindings(owner)
+    ns.binds.Clear(owner)
     local host = X.Host()
     for b, btn in pairs(btns) do
         if shown[b] then

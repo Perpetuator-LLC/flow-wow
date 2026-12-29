@@ -63,6 +63,16 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Insid
 }
 if ($asks -eq 0) { "being in a dungeon is asked in one place" }
 
+# (26.53.48) Every key Flow binds goes through Modules\Rotation\Binds.lua (ns.binds): what a self-test changed is put back
+# from what's written down there. A key bound past it wouldn't be.
+$binds = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Rotation\Binds.lua" } | Select-String -CaseSensitive -Pattern '\b(SetOverrideBinding\w*|ClearOverrideBindings)\s*\(')) {
+    if (($s.Line -split '--', 2)[0] -cnotmatch '\b(SetOverrideBinding\w*|ClearOverrideBindings)\s*\(') { continue }
+    "{0}:{1}: binds a key past Flow's own list: use ns.binds.Clear, Click, Command or Macro (Modules\Rotation\Binds.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $binds = 1
+}
+if ($binds -eq 0) { "every key is bound in one place" }
+
 # A function defined twice in one file (function N:InArea ... function N:InArea):
 # the later one silently replaces the first, and every call meant for the
 # first gets the wrong arguments. It broke the map twice (ShowStop, 0.35.76;
@@ -371,5 +381,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $binds -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"
