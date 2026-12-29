@@ -28,7 +28,7 @@
 --     (Problems.lua), read at every diagnostics read without anyone telling:
 --       - the same item looked up BL.LOOP_MIN times in BL.LOOP_SECS with nothing bought
 --       - a buy row still shown after its need is met
---       - a scan of your bags or the whole list taking over BL.SLOW_SCAN / BL.SLOW_FULL seconds
+--       - a scan of your bags taking over BL.SLOW_SCAN seconds, or a whole list the game never sent (WholeList.lua)
 --       - a search for a purchase with no answer in BL.SLOW_SEARCH seconds
 --       - a game error or a refusal right after a click the button allowed
 --       - buying past what a step needed
@@ -46,7 +46,6 @@ BL.LINES = 250         -- lines a session
 BL.LOOP_MIN = 3        -- the same item looked up this many times ...
 BL.LOOP_SECS = 300     -- ... within this many seconds, with nothing bought: a loop
 BL.SLOW_SCAN = 90      -- seconds: your bags' look-ups taking longer than this
-BL.SLOW_FULL = 150     -- seconds: the whole list, asked to read
 BL.SLOW_SEARCH = 10    -- seconds: a purchase's search with no answer
 BL.ERROR_AFTER = 3     -- seconds: a game error this soon after a click is that click's
 BL.RECENT = 80         -- events kept in memory for the checks

@@ -263,12 +263,14 @@ function S.ProblemRecords(list, names)
 end
 
 -- Pure: one whole read's items ({ [itemID] = { min, q, n } }) as price records.
-function S.PriceRecords(items, at)
+-- breathe (26.53.36): called between items, by who spreads it over frames.
+function S.PriceRecords(items, at, breathe)
     local ids = {}
     for id in pairs(items or {}) do ids[#ids + 1] = id end
     table.sort(ids)
     local out = {}
     for _, id in ipairs(ids) do
+        if breathe then breathe() end
         local it = items[id]
         out[#out + 1] = line("price", { { "item", id }, { "min", it.min and math.floor(it.min + 0.5) }, { "qty", it.q }, { "n", it.n }, { "at", at } })
     end
@@ -288,11 +290,11 @@ ns:Register("auctionRead", "share", {
         if not it.min or unit < it.min then it.min = unit end
         it.q, it.n = it.q + count, it.n + 1
     end,
-    done = function(at)
+    done = function(at, breathe)
         if not reading then return end
         local c = cfg()
         c.reads = c.reads or {}
-        c.reads[#c.reads + 1] = S.PriceRecords(reading, at)
+        c.reads[#c.reads + 1] = S.PriceRecords(reading, at, breathe)
         c.readsLeft = c.readsLeft or {}
         c.readsLeft[#c.reads] = 0
         while #c.reads > S.READS do table.remove(c.reads, 1); table.remove(c.readsLeft, 1) end

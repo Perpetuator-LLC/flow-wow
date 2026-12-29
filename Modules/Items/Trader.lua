@@ -278,10 +278,12 @@ end
 -- against the next seller's price; budget: copper one trade may spend
 -- (T.Afford). Without them: as before (the tests of the older rules).
 -- -> the deals, and how many were left out by each reason: { [why] = n }
-function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf, guard)
+-- breathe (26.53.36): called between items, by who spreads it over frames (WholeList.lua: thousands of items).
+function T.Deals(aggs, name, ok, minGain, depths, budget, cut, askOf, guard, breathe)
     local out, dropped = {}, {}
     local function drop(why) dropped[why] = (dropped[why] or 0) + 1 end
     for id, a in pairs(aggs or {}) do
+        if breathe then breathe() end
         if not ok or ok(id) then
             local row
             if a.vq > 0 then
@@ -646,15 +648,16 @@ function T.Guard(id, row)
     return T.Judge(row, T.InfoOf(id), { cut = T.Cut(), rate = L and L.DepositRate and L.DepositRate() or 0.2,
         minVendor = T.MinVendor(), minResale = T.MinResale() })
 end
-function T.ReadDone()
+-- at: when the list came (nil: now). Said and shown only while you're at the auction house (you may have left).
+function T.ReadDone(at, breathe)
     local gold = T.Budget(GetMoney and GetMoney() or 0, ns.db.trader and ns.db.trader.share)
-    T.deals, T.dropped = T.Deals(aggs, nameOf, T.Tradable, nil, depths, gold, nil, nil, T.Guard)
-    T.readAt = time()
+    T.deals, T.dropped = T.Deals(aggs, nameOf, T.Tradable, nil, depths, gold, nil, nil, T.Guard, breathe)
+    T.readAt = at or time()
     local why = {}
     for reason, n in pairs(T.dropped or {}) do why[#why + 1] = n .. " " .. reason end
     table.sort(why)
     ns:Log("trader", string.format("full scan: %d deal(s)%s", #T.deals, #why > 0 and ("; left out: " .. table.concat(why, "; ")) or ""))
-    if #T.deals > 0 and T.On() then
+    if #T.deals > 0 and T.On() and T.IsOpen() then
         local best = T.deals[1]
         ns:Print(string.format("Flow Trader: %d deal(s) on the auction house; the best: %s", #T.deals, T.Line(best)))
         -- (0.35.528: "Flow Trader opened even though Flow Auctions was already open ... the
@@ -663,9 +666,8 @@ function T.ReadDone()
         -- Now it's Flow Auctions' Buy view: the open window follows; a shut one opens on Buy.)
         if not (ns.db.trader and ns.db.trader.quiet) then T.ShowDeals() end
     end
-    local H = ns.auctionHub
-    if H and H.IsOpen and H.IsOpen() then pcall(H.Fill, H) end
-    if T.frame and T.frame:IsShown() then T:Fill() end
+    local H, P = ns.auctionHub, ns.posting
+    if H and H.IsOpen and H.IsOpen() and P then P.RefreshSoon(0) elseif T.frame and T.frame:IsShown() then T:Fill() end
 end
 -- Pure: where a read's deals go. hub: Flow Auctions is there; hubOpen: it's open.
 --   -> "hub" (it follows by itself), "buy" (open it on Buy), "window" (no Flow Auctions)
@@ -1049,7 +1051,7 @@ function T.Tick()
     local sig = string.format("%s:%s:%s", job and job.id or "-", job and job.stage or "-", tostring(T.SlotReady()))
     if sig == tickSig then return end
     tickSig = sig
-    if f then pcall(T.Fill, T) elseif H and H.PaintButtons then pcall(H.PaintButtons) end
+    if f then pcall(T.Fill, T) elseif H and H.PaintButtons then pcall(H.PaintButtons, true) end
 end
 ns:On("AUCTION_HOUSE_SHOW", function()
     ahOpen = true

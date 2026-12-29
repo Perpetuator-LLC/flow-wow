@@ -365,7 +365,7 @@ end
 function H.NextRow(kind)
     local P, T = ns.posting, ns.trader
     if kind == "post" then
-        local ok, list = pcall(function() return P and P.List and P.List() or {} end)
+        local ok, list = pcall(function() return P and P.Listed and P.Listed() or {} end)
         return H.NextToPost(ok and list or {})
     end
     if not T then return nil end
@@ -382,9 +382,15 @@ function H.Light(id)
     if B and B.Highlight then pcall(B.Highlight, id) end
 end
 
+-- (26.53.36: one list for the page and the bar: P.Share.)
 function H:Fill()
+    if not frame then return end
+    local P = ns.posting
+    if P and P.Share then return P.Share(H.FillNow) end
+    return H.FillNow()
+end
+function H.FillNow()
     local f = frame
-    if not f then return end
     local P, T = ns.posting, ns.trader
     local pf, tf, mf = H.Pages(H.view)
     for key, tb in pairs(f.tabs) do
@@ -414,7 +420,7 @@ function H:Fill()
     else
         dock(nil, pf, tf); dock(nil, mf)
         f:SetHeight(summaryH)
-        local okS, sell = pcall(function() return P and P.List and P.List() or {} end)
+        local okS, sell = pcall(function() return P and P.Listed and P.Listed() or {} end)
         local okN, needs = pcall(function() return T and T.Needs and T.Needs() or {} end)
         local atHouse = P and P.AtHouse and P.AtHouse() or false
         local lines = H.SumLines(okS and sell or {}, T and T.deals or {}, okN and needs or {}, atHouse,
@@ -482,25 +488,34 @@ function H.Click(btn, shift, ctrl)
     return nil
 end
 
--- The bar's buttons and the Summary's, as things stand.
-function H.PaintButtons()
-    local f = frame
-    if not f then return end
-    local P, T = ns.posting, ns.trader
+-- The bar's buttons and the Summary's, as things stand. buying (26.53.36): only the buy buttons (Flow Trader's steps
+-- redraw them as the game's slot comes and goes, which is twice a post; the Post button needs the whole list).
+function H.PaintButtons(buying)
+    if not frame then return end
+    if not buying then H.PaintNext() end
+    H.PaintBuy()
+end
+function H.PaintNext()
+    local f, P = frame, ns.posting
     local atHouse = P and P.AtHouse and P.AtHouse() or false
-    local okS, sell = pcall(function() return P and P.List and P.List() or {} end)
+    local okS, sell = pcall(function() return P and P.Listed and P.Listed() or {} end)
     local first = H.NextToPost(okS and sell or {})
     -- (26.52.9) Greyed while nothing's price is this visit's read yet (each row says "reading price...").
-    local live = first ~= nil and not (P and P.RowLive and not P.RowLive(first))
+    local live = first ~= nil and not (P and P.RowLive and not (P.RowLive(first) or P.AsksOnPost(first)))
     local typed = first and first.noPrice and P.Live(first) == "ok"   -- (26.53.24: one you picked that nobody lists)
     local waits = ns.postSent and ns.postSent.Waiting()   -- (26.52.35: a post on its way)
     f.postBar.flowWaits = waits and true or nil
+    f.postBar.flowLive = atHouse and live
     f.postBar:SetEnabled(atHouse and live and not waits)
     f.postBar.flowWhy = (atHouse and typed) and string.format("No auction price seen for %s: type yours in its row on Sell.", tostring(first.name))
         or (atHouse and first and not live) and "Reading prices: Post waits for this visit's price of each (the bar above shows how far)."
         or waits and ("Not now: " .. waits .. ".") or nil
     -- (0.35.732) The item it lists, as a link in its colour, and the price in coins.
     f.postBar:SetText(first and H.ItemLabel("post", "Post", first, H.LinkOf(first.id)) or "Post next")
+end
+function H.PaintBuy()
+    local f, P, T = frame, ns.posting, ns.trader
+    local atHouse = P and P.AtHouse and P.AtHouse() or false
     local has = (T and T.Has) and select(2, pcall(T.Has)) or {}
     if type(has) ~= "table" then has = {} end
     if T and T.SlotReady then has.slot = T.SlotReady() end
@@ -534,7 +549,7 @@ function H:BuyNext(kind)
         frame.status:SetText(ok and string.format("|cff66ff66%s: %s|r", tostring(row.name), H.StageWords(T.job))
             or ("|cffff7070" .. tostring(row.name) .. ": " .. tostring(why or "not now") .. "|r"))
     end
-    if C_Timer then C_Timer.After(0.6, function() if frame and frame:IsShown() then pcall(H.PaintButtons) end end) end
+    if C_Timer then C_Timer.After(0.6, function() if frame and frame:IsShown() then pcall(H.PaintButtons, true) end end) end
     return ok
 end
 
@@ -553,7 +568,11 @@ function H.Say(text) if frame then frame.status:SetText(text) end end
 function H.PaintPost(why)
     if not frame then return end
     if not why then
-        if frame.postBar.flowWaits then frame.postBar.flowWaits = nil; if frame:IsShown() then H.PaintButtons() end end
+        -- (26.53.36: live again as it was; what it lists next comes with the list, a moment later.)
+        if frame.postBar.flowWaits then
+            frame.postBar.flowWaits, frame.postBar.flowWhy = nil, nil
+            frame.postBar:SetEnabled(frame.postBar.flowLive or false)
+        end
         return
     end
     frame.postBar.flowWaits = true
@@ -602,7 +621,7 @@ do
         local fill = T.Fill
         T.Fill = function(self, ...)
             local r = fill(self, ...)
-            if H.IsOpen() then pcall(H.PaintButtons) end
+            if H.IsOpen() then pcall(H.PaintButtons, true) end
             return r
         end
         T.flowHubWrapped = true
@@ -610,6 +629,7 @@ do
 end
 ns:On("AUCTION_HOUSE_CLOSED", function() if frame then H:Hide() end end)
 -- (What's in your bags changed, or a read came in: the Summary follows.)
+-- (26.53.36: the Sell page too, and a moment later, some rows a frame: the Summary's own list was 168 ms at worst.)
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "AUCTION_HOUSE_SHOW" }) do
-    ns:On(ev, function() if H.IsOpen() and H.view == "sum" then pcall(H.Fill, H) end end)
+    ns:On(ev, function() if H.IsOpen() and (H.view == "sum" or H.view == "sell") and ns.posting then ns.posting.RefreshSoon(ns.posting.SETTLE_AFTER) end end)
 end

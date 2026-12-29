@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Pause or stop the price read:** two small buttons on the auction house's reading bar; leave and come back and it goes on, and each item is looked up again only after 15 minutes (not checked in game yet).
 - **Ctrl makes the whole visit yours:** hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you close it and click again; the tooltip and the quest window say so (not checked in game yet).
 - **Nobody misses the escort:** when someone in your group starts one, Flow says yes to "Join?" at once; start one yourself and a line in your chat names who isn't on it (not checked in game yet).
 - **"What's next?" inside a dungeon:** a small panel in the arrow's place says what's left of yours in there; one press names your next step outside and the quickest way to it: run out, hearthstone, a travel spell, or a portal to ask the mage for (not checked in game yet).

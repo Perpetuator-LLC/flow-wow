@@ -94,7 +94,7 @@ function M.Tick()
     local AH, B = ns.auction, ns.auctionBook
     if not AH then return end
     local now = time()
-    if M.Due(now, M.last, B and B.playerAt, M.On(), AH.CanLook and AH.CanLook(), AH.Busy and AH.Busy()) then M.Round(now) end
+    if M.Due(now, M.last, B and B.playerAt, M.On(), AH.CanLook and AH.CanLook(), AH.Busy and (AH.Busy() or AH.Quiet())) then M.Round(now) end
     if M.frame and M.frame:IsShown() then pcall(M.Fill) end   -- (0.35.940: the Market view follows the looks)
 end
 ns:On("AUCTION_HOUSE_SHOW", function()

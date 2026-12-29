@@ -67,22 +67,9 @@ ns:Register("test", "auction read bar: its words say each part and when your bag
     t:eq(AH.BarMissing(true, false, false), nil, "nothing to put it on (the windows shut): not the bar's fault")
 end)
 
-ns:Register("test", "auction read bar: chat says when Flow doesn't read again, and when the next read is", function(t)
-    local AH = ns.auction
-    local w = AH.SkipWords(420, 600, false)
-    t:ok(w:find("prices read 7 min ago, not reading your bags again yet (next after 3 min", 1, true) == 1, "7 min ago, next after 3: " .. w)
-    t:ok(w:find("/flow ah scan", 1, true) ~= nil and w:find("Read prices", 1, true) ~= nil, "and how to read now")
-    t:ok(w:find("every auction", 1, true) == nil, "no whole list due: not said")
-    w = AH.SkipWords(30, 300, true)
-    t:ok(w:find("prices read under a minute ago", 1, true) == 1, "a moment ago: " .. w)
-    t:ok(w:find("next after 5 min", 1, true) ~= nil, "the next a whole five minutes on (rounded up)")
-    t:ok(w:find("reading every auction now", 1, true) ~= nil, "the whole list still read when it's due")
-    t:ok(AH.SkipWords(299, 300, false):find("next after 1 min", 1, true) ~= nil, "never 'next after 0 min'")
-end)
-
 ns:Register("test", "auction read bar: each item's read moves its part on, and the bags' part ends once", function(t)
     local AH, P = ns.auction, ns.posting
-    local was, wasAt = AH.scan, AH.scanAt
+    local was = AH.scan
     local answers, refreshed = {}, {}
     swaps({
         { P, "OnAnswer", function(id, unit, kind) answers[#answers + 1] = { id, unit, kind } end },
@@ -109,7 +96,7 @@ ns:Register("test", "auction read bar: each item's read moves its part on, and t
         t:eq(#answers, 5, "the Sell list hears every answer")
         t:ok(answers[1][1] == 990301 and answers[1][2] == 120 and answers[1][3] == "sell", "with the item, its price and who asked")
     end)
-    AH.scan, AH.scanAt = was, wasAt
+    AH.scan = was
 end)
 
 ns:Register("test", "auction sell list: follows each fresh read, says what moved, never posts a price older than the read", function(t)
@@ -134,37 +121,16 @@ ns:Register("test", "auction sell list: follows each fresh read, says what moved
     t:eq(P.FirstLive(rows, function(r) return r.id >= 2 end).id, 2, "the first live row")
     t:eq(P.FirstLive(rows, function() return false end).id, 1, "none live: the first (its click says it's reading)")
     t:eq(P.FirstLive({}, function() return true end), nil, "nothing to post: nothing")
-    -- Never a post at Flow's price from before this visit's read.
+    -- Never a post at an old price of Flow's (26.53.36: by the item's own time, whichever visit read it).
     local opened = 100000
-    t:ok(P.StaleWords("flow", opened - 3600, nil, opened) ~= nil, "Flow's price an hour old, not read this visit: refused")
-    t:eq(P.StaleWords("flow", opened - 3600, opened + 5, opened), nil, "read this visit (even with nothing listed): fine")
-    t:eq(P.StaleWords("flow", opened + 5, nil, opened), nil, "a price seen this visit: fine")
-    t:eq(P.StaleWords("yours", opened - 86400, nil, opened), nil, "your own price: yours to post")
-    t:eq(P.StaleWords("rung", opened - 86400, nil, opened), nil, "a ladder rung: the ladder's price")
-    t:eq(P.StaleWords("flow", opened - 3600, nil, nil), nil, "no read this visit (skipped): the price Flow has stands")
-end)
-
--- (26.52.84) "a post at Flow's price from before this visit's read" x7: a visit two minutes after the last. Your bags
--- weren't read again, only the whole list was asked for, and every Post was refused once for a read that never came.
-ns:Register("test", "auction read: with your bags not read again, a price from minutes ago is one to post at", function(t)
-    local AH, P = ns.auction, ns.posting
-    if AH.IsOpen() or P.AtHouse() then return end
-    local scan, at, due, lastScan, lastFull = AH.scan, AH.scanAt, AH.ScanDue, ns.db.ah.lastScan, ns.db.ah.lastFull
-    local said = 0
-    swaps({
-        { ns, "Print", function() said = said + 1 end }, { AH, "Note", function() end }, { AH, "Buy", function() end },
-        { AH, "CheckBarSoon", function() end },
-    }, function()
-        AH.scanAt = nil
-        ns.db.ah.lastScan, ns.db.ah.lastFull = time() - 60, 0
-        t:runs("the skipped read is said", AH.Skipped, time())
-        t:eq(AH.scanAt, nil, "whether the whole list is asked for or not: your bags aren't being read")
-        t:eq(P.StaleWords("flow", time() - 120, nil, AH.scanAt), nil, "so a price two minutes old is posted at")
-    end)
-    AH.Reset()   -- (the whole list isn't due any more)
-    AH.scan, AH.scanAt, AH.ScanDue = scan, at, due
-    ns.db.ah.lastScan, ns.db.ah.lastFull = lastScan, lastFull
-    t:eq(said, 1, "once in chat")
+    local now = opened + 60
+    local function stale(how, at, looked, can) return P.StaleWords(how, at, looked, opened, now, can ~= false, 900) end
+    t:ok(stale("flow", now - 3600) ~= nil, "Flow's price an hour old, not read this visit: refused")
+    t:eq(stale("flow", now - 3600, opened + 5), nil, "looked up this visit (even with nothing listed): fine")
+    t:eq(stale("flow", opened - 480), nil, "eight minutes before this visit: fine, whatever else was read since")
+    t:eq(stale("flow", now - 3600, nil, false), nil, "a house Flow can't search: the price it has stands")
+    t:eq(stale("yours", now - 86400), nil, "your own price: yours to post")
+    t:eq(stale("rung", now - 86400), nil, "a ladder rung: the ladder's price")
 end)
 
 ns:Register("test", "auction read: left half way, what was read goes in over the next frames, none lost", function(t)
@@ -199,7 +165,6 @@ ns:Register("test", "click: Read prices reads at an auction house, says why not 
     local AH, P, H = ns.auction, ns.posting, ns.auctionHub
     if AH.IsOpen() or P.AtHouse() then return end   -- (at an auction house its own read is running)
     local putBack = H.Keep and H.Keep() or function() end
-    local lastScan = ns.db.ah.lastScan
     local scans, scanning, atHouse = 0, false, false
     swaps({
         { P, "List", function() return {} end },
@@ -238,7 +203,6 @@ ns:Register("test", "click: Read prices reads at an auction house, says why not 
             t:ok(status:find("reading prices already", 1, true) ~= nil, "it says one is running: " .. status)
         end)
     end)
-    ns.db.ah.lastScan = lastScan
     putBack()
 end)
 

@@ -155,7 +155,7 @@ function K.Pick(bag, slot)
     K.seq = K.seq + 1
     p.seq, p.link, p.n = K.seq, link, nil   -- (picked again: on top, and all of it)
     decideAgain(id)
-    if AH and AH.LookNow and AH.CanLook() then AH.LookNow(id, name, "sell") end
+    if AH and AH.LookNow and AH.CanLook() then AH.LookNow(id, name, "post") end   -- (yours: it goes on with the read paused, 26.53.36)
     show()
     say(string.format("%s: on your list, to post at the price beside it. Right-click the row to take it off.", name))
     return true
@@ -208,7 +208,10 @@ end
 function K.Follow(game)
     if type(game) ~= "table" or type(game.SetPostItem) ~= "function" or K.followed == game then return false end
     K.followed = game
-    hooksecurefunc(game, "SetPostItem", function(_, loc) K.FromGame(loc) end)
+    hooksecurefunc(game, "SetPostItem", function(_, loc)
+        if loc then ns.postSent.Placed() end
+        K.FromGame(loc)
+    end)
     return true
 end
 ns:On("AUCTION_HOUSE_SHOW", function() K.Follow(_G.AuctionHouseFrame) end)

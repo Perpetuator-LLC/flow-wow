@@ -262,7 +262,7 @@ ns:Register("auctionRead", "book", {
         bk.rows[#bk.rows + 1] = { price = math.floor(buyout / count + 0.5), q = count, o = owner ~= nil and ns.api.Safe(owner) or nil }
         bk.n = bk.n + 1
     end,
-    done = function(at)
+    done = function(at, breathe)   -- (some a frame: 26.53.36)
         if not reading then return end
         local AH = ns.auction
         local prices = AH and AH.Prices and AH:Prices()
@@ -270,6 +270,7 @@ ns:Register("auctionRead", "book", {
         local house = AH.House and AH.House() or nil
         local kept = 0
         for id in pairs(reading.want) do
+            if breathe then breathe() end
             local bk = reading.books[id] or { rows = {}, n = 0, ours = 0 }
             local levels = B.Levels(bk.rows)
             local s = B.Summary(levels, bk.n)

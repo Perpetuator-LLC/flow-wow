@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.35; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.36; unchecked)
 
+- [ ] (26.53.36) At an auction house, while the bar fills, press pause at its right end. **See:** "Paused." and how far; the button turns into an arrow. Post something from Flow Auctions, Sell. **See:** a row with an old price says "old price: Post looks it up first",
+  the first press looks it up, the next posts. Press the arrow. **See:** the read goes on. The bar's words never run under its buttons, over Flow Auctions and over the game's own window. **(unchecked)**
+- [ ] (26.53.36) Press the X. **See:** the bar goes; posting still works. Press Read prices. **See:** the bar again. **(unchecked)**
+- [ ] (26.53.36) Stay until the bar says "every auction" with a percentage, walk away, come back within 10 minutes. **See:** only what's new or older than 15 minutes is looked up; the percentage goes on where it was, or, if the game dropped its list, there's no
+  such part. Leave and come back twice more within 15 minutes. **See:** the bar always ends, or chat says prices are up to date. `/reload`, then "auction visit" in the diagnostics. **See:** "the whole list, asked for no sooner than 15 min ...: it came N of N
+  times", a line for each ask, and "going on at ..." or "the list left part-way is gone". **(unchecked)**
+- [ ] (26.53.36) Post ten things in a row, some in the game's own Sell page. **See:** no stutter as each goes up; its row says "posted" at once. After `/reload`, "event AUCTION_HOUSE_AUCTION_CREATED" in "--- perf" is far under 58 ms. **(unchecked)**
 - [ ] (26.53.35) Hold Ctrl, right-click an NPC with a finished quest and a new one, let Ctrl go, and press through it all yourself. **See:** nothing happens that you didn't press; over the quest window "By hand: Flow does nothing here for you..."; the
   same in their tooltip. Close it, right-click again without Ctrl. **See:** Flow hands in and accepts, as before. Then press Ctrl halfway through a talk. **See:** the line comes up, and Flow stops. **(unchecked)**
 - [ ] (26.53.35) Point at an NPC with a finished quest of yours, one with nothing for you, and a mob. **See:** "Flow clicks through this NPC for you. Hold Ctrl as you click to do the whole visit yourself." at the first only. **(unchecked)**
@@ -782,10 +789,10 @@ master. Parts 1 to 4 are the ones that must pass.
   bags: 8/8, ready to post." It fades once all is read. Open Flow Auctions, Sell, while the green part fills. **See:** rows
   not read yet say "reading price..." with no price in their boxes and both Post buttons greyed; each comes on with its new
   price as its read lands, all of them once the green part is full.
-- [ ] (26.52.9) Close the auction house and open it again within 5 minutes. **See:** chat says "prices read ... min ago, not
-  reading your bags again yet (next after N min ...)", once. Click **Read prices** on Flow Auctions' Sell page. **See:** the
-  bar again, and the button says "Reading..." until it's done. `/reload`: the diagnostics' "--- auction house actions" has the
-  read's start, "your bags' part done", "post list refreshed from fresh read" lines and "not read again"; "--- problems" has
+- [ ] (26.52.9) Close the auction house and open it again within 5 minutes. **See:** chat says prices are up to date, once (26.53.36).
+  Click **Read prices** on Flow Auctions' Sell page. **See:** the bar again, and the button says "Reading..." until it's done.
+  `/reload`: the diagnostics' "--- auction house actions" has the
+  read's start, "your bags' part done", "post list refreshed from fresh read" lines; "--- problems" has
   no "scan bar" or "post" auction problem.
 
 - [ ] (26.52.8) `/reload` twice, then read-diag. **See:** the self-tests ran with 0 failed; "=== Log" has no lines about

@@ -240,6 +240,33 @@ Open question: several non-stacking items' search answers came back far under th
 (Shredder Operating Manual - Page 12: 47c against 4.25s; Skinning Knife: 13c against 1.99s; the Writ: 0c against
 10c). Each answer's line now carries the row the game sent (`AH.RowWords`); read those before changing `AH.UnitFrom`.
 
+## The read that never ended, and the 15 minutes (28 Dec 2026, 26.53.36)
+
+Three visits read from the save of 28 Dec (26.53.33). The bar never finished on the last two.
+- **17:19:41** to 17:20:41: 48 bag items read in 41 s, the whole list (`ReplicateItems`) asked for at 17:20:23. The window closed 18 s later, before it came.
+- **17:22:02** to 17:23:36: asked again at 17:22:04, 1.7 minutes after. It hadn't come 92 s later.
+- **17:30:58** to 17:34:21: asked at 17:31:30, 9.4 minutes after that and 11.1 after the first. It hadn't come 171 s later.
+- Earlier that day, at 13:06:55, one came 22.6 s after asking. Flow only kept when it had last *read* the list whole, so one it had left was asked for
+  again at once. Nothing ended the wait, so the bar stood there and Read prices stayed greyed.
+- **The reading: the game sends the list about once in 15 minutes for an account.** That is a reading of these visits, not a documented fact
+  for Forever. The public API notes say it for the retail client ("15 min account-wide throttle between each successful call"). Whether the
+  list asked for at 17:20:23 was ever sent isn't known, nor what the game counts from, so Flow counts from its last ask, answered or not. Every ask is
+  now kept (`ns.db.ah.asks`), and the diagnostics' "auction visit" section says how many of those made 15 minutes apart came. One that doesn't,
+  asked that far apart, is a problem ("the whole list never came") and speaks against it. Flow never asks sooner, so it won't learn whether a
+  shorter wait would do.
+- **How long it takes**: it has come 17 to 23 s after asking (254,000 listings). Flow waits 45 s.
+- **Not known: whether the game keeps its list once the window closes, or through a `/reload`.** Nothing was found written about it. On
+  coming back Flow looks (as many listings, and the rows it kept the same) and the visit's lines say which it was: "the game still holds the
+  whole list ... going on at N", "the list left part-way is gone", or, for one that came after the window closed, whether its first row can be read.
+- **The whole list didn't hold posts up**: at 17:22, 21 posts went through while it was waited for, the first 3 s after asking. What can is the searches: the
+  first visit's read waited 15.9 s of its 41 s for the game's search slot, which a post shares.
+- **Reading it is slower now, on purpose**: the 253,966 listings of 13:07 took 37 s at 400 a frame, so about 60 ms a frame. At 4 ms a frame they may take
+  a minute or two more (worked out, not measured). The next visit's "the whole list read: ... s after asking" says how long.
+- **By item**: one timer for all (5 minutes) is gone. An item is looked up when its price, or "nobody lists it", is over 15 minutes old at
+  that house, whoever read it.
+- **Post stutter**: 22 posts, 58 ms on average and 91 at worst in "event AUCTION_HOUSE_AUCTION_CREATED". Each made Flow Auctions' list several times at
+  once and again 0.6 s later. Now it's made once, some rows a frame. The row's parts in "--- perf" ("the records", "the window") say what's left.
+
 ## A stutter at every price read (23 Dec 2026, 26.52.29)
 
 Each answer a read brings forgets the bag verdicts (`keep` in Auction.lua), so that "auction it or sell it" follows the
@@ -281,7 +308,7 @@ last scan." Read from the save of 23 Dec 22:32 (26.52.4), which holds both Orgri
      list when due, counted as `AH.FULL_UNITS` = 40 look-ups). The bar shows from the window opening ("about to read"), over
      Flow Auctions when it's open, else over the game's window: green for the bags, orange for the market (`AH.BarParts`,
      `AH.BarWords`). A read with no bar on screen 2 s in is a problem ("scan bar", kind auction);
-  2. a skipped read is said once in chat (`AH.SkipWords`) and in the buy log; the whole list is still read when due.
+  2. a skipped read is said once in chat and in the buy log; the whole list is still read when due (by item since 26.53.36, above).
      **Read prices** on the Sell page and `/flow ah scan` read now (`AH.ScanNow`);
   3. `P.Fresh`: a price from before this visit waits while this visit's read of it is on its way, however young; a price
      read this visit posts. Each Sell row is "ok" (live) or "reading price..." with Post greyed and no price in its boxes
@@ -289,7 +316,7 @@ last scan." Read from the save of 23 Dec 22:32 (26.52.4), which holds both Orgri
   4. every answer for a row on the list (or reading) repaints Flow Auctions 0.3 s later (`P.OnAnswer`, `P.RefreshNow`, the
      `auctionRead` registry's new `answer` and `partDone`); the buy log says each row that moved ("post list refreshed from
      fresh read: Heavy Leather 1.49s each (was 2.48s)") and "your bags' part done: 8 thing(s) you'd post read in 7 s";
-  5. `P:Post` refuses Flow's own price from before this visit's read and notes a problem ("post", kind auction): `P.Hold`
+  5. `P:Post` refuses Flow's own price when it's old (since 26.53.36: over 15 minutes, by the item's own time) and notes a problem ("post", kind auction): `P.Hold`
      should never let one through, so one in "--- problems" is a bug.
 - **Not known yet**: how long the whole list takes to come after it's asked for on this visit's pattern (the window closed
   4 s after asking); the next visit that stays a minute says it in the buy log ("the whole list came: ... s after asking").

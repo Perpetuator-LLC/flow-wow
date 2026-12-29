@@ -34,6 +34,7 @@ PS.LOOK = 1.5          -- seconds after a dropped message or an error before you
 PS.LATE = 60           -- seconds an answer may still come after that and count
 PS.PRESS_HOLD = 4      -- seconds after a press Flow's other look-ups wait (your next press needs the slot)
 PS.HOVER_HOLD = 15     -- seconds they wait, at most, while you point at a Post button
+PS.PLACED_HOLD = 8     -- seconds they wait after you put something in the game's own sell slot (26.53.36)
 PS.BUSY_MAX = 10       -- seconds the buttons stay greyed for a busy slot, at most
 PS.WAITING = "waiting for the auction house to answer the last one"
 PS.BUSY = "the auction house is busy for a moment: press again"
@@ -118,6 +119,17 @@ PS.ERRORS[5], PS.ERRORS[6] = "your account can't use it", "your account can't us
 function PS.Press() PS.pressedAt = PS.Now() end
 -- Pointing at a Post button: about to press.
 function PS.Hover(on) PS.hoverAt = on and PS.Now() or nil end
+-- (26.53.36) The game's own Sell page, the same: something put in its sell slot (PostPick.lua K.Follow), or the mouse on
+-- its button. Only Flow's own buttons held the look-ups back; there, a press went out beside them.
+function PS.Placed() PS.placedAt = PS.Now() end
+function PS.OverGamePost()
+    local game = _G.AuctionHouseFrame
+    for _, page in ipairs({ "CommoditiesSellFrame", "ItemSellFrame" }) do
+        local ok, over = pcall(function() return game[page].PostButton:IsVisible() and game[page].PostButton:IsMouseOver() end)
+        if ok and over then return true end
+    end
+    return false
+end
 -- May a post go now? -> nil, or why not
 function PS.Block()
     if #PS.sent > 0 then return PS.WAITING end
@@ -154,10 +166,17 @@ function PS.Watch()
 end
 -- What Flow's look-ups wait for (Auction.lua AH.holds). kind: who asked for the next one. While a post waits for its
 -- answer nothing goes; while you're posting, only what you pressed for does (a purchase's, a post's own price).
+-- (26.53.36) And with nothing in the list ready to post, the prices it waits for: held back by the mouse on a greyed
+-- Post button, neither would ever go.
 function PS.Hold(kind)
     if #PS.sent > 0 then return true, "a post is waiting for its answer" end
     if kind == "buy" or kind == "post" then return false end
     local now = PS.Now()
+    PS.overAt = PS.OverGamePost() and (PS.overAt or now) or nil
+    if PS.overAt and now - PS.overAt < PS.HOVER_HOLD then return true, "you're about to post" end
+    if PS.placedAt and now - PS.placedAt < PS.PLACED_HOLD then return true, "you're about to post" end
+    local P = ns.posting
+    if kind == "sell" and P and P.live == 0 then return false end
     if PS.pressedAt and now - PS.pressedAt < PS.PRESS_HOLD then return true, "you're posting" end
     if PS.hoverAt and now - PS.hoverAt < PS.HOVER_HOLD then return true, "you're about to post" end
     return false
@@ -216,7 +235,11 @@ function PS.Settle(rec, n, by)
     rec.doneAt = PS.Now()
     PS.done[#PS.done + 1] = rec
     while PS.done[1] and rec.doneAt - PS.done[1].doneAt > PS.LATE do table.remove(PS.done, 1) end
+    -- (26.53.36: on the event's row in /flow perf, what the records take and what the window does.)
+    local mark = by == "game" and ns.perf.Marker("event AUCTION_HOUSE_AUCTION_CREATED") or function() end
+    mark()
     if n > 0 then PS.Count(rec, n, by) end
+    mark("the records")
     local took = rec.doneAt - rec.at
     if n >= rec.qty then
         log(string.format("%s went up, %.1f s after the press%s", words(rec), took, by == "bags" and " (by your bags: they've left them)" or ""), rec.id)
@@ -226,6 +249,7 @@ function PS.Settle(rec, n, by)
     end
     local P = ns.posting
     if P and P.PostSettled then pcall(P.PostSettled, rec) end
+    mark("the window")
 end
 -- Its time is up: your bags say whether it went. now: decide at once (you're logging out).
 function PS.Check(rec, now)
@@ -281,6 +305,7 @@ end
 -- step, after the game's "are you sure".
 function PS.FromGame(id, name, qty, each, commodity, confirm)
     if not (id and name and tonumber(each)) then return nil end
+    PS.Press()   -- (26.53.36: your next one needs the slot too)
     if not confirm and PS.warnedAt == PS.Now() then return nil end   -- (it asked first, in this same moment: not sent yet)
     return PS.Sent({ id = id, name = name, qty = math.max(1, tonumber(qty) or 1), each = tonumber(each), commodity = commodity and true or nil,
         before = PS.Before(id), src = "game" })
@@ -298,7 +323,7 @@ function PS.Asked()
     return rec
 end
 -- Everything put back: the auction house closed, or a self-test done with it. The posts still waiting stay.
-function PS.Unhold() PS.pressedAt, PS.hoverAt, PS.busyAt = nil, nil, nil end
+function PS.Unhold() PS.pressedAt, PS.hoverAt, PS.busyAt, PS.placedAt, PS.overAt = nil, nil, nil, nil, nil end
 
 ns:On("AUCTION_HOUSE_AUCTION_CREATED", function(aid) PS.Created(aid) end)
 ns:On("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() PS.Suspect("the game dropped a message") end)

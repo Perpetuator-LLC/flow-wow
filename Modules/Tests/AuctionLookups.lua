@@ -118,7 +118,8 @@ ns:Register("test", "auction lookups: a Post's look-up during a wait for the sea
         t:ok(noted(lines, "search sent: Test Hide [990002] (post)"), "each search is noted with its kind")
     end)
     AH.Reset()
-    for _, id in ipairs({ 990001, 990002, 990003, 990004 }) do AH.looked[id] = nil end
+    for _, id in ipairs({ 990001, 990002, 990003, 990004, 990005, 990006 }) do AH.looked[id] = nil end
+    AH.ForgetForTest({ [990005] = 1, [990006] = 1 })
     AH.searched, AH.priced = searched, priced
 end)
 

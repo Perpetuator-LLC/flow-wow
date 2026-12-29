@@ -161,9 +161,10 @@ ns:Register("test", "auctions: the Sell list's refresh waits for the bags to be 
         { D, "WhenWarm", function(fn) waiting[#waiting + 1] = fn return false end },
         { P, "List", function() lists = lists + 1 return {} end },
         { P, "RefreshShown", function() return false end },
+        { P, "Later", function(_, fn) fn() end },   -- (26.53.36: no frame to wait for here)
         { BL, "Add", function(_, words) lines[#lines + 1] = words end },
     }, function()
-        P.refreshWaiting = nil
+        P.refreshDue, P.refreshBags, P.dirty = nil, nil, {}
         t:eq(P.RefreshNow("bags"), nil, "deciding again under way: it waits")
         P.RefreshNow()
         t:eq(lists, 0, "no list made in the frame the prices forgot the verdicts")
@@ -172,12 +173,12 @@ ns:Register("test", "auctions: the Sell list's refresh waits for the bags to be 
         waiting[1]()
         t:eq(lists, 1, "once every slot is decided: the list, once")
         t:ok(lines[1] and lines[1]:find("your bags' part done", 1, true) ~= nil, "with the bags' line it waited with: " .. tostring(lines[1]))
-        t:eq(P.refreshWaiting, nil, "and the wait is over")
+        t:eq(P.refreshDue, nil, "and the wait is over")
         P.dirty = {}
         t:eq(P.RefreshNow(), nil, "nothing shown, moved or to say: nothing done")
         t:eq(lists, 1, "no list made for it")
     end)
-    P.refreshWaiting, P.refreshDue = nil, nil
+    P.refreshBags, P.refreshDue = nil, nil
 end)
 
 -- (26.52.36) "bags: the route's keep list: one run took 50 ms or more" (24 Dec 08:42): one source, the Well Fed food

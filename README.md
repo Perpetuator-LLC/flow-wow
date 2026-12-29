@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Pause or stop the price read, and it goes on when you're back** (26.53.36, not checked in game yet): two small buttons on the auction house's reading bar. Each item is looked up again only after 15 minutes, a read you left
+  goes on next time, and the bar no longer waits for a list that never comes. Posting makes less stutter too.
 - **Ctrl makes the whole visit yours** (26.53.35, not checked in game yet): hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you're done, the key let go or not. Their tooltip and a line over the quest
   window say so. Click them again without Ctrl and Flow is back.
 - **Nobody misses the escort** (26.53.35, not checked in game yet): when someone in your group starts one, Flow answers the game's "Join?" with yes at once, whatever you're doing. Start one yourself and a line in your chat names who isn't on it.
@@ -190,6 +192,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   quest items no quest of yours needs, spare quest starters and reagents nothing of yours uses go too, and library
   books become a step to the librarian. Each is a tick under Loot and selling; your own keep or sell choice still wins.
 
+- **Pause, stop or leave the price read** (26.53.36, not checked in game yet): the bar has pause and X at its right end. Paused, nothing more is asked until you go on; X ends it for this visit and Read prices starts it again. Posting, buying and your
+  own auctions go on either way. Opening the auction house looks up only what Flow hasn't seen there for 15 minutes, item by item, and a read you walked away from goes on where it stopped.
 - **See Flow read prices, and post at this visit's** (26.52.9, not checked in game yet): at the auction house a bar shows
   at once how far Flow is reading prices, your bags' things to post first (green), then the market; each Sell row in Flow
   Auctions says "reading price..." with Post greyed until its price is read, then shows it. Chat says when Flow skips a

@@ -2152,12 +2152,13 @@ end
 
 -- The bags, read now: rows, slots used, slots in all.
 -- (26.53.24) And from the profession pouch what Flow would let go: it takes no bag slot, so it isn't counted as one.
-function D:Inventory()
+function D:Inventory(breathe)   -- (breathe: called between slots, by who builds it over several frames, 26.53.36)
     local slots, used, total = {}, 0, 0
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     for bag = 0, 4 do total = total + ((numSlots and numSlots(bag)) or 0) end
     local pouch = D.PouchBag()
     self:EachBagItem(function(bag, slot, link)
+        if breathe then breathe() end
         local v = self:Decide(bag, slot, link)
         if bag == pouch then
             if not (v and D.LETS_GO[v.action]) then return end

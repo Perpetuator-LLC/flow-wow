@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.53.36
+
+Not checked in game yet:
+
+- **The bar that reads prices has two small buttons at its right end: pause and X.** Pause stops the reading where it is until you press it again. X ends it for this visit; what was read is kept, and Read prices starts it again. Neither one touches what you
+  do yourself: posting, buying and your own auctions go on, and a row with an old price looks it up when you press Post.
+- **The bar no longer hangs.** Flow asked the game for the list of every auction again too soon, the game never sent it, and nothing ended the wait. Now Flow remembers when it last asked, also after a `/reload`, and waits 15 minutes. If the list still
+  doesn't come within 45 seconds, the read ends and chat says when Flow can ask again.
+- **Each item has its own 15 minutes.** When you open the auction house, Flow looks up only what it hasn't seen there for 15 minutes, and what you've picked up since. Your own searches count, and so does "nobody lists it". When there's nothing to look up you
+  get one line in chat and no bar. Read prices still reads everything.
+- **Leave and come back, and the read goes on.** Your bags' items go on where they stopped. The list of every auction does too, if the game still has it. If it doesn't, Flow asks for it again when the 15 minutes are over.
+- **Posting comes first.** Pressing Post moves that item's look-up ahead of all others. Flow's look-ups now also wait while you post in the game's own Sell page.
+- **Less stutter as a post goes up.** Flow made its list again several times for each post, about 58 ms on average. Now the row says "posted" at once and the list is made again once, a moment later, a little each frame. What follows
+  a read of every auction is spread out the same way; that read itself takes longer, but no longer makes the game stutter.
+
 ## 26.53.35
 
 Not checked in game yet:

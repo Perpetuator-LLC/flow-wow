@@ -15095,10 +15095,8 @@ end)
 
 ns:Register("test", "auctions: opening the window again soon doesn't look everything up again", function(t)
     local AH = ns.auction
-    t:ok(AH.ScanDue(nil, 1000), "never looked: look")
-    t:ok(not AH.ScanDue(1000, 1060), "a minute ago: not again")
-    t:ok(AH.ScanDue(1000, 1000 + AH.SCAN_EVERY), "after the wait: look again")
-    t:ok(AH.SCAN_EVERY >= 120, "a few minutes between looks")
+    -- (26.53.36: by each item's own time: Modules/Tests/AuctionScanPause.lua.)
+    t:ok(AH.FRESH >= 120, "a few minutes between two looks at one item")
 end)
 
 -------------------------------------------------------------------------------

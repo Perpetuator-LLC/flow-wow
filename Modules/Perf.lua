@@ -84,6 +84,38 @@ function P.Wrap(name, fn)
 end
 P._depth = function() return depth end   -- (tests)
 
+-- (26.53.36) Long work, a few ms a frame: fn(breathe) calls breathe() between its steps (never inside a pcall: Lua 5.1
+-- can't stop there), and is taken up again the next frame once P.SPREAD_MS are gone. It starts the next frame.
+--   done(ok, what fn returned, or the error); later(secs, fn): C_Timer.After (the self-tests pass their own).
+-- -> a handle: h.over; h.Rush() does all that's left now; h.Stop() drops it.
+P.SPREAD_MS = 4
+function P.Spread(name, fn, done, later)
+    later = later or (C_Timer and C_Timer.After) or function() end
+    local h, t0, rush = {}, 0, false
+    local now = clock or function() return 0 end
+    local co = coroutine.create(function()
+        return fn(function() if not rush and now() - t0 >= P.SPREAD_MS then coroutine.yield() end end)
+    end)
+    local function part()
+        if h.over then return end
+        t0 = now()
+        local ok, a, b, c = coroutine.resume(co)
+        if ok and coroutine.status(co) ~= "dead" then return end
+        h.over = true
+        if done then done(ok, a, b, c) end
+    end
+    local timed = P.Wrap(name, part)
+    local function go()
+        if h.over then return end
+        timed()
+        if not h.over then later(0, go) end
+    end
+    function h.Rush() rush = true; while not h.over do timed() end end
+    function h.Stop() h.over = true end
+    later(0, go)
+    return h
+end
+
 -- Time inside one timed function, split by part (Flow Actions by step):
 -- the report names the costliest parts under its row, so a slow entry says
 -- which part of it to look at. Cheap enough to run on every call (one clock

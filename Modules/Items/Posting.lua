@@ -441,13 +441,16 @@ end
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 -- unpriced (26.51.2): when given, filled with what's marked for the auction house with no price to ask yet ({ id, name,
 -- held (26.53.8): there's a price, too thin or too old, and it waits for its look-up here }).
-function P.List(skipped, unpriced)
+-- breathe (26.53.36): called between items, by who builds it over several frames (P.RefreshGo).
+function P.List(skipped, unpriced, breathe)
     local D = ns.disposition
     if not (D and D.Inventory) then return {} end
-    local ok, rows = pcall(D.Inventory, D)
+    local ok, rows
+    if breathe then ok, rows = true, D:Inventory(breathe) else ok, rows = pcall(D.Inventory, D) end
     if not ok or type(rows) ~= "table" then return {} end
     local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
+        if breathe then breathe() end
         -- (26.53.24) You picked it to post (PostPick.lua): always a row, the first, whatever it's worth and priced or not.
         local pick = r.rule == "postPick" and ns.postPick and ns.postPick.Of(r.id) or nil
         if pick and pick.n then r.count = math.min(r.count or 1, pick.n) end
@@ -546,6 +549,31 @@ function P.List(skipped, unpriced)
         return (a.id or 0) < (b.id or 0)
     end)
     return out
+end
+
+-- (26.53.36) One list for everything drawn at once. A post redrew the window with four lists of its own (the Sell page,
+-- the bar's button before and after it, the refresh itself), and all of them again 0.6 s later: 58 ms a post on average,
+-- 91 at worst (28 Dec, 22 posts). P.With(list, skipped, unpriced, fn): inside fn, P.Listed gives that list; P.Share(fn):
+-- the same with one made now, or the one already shared. (The list is read, never changed.)
+local shared
+function P.Listed(skipped, unpriced)
+    if not shared then return P.List(skipped, unpriced) end
+    for i, x in ipairs(skipped and shared.skipped or {}) do skipped[i] = x end
+    for i, x in ipairs(unpriced and shared.unpriced or {}) do unpriced[i] = x end
+    return shared.list
+end
+function P.With(list, skipped, unpriced, fn)
+    local was = shared
+    shared = { list = list, skipped = skipped, unpriced = unpriced }
+    local ok, err = pcall(fn)
+    shared = was
+    if not ok then error(err, 0) end
+end
+function P.Share(fn)
+    if shared then return fn() end
+    local skipped, unpriced = {}, {}
+    local ok, list = pcall(P.List, skipped, unpriced)
+    return P.With(ok and list or {}, skipped, unpriced, fn)
 end
 
 -- (26.53.8) Pure: what's marked for the auction house and not in Flow Auctions' list, each with why. Such a
@@ -647,6 +675,15 @@ function P.Fresh(priceAt, lookedAt, pending, openedAt, now, canLook, fresh)
     if not canLook then return "ok" end
     return "look"
 end
+-- (26.53.36) How long past AH.FRESH a post still goes at a price the list shows as ready: the list asks for it again at
+-- AH.FRESH (P.AgeCheck, every P.AGE_EVERY seconds), so a press never meets a refusal for one gone old in between.
+P.GRACE, P.AGE_EVERY = 15, 5
+-- When this house last said what an item costs, or that nobody lists it.
+local function seenAt(id)
+    local AH = ns.auction
+    if AH.SeenAt then return AH.SeenAt(id) end
+    return select(2, AH:Price(id))
+end
 -- Pure: what the player is told when Flow holds a post back. age: seconds since the price was seen (nil: none).
 function P.FreshWhy(state, age)
     if state == "wait" then return "Flow is still looking up its price here: click again in a moment" end
@@ -685,7 +722,7 @@ function P.Hold(row, now)
     now = now or time()
     local _, at = AH:Price(row.id)
     local looked = AH.LookedAt(row.id)
-    local state = P.Fresh(at, looked, AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH)
+    local state = P.Fresh(seenAt(row.id), looked, AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH + P.GRACE)
     if state ~= "ok" then
         if state == "look" then AH.LookNow(row.id, row.name, "post") end
         note(string.format("post held: %s, Flow's price %s from %s (%s)", tostring(row.name), row.each and AH.Money(row.each) or "-",
@@ -711,11 +748,15 @@ function P.Live(row, now)
     local AH = ns.auction
     if not (row and row.id) or row.yours or not (AH and AH.Price and AH.CanLook and P.AtHouse()) then return "ok" end
     now = now or time()
-    local _, at = AH:Price(row.id)
-    return P.Fresh(at, AH.LookedAt(row.id), AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH)
+    return P.Fresh(seenAt(row.id), AH.LookedAt(row.id), AH.Pending(row.id), AH.openedAt, now, AH.CanLook(), AH.FRESH)
 end
 -- (26.53.24) noPrice: one you picked that nobody lists: it waits for the price you type.
 function P.RowLive(row) return not row.noPrice and P.Live(row) == "ok" end
+-- (26.53.36) Its price is old, and the read is paused or stopped: it's looked up when you press Post, not before.
+function P.AsksOnPost(row)
+    local AH = ns.auction
+    return AH ~= nil and AH.Quiet ~= nil and AH.Quiet() and P.Live(row) == "look"
+end
 -- The first row to post: the first whose price is live (live: P.RowLive, passed in by tests), else the first (its
 -- click then says it's reading). -> the row, or nil
 function P.FirstLive(list, live)
@@ -725,13 +766,15 @@ function P.FirstLive(list, live)
     end
     return list and list[1] or nil
 end
--- (26.52.9) Pure: a post at Flow's own price from before this visit's read, the read being this visit's. how: P.HowOf;
--- at: when Flow's price was seen; lookedAt: when this visit's search of it answered; scanAt: when this visit began,
--- given only when a read ran this visit (nil: none). -> the problem's words, or nil
-function P.StaleWords(how, at, lookedAt, scanAt)
-    if how ~= "flow" or not scanAt then return nil end
-    if (lookedAt and lookedAt >= scanAt) or (at and at >= scanAt) then return nil end
-    return "a post at Flow's price from before this visit's read"
+-- (26.52.9; by each item's own time since 26.53.36) Pure: a post at Flow's own price that nobody has seen here for a
+-- while. how: P.HowOf; at: when this house last said it (AH.SeenAt); lookedAt: when this visit's search of it answered;
+-- openedAt: when this visit began; canLook: this house can be searched (else the old price is all there is); fresh:
+-- seconds. -> the problem's words, or nil
+function P.StaleWords(how, at, lookedAt, openedAt, now, canLook, fresh)
+    if how ~= "flow" or not canLook then return nil end
+    if lookedAt and lookedAt >= (openedAt or 0) then return nil end
+    if at and now - at <= fresh then return nil end
+    return string.format("a post at a price of Flow's seen more than %d min ago", math.floor(fresh / 60))
 end
 
 -- Posts one row. Only from your click, at an open auction house.
@@ -758,15 +801,15 @@ function P:Post(row)
         note(string.format("post refused: %s, the route keeps it: %s", tostring(row.name), kept))
         return false, "the route keeps it: " .. kept
     end
-    -- (26.52.9) Never at a price older than this visit's read: refused, and noted as a problem (P.Hold should have held it).
+    -- (26.52.9) Never at an old price: refused, and noted as a problem (P.Hold should have held it).
     local AH = ns.auction
-    local stale = AH and P.StaleWords(row.rung and "rung" or P.HowOf(row), at, AH.LookedAt(row.id), AH.scanAt and (AH.openedAt or AH.scanAt))
+    local stale = AH and AH.Price and P.StaleWords(row.rung and "rung" or P.HowOf(row), seenAt(row.id), AH.LookedAt(row.id), AH.openedAt, time(), AH.CanLook(), AH.FRESH + P.GRACE)
     if stale then
         note(string.format("post refused: %s, %s", tostring(row.name), stale))
         local BL = ns.buyLog
         if BL and BL.Problem then BL.Problem("post", stale) end
         if AH.LookNow then AH.LookNow(row.id, row.name, "post") end
-        return false, "Flow's price for it is from before this visit's read: reading it now, click again in a moment"
+        return false, "Flow's price for it is old: looking it up now, click again in a moment"
     end
     return P.PostNow(row, at)
 end
@@ -1118,7 +1161,7 @@ local function build(parent)
     f.read:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Read prices", 1, 0.82, 0)
-        GameTooltip:AddLine("Reads this auction house's prices again now: what in your bags you'd post first, then the rest. Flow reads them by itself each time you come, unless it did in the last few minutes. The bar above shows how far.", 1, 1, 1, true)
+        GameTooltip:AddLine("Reads this auction house's prices again now: what in your bags you'd post first, then the rest. By itself, Flow looks up only what it hasn't seen here for 15 minutes. The bar above shows how far.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     f.read:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1127,7 +1170,7 @@ local function build(parent)
     f.next:SetPoint("BOTTOMRIGHT", -10, 9)
     f.next:SetText("Post next")
     f.next:SetScript("OnClick", function()
-        P:Click(P.FirstLive(P.List()))   -- (26.52.9: the first whose price is this visit's)
+        P:Click(P.FirstLive(P.Listed()))   -- (26.52.9: the first whose price is this visit's)
     end)
     f.next:SetScript("OnEnter", function() ns.postSent.Hover(true) end)
     f.next:SetScript("OnLeave", function() ns.postSent.Hover(false) end)
@@ -1143,14 +1186,15 @@ function P:Fill()
     local f = frame
     if not f then return end
     local skipped, unpriced = {}, {}
-    local list = P.List(skipped, unpriced)
+    local list = P.Listed(skipped, unpriced)
     P.offset = P.Offset(P.offset, #list)
     -- (26.51.2) What's marked for the auction house with no price yet: said, and looked up first here.
     P.LookUnpriced(unpriced)
     local atHouse = P.AtHouse()
     -- (26.52.9) Each row's state: its price from this visit's read (live), or that read still to come ("reading
     -- price...", Post greyed). An old price with no read coming is asked for now.
-    local states, reading = P.States(list)
+    local states, reading = P.States(list)   -- ("old": looked up when you press Post)
+    local quiet = P.Quiet()
     local waiting = ns.postSent.Waiting()   -- (26.52.35: a post on its way: the Post buttons wait for its answer)
     P.shown, P.shownReading = {}, {}
     local typed = 0   -- (rows waiting for a price of yours)
@@ -1171,25 +1215,26 @@ function P:Fill()
             P.MoreText(P.offset, #list, P.ROWS)))
         .. P.UnpricedText(unpriced)) .. (atHouse and " " .. ns.postPick.HINT or "")
     local held = P.HeldOf(unpriced)
-    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT))
+    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT, quiet))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
-        r.reading = row and (states[row.id] ~= "ok" or row.noPrice) or nil   -- (no Post on it)
-        if row and r.reading then
+        local old = row and states[row.id] == "old"
+        r.reading = row and not old and (states[row.id] ~= "ok" or row.noPrice) or nil   -- (no Post on it)
+        if row and (r.reading or old) then
             -- (26.52.9) Its read still to come: no price shown that isn't this visit's, and no Post.
             r.icon.tex:SetTexture(P.IconOf(row))
             r.reset:Hide()
             r.text:SetText(string.format("%s%s  |cffaaaaaa%s|r", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
-                states[row.id] == "ok" and ns.postPick.NO_PRICE or P.READING))
+                states[row.id] == "ok" and ns.postPick.NO_PRICE or old and P.OLD or P.READING))
             if not r.count:HasFocus() then r.count:SetText(tostring(row.count)); r.count.flowShown = tostring(row.count) end
             for _, b in ipairs({ r.gold, r.silver, r.copper }) do
                 if not b:HasFocus() then b:SetText(""); b.flowShown = "" end
             end
             r.post:SetText("Post " .. row.count)
             r.post:SetShown(P.ShowPostN(row))
-            r.post:SetEnabled(false)
-            r.one:SetEnabled(false)
+            r.post:SetEnabled(old and atHouse and not waiting or false)
+            r.one:SetEnabled(old and atHouse and not waiting or false)
             r.one:SetShown(not row.rung)
             r:Show()
         elseif row then
@@ -1268,7 +1313,18 @@ function P.Say(text)
     local H = ns.auctionHub
     if H and H.Say then H.Say(text) end
 end
--- A post is decided (PostSent.lua): said, and the list as it is now.
+-- (26.53.36) All of a row went up: said on it at once, its buttons greyed, until the list is made again.
+function P.MarkPosted(rec)
+    for _, r in ipairs(frame and frame.rows or {}) do
+        if r.row and r.row.id == rec.id and (rec.counted or 0) >= (r.row.have or r.row.count or 0) then
+            r.reading = true
+            r.text:SetText(P.NameText(r.row) .. "  |cff66ff66posted|r")
+        end
+    end
+end
+-- A post is decided (PostSent.lua): said at once, and the list made again a moment later, once, some of it a frame
+-- (26.53.36: your bags have changed by then; a change after that has it made again, AuctionHub.lua).
+P.SETTLE_AFTER = 0.3
 function P.PostSettled(rec)
     if rec.src == "flow" then
         local took = P.CopperVerdict(rec, P.copperNone)
@@ -1279,23 +1335,30 @@ function P.PostSettled(rec)
         local words, up = P.SettledWords(rec, rung, money)
         P.Say((up and "|cff66ff66" or "|cffff7070") .. words .. "|r")
     end
+    P.MarkPosted(rec)
     P.PaintPosts()
-    P.RefreshNow()
-    -- (Your bags may change a moment after the answer.)
-    ns.postSent.After(0.6, function() P.PaintPosts(); P.RefreshNow() end)
+    P.RefreshSoon(P.SETTLE_AFTER)
 end
 -- (26.52.9) Each row's state (P.Live); an old price with nothing coming is asked for now (kind "sell", first).
--- -> { [id] = "ok" | "wait" | "look" }, how many aren't "ok"
+-- -> { [id] = "ok" | "wait" | "look" | "old" (26.53.36: with the read paused or stopped, it's looked up when you press
+-- Post) }, how many are being read
 P.READING = "reading price..."
+P.OLD = "old price: Post looks it up first"
+function P.Quiet() local AH = ns.auction return AH ~= nil and AH.Quiet ~= nil and AH.Quiet() or false end
+-- What the list last drawn held (P.live: how many of its rows are ready to post, which PS.Hold goes by): of this visit only.
+ns:Register("testAside", "sell list", { of = function() return P end, none = { "live", "lastList", "lastStates", "agedAt" } })
+ns:On("AUCTION_HOUSE_CLOSED", function() P.live, P.lastList, P.lastStates, P.agedAt = nil, nil, nil, nil end)
 function P.States(list)
     local AH = ns.auction
-    local out, n = {}, 0
+    local out, n, live, quiet = {}, 0, 0, P.Quiet()
     for _, row in ipairs(list or {}) do
         local st = P.Live(row)
-        if st == "look" and AH and AH.LookNow and AH.LookNow(row.id, row.name, "sell") then st = P.Live(row) end
+        if st == "look" and quiet then st = "old"
+        elseif st == "look" and AH and AH.LookNow and AH.LookNow(row.id, row.name, "sell") then st = P.Live(row) end
         out[row.id] = st
-        if st ~= "ok" then n = n + 1 end
+        if st == "ok" then live = live + 1 elseif st ~= "old" then n = n + 1 end
     end
+    P.live, P.lastList, P.lastStates = live, list, out
     return out, n
 end
 -- Pure: the note's words for rows still reading (" 3 reading their price here: Post waits for it.", or "").
@@ -1304,12 +1367,18 @@ end
 -- P.MoreText's words.
 -- held (26.53.8): marked, with a price that doesn't settle it: looked up here first.
 -- hint (26.53.24): how to add a thing of yours (PostPick.lua), said when nothing else needs the line.
-function P.ShortNote(n, skipped, reading, unpriced, more, held, hint)
+-- quiet (26.53.36): the read is paused or stopped: nothing is looked up by itself.
+function P.ShortNote(n, skipped, reading, unpriced, more, held, hint, quiet)
     local parts = {}
     if (n or 0) > 0 then parts[1] = string.format((ns.priceLearn and ns.priceLearn.On()) and "%d to post, at what has earned you most."
         or "%d to post, a little under the cheapest Flow saw.", n)
     else parts[1] = "Nothing in your bags for the auction house." end
     if (reading or 0) > 0 then parts[#parts + 1] = string.format("%d reading %s price.", reading, reading == 1 and "its" or "their") end
+    if quiet and (unpriced or 0) + (held or 0) > 0 then
+        local k = (unpriced or 0) + (held or 0)
+        parts[#parts + 1] = string.format("%d with no price yet: Read prices looks %s up.", k, k == 1 and "it" or "them")
+        unpriced, held = 0, 0
+    end
     if (unpriced or 0) > 0 then parts[#parts + 1] = string.format("%d with no price yet: Flow looks %s up first.", unpriced, unpriced == 1 and "it" or "them") end
     if (held or 0) > 0 then parts[#parts + 1] = string.format("%d held until %s price is looked up here.", held, held == 1 and "its" or "their") end
     if (skipped or 0) > 0 then parts[#parts + 1] = string.format("%d left for a vendor.", skipped) end
@@ -1355,9 +1424,7 @@ end
 function P.OnAnswer(id, _, kind)
     if not P.Touches(id, kind, P.shown, P.shownReading) then return false end
     P.dirty[id] = true
-    if P.refreshDue then return true end
-    P.refreshDue = true
-    if C_Timer and C_Timer.After then C_Timer.After(P.REFRESH_AFTER, function() P.RefreshNow() end) else P.RefreshNow() end
+    P.RefreshSoon(P.REFRESH_AFTER)
     return true
 end
 -- Pure: the buy log's line for one item. was: the price shown before (nil: it was reading); now: the row's price now
@@ -1372,34 +1439,57 @@ end
 -- Repaints Flow Auctions with what's read, and says in the buy log what moved. why: "bags" when the bags' part ended.
 -- (26.52.29) It waits for every bag slot to be decided again (D.WhenWarm: a few a frame), and does nothing when
 -- nothing is shown, moved or to say: at the end of the whole read on 23 Dec 22:53 it decided the whole bag in the
--- frame the new prices forgot the verdicts (one of them 65 ms). now: there and then (the self-tests).
--- -> the list, or nil when it waits or has nothing to do
+-- frame the new prices forgot the verdicts (one of them 65 ms).
+-- (26.53.36) And the list is made some rows a frame (P.RefreshGo), one at a time however many ask (P.RefreshSoon).
+-- now: there and then (the self-tests). -> the list, or nil when it comes later or there's nothing to do
 function P.RefreshShown()
     local H = ns.auctionHub
     return (H and H.IsOpen and H.IsOpen()) or (frame and frame:IsShown()) or false
 end
-function P.RefreshNow(why, now)
+function P.Later(secs, fn) if C_Timer and C_Timer.After then C_Timer.After(secs, fn) else fn() end end   -- (the self-tests stand in for it)
+function P.RefreshSoon(secs, why)
+    if why == "bags" then P.refreshBags = true end
+    if P.refreshDue then return end
+    P.refreshDue = true
+    P.Later(secs or 0, P.RefreshGo)
+end
+local function nothingToDo() return not P.refreshBags and not next(P.dirty) and not P.RefreshShown() end
+local building
+-- The list, made some rows a frame: done(list, skipped, unpriced).
+function P.Spread(done)
+    local skipped, unpriced = {}, {}
+    return ns.perf.Spread("Flow Auctions: its list, some rows a frame", function(breathe) return P.List(skipped, unpriced, breathe) end,
+        function(ok, list) done(ok and list or {}, skipped, unpriced) end, P.Later)
+end
+function P.RefreshGo()
     local D = ns.disposition
-    if not now and D and D.Warmed and D.WhenWarm and not D.Warmed() then
-        local first = P.refreshWaiting == nil
-        P.refreshWaiting = (P.refreshWaiting == "bags" or why == "bags") and "bags" or true
-        if first then
-            D.WhenWarm(function()
-                local w = P.refreshWaiting
-                P.refreshWaiting = nil
-                P.RefreshNow(w == "bags" and "bags" or nil, true)
-            end)
-        end
-        P.refreshDue = nil
-        return nil
-    end
-    if why ~= "bags" and not next(P.dirty) and not P.RefreshShown() then P.refreshDue = nil return nil end
+    if D and D.Warmed and D.WhenWarm and not D.Warmed() then D.WhenWarm(P.RefreshGo) return end
     P.refreshDue = nil
+    if building then building.Stop(); building = nil end
+    if nothingToDo() then return end
+    local gen = D and D.gen
+    local h = P.Spread(function(list, skipped, unpriced)
+        building = nil
+        P.Apply(P.refreshBags and "bags" or nil, list, skipped, unpriced)
+        if D and D.gen ~= gen then P.RefreshSoon(P.REFRESH_AFTER) end   -- (something was decided again meanwhile)
+    end)
+    if not h.over then building = h end
+end
+function P.RefreshNow(why, now)
+    if not now then P.RefreshSoon(0, why) return nil end
+    if why == "bags" then P.refreshBags = true end
+    P.refreshDue = nil
+    if nothingToDo() then return nil end
+    local skipped, unpriced = {}, {}
+    local ok, list = pcall(P.List, skipped, unpriced)
+    return P.Apply(why, ok and list or {}, skipped, unpriced)
+end
+-- A list just made: what moved said in the buy log, old prices asked for, and Flow Auctions drawn with it.
+function P.Apply(why, list, skipped, unpriced)
+    P.refreshBags = nil
     local dirty = P.dirty
     P.dirty = {}
     local was, wasReading = P.shown or {}, P.shownReading or {}
-    local okL, list = pcall(P.List)
-    list = okL and list or {}
     local AH = ns.auction
     local BL = ns.buyLog
     local byId = {}
@@ -1412,15 +1502,34 @@ function P.RefreshNow(why, now)
             if words and BL and BL.Add then pcall(BL.Add, "post", words, id) end
         end
     end
+    if P.AtHouse() then P.States(list) end   -- (on the Summary too: an old price with nothing coming is asked for)
     if why == "bags" and BL and BL.Add then
         local live = 0
         for _, row in ipairs(list) do if P.Live(row) == "ok" then live = live + 1 end end
         pcall(BL.Add, "post", string.format("post list refreshed from fresh read: your bags' part done, %d of %d to post live", live, #list))
     end
     local H = ns.auctionHub
-    if H and H.IsOpen and H.IsOpen() then pcall(H.Fill, H)
-    elseif frame and frame:IsShown() then pcall(P.Fill, P) end
+    pcall(P.With, list, skipped, unpriced, function()
+        if H and H.IsOpen and H.IsOpen() then H:Fill() elseif frame and frame:IsShown() then P:Fill() end
+    end)
     return list
+end
+-- The read was paused, taken up again or stopped (Auction.lua): the rows say what they wait for now.
+function P.ReadChanged()
+    P.PaintRead()
+    if P.RefreshShown() then P.RefreshSoon(0) end
+end
+-- (26.53.36) A price shown as ready that has gone old while you stand there: asked for again before a press meets it.
+-- -> true when one had
+function P.AgeCheck(now)
+    now = now or GetTime()
+    if now - (P.agedAt or 0) < P.AGE_EVERY then return false end
+    P.agedAt = now
+    if not (P.lastList and P.AtHouse() and P.RefreshShown()) then return false end
+    for _, row in ipairs(P.lastList) do
+        if P.lastStates[row.id] == "ok" and P.Live(row) ~= "ok" then P.RefreshSoon(0) return true end
+    end
+    return false
 end
 ns:Register("auctionRead", "postList", {
     answer = function(id, unit, kind) P.OnAnswer(id, unit, kind) end,
@@ -1473,7 +1582,7 @@ function P.LookUnpriced(unpriced)
     local n = 0
     for i = #unpriced, 1, -1 do
         local u = unpriced[i]
-        if not (AH.Pending(u.id) or AH.LookedAt(u.id)) then AH.LookNow(u.id, u.name, "sell"); n = n + 1 end
+        if not (AH.Pending(u.id) or AH.LookedAt(u.id) or AH.IsFresh(u.id)) and AH.LookNow(u.id, u.name, "sell") then n = n + 1 end
     end
     return n
 end
@@ -1690,12 +1799,12 @@ ns:On("AUCTION_HOUSE_SHOW", function()
     if C_Timer then C_Timer.After(3, function()
         -- (0.35.470: on the Summary of the one Flow Auctions window, not straight on the list.)
         if not open then return end
-        local unpriced = {}
-        local n = #P.List(nil, unpriced)
-        P.LookUnpriced(unpriced)   -- (26.53.8: a hold ends here, whether or not there's anything to post or the bags were read again)
-        if n > 0 then
-            if ns.auctionHub then ns.auctionHub:Show("sum") else P:Open() end
-        end
+        P.Spread(function(list, skipped, unpriced)
+            if not open then return end
+            P.LookUnpriced(unpriced)   -- (26.53.8: a hold ends here, whether or not there's anything to post or the bags were read again)
+            if #list == 0 then return end
+            P.With(list, skipped, unpriced, function() if ns.auctionHub then ns.auctionHub:Show("sum") else P:Open() end end)
+        end)
     end) end
 end)
 ns:On("AUCTION_HOUSE_CLOSED", function()

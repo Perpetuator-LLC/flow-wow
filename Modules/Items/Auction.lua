@@ -97,13 +97,14 @@ local function latest()
     ns.db.ah.now = ns.db.ah.now or {}
     local l = ns.db.ah.now[key]
     if not l then l = { p = {}, t = {} }; ns.db.ah.now[key] = l end
+    l.n = l.n or {}   -- (26.53.36: when a look last found nobody listing it: AH.NoneSeen)
     return l
 end
 local knownCount
 local function noteLatest(id, price, at)
     local l = latest()
     if l.p[id] == nil then knownCount = nil end
-    l.p[id], l.t[id] = price, at
+    l.p[id], l.t[id], l.n[id] = price, at, nil
 end
 
 -- Pure: a history of { at, price, ... } thinned to `max` points the way AH.AddPoint keeps it.
@@ -555,16 +556,15 @@ end
 -- The newer auction house (C_AuctionHouse), 0.35.202. WoW: Forever has only
 -- this one, so Flow knew no prices at all. Two ways, both started when you
 -- open the auction house:
---   * everything at once (ReplicateItems), where the client has it: the
---     game allows it about once in 15 minutes; the list is read a few
---     hundred a frame;
+--   * everything at once (ReplicateItems), where the client has it: about
+--     once in 15 minutes (WholeList.lua);
 --   * one search an item, for what's in your bags and on your watch list:
 --     slow (the game throttles searches), but it always works.
 -- Which calls this client has goes into the log the first time, so the
 -- diagnostics say what worked.
 -------------------------------------------------------------------------------
 local CA = C_AuctionHouse
-AH.STEP, AH.TIMEOUT, AH.CHUNK, AH.FULL_EVERY = 0.3, 4, 400, 900
+AH.STEP, AH.TIMEOUT = 0.3, 4
 -- (26.51.41: STEP 0.7 -> 0.3 s. The visit of 20 Dec 22:09: 30 searches answered in 0.1-0.8 s with 0.0 s waited for the
 -- game's search slot, and 26 s in all, nearly all of it this pause. AH.Ready still gates every search on the slot.)
 
@@ -613,12 +613,42 @@ function AH.NewCalls()
     return table.concat(out, ", ")
 end
 
-local function keep(best)
-    local prices, now, n = history("the auction house"), time(), 0
+-- (26.53.36) One price as it stood at `at`: never over one seen since (a list read on after you came back is older than
+-- the searches in between). -> true when kept
+local function keepOne(prices, id, unit, at)
+    local seen = latest().t[id]
+    if seen and seen > at then return false end
+    record(prices, id, unit, at)
+    alertIfCheap(id, unit)
+    return true
+end
+local function keep(best, at)
+    local prices, n = history("the auction house"), 0
+    at = at or time()
     for id, unit in pairs(best) do
-        record(prices, id, unit, now)
-        alertIfCheap(id, unit)
+        keepOne(prices, id, unit, at)
         n = n + 1
+    end
+    if n > 0 and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
+    return n
+end
+-- A whole read's prices (WholeList.lua), some a frame (breathe). -> how many items
+-- Beside the price: a history of whole-house reads only (0.35.455, e.f): the cheapest of EVERY listing. The other
+-- history (e.h) also takes a page of a search, where the cheapest on the page is whatever is there. Flow Trader's
+-- "usual price" goes by this one. (0.35.667) And how many were listed, in how many auctions: "the Flow Prices chart
+-- should list how many were last seen on the market".
+function AH.KeepWhole(best, qty, auctions, at, breathe)
+    local prices, n = history("the auction house"), 0
+    for id, unit in pairs(best) do
+        keepOne(prices, id, unit, at)
+        local e = prices[id]
+        if type(e) == "table" then
+            e.f = e.f or {}
+            AH.AddPoint(e.f, math.floor(unit), at)
+            if qty and qty[id] then AH.NoteSupply(e, qty[id], auctions[id], at) end
+        end
+        n = n + 1
+        if breathe then breathe() end
     end
     if n > 0 and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     return n
@@ -636,8 +666,7 @@ function AH.KeepSome(n)
     if not o then return true end
     local last = math.min(#o.list, o.i + n * 2 - 1)
     for i = o.i, last, 2 do
-        record(o.prices, o.list[i], o.list[i + 1], o.now)
-        alertIfCheap(o.list[i], o.list[i + 1])
+        keepOne(o.prices, o.list[i], o.list[i + 1], o.now)
     end
     o.i = last + 1
     if o.i <= #o.list then return false end
@@ -646,15 +675,15 @@ function AH.KeepSome(n)
     return true
 end
 function AH.KeepRest() if owed then AH.KeepSome(math.huge) end end
--- later: C_Timer.After (tests pass their own)
-function AH.KeepSoon(best, later)
+-- later: C_Timer.After (tests pass their own); at: when they were seen (nil: now)
+function AH.KeepSoon(best, later, at)
     AH.KeepRest()   -- (a read before this one that isn't in yet)
     later = later or (C_Timer and C_Timer.After)
-    if AH.house or not later then return keep(best) end
+    if AH.house or not later then return keep(best, at) end
     local list = {}
     for id, unit in pairs(best) do list[#list + 1] = id; list[#list + 1] = unit end
     if #list == 0 then return 0 end
-    owed = { prices = history("the auction house"), list = list, i = 1, now = time() }
+    owed = { prices = history("the auction house"), list = list, i = 1, now = at or time() }
     local mine = owed
     local function go()
         if owed ~= mine then return end
@@ -669,7 +698,7 @@ end
 -- (tests) The latest prices of these items gone again: made-up ones.
 function AH.ForgetForTest(best)
     local l = latest()
-    for id in pairs(best) do l.p[id], l.t[id] = nil, nil; if view then view[id] = nil end end
+    for id in pairs(best) do l.p[id], l.t[id], l.n[id] = nil, nil, nil; if view then view[id] = nil end end
     knownCount = nil
 end
 
@@ -682,87 +711,6 @@ function AH.Progress(i, n, saidAt, now, every, from)
     if now - (saidAt or 0) < (every or AH.SAY_EVERY) then return nil end
     return string.format("auction house: read %d of %d listings (%d%%)...", i, n, math.floor(i / n * 100))
 end
--- Everything at once.
-local full = { busy = false, i = 0, n = 0, best = nil }
-local function readFull()
-    if not (open and full.busy) then full.busy = false return end
-    local last = math.min(full.n - 1, full.i + AH.CHUNK - 1)
-    for i = full.i, last do
-        local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, owner, _, _, id = pcall(CA.GetReplicateItemInfo, i)
-        if ok and id and buyout and buyout > 0 and count and count > 0 then
-            local unit = buyout / count
-            if not full.best[id] or unit < full.best[id] then full.best[id] = unit end
-            if full.qty then full.qty[id], full.auctions[id] = (full.qty[id] or 0) + count, (full.auctions[id] or 0) + 1 end
-            -- (Flow Trader looks at every listing for a deal: Trader.lua.)
-            if ns.trader then ns.trader.ReadListing(id, count, buyout) end
-            -- (0.35.532: anything else that follows a read: the "auctionRead" registry.)
-            for _, r in ns:Each("auctionRead") do
-                if r.listing then pcall(r.listing, id, count, buyout, owner) end
-            end
-        end
-    end
-    full.i = last + 1
-    if full.i < full.n then
-        local line = AH.Progress(full.i, full.n, full.saidAt, GetTime())
-        if line then full.saidAt = GetTime(); ns:Debug(line) end
-        C_Timer.After(0, readFull)
-        return
-    end
-    full.busy = false
-    local kept = keep(full.best)
-    AH.FullPart("done")
-    -- A history of whole-house reads only (0.35.455, e.f): the cheapest of EVERY listing. The
-    -- other history (e.h) also takes a page of a search, where the cheapest on the page is
-    -- whatever is there. Flow Trader's "usual price" goes by this one.
-    do
-        local prices, now = history("the auction house"), time()
-        for id, unit in pairs(full.best) do
-            local e = prices[id]
-            if type(e) == "table" then
-                e.f = e.f or {}
-                AH.AddPoint(e.f, math.floor(unit), now)
-                -- (0.35.667) How many were listed, and in how many auctions, at this whole read (and the
-                -- read before): "the Flow Prices chart should list how many were last seen on the market".
-                if full.qty and full.qty[id] then AH.NoteSupply(e, full.qty[id], full.auctions[id], now) end
-            end
-        end
-    end
-    ns.db.ah.lastFull = time()
-    ns:Debug(string.format("auction house: read %d listings, prices for %d different items.", full.n, kept))
-    AH.Note(string.format("full scan: %d listings, %d items, at the %s house", full.n, kept, AH.House()))
-    do   -- (26.51.41) how long the whole list took, asked to read (a problem past BuyLog.lua BL.SLOW_FULL)
-        local secs = full.askedAt and (GetTime() - full.askedAt) or nil
-        AH.Buy("scan", string.format("the whole list read: %d listings, %d items%s", full.n, kept, secs and string.format(", %.0f s after asking", secs) or ""))
-        local BL = ns.buyLog
-        local slow = BL and AH.SlowWords("the whole list", secs, BL.SLOW_FULL)
-        if slow and BL.Problem then BL.Problem("scan", slow) end
-        full.askedAt = nil
-    end
-    if ns.trader then pcall(ns.trader.ReadDone) end
-    for _, r in ns:Each("auctionRead") do
-        if r.done then pcall(r.done, time()) end
-    end
-end
--- The game sends this again and again while the window stays open. Flow reads
--- the list once for each time it asked (0.35.268: "after it finishes it just
--- keeps printing that it has finished, over and over").
-ns:On("REPLICATE_ITEM_LIST_UPDATE", function()
-    if full.busy or not full.asked or not (CA and CA.GetNumReplicateItems) then return end
-    local ok, n = pcall(CA.GetNumReplicateItems)
-    if not ok or type(n) ~= "number" or n <= 0 then return end
-    full.asked = false
-    full.busy, full.i, full.n, full.best, full.qty, full.auctions = true, 0, n, {}, {}, {}   -- (0.35.667: how many, and in how many listings)
-    full.saidAt = GetTime()
-    AH.FullPart("reading")
-    AH.Note(string.format("the whole list came: %d listings, reading them", n))
-    AH.Buy("scan", string.format("the whole list came: %d listings%s", n, full.askedAt and string.format(", %.1f s after asking", GetTime() - full.askedAt) or ""))
-    if ns.trader then pcall(ns.trader.ReadStart) end
-    for _, r in ns:Each("auctionRead") do
-        if r.start then pcall(r.start) end
-    end
-    readFull()
-end)
-
 -------------------------------------------------------------------------------
 -- (0.35.1053) This visit's own record: every search Flow sent, of what kind, and what came of it.
 -- "As I got there ... it said that it scanned the whole auction house. Normally it would scan the things in
@@ -780,6 +728,14 @@ function AH.Note(line, quiet)
     v.lines[#v.lines + 1] = date("%H:%M:%S") .. " " .. tostring(line)
     if #v.lines > AH.VISIT_LINES then table.remove(v.lines, 1); v.cut = (v.cut or 0) + 1 end
 end
+-- (26.53.36) A line about the last visit, after its window closed.
+function AH.NoteLast(line)
+    if AH.visit then return AH.Note(line) end
+    ns:Log("ah", line)
+    local all = ns.db.ah.visits
+    local v = all and all[#all]
+    if v then v.lines[#v.lines + 1] = date("%H:%M:%S") .. " " .. tostring(line) end
+end
 -- (26.51.41) A line for the buy log too (BuyLog.lua): the scans' starts and ends, with their times.
 function AH.Buy(kind, text, id)
     local BL = ns.buyLog
@@ -792,7 +748,7 @@ function AH.SlowWords(what, secs, limit)
 end
 -- Your bags' look-ups are done (the queue ran dry): how long they took, a problem when too long.
 function AH.ScanEnded(now)
-    if not AH.scanFrom then return nil end
+    if not AH.scanFrom or AH.Quiet() then return nil end   -- (paused: they aren't done)
     local secs = now - AH.scanFrom
     AH.Buy("scan", string.format("your bags' look-ups done: %d item(s) in %.0f s", AH.scanItems or 0, secs))
     local BL = ns.buyLog
@@ -834,7 +790,7 @@ end
 function AH.VisitLines()
     local all = ns.db and ns.db.ah and ns.db.ah.visits or {}
     if #all == 0 then return { "Flow: auction visits: none kept yet (each visit to the auction house keeps its searches here, 0.35.1053)" } end
-    local out = {}
+    local out = ns.wholeList.Lines()
     for i = #all, 1, -1 do
         local v = all[i]
         out[#out + 1] = string.format("Flow: auction visit %s%s: %d line(s)%s", date("%d %b %H:%M", v.at or 0),
@@ -861,7 +817,7 @@ local one = { id = nil, at = 0, key = nil, item = nil, state = nil, gen = 0, wai
 AH.RETRIES = 1          -- a search with no answer (or not sent) is asked once more before it counts as nothing listed
 AH.SAY_WAIT = 2         -- seconds: a wait for the search slot this long is noted
 AH.LONG_WAIT = 30       -- seconds: and said once while it still goes on
-AH.FULL_AFTER = 1       -- seconds after the searches before the whole list is asked for
+AH.FULL_AFTER = 1       -- seconds after the searches before the whole list's turn
 local nextSearch
 -- The chain's next step, `delay` seconds on; it replaces any step still waiting.
 local function later(delay)
@@ -907,6 +863,42 @@ function AH.Keep(best) return keep(best) end
 -- old; Flow's own search of it came back 18 seconds later with 4.88s as the cheapest.
 AH.looked = {}
 AH.FRESH = 900   -- seconds: a price younger than this is used as it is
+-------------------------------------------------------------------------------
+-- (26.53.36) What to look up when you open the auction house: each item by its own time. "Perhaps when we scan do we
+-- capture the date/time for that item? if so, then the 15 minute timer could be on a per item basis instead of global
+-- scan." One timer for all (nothing looked up again within 5 minutes of the last read) left what the read before
+-- hadn't reached, and what you'd picked up since, without a price; and past it, everything was asked again. Now an item
+-- is looked up when nobody has said its price here for AH.FRESH: not Flow's search, not the whole list, not a search of
+-- yours. "Nobody lists it" is an answer too, and kept as one. A neutral house's times are its own (latest()).
+-------------------------------------------------------------------------------
+AH.NONE_KEPT = 86400   -- seconds a "nobody lists it" is kept
+function AH.NoneSeen(id, at)
+    local l = latest()
+    l.n[id] = math.max(l.n[id] or 0, at or time())
+end
+-- When this house last said what an item costs, or that nobody lists it (nil: never).
+function AH.SeenAt(id)
+    local _, at = AH:Price(id)
+    local none = latest().n[id]
+    return at and none and math.max(at, none) or at or none
+end
+function AH.IsFresh(id, now)
+    local at = AH.SeenAt(id)
+    return at ~= nil and (now or time()) - at < AH.FRESH
+end
+-- The items of a list to look up now. all: every one (Read prices). -> the list, how many were left out
+function AH.DueItems(list, now, all)
+    if all then return list, 0 end
+    local out = {}
+    for _, item in ipairs(list) do
+        if not AH.IsFresh(item.id, now) then out[#out + 1] = item end
+    end
+    return out, #list - #out
+end
+local function dropOldNone(now)
+    local l = latest()
+    for id, at in pairs(l.n) do if now - at > AH.NONE_KEPT or at > now then l.n[id] = nil end end
+end
 -- A search that brought nothing (no answer, or not sent): asked once more, then it counts as looked at with
 -- nothing listed (0.35.919), so a Post isn't held for ever. A Post's look-up goes back to the front.
 -- (26.51.41) What holds the searches back: a purchase under way (Trader.lua: a quote asked, a price to pay,
@@ -937,19 +929,21 @@ end
 -- items in my bag which are prioritized for sell, and then the rest of the progress bar is scanning the rest."
 -- The visit of 23 Dec 22:26 (Orgrimmar) looked up 36 bag items in 30 s and asked for the whole list as the window
 -- closed: the bar showed only while the whole list was read (0.35.663), so it never showed at all.
--- AH.scan: { at (GetTime), bagsN, bagsDone, restN, restDone, full = "due" | "asked" | "reading" | "done" | nil,
--- starting = true until its list is made }. Each item of the scan carries its part (item.seg: "bags", what you'd
+-- AH.scan: { at (GetTime), bagsN, bagsDone, restN, restDone, fresh (things you'd post whose price was known already),
+-- full = "due" | "asked" | "reading" | "done" | "none" (26.53.36: it never came) | nil, starting = true until its list
+-- is made }. Each item of the scan carries its part (item.seg: "bags", what you'd
 -- post; "market", the rest of your bags and the watch list); the whole list, when due, is the market's end.
 -------------------------------------------------------------------------------
 AH.scan = nil
-AH.scanAt = nil   -- time() this visit's read began (nil: none this visit): Posting.lua's check of a post's price
+function AH.NewScan(fresh) return { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, fresh = fresh or 0 } end
 -- Pure: has this read nothing left? s: AH.scan.
 function AH.ScanDone(s)
     if type(s) ~= "table" or s.starting then return false end
     if (s.bagsDone or 0) < (s.bagsN or 0) or (s.restDone or 0) < (s.restN or 0) then return false end
-    return s.full == nil or s.full == "done"
+    return s.full == nil or s.full == "done" or s.full == "none"
 end
-function AH.Scanning() return AH.scan ~= nil and not AH.ScanDone(AH.scan) end
+-- (Not while it's paused: Read prices takes it up again then.)
+function AH.Scanning() return AH.scan ~= nil and not AH.paused and not AH.ScanDone(AH.scan) end
 -- Pure: the moment the bags' part is over (it had items, all done, not said before). -> true once
 function AH.BagsJustDone(s)
     if type(s) ~= "table" or s.bagsSaid or (s.bagsN or 0) == 0 then return false end
@@ -985,8 +979,7 @@ function AH.Told(item, unit)
         if r.answer then pcall(r.answer, item.id, unit, item.kind) end
     end
 end
--- The whole list's part of the read: "asked", "reading", "done" (nothing: no whole list this time).
--- (A field, not a local: the whole list's reading, above, says its part too.)
+-- The whole list's part of the read (WholeList.lua says it): AH.scan.full.
 function AH.FullPart(state)
     if AH.scan and AH.scan.full then AH.scan.full = state end
 end
@@ -1004,7 +997,7 @@ function AH.BarParts(s, fullI, fullN)
     local total = bagsN + market
     if total <= 0 then return nil end
     local fullDone = 0
-    if s.full == "done" then fullDone = fullU
+    if s.full == "done" or s.full == "none" then fullDone = fullU
     elseif s.full == "reading" and (fullN or 0) > 0 then fullDone = fullU * math.min(1, (fullI or 0) / fullN) end
     local bagsDone = math.min(bagsN, s.bagsDone or 0)
     local marketDone = math.min(restN, s.restDone or 0) + fullDone
@@ -1017,9 +1010,10 @@ function AH.BarParts(s, fullI, fullN)
 end
 -- Pure: the bar's words. "Reading prices. Your bags: 3/8, then the market: 0/28"; once the bags are read,
 -- "Your bags: 8/8, ready to post. The market: 12/28, every auction 45%". nil: nothing to say.
-function AH.BarWords(s, fullI, fullN)
+-- paused (26.53.36): the same after "Paused.".
+function AH.BarWords(s, fullI, fullN, paused)
     if type(s) ~= "table" then return nil end
-    if s.starting then return "Flow is about to read prices: the things in your bags you'd post first." end
+    if s.starting then return paused and "Paused: nothing read yet." or "Flow is about to read prices: the things in your bags you'd post first." end
     if AH.ScanDone(s) then return nil end
     local bagsN, restN = s.bagsN or 0, s.restN or 0
     local market
@@ -1027,29 +1021,95 @@ function AH.BarWords(s, fullI, fullN)
     local all
     if s.full == "due" then all = "every auction after"
     elseif s.full == "asked" then all = "every auction: asked the game"
+    elseif s.full == "none" then all = "every auction: not sent this time"
     elseif s.full == "reading" then all = string.format("every auction %d%%", (fullN or 0) > 0 and math.floor(100 * math.min(1, (fullI or 0) / fullN)) or 0) end
     local rest = (market and all) and (market .. ", " .. all) or market or all
     if bagsN > 0 and (s.bagsDone or 0) < bagsN then
-        return string.format("Reading prices. Your bags: %d/%d%s", s.bagsDone or 0, bagsN, rest and (", then the market: " .. rest) or "")
+        return string.format("%s Your bags: %d/%d%s", paused and "Paused." or "Reading prices.", s.bagsDone or 0, bagsN, rest and (", then the market: " .. rest) or "")
     end
     rest = rest or "done"
-    local bags = bagsN > 0 and string.format("Your bags: %d/%d, ready to post.", bagsN, bagsN) or "Nothing in your bags to post."
-    return string.format("%s The market: %s", bags, rest)
+    local bags = bagsN > 0 and string.format("Your bags: %d/%d, ready to post.", bagsN, bagsN)
+        or (s.fresh or 0) > 0 and "Your bags: ready to post." or "Nothing in your bags to post."
+    return string.format("%s%s The market: %s", paused and "Paused. " or "", bags, rest)
 end
 
--- (26.52.9) Pure: what chat says when Flow doesn't read prices again (once a visit). ago: seconds since the last read;
--- every: seconds between reads; fullDue: the whole list is read anyway. "I never see the scanning progress meter ...
--- or display a message in the chat window, not scanning since just scanned X minutes ago".
-function AH.SkipWords(ago, every, fullDue)
-    ago = math.max(0, tonumber(ago) or 0)
-    every = tonumber(every) or AH.SCAN_EVERY or 300
-    local when = ago < 60 and "under a minute ago" or string.format("%d min ago", math.floor(ago / 60))
-    local nextIn = math.max(1, math.ceil((every - ago) / 60))
-    return string.format("prices read %s, not reading your bags again yet (next after %d min; /flow ah scan or Read prices in Flow Auctions reads them now)%s.",
-        when, nextIn, fullDue and "; reading every auction now" or "")
+-------------------------------------------------------------------------------
+-- (26.53.36) Pause, go on, stop: the two buttons at the bar's right end. "There should be an X on the AH scanner
+-- progress bar to cancel the current scan, it can prevent users from posting items and things, perhaps we add a pause
+-- button that will just pause the scan".
+--   AH.paused: nothing more is asked of the game and no listing is read until you go on; what was still to be looked up
+--     waits in AH.parked. The bar stays. Leaving ends it: the next visit looks up what's due.
+--   AH.cancelled: this visit's read is over; what was read is kept. Read prices starts it again.
+-- Both hold back only Flow's own reading (AH.LookNow refuses it): what you press for (a post's price, a purchase) and
+-- your own auctions' read go on.
+-------------------------------------------------------------------------------
+AH.paused, AH.cancelled, AH.parked = false, false, {}
+function AH.Quiet() return AH.paused or AH.cancelled end
+local function yours(item) return item.kind == "post" or item.kind == "buy" end
+-- Takes the read's own look-ups out of the queue. -> them, in order
+local function takeOut()
+    local out = {}
+    for i = #queue, 1, -1 do
+        if not yours(queue[i]) then table.insert(out, 1, table.remove(queue, i)) end
+    end
+    return out
+end
+-- The Sell page says what its rows wait for.
+local function repaint()
+    pcall(AH.UpdateBar)
+    local P = ns.posting
+    if P and P.ReadChanged then pcall(P.ReadChanged) end
+end
+function AH.Pause()
+    if not (AH.IsOpen() and AH.Scanning()) then return false end
+    AH.paused, AH.pausedAt = true, GetTime()
+    AH.parked = takeOut()
+    AH.Note(string.format("paused by you: %d item(s) still to look up%s", #AH.parked, AH.scan.full and "; the whole list: " .. AH.scan.full or ""))
+    repaint()
+    return true
+end
+function AH.Resume()
+    if not AH.paused then return false end
+    AH.paused = false
+    local s, parked = AH.scan, AH.parked
+    -- (How long the read took is said without the pause.)
+    local away = GetTime() - (AH.pausedAt or GetTime())
+    if s and s.at then s.at = s.at + away end
+    if AH.scanFrom then AH.scanFrom = AH.scanFrom + away end
+    AH.parked = {}
+    -- (Looked up meanwhile, by a post or by you: done.)
+    for _, item in ipairs(parked) do
+        if AH.looked[item.id] or (s and s.from and (AH.SeenAt(item.id) or 0) >= s.from) then AH.Told(item, (AH:Price(item.id)))
+        elseif not AH.Pending(item.id) then queue[#queue + 1] = item end
+    end
+    if s and (s.full == "due" or s.full == "reading") then ns.wholeList.SetDue(true) end
+    AH.Note(string.format("going on: %d item(s) to look up", #queue), true)
+    AH.StartChain()
+    repaint()
+    return true
+end
+function AH.Cancel()
+    if not (AH.IsOpen() and AH.scan) then return false end
+    local s = AH.scan
+    local left = #takeOut() + #AH.parked
+    AH.paused, AH.cancelled, AH.parked = false, true, {}
+    AH.scan, AH.scanFrom = nil, nil
+    local words = string.format("the read stopped by you (X): your bags %d/%d, the rest %d/%d%s; %d never asked", s.bagsDone or 0, s.bagsN or 0,
+        s.restDone or 0, s.restN or 0, s.full and ", the whole list: " .. s.full or "", left)
+    AH.Note(words)
+    AH.Buy("scan", words)
+    ns.wholeList.SetDue(false)
+    ns.wholeList.Stop("stopped by you")
+    repaint()
+    return true
 end
 
 local function retryOrDrop(item, why)
+    -- (26.53.36) The read is paused: it waits with the rest. Stopped: left.
+    if AH.Quiet() and not yours(item) then
+        if AH.paused then table.insert(AH.parked, 1, item) end
+        return
+    end
     item.tries = (item.tries or 0) + 1
     if item.tries <= AH.RETRIES then
         if item.kind == "post" or item.kind == "buy" then table.insert(queue, AH.FrontAt(queue, item.kind), item) else queue[#queue + 1] = item end
@@ -1152,7 +1212,10 @@ function AH.Answer(id, row, failed)
     if unit then
         AH.Keep({ [id] = unit })
         AH.priced = (AH.priced or 0) + 1
-    elseif row == nil and not failed then AH.NoneListed(id) end   -- (failed: the row could not be read, which says nothing)
+    else
+        if row == nil and not failed then AH.NoneListed(id) end   -- (failed: the row could not be read, which says nothing)
+        if not failed then AH.NoneSeen(id) end   -- (26.53.36: with no buyout to go by either: looked at, and not again for AH.FRESH)
+    end
     AH.looked[id] = time()
     count(inFlight and "answered" or "other")
     local price = (unit and AH.Money(unit) or "nothing listed") .. " (" .. AH.RowWords(row) .. ")"
@@ -1201,17 +1264,21 @@ function AH.CanLook() return AH.IsOpen() and CA ~= nil and CA.SendSearchQuery ~=
 -- Market view's round). -> true when a search is under way (or already queued).
 -- (26.51.41) kind "buy": a purchase's look-up (Trader.lua), first in line, ahead of the scan of your bags
 -- and even of one already queued for the same item further back.
+-- (26.53.36) A Post's look-up moves one already queued to the front too: it waited behind the rest of the read. While the
+-- read is paused or stopped, only yours are taken (kind "post" or "buy"), a paused one out of what waits.
 function AH.LookNow(id, name, kind)
     if not (id and AH.CanLook()) then return false end
     kind = kind or "post"
     if one.id == id then return true end
+    local mine = kind == "post" or kind == "buy"
+    if AH.Quiet() and not mine then return false end
     for i, q in ipairs(queue) do
         if q.id == id then
-            if kind == "buy" and q.kind ~= "buy" then
+            if mine and q.kind ~= kind and q.kind ~= "buy" then
                 table.remove(queue, i)
-                q.kind, q.askedAt = "buy", GetTime()
-                table.insert(queue, 1, q)
-                AH.Note(string.format("look-up asked: %s (buy), moved to the front of %d", label(q), #queue))
+                q.kind, q.askedAt = kind, GetTime()
+                table.insert(queue, AH.FrontAt(queue, kind), q)
+                AH.Note(string.format("look-up asked: %s (%s), moved to the front of %d", label(q), kind, #queue))
                 startChain()
             end
             return true
@@ -1219,6 +1286,9 @@ function AH.LookNow(id, name, kind)
     end
     local at = AH.FrontAt(queue, kind)
     local item = { id = id, name = name, kind = kind, askedAt = GetTime() }
+    for i, p in ipairs(AH.parked) do
+        if p.id == id then item.seg = table.remove(AH.parked, i).seg break end   -- (its part of the read moves on with it)
+    end
     table.insert(queue, at, item)
     if kind ~= "market" then AH.Note(string.format("look-up asked: %s (%s), %d of %d", label(item), kind, at, #queue)) end
     startChain()
@@ -1293,7 +1363,7 @@ end)
 
 -- Is Flow in the middle of reading prices (a search of its own would get
 -- another search's answer)?
-function AH.Busy() return full.busy or one.state ~= nil or #queue > 0 end
+function AH.Busy() return ns.wholeList.Busy() or one.state ~= nil or #queue > 0 end
 
 -- Everything in your bags that could be sold there (not soulbound, not
 -- junk), and your watch list: what Flow asks the price of.
@@ -1316,8 +1386,10 @@ function AH:WantedAll()
     return out
 end
 
-function AH:ScanNew()
-    if not (CA and CA.SendSearchQuery and CA.MakeItemKey) then
+function AH.HasSearch() return CA ~= nil and CA.SendSearchQuery ~= nil and CA.MakeItemKey ~= nil end   -- (the self-tests stand in for it)
+-- all (26.53.36): every item, however fresh its price (Read prices); else those due (AH.DueItems).
+function AH:ScanNew(all)
+    if not AH.HasSearch() then
         if not AH.saidNoApi then
             AH.saidNoApi = true
             ns:Print("Flow can't read this auction house (neither the classic calls nor the newer ones are here). Logged for the diagnostics.")
@@ -1331,10 +1403,13 @@ function AH:ScanNew()
     -- the most up-to-date prices were for those, since those are probably what I'm going to auction." The whole
     -- list was asked for first, beside the searches, and whatever it does to the game's search slot, the searches
     -- of what you post waited behind it. Anything queued already (a Post's look-up) stays first.
-    local list, posting = AH.PostFirst(AH:WantedAll(), AH.PostIds())
-    local added = 0
+    local wanted, wouldPost = AH.PostFirst(AH:WantedAll(), AH.PostIds())
+    local list, known = AH.DueItems(wanted, time(), all)
+    local added, posting = 0, 0
+    for _, item in ipairs(list) do if item.kind == "sell" then posting = posting + 1 end end
     -- (26.52.9) Each item's part of the read, for the bar: what you'd post ("bags"), then the rest ("market").
-    local s = { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0 }
+    local s = AH.NewScan(wouldPost - posting)
+    s.from = time()
     for _, item in ipairs(list) do
         if not AH.Pending(item.id) then
             item.seg = item.kind == "sell" and "bags" or "market"
@@ -1343,18 +1418,21 @@ function AH:ScanNew()
         end
     end
     AH.searched, AH.priced, AH.toLook = 0, 0, #queue
-    full.due = (CA.ReplicateItems and CA.GetReplicateItemInfo and time() - (ns.db.ah.lastFull or 0) > AH.FULL_EVERY) and true or false
-    s.full = full.due and "due" or nil
-    AH.scan, AH.scanAt = s, time()
+    local WL = ns.wholeList
+    local due = WL.Wanted()
+    WL.SetDue(due)
+    s.full = due and "due" or nil
+    AH.scan = s
     AH.CheckBarSoon()
-    AH.Note(string.format("scan: %d item(s) to look up, the %d you'd post first; then %s", added, posting,
-        full.due and "the whole list" or string.format("no whole read (the last %s)", ns.db.ah.lastFull and AH.Ago(time() - ns.db.ah.lastFull) or "never")))
+    AH.Note(string.format("scan: %d item(s) to look up, the %d you'd post first (%d more seen in the last %d min); then %s", added, posting, known, AH.FRESH / 60,
+        due and "the whole list" or string.format("no whole list (the last one read %s; Flow asks again in %d min)", ns.db.ah.lastFull and AH.Ago(time() - ns.db.ah.lastFull) or "never", WL.Minutes())))
     AH.scanFrom, AH.scanItems = GetTime(), added
-    AH.Buy("scan", string.format("looking up %d item(s) from your bags first (%d you'd post)%s", added, posting, full.due and ", then the whole list" or ""))
+    AH.Buy("scan", string.format("looking up %d item(s) from your bags first (%d you'd post)%s", added, posting, due and ", then the whole list" or ""))
     if #queue > 0 then
         ns:Debug(string.format("auction house: looking up prices for %d item(s) from your bags first (the %d you'd post before the rest)%s...", #queue, posting,
-            full.due and "; every listing after that" or ""))
+            due and "; every listing after that" or ""))
     end
+    if AH.paused then AH.parked = takeOut() end   -- (paused in the second before it began)
     startChain()   -- (running already: it reaches these; nothing to look up: straight to the whole list)
 end
 -- Pure (0.35.1053): the items to look up, the ones you'd post first (in bag order), each with its kind:
@@ -1376,9 +1454,9 @@ end
 function AH.PostIds()
     local out = {}
     local P = ns.posting
-    if P and P.List then
+    if P and P.Listed then
         local unpriced = {}
-        local ok, rows = pcall(P.List, nil, unpriced)
+        local ok, rows = pcall(P.Listed, nil, unpriced)
         if ok and type(rows) == "table" then for _, r in ipairs(rows) do if r.id then out[r.id] = true end end end
         for _, u in ipairs(unpriced) do if u.id then out[u.id] = true end end
     end
@@ -1388,19 +1466,7 @@ function AH.PostIds()
     end
     return out
 end
--- The whole list, asked for once the searches are done (idle), when it's due.
-local function askFull()
-    if not (AH.IsOpen() and full.due) or full.busy then return end
-    full.due = false
-    local ok, err = pcall(CA.ReplicateItems)
-    AH.Note("asked for the whole list: " .. (ok and "sent" or tostring(err)))
-    full.askedAt = GetTime()
-    AH.Buy("scan", "asked for the whole list: " .. (ok and "sent" or tostring(err)))
-    full.asked = ok and true or false
-    AH.FullPart(ok and "asked" or "done")   -- (26.52.9: the bar's market part; refused: nothing more to wait for)
-    if ok then ns:Debug("auction house: reading every listing for prices (about half a minute; the bar above the auction house shows how far). Walk away whenever you like: Flow keeps what it has read and reads the rest next time.") end
-end
--- The searches are done: what waited for them (your own auctions' read), then the whole list.
+-- The searches are done: what waited for them (your own auctions' read), then the whole list (WholeList.lua).
 idle = function()
     local jobs = AH.idleJobs
     AH.idleJobs = {}
@@ -1408,16 +1474,10 @@ idle = function()
         local ok, err = pcall(j.fn)
         AH.Note(string.format("%s: now%s", tostring(j.name), ok and "" or (" (failed: " .. tostring(err) .. ")")), true)
     end
-    if full.due and C_Timer and C_Timer.After then
-        -- (26.51.41: not while a purchase is under way: tried again each second until it's done.)
-        local function tryFull()
-            if not AH.IsOpen() or one.state or #queue > 0 then return end
-            if AH.Held() then C_Timer.After(1, tryFull) return end
-            askFull()
-        end
-        C_Timer.After(AH.FULL_AFTER, tryFull)
-    end
+    local WL = ns.wholeList
+    if WL.Due() and not AH.Quiet() then WL.After(AH.FULL_AFTER, WL.TryStart) end
 end
+function AH.StartChain() return startChain() end
 -- (0.35.1053) Everything about the searches put back: the window closed, or a self-test done with them.
 function AH.Reset()
     one.gen = one.gen + 1
@@ -1426,7 +1486,8 @@ function AH.Reset()
     one.id, one.item, one.key, one.state, one.waitFrom, one.saidLong = nil, nil, nil, nil, nil, nil
     wipe(queue); pending = nil
     AH.idleJobs = {}
-    full.due = false
+    AH.paused, AH.cancelled, AH.parked = false, false, {}
+    ns.wholeList.SetDue(false)
     if ns.postSent then ns.postSent.Unhold() end   -- (26.52.35: the hold your presses put on them)
 end
 -- For the self-tests: the chain's state ("wait", "asked" or nil), its number, and one of its steps run now
@@ -1434,8 +1495,8 @@ end
 function AH.ChainState() return one.state, one.gen, one.id end
 function AH.StepNow(g) return nextSearch(g or one.gen) end
 
-function AH:Scan()
-    if not classic() then return AH:ScanNew() end
+function AH:Scan(all)
+    if not classic() then return AH:ScanNew(all) end
     queue = AH:Wanted()
     if #queue > 0 then
         ns:Debug(string.format("checking auction house prices for %d item(s)...", #queue))
@@ -1443,14 +1504,6 @@ function AH:Scan()
     end
 end
 
--- Opening the window looks prices up by itself, but not again right after
--- (0.35.268: "if I click on the auction house again, it immediately scans
--- again"): once every few minutes. /flow ah scan does it now.
-AH.SCAN_EVERY = 300
--- Pure: time for another look? last: when Flow last looked (nil: never).
-function AH.ScanDue(last, now, every)
-    return last == nil or (now - last) >= (every or AH.SCAN_EVERY)
-end
 -- (0.35.919) Which house this is, said in the log each visit with what decided it.
 function AH.NoteHouse()
     local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
@@ -1467,78 +1520,74 @@ function AH.NoteHouse()
     AH.Note(string.format("auction house: %s (the auctioneer's faction: %s; map %s)", house, tostring(npc or "not said"), table.concat(maps, " < ")))
     return house
 end
-ns:On("AUCTION_HOUSE_SHOW", function()
-    open = true
+ns:On("AUCTION_HOUSE_SHOW", function() open = true; AH.Opened() end)
+function AH.Later(secs, fn) if C_Timer and C_Timer.After then C_Timer.After(secs, fn) end end   -- (the self-tests stand in for it)
+function AH.Opened()
     AH.openedAt = time()
     wipe(AH.looked)
     AH.StartVisit(AH.openedAt)
     pcall(AH.NoteHouse)
     pcall(AH.LoadHistory, "the auction house")   -- (0.35.772: the history, for this session)
+    dropOldNone(AH.openedAt)
     -- (26.52.9) The bar from the first moment: the read itself starts a second on, as before.
-    local due = AH.ScanDue(ns.db.ah.lastScan, time())
-    AH.scan, AH.scanAt = due and { starting = true, at = GetTime() } or nil, nil
-    if due then pcall(AH.UpdateBar) end
-    C_Timer.After(1, function()
-        if not open then return end
-        if not AH.ScanDue(ns.db.ah.lastScan, time()) then
-            AH.Skipped(time())
-            -- (Nothing to wait for: your own auctions' read and anything else waiting go now.)
-            startChain()
-            return
-        end
-        ns.db.ah.lastScan = time()
-        local ok = pcall(AH.Scan, AH)
-        if not ok or (AH.scan and AH.scan.starting) then AH.scan = nil end   -- (a house Flow can't read: no bar)
+    AH.scan = AH.AnyDue() and { starting = true, at = GetTime() } or nil
+    if AH.scan then pcall(AH.UpdateBar) end
+    AH.Later(1, function()
+        if not AH.IsOpen() then return end
+        -- (26.53.36: what you'd post, worked out some rows a frame first: AH.PostIds takes that list.)
+        local P = ns.posting
+        P.Spread(function(list, skipped, unpriced)
+            if AH.IsOpen() then P.With(list, skipped, unpriced, AH.Begin) end
+        end)
     end)
-end)
--- (26.52.9) No read of your bags this time (one every AH.SCAN_EVERY): said once in chat, with when the next is and
--- how to read now; the whole list is still read when it's due (the visit of 23 Dec 22:27 skipped it with the bags:
--- asked 4 s before the window closed the time before, it was never read).
-function AH.Skipped(now)
-    local ago = now - (ns.db.ah.lastScan or now)
-    local fullDue = (CA and CA.ReplicateItems and CA.GetReplicateItemInfo and now - (ns.db.ah.lastFull or 0) > AH.FULL_EVERY) and true or false
-    local words = AH.SkipWords(ago, AH.SCAN_EVERY, fullDue)
-    ns:Print(words)
-    AH.Note("no scan: " .. words)
-    AH.Buy("scan", "not read again: " .. words)
-    if fullDue then
-        full.due = true
-        -- (26.52.84: AH.scanAt stays nil: your bags are not read again this visit, and it says they are. Set here, it had
-        -- every Post refused once, "a price from before this visit's read", for a price two minutes old.)
-        AH.scan, AH.scanAt = { at = GetTime(), bagsN = 0, bagsDone = 0, restN = 0, restDone = 0, full = "due" }, nil
-        AH.CheckBarSoon()
-    end
-    return words
 end
--- (26.52.9) Read prices now (the Read prices button, /flow ah scan). -> true, or false and why
+-- Is there anything to read at this visit?
+function AH.AnyDue(now)
+    if classic() then return true end
+    return #AH.DueItems(AH:WantedAll(), now or time()) > 0 or ns.wholeList.Wanted(now)
+end
+-- The visit's read, a second after the window opened.
+function AH.Begin()
+    if AH.cancelled or not AH.AnyDue() then
+        -- (Nothing to wait for: your own auctions' read and anything else waiting go now.)
+        if not AH.cancelled then AH.NothingDue() end
+        AH.scan = nil
+        startChain()
+        return
+    end
+    local ok, err = pcall(AH.Scan, AH)
+    if not ok then AH.Note("the read failed to start: " .. tostring(err)) end
+    if not ok or (AH.scan and AH.scan.starting) then AH.scan, AH.paused = nil, false end   -- (a house Flow can't read: no bar)
+end
+-- (26.53.36) Every price is a few minutes old at most: one line, and no bar.
+function AH.NothingDue()
+    ns:Print(string.format("prices are up to date: all you carry was looked up here in the last %d min.", AH.FRESH / 60))
+    AH.Note(string.format("no scan: everything was seen in the last %d min; the whole list again in %d min", AH.FRESH / 60, ns.wholeList.Minutes()))
+end
+-- (26.52.9) Read prices now (the Read prices button, /flow ah scan): all of them; a paused read goes on.
+-- -> true, or false and why
 function AH.ScanNow()
     if not AH.IsOpen() then return false, "open an auction house first" end
+    if AH.paused then return AH.Resume() end
     if AH.Scanning() then return false, "Flow is reading prices already: see the bar" end
-    ns.db.ah.lastScan = time()
+    AH.cancelled = false
     AH.Buy("scan", "read now: you asked")
-    local ok, err = pcall(AH.Scan, AH)
+    local ok, err = pcall(AH.Scan, AH, true)
     if not ok then return false, tostring(err) end
     return true
 end
 -- (0.35.930) As you log out or reload, the history loaded this session is packed again (AH.PackAll).
 ns:On("PLAYER_LOGOUT", function()
+    pcall(ns.wholeList.Saving)
     pcall(AH.KeepRest)
     if AH.root then pcall(AH.PackAll, AH.root) end
 end)
-ns:On("AUCTION_HOUSE_CLOSED", function()
-    -- (0.35.653) Walked away in the middle of reading every listing: what was read is kept; the whole
-    -- list is read again next time (its time isn't marked as done).
-    if full.busy and full.best and next(full.best) then
-        local n = 0
-        for _ in pairs(full.best) do n = n + 1 end
-        pcall(AH.KeepSoon, full.best)
-        AH.Note(string.format("full scan left at %d of %d listings: kept %d item price(s) read so far", full.i or 0, full.n or 0, n))
-        AH.Buy("scan", string.format("the whole list left at %d of %d listings (the window closed)", full.i or 0, full.n or 0))
-    end
-    full.busy = false
-    open = false
-    AH.scan, AH.scanAt = nil, nil
-    local left = #queue
+ns:On("AUCTION_HOUSE_CLOSED", function() open = false; AH.Left() end)
+function AH.Left()
+    -- (0.35.653) Walked away in the middle of reading every listing: what was read is kept, and its place (WholeList.lua).
+    pcall(ns.wholeList.Closed)
+    AH.scan = nil
+    local left = #queue + #AH.parked
     AH.Reset()
     pcall(AH.EndVisit, time(), left)
     -- (0.35.919) Away from a neutral house: your own faction's prices again.
@@ -1546,7 +1595,7 @@ ns:On("AUCTION_HOUSE_CLOSED", function()
         AH.house, view, knownCount = nil, nil, nil
         if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
-end)
+end
 ns:On("AUCTION_ITEM_LIST_UPDATE", function()
     if not open or not classic() then return end
     pcall(readPage)   -- your own browsing counts too
@@ -1680,6 +1729,7 @@ ns:Register("itemTipPart", "auction", { order = 50, top = true, write = function
 ns:OnLoad(function(saved)
     saved.ah = saved.ah or {}
     saved.ah.watch = saved.ah.watch or {}
+    saved.ah.lastScan = nil   -- (one timer for all, until 26.53.36)
 end)
 -- (0.35.772) The history still in FlowDB (from before, or a session without the FlowPrices add-on) moves
 -- into it once, a few seconds after login and out of a fight: that session reads and writes it all once,
@@ -1752,13 +1802,17 @@ end
 -- Pure (0.35.658): the bar's width and lines. It starts AH.BAR_LEFT in from the window's left (past
 -- the portrait) and stays within AH.BAR_SHARE of the window's width (the Flow Auctions tab is at the
 -- right end); words wider than that wrap. hostW, textW: pixels; share: of the window's width (nil: AH.BAR_SHARE).
+-- (26.53.36) btnW: what its buttons take of the right end (nil: none), never under the words; as many lines as the words
+-- need in what's left.
 -- -> width, lines
 AH.BAR_LEFT, AH.BAR_SHARE, AH.BAR_MIN = 80, 0.62, 200
-function AH.BarPlace(hostW, textW, share)
+AH.BAR_BTN, AH.BAR_BTNS = 16, 44   -- a button's size; what the two take
+function AH.BarPlace(hostW, textW, share, btnW)
     local room = math.max(AH.BAR_MIN, (hostW or 0) * (share or AH.BAR_SHARE))
-    local want = (textW or 0) + 24
+    local want = (textW or 0) + 24 + (btnW or 0)
     if want <= room then return math.max(AH.BAR_MIN, want), 1 end
-    return room, 2
+    -- (A tenth more: words don't break where a line ends.)
+    return room, math.max(2, math.ceil((textW or 0) * 1.1 / (room - 24 - (btnW or 0))))
 end
 local bar, doneAt
 -- (0.35.666) In Flow's own style ("make it match our style with the yellow on the left"): the title bar's
@@ -1786,7 +1840,32 @@ local function makeBar()
     f.edge:SetColorTexture(1, 1, 1, 0.45)
     f.accent = f:CreateTexture(nil, "OVERLAY"); f.accent:SetPoint("TOPLEFT"); f.accent:SetPoint("BOTTOMLEFT"); f.accent:SetWidth(4)
     f.accent:SetColorTexture(o[1], o[2], o[3], 1)
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("CENTER", 2, 0)
+    -- (26.53.36) Pause (go on, while it's paused) and X at its right end.
+    local function button(x, click, tip)
+        local btn = CreateFrame("Button", nil, f)
+        btn:SetSize(AH.BAR_BTN, AH.BAR_BTN)
+        btn:SetPoint("RIGHT", x, 0)
+        btn.glow = btn:CreateTexture(nil, "HIGHLIGHT"); btn.glow:SetAllPoints(); btn.glow:SetColorTexture(1, 1, 1, 0.18)
+        btn:SetScript("OnClick", click)
+        ns.TipOnHover(btn, tip)
+        return btn
+    end
+    f.stop = button(-4, function() AH.Cancel() end, { "Stop reading prices for this visit" })
+    f.stop.icon = f.stop:CreateTexture(nil, "ARTWORK"); f.stop.icon:SetAllPoints()
+    f.stop.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Pass-Up")
+    f.pause = button(-24, function(self)
+        if AH.paused then AH.Resume() else AH.Pause() end
+        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end   -- (its tip says the other now)
+    end, function() return { AH.paused and "Go on reading prices" or "Pause reading prices" } end)
+    f.pause.bars = {}
+    for i = 1, 2 do
+        local t = f.pause:CreateTexture(nil, "ARTWORK"); t:SetSize(3, 10); t:SetPoint("CENTER", i == 1 and -3 or 3, 0)
+        t:SetColorTexture(1, 0.82, 0, 1)
+        f.pause.bars[i] = t
+    end
+    f.pause.go = f.pause:CreateTexture(nil, "ARTWORK"); f.pause.go:SetPoint("CENTER"); f.pause.go:SetSize(22, 22)
+    f.pause.go:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); f.text:SetPoint("LEFT", 10, 0)
     f.text:SetJustifyH("CENTER"); f.text:SetWordWrap(true)
     f:Hide()
     return f
@@ -1827,15 +1906,18 @@ end
 function AH.UpdateBar()
     local host, left, share = AH.BarHost()
     local s = AH.scan
-    local text = AH.BarWords(s, full.i, full.n)
-    if not (open and host) then if bar then bar:Hide() end return end
+    if AH.paused and AH.ScanDone(s) then AH.paused = false end   -- (what was left came in meanwhile)
+    local i, n = ns.wholeList.Progress()
+    local text = AH.BarWords(s, i, n, AH.paused)
+    if not (AH.IsOpen() and host) then if bar then bar:Hide() end return end
     bar = bar or makeBar()
     if not text then
         if bar:IsShown() and not doneAt then doneAt = GetTime() end
         local a = doneAt and AH.BarAlpha(GetTime() - doneAt) or 0
         if a > 0 and s then
-            bar.text:SetText("Flow has read every price it set out to.")
-            paint(bar:GetWidth(), { bagsW = (AH.BarParts(s, full.i, full.n) or {}).bagsW or 0, bags = 1, market = 1 })
+            bar.text:SetText(s.full == "none" and "The game didn't send every auction. The rest is read." or "Flow has read every price it set out to.")
+            bar.pause:Hide(); bar.stop:Hide()
+            paint(bar:GetWidth(), { bagsW = (AH.BarParts(s, i, n) or {}).bagsW or 0, bags = 1, market = 1 })
             bar:SetAlpha(a)
             return
         end
@@ -1852,15 +1934,19 @@ function AH.UpdateBar()
     -- the tab (AH.BarPlace). (26.52.9: over Flow Auctions, as wide as it.)
     local okW, hostW = pcall(host.GetWidth, host)
     local okT, textW = pcall(bar.text.GetUnboundedStringWidth or bar.text.GetStringWidth, bar.text)   -- (unwrapped)
-    local w, lines = AH.BarPlace(okW and hostW or 0, okT and textW or 0, share)
+    local w, lines = AH.BarPlace(okW and hostW or 0, okT and textW or 0, share, AH.BAR_BTNS)
     if share == 1 and okW and hostW then w = math.max(w, hostW) end
-    bar:SetSize(w, lines > 1 and 34 or 22)
-    bar.text:SetWidth(w - 16)
+    bar:SetSize(w, 10 + 12 * lines)
+    bar.text:SetWidth(w - 14 - AH.BAR_BTNS)   -- (10 in from the left; its buttons from there on)
+    bar.pause:Show(); bar.stop:Show()
+    for _, t in ipairs(bar.pause.bars) do t:SetShown(not AH.paused) end
+    bar.pause.go:SetShown(AH.paused)
     bar:ClearAllPoints()
     bar:SetPoint("BOTTOMLEFT", host, "TOPLEFT", left, 4)
-    paint(w, AH.BarParts(s, full.i, full.n))
+    paint(w, AH.BarParts(s, i, n))
     bar:Show()
 end
+function AH._Bar() return bar end   -- (tests)
 -- (26.52.9) Is the bar on screen? (the problem check below, and the self-tests)
 function AH.BarShown()
     if not (bar and bar:IsShown()) then return false end
@@ -1898,9 +1984,11 @@ do
         if acc < 0.25 then return end
         acc = 0
         if open or (bar and bar:IsShown()) then
+            if open then pcall(ns.wholeList.Tick) end
             pcall(AH.UpdateBar)
             local P = ns.posting   -- (26.52.9: Flow Auctions' Read prices button follows the read)
             if P and P.PaintRead then pcall(P.PaintRead) end
+            if P and P.AgeCheck then pcall(P.AgeCheck) end   -- (26.53.36: a price shown as ready goes stale in front of you)
         end
     end)
 end
