@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.39; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.40; unchecked)
 
+- [ ] (26.53.40) In a fight, open your bags and click the icon of a set you aren't wearing. **See:** a pulsing gold glow round it and a small clock in its corner, one line in chat; at the smallest icon size too (right-click, Icon size), and it can't be
+  taken for the thin gold edge of the set you wear. Point at it: "Goes on when the fight ends. Click again to cancel." End the fight. **See:** the set goes on within a second, the glow goes, and it's brought up to date from your bags as after any click. **(unchecked)**
+- [ ] (26.53.40) In a fight click one set, then another, then that one again. **See:** the glow moves, then goes; nothing is put on after the fight. Right-click an icon in a fight. **See:** "Put it on" can be clicked, then reads "Don't put it on". **(unchecked)**
+- [ ] (26.53.40) In a dungeon click a set in a fight, close your bags, and pull again as soon as the fight ends. **See:** it's on, or it goes on after the second fight; never half of it for good. "after this fight" in the diagnostics says how each ended. **(unchecked)**
+- [ ] (26.53.40) With Flow Top Bar's bag slots shown, drop a bag on one in a fight. **See:** it's back in your bags, the slot has the clock; after the fight it's in the slot, and nothing hangs on your pointer. **(unchecked)**
 - [ ] (26.53.38) With Frostmaw [1136] in your log and a Fresh Carcass in your bags, look at its step. **See:** "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw", the arrow at the flame; the tooltip says he isn't standing there and "You have Fresh Carcass.".
   Put the carcass in the bank. **See:** the tooltip says it's in your bank. Any quest with words of its own will do: `/flow questdata` lists yours under "steps with something to do first". **(unchecked)**
 - [ ] (26.53.38) Point at the Flame of Uzel. **See:** "For Frostmaw: use Fresh Carcass here" under the game's own lines. Note what else its tooltip says, and which add-on or quest that's from. **(unchecked)**

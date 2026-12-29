@@ -65,6 +65,32 @@ function S.CursorFull()
 end
 -- What's on the pointer goes back where it came from.
 function S.Drop() if type(_G.ClearCursor) == "function" then pcall(ClearCursor) end end
+-- The item on the pointer: -> id, link (nil: none, or it isn't an item)
+function S.OnCursor()
+    local f = _G.GetCursorInfo
+    if type(f) ~= "function" then return nil end
+    local ok, kind, id, link = pcall(f)
+    if not ok or A.Safe(kind) ~= "item" then return nil end
+    return num(id), A.Safe(link)
+end
+-- Where an item lies in the bags you carry: -> bag, slot
+function S.Find(id)
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, S.Slots(bag) do
+            local link = S.LinkAt(bag, slot)
+            if id and link and tonumber(link:match("item:(%d+)")) == id then return bag, slot end
+        end
+    end
+    return nil
+end
+-- After a bag was swapped: nothing stays on the pointer. fits: what's there may go into an empty slot of yours.
+function S.PutAway(fits)
+    if not S.CursorFull() then return end
+    local bag, slot = nil, nil
+    if fits and not InCombatLockdown() then bag, slot = S.EmptySlot() end
+    if bag then S.Pick(bag, slot) end
+    if S.CursorFull() then S.Drop() end
+end
 -- The thing in a bag slot onto the pointer, or what's on the pointer into that slot.
 function S.Pick(bag, slot)
     local f = container("PickupContainerItem")

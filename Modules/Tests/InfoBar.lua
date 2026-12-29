@@ -1165,8 +1165,10 @@ ns:Register("test", "click: the bag item's Show bag slots and Hide the game's ba
     sandbox(function(d, calls)
         local done = {}
         with(IB, "BagCall", function(kind, bag) done[#done + 1] = kind .. " " .. tostring(bag); return true end, function()
-            t:eq(IB.BagAction("put", 2, true), nil, "no swap in a fight")
-            t:ok(calls.said[#calls.said]:find("after the fight", 1, true), "and says so")
+            with(ns.bagSlots, "OnCursor", function() return nil end, function()
+                t:eq(IB.BagAction("put", 2, true), nil, "no swap in a fight")
+                t:ok(calls.said[#calls.said]:find("after the fight", 1, true), "and says so")
+            end)
             t:eq(IB.BagAction("open", 2, true), "open", "a bag still opens in one")
             t:eq(IB.BagAction("pick", 3, false), "pick", "out of a fight: the bag onto the cursor")
             done = {}

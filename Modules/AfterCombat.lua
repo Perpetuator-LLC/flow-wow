@@ -13,15 +13,19 @@
 -- ns.AfterCombat(key, fn[, fight])  now out of a fight; in one, queued. -> true when queued.
 -- ns.afterCombat.Held(key, fn[, fight])  in a fight, queues fn and -> true (the caller stops: fn calls
 --     it again after the fight); out of one -> false and nothing is queued (the caller goes on).
+-- ns.afterCombat.Put(key, fn, ready)  (26.53.40) for what has more to wait for than the fight (you're dead, casting):
+--     ready() -> nil when it may run, else why not. Asked as the fight ends and every AC.AGAIN s from then on, out of
+--     a fight only. What a click on a gear set in a fight waits with (Gear/AfterFight.lua).
 -- fight: stands in for the game's lockdown (the self-tests pass it in; never stand in for the game's).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local AC = { queue = {}, order = {}, ran = 0, asked = 0 }
+local AC = { queue = {}, order = {}, ready = {}, ran = 0, asked = 0 }
 ns.afterCombat = AC
 
 -- What a window says when part of a change waits (one short line, not an error).
 AC.NOTE = "Saved. Key and button changes apply after this fight."
+AC.AGAIN = 0.5   -- seconds between two looks at what isn't ready yet, out of a fight
 
 -- In the game's lockdown now (what makes secure frames refuse changes).
 function AC.Locked() return (InCombatLockdown and InCombatLockdown()) and true or false end
@@ -34,9 +38,31 @@ end
 local function put(key, fn)
     key = tostring(key)
     if not AC.queue[key] then AC.order[#AC.order + 1] = key end
-    AC.queue[key] = fn
+    AC.queue[key], AC.ready[key] = fn, nil
     AC.asked = AC.asked + 1
     AC.lastKey = key
+end
+
+-- Why one can't run yet (nil: it can). One whose question errors runs: it's never stuck here.
+local function notYet(ready)
+    if not ready then return nil end
+    local ok, why = pcall(ready)
+    if not ok then ns:Log("afterCombat", "ready: " .. tostring(why)) return nil end
+    return why
+end
+local soon
+local function wake()
+    if soon or AC.Locked() or not (C_Timer and C_Timer.After) then return end   -- (in a fight its end wakes it)
+    soon = true
+    C_Timer.After(AC.AGAIN, function()
+        soon = nil
+        if not AC.Locked() then AC.Flush(true) end
+    end)
+end
+function AC.Put(key, fn, ready)
+    put(key, fn)
+    AC.ready[tostring(key)] = ready
+    wake()
 end
 
 function AC.Held(key, fn, fight)
@@ -55,7 +81,7 @@ function AC.Count() return #AC.order end
 function AC.Drop(key)
     key = tostring(key)
     if not AC.queue[key] then return false end
-    AC.queue[key] = nil
+    AC.queue[key], AC.ready[key] = nil, nil
     for i, k in ipairs(AC.order) do if k == key then table.remove(AC.order, i) break end end
     return true
 end
@@ -63,7 +89,7 @@ end
 -- Runs what waits under key alone, and drops it (the self-tests: never the rest of the queue). -> true when it ran.
 function AC.RunOne(key)
     local fn = AC.queue[tostring(key)]
-    if not fn then return false end
+    if not fn or notYet(AC.ready[tostring(key)]) then return false end
     AC.Drop(key)
     local ok, err = pcall(fn)
     if not ok then ns:Log("afterCombat", tostring(key) .. ": " .. tostring(err)) end
@@ -71,20 +97,24 @@ function AC.RunOne(key)
 end
 
 -- Runs everything waiting, in the order first asked. A job that asks again while it runs (still locked:
--- the tests) is kept for next time. -> how many ran.
-function AC.Flush()
-    local order, queue = AC.order, AC.queue
-    AC.order, AC.queue = {}, {}
-    local n = 0
+-- the tests) is kept for next time, and so is one that isn't ready. waiters: only those put with a `ready`. -> how many ran.
+function AC.Flush(waiters)
+    local order, queue, ready = AC.order, AC.queue, AC.ready
+    AC.order, AC.queue, AC.ready = {}, {}, {}
+    local n, kept = 0, false
     for _, key in ipairs(order) do
         local fn = queue[key]
-        if fn then
+        if fn and ((waiters and not ready[key]) or notYet(ready[key])) then
+            AC.order[#AC.order + 1], AC.queue[key], AC.ready[key] = key, fn, ready[key]
+            kept = kept or ready[key] ~= nil
+        elseif fn then
             local ok, err = pcall(fn)
             n = n + 1
             if not ok then ns:Log("afterCombat", key .. ": " .. tostring(err)) end
         end
     end
     AC.ran = AC.ran + n
+    if kept then wake() end
     return n
 end
 

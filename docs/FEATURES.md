@@ -335,6 +335,7 @@ list to walk through.
 
 ## Gear and loot
 
+- **26.53.40** A gear set clicked in a fight goes on as soon as the fight ends, its icon glowing with a small clock till then; so do a piece you chose to wear and a bag dropped on Flow Top Bar's bag slots (not checked in game yet). *Click a set's icon on your bags in a fight; click again to cancel*
 - **26.53.1** Build sets puts each spec's own set on before it saves it, saves nothing when a piece isn't there, and puts your own gear back; a set saved over can go back to how it was (not checked in game yet). *Build sets under your bags; right-click a set's icon, "Back to how it was before ..."*
 - **26.52.126** A click on a gear set's icon puts on everything better for that spec, both rings and trinkets too, and what stays behind is named with why; a yellow arrow in your bags is an upgrade that waits (not checked in game yet). *Point at a set's icon on your bags; right-click it for "wear" or "sell"*
 - **26.52.124** An item's tooltip says what it changes for each spec: a green plus, a red minus or a yellow 0; hold Ctrl for what it's held against and its whole score (not checked in game yet). *Point at gear, hold Ctrl*

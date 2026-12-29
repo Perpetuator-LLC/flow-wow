@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A gear set clicked in a fight goes on as soon as it ends** (26.53.40, not checked in game yet): its icon glows gold with a small clock while it waits; click again to cancel. "Wear it" on an
+  upgrade and a bag dropped on Flow Top Bar's bag slots wait the same way.
 - **A step says what to do first** (26.53.38, not checked in game yet): "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw", with the arrow at the flame until you've done it, and
   whether you have the item or where it is.
 - **What you do on your way, under one heading, and whole regions on the map** (26.53.37, not checked in game yet): the Flow Tracker and the Flow Router list kills, items and
@@ -1390,7 +1392,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow Banker puts away what waits for another continent or another quest, and offers it back when
   a quest here needs it.
 - **Gear set icons on your bags**: an icon for each of the game's equipment sets beside the Flow Banker
-  tab, click to put it on. The one you're wearing has a gold edge. Point at one (26.52.83, not checked in game yet) and the pieces
+  tab, click to put it on. In a fight (26.53.40, not checked in game yet) the click waits: the icon glows gold with a small clock, and the set goes on
+  as soon as the fight ends; click again to cancel. The one you're wearing has a gold edge. Point at one (26.52.83, not checked in game yet) and the pieces
   it would take from your bags light up, and its tooltip lists what goes on, what that replaces, and what's in your bank or gone.
   Drag an icon to put your sets in another order. Right-click one to leave a slot alone or put in what you're wearing there, save
   what you wear into the set, move, rename or delete it, or open the game's Equipment Manager.

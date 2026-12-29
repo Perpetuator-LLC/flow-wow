@@ -2414,9 +2414,38 @@ function IB.BagCall(kind, bag)
     end
     return ns.bagSlots.Call(kind, IB.BagInvSlot(bag))
 end
--- Swapping bags only out of a fight (opening one is fine any time). -> what was done, or nil
+-- (26.53.40) A bag dropped on a slot in a fight goes in as the fight ends (Gear/AfterFight.lua); till then it lies where it
+-- was in your bags, and the slot is marked. -> "later", or nil: nothing on the pointer that goes into a bag slot
+function IB.BagJob(bag) return ns.gearWait.jobs["bag" .. tostring(bag)] end
+function IB.BagLater(bag)
+    local S, inv = ns.bagSlots, IB.BagInvSlot(bag)
+    local id, link = S.OnCursor()
+    if not (id and inv and ns.bankBags.KindOf(id)) then return nil end
+    local name = ns.setChange.Name({ id = id, link = link })
+    S.Drop()
+    for b = 1, IB.POUCH or 4 do   -- (the same bag, dropped on another slot before: here now)
+        local j = IB.BagJob(b)
+        if j and j.id == id then ns.gearWait.End(j.key, "you chose another slot") end
+    end
+    ns.gearWait.Want("bag" .. bag, { what = name, id = id,
+        blocked = function() return S.CursorFull() and "hand" or nil end,
+        act = function()
+            if S.Held(inv) == id then return "in already" end
+            local from, slot = S.Find(id)
+            if not from then return "not in your bags any more", name .. " isn't in your bags any more, so your bag slot is as it was." end
+            S.Pick(from, slot)
+            if S.CursorFull() then IB.BagCall("put", bag) end
+        end,
+        on = function() return S.Held(inv) == id, name end,
+        settle = function() S.PutAway(S.Held(inv) == id) end,
+        changed = function() IB.DrawBagSlots() end })
+    ns:Print(name .. " goes into that bag slot as soon as the fight ends. Click the slot to cancel.")
+    return "later"
+end
+-- Swapping bags only out of a fight (opening one is fine any time). -> what was done, "later", or nil
 function IB.BagAction(kind, bag, combat)
     if combat == nil then combat = InCombatLockdown() end
+    if combat and kind == "put" and IB.BagLater(bag) then return "later" end
     if combat and kind ~= "open" then
         ns:Print(IB.NAME .. ": bags can be swapped after the fight.")
         return nil
@@ -2437,7 +2466,7 @@ function IB.SlotLook(bag)
     local inv = IB.BagInvSlot(bag)
     local tex = inv and GetInventoryItemTexture and known(GetInventoryItemTexture("player", inv)) or nil
     if tex then return tex, nil end
-    if bag == IB.POUCH then return IB.EMPTY_BAG, { "Empty profession pouch slot", "Drop a profession bag here to put it on (not in a fight)." } end
+    if bag == IB.POUCH then return IB.EMPTY_BAG, { "Empty profession pouch slot", "Drop a profession bag here to put it on (in a fight: as it ends)." } end
     return IB.EMPTY_BAG, { "Empty bag slot " .. bag, "Drop a bag here to put it on." }
 end
 local slotStrip
@@ -2448,9 +2477,11 @@ local function slotTip(self)
         ns.TipLines(tt, lines)
     else
         pcall(tt.SetInventoryItem, tt, "player", IB.BagInvSlot(self.bag))
-        tt:AddLine(self.bag == IB.POUCH and "Your profession pouch. Click: open it. Drag it off to swap it; drop a profession bag here to put it on (not in a fight)."
-            or "Click: open it. Drag it off to swap it; drop a bag here to put it on (not in a fight).", 1, 0.82, 0, true)
+        tt:AddLine(self.bag == IB.POUCH and "Your profession pouch. Click: open it. Drag it off to swap it (not in a fight); drop a profession bag here to put it on."
+            or "Click: open it. Drag it off to swap it (not in a fight); drop a bag here to put it on.", 1, 0.82, 0, true)
     end
+    local j = IB.BagJob(self.bag)
+    if j then tt:AddLine(string.format("%s goes in %s. Click to cancel.", j.what, ns.gearWait.Until(j)), 1, 0.82, 0, true) end
     tt:Show()
 end
 local function buildSlotStrip()
@@ -2481,7 +2512,9 @@ local function slotButton(i)
     b:RegisterForDrag("LeftButton")
     b:SetScript("OnClick", function(self)
         GameTooltip:Hide()
-        IB.BagAction(IB.SlotClick(self.bag, cursorHasItem()), self.bag)
+        local what, j = IB.SlotClick(self.bag, cursorHasItem()), IB.BagJob(self.bag)
+        if j and j.state ~= "trying" and what == "open" then ns.gearWait.End(j.key, "you took it back") return end
+        IB.BagAction(what, self.bag)
     end)
     b:SetScript("OnDragStart", function(self) if IB.Swappable(self.bag, IB.POUCH) then IB.BagAction("pick", self.bag) end end)
     b:SetScript("OnReceiveDrag", function(self) if IB.Swappable(self.bag, IB.POUCH) then IB.BagAction("put", self.bag) end end)
@@ -2507,6 +2540,7 @@ function IB.DrawBagSlots()
         b.bag = bag
         local icon = IB.SlotLook(bag)
         b.icon:SetTexture(icon)
+        ns.ui.WaitMark(b, IB.BagJob(bag) ~= nil)
         b:ClearAllPoints()
         b:SetPoint("LEFT", slotStrip, "LEFT", pad + (i - 1) * (IB.SLOT_SIZE + pad), 0)
         b:Show()

@@ -19600,7 +19600,7 @@ ns:Register("test", "gear: each equipment set is an icon on your bags, the worn 
     t:eq(tip[2], "You're wearing 9 of its 15 pieces.", "how much of it you have on")
     t:eq(tip[3], "Click: put it on.", "and what a click does")
     t:eq(SI.Tip({ name = "x", worn = true }, false)[2], "You're wearing it.", "the worn one says so")
-    t:ok(SI.Tip({ name = "x" }, true)[2]:find("after the fight", 1, true), "in a fight: not now")
+    t:ok(SI.Tip({ name = "x" }, true)[2]:find("as soon as the fight ends", 1, true), "in a fight: as it ends")
     t:runs("your own sets are read", SI.Sets)
     local okL, lines = pcall(SI.Lines)
     t:ok(okL and #lines >= 2, "/flow setsicons lists them" .. (okL and "" or (": " .. tostring(lines))))

@@ -247,11 +247,12 @@ SN.SAID = {
     wear = "%s: yours to wear. Your Flow key puts it on.",
     none = "%s: Flow's own rules decide again.",
 }
--- Pure (26.52.126): what's said when you chose to wear it. now: it goes on; others: the other specs whose set takes it
-function SN.WearText(name, now, others)
+-- Pure (26.52.126): what's said when you chose to wear it. now: it goes on; after: it goes on then ("when the fight ends"); others: the other specs whose set takes it
+function SN.WearText(name, now, others, after)
     local sets = table.concat(others or {}, " and ")
     local later = sets ~= "" and string.format("Your %s set%s it at %s next click.", sets, #others == 1 and " takes" or "s take", #others == 1 and "its" or "their") or nil
     if now then return string.format("%s: Flow puts it on.%s", name, later and " " .. later or "") end
+    if after then return string.format("%s: goes on %s.%s", name, after, later and " " .. later or "") end
     return later and string.format("%s: yours to wear. %s", name, later) or string.format(SN.SAID.wear, name)
 end
 -- what: "list", "wear" or nil (Flow decides). quiet: nothing in chat, and nothing put on. -> true when it changed
@@ -259,13 +260,14 @@ function SN.Choose(id, what, name, quiet)
     if not id or (what ~= nil and what ~= "list" and what ~= "wear") then return false end
     local changed = D.SetChoice(id, what)
     if not changed then return false end
+    if what ~= "wear" then ns.gearWait.End("wear" .. id, "you chose otherwise") end   -- (it was to go on after the fight)
     follow()
     if not quiet then
         name = tostring(name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or ("item " .. id))
         local text
         if what == "wear" then
-            local ok, now, others = pcall(ns.keepSets.WearChosen, id)
-            if ok then text = SN.WearText(name, now, others) else ns:Log("gear", "wear it: " .. tostring(now)) end
+            local ok, now, others, after = pcall(ns.keepSets.WearChosen, id)
+            if ok then text = SN.WearText(name, now, others, after) else ns:Log("gear", "wear it: " .. tostring(now)) end
         end
         ns:Print(text or string.format(SN.SAID[what or "none"], name))
     end

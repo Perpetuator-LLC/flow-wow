@@ -311,9 +311,9 @@ function SB.Run(jobs, each, finished)
                 SB.busy = nil
                 refresh()
                 if finished then finished(run.results) end
-                if run.after then ns.setIcons.Click(run.after, "LeftButton") end   -- (the icon you clicked meanwhile)
+                if run.after then ns.setIcons.PutOn(run.after) end   -- (the icon you clicked meanwhile)
             end
-            if run.after or not run.swapped then free() else SB.After(SB.CALM, free) end
+            if run.after or run.soon or not run.swapped then free() else SB.After(SB.CALM, free) end
         end)
     end
     local function nextOne(i)
@@ -341,6 +341,14 @@ function SB.Clicked(set)
     if not run then return false end
     run.stop = run.stop or ("you clicked " .. tostring(set and set.name))
     run.after = set
+    return true
+end
+
+-- Something else of yours waits for the gear (Gear/AfterFight.lua): the build stops and your gear comes back, no more.
+function SB.Stop(why)
+    local run = SB.busy
+    if not run then return false end
+    run.stop, run.soon = run.stop or why, true
     return true
 end
 

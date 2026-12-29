@@ -11,8 +11,9 @@
 -- window, Equipment Manager), up to twelve, standing on the bag window's top
 -- edge to the left of the Flow Banker tab. The icon is the set's own. The one
 -- you're wearing has a gold edge. Hover: its name and how much of it you
--- have. Click: put it on (the game's own "equip set", so out of a fight;
--- in one the game only swaps weapons, and Flow says so instead of trying).
+-- have. Click: put it on (the game's own "equip set"). The game swaps armour only
+-- out of a fight: clicked in one (26.53.40) it waits, marked with a pulsing gold glow and a
+-- small clock (UI/WaitMark.lua), and goes on as the fight ends (AfterFight.lua). A second click takes that back.
 -- (26.52.83) Hovering also lights up the pieces in your bags a click puts on, and the
 -- tooltip lists them (SetChange.lua), and what's better for the spec but stays behind, with why (26.52.126). Left to right they stand in your order: drag one,
 -- or its right-click menu (SetOrder.lua, SetEdit.lua), which also changes the set.
@@ -59,11 +60,17 @@ end
 
 -- Pure: an icon's tooltip lines. changes: what a click changes, a line each (SetChange.lua; nil: not known)
 -- stays: what's better for it and a click leaves behind, a line each with why
-function SI.Tip(set, inCombat, changes, stays)
+-- waits: clicked already, and what it waits for (a key of ns.gearWait.UNTIL); nil: it isn't waiting
+function SI.Tip(set, inCombat, changes, stays, waits)
     local out = { set.name }
     if set.worn then out[#out + 1] = "You're wearing it."
     elseif set.items and set.wearing then out[#out + 1] = string.format("You're wearing %d of its %d pieces.", set.wearing, set.items) end
-    out[#out + 1] = inCombat and "In a fight the game only swaps weapons: click it after the fight." or (set.worn and "Click: put it on again." or "Click: put it on.")
+    if waits == "now" then out[#out + 1] = "|cffffd200It's going on.|r"
+    elseif waits == "again" then out[#out + 1] = "|cffffd200The game didn't put it on. Flow tries again after your next fight.|r Click: try now."
+    elseif waits then out[#out + 1] = string.format("|cffffd200Goes on %s.|r Click again to cancel.", ns.gearWait.UNTIL[waits])
+    elseif inCombat then
+        if not (set.worn and changes and #changes == 0) then out[#out + 1] = "In a fight: click to put it on as soon as the fight ends." end
+    else out[#out + 1] = set.worn and "Click: put it on again." or "Click: put it on." end
     if changes then
         out[#out + 1] = #changes == 0 and "Nothing would change: you have all of it on." or (inCombat and "It would put on:" or "It puts on:")
         for _, l in ipairs(changes) do out[#out + 1] = l end
@@ -81,7 +88,11 @@ end
 function SI.MenuItems(set)
     local SR = ns.setRecipes
     local items = { { title = true, text = tostring(set and set.name or "Gear set") } }
-    items[#items + 1] = { text = "Put it on", disabled = InCombatLockdown(), func = function() SI.Click(set, "LeftButton") end }
+    if SI.Cancels(set) then
+        items[#items + 1] = { text = "Don't put it on", tip = "It goes on " .. ns.gearWait.Until(SI.Job()) .. ".", func = function() SI.TakeBack(set) end }
+    else
+        items[#items + 1] = { text = "Put it on", tip = ns.setEdit.InFight() and "As soon as the fight ends." or nil, func = function() SI.PutOn(set) end }
+    end
     -- (26.52.126) What Flow asks you about before it goes on: the two answers, here too.
     local SN = ns.sellNotWear
     for _, p in ipairs(select(2, ns.setChange.For(set)) or {}) do
@@ -161,17 +172,81 @@ function SI.Sets()
     end, nil, ns.setOrder.Saved())
 end
 
--- An icon was clicked: put the set on. -> true when asked of the game.
+-- Asks the game to put a set on (never in a fight). -> true when asked.
 function SI.Use(set, quiet)
-    if not (set and set.id and SI.Has() and CE.UseEquipmentSet) then return false end
-    if InCombatLockdown() then
-        if not quiet then ns:Print(tostring(set.name) .. ": the game only swaps gear sets out of a fight.") end
-        return false
-    end
+    if not (set and set.id and SI.Has() and CE.UseEquipmentSet) or ns.setEdit.InFight() then return false end
     local ok, err = pcall(CE.UseEquipmentSet, set.id)
     ns:Log("gear", string.format("gear set icon: %s -> %s", tostring(set.name), ok and "asked" or tostring(err)))
     if not ok and not quiet then ns:Print("couldn't put on " .. tostring(set.name) .. ": " .. tostring(err)) end
     return ok and true or false
+end
+
+-------------------------------------------------------------------------------
+-- Clicked in a fight: it goes on as the fight ends (26.53.40, AfterFight.lua)
+-------------------------------------------------------------------------------
+SI.JOB = "set"   -- one set at a time: the last one clicked
+function SI.Job() return ns.gearWait.jobs[SI.JOB] end
+-- What this set waits for (a key of ns.gearWait.UNTIL), or nil: it isn't waiting.
+function SI.Waits(set)
+    local j = SI.Job()
+    return j and set and j.set.id == set.id and ns.gearWait.Why(j) or nil
+end
+-- Would a click on it take that back? (Not once it's going on, nor when the game refused it: a click then tries now.)
+function SI.Cancels(set)
+    local j = SI.Job()
+    return j ~= nil and set ~= nil and j.set.id == set.id and j.state == "waiting"
+end
+function SI.TakeBack(set)
+    if not SI.Cancels(set) then return false end
+    return ns.gearWait.End(SI.JOB, "you took it back")
+end
+-- The set as the game has it now, or nil when it's gone.
+function SI.Now(set)
+    for _, s in ipairs((SI.Sets())) do if s.id == set.id then return s end end
+    return nil
+end
+-- Its pieces that are with you and not on you: { { slot, id } }
+function SI.Off(set)
+    local SX, out = ns.setChange, {}
+    for _, p in ipairs(ns.setEdit.NotOn(SX.Items(set.id), (SX.Ignored(set.id)), SX.Worn())) do
+        if ns.setBuild.Count(p.id) > 0 then out[#out + 1] = p end
+    end
+    return out
+end
+-- All of it on, and nothing better in your bags for it?
+local function nothingToDo(set) return set.worn and #(ns.setChange.For(set)) == 0 end
+
+function SI.Queue(set)
+    local W, SB = ns.gearWait, ns.setBuild
+    local now = SI.Now(set) or set
+    if nothingToDo(now) then
+        W.End(SI.JOB, "you clicked the set you're wearing")
+        ns:Print("You're wearing your " .. tostring(set.name) .. " set.")
+        return "worn"
+    end
+    if SB.busy then SB.busy.after = nil end   -- (one clicked before the fight, while Flow built sets: this one now)
+    local wasOn = now.worn
+    W.Want(SI.JOB, { what = tostring(set.name), set = set,
+        act = function(j)
+            local s = SI.Now(j.set)
+            if nothingToDo(s) then return "on already" end
+            j.set = s
+            SI.PutOn(s, true)
+        end,
+        on = function(j)
+            local s = SI.Now(j.set)
+            local off = s and not s.worn and SI.Off(s) or {}
+            return #off == 0, off[1] and ns.setChange.Name({ id = off[1].id })
+        end,
+        look = function(j)
+            local s = SI.Now(j.set)
+            if not s then return "the set is gone", string.format("Your %s set is gone, so nothing was put on.", j.what) end
+            if j.state ~= "trying" and s.worn and not wasOn then return "on already" end
+        end,
+        hurry = function(j) if SB.busy then SB.Stop("you clicked " .. j.what) end end,
+        changed = function() SI.Marks(); SI.AgainSoon() end })
+    ns:Print(string.format("%s goes on as soon as the fight ends. Click its icon again to cancel.", tostring(set.name)))
+    return "queued"
 end
 
 -------------------------------------------------------------------------------
@@ -189,7 +264,7 @@ function SI.Hover(b)
     local SX = ns.setChange
     local rows, stay = SX.For(b.set)
     ns.Tip(b, "ANCHOR_TOPLEFT")
-    for n, line in ipairs(SI.Tip(b.set, InCombatLockdown(), SX.Lines(rows, SX.Name, SX.Icon), SX.StayLines(stay, SX.Name, SX.Icon))) do
+    for n, line in ipairs(SI.Tip(b.set, ns.setEdit.InFight(), SX.Lines(rows, SX.Name, SX.Icon), SX.StayLines(stay, SX.Name, SX.Icon), SI.Waits(b.set))) do
         if n == 1 then GameTooltip:AddLine(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 1, 1, 1, true) end
     end
     GameTooltip:Show()
@@ -249,12 +324,23 @@ local function makeIcon(bar, i)
     return b
 end
 
--- A click on an icon: left puts the set on, right opens its menu.
+-- A click on an icon: left puts the set on (in a fight: as it ends; again: not after all), right opens its menu.
 function SI.Click(set, button)
     if not set then return nil end
     if button == "RightButton" then
         if ns.menu and ns.menu.Open then ns.menu:Open(SI.MenuItems(set), { again = function() return SI.MenuItems(set) end }) end
         return "menu"
+    end
+    if SI.TakeBack(set) then return "off" end
+    return SI.PutOn(set)
+end
+
+-- Puts a set on, whoever asks: its icon, its menu, Flow when it's done building sets. In a fight it waits for the end of it.
+-- waited: it's the one that waited. -> "use", "queued", "worn", "wait" (Flow is building sets), "busy"
+function SI.PutOn(set, waited)
+    if not waited then
+        if ns.setEdit.InFight() then return SI.Queue(set) end
+        ns.gearWait.End(SI.JOB, "you clicked " .. tostring(set.name))   -- (this one now, and not that one after)
     end
     -- (26.53.1: Flow is building sets: it stops, puts your gear back, then this one goes on.)
     if ns.setBuild.Clicked(set) then
@@ -299,6 +385,13 @@ local function place(bar)
     end })
 end
 
+-- The mark on the one that waits, and on no other (your bags may be closed: it's there when they open).
+function SI.Marks()
+    for _, bar in pairs(bars) do
+        for _, b in ipairs(bar.icons) do ns.ui.WaitMark(b, b.set ~= nil and SI.Waits(b.set) ~= nil) end
+    end
+end
+
 function SI.Refresh()
     local on = SI.On() and SI.Has()
     local sets = on and SI.Sets() or {}
@@ -316,11 +409,13 @@ function SI.Refresh()
                 b:SetPoint("LEFT", bar, "LEFT", (i - 1) * (size + SI.GAP), 0)
                 b.set, b.place = s, i
                 b.tex:SetTexture(s.icon or SI.FALLBACK)
+                ns.ui.WaitMark(b, SI.Waits(s) ~= nil)
                 -- Gold round the one you're wearing; a thin dark edge round the rest.
                 if s.worn then b.edge:SetColorTexture(1, 0.82, 0, 1) else b.edge:SetColorTexture(0, 0, 0, 0.9) end
                 b:Show()
             elseif b then
                 b.set = nil
+                ns.ui.WaitMark(b, false)
                 b:Hide()
             end
         end
@@ -376,6 +471,7 @@ function SI.Lines()
     -- (26.52.126) What the last clicks did.
     for _, r in ipairs(ns.db.gear.setClicks or {}) do out[#out + 1] = "  clicked " .. ns.keepSets.ClickText(r, date("%d %b %H:%M", r.at or 0)) end
     for _, l in ipairs(ns.setBuild.Lines()) do out[#out + 1] = l end
+    for _, l in ipairs(ns.gearWait.Lines()) do out[#out + 1] = l end
     return out
 end
 ns.commands.setsicons = function()
@@ -387,7 +483,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "screen", topic = "gear",
         label = "Gear set icons on your bags", editMode = true,
         note = "(beside the Flow Banker tab)",
-        tip = "An icon for each of the game's equipment sets on top of your bag window, left of the Flow Banker tab: hover to see what it would put on, lit up in your bags; click to put it on (out of a fight). "
+        tip = "An icon for each of the game's equipment sets on top of your bag window, left of the Flow Banker tab: hover to see what it would put on, lit up in your bags; click to put it on; in a fight it goes on as soon as the fight ends. "
             .. "Drag one to another place; right-click for its pieces, name and picture. The one you're wearing has a gold edge. Off: no icons; your sets are untouched.",
         get = function() return SI.On() end,
         set = function(on) ns.db.gear.setIcons = on and true or false; SI.Refresh() end,

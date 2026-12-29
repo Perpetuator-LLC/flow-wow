@@ -426,12 +426,7 @@ end
 -- It's in, or it isn't: nothing stays on the pointer either way.
 function BB.Done(s, ok)
     BB.busy = nil
-    if S.CursorFull() then
-        local bag, slot = nil, nil
-        if ok and not InCombatLockdown() then bag, slot = S.EmptySlot() end
-        if bag then S.Pick(bag, slot) end
-        if S.CursorFull() then S.Drop() end
-    end
+    S.PutAway(ok)
     if ok then
         ns:Print(string.format("Flow Banker: %s (%d slots) is in your bank's bag slot now%s.", s.link or s.name, s.size,
             s.place.size > 0 and string.format(", and the %d-slot bag is out", s.place.size) or ""))

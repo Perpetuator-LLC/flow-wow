@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.40
+
+Not checked in game yet:
+
+- **Click a gear set in a fight and it goes on as soon as the fight ends.** The icon on your bags gets a gold glow that pulses and a small clock, so you see it's waiting. Click it again to take that back, or click another set to have that one instead. You can close your bags meanwhile.
+- A new pull right after the fight, before the gear was on? It waits for the end of that one. It also waits while you're dead, casting or at a loading screen. If the game refuses, Flow says so and tries after your next fight, three times at most.
+- The tooltip says it too: "In a fight: click to put it on as soon as the fight ends", and while it waits "Goes on when the fight ends. Click again to cancel." In the icon's right-click menu "Put it on" is no longer greyed out in a fight, and reads "Don't put it on" while the set waits.
+- **"Wear it" waits the same way.** Choose it in a fight for an upgrade Flow asked you about, and the piece goes on as the fight ends.
+- **So does a bag.** Drop one on a bag slot of Flow Top Bar in a fight: it goes back to your bags, the slot shows the clock, and it's swapped in as the fight ends. Click the slot to cancel.
+- Building, saving, changing or restoring a set still waits for you to ask again after the fight: those put your gear on and off for a while.
+
 ## 26.53.39
 
 - **Your "Out in the world" button goes quiet after 30 seconds again,** also where a quest's item is used. 26.53.38 kept it up there; that comes back together with the same change for your buffs. The rest of 26.53.38 is as it was.

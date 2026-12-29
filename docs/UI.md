@@ -32,6 +32,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A button on one of the game's windows | `ns:Register("gameButton", ...)` | `Modules/GameButtons.lua` |
 | A tick, or one of a few choices, with its words | `ns.ui.Check(parent, opts)`; a setting: `ns.settings:AddCheck` | `Modules/UI/Check.lua` |
 | A row of tabs with icons, one line tall, that always fits | `ns.ui.Tabs(parent, opts)` | `Modules/UI/Tabs.lua` |
+| An icon whose click waits for something (a fight's end) | `ns.ui.WaitMark(button, true)`: a pulsing gold glow and a small clock; `false` takes it off | `Modules/UI/WaitMark.lua` |
 | A close button, a scroll area, a list | not shared yet: see [below](#not-shared-yet) | |
 
 ## A whole window

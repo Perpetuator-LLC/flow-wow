@@ -811,21 +811,40 @@ end
 
 -- You chose to wear a thing Flow had asked about (SellNotWear.lua): it goes on now when it's better for the spec you're
 -- in, and the set is saved with it as with any upgrade (K.Follow). Each other spec's set takes it at its next click, for
--- it isn't held back any more. -> the spec it went on for (or nil), and the names of the other specs whose set takes it
+-- it isn't held back any more. -> the spec it went on for (or nil), and the names of the other specs whose set takes it;
+-- (26.53.40) in a fight, or while Flow swaps gear, it goes on after that (Gear/AfterFight.lua): then also when, in words
+function K.WantOf(role, id)
+    for _, w in ipairs(role and K.Wants(role, { linkOf = G.WornLink }) or {}) do if w.id == id then return w end end
+    return nil
+end
+function K.WearLater(id, name)
+    local W = ns.gearWait
+    return W.Until(W.Want("wear" .. id, { what = name,
+        act = function()
+            if ns.disposition.Choice(id) ~= "wear" then return "you chose otherwise" end
+            local w = K.WantOf(ns.db.gear.onRole or K.WornRole(), id)
+            if not w then return "nothing better by then", name .. " wasn't put on: it isn't in your bags, or what you wear is as good by now." end
+            ns.setEdit.Equip(w.link, w.slot)
+        end,
+        on = function()
+            for _, w in pairs(ns.setChange.Worn()) do if w.id == id then return true end end
+            return false, name
+        end }))
+end
 function K.WearChosen(id)
     local here = ns.db.gear.onRole or K.WornRole()
-    local forRole, others, inGame = nil, {}, not (InCombatLockdown() or ns.setEdit.Busy())
+    local forRole, others, later, inGame = nil, {}, nil, not (ns.setEdit.InFight() or ns.setEdit.Busy())
     for _, role in ipairs(K.CountRoles()) do
         if role == here then
-            for _, w in ipairs(inGame and K.Wants(role, { linkOf = G.WornLink }) or {}) do
-                if w.id == id and not forRole and ns.setEdit.Equip(w.link, w.slot) then forRole = role end
-            end
+            local w = K.WantOf(role, id)
+            if w and not inGame then later = K.WearLater(id, nameOf(w))
+            elseif w and ns.setEdit.Equip(w.link, w.slot) then forRole = role end
         elseif G.sets:GameSet(role) and K.FollowOn() then
             for _, w in ipairs((K.View(role))) do if w.id == id then others[#others + 1] = ns:RoleName(role) break end end
         end
     end
-    ns:Log("gear", string.format("wear it: item %d %s; at their next click: %s", id, forRole and ("goes on for " .. forRole) or "isn't put on now", #others > 0 and table.concat(others, ", ") or "none"))
-    return forRole, others
+    ns:Log("gear", string.format("wear it: item %d %s; at their next click: %s", id, forRole and ("goes on for " .. forRole) or later and "goes on " .. later or "isn't put on now", #others > 0 and table.concat(others, ", ") or "none"))
+    return forRole, others, later
 end
 
 -- Pure: after your gear changed, save the spec's set with what you wear?
