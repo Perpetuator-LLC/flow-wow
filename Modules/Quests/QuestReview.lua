@@ -922,6 +922,9 @@ function QR.DetailLines(r)
     if about then where = about .. (okP and place and (" " .. place) or "") end
     local line = r.badge == "D" and "A dungeon's quest." or (r.line and QR.LineText(r.line, r.lineFirst)) or "On its own: no quest line."
     lines[3] = "|cff999999" .. (where and (where .. " ") or "") .. line .. "|r"
+    -- (26.53.38) What it has you do first, as its step says it: "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw."
+    local okH, how = pcall(ns.howTo.Say, r.id)
+    if okH and how then lines[#lines + 1] = "|cffffffff" .. how .. "|r" end
     -- (0.35.950) What you hold of it, bags and bank, and what dropping it frees (Tidy.lua).
     local okT, held = pcall(function() return ns.tidy and ns.tidy.RowLine and ns.tidy.RowLine(r) end)
     if okT and held then lines[#lines + 1] = "|cffd0c080" .. held .. "|r" end

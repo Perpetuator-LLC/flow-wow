@@ -1035,6 +1035,9 @@ ns:Register("action", "quest:item", { order = 43, get = function(ctx)
     local name = (A.ItemInfo and A.ItemInfo(item)) or "your quest item"
     -- (questUse: used for a quest in your log, so an item that also starts it is still offered: StarterItems.lua)
     local s = { type = "item", item = "item:" .. item, icon = itemIcon(item), label = "Use " .. name, questUse = true }
+    -- (26.53.38: here is where it's used, so its button doesn't go quiet while you stand there: ExtraButton.lua X.DueWhy.
+    -- Not once it's done and the step is about the mob it brought: HowTo.lua.)
+    s.here = ctx.at and not (g.how and g.how.done) or nil
     if onIt then
         s.urgent = true   -- (before your rotation's spell: you're about to use it on them, not fight them)
         s.reason = "Your target is one this step has you use " .. name .. " on"

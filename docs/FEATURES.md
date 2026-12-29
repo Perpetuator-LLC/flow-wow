@@ -244,6 +244,7 @@ list to walk through.
 
 ## Quests
 
+- **26.53.38** A step says what has to be done first ("Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw"), the arrow goes there before the mob, and its tooltip says whether you have the item or where it is; the thing itself says which quest of yours uses it (not checked in game yet). *Just happens; point at the step, or at the thing*
 - **26.53.35** Hold Ctrl as you click an NPC and the whole visit is yours: nothing is accepted, handed in or picked for you until you close it and click again; the tooltip and the quest window say so (not checked in game yet). *Hold Ctrl and right-click an NPC*
 - **26.53.35** An escort someone in your group starts is joined for you at once, and when you start one a line names who isn't on it (not checked in game yet). *Just happens, in a group*
 - **26.53.31** A quest that starts an escort or a fight the moment it's accepted waits for you: its page stays open, a line says why, the NPC's other quests go first (not checked in game yet). *Just happens; Flow Settings, Quests: "Wait for me before starting an escort"*

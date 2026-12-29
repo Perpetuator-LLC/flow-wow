@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A step says what to do first** (26.53.38, not checked in game yet): "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw", with the arrow at the flame until you've done it, and
+  whether you have the item or where it is.
 - **What you do on your way, under one heading, and whole regions on the map** (26.53.37, not checked in game yet): the Flow Tracker and the Flow Router list kills, items and
   professions done in passing under "On your way". Point at any step and the world map lights its whole region, not a pile of circles.
 - **Pause or stop the price read, and it goes on when you're back** (26.53.36, not checked in game yet): two small buttons on the auction house's reading bar. Each item is looked up again only after 15 minutes, a read you left
@@ -846,6 +848,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   The minimap dot and the world map go there with it, and for one named mob seen at a few places it
   says "Not here: the next place it's seen" (0.35.984). A collect step names the mobs that drop its item
   ("Kill Rok'Alim the Pounder (elite) for Fragments of Rok'Alim 0/1"; the quest log's words in its tooltip).
+  Something to do first comes first (26.53.38, not checked in game yet): "Use Fresh Carcass at the Flame of Uzel, then kill
+  Frostmaw", the arrow at the flame until it's done, and in the tooltip whether you have the item or where it is. The
+  thing's own tooltip says which of your quests uses it, and your "Out in the world" button stays up beside it.
 - **A quest's materials from the auction house**: when a quest asks you to collect something Flow
   has seen for sale there (5 Earthroot), buying it is an optional step at an auctioneer, with
   what it should cost, while one is close to your way and you can pay.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.38
+
+Not checked in game yet:
+
+- **A step says what to do first.** Some quests need something done before the mob is there: Frostmaw's step said "Kill Frostmaw", and he comes only when you use a Fresh Carcass at the Flame of Uzel. Now it reads "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw", in the Flow Tracker, the Flow Router, on the arrow and in Flow Quest Log. About 100 quests have such words in Questie's data, and Flow uses them for all of those. Where they're too long for a row, all of it is in the step's tooltip after "How:".
+- **The arrow goes there first,** to the flame, the altar or whoever you have to talk to, and to the mob once it's done. If the mob is gone again five minutes later, the arrow goes back. The tooltip says when a mob isn't standing there: "Frostmaw isn't standing there: it comes when you do this."
+- **What you need, and where it is.** The step's tooltip says "You have Fresh Carcass.", or that it's on your keyring, in your bank or in your mail, or who drops it.
+- **The thing itself says which of your quests uses it.** Point at the Flame of Uzel: "For Frostmaw: use Fresh Carcass here". The same flame is part of another quest, Helcular's Revenge, which needs another item.
+- **Your "Out in the world" button stays up where a quest's item is used.** It went away after 30 seconds, also while you stood at the spot reading the quest. Now it stays until you've used the item or walk away. In a fight nothing changes.
+
 ## 26.53.37
 
 Not checked in game yet:

@@ -353,7 +353,7 @@ local function questGoals(db, q, goals, opts)
         if mailed and not skillObj then
             table.insert(turnIn.deps, key)
             if not skip(key) then
-                goals[#goals + 1] = { key = key, points = {}, title = title, level = quest.level, kind = "collect", item = od.Id,
+                goals[#goals + 1] = { key = key, points = {}, title = title, level = quest.level, kind = "collect", item = od.Id, mailed = true,
                     text = (title and (title .. ": ") or "") .. tostring(ns.ProgressText(obj.text or "?")), details = { "Quest: " .. (title or "?"), ns.questHeld.Line(mailed) },
                     blockedBy = ns.questHeld.Line(mailed), blockedShort = ns.questHeld.WORDS[mailed] }
             end
@@ -967,7 +967,10 @@ local function questGoals(db, q, goals, opts)
                 local words = ns.quests.Words(missing[1].text, "see your quest log")
                 if crowd and #missing == 1 and crowd.desc then words = crowd.desc end   -- (what to do: "Slay Magram centaur ...")
                 local points = crowd and crowd.points or (wp and { wp }) or extra
+                local objectives = {}
+                for i, m in ipairs(missing) do objectives[i] = tonumber(m.key:match(":(%d+)$")) end
                 goals[#goals + 1] = {
+                    forObjectives = objectives,   -- (26.53.38: HowTo.lua says what to do for it)
                     key = key, points = points, known = crowd and crowd.known or nil, title = title, level = quest.level,
                     kind = crowd and crowd.kind or "use", area = true,
                     deps = #first > 0 and first or nil,
@@ -1686,6 +1689,24 @@ do
                 g.escort, g.escortQuest = true, q.id   -- (0.35.860: Escorts.lua plans the steps on its path after it)
                 g.details[#g.details + 1] = ns.quests.EscortLine(opts.starter)
             end
+        end
+    end
+end
+-- (26.53.38) What has to be done first ("Use Fresh Carcass at the Flame of Uzel"), from the quest data's own words: in the
+-- step's text, with the arrow at that place until it's done. Your own quests only (HowTo.lua).
+do
+    local build = questGoals
+    questGoals = function(db, q, goals, opts)
+        opts = opts or {}
+        local from = #goals + 1
+        build(db, q, goals, opts)
+        if opts.who or q.failed or not ns.howTo then return end
+        local quest = call(db, "GetQuest", q.id)
+        if not quest then return end
+        local ok, err = pcall(ns.howTo.Apply, goals, from, quest, q, { get = function(kind, id) return call(db, kind, id) end,
+            points = function(tables) return (pointsFrom(tables)) end, now = time() })
+        if not ok and opts.unplaced then
+            opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what to do first couldn't be read: " .. tostring(err) }
         end
     end
 end

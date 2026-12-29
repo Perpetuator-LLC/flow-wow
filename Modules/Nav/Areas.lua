@@ -248,6 +248,7 @@ function AR.Foldable(goal)
     if type(goal) ~= "table" or not goal.areaGroup then return false end
     if goal.kind ~= "kill" and goal.kind ~= "collect" then return false end
     if goal.elite or goal.blockedBy or goal.anywhere or not goal.title then return false end
+    if goal.how and not goal.how.done then return false end     -- (26.53.38: something to do at one place first)
     local _, need = AR.Count(goal)
     if need == 1 then return false end                          -- one to kill: a named mob
     if #(goal.points or {}) <= 1 then return false end          -- one spot: a named mob

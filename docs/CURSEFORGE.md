@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A step says what to do first:** when a quest's mob comes only after you use something somewhere, the step says so, the arrow goes there first, and its tooltip says whether you have the item (not checked in game yet).
 - **Pause or stop the price read:** two small buttons on the auction house's reading bar; leave and come back and it goes on, and each item is looked up again only after 15 minutes (not checked in game yet).
 - **Ctrl makes the whole visit yours:** hold it as you click an NPC and Flow accepts, hands in and picks nothing there until you close it and click again; the tooltip and the quest window say so (not checked in game yet).
 - **Nobody misses the escort:** when someone in your group starts one, Flow says yes to "Join?" at once; start one yourself and a line in your chat names who isn't on it (not checked in game yet).

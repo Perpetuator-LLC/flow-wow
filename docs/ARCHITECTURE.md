@@ -167,7 +167,7 @@ which makes its `when`; a `kind = "buff"` rule without `missing` (Prowl) is for 
 (0.35.948) How long buttons 2 to 4 stay up out of a fight is `ns.buttonsStay` (`Modules/Rotation/ButtonsStay.lua`),
 asked by their own show and hide (ExtraButton.lua's `refresh`, BuffButton.lua's `tick`; never in a fight):
 `BS.Quiet(b, ids, now, hostile)` over the pure `BS.QuietStep` lets a due thing go quiet after `BS.QUIET_AFTER`
-(30) seconds unpressed (`X.DueWhy`'s second result and `BP.DueIds` say what's due; `BS.Wake` at a fight's
+(30) seconds unpressed (`X.DueWhy`'s second result and `BP.DueIds` say what's due; an action marked `urgent`, or `here` (26.53.38: offered only because you stand where it's used), never does; `BS.Wake` at a fight's
 start and end and on leaving a rest area, `BS.LeftRest`; `ns.db.buttonsQuiet == false` turns it off);
 `BS.Pressed(b)` from a PostClick hook on each button and its small icons keeps that button `AF.SECS` (7)
 seconds (`BS.PressedUp`) and, after a fight, restarts every button's time (`AF.Pressed`); `BS.Always(b)` /
@@ -584,6 +584,20 @@ other side's mobs are filed friendly.
 - `talk` (5) is always talk. Another mark, or none: talk when the log's or the quest's words say "speak with", "listen to" and the like of that creature. No mark, or `slay`: a kill. `event` (3), `interact` (17), `object` (4): `use`, unless the log says "slain" (the client's own word,
   `QG.SlainWord`) or the quest says to kill it: a few kills carry the wrong mark. Checked over the whole quest data: every objective with no mark stayed a kill.
 - In `questGoals` a talk is kind `talk`: no `mobIds`, no `droppers`, never `elite` or `hard`, and an `area` only when several are asked for. Flow Look takes it for a person (`E.Spec`). A `use` is never `elite`. `L.SelectedSpec` takes kills only. Tests: `Modules/Tests/TalkSteps.lua`.
+
+### What has to be done first
+
+`Modules/Quests/HowTo.lua` (`ns.howTo`, 26.53.38). The quest data has an instruction for some quests (`SpecialObjectives`: a sentence, a mark, the things or people it's done at, and an
+objective's number, 0 for the quest as a whole). A wrapper round `questGoals` (Goals.lua) hands each of your quests' steps to `H.Apply`, so every window shows the result without knowing of it.
+
+- **The words** (pure): `H.Lead` makes a row's words of the sentence ("Use a Fresh Carcass." with the place added), or nil when it only names a thing, is longer than `H.LEAD_MAX` or can't stand alone; `H.Row` adds
+  what comes after it. What doesn't fit is a "How:" line in `details`. With no instruction, the item's own "Use:" text (`H.FromUse`), only where it says a place.
+- **`goal.how`** = `{ text, done, comes, needs }`. While it isn't done `goal.points` is the place of the instruction, and the step isn't folded into an area's row (Areas.lua).
+- **`comes`** (`H.Comes`, pure): "comes" when the mob has no place in the data, or one or two within `H.NEAR_YARDS` of where it's done; "behind" for a cage or a door. Mobs seen all over get no such line.
+- **Done** (`H.IsDone`): the item's spell cast, the thing opened, the person talked to or the mob seen alive; kept per character in `ns.db.quests.howDid[quest][instruction]` for `H.COMES_SECS` when it brings a mob, else
+  `H.DONE_SECS`. An objective of several is never done but by its count.
+- **The thing's tooltip**: `H.ThingLines(name)`, from `H.live` (your quests' instructions still to do). It goes by the name in the tooltip's first line.
+- The export's `how` field, "steps with something to do first" in the diagnostics (`H.Lines`), and the line in Flow Quest Log (`H.Say`) say what was shown. Tests: `Modules/Tests/HowTo.lua`.
 
 ### Quests to learn something
 

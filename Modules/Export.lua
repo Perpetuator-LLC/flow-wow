@@ -205,6 +205,8 @@ function X.Lines()
             -- (26.52.95) All over its area (Spread.lua): done on the way to the steps with one place.
             local okS, wide = pcall(ns.spread.IsSpread, g, pt and pt.cont)
             fields[#fields + 1] = { "spread", okS and wide and true or nil }
+            -- (26.53.38) What the quest data says to do first, whether Flow thinks it's done, and what it needs (HowTo.lua).
+            fields[#fields + 1] = { "how", g.how and ns.howTo.Told(g.how) or nil }
             fields[#fields + 1] = { "text", g.text or g.title }
             add("goal", fields)
         end

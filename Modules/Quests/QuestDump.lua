@@ -104,6 +104,8 @@ function QD.Quest(id)
             tostring(type(so) == "table" and (so.Description or so.Text)))
     end
     out[#out + 1] = string.format("  spots marked for the quest as a whole: %d special objective(s), %d with places", nSpecial, nSpots)
+    -- (26.53.38) What Flow made of them, as its steps say it now (HowTo.lua).
+    for _, l in ipairs(ns.howTo.Lines(id)) do out[#out + 1] = "  " .. l end
     -- (The people among them, and what Flow makes of each: QuestGivers.lua.)
     local QG = ns.questGivers
     if QG then
@@ -234,6 +236,10 @@ function QD.Lines(arg)
     local okH, handed = pcall(QD.HandedOver)
     if okH then for _, l in ipairs(handed) do out[#out + 1] = l end
     else out[#out + 1] = "items a friendly NPC hands over: reading them failed: " .. tostring(handed) end
+    -- (26.53.38) Every step with something to do first, as it's shown: the words, done or not, what it needs (HowTo.lua).
+    local okT, told = pcall(ns.howTo.Lines)
+    out[#out + 1] = okT and string.format("steps with something to do first: %d", #told) or ("steps with something to do first: reading them failed: " .. tostring(told))
+    for _, l in ipairs(okT and told or {}) do out[#out + 1] = "  " .. l end
     return out
 end
 

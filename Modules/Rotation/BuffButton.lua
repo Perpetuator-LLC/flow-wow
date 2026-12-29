@@ -1379,7 +1379,8 @@ local function tick()
     -- Not with an enemy targeted (a fight is near), nor while it fishes.
     local BS = ns.buttonsStay
     local gone
-    if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not (fish or (s and (s.urgent or s.fish))) then   -- (26.52.54: never while you fish)
+    -- (26.52.54: never while you fish; 26.53.38: nor where a quest's item is used)
+    if BS and ns.buttonPlan and ns.buttonPlan.DueIds and not (fish or (s and (s.urgent or s.fish)) or ns.buttonPlan.DueHere(2)) then
         local hostileNow = E.lastCtx ~= nil and E.lastCtx.hostile == true
         local okI, ids = pcall(ns.buttonPlan.DueIds, 2, false)
         local okQ, q = pcall(BS.Quiet, 2, (s and not hostileNow and okI) and ids or nil, GetTime(), hostileNow)

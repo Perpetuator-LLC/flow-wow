@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.37; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.38; unchecked)
 
+- [ ] (26.53.38) With Frostmaw [1136] in your log and a Fresh Carcass in your bags, look at its step. **See:** "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw", the arrow at the flame; the tooltip says he isn't standing there and "You have Fresh Carcass.".
+  Put the carcass in the bank. **See:** the tooltip says it's in your bank. Any quest with words of its own will do: `/flow questdata` lists yours under "steps with something to do first". **(unchecked)**
+- [ ] (26.53.38) Point at the Flame of Uzel. **See:** "For Frostmaw: use Fresh Carcass here" under the game's own lines. Note what else its tooltip says, and which add-on or quest that's from. **(unchecked)**
+- [ ] (26.53.38) Stand there a minute with no enemy targeted. **See:** the "Out in the world" button stays, offering the carcass. Use it. **See:** the step says "Kill Frostmaw ..." and the arrow goes to him. **(unchecked)**
 - [ ] (26.53.37) Open the world map in a zone with several of your quests and move slowly down the Flow Router's list, then the Flow Tracker's. **See:** each step lights a few filled regions with an outline and a dot at each spot, thicker where many
   stand together; a hand-in a small one round its place. No loose circles, no stutter. Point at a step of another zone: the map stays where it is. Zoom in and out: the regions join and part. **(unchecked)**
 - [ ] (26.53.37) Look at the top of the Flow Router. **See:** "On your way", your profession tabs, under them up to three steps done in passing and "and N more on the way"; click that and the rest opens. None of them is in the numbered list. Rest on one:
