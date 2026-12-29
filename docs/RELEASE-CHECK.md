@@ -27,8 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.33; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.34; unchecked)
 
+- [ ] (26.53.34) In Bear Form with three or more on you and Demoralizing Roar on your target, press Swipe over and over for 15 seconds or more. **See:** button 1's advice stays on Swipe. Then stop pressing it but stay in the fight. **See:** after 3 seconds it moves on, and Swipe
+  is back 12 seconds later, or at once when you press it. After `/reload` the log has "Swipe shown 3 s and not cast" only for the time you didn't press it. **(unchecked)**
 - [ ] (26.53.33) Go into a dungeon. **See:** where the arrow stood, a panel with the dungeon's name, what's left of yours, the next boss and "What's next?"; no arrow. Move it with Ctrl + drag, come out: the arrow stands there too. **(unchecked)**
 - [ ] (26.53.33) After the last boss press "What's next?". **See:** within a second or two your next step and the ways, the first marked quickest, with times that seem right; the hearthstone says when it's ready if it isn't; with a mage in the group,
   a portal to ask for. No long stutter. Come out by one: the arrow names the same step. **(unchecked)**

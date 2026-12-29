@@ -1095,11 +1095,47 @@ end
 -- rule.shift: a spell that's cast by leaving the form you're in (a druid's
 -- heal in Bear Form): it's advised without asking the game whether it's
 -- usable now, which in the form it isn't.
+-- (26.53.34) What counts is the time it was shown since you last cast it. It was the time since it first showed, and a
+-- cast didn't count: a bear pressing Swipe on every global cooldown was moved off it after 3 seconds, "not cast" in the
+-- log (Razorfen Downs, 28 Dec). Now, for every class's list and every rank:
+--   a cast of it by you starts its patience over, and brings it back if it had stepped aside;
+--   time another piece of advice was the one shown isn't counted;
+--   one you've pressed that hasn't gone off yet is not "not cast": a long cast or channel, or a spell waiting for your
+--     next swing (Maul, Heroic Strike), as far as the game lets Flow see it.
+-- A spell that leaves something on you or the enemy (Demoralizing Roar, a heal over time) is asked for only while that's
+-- missing: cast and still missing (your target is out of its reach, or the game hides it), only its first cast counts.
+-- Or a cast that never lands would hold the icon for the whole fight.
 E.OW_PATIENCE, E.OW_REST = 3, 12
-function E.OutOfPatience(since, now, patience)
-    return since ~= nil and (now - since) > (patience or E.OW_PATIENCE)
+E.OW_GAP = 1   -- two looks further apart than this: it wasn't on the icon in between (you were stunned, a hitch)
+function E.OutOfPatience(shown, patience) return (shown or 0) > (patience or E.OW_PATIENCE) end
+-- shown: seconds on the icon since its last cast; rest: until when it steps aside; cast: you cast it, and it's still asked
+-- for; last, at: what was shown at the last look, and when; def: the rotation it's from (nil: not that kind of fight).
+local ow = { shown = {}, rest = {}, cast = {} }
+local function owForget()
+    if not ow.def then return end
+    ow.def, ow.last, ow.at = nil, nil, nil
+    wipe(ow.shown) wipe(ow.rest) wipe(ow.cast)
 end
-local owSince, owSkip = {}, {}
+-- Does this spell leave something behind that its advice waits for?
+local function owLeaves(def, spell)
+    if A.DebuffLasts(spell) or (def.lingers and def.lingers[spell]) then return true end
+    for _, hot in ipairs(def.hots or {}) do if hot == spell then return true end end
+    for _, rule in ipairs(def.overwhelmed or {}) do if rule.spell == spell and rule.kind == "buff" then return true end end
+    return false
+end
+local function owSpent(spell) return ow.cast[spell] and owLeaves(ow.def, spell) end   -- (its one cast has counted)
+-- Pressed, and not gone off yet: being cast or channelled, or waiting for your next swing.
+local function owUnderWay(ctx, spell)
+    if ctx.casting == spell or A.IsCurrent(spell) then return true end
+    local _, _, _, name = ns.castEdge.Now()
+    return name == spell
+end
+-- You cast this (OnOwnCast, below).
+function E.OverwhelmedCast(spell)
+    if not ow.def or owSpent(spell) then return end
+    ow.cast[spell], ow.shown[spell], ow.rest[spell] = true, nil, nil
+    if ow.last == spell then ow.last = nil end   -- (counted from here)
+end
 local function owReady(self, rule, ctx)
     if not rule.shift then return ruleReady(self, rule, ctx) end
     if not self:Knows(rule.spell) then return false end
@@ -1109,33 +1145,42 @@ local function owReady(self, rule, ctx)
     end
     return not heldBack(ctx, rule)
 end
-function E:Overwhelmed(ctx, def)
+-- now: the time (nil: the game's; tests give their own).
+function E:Overwhelmed(ctx, def, now)
     local list = def and def.overwhelmed
     if not (list and E.IsOverwhelmed(ctx.inCombat and true or false, ctx.attackers, def.overwhelmedAt, E.OverwhelmedOn())) then
         E.overwhelmedSaid = nil
-        owSince, owSkip = {}, {}
+        owForget()
         return nil
     end
-    local now = GetTime()
+    now = now or GetTime()
+    ow.def = def
     for _, rule in ipairs(list) do
-        local resting = owSkip[rule.spell] ~= nil and owSkip[rule.spell] > now
-        if not resting and owReady(self, rule, ctx) then
-            owSince[rule.spell] = owSince[rule.spell] or now
-            if E.OutOfPatience(owSince[rule.spell], now) then
-                -- Shown and not pressed: the next piece of advice gets its turn.
-                owSkip[rule.spell], owSince[rule.spell] = now + E.OW_REST, nil
-                ns:Log("rotation", string.format("several on you: %s shown %d s and not cast, moving on", tostring(rule.spell), E.OW_PATIENCE))
-            else
-                if E.overwhelmedSaid ~= rule.spell then
-                    E.overwhelmedSaid = rule.spell
-                    ns:Log("rotation", string.format("several on you (%d): advising %s", ctx.attackers or 0, tostring(rule.spell)))
+        local spell = rule.spell
+        local resting = (ow.rest[spell] or 0) > now
+        if not resting and not owReady(self, rule, ctx) then
+            ow.shown[spell], ow.cast[spell] = nil, nil
+        elseif not resting then
+            local shown = ow.shown[spell] or 0
+            if ow.last == spell and now - ow.at <= E.OW_GAP then shown = shown + (now - ow.at) end
+            -- (The game is asked only as it runs out, not at every look.)
+            if (ctx.casting == spell or E.OutOfPatience(shown)) and owUnderWay(ctx, spell) and not owSpent(spell) then shown = 0 end
+            ow.shown[spell] = shown
+            if not E.OutOfPatience(shown) then
+                ow.last, ow.at = spell, now
+                if E.overwhelmedSaid ~= spell then
+                    E.overwhelmedSaid = spell
+                    ns:Log("rotation", string.format("several on you (%d): advising %s", ctx.attackers or 0, tostring(spell)))
                 end
                 return suggest(rule, ctx, string.format(" (%d on you)", ctx.attackers or 0))
             end
-        elseif not resting then
-            owSince[rule.spell] = nil
+            -- Shown and not pressed: the next piece of advice gets its turn.
+            ow.rest[spell], ow.shown[spell] = now + E.OW_REST, nil
+            ns:Log("rotation", string.format(owSpent(spell) and "several on you: %s cast, and still missing %d s later, moving on"
+                or "several on you: %s shown %d s and not cast, moving on", tostring(spell), E.OW_PATIENCE))
         end
     end
+    ow.last = nil
     return nil
 end
 
@@ -2204,7 +2249,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     E.hurt = math.max(0, E.hurt - value)
     ns:Log("heal", string.format("cast %s: hurt %.0f -> %.0f", name, before, E.hurt))
 end)
--- Each cast of yours that costs mana: one more spent (E.SPENT).
+-- Each cast of yours: the advice for several on you hears of it, and one that costs mana is one more spent (E.SPENT).
 function E.CostsMana(spell)
     local get = (C_Spell and C_Spell.GetSpellPowerCost) or GetSpellPowerCost
     if not get then return true end   -- (can't ask: count it)
@@ -2216,11 +2261,14 @@ function E.CostsMana(spell)
     end
     return false
 end
-ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
+function E.OnOwnCast(unit, _, spellID)
     if unit ~= "player" then return end
-    local name = A.SpellInfo(A.Safe(spellID) or 0)
-    if name and known[name] and E.CostsMana(name) then E.spent = math.min(E.SPENT.max, E.spent + 1) end
-end)
+    local name = A.SpellInfo(A.Safe(spellID) or 0)   -- (the name: the same for every rank)
+    if not name then return end
+    E.OverwhelmedCast(name)
+    if known[name] and E.CostsMana(name) then E.spent = math.min(E.SPENT.max, E.spent + 1) end
+end
+ns:On("UNIT_SPELLCAST_SUCCEEDED", E.OnOwnCast)
 ns:On("PLAYER_LEVEL_UP", function() E.spent = 0 end)   -- (a new level fills your mana)
 
 -- A bandage is a channel named "First Aid". The First Aid profession window

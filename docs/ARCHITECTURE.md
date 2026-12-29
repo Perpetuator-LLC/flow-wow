@@ -133,6 +133,9 @@ Events: `ns:On(event, fn)`. Saved data ready: `ns:OnLoad(fn(db))`. Slash subcomm
 
 A rotation may carry `overwhelmed`: rules like its priority list, tried (ahead of the heals) while
 `E.OVERWHELMED` or more enemies are on you (`overwhelmedAt` for its own number). See the druid's.
+A rule shown 3 s since you last cast its spell steps aside for 12 s (`E.OW_PATIENCE`, `E.OW_REST`; 26.53.34). One whose spell leaves
+something behind has only its first cast counted while that's missing: the engine knows it by `hots`, `lingers`, `kind = "buff"` or
+`A.DebuffLasts` (Compat.lua), so add a new class's debuffs there.
 
 What a spell is for, every class's, is the `spellRole` registry (below), not a class's lists: button 2's
 key shows your `stealth` spell, dim, when nothing is due and your form allows it (`BB.Standby`,

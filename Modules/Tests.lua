@@ -23049,9 +23049,9 @@ end)
 
 ns:Register("test", "rotation: several on you: advice that isn't pressed steps aside, and a badly hurt bear is told to stun and heal", function(t)
     local E = ns.rotation
-    t:ok(not E.OutOfPatience(100, 102), "shown two seconds: it stays")
-    t:ok(E.OutOfPatience(100, 104), "shown four seconds and not cast: the next gets its turn")
-    t:ok(not E.OutOfPatience(nil, 104), "not shown yet: nothing to wait out")
+    t:ok(not E.OutOfPatience(2), "shown two seconds: it stays")
+    t:ok(E.OutOfPatience(4), "shown four seconds and not cast: the next gets its turn")
+    t:ok(not E.OutOfPatience(nil), "not shown yet: nothing to wait out")
     t:ok(E.OW_REST > E.OW_PATIENCE, "it stays aside longer than it was shown")
     local def = ns:Get("rotation", "DRUID")
     local at, shift = {}, {}

@@ -694,6 +694,8 @@ local DEBUFF_DURATION = { ["Moonfire"] = 9, ["Rake"] = 9, ["Rip"] = 12,
                           ["Corruption"] = 12, ["Curse of Agony"] = 24, ["Immolate"] = 15, ["Siphon Life"] = 30,
                           ["Curse of Weakness"] = 120, ["Shadow Word: Pain"] = 18, ["Devouring Plague"] = 24,
                           ["Serpent Sting"] = 15, ["Hunter's Mark"] = 120, ["Flame Shock"] = 12, ["Rend"] = 9 }
+-- How long a debuff of yours lasts, or nil: not a spell Flow knows to leave one.
+function A.DebuffLasts(name) return DEBUFF_DURATION[name] end
 local debuffs = {}   -- [spell] = { guid, ends }
 function A.RememberDebuff(name, guid, now)
     local d = DEBUFF_DURATION[name]

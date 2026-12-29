@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.34
+
+Not checked in game yet:
+
+- **With several enemies on you, Flow no longer moves you off a spell you're casting.** A bear who pressed Swipe over and over was told something else after 3 seconds, and the log said "not cast". Flow counted from when the advice first showed and never
+  noticed your casts. Now each cast starts the 3 seconds over, so Swipe stays for as long as you keep pressing it. It's one rule for every class and every rank.
+- Advice you don't take still steps aside after 3 seconds, for 12, so nothing sits on the button for a whole fight. Cast it anyway and it's back at once.
+- Only the time a piece of advice was really on the button counts, not time another one was shown or you were stunned and shown a way out.
+- A spell you've pressed that hasn't gone off yet, such as one waiting for your next swing, a long heal or a channel, no longer counts as "not cast".
+- A spell that should leave something behind, like Demoralizing Roar, and doesn't (your target is out of its reach) steps aside too, however often you cast it. The log then says "cast, and still missing".
+
 ## 26.53.33
 
 Not checked in game yet:
