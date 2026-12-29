@@ -40,6 +40,25 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## EzWoW Dungeon Route Guide (GPL 3)
+
+- **What is used:** where dungeon bosses stand, as numbers only: creature id, the floor of the game's picture, the spot on it
+  and whether it's rough. None of its code, text, pictures, routes or notes.
+- **Where:** `Modules/Nav/BossSpotData.lua`, a generated file. Its header records the commit it was made from.
+- **How it is made:** `tools/flow-boss-spots.ps1 -Guide <folder> -Commit <sha>` reads the guide's `MinimapData.lua` and
+  `DungeonData.lua` as text, from a copy that is never committed here. It turns each boss's place on the guide's drawing into
+  a place in the world and that into a place on the game's own picture. How, and how each floor was checked, is at the top of
+  the tool. What it adds itself are measurements of the game's files: the ground each picture covers (the game client's map
+  table, build 4.4.2, read through wago.tools), where the pictures have a skull painted, and how the guide's drawings lie over
+  the game's minimap.
+- **Source:** https://github.com/ezwow-addons/EzWoW-DungeonRouteGuide, by ezwow-addons, under the GNU General Public License
+  version 3 (`LICENSE` here is the same licence).
+- **Its own source, from its data notice:** many of its boss and rare spots were worked out from the spawn positions in
+  Classic-DB of the CMaNGOS project (https://github.com/cmangos/classic-db), GNU General Public License version 3.
+
+World of Warcraft content and materials are trademarks and copyrights of Blizzard Entertainment. Neither Flow nor the projects
+above are affiliated with Blizzard.
+
 ## Not used
 
 Read at runtime only when the player has them installed, never copied here: Questie and QuestieDB.

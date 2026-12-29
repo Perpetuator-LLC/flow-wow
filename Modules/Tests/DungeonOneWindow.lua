@@ -208,7 +208,7 @@ ns:Register("test", "click: pointing at a boss turns the picture to its floor, a
             t:ok(herod and drop and his and head, "bosses, a listed drop, a learned one and wing headings are listed")
             herod:GetScript("OnEnter")(herod)
             t:eq(f.shown, "art:3", "pointing at the Armory's boss: the Armory's floor")
-            t:ok(f.pointBar:IsShown() and f.pointBar.text:GetText():find("somewhere on this floor", 1, true), "and the words under it")
+            t:ok(f.pointBar:IsShown() and f.pointBar.text:GetText():find("the circle, in the Armory", 1, true), "and the words under it: " .. f.pointBar.text:GetText())
             herod:GetScript("OnLeave")(herod)
             HL.Flush()
             t:ok(f.shown == "art:2" and not f.pointBar:IsShown(), "pointing away: back")

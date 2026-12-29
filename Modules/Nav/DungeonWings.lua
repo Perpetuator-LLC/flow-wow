@@ -9,9 +9,10 @@
 -- What can be known, and what can't (looked at on 2026-12-27):
 --   * The wing: yes. A boss belongs to one (Dungeons.lua's D.WINGS), and Dire Maul's are areas of their own.
 --   * The floor of the picture: yes, where a floor is a wing. The game's own map table names each floor, below.
---   * The spot: no. The game says where nothing stands inside a dungeon, it has no Dungeon Journal here, and Questie
+--   * The spot: not from the game. It says where nothing stands inside a dungeon, it has no Dungeon Journal here, and Questie
 --     files 263 of the 306 bosses Flow lists as "inside" with no spot (33 it has nothing for; the 9 with one stand
---     outside the door). So Flow turns to the floor and says "somewhere on this floor": never a made-up spot.
+--     outside the door). Since 26.53.47 most have one from BossSpotData.lua (DungeonSpots.lua: a circle); for the rest Flow
+--     turns to the floor and says "somewhere on this floor": never a made-up spot.
 --
 -- Where you are in there: the game says "Scarlet Monastery" whichever wing you're in. The small area's name
 -- ("Huntsman's Cloister") tells: Flow knows those of Scarlet Monastery in English, and learns any other, in any

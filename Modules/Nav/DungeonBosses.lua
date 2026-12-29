@@ -7,7 +7,7 @@
 -- of those bosses?" Since the map shows the game's own picture (0.35.793) it showed no boss at all: the plan
 -- (DungeonPlan.lua) listed them only where there was no picture. And the game says nothing of where a boss
 -- stands: inside a dungeon it gives no position (0 of 17229 looks) and add-ons get no combat log on this
--- client. So the bosses are a list beside the picture, not marks on it:
+-- client. So the bosses are a list beside the picture (since 26.53.47 their spots are marked on it too, from other data: DungeonSpots.lua):
 --   * which bosses, and what each drops: BossLootData.lua (item numbers only);
 --   * each item's name, icon and tooltip from the game, as it runs (one the game hasn't sent yet says
 --     "Loading..." and is filled in when it arrives);
@@ -898,7 +898,9 @@ function DB.Tip(row)
     elseif row.boss then
         local b = row.boss
         tip:AddLine(b.name or "A boss Flow can't name yet")
-        if b.wing then tip:AddLine("In " .. ns.dungeonWings.Words({ b.wing }) .. ". Flow knows the wing, not the exact spot: the game doesn't say where anything stands inside.", 1, 1, 1, true) end
+        local spot = ns.dungeonSpots.BossTip(DM._Frame(), b.boss and b.boss.npcs)
+        if b.wing then tip:AddLine("In " .. ns.dungeonWings.Words({ b.wing }) .. "." .. (spot and "" or " Flow knows the wing, not the spot."), 1, 1, 1, true) end
+        if spot then tip:AddLine(spot, 1, 1, 1, true) end
         if b.place then tip:AddLine("You've beaten it, on average as boss number " .. string.format("%.1f", b.place) .. " of a run.", 1, 1, 1, true)
         else tip:AddLine("Not beaten yet: Flow learns where it comes in a run when you beat it.", 1, 1, 1, true) end
         if b.source == "questie" then tip:AddLine("Its name is from Questie; the game will say it when you meet it.", 0.7, 0.7, 0.7, true) end
@@ -1038,6 +1040,8 @@ function DB.Draw(f, name)
     DB.waiting = built and built.loading > 0 or false
     -- (0.35.928) The quest Flow Dungeon Map is on: its boss and drop lit again (DungeonFocus.lua).
     if DM.LightBosses then pcall(DM.LightBosses, f, false) end
+    -- (26.53.47) The skulls on the picture have this list's numbers.
+    ns.dungeonSpots.Redraw(f)
     return lines
 end
 
@@ -1226,7 +1230,8 @@ ns:Register("help", "dungeonbosses", { order = 53, title = "Flow Dungeon Map's b
     "\"For:\" at the top ticks the specs the drops are judged for (any number of your class's); \"Upgrades only\" hides what's better for none of them.",
     "Click a note to copy it (Ctrl+C), or press Party / Raid beside the boss to say it in your group's chat. Right-click a boss or its note to edit the note: your words are kept for the account.",
     "Drop chances (Flow Settings, Loot and selling; not tested yet) are learned from the corpses you loot: a count until Flow has seen enough, then a share.",
-    "The game doesn't say where bosses stand, so they're listed, not on the picture. The order is the one you beat them in, learned each run; until then, the loot list's.",
+    "The skulls on the picture have the list's numbers. Point at a boss or one of its drops: a circle shows where it stands (a wide one: about there). Click to keep it. One you've beaten this run is dimmed.",
+    "The order is the one you beat them in, learned each run; until then, the loot list's.",
     "Point at a drop for the game's tooltip; shift-click it to link it in chat.",
 } })
 

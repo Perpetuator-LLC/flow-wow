@@ -306,6 +306,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.47** Where each boss stands on Flow Dungeon Map's picture: numbered skulls, and a circle round the one you point at, wide where the spot is rough (not checked in game yet). *Flow Dungeon Map, "Bosses and loot": point at a boss, a drop or a skull; click to keep it*
 - **26.53.33** "What's next?": your next step outside and the ways to it, the quickest first (run out, hearthstone, travel spells, a mage's portal), with what you can hand in where each lands (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid, and Flow Dungeon Reminder; Flow Settings, "In a dungeon, a panel in the arrow's place"*
 - **26.53.32** Inside a dungeon or a raid the route and everything else about the outside waits, and is worked out once when you're out; bags are judged for what you loot only, never in a fight (not checked in game yet). *Just happens; "Ease off in raids, dungeons and battlegrounds" turns it off*
 - **26.53.10** A dungeon you pick is planned however low it is, and its entrance even with nothing left; a click on a quest in Flow Dungeon Map opens its quest line with what to do now and the way; the list says how far from your level each dungeon is, yours first; a waiting custom route says why (not checked in game yet). *`/flow dungeonmap`, Quests; the Flow Router's title*

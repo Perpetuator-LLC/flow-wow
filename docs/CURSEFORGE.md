@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **See where each boss stands:** point at a boss in Flow Dungeon Map and a circle shows it on the picture; move down the list and plan your way through. Every boss is a numbered skull, dimmed once beaten (not checked in game yet).
 - **Hand-ins when your quest log needs room:** while it's nearly full, a place with several finished quests comes earlier on your route, if it's worth the walk, and the arrow never leads to a quest you have no slot for (not checked in game yet).
 - **A leaner quest log:** with 10 free slots or fewer Flow finishes the quests you have before it takes new ones, and it fetches the quests of one dungeon at a time, the one nearest to ready (not checked in game yet).
 - **Train before you leave town:** training you can do now goes before the zeppelin, boat, flight or long ride, with the trainer named; right-click any profession step to point the arrow there or at the trainer, hide it, or do only that profession for now (not checked in game yet).

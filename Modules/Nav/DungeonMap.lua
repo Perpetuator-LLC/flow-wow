@@ -18,7 +18,8 @@
 -- these things were kind of integrated." The dungeons are listed at the left (it folds away), the picture stands in the
 -- middle, and the right side is a tab: the picked dungeon's quests (DungeonWindow.lua) or its bosses and their drops
 -- (DungeonBosses.lua). One pick (DM:Open) changes all of it. A dungeon in wings opens on the wing you're in or that
--- comes next (DungeonWings.lua); pointing at a boss or quest turns the picture to its floor (DungeonPoint.lua).
+-- comes next (DungeonWings.lua); pointing at a boss or quest turns the picture to its floor (DungeonPoint.lua)
+-- and circles the spot (DungeonSpots.lua).
 --
 -- Flow only READS the game's map data (C_Map.GetMapInfo, GetMapArtLayers,
 -- GetMapArtLayerTextures, GetMapGroupMembersInfo; C_EncounterJournal
@@ -185,6 +186,10 @@ function DM.Note(name, m, inside, pos)
     -- (0.35.793) A picture from the game's own files (DungeonArt.lua): no bosses or position come with it.
     if type(m) == "table" and m.art then
         -- (0.35.819) The bosses are listed at the right (DungeonBosses.lua): the game says where none stands.
+        -- (26.53.47) Where they stand: DungeonSpots.lua, for the pictures it has spots for.
+        if ns.dungeonSpots.On(m.base) then
+            return "The game's own picture. The numbered skulls are this floor's bosses, as in \"Bosses and loot\": point at one there for its circle."
+        end
         return "The game's own picture, from its files. Bosses are listed at the right: point at one for its floor."
     end
     if not (m and m.map) then
@@ -524,7 +529,7 @@ end
 
 -- The picture of one floor, and its button lit: all that changes when pointing at a row turns the map.
 local function drawPicture(f, m, map)
-    f.shown = map
+    f.shown, f.base = map, m and m.base or nil   -- (base: whose spots these are, DungeonSpots.lua)
     for _, t in ipairs(f.tiles) do t:Hide() end
     for _, b in ipairs(f.pins) do b:Hide() end
     f.me:Hide()
@@ -556,6 +561,7 @@ local function drawPicture(f, m, map)
             p:Show()
         end
     end
+    ns.dungeonSpots.Redraw(f)
 end
 
 -- (26.52.74) Another floor of the picture shown, the rest of the window as it is ("art:<floor>" only). DM.TurnBack: the
@@ -919,6 +925,8 @@ function DM.Lines()
     for _, l in ipairs(DM.WalkLines and DM.WalkLines() or {}) do out[#out + 1] = l end
     local okB, bossLines = pcall(function() return DM.BossLines and DM.BossLines() or {} end)
     for _, l in ipairs(okB and bossLines or { "  bosses and loot: couldn't say (" .. tostring(bossLines) .. ")" }) do out[#out + 1] = l end
+    local okS, spots = pcall(ns.dungeonSpots.Lines)
+    for _, l in ipairs(okS and spots or { "  boss spots: couldn't say (" .. tostring(spots) .. ")" }) do out[#out + 1] = l end
     local okW, wings = pcall(ns.dungeonWings.Lines)
     for _, l in ipairs(okW and wings or { "  wings: couldn't say (" .. tostring(wings) .. ")" }) do out[#out + 1] = l end
     local onRoute = {}
@@ -957,7 +965,7 @@ ns:Register("help", "dungeonmap", { order = 39, title = "Flow Dungeon Map", line
     "Right-click the Flow button on the world map (top left): Open Flow Dungeon Map, or pick any dungeon.",
     "/flow dungeonmap - the game's map of the dungeon you're in (or the run on your route), each floor on a button, with the bosses the game places on it as skulls.",
     "/flow dungeonmap <name> shows another dungeon's, or a wing's (Scarlet Monastery Library). The list at its left has every dungeon: one click changes the picture, the quests and the bosses. \"Hide the list\" folds it away.",
-    "Point at a boss, a drop or a quest at the right: the picture turns to its floor, where Flow knows it, and says so underneath. Click to keep it there. No exact spots: the game doesn't say where anything stands inside.",
+    "Point at a boss, a drop or a quest at the right: the picture turns to its floor, where Flow knows it, and a circle shows where the boss stands. Click to keep it there. The small skulls are the floor's bosses, numbered as in the list.",
     "You're marked only when the game says where you are inside; many dungeons don't. /flow dungeonmap print lists what the game has.",
     "A dungeon the game has no picture of is drawn from where you've walked in it, more each run. /flow dungeonmap forget <name> starts one again.",
 } })

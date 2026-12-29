@@ -124,7 +124,7 @@ end
 function DA.MapOf(found, floor)
     if type(found) ~= "table" or not found.base then return nil end
     floor = floor or found.floors and found.floors[1] or nil
-    local m = { name = found.name, w = DA.W, h = DA.H, tileW = DA.TILE, tileH = DA.TILE, textures = {}, bosses = {}, floors = {}, art = true }
+    local m = { name = found.name, w = DA.W, h = DA.H, tileW = DA.TILE, tileH = DA.TILE, textures = {}, bosses = {}, floors = {}, art = true, base = found.base }
     for t = 1, DA.TILES do m.textures[t] = DA.Path(found.base, floor, t) end
     -- (26.52.74: by the name the game's map table gives the floor, "Library", where Flow knows it.)
     local DG = ns.dungeonWings

@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.47
+
+Not checked in game yet:
+
+- **Flow Dungeon Map shows where each boss stands.** Point at a boss in "Bosses and loot", or at one of its drops: the picture turns to its floor and a circle pulses round the spot. Go down the list from top to bottom and the circle moves from boss to boss, so you see where to go first and how to work through the map. A click keeps the circle there. It works in a fight, inside or outside the dungeon.
+- **Every boss of the floor is a small numbered skull on the picture**, with its number in the list. Point at a skull and its line lights up; click it for its loot. One you've beaten this run is dimmed. Your next quest's boss has an orange ring, and pointing at a quest that needs a boss circles that boss.
+- **A spot that's only roughly known says so:** a wide, faint circle, a "?" after its number and "about here". A boss that can stand in several places has a circle at each. For a boss Flow has no spot for, it says so as before.
+- **Which dungeons:** all with a picture in the game, but one: 193 bosses in 19 dungeons, 10 of them roughly. Scholomance has none, because the game's picture of it is of another building. The new dungeons of WoW: Forever have no picture to mark yet.
+- The spots come from EzWoW Dungeon Route Guide, fitted to the game's own pictures. Thank you to its authors, and to the CMaNGOS project it builds on.
+
 ## 26.53.46
 
 Not checked in game yet:

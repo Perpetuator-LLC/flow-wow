@@ -302,10 +302,12 @@ If anything is there, fix it before other work, even if nobody mentioned it:
 ## Data rules
 
 - **Don't copy Questie (or other addons') data into this repo.** Flow reads Questie/QuestieDB
-  at runtime when they're installed; that's the arrangement. The one exception, the maintainer's
+  at runtime when they're installed; that's the arrangement. One exception, the maintainer's
   choice on 2026-12-03: `Modules/Nav/BossLootData.lua`, ID numbers only (no names or text) generated
   from AllTheThings' MIT-licensed files by `tools/flow-boss-loot.ps1`, its notice in
-  `THIRD_PARTY.md`. Anything else like it is the maintainer's call first: ask, don't copy.
+  `THIRD_PARTY.md`. A second exception, the maintainer's choice of 2026-12-28: `Modules/Nav/BossSpotData.lua`, where bosses
+  stand on the game's dungeon pictures, numbers only, made from EzWoW Dungeon Route Guide (GPL 3) by `tools/flow-boss-spots.ps1`,
+  notice in the same file. Anything else like them is the maintainer's call first: ask, don't copy.
 - Profession and item data in `Modules/Crafting/Guides.lua` is our own, approximate, and
   corrected by what the game shows.
 - **Saved data is shared by every character on the account** (`FlowDB`) unless you declare it

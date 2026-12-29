@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.46; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.47; unchecked)
 
+- [ ] (26.53.47) `/flow dungeonmap Scarlet Monastery Cathedral`, "Bosses and loot". **See:** small numbered skulls on the picture, each number the one in the list. Point at the bosses from top to bottom. **See:** an orange circle
+  pulses round each, the picture turning to its floor; the line under it says "the circle". Point at one of its drops: the same. Click a boss, move away: the circle stays; click again: it goes. **(unchecked)**
+- [ ] (26.53.47) Point at a skull. **See:** its line at the right lights up and scrolls into view; the tooltip names it. Click it on the Quests tab. **See:** "Bosses and loot" with that boss. **(unchecked)**
+- [ ] (26.53.47) The Deadmines, Zul'Farrak and Stratholme the same way, and Dire Maul's Pusillin. **See:** Pusillin has a wide, faint circle, "1?" or his number with a "?", and "about here". Scholomance: no skulls, "The game doesn't give the spot". **(unchecked)**
+- [ ] (26.53.47) In a dungeon, in a fight: open the map, point, click. **See:** all of it works. Beat a boss. **See:** its skull is dimmed. If a circle is not where the boss really stands, `/flow feedback` with its name. **(unchecked)**
 - [ ] (26.53.46) With a full quest log (or one or two slots free) and several finished quests handed in at one camp of the zone you're in, `/reload`. **See:** that camp is first on the route, "40 of 40 quests: handing in 6 first to make room" under the
   Flow Router's title, the same on the step's tooltip; no accept step before it. Walk there. **See:** it stays first all the way, and the steps you passed come after it. **(unchecked)**
 - [ ] (26.53.46) With a full log click the ^ on a quest to accept. **See:** the hand-ins that make room go first ("Makes room for ..."), then your quest. **(unchecked)**

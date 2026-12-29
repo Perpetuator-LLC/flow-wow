@@ -14,7 +14,8 @@
 --     Tuber - drops from Agathelos the Raging (boss 2)"); its marks on Flow's plan are lit and the
 --     others dimmed; the boss where it's done is lit in the boss list at the right (and ringed on the
 --     plan), when Flow knows it: the boss that drops what it needs (the boss list's quest drops) or
---     that it asks you to kill (Questie's objectives).
+--     that it asks you to kill (Questie's objectives). (26.53.47) On the game's own picture that boss's skull has an
+--     orange ring, and a quest you picked has its circle at once (DungeonSpots.lua).
 --   * A quest picked elsewhere (its Boss button in Flow Dungeon Quests, Shift-click on its line in the
 --     Flow Tracker) opens the map on that one instead.
 --
@@ -282,6 +283,12 @@ function DF.Show(name, questId, title)
     if not (DM and DM.Show) then return false end
     local ok, err = pcall(DM.Show, DM, name)
     if not ok then ns:Log("dungeon", "Flow Dungeon Map: " .. tostring(err)) end
+    -- (26.53.47: a quest you picked: the circle round its boss, where Flow has the spot.)
+    local f = questId and DM._Frame()
+    if ok and f and f:IsShown() then
+        local what = { kind = "quest", id = questId, name = title or "This quest", wings = {} }
+        if #ns.dungeonSpots.For(f, what) > 0 then ns.dungeonPoint.Keep(what) end
+    end
     return ok
 end
 

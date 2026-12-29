@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Where each boss stands** (26.53.47, not checked in game yet): point at a boss in Flow Dungeon Map and a circle shows it on the dungeon's picture; go down the list and see the way through.
+  Every boss of the floor is a small skull with the list's number, dimmed once you've beaten it this run. Spots Flow is only roughly sure of say "about here".
 - **Hand-ins when your quest log needs room** (26.53.46, not checked in game yet): while the log is nearly full, a place with several finished quests comes earlier on the route, if it's worth
   the walk, and no accept step comes while there's no slot for it. The Flow Router says so in one line.
 - **A leaner quest log** (26.53.44, not checked in game yet): with 10 free slots or fewer Flow finishes what you have before it takes new quests, and it fetches the quests of one dungeon at a time, the
@@ -515,6 +517,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the order you beat them (learned each run), each with what it drops: the game's names, icons and
   tooltips, your spec marks (better or worse than what you wear), "Quest" for what a quest of yours needs,
   how many you carry, and drops the game gave you that the list didn't have.
+- **Where the bosses stand** (26.53.47): pointing at a boss of that list, one of its drops or a quest that needs it turns the
+  picture to its floor and circles the spot; a click keeps it. The floor's bosses are small skulls with the list's numbers: point
+  at one and its line lights up, click it for its loot. Beaten this run: dimmed. A rough spot has a wide, faint circle and says
+  "about here"; a boss that can stand in several places has a circle at each; one Flow has no spot for says so. 193 bosses in 19
+  dungeons, from EzWoW Dungeon Route Guide ([THIRD_PARTY.md](THIRD_PARTY.md)); not Scholomance (the game's picture is of another
+  building) nor WoW: Forever's new dungeons (no picture).
 - **Boss tables, notes and drop chances** (0.35.874): each boss on Flow Dungeon Map is a small table: its name,
   Flow's own short note on how to beat it (click to copy it with Ctrl+C, Party / Raid to say it in your group's
   chat, right-click to edit it: your words are kept for the account), then its drops indented under it in

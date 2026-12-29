@@ -6,12 +6,13 @@
 -- really see them on the map if I hover on them or anything like that."
 --
 --   * the picture turns to the floor it's on, its frame lit, and a line across its bottom says where it is;
+--   * (26.53.47) a circle pulses round the spot, for the bosses Flow has one for (DungeonSpots.lua);
 --   * a mark of it on the picture (the game's journal or Flow's plan, where either has one) is lit;
 --   * pointing away goes back; a click keeps it, a second click lets it go;
 --   * pointing at a mark lights its row at the right.
 --
 -- Never a spot Flow doesn't have: inside a dungeon this game and Questie know the dungeon, not the place (the numbers are
--- at the top of DungeonWings.lua). "Somewhere on this floor" is the honest most.
+-- at the top of DungeonWings.lua). For a boss without one in BossSpotData.lua, "somewhere on this floor" is the honest most.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -41,7 +42,7 @@ function DP.OfQuest(r)
 end
 
 -- The words across the bottom of the picture. o: { floor = the floor it's on (nil: not known), floors = how many the
--- picture has (0: no picture), lit = marks of it that are lit }.
+-- picture has (0: no picture), lit = marks of it that are lit, spot = where on it, in words (DungeonSpots.lua DS.Say) }.
 function DP.Say(what, o)
     local name, wings = "|cffffd200" .. tostring(what.name) .. "|r", ns.dungeonWings.Words(what.wings)
     local where
@@ -50,6 +51,8 @@ function DP.Say(what, o)
     elseif what.outside then
         where = name .. ": " .. (wings and ("it starts in " .. wings) or "it starts in here") .. (what.giver and (" (" .. what.giver .. ")") or "")
             .. " and is done outside: " .. what.outside .. "."
+    elseif o.spot then
+        where = name .. ": " .. o.spot .. (what.kind == "boss" and wings and (", in " .. wings) or "") .. "."
     elseif (o.lit or 0) > 0 then
         where = name .. ": the lit mark."
     elseif wings then
@@ -62,7 +65,7 @@ function DP.Say(what, o)
     else
         where = name .. ": somewhere in here."
     end
-    if (o.lit or 0) == 0 and what.kind == "boss" and (o.floors or 0) > 0 then where = where .. " |cff999999The game doesn't give the spot.|r" end
+    if (o.lit or 0) == 0 and not o.spot and what.kind == "boss" and (o.floors or 0) > 0 then where = where .. " |cff999999The game doesn't give the spot.|r" end
     return where
 end
 
@@ -133,11 +136,18 @@ end
 function DP.Show(what)
     local f = win()
     if not (f and what) then return nil end
-    local DM, DG = ns.dungeonMap, ns.dungeonWings
+    local DM, DG, DS = ns.dungeonMap, ns.dungeonWings, ns.dungeonSpots
     local now = tonumber(tostring(f.kept or ""):match("^art:(%d+)$"))
-    local floor = DG.FloorFor(f.key, what.wings, now)
-    if floor then DM.Turn("art:" .. floor) else DM.TurnBack() end
-    if floor and f.shown ~= "art:" .. floor then floor = nil end   -- (no such floor in the picture found)
+    -- (26.53.47: the floor its spot is on, before the floor its wing is.)
+    local found = DS.For(f, what)
+    local spot = DS.FloorFor(found, now)
+    local floor = spot or DG.FloorFor(f.key, what.wings, now)
+    if floor and floor > 0 then DM.Turn("art:" .. floor) else DM.TurnBack() end
+    if floor and DS.Shown(f) ~= floor then   -- (no such floor in the picture found)
+        if f.shown ~= "art:" .. floor then floor = nil end
+        spot = nil
+    end
+    DS.Circle(f, spot and found or {})
     local lit = 0
     for _, m in ipairs(f.planMarks or {}) do
         local on = m:IsShown() and DP.Same(what, m.point)
@@ -150,9 +160,10 @@ function DP.Show(what)
         if on or m.hot then ring(m):SetShown(on) end
     end
     local b = parts(f)
-    local words = DP.Say(what, { floor = floor, floors = f.drawW and f.nFloors or 0, lit = lit })
+    local words = DP.Say(what, { floor = floor, floors = f.drawW and f.nFloors or 0, lit = lit,
+        spot = spot and DS.Say(found, spot, what.kind == "quest") or nil })
     b.text:SetText(words)
-    for _, e in ipairs(b.edges) do e:SetShown(floor ~= nil) end
+    for _, e in ipairs(b.edges) do e:SetShown(floor ~= nil and floor > 0 and f.nFloors > 1) end
     b:Show()
     return floor, words
 end
@@ -167,6 +178,7 @@ function DP.Back()
         for _, m in ipairs(list) do if m.hot then m.hot:Hide() end end
     end
     if f.pointBar then f.pointBar:Hide() end
+    ns.dungeonSpots.Hide(f)
 end
 local hover = ns.hoverList.New("Flow Dungeon Map", DP.Back)
 DP.hover = hover
@@ -196,6 +208,7 @@ end
 function DP.Clear(f)
     DP.kept = nil
     if f.pointBar then f.pointBar:Hide() end
+    ns.dungeonSpots.Hide(f)
 end
 
 -- A mark pointed at: its rows lit, and the boss's brought into view. -> how many rows
