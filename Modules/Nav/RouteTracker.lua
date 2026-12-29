@@ -484,21 +484,10 @@ local function build()
             RT.Light(self)
             local g = self.goal
             if button == "RightButton" then
-                local items = {
-                    { title = true, text = g.text or g.title or "This step" },
-                    { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
-                    { text = "Point the arrow here (your waypoint)", func = function() if ns.mapOverlay then ns.mapOverlay.PointHere(g) end end },
-                    -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
-                    -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
-                    ns.nav.CustomStepItem(g, self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g))),
-                    ns.nav.LaterItem(g),
-                    ns.nav.LaterLevelsItem(g),   -- (26.51.18)
-                    { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
-                }
-                if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
+                local SM = ns.stepMenu   -- (26.53.42: one list for every step's menu)
+                local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil })
                 -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.
-                local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-                if lineItem then table.insert(items, 6, lineItem) end
+                SM.AddLine(items, g)
                 local badge = ns.questLine and ns.questLine.Badge(g)
                 if badge then
                     items[#items + 1] = { text = badge.kind == "dungeon" and "Its dungeon's quests" or ("Its quest line (" .. badge.text .. ")"),
@@ -506,6 +495,7 @@ local function build()
                 end
                 for _, it in ipairs(ns.lookEye and ns.lookEye.MenuItems(g, self.members) or {}) do items[#items + 1] = it end   -- (26.52.93: a common mob too)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
+                SM.AddProf(items, g)
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
                 ns.menu:Open(items, { fightOK = true })
@@ -555,6 +545,8 @@ local function build()
     nb.text = nb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     nb.text:SetAllPoints(); nb.text:SetJustifyH("LEFT"); nb.text:SetWordWrap(false)
     ns.hoverList.Cover(nb, 17, 16)
+    nb:RegisterForClicks("LeftButtonUp", "RightButtonUp")   -- (26.53.42: its step's menu, as the Flow Router's line)
+    nb:SetScript("OnClick", function(self, button) ns.mapOverlay.ProfLineClick(self, button) end)
     function nb:Tip()
         ns.Tip(self, "ANCHOR_LEFT")
         local d = self.drop
@@ -568,7 +560,9 @@ local function build()
         -- (26.52.64) Where your professions send you now, as in the Flow Router (ProfTarget.lua).
         local T, stop = ns.mapOverlay.ProfPointed()
         if T then
-            ns.profTarget.Fill(GameTooltip, T, ns.profTarget.About(T, stop, ns.mapOverlay.OffShownMap(T.point)))
+            local o = ns.profTarget.About(T, stop, ns.mapOverlay.OffShownMap(T.point))
+            o.click = ns.mapOverlay.ProfLineWords(T)
+            ns.profTarget.Fill(GameTooltip, T, o)
             GameTooltip:AddLine(" ")
         end
         if #(self.counts or {}) > 0 then GameTooltip:AddLine("Your professions, while you're here") end

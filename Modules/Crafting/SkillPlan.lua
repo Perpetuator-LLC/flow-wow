@@ -268,6 +268,7 @@ local function npcPoints(names)
     local map, mine, all = here(), {}, {}
     for _, n in ipairs(names or {}) do
         for _, pt in ipairs(ns.places:Points(n)) do
+            pt.npc = n   -- (26.53.42: who stands there, so a step can name the one the route goes to: TrainStop.lua)
             if pt.map == map then mine[#mine + 1] = pt end
             all[#all + 1] = pt
         end
@@ -976,12 +977,38 @@ function SP.TierGoal(prof, level, optional)
     -- city's (Enchanting: Annora, inside Uldaman).
     local g = ns:Get("profGuide", prof)
     local names = (tier.cap == 225 and g and g.artisan) and SP.StepTrainers(prof, { trainer = g.artisan })
-        or ns.places:TrainersFor(prof)
-    local pts = npcPoints(names)
-    return goal({ points = pts, npcs = names,
-                  text = string.format("Train %s (%s)", title, #names > 0 and table.concat(names, " / ") or "trainer"),
-                  details = { why, #names > 0 and ("At " .. table.concat(names, " or ") .. ".") or nil },
-                  blockedBy = #pts == 0 and ("no known " .. prof .. " trainer") or nil }), tier
+        or SP.TeachTier(ns.places:TrainersFor(prof), prof, max)
+    return goal(SP.AtTrainer({ details = { why } }, "Train " .. title, names, prof)), tier
+end
+
+-- (26.53.42) A step at one of these trainers: it names one, the nearest you can use, not all of them ("Train Artisan
+-- Herbalism (nine names)"); the rest are in its tooltip. After the plan it names the one the route goes to (TS.AfterPlan).
+-- words: the step's, without the name. -> g
+function SP.AtTrainer(g, words, names, prof)
+    local placed
+    names, placed = ns.places:NearestFirst(names)
+    g.points, g.npcs, g.text, g.trainText = npcPoints(names), names, words .. " (trainer)", words
+    if placed > 0 then ns.trainStop.Name(g, names[1]) end
+    if #g.points == 0 then g.blockedBy = "no known " .. prof .. " trainer" end
+    return g
+end
+-- (26.53.42) Trainers whose window had no line for the tier you were ready for (Trainer.lua TR.ReadTier) don't teach it: left out,
+-- unless that leaves none.
+function SP.TeachTier(names, prof, max)
+    local lacks = ns.db and ns.db.prof and ns.db.prof.tierLacks or nil
+    if not lacks then return names end
+    local out = {}
+    for _, n in ipairs(names) do if not (lacks[n] and lacks[n][prof] == max) then out[#out + 1] = n end end
+    return #out > 0 and out or names
+end
+-- lacks: did this trainer's whole list have no line for it?
+function SP.NoteTeaches(name, prof, max, lacks)
+    if not name then return end
+    local all = ns.db.prof.tierLacks or {}
+    ns.db.prof.tierLacks = all
+    all[name] = all[name] or {}
+    all[name][prof] = lacks and max or nil
+    if not next(all[name]) then all[name] = nil end
 end
 
 -- The tool a profession needs (guide `tool`: Mining Pick, Blacksmith Hammer,
@@ -1168,7 +1195,7 @@ end
 --   -> names, label ("Doctor Gregory Victor" / "First Aid trainer")
 function SP.StepTrainers(prof, s)
     local t = s and s.trainer
-    if not t then return ns.places:TrainersFor(prof), prof .. " trainer" end
+    if not t then return (ns.places:NearestFirst(ns.places:TrainersFor(prof))), prof .. " trainer" end
     local mine = UnitFactionGroup and UnitFactionGroup("player")
     if mine and t[mine] then return { t[mine] }, t[mine] end
     local both = {}
@@ -1982,7 +2009,7 @@ local function planProfession(prof, t, out, pause)
 
         -- The recipes you hold the materials for and haven't learned.
         local learn, ask, _, asked = HM.ToLearn(HM.RecipesOf(prof), ctx)
-        local trainers = ns.places:TrainersFor(prof)
+        local trainers = ns.places:NearestFirst(ns.places:TrainersFor(prof))
         local tpts = npcPoints(trainers)
         if #learn > 0 then
             local cost, lines = 0, {}
@@ -2029,8 +2056,9 @@ local function planProfession(prof, t, out, pause)
             local names, who = SP.StepTrainers(prof, s)
             local pts = npcPoints(names)
             add({ key = "learn:" .. prof .. ":" .. s.recipe, kind = "proftrainer", points = pts, npcs = names,
-                  text = string.format("Learn %s (%s)", s.recipe, who),
+                  text = string.format("Learn %s (%s)", s.recipe, who), trainText = #pts > 0 and "Learn " .. s.recipe or nil,
                   blockedBy = #pts == 0 and (s.trainer and ("Flow doesn't know where " .. who .. " stands") or ("no known " .. who)) or nil })
+            if #pts > 0 then ns.trainStop.Name(out[#out], (ns.places:NearestFirst(names))[1]) end   -- (26.53.42: which of them)
         end
         pause()
     end

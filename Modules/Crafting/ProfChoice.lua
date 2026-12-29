@@ -38,6 +38,16 @@ PC.TIP = {
     notnow = "Nothing is kept for it: the Flow Seller sells or lists its materials. No steps for it on the route, and its skill plan waits until you choose again.",
 }
 PC.GATHER = { Mining = true, Herbalism = true, Skinning = true, Fishing = true }
+-- (26.53.42) "Level it as you go, not now, sell its materials. That doesn't really make sense for herbalism": a gathering
+-- profession has no materials of its own, it is them. The same two choices, in its words.
+PC.GATHER_LABEL = { asgo = "Level it as I go", notnow = "Don't level it: sell what I gather" }
+PC.GATHER_SHORT = { asgo = "As I go", notnow = "Sell it all" }
+PC.GATHER_TIP = {
+    asgo = "You gather on your way while it can still rise, and what you gather is kept for the crafts of yours that use it.",
+    notnow = "No steps for it on the route. What you gather anyway isn't kept: the Flow Seller sells or lists it.",
+}
+local function wordsOf(craft, gather) return function(prof, m) return PC.GATHER[prof] and gather[m] or craft[m] end end
+PC.Label, PC.Short, PC.Tip = wordsOf(PC.LABEL, PC.GATHER_LABEL), wordsOf(PC.SHORT, PC.GATHER_SHORT), wordsOf(PC.TIP, PC.GATHER_TIP)
 -- Crafting partners of each gathering profession (Professions.lua's CRAFTS_FOR itself, 26.51.37), and back.
 PC.CRAFTS_FOR = ns.professions.CRAFTS_FOR
 PC.GATHER_FOR = {}
@@ -221,7 +231,7 @@ end
 function PC.EffectText(prof, mode, n, worth, money, plan, have)
     money = money or ns.Money
     if mode == PC.NOTNOW then
-        if PC.GATHER[prof] then return string.format("%s: not now: everything you gather with it is sold.", prof) end
+        if PC.GATHER[prof] then return string.format("%s: not levelled: everything you gather with it is sold.", prof) end
         if (n or 0) > 0 then
             return string.format("%s: not now: %d material%s will be sold%s. No steps for it until you choose again.", prof, n, n == 1 and "" or "s",
                 (worth or 0) > 0 and (", worth about " .. tostring(money(worth))) or "")
@@ -304,7 +314,7 @@ end
 function PC.MenuItems(prof, after)
     local items = {}
     for _, m in ipairs(PC.Choices(prof)) do
-        items[#items + 1] = { text = PC.LABEL[m], tip = PC.TIP[m], radio = true, stay = true, indent = true,
+        items[#items + 1] = { text = PC.Label(prof, m), tip = PC.Tip(prof, m), radio = true, stay = true, indent = true,
             checked = PC.Of(prof) == m,
             refresh = function(it) it.checked = PC.Of(prof) == m end,
             func = function()
@@ -326,12 +336,14 @@ function PC.Names()
     return out
 end
 
--- The route's profession menu: "What to do with ..." for each.
-function PC.RouteMenuItems()
+-- The route's profession menu: "What to do with ..." for each (but `skip`, the one the menu is about: StepMenu.lua).
+function PC.RouteMenuItems(skip)
     local items = {}
     for _, prof in ipairs(PC.Names()) do
-        items[#items + 1] = { text = "What to do with " .. prof, disabled = true, caption = true }
-        for _, it in ipairs(PC.MenuItems(prof)) do items[#items + 1] = it end
+        if prof ~= skip then
+            items[#items + 1] = { text = "What to do with " .. prof, disabled = true, caption = true }
+            for _, it in ipairs(PC.MenuItems(prof)) do items[#items + 1] = it end
+        end
     end
     return items
 end

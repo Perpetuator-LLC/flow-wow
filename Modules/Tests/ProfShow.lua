@@ -11,6 +11,7 @@ local _, ns = ...
 local with = ns.tests.With
 
 local HERB = { key = "skill:Herbalism:190", provider = "skillplan", text = "Pick Liferoot: Herbalism 190 -> 225" }
+local ORE = { key = "skill:Mining:190", provider = "skillplan", text = "Mine Iron Deposit: Mining 190 -> 225" }
 local TRAIN = { key = "train:Herbalism", provider = "errands", text = "Train Artisan Herbalism" }
 local QUEST = { key = "6:1", provider = "questie", text = "[33] Hate the Hatefury" }
 local TURNIN = { key = "6:done", provider = "questie", text = "[33] Turn in: Hate the Hatefury" }
@@ -50,14 +51,14 @@ ns:Register("test", "professions: on the minimap only (or an arrow of their own)
     for _, mode in ipairs(MODES) do
         local quest, prof = split(mode, { QUEST, HERB, TRAIN, TURNIN })
         t:ok(not has(quest, HERB) and has(prof, HERB), mode.name .. ": the herb step is off the main route (minimap, needle or small arrow)")
-        t:ok(not has(quest, TRAIN) and has(prof, TRAIN), mode.name .. ": so is profession training")
+        t:ok(has(quest, TRAIN) and not has(prof, TRAIN), mode.name .. ": training stays on it, by the Trainers tick (26.53.42)")
         t:ok(has(quest, QUEST) and has(quest, TURNIN) and quest[1] == QUEST, mode.name .. ": the quest steps keep the main arrow")
     end
     -- What you picked yourself is the exception: it is your route.
-    local quest = split({ name = "picked", active = true, keys = { [HERB.key] = true } }, { QUEST, HERB, TRAIN })
-    t:ok(has(quest, HERB) and not has(quest, TRAIN), "a profession step that's a line of your custom route (Flow Improvements' First Aid, the dot) stays on the main arrow; the rest don't")
-    quest = split({ name = "next", active = false, first = HERB.key }, { QUEST, HERB, TRAIN })
-    t:ok(has(quest, HERB) and not has(quest, TRAIN), "the profession step you picked as next (its ^) stays on the main arrow")
+    local quest = split({ name = "picked", active = true, keys = { [HERB.key] = true } }, { QUEST, HERB, ORE })
+    t:ok(has(quest, HERB) and not has(quest, ORE), "a profession step that's a line of your custom route (Flow Improvements' First Aid, the dot) stays on the main arrow; the rest don't")
+    quest = split({ name = "next", active = false, first = HERB.key }, { QUEST, HERB, ORE })
+    t:ok(has(quest, HERB) and not has(quest, ORE), "the profession step you picked as next (its ^) stays on the main arrow")
     -- "On the route": the split is off, everything on the main arrow, in every mode.
     local q2, p2 = N.SplitProfessions({ QUEST, HERB }, false, N.PickedKeep())
     t:ok(#q2 == 2 and #p2 == 0, "on the route: profession steps on the main route")

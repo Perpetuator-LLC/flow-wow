@@ -90,6 +90,8 @@ function P.TurnFor(angle, n)
 end
 
 local pin, profPin
+-- (Your waypoint and someone you follow aren't steps.)
+function P.HasMenu(goal) return goal ~= nil and not tostring(goal.key):find("^user:") end
 local function makePin(name)
     local pin = CreateFrame("Button", name, Minimap)
     pin:SetSize(14, 14)
@@ -173,9 +175,15 @@ local function makePin(name)
             GameTooltip:AddLine("Flow: " .. (self.goal.text or self.goal.title or "next step"), 1, 1, 1, true)
             if self.yards then GameTooltip:AddLine(string.format("%d yd", self.yards), 0.8, 0.8, 0.8) end
         end
+        if P.HasMenu(self.goal) then GameTooltip:AddLine("Right-click: menu.", 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- (26.53.42) The step's own menu here too (StepMenu.lua). Right-click only: it did nothing on a click before.
+    pin:RegisterForClicks("RightButtonUp")
+    pin:SetScript("OnClick", function(self)
+        if P.HasMenu(self.goal) then ns.nav.OpenProfMenu({ goal = self.goal, point = self.spot, owner = self }) end
+    end)
     pin:Hide()
     return pin
 end
@@ -475,6 +483,7 @@ local function nodeIcon(i)
         -- for, "on the minimap only"): MarkTip.lua, the same lines as the minimap's profession pin.
         local MK = ns.markTip
         if MK and pcall(MK.Node, GameTooltip, s, { d = self.d, look = self.look, seen = P.NodeSeen(), merged = self.merged }) then
+            GameTooltip:AddLine("Right-click: menu.", 0.6, 0.6, 0.6)
             GameTooltip:Show()
             return
         end
@@ -492,6 +501,10 @@ local function nodeIcon(i)
         GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:RegisterForClicks("RightButtonUp")   -- (26.53.42)
+    b:SetScript("OnClick", function(self)
+        if self.spot then ns.nav.OpenProfMenu({ goal = ns.markTip.NodeGoal(self.spot), point = self.spot, owner = self }) end
+    end)
     nodeIcons[i] = b
     return b
 end

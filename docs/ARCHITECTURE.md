@@ -995,6 +995,18 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   yards may, and the trip is owed its place after them (`B.owed`, `B.KeepKey`: the step `choose` keeps; both saved in `atLogout`, `B.Load`). First steps in
   `B.HOLDS` never move, but for the camp below. `P.beside` says what was done, so RouteWatch (`RW.PutOff`) and LoginPromise don't read it as a
   broken promise or a planner that ignored what was asked.
+- Training (`Modules/Nav/TrainStop.lua`, `ns.trainStop`, 26.53.42). A step's kind (`N.StepKind`: its `routeKind`) alone says which tick it goes by:
+  `N.IsProfessionStop` is kind `professions` (gathering, making, buying), split off by `N.SplitProfessions` when they have a way of their own; kind
+  `training` never is. `N.ProfPlace(g, on, keep)` gives the place and the rule in words, for the split and the diagnostics (`N.ProfPlaceLines`).
+  `TS.Mark` (from `N:Collect`) sets `goal.trainWhen`: `stuck` (at its cap: a step like any other), `passing` (optional, within `TS.DETOUR`
+  yards) or `step`, and `goal.trains` (it can be done now). `TS.AtPlan` takes `optional` off again while a trainer is in your town (`TS.Same`: one
+  walled city, or `TS.WALK` yards). `B.Camp` puts a `trains` step in the town you leave before the way out (`B.TRAIN_STOP`), but not once you're
+  walking out (`TS.Leaving`, from where you came in). The step names one trainer: the nearest (`P:NearestFirst`) when it's built, the one the plan goes
+  to after it (`TS.AfterPlan`, `point.npc`). `P:TrainersFor` leaves out the other side's (`P.OtherSide`), `SP.TeachTier` those seen without that tier
+  (`ns.db.prof.tierLacks`, per character).
+- A step's right-click menu (`Modules/Nav/StepMenu.lua`, `ns.stepMenu`, 26.53.42): `SM.Items(goal, o)` is the one list of a step's own entries, for the
+  map's marks and areas, both windows' rows and the arrow; each adds its extras after it. `SM.AddProf` adds the profession's choices and folds the
+  others; `N.OpenProfMenu({ goal, point, prof, owner })` opens both for what a profession's tab, line, arrow or mark shows.
 - The camp you leave from (`B.Camp`, same file, pure, 26.52.66): run after the rule above, for the first `B.LEAVES` long ways
   (`B.FAR`) of the plan. Each leaves from a place: a travel step's own spot, else the first flight master or tower of the
   way (`OPT.air`'s fourth answer), else where the step before leaves you. Within `B.CAMP` yards of it, finished hand-ins
@@ -1584,7 +1596,7 @@ the `craftNow` advisor (what you can craft for skill with what you've saved).
 plan's auction step only for these) or `notnow` (`P.ForGold` true, so nothing is kept; `ns:ActiveProfessionPlan()`
 leaves it out of the route's profession steps). `PC.Migrate` reads the old `prof.gold` / `prof.keepFor` ticks until a
 choice is saved; `PC.Partners` moves a gathering profession and its crafts together. Chosen on Flow Professions' rows,
-the profession arrow's menu (`PC.RouteMenuItems`) and `/flow profchoice`. The diagnostics' "profession choices"
+a profession step's menu (`PC.MenuItems`, `PC.RouteMenuItems`) and `/flow profchoice`; a gathering profession has words of its own (`PC.Label`, `PC.Short`, `PC.Tip`: 26.53.42). The diagnostics' "profession choices"
 (`PC.DiagLines`, 0.35.1040) say each choice and where it came from; `PC.GoldNote` is the Fast plan's gold check.
 
 `Modules/Crafting/ProfFocus.lua` (`ns.profFocus`, 26.52.3): **professions mode**, the route as a professions plan and
@@ -1597,7 +1609,7 @@ kinds with `custom = "lines"` are off; the rest by your usual ticks), `N:Collect
 (`PF.TakePick`), `LP.Choice` carries it so switching is the player's own choice. `PF.StatusOf` (pure) says how each one
 stands (go, train, capped, done, learn, noplan, unsure), `PF.News` what to say in chat, once. Its bar hangs under the
 Flow Tracker (`PF.UpdateBar`), its line under the arrow (`PF.toggle`), its rows are `PF.MenuItems` in the menu's
-Professions section (`Menu.ProfessionItems`, with the usual route's tick and `N.PROF_WAYS`).
+Professions section (`Menu.ProfessionItems`, with the usual route's tick and `N.PROF_WAYS`). `PF.OnlyItem(prof)` starts it for one profession from a step's menu.
 The design and what comes next: `docs/proposals/PROFESSIONS-MODES.md`.
 
 `Modules/Crafting/FishSpots.lua` (`ns.fishSpots`, 26.52.3): where to fish. Spots are learned from your catches

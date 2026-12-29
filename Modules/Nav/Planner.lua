@@ -1555,7 +1555,7 @@ function P:Plan(p, goals, opts)
             yards = function(s) local _, d = nearest(p, s) return d end,
             straight = function(s) local pt = nearest(p, s) return dist(p.wx, p.wy, pt.wx, pt.wy) end,
             cost = function(list) return yardsOf(p, list) end,
-            leads = P.LeadsTo, going = o.going, hold = o.hold, held = o.held, by = o.by, active = o.active, tour = OPT.tour, here = OPT.here, away = OPT.away })
+            leads = P.LeadsTo, going = o.going, town = o.town, leaving = o.leaving, hold = o.hold, held = o.held, by = o.by, active = o.active, tour = OPT.tour, here = OPT.here, away = OPT.away })
         if not okB then ns:Log("nav", "beside: " .. tostring(before)) before, info = order, nil end
         if OPT.picks and before ~= order and not valid(before) then before, info, camp = order, nil, nil end   -- (what you put first keeps its place)
         order, P.beside, ns.beside.camp = before, info, okB and camp or nil

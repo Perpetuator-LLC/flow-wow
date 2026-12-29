@@ -48,12 +48,6 @@ local function trailOn() return ns.mapTrail ~= nil and ns.mapTrail.On() end
 
 -- "Point the arrow here": your own waypoint at this step (the arrow goes there
 -- first; the planned route stays as it is and carries on after).
-function M.PointHere(goal)
-    if not (goal and ns.waypoint) then return end
-    local pt = ns.nav:Spot(goal)   -- (the same spot the arrow and the step card use)
-    if pt and pt.map and pt.x then ns.waypoint:Set(pt.map, pt.x, pt.y, goal.text or goal.title) end
-end
-
 local function canvas()
     if not WorldMapFrame then return nil end
     if WorldMapFrame.GetCanvas then return WorldMapFrame:GetCanvas() end
@@ -76,6 +70,14 @@ local function toMap(pt, mapID)
             if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then return x, y end
         end
     end
+end
+-- pt: the spot shown, when it isn't the step's own (a herb's mark: 26.53.42).
+function M.PointHere(goal, pt)
+    if not (goal and ns.waypoint) then return end
+    pt = pt or ns.nav:Spot(goal)   -- (the same spot the arrow and the step card use)
+    local map, x, y = pt and pt.map, pt and pt.x, pt and pt.y
+    if pt and not (map and x) then map = map or (ns.nav:PlayerPos() or {}).map; x, y = toMap(pt, map) end
+    if map and x then ns.waypoint:Set(map, x, y, goal.text or goal.title) end
 end
 -- The same, wherever it falls: beside the map too (x or y under 0 or over 1).
 -- For a line that leaves the map towards a step in the next zone.
@@ -244,10 +246,11 @@ local function stepTip(self)
     GameTooltip:Show()
 end
 M._stepTip = stepTip   -- (tests)
--- A herb's or vein's mark, or a beast's (goal.fill: ProfDrawer.lua), isn't a step: nothing to open or hide, only how profession steps show. -> true: it was one.
-function M.NodeClick(goal, button)
+-- A herb's or vein's mark, or a beast's (goal.fill: ProfDrawer.lua), isn't a step: nothing to open or hide, only its
+-- profession's menu, with the arrow to point there (StepMenu.lua). point: its spot. -> true: it was one.
+function M.NodeClick(goal, button, point)
     if not (goal and (goal.nearby or goal.fill)) then return false end
-    if button == "RightButton" then ns.nav.OpenProfMenu() end
+    if button == "RightButton" then ns.nav.OpenProfMenu({ goal = goal, point = point }) end
     return true
 end
 -- top: the step under your mouse (bigger, in the hover colour, on top).
@@ -327,19 +330,10 @@ local function pin(c, x, y, label, color, stop, top, target)
                 M.Share(self)
                 return
             end
-            if M.NodeClick(g, button) then return end
+            if M.NodeClick(g, button, self.stop.point) then return end
             if button == "RightButton" then
-                local items = {
-                    { title = true, text = g.text or g.title or "This step" },
-                    { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
-                    ns.nav.CustomStepItem(g),   -- (26.51.18: "Add to my custom route", Ctrl: "Set as my custom route")
-                    { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
-                    ns.nav.LaterItem(g),
-                    ns.nav.LaterLevelsItem(g),   -- (26.51.18)
-                    { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
-                    { sep = true },
-                }
-                if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
+                local items = ns.stepMenu.AddProf(ns.stepMenu.Items(g, { owner = self }), g)   -- (26.53.42: one list for every step's menu)
+                items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
                 ns.menu:Open(items)
                 return
@@ -830,17 +824,7 @@ local function blobClick(self, button)
     local g = self.first or self.goal
     if M.NodeClick(g, button) then return end
     if button == "RightButton" then
-        local items = {
-            { title = true, text = g.text or g.title or "This step" },
-            { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
-            ns.nav.CustomStepItem(g),   -- (26.51.18: "Add to my custom route", Ctrl: "Set as my custom route")
-            { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
-            ns.nav.LaterItem(g),
-            ns.nav.LaterLevelsItem(g),   -- (26.51.18)
-            { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
-        }
-        if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
-        ns.menu:Open(items)
+        ns.menu:Open(ns.stepMenu.AddProf(ns.stepMenu.Items(g, { owner = self }), g))
         return
     end
     ns.nav:OpenStop(g, self)
@@ -1545,6 +1529,11 @@ local function makeProfPin()
         GameTooltip:AddLine("Where the faint profession arrow points. The dotted path is your next profession steps.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
+    p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    p:SetScript("OnClick", function(self, button)   -- (26.53.42)
+        if not self.goal then return end
+        if button == "RightButton" then ns.nav.OpenProfMenu({ goal = self.goal, point = self.point, owner = self }) else ns.nav:OpenStop(self.goal, self) end
+    end)
     p:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return p
 end
@@ -1576,7 +1565,7 @@ local function drawProf(c, mapID)
             legs[#legs + 1] = { px, py, x, y, color = col, alpha = i == 1 and FIRST_ALPHA or 0.55 }
             if i == 1 then addLink(links, nil, legs[#legs]) end
         end
-        if x and not first then first = { x, y, s.goal } end
+        if x and not first then first = { x, y, s.goal, s.point } end
         if x then px, py = x, y end
     end
     if not first then if profPin then profPin:Hide() end return end
@@ -1590,7 +1579,7 @@ local function drawProf(c, mapID)
     profPin.hole:SetVertexColor(col[1], col[2], col[3], 1)
     profPin.dot:Hide()
     local g = first[3] or {}
-    profPin.label, profPin.goal = g.text or g.title, first[3]
+    profPin.label, profPin.goal, profPin.point = g.text or g.title, first[3], first[4]
     if trailOn() then
         profPin.text:SetText("")   -- (the clean-trail look: no words beside the mark; its tooltip still names it)
     else
@@ -2167,23 +2156,12 @@ function M.MakeProfRow(f)
     w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     -- Left: opens your profession step; with none, the nearest herb or vein stays on the map a while, as a
     -- step opened from the Flow Tracker does. Right: the menu.
-    w:SetScript("OnClick", function(_, button)
-        local N = ns.nav
-        if button == "RightButton" then
-            if N.OpenProfMenu then N.OpenProfMenu() end
-        elseif N.profChoice and N.profChoice.goal then
-            N:OpenStop(N.profChoice.goal)
-        else
-            M.HoldProf()
-        end
-    end)
+    w:SetScript("OnClick", M.ProfLineClick)
     -- (26.52.64) Pointing at it: the map shows the place it's about (M.HoverProf), and the tooltip says it in words.
     function w:Tip()
         local T, stop = M.ProfPointed()
         local o = ns.profTarget.About(T, stop, M.OffShownMap(T and T.point))
-        local step = T and (T.next or T.kind ~= "node")
-        o.click = (step and "Click: open your profession step. " or T and "Click: keep it on the map a while. " or "")
-            .. "Right-click: how profession steps show."
+        o.click = M.ProfLineWords(T)
         ns.Tip(self, "ANCHOR_RIGHT")
         ns.profTarget.Fill(GameTooltip, T, o)
         GameTooltip:Show()
@@ -2658,22 +2636,12 @@ local function buildList()
             if self.isHidden then
                 ns.nav:Unhide(self.key)        -- either click brings it back
             elseif button == "RightButton" and g then
-                local items = {
-                    { title = true, text = g.text or g.title or "This step" },
-                    { text = "Open it", func = function() ns.nav:OpenStop(g, self) end },
-                    -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
-                    -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
-                    ns.nav.CustomStepItem(g, self.blocked ~= nil and not (ns.crossings and ns.crossings.CanLead(g))),
-                    { text = "Point the arrow here (your waypoint)", func = function() M.PointHere(g) end },
-                    ns.nav.LaterItem(g),
-                    ns.nav.LaterLevelsItem(g),   -- (26.51.18)
-                    { text = "Hide this step", func = function() ns.nav:Hide(g.key) end },
-                }
-                if ns.nav.AddNotHere then ns.nav.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
-                local lineItem = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-                if lineItem then table.insert(items, 4, lineItem) end
+                local SM = ns.stepMenu   -- (26.53.42: one list for every step's menu)
+                local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil })
+                SM.AddLine(items, g)
                 for _, it in ipairs(ns.lookEye and ns.lookEye.MenuItems(g, self.members) or {}) do items[#items + 1] = it end   -- (26.52.93: Flow Look)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
+                SM.AddProf(items, g)
                 items[#items + 1] = { sep = true }
                 for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
                 ns.menu:Open(items)
@@ -3231,6 +3199,19 @@ end
 function M.OffShownMap(pt)
     if not (pt and M.MapOpen()) then return nil end
     return toMap(pt, WorldMapFrame:GetMapID()) == nil
+end
+
+-- (26.53.42) A click on the line your professions have, the Flow Router's and the Flow Tracker's: the step's menu, or its
+-- step opened; with none, the nearest herb or vein stays on the map a while.
+function M.ProfLineClick(self, button)
+    local N = ns.nav
+    if button == "RightButton" then N.OpenProfMenu(ns.stepMenu.Now(self))
+    elseif N.profChoice and N.profChoice.goal then N:OpenStop(N.profChoice.goal)
+    else M.HoldProf() end
+end
+function M.ProfLineWords(T)
+    local step = T and (T.next or T.kind ~= "node")
+    return (step and "Click: open your profession step. " or T and "Click: keep it on the map a while. " or "") .. "Right-click: menu."
 end
 
 -- The step you point at: under the mouse, opened from the tracker, or previewed.

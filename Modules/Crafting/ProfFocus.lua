@@ -338,6 +338,25 @@ function PF.Toggle(prof)
     if not next(s.picks) then return PF.Stop() end
     changed((s.picks[prof] and "added " or "took out ") .. prof)
 end
+-- (26.53.42) "Another one should be like focus this item where you're just doing that": professions mode with this one
+-- profession alone, from its step's right-click (Nav/StepMenu.lua); while it's that, the entry stops it.
+function PF.Only(prof)
+    if not PF.On() then return false end
+    local s = state()
+    if s.all or not s.picks[prof] then return false end
+    for name in pairs(s.picks) do if name ~= prof then return false end end
+    return true
+end
+function PF.OnlyItem(prof)
+    if PF.Only(prof) then
+        return { text = "Stop doing only " .. prof, tip = "Back to your usual route.", func = PF.Stop }
+    end
+    local can = ns.api.Skill(prof) ~= nil or PF.SECONDARY[prof] == true
+    return { text = "Do only " .. prof .. " for now", disabled = not can,
+        tip = can and "Professions mode with " .. prof .. " alone: your route is its training, gathering and making, no quests, until you stop it here or with the x under the Flow Tracker."
+            or "You haven't learned " .. prof .. " yet: a trainer teaches it first.",
+        func = function() PF.Start({ prof }) end }
+end
 function PF.ToggleAll()
     local s = state()
     if s.on and s.all then return PF.Stop() end

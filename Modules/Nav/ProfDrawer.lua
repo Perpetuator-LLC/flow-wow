@@ -19,7 +19,7 @@
 --   point at a kind   only that kind's places, and its tooltip says what it needs, gives and is good for
 --   click a kind   its places stay on the map a while (M.HOLD)
 --   click a tab    its drawer stays open and the steps move down under it; again: closed. Another one pointed at then
---                  lies over it, and it comes back after. Right-click: how profession steps show
+--                  lies over it, and it comes back after. Right-click: its menu (StepMenu.lua)
 --   the - at the right end closes whatever is open
 --
 -- With the setting off, the one line of before (M.MakeProfRow) stands there instead.
@@ -339,7 +339,11 @@ end
 PD.LeaveKind = PD.LeaveTab
 -- A click on a tab: its drawer stays open, or closes again.
 function PD.ClickTab(tab, button)
-    if button == "RightButton" then ns.nav.OpenProfMenu() return end
+    if button == "RightButton" then
+        local T = tab.key == PD.STEP and PD.StepTarget() or nil
+        ns.nav.OpenProfMenu(T and { goal = T.goal, point = T.point, owner = tab } or tab.key ~= PD.STEP and ns.stepMenu.Tab(tab.key, tab) or nil)
+        return
+    end
     if pinned() == tab.key and PD.Shown() == tab.key then PD.Collapse() return end
     st.gen = st.gen + 1
     ns.db.nav.profPinned = tab.key
@@ -353,7 +357,12 @@ function PD.Collapse()
     PD.Again()
 end
 function PD.ClickKind(line, button)
-    if button == "RightButton" then ns.nav.OpenProfMenu() return end
+    if button == "RightButton" then
+        local at = line.step or line.kind and PD.KindStop(line.kind)
+        ns.nav.OpenProfMenu(at and { goal = at.goal, point = at.point, prof = line.kind and line.kind.prof, owner = line }
+            or line.kind and { prof = line.kind.prof } or nil)
+        return
+    end
     if line.step then ns.nav:OpenStop(line.step.goal) return end
     local stop = line.kind and PD.KindStop(line.kind)
     if stop then ns.mapOverlay.HoldProf(stop) end
@@ -403,7 +412,7 @@ local function makeRow(list)
     function w:Tip()
         local key = self.about
         if key == PD.STEP then GameTooltip:Hide() return end   -- (its drawer says it all)
-        local click = (pinned() == key and "Click: close the list. " or "Click: keep the list open. ") .. "Right-click: how profession steps show."
+        local click = (pinned() == key and "Click: close the list. " or "Click: keep the list open. ") .. "Right-click: menu."
         local M, PT = ns.mapOverlay, ns.profTarget
         local T, stop = M.ProfPointed()
         ns.Tip(self, "ANCHOR_RIGHT")
@@ -490,7 +499,7 @@ local function aboutStep(T, click)
 end
 function PD.FillStep(tt, T, click) ns.profTarget.Fill(tt, T, aboutStep(T, click)) end
 function PD.StepWords(T)
-    local lines = ns.profTarget.Lines(T, aboutStep(T, "Click the tab: " .. (pinned() == PD.STEP and "close this. " or "keep this open. ") .. "Right-click: how profession steps show."))
+    local lines = ns.profTarget.Lines(T, aboutStep(T, "Click the tab: " .. (pinned() == PD.STEP and "close this. " or "keep this open. ") .. "Right-click: menu."))
     local out = {}
     for i = 2, #lines do
         local c = lines[i][2]

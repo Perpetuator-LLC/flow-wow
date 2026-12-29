@@ -36,6 +36,10 @@
 --     stand beside: that's the place you leave from, not the thing you came for. Never your own pick, an urgent step,
 --     an open flight map or the step's NPC you're talking to.
 --   * The trip is owed its place straight after them (B.owed), and its flight step stays on the route (B.TripFor).
+--
+-- (26.53.42) Training is the camp's business too, all over the town you're in (TrainStop.lua TS.Same: a walled city, or
+-- the houses around you), and whether or not the plan comes back: "we should definitely do [it] before we head out of
+-- Undercity". You aren't turned round for it once you're walking out of the town: then only when it's on the way.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -58,6 +62,7 @@ B.CAMP = 300        -- yards: a step this near the place you leave from is in it
 B.CAMP_STAY = 400   -- ...and stays so, once it goes before the trip
 B.STOP = 600        -- yards stopping there may add to the trip: there and back, a short walk
 B.STOP_STAY = 800
+B.TRAIN_STOP = 800  -- the same for training in the town you're in: from one end of a city to the other
 B.BACK = 100        -- yards coming back for it must cost; less, and the plan passes it again anyway
 B.BACK_STAY = 50
 B.LEAVES = 2        -- long ways looked at: the one you set out on, and the next
@@ -231,11 +236,13 @@ end
 -- (26.52.66) The camp you leave from
 -------------------------------------------------------------------------------
 -- Pure: what a step is to a camp you're about to leave: "handin" (finished, nothing left but to hand it in), "bags" (it
--- empties them, and they're nearly full), "errand" (a quest to pick up, something at a mailbox), or nil.
+-- empties them, and they're nearly full), "train" (at a trainer, and you can now), "errand" (a quest to pick up,
+-- something at a mailbox), or nil.
 function B.CampKind(goal)
     if goal.anywhere then return nil end
     if goal.finished then return "handin" end
     if goal.emptiesBags then return "bags" end
+    if goal.trains then return "train" end
     local key = tostring(goal.key or "")
     if key:find("^pickup:") or goal.mailbox then return "errand" end
     return nil
@@ -270,10 +277,13 @@ local function campAt(order, k, last, from, place, o)
         local s = order[i]
         local kind = (s.visit or 1) == 1 and B.CampKind(s.goal) or nil
         if kind == "errand" and (going or soft or (hereLeft and o.away[s.key] and not (o.tour and o.tour[s.key]))) then kind = nil end
+        -- (Training: in the town the way leaves from. Beside its flight master will do while the trip isn't begun.)
+        local town = kind == "train" and o.town ~= nil and o.town(from, (o.leg(from, s)))
+        if kind == "train" and (going or soft) and not town then kind = nil end
         if kind and not kinds[s.key] then
             local there = place and straightTo(place, s)
             local mine = straightTo(from, s)
-            local near = there and there <= (active[s.key] and B.CAMP_STAY or B.CAMP)
+            local near = town or there and there <= (active[s.key] and B.CAMP_STAY or B.CAMP)
             if not near and mine and mine <= (active[s.key] and B.STAY or B.NEAR) then
                 local _, walk = o.leg(from, s)   -- (as the plan prices the way: not up a cliff)
                 near = walk <= (active[s.key] and B.STAY or B.NEAR)
@@ -319,7 +329,7 @@ local function campAt(order, k, last, from, place, o)
     local base, stay = o.cost(order), false
     for key in pairs(cand) do if active[key] then stay = true end end
     local owedBack = {}
-    for key in pairs(cand) do if kinds[key] ~= "bags" then owedBack[key] = true end end
+    for key in pairs(cand) do if kinds[key] ~= "bags" and kinds[key] ~= "train" then owedBack[key] = true end end
     if next(owedBack) then
         local _, rest = split(owedBack)
         rec.back = base - o.cost(rest)
@@ -328,9 +338,9 @@ local function campAt(order, k, last, from, place, o)
             ready()
         end
     end
-    -- What stopping costs, with fewer and fewer of them until it's a short walk.
-    while next(cand) do
-        local taken, rest = split(cand)
+    -- The order with these steps before the way there. -> it, the steps in their order, the rest as it was
+    local function with(set)
+        local taken, rest = split(set)
         -- From where the way there leaves you, nearest to nearest, each after what it waits for.
         local group, at = {}, from
         while #taken > 0 do
@@ -352,9 +362,25 @@ local function campAt(order, k, last, from, place, o)
         for i = 1, k - 1 do new[i] = rest[i] end
         for _, s in ipairs(group) do new[#new + 1] = s end
         for i = k, #rest do new[#new + 1] = rest[i] end
-        local cost = o.cost(new)
+        return new, group, rest
+    end
+    -- (Walking out of the town already: training only when it's as good as on the way.)
+    if (going or soft) and o.leaving and o.leaving((o.leg(o.me, far))) then
+        for key in pairs(cand) do
+            if kinds[key] == "train" then
+                local new, _, rest = with({ [key] = true })
+                if o.cost(new) - o.cost(rest) > B.DETOUR then drop(key, "you're on your way out of here") end
+            end
+        end
+        ready()
+    end
+    -- What stopping costs, with fewer and fewer of them until it's a short walk.
+    while next(cand) do
+        local new, group, rest = with(cand)
+        local cost, most = o.cost(new), stay and B.STOP_STAY or B.STOP
+        for key in pairs(cand) do if kinds[key] == "train" then most = math.max(most, B.TRAIN_STOP) end end
         rec.stop = cost - o.cost(rest)
-        if rec.stop <= (stay and B.STOP_STAY or B.STOP) then
+        if rec.stop <= most then
             local info = { key = far.key, text = rec.text, leads = o.leads and o.leads(far.goal) or nil, going = rec.going, camp = true, place = not travel and rec.place or nil,
                            saves = base - cost, back = rec.back, stop = rec.stop, first = new[1].key, set = {}, texts = {}, at = k }
             for _, s in ipairs(group) do
@@ -466,7 +492,10 @@ function B.Opts(by, spent)
     -- leave from, so the camp's finished hand-ins still go before it (B.Camp).
     local RS = ns.routeSettle
     local held = (by == "arrived" and "arrived") or (by == "frozen" and RS and RS.frozen and RS.frozen.why == RS.AT_IT and RS.AT_IT) or nil
-    return { hold = B.HOLDS[by or ""] or false, held = held, by = by, active = B.active and B.active.set or B.owed and B.owed.set or nil,
+    local TS, N = ns.trainStop, ns.nav
+    return { hold = B.HOLDS[by or ""] or false, held = held, by = by,
+        town = TS.Same, leaving = function(to) return TS.Leaving(TS.town, N:PlayerPos(), to) end,   -- (26.53.42)
+        active = B.active and B.active.set or B.owed and B.owed.set or nil,
         going = function(key, yards)
             return key ~= nil and (key == spent or key == owed or B.Under(B.under, key, yards))
                 or B.Going(ns.routeWatch and ns.routeWatch.trip0, key, yards, time())
@@ -568,7 +597,7 @@ function B.CampLines(looked)
         out[#out + 1] = string.format("leaving for %s%s from %s: %s%s", tostring(r.text), r.at > 1 and string.format(" (step %d)", r.at) or "",
             r.place and string.format("%s, %d yd from %s", tostring(r.place), math.floor(r.yards + 0.5), r.at > 1 and "the step before" or "you")
                 or r.at > 1 and "the step before" or "where you stand",
-            #parts > 0 and table.concat(parts, "; ") or "nothing to hand in there",
+            #parts > 0 and table.concat(parts, "; ") or "nothing to hand in or learn there",
             (r.back or r.stop) and string.format(" [%s%s%s]", r.back and string.format("%d yd to come back", math.floor(r.back + 0.5)) or "",
                 r.back and r.stop and ", " or "", r.stop and string.format("%d to stop there", math.floor(r.stop + 0.5)) or "") or "")
     end

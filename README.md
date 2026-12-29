@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Train before you leave town, and right-click any profession step** (26.53.42, not checked in game yet): training you can do now goes before the zeppelin, boat, flight or long ride, with one trainer named. A
+  right-click on a profession's tab, line, arrow or mark opens that step's menu: point the arrow there or at the trainer, put it on your custom route, hide it, or do only that profession for now.
 - **A missing buff stays on screen until you cast it** (26.53.41, not checked in game yet): out of a fight, out in the world, the button with Buffs has it on its plain key,
   before a quest's item, loot, a snack or an elixir. Two off: one press each, then what was there before.
 - **A gear set clicked in a fight goes on as soon as it ends** (26.53.40, not checked in game yet): its icon glows gold with a small clock while it waits; click again to cancel. "Wear it" on an
@@ -1084,6 +1086,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Several enemies on you**: with three or more on you the target button's icon shows your class's
   way out before more heals (a druid: War Stomp, Rejuvenation, Bear Form, then Demoralizing Roar and
   Swipe). A class adds its own with `overwhelmed` in its rotation.
+- **Training is on your route** (26.53.42): the Trainers tick decides, not how profession steps show. In a town with a trainer it
+  comes before you leave; elsewhere it waits until the route passes one, unless the profession is at its cap.
 - **What to do with each profession** (0.35.1025): one choice on each profession's row in Flow
   Professions (and in the profession arrow's right-click menu). **Level it as I go**: its materials
   are kept and gathered on your route, and Flow never sends you to buy for it. **Level it fast**:

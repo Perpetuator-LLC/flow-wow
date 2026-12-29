@@ -27,8 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.41; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.42; unchecked)
 
+- [ ] (26.53.42) In a city with a trainer for a profession of yours that's within 25 of its cap (Herbalism 210/225 in Undercity), with a zeppelin, boat or flight as the next step. **See:** "Train Artisan Herbalism (one name)" comes first, the way out
+  second, whatever way profession steps show; its tooltip has the other trainers, none of the other faction. Train. **See:** the zeppelin is first again. Untick Trainers. **See:** no training on the route. **(unchecked)**
+- [ ] (26.53.42) The same profession out in the world, no trainer near. **See:** no detour for it; "off the route" in the diagnostics says it waits for the next town you pass with a trainer. **(unchecked)**
+- [ ] (26.53.42) Right-click, one after the other: a profession's tab in the Flow Router, a line of its drawer, the professions' line in the Flow Tracker, the small profession arrow, its mark on the map and on the minimap. **See:** each opens a
+  menu at once: the step's name, Open it, Point the arrow here, Add to my custom route (hold Ctrl: Set as), Later, Hide; then that profession's choices; the others under one entry at the end. On a herb's mark: only Point the arrow here, and the arrow
+  goes to that herb. **(unchecked)**
+- [ ] (26.53.42) In that menu click "Point the arrow at the trainer", then "Do only Herbalism for now". **See:** the arrow goes to the trainer; then the route is only Herbalism, and the same entry reads "Stop doing only Herbalism" and brings your route back. **(unchecked)**
+- [ ] (26.53.42) `/flow professions`, Herbalism's button. **See:** "Level it as I go" and "Don't level it: sell what I gather"; the button's own words fit. Alchemy's: the three as before. **(unchecked)**
 - [ ] (26.53.41) Out in the world, let a buff of yours run out or right-click it off, and don't press anything for two minutes. **See:** the button with Buffs shows
   that buff on its plain key all the time, its edge pulsing; its tooltip is the spell's. Target a mob near you without attacking. **See:** still the buff (with Buffs on button 1: your opener). **(unchecked)**
 - [ ] (26.53.41) Two buffs off, standing where a quest's item is used. **See:** press, press: the two buffs, then the item, and it stays there while you read the quest. **(unchecked)**

@@ -1418,7 +1418,10 @@ function N:Collect(gathered)
     -- off for every custom route, so every profession step riding along (the Profession steps tick under
     -- Route) took the main arrow, whatever way you chose to show them. The way you chose holds in every
     -- mode now; a step you picked yourself (its line, the dot, its ^) is the exception.
-    local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), N.PickedKeep())
+    -- (26.53.42) Only gathering, making and buying: training goes by the Trainers tick (N.ProfPlace).
+    local keepIt = N.PickedKeep()
+    local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), keepIt)
+    ns.trainStop.Mark(quest, keepIt)
     N.profGoals = prof
     N.profDirty = true
     goals = quest
@@ -1436,13 +1439,14 @@ function N:Collect(gathered)
     N.planDirty = true
 end
 
--- A profession step: a skill-up step (SkillPlan.lua) or a profession errand
--- (train or skill up a profession). Class training is not one: it stays on
--- the quest arrow.
+-- The kind of step it is: the tick that puts it on the route (Goals.lua's routeKinds).
+function N.StepKind(g) return g.routeKind or N.KindOf(g, UnitLevel("player")) end
+-- A profession step: gathering, making or buying for a profession, which how profession steps show is about. (26.53.42)
+-- The step's kind decides, and nothing else: training, a profession's too, is another kind with a tick of its own.
+-- ("Train Artisan Herbalism ... That should be on my route.")
 function N.IsProfessionStop(g)
     if not g or g.milestone then return false end
-    if g.provider == "skillplan" then return true end
-    return g.provider == "errands" and g.key ~= "train:class"
+    return N.StepKind(g) == "professions"
 end
 
 -- The faint profession arrow: off unless you tick it (arrow menu, Options,
@@ -2535,10 +2539,17 @@ function N.SplitProfessions(list, on, keep)
     if not on then return list, {} end
     local quest, prof = {}, {}
     for _, g in ipairs(list) do
-        if N.IsProfessionStop(g) and not (keep and keep(g)) then prof[#prof + 1] = g else quest[#quest + 1] = g end
+        if N.ProfPlace(g, on, keep) == "beside" then prof[#prof + 1] = g else quest[#quest + 1] = g end
     end
     if #quest == 0 then return list, {} end
     return quest, prof
+end
+-- (26.53.42) Where one step goes, and by which rule (the diagnostics say it): "beside" the route or on it.
+function N.ProfPlace(g, on, keep)
+    if not N.IsProfessionStop(g) then return "route", ns.trainStop.Is(g) and ns.trainStop.Why(g) or "not a profession step" end
+    if not on then return "route", "profession steps show on the route" end
+    if keep and keep(g) then return "route", "you picked it yourself" end
+    return "beside", "gathering, making and buying go by how profession steps show"
 end
 -- (0.35.822) A step you picked yourself stays on the main route whatever way profession steps show:
 -- the next step you chose (its ^: N.selection.first) or a step that is a line of your custom route on
@@ -2587,18 +2598,20 @@ end
 -- the minimap (MinimapPin.lua) with a pointer to the nearest; "route", "under", "beside": on the route,
 -- on the route with the needle, the small arrow (N.ProfMode).
 -- (0.35.632) The four ways, in the profession arrow's own menu and under Route, Professions alike.
+-- (26.53.42) What they're about: not training, which has a tick of its own.
+N.PROF_WHAT = "Gathering, making and buying for your professions; training stays on your route (its tick is Trainers). "
 N.PROF_WAYS = {
     { mode = "minimap", text = "On the minimap only",
-      tip = "Off the route and no arrow: the minimap points to the next profession step (or the nearest herb or ore that raises your skill), and the Flow Tracker names it above your top step." },
+      tip = N.PROF_WHAT .. "Off the route and no arrow: the minimap points to the next profession step (or the nearest herb or ore that raises your skill), and the Flow Tracker names it above your top step." },
     { mode = "route", text = "On the route",
-      tip = "Profession steps are steps on the one route, where the Flow key does their steps." },
+      tip = N.PROF_WHAT .. "They're steps on the one route, where the Flow key does their steps." },
     { mode = "under", text = "A faint needle under the main arrow",
-      tip = "Profession steps get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
+      tip = N.PROF_WHAT .. "They get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
     { mode = "beside", text = "A small arrow of their own",
-      tip = "Profession steps get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag moves both arrows; Ctrl + right-drag pulls it away on its own; right-click it for its words above or under it. The main arrow keeps its size." },
+      tip = N.PROF_WHAT .. "They get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag moves both arrows; Ctrl + right-drag pulls it away on its own; right-click it for its words above or under it. The main arrow keeps its size." },
     -- (0.35.975, a contributor's, pull request 64) One more way, off unless you choose it.
     { mode = "echo", text = "Echo of the main arrow (not checked in game yet)",
-      tip = "Not checked in game yet. Profession steps get a route of their own and a violet see-through copy of the main arrow behind it, pointing to the profession step. "
+      tip = "Not checked in game yet. " .. N.PROF_WHAT .. "They get a route of their own and a violet see-through copy of the main arrow behind it, pointing to the profession step. "
           .. "While the two point within about 30 degrees of each other it sits tucked under the main arrow; past that it slides out below it, "
           .. "where you can click it, right-click it for its options, or Ctrl + drag it. The main arrow then only takes you to the rest." },
 }
@@ -2631,6 +2644,29 @@ function N.ProfArrowLines()
             tostring(h:IsShown()), tostring(f:IsShown()), tostring(h.mode), tostring(h.arrow and h.arrow:IsShown()), tostring(h.side), tostring(h.slid),
             tostring(p), rel == f and "the arrow" or tostring(rel and rel.GetName and rel:GetName()), tostring(rp), x or 0, y or 0, h:GetScale() or 0)
     end
+    for _, l in ipairs(N.ProfPlaceLines()) do out[#out + 1] = l end
+    return out
+end
+-- (26.53.42) For the diagnostics: each profession step and each training, on the route or beside it, and the rule that put
+-- it there (N.ProfPlace). only: "route" or "beside" (nil: both)
+N.PLACE_LINES = 20
+function N.ProfPlaceLines(only)
+    local out, more = {}, 0
+    local on, keep = N:ProfPointerOn(), N.PickedKeep()
+    for i, list in ipairs({ goals, N.profGoals or {} }) do
+        for _, g in ipairs(list) do
+            if N.IsProfessionStop(g) or ns.trainStop.Is(g) then
+                local place, why = N.ProfPlace(g, on, keep)
+                if i == 1 and place == "beside" then place, why = "route", "nothing else is left for the route" end
+                if not only or place == only then
+                    if #out < N.PLACE_LINES then
+                        out[#out + 1] = string.format("  %s [%s]: %s the route: %s", tostring(g.text or g.title), tostring(g.key), place == "beside" and "beside" or "on", why)
+                    else more = more + 1 end
+                end
+            end
+        end
+    end
+    if more > 0 then out[#out + 1] = string.format("  and %d more", more) end
     return out
 end
 function N:SetProfMode(mode)
@@ -5265,7 +5301,7 @@ function N.NeverWaits(key)
     if type(key) ~= "string" then return false end
     if key:find("^flightpath:") or key:find("^tour:") then return true end   -- (26.53.9: a trip there and back: RoundTrip.lua)
     if key:find("^fly:") then return true end   -- (0.35.807: the walk to a flight you take, FlightStep.lua)
-    return key:find("^train:") ~= nil and key ~= "train:class"
+    return ns.trainStop.Key(key) and key ~= "train:class"
 end
 
 -- Which steps hold you in `zone` (here) and which wait (away); nil, nil when
@@ -5378,8 +5414,9 @@ function N.HubBusiness(g, d, present, nothingToLearn, radius)
     -- (Not while a step it goes after is still on the route: training after
     -- the Bear Form quest, Needs.lua. The town's errands go first and would
     -- otherwise pull it ahead of what it waits for.)
-    if g.key:find("^train:") then
-        if g.cost or (g.key == "train:class" and nothingToLearn) or not ready(g, present) then return nil end
+    -- (26.53.42: a profession's price is no reason against it: one you can't pay isn't on the route at all.)
+    if ns.trainStop.Key(g.key) then
+        if g.key == "train:class" and (g.cost or nothingToLearn) or not ready(g, present) then return nil end
         return d <= N.TRAIN_NEAR and "train" or nil
     end
     if d > (radius or HUB_RADIUS) then return nil end
@@ -5399,7 +5436,7 @@ function N:PickupKeys(radius)
     local near, turnins, nTurnins = {}, {}, 0
     for _, g in ipairs(goals) do
         -- (Distances only for what can be hub business: some goals have many spawn points.)
-        if g.provider == "pickups" or g.provider == "dungeon" or g.key:find(":done$") or g.key:find("^train:") then
+        if g.provider == "pickups" or g.provider == "dungeon" or g.key:find(":done$") or ns.trainStop.Key(g.key) then
             local _, d = nearestPoint(g, p)
             local kind = N.HubBusiness(g, d, present, trained, radius)
             -- Turn-ins and training take no quest log slot; each turn-in frees one.
@@ -5982,6 +6019,7 @@ function N:Options(sel)
     -- (see N.AreaSplit).
     local here, away
     local p = self:PlayerPos()
+    ns.trainStop.AtPlan(goals, p)   -- (26.53.42: training in the town you're in)
     local zone = p and N.ZoneOf(p.map)
     -- (26.51.21) The focus is the picked zones still being worked: one done for now (nothing there at your
     -- level, N.ZoneWork) keeps its tick but leaves the Tracker's line, and comes back by itself when there's
@@ -6217,6 +6255,7 @@ local function choose(p)
         if not ok then N.lastError = "planner: " .. tostring(result) end
         if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
         if ok and not shared then pcall(ns.roundTrip.Rows, plan) end   -- (26.53.9: a trip's steps across the sea, in their place)
+        pcall(ns.trainStop.AfterPlan, plan)   -- (26.53.42: the trainer it goes to, by name)
         planAt, N.planDirty = now, false
         N.planReadAt = N.gatheredFrom   -- (0.35.826: the plan knows the game as it was then)
         N.planPos = { cont = pp.cont, wx = pp.wx, wy = pp.wy }
@@ -7987,12 +8026,7 @@ local function buildArrow()
                 items[#items + 1] = { sep = true }
             elseif current then
                 local g = current.goal
-                items[#items + 1] = { title = true, text = g.text or g.title or "This step" }
-                items[#items + 1] = { text = "Open it", func = function() N:OpenStop(g) end }
-                items[#items + 1] = N.LaterItem(g)
-                items[#items + 1] = N.LaterLevelsItem(g)   -- (26.51.18)
-                items[#items + 1] = { text = "Hide this step", func = function() N:Hide(g.key) end }
-                if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
+                for _, it in ipairs(ns.stepMenu.AddProf(ns.stepMenu.Items(g), g)) do items[#items + 1] = it end   -- (26.53.42: one list)
                 items[#items + 1] = { sep = true }
             end
             -- (0.35.609) The arrow's own settings, a section of their own here: its look and what it
@@ -8070,13 +8104,13 @@ local function buildArrow()
     f.prof.hit:SetSize(240, 16)
     f.prof.hit:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     f.prof.hit:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then f:GetScript("OnClick")(f, button)
+        if button == "RightButton" then N.OpenProfMenu(ns.stepMenu.Now(f))   -- (26.53.42: that step's; it was the main arrow's)
         elseif N.profChoice then N:OpenStop(N.profChoice.goal) end
     end)
     f.prof.hit:SetScript("OnEnter", function(self)
         if not N.profChoice then return end
         ns.Tip(self, "ANCHOR_TOP")
-        N:FillTooltip(GameTooltip, N.profChoice.goal, "Profession step (the faint arrow). Click: open it. Right-click: options.")
+        N:FillTooltip(GameTooltip, N.profChoice.goal, "Profession step (the faint arrow). Click: open it. Right-click: menu.")
         GameTooltip:Show()
     end)
     f.prof.hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -8170,7 +8204,7 @@ local function buildArrow()
             if ns.MoveKeyDown() then
                 N.SetProfFree(false)   -- (Ctrl + right-click: Docked again, beside the main arrow)
             else
-                N.OpenProfMenu(self)
+                N.OpenProfMenu(ns.stepMenu.Now(self))
             end
         elseif not ns.MoveKeyDown() and N.profChoice then
             N:OpenStop(N.profChoice.goal)
@@ -8245,7 +8279,7 @@ end
 function N.ProfMoveTip(free)
     local move = "Ctrl + drag: move both arrows. Ctrl + right-drag: pull this one away."
     if free then move = "Ctrl + drag: move it. Ctrl + right-click: back beside the main arrow." end
-    return "Click: open its step. Right-click: its options. " .. move
+    return "Click: open its step. Right-click: menu. " .. move
 end
 function N.SetProfFree(on)
     ns.db.nav.profFree = on and true or nil
@@ -8259,7 +8293,8 @@ end
 -- "Profession steps", and the small arrow's own options after another line and "The small profession
 -- arrow": "the horizontal rule above the on the minimap only will make it clear that those 4 are
 -- grouped, and then the top ones are for the arrow."
-function N.ProfMenuItems(head)
+-- skip: a profession whose choice is said already (26.53.42).
+function N.ProfMenuItems(head, skip)
     local cfg = ns.db.nav
     local items = {}
     if head ~= false then items[1] = { title = true, text = "Profession steps" }
@@ -8275,12 +8310,12 @@ function N.ProfMenuItems(head)
     end
     -- (0.35.635) And off: none of the four ("there should be the off").
     items[#items + 1] = { text = "Off: no profession steps anywhere", radio = true, stay = true, checked = N.ProfShow() == "off",
-        tip = "Profession steps aren't on the route, the minimap or the map. Choose one of the ways above to have them back.",
+        tip = "They aren't on the route, the minimap or the map; training stays on your route (its tick is Trainers). Choose one of the ways above to have them back.",
         refresh = function(it) it.checked = N.ProfShow() == "off" end,
         func = function() if N:Includes("professions") then N:SetKind("professions", false) end end }
     -- (0.35.1025) What to do with each profession (ProfChoice.lua): the same choice as on its row in Flow Professions.
     local PC = ns.profChoice
-    local okC, choices = pcall(function() return PC and PC.RouteMenuItems() or {} end)
+    local okC, choices = pcall(function() return PC and PC.RouteMenuItems(skip) or {} end)
     if okC and #choices > 0 then
         items[#items + 1] = { rule = true }
         for _, it in ipairs(choices) do items[#items + 1] = it end
@@ -8329,9 +8364,10 @@ function N.EchoMenuItems()
     end
     return out
 end
-function N.OpenProfMenu()
+-- what: the step, mark or profession clicked (StepMenu.lua SM.Prof: its own entries first); nil: only how they show.
+function N.OpenProfMenu(what)
     if not (ns.menu and ns.menu.Open) then return false end   -- (26.51.47: in a fight too, as every Flow menu: Menu.InFightOn)
-    ns.menu:Open(N.ProfMenuItems())
+    ns.menu:Open(ns.stepMenu.Prof(what), { fightOK = true })
     return true
 end
 

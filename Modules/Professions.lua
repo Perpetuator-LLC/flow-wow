@@ -152,8 +152,8 @@ local function build()
             GameTooltip:AddLine("What to do with " .. self.prof, 1, 0.82, 0)
             for _, m in ipairs(PC.Choices(self.prof)) do
                 local on = PC.Of(self.prof) == m
-                GameTooltip:AddLine((on and "> " or "   ") .. PC.LABEL[m], on and 0.2 or 0.8, on and 0.9 or 0.8, on and 0.3 or 0.8)
-                GameTooltip:AddLine("      " .. PC.TIP[m], 0.6, 0.6, 0.6, true)
+                GameTooltip:AddLine((on and "> " or "   ") .. PC.Label(self.prof, m), on and 0.2 or 0.8, on and 0.9 or 0.8, on and 0.3 or 0.8)
+                GameTooltip:AddLine("      " .. PC.Tip(self.prof, m), 0.6, 0.6, 0.6, true)
             end
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
@@ -246,7 +246,7 @@ function P:FillChoices()
     if not (frame and PC) then return end
     for _, b in ipairs(frame.choices or {}) do
         local m = PC.Of(b.prof)
-        b:SetText((m == PC.FAST and "|cff33e64d" or m == PC.NOTNOW and "|cff999999" or "") .. PC.SHORT[m] .. ((m ~= PC.ASGO) and "|r" or ""))
+        b:SetText((m == PC.FAST and "|cff33e64d" or m == PC.NOTNOW and "|cff999999" or "") .. PC.Short(b.prof, m) .. ((m ~= PC.ASGO) and "|r" or ""))
     end
 end
 P.FillKeeps = P.FillChoices   -- (its name before 0.35.1025)

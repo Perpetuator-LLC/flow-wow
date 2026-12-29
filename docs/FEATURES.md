@@ -111,6 +111,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.42** Training you can do now is a step of the route however profession steps show, before you leave the town you're in; elsewhere it waits until the route passes a trainer; the step names the one it goes to (not checked in game yet). *Just happens; the Trainers tick under Route*
 - **26.53.37** "On your way": one heading for the kills and items you get in passing and what your professions can gather here, the same in both windows; the tooltip says where most of them are; the zones being finished are named in the Flow Router only (not checked in game yet). *The top of the Flow Router, with the map open; the Flow Tracker, under your steps; click "and N more on the way" for the rest*
 - **26.53.26** Trips are weighed at the speed of your long walks, learned for each character, so a few steps in another form don't change the flight (not checked in game yet). *Just happens; `/flow transit` says the speed*
 - **26.53.25** A walk between zones is as long as the trails you've walked, a spot where the map only changes its name is no way through, and of two flights about as quick the chosen one stays (not checked in game yet). *Just happens; `/flow gates` lists what's set aside*
@@ -397,6 +398,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.42** Right-click a profession step wherever it shows and act on it: open it, point the arrow there or at its trainer, your custom route, later, hide; then that profession's choices and "Do only Herbalism for now" (not checked in game yet). *Right-click a profession's tab or line, the small arrow, a mark on the map or the minimap*
 - **26.53.11** A green recipe doesn't use up a material the levelling guide's better recipe takes when you only have to learn that one; the material names it and who sells it (not checked in game yet). *Point at the material; Flow Professions, point at a profession's button*
 - **26.53.11** Who sells a recipe is learned from the vendors you open, for the route's buying steps, and shared with `/flow places share` (not checked in game yet)
 - **26.52.3** Professions mode: tick which professions (or all) and the whole route is raising them, to 300, no quests, until you stop it; a cap or a high level area is said plainly; Buy what it needs is a tick (not checked in game). *The Flow menu, Professions; the violet bar under the Flow Tracker stops it; `/flow prof focus fishing|all|buy|off`*

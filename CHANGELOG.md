@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.42
+
+Not checked in game yet:
+
+- **Training you can do now is on your route, and comes before you leave town.** With a trainer in the city you're in, "Train Artisan Herbalism" goes before the zeppelin, the boat, the flight or a long ride. It no longer matters how your profession steps show: training has a tick of its own, Trainers. Herbs, ore, crafting and buying still show the way you chose.
+- **It doesn't take you far for it.** While the profession can still rise, the step waits until your route passes a trainer. At the cap it is a step like any other, as before. Training you can't pay for waits and shows its price. If you're already walking out of town, Flow doesn't turn you round.
+- **The step names one trainer,** the one your route goes to. The tooltip has the others. Trainers of the other faction are no longer in the list, and a trainer whose window didn't have the rank you were ready for isn't named for it again.
+- **Right-click a profession step and you can act on it.** Open it, point the arrow there, add it to your custom route (Ctrl: make it your custom route), hide it for a while or for good: the same as for any step. It works on the Flow Router's tabs, list and line, the Flow Tracker's line and rows, the small profession arrow, and the marks on the map and the minimap. For a herb, vein, beast or fishing spot you can point the arrow there.
+- **"Point the arrow at the trainer"** is in that menu when you can train that profession.
+- **"Do only Herbalism for now"** is there too: your route is that one profession, no quests, until you click it again.
+- After those come the choices for the profession you clicked. The other professions, and how they show, are under one entry at the end.
+- **Gathering professions have choices that make sense for them:** "Level it as I go" or "Don't level it: sell what I gather". Crafts keep theirs.
+- The diagnostics say, for each profession step, which rule put it on the route or beside it.
+
 ## 26.53.41
 
 Not checked in game yet:

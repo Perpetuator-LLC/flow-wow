@@ -51,6 +51,10 @@ function WO.Words(off, i)
     if c == "after" then
         return string.format("it waits for \"%s\"%s", i.after or tostring(off.key), i.afterWhy and (", which isn't on the route: " .. i.afterWhy) or ", which isn't on the route")
     end
+    -- (26.53.42: a profession's training, TrainStop.lua: it isn't far, it's for later.)
+    if c == "detour" and i.passing then
+        return string.format("it waits for the next town you pass with a trainer (now more than %d yd out of your way)", math.floor((off.yards or 0) + 0.5))
+    end
     if c == "detour" then return string.format("optional, and more than %d yd out of your way", math.floor((off.yards or 0) + 0.5)) end
     if c == "along" then return "optional and spread out: what's left of it after the steps around it is too far out of your way" end   -- (26.52.95)
     if c == "party" then return "your party's shared route leaves it out" end
@@ -129,7 +133,7 @@ function WO.Of(goal, depth)
     local r = WO.Reason(goal)
     if r == false then return nil, nil end
     if not r then return nil, "none" end
-    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone }
+    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone, passing = goal.trainWhen == "passing" }
     local D = ns.dungeons
     -- (26.52.85: a route mode cuts where a custom route would, RouteMode.lua. Its own words: "parked: ..." for a quest.)
     local mode = r.stage == "custom" and ns.routeMode.On()
@@ -183,6 +187,7 @@ function WO.Lines()
     table.sort(kinds)
     table.insert(out, 1, string.format("Flow: %d step(s) known and not on the route%s", #list, #kinds > 0 and ": " .. table.concat(kinds, ", ") or ""))
     if #list > WO.MAX then out[#out + 1] = string.format("  and %d more", #list - WO.MAX) end
+    for _, l in ipairs(ns.nav.ProfPlaceLines("beside")) do out[#out + 1] = l end   -- (26.53.42: split off, so not among those above)
     if #none > 0 and ns.problems and ns.problems.Note then
         ns.problems.Note("route", "off the route", "a step isn't on the route and nothing noted why (see \"off the route\")")
     end

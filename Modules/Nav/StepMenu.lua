@@ -1,0 +1,114 @@
+-------------------------------------------------------------------------------
+-- Flow - Nav/StepMenu.lua
+-- A step's right-click menu, the same wherever the step shows (26.53.42).
+--
+-- "None of these let me just say, take me to the trainer ... when I right click on it, I would expect it to be there.
+-- That should work for whether I'm doing skinning, fishing, whatever." A profession step's right-click opened only how
+-- profession steps show, and the entries of any other step were written out in five places.
+--
+--   SM.Items(g, o)     what any step's menu begins with: Open it, Point the arrow here, Add to my custom route (Ctrl:
+--                      Set as ...), later, hide. The world map's marks and areas, the Flow Router's and Flow Tracker's
+--                      rows and the arrow add their own after it.
+--   SM.AddProf(items)  a profession's step also has what to do with that profession, and under one entry the others and
+--                      how profession steps show.
+--   SM.Prof(what)      both, for what the professions' own line, tabs, drawer, small arrow and marks show. A herb, vein,
+--                      beast or fishing spot isn't a step: only the arrow can be pointed there.
+-------------------------------------------------------------------------------
+
+local _, ns = ...
+local SM = {}
+ns.stepMenu = SM
+
+SM.POINT = "Point the arrow here (your waypoint)"
+SM.OTHERS = "Other professions, and how they show"
+
+local function pointItem(g, point)
+    return { text = SM.POINT, func = function() ns.mapOverlay.PointHere(g, point) end }
+end
+-- o: owner (the frame clicked), point (the spot shown, else the step's nearest), blocked (it waits: can't be picked)
+function SM.Items(g, o)
+    o = o or {}
+    local N = ns.nav
+    local items = {
+        { title = true, text = g.text or g.title or "This step" },
+        { text = "Open it", func = function() N:OpenStop(g, o.owner) end },
+        pointItem(g, o.point),
+        -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
+        -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
+        N.CustomStepItem(g, o.blocked and not (ns.crossings and ns.crossings.CanLead(g)) or false),
+        N.LaterItem(g),
+        N.LaterLevelsItem(g),   -- (26.51.18)
+        { text = "Hide this step", func = function() N:Hide(g.key) end },
+    }
+    if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
+    return items
+end
+-- (0.35.786) Its quest line to your custom route, under the step's own entry (the Flow Router's and Flow Tracker's rows).
+function SM.AddLine(items, g)
+    local line = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
+    if line then table.insert(items, 5, line) end
+end
+
+-- Pure: which profession a step is for, by its key ("train:Herbalism", "skill:Mining:190", "craft:Cooking:Roast"), or nil.
+function SM.ProfOf(g)
+    if not g then return nil end
+    local prof = g.nearby and g.nearby.prof or ns.profFocus.ProfOf(g) or tostring(g.key or ""):match("^%a+:([^:]+)")
+    for _, name in ipairs(ns.api.PROFESSION_NAMES) do if name == prof then return prof end end
+    return nil
+end
+-- A profession's training Flow knows of and you can do, when it isn't the step clicked: "take me to the trainer".
+local function trainerItem(prof, g)
+    for _, x in ipairs(ns.nav:Goals() or {}) do
+        if x ~= g and not x.blockedBy and x.points and x.points[1] and ns.trainStop.Key(x.key) and SM.ProfOf(x) == prof then
+            return { text = "Point the arrow at the trainer", tip = x.text, func = function() ns.mapOverlay.PointHere(x) end }
+        end
+    end
+end
+function SM.AddProf(items, g, prof)
+    prof = prof or SM.ProfOf(g)
+    if not prof and not (g and ns.nav.IsProfessionStop(g)) then return items end
+    if prof then
+        items[#items + 1] = { rule = true }
+        items[#items + 1] = trainerItem(prof, g)
+        items[#items + 1] = { text = "What to do with " .. prof, disabled = true, caption = true }
+        for _, it in ipairs(ns.profChoice.MenuItems(prof)) do items[#items + 1] = it end
+        items[#items + 1] = ns.profFocus.OnlyItem(prof)
+    end
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { title = true, text = SM.OTHERS }
+    local rest = ns.nav.ProfMenuItems(nil, prof)
+    for i = 2, #rest do items[#items + 1] = rest[i] end   -- (its own title: the entry's)
+    return items
+end
+
+-- The menu for something your professions show. what: nil (no one thing: how profession steps show), or
+--   goal (a step, or a herb's or beast's mark), point (its spot), prof (a profession's tab), owner
+function SM.Prof(what)
+    local g = what and what.goal
+    local prof = what and what.prof or SM.ProfOf(g)
+    if not (g or prof) then return ns.nav.ProfMenuItems() end
+    local items
+    if g and not (g.nearby or g.fill) then
+        items = SM.Items(g, what)
+    else
+        items = { { title = true, text = g and (g.text or g.title) or prof } }
+        if g then items[2] = pointItem(g, what.point) end
+    end
+    return SM.AddProf(items, g, prof)
+end
+-- What the professions' line shows now (the Flow Router's, the Flow Tracker's, the small arrow): your next profession
+-- step, else the herb or vein it names.
+function SM.Now(owner)
+    local choice = ns.nav.profChoice
+    if choice and choice.goal then return { goal = choice.goal, point = choice.point, owner = owner } end
+    local T = ns.profTarget.Now()
+    return T and { goal = T.goal, point = T.point, owner = owner } or nil
+end
+-- A profession's tab: its first step on the professions' route, else the nearest of what it gathers here.
+function SM.Tab(prof, owner)
+    for _, s in ipairs(ns.nav.profPlan or {}) do
+        if s.goal and SM.ProfOf(s.goal) == prof then return { goal = s.goal, point = s.point, prof = prof, owner = owner } end
+    end
+    local T = ns.profDrawer.Target(prof)
+    return { goal = T and T.goal, point = T and T.point, prof = prof, owner = owner }
+end

@@ -240,6 +240,14 @@ function TR.TierAsks(prof, level, skill)
     return #bits > 0 and table.concat(bits, " and ") or nil
 end
 
+-- Does the window's filter hide some of the list?
+function TR.Hides()
+    for _, kind in ipairs(GetTrainerServiceTypeFilter and { "available", "unavailable" } or {}) do
+        local ok, shown = pcall(GetTrainerServiceTypeFilter, kind)
+        if not ok or not ns.rotation.Yes(shown, true) then return true end
+    end
+    return false
+end
 function TR.ReadTier()
     if not GetNumTrainerServices then return end
     local prof = ns.places and ns.places.TrainerProfession and ns.places.TrainerProfession()
@@ -267,6 +275,12 @@ function TR.ReadTier()
                             cost = GetTrainerServiceCost and GetTrainerServiceCost(i) or 0 }
     end
     local s = TR.TierService(list, tierName)
+    -- (26.53.42) No line for it though you're ready for it: this trainer doesn't teach it, so the route names another.
+    -- Only a whole list says so: read, with nothing hidden by the window's filter.
+    local npc = ns.api.Safe(UnitName("npc"))
+    if s or (#list > 0 and not TR.Hides() and (SP.Tier(prof, rank, max, UnitLevel("player")) or {}).ready) then
+        SP.NoteTeaches(npc, prof, max, not s)
+    end
     if not s then return end
     ns.db.prof.tierSeen = ns.db.prof.tierSeen or {}
     local was = ns.db.prof.tierSeen[prof]

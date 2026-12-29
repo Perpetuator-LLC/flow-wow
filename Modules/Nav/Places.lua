@@ -105,8 +105,10 @@ end
 -- Silentstride in Bloodhoof Village), and the ones you've trained with.
 function P:TrainersFor(profession)
     local out, seen = {}, {}
-    local function add(name)   -- (0.35.1012: not one marked Not here this session, Nav/ServiceSwap.lua)
-        if name and not seen[name] and not (P.CanUse and not P.CanUse(name, "trainer")) then seen[name] = true; out[#out + 1] = name end
+    -- (0.35.1012: not one marked Not here this session, Nav/ServiceSwap.lua. 26.53.42: nor the other side's: Flow's own
+    -- list has both, so a Horde step named Herbalist Pomeroy and Nancy Songflower among nine.)
+    local function add(name)
+        if name and not seen[name] and not (P.CanUse and not P.CanUse(name, "trainer")) and not P.OtherSide(name) then seen[name] = true; out[#out + 1] = name end
     end
     for _, t in ns:Each("trainerNames") do
         for _, name in ipairs(t[profession] or {}) do add(name) end
@@ -315,6 +317,53 @@ function P.SharedSpot(name, faction)
     if s and s.map and P.FriendlyTo(s.f, faction) then return s end
 end
 
+-- An NPC in the quest data: by its number (its name checked), then by name. nil: not there, or not looked up yet
+local function npcOf(name)
+    local id = npcId(name)
+    if id and ns.quests.QuestieGet then
+        local n = ns.quests:QuestieGet("GetNPC", id)
+        if n and n.name == name then return n end
+    end
+    local found = ns.quests.NPCsByName and ns.quests:NPCsByName({ name })
+    return found and found[name] or nil
+end
+-- (26.53.42) Is this NPC known to be the other side's? Not known: no. Who they serve doesn't change, so a yes or no the
+-- data gave is kept.
+P.side = {}
+function P.OtherSide(name)
+    local mine = UnitFactionGroup and UnitFactionGroup("player")
+    if not mine then return false end
+    local flag = P.side[name]
+    if not flag then
+        local npc = npcOf(name)
+        local shared_ = not npc and P.Shared().npcs[name] or nil
+        flag = npc and npc.friendlyToFaction or shared_ and shared_.f or nil
+        if npc and flag then P.side[name] = flag end
+    end
+    return not P.FriendlyTo(flag, mine)
+end
+-- (26.53.42) The names with a place your side can use, the nearest to you first (those across the sea last), and each
+-- one's nearest spot. The ones Flow can't place come after them, as they were. -> names, how many have a place
+function P:NearestFirst(names)
+    local N = ns.nav
+    local me = N and N.PlayerPos and N:PlayerPos() or nil
+    local list, rest = {}, {}
+    for i, name in ipairs(names or {}) do
+        local best
+        for _, pt in ipairs(self:Points(name)) do
+            local cont, wx, wy = N:ToWorld(pt.map, pt.x, pt.y)
+            local d = me and me.wx and wx and cont == me.cont and ns.api.Dist(me.wx, me.wy, wx, wy) or math.huge
+            if not best or d < best then best = d end
+        end
+        if best then list[#list + 1] = { name = name, d = best, i = i } else rest[#rest + 1] = name end
+    end
+    table.sort(list, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.i < b.i end)
+    local out = {}
+    for i, e in ipairs(list) do out[i] = e.name end
+    for _, name in ipairs(rest) do out[#out + 1] = name end
+    return out, #list
+end
+
 function P:Points(name)
     local points = {}
     local spot = ns.db.places[name]
@@ -324,16 +373,7 @@ function P:Points(name)
         local s = P.SharedSpot(name, UnitFactionGroup and UnitFactionGroup("player"))
         if s then points[#points + 1] = { map = s.map, x = s.x, y = s.y } end
     end
-    local npc
-    local id = npcId(name)
-    if id and ns.quests.QuestieGet then
-        local n = ns.quests:QuestieGet("GetNPC", id)
-        if n and n.name == name then npc = n end
-    end
-    if not npc then
-        local found = ns.quests.NPCsByName and ns.quests:NPCsByName({ name })
-        npc = found and found[name] or nil
-    end
+    local npc = npcOf(name)
     -- Only your own faction's NPCs (Questie: friendly to "A", "H" or "AH").
     if npc and not P.FriendlyTo(npc.friendlyToFaction, UnitFactionGroup and UnitFactionGroup("player")) then
         self.missing[name] = nil

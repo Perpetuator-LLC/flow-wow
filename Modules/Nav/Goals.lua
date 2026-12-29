@@ -2126,19 +2126,19 @@ ns:Register("navGoal", "errands", {
 
         for _, g in ipairs(goals) do
             local points = {}
-            local names = ns.places:TrainersFor(g.profession)
+            local names = ns.places:NearestFirst(ns.places:TrainersFor(g.profession))   -- (26.53.42: it names one of them)
             for _, npc in ipairs(names) do
-                for _, pt in ipairs(ns.places:Points(npc)) do points[#points + 1] = pt end
+                for _, pt in ipairs(ns.places:Points(npc)) do pt.npc = npc; points[#points + 1] = pt end
             end
             if #points > 0 then
                 out[#out + 1] = {
                     key = "train:" .. g.profession, weight = g.optional and 1.4 or 1.0, optional = g.optional, points = points,
                     npcs = names,
-                    title = g.why, text = g.why .. " (" .. table.concat(names, " / ") .. ")",
+                    title = g.why, trainText = g.why,
                     because = string.format("%s is in your profession plan, and you haven't learned it.", g.profession),
-                    details = { g.why .. " at " .. table.concat(names, " or ") .. ".",
-                                g.optional and "Optional, so the arrow only picks it when you're close by." or nil },
+                    details = { g.optional and "Optional, so the arrow only picks it when you're close by." or nil },
                 }
+                ns.trainStop.Name(out[#out], names[1])
             end
         end
 
@@ -2398,14 +2398,16 @@ ns:Register("routeKind", "training", { order = 40, default = true, profMode = tr
     label = "Trainers: class, weapon skills, riding, professions", short = "training",
     tip = "Your class trainer when spells are waiting, a weapon master when a weapon in your bags would be an upgrade, riding, "
         .. "the next step of a profession you have (Journeyman Cooking, once you can learn and pay it), "
-        .. "and a recipe your profession plan needs from a trainer (Silk Bandage for First Aid).",
+        .. "and a recipe your profession plan needs from a trainer (Silk Bandage for First Aid). "
+        .. "They're steps of your route however your profession steps show, and in a town with a trainer they come before you leave it.",
     match = function(g) return g.key == "train:class" or g.provider == "weaponskill" or g.provider == "mount" or learnStep(g) or profTraining(g) end })
 
 ns:Register("routeKind", "professions", { order = 50, default = false, custom = false, withDungeon = false, profMode = true,   -- (0.35.586: nodes only by default)
     label = "Profession steps", short = "professions",   -- (0.35.773: "Professions" is the window, Menu.lua)
     tip = "Learning a profession you planned, and gathering, fishing and crafting stops when a skill is behind your level. "
         .. "Off (the usual since 0.35.586): herbs and ore near you show on the minimap and in the Flow Tracker, and the route doesn't go for them. "
-        .. "On: on the route with everything else, or on their own faint arrow (the line below), under the main one or beside it.",
+        .. "On: on the route with everything else, or on their own faint arrow (the line below), under the main one or beside it. "
+        .. "Training stays on your route either way: its tick is Trainers.",
     match = function(g) return g.provider == "skillplan" or g.provider == "craftbuy" or (g.provider == "errands" and g.key ~= "train:class") end })
 
 ns:Register("routeKind", "town", { order = 60, default = true,

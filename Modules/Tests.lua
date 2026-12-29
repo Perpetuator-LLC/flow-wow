@@ -3866,12 +3866,12 @@ end)
 ns:Register("test", "faint profession arrow: which steps, and when it shows", function(t)
     local N = ns.nav
     t:ok(N.IsProfessionStop({ key = "step:1", provider = "skillplan" }), "a skill-up step")
-    t:ok(N.IsProfessionStop({ key = "train:Mining", provider = "errands" }), "profession training")
+    t:ok(not N.IsProfessionStop({ key = "train:Mining", provider = "errands" }), "profession training is training: the Trainers tick's (26.53.42)")
     t:ok(not N.IsProfessionStop({ key = "train:class", provider = "errands", milestone = true }), "class training stays on the quest arrow")
     t:ok(not N.IsProfessionStop({ key = "123:1", provider = "questie" }), "a quest objective isn't one")
-    local q, m = { key = "1:1", provider = "questie" }, { key = "train:Mining", provider = "errands" }
+    local q, m = { key = "1:1", provider = "questie" }, { key = "skill:Mining", provider = "skillplan" }
     local quest, prof = N.SplitProfessions({ q, m }, true)
-    t:ok(#quest == 1 and quest[1] == q and #prof == 1 and prof[1] == m, "on: quests on the main arrow, the trainer on the faint one")
+    t:ok(#quest == 1 and quest[1] == q and #prof == 1 and prof[1] == m, "on: quests on the main arrow, the vein on the faint one")
     quest, prof = N.SplitProfessions({ q, m }, false)
     t:ok(#quest == 2 and #prof == 0, "off: everything on the main arrow")
     quest, prof = N.SplitProfessions({ m }, true)

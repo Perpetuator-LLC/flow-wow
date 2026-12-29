@@ -89,7 +89,7 @@ function PT.Lines(T, o)
     if not T then
         add("Your professions, on the side", th.current)
         add("Nothing to go to right now: no profession step, and no herb or ore near you that still raises your skill.")
-        add("Right-click: how profession steps show.", th.muted)
+        add("Right-click: menu.", th.muted)
         return out
     end
     local node = T.kind == "node"

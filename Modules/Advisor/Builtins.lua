@@ -433,10 +433,10 @@ ns:Register("advisor", "professions", {
         local _ = ns:ClassData()
         for _, p in ipairs(ns:ProfessionPlan()) do
             if not collapsed and not ns.api.Skill(p.name) then
-                local who = ns.places and ns.places:TrainersFor(p.name) or {}
+                local who = ns.places and ns.places:NearestFirst(ns.places:TrainersFor(p.name)) or {}
                 out[#out + 1] = { importance = p.optional and 25 or 50,
                     text = string.format("Learn %s%s%s", p.name,
-                        #who > 0 and (" from " .. table.concat(who, " or ")) or "",
+                        who[1] and (" from " .. who[1]) or "",   -- (26.53.42: the nearest, not all nine)
                         p.optional and " (optional)" or ""),
                     improves = { "Professions" }, goalKey = "train:" .. p.name }
                 primaries = primaries + 1  -- don't also say "no professions yet"
