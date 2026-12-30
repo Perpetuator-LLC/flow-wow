@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.62
+
+Not checked in game yet:
+
+- **See what the game will cast next.** Press a Flow button just before your cast ends and the game keeps that press and casts it as soon as it can. Now you see it: a small icon of the spell stands at the end of the cast bar on your button until it goes off or falls away. A heal for someone else says who: "Regrowth: Ann". A spell you press on your own bars shows too, when the game tells Flow about it.
+- **See when to press.** The thin cast bar on your buttons turns blue for the last moment of a cast, when a press will be kept. After an instant spell, the end of the global cooldown shows there the same way. For every class, on all four buttons and their Shift, Ctrl and Alt spells.
+- **Pressed too early?** The icon shows in grey for a moment: that press didn't count, press again. The game keeps one spell only: the latest press replaces the one before. Neither Flow nor any other add-on can line up several spells or cast one for you.
+- **A new choice among the suggested WoW settings, if your game has it: "Queue a spell this early (seconds)".** WoW's own is 0.4. With a longer time you can press earlier; the drawback is that you also decide earlier, and a kept spell goes off unless you press another in time. Flow never changes it by itself, and "Use Flow's suggestions" leaves it alone.
+- To turn it off, untick "Show what's queued to cast next" in Flow Buttons (right-click a Flow button) or in Flow Settings.
+- The diagnostics count, for each press during a cast, how long before the end it came and whether its spell followed, and what a key held down does. That will tell how long the game's window really is.
+
 ## 26.53.61
 
 Not checked in game yet:

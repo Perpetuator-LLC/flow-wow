@@ -5,6 +5,8 @@
 -- (0.35.233) While you cast or channel, a bar fills (a channel empties)
 -- along the bottom edge of each button, so you needn't look away to the
 -- cast bar to know when the next press will go.
+-- (26.53.62) It turns blue for the stretch in which the game keeps a press and casts it as soon as it can, and
+-- after an instant spell the last stretch of the global cooldown shows the same way (SpellQueue.lua).
 
 local _, ns = ...
 local A = ns.api
@@ -12,6 +14,7 @@ local CE = {}
 ns.castEdge = CE
 
 CE.HEIGHT = 3
+CE.COLOR = { 1, 0.82, 0.1 }
 
 -- Pure: how full the bar is, 0..1, or nil when nothing is being cast.
 --   startMs, endMs: the cast's times (milliseconds); nowMs: now;
@@ -50,7 +53,7 @@ local function barFor(parent)
     b:SetHeight(CE.HEIGHT)
     b:SetFrameLevel(parent:GetFrameLevel() + 6)
     b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    b:SetStatusBarColor(1, 0.82, 0.1, 1)
+    b:SetStatusBarColor(CE.COLOR[1], CE.COLOR[2], CE.COLOR[3], 1)
     b:SetMinMaxValues(0, 1)
     b.back = b:CreateTexture(nil, "BACKGROUND")
     b.back:SetAllPoints()
@@ -80,21 +83,40 @@ local function isVisible(f) return f.IsVisible and f:IsVisible() and true or fal
 
 local driver = CreateFrame("Frame")
 local up = {}   -- { [bar] = true } the bars showing
-ns.perf.SetOnUpdate(driver, function()
-    local s, e, channel, name = CE.Now()
-    local p = CE.Progress(s, e, GetTime() * 1000, channel)
+-- Draws it: p (0..1; nil: none), the spell whose faces have it, and whether a press now is kept (blue).
+function CE.Draw(p, name, blue, faces, visible, fallback)
     if not p then
         for b in pairs(up) do b:Hide(); up[b] = nil end
         return
     end
     local PF = ns.pressFace
     local want = {}
-    for _, parent in ipairs(CE.FacesFor(PF and PF.Faces and PF.Faces() or nil, name, isVisible, _G.FlowRotationIcon)) do
+    for _, parent in ipairs(CE.FacesFor(faces or PF and PF.Faces and PF.Faces() or nil, name, visible or isVisible, fallback or _G.FlowRotationIcon)) do
         local b = barFor(parent)
         b:SetValue(p)
+        blue = blue and true or false
+        if b.blue ~= blue then
+            b.blue = blue
+            local c = blue and ns.theme.queued or CE.COLOR
+            b:SetStatusBarColor(c[1], c[2], c[3], 1)
+        end
         if not b:IsShown() then b:Show() end
         want[b] = true
     end
     for b in pairs(up) do if not want[b] then b:Hide() end end
     up = want
+end
+ns.perf.SetOnUpdate(driver, function()
+    local SQ, now = ns.spellQueue, GetTime()
+    local s, e, channel, name = CE.Now()
+    local p = CE.Progress(s, e, now * 1000, channel)
+    local blue
+    if p then
+        SQ.Cast(s, e)
+        blue = SQ.Blue(now)
+    else
+        p, name = SQ.Gap(now)
+        blue = p ~= nil
+    end
+    CE.Draw(p, name, blue)
 end)

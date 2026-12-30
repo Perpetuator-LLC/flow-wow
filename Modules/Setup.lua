@@ -7,6 +7,8 @@
 --       isOn = fn() -> bool, set = fn(on), suggested = bool, default = bool })
 --   or an action row: { order, label, why, now = fn() -> text, action = "Set...", run = fn }
 --   or an info row:   { order, label, why, now = fn() -> text, info = true }
+--   or one of a few values (26.53.62): { order, label, why, now = fn() -> text, choices = fn() -> { { words, value, width } }, get, set }
+--       (a row of buttons in Flow Settings; Flow suggests none of them)
 -- Rows whose setting this client doesn't have are left out.
 
 local _, ns = ...

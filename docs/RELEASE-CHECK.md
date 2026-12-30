@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.61; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.62; unchecked)
 
+- [ ] (26.53.62) At a training dummy or a slow mob, cast Wrath again and again (any spell with a cast time) and press the next one once in the middle of the cast and once near its end. **See:** the thin cast bar on the button turns blue near the end; a press there
+  puts the spell's small icon at the bar's right end until it goes off (press another spell than the one being cast to see it best); a press in the middle shows it in grey for a moment and nothing follows. After an instant spell the end of the global cooldown shows in blue. **(unchecked)**
+- [ ] (26.53.62) In a group, press a heal for someone else near the end of a cast. **See:** its icon with "Regrowth: <their name>". Do the same from your own bars: the icon, if the game tells Flow. **(unchecked)**
+- [ ] (26.53.62) Flow Settings, Suggested WoW settings, "Queue a spell this early (seconds)" (there only if the game has the setting): pick 0.8 and fight for a while; pick 0.4 again. Then hold the key of a spell for three seconds on a dummy. `/reload`.
+  **See:** the blue stretch is longer at 0.8; "--- spell queue" in the diagnostics says what the game made of 800, how long before the end presses were kept with each, and how often the held key cast. **(unchecked)**
 - [ ] (26.53.61) In a zone whose water asks a little more than your Fishing (Stranglethorn Vale asks 130), with a Bristle Whisker Catfish in your bags, open the world map and point at Fishing at the top of the Flow Router. **See:** the route is gone
   from the map and the minimap, one line says why; the drawer's first line says to eat it; Ctrl adds the other ways. Move off. **See:** all of it is back at once. Point at the Fishing step in the Flow Tracker. **See:** the same "7 points short: eat ..." without Ctrl. **(unchecked)**
 - [ ] (26.53.61) There, pole on and at the water, press your fishing button. **See:** "Eat: Bristle Whisker Catfish", then "Stay sitting", then the cast. Catch something, or note the game's words if it refuses, then `/reload`: the diagnostics' fishing

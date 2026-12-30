@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **See what's cast next** (26.53.62, not checked in game yet): press just before a cast ends and the game keeps it; its small icon now stands by the cast bar on your button until it goes off, with a name when the heal is for someone else.
+  The cast bar turns blue when a press will be kept, and a press that came too early shows in grey for a moment.
 - **Too low to fish here? How to do it now** (26.53.61, not checked in game yet): the Fishing tab of the Flow Router says what in your bags, or at a vendor near you, makes up the points this zone's
   water asks ("7 points short: eat a Bristle Whisker Catfish (+8 for 15 min) and fish here"), and the fishing button offers it before the first cast. Pointing at something Flow knows no place
   for clears the map and says why, in place of leaving your route on it.
@@ -447,7 +449,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Prowl or Stealth is its own) and in a fight or out of one. A press casts your choice for that situation, else
   Flow's default, nothing else (0.35.990; docs/BUTTONS.md); right-click for Flow's default again (per character;
   /flow buttons pins, /flow buttons situations). A change of form in a fight swaps button 1's presses to yours, and since 0.35.1044 buttons 2 to 4's too ("Change the key with your form in a fight"; before, they kept what they
-  had at the pull, 0.35.910). A **swing timer** runs along the top of every press (Flow Settings, Your easy key: "Swing timer on every press", 0.35.1044). In a fight no press holds
+  had at the pull, 0.35.910). A **swing timer** runs along the top of every press (Flow Settings, Your easy key: "Swing timer on every press", 0.35.1044). The thin **cast bar** along a press's bottom turns blue when the
+  game will keep a press and cast it next, also at the end of the global cooldown, and the kept spell's small icon
+  stands beside it; in grey, the press came too early ("Show what's queued to cast next", 26.53.62). In a fight no press holds
   a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua). In a form
   Flow has no spell list for (Aquatic Form, Travel Form, Ghost Wolf) no press holds a spell that would take you
   out of it, unless it's that button's own heal or cure or you pinned it (FormsNoList.lua).

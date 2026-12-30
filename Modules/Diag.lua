@@ -353,6 +353,7 @@ function D:Snapshot(reason, spread)
             if ns.pressFace then for _, l in ipairs(ns.pressFace.Lines()) do print(l) end end
             if ns.swingEdge then for _, l in ipairs(ns.swingEdge.Lines()) do print(l) end end   -- (0.35.1044)
         end },
+        { "spell queue", function() for _, l in ipairs(ns.spellQueueLog.Lines()) do print(l) end end },   -- (26.53.62: presses the game kept or lost, how long its window is: SpellQueueLog.lua)
         { "emergency heals", function() for _, l in ipairs(ns.emergencyHeals.Lines()) do print(l) end end },   -- (26.52.117)
         { "pet", function() if ns.petSend then for _, l in ipairs(ns.petSend.Lines()) do print(l) end end end },
         { "button pins", function() if ns.buttonPins then for _, l in ipairs(ns.buttonPins.Lines()) do print(l) end end end },   -- (0.35.879: presses you gave a spell, ButtonPins.lua)

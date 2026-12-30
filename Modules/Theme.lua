@@ -66,6 +66,7 @@ ns.theme = {
     -- should just make both arrows match". It was near-black smoked glass under the main arrow.
     profPointer = rgb("B48CFF"),
     profSide = rgb("B48CFF"),     -- violet: the small profession arrow beside the main one (0.35.599), apart from the main arrow's orange-to-green and blue
+    queued = rgb("56B4E9"),       -- sky blue: a press now is kept and cast next (the cast bar on a Flow button, 26.53.62); apart from the bar's gold for every kind of colour blindness
     walked = rgb("FFD23F"),       -- warm yellow: the paths you've walked, on the world map (MapPaths.lua; 0.35.570: "more of a yellow")
 }
 

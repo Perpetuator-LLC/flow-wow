@@ -23,6 +23,14 @@ and realm are taken out).
 - **One answer for what goes to the auction house**: things could sit in your bags marked for it that Flow Auctions wouldn't list
   and Flow Seller wouldn't sell, such as pages left over from a quest. They go to a vendor now, and the tooltip says why.
 
+### What you cast next *(new, not checked in game)*
+- **Press just before a cast ends and the game keeps it: now you see it.** The spell's small icon stands at the end of the thin cast
+  bar on your Flow button until it goes off, and says who a heal is for ("Regrowth: Ann").
+- **The cast bar turns blue when a press will be kept**, also at the end of the global cooldown after an instant spell. Too early, and
+  the icon shows in grey for a moment: press again. The game keeps one spell, the latest; no add-on can line up more or cast for you.
+- **"Queue a spell this early"** is among the suggested WoW settings if your game has it: a longer time is easier to hit, but you
+  decide earlier. Flow never changes it by itself. To turn the icon and the blue off, untick "Show what's queued to cast next".
+
 ### Fishing, and the map *(new, not checked in game)*
 - **Too low to fish where you are? Flow says how to do it now**: "7 points short: eat a Bristle Whisker Catfish (+8 for 15 min)
   and fish here". First what's in your bags, a food or a lure, then a lure sold near you, else how many points are missing. The

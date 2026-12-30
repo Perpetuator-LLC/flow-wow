@@ -1835,6 +1835,13 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             c.item = item
             f.suggestRows[#f.suggestRows + 1] = c
             suggestions[#suggestions + 1] = item
+        elseif item.choices then
+            -- (26.53.62) One of a few values, yours to pick: Flow suggests none, so "Use Flow's suggestions" leaves it alone.
+            local c
+            c, y = choices(f, y, item.label, item.why, item.choices(), item.get, item.set)
+            c.item = item
+            f.suggestChoices = f.suggestChoices or {}
+            f.suggestChoices[#f.suggestChoices + 1] = c
         elseif item.now and not item.action then
             local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
             t:SetPoint("TOPLEFT", 42, y - 4)

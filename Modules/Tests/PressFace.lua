@@ -6,10 +6,10 @@ local _, ns = ...
 
 ns:Register("test", "buttons: every press face has each part", function(t)
     local PF, CE = ns.pressFace, ns.castEdge
-    t:eq(#PF.PARTS, 7, "picture, timer, sweep, power, cast, sparks, swing (0.35.1044)")
-    t:eq(#PF.Missing({ picture = 1, timer = 1, sweep = 1, power = 1, cast = 1, sparks = 1, swing = 1 }), 0, "a whole face lacks nothing")
-    t:eq(table.concat(PF.Missing({ picture = 1, timer = 1, sweep = 1 }), ","), "power,cast,sparks,swing", "a bare one: named, in order")
-    t:eq(#PF.Missing(nil), 7, "no face: everything")
+    t:eq(#PF.PARTS, 8, "picture, timer, sweep, power, cast, sparks, swing (0.35.1044), queue (26.53.62)")
+    t:eq(#PF.Missing({ picture = 1, timer = 1, sweep = 1, power = 1, cast = 1, sparks = 1, swing = 1, queue = 1 }), 0, "a whole face lacks nothing")
+    t:eq(table.concat(PF.Missing({ picture = 1, timer = 1, sweep = 1 }), ","), "power,cast,sparks,swing,queue", "a bare one: named, in order")
+    t:eq(#PF.Missing(nil), 8, "no face: everything")
     if InCombatLockdown() then return end   -- (the parts are made out of a fight)
     local ok, n, lacking = pcall(PF.EnsureAll)
     t:ok(ok, "every face is made whole without error: " .. tostring(n))

@@ -18,6 +18,7 @@
 --             spell being cast, as the game draws it on its own action buttons
 --   sparks    "press this now, it will cast" (Fuse.lua, placed by FightMark.lua)
 --   swing     (0.35.1044) a thin line along its top edge filling until your next swing (SwingEdge.lua)
+--   queue     (26.53.62) the small icon of the spell the game casts next, at the cast bar's end (SpellQueue.lua)
 -- The faces were built by four files (Display.lua, BuffButton.lua, CareKeys.lua, ExtraButton.lua), each
 -- with the parts it happened to have. This file doesn't rebuild them: it names the parts, makes the ones
 -- a face lacks ahead of a fight (a secure button's can't be made in one), and records what each shows
@@ -31,7 +32,7 @@ local _, ns = ...
 local PF = {}
 ns.pressFace = PF
 
-PF.PARTS = { "picture", "timer", "sweep", "power", "cast", "sparks", "swing" }
+PF.PARTS = { "picture", "timer", "sweep", "power", "cast", "sparks", "swing", "queue" }
 PF.EVERY = 2   -- seconds between looks for a face that lacks a part (out of a fight)
 
 -- Every face: { ["2:key"] = frame, ["1:shift"] = frame, ... } (FightMark.lua keeps the list).
@@ -50,6 +51,7 @@ function PF.PartsOf(frame, bars)
         cast = bars and bars[frame] or nil,
         sparks = frame.fuse,
         swing = frame.flowSwing,
+        queue = frame.flowQueue,
     }
 end
 -- Pure: the parts a face lacks. -> { "power", ... }
@@ -63,13 +65,14 @@ end
 -- Makes the parts a face lacks that can be made here (the bar of what it waits for, the cast bar, the
 -- sparks). Out of a fight only. -> what it still lacks
 function PF.Ensure(frame)
-    local CE, F, SW = ns.castEdge, ns.fuse, ns.swingEdge
+    local CE, F, SW, SQ = ns.castEdge, ns.fuse, ns.swingEdge, ns.spellQueue
     if not frame then return PF.PARTS end
     if not InCombatLockdown() then
         if ns.EnsurePower and not frame.flowPower then pcall(ns.EnsurePower, frame) end
         if CE and CE.BarFor and not CE._bars[frame] then pcall(CE.BarFor, frame) end
         if F and F.Ensure and not frame.fuse then pcall(F.Ensure, frame) end
         if SW and SW.LineFor and not frame.flowSwing then pcall(SW.LineFor, frame) end
+        if SQ and not frame.flowQueue then pcall(SQ.MarkFor, frame) end
     end
     return PF.Missing(PF.PartsOf(frame, CE and CE._bars))
 end

@@ -349,6 +349,8 @@ beside it (`Modules/Rotation/PressFace.lua`, `ns.pressFace`; `PF.PARTS`):
 | power | the bar of what it's waiting for: mana, rage, energy against its cost | `ns.PaintPower` (`PowerBar.lua`) |
 | cast | your cast's progress along the bottom edge, on the faces holding the spell being cast | `CastEdge.lua` (`CE.FacesFor`) |
 | sparks | **press this now, it will cast**: the fight spell to use next, when it's ready | `FightMark.lua` (`FM.Paint`), `Fuse.lua` |
+| swing | a line along the top that fills to your next swing | `SwingEdge.lua` |
+| queue | the spell the game has kept to cast next, at the right end of the cast bar (grey: pressed too early) | `SpellQueue.lua` (`SQ.Paint`) |
 
 The faces are still built by four files (`Display.lua`, `BuffButton.lua`, `CareKeys.lua`, `ExtraButton.lua`);
 `PressFace.lua` names the parts, makes the ones a face lacks out of a fight, and a self-test fails on a face
@@ -426,6 +428,26 @@ Travel Form come through the form; the game greys out what it refuses.
 A seventh part of every face (`PF.PARTS`): a line along the top that fills to the next swing (`SwingEdge.lua`).
 Swings come from the combat log where the client lets add-ons read it, else they're counted from the start of
 the attack at the weapon's speed. "Swing timer on every press" turns it off. The diagnostics say which source.
+
+### What's cast next (26.53.62)
+
+The game keeps **one** press made near the end of a cast or of the global cooldown and casts it when it can. An add-on
+can't cast, nor keep a list of casts, so Flow only shows what the game does (`SpellQueue.lua`, the eighth part of a face):
+
+- **When:** the cast bar (`CastEdge.lua`) is gold, and blue for the stretch in which a press will be kept. With no cast
+  on, only that last stretch of the global cooldown shows, on the faces of the spell you just cast. How long the stretch is:
+  the game's setting `SpellQueueWindow`, else 0.4 s. A channel is no wall: a press cuts it short, except in its last stretch.
+  A fishing line never turns blue: the press reels in, and the game keeps spells only. An item's press (the food before fishing, a potion) is never shown as kept.
+- **What:** the kept spell's icon on one face: the one with the cast bar (a key's big icon first), else the press's own.
+  A name beside it when it helps someone else. The latest press replaces the one before.
+- **Too early:** the icon in grey for 0.6 s. Flow goes on watching that press: if it goes off after all, the window is
+  longer than thought, and that's noted.
+- **How it's known:** the game's word first (`IsCurrentSpell` for a spell that isn't the one being cast; a failed cast or
+  "not ready yet" is a no), else Flow's reckoning: the press, the end, the window, no refusal. The game's "nothing waits"
+  counts only once it has said "waits" for three presses that then followed: on this client it isn't known that it says so.
+  Refused for another reason (out of range, no mana): nothing shows, it isn't about the time.
+- **Counted** (`SpellQueueLog.lua`, "--- spell queue"): each press's time before the end and what came of it, apart for each
+  value of the setting; what the game made of a value you chose; keys held for 2 s and how often they cast.
 
 ### Before and after, counted
 
