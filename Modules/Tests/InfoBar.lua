@@ -32,6 +32,7 @@ local function sandbox(fn)
     ns.db.screen = had
     if not ok then error(err, 0) end
 end
+ns.tests.BarSandbox = sandbox   -- (InfoBarProfs.lua, beside this one)
 
 -- Two items no class can pick (so no menu or list shows them): one whose every function fails,
 -- one that works. Registered once, at file level.

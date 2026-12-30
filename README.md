@@ -27,6 +27,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **What posting costs, before you post** (26.53.73, not checked in game yet): point at a Post button in Flow Auctions for the price each and in all, what reaches you after the cut, and the deposit with
   how much of it comes back. A line under the list has all of it together. Fees are kept apart for your own auction house and the neutral ones, where the deposit is about five times as high; what only pays at home isn't
   put up there. The Summary shows what's still up at the house you're not at, and the Market view is easier to read.
+- **Your professions on Flow Top Bar** (26.53.75, not checked in game yet): each with its icon and level, and what your gear, food or a lure adds beside it ("+8"). Click one to open that very profession, again to close it.
+  Orange means there's a next rank to train, and pointing at it says where. Right-click the bar and tick Professions.
 - **What still casts an old rank** (26.53.71, not checked in game yet): the game keeps a spell by its rank where you put it. Flow Improvements now has a row for each click, bar button and macro
   that still casts a lower one than you know. Click it: a bar button gets your best rank, and for a click Flow Spell Ranks hands you the macro to put there in the game's Click Casting.
 - **See what's cast next** (26.53.62, not checked in game yet): press just before a cast ends and the game keeps it; its small icon now stands by the cast bar on your button until it goes off, with a name when the heal is for someone else.
@@ -1607,7 +1609,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Mail, Calendar and Add-on buttons items gather what the minimap showed, the add-on buttons in one menu (0.35.1014);
   a Coordinates item puts them in chat on a click, in Flow Copy on Shift-click (0.35.1017); "Flow Top Bar at the bottom of the screen" puts it above the
   action bars (0.35.1001). Thin XP and reputation strips run along it, and "Hide the game's XP and reputation
-  bars" fades the game's own while they do (0.35.1002).
+  bars" fades the game's own while they do (0.35.1002). A Professions item has a tile for each of yours: level, bonus, and a click that opens it (26.53.75).
   Right-click any item for its own options: the bags' slots strip (drag bags on and off) and "Hide the game's bag bar", which hearth to use, when durability warns; click the hearthstone's icon to use it, Friends online for the friends list; durability's tooltip lists each item and a repair estimate (26.51.5).
   Click the calendar for the game's calendar, Guild online for the guild window; "Other add-ons' minimap buttons" gathers only real ones, by name and icon (26.51.3).
   Beside your gold stands about what the things Flow would sell now bring; hold Ctrl over it for the dearest and the prices' age, click it for Flow Auctions, right-click it to turn that off (26.53.60, not checked in game yet).

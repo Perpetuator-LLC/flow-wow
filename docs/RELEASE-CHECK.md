@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.74; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.75; unchecked)
+- [ ] (26.53.75) With Flow Top Bar on, right-click it and tick Professions. **See:** each profession you have, icon and level, the main ones first, then First Aid, Cooking, Fishing; the levels match the game's. **(unchecked)**
+- [ ] (26.53.75) Click each one, then click it again. **See:** that very profession's window (Herbalism, Skinning and Fishing too; Fishing casts no line), then it's shut. Click another while one is open. **See:** it changes to that one. Click one in a fight. **See:** a chat line, no "blocked" message. **(unchecked)**
+- [ ] (26.53.75) Put on and take off a fishing pole, or gloves that raise a profession; eat a meal that raises Fishing. **See:** the green +number comes and goes by itself within a second, and the tooltip names what gives it. **(unchecked)**
+- [ ] (26.53.75) With one at the cap of its rank (150 of 150). **See:** the level in orange, and pointing at it says where to train the next rank. One at 300 is grey and stays. **(unchecked)**
+- [ ] (26.53.75) Right-click one and untick a profession, `/reload`. **See:** it's still off for this character, and another character has its own. Read "--- top bar". **See:** a line for each profession, "behind when pointed at: 0", and "a window came: yes". **(unchecked)**
+
 - [ ] (26.53.74) Play with some looting, then at a bank with Flow Banker open use Move items, Deposit and Take out. **See:** the lists and the marks on your bags follow within a moment, and Move items does all its rounds. `/reload` and read "--- turns".
   **See:** "5 or more of your things decided in one frame for" no longer names Leftovers.lua, QuestBags.lua or Banker.lua (a click on one of its tabs right after a change still may). **(unchecked)**
 

@@ -508,12 +508,17 @@ local function fromSlots()
     for i = 1, 6 do
         local idx = list[i]
         if idx then
-            local name, _, rank, max = GetProfessionInfo(idx)
-            if name then out[#out + 1] = { name = name, rank = rank or 0, max = max or 0, primary = i <= 2 } end
+            -- (mod: what gear, a food or a lure adds, as the game has it; line: the number its window opens by.)
+            local name, _, rank, max, _, _, line, mod = GetProfessionInfo(idx)
+            if name then
+                out[#out + 1] = { name = name, rank = rank or 0, max = max or 0, primary = i <= 2,
+                                  line = tonumber(Safe(line)), mod = tonumber(Safe(mod)) }
+            end
         end
     end
     return out
 end
+A.ProfessionSlots = fromSlots   -- (read now, never kept: { name, rank, max, primary, line, mod })
 
 local function fromLines()
     local out = {}

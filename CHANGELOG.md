@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.75
+
+Not checked in game yet:
+
+- **Your professions on Flow Top Bar.** "It would be nice if we could put the professions up on the top bar, just like they look on your way." One new item, Professions, shows every profession this character has, each with its icon and level: the main ones first, then First Aid, Cooking and Fishing. Right-click the bar and tick Professions to turn it on (Flow Top Bar itself is in Flow Settings, On your screen).
+- **What your gear and food add stands beside the level.** "Sometimes users like to put on special gear that increases it beyond the max. And so sometimes it's good to see if that gear is on." A small green +8 comes and goes with a fishing pole, herbalism gloves, a lure or a meal. It's the game's own number; when the game gives none, you see the level alone.
+- **Click one to open that very profession, click it again to close it.** Fishing opens Fishing, Skinning opens Skinning. If the game won't open one, Flow Professions comes up instead. In a fight nothing opens, and Flow says so.
+- **Orange means train the next rank**, and pointing at it says where, as far as Flow knows. A profession as high as it goes stays on the bar, in grey, with its bonus still beside it.
+- Pointing at one says its level, its cap, what gives the bonus and what a click does; hold Ctrl for the rest. Right-click one for a tick each, to leave a profession off the bar for this character.
+- The diagnostics' "--- top bar" lists what the game and Flow each read for every profession, and whether the last click opened a window.
+
 ## 26.53.74
 
 Not checked in game yet:

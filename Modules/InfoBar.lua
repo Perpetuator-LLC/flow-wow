@@ -23,6 +23,11 @@
 --       extra = function(v, ctx) return { "more tip lines" } end,
 --       aside = function(v, ctx) return "+2.4g" end,       -- a second value after it, smaller and muted (nil: none)
 --       hover = function(ctx) ... end })                  -- as its tip opens: put in ctx what only the tip needs
+-- An item that is several things side by side (your professions, InfoBarProfs.lua) has `parts` too:
+--       parts = function(v, ctx) return { { key = "Fishing", icon = path, text = "123", aside = "+8", label = "Fishing" } } end
+-- A tile for each, laid out like any item's (none: nothing on the bar). Its functions find the one pointed at in ctx.part
+-- (`title(v, ctx)` heads its tip), and its click gets it: click(button, part).
+-- unitEvents = { "UNIT_AURA" }: events of yours only. lines = function() ... end: its lines for the diagnostics.
 -- What an item shows that no event tells of: IB.Again(id) reads it again.
 -- Every one of an item's functions runs in a pcall: one that fails says "n/a"
 -- and the rest of the bar carries on. A value the game hides (a secret) is
@@ -192,7 +197,12 @@ IB.CLICK = "Click: this item's options"
 function IB.ItemTip(id, v, ctx)
     local def = item(id)
     if not def then return {} end
-    local lines = { nameOf(id), IB.Detail(id, v, ctx) }
+    local head = nameOf(id)
+    if type(def.title) == "function" then
+        local ok, s = pcall(def.title, v, ctx)
+        if ok and type(s) == "string" then head = s end
+    end
+    local lines = { head, IB.Detail(id, v, ctx) }
     if type(def.extra) == "function" then
         local ok, more = pcall(def.extra, v, ctx)
         if ok and type(more) == "table" then
@@ -250,7 +260,16 @@ function IB.Tiles(ids, values, sides, ctx)
     if type(values) ~= "table" then values = {} end
     for _, id in ipairs(ids or {}) do
         local def = item(id)
-        if def then
+        local parts
+        if def and type(def.parts) == "function" then
+            local okP, list = pcall(def.parts, values[id], ctx)
+            parts = okP and type(list) == "table" and list or nil   -- (it failed: the one tile, which says n/a)
+        end
+        for _, p in ipairs(parts or NONE) do
+            out[#out + 1] = { id = id, part = p.key, icon = IB.IconOf(p.icon), label = p.label or p.key, available = p.text ~= nil,
+                text = p.text or IB.NOT_AVAILABLE, aside = p.text and p.aside or nil, side = IB.Side(id, sides) }
+        end
+        if def and not parts then
             local s = IB.Text(id, values[id], ctx)
             -- (26.51.11) An item may pick its picture from its value (`iconOf`: Flow Look's eye, shut when it looks for nothing).
             local icon = IB.IconOf(def.icon)
@@ -272,11 +291,21 @@ end
 
 -- Pure: all a tile says, in one text (to tell whether it changed).
 function IB.Says(tile) return tile.aside and (tile.text .. " " .. tile.aside) or tile.text end
--- Pure: does any tile say something else than what the bar shows now? shown: { [id] = IB.Says }.
-function IB.TextsChanged(shown, tiles)
+-- Pure: what each item says, { [id] = words }: one of several tiles, all of theirs with whose each is.
+function IB.SaysAll(tiles)
+    local out = {}
     for _, tile in ipairs(tiles or {}) do
-        if (shown or NONE)[tile.id] ~= IB.Says(tile) then return true end
+        local s = tile.part and (tostring(tile.part) .. " " .. IB.Says(tile)) or IB.Says(tile)
+        out[tile.id] = out[tile.id] and (out[tile.id] .. ", " .. s) or s
     end
+    return out
+end
+-- Pure: does any tile say something else than what the bar shows now? shown: { [id] = IB.Says }.
+-- ids: the items asked about, so one that has no tile any more is noticed.
+function IB.TextsChanged(shown, tiles, ids)
+    local says = IB.SaysAll(tiles)
+    for id, s in pairs(says) do if (shown or NONE)[id] ~= s then return true end end
+    for _, id in ipairs(ids or {}) do if not says[id] and (shown or NONE)[id] then return true end end
     return false
 end
 
@@ -1086,6 +1115,7 @@ local tipOf                        -- the item whose tip was last shown
 local function showTip(btn)
     tipOf = btn
     local def = item(btn.id)
+    ctx.part = btn.part
     if def and type(def.hover) == "function" then pcall(def.hover, ctx) end
     local tt = ns.Tip(btn, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
     ns.TipLines(tt, IB.ItemTip(btn.id, values[btn.id], ctx))
@@ -1122,7 +1152,7 @@ local function itemAt(i)
     -- panels) takes the left button for that; the right one still gives its options.
     it:SetScript("OnClick", function(self, button)
         GameTooltip:Hide()
-        IB.ClickItem(self.id, button)
+        IB.ClickItem(self.id, button, self.part)
     end)
     -- Drag the free bar by its items too.
     it:RegisterForDrag("LeftButton")
@@ -1148,11 +1178,10 @@ render = function()
     local list = IB.Tiles(ids, values, saved().infoBarSide, ctx)
     local specs = {}
     local quiet, muted = IB.QuietColour(), ns.theme.muted
-    shownText = {}
+    shownText = IB.SaysAll(list)
     for i, tile in ipairs(list) do
         local it = itemAt(i)
-        it.id = tile.id
-        shownText[tile.id] = IB.Says(tile)
+        it.id, it.part = tile.id, tile.part
         setFont(it.text)
         local text = tile.text
         if labelOn(tile.id) then text = text .. " " .. quiet .. tostring(tile.label) .. "|r" end
@@ -1202,7 +1231,7 @@ end
 
 -- The items in `list` were read again: lay the bar out again only if one of them says something new.
 local function renderIfChanged(list)
-    if IB.TextsChanged(shownText, IB.Tiles(list, values, saved().infoBarSide, ctx)) then
+    if IB.TextsChanged(shownText, IB.Tiles(list, values, saved().infoBarSide, ctx), list) then
         render()
         return true
     end
@@ -1524,11 +1553,12 @@ local function build()
         local hit = {}
         for _, id in ipairs(ids) do
             local def = item(id)
-            for _, ev in ipairs(def and type(def.events) == "table" and def.events or {}) do
-                if ev == event then
-                    read(id)
-                    hit[#hit + 1] = id
-                end
+            local mine = false
+            for _, ev in ipairs(def and type(def.events) == "table" and def.events or NONE) do mine = mine or ev == event end
+            for _, ev in ipairs(def and type(def.unitEvents) == "table" and def.unitEvents or NONE) do mine = mine or ev == event end
+            if mine then
+                read(id)
+                hit[#hit + 1] = id
             end
         end
         renderIfChanged(hit)
@@ -1559,6 +1589,7 @@ end)
 -- (Tests) the bar's frame and its item buttons, once it has been shown.
 function IB.Frame() return bar end
 function IB.Buttons() return items end
+function IB.ShownText(id) return shownText[id] end   -- (the diagnostics: what it says on the bar)
 
 -------------------------------------------------------------------------------
 -- XP and reputation along the bar (0.35.1002: "we should consider integrating the XP bar and the
@@ -1851,6 +1882,9 @@ function IB.Refresh()
         for _, ev in ipairs(def and type(def.events) == "table" and def.events or {}) do
             if not seen[ev] then seen[ev] = true; pcall(bar.RegisterEvent, bar, ev) end
         end
+        for _, ev in ipairs(def and type(def.unitEvents) == "table" and def.unitEvents or {}) do
+            if not seen[ev] then seen[ev] = true; pcall(bar.RegisterUnitEvent, bar, ev, "player") end
+        end
         read(id)
     end
     place()
@@ -2078,6 +2112,12 @@ function IB.Lines()
     out[#out + 1] = string.format("profession pouch: container %s, slot %s; %s", tostring(IB.POUCH), tostring(IB.POUCH and IB.BagInvSlot(IB.POUCH)),
         not IB.POUCH and "this game has none" or IB.SlotLook(IB.POUCH) == IB.EMPTY_BAG and "empty" or "worn")
     out[#out + 1] = IB.KeyringLine()
+    for _, it in ipairs(IB.Items()) do
+        if type(it.def.lines) == "function" then
+            local okL, more = pcall(it.def.lines)
+            for _, l in ipairs(okL and type(more) == "table" and more or { it.id .. ": " .. tostring(more) }) do out[#out + 1] = l end
+        end
+    end
     local cal = C_Calendar and type(C_Calendar.GetNumPendingInvites) == "function"
     local lib = LibStub and LibStub("LibDBIcon-1.0", true)
     if mouseDownOK == nil then
@@ -2143,6 +2183,7 @@ local function tick(kind, text, get, set, more)
     for k, v in pairs(more or {}) do row[k] = v end
     return row
 end
+IB.TickRow = tick   -- (an item's own menu, in another file)
 
 -- The bar's right-click menu: a tick per item, the look, where it sits.
 function IB.BarRows()
@@ -2266,11 +2307,11 @@ function IB.ItemRows(id)
     elseif not ok then ns:Log("infobar", "the bar's rows failed: " .. tostring(more)) end
     return rows
 end
--- A click on an item: its own action on the left button when it has one, else its options.
-function IB.ClickItem(id, button)
+-- A click on an item: its own action on the left button when it has one, else its options. part: which of its tiles.
+function IB.ClickItem(id, button, part)
     local def = item(id)
     if button ~= "RightButton" and def and type(def.click) == "function" then
-        local ok, res = pcall(def.click, button)
+        local ok, res = pcall(def.click, button, part)
         if not ok then ns:Log("infobar", id .. " click: " .. tostring(res)) end
         if res ~= "menu" then return "click" end
     end
@@ -2818,7 +2859,7 @@ IB.PUSH_LABEL = IB.NAME .. " at the top moves the game's frames down"
 IB.PUSH_TIP = "Only while " .. IB.NAME .. " is docked at the top: the minimap, your buffs, your own and your target's frame and the quest list move down by the bar's height, so the bar covers none of them (after a fight, if you're in one). Off: each goes back where the game had it; one you've moved since stays where you put it. " .. IB.NOT_CHECKED
 if ns.settings and ns.settings.AddCheck then
     local SYN = { "info", "bar", "titan", "panel", "gold", "bags", "durability", "experience", "xp", "reputation",
-        "clock", "fps", "latency", "hearthstone", "location", "coordinates", "ammo", "shards", "guild", "friends" }
+        "clock", "fps", "latency", "hearthstone", "location", "coordinates", "professions", "skill", "ammo", "shards", "guild", "friends" }
     ns.settings:AddCheck({
         group = "screen", topic = "general.windows", label = IB.LABEL, note = IB.NOT_CHECKED,
         editMode = true, frame = "FlowInfoBar",

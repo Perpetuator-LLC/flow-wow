@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 ## New lately
 
 - **What posting costs, before you post:** point at a Post button in Flow Auctions for the total, what reaches you after the cut, and the deposit with how much of it comes back. Neutral auction houses have fees of their own, and what you have up there is shown from home (not checked in game yet).
+- **Your professions on Flow Top Bar:** each with its icon and level, and what your gear, food or a lure adds beside it. Click one to open it, again to close it; orange means there's a next rank to train (not checked in game yet).
 - **Still casting an old rank?** Flow Improvements lists each click, bar button and macro of yours that does. A click on the row puts your best rank on a bar button, or hands you the macro to put on that click in the game's Click Casting (not checked in game yet).
 - **The next quest at once, and why one is left to you:** the quest that follows a hand-in is accepted as its page comes up. When Flow leaves one to you, the quest window says why ("3 levels above yours"), and a click changes it where one tick or zone is enough (not checked in game yet).
 - **See what's cast next:** press just before a cast ends and the game keeps it; now its small icon stands by the cast bar on your button until it goes off, and says who a heal is for. The cast bar turns blue when a press will be kept, and grey means you pressed too early (not checked in game yet).
