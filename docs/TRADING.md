@@ -183,7 +183,7 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 - **What pays at home and not at the neutral house** keeps its auction-house mark there and isn't put up ("7 left for your own
   auction house: the deposit here is 5 times as high"). At the neutral house a thing must bring about 2.5 times a vendor's price for 8 h.
 - **Each house lists only its own auctions**: not to be seen from the other. The letters reach any mailbox (those of 00:36 were read far from Booty Bay).
-- Trading between the two houses isn't built: a proposal waiting for the player.
+- Trading between the two houses isn't built. The player agreed to a small test by hand (30 Dec): "Experiment: two houses", below.
 
 ## Prices Flow learns by itself (27 Dec 2026, 26.52.69)
 
@@ -822,6 +822,33 @@ If it comes back unsold, repost at 35s (the region's usual price): still +13s.
 Post next lists it at 49.99s (since 0.35.725 an experiment's item is held: no vendor sale, no posting at
 Flow's own price). Posting it yourself in the game's window works too; the experiment records both.
 
+## Experiment: two houses (agreed 2026-12-30, not started)
+
+Tries "Cross-faction prices at the camp's neutral house" ("Other opportunities, ranked", below) by hand. Flow has nothing built for trading between houses.
+
+**Direction:** buy at the neutral house, sell at the Horde's (5% cut, the normal deposit). The other way pays 15% and the
+neutral deposit ("Two houses, two sets of fees", above).
+
+**What:** two items, about 10 of each, about 1g in all. Bought only on a trip the player makes anyway, after the riding lesson.
+
+| Item | Neutral, cheapest (29 Dec 23:24) | Horde, cheapest (30 Dec 00:43) | Horde, usual | Go only if the Horde's is still |
+|---|---|---|---|---|
+| Tiger Meat [12202] | about 6.7s (139 at the cheapest) | 9.40s, a deep book at 9.4 to 9.7s | middle about 6.45s since 29 Nov; 6.9 to 9.5s in the last days | 8s or more |
+| Red Wolf Meat [12203] | 3.0 to 3.2s (894 up in 148 auctions) | 18.97s, **a spike**: 25 auctions left of 322 two days before | middle about 2.9s over a month | 5s or more |
+
+At those limits, sold at the limit less 5%: about 90c each on Tiger Meat bought at 6.7s, about 1.5s each on Red Wolf Meat bought at 3.2s. One that comes back unsold loses its deposit too.
+
+**What it answers:** is the gap still there when the goods arrive, how long do they take to sell, and what is left after the cut
+and the deposit. Write down for each: paid each, the Horde's cheapest on arrival, posted at, sold when, what the letter paid.
+
+**Don't trust one read against another.** Comparing single whole reads overstates gaps: an odd low or high read looks like one. Compare
+with the item's usual price at the house where it would be sold. Of 5,065 items read at both houses that night, the neutral
+cheapest was a middle of 1.66x the Horde's (quartiles 1.15 and 3.62), mostly thin gear listings. For goods with a measured Horde
+rate, buying neutral to sell Horde left 2 to 30c each. All of these are asks, not sales.
+
+**Not known:** how long mail takes between your own characters on Forever (the player will mail one item to an alt), and whether the
+neutral auctioneer by the Crossroads shows the same listings as Booty Bay.
+
 ## The routine (from 2026-12-04)
 
 What we keep doing because it pays, and how each next idea is tested:
@@ -994,7 +1021,7 @@ Gold an hour is a guess unless it says measured; Flow's farming log holds only 0
    selling. Confidence: high on price, low on volume (small markets).
 6. **Vendor recipe flips** (see "The experiments"): paid +12.5s and +33s, then got crowded within two days. The formula
    is at 23 listed for 10.4s now [game: watch]: dead. Rotate, one at a time, as written in "The routine".
-7. **Cross-faction prices at the camp's neutral house.** Flow's early neutral reads were 1.5x apart from the Horde
+7. **Cross-faction prices at the camp's neutral house.** (To be tried by hand: "Experiment: two houses", above.) Flow's early neutral reads were 1.5x apart from the Horde
    house's (median) [game, 11 Dec]; one site shows a 95g vs 451g gap on a weapon [web: warcraftmaps, a one-hour
    snapshot]. Unknown whether it pays after travel and the neutral house's cut. Flow needs: a compare of the two houses'
    books for what you hold, from the reads it already keeps.
