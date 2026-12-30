@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.59
+
+Not checked in game yet:
+
+- **One click sets Flow Look to everything around you.** The Flow Tracker's title bar has an eye now, when two or more steps it shows for where you are have mobs to kill or loot. Click it: all their eyes are on. Click again: all off. The eyes beside single steps work as before, and each still goes off by itself when its step is done.
+- **The nearest mobs' names go into the key first.** The macro behind Flow Look's key has room for about four names. They are the nearest steps' now, and they change as you walk (out of a fight). The others are found only once you can see their nameplate; the new eye's tooltip names them.
+- **"Panther: too far", large on the screen, with a sound,** when Flow Look's key finds a mob your tag spell can't reach. It's said once for a mob, not at every press, and never when the spell went off. With no tag spell, too far is more than 28 yards.
+- **And a mark over its head, so you see where it stands:** the orange circle. If you had the mob targeted, or saw the only one's nameplate, the same press puts it there; if the key found it by name, the next press does, and the message says so. Flow never marks one that has a mark, only marks out of a fight, and leaves the marks alone in a group. Right-click Flow Look's button, "Mark one that's too far away": another mark, none, or in a group too. It's also in Flow Settings, On their windows, Flow Look.
+- Nobody knows yet whether WoW: Forever lets a macro mark this way. Flow keeps count of it for its diagnostics, and stops trying for the session when the first three don't appear.
+- When the game says "Out of range." though it had just said the mob was in range, Flow Look now says out of range too. Too close for a charge is said as too close.
+
 ## 26.53.58
 
 Not checked in game yet:

@@ -254,6 +254,19 @@ function RT.Rows(plan, idx, nRows, groups, open)
     end
     return out, math.min(ROWS, #out + math.max(0, spare))
 end
+-- (26.53.59) The steps the tracker has for where you are, for the eye on its title bar (LookEye.lua): those round you and your
+-- next step (N.IsHere), an area's kills all of them, and what's done on your way, also behind "and 4 more". Not one listed
+-- for later, somewhere else. idx: RT.RowIndexes'; here: they're all "here" already -> { goals }
+function RT.AreaGoals(plan, idx, fold, here, p)
+    local out = {}
+    for _, i in ipairs(idx) do
+        if here or ns.nav.IsHere(plan, i, p) then
+            for _, g in ipairs(fold and fold.members[i] or { plan[i].goal }) do out[#out + 1] = g end
+        end
+    end
+    for _, w in ipairs(ns.onYourWay.List(plan)) do out[#out + 1] = w.goal end
+    return out
+end
 -- The row for the rest of them: its words, its tooltip and its click (RT.ClickEntry).
 RT.waysOpen = false
 function RT.WayEntry(row)
@@ -391,6 +404,9 @@ local function build()
     -- (0.35.928) A group's own button, before the lock: inside a dungeon, Flow Dungeon Map (DungeonTracker.lua).
     h.groupBtn = RT.MakeButton(h, 16)
     h.groupBtn:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
+    -- (26.53.59) Flow Look for every mob of the steps here, at once (LookEye.lua). In a dungeon the group's button is there instead.
+    h.eye = RT.MakeButton(h, 16)
+    h.eye:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
     h.text:SetJustifyH("LEFT")
     h.text:SetWordWrap(false)
     -- Left-click: open or fold it. Right-click: its menu.
@@ -767,7 +783,7 @@ function RT:Refresh()
     if group then busy = false end
     -- The group's button on the title bar (inside a dungeon: Flow Dungeon Map), before the lock.
     local gb = RT.SetButton(h.groupBtn, groupDef and groupDef.button or nil)
-    h.text:SetPoint("RIGHT", gb and h.groupBtn or h.locked, "LEFT", -4, 0)
+
     local count = group and (groupTitle or "")
         or (RT.Here() and #plan > 0)
         and string.format("%d here, %d steps", #RT.HereRows(plan, ns.nav.HereStops(plan, ns.nav:PlayerPos()), fold) + #rareHere, nSteps)
@@ -786,6 +802,7 @@ function RT:Refresh()
     h.pm:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
     frame.body:SetShown(open)
     local shown, nWays = 0, 0
+    local area   -- (the steps here: the title bar's eye)
     if open and group then
         for i = 1, ROWS do
             local r, e = frame.rows[i], group[i]
@@ -810,6 +827,7 @@ function RT:Refresh()
         local here = RT.Here()
         local idx, nRows = RT.RowIndexes(plan, fold, here, ns.nav:StopsShown(), ns.areas and ns.areas.Lead(plan) or 1,
             here and ns.nav.HereStops(plan, ns.nav:PlayerPos()) or nil)
+        area = RT.AreaGoals(plan, idx, fold, here, ns.nav:PlayerPos())
         local rows
         rows, nRows = RT.Rows(plan, idx, nRows, rareHere, RT.waysOpen)
         -- The locked ones stand with the steps, over what's done on the way.
@@ -873,6 +891,8 @@ function RT:Refresh()
         local okE, res = pcall(ns.lookEye.Layout, frame.rows, open and not group, items)
         if okE and type(res) == "table" then eyes = res end
     end
+    local okA, eye = pcall(function() return ns.lookEye.LayoutAll(h.eye, area and ns.lookEye.AreaSpecs(area)) end)
+    h.text:SetPoint("RIGHT", gb and h.groupBtn or (okA and eye and h.eye) or h.locked, "LEFT", -4, 0)
     for i = 1, ROWS do
         local r = frame.rows[i]
         -- (A group row's button, 0.35.928: the text stops short of it, as of a quest's item.)

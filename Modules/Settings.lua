@@ -255,7 +255,8 @@ function S.FindMenuItem(items, text)
     return nil
 end
 -- (26.52.1) Pure: a menu's entries as Flow Settings draws them: { { item }, ... }, where a run of entries with the
--- same `choice` (Flow Buffs' "How many buffs": 4, 8, ...) is one { item = the first, choice, options = their words }.
+-- same `choice` (Flow Buffs' "How many buffs": 4, 8, ...) is one { item = the first, choice, options = their words, faces =
+-- { [n] = a picture to stand on that button, its words in the tooltip (26.53.59: an entry's `face`) } }.
 -- Titles, lines and menuOnly entries are left out.
 function S.ChoiceRuns(items)
     local out = {}
@@ -264,8 +265,9 @@ function S.ChoiceRuns(items)
             local last = out[#out]
             if it.choice and last and last.choice == it.choice then
                 last.options[#last.options + 1] = S.MenuRowText(it)
+                last.faces[#last.options] = it.face
             elseif it.choice then
-                out[#out + 1] = { item = it, choice = it.choice, options = { S.MenuRowText(it) } }
+                out[#out + 1] = { item = it, choice = it.choice, options = { S.MenuRowText(it) }, faces = { it.face } }
             else
                 out[#out + 1] = { item = it }
             end
@@ -951,7 +953,7 @@ local function check(f, y, text, note, tip, get, set)
 end
 
 -- A row of buttons, one per choice; the one in use is lit.
--- options = { { label, value, width }, ... }; get() -> value, set(value).
+-- options = { { label, value, width, name (for a label that's a picture) }, ... }; get() -> value, set(value).
 -- `tipTitle`: the tooltip's title when the row has no name of its own.
 local function choices(f, y, text, tip, options, get, set, tipTitle)
     local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -972,7 +974,7 @@ local function choices(f, y, text, tip, options, get, set, tipTitle)
         if tip then
             b:SetScript("OnEnter", function(self)
                 ns.Tip(self, "ANCHOR_RIGHT")
-                GameTooltip:AddLine(tipTitle or text)
+                GameTooltip:AddLine((tipTitle or text) .. (o[4] and ": " .. o[4] or ""))
                 GameTooltip:AddLine(tip, 1, 1, 1, true)
                 GameTooltip:Show()
             end)
@@ -1124,7 +1126,10 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
             if kind == "choice" then
                 local label = run.choice
                 local options = {}
-                for _, o in ipairs(run.options) do options[#options + 1] = { o, o, math.max(40, #o * 7 + 16) } end
+                for n, o in ipairs(run.options) do
+                    local face = run.faces[n]
+                    options[n] = { face or o, o, face and 30 or math.max(40, #o * 7 + 16), face and o or nil }
+                end
                 _, y = choices(f, y, label, it.tip, options,
                     function() local okN, now = pcall(sec.build); return okN and S.ChoiceNow(now, label) or nil end,
                     function(v)

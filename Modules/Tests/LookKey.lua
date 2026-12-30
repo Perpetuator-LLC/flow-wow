@@ -18,11 +18,12 @@ end
 -------------------------------------------------------------------------------
 -- w: { fight, form, target, deaf (the game takes no nameplate in /target), mobs = { { name, plate, at (yards), dead, taken, friendly } } }; REACH: the tag spell's.
 local REACH = 30
-local function holds(w, cond)
+local function holds(w, cond, u)
     local no = cond:sub(1, 2) == "no"
     local c = no and cond:sub(3) or cond
-    local u, yes = w.target, nil
-    if c == "combat" then yes = w.fight == true
+    local yes
+    if c:sub(1, 1) == "@" then yes = true
+    elseif c == "combat" then yes = w.fight == true
     elseif c == "exists" then yes = u ~= nil
     elseif c == "dead" then yes = u ~= nil and u.dead == true
     elseif c == "harm" then yes = u ~= nil and not u.friendly
@@ -34,18 +35,23 @@ local function holds(w, cond)
     if no then return not yes end
     return yes
 end
--- The first part whose conditions hold: its words, or nil (none does).
+-- The first part whose conditions hold: its words, or nil (none does), and whom it's about ([@nameplate3]; your target).
 local function choose(w, text)
     for part in (text .. ";"):gmatch("%s*(.-)%s*;") do
-        local rest, any, met = part, false, false
+        local rest, any, met, whom = part, false, false, w.target
         while rest:sub(1, 1) == "[" do
             local group, after = rest:match("^%[(.-)%]%s*(.*)$")
             any, rest = true, after
-            local all = true
-            for cond in group:gmatch("[^,]+") do all = all and holds(w, cond) end
-            met = met or all
+            local all, u = true, w.target
+            local plate = group:match("@([^,]+)")
+            if plate then
+                u = nil
+                for _, m in ipairs(w.mobs) do if m.plate == plate then u = m end end
+            end
+            for cond in group:gmatch("[^,]+") do all = all and holds(w, cond, u) end
+            if all and not met then met, whom = true, u end
         end
-        if not any or met then return rest end
+        if not any or met then return rest, whom end
     end
 end
 local function find(w, name, exact)
@@ -62,13 +68,19 @@ local function press(w, body)
     local cast, on
     for line in body:gmatch("[^\n]+") do
         local cmd, rest = line:match("^(%S+)%s*(.*)$")
-        local text = choose(w, rest)
+        local text, whom = choose(w, rest)
         if text then
             if cmd == "/cleartarget" then w.last, w.target = w.target or w.last, nil
             elseif cmd == "/targetlasttarget" then w.target = w.last or w.target
             elseif cmd == "/targetexact" then aim(w, find(w, text, true))
             elseif cmd == "/target" then aim(w, find(w, text, false))
-            elseif cmd == "/tm" then if w.target then w.target.mark = tonumber(text); w.marks = (w.marks or 0) + 1 end
+            elseif cmd == "/tm" then
+                -- (The same mark again takes it off.)
+                if whom then
+                    local n = tonumber(text)
+                    if whom.mark == n then whom.mark = nil else whom.mark = n end
+                    w.marks = (w.marks or 0) + 1
+                end
             elseif cmd == "/startattack" then cast, on = "attack", w.target
             elseif cmd == "/cast" and not cast and w.target and w.target.at <= REACH then cast, on = text, w.target
             end
@@ -273,6 +285,7 @@ ns:Register("test", "look key: Flow looks again as you move, writes only when th
         { L, "SafeApply", function() asked = asked + 1; if L.watch then L.watch.pick = L.PickMob(cands) end return true end },
         { L, "Candidates", function() return cands, false end },
         { L, "TagNow", function() return "Faerie Fire", "tag" end },
+        { L, "MarksOn", function() return false end },
         { L, "plates", { nameplate1 = "Plains Creeper", nameplate2 = "Plains Creeper" } },
     }, function()
         for _, k in ipairs(keys) do L[k] = nil end
@@ -507,6 +520,52 @@ ns:Register("test", "look key: someone to talk to is targeted and marked, nothin
     with(ns.db, "look", { names = { lolo, spider }, track = { wrote = lolo .. ", " .. spider, list = { { key = "pickup:663", names = { lolo }, friendly = true }, { key = "9:1", names = { spider } } } } }, function()
         t:ok(E.IsFriend(lolo) and not E.IsFriend(spider) and not E.IsFriend(nil), "the giver, not the spider")
     end)
+end)
+
+ns:Register("test", "look key: one that's too far away gets a mark, and the mark costs the macro nothing", function(t)
+    local L = ns.look
+    local function body(w, far, names, plates)
+        return L.KeyBody(pickNow(w, plates), names or CREEPER, FF, { exact = true, show = true, far = far })
+    end
+    -- Your target, too far (found by name, or picked by you): kept, marked, nothing cast; never in a fight.
+    local far = mob(60)
+    local w = { mobs = { far }, target = far }
+    local mine = { unit = "target", target = true, mark = 2 }
+    t:ok(not (body(w)):find("/tm", 1, true), "nothing to mark: no such line")
+    local text, _, _, marks = body(w, mine)
+    t:eq(press(w, text), nil, "too far: nothing cast")
+    t:ok(marks and w.target == far and far.mark == 2, "kept, and the orange circle over it")
+    far.mark, w.fight = nil, true
+    press(w, text)
+    t:eq(far.mark, nil, "the same lines in a fight: no mark")
+    -- The only one in sight, not targeted: the press that finds it marks it.
+    local other = mob(55, { plate = "nameplate3" })
+    w = { mobs = { other } }
+    press(w, (body(w, { unit = "nameplate3", mark = 7 })))
+    t:ok(w.target == other and other.mark == 7, "in sight: targeted and marked with one press")
+    -- Many names: as many of them, and the spell, with the mark as without it.
+    local names = {}
+    for i, n in ipairs({ "Plains Creeper", "Stranglethorn Raptor", "Bloodscalp Warrior", "Bloodscalp Scout", "Bloodscalp Hunter", "Lashtail Raptor" }) do names[i] = { name = n, whole = true } end
+    w = { mobs = { far }, target = far }
+    local plain, out = body(w, nil, names)
+    local with2, out2, fits, marks2 = body(w, mine, names)
+    t:ok(#out > 0 and fits and #with2 <= L.MACRO_MAX, "too many for one macro")
+    t:eq(table.concat(out2, ","), table.concat(out, ","), "the mark pushes no name out")
+    t:ok(with2:find("Faerie Fire", 1, true) and marks2, "nor the spell, and has its room: " .. with2)
+    far.mark, far.at = nil, 20
+    t:eq(press(w, with2), "Faerie Fire", "and the lines still do what they did")
+    for _, cmd in ipairs({ "/click", "#showtooltip", "/targetlasttarget" }) do
+        t:eq(with2:find(cmd, 1, true) ~= nil, plain:find(cmd, 1, true) ~= nil, "nor " .. cmd)
+    end
+    -- No room at all: the mark is what's left out.
+    local long = { { name = "Plains Creeper", whole = true }, { name = string.rep("Longname ", 14) .. "End", whole = true } }
+    local a, _, _, none = body(w, mine, long)
+    local before = body(w, nil, long)
+    if #before > L.MACRO_MAX - 20 then t:ok(not none and a == before, "no room: written as without it") end
+    local lots = {}
+    for i = 1, 60 do lots[i] = { name = "Some Mob " .. i, whole = true } end
+    local b3, out3 = L.KeyBody({ how = "look" }, lots, FF, { exact = true })
+    t:ok(#b3 <= L.MACRO_MAX and #out3 > 50 and out3[#out3] == "Some Mob 60", "a whole area's names: those left out in their order")
 end)
 
 ns:Register("test", "look key: the button with Out in the world does Flow Look too", function(t)

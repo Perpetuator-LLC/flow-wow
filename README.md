@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Look for everything around you, and "too far" said** (26.53.59, not checked in game yet): the eye on the Flow Tracker's title bar turns on every mob to kill or
+  loot for the steps it shows where you are, and all off again. When Flow Look's key finds one your tag spell can't reach, it says so large on the
+  screen, with a sound, and puts an orange circle over its head (which mark, or none, is yours to pick), so you see where it stands.
 - **No more short freezes** (26.53.55, not checked in game yet): your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time. The route you see stays until the new one is whole, and what you ask for yourself goes first.
 - **Your buttons first, also in a fight** (26.53.54, not checked in game yet): after a login or a `/reload` the Flow buttons, their keys and the spells of each form come up in the first frame, as they were, in the middle of a fight too when the game allows it.
   Everything else starts after them, one thing at a time, when the game runs smoothly. Leaving in a fight or in a dungeon group is quicker, and Flow keeps an eye on every pause while you play.
@@ -1133,7 +1136,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Look** (`/flow look`, then right-click it for a name, exact or a part of it, and its key): watch for a rare, a boss or a quest NPC. When its
   nameplate or the game's rare mark on your minimap shows: a raid-warning sound, a line in chat, and the
   arrow points at it. A button under the arrow (or `/flow look key <KEY>`) targets it and casts your tag
-  spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and a press that casts nothing says why; Flow can't set raid marks: /tm 8 in a macro of yours can). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
+  spell on it, in a fight too (26.52.99, not checked in game yet: someone else's is left alone out of a fight, and a press that casts nothing says why; one too far away is said, and marked by the macro, 26.53.59). Its key shows beside it; Ctrl over it says more; Ctrl + drag moves it. `/flow look off` puts it away.
   **The mob your step names** (off until you tick it, Flow Settings, Finding your way, or its right-click menu): when the
   step you're heading to is killing one named mob, Flow Look watches for it by its whole name, quietly, whenever you've
   typed no name of your own. From YourBIMpossible's pull request 48 (its target button for a named kill).

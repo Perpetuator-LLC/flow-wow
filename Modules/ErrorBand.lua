@@ -77,7 +77,7 @@ function EB.Lines(frame)
 end
 
 local band
--- A soft black band with faded ends (the game's messages; the arrow's words).
+-- A soft black band with faded ends (the game's messages; the arrow's words; Flow Look's "too far").
 local function make(name)
     local bf = CreateFrame("Frame", name, UIParent)
     bf:SetFrameStrata("LOW")
@@ -103,6 +103,7 @@ local function make(name)
     bf:Hide()
     return bf
 end
+EB.Make = make
 local function build()
     band = make("FlowErrorBand")
     return band

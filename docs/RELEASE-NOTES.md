@@ -9,6 +9,20 @@ How to cut a release: docs/PUBLISHING.md.
 
 # Release notes
 
+## Since 26.53.58
+
+**Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**
+In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
+and realm are taken out).
+
+### Flow Look *(new, not checked in game)*
+- **Everything around you with one click**: the eye on the Flow Tracker's title bar has Flow Look's key find every mob to kill
+  or loot for the steps it shows where you are, the nearest first. Click it again and they're all off.
+- **"Panther: too far"**: when the key finds a mob your spell can't reach, it says so large on the screen, with a sound, once a mob.
+- **A mark over its head**, the orange circle, so you see where it stands. Pick another mark or none by right-clicking Flow
+  Look's button. In a group Flow leaves the marks alone unless you tick it. Whether the game lets Flow's macro mark a mob isn't
+  known yet.
+
 ## Since 26.52.110
 
 **Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**

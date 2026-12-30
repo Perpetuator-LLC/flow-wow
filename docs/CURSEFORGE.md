@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Look for everything around you:** one click on the eye in the Flow Tracker's title bar, and one key targets the mobs of all the steps where you are. Is one too far away for your spell? It says so on the screen and puts a mark over its head (not checked in game yet).
 - **No more short freezes:** your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time, and the route you see stays until the new one is whole (not checked in game yet).
 - **Your buttons first, also in a fight:** after a `/reload` your Flow buttons and keys come up in the first frame as they were, in the middle of a fight too when the game allows it; everything else follows one thing at a time, when the game runs smoothly (not checked in game yet).
 - **A plan for gold, wherever you are:** `/flow gold` says what you're saving for, what to list, what's still up and the best farm for you with the time it takes; click it and the arrow goes there. Mobs whose drops sell are on it too (not checked in game yet).

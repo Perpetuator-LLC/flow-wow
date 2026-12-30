@@ -2247,6 +2247,13 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   `L.Ask` never writes during a press (the macro is running), and `PLAYER_REGEN_DISABLED` writes a last time. `L.TagNow` picks the spell ("later": known, not
   castable this moment, written all the same), `L.TagInfo` adds one for the other forms. `L.WhyNot` (pure) says why a press cast nothing; `L.NoteMiss` keeps
   it in `ns.db.look.misses` (per character, `L.KEEP_MISSES`, the same one counted, never a name). The tests play the macro's lines against a field of mobs.
+- **Flow Look: too far, and a mark** (`Modules/Nav/LookFar.lua`, 26.53.59). `L.TooFar` (pure) reads `L.PressFacts`: the spell's range, the game's red words (`L.FarWord`), beyond 28 yards with no tag spell;
+  `L.CheckFar` says it once a mob (`L.ShowFar`, a plain frame on `ns.errorBand.Make`'s band). `L.MarkFor` (pure) picks the one the next press may mark: your kept target, or the only free one in
+  sight; never one with a mark or whose mark is hidden (`L.MarkOf` false), and once each (`L.WasAsked`). `L.KeyBody` adds its `/tm` line (`opts.far`) only where there's room once names, spell and the rest are in, and
+  returns whether it did; `L.NoteAsk` has the macro written again without it as that press ends, since a second `/tm` takes the mark off. `L.MarkResult` keeps what came of it in `ns.db.look.marks` and in the miss.
+  The setting is `ns.db.look.farMark` (nil: 2, 0: none), `farGroup`; its rows (`L.MarkRows`) are a `settingsSection` with a `face` each: the picture Flow Settings puts on a choice's button.
+- **Every mob of the steps here** (`E.LayoutAll`, LookEye.lua, 26.53.59): `RT.AreaGoals` gives the steps the tracker has for where you are, `E.AreaSpecs` their mobs, `E.ClickAll` switches them
+  together. `E.NearFirst` orders the macro's names by the way to each step's nearest spot, worked out again only after `E.WALKED` yards; the kind in sight still goes first (`L.KeyBody`).
 - **Whose nameplate has Flow's (o)** (`Modules/Nav/RouteMarks.lua`, 26.52.102, `ns.routeMarks`): every arrow update calls `RM.Check(choice)`, which compares the plan, the
   arrow's step and its row with the last ones (no tables), gathers the names only when one is another (`RM.Names`, pure: each name with its rank and every step that wants it)
   and draws again only when they differ. `ns.questMarks.SetRouteNames` keeps them; `targetOf` leaves out a mob you can attack whose steps are all done by the quest log

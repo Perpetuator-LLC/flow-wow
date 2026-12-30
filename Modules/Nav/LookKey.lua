@@ -125,19 +125,23 @@ function L.CastLine(only, info)
     end
     return "/cast [" .. only .. "harm,nodead] " .. L.MacroSpell(spell)
 end
+L.MOST_NAMES = 14   -- more never fit in 255 characters ("/target [noexists] X")
 L.STAR = 1   -- the raid mark over someone you look for to talk to (a skull is for what you kill)
 -- Pure: the names as one text: tells whether the macro was written for what you look for now.
 function L.EntriesKey(entries)
     local out = {}
     for i, e in ipairs(entries or {}) do out[i] = (e.whole and "=" or "~") .. tostring(e.name) end
+    table.sort(out)   -- (26.53.59: the nearest first changes as you walk, LookEye.lua)
     return table.concat(out, ",")
 end
 -- Pure: the macro for a pick (L.PickMob, L.PlateOff). entries: { { name, whole } } (L.MacroEntries); info: L.TagInfo's;
 -- (26.52.106) An entry may be a person to talk to (friend): one found gets a star (/tm: a macro may mark, an add-on not),
 -- asked with noharm, as someone neutral to you isn't "help"; never for one marked already (pick.marked), as a second /tm could
 -- take it off. With people only, nothing is cast.
--- opts: exact (the client has /targetexact), show (#showtooltip first: the Flow Look window's macro).
--- -> body (nil: nobody to look for), names left out to fit, fits.
+-- opts: exact (the client has /targetexact), show (#showtooltip first: the Flow Look window's macro), far (26.53.59, L.MarkNow's:
+-- one that's too far, to mark). Its line goes in only where there's room left: it costs no name, no spell and nothing else.
+-- With your own target too far the names aren't looked for, so they may be written shorter for it.
+-- -> body (nil: nobody to look for), names left out to fit, fits, the mark's line is in.
 --
 --             out of a fight                                       in a fight, whatever it was written for
 --   (keep with a free one closer is a plate or a look: closer, L.PickMob)
@@ -168,7 +172,7 @@ function L.KeyBody(pick, entries, info, opts)
             table.insert(list, at, { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target " })
         end
     end
-    if #list == 0 then return nil, {}, false end
+    if #list == 0 then return nil, {}, false, false end
     local hold = how == "none"
     -- What each name's line asks first. plate: only in a fight, when Flow knows of one the name shouldn't find.
     local plate = how == "plate" and pick.unit or how == "look" and pick.first or nil
@@ -182,6 +186,7 @@ function L.KeyBody(pick, entries, info, opts)
         or "/cleartarget [nocombat][dead][noharm]"
     local mark = people > 0 and not hold and not (pick and pick.marked) and not (how == "keep" and not pick.friend)
     local cast = people < #list and L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info) or nil
+    local far = nil   -- (the line that marks one too far)
     local function build(n, o)
         local lines = {}
         if o.show then lines[#lines + 1] = "#showtooltip" end
@@ -196,6 +201,7 @@ function L.KeyBody(pick, entries, info, opts)
         end
         if pick and pick.try and o.try then lines[#lines + 1] = "/target [nocombat,dead][nocombat,noexists] " .. pick.try end
         if mark and o.mark then lines[#lines + 1] = "/tm [nocombat,exists,noharm,nodead] " .. L.STAR end
+        if far then lines[#lines + 1] = far end
         if cast then lines[#lines + 1] = cast end
         if o.back then lines[#lines + 1] = hold and "/targetlasttarget [combat,noexists]" or "/targetlasttarget [noexists]" end
         return table.concat(lines, "\n")
@@ -203,6 +209,7 @@ function L.KeyBody(pick, entries, info, opts)
     -- Too long for a macro: the least needed goes first, the first name and the tag never.
     local o = { mark = true, show = opts.show and cast and info ~= nil and info.spell ~= nil, click = true, back = true, try = true }
     local n, dropped = #list, {}
+    while n > L.MOST_NAMES do table.insert(dropped, 1, list[n].name); n = n - 1 end
     local body = build(n, o)
     for _, part in ipairs({ "back", "try", "show", "mark" }) do
         if #body > L.MACRO_MAX then o[part] = false; body = build(n, o) end
@@ -213,7 +220,14 @@ function L.KeyBody(pick, entries, info, opts)
         body = build(n, o)
     end
     if #body > L.MACRO_MAX then o.click = false; body = build(n, o) end
-    return body, dropped, #body <= L.MACRO_MAX
+    if opts.far and o.click then
+        far = L.MarkLine(opts.far)
+        local more = build(n, o)
+        if #more > L.MACRO_MAX then more = more:gsub("%] ", "]") end
+        if #more > L.MACRO_MAX and how == "keep" then more = more:gsub("/targetexact ", "/target ") end
+        if #more <= L.MACRO_MAX then return more, dropped, true, true end
+    end
+    return body, dropped, #body <= L.MACRO_MAX, false
 end
 
 -- Pure: which of these names the macro had no room for. dropped: L.KeyBody's. -> list
@@ -272,7 +286,7 @@ function L.Watch()
     end
     local cands = L.Candidates(w.names, w.exact, w.spell, pool)
     local pick = L.PickMob(cands, false, poolPick, w.pick and w.pick.unit)
-    if L.SamePick(pick, w.pick) then return false end
+    if L.SamePick(pick, w.pick) and L.MarkKey(L.MarkNow(pick, cands)) == w.mark then return false end
     L.Ask()
     return true
 end
@@ -316,8 +330,13 @@ function L.WhyNot(f)
     if f.dead then return "dead", "dead" end
     if not f.enemy then return nil end   -- (someone you came to talk to)
     if f.taken and not f.fight then return "taken", "someone else's" end
-    if not f.spell then return "nospell", "no tag spell: it starts your attack" end
-    if f.range == false then return "range", "out of range" end
+    if not f.spell then
+        if L.TooFar(f) then return "range", "too far" end
+        return "nospell", "no tag spell: it starts your attack"
+    end
+    -- (26.53.59) "Out of range." at the edge, though the game had said in range: its red words are right.
+    if f.near == 1 and f.range == false or L.CloseWord(f.err) then return "close", "too close" end
+    if f.range == false or L.FarWord(f.err) then return "range", "out of range" end
     if (f.cooldown or 0) > 0 then return "cooldown", string.format("not ready (%d s)", math.ceil(f.cooldown)) end
     if f.power == false then return "power", "not enough power" end
     if f.tagHow == "later" then
@@ -350,6 +369,7 @@ function L.PressFacts(c)
         stale = L.macroNames ~= L.EntriesKey((L.MacroEntries(names, exact, fromStep, (db() or {}).full))),
         has = name ~= nil, match = L.Match(name, names, exact) ~= nil, enemy = ask(UnitCanAttack, "player", "target") ~= false,
         dead = ask(UnitIsDead, "target") == true, taken = ask(UnitIsTapDenied, "target") == true,
+        name = name, guid = L.GuidOf("target"), near = L.NearOf("target"), beyond = L.Beyond("target"), minRange = L.MinRange(spell),
         range = L.RangeOf(spell, "target"), cooldown = (okC and spell) and cd or 0, power = not noPower, spell = spell,
         tagHow = w.tagHow, inForm = form ~= nil, form = form, new = c.match ~= true, how = c.how, skipped = c.skipped,
         sinceCast = L.lastCastAt and c.t - L.lastCastAt or nil,
@@ -394,11 +414,11 @@ function L.StateWord(f)
     return f.match and s or (s .. ", not one looked for")
 end
 function L.MissLine(e)
-    return string.format("  %s%s (v%s): %s; %s, %s; target %s; range %s; picked %s; spell %s; the game said %s; its lines: %s",
+    return string.format("  %s%s (v%s): %s; %s, %s; target %s; range %s; picked %s; spell %s; the game said %s%s; its lines: %s",
         tostring(e.at), (e.n or 1) > 1 and string.format(" to %s, %d times", tostring(e.last), e.n) or "", tostring(e.v), tostring(e.words or e.why),
         e.fight and "in a fight" or "out of a fight", tostring(e.form or "no form"), tostring(e.state),
         e.range == nil and "not known" or (e.range and "in" or "out"), tostring(e.pick), tostring(e.spell or "none"),
-        e.err and ("\"" .. tostring(e.err) .. "\"") or "nothing", tostring(e.macro))
+        e.err and ("\"" .. tostring(e.err) .. "\"") or "nothing", L.MissMarks(e), tostring(e.macro))
 end
 local function version()
     local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata

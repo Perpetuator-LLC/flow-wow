@@ -64,6 +64,12 @@ function L.Match(unitName, names, exact)
     end
     return nil
 end
+-- Pure: a list in a few words: "A, B, C and 9 more". most: how many are named.
+function L.Few(names, most)
+    names = names or {}
+    if #names <= most + 1 then return table.concat(names, ", ") end   -- ("and 1 more" is no shorter)
+    return string.format("%s and %d more", table.concat(names, ", ", 1, most), #names - most)
+end
 -- Announce it now? Not more than once in L.ALERT_AGAIN seconds for the same name.
 function L.ShouldAlert(last, now)
     return not last or (now - last) >= L.ALERT_AGAIN
@@ -611,6 +617,7 @@ function L.StartPress(b)
         local okW, w = pcall(L.MacroWord)
         L.current.macro = okW and w or nil
     end
+    L.NoteAsk(L.current)   -- (26.53.59: this press marks one that's too far)
 end
 function L.FinishPress()
     local c = L.current
@@ -636,7 +643,13 @@ function L.FinishPress()
     if c.cast and not c.failed then L.lastCastAt = c.t end
     local why, words, facts = L.PressWhy(c)
     c.why = words
-    pcall(L.NoteMiss, c, why, words, facts)
+    local okM, miss = pcall(L.NoteMiss, c, why, words, facts)
+    if c.mark and okM and miss then
+        c.miss = miss
+        L.MissMark(miss)
+        if c.markHad ~= nil then L.MissMark(miss, c.markHad) end
+    end
+    if facts then pcall(L.CheckFar, facts) end   -- (sent at first, refused after)
     L.presses[#L.presses + 1] = c
     while #L.presses > L.KEEP_PRESSES do table.remove(L.presses, 1) end
 end
@@ -657,6 +670,8 @@ function L.PressLine(c)
         .. (c.another and "; another one of that name" or "")
         .. (c.switched ~= nil and (c.switched and "; switched to the closer one" or "; NOT the closer one") or "")
         .. (c.why and ("; cast nothing: " .. c.why) or "")
+        .. (c.mark and ("; a mark asked for " .. (c.mark.target and "on your target" or "by its nameplate") .. ": "
+            .. (c.markHad and "it had it after" or c.markHad == false and "NOT there after" or "not known")) or "")
         .. (c.macro and ("; macro " .. tostring(c.macro)) or "")
 end
 ns:On("UI_ERROR_MESSAGE", function(_, message)
@@ -811,6 +826,9 @@ local function addCand(out, n, unit, isTarget, tag, name)
         local okM, mark = pcall(GetRaidTargetIndex, unit)
         c.marked = okM and A.Safe(mark) ~= nil or nil
     end
+    -- (26.53.59: which one, and is it too far: LookFar.lua.)
+    c.guid, c.mark = L.GuidOf(unit), L.MarkOf(unit)
+    c.beyond = c.near == nil and not L.IsSpell(tag) and L.Beyond(unit) or nil
     out[n] = c
     return n
 end
@@ -1072,17 +1090,21 @@ function L.Apply()
     end
     L.keyRests = L.Rests(d and d.begun, place, L.InSight(cands)) or nil
     L.lastPick = pick
-    L.watch = { names = names, exact = exact, unit = unit, target = taken, tag = tag, tagHow = tagHow, spell = spell, pick = raw }
+    local far = L.MarkNow(raw, cands)   -- (26.53.59: one that's too far, to mark with the next press)
+    L.watch = { names = names, exact = exact, unit = unit, target = taken, tag = tag, tagHow = tagHow, spell = spell, pick = raw, mark = L.MarkKey(far) }
     -- (26.51.11) "shadowstalker" typed, "Hatefury Shadowstalker" in sight: the game's /target found nothing in
     -- 21 presses with it in view. The macro gets the whole names Flow has seen (L.MacroEntries, LookSetup.lua).
     -- (26.52.99) Set up in the Flow Look window or not, the lines are the same ones (L.KeyBody): the set-up's were one
     -- text for every state, and tagged someone else's.
     local entries = L.MacroEntries(names, exact, fromStep, d and d.full)
     for _, e in ipairs(entries) do e.friend = ns.lookEye ~= nil and ns.lookEye.IsFriend(e.name) or nil end
+    local okN, near = pcall(ns.lookEye.NearFirst, entries)   -- (26.53.59: they seldom all fit)
+    if okN then entries = near end
     local info = spell == tag and L.TagInfo(tag, L.KnowsTag, A.StanceSpells()) or { spell = spell }
-    local body, dropped = L.KeyBody(pick, entries, info, { exact = L.HasTargetExact(), show = setup })
+    local body, dropped, _, marks = L.KeyBody(pick, entries, info, { exact = L.HasTargetExact(), show = setup, far = far })
     if not body then return end
     local macroOk = L.EnsureMacro(body)
+    L.macroMark = macroOk and marks and L.macroBody == body and far or nil
     if macroOk and L.macroBody then L.macroNames, L.macroSpell, L.macroDropped = L.EntriesKey(entries), spell, dropped end
     tag = (not pick.friend) and spell or nil
     local mode = (pick.how == "keep" and tag) and "tag" or pick.how
@@ -1118,7 +1140,7 @@ function L.HostView()
         return L.ICON, "Key: targets the mob your step names, or a name from /flow look. Nothing to look for now, so the key does nothing. A buff that's off or food you need takes it while it's due."
     end
     local why = L.whyAt and GetTime() - L.whyAt < 30 and L.whyText or nil   -- (the last press cast nothing)
-    return pic, "Key: target " .. table.concat(names, ", ") .. (fromStep and " (the mob your step names)." or ".") .. (why and (" Last press: " .. why .. ".") or "")
+    return pic, "Key: target " .. L.Few(names, 6) .. (fromStep and " (the mob your step names)." or ".") .. (why and (" Last press: " .. why .. ".") or "")
 end
 -- (The job "Flow Look's key") Does it have something to look for now? (The host button stays up while it has.)
 function L.HasName() local names = L.Names(); return #names > 0 end
@@ -1229,7 +1251,7 @@ function L.MenuItems(d, more)
     for _, it in ipairs(more or {}) do items[#items + 1] = it end
     -- (0.35.753) "When I right click, it says look for Sparkle. It's not clear that clicking that is going to
     -- let me edit it." It says what it does, and what it looks for now.
-    items[#items + 1] = { text = #names > 0 and ("Change what to look for (now: " .. table.concat(names, ", ") .. ")...") or "Set what to look for...", func = function() L.OpenAsk() end }
+    items[#items + 1] = { text = #names > 0 and ("Change what to look for (now: " .. L.Few(names, 3) .. ")...") or "Set what to look for...", func = function() L.OpenAsk() end }
     items[#items + 1] = { text = "Exact name only", checked = d.exact == true, func = function()
         local dd = db()
         if dd then dd.exact = not dd.exact or nil end
@@ -1246,6 +1268,7 @@ function L.MenuItems(d, more)
     if #names > 0 then items[#items + 1] = { text = "Stop looking", func = function() ns.commands.look("stop") end } end
     items[#items + 1] = { text = "Put Flow Look away", func = function() ns.commands.look("off") end }
     if ns.settings and ns.settings.OpenRow then items[#items + 1] = ns.settings.OpenRow("look") end
+    for _, it in ipairs(L.MarkRows()) do items[#items + 1] = it end   -- (its title makes it a pop-out)
     return items
 end
 function L.Menu(more)
@@ -1359,7 +1382,9 @@ function L.AfterPress()
     end
     -- (26.52.99) It cast nothing: why, in a few words, for a moment. (None in reach: the count above says so.)
     if c then
-        local why, words = L.PressWhy(c)
+        local why, words, f = L.PressWhy(c)
+        local okF, far = pcall(L.CheckFar, f)
+        if okF and far then say = nil end   -- (26.53.59: said larger, LookFar.lua)
         if why and why ~= "nobody" then
             line = string.format("%s: %s", tostring(found or L.Who(names)), words)
             L.whyText, L.whyAt = words, GetTime()
@@ -1468,6 +1493,7 @@ function L.Lines()
     end
     if L.macroRefused then out[#out + 1] = string.format("  the game kept the macro's old lines %d time(s): written again", L.macroRefused) end
     if L.macroDropped and #L.macroDropped > 0 then out[#out + 1] = "  too long for one macro, left out: " .. table.concat(L.macroDropped, ", ") end
+    for _, l in ipairs(L.FarLines()) do out[#out + 1] = l end
     for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     for _, l in ipairs(L.MissLines()) do out[#out + 1] = l end
     return out
@@ -1477,7 +1503,8 @@ ns:Register("help", "look", { order = 58, title = "Flow Look (watch for a name)"
     "/flow look: opens the Flow Look window: the mob (a part of its name is enough, or Pick: your step's, your target, ones seen), the spell, the key, and two steps: make its macro, put the key on it.",
     "Right-click its button: look for a name (Exact name only; Up brings back names you looked for), its key, the set-up, stop.",
     "When it shows (its nameplate, or the game's rare mark): a sound, a line in chat, and the arrow points at it.",
-    "The eye beside a step's mobs on the Flow Tracker sets it with a click; a click again stops; several can be on at once, Ctrl + click is only that one.",
+    "The eye beside a step's mobs on the Flow Tracker sets it with a click; a click again stops; several can be on at once, Ctrl + click is only that one. The eye on its title bar does every mob to kill or loot in your area.",
+    "One that's too far away: it says so on the screen, and out of a fight the key puts a mark over its head (right-click Flow Look's button: which mark, or none).",
     "Spam its key: it targets the name and casts your tag spell on it, in a fight too; when a press cast nothing, the words under its button say why. Ctrl + drag moves it. /flow look off puts it away.",
 } })
 

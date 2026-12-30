@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.58; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.59; unchecked)
 
+- [ ] (26.53.59) With two or more steps to kill or loot in your Flow Tracker click the eye on its title bar. **See:** the eye of every such row is lit; the tooltip says which ones are found only by nameplate. Click again: all off, a name you typed is back. **(unchecked)**
+- [ ] (26.53.59) With Flow Look's key press at a mob you see but can't reach with your tag spell. **See:** "Panther: too far" above the middle of the screen, once, with a ping. Press again. **See:** an orange circle over its head, and a third press leaves it there. Then `/reload`:
+  "--- look" says how many marks were asked for and how many mobs had it. **(unchecked)**
+- [ ] (26.53.59) Run into reach and press. **See:** the spell goes off, nothing about too far. In a group, press at one too far. **See:** the words, no mark. **(unchecked)**
+- [ ] (26.53.59) Right-click Flow Look's button, "Mark one that's too far away", another mark; the same row in Flow Settings, On their windows, Flow Look. **See:** a row of eight pictures and None, the one in use lit; the next far mob gets that one. **(unchecked)**
 - [ ] (26.53.58) With sharing on (`/flow share on`), open a vendor's window for a second, then `/reload`. **See:** `/flow problems` names no Share.lua, and `FlowDB.share.vendors` in the saved file has a line for each thing they sell. **(unchecked)**
 - [ ] (26.53.56) With Goblin Sponsorship and Cozzle's Key in your bags, look at the step in the Flow Tracker. **See:** "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" and the arrow at the footlocker. **(unchecked)**
 - [ ] (26.53.56) Take another quest that needs a thing from a mob first (a key, a carcass), and loot it. **See:** before, "Get ... from ..." with the arrow at the mob; within a second of looting it, the step and the arrow go on to what
