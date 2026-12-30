@@ -155,6 +155,7 @@ function L.ItemStats(entries, name)
             local q = math.max(1, tonumber(e.qty) or 1)
             if e.kind == "sale" then
                 s.sold, s.net, s.cut, any = s.sold + q, s.net + (tonumber(e.money) or 0), s.cut + (tonumber(e.cut) or 0), true
+                s.lost = s.lost + (tonumber(e.kept) or 0)
             elseif e.kind == "post" then
                 s.posts, s.postedQty, s.asked, any = s.posts + 1, s.postedQty + q, s.asked + (tonumber(e.each) or 0) * q, true
             elseif e.kind == "expired" or e.kind == "cancelled" then
@@ -272,10 +273,13 @@ end
 -- your mail): { [name] = { n = auctions back, lost = their deposits } }. Posting.lua gives up on an item by these
 -- too: on Forever the game's chat line for an expired auction never came, so its own count stayed 0 for every
 -- item (24 Dec: no record had one), while a Craftsman's Writ had come back 28 times by mail.
-function L.BackSinceOf(entries)
+-- (26.53.73) house: only what came back from, or sold at, that one (HouseFees.lua: the neutral house, or your side's own; nil:
+-- wherever): deposits lost at Booty Bay say nothing of your own auction house, nor the other way.
+function L.BackSinceOf(entries, house)
+    local HF = ns.houseFees
     local out = {}
     for _, e in ipairs(entries or {}) do
-        if type(e) == "table" and type(e.name) == "string" then
+        if type(e) == "table" and type(e.name) == "string" and (house == nil or HF.Side(e.house) == HF.Side(house)) then
             if e.kind == "sale" then out[e.name] = nil
             elseif e.kind == "expired" then
                 local b = out[e.name] or { n = 0, lost = 0 }
@@ -287,14 +291,17 @@ function L.BackSinceOf(entries)
     return out
 end
 local backAt, backRows
--- What came back unsold of one item since its last sale. -> auctions, deposits lost (0, 0: none)
-function L.BackSince(name)
+-- What came back unsold of one item since its last sale there. house: nil: the one you're at, else your own side's.
+-- -> auctions, deposits lost (0, 0: none)
+function L.BackSince(name, house)
     local entries = ns.db and ns.db.ledger and ns.db.ledger.entries
     if type(name) ~= "string" or type(entries) ~= "table" or #entries == 0 then return 0, 0 end
     local last = entries[#entries]
     local sig = tostring(entries) .. ":" .. #entries .. ":" .. tostring(last and last.t)
-    if backAt ~= sig then backAt, backRows = sig, L.BackSinceOf(entries) end
-    local b = backRows[name]
+    if backAt ~= sig then backAt, backRows = sig, {} end
+    local side = ns.houseFees.Side(house or ns.houseFees.House())
+    if not backRows[side] then backRows[side] = L.BackSinceOf(entries, side) end
+    local b = backRows[side][name]
     return b and b.n or 0, b and b.lost or 0
 end
 
@@ -335,6 +342,7 @@ L.CUT_LOOK = 20     -- sale letters the cut is read from (the newest)
 
 -- Pure: the house's cut as a share of the price: the middle of the newest
 -- sale letters' (each gives its price and its cut); none yet: L.CUT.
+-- (26.53.73: of whichever house. What Flow reckons with is L.Cut, one house's own: HouseFees.lua.)
 function L.CutOf(entries, look)
     local rates = {}
     for i = #(entries or {}), 1, -1 do
@@ -347,30 +355,32 @@ function L.CutOf(entries, look)
     table.sort(rates)
     return math.max(0, math.min(0.5, rates[math.floor((#rates + 1) / 2)]))
 end
-function L.Cut()
-    local s = ns.db and ns.db.ledger
-    return L.CutOf(s and s.entries)
-end
+-- house: nil: the one you're at, else your own side's.
+function L.Cut(house) return ns.houseFees.Cut(house) end
 
 -- Pure: what a deposit costs, per copper a vendor pays (0.35.530): the middle
 -- of your own posts (deposit / (vendor price x how many)); none yet: 0.2
 -- (your first posts on this game all came to about a fifth).
-L.DEPOSIT_RATE = 0.2
-function L.DepositRateOf(entries, look)
-    local rates = {}
+-- (26.53.73) house: only the posts at that one (nil: any). 26 posts at the neutral house on 29 Dec, 3 times the vendor's price
+-- each, made it 2 (as high as it went) for the Horde's too, and Flow Trader found hardly a deal worth its deposit. What
+-- your purse really lost, where that was measured (e.paid). Not the game's own window's: those are Flow's guess by this very rate.
+L.DEPOSIT_RATE, L.DEPOSIT_MOST = 0.2, 4
+function L.DepositRateOf(entries, look, house, none)
+    local rates, HF = {}, ns.houseFees
     for i = #(entries or {}), 1, -1 do
         local e = entries[i]
-        local d, v, q = tonumber(e.deposit), tonumber(e.vendor), tonumber(e.qty) or 1
-        if e.kind == "post" and d and v and v > 0 and q > 0 then rates[#rates + 1] = d / (v * q) end
+        local d, v, q = tonumber(e.paid) or tonumber(e.deposit), tonumber(e.vendor), tonumber(e.qty) or 1
+        if e.kind == "post" and d and v and v > 0 and q > 0 and e.src ~= "game" and (house == nil or HF.Side(e.house) == HF.Side(house)) then rates[#rates + 1] = d / (v * q) end
         if #rates >= (look or 20) then break end
     end
-    if #rates == 0 then return L.DEPOSIT_RATE end
+    if #rates == 0 then return none or L.DEPOSIT_RATE end
     table.sort(rates)
-    return math.max(0, math.min(2, rates[math.floor((#rates + 1) / 2)]))
+    return math.max(0, math.min(L.DEPOSIT_MOST, rates[math.floor((#rates + 1) / 2)]))
 end
+-- What a post costs at the house you're at (else your own side's), by your posts there; none yet: its first figures.
 function L.DepositRate()
-    local s = ns.db and ns.db.ledger
-    return L.DepositRateOf(s and s.entries)
+    local s, HF = ns.db and ns.db.ledger, ns.houseFees
+    return L.DepositRateOf(s and s.entries, nil, HF.House(), HF.Dep(nil, 2, true))
 end
 
 -- Pure: the newest post of a thing (by name) in the entries, or nil.
@@ -382,6 +392,7 @@ function L.LastPost(entries, name)
 end
 -- Pure: the deposit lost when `qty` of a thing came back: its last post's,
 -- for as many as came back (nil: no post of it on record).
+-- (26.53.73: only until the post log says which post it was, whose own deposit is put in its place: PostLog.lua.)
 function L.DepositOf(entries, name, qty)
     local p = L.LastPost(entries, name)
     local d = p and tonumber(p.deposit)
@@ -401,7 +412,7 @@ function L.VendorOf(name, entries)
         -- (0.35.527) By name the game only answers for things it has seen lately: 9 of 11
         -- sold things had "a vendor: not known". Flow Auctions' record has their item
         -- number, which it always answers for (at once, or once it has loaded it).
-        local id = L.IdOf(name, ns.db and ns.db.ah and ns.db.ah.posts)
+        local id = L.IdOf(name, ns.db and ns.db.ah and ns.db.ah.posts) or L.IdOf(name, ns.db and ns.db.ah and ns.db.ah.postsNeutral)
         if id then
             local okI, _, _, _, _, _, _, _, _, _, _, sellI = pcall(A.ItemInfo, id)
             if okI and tonumber(sellI) then return tonumber(sellI) end
@@ -442,7 +453,9 @@ end
 -- t = when it was sent }. Every post comes here only once the auction house has taken it.
 function L.Posted(id, name, qty, each, deposit, vendor, src, sent)
     if not name then return false end
+    local HF = ns.houseFees
     return L.Add({ kind = "post", id = id, name = name, qty = tonumber(qty) or 1, each = tonumber(each), t = sent and sent.t or nil,
+                   house = sent and sent.house or HF.House(), dur = sent and sent.dur or nil, com = (sent and sent.com) or nil,   -- (26.53.73: whose fees they were)
                    deposit = tonumber(deposit), vendor = tonumber(vendor), src = src or "flow", by = sent and sent.by or nil, aid = sent and sent.aid or nil })
 end
 
@@ -469,6 +482,8 @@ function L.Auctions(entries, vendorOf)
             -- (What the sale brought: its price less the cut. The letter's money also holds the deposit coming back.)
             local paid = (bid and cut) and (bid - cut) or (tonumber(e.money) or 0)
             r.sold, r.paid = r.sold + q, r.paid + paid
+            -- (26.53.73: what the house kept of the deposit though it sold.)
+            r.lost, tot.lost = r.lost + (tonumber(e.kept) or 0), tot.lost + (tonumber(e.kept) or 0)
             tot.sales, tot.paid, tot.cut = tot.sales + 1, tot.paid + paid, tot.cut + (cut or 0)
             local v = tonumber(e.vendor) or (vendorOf and vendorOf(e.name))
             if v then
@@ -504,7 +519,7 @@ function L.AuctionText(rows, tot, coin, cut)
     local out = {}
     out[#out + 1] = string.format("Flow Auctions against the vendor: %s over vendoring so far (%d sale%s, %d auction%s back unsold)",
         signed(tot.net), tot.sales, tot.sales == 1 and "" or "s", tot.returned, tot.returned == 1 and "" or "s")
-    out[#out + 1] = string.format("  the sales paid %s after the house's cut of %s (it keeps about %d%%); a vendor would have paid %s for the same; deposits lost on unsold auctions: %s",
+    out[#out + 1] = string.format("  the sales paid %s after the house's cut of %s (it keeps about %d%%); a vendor would have paid %s for the same; deposits lost: %s",
         coin(tot.paid), coin(tot.cut), math.floor((cut or L.CUT) * 100 + 0.5), coin(tot.vendor), coin(tot.lost))
     if tot.unknown > 0 then
         out[#out + 1] = string.format("  (%d sale%s left out of the sum: no vendor price known for %s)", tot.unknown, tot.unknown == 1 and "" or "s", tot.unknown == 1 and "it" or "them")
@@ -557,8 +572,9 @@ function L.ScanInbox()
                 -- (What the letter pays: the price and your deposit back, less the house's cut.)
                 local paid = (m.money and m.money > 0) and m.money or (m.bid + m.deposit - m.cut)
                 local okV, vendor = pcall(L.VendorOf, m.name, s.entries)
+                -- (26.53.73: back: the deposit that came with it; inv: what the letter's own invoice calls the deposit.)
                 L.Add({ kind = "sale", name = m.name, qty = m.qty, money = paid, bid = m.bid, cut = m.cut, src = "mail",
-                        vendor = okV and vendor or nil })
+                        vendor = okV and vendor or nil, back = math.max(0, paid - m.bid + m.cut), inv = m.deposit > 0 and m.deposit or nil })
             elseif m.kind == "expired" or m.kind == "cancelled" then
                 L.Add({ kind = m.kind, name = m.name, qty = m.qty, deposit = L.DepositOf(s.entries, m.name, m.qty), src = "mail" })
             else

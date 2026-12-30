@@ -100,6 +100,7 @@ function PL.Make(n, e, ctx)
     ctx = ctx or {}
     local r = { n = n, t = e.t, id = e.id, name = e.name, qty = math.max(1, tonumber(e.qty) or 1), each = tonumber(e.each),
                 by = e.by, aid = e.aid,   -- (26.52.35: how it was confirmed, and the auction's number)
+                com = e.com, v = tonumber(e.vendor),   -- (26.53.73: does it stack; what a vendor pays for one: what its deposit goes by)
                 dep = tonumber(e.deposit), house = ctx.house, src = ctx.src, hrs = ctx.hours, pAt = ctx.priceAt, sold = 0, back = 0 }
     local b = ctx.book
     if b and b.s then
@@ -111,6 +112,17 @@ end
 
 local function open(p) return not p.out end
 local function left(p) return p.qty - (p.sold or 0) - (p.back or 0) end
+-- (26.53.73) The deposit of `n` of a post: as quoted, and as your purse says where that was measured.
+local function share(p, n)
+    local q = math.max(1, p.qty or 1)
+    return p.dep and p.dep * n / q, (p.paid or p.dep) and (p.paid or p.dep) * n / q
+end
+local function sum(at, p, n)
+    local quoted, cost = share(p, n)
+    at.quoted = at.quoted and quoted and at.quoted + quoted or nil
+    at.cost = at.cost and cost and at.cost + cost or nil
+end
+local function sameHouse(a, b) return ns.houseFees.Side(a) == ns.houseFees.Side(b) end
 local function settle(p, t)
     if left(p) <= 0 then
         p.out = ((p.sold or 0) > 0 and (p.back or 0) > 0) and "part" or ((p.sold or 0) > 0 and "sold" or (p.backKind or "expired"))
@@ -121,13 +133,16 @@ end
 -- A sale letter: `qty` at `unit` each onto the open posts of that item at that price (within 1c), oldest
 -- first. -> the posts it covered, and how many it couldn't place (a post Flow didn't see).
 -- (26.52.70) The very price before one a copper off: Light Leather sold at 38c on 25 Dec went onto a 37c post of 11 Dec.
-function PL.Sold(list, name, qty, unit, t)
-    local need, touched, fits = qty or 0, {}, {}
+-- (26.53.73) house: which it's from, by its cut (nil: can't tell): that house's posts first.
+-- -> and what the deposits of what sold came to: { quoted, cost } (nil in it: not known)
+function PL.Sold(list, name, qty, unit, t, house)
+    local need, touched, fits, dep = qty or 0, {}, {}, { quoted = 0, cost = 0 }
     for i, p in ipairs(list or {}) do
         local gap = p.name == name and open(p) and (p.t or 0) <= (t or 0) and p.each and unit and math.abs(p.each - unit)
-        if gap and gap <= 1 then fits[#fits + 1] = { p = p, i = i, off = gap >= 0.5 } end
+        if gap and gap <= 1 then fits[#fits + 1] = { p = p, i = i, off = gap >= 0.5, other = house ~= nil and not sameHouse(p.house, house) } end
     end
     table.sort(fits, function(a, b)
+        if a.other ~= b.other then return b.other end
         if a.off ~= b.off then return b.off end
         return a.i < b.i
     end)
@@ -140,12 +155,13 @@ function PL.Sold(list, name, qty, unit, t)
                 p.sold, need = (p.sold or 0) + take, need - take
                 p.paidAt = t
                 touched[#touched + 1] = p
+                sum(dep, p, take)
                 settle(p, t)
             end
         end
     end
     if #touched > 1 then for _, p in ipairs(touched) do p.merged = true end end
-    return touched, need
+    return touched, need, dep
 end
 
 -- A letter bringing `qty` back (kind "expired" or "cancelled"): onto the open posts of that item (an expired one only
@@ -153,15 +169,19 @@ end
 -- (26.52.69) Which: one with that very count left first, one the house's list hasn't shown sold, then the dearest
 -- (buyers take the cheapest first, so that's what is left), then the oldest. It was the oldest, whatever its price:
 -- of a ladder's rungs the cheap ones that had sold were marked as back.
+-- (26.53.73) Before all that, one whose time is up (its length is known since 26.52.71): with the same thing up at two houses, or
+-- for 8 and for 24 hours, the count alone can't say which came back.
 function PL.BackOrder(list, name, qty, kind, t)
     local out = {}
     for i, p in ipairs(list or {}) do
         local least = math.min(PL.EXPIRE_MIN, p.life and p.life * 0.95 or PL.EXPIRE_MIN)
         if p.name == name and open(p) and (p.t or 0) <= (t or 0) and (kind ~= "expired" or (t or 0) - (p.t or 0) >= least) then
-            out[#out + 1] = { p = p, i = i, exact = left(p) == qty, seen = p.soldSeen ~= nil }
+            local runs = kind == "expired" and (p.life or p.dur and p.hrs and p.hrs * 3600)
+            out[#out + 1] = { p = p, i = i, exact = left(p) == qty, seen = p.soldSeen ~= nil, early = runs and (t or 0) - (p.t or 0) < runs * 0.95 or false }
         end
     end
     table.sort(out, function(a, b)
+        if a.early ~= b.early then return b.early end
         if a.exact ~= b.exact then return a.exact end
         if a.seen ~= b.seen then return b.seen end
         if (a.p.each or 0) ~= (b.p.each or 0) then return (a.p.each or 0) > (b.p.each or 0) end
@@ -170,7 +190,7 @@ function PL.BackOrder(list, name, qty, kind, t)
     return out
 end
 function PL.Back(list, name, qty, kind, t)
-    local need, touched = qty or 0, {}
+    local need, touched, dep = qty or 0, {}, { quoted = 0, cost = 0 }
     for _, c in ipairs(PL.BackOrder(list, name, qty, kind, t)) do
         if need <= 0 then break end
         local p = c.p
@@ -180,10 +200,41 @@ function PL.Back(list, name, qty, kind, t)
             p.backKind = kind
             if kind == "expired" and (p.sold or 0) == 0 and left(p) <= 0 then p.soldSeen = nil end   -- (the letter knows better)
             touched[#touched + 1] = p
+            sum(dep, p, take)
             settle(p, t)
         end
     end
-    return touched, need
+    return touched, need, dep
+end
+-- (26.53.73) A letter's entry in the ledger put on the posts, and the posts' house and deposits put on the entry: house, com; a
+-- sale's quoted (what the game quoted for what sold) and kept (what the house kept of it though it sold: the letter's
+-- e.back is what came back); a return's deposit, its own post's and not the item's last one's. -> the posts, how many it couldn't place
+PL.ROUNDS = 2   -- copper: less isn't kept, it's the game rounding
+function PL.Letter(list, e)
+    local q = math.max(1, tonumber(e.qty) or 1)
+    local touched, unplaced, dep
+    if e.kind == "sale" then
+        local bid = tonumber(e.bid)
+        if not (bid and bid > 0) then return {}, 0 end
+        touched, unplaced, dep = PL.Sold(list, e.name, q, bid / q, e.t, ns.houseFees.HouseOfCut(bid, e.cut, ns.houseFees.Own()) or e.house)
+    else touched, unplaced, dep = PL.Back(list, e.name, q, e.kind, e.t) end
+    local p = touched[1]
+    if p then
+        local one = true
+        for _, x in ipairs(touched) do if not sameHouse(x.house, p.house) then one = false end end
+        -- (Posts from before 26.53.73 don't say whether it stacks: more than one in a post does.)
+        if one then e.house, e.com = p.house or e.house, p.com or (p.qty or 1) > 1 or ns.houseFees.Commodity(p.id) or nil end
+        if unplaced == 0 and one and dep.cost then
+            if e.kind ~= "sale" then e.deposit = math.floor(dep.cost + 0.5)
+            else
+                e.quoted = math.floor(dep.quoted + 0.5)
+                local kept = e.back and dep.cost - e.back or 0
+                e.kept = kept > PL.ROUNDS and math.floor(kept + 0.5) or nil
+            end
+        end
+    end
+    ns.houseFees.Dirty()
+    return touched, unplaced
 end
 -- (26.52.69) Pure: every letter in the ledger put onto the posts again, from the start, by the rules above. Only when
 -- the ledger reaches back to before the first post (else a letter that has dropped out of it would be lost).
@@ -193,9 +244,7 @@ function PL.Replay(list, entries)
     if not (first and entries and entries[1] and (entries[1].t or 0) <= (first.t or 0)) then return false end
     for _, p in ipairs(list) do p.sold, p.back, p.backKind, p.out, p.outT, p.paidAt, p.merged = 0, 0, nil, nil, nil, nil, nil end
     for _, e in ipairs(entries) do
-        local q = math.max(1, tonumber(e.qty) or 1)
-        if e.kind == "sale" and (tonumber(e.bid) or 0) > 0 then PL.Sold(list, e.name, q, e.bid / q, e.t)
-        elseif e.kind == "expired" or e.kind == "cancelled" then PL.Back(list, e.name, q, e.kind, e.t) end
+        if e.kind == "sale" or e.kind == "expired" or e.kind == "cancelled" then PL.Letter(list, e) end
     end
     return true
 end
@@ -273,6 +322,8 @@ function PL.Line(p, coin, date)
         p.how and p.how ~= "flow" and (" " .. (p.how == "yours" and "your price" or "experiment's price")) or "",
         tostring(p.house or "?"), tostring(p.src or "?"), p.hrs and (", " .. p.hrs .. " h") or "") }
     if p.pAt then parts[#parts + 1] = string.format("price seen %.1f h before", ((p.t or 0) - p.pAt) / 3600) end
+    -- (26.53.73: the deposit the game quoted, against what your purse lost as it went up)
+    if p.dep then parts[#parts + 1] = string.format("deposit %s quoted, %s", coin(p.dep), p.paid and coin(p.paid) .. " paid" or "paid not known" .. (p.purse and (": " .. p.purse) or "")) end
     local b = p.bk
     if b then
         parts[#parts + 1] = string.format("book (%s, %d min old): %s%s", tostring(b.src), math.floor((b.age or 0) / 60),
@@ -318,7 +369,7 @@ end
 -------------------------------------------------------------------------------
 -- (26.52.69) Once a character: the letters read so far, matched by the better rules (PL.Replay). Again when the rules
 -- change: PL.RULES goes up by one.
-PL.RULES = 2
+PL.RULES = 3   -- (26.53.73: by house, and one whose time is up first)
 function PL.ReplayOnce()
     local s = store()
     if s.replayed == PL.RULES then return end
@@ -337,13 +388,13 @@ function PL.Add(e, src)
         local _, at = AH:Price(e.id)
         priceAt = at
     end
-    local d = P and P.Duration and src == "flow" and (P.postDur or P.Duration()) or nil
+    local d = e.dur or P and P.Duration and src == "flow" and (P.postDur or P.Duration()) or nil
     local book
     if B and B.ForPost and e.id then
         local ok, bk = pcall(B.ForPost, e.id, tonumber(e.each), e.t)
         book = ok and bk or nil
     end
-    local r = PL.Make(s.n, e, { house = AH and AH.House and AH.House() or nil, src = src, hours = d and P.HoursOf(d) or nil,
+    local r = PL.Make(s.n, e, { house = e.house or AH and AH.House and AH.House() or nil, src = src, hours = d and P.HoursOf(d) or nil,
                                 priceAt = priceAt, book = book })
     if src == "flow" and P and P.postHow then r.how = P.postHow end   -- (0.35.1011: the price's source)
     r.dur = d   -- (26.52.71: 1, 2 or 3: which of the lengths)
@@ -358,17 +409,13 @@ ns:Register("ledgerEntry", "postLog", {
         if e.kind == "post" then
             PL.Add(e, e.src == "game" and "game" or "flow")
         elseif e.kind == "sale" then
-            local q = math.max(1, tonumber(e.qty) or 1)
-            local bid = tonumber(e.bid)
-            if bid and bid > 0 then
-                local touched, unplaced = PL.Sold(store().list, e.name, q, bid / q, e.t or time())
-                if #touched > 1 or unplaced > 0 then
-                    ns:Log("ah", string.format("sale letter %s x%d at %d each: %d post(s)%s", tostring(e.name), q, math.floor(bid / q + 0.5), #touched,
-                        unplaced > 0 and string.format(", %d not from a post Flow kept", unplaced) or ""))
-                end
+            local touched, unplaced = PL.Letter(store().list, e)
+            if #touched > 1 or unplaced > 0 then
+                ns:Log("ah", string.format("sale letter %s x%d for %s in all: %d post(s)%s", tostring(e.name), e.qty or 1, tostring(e.bid), #touched,
+                    unplaced > 0 and string.format(", %d not from a post Flow kept", unplaced) or ""))
             end
         elseif e.kind == "expired" or e.kind == "cancelled" then
-            PL.Back(store().list, e.name, math.max(1, tonumber(e.qty) or 1), e.kind, e.t or time())
+            PL.Letter(store().list, e)
         end
     end,
 })
@@ -393,6 +440,7 @@ function PL.Lines(n)
         med and string.format("for %d, median %.1f h after posting", #tot.heard, med) or "for none yet", tot.stale) }
     local coin = ns.Money
     local function when(t) return date("%m-%d %H:%M", t) end
+    for _, l in ipairs(ns.houseFees.Lines()) do out[#out + 1] = "  " .. l end
     for i = math.max(1, #s.list - (n or PL.SHOW) + 1), #s.list do
         out[#out + 1] = "  " .. PL.Line(s.list[i], coin, when)
     end
@@ -401,6 +449,23 @@ end
 ns.commands.posts = function(arg)
     local n = tonumber(arg)
     for _, l in ipairs(PL.Lines(n)) do print(l) end
+end
+
+-- (26.53.73) What your purse lost for a post, kept with it: here and in the ledger. m0, m1: your gold before and after;
+-- paid: copper, or nil with why it can't be told.
+function PL.Paid(rec, m0, m1, paid, why)
+    local function put(list, ok)
+        for i = #(list or {}), math.max(1, #(list or {}) - 12), -1 do
+            local p = list[i]
+            if p.id == rec.id and p.t == rec.t and p.each == rec.each and ok(p) then return p end
+        end
+    end
+    local p = put(store().list, function() return true end)
+    if p then p.m0, p.m1, p.paid, p.purse = m0, m1, paid, why end
+    local e = put(ns.db.ledger and ns.db.ledger.entries, function(x) return x.kind == "post" end)
+    if e then e.paid = paid end
+    ns.houseFees.Dirty()
+    return p, e
 end
 
 -- (0.35.1007) The post record for a ledger post of item `id` made at time `t` (within `slack` seconds):

@@ -121,7 +121,7 @@ function SE.Odd(seen, ev)
     return usual ~= nil and tonumber(seen) ~= nil and seen < usual * SE.ODD
 end
 
--- The rule. ev: { seen (the cheapest listing Flow saw; nil: none), at (when), now, vendor (each), cut, hours,
+-- The rule. ev: { seen (the cheapest listing Flow saw; nil: none), at (when), now, vendor (each), cut, dep (the deposit, as a share of the vendor's price: Posting.lua P.DepShare),
 -- allowCopper, raise (Posting.lua's), book, ours (SE.Ours), median, rate (units gone an hour), looked (when it was
 -- last looked up while you carried it), none (nobody listed it at that look) }.
 -- -> nil (nothing to go by), or { pays, hold, current, from ("cheapest", "past", "yours", "median"), basis
@@ -136,12 +136,12 @@ function SE.Weigh(ev)
     local function judge(price)
         local ask = P.Price(price, nil, nil, ev.allowCopper, ev.raise)
         if not ask then return nil end
-        local net = P.Net(ask, vendor, ev.cut, ev.hours)
+        local net = P.Net(ask, vendor, ev.cut, ev.dep)
         return ask, net, net >= need
     end
     local r = { pays = false, need = need, vendor = vendor, seen = tonumber(ev.seen), ours = ev.ours, median = ev.median, rate = ev.rate }
     if r.seen and tonumber(ev.at) and ev.now then r.age = math.max(0, ev.now - ev.at) end
-    local deposit = -P.Net(0, vendor, 0, ev.hours)   -- (counted as lost, as P.Net counts it for a post)
+    local deposit = -P.Net(0, vendor, 0, ev.dep)   -- (counted as lost, as P.Net counts it for a post)
     local o = ev.ours
     r.sold = (o and o.each and o.each - deposit >= need) or nil
     local looked = tonumber(ev.looked)

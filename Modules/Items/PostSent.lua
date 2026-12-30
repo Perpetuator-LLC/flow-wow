@@ -36,6 +36,7 @@ PS.PRESS_HOLD = 4      -- seconds after a press Flow's other look-ups wait (your
 PS.HOVER_HOLD = 15     -- seconds they wait, at most, while you point at a Post button
 PS.PLACED_HOLD = 8     -- seconds they wait after you put something in the game's own sell slot (26.53.36)
 PS.BUSY_MAX = 10       -- seconds the buttons stay greyed for a busy slot, at most
+PS.PURSE_WAIT = 2      -- seconds after a post went up in which its deposit may still leave your purse (26.53.73)
 PS.WAITING = "waiting for the auction house to answer the last one"
 PS.BUSY = "the auction house is busy for a moment: press again"
 PS.FAILED = "The auction house was busy: that one didn't go up. Press again."
@@ -48,6 +49,7 @@ PS.seen = {}      -- auction numbers used: { [auctionID] = true }
 function PS.Now() return GetTime() end
 function PS.After(sec, fn) if C_Timer and C_Timer.After then C_Timer.After(sec, fn) end end
 function PS.Bags(id) return A.Count and tonumber(A.Count(id)) or nil end
+function PS.Money() return GetMoney and tonumber(A.Safe(GetMoney())) or nil end
 function PS.SlotFree() local AH = ns.auction return not (AH and AH.Ready) or AH.Ready() end
 -- What an auction number is, when the game says: { id, price } (each, or the whole auction's), or nil.
 function PS.Info(aid)
@@ -190,6 +192,54 @@ local function look(rec, sec)
     rec.due = PS.Now() + sec
     PS.After(sec, function() PS.Check(rec) end)
 end
+-- (26.53.73) What a post really cost. The quote and what came back with a sale don't agree for things that stack at the
+-- neutral house: 12 Thick Leather, 1.08g quoted, 21.6s back. Either the quote is wrong or the rest is kept even when they
+-- sell, and only your purse can say: your gold is read just before a post, and followed until PS.PURSE_WAIT seconds after
+-- it went up. One fall in that time, no larger than the quote, is the deposit. Anything else (no change, two, a rise, the
+-- post before still to pay) is written down as not known. PostLog.lua PL.Paid keeps it with the post.
+-- Pure: p: { m0, m1 (before, after), moves (how often your gold changed), mixed (the post before hadn't paid yet), part (not
+-- all of it went up) }; quote: the game's deposit (nil: none given). -> copper, or nil and why
+function PS.PaidOf(p, quote)
+    if not p.m0 then return nil, "your gold couldn't be read" end
+    if p.part then return nil, "not all of it went up" end
+    if p.mixed then return nil, "the post before hadn't been paid for yet" end
+    if (p.moves or 0) == 0 then
+        if quote == 0 then return 0 end
+        return nil, "your gold didn't change in time"
+    end
+    if p.moves > 1 then return nil, "your gold changed more than once" end
+    local paid = p.m0 - (p.m1 or p.m0)
+    if paid <= 0 then return nil, "your gold went up meanwhile" end
+    if quote and paid > quote + 1 then return nil, "more left your purse than the quote" end
+    return paid
+end
+function PS.PurseStart(rec)
+    local was = PS.purse
+    local late = was ~= nil and was.moves == 0 and (was.rec.counted or 0) > 0 and was.rec.deposit ~= 0
+    PS.PurseEnd()
+    PS.purse = { rec = rec, m0 = PS.Money(), moves = 0, mixed = late or nil }
+end
+function PS.MoneyMoved()
+    local p, m = PS.purse, PS.Money()
+    if p and m and m ~= (p.m1 or p.m0) then p.m1, p.moves = m, p.moves + 1 end
+end
+function PS.PurseSoon(rec)
+    local p = PS.purse
+    if not (p and p.rec == rec) then return end
+    if (rec.counted or 0) <= 0 then PS.purse = nil return end
+    PS.After(PS.PURSE_WAIT, function() if PS.purse == p then PS.PurseEnd() end end)
+end
+function PS.PurseEnd()
+    local p = PS.purse
+    PS.purse = nil
+    if not p or (p.rec.counted or 0) <= 0 then return nil end
+    p.part = p.rec.counted < p.rec.qty or nil
+    local paid, why = PS.PaidOf(p, p.rec.deposit)
+    pcall(ns.postLog.Paid, p.rec, p.m0, p.m1 or p.m0, paid, why)
+    return paid, why
+end
+ns:On("PLAYER_MONEY", function() PS.MoneyMoved() end)
+ns:Register("testAside", "a post's gold", { of = function() return PS end, none = { "purse" } })
 -- How many you carry, less what a post counted a moment ago still has to take out of your bags.
 function PS.Before(id)
     local n = PS.Bags(id)
@@ -202,6 +252,9 @@ end
 -- A post handed to the game. rec: { id, name, qty, each, commodity, before, src ("flow" | "game"), row, deposit, seenAt }
 function PS.Sent(rec)
     rec.at, rec.t = PS.Now(), time()
+    rec.house = rec.house or ns.houseFees.House()   -- (26.53.73: whose fees it pays, kept with it)
+    ns.houseFees.Saw(rec.id, rec.commodity)
+    PS.PurseStart(rec)
     rec.heard, rec.counted = 0, 0
     PS.sent[#PS.sent + 1] = rec
     log(string.format("sent %s%s%s", words(rec), rec.src == "game" and " (the game's own window)" or "",
@@ -219,7 +272,7 @@ function PS.Count(rec, n, by)
     n = math.min(n, rec.qty - rec.counted)
     if n <= 0 then return 0 end
     rec.counted = rec.counted + n
-    local sent = { src = rec.src, by = by, aid = rec.aid, t = rec.t }
+    local sent = { src = rec.src, by = by, aid = rec.aid, t = rec.t, house = rec.house, com = rec.commodity and true or nil, dur = rec.dur }
     if rec.src == "flow" then
         local P = ns.posting
         if P and P.Record then pcall(P.Record, rec, n, sent) end
@@ -239,6 +292,7 @@ function PS.Settle(rec, n, by)
     local mark = by == "game" and ns.perf.Marker("event AUCTION_HOUSE_AUCTION_CREATED") or function() end
     mark()
     if n > 0 then PS.Count(rec, n, by) end
+    PS.PurseSoon(rec)
     mark("the records")
     local took = rec.doneAt - rec.at
     if n >= rec.qty then
@@ -303,12 +357,12 @@ function PS.Suspect(why, said, price)
 end
 -- A post made in the game's own window (Experiments.lua's hooks: after the game's call has run). confirm: its second
 -- step, after the game's "are you sure".
-function PS.FromGame(id, name, qty, each, commodity, confirm)
+function PS.FromGame(id, name, qty, each, commodity, confirm, dur)
     if not (id and name and tonumber(each)) then return nil end
     PS.Press()   -- (26.53.36: your next one needs the slot too)
     if not confirm and PS.warnedAt == PS.Now() then return nil end   -- (it asked first, in this same moment: not sent yet)
     return PS.Sent({ id = id, name = name, qty = math.max(1, tonumber(qty) or 1), each = tonumber(each), commodity = commodity and true or nil,
-        before = PS.Before(id), src = "game" })
+        before = PS.Before(id), src = "game", dur = dur })
 end
 -- The game asks "are you sure" about a price: a post of its own window isn't sent until you say yes (then its second
 -- step is a post of its own here). Flow's own post was confirmed in the same press.
@@ -335,8 +389,9 @@ end)
 ns:On("AUCTION_HOUSE_POST_ERROR", function() PS.Suspect("the game won't take that price", "it won't take that price", true) end)
 ns:On("AUCTION_HOUSE_POST_WARNING", function() PS.Asked() end)
 ns:On("AUCTION_MULTISELL_FAILURE", function() PS.Suspect("the game stopped partway through several") end)
-ns:On("AUCTION_HOUSE_CLOSED", function() PS.Unhold() end)
+ns:On("AUCTION_HOUSE_CLOSED", function() PS.Unhold(); PS.PurseEnd() end)
 -- (Before the game saves: a post still waiting is decided by your bags now, or it would be lost.)
 ns:On("PLAYER_LOGOUT", function()
     for i = #PS.sent, 1, -1 do pcall(PS.Check, PS.sent[i], true) end
+    pcall(PS.PurseEnd)
 end)

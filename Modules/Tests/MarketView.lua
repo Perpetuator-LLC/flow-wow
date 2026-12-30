@@ -39,10 +39,15 @@ ns:Register("test", "auction market: a row an item, the most gold an hour first,
     t:ok(c.over:find("+300c", 1, true) ~= nil, "over a vendor, with its sign: " .. c.over)
     t:eq(c.gone, "20", "how many go an hour")
     t:eq(c.gold, "7600c", "the gold an hour")
-    t:eq(c.sellers, "3, cut 40 min", "the sellers at the cheapest and how soon we're undercut")
-    t:eq(c.farm, "11000c Thousand Needles", "what an hour of farming it brought, and where")
+    t:eq(c.farm, "11000c", "what an hour of farming it brought (where: its tooltip)")
     local c2 = M.Cells(unpriced, nil, coin)
-    t:ok(c2.price == "no price" and c2.over == "" and c2.gold == "" and c2.sellers == "" and c2.farm == "", "an item with nothing known has empty cells, no error")
+    t:ok(c2.price:find("no price", 1, true) ~= nil and c2.over == "" and c2.gold == "" and c2.gone == "" and c2.farm == "", "an item with nothing known has empty cells, no error")
+    local wide = 0
+    for _, col in ipairs(M.COLS) do
+        wide = wide + col[3]
+        t:ok(type(col[4]) == "string" and not col[2]:find("/", 1, true), "a plain heading with a line of its own: " .. col[2])
+    end
+    t:ok(#M.COLS <= 7 and wide <= 660, "seven columns at most, inside the page: " .. wide)
     t:ok(M.Cells(cloth, nil, coin).over:find("-55c", 1, true) ~= nil, "under a vendor shows the loss")
     for _, col in ipairs(M.COLS) do t:ok(type(c[col[1]]) == "string" and type(c2[col[1]]) == "string", "a cell for the column " .. col[2]) end
     -- The tooltip says where each number comes from.
@@ -53,6 +58,7 @@ ns:Register("test", "auction market: a row an item, the most gold an hour first,
     t:ok(tip:find("about 20.0 an hour, between looks minutes apart", 1, true) ~= nil, "which looks the rate is from")
     t:ok(tip:find("7600c an hour", 1, true) ~= nil and tip:find("shared by everyone who sells it", 1, true) ~= nil, "the gold an hour is the whole market's, said so")
     t:ok(tip:find("3 sellers at the cheapest", 1, true) ~= nil and tip:find("undercut median 40 min", 1, true) ~= nil, "the sellers and our posts")
+    t:ok(tip:find("you're usually undercut in 40 min", 1, true) ~= nil, "how soon we're undercut, in plain words")
     t:ok(tip:find("34 looted in 2.0 h in Thousand Needles", 1, true) ~= nil, "the farming behind the rate")
     local tip2 = table.concat(M.Tip(unpriced, 100, coin), "\n")
     t:ok(tip2:find("no price", 1, true) ~= nil and tip2:find("not known yet", 1, true) ~= nil, "nothing known is said plainly")
@@ -102,6 +108,13 @@ ns:Register("test", "click: Flow Auctions' Market view lists the market, scrolls
         t:ok(hf.postBar:IsShown() and hf.buyBar:IsShown(), "Post next and Buy next stay on the bar")
         t:ok(hf.postBar:GetLeft() == nil or tb:GetRight() == nil or tb:GetRight() <= hf.postBar:GetLeft() + 1, "the Market word isn't under Post next")
         for _, col in ipairs(M.COLS) do t:eq(mf.header.cells[col[1]]:GetText(), col[2], "the column " .. col[2]) end
+        for _, col in ipairs(M.COLS) do
+            local over = mf.header.over[col[1]]
+            local okH, errH = pcall(function() over:GetScript("OnEnter")(over); over:GetScript("OnLeave")(over) end)
+            t:ok(okH, "pointing at the heading " .. col[2] .. (okH and "" or (": " .. tostring(errH))))
+            local side = mf.rows[1].cells[col[1]]:GetJustifyH()
+            t:ok(side == nil or side == (col[1] == "item" and "LEFT" or "RIGHT"), "the figures stand under one another: " .. tostring(side))
+        end
         t:ok(mf.rows[1]:IsShown() and mf.rows[M.ROWS]:IsShown(), "a page of rows")
         t:eq(mf.rows[1].row and mf.rows[1].row.id, 900001, "the most gold an hour first")
         t:ok((mf.rows[1].cells.price:GetText() or "") ~= "", "the price is written")

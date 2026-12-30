@@ -27,7 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.72; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.73; unchecked)
+- [ ] (26.53.73) At an auction house, Flow Auctions, Sell: point at "Post 6" (or any number), "Post 1", "Post next" and the bar's Post button. **See:** the price each and in all, what you get after the cut, the deposit and
+  whether it comes back; Ctrl adds a line or two and takes them off again. Each row has its total beside the count, and a line under the list has all asks and all deposits. No row's name is cut too short. **(unchecked)**
+- [ ] (26.53.73) Post 3 stacks at Booty Bay, a few seconds apart, with nothing else going on, one of them a single bag or piece of gear. `/reload`, read "--- posts". **See:** "deposit ... quoted, ... paid" for each. This answers whether
+  stacks really cost the quote there or a fifth of it. Then the same at your own side's house: paid is the quote. **(unchecked)**
+- [ ] (26.53.73) At Booty Bay, first visit in a week. **See:** one line on the Summary, "New here: A neutral auction house ..."; on Sell, "... left for your own auction house: the deposit here is 5 times as high", and none of those under Post next. Away from
+  there the same things are still marked for the auction house. **(unchecked)**
+- [ ] (26.53.73) With auctions up at Booty Bay, open Flow Auctions at your own side's house. **See:** the Summary says how many are up there, what they'd bring and when the last ends; and the other way round. Nothing at the other house is said to be sold or back. **(unchecked)**
+- [ ] (26.53.73) Flow Auctions, Market. **See:** seven columns, the figures right under one another, a line for each heading as you point at it, "you're usually undercut in ... min" in a row's tooltip. **(unchecked)**
+
 - [ ] (26.53.72) Open the world map with the Flow Router beside it and move the mouse slowly, then fast, over its rows. **See:** the map lights the step you point at, no stutter, and no row blinks, moves or changes its words.
   Leave the list. **See:** the map is as it was. Then `/reload` and read "--- pauses". **See:** no "world map (full redraw)" and no "minimap areas". **(unchecked)**
 - [ ] (26.53.72) With the map open, finish or pick up a quest; then shut the map, do another, and open it. **See:** the list ends on the new route each time, with no row of the old one left under it; opened, the first step is right at once. Scroll

@@ -149,6 +149,7 @@ function GP.Plan(o, coin)
     if up and up.n > 0 then
         coming = coming + up.total
         add(string.format("Still up: %s", many(up.n, "auction")), coin(up.total) .. " if all sell", { string.format("As Flow last read them, %s, after the cut.", o.ago or "earlier"),
+            o.neutral and string.format("%d of them at the neutral auction house, which lists only its own.", o.neutral) or "The gold comes by mail.",
             up.ended > 0 and string.format("%s more ended since: sold, or back in your mail.", many(up.ended, "auction")) or nil }, nil, true)
     elseif up and up.ended > 0 then
         add(string.format("Look in your mailbox: %s ended", many(up.ended, "auction")), "sold, or back", { "Their time ran out since Flow last read them (" .. (o.ago or "earlier") .. ")." }, "mail")
@@ -225,7 +226,14 @@ function GP.State(list, d, now)
     local ow, mail = ns.db.owned or {}, ns.db.ledger and ns.db.ledger.mailbox
     local o = { goal = GP.Goal(), have = ns.mounts.Have(), level = A.Safe(UnitLevel("player")), cut = cut, atHouse = P.AtHouse() and true or false,
                 ago = ow.at and AH.Ago(now - ow.at) or nil, worked = d ~= nil, post = list and GP.ToList(list, cut) or nil }
-    o.up, o.sold = GP.Auctions(ow.list, ow.at, ns.db.postLog and ns.db.postLog.list, now, cut, mail and mail.at)
+    -- (26.53.73: at both houses, each with its own cut.)
+    o.up, o.sold = { n = 0, total = 0, ended = 0 }, { n = 0, total = 0 }
+    for _, h in ipairs(ns.ownedAuctions.Houses(now)) do
+        local up, sold = GP.Auctions(h.list, h.at, ns.db.postLog and ns.db.postLog.list, now, h.cut, mail and mail.at)
+        for k, v in pairs(up) do o.up[k] = o.up[k] + v end
+        for k, v in pairs(sold) do o.sold[k] = o.sold[k] + v end
+        if h.house == "Neutral" and up.n > 0 then o.neutral = up.n end
+    end
     o.farm, o.inside = GP.Farm(d, GP.Outdoors)
     local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
     if o.farm then

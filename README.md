@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What posting costs, before you post** (26.53.73, not checked in game yet): point at a Post button in Flow Auctions for the price each and in all, what reaches you after the cut, and the deposit with
+  how much of it comes back. A line under the list has all of it together. Fees are kept apart for your own auction house and the neutral ones, where the deposit is about five times as high; what only pays at home isn't
+  put up there. The Summary shows what's still up at the house you're not at, and the Market view is easier to read.
 - **What still casts an old rank** (26.53.71, not checked in game yet): the game keeps a spell by its rank where you put it. Flow Improvements now has a row for each click, bar button and macro
   that still casts a lower one than you know. Click it: a bar button gets your best rank, and for a click Flow Spell Ranks hands you the macro to put there in the game's Click Casting.
 - **See what's cast next** (26.53.62, not checked in game yet): press just before a cast ends and the game keeps it; its small icon now stands by the cast bar on your button until it goes off, with a name when the heal is for someone else.
@@ -760,6 +763,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   deposits lost on unsold auctions, item by item. Then Flow Trader's purchases against what of
   them sold: bought, sold, still unsold, ahead or behind. The house's cut Flow plans with is the
   one your sale letters show. Posts made in the game's own auction window are kept too.
+- **Fees by auction house** (26.53.73, not checked in game yet): the cut and the deposit are learned for your own side's house and the neutral ones apart, from your letters and
+  posts, and every rule goes by the house you're at. Each Post button's tooltip has the total, what reaches you and the deposit (Ctrl: more); a deposit bigger than what the sale leaves is in red.
+  Flow also reads your gold before and after a post: `/flow posts` shows the deposit quoted against what was paid.
 - **Prices learned from your sales** (26.52.69): each row in Flow Auctions' Sell view asks the price that has earned you most after the
   house's cut and lost deposits, read from where your posts stood in the listings and what became of them. The bulk of a stack goes up
   first, then a few a step dearer ("a try"). Your own price always wins; off in Flow Settings, Auctions and Prices.

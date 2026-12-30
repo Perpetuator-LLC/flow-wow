@@ -243,14 +243,14 @@ end)
 ns:Register("test", "auction rule: worth posting is the price less the cut and the deposit, a tenth over the vendor", function(t)
     local P = ns.posting
     -- Raptor Hide: 2.28s seen, Flow asks 2.25s, a vendor pays 2.08s.
-    t:eq(math.floor(P.Net(225, 208, 0.05, 24) + 0.5), 172, "2.25s less 5% and a day's deposit (20% of 2.08s): about 1.72s")
-    t:ok(not P.Pays(225, 208, 0.05, 24), "under a vendor's 2.08s: the vendor's")
-    t:ok(not P.Pays(10, 10, 0.05, 24), "the same as a vendor: the vendor's")
-    t:ok(P.Pays(17, 10, 0.05, 24), "Silverleaf at 17c against a vendor's 10c: worth posting")
-    -- 16c against 10c: 15.2c after the cut, less a 2c deposit for 24 h (13.2c, over the 12c needed) or 4c for 48 h (11.2c).
-    t:ok(P.Pays(16, 10, 0.05, 24) and not P.Pays(16, 10, 0.05, 48), "16c: worth it for 24 h; for 48 h the deposit doubles: not any more")
-    t:ok(P.Pays(500, 0, 0.05, 24), "no vendor price: anything that leaves a copper")
-    t:ok(not P.Pays(nil, 10, 0.05, 24), "no price: nothing to post")
+    t:eq(math.floor(P.Net(225, 208, 0.05, 0.20) + 0.5), 172, "2.25s less 5% and the deposit (20% of 2.08s): about 1.72s")
+    t:ok(not P.Pays(225, 208, 0.05, 0.20), "under a vendor's 2.08s: the vendor's")
+    t:ok(not P.Pays(10, 10, 0.05, 0.20), "the same as a vendor: the vendor's")
+    t:ok(P.Pays(17, 10, 0.05, 0.20), "Silverleaf at 17c against a vendor's 10c: worth posting")
+    -- 16c against 10c: 15.2c after the cut, less a 2c deposit for 8 h (13.2c, over the 12c needed) or 6c for 24 h (9.2c).
+    t:ok(P.Pays(16, 10, 0.05, 0.20) and not P.Pays(16, 10, 0.05, 0.60), "16c: worth it for 8 h; the 24 h deposit is three times that: not any more")
+    t:ok(P.Pays(500, 0, 0.05, 0.20), "no vendor price: anything that leaves a copper")
+    t:ok(not P.Pays(nil, 10, 0.05, 0.20), "no price: nothing to post")
     t:near(P.PaysNeed(100), 111, 1e-6, "it has to leave a tenth and a copper over the vendor")
 end)
 

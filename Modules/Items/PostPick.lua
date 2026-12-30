@@ -66,7 +66,7 @@ function K.Words(row, coin)
     local out = {}
     out[1] = K.WasWords(row.pick and row.pick.was)
     if not row.noPrice then
-        out[#out + 1] = K.VendorWords(row.vendor, P.Net(row.each, row.vendor, P.Cut(), P.Hours()), P.Beats(row.each, row.vendor, 1, P.Cut()), coin)
+        out[#out + 1] = K.VendorWords(row.vendor, P.Net(row.each, row.vendor, P.Cut(), P.DepShare(row.id)), P.Beats(row.each, row.vendor, 1, P.Cut(), P.DepShare(row.id)), coin)
     end
     return out
 end

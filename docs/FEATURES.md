@@ -444,6 +444,8 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.53.73** Fees by auction house: each keeps its own cut and deposit, learned from your letters and posts; every Post button says what it brings in all, what reaches you and what the deposit is, with a line for the whole list (not checked in game yet). *Flow Auctions, Sell: point at Post, Post 1 or Post next, hold Ctrl for more; `/flow posts`*
+- **26.53.73** What's up at the auction house you're not at: how many, what they'd bring, when the last one ends (not checked in game yet). *Flow Auctions, Summary*
 - **26.53.53** A plan for gold, anywhere: what you're saving for, what to list, what's still up, the best farm you can do alone and how long the rest takes there, then what makes you the most an hour, and mobs worth a try for what they drop (not checked in game yet). *`/flow gold`; the Flow menu, Gold; Flow Auctions' Gold tab; right-click "Learn riding"; click a farm for the arrow*
 - **26.53.24** Post anything you pick, whatever Flow would do with it: the first row of the Sell page, at Flow's price, until it's posted, taken off or you leave; and what Flow would sell from the profession pouch is offered (not checked in game yet). *Flow Auctions open: right-click an item in your bags, or drag it onto the window; right-click its row to take it off*
 - **26.53.16** What makes you the most gold an hour: your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not, each best first with how sure it is (not checked in game yet). *Flow Auctions, Gold (until 26.53.53 at the top of Market); point at a line for what it's made of; `/flow farming`*

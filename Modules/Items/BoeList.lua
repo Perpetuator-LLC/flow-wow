@@ -19,32 +19,32 @@
 local _, ns = ...
 local D = ns.disposition
 
-D.BOE_DEPOSIT = 0.20   -- the deposit, as a share of the vendor price (24 hours), counted as lost
+D.BOE_DEPOSIT = 0.20   -- the deposit, as a share of the vendor price, counted as lost, when the caller doesn't say (dep: 26.53.73: the house's own, Posting.lua P.DepShare)
 D.BOE_X = 1.5          -- what a sale leaves must be this many times the vendor's price
 D.BOE_MORE = 100       -- and this much more than the vendor's price (copper)
 
 -- Pure: what a sale at `ah` leaves after the cut, less the deposit as if it came back unsold.
-function D.BoeNet(ah, vendor, cut)
-    return (tonumber(ah) or 0) * (1 - (cut or D.AH_CUT)) - math.max(0, tonumber(vendor) or 0) * D.BOE_DEPOSIT
+function D.BoeNet(ah, vendor, cut, dep)
+    return (tonumber(ah) or 0) * (1 - (cut or D.AH_CUT)) - math.max(0, tonumber(vendor) or 0) * (dep or D.BOE_DEPOSIT)
 end
 -- Pure: the least cheapest listing that makes it worth listing.
-function D.BoeNeed(vendor, cut)
+function D.BoeNeed(vendor, cut, dep)
     vendor = math.max(0, tonumber(vendor) or 0)
     local keep = 1 - (cut or D.AH_CUT)
     if keep <= 0 then return math.huge end
-    return (math.max(vendor * D.BOE_X, vendor + D.BOE_MORE) + vendor * D.BOE_DEPOSIT) / keep
+    return (math.max(vendor * D.BOE_X, vendor + D.BOE_MORE) + vendor * (dep or D.BOE_DEPOSIT)) / keep
 end
 -- Pure: worth listing? (nil price: no.)
-function D.BoeWorth(ah, vendor, cut)
+function D.BoeWorth(ah, vendor, cut, dep)
     ah = tonumber(ah)
     if not ah or ah <= 0 then return false end
-    return ah >= D.BoeNeed(vendor, cut) - 1e-6
+    return ah >= D.BoeNeed(vendor, cut, dep) - 1e-6
 end
 -- Pure: the reason's words. money: copper -> text; seen: "any suffix, seen 2 h ago" (D.PriceSeen) or nil;
 -- why (26.52.121): the spec or set it's for that you don't keep (KeepSets.lua K.NotKept), or nil.
-function D.BoeReason(ah, vendor, cut, seen, money, why)
+function D.BoeReason(ah, vendor, cut, seen, money, why, dep)
     money = money or ns.Money
-    local net = D.BoeNet(ah, vendor, cut)
+    local net = D.BoeNet(ah, vendor, cut, dep)
     return string.format("list it: bind on equip, %s. Cheapest listing %s%s against a vendor's %s:"
         .. " about %s more after the house's %d%% and the deposit.", why or "not better for any role of yours", money(math.floor(ah + 0.5)), seen and (" (" .. seen .. ")") or "",
         money(math.floor((vendor or 0) + 0.5)), money(math.floor(math.max(0, net - (vendor or 0)) + 0.5)), math.floor((cut or D.AH_CUT) * 100 + 0.5))
@@ -57,13 +57,13 @@ ns:Register("disposition", "boeList", { order = 49, check = function(i)
     local id = i.link and tonumber(i.link:match("item:(%d+)"))
     if P and P.GaveUp and id and P.GaveUp(id) then return nil end
     local price, at, own = D:AuctionQuote(i.link)
-    local cut = D.Cut()
-    if not D.BoeWorth(price, i.sellPrice, cut) then return nil end
+    local cut, dep = D.Cut(), P and P.DepShare and P.DepShare(id) or nil
+    if not D.BoeWorth(price, i.sellPrice, cut, dep) then return nil end
     local p = D.PriceFacts(price, i.sellPrice, cut, { at = at, own = own })
     p.worth = true
     return { action = "ah", ahCandidate = true, boe = true, price = p,
              reason = D.BoeReason(price, i.sellPrice, cut, D.PriceSeen(p, time()), ns.auction and ns.auction.Money or nil,
-                 ns.keepSets and ns.keepSets.NotKept(i.link, i.gear.diffs) or nil) }
+                 ns.keepSets and ns.keepSets.NotKept(i.link, i.gear.diffs) or nil, dep) }
 end })
 
 -- Its mark: green "BoE" letters where the auction house's mark sits (before it: order 39).

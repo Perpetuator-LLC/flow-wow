@@ -432,7 +432,29 @@ function D:Decide(bag, slot, link)
     return decideNew(self, bag, slot, link, key)
 end
 
+-- (26.53.73) At a neutral house every price and fee is that house's, and its deposit is five times your own side's: what doesn't
+-- pay there may pay at home. Such a thing isn't a vendor's: it's judged once more as you'd find it away from there, and
+-- one for the auction house then stays so (v.elsewhere: Flow Auctions doesn't offer it here, and says so).
+-- Pure: which of the two stands. v: the verdict at the neutral house; w: at home.
+function D.Elsewhere(v, w)
+    if not (w and w.action == "ah") then return v end
+    w.elsewhere = true
+    w.reason = tostring(w.reason) .. "; at your own side's auction house, not this one"
+    return w
+end
+local function orAtHome(key, v, decide, ...)
+    local HF = ns.houseFees
+    if v and HF.AtNeutral() and (v.action == "sell" or v.unlisted) and (v.item and v.item.quality or 1) > 0 then
+        v = D.Elsewhere(v, HF.Home(decide, ...))
+        cache[key] = v
+    end
+    return v
+end
+local decideHere
 decideNew = function(self, bag, slot, link, key)
+    return orAtHome(key, decideHere(self, bag, slot, link, key), decideHere, self, bag, slot, link, key)
+end
+decideHere = function(self, bag, slot, link, key)
     decideMark()
     local item = self:Describe(bag, slot, link)
     decideMark("reading the item and its gear score")
@@ -503,11 +525,12 @@ function D:DecideId(id)
     if not (ok and type(name) == "string" and type(link) == "string") then return nil end
     local quality, minLevel, sellPrice, classID, _, subclassID = itemInfo(link)
     if quality == nil then return nil end
-    return verdictFor({
+    local item = {
         link = link, id = id, name = name, away = true,
         quality = quality, minLevel = minLevel or 0, sellPrice = sellPrice or 0, classID = classID, subclassID = subclassID,
         gear = ns.gear and ns.gear:Compare(link) or nil,
-    }, key)
+    }
+    return orAtHome(key, verdictFor(item, key), verdictFor, item, key)
 end
 
 -- Let Flow sell something you once bought back (0.35.341: "it says you
@@ -1412,9 +1435,10 @@ end
 -- 15% on 13 of 14 sales, where 5% was assumed. cut: given by the caller;
 -- nil: D.AH_CUT.)
 D.AH_CUT, D.AH_FEE = 0.05, 0.30
-function D.Cut()
+-- (26.53.73) house: nil: the one you're at, else your own side's (HouseFees.lua).
+function D.Cut(house)
     local L = ns.ledger
-    local ok, c = pcall(L and L.Cut or function() return D.AH_CUT end)
+    local ok, c = pcall(L and L.Cut or function() return D.AH_CUT end, house)
     return ok and tonumber(c) or D.AH_CUT
 end
 -- (0.35.917) Pure: the least cheapest listing that's worth it: what's left after the cut and the fee
@@ -2221,7 +2245,7 @@ function D.InventoryRows(slots)
         if not r then
             r = { id = s.id, name = s.name, action = s.action, reason = s.reason, rule = s.rule, sell = s.sell,
                   quality = s.quality, bound = s.bound, kind = s.kind, ah = s.ah, ahAt = s.ahAt, destroy = s.destroy, count = 0, stacks = 0,
-                  link = s.link, check = s.check, listed = s.listed }
+                  link = s.link, check = s.check, listed = s.listed, elsewhere = s.elsewhere }
             byKey[key] = r
             rows[#rows + 1] = r
         end
@@ -2339,6 +2363,7 @@ function D:Inventory(breathe, going)
             pouch = bag == pouch or nil,
             link = link,   -- (0.35.1005: Flow Auctions' Sell rows show the item as the game does)
             listed = v and v.listed or nil,   -- (26.52.76: you chose to sell it, not wear it)
+            elsewhere = v and v.elsewhere or nil,
             check = v and v.check or nil,   -- (26.51.27: what the one rule went by, SellEvidence.lua; Flow Auctions asks from it)
         }
         slots[#slots].ah, slots[#slots].ahAt = self:AuctionQuote(link)

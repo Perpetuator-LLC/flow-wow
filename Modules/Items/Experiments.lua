@@ -228,7 +228,8 @@ function X.NotePost(id, name, qty, each, sent)
     if not (sent and sent.src == "flow") and L and L.Posted then
         local okV, vendor = pcall(L.VendorOf, name)
         vendor = okV and vendor or nil
-        local rate = L.DepositRate and L.DepositRate() or 0.2
+        -- (26.53.73: that house's deposit for that length: the game's window doesn't say what it took.)
+        local rate = sent and sent.dur and ns.houseFees.Quote(sent.house, sent.dur) or L.DepositRate and L.DepositRate() or 0.2
         pcall(L.Posted, id, name, qty, each, vendor and math.floor(rate * vendor * (tonumber(qty) or 1) + 0.5) or nil, vendor, "game", sent)
     end
 end
@@ -247,23 +248,23 @@ local function itemOf(loc)
 end
 -- (26.52.35) A post made in the game's own window: sent, and counted once the auction house has taken it, as Flow's own
 -- are (PostSent.lua). Its second step, after the game's "are you sure", is a call of its own with the same values.
-function X.GamePost(loc, qty, each, commodity, confirm)
+function X.GamePost(loc, qty, each, commodity, confirm, dur)
     if ns.posting and ns.posting.posting then return nil end   -- (Flow's own: Posting.lua P.Send)
     local PS = ns.postSent
     local id, name = itemOf(loc)
-    return PS and PS.FromGame(id, name, qty, each, commodity, confirm) or nil
+    return PS and PS.FromGame(id, name, qty, each, commodity, confirm, tonumber(dur)) or nil
 end
 -- (After the game's own call has run: hooksecurefunc. Nothing of the game's is changed.)
 local CA = C_AuctionHouse
 if CA and hooksecurefunc then
     for name, confirm in pairs({ PostItem = false, ConfirmPostItem = true }) do
         if CA[name] then
-            pcall(hooksecurefunc, CA, name, function(loc, _, qty, _, buyout) pcall(X.GamePost, loc, qty, buyout, false, confirm) end)
+            pcall(hooksecurefunc, CA, name, function(loc, dur, qty, _, buyout) pcall(X.GamePost, loc, qty, buyout, false, confirm, dur) end)
         end
     end
     for name, confirm in pairs({ PostCommodity = false, ConfirmPostCommodity = true }) do
         if CA[name] then
-            pcall(hooksecurefunc, CA, name, function(loc, _, qty, unit) pcall(X.GamePost, loc, qty, unit, true, confirm) end)
+            pcall(hooksecurefunc, CA, name, function(loc, dur, qty, unit) pcall(X.GamePost, loc, qty, unit, true, confirm, dur) end)
         end
     end
 end

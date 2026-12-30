@@ -87,7 +87,8 @@ function H.ClickKind(shift, ctrl) return (shift or ctrl) and "link" or nil end
 -- Pure: the Summary's lines.
 --   sell: P.List's rows ({ count, each }); deals: the Trader's ({ gain, cost });
 --   needs: what your route needs from here ({ ... }); atHouse: it's open
-function H.SumLines(sell, deals, needs, atHouse, money)
+--   more (26.53.73): { lines }: what's up at the house you're not at, how a neutral one differs
+function H.SumLines(sell, deals, needs, atHouse, money, more)
     money = money or ns.Money
     local out = {}
     local n, total = 0, 0
@@ -121,7 +122,19 @@ function H.SumLines(sell, deals, needs, atHouse, money)
     else
         out[#out + 1] = "|cff33e64dFor your route:|r nothing a step needs is bought here."
     end
+    for _, l in ipairs(more or {}) do out[#out + 1] = l end
     return out, n, d
+end
+
+-- (26.53.73) The Summary's last two lines: how a neutral house differs (the first visit in a while), and what's up at the
+-- house you're not at.
+function H.HouseLines()
+    local out = {}
+    local new = ns.houseFees.line
+    if new then out[1] = "|cffc69bffNew here:|r " .. new end
+    local ok, other = pcall(ns.ownedAuctions.OtherLine)
+    if ok and other then out[#out + 1] = other end
+    return out
 end
 
 -- (0.35.730) "It'd be kind of cool if in our bags that it highlighted what we were about to sell ... and
@@ -209,7 +222,11 @@ local function build()
             GameTooltip:AddLine(tipTitle, 1, 0.82, 0)
             local row = H.NextRow(self.flowKind)
             GameTooltip:AddLine(H.NextWords(self.flowKind, row, ns.auction and ns.auction.Money or nil), 0.4, 1, 0.4)
-            GameTooltip:AddLine(tipText, 1, 1, 1, true)
+            -- (26.53.73) Post next: what it brings and costs, as on Sell's own Post buttons.
+            local P = ns.posting
+            local priced = self.flowKind == "post" and P.AtHouse() and P.AddCost(row)
+            if self.flowKind == "post" then P.Over(self) end
+            if not priced then GameTooltip:AddLine(tipText, 1, 1, 1, true) end
             if self.flowWhy then GameTooltip:AddLine(self.flowWhy, 1, 0.5, 0.5, true) end   -- (26.51.41: why it is greyed)
             local hint = ns.priceChart.ClickHint(self)
             if hint then GameTooltip:AddLine(hint, 0.4, 0.8, 1, true) end
@@ -219,6 +236,7 @@ local function build()
         end)
         b:SetScript("OnLeave", function(self)
             GameTooltip:Hide(); H.Light(nil)
+            ns.posting.Over(nil)
             if self.flowKind == "post" and ns.postSent then ns.postSent.Hover(false) end
         end)
         return b
@@ -238,7 +256,7 @@ local function build()
     for i = 1, H.LINES do
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", 10, -50 - (i - 1) * 26)
-        l:SetPoint("TOPRIGHT", -(H.BUTTON_W + 20), -50 - (i - 1) * 26)   -- (room for the row's button)
+        l:SetPoint("TOPRIGHT", i > 3 and -10 or -(H.BUTTON_W + 20), -50 - (i - 1) * 26)   -- (room for the row's button)
         l:SetJustifyH("LEFT")
         f.lines[i] = l
     end
@@ -439,7 +457,7 @@ function H.FillNow()
         local okN, needs = pcall(function() return T and T.Needs and T.Needs() or {} end)
         local atHouse = P and P.AtHouse and P.AtHouse() or false
         local lines = H.SumLines(okS and sell or {}, T and T.deals or {}, okN and needs or {}, atHouse,
-            ns.auction and ns.auction.Money or nil)
+            ns.auction and ns.auction.Money or nil, H.HouseLines())
         for i, l in ipairs(f.lines) do l:SetText(lines[i] or "") end
     end
     H.PaintButtons()

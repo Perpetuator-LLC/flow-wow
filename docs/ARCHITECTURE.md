@@ -1435,9 +1435,9 @@ and notes a step with no row; `BS.LooksBought` (a guess, for the checks only) no
 field, in every plan and in the self-test over every `navGoal` source. `boons.dish` keeps the Well Fed dish picked
 (`BN.FoodChoice`'s `hold`, `atHouse`, `BN.DISH_SWITCH`). "--- buy steps" in the diagnostics.
 
-Whether a thing is worth posting is one rule (26.51.2, `Modules/Items/Posting.lua`): `P.Pays(each, vendor, cut, hours)`,
-what one sold leaves after the house's cut (`P.Net`) less the deposit (`P.DEPOSIT_DAY` of the vendor price a day, for
-`P.Hours()`), against `P.PaysNeed(vendor)` (a tenth more than a vendor, and a copper). Flow Auctions' Sell list reads it
+Whether a thing is worth posting is one rule (26.51.2, `Modules/Items/Posting.lua`): `P.Pays(each, vendor, cut, dep)`,
+what one sold leaves after the house's cut (`P.Net`) less the deposit (`P.DepShare(id)`, the house's own as a share of the vendor's price:
+`HouseFees.lua`, 26.53.73), against `P.PaysNeed(vendor)` (a tenth more than a vendor, and a copper). Flow Auctions' Sell list reads it
 through `P.Beats`; the bag marks through `P.Check(id, seen, vendor)` (the ask Post would use), which Disposition.lua's
 `D.CheckOf` passes to `D.MaterialVerdict` and `D.SurplusVerdict`: a material that fails is the vendor's, with the
 numbers in its reason, and one with no price says so and is looked up (`P.List`'s `unpriced`, `P.LookUnpriced`). The
@@ -1445,6 +1445,13 @@ Sell page scrolls with the wheel (`P.offset`, `P.Scroll`, `P.MoreText`).
 (26.53.60) A disposition rule may answer "ah" by its own reckoning: `verdictFor` puts each such verdict to the list itself (`D.ListRefuses` ->
 `P.Refuses`, made of `P.RowOf` and `P.LeftOut`), and what it wouldn't take becomes a vendor's (`D.NotListed`). A new rule needs no price check of
 its own for that. "Bought to resell" is `D.ResaleOf(item)`: a resale deal (`h.resale`), not every Flow Trader buy.
+
+(26.53.73) **What a house keeps is asked in one place**: `Modules/Items/HouseFees.lua` (`ns.houseFees`): `HF.Cut(house)`, `HF.Quote(house, dur)`,
+`HF.Paid` / `HF.Back(house, com)`, `HF.Dep` (what a post costs unsold, as a share of a vendor's price) and `HF.Sunk` (what it costs even sold). house nil: the one
+you're at, else your own side's. Learned from the ledger, whose posts and letters carry `house`, `dur`, `com`, `paid` (your purse, `PostSent.lua` `PS.PaidOf`), `quoted`,
+`back` and `kept` (`PostLog.lua` `PL.Letter` puts a letter on its post and names its house). Item records are by house (`P.Records(house)`), and so is `L.BackSince`. `HF.Home(fn)` runs fn as if away
+from any auction house: at the neutral one the bag marks ask it for what doesn't pay there (`D.Elsewhere`, `v.elsewhere`). Never use a cut or a deposit of your own.
+What a post brings and costs is `P.CostOf(row, ask)` and `P.CostLines` (every Post button's tooltip: `P.AddCost`), the list's line `P.TotalText`. Your auctions at both houses: `OW.Houses()`.
 
 (26.52.69) What Flow Auctions asks is learned: `Modules/Items/PriceLearn.lua` (`ns.priceLearn`) reads every post with its book and result
 (`ns.db.postLog`) into six price steps, and `P.List` asks `LN.Ask` for each row's price and count (`row.learn`; `p.plan` "main" or "try" on the post).

@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.71.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.73.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **What posting costs, before you post:** point at a Post button in Flow Auctions for the total, what reaches you after the cut, and the deposit with how much of it comes back. Neutral auction houses have fees of their own, and what you have up there is shown from home (not checked in game yet).
 - **Still casting an old rank?** Flow Improvements lists each click, bar button and macro of yours that does. A click on the row puts your best rank on a bar button, or hands you the macro to put on that click in the game's Click Casting (not checked in game yet).
 - **The next quest at once, and why one is left to you:** the quest that follows a hand-in is accepted as its page comes up. When Flow leaves one to you, the quest window says why ("3 levels above yours"), and a click changes it where one tick or zone is enough (not checked in game yet).
 - **See what's cast next:** press just before a cast ends and the game keeps it; now its small icon stands by the cast bar on your button until it goes off, and says who a heal is for. The cast bar turns blue when a press will be kept, and grey means you pressed too early (not checked in game yet).
@@ -103,7 +104,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Professions mode:** tick Fishing, any other professions or all of them, and your whole route is raising them, with no quests until you stop it: the nearest water your skill can fish, the trainer when you can train, what to gather and make (not checked in game yet).
 - **What a buff does, when you point at it:** Flow Buffs and the buffs and debuffs on Flow Unit Frames show the game's own tooltip, with the time left counting down (not checked in game yet).
 - **Flow Buffs, your way:** right-click a buff for how many to show, a list or icons in rows, icons per row, the width, the icon size, which way it grows, your debuffs with your buffs or apart, and sort by time left; it changes at once, in a fight too (not checked in game yet).
-- **Flow windows in a fight:** every Flow window and right-click menu opens, moves and takes your changes while you're being hit; what the game locks then (a key, a button's set-up) is applied when the fight ends (not checked in game yet).
   or buy, and a quiet bag reminder on your route (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).

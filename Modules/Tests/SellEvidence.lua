@@ -11,10 +11,10 @@ local HOUR, DAY = 3600, 86400
 local NOW = 1797825596   -- (20 Dec 2026 21:19, the save the report came with)
 local money = function(c) return tostring(math.floor(c)) .. "c" end
 
--- The rule as Flow Auctions runs it: 5% cut, 24 h auctions, copper prices taken, no raise.
+-- The rule as Flow Auctions runs it: 5% cut, a fifth of the vendor's price as the deposit, copper prices taken, no raise.
 local function weigh(t)
     local SE = ns.sellEvidence
-    return SE.Weigh({ seen = t.seen, at = t.at, now = NOW, vendor = t.vendor, cut = 0.05, hours = 24, allowCopper = true,
+    return SE.Weigh({ seen = t.seen, at = t.at, now = NOW, vendor = t.vendor, cut = 0.05, dep = 0.20, allowCopper = true,
         raise = 0, book = t.book, ours = t.ours, median = t.median, rate = t.rate, looked = t.looked, none = t.none })
 end
 -- Flow's own functions stood in for while fn runs, then put back.
@@ -170,7 +170,7 @@ ns:Register("test", "sell evidence: Silk Cloth at 1.97s against a vendor's 1.5s 
     t:ok(v.reason:find("18 of 12928 listed at 196c", 1, true) ~= nil, "and the book's own cheapest")
     local none = weigh({ seen = 197, at = NOW - 9 * 60, vendor = 150, ours = silkSales(), median = 197 })
     t:ok(none.current and not none.hold, "with no book at all: the same, it's what silk goes for")
-    t:ok(ns.posting.Pays(230, 150, 0.05, 24) and not ns.posting.Pays(197, 150, 0.05, 24), "the strict rule stands: a tenth over the vendor after the cut and the deposit")
+    t:ok(ns.posting.Pays(230, 150, 0.05, 0.20) and not ns.posting.Pays(197, 150, 0.05, 0.20), "the strict rule stands: a tenth over the vendor after the cut and the deposit")
     t:ok(weigh({ seen = 240, at = NOW - 9 * 60, vendor = 150, book = silkBook(), ours = silkSales() }).pays, "at 2.40s it pays: the auction house")
 end)
 

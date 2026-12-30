@@ -27258,9 +27258,12 @@ end)
 ns:Register("test", "auctions: a Post button's tooltip says the fee", function(t)
     local P = ns.posting
     local coin = function(c) return c .. "c" end
-    t:ok(P.FeeLine(12, 3, coin):find("Fee (deposit): 12c for " .. P.HoursOf(3) .. " h", 1, true) ~= nil, "the longest, 12c")
-    t:ok(P.FeeLine(12, 3, coin):find("back if it sells", 1, true) ~= nil, "and what happens to it")
-    t:ok(P.FeeLine(nil, 1, coin):find("for " .. P.HoursOf(1) .. " h: the game says it at the auction house", 1, true) ~= nil, "not at the house: says where")
+    local function deposit(about)   -- (26.53.73: P.CostLines, the rest of it in Tests/HouseFees.lua)
+        return P.CostLines(P.Reckon{ n = 1, each = 100, cut = 0.05, vendor = 20, hours = P.HoursOf(3), quote = 12, about = about }, coin)[3][1]
+    end
+    t:ok(deposit():find("Deposit now: 12c for " .. P.HoursOf(3) .. " h", 1, true) ~= nil, "the longest, 12c")
+    t:ok(deposit():find("Back if it sells, lost if not", 1, true) ~= nil, "and what happens to it")
+    t:ok(deposit(true):find("about 12c", 1, true) ~= nil, "when the game hasn't said it: about")
     t:eq(P.FeeFor(nil), nil, "no row: nothing")
 end)
 

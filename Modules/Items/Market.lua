@@ -187,9 +187,18 @@ end
 -------------------------------------------------------------------------------
 M.ROWS = 12
 M.FARM_DAYS = 7
+-- (26.53.73) "When I look at market, it's a little hard for me to read that." The headings say what the figure is, each with a
+-- line of its own when you point at it, the figures stand right under one another, and the sellers and how soon you're
+-- undercut are in the row's tooltip: most rows had nothing there.
+-- { key, heading, width, what it is }
 M.COLS = {
-    { "item", "Item", 180 }, { "have", "Have", 40 }, { "price", "Price", 64 }, { "over", "Over vendor", 76 },
-    { "gone", "Gone/h", 56 }, { "gold", "Gold/h", 64 }, { "sellers", "Sellers", 96 }, { "farm", "Farming/h", 84 },
+    { "item", "Item", 160, "What sells here, the most gold an hour first." },
+    { "have", "You have", 58, "How many you hold, in your bags and your bank." },
+    { "price", "Price each", 74, "What one goes for here, as Flow last saw it, before the cut." },
+    { "over", "More than a vendor", 118, "What one leaves you after the cut, less what a vendor pays. Red: the vendor pays more." },
+    { "gone", "Sell an hour", 76, "How many buyers take an hour, going by what was gone between two looks." },
+    { "gold", "Gold an hour", 80, "What buyers pay for it an hour, after the cut: the most it can earn, shared by all who sell it." },
+    { "farm", "Farming an hour", 94, "What an hour of farming it brought you in the last 7 days, at today's price." },
 }
 
 -- Pure: one row. i: { id, name, have, price (each, at the house), deep (the price is the book's, not the
@@ -221,15 +230,14 @@ end
 -- Pure: a row's words, a column each. label: the item's link or name; coin: copper -> words.
 function M.Cells(r, label, coin)
     coin = coin or ns.Money
-    local c = { item = tostring(label or r.name), have = r.have > 0 and tostring(r.have) or "", price = r.price and coin(r.price) or "no price" }
+    -- (What isn't known is left empty: the row's tooltip says what's missing.)
+    local c = { item = tostring(label or r.name), have = r.have > 0 and tostring(r.have) or "", price = r.price and coin(r.price) or "|cff808080no price|r" }
     if not r.over then c.over = ""
     elseif r.over >= 0 then c.over = "|cff66ff66+" .. coin(r.over) .. "|r"
     else c.over = "|cffff7070" .. coin(r.over) .. "|r" end
-    c.gone = r.rate and string.format(r.rate >= 10 and "%.0f" or "%.1f", r.rate) or "|cff808080?|r"
+    c.gone = r.rate and string.format(r.rate >= 10 and "%.0f" or "%.1f", r.rate) or ""
     c.gold = r.gold and coin(r.gold) or ""
-    local sm = r.mk and r.mk.sm
-    c.sellers = (sm and tostring(sm) or "") .. (r.cutMin and string.format("%scut %d min", sm and ", " or "", math.floor(r.cutMin)) or "")
-    c.farm = r.farm and string.format("%s %s", coin(r.farm.gold), tostring(r.farm.zone)) or ""
+    c.farm = r.farm and coin(r.farm.gold) or ""
     return c
 end
 -- Pure: a row's tooltip, every number in a sentence.
@@ -256,6 +264,7 @@ function M.Tip(r, now, coin)
     else
         out[#out + 1] = "Gone: not known yet. Flow needs two looks at it at this auction house; it looks again every 5 minutes at what you sell while you stand here."
     end
+    if r.cutMin then out[#out + 1] = string.format("At the front, you're usually undercut in %d min.", math.floor(r.cutMin)) end
     local parts = M.Parts(r.mk, r.d, r.st, now)
     for i = 2, #parts do out[#out + 1] = parts[i]:sub(1, 1):upper() .. parts[i]:sub(2) .. "." end
     if r.farm then
@@ -302,8 +311,9 @@ end
 
 -- The diagnostics: the view's first rows, as it lists them.
 function M.TableLines(n, now)
-    local rows = M.Gather(now)
-    local out = { string.format("  Flow Auctions' Market view: %d row(s) (item | have | price | over vendor | gone/h | gold/h | sellers | farming/h)", #rows) }
+    local rows, heads = M.Gather(now), {}
+    for _, col in ipairs(M.COLS) do heads[#heads + 1] = col[2]:lower() end
+    local out = { string.format("  Flow Auctions' Market view: %d row(s) (%s)", #rows, table.concat(heads, " | ")) }
     for i = 1, math.min(#rows, n or 10) do
         local c = M.Cells(rows[i], rows[i].name)
         local cells = {}
@@ -336,7 +346,7 @@ local function build(parent)
             local fs = owner:CreateFontString(nil, "OVERLAY", font)
             fs:SetPoint("LEFT", x, 0)
             fs:SetWidth(c[3] - 4)
-            fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+            fs:SetJustifyH(c[1] == "item" and "LEFT" or "RIGHT"); fs:SetWordWrap(false)
             out[c[1]] = fs
             x = x + c[3]
         end
@@ -346,7 +356,16 @@ local function build(parent)
     f.header:SetPoint("TOPLEFT", 10, -38); f.header:SetPoint("TOPRIGHT", -10, -38)
     f.header:SetHeight(16)
     f.header.cells = cells(f.header, "GameFontNormalSmall")
-    for _, c in ipairs(M.COLS) do f.header.cells[c[1]]:SetText(c[2]) end
+    f.header.over = {}
+    for _, c in ipairs(M.COLS) do
+        local fs = f.header.cells[c[1]]
+        fs:SetText(c[2])
+        local over = CreateFrame("Frame", nil, f.header)
+        over:SetAllPoints(fs)
+        over:EnableMouse(true)
+        ns.TipOnHover(over, { c[2], c[4] })
+        f.header.over[c[1]] = over
+    end
     f.rows = {}
     for i = 1, M.ROWS do
         local r = CreateFrame("Button", nil, f)
@@ -405,7 +424,7 @@ function M.Fill(kept)
     local known = 0
     for _, r in ipairs(rows) do if r.rate then known = known + 1 end end
     f.note:SetText(#rows == 0 and "Nothing yet. Flow fills this in as you visit the auction house: what you sell, what goes between two looks, who else sells it."
-        or string.format("%d item(s) at this auction house, the most gold an hour first (what buyers pay an hour for it, after the cut); %d with a rate so far. Point at a row for where each number comes from.", #rows, known))
+        or string.format("%d thing%s sold here, the most gold an hour first. Flow knows how fast %d of them sell so far. Point at a heading for what it means, at a row for the rest.", #rows, #rows == 1 and "" or "s", known))
     for i = 1, M.ROWS do
         local r, row = f.rows[i], rows[M.offset + i]
         r.row = row

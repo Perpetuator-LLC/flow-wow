@@ -37,8 +37,9 @@ P.Cut = ns.disposition.Cut
 -- Pure: what posting `count` at `each` earns over selling them to a vendor,
 -- after the house's cut. A deposit comes back with a sale; it's lost only
 -- when the auction comes back unsold (P.Verdict counts those).
-function P.Gain(each, vendor, count, cut)
-    return ((each or 0) * (1 - (cut or P.CUT)) - (vendor or 0)) * (count or 1)
+-- (26.53.73) sunk: copper each the house keeps of the deposit though it sold (HouseFees.lua HF.Sunk; nil: none).
+function P.Gain(each, vendor, count, cut, sunk)
+    return ((each or 0) * (1 - (cut or P.CUT)) - (vendor or 0) - (sunk or 0)) * (count or 1)
 end
 P.ROWS = 10
 P.ROW_STEP = 24   -- (0.35.543: a little room between rows; it was 22)
@@ -58,7 +59,17 @@ ns:OnLoad(function(saved)
     saved.ah = saved.ah or {}
     saved.ah.posts = saved.ah.posts or {}
 end)
-local function posts() return (ns.db and ns.db.ah and ns.db.ah.posts) or {} end
+-- (26.53.73) Each item's record is one house's: your own side's (ns.db.ah.posts) or the neutral one's (postsNeutral), so that
+-- deposits lost at one never have Flow give a thing up at the other. house: nil: the one you're at, else your own side's.
+function P.Records(house)
+    local ah = ns.db and ns.db.ah
+    if not ah then return {} end
+    local HF = ns.houseFees
+    local key = HF.Side(house or HF.House()) == "Neutral" and "postsNeutral" or "posts"
+    ah[key] = ah[key] or {}
+    return ah[key]
+end
+local function posts() return P.Records() end
 local CA = C_AuctionHouse
 
 -------------------------------------------------------------------------------
@@ -154,8 +165,9 @@ function P.GivesUp(rec, back, lost)
     local gone = math.max(tonumber(rec.lost) or 0, tonumber(lost) or 0)
     return rec.lastGain ~= nil and (tonumber(back) or 0) > 0 and gone >= rec.lastGain or false
 end
+-- At the house you're at, else your own side's.
 function P.GaveUp(id)
-    local rec = id and ns.db and ns.db.ah and ns.db.ah.posts and ns.db.ah.posts[id]
+    local rec = id and posts()[id]
     local back, lost = 0, 0
     local L = ns.ledger
     local name = id and L and L.BackSince and ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id)
@@ -197,10 +209,7 @@ end
 function P.RaiseOf(rec)
     return math.min(P.RAISE_MAX, ((rec and rec.fast) or 0) * P.RAISE_STEP)
 end
-function P.Raise(id)
-    local rec = id and ns.db and ns.db.ah and ns.db.ah.posts and ns.db.ah.posts[id]
-    return P.RaiseOf(rec)
-end
+function P.Raise(id) return P.RaiseOf(id and posts()[id]) end
 
 -------------------------------------------------------------------------------
 -- What to post right now
@@ -231,29 +240,41 @@ end
 -- so ... why it's not just saying the vendor". Materials were marked for the auction house whatever they were
 -- worth, while this list left out what didn't beat a vendor: Raptor Hide (2.28s seen, a vendor pays 2.08s)
 -- beat one by under 6c each, so any fresher price a little lower took it off the list and left the mark. Now
--- one sold leaves its price less the house's cut and the deposit (counted as lost, P.DEPOSIT_DAY of the
--- vendor's price a day: Bristlebark Boots 1.59s on 7.95s for 24 h), and that has to beat the vendor by a tenth
+-- one sold leaves its price less the house's cut and the deposit (counted as lost: a share of the vendor's
+-- price, Bristlebark Boots 1.59s on 7.95s), and that has to beat the vendor by a tenth
 -- and a copper (P.PAYS_X, P.PAYS_MORE). Anything less is the vendor's, in both places.
-P.DEPOSIT_DAY, P.PAYS_X, P.PAYS_MORE = 0.20, 1.10, 1
--- (By the game's names for them: what P.DEPOSIT_DAY's share is reckoned in.)
-function P.Hours() return ({ 12, 24, 48 })[P.Duration()] or 24 end
--- Pure: what one sold at `each` leaves after the cut and the deposit.
-function P.Net(each, vendor, cut, hours)
-    return (tonumber(each) or 0) * (1 - (cut or P.CUT)) - math.max(0, tonumber(vendor) or 0) * P.DEPOSIT_DAY * ((hours or 24) / 24)
+-- (26.53.73) The deposit is the house's own for the length (HouseFees.lua): a fifth of a vendor's price for 8 hours and three
+-- fifths for 24 at your own side's, five times that at the neutral one. A fifth was reckoned for every house and length.
+-- With Auto a thing is judged by the 8 hours' deposit, and goes up for 24 only where it pays by the 24's (P.RowOf, LN.Ask).
+P.DEPOSIT, P.PAYS_X, P.PAYS_MORE = 0.20, 1.10, 1
+-- The deposit a thing is judged by, as a share of a vendor's price, at the house you're at (else your own side's).
+-- dur: 1, 2 or 3 (nil: the length you chose; with Auto the 8 hours).
+function P.DepShare(id, dur)
+    local HF = ns.houseFees
+    return HF.Dep(nil, dur or P.Duration(), HF.Commodity(id))
+end
+-- What the house keeps of one's deposit though it sells, copper.
+function P.SunkOf(id, vendor, dur)
+    local HF = ns.houseFees
+    return math.max(0, tonumber(vendor) or 0) * HF.Sunk(nil, dur or P.Duration(), HF.Commodity(id))
+end
+-- Pure: what one sold at `each` leaves after the cut and the deposit. dep: the deposit as a share of the vendor's price.
+function P.Net(each, vendor, cut, dep)
+    return (tonumber(each) or 0) * (1 - (cut or P.CUT)) - math.max(0, tonumber(vendor) or 0) * (dep or P.DEPOSIT)
 end
 -- Pure: what it has to leave to be worth posting.
 function P.PaysNeed(vendor) return math.max(0, tonumber(vendor) or 0) * P.PAYS_X + P.PAYS_MORE end
 -- Pure: worth posting at `each`?
-function P.Pays(each, vendor, cut, hours)
+function P.Pays(each, vendor, cut, dep)
     if not (tonumber(each) and each > 0) then return false end
-    return P.Net(each, vendor, cut, hours) >= P.PaysNeed(vendor)
+    return P.Net(each, vendor, cut, dep) >= P.PaysNeed(vendor)
 end
-function P.Beats(each, vendor, _, cut)
-    return P.Pays(each, vendor, cut, P.Hours())
+function P.Beats(each, vendor, _, cut, dep)
+    return P.Pays(each, vendor, cut, dep or P.DepShare())
 end
 -- SE.Weigh with this house's terms (the cut, the length, whether it takes copper, your raise). seen may be nil.
 function P.Weigh(id, seen, vendor, ev)
-    return ns.sellEvidence.Weigh({ seen = seen, at = ev.at, now = ev.now or time(), vendor = vendor, cut = P.Cut(), hours = P.Hours(),
+    return ns.sellEvidence.Weigh({ seen = seen, at = ev.at, now = ev.now or time(), vendor = vendor, cut = P.Cut(), dep = P.DepShare(id),
         allowCopper = P.AllowCopper(), raise = P.Raise(id), book = ev.book, ours = ev.ours, median = ev.median, rate = ev.rate,
         looked = ev.looked, none = ev.none })
 end
@@ -268,8 +289,7 @@ function P.Check(id, seen, vendor, ev)
     if SE and SE.Weigh then return P.Weigh(id, seen, vendor, ev or {}) end
     local ask = P.Price(seen, nil, nil, P.AllowCopper(), P.Raise(id))
     if not ask then return nil end
-    local cut, hours = P.Cut(), P.Hours()
-    local net = P.Net(ask, vendor, cut, hours)
+    local net = P.Net(ask, vendor, P.Cut(), P.DepShare(id))
     local need = P.PaysNeed(vendor)
     return { pays = net >= need, ask = ask, net = net, need = need, vendor = math.max(0, tonumber(vendor) or 0), basis = seen }
 end
@@ -368,7 +388,7 @@ function P.WithYours(row, ov, cut)
     if tonumber(ov.count) and ov.count >= 1 then row.count = math.min(math.floor(ov.count), row.have or row.count) end
     if tonumber(ov.each) and ov.each > 0 then row.each = math.floor(ov.each) end
     row.yours = true
-    row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+    row.gain = P.Gain(row.each, row.vendor, row.count, cut, row.sunk)
     return row
 end
 -- (26.53.24) For something you picked to post (PostPick.lua) what you type is the pick's, and ends with it.
@@ -435,9 +455,9 @@ end
 -- by the plain one, so it stayed marked for the auction house and was never listed. (Heavy Leather with one odd unit
 -- at 50c: the plain price is 1% under the ones past it, a price "just under the cheapest" is 49c.) Nor when nobody
 -- lists it: the learned prices are steps in a book that's gone.
-function P.AskHeld(a, each, vendor, cut, check)
+function P.AskHeld(a, each, vendor, cut, check, dep)
     if not (a and a.each) or (type(check) == "table" and check.none) then return nil end
-    if P.Beats(each, vendor or 0, 1, cut) and not P.Beats(a.each, vendor or 0, 1, cut) then return nil end
+    if P.Beats(each, vendor or 0, 1, cut, dep) and not P.Beats(a.each, vendor or 0, 1, cut, dep) then return nil end
     return a
 end
 
@@ -446,7 +466,7 @@ end
 -- (nil: no price yet.) usual: P.UsualOf's.
 function P.WorthOf(row, cut, usual)
     if row.noPrice or not row.each then return nil end
-    return math.max(math.min(row.each, usual or row.each) * (1 - cut), row.vendor or 0) * (row.have or row.count or 1)
+    return math.max(math.min(row.each, usual or row.each) * (1 - cut) - (row.sunk or 0), row.vendor or 0) * (row.have or row.count or 1)
 end
 -- What it usually goes for, by what the bag rule gathered (r: D.Inventory's), or nil
 function P.UsualOf(r, cut)
@@ -461,6 +481,12 @@ function P.RowOf(r, cut, plain)
     -- (26.53.24) You picked it to post (PostPick.lua): always a row, the first, whatever it's worth and priced or not.
     local pick = r.rule == "postPick" and ns.postPick and ns.postPick.Of(r.id) or nil
     if pick and pick.n then r.count = math.min(r.count or 1, pick.n) end
+    -- (26.53.73) At the neutral house, and worth posting only at your own side's (Disposition.lua): not listed here, unless
+    -- it's your pick or your price.
+    if r.elsewhere and not pick and not (P.Yours(r.id) or {}).each then
+        return nil, { id = r.id, name = r.name, count = r.count or 1, have = r.count or 1, each = r.ah or 0, vendor = r.sell or 0, gain = 0, elsewhere = true }
+    end
+    local dep = P.DepShare(r.id)
     -- (26.51.27) The price the bag rule went by (SellEvidence.lua): past a thin cheapest when that's what paid;
     -- none when it's held on your own sales with no current price (looked up first, never posted at an old one).
     local basis = P.BasisOf(r.ah, r.check)
@@ -469,8 +495,10 @@ function P.RowOf(r, cut, plain)
     local ask
     if each and r.id and ns.priceLearn and not plain then
         local okA, a = pcall(ns.priceLearn.Ask, r.id, { have = r.count or 1, vendor = r.sell or 0, cut = cut, pricedAt = r.ahAt,
+            dep = (r.sell or 0) * P.DepShare(r.id, 2), sunk = P.SunkOf(r.id, r.sell, 2),
+            long = function(p) return P.Pays(p, r.sell or 0, cut, P.DepShare(r.id, 3)) end,
             most = function(p) return P.Few(r.count or 1, p, posts()[r.id]) end })
-        ask = okA and P.AskHeld(a, each, r.sell, cut, r.check) or nil
+        ask = okA and P.AskHeld(a, each, r.sell, cut, r.check, dep) or nil
         if ask then each = ask.each end
     end
     -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
@@ -512,7 +540,7 @@ function P.RowOf(r, cut, plain)
     if LDm and r.id and not held then
         rung, rungI, ladder = LDm.NextRung(r.id)
         local lp = not ask and LDm.LearnedPrice(r.id)
-        if lp and not rung and not (mine and mine.each) and (P.Beats(lp, r.sell or 0, 1, cut) or not P.Beats(each, r.sell or 0, 1, cut)) then each = lp end
+        if lp and not rung and not (mine and mine.each) and (P.Beats(lp, r.sell or 0, 1, cut, dep) or not P.Beats(each, r.sell or 0, 1, cut, dep)) then each = lp end
         if ladder and not rung and not ask then learnedText = LDm.LearnedText(ladder) end
         if rung then each, mine = rung.p, nil end
     end
@@ -527,7 +555,8 @@ function P.RowOf(r, cut, plain)
                       flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil,
                       why = P.WHY_RULES[r.rule or ""] and r.reason or nil, pick = pick, noPrice = noPrice }
         if pick then row.link = pick.link or row.link end
-        row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+        row.sunk = P.SunkOf(row.id, row.vendor, P.DurationOf(row))
+        row.gain = P.Gain(row.each, row.vendor, row.count, cut, row.sunk)
         row.usual = P.UsualOf(r, cut)
         -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
         -- so changing your count or price never moves it to another line.
@@ -535,18 +564,19 @@ function P.RowOf(r, cut, plain)
         if ask and each == ask.each and not held and not rung and not (mine and mine.each) then   -- (not one a floor or a cap changed)
             row.learn, row.count = ask, math.min(ask.count, row.have)
             row.raise = nil
-            row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+            row.sunk = P.SunkOf(row.id, row.vendor, P.DurationOf(row))   -- (its length may be the long one now)
+            row.gain = P.Gain(row.each, row.vendor, row.count, cut, row.sunk)
         end
         P.WithYours(row, mine, cut)
         if rung then   -- (0.35.1027) a ladder's next rung: its price, its stack
             row.rung, row.rungI, row.rungN = rung, rungI, #ladder.rungs
             row.count = math.min(ladder.size or row.count, row.have or row.count)
-            row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+            row.gain = P.Gain(row.each, row.vendor, row.count, cut, row.sunk)
         end
         row.learned = learnedText
         -- (How many you want up in all: the number you typed, else all you have.)
         if pick then row.want = mine and mine.count and row.count or row.have end
-        if row.pick or row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut) then return row end
+        if row.pick or row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut, dep) then return row end
         return nil, row
     end
     return nil
@@ -620,6 +650,7 @@ function P.LeftOut(rows, list, skipped, unpriced, ago, coin)
             local e = { id = r.id, name = r.name, count = r.count or 1, row = r }
             local c = type(r.check) == "table" and r.check or nil
             if r.bound then e.why, e.odd, e.kind = "it's soulbound: it can't be listed", true, "soulbound"
+            elseif r.elsewhere then e.why, e.ends = "it's worth posting at your own side's auction house, not at this one with its deposit and cut", true
             elseif c and c.hold then
                 e.why, e.ends = SE.Against(c, coin) .. "; " .. SE.WhyHeld(c, coin) .. "; " .. SE.UntilWords(c, ago), true
             elseif c and c.none then e.why, e.ends = "nobody lists it at the auction house now, and it isn't sold to a vendor: looked up again at each visit", true
@@ -700,6 +731,7 @@ end
 
 local open = false
 function P.AtHouse() return open end
+local PSmall = 2   -- copper: a difference the game's rounding makes
 
 -- The deposit for a row (nil: the game won't say yet).
 function P.Deposit(row, loc, commodity)
@@ -720,11 +752,99 @@ function P.FeeFor(row)
     if status == 0 then return nil end
     return P.Deposit(row, loc, status == 2)
 end
--- Pure: the fee line. deposit: copper (nil: unknown); duration: 1, 2, 3 (P.HoursOf); coin(copper) -> text.
-function P.FeeLine(deposit, duration, coin)
-    local hours = P.HoursOf(duration or 2)
-    if not deposit then return string.format("Fee (deposit) for %d h: the game says it at the auction house.", hours) end
-    return string.format("Fee (deposit): %s for %d h. You get it back if it sells; it's lost if it comes back unsold.", coin(deposit), hours)
+-- (26.53.73) What a post brings and costs, in all: "when the user hovers over post, it would be nice if it said how much each of
+-- those were going to go for ... if it showed the total ... versus the per item listing".
+-- Pure. c: { n, each, cut, vendor (each), quote (the deposit for all n, copper; about: by what this house asks, the game hasn't
+-- said it), paid, back (HouseFees.lua: what your purse loses, and what a sale brings back, as shares of the quote) }
+-- -> it, with all (asked in all), net (what reaches you if all sell), cost (gone if none does), returns (back with the sale),
+-- heavy (the deposit is more than the sale leaves)
+function P.Reckon(c)
+    c.all = (c.each or 0) * c.n
+    c.net = c.all * (1 - (c.cut or P.CUT))
+    c.cost = (c.quote or 0) * (c.paid or 1)
+    c.returns = math.min(c.cost, (c.quote or 0) * (c.back or 1))
+    c.heavy = c.cost > c.net
+    return c
+end
+-- For a row as it would be posted (count: P.ForPost's one, or its own). ask: the game is asked for the deposit (only for the row
+-- pointed at); else, and away from an auction house, by the house's own share of a vendor's price.
+function P.CostOf(row, ask)
+    local HF = ns.houseFees
+    local dur, com = P.DurationOf(row), HF.Commodity(row.id)
+    local fee
+    if ask then
+        local ok, d = pcall(P.FeeFor, row)
+        fee = ok and d or nil
+    end
+    local paid, known = HF.Paid(nil, com)
+    return P.Reckon{ n = row.count or 1, each = row.each, cut = P.Cut(), vendor = row.vendor or 0, hours = P.HoursOf(dur), paid = paid, known = known,
+        back = (HF.Back(nil, com)), quote = fee or (row.vendor or 0) * (row.count or 1) * HF.Quote(nil, dur), about = fee == nil or nil }
+end
+-- Pure: that in words, a line each. coin(copper) -> text; full: Ctrl is held. -> { { text, warn } }
+function P.CostLines(c, coin, full)
+    local function m(v) return coin(math.floor(v + 0.5)) end
+    local out = {}
+    local function add(text, warn) out[#out + 1] = { text, warn or nil } end
+    if c.n > 1 then add(string.format("%d at %s each: %s in all", c.n, m(c.each), m(c.all))) else add("One at " .. m(c.each)) end
+    add(string.format("If %s you get %s, after the %d%% cut", c.n > 1 and "all sell" or "it sells", m(c.net), math.floor(c.cut * 100 + 0.5)))
+    local whole = c.returns >= c.cost - PSmall
+    add(string.format("Deposit now: %s%s for %d h. %s", c.about and "about " or "", m(c.cost), c.hours,
+        c.cost < 1 and "Nothing to lose." or whole and "Back if it sells, lost if not."
+            or string.format("Only about %s of it comes back if it sells, none if not.", m(c.returns))), c.heavy)
+    if c.heavy then add("The deposit is more than the sale leaves you.", true) end
+    if not full then return out end
+    if c.vendor > 0 then
+        local more = c.net - (c.cost - c.returns) - c.vendor * c.n
+        add(string.format("A vendor pays %s for %s: selling here leaves %s %s", m(c.vendor * c.n), c.n > 1 and "them" or "it", m(math.abs(more)), more >= 0 and "more" or "less"))
+    end
+    if c.known and c.paid < 0.98 then add(string.format("The game quotes a deposit of %s; your purse has lost about %d%% of that here", m(c.quote), math.floor(c.paid * 100 + 0.5)))
+    elseif not whole then add("That's what the letters of your sales here showed. Flow measures what really leaves your purse as you post.") end
+    return out
+end
+P.CTRL_HINT = "Ctrl: more"
+local function ctrlHeld() return IsControlKeyDown and IsControlKeyDown() and true or false end
+-- Onto the tooltip that's open: for a row, one of it or all (never the whole list: the game is asked for this one's deposit).
+function P.AddCost(row, one)
+    if not row or row.noPrice or not row.each then return false end
+    local full = ctrlHeld()
+    for i, l in ipairs(P.CostLines(P.CostOf(one and P.ForPost(row, true) or row, true), ns.auction and ns.auction.Money or ns.Money, full)) do
+        if l[2] then GameTooltip:AddLine(l[1], 1, 0.45, 0.35, true)
+        elseif i == 1 then GameTooltip:AddLine(l[1], 1, 0.82, 0, true)
+        else GameTooltip:AddLine(l[1], 1, 1, 1, true) end
+    end
+    if not full then GameTooltip:AddLine(P.CTRL_HINT, 0.6, 0.6, 0.6) end
+    return true
+end
+-- Ctrl pressed or let go with the mouse on a Post button (over: the button whose tooltip is open): its tooltip again.
+function P.Over(button) P.over = button end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    local b = P.over
+    if not (b and type(key) == "string" and key:find("CTRL", 1, true)) then return end
+    if b:IsVisible() and GameTooltip:IsOwned(b) then b:GetScript("OnEnter")(b) else P.over = nil end
+end)
+-- Pure: all the rows together, each as many as its Post button posts. costs: P.CostOf's. -> { n, all, net, cost, returns, heavy }
+function P.Totals(costs)
+    local t = { n = 0, all = 0, net = 0, cost = 0, returns = 0 }
+    for _, c in ipairs(costs) do
+        t.n = t.n + 1
+        for _, k in ipairs({ "all", "net", "cost", "returns" }) do t[k] = t[k] + c[k] end
+    end
+    t.heavy = t.cost > t.net
+    return t
+end
+function P.TotalsOf(list)
+    local costs = {}
+    for _, row in ipairs(list or {}) do if row.each and not row.noPrice then costs[#costs + 1] = P.CostOf(row) end end
+    return P.Totals(costs)
+end
+-- Pure: the line under the list. "" with nothing in it.
+function P.TotalText(t, coin)
+    if t.n == 0 then return "" end
+    local function m(v) return coin(math.floor(v + 0.5)) end
+    local tail = t.returns >= t.cost - PSmall and "back as they sell" or string.format("about %s of it back if all sell", m(t.returns))
+    if t.heavy then tail = tail .. ": more than the sales leave" end
+    return string.format("%s together: asked |cffffffff%s|r, after the cut %s. Deposits about %s%s|r, %s.", t.n == 1 and "This one" or "All " .. t.n,
+        m(t.all), m(t.net), t.heavy and "|cffff7359" or "|cffffffff", m(t.cost), tail)
 end
 
 -- (0.35.919) Pure: may Flow post at the price it has? "ok", "wait" (its search is under way) or "look"
@@ -777,7 +897,7 @@ function P.RowNow(row)
             local copy = {}
             for k, v in pairs(x) do copy[k] = v end
             copy.count = math.min(row.count or copy.count or 1, copy.have or row.count or 1)
-            copy.gain = P.Gain(copy.each, copy.vendor, copy.count, P.Cut())
+            copy.gain = P.Gain(copy.each, copy.vendor, copy.count, P.Cut(), copy.sunk)
             return copy
         end
     end
@@ -959,10 +1079,12 @@ end
 -- follow) and the experiments. sent: PostSent.lua PS.Count's (src, by, aid, t).
 function P.Record(rec, n, sent)
     local row = rec.row or rec
+    local HF = ns.houseFees
+    local mine = P.Records(rec.house)   -- (26.53.73: that house's own)
     local deposit = rec.deposit and math.floor(rec.deposit * n / math.max(1, rec.qty) + 0.5) or nil
-    local gain = P.Gain(rec.each, row.vendor, n, P.Cut())
-    posts()[rec.id] = P.Note(posts()[rec.id], "posted", deposit, gain, rec.t)
-    posts()[rec.id].name = rec.name
+    local gain = P.Gain(rec.each, row.vendor, n, P.Cut(rec.house), row.sunk)
+    mine[rec.id] = P.Note(mine[rec.id], "posted", deposit and math.floor(deposit * (HF.Paid(rec.house, rec.commodity)) + 0.5), gain, rec.t)
+    mine[rec.id].name = rec.name
     -- (26.53.24) One you picked is done with once all you wanted up is up; after Post 1, or Flow's first few of many, the
     -- rest stays on the list.
     if row.pick then ns.postPick.Posted(rec.id, (row.want or rec.qty) - (rec.counted or n)) end
@@ -972,6 +1094,7 @@ function P.Record(rec, n, sent)
     P.postHow = P.HowOf(row)
     P.postPlan = row.learn and row.learn.turn or nil
     P.postDur = P.DurationOf(row)
+    if sent then sent.dur = P.postDur end
     if ns.ledger and ns.ledger.Posted then pcall(ns.ledger.Posted, rec.id, rec.name, n, rec.each, deposit, row.vendor, "flow", sent) end
     P.postHow, P.postPlan, P.postDur = nil, nil, nil
     if ns.experiments and ns.experiments.NotePost then pcall(ns.experiments.NotePost, rec.id, rec.name, n, rec.each, sent) end
@@ -1001,10 +1124,19 @@ function P.OnSaleLine(msg)
     msg = A.Safe(msg)
     local what, name = P.Parse(msg, _G.ERR_AUCTION_SOLD_S, _G.ERR_AUCTION_EXPIRED_S)
     if not what then return end
-    for id, rec in pairs(posts()) do
-        if rec.name == name then
+    -- (26.53.73: the line doesn't say which house: the one it was posted at last.)
+    local own, neutral, hits = P.Records(ns.houseFees.Own()), P.Records("Neutral"), {}
+    for _, recs in ipairs({ own, neutral }) do
+        local other = recs == own and neutral or own
+        for id, rec in pairs(recs) do
+            if rec.name == name and not (other[id] and (other[id].postedAt or 0) > (rec.postedAt or 0)) then hits[#hits + 1] = { recs, id, rec } end
+        end
+    end
+    for _, hit in ipairs(hits) do
+        do
+            local recs, id, rec = hit[1], hit[2], hit[3]
             local fastBefore = rec.fast or 0
-            posts()[id] = P.Note(rec, what, nil, nil, time())
+            recs[id] = P.Note(rec, what, nil, nil, time())
             ns:Log("ah", string.format("%s: %s (expired %d, deposits lost %d%s%s)", name, what, rec.expired or 0, rec.lost or 0, rec.gaveUp and ", given up: vendor" or "",
                 (what == "sold" and rec.lastSoldIn) and string.format("; sold %d min after posting", math.floor(rec.lastSoldIn / 60)) or ""))
             -- (0.35.653) Gone the moment it was posted: too cheap. Said, and asked more next time.
@@ -1031,9 +1163,11 @@ local money = ns.Money
 -- It was a window of its own docked under the bar, raised apart from it: "the Summary, Sell, Buy, and
 -- the buttons at the very top go behind the bottom frame until I click on the top frame". No title bar,
 -- strata, position or close button of its own: the window has those.
+P.TOTAL_H = 16    -- (26.53.73) the line with all of them together
+P.TOTAL_W = 62    -- and each row's total, beside its count
 local function build(parent)
     local f = CreateFrame("Frame", "FlowAuctions", parent)
-    f:SetSize(600, 72 + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
+    f:SetSize(600, 72 + P.TOTAL_H + P.ROWS * P.ROW_STEP)   -- (0.35.537: wider, for each row's count and price boxes; 0.35.541: three price boxes; 0.35.543: room around them)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
@@ -1080,18 +1214,14 @@ local function build(parent)
         b:SetScript("OnClick", function() P.PostRow(r, one) end)
         b:SetScript("OnEnter", function(self)
             ns.postSent.Hover(true)   -- (26.52.35: Flow's look-ups leave the slot to your press)
+            P.Over(self)
             ns.Tip(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(tip(r), 1, 1, 1, true)
             -- (0.35.668) What posting costs: "the tooltip ... should show what the fee is, the cost to do the post".
-            local row = r.row
-            if row then
-                local okF, fee = pcall(P.FeeFor, one and P.ForPost(row, true) or row)
-                local line = P.FeeLine(okF and fee or nil, P.DurationOf(r.row), money)
-                if line then GameTooltip:AddLine(line, 0.85, 0.85, 0.6, true) end
-            end
+            -- (26.53.73: and what it brings, in all.)
+            if not P.AddCost(r.row, one) then GameTooltip:AddLine(tip, 1, 1, 1, true) end
             GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", function() ns.postSent.Hover(false); GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function() ns.postSent.Hover(false); P.Over(nil); GameTooltip:Hide() end)
         return b
     end
     for i = 1, P.ROWS do
@@ -1100,14 +1230,9 @@ local function build(parent)
         r:SetPoint("TOPLEFT", 10, -24 - (i - 1) * P.ROW_STEP)
         r:SetPoint("RIGHT", f, "RIGHT", -10, 0)
         -- Right to left: Post 1, Post N (the count in the box), the count, the price.
-        r.one = button(r, 52, "Post 1", function(row)
-            return string.format("Posts one, at the price in the box (%s).", row.row and money(row.row.each) or "?")
-        end, true)
+        r.one = button(r, 52, "Post 1", "Posts one, at the price in the boxes.", true)
         r.one:SetPoint("RIGHT")
-        r.post = button(r, 64, "Post", function(row)
-            return string.format("Posts %d, the number in the box, each at the price in the box (%s).", row.row and row.row.count or 0,
-                row.row and money(row.row.each) or "?")
-        end, false)
+        r.post = button(r, 64, "Post", "Posts as many as the box says, each at the price in the boxes.", false)
         r.post:SetPoint("RIGHT", r.one, "LEFT", -4, 0)
         r.count = box(r, 34, nil, "How many the Post button posts (Post 1 always posts one). Kept until you change it. Tab: to the gold.",
             function(row, text)
@@ -1116,7 +1241,13 @@ local function build(parent)
                 elseif n and n >= 1 then P.SetYours(row.id, math.floor(n), nil)
                 elseif frame then frame.status:SetText("|cffff7070How many: a number, 1 or more.|r") end
             end)
-        r.count:SetPoint("RIGHT", r.post, "LEFT", -12, 0)
+        -- (26.53.73) What they come to, beside how many: "or if we could see the total somewhere, versus the per item listing".
+        r.total = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.total:SetPoint("RIGHT", r.post, "LEFT", -8, 0)
+        r.total:SetWidth(P.TOTAL_W)
+        r.total:SetJustifyH("RIGHT")
+        r.total:SetWordWrap(false)
+        r.count:SetPoint("RIGHT", r.total, "LEFT", -2, 0)
         r.x = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         r.x:SetPoint("RIGHT", r.count, "LEFT", -9, 0)
         r.x:SetText("x")
@@ -1243,8 +1374,22 @@ local function build(parent)
     f.next:SetScript("OnClick", function()
         P:Click(P.FirstLive(P.Listed()))   -- (26.52.9: the first whose price is this visit's)
     end)
-    f.next:SetScript("OnEnter", function() ns.postSent.Hover(true) end)
-    f.next:SetScript("OnLeave", function() ns.postSent.Hover(false) end)
+    f.next:SetScript("OnEnter", function(self)
+        ns.postSent.Hover(true)
+        P.Over(self)
+        local row = P.FirstLive(P.Listed())
+        ns.Tip(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(row and "Next: " .. P.NameText(row) or "Nothing to post", 1, 0.82, 0)
+        P.AddCost(row)
+        GameTooltip:Show()
+    end)
+    f.next:SetScript("OnLeave", function() ns.postSent.Hover(false); P.Over(nil); GameTooltip:Hide() end)
+    -- (26.53.73) All of them together: what's asked, and the deposits.
+    f.total = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.total:SetPoint("BOTTOMLEFT", 10, 36 + P.TOTAL_H)
+    f.total:SetPoint("BOTTOMRIGHT", -10, 36 + P.TOTAL_H)
+    f.total:SetJustifyH("LEFT")
+    f.total:SetWordWrap(false)
     f.status = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.status:SetPoint("BOTTOMLEFT", 10, 36)
     f.status:SetPoint("BOTTOMRIGHT", -10, 36)
@@ -1274,6 +1419,12 @@ function P:Fill()
         if row.noPrice and states[row.id] == "ok" then typed = typed + 1 end
     end
     for _, u in ipairs(unpriced) do P.shownReading[u.id] = true end
+    -- (26.53.73) What waits for your own side's auction house, apart from what's a vendor's; and all of them together, of what
+    -- has this visit's price.
+    local home, priced = 0, {}
+    for i = #skipped, 1, -1 do if skipped[i].elsewhere then home = home + 1; table.remove(skipped, i) end end
+    for _, row in ipairs(list) do if P.shown[row.id] then priced[#priced + 1] = row end end
+    f.total:SetText(P.TotalText(P.TotalsOf(priced), money))
     f.noteFull = ((#list == 0 and ("Nothing in your bags that Flow would put on the auction house (it needs a price it has seen that beats the vendor, after the house's cut and the deposit)."
             .. (#skipped > 0 and string.format(" %d left for a vendor: the price to ask doesn't beat one.", #skipped) or ""))
         or string.format("%d thing(s) for the auction house, %s; \"vs vendor sale\": what each earns over selling it to a vendor, after the house's %d%%.%s%s%s%s", #list,
@@ -1284,9 +1435,9 @@ function P:Fill()
             P.Copper() == nil and " (Flow is finding out whether this auction house takes prices under a silver.)" or "",
             P.ReadingText(reading),
             P.MoreText(P.offset, #list, P.ROWS)))
-        .. P.UnpricedText(unpriced)) .. (atHouse and " " .. ns.postPick.HINT or "")
+        .. P.UnpricedText(unpriced)) .. P.HomeText(home, ns.houseFees.Times(P.Duration())) .. (atHouse and " " .. ns.postPick.HINT or "")
     local held = P.HeldOf(unpriced)
-    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT, quiet))
+    f.note:SetText(P.ShortNote(#list, #skipped, reading, #unpriced - held, P.MoreText(P.offset, #list, P.ROWS), held, atHouse and ns.postPick.HINT, quiet, P.HomeText(home, ns.houseFees.Times(P.Duration()))))
     for i = 1, P.ROWS do
         local r, row = f.rows[i], list[P.offset + i]
         r.row = row
@@ -1295,6 +1446,7 @@ function P:Fill()
         if row and (r.reading or old) then
             -- (26.52.9) Its read still to come: no price shown that isn't this visit's, and no Post.
             r.icon.tex:SetTexture(P.IconOf(row))
+            r.total:SetText("")
             r.reset:Hide()
             r.text:SetText(string.format("%s%s  |cffaaaaaa%s|r", P.NameText(row), (row.have or row.count) > row.count and string.format(" (of %d)", row.have) or "",
                 states[row.id] == "ok" and ns.postPick.NO_PRICE or old and P.OLD or P.READING))
@@ -1313,6 +1465,8 @@ function P:Fill()
             -- (0.35.537) The count and price are in the boxes; the line says the rest,
             -- and what it gains or loses against a vendor (your price may be under one).
             r.icon.tex:SetTexture(P.IconOf(row))
+            local c = P.CostOf(row)
+            r.total:SetText(P.RowTotal(c, money))
             r.reset:SetShown(P.CanReset(row))
             -- (26.53.24) One you picked: what Flow thinks of it, in the gain's place.
             local thinks = row.pick and ns.postPick.Words(row, money)[1]
@@ -1439,11 +1593,13 @@ end
 -- held (26.53.8): marked, with a price that doesn't settle it: looked up here first.
 -- hint (26.53.24): how to add a thing of yours (PostPick.lua), said when nothing else needs the line.
 -- quiet (26.53.36): the read is paused or stopped: nothing is looked up by itself.
-function P.ShortNote(n, skipped, reading, unpriced, more, held, hint, quiet)
+-- home (26.53.73): P.HomeText's words, or nil.
+function P.ShortNote(n, skipped, reading, unpriced, more, held, hint, quiet, home)
     local parts = {}
     if (n or 0) > 0 then parts[1] = string.format((ns.priceLearn and ns.priceLearn.On()) and "%d to post, at what has earned you most."
         or "%d to post, a little under the cheapest Flow saw.", n)
     else parts[1] = "Nothing in your bags for the auction house." end
+    if home and home ~= "" then parts[#parts + 1] = home:gsub("^ ", "") end
     if (reading or 0) > 0 then parts[#parts + 1] = string.format("%d reading %s price.", reading, reading == 1 and "its" or "their") end
     if quiet and (unpriced or 0) + (held or 0) > 0 then
         local k = (unpriced or 0) + (held or 0)
@@ -1455,6 +1611,16 @@ function P.ShortNote(n, skipped, reading, unpriced, more, held, hint, quiet)
     if (skipped or 0) > 0 then parts[#parts + 1] = string.format("%d left for a vendor.", skipped) end
     if hint and #parts == 1 and (more or "") == "" then return parts[1] .. " " .. hint end
     return table.concat(parts, " ") .. (more or "") .. " Point here for more."
+end
+-- (26.53.73) Pure: " 7 left for your own auction house: the deposit here is 5 times as high.", or "" (n 0). times: HF.Times
+function P.HomeText(n, times)
+    if (n or 0) <= 0 then return "" end
+    return string.format(" %d left for your own auction house: the deposit here is %d times as high.", n, math.floor(times + 0.5))
+end
+-- Pure: a row's total beside its count, "= 58.7s"; in the warning's colour when its deposit is more than the sale leaves.
+function P.RowTotal(c, coin)
+    local text = "= " .. coin(math.floor(c.all + 0.5))
+    return c.heavy and "|cffff7359" .. text .. " !|r" or text
 end
 function P.ReadingText(n)
     if (n or 0) <= 0 then return "" end
@@ -2046,17 +2212,17 @@ function P.Lines()
         if i == 1 then out[#out + 1] = "  where the mark and the list disagreed (the last ones, any session):" end
         out[#out + 1] = "    " .. P.OddLine(o, money)
     end
-    for id, rec in pairs(posts()) do
-        out[#out + 1] = string.format("  record %s [%d]: posted %d, unsold since its last sale %d, deposits lost since then %s%s", tostring(rec.name), id, rec.posted or 0, rec.expired or 0,
+    for _, house in ipairs({ ns.houseFees.Own(), "Neutral" }) do for id, rec in pairs(P.Records(house)) do
+        out[#out + 1] = string.format("  record at %s: %s [%d]: posted %d, unsold since its last sale %d, deposits lost since then %s%s", house, tostring(rec.name), id, rec.posted or 0, rec.expired or 0,
             money(rec.lost or 0), rec.gaveUp and "; given up: to a vendor" or "")
-    end
+    end end
     return out
 end
 ns.commands.auctions = function(arg)
     arg = (arg or ""):lower()
     if arg == "on" or arg == "off" then ns.db.ah.postOff = (arg == "off") or nil; ns:Print("Flow Auctions window " .. arg) return end
     if arg == "show" then P:Open() return end
-    if arg == "forget" then ns.db.ah.posts = {}; ns:Print("Flow Auctions: forgot what didn't sell") return end
+    if arg == "forget" then ns.db.ah.posts, ns.db.ah.postsNeutral = {}, nil; ns:Print("Flow Auctions: forgot what didn't sell") return end
     for i, l in ipairs(P.Lines()) do if i == 1 then ns:Print(l) else print(l) end end
     print("  /flow auctions show   /flow auctions on|off   /flow auctions forget (what didn't sell)")
 end

@@ -130,10 +130,13 @@ end
 -- of the posts (same item, moment and price) and takes its mark; one with no post in the log stands for itself.
 -- -> how many were marked
 OW.CLOSED = 7200   -- seconds: a post whose letter was read this lately may still have its auction on the list
-function OW.MarkAll(posts, ladders, list, now)
+-- (26.53.73) house: whose list it is (nil: your own side's): only posts at that one. The neutral house and yours each list
+-- their own, and the same thing at the same price can be up at both.
+function OW.MarkAll(posts, ladders, list, now, house)
+    local HF = ns.houseFees
     local all, byKey, marked = {}, {}, 0
     for _, p in ipairs(posts or {}) do
-        if p.id and p.t and (not p.out or ((p.out == "sold" or p.out == "part") and now - (p.outT or 0) <= OW.CLOSED)) then
+        if p.id and p.t and HF.Side(p.house) == HF.Side(house) and (not p.out or ((p.out == "sold" or p.out == "part") and now - (p.outT or 0) <= OW.CLOSED)) then
             all[#all + 1] = { rec = p, id = p.id, each = p.each, qty = p.qty, t = p.t, aid = p.aid, sold = p.soldSeen or p.out == "sold" }
         end
         if p.id and p.t and p.each then byKey[p.id .. ":" .. p.t .. ":" .. p.each] = p end
@@ -174,6 +177,68 @@ function OW.Lives(posts, list, now, lives)
     end
     return n
 end
+-------------------------------------------------------------------------------
+-- The house you're not at (26.53.73)
+-------------------------------------------------------------------------------
+-- "I posted a bunch of things on the Booty Bay auction house, and I didn't realize how different it is and that I can't see it or
+-- access it on the auction house when I get to Thunderbluff." Each house lists its own auctions only, and Flow kept just the
+-- last list read. Now each has its own (s.houses), and one with posts since (or never read) is made of the post log.
+-- Pure: your auctions at a house from the post log: what no letter has settled. mailAt: when you last opened a mailbox (what
+-- ended well before that has had its letter read, whatever became of it). -> entries as OW.Read's, with each (one's price)
+function OW.FromPosts(posts, house, now, mailAt)
+    local HF, out = ns.houseFees, {}
+    for _, p in ipairs(posts or {}) do
+        local n = (p.qty or 1) - (p.sold or 0) - (p.back or 0)
+        if p.id and p.t and p.each and not p.out and n > 0 and HF.Side(p.house) == HF.Side(house) then
+            local ends = p.t + (p.life or (p.hrs or 24) * 3600)
+            if not (mailAt and mailAt > ends + 3600) then
+                out[#out + 1] = { id = p.id, q = n, price = p.soldSeen and p.each * n or p.each, each = p.each, status = p.soldSeen and "sold" or "up", left = ends - now, aid = p.aid }
+            end
+        end
+    end
+    return out
+end
+-- Your auctions at each house: { { house, at, list, cut, place } }, your own side's first.
+function OW.Houses(now)
+    local s, HF, out = store(), ns.houseFees, {}
+    local log = ns.db.postLog and ns.db.postLog.list
+    local mail = ns.db.ledger and ns.db.ledger.mailbox
+    for _, house in ipairs({ HF.Own(), "Neutral" }) do
+        local side = HF.Side(house)
+        local kept = s.houses and s.houses[side] or (side == "own" and s.at and { at = s.at, list = s.list }) or nil
+        local last = 0
+        for _, p in ipairs(log or {}) do if HF.Side(p.house) == side then last = math.max(last, p.t or 0) end end
+        local h = { house = house, cut = HF.Cut(house), place = kept and kept.place or nil }
+        if kept and kept.at >= last then h.at, h.list = kept.at, kept.list
+        else h.at, h.list = now, OW.FromPosts(log, house, now, mail and mail.at) end
+        out[#out + 1] = h
+    end
+    return out
+end
+-- Pure: one house's in a line, or nil with nothing up. h: OW.Houses'; up, sold: GP.Auctions'; ends: when the last of them does.
+function OW.HouseText(h, up, sold, ends, coin)
+    if up.n + up.ended + sold.n == 0 then return nil end
+    local neutral, parts = h.house == "Neutral", {}
+    if up.n > 0 then parts[1] = string.format("%d up, %s if all sell%s", up.n, coin(math.floor(up.total + 0.5)), ends and ", the last ends about " .. ends or "") end
+    if sold.n > 0 then parts[#parts + 1] = string.format("%d sold", sold.n) end
+    if up.ended > 0 then parts[#parts + 1] = string.format("%d ended", up.ended) end
+    return string.format("|cffc69bff%s%s:|r %s. A house of its own, not listed here; its gold and what comes back reach any mailbox.",
+        neutral and "At the neutral house" or "At your own side's house", h.place and h.place ~= "" and " (" .. h.place .. ")" or "", table.concat(parts, ", "))
+end
+-- The house you're not at (away from both: the neutral one), as a line for the Summary, or nil.
+function OW.OtherLine(now, coin)
+    now = now or time()
+    local want = ns.houseFees.AtNeutral() and "own" or "Neutral"
+    for _, h in ipairs(OW.Houses(now)) do
+        if ns.houseFees.Side(h.house) == want then
+            local mail = ns.db.ledger and ns.db.ledger.mailbox
+            local up, sold = ns.goldPlan.Auctions(h.list, h.at, ns.db.postLog and ns.db.postLog.list, now, h.cut, mail and mail.at)
+            local ends = 0
+            for _, e in ipairs(h.list or {}) do if e.status == "up" and e.left then ends = math.max(ends, h.at + e.left) end end
+            return OW.HouseText(h, up, sold, ends > now and date(ends - now > 86400 and "%a %H:%M" or "%H:%M", ends) or nil, coin or ns.Money)
+        end
+    end
+end
 -- Pure: "seen sold on the house 3.2 h after posting" / "still up 9.0 h after posting".
 function OW.Words(rec)
     if not (rec and rec.t) then return nil end
@@ -204,6 +269,11 @@ local function fields(info)
     table.sort(parts)
     return table.concat(parts, " ")
 end
+-- "Booty Bay", the part of the zone you stand in, or nil.
+function OW.Place()
+    local ok, name = pcall(function() return A.Safe(GetSubZoneText()) end)
+    return ok and type(name) == "string" and name ~= "" and name or nil
+end
 -- Reads the list the game holds now and marks the posts and rungs. -> entries read
 function OW.ReadNow()
     if not OW.CanRead() then return 0 end
@@ -221,9 +291,13 @@ function OW.ReadNow()
     local now = time()
     local s = store()
     s.at, s.list = now, list
+    -- (26.53.73: and by house, with where it stands.)
+    local house = ns.houseFees.House()
+    s.houses = s.houses or {}
+    s.houses[ns.houseFees.Side(house)] = { at = now, list = list, place = OW.Place() }
     if ns.db.ah then ns.db.ah.lives = ns.db.ah.lives or {} end
     OW.Lives(ns.db.postLog and ns.db.postLog.list, list, now, ns.db.ah and ns.db.ah.lives)
-    local marked = OW.MarkAll(ns.db.postLog and ns.db.postLog.list, ns.db.ladders, list, now)
+    local marked = OW.MarkAll(ns.db.postLog and ns.db.postLog.list, ns.db.ladders, list, now, house)
     local up, sold = OW.Counts(list)
     local line = string.format("owned: %d auction(s) read (%d up, %d sold), %d post(s) or rung(s) marked", n, up, sold, marked)
     if first and OW.LOGGED < OW.LOG_MAX then
@@ -258,6 +332,7 @@ ns:On("OWNED_AUCTIONS_UPDATED", function() pcall(OW.ReadNow) end)
 -- Lines for Flow Price Experiments.
 function OW.Lines()
     local s = store()
+    local okO, other = pcall(OW.OtherLine)
     if not s.at then return { "  not read yet (it's read at each visit to the auction house)" } end
     local up, sold = OW.Counts(s.list)
     local out = { string.format("  read %s: %d up, %d sold waiting for the mail", date("%d %b %H:%M", s.at), up, sold) }
@@ -267,5 +342,6 @@ function OW.Lines()
         out[#out + 1] = string.format("    %s x%d at %s, %s%s", tostring(name), e.q, ns.Money(e.price or 0), e.status,
             e.left and e.status == "up" and string.format(", %.1f h left", e.left / 3600) or "")
     end
+    if other then out[#out + 1] = "  " .. (okO and "" or "the other house failed: ") .. tostring(other) end
     return out
 end

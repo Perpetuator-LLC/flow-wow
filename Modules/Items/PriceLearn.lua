@@ -169,12 +169,13 @@ function LN.Worth(net, chance, dep, vendor)
     if LN.KEEP * v >= vendor then return v end
     return chance * net + (1 - chance) * (vendor - dep)
 end
--- The plan for an item: the step to ask at, and one worth a try. o: { book, cut, dep (copper each), vendor, now }.
+-- The plan for an item: the step to ask at, and one worth a try. o: { book, cut, dep (copper each), vendor, now, sunk (copper each the
+-- house keeps of it though it sells: 26.53.73) }.
 -- -> { step, price, chance, worth, prices, chances, seen, tryStep, tryPrice } or nil with no book
 function LN.Plan(ev, id, o)
     local prices = LN.Prices(o.book)
     if not prices then return nil end
-    local keep, dep, vendor = 1 - (o.cut or 0.05), o.dep or 0, o.vendor or 0
+    local keep, dep, vendor, sunk = 1 - (o.cut or 0.05), o.dep or 0, o.vendor or 0, o.sunk or 0
     local chances, seen, known = LN.Chances(ev, id, LN.Kind(o.book))
     local function off(c, n) return math.sqrt(c * (1 - c) / (n + 1)) end
     local plan = { prices = prices, chances = chances, seen = seen, worths = {} }
@@ -183,7 +184,7 @@ function LN.Plan(ev, id, o)
     for i, p in ipairs(prices) do
         -- (Two steps at one price are one: the first, which sells as often or more.)
         if i == 1 or p > prices[i - 1] then
-            local w = LN.Worth(p * keep, chances[i] - LN.CARE * off(chances[i], known[i]), dep, vendor)
+            local w = LN.Worth(p * keep - sunk, chances[i] - LN.CARE * off(chances[i], known[i]), dep, vendor)
             plan.worths[i] = w
             local open = i == 1 or (known[i] >= LN.KNOWN and (run[i] or 0) < LN.RUN)
             if not plan.worth or (open and w > plan.worth) then plan.step, plan.price, plan.chance, plan.worth = i, p, chances[i], w end
@@ -197,7 +198,7 @@ function LN.Plan(ev, id, o)
     for i = plan.step + 1, #prices do
         if plan.worths[i] and prices[i] >= plan.price * LN.TRY_MORE and prices[i] >= plan.price + 1 then
             local c = math.min(1, chances[i] + off(chances[i], seen[i]))
-            if due or ((run[i] or 0) < LN.RUN and LN.Worth(prices[i] * keep, c, dep, vendor) > plan.worth) then
+            if due or ((run[i] or 0) < LN.RUN and LN.Worth(prices[i] * keep - sunk, c, dep, vendor) > plan.worth) then
                 plan.tryStep, plan.tryPrice = i, prices[i]
                 break
             end
@@ -208,9 +209,11 @@ end
 -- (26.52.71) How long to list for: 2 (8 h) or 3 (24 h, three times the deposit), whichever leaves more at this price.
 -- The time to 24 h is three times 8's, but the quiet hours too: it's taken for two goes at a buyer, not three.
 LN.LONG_GOES, LN.LONG_DEP = 2, 3
-function LN.Length(net, chance, dep, vendor)
-    local short = LN.Worth(net, chance, dep, vendor)
-    local long = LN.Worth(net, 1 - (1 - chance) ^ LN.LONG_GOES, dep * LN.LONG_DEP, vendor)
+-- (26.53.73) net: before what the house keeps of the deposit though it sells (sunk, nil: none), which grows with the length too.
+function LN.Length(net, chance, dep, vendor, sunk)
+    sunk = sunk or 0
+    local short = LN.Worth(net - sunk, chance, dep, vendor)
+    local long = LN.Worth(net - sunk * LN.LONG_DEP, 1 - (1 - chance) ^ LN.LONG_GOES, dep * LN.LONG_DEP, vendor)
     return long > short and 3 or 2
 end
 -- Which of the two goes up now, and how many. have: in your bags; o: { most (posted at once), mainQty (units of it
@@ -272,7 +275,9 @@ function LN.Now()
 end
 -- Pure: this visit's posts of an item by Flow's plan, and how its last known result went. since: when the visit began.
 -- -> { mainQty, tried, lastSold, dep (its last deposit, each) }
-function LN.Visit(list, id, since)
+-- (26.53.73) house: the one you're at: a deposit paid at the other says nothing of this one's.
+function LN.Visit(list, id, since, house)
+    local HF = ns.houseFees
     local o = {}
     for i = #list, 1, -1 do
         local p = list[i]
@@ -281,7 +286,7 @@ function LN.Visit(list, id, since)
                 if p.plan == "try" then o.tried = true elseif p.plan == "main" then o.mainQty = (o.mainQty or 0) + (p.qty or 1) end
             end
             -- (Its deposit for the middle length: a long one's is LN.LONG_DEP times that.)
-            if not o.dep and p.dep and p.dur ~= 1 then o.dep = p.dep / math.max(1, p.qty or 1) / (p.dur == 3 and LN.LONG_DEP or 1) end
+            if not o.dep and p.dep and p.dur ~= 1 and HF.Side(p.house) == HF.Side(house) then o.dep = (p.paid or p.dep) / math.max(1, p.qty or 1) / (p.dur == 3 and LN.LONG_DEP or 1) end
             if o.lastSold == nil then
                 local r = LN.Result(p)
                 if r then o.lastSold = r >= 0.5 end
@@ -290,7 +295,8 @@ function LN.Visit(list, id, since)
     end
     return o
 end
--- What Flow asks for an item now. o: { have, most (count) -> how many at once at that price, vendor, cut, pricedAt }.
+-- What Flow asks for an item now. o: { have, most (count) -> how many at once at that price, vendor, cut, pricedAt, dep, sunk
+-- (copper each for 8 hours: the house's own, when no post of it there says), long(price) -> does it pay with the 24 hours' deposit? }.
 -- -> { each, count, turn, plan, why } or nil (off, or no book as new as its price)
 function LN.Ask(id, o)
     if not (LN.On() and id) then return nil end
@@ -299,13 +305,16 @@ function LN.Ask(id, o)
     if not (ok and bk and bk.s) then return nil end
     local now = time()
     if o.pricedAt and now - (bk.age or 0) < o.pricedAt - 900 then return nil end
-    local v = LN.Visit(posts(), id, AH and AH.openedAt or now - 1800)
-    local plan = LN.Plan(LN.Now(), id, { book = bk.s, cut = o.cut, vendor = o.vendor, dep = v.dep or (o.vendor or 0) * 0.2, now = now })
+    local v = LN.Visit(posts(), id, AH and AH.openedAt or now - 1800, ns.houseFees.House())
+    local dep = v.dep or o.dep or (o.vendor or 0) * 0.2
+    local plan = LN.Plan(LN.Now(), id, { book = bk.s, cut = o.cut, vendor = o.vendor, dep = dep, sunk = o.sunk, now = now })
     if not plan then return nil end
     v.most = o.most and o.most(plan.price) or nil
     local turn, count = LN.Turn(plan, o.have, v)
     local ask = { turn = turn, count = count, plan = plan, each = turn == "try" and plan.tryPrice or plan.price }
-    ask.dur = LN.Length(ask.each * (1 - (o.cut or 0.05)), plan.chances[turn == "try" and plan.tryStep or plan.step], v.dep or (o.vendor or 0) * 0.2, o.vendor or 0)
+    ask.dur = LN.Length(ask.each * (1 - (o.cut or 0.05)), plan.chances[turn == "try" and plan.tryStep or plan.step], dep, o.vendor or 0, o.sunk)
+    -- (26.53.73: the 24 hours only where the price pays with their deposit, by the rule every post goes by.)
+    if ask.dur == 3 and o.long and not o.long(ask.each) then ask.dur = 2 end
     ask.why = LN.Why(ask, ns.Money)
     return ask
 end

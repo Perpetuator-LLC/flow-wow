@@ -137,9 +137,11 @@ between sessions. (Started 2026-12-02.)
   once it came back unsold until the deposits ate the gain (`P.GaveUp`). Watch: the four greens of 11 Dec sat at
   1.0-1.6x, so many will still be vendored, and the ones listed will show whether 1.8x sells.
 - **Crowded markets don't move.** Thousands of Hi-Explosive Bombs listed: no room to play.
-- **The house's cut is about 15%**, not the 5% first assumed: 13 of 14 sale letters said so (0.35.524). Every rule
-  reads it from your letters (`D.Cut`); Flow Seller and the loot roll's "then the auction house" still assumed 5% until
-  26.51.44. The deposit comes back when an item sells.
+- **The house's cut goes by the house: 5% at your own side's, 15% at a neutral one** (corrected 30 Dec 2026, 26.53.73). This
+  line said "about 15%, not 5%" from 13 of 14 letters of 29 Nov (0.35.524). Of the 113 sale letters in the save of 30 Dec, 95 show
+  5%, 13 a little less (sales of a few copper, rounded) and 5 show 15%: those five are the only ones of posts at a neutral house. So November's were
+  probably a neutral house's too; which house they came from wasn't kept, so that isn't known. Every rule reads the
+  cut of the house you're at (`HF.Cut`, by `D.Cut`), away from one your own side's. More: "Two houses, two sets of fees", below.
 - **The post log before 26.51.44 holds test pairs**: from 13 Dec each reload's self-tests added "Linen Cloth x20 at 15c"
   (Flow) and "Bent Spoon x1 at 2g" (the game's window) to the real log. 26.51.44 takes those pairs out once
   (`PL.DropTestPairs`); a reading of older diagnostics should leave them out by hand.
@@ -150,6 +152,38 @@ between sessions. (Started 2026-12-02.)
   Favor. Favor buys recipes (30-45), bags, later a mount; it isn't tradeable. Blizzard said on
   2026-11-19 they're looking at changing it. (Since the 8 Dec 2026 hotfixes, writs pay more reputation and two one-time
   quests pay Favor too: "Research: gold on Forever (2026-12)" below.)
+
+## Two houses, two sets of fees (30 Dec 2026, 26.53.73)
+
+"As I went to post it, I couldn't tell how much gold I was going to use in fees for each thing." 29 Dec 23:24, Booty Bay, 26
+auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (the ledger's letters, the post log's quotes):
+
+| | Your own side's (Horde) | Neutral (Booty Bay) |
+|---|---|---|
+| Cut | 5% (95 of 113 letters) | 15% (5 of 5 letters) |
+| Deposit quoted, 8 h | 20% of a vendor's price | 100% (1 post) |
+| Deposit quoted, 24 h | 60% | 300% (25 posts) |
+| Back with a sale, single items | the whole quote | the whole quote (1 letter: Red Woolen Bag, 21s) |
+| Back with a sale, things that stack | the whole quote | **a fifth of the quote** (4 letters) |
+
+- All 26 together: 7.49g of deposits quoted for asks of 33.8g. 12 Thick Leather: asked 58.7s, deposit quoted 1.08g, 21.6s back when they sold.
+- **Open: is the quote wrong for things that stack, or is four fifths kept even when they sell?** The letters brought back 60% of a vendor's price
+  (Kingsblood x35 6.3s of 31.5s, Medium Leather x40 12s of 60s, Fadeleaf x7 5.25s of 26.25s, Thick Leather x12 21.6s of 108s), which is what the
+  Horde's house asks for 24 h. The purse can't say for that evening: it fell 1.17g in 22 minutes with 8 quests handed in meanwhile. So each post
+  now keeps your gold before and after (`PS.PaidOf`, `p.m0`, `p.m1`, `p.paid`; anything else that moved your gold leaves it "not known", with why).
+  Read "deposit ... quoted, ... paid" under "--- posts". Two clean ones at a house decide it from then on (`HF.Paid`); until
+  then the whole quote counts as the cost, and a stack's sale as bringing back a fifth.
+- **What that evening had thrown off.** Flow Trader: its deposit was the middle of the last 20 posts, all neutral ones, so 200% of
+  a vendor's price (as high as it went) for the Horde's house too, and it passed over deals. Learned prices: the last deposit of
+  each thing posted there counted at home (`LN.Visit`). Bag marks weren't: they used a fixed fifth, and the cut's middle of 20 letters was still 5%.
+  15 items' records held the neutral house's deposit and gain, which would have had Flow give them up at home once they came back.
+- **Now one file answers for a house** (`Modules/Items/HouseFees.lua`), learned from that house's own posts and letters; what came back unsold and an item's record are kept by house too.
+- **24 hours cost three fifths at home, not the fifth every rule reckoned with.** With Auto, a thing goes up for 24 h only when it
+  pays by the rule with that deposit; between about 1.4 and 1.8 times a vendor's price it goes up for 8 h instead.
+- **What pays at home and not at the neutral house** keeps its auction-house mark there and isn't put up ("7 left for your own
+  auction house: the deposit here is 5 times as high"). At the neutral house a thing must bring about 2.5 times a vendor's price for 8 h.
+- **Each house lists only its own auctions**: not to be seen from the other. The letters reach any mailbox (those of 00:36 were read far from Booty Bay).
+- Trading between the two houses isn't built: a proposal waiting for the player.
 
 ## Prices Flow learns by itself (27 Dec 2026, 26.52.69)
 

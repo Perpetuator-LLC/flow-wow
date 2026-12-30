@@ -59,6 +59,9 @@ function W.Sum(rows, o)
                     s.oldest, s.newest = math.min(s.oldest or at, at), math.max(s.newest or at, at)
                     if now - at > W.OLD then s.old = s.old + v end
                 end
+            elseif ok and thin and thin.elsewhere then   -- (26.53.73: at the neutral house, and for your own side's)
+                n, ah = thin.have, true
+                v = math.max(thin.each * (1 - ns.houseFees.Cut(ns.houseFees.Own())), sell) * n
             else v = sell * (thin and thin.have or n) end   -- (the list leaves it out, or can't take it: a vendor's)
         end
         if v and v > 0 then

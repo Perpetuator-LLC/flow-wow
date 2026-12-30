@@ -53,8 +53,8 @@ local function money(c) return ns.Money(c) end
 --   p: { price, at, units (how many were listed at the last look, nil: unknown), vendor }; cut; now
 --   -> { price, net (what a sale leaves), counts (net, or half of it), note } or nil: no better than a vendor
 function SN.Weigh(p, cut, now)
-    if type(p) ~= "table" or not D.BoeWorth(p.price, p.vendor, cut) then return nil end
-    local net = D.BoeNet(p.price, p.vendor, cut)
+    if type(p) ~= "table" or not D.BoeWorth(p.price, p.vendor, cut, p.dep) then return nil end
+    local net = D.BoeNet(p.price, p.vendor, cut, p.dep)
     local note
     if p.units and p.units <= 1 then note = "one listing only"
     elseif p.at and now and now - p.at > SN.OLD then note = "an old price" end
@@ -94,7 +94,7 @@ function SN.WorthOf(id, link, vendor)
     local AB = ns.auctionBook
     local okC, cheap = pcall(function() return AB and AB.Cheapest and AB.Cheapest() end)
     local c = okC and type(cheap) == "table" and id and cheap[id] or nil
-    return SN.Weigh({ price = price, at = at, units = type(c) == "table" and tonumber(c.u) or nil, vendor = vendor }, D.Cut(), time())
+    return SN.Weigh({ price = price, at = at, units = type(c) == "table" and tonumber(c.u) or nil, vendor = vendor, dep = ns.posting.DepShare(id) }, D.Cut(), time())
 end
 local function gaveUp(id)
     local P = ns.posting
@@ -387,8 +387,11 @@ function SN.Settle(now)
             rec.name = rec.name or (ns.api.ItemInfo and ns.api.ItemInfo(id)) or nil
             local posted, sold
             if rec.name then posted, sold = SN.LastOf(entries, rec.name) end
-            local p = ns.db.ah and ns.db.ah.posts and ns.db.ah.posts[id]
-            local at = math.max(posted or 0, type(p) == "table" and tonumber(p.postedAt) or 0)
+            local at = posted or 0
+            for _, house in ipairs({ ns.houseFees.Own(), "Neutral" }) do   -- (26.53.73: a record each)
+                local p = ns.posting.Records(house)[id]
+                at = math.max(at, type(p) == "table" and tonumber(p.postedAt) or 0)
+            end
             local why = SN.Ended(c, rec, { bags = bags[id], bank = tonumber(bank[id]), worn = wornNow(id), postedAt = at > 0 and at or nil, soldAt = sold }, now)
             if why then over[id] = why elseif rec.goneAt then wait = true end
         end

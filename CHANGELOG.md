@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.53.73
+
+Not checked in game yet:
+
+- **Point at a Post button and it says what it brings and what it costs.** "I couldn't tell how much gold I was going to use in fees for each thing." Post 6, Post 1 and both Post next buttons now show the price each and in all, what reaches you after the cut, and the deposit with how much of it comes back. When the deposit is more than the sale would leave you, it says so in red. Hold Ctrl for how it compares with a vendor.
+- **The totals are there without pointing.** Each row on Sell shows what it comes to beside its count, and a line under the list has everything asked and all the deposits together.
+- **Each auction house has its own fees now.** At Booty Bay the house keeps 15% of a sale, not 5%, and the deposit is about five times as high as at home. Flow used one cut and one deposit everywhere. It now learns both for your own side's house and the neutral ones apart, from your letters and posts, and what comes back unsold at one never makes Flow give a thing up at the other.
+- **At a neutral house, what only pays at home isn't put up.** The list says how many are left for your own auction house and why. They keep their mark on your bags. What you pick or price yourself still goes up.
+- **Your auctions at the other house are on the Summary.** "I can't see it or access it on the auction house when I get to Thunderbluff." Each house lists only its own. Flow now says how many you have up at the one you're not at, what they'd bring and when the last ends. Their gold, and what comes back, reaches any mailbox. The Gold view counts both.
+- **The first time at a neutral house in a week, one line says how it differs.**
+- **Flow measures what a post really costs.** When stacks sold at Booty Bay, only a fifth of the deposit the game had named came back. Either the game named too much, or it keeps the rest. Flow now reads your gold before and after each post, and `/flow posts` shows both numbers. Until that's known, it counts the whole deposit as spent.
+- **Flow Trader sees deals again.** Your posts at Booty Bay had it reckon with deposits up to ten times too high at your own auction house.
+- **24-hour auctions only where they pay for it.** Their deposit is three times that of 8 hours, and Flow's rule now counts it. Things worth a little more than a vendor pays go up for 8 hours instead.
+- **The Market view is easier to read.** Plain headings ("You have", "Price each", "More than a vendor", "Sell an hour"), each explained when you point at it, with the figures lined up on the right. How many sell it, and how soon you're undercut, are in the row's tooltip.
+
 ## 26.53.72
 
 Not checked in game yet:
