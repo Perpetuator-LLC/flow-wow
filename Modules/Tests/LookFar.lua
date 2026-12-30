@@ -86,6 +86,43 @@ ns:Register("test", "click: the eye on the Flow Tracker's title bar turns on eve
     host:Hide()
 end)
 
+ns:Register("test", "tracker: the title stops at the eye, the group's button or the locked count, whichever is there, and a long one is cut", function(t)
+    local RT = ns.routeTracker
+    local h = CreateFrame("Button", nil, UIParent)
+    h:SetSize(200, 20)
+    h:SetPoint("CENTER")
+    h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h.text:SetPoint("LEFT", 31, 0)
+    RT.TitleParts(h)
+    h.text:SetText("Flow Tracker  a title far too long for the bar it stands on, 30 steps")
+    h.locked:SetText(select(2, RT.Title(3, false, 9)))
+    -- What a part's right side is held by (one only: the last set).
+    local function stopsAt(part)
+        for i = 1, part:GetNumPoints() do
+            local at, rel = part:GetPoint(i)
+            if at == "RIGHT" then return rel end
+        end
+    end
+    local area, button = { kill(1, "Panther"), kill(2, "Raptor") }, { icon = 134269, tip = { "Map" } }
+    look({ key = "F12" }, function(d)
+        for _, c in ipairs({ { "neither: the locked count", nil, nil, h.locked }, { "steps here: the eye", nil, area, h.eye }, { "a dungeon: its button", button, nil, h.groupBtn },
+            { "both asked for: the group's button only", button, area, h.groupBtn }, { "the eye again", nil, area, h.eye }, { "one step here: no eye", nil, { area[1] }, h.locked },
+            { "gone again", nil, nil, h.locked } }) do
+            local what, at = c[1], RT.LayoutTitle(h, c[2], c[3])
+            t:ok(at == c[4] and stopsAt(h.text) == c[4], what .. ": the title stops there")
+            t:eq(h.eye:IsShown(), c[4] == h.eye, what .. ": the eye")
+            t:eq(h.groupBtn:IsShown(), c[4] == h.groupBtn, what .. ": the group's button")
+            t:ok(at == h.locked or stopsAt(at) == h.locked, what .. ": the button before the lock")
+            t:ok(stopsAt(h.locked) == h.pm, what .. ": the lock before the +/- button")
+            local r, l = h.text:GetRight(), at:GetLeft()
+            t:ok(not (r and l) or r <= l, what .. ": a long title ends before it")
+        end
+        d.noEyes = true
+        t:ok(RT.LayoutTitle(h, nil, area) == h.locked and not h.eye:IsShown(), "the eyes switched off: the locked count")
+    end)
+    h:Hide()
+end)
+
 ns:Register("test", "look eye: the title bar's tooltip says which ones only a nameplate finds", function(t)
     local E = ns.lookEye
     local names = { "Panther", "Raptor", "Scout", "Warrior", "Hunter", "Mystic" }

@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.63; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.64; unchecked)
 
 - [ ] (26.53.63) In Stranglethorn Vale with the step for Bloody Bone Necklaces, click its eye (or leave it on from before) and point at it. **See:** eleven kinds named or counted, and one line on what the key finds. Stand near Bloodscalp trolls that aren't
   among the first two names of the macro, nameplates off (V), and press the key. **See:** one is targeted and nothing is cast; the next press casts your tag spell. Then `/reload`: "--- look" says how often "/target Bloodscalp" found one. **(unchecked)**

@@ -8486,7 +8486,8 @@ ns:Register("test", "tracker: Flow's and Questie's trackers open on their own; t
         local onClick = h:GetScript("OnClick")
         t:ok(pcall(onClick, h, "LeftButton"), "click: the header opens it")
         t:eq(ns.db.tracker.open, "flow", "open after a click")
-        -- (0.35.189: the title stops at the locked count, which stops at the +/- button.)
+        -- (0.35.189: the title stops at the locked count, which stops at the +/- button. 26.53.59: or at the button before the
+        -- count, when one shows: a dungeon's map button or the eye. Each case by itself: Tests/LookFar.lua.)
         local function heldBy(text, frame)
             for i = 1, text:GetNumPoints() do
                 local _, rel = text:GetPoint(i)
@@ -8495,7 +8496,11 @@ ns:Register("test", "tracker: Flow's and Questie's trackers open on their own; t
             return false
         end
         t:ok(h.locked ~= nil and heldBy(h.locked, h.pm), "the locked count stops at the +/- button")
-        t:ok(h.locked ~= nil and heldBy(h.text, h.locked), "and the title stops at the locked count (neither covers the button)")
+        local gb, eye = h.groupBtn:IsShown(), h.eye:IsShown()
+        t:ok(not (gb and eye), "a group's button or the eye, never both")
+        local at = gb and h.groupBtn or eye and h.eye or h.locked
+        t:ok(heldBy(h.text, at), "the title stops at " .. (gb and "the group's button" or eye and "the eye" or "the locked count"))
+        t:ok(at == h.locked or heldBy(at, h.locked), "and that button at the locked count (nothing covers the +/- button)")
     else
         t:ok(true, "(tracker not built yet)")
     end

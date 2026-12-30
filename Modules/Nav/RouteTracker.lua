@@ -390,25 +390,7 @@ local function build()
         h.spin = { Show = function() t:Show(); ag:Play() end, Hide = function() ag:Stop(); t:Hide() end }
         t:Hide()
     end
-    h.pm = h:CreateTexture(nil, "ARTWORK")
-    h.pm:SetSize(16, 16); h.pm:SetPoint("RIGHT", -6, 0)
-    -- The locked steps: a lock and their number, beside the +/- button, in a
-    -- line of their own. (As the tail of the title they were the first thing
-    -- cut off: "9 blocked" showed as "9...", and a cut through the lock's
-    -- picture code as "|...".)
-    h.locked = h:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    h.locked:SetPoint("RIGHT", h.pm, "LEFT", -4, 0)
-    -- The title ("Flow Tracker  3 here, 30 steps") stops short of them:
-    -- it's cut off with "..." rather than drawn over them.
-    h.text:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
-    -- (0.35.928) A group's own button, before the lock: inside a dungeon, Flow Dungeon Map (DungeonTracker.lua).
-    h.groupBtn = RT.MakeButton(h, 16)
-    h.groupBtn:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
-    -- (26.53.59) Flow Look for every mob of the steps here, at once (LookEye.lua). In a dungeon the group's button is there instead.
-    h.eye = RT.MakeButton(h, 16)
-    h.eye:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
-    h.text:SetJustifyH("LEFT")
-    h.text:SetWordWrap(false)
+    RT.TitleParts(h)
     -- Left-click: open or fold it. Right-click: its menu.
     h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     h:SetScript("OnClick", function(_, button)
@@ -717,6 +699,39 @@ function RT.SetButton(b, def)
     b:Show()
     return true
 end
+-- The title bar's right end, from the edge: the +/- button, the locked count, one button, and the title up to there. h: the
+-- bar, with its text (the tests make their own).
+function RT.TitleParts(h)
+    h.pm = h:CreateTexture(nil, "ARTWORK")
+    h.pm:SetSize(16, 16); h.pm:SetPoint("RIGHT", -6, 0)
+    -- The locked steps: a lock and their number, beside the +/- button, in a
+    -- line of their own. (As the tail of the title they were the first thing
+    -- cut off: "9 blocked" showed as "9...", and a cut through the lock's
+    -- picture code as "|...".)
+    h.locked = h:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    h.locked:SetPoint("RIGHT", h.pm, "LEFT", -4, 0)
+    -- (0.35.928) A group's own button, before the lock: inside a dungeon, Flow Dungeon Map (DungeonTracker.lua).
+    h.groupBtn = RT.MakeButton(h, 16)
+    h.groupBtn:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
+    -- (26.53.59) Flow Look for every mob of the steps here, at once (LookEye.lua). In a dungeon the group's button is there instead.
+    h.eye = RT.MakeButton(h, 16)
+    h.eye:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
+    -- The title ("Flow Tracker  3 here, 30 steps") stops short of them (RT.LayoutTitle):
+    -- it's cut off with "..." rather than drawn over them.
+    h.text:SetPoint("RIGHT", h.locked, "LEFT", -4, 0)
+    h.text:SetJustifyH("LEFT")
+    h.text:SetWordWrap(false)
+end
+-- Which button stands before the lock: the group's (button: its definition), else the eye for the steps here (area: RT.AreaGoals'),
+-- never both, as they have the same place; and the title stops at it, or at the lock with neither. -> what the title stops at
+function RT.LayoutTitle(h, button, area)
+    local gb = RT.SetButton(h.groupBtn, button)
+    local ok, eye = pcall(function() return ns.lookEye.LayoutAll(h.eye, not gb and area and ns.lookEye.AreaSpecs(area) or nil) end)
+    if not ok then RT.SetButton(h.eye, nil) end
+    local at = gb and h.groupBtn or ok and eye and h.eye or h.locked
+    h.text:SetPoint("RIGHT", at, "LEFT", -4, 0)
+    return at
+end
 -- -> rows, title, the group's key, its registration; or nil
 function RT.Group(max)
     for key, def in ns:Each("trackerGroup") do
@@ -781,8 +796,6 @@ function RT:Refresh()
     -- (0.35.928) The route being redone is nothing to a group: its title stays ("in Razorfen Kraul", not
     -- "updating route...": the click test failed on that at a reload, while the route was worked out).
     if group then busy = false end
-    -- The group's button on the title bar (inside a dungeon: Flow Dungeon Map), before the lock.
-    local gb = RT.SetButton(h.groupBtn, groupDef and groupDef.button or nil)
 
     local count = group and (groupTitle or "")
         or (RT.Here() and #plan > 0)
@@ -891,8 +904,7 @@ function RT:Refresh()
         local okE, res = pcall(ns.lookEye.Layout, frame.rows, open and not group, items)
         if okE and type(res) == "table" then eyes = res end
     end
-    local okA, eye = pcall(function() return ns.lookEye.LayoutAll(h.eye, area and ns.lookEye.AreaSpecs(area)) end)
-    h.text:SetPoint("RIGHT", gb and h.groupBtn or (okA and eye and h.eye) or h.locked, "LEFT", -4, 0)
+    RT.LayoutTitle(h, groupDef and groupDef.button or nil, area)
     for i = 1, ROWS do
         local r = frame.rows[i]
         -- (A group row's button, 0.35.928: the text stops short of it, as of a quest's item.)

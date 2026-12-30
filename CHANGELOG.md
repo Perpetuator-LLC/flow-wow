@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.64
+
+- **One of Flow's own checks failed when the eye was on the Flow Tracker's title bar.** The title bar was right and the check was out of date: a long title stops before the eye, before the map button in a dungeon, or before the number of locked steps. All of these are checked now, whatever is on your route.
+
 ## 26.53.63
 
 Not checked in game yet:
