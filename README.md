@@ -29,6 +29,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Too low to fish here? How to do it now** (26.53.61, not checked in game yet): the Fishing tab of the Flow Router says what in your bags, or at a vendor near you, makes up the points this zone's
   water asks ("7 points short: eat a Bristle Whisker Catfish (+8 for 15 min) and fish here"), and the fishing button offers it before the first cast. Pointing at something Flow knows no place
   for clears the map and says why, in place of leaving your route on it.
+- **The next quest is accepted at once, and one left to you says why** (26.53.69, not checked in game yet): the quest that follows a hand-in no longer waits until your route has heard of it. When
+  Flow leaves a quest to you, a line on the quest window says why ("3 levels above yours"), and a click on it changes that where one tick or zone is enough.
 - **What your bags would bring** (26.53.60, not checked in game yet): a small "+2.4g" beside your gold on Flow Top Bar, about what the things Flow would sell now bring.
   Point at it for how much is the auction house's and how much a vendor's, this session, an hour of farming, and what riding still needs; click it to sell.
 - **Flow Look looks for every mob that counts for a step** (26.53.63, not checked in game yet): all eleven kinds that drop a quest's thing are watched, not the first four. Its key looks for the nearest and
@@ -1637,7 +1639,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   on a Flow bar on top of the quest window: **Accept Flow's route** (on to start with: only the
   quests your route has you pick up, and one an item of yours starts; take any other yourself) and
   **Accept everything** (every quest offered, grey ones too). One that starts an escort or a fight at once
-  waits for you to press Accept (26.53.31). Repeatable hand-ins are always yours.
+  waits for you to press Accept (26.53.31). Repeatable hand-ins are always yours. A quest left to you says why in a line over
+  that bar, with what changes it in its tooltip (26.53.69).
   The quest a turn-in opens is taken too: Flow waits a moment for the route to hear of it.
   A quest you take yourself in a zone you haven't ticked asks if you want to quest there. Hold Ctrl
   (or Shift) as you click an NPC to do the whole visit yourself: nothing is accepted, handed in or picked for

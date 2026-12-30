@@ -789,18 +789,22 @@ end
 --   crumbOn (quest), offered, exclusive (quest), eligible
 -- (0.35.867) ignoreOffered: leave out "its giver didn't offer it" (the held step names what else you lack).
 -- A part before it that an NPC has shown isn't needed (LeadIns.lua) holds nothing back.
+-- (26.53.69) offered: an NPC has the quest on their window for you now. The game offers only what you can take, so your
+-- level, race, class, reputation and the quests before it are the quest data's mistake then. What's left are the reasons
+-- a quest you can take isn't one to take: Questie hides it, it's a part of a bigger one, it leads where you've been,
+-- or it closes another.
 local function waived(id, before)
     local L = ns.leadIns
     return L ~= nil and L.NotNeeded(id, before)
 end
-function Q:WhyNot(q, levelSlack, ignoreOffered)
+function Q:WhyNot(q, levelSlack, ignoreOffered, offered)
     local level = UnitLevel("player")
-    if (q.requiredLevel or 0) > level + (levelSlack or 0) then return "high", q.requiredLevel end
-    local maxLevel = tonumber(q.requiredMaxLevel)
+    if not offered and (q.requiredLevel or 0) > level + (levelSlack or 0) then return "high", q.requiredLevel end
+    local maxLevel = not offered and tonumber(q.requiredMaxLevel)
     if maxLevel and maxLevel > 0 and level > maxLevel then return "outgrown", maxLevel end
     local id = q.Id or q.id
     if hiddenByQuestie(id) then return "gone" end
-    if band then
+    if band and not offered then
         local _, _, raceID = UnitRace("player")
         local _, _, classID = UnitClass("player")
         if q.requiredRaces and q.requiredRaces ~= 0 and raceID
@@ -808,10 +812,10 @@ function Q:WhyNot(q, levelSlack, ignoreOffered)
         if q.requiredClasses and q.requiredClasses ~= 0 and classID
             and band(q.requiredClasses, 2 ^ (classID - 1)) == 0 then return "class" end
     end
-    for _, pre in ipairs(q.preQuestGroup or {}) do
+    for _, pre in ipairs(not offered and q.preQuestGroup or {}) do
         if not done(pre) and not waived(id, pre) then return "needs", pre end
     end
-    local single = q.preQuestSingle or {}
+    local single = not offered and q.preQuestSingle or {}
     if #single > 0 then
         local any = false
         for _, pre in ipairs(single) do if done(pre) or waived(id, pre) then any = true break end end
@@ -832,12 +836,12 @@ function Q:WhyNot(q, levelSlack, ignoreOffered)
     for _, crumb in ipairs(type(q.breadcrumbs) == "table" and q.breadcrumbs or {}) do
         if inLog[crumb] and not waived(id, crumb) then return "crumbOn", crumb end
     end
-    if not ignoreOffered and not Q:Offered(id, q) then return "offered" end  -- events, NPCs that don't offer it
+    if not (ignoreOffered or offered) and not Q:Offered(id, q) then return "offered" end  -- events, NPCs that don't offer it
     for _, ex in ipairs(q.exclusiveTo or {}) do
         if done(ex) or inLog[ex] then return "exclusive", ex end
     end
     local D = ns.dungeons
-    if D and D.Eligible then
+    if D and D.Eligible and not offered then
         local ok, fits, what = pcall(D.Eligible, q)
         if ok and fits == false then return "eligible", what end   -- (0.35.867: and what, in words)
     end
@@ -1229,12 +1233,28 @@ function Q.ContinuesChain(raw, inLogNow, handedAt, now, keep)
     return nil
 end
 
+-- (26.53.69) Is quest `q` one to pick up? The one rule: the look below asks it of every quest there is, and the quest on
+-- your screen is asked by itself, at once (OffRoute.lua, OR.Judge).
+--   zones: Q.PickupZones' (nil: any); level: yours; src: the quest data;
+--   offered: an NPC has it on their window for you now: you stand in its zone, and can take it (Q:WhyNot)
+-- -> "take", or why not: "zone", "level", "notDoable"
+function Q.PickUp(q, zones, level, src, offered)
+    if not q then return "zone" end
+    if offered then return Q:WhyNot(q.raw or {}, 0, true, true) and "notDoable" or "take" end
+    -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan):
+    -- with "Get my XP bonuses" ticked its quests count wherever they are (Nav/XpBonuses.lua).
+    if zones and not (Q.InPickupZone(q, zones) or (ns.xpBonus and ns.xpBonus.Allows(q.id)) or ns.flowPlan.Wants(q.id)) then return "zone" end
+    if (q.minLevel or 0) > level then return "level" end
+    if src.doable and src.doable(q.id, q.raw) == false then return "notDoable" end
+    return "take"
+end
+
 -- Runs the scan a few ms a frame (pausing in combat). (26.53.68: by time. It took 150 quests a frame whatever they cost: 20 ms
 -- where many of them are for you.)
 Q.SCAN_PERF, Q.ITEMS_PERF = "quests: what there is to pick up", "quests: what the quests ahead need"
 local function scan(src)
     running = true
-    local level = UnitLevel("player")
+    local level, began = UnitLevel("player"), GetTime()
     ns.perf.Spread(Q.SCAN_PERF, function(breathe)
         local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), breathe, Q:PickedAreas())
         -- What leads to each quest. Whether one waits for it is asked as things are then, not here: where you are
@@ -1255,16 +1275,10 @@ local function scan(src)
                 local q = src.get(id)
                 if q and q.raw and (tonumber(q.raw.nextQuestInChain) or 0) > 0 then link(Q.NextOf(id, q.raw), id) end
                 stats.scanned = stats.scanned + 1
-                -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan):
-                -- with "Get my XP bonuses" ticked its quests count wherever they are (Nav/XpBonuses.lua).
-                if q and (Q.InPickupZone(q, zones) or (ns.xpBonus and ns.xpBonus.Allows(id)) or ns.flowPlan.Wants(id)) then
-                    stats.here = stats.here + 1
-                    if (q.minLevel or 0) > level then stats.level = stats.level + 1
-                    else
-                        local doable = src.doable and src.doable(id, q.raw)
-                        if doable ~= false then out[#out + 1] = q else stats.notDoable = stats.notDoable + 1 end
-                    end
-                end
+                local what = Q.PickUp(q, zones, level, src)
+                if what ~= "zone" then stats.here = stats.here + 1 end
+                if what == "take" then out[#out + 1] = q
+                elseif stats[what] then stats[what] = stats[what] + 1 end
             end
             breathe()
         end
@@ -1286,7 +1300,7 @@ local function scan(src)
             C_Timer.After(30, function() dirty = true end)
             return
         end
-        missedCache, running = result, false
+        missedCache, running, Q.missedFrom = result, false, began
         if ns.advisor then ns.advisor.Schedule() end
         -- The route's "Accept:" steps come from this list: re-plan now
         -- (it used to wait for the 30 s refresh).
@@ -1339,6 +1353,12 @@ function Q:AddMissed(id)
 end
 
 function Q:MissedScanning() return running end
+-- (26.53.69) When the look that Q:Missed answers from began: it knows the quests that changed hands before then, and none
+-- after. math.huge: there's no quest data to look through, so nothing to wait for. nil: the first look isn't over.
+function Q:MissedFrom()
+    if not self:Source() then return math.huge end
+    return Q.missedFrom
+end
 
 -- (0.35.860) The quests Q:Missed leaves out only because their giver didn't
 -- offer them when you talked: { { quest, entry } }. The pickups source lists

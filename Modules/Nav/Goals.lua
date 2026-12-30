@@ -1919,10 +1919,11 @@ do
             markPickups(name)
             if pause then pause(out, back) markPickups() end
         end
+        ns.nav.pickupsFrom = ns.quests:MissedFrom()   -- (what this list knows: N.KnowsFrom)
         local list = ns.quests:Missed()
         -- (A full log: those that may come after a hand-in are gathered all the same, LogRoom.lua.)
         local rules = ns.quests.PickupRules()
-        if not rules then return nil end
+        if not rules then ns.nav.pickupsFrom = math.huge return nil end   -- (none wanted: nothing to know)
         local waits = ns.leanLog.Judge()   -- (a nearly full log, one dungeon at a time: LeanLog.lua; nil: nothing waits)
         local new, low, reps, floor, ceiling = rules.new, rules.low, rules.reps, rules.floor, rules.ceiling
         local dungeonsOwn, continues, boonOf, XB = rules.dungeonsOwn, rules.continues, rules.boonOf, ns.xpBonus

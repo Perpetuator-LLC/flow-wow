@@ -374,7 +374,7 @@ Advisor <--- trainer data, class spells, bags, skills, talents, profiler insight
    a fight while an escort is in your log, shared as `A` lines).
    NPCs who walk the same path (`WG.PathKey`, `WG.Companions`: a caravan's givers) are named on each other's
    steps with their quests (`WG.CompanionLine`, 0.35.870); a quest window offering a quest the route leaves
-   says so in chat once, naming the route's Accept step (`AT.WrongWords`).
+   says so on its line, naming the route's Accept step (`AT.LeftWords`, `AT.StepWords`; in chat with the bar off, `AT.WrongWords`).
    At a path's start, `WG.AwayCheck` waits `WG.WAIT_SECS` for the giver, then holds the step `WG.AWAY_SECS`
    (`quests.giverAway`, per character) until they're seen (mouseover, target, nameplate) (0.35.872).
    On the way, the arrow leads along the giver's path when it's within `WG.LEAD_DETOUR` of the straight line
@@ -1537,8 +1537,12 @@ items, its objects, who takes it in, and for a breadcrumb the next quest's giver
 
 Auto-accept (`Modules/Quests/AutoTurnIn.lua`, 0.35.791) goes by two ticks, `ns.db.quests.autoAccept` (Flow's
 route, on unless turned off) and `ns.db.quests.acceptAll` (everything, grey quests too): `AT.Allows(all, route,
-onRoute, fromItem)`, where `onRoute` is a `pickup:` step of `N.plan` (`AT.PickupOnRoute`, by id or, for lists
-without ids, by title) and `fromItem` a quest with no NPC (an item started it). Repeatable hand-ins are never
+onRoute, fromItem)`, where `onRoute` is a `pickup:` step (`AT.Routed`, by id or, for lists
+without ids, by title) or one judged to be the route's, and `fromItem` a quest with no NPC (an item started it). **The quest on
+the screen is judged by itself, at once** (26.53.69, `OR.Judge` in OffRoute.lua): the route hears of a quest a hand-in opens only seconds
+later. `AT.Decide` gets `judged` (true, false with `off`, or nil: the quest data is still being read) and waits for nil alone, up to
+`AT.ROUTE_WAIT`. What is left is `AT.left` (`AT.Leave`): its line over the bar (`AT.LeftWords`), tooltip (`AT.LeftTip`) and click (`AT.LeftClick`,
+the reason's `fix`). While the window is up it's judged again when `AT.Stamp` changed. A list with names only asks `AT.IdByTitle`. Repeatable hand-ins are never
 taken; a visit the player does by hand (`AT.Paused`, below) leaves it all to them. The ticks stand on the game's gossip and quest
 windows (`Modules/Quests/AcceptBar.lua`, `ns.acceptBar`: a child frame on each window's top edge, like
 GameButtons.lua's tabs, off with "Flow buttons on WoW's windows"), in Flow Settings (Quests) and in
@@ -1812,10 +1816,14 @@ and writes `ns.db.facts.notNeeded` (shared as "B" lines), which `Q:WhyNot` goes 
 going first where that's cheap, on another character. Diagnostics "lead-ins" (`L.Lines`).
 A lead-in whose next quest you're on or past is gone (`Q:WhyNot` "crumb", `Q.Past`). `Q.Unlisted` and `Q.AddUnlisted` add the quests
 you're on that the game's list leaves out; Journal.lua's "x" event is one that left your log without a hand-in (`J.LeftOnly`).
-`Modules/Quests/OffRoute.lua` (`ns.offRoute`, 26.52.17): why an offered quest isn't a step. `OR.Reason` (pure, from
-`OR.Facts`) goes through the cuts in the route's own order; a new cut on pickups gets a reason there. Each offer that isn't a
-step is kept (`ns.db.quests.offRoute`, diagnostics "offered, not a step"), `OR.Say` is the one line on the quest's page
-(once a quest, `offRouteSaid`; `quiet` reasons are the player's own choice), and one with no reason is a problem entry.
+`Modules/Quests/OffRoute.lua` (`ns.offRoute`, 26.52.17): is a quest one for the route, and if not, why. `OR.Reason` (pure, from
+`OR.Facts`) goes through the cuts in the route's own order; **a new cut on pickups gets a reason there**, or auto accept takes what the
+route leaves out. No reason: it's the route's (`OR.Judge`, 26.53.69). The rules are the route's own: `Q.PickUp` (shared with the look through all
+quests), `PickupRules().wants`, `N.CityRiders`, `D.Fit`, `D:Unpicked`, `ns.leanLog.Judge`. With an NPC offering it (`offer.here`), what only says "you can't get it
+yet" doesn't count. The diagnostics ("offered, not a step") judge `OR.AGREE` of the route's steps that way and name those that differ; one the route
+has read and hasn't as a step is a problem entry (`OR.Gap`). Each offer that isn't a step is kept (`ns.db.quests.offRoute`); `OR.Say` is a line in chat, only
+with the bar off (once a quest, `offRouteSaid`; `quiet` reasons are the player's own choice). `N.planReadAt` counts from when the look the pickups
+came from *began* (`N.KnowsFrom`, `Q:MissedFrom`): a plan made while it runs knows nothing of what changed since.
 `Modules/Nav/WhyHere.lua` (`ns.whyHere`, 26.52.63): the other side, why a step *is* on the route. `W.Of(goal)` gives every reason,
 strongest first, from what let the step on: `W.Facts` asks the functions the route is cut with (`D.WhyRuns` / `D.RoleIn` for the runs,
 `F.LineOf` for the custom route, a route mode's `why`, `N.ZoneOn`), and `W.Reasons` (pure) words them. **A source of steps that aren't

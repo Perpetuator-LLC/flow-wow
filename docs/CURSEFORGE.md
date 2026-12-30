@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **The next quest at once, and why one is left to you:** the quest that follows a hand-in is accepted as its page comes up. When Flow leaves one to you, the quest window says why ("3 levels above yours"), and a click changes it where one tick or zone is enough (not checked in game yet).
 - **See what's cast next:** press just before a cast ends and the game keeps it; now its small icon stands by the cast bar on your button until it goes off, and says who a heal is for. The cast bar turns blue when a press will be kept, and grey means you pressed too early (not checked in game yet).
 - **Too low to fish here?** Flow says what gets you there now: a food or a lure in your bags, or one sold nearby, with how much it gives and for how long. The fishing button offers the food before your first cast (not checked in game yet).
 - **Your bags' worth beside your gold:** Flow Top Bar shows about what the things Flow would sell now bring, at the auction house or a vendor; point at it for the rest, click it to sell (not checked in game yet).

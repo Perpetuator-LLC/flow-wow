@@ -16,6 +16,8 @@
 -- quests, or everything (two ticks on the quest window, AcceptBar.lua).
 -- 0.35.826: every offer goes through AT.Decide, and one the route hasn't
 -- caught up with (the quest a turn-in just unlocked) waits for the route.
+-- 26.53.69: it no longer waits: the quest on your screen is judged by itself,
+-- at once (OffRoute.lua, OR.Judge), and one left to you says why there.
 -- 26.53.31: one that starts an escort or a fight the moment it's accepted is
 -- never accepted for you: its page stays open (StartsNow.lua).
 
@@ -59,6 +61,16 @@ function AT.PickupOnRoute(plan, id, title)
     end
     return false
 end
+-- (26.53.69) The same of your route as it is: the plan (the nearest steps), and every step there is.
+function AT.Routed(id, title)
+    local N = ns.nav
+    if not N then return false end
+    if AT.PickupOnRoute(N.plan, id, title) then return true end
+    for _, g in ipairs(N:Goals() or {}) do
+        if type(g.key) == "string" and g.key:find("^pickup:") and (id and g.key == "pickup:" .. id or not id and title ~= nil and g.title == title) then return true end
+    end
+    return false
+end
 -- May Flow take quest `id` (or, with no id, the one called `title`)? why: the words when it may not.
 function AT.MayTakeHere(id, title, fromItem)
     local N = ns.nav
@@ -81,19 +93,23 @@ function AT.Who(id, byFlow, byParty)
     return "you"
 end
 local told
+-- (26.53.69: the line over the bar says why, on the window. In chat only when that bar is off, and once a session: it's
+-- the rule, not news each time. OffRoute.lua says the quest's own reason under it.)
 local function leftToYou(title, why)
     ns:Log("quests", "auto accept: left to you (" .. tostring(why) .. "): " .. tostring(title))
-    if not told then   -- (once a session: it's the rule, not news each time)
+    if not told and not ns.acceptBar.On() then
         told = true
         ns:Print(AT.LEFT_WORDS)
     end
 end
-AT.LEFT_WORDS = "Flow accepts only its route's quests for you; the others are yours to take (turn-ins still happen). Tick Accept everything on the quest window to take them all."
+AT.LEFT_WORDS = "Flow takes only the quests on your route. To take every quest you're offered, tick Accept everything in Flow Settings (Quests), or type /flow accept all."
 
 -- The first new quest worth opening in an NPC's list
 -- ({ { id, trivial, repeatable }, ... }): its position and id, or nil.
 -- Grey (trivial) and repeatable quests are left to you (grey ones taken
--- too when `grey`: Accept everything). allow(q), when given, must say yes
+-- too when `grey`: Accept everything; or when allow says yes, 26.53.69: with
+-- Low-level quests ticked, or a chain you're doing, a grey one is a step, and
+-- the route walked you there only to leave it). allow(q), when given, must say yes
 -- too (AT.Decide: ok, why, verdict); the third value is the first worth
 -- taking that it said no to, then why and its verdict ("wait" first, then
 -- "hold": a quest that starts at once is opened after the others).
@@ -101,13 +117,14 @@ local RANK = { wait = 4, hold = 3, lean = 2, shown = 0 }   -- (any other: 1)
 function AT.PickAvailable(list, allow, grey)
     local refused, why, verdict
     for i, q in ipairs(list or {}) do
-        if (grey or not q.trivial) and not q.repeatable then
+        local passed = q.trivial and not grey
+        if (allow or not passed) and not q.repeatable then
             local ok, w, v = true, nil, nil
             if allow then ok, w, v = allow(q) end
             if ok then return i, q.id, refused, why, verdict end   -- (0.35.784: and what was said no to before it, as its comment says)
             -- (0.35.826) The verdict too (AT.Decide): "wait" (for the route) wins over "leave", so a
             -- follow-up the route hasn't heard of yet isn't given up because a quest before it isn't Flow's.
-            if not refused or (RANK[v] or 1) > (RANK[verdict] or 1) then refused, why, verdict = q, w, v end
+            if not passed and (not refused or (RANK[v] or 1) > (RANK[verdict] or 1)) then refused, why, verdict = q, w, v end
         end
     end
     return nil, nil, refused, why, verdict
@@ -120,7 +137,6 @@ function AT.ShouldAccept(enabled, fromPlayer, freeSlots)
 end
 
 local function freeSlots() return ns.quests and ns.quests.FreeSlots and ns.quests:FreeSlots() end
-local function canTakeMore() return AT.ShouldAccept(AT.AcceptEnabled(), false, freeSlots()) end
 
 -------------------------------------------------------------------------------
 -- One decision for every offer, and the route catches up first (0.35.826)
@@ -135,6 +151,7 @@ local function canTakeMore() return AT.ShouldAccept(AT.AcceptEnabled(), false, f
 --
 -- Now every offer (an NPC's gossip list, a plain list, the quest a turn-in opens, a quest an item starts,
 -- a quest your party shares) goes through AT.Decide. A quest the route refuses while the route is behind
+-- (26.53.69: and that can't be judged by itself: the quest data is being read, or a list gives a name two quests have)
 -- the game (a quest was turned in or accepted after the route last read your quests) waits for it, up to
 -- AT.ROUTE_WAIT seconds, and is decided again, while the same window is up. Ctrl held (at the click or
 -- pressed while it waits) still leaves it to you.
@@ -164,7 +181,8 @@ end
 -- Pure: the one auto-accept decision. o: { held (the visit is by hand: Visit.lua), free (quest log slots, nil: can't tell),
 -- fromPlayer (another player offers it), party (they're in your group), shared (accepting your party's
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
--- step of the route), fromItem (an item of yours starts it), behind (AT.RouteBehind), waited (seconds),
+-- step of the route), judged (OR.Judge: true, one for the route; false, not, and off says why; nil, can't be said yet),
+-- fromItem (an item of yours starts it), behind (AT.RouteBehind, or the quest data still being read), waited (seconds),
 -- rival (words: it undoes a quest you're on, Rivals.lua), sharedAll, fit, fitWhy (a shared quest: QS.Fit),
 -- starts (words: it starts an escort or a fight at once, StartsNow.lua), list (offered in an NPC's list, not on its page),
 -- lean (words: your log is nearly full, or its dungeon waits its turn, LeanLog.lua),
@@ -175,7 +193,7 @@ end
 function AT.Decide(o)
     o = o or {}
     if o.held then return "skip", "you're doing this visit by hand (Ctrl or Shift)" end
-    if o.free ~= nil and o.free <= 0 then return "skip", "your quest log is full" end
+    if o.free ~= nil and o.free <= 0 then return "skip", AT.FULL end
     if o.fromPlayer then
         if o.party and o.shared then
             -- (0.35.950) A shared quest is chosen too (QuestShare.lua, QS.Fit): a rival of a quest you're
@@ -197,44 +215,97 @@ function AT.Decide(o)
     -- you were on your way to it.)
     local lean = o.room or not o.onRoute and o.lean or nil
     if lean and not o.fromItem then
-        if AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then return "wait", "the route hasn't read your quests since the last one turned in or accepted" end
+        if (o.room or o.judged == nil) and AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then return "wait", AT.BEHIND end
         return "lean", lean
     end
     -- (26.53.31) On its page: held, on the route or not. In a list: only one Flow would have taken is opened, to be held there.
     if o.starts and not o.list then return "hold", o.starts end
-    if AT.Allows(o.all, o.route, o.onRoute, o.fromItem) then
+    if AT.Allows(o.all, o.route, o.onRoute or o.judged == true, o.fromItem) then
         if o.starts then return "hold", o.starts end
-        return "accept", o.all and "Accept everything" or (o.onRoute and "a pickup on Flow's route" or "an item of yours starts it")
+        return "accept", o.all and "Accept everything" or o.onRoute and "a pickup on Flow's route" or o.judged and "one for Flow's route" or "an item of yours starts it"
     end
-    if AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then
-        return "wait", "the route hasn't read your quests since the last one turned in or accepted"
+    if o.judged == false then return "leave", o.off or "not on Flow's route" end
+    if AT.OnRefuse(o.behind, o.waited, o.limit) == "wait" then return "wait", AT.BEHIND end
+    -- (Waited for in vain: that's what is said, never that it isn't on your route.)
+    return "leave", o.behind and ns.offRoute.LOOKING or o.off or "not on Flow's route"
+end
+AT.FULL = "your quest log is full"
+AT.BEHIND = "the route hasn't read your quests since the last one turned in or accepted"
+AT.NAMELESS = "the list doesn't say which quest it is. Open it, and its page will"
+AT.UNNAMED = "the game doesn't say which quest it is"
+AT.FAILED = "Flow had an error looking at it (/flow problems)"
+-- Who has the window up: "npc", "object" (a wanted poster, a grave), or nil: an item of yours.
+function AT.OfferedBy()
+    if not UnitExists("npc") then return nil end
+    local guid = ns.api.Safe(UnitGUID("npc"))
+    return type(guid) == "string" and guid:find("^GameObject%-") and "object" or "npc"
+end
+-- (26.53.69) A list that gives only names: the number of the quest called `title` among those its giver starts (npcId; nil:
+-- who you're with), or nil when none is, or more than one you could take.
+function AT.IdByTitle(title, npcId)
+    local Q = ns.quests
+    npcId = npcId or ns.whoGives.NpcIdOf("npc")
+    local npc = npcId and type(title) == "string" and Q:QuestieGet("GetNPC", npcId) or nil
+    local found = {}
+    for _, id in ipairs(npc and npc.questStarts or {}) do
+        local raw = not Q:InLog(id) and not Q:IsCompleted(id) and Q:QuestieGet("GetQuest", id) or nil
+        if raw and raw.name == title then found[#found + 1] = { id = id, now = Q:WhyNot(raw) == nil } end
     end
-    return "leave", "not on Flow's route"
+    if #found < 2 then return found[1] and found[1].id or nil end
+    local one
+    for _, e in ipairs(found) do
+        if e.now then
+            if one then return nil end
+            one = e.id
+        end
+    end
+    return one
 end
 -- The facts for AT.Decide, from the game and Flow's route. at: { list = true (in an NPC's list), number (the quest's, when
--- the list gives its place there as id), page (the objectives on the quest's page), anyway (what Flow would do if the
--- visit weren't by hand) }.
+-- the list gives its place there as id), page (the objectives on the quest's page), level (as the list gives it), anyway
+-- (what Flow would do if the visit weren't by hand) }.
+-- With reason (OR.Reason's) and about (the facts it's from) for the words and the diagnostics.
 function AT.Facts(id, title, fromItem, waited, at)
-    local N = ns.nav
+    at = at or {}
+    id = type(id) == "number" and id > 0 and id or at.number or AT.IdByTitle(title)
     -- (A quest that waited for its lead-in, offered now: it waits for nothing, and the route is behind: LeadIns.lua.)
     if ns.leadIns then pcall(ns.leadIns.OfferedHere, id) end
     local rival
-    if type(id) == "number" and ns.rivals and ns.rivals.OfferWords then
+    if id and ns.rivals and ns.rivals.OfferWords then
         local ok, words = pcall(ns.rivals.OfferWords, id, title)
         rival = ok and words or nil
     end
-    at = at or {}
-    local kind, by = ns.startsNow.Now(id or at.number, title, at.page)
-    local okL, lean = pcall(ns.leanLog.Offer, type(id) == "number" and id or nil, title, AT.AllOn())
-    if not okL then ns:Log("quests", "lean log: " .. tostring(lean)); lean = nil end
-    return { lean = lean, room = type(id) == "number" and ns.logRoom.Waits("pickup:" .. id) or nil, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(), route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(),
-             onRoute = AT.PickupOnRoute(N and N.plan, id, title), fromItem = fromItem and true or false,
-             behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival }
+    local kind, by = ns.startsNow.Now(id, title, at.page)
+    local o = { id = id, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(),
+        route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(), onRoute = AT.Routed(id, title), fromItem = fromItem and true or false,
+        behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival, room = id and ns.logRoom.Waits("pickup:" .. id) or nil }
+    -- (26.53.69) The quest by itself, now: the route may not have heard of it yet.
+    if o.onRoute then o.judged = true
+    elseif not (o.fromItem or o.all) then
+        if id then
+            o.judged, o.reason, o.about = ns.offRoute.Judge(id, { level = at.level, title = title, here = AT.OfferedBy() })
+            o.off = o.reason and o.reason.words or nil
+            if o.reason and o.judged == nil then o.behind = true end   -- (the quest data is still being read)
+            if not o.about then o.off = AT.FAILED end
+        else
+            o.off = at.list and AT.NAMELESS or AT.UNNAMED
+        end
+    end
+    local why = o.reason
+    if why and why.code == "lean" then o.lean, o.judged = why.words, true
+    elseif o.all or not id then
+        local okL, lean = pcall(ns.leanLog.Offer, id, title, o.all)
+        if not okL then ns:Log("quests", "lean log: " .. tostring(lean)); lean = nil end
+        o.lean = lean
+    end
+    return o
 end
 
 -- What came and what was decided, for the diagnostics ("--- auto accept"): the order the game sends its
 -- quest events in, and each verdict with its reason, so a quest left to you says why.
-AT.trail, AT.TRAIL = {}, 40
+-- (26.53.69: 100 lines, not 40: "I even did that already once, left him and came back" was three minutes and one more NPC
+-- before the reload, and gone from the save.)
+AT.trail, AT.TRAIL = {}, 100
 local function trail(text)
     local t = AT.trail
     t[#t + 1] = string.format("%s %.2f %s", date("%H:%M:%S"), GetTime(), text)
@@ -251,6 +322,7 @@ function AT.Saw(event)
         if lastPage == "QUEST_COMPLETE" and event ~= "QUEST_COMPLETE" then AT.NoteChange() end
         AT.page = AT.page + 1
         lastPage = event
+        AT.Leave(nil)   -- (what was left on the window before)
     end
 end
 for _, ev in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED" }) do
@@ -268,43 +340,6 @@ local function note(kind, title, verdict, why)
     trail(kind .. ": " .. tostring(verdict) .. " " .. tostring(title) .. (why and (" (" .. why .. ")") or ""))
 end
 
--- Why a quest isn't on Flow's route, in words, when Flow can tell (0.35.828). "Felgur Twocuts offered a
--- level 35 quest and it wasn't accepted": the log said only "not on Flow's route", so whether that was
--- the Quest levels limit or a bug couldn't be read back. Pure: the quest's level against yours and the
--- limit (Flow menu, Quest levels), or nil when it's within it.
-function AT.LevelWords(questLevel, level, above)
-    if type(questLevel) ~= "number" or type(level) ~= "number" or type(above) ~= "number" then return nil end
-    local over = questLevel - level
-    if over <= above then return nil end
-    return string.format("a level %d quest, %d above your level %d; Quest levels takes up to %d above you", questLevel, over, level, above)
-end
--- The same from the game and the quest data: gameLevel, the level the game's list gave (else the quest
--- data's), then any other reason the quest data knows (QuestData.lua, Q:WhyNot).
-function AT.WhyOff(id, gameLevel)
-    local Q = ns.quests
-    local raw
-    if type(id) == "number" and Q and Q.QuestieGet then
-        local ok, r = pcall(Q.QuestieGet, Q, "GetQuest", id)
-        raw = ok and type(r) == "table" and r or nil
-    end
-    local level = ns.api.Safe(UnitLevel("player"))
-    local qLevel = tonumber(gameLevel) or (raw and tonumber(raw.level)) or nil
-    -- (26.52.43: a dungeon's quest goes by the dungeon's levels, and that's the reason to give.)
-    local fit = ns.dungeons and ns.dungeons.Fit and ns.dungeons.Fit(id)
-    local words
-    local off = ns.dungeons and ns.dungeons.Unpicked and ns.dungeons:Unpicked(id)   -- (26.52.44: not one of your runs)
-    if off then words = off.words
-    elseif fit then words = fit.why
-    else words = AT.LevelWords(qLevel and qLevel > 0 and qLevel or nil, level, Q and Q.Above and Q.Above() or nil) end
-    if words or not raw or not (Q.WhyNot and Q.WhyText) then return words end
-    local ok, code, arg = pcall(Q.WhyNot, Q, raw)
-    if not ok or not code then return nil end
-    return Q.WhyText(code, arg, level, function(q)
-        local okN, r = pcall(Q.QuestieGet, Q, "GetQuest", q)
-        return okN and type(r) == "table" and r.name or nil
-    end)
-end
-
 -- Is the window an offer came in still up? kind: "gossip", "greeting", "detail"; id: the quest on a detail
 -- page. (A frame this client doesn't have: yes, and the game's own lists decide.)
 function AT.StillUp(kind, id)
@@ -318,33 +353,153 @@ function AT.StillUp(kind, id)
 end
 
 -- (0.35.870) Pure: what to say in chat when a quest window offers one Flow leaves for a reason (more: its
--- words, AT.WhyOff), or nil. "As soon as I saw them I talked to them, they had the quest, but when I accepted
+-- words, OR.Words), or nil. "As soon as I saw them I talked to them, they had the quest, but when I accepted
 -- it, it was the higher level quest": Rigger Gizelton's level 38 Gizelton Caravan, where Flow's step was Cork
 -- Gizelton's Bodyguard for Hire. plan: the route ({ { goal = { key, text } } }); its first step is named
 -- when it's an Accept step of another quest.
 function AT.WrongWords(title, id, more, plan)
     if type(more) ~= "string" or more == "" then return nil end
     local s = string.format("%s isn't on your route: %s.", tostring(title or "This quest"), more)
+    local step = AT.StepWords(id, plan)
+    return step and (s .. " " .. step) or s
+end
+-- Pure: the plan's first step, when it's an Accept step of another quest than `id`, or nil.
+function AT.StepWords(id, plan)
     local first = type(plan) == "table" and plan[1] and plan[1].goal or nil
     if type(first) == "table" and type(first.key) == "string" and first.key:find("^pickup:")
         and first.key ~= ("pickup:" .. tostring(id)) and type(first.text) == "string" then
-        s = s .. " Flow's step is " .. first.text .. "."
+        return "Flow's step is " .. first.text .. "."
     end
-    return s
+    return nil
+end
+
+-------------------------------------------------------------------------------
+-- What's left to you, and why, on the quest window (26.53.69)
+--
+-- "Mainly I want to know why isn't it accepting this quest ... Too high level? I can't see that ... it doesn't show any
+-- reason, it doesn't tell me why." The line over Flow's bar says it (AcceptBar.lua): the reason of the quest on its page,
+-- or of an NPC's list, how many are left. What changes it is in its tooltip, and a click does it where one tick is enough.
+-- While the window is up Flow looks again when something it goes by changed (the route was read, you ticked something, your
+-- level): a quest that's one for your route after all is taken then.
+-------------------------------------------------------------------------------
+AT.WATCH = 0.5    -- seconds between two looks at whether anything changed
+AT.left = nil     -- { kind, page, id, list = { { title, id, words, how, fix, step, elsewhere } }, again, since, stamp }
+ns:Register("testAside", "left to you", { of = function() return AT end, none = { "left" } })
+local function barNow() if ns.acceptBar then pcall(ns.acceptBar.Refresh) end end
+-- What a verdict goes by, in one word: cheap, asked twice a second while a window with a quest left to you is up.
+function AT.Stamp()
+    local N, Q = ns.nav, ns.quests
+    return table.concat({ tostring(N and N.planVersion), tostring(AT.changedAt), tostring(ns.api.Safe(UnitLevel("player"))), tostring(AT.RouteOn()),
+        tostring(AT.AllOn()), tostring(Q.Above()), tostring(freeSlots()), tostring(Q:Source() ~= nil), tostring(ns.dungeons.Indexing()),
+        AT.Picked() }, "|")
+end
+-- What you've picked for your route, in one word: your zones, the ticks, a custom route, professions mode.
+function AT.Picked()
+    local N = ns.nav
+    local zones = {}
+    for z, on in pairs(N.ZonesSel() or {}) do if on then zones[#zones + 1] = tostring(z) end end
+    table.sort(zones)
+    for _, kind in ipairs({ "newQuests", "lowQuests", "battlegrounds" }) do zones[#zones + 1] = tostring(N:Includes(kind) and true or false) end
+    zones[#zones + 1] = tostring(ns.focus.Active() and true or false)
+    zones[#zones + 1] = tostring(ns.profFocus.On() and true or false)
+    return table.concat(zones, ",")
+end
+-- One quest left to you, for the line. o: AT.Facts' (nil: none); why: AT.Decide's.
+function AT.LeftEntry(title, verdict, why, o)
+    local reason = o and verdict == "leave" and o.judged == false and o.reason or nil
+    local plan = ns.nav and ns.nav.plan
+    -- (Its full stop is the line's: other files' words may bring their own.)
+    return { title = title, id = o and o.id, words = (tostring(reason and reason.words or why):gsub("%.$", "")), how = reason and reason.how, fix = reason and reason.fix,
+        code = reason and reason.code or verdict, step = reason and (reason.code == "level" or reason.code == "dungeon") and AT.StepWords(o.id, plan) or nil }
+end
+local function same(a, b)
+    if not (a and b) or a.kind ~= b.kind or a.page ~= b.page or #a.list ~= #b.list then return false end
+    for i, e in ipairs(a.list) do if e.title ~= b.list[i].title or e.words ~= b.list[i].words then return false end end
+    return true
+end
+-- Left (nil: nothing is any more). -> is it news (not what the line said already)?
+function AT.Leave(p)
+    local was = AT.left
+    if not (p or was) then return false end
+    AT.left = p
+    if not p then barNow() return true end
+    p.stamp = AT.Stamp()
+    local function look()
+        if AT.left ~= p then return end   -- (judged again, or another window)
+        if AT.page ~= p.page or AT.Paused() or not AT.StillUp(p.kind, p.kind == "detail" and p.id or nil) then AT.Leave(nil) return end
+        if AT.Stamp() ~= p.stamp then AT.LookAgain() return end
+        ns.perf.Later(AT.WATCH, look)
+    end
+    if p.again then ns.perf.Later(AT.WATCH, look) end
+    if same(was, p) then return false end
+    barNow()
+    return true
+end
+-- Judges what's left again, now.
+function AT.LookAgain()
+    local p = AT.left
+    if not (p and p.again) or AT.page ~= p.page or AT.Paused() then return false end
+    if not AT.AcceptOn() then AT.Leave(nil) return false end
+    p.stamp = nil
+    local ok, err = pcall(p.again, p.since or GetTime())
+    if AT.left == p then AT.Leave(nil) end   -- (nothing left of it: taken, or the list is another by now)
+    if not ok then note(p.kind, p.list[1] and p.list[1].title, "error", tostring(err)) end
+    return ok
+end
+-- Pure: the line. p: AT.left's. -> nil: nothing's left, or the line of its own says it (LeanLog.lua)
+function AT.LeftWords(p)
+    local n = p and #p.list or 0
+    if n == 0 then return nil end
+    if n > 1 then return string.format("%d quests are left to you. Point here to see why.", n) end
+    local e = p.list[1]
+    if e.elsewhere then return nil end
+    local fix = ns.offRoute.FixWords(e.fix)
+    return (p.kind == "detail" and "Left to you: " or tostring(e.title) .. " is left to you: ") .. e.words .. "." .. (fix and " Click " .. fix .. "." or "")
+end
+-- Its tooltip.
+function AT.LeftTip(p)
+    if not p or #p.list == 0 then return nil end
+    local out, fix = { "Left to you" }, nil
+    for _, e in ipairs(p.list) do
+        out[#out + 1] = (p.kind == "detail" and "" or tostring(e.title) .. ": ") .. e.words .. "."
+        if e.how then out[#out + 1] = "To change that: " .. e.how .. "." end
+        if e.step then out[#out + 1] = e.step end
+        fix = fix or ns.offRoute.FixWords(e.fix)
+    end
+    if fix then out[#out + 1] = "Click " .. fix .. "." end
+    if not AT.AllOn() then out[#out + 1] = "Flow takes only the quests on your route. To take every quest you're offered, tick Accept everything." end
+    return out
+end
+-- A click on the line: the tick or zone that keeps the (first) quest off your route, then the window is judged again.
+function AT.LeftClick()
+    for _, e in ipairs(AT.left and AT.left.list or {}) do
+        if e.fix then
+            local ok, done = pcall(ns.offRoute.Fix, e.fix)
+            if ok and done then
+                logAccept("a click on the quest window's line: " .. tostring(ns.offRoute.FixWords(e.fix)))
+                AT.LookAgain()
+                barNow()
+            end
+            return ok and done
+        end
+    end
+    return false
 end
 
 -- After an offer's quests were judged: "wait" asks again in a moment (the route first reads the game),
 -- "leave" says it's yours. since: when the wait began (nil: this is the first look). again(since): judge
--- the same window again. id: the quest's id when the window gives one; level: the level the game's list
--- gave (both for the reason a quest is left to you, AT.WhyOff).
-local function settle(kind, page, verdict, title, why, since, again, id, level)
-    local waited = since and (GetTime() - since) or 0
-    if verdict == "leave" then
-        -- (26.52.17) The route's own reason (OffRoute.lua, which says it on the quest's page too), else what the quest data says.
-        local reason = ns.offRoute and ns.offRoute.Why(id, { level = level, title = title })
-        local ok, more = pcall(AT.WhyOff, id, level)
-        more = reason and ns.offRoute.Words(reason) or (ok and more) or nil
-        if more then why = why .. ": " .. more end
+-- the same window again. id: the quest's id when the window gives one; list: what's left on the window, AT.LeftEntry's.
+local function settle(kind, page, verdict, title, why, since, again, id, list)
+    local waited = since and not AT.left and (GetTime() - since) or 0
+    if verdict == "leave" or verdict == "lean" or verdict == "rival" or verdict == "skip" and why == AT.FULL then
+        if verdict == "lean" and #list == 1 then list[1].elsewhere = true end
+        if not AT.Leave({ kind = kind, page = page, id = id, list = list, again = again, since = since }) then return end
+        for _, e in ipairs(list) do
+            if e.title ~= title then note(kind, e.title, "leave", tostring(e.code) .. ": " .. tostring(e.words))
+            elseif verdict == "leave" then why = tostring(e.code) .. ": " .. tostring(e.words) end
+        end
+    elseif AT.left then
+        AT.Leave(nil)
     end
     if not (since and verdict == "wait") then   -- (the first wait and the outcome, not every look between)
         note(kind, title, verdict, why .. (waited > 0 and string.format(", after %.1f s", waited) or ""))
@@ -373,12 +528,14 @@ local function settle(kind, page, verdict, title, why, since, again, id, level)
         logAccept("its page is yours to accept (" .. tostring(why) .. "): " .. tostring(title))
     end
 end
--- Gossip lists give quest ids; older lists only titles.
-local function allowFor(since, byTitle)
+-- Gossip lists give quest ids; older lists only titles. left: the ones not taken, as they're judged (AT.LeftEntry's).
+local function allowFor(since, byTitle, left)
     local waited = since and (GetTime() - since) or 0
     return function(q)
-        local v, why = AT.Decide(AT.Facts(not byTitle and q.id or nil, q and q.title, false, waited, { list = true, number = q.number }))
+        local o = AT.Facts(not byTitle and q.id or nil, q and q.title, false, waited, { list = true, number = q.number, level = q.level })
+        local v, why = AT.Decide(o)
         if v == "hold" and ns.visit.WasShown(q.number or (not byTitle and q.id) or nil, q.title) then v, why = "shown", "its page was up already: open it when you're ready" end
+        if v ~= "accept" and v ~= "hold" and v ~= "shown" and v ~= "wait" then left[#left + 1] = AT.LeftEntry(q.title, v, why, o) end
         return v == "accept", why, v
     end
 end
@@ -398,8 +555,8 @@ end
 local function leftNew(list, byTitle)
     if not AT.ShouldAccept(AT.AcceptOn(), false, freeSlots()) then return end
     for _, q in ipairs(list) do
-        if (AT.AllOn() or not q.trivial) and not q.repeatable then
-            local v = AT.Decide(AT.Facts(not byTitle and q.id or nil, q.title, false, 0, { list = true, number = q.number, anyway = true }))
+        if not q.repeatable then
+            local v = AT.Decide(AT.Facts(not byTitle and q.id or nil, q.title, false, 0, { list = true, number = q.number, level = q.level, anyway = true }))
             if v == "accept" then ns.visit.Left("accept " .. tostring(q.title)) end
         end
     end
@@ -506,6 +663,11 @@ local function gossipTurnIn(G, hand)
         if i then log("opening " .. tostring(list[i].title)); SelectGossipActiveQuest(i); return true end
     end
 end
+-- Nothing but grey quests left: said as any other's (PickAvailable names none of them as refused).
+local function greyLeft(refused, why, verdict, left)
+    if refused or #left == 0 then return refused, why, verdict end
+    return { title = left[1].title, id = left[1].id }, left[1].words, "leave"
+end
 -- since: when a wait for the route began (settle), nil on the first look. hand: as gossipTurnIn's.
 local function gossipNew(G, since, hand)
     local page = AT.page
@@ -517,9 +679,11 @@ local function gossipNew(G, since, hand)
                                 repeatable = AT.RepeatNow(q.questID, q.repeatable or (q.frequency and q.frequency > 0)) }
         end
         if hand then return leftNew(list) end
-        local i, id, refused, why, verdict = AT.PickAvailable(list, allowFor(since), AT.AllOn())
+        local left = {}
+        local i, id, refused, why, verdict = AT.PickAvailable(list, allowFor(since, nil, left), AT.AllOn())
+        refused, why, verdict = greyLeft(refused, why, verdict, left)
         if id then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); G.SelectAvailableQuest(id)
-        elseif refused and not openHeld("gossip", refused, verdict, why, since, function() G.SelectAvailableQuest(refused.id) end) then settle("gossip", page, verdict, refused.title, why, since, again, refused.id, refused.level) end
+        elseif refused and not openHeld("gossip", refused, verdict, why, since, function() G.SelectAvailableQuest(refused.id) end) then settle("gossip", page, verdict, refused.title, why, since, again, refused.id, left) end
     elseif GetGossipAvailableQuests and SelectGossipAvailableQuest then
         -- Older clients: name, level, trivial, frequency, repeatable, legendary, ignored (7 per quest).
         local raw, list = { GetGossipAvailableQuests() }, {}
@@ -528,9 +692,11 @@ local function gossipNew(G, since, hand)
         end
         if hand then return leftNew(list, true) end
         -- (Only names here, and a place in the list for an id.)
-        local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true), AT.AllOn())
+        local left = {}
+        local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true, left), AT.AllOn())
+        refused, why, verdict = greyLeft(refused, why, verdict, left)
         if i then note("gossip", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); SelectGossipAvailableQuest(i)
-        elseif refused and not openHeld("names", refused, verdict, why, since, function() SelectGossipAvailableQuest(refused.id) end) then settle("gossip", page, verdict, refused.title, why, since, again) end
+        elseif refused and not openHeld("names", refused, verdict, why, since, function() SelectGossipAvailableQuest(refused.id) end) then settle("gossip", page, verdict, refused.title, why, since, again, nil, left) end
     end
 end
 ns:On("GOSSIP_SHOW", function()
@@ -538,7 +704,7 @@ ns:On("GOSSIP_SHOW", function()
     local G = C_GossipInfo
     if AT.Paused() then gossipTurnIn(G, true); gossipNew(G, nil, true) return end
     if AT.Enabled() and gossipTurnIn(G) then return end
-    if canTakeMore() then gossipNew(G) end
+    if AT.AcceptEnabled() then gossipNew(G) end   -- (26.53.69: with a full log too: the window says that's why)
 end)
 
 -- A plain list's new quests (no gossip); the same as gossipNew.
@@ -554,9 +720,11 @@ local function greetingNew(since, hand)
                             repeatable = repeatable or (type(frequency) == "number" and frequency > 0) }
     end
     if hand then return leftNew(list, true) end
-    local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true), AT.AllOn())
+    local left = {}
+    local i, _, refused, why, verdict = AT.PickAvailable(list, allowFor(since, true, left), AT.AllOn())
+    refused, why, verdict = greyLeft(refused, why, verdict, left)
     if i then note("greeting", list[i].title, "opening", after(since)); logAccept("opening " .. tostring(list[i].title)); SelectAvailableQuest(i)
-    elseif refused and not openHeld("greeting", refused, verdict, why, since, function() SelectAvailableQuest(refused.id) end) then settle("greeting", page, verdict, refused.title, why, since, greetingNew) end
+    elseif refused and not openHeld("greeting", refused, verdict, why, since, function() SelectAvailableQuest(refused.id) end) then settle("greeting", page, verdict, refused.title, why, since, greetingNew, nil, left) end
 end
 
 -- Quest NPC with a plain list of quests (no gossip): a finished one, else a new one.
@@ -573,7 +741,7 @@ ns:On("QUEST_GREETING", function()
         if hand then if i then leftHandIn(list[i].title) end
         elseif i then log("opening " .. tostring(list[i].title)); SelectActiveQuest(i); return end
     end
-    if hand then greetingNew(nil, true) elseif canTakeMore() then greetingNew() end
+    if hand then greetingNew(nil, true) elseif AT.AcceptEnabled() then greetingNew() end
 end)
 
 -- A quest offered to you on its own page (from an NPC's list, straight after a turn-in, or an item that
@@ -583,23 +751,26 @@ local function detailOffer(id, since, on)
     local page = AT.page
     on = on or { title = GetTitleText and GetTitleText(), text = GetObjectiveText and ns.api.Safe(GetObjectiveText()) or nil }
     local title = on.title
-    local fromItem = not UnitExists("npc")   -- (an item you used starts it: you asked for it)
+    local fromItem = AT.OfferedBy() == nil   -- (an item you used starts it: you asked for it)
+    local again = AT.left ~= nil
     local facts = AT.Facts(id, title, fromItem, since and (GetTime() - since) or 0, { page = on.text })
     local v, why = AT.Decide(facts)
     if v == "accept" then
-        note("detail", title, "accepted", why .. (since and (", " .. after(since)) or ""))
+        note("detail", title, "accepted", why .. (again and ", left to you until now" or since and (", " .. after(since)) or ""))
         logAccept("accepted " .. tostring(title))
+        if facts.about then pcall(ns.offRoute.Gap, id, title, facts.about) end
+        AT.Leave(nil)
         if id then AT.byFlow[id] = true end
         AT.Take()
         return
     end
     if v == "hold" then ns.startsNow.Hold(id, title, facts.startsKind) end
-    settle("detail", page, v, title, why, since, function(s) detailOffer(id, s, on) end, id)
+    settle("detail", page, v, title, why, since, function(s) detailOffer(id, s, on) end, id, { AT.LeftEntry(title, v, why, facts) })
 end
 AT._gossipNew, AT._detailOffer = gossipNew, detailOffer   -- (tests)
 -- The same page in a visit you do by hand: nothing is pressed or said; the line over the bar still tells an escort's.
 function AT.DetailByHand(id, on)
-    local facts = AT.Facts(id, on.title, not UnitExists("npc"), 0, { page = on.text, anyway = true })
+    local facts = AT.Facts(id, on.title, AT.OfferedBy() == nil, 0, { page = on.text, anyway = true })
     if facts.startsKind then ns.startsNow.Page(id, on.title, facts.startsKind) end
     if AT.ShouldAccept(AT.AcceptOn(), false, freeSlots()) and AT.Decide(facts) == "accept" then ns.visit.Left("accept " .. tostring(on.title)) end
 end
@@ -612,9 +783,13 @@ ns:On("QUEST_DETAIL", function()
         end
         return
     end
-    if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer, freeSlots()) then return end   -- (a player's: QuestShare.lua)
+    if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer) then return end   -- (a player's: QuestShare.lua)
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
-    if leftRepeat() then return end
+    if leftRepeat() then
+        local reason = ns.offRoute.Reason({ repeatable = true })
+        AT.Leave({ kind = "detail", page = AT.page, id = GetQuestID and GetQuestID(), list = { { title = GetTitleText and GetTitleText(), words = reason.words, code = reason.code } } })
+        return
+    end
     detailOffer(GetQuestID and GetQuestID())
 end)
 
@@ -725,7 +900,7 @@ function AT.ActsNow(npcId)
     if (talk == "shop" and ns.vendorTalk.On()) or (talk == "one" and ns.oneChoice.On()) then return true end
     local c, now = acts[npcId], GetTime()
     if c and now - c.at < 2 then return c.yes end
-    local Q, N, R = ns.quests, ns.nav, ns.repeatables
+    local Q, R = ns.quests, ns.repeatables
     local npc = Q:QuestieGet("GetNPC", npcId)
     local yes = false
     if npc then
@@ -733,7 +908,7 @@ function AT.ActsNow(npcId)
             done = function(id) return Q:InLog(id) and C_QuestLog and C_QuestLog.IsComplete and ns.api.Safe(C_QuestLog.IsComplete(id)) == true end,
             on = function(id) return Q:InLog(id) end, raw = function(id) return Q:QuestieGet("GetQuest", id) end,
             available = function(raw) return Q:Available(raw) end, isRepeat = function(raw) return R and R.Is and R.Is(raw) == true or false end,
-            onRoute = function(id) return AT.PickupOnRoute(N and N.plan, id) end })
+            onRoute = function(id) return AT.Routed(id) end })
         yes = ok and r == true
     end
     if not c then c = {}; acts[npcId] = c end

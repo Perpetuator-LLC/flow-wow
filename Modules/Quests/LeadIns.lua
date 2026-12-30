@@ -278,7 +278,7 @@ function L.Facts(id, before)
     f.placed = there ~= nil and start ~= nil
     f.freed = L.freedWhy(id, before) ~= nil
     askedAt = askedAt or GetTime()
-    f.planned = N.planReadAt ~= nil or GetTime() - askedAt > L.FIRST_PLAN
+    f.planned = (N.planReadAt or 0) > 0 or GetTime() - askedAt > L.FIRST_PLAN   -- (0: made before the first look at the quests was over)
     f.here = me ~= nil
     if f.inLog or f.freed or not (f.placed and f.planned and me) then return f end
     if f.startYards and f.startYards <= L.BESIDE and (f.endYards or 0) <= L.BESIDE then return f end   -- (beside: settled)

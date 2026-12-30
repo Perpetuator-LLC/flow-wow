@@ -1604,11 +1604,11 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
         -- (0.35.791) The same two ticks as on the quest window (Quests/AcceptBar.lua).
         local function barNow() if ns.acceptBar and ns.acceptBar.Refresh then pcall(ns.acceptBar.Refresh) end end
         _, y = check(f, y, "Accept Flow's route quests for you", "(hold Ctrl as you click an NPC: that visit is yours)",
-            "Talk to a quest giver and Flow opens and accepts the quests your route has you pick up (after turning in any finished ones): in your zones, and from a city your class quests and the ones leading into your zones. Any other quest is yours to take; take one in a zone you haven't ticked and Flow asks if you want to quest there. Nothing is accepted with your quest log full. Also a tick on the quest window.",
+            "Talk to a quest giver and Flow opens and accepts the quests your route has you pick up (after turning in any finished ones): in the zones you picked and near your level, and in a city your class quests and the ones that lead into your zones. Any other quest is left to you, and a line at the top of the quest window says why; take one in a zone you haven't ticked and Flow asks if you want to quest there. Also a tick on the quest window.",
             function() return ns.db.quests.autoAccept ~= false end,
             function(on) ns.db.quests.autoAccept = on; barNow() end)
         _, y = check(f, y, "Accept every quest for you", "(hold Ctrl as you click an NPC: that visit is yours)",
-            "Flow accepts every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins stay yours (they spend things). Also a tick on the quest window.",
+            "Flow takes every quest an NPC offers you, grey ones too, whether or not it's on your route. Repeatable hand-ins are left to you, for they use up what you carry. Also a tick on the quest window.",
             function() return ns.db.quests.acceptAll == true end,
             function(on) ns.db.quests.acceptAll = on; barNow() end)
     end)

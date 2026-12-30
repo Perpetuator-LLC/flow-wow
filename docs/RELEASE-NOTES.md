@@ -15,6 +15,12 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
+### Quests accepted for you *(new, not checked in game)*
+- **The quest that follows a hand-in is accepted at once.** Flow used to wait until your route had heard of it, and could give up
+  before that without a word. Now it looks at the quest on your screen itself, by the same rules.
+- **When Flow leaves a quest to you, the quest window says why**: "Left to you: 3 levels above yours (Flow takes up to 2 above)."
+  Point at the line for what changes it; where one tick or zone is enough, click it and the quest is taken.
+
 ### Fewer short stops *(new, not checked in game)*
 - **All of Flow's background work takes turns now**, with one small share of each frame between it. After a hand-in, a corpse or a
   bag change a dozen small jobs used to land in the same moment and stop the game for a tenth of a second. What you click goes first.

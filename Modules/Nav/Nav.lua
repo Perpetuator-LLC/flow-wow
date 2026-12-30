@@ -9415,6 +9415,11 @@ function N.BagsReady(w, again)
     if w.hand then h.ms, h.hand = ns.planJob.HAND_MS, true end
     return false
 end
+-- (26.53.69) Pure: what a gathering knows of your quests: all of it up to when it began, but the quests to pick up only up
+-- to when the look they came from began. "Why isn't it accepting this quest?": Mok'thardin's Enchantment was handed in,
+-- the next look took two seconds, the steps were gathered meanwhile from the look before, and the route passed for having
+-- read it all. pickupsFrom: Q:MissedFrom's as they were gathered (nil: the first look isn't over: it knows of none).
+function N.KnowsFrom(readFrom, pickupsFrom) return math.min(readFrom, pickupsFrom or 0) end
 local function collectSpread(w, settled)
     w = w or {}
     w.hand = w.hand or N.gatherHand
@@ -9443,8 +9448,8 @@ local function collectSpread(w, settled)
         end
         if t0 then spent = spent + clock() - t0 end
         N.CutSpread(list, function(ms)
-            N.gatheredFrom = readFrom
-            if N.planKept then N.planReadAt = readFrom end   -- (nothing it read then differs: the plan knows it too)
+            N.gatheredFrom = N.KnowsFrom(readFrom, N.pickupsFrom)
+            if N.planKept then N.planReadAt = N.gatheredFrom end   -- (nothing it read then differs: the plan knows it too)
             if ns.perf and ns.perf.AddPart then ns.perf.AddPart("route: gather steps", why, spent + ms) end
             finishRefresh()
         end)

@@ -261,6 +261,7 @@ list to walk through.
 
 ## Quests
 
+- **26.53.69** The quest that follows a hand-in is accepted at once, and a quest Flow leaves to you says why on the quest window; a click on that line changes it where one tick or zone is enough (not checked in game yet). *Just happens; the line over the Flow bar on the quest window*
 - **26.53.65** A mob's tooltip no longer has Questie's line for a quest that starts from a drop too rare to kill for ("Crystal in the Mountains" on 287 kinds of mob); likely ones, your quests, givers and the item itself keep theirs (not checked in game yet). *Just happens with "Questie: ! at every mob that drops a quest item" off, in the suggested WoW settings*
 - **26.53.56** A quest that needs a thing first (a key, a bait, five bracers) has a step that says whom it's from and what it's for; the moment you have it the step and the arrow go on to what it opens or is used at, and never back (not checked in game yet). *Just happens*
 - **26.53.38** A step says what has to be done first ("Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw"), the arrow goes there before the mob, and its tooltip says whether you have the item or where it is; the thing itself says which quest of yours uses it (not checked in game yet). *Just happens; point at the step, or at the thing*

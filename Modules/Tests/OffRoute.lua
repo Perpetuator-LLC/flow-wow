@@ -26,10 +26,10 @@ ns:Register("test", "offered quests: why one isn't a step, and what changes it",
     t:eq(OR.Words(r), "Mulgore isn't one of your zones (/flow zones on Mulgore)", "said with what to type")
     r = OR.Reason(facts({ level = 40 }))
     t:eq(r and r.code, "level", "four above you, and Quest levels takes two")
-    t:ok((OR.Words(r) or ""):find("4 above your level", 1, true) ~= nil, "in words: " .. tostring(OR.Words(r)))
-    t:eq(code({ level = 38 }), "cause", "two above is within it")
+    t:ok((OR.Words(r) or ""):find("4 levels above yours", 1, true) ~= nil, "in words: " .. tostring(OR.Words(r)))
+    t:eq(code({ level = 38 }), nil, "two above is within it: one for the route")
     t:eq(code({ lowOn = false }), "low", "low-level quests off")
-    t:eq(code({ lowOn = false, level = 33 }), "cause", "but not one near your level")
+    t:eq(code({ lowOn = false, level = 33 }), nil, "but not one near your level")
     t:eq(code({ known = false }), "unknown", "not in the quest data")
     t:eq(code({ giver = false }), "place", "no place for its giver")
     t:eq(code({ logFull = true }), "full", "the quest log is full")
@@ -46,12 +46,11 @@ ns:Register("test", "offered quests: why one isn't a step, and what changes it",
     t:eq(code({ why = "needs", whyText = "after Part One" }), "data:needs", "offered though the quest data says no")
     -- What you chose yourself says nothing.
     for _, own in ipairs({ { profs = true }, { hidden = true }, { custom = true }, { repeatable = true }, { newOn = false, lowOn = false },
-                           { zoneOn = false, declined = true }, { scanning = true } }) do
+                           { zoneOn = false, declined = true }, { reading = true }, { runOnly = true }, { party = true } }) do
         local c, quiet = code(own)
         t:ok(c ~= nil and quiet == true, tostring(c) .. ": kept, not said")
     end
-    r = OR.Reason(facts())
-    t:ok(r and r.bug and r.quiet, "no reason at all: noted as a problem, not said")
+    t:eq(OR.Reason(facts()), nil, "nothing against it: one for the route (26.53.69: \"Flow can't say why\" is no answer)")
 end)
 
 ns:Register("test", "offered quests: one line when you open it, once a quest", function(t)

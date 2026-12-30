@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.68; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.69; unchecked)
 
+- [ ] (26.53.69) Hand in a quest whose giver has the next one for you, in one of your zones and near your level. **See:** the next one is accepted as its page comes up, no wait. Do it at an NPC with several quests too. **(unchecked)**
+- [ ] (26.53.69) Open a quest too high for you, and one in a zone you haven't picked. **See:** "Left to you: ..." with the reason over Flow's bar on the quest window, its tooltip with what changes it, nothing in chat. Click the zone's line. **See:** the
+  zone is picked and the quest is accepted within a second. Talk to an NPC with two or more you don't want. **See:** "2 quests are left to you", each with its reason in the tooltip. **(unchecked)**
+- [ ] (26.53.69) `/reload`, then read "--- offered, not a step" and "auto accept". **See:** "steps of your route judged by themselves": all of them; no "Flow can't say why"; nothing "route / offers" under "--- problems". **(unchecked)**
 - [ ] (26.53.68) `/flow test`, then `/reload`. **See:** 0 failed, "hitches: verdicts are decided again a few each frame" among those that passed. **(unchecked)**
 - [ ] (26.53.68) Play an hour as usual, `/reload`, read "--- pauses" and "--- turns". **See:** no pause named "where next", "bags: deciding an item", "quests: what there is to pick up" or "after UpgradeNotice.lua"; the line "5 or more of your things decided in one frame for" says nobody, or names who is left to fix. **(unchecked)**
 - [ ] (26.53.68) Loot or buy something better than what you wear. **See:** Flow says so once, within a few seconds. Open the bank right after looting. **See:** Flow Banker's list fills in without a stop, with the things to take out. **(unchecked)**

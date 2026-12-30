@@ -32,10 +32,11 @@ B.ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 B.bars = {}
 
 B.ROUTE_TIP = { "Accept Flow's route",
-    "Flow accepts the quests your route has you pick up: in your zones, and from a city your class quests and the ones leading into your zones. Any other quest is yours to take.",
+    "Flow takes the quests that belong on your route: in the zones you picked and near your level, and in a city your class quests and the ones that lead into your zones.",
+    "Any other quest is left to you, and a line up here says why.",
     ns.autoTurnIn.HOLD .. "." }
 B.ALL_TIP = { "Accept everything",
-    "Flow accepts every quest an NPC offers you, grey ones too. Repeatable hand-ins stay yours (they spend things).",
+    "Flow takes every quest an NPC offers you, grey ones too. Repeatable hand-ins are left to you, for they use up what you carry.",
     ns.autoTurnIn.HOLD .. "." }
 
 function B.On()
@@ -43,12 +44,15 @@ function B.On()
     return not (GB and GB.On) or GB.On()
 end
 
+-- (26.53.69: a quest left on the window that's up is judged by the new tick at once.)
 function B.SetRoute(on)
     ns.db.quests.autoAccept = on and true or false
+    ns.autoTurnIn.LookAgain()
     B.Refresh()
 end
 function B.SetAll(on)
     ns.db.quests.acceptAll = on and true or false
+    ns.autoTurnIn.LookAgain()
     B.Refresh()
 end
 local function say()
@@ -98,7 +102,8 @@ function B.Build(frame)
     local GB = ns.gameButtons
     if GB and GB.PlaceTab then GB.PlaceTab(bar, GB.Window(frame), { side = "LEFT", x = B.X })
     else bar:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", B.X, 0) end
-    -- The line over it, as wide as the bar: a visit you do by hand, a quest's page that waits for you.
+    -- The line over it, as wide as the bar: a visit you do by hand, a quest's page that waits for you, why a quest is left
+    -- to you (its tooltip says more, and a click changes it where one tick is enough).
     local line = CreateFrame("Frame", nil, bar)
     line:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 0)
     line:SetWidth(w)
@@ -109,18 +114,22 @@ function B.Build(frame)
     line.text:SetPoint("LEFT", 9, 0)
     line.text:SetWidth(w - 18)
     line.text:SetJustifyH("LEFT")
+    ns.TipOnHover(line, function() return ns.autoTurnIn.LeftTip(ns.autoTurnIn.left) or {} end)
+    line:SetScript("OnMouseUp", function(_, button)
+        if button == "LeftButton" and ns.autoTurnIn.LeftClick() then hideTip() end
+    end)
     line:Hide()
     bar.line = line
     B.Show(bar)
     return bar
 end
 
--- The line for what's up (nil: none): that you're doing this visit by hand, when Flow would do something otherwise, and
--- a page whose quest starts something at once.
+-- The line for what's up (nil: none): that you're doing this visit by hand, when Flow would do something otherwise,
+-- a page whose quest starts something at once, and why a quest is left to you.
 function B.Line()
     local AT = ns.autoTurnIn
     local hand = (AT.AcceptOn() or AT.TurnInOn()) and ns.visit.Line() or nil
-    local page = ns.startsNow.PageLine(hand ~= nil) or ns.leanLog.PageLine()
+    local page = ns.startsNow.PageLine(hand ~= nil) or AT.LeftWords(AT.left) or ns.leanLog.PageLine()
     return hand and page and (hand .. "\n" .. page) or hand or page
 end
 function B.SetLine(bar, text)
@@ -128,6 +137,7 @@ function B.SetLine(bar, text)
         bar.line.text:SetText(text)
         bar.line:SetHeight((bar.line.text:GetStringHeight() or 12) + 10)
     end
+    bar.line:EnableMouse(ns.autoTurnIn.left ~= nil)   -- (nothing to point at otherwise: the click is the world's)
     bar.line:SetShown(text ~= nil)
 end
 

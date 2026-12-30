@@ -45,7 +45,7 @@ ns:Register("test", "dungeons: the route, the reasons, the counts and the lists 
             local n = "quest " .. id .. ": "
             t:eq((Q.LevelFits(id, 40, 36)), want[id], n .. "the route")
             local r = OR.Reason({ level = 40, myLevel = 36, above = 2, fit = fits[id], known = true, giver = true, looked = true, doable = true })
-            t:eq(r.code, ({ "cause", "dungeon", "level" })[id], n .. "the reason")
+            t:eq(r and r.code or "none", ({ "none", "dungeon", "level" })[id], n .. "the reason")
             local kind = W.Kind({ id = id, level = 40, giver = true }, { taken = function() return false end, whyNot = function() end,
                 hidden = function() return false end, rival = function() return false end, ceiling = 38, fits = D.Fits })
             t:eq(kind, want[id] and "take" or "level", n .. "the zone's count")
@@ -96,7 +96,7 @@ ns:Register("test", "dungeons: one you haven't picked brings no quest onto the r
     t:eq(reason({ fit = false, level = 60 }).code, "unpicked", "a raid's: the same, though its level is over the limit")
     t:eq(reason({ why = "race" }).code, "data:race", "the other faction's: that first")
     t:eq(reason({ unpicked = { reading = true } }).code, "looking", "the dungeons aren't read yet: not judged")
-    t:eq(reason({ unpicked = false }).code, "cause", "picked: nothing of the kind")
+    t:eq(reason({ unpicked = false }), nil, "picked: nothing of the kind")
     local o = { taken = function() return false end, whyNot = function() end, hidden = function() return false end, rival = function() return false end,
         ceiling = 38, fits = function() return true end, unpicked = function(id) return id == 1 end }
     t:eq(W.Kind({ id = 1, level = 36, giver = true }, o), "dungeon", "a zone's count leaves it out")

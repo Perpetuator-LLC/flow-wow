@@ -4636,14 +4636,17 @@ ns:Register("test", "quests: a quest left to you says why, and the journal says 
     -- 0.35.828: "Felgur Twocuts offered a level 35 quest and it wasn't accepted" (level 32, Quest levels +2);
     -- "did Flow put Encrusted Tail Fins in my log?" Neither could be read back.
     local AT, J = ns.autoTurnIn, ns.journal
-    local w = AT.LevelWords(35, 32, 2)
-    t:ok(type(w) == "string" and w:find("level 35", 1, true) and w:find("3 above", 1, true) and w:find("2 above you", 1, true),
-        "a level 35 quest at 32, +2: past the limit, in words: " .. tostring(w))
-    t:eq(AT.LevelWords(35, 33, 2), nil, "at 33 it's within +2: no level reason")
-    t:eq(AT.LevelWords(30, 32, 2), nil, "below you: none")
-    t:eq(AT.LevelWords(nil, 32, 2), nil, "no level known: none")
-    t:ok(pcall(AT.WhyOff, nil, nil), "no quest id: no error")
-    t:ok(pcall(AT.WhyOff, 987654321, 40), "a quest the data doesn't know: no error")
+    local function level(q, mine)   -- (26.53.69: the one set of words, OffRoute.lua's)
+        local r = ns.offRoute.Reason({ level = q, myLevel = mine, above = 2, known = true, giver = true })
+        return r and r.words
+    end
+    local w = level(35, 32)
+    t:eq(w, "3 levels above yours (Flow takes up to 2 above)", "a level 35 quest at 32, +2: past the limit, in words")
+    t:eq(level(35, 33), nil, "at 33 it's within +2: no level reason")
+    t:eq(level(30, 32), nil, "below you: none")
+    t:eq(level(nil, 32), nil, "no level known: none")
+    t:runs("no quest id: no error", ns.offRoute.Why, nil, nil)
+    t:runs("a quest the data doesn't know: no error", ns.offRoute.Why, 987654321, { level = 40 })
     t:eq(AT.Who(5, { [5] = true }, {}), "Flow", "a quest Flow accepted: by Flow")
     t:eq(AT.Who(6, {}, { [6] = true }), "Flow (a party member's)", "a shared one Flow took")
     t:eq(AT.Who(7, {}, {}), "you", "anything else: you")

@@ -245,7 +245,7 @@ ns:Register("test", "lean log: said where you look: Flow Router, Flow Quest Log,
         t:ok(M.FoldWords("lean", list[1].steps, false):find("2 new quests for later", 1, true) ~= nil, "that counts them")
         local word, why = ns.zoneQuests.Word({ lean = "waits: Alpha first", dungeon = "Beta" })
         t:ok(word == "held" and why == "waits: Alpha first", "Flow Quest Log's Zones tab: " .. tostring(why))
-        local r = ns.offRoute.Reason({ lean = LL.LOG_WORDS })
+        local r = ns.offRoute.Reason({ lean = LL.LOG_WORDS, known = true, giver = true })
         t:ok(r and r.words == LL.LOG_WORDS, "off the route: " .. tostring(r and r.words))
         t:ok(table.concat(LL.Lines(), "\n"):find("dungeon run that's next: Alpha", 1, true) ~= nil, "the diagnostics")
     end)

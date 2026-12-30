@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.69
+
+Not checked in game yet:
+
+- **The quest that follows the one you just handed in is accepted at once.** "I keep going to get these quests and it won't accept": Flow took a quest only once your route had it as a step, and your route hears of a new quest some seconds after a hand-in. It gave up after two, and said nothing. Now it looks at the quest on your screen itself, by the same rules your route is made with: your zones, your level, your ticks. The same goes for several quests at one NPC, a new level, a zone you just picked, and right after a login.
+- **A quest Flow leaves to you says why, on the quest window**, in the line over Flow's bar: "Left to you: 3 levels above yours (Flow takes up to 2 above).", "Left to you: Hillsbrad Foothills isn't one of your zones." Point at the line for what changes it. Where one tick or zone is enough, a click on the line does it and the quest is taken. In an NPC's list with several, it says how many are left to you, and the tooltip has each one's reason.
+- **A quest left to you is taken after all if that changes while its window is open**: you tick something, pick the zone, or gain the level.
+- A grey quest that is a step of your route (with Low-level quests ticked, or the next part of a chain you're doing) is now opened from an NPC's list too.
+- The line in chat about quests Flow doesn't take is shorter and clearer, and comes only if you've turned Flow's bar on the quest window off. The two ticks' tooltips say more plainly what each does.
+
 ## 26.53.68
 
 Not checked in game yet:
