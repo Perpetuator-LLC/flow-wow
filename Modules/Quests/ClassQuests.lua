@@ -120,7 +120,7 @@ function CQ.Orphans()
     local out = {}
     local _, token = UnitClass("player")
     local level = UnitLevel("player")
-    local known = ns.rotation and ns.rotation:KnownSpells() or {}
+    local known = ns.replaced.Have()
     local F = ns.facts
     for _, s in ipairs(ns:Get("classSpells", token) or {}) do
         if (s.level or 0) <= level and not known[s.spell] and not s.quest

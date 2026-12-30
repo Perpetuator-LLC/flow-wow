@@ -78,11 +78,12 @@ function FS.NoteNo(store, spell, form)
     return true
 end
 
--- The form abilities of the class list: { [spell] = form } (Maul = Bear Form).
+-- The form abilities of the class list: { [spell] = form } (Maul = Bear Form). Not the form that takes its place
+-- (Dire Bear Form needs Bear Form too, and is cast from any form).
 function FS.FormAbilities(class)
     local out = {}
     for _, s in ipairs(ns:Get("classSpells", class or myClass() or "") or {}) do
-        if s.spell and type(s.needs) == "string" and s.needs:find(" Form$") then out[s.spell] = s.needs end
+        if s.spell and type(s.needs) == "string" and s.needs:find(" Form$") and not ns.replaced.FormIs(s.needs, s.spell) then out[s.spell] = s.needs end
     end
     return out
 end
@@ -224,7 +225,7 @@ function FS.DropsOf(step, form, stealthed, rec, ability, role, bare, casts)
     if rec and rec.out and rec.out[form] then return true end
     if rec and rec.no and rec.no[form] then return true end   -- (0.35.881: the game refused it here)
     if rec and rec.keep and rec.keep[form] then return false end
-    if ability == form then return false end
+    if ns.replaced.FormIs(ability, form) then return false end
     if bare then return not (type(casts) == "table" and casts[spell]) end
     -- Not seen yet: a shapeshift (a druid's forms, Ghost Wolf) is left by a heal or a buff; a stance,
     -- an aura or Shadowform isn't left by casting.

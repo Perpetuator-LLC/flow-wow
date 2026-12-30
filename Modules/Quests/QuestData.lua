@@ -991,7 +991,7 @@ function Q:ClassQuestSteps()
     if not (src and src.get) then return out end
     local _, token = UnitClass("player")
     local level = UnitLevel("player")
-    local known = ns.rotation and ns.rotation:KnownSpells() or {}
+    local known = ns.replaced.Have()
     local function isInLog(id) return inLog[id] == true end
     local function mine(q) return forMe(q.raw) end
     for _, s in ipairs(ns:Get("classSpells", token) or {}) do

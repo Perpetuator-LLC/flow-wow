@@ -24,7 +24,15 @@ local MOVEMENT = { MOVEFORWARD = 1, MOVEBACKWARD = 1, TURNLEFT = 1, TURNRIGHT = 
                    STRAFERIGHT = 1, JUMP = 1, TOGGLEAUTORUN = 1 }
 
 function NS.Enabled() return ns.db.spellbar.offer ~= false end
-function NS.Muted(spell) return spell and ns.db.spellbar.muted[spell] == true end
+-- (Said of the one it took the place of counts: Replaced.lua.)
+function NS.Muted(spell)
+    if not spell then return false end
+    if ns.db.spellbar.muted[spell] == true then return true end
+    for _, old in ipairs(ns.replaced.Before(spell)) do
+        if ns.db.spellbar.muted[old] == true then return true end
+    end
+    return false
+end
 
 -- A spell on any action bar slot (by id or name).
 function NS.OnBar(id, name)
@@ -565,6 +573,13 @@ local function seenNames()
     ns.db.spellbar.seen = ns.db.spellbar.seen or {}
     return ns.db.spellbar.seen
 end
+-- Pure: a spell gone from the spellbook as one never seen before came, for the log: how a pair that Replaced.lua
+-- doesn't know yet is found. came: { names }. -> the line, or nil
+function NS.SwapLine(before, now, came)
+    local gone = NS.NewNames(now, before)
+    if #gone == 0 or #came == 0 then return nil end
+    return string.format("%s left your spellbook as %s came", table.concat(gone, ", "), table.concat(came, ", "))
+end
 local function checkNew()
     checkPending = false
     local now = ns.api.KnownSpells and ns.api.KnownSpells() or {}
@@ -576,7 +591,10 @@ local function checkNew()
         knownNames, knownIds = now, nowIds
         return
     end
-    for _, name in ipairs(NS.NewNames(seen, now)) do
+    local came = NS.NewNames(seen, now)
+    local swap = NS.SwapLine(knownNames, now, came)
+    if swap then ns:Log("newspell", swap) end
+    for _, name in ipairs(came) do
         pcall(offerNew, name, seen)
         seen[name] = true
     end

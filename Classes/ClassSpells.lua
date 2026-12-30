@@ -9,6 +9,9 @@
 -- wins over this one. Spells with no trainer level (talents, the auto swing,
 -- wand Shoot) are left out. note: where the spell comes from or what it needs;
 -- a row with a note is never advised as "go train" by the trainer test.
+-- replacedBy: the spells that do all this one did, and more (Rotation/Replaced.lua).
+-- Not a stronger spell with another use: a priest's Lesser Heal stays the cheap
+-- one beside Heal, and Aspect of the Pack dazes a whole group.
 
 local _, ns = ...
 
@@ -40,7 +43,7 @@ ns:Register("classSpells", "HUNTER", {
 
 ns:Register("classSpells", "MAGE", {
     { level = 1,  spell = "Fireball",                  improves = { "DPS" } },
-    { level = 1,  spell = "Frost Armor",               improves = { "Survival" } },
+    { level = 1,  spell = "Frost Armor",               improves = { "Survival" }, replacedBy = { "Ice Armor" } },
     { level = 1,  spell = "Arcane Intellect",          improves = { "Mana" } },
     { level = 4,  spell = "Frostbolt",                 improves = { "DPS" } },
     { level = 4,  spell = "Conjure Water",             improves = { "Mana" } },
@@ -80,7 +83,7 @@ ns:Register("classSpells", "PRIEST", {
     { level = 10, spell = "Mind Blast",                improves = { "DPS" } },
     { level = 12, spell = "Inner Fire",                improves = { "Survival" } },
     { level = 14, spell = "Psychic Scream",            improves = { "Control" } },
-    { level = 14, spell = "Cure Disease",              improves = { "Utility" } },
+    { level = 14, spell = "Cure Disease",              improves = { "Utility" }, replacedBy = { "Abolish Disease" } },
     { level = 16, spell = "Heal",                      improves = { "Healing" } },
     { level = 18, spell = "Dispel Magic",              improves = { "Utility" } },
     { level = 20, spell = "Flash Heal",                improves = { "Healing" } },
@@ -135,7 +138,7 @@ ns:Register("classSpells", "SHAMAN", {
 
 ns:Register("classSpells", "WARLOCK", {
     { level = 1,  spell = "Shadow Bolt",               improves = { "DPS" } },
-    { level = 1,  spell = "Demon Skin",                improves = { "Survival" } },
+    { level = 1,  spell = "Demon Skin",                improves = { "Survival" }, replacedBy = { "Demon Armor" } },
     { level = 1,  spell = "Summon Imp",                improves = { "DPS" } },
     { level = 1,  spell = "Immolate",                  improves = { "DPS" } },
     { level = 4,  spell = "Corruption",                improves = { "DPS" } },

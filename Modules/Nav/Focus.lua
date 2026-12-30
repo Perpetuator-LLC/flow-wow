@@ -402,7 +402,7 @@ end
 local function teaching()
     local out = {}
     local _, token = UnitClass("player")
-    local known = ns.rotation and ns.rotation.KnownSpells and ns.rotation:KnownSpells() or {}
+    local known = ns.replaced.Have()
     for _, s in ipairs(ns:Get("classSpells", token or "") or {}) do
         if type(s.quest) == "table" and not known[s.spell] then
             for _, id in ipairs(s.quest) do out[#out + 1] = { spell = s.spell, id = id } end

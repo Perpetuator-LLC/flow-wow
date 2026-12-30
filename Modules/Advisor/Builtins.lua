@@ -137,6 +137,16 @@ function T.Lines()
                 fact and " (a fact)" or "", known[s.name] and "you know it" or "you don't know it")
         end
     end
+    -- (Replaced.lua) What counts as yours though your spellbook doesn't have it, and why.
+    local have, past = ns.replaced.Have()
+    local also = {}
+    for name in pairs(have) do
+        if not known[name] then
+            also[#also + 1] = string.format("%s (%s)", name, past[name] and past[name] .. " took its place" or "a quest you've done or the game's base spell")
+        end
+    end
+    table.sort(also)
+    out[#out + 1] = "  yours though not in your spellbook: " .. (#also > 0 and table.concat(also, ", ") or "none")
     out[#out + 1] = "  kept quiet (a talent you haven't taken): " .. (#T.quiet > 0 and table.concat(T.quiet, ", ") or "none")
     return out
 end
@@ -149,7 +159,8 @@ ns:Register("advisor", "trainer", {
     check = function()
         local out, listed = {}, {}
         local level = UnitLevel("player")
-        local known = ns.rotation:KnownSpells()
+        -- What you have, one that took another's place counted (Replaced.lua): Dire Bear Form is Bear Form too.
+        local known, past = ns.replaced.Have()
         local okT, talentNodes = pcall(function() return ns.talents and ns.talents.Read and (ns.talents.Read()) end)
         talentNodes = okT and talentNodes or nil
         local quiet = {}
@@ -167,7 +178,7 @@ ns:Register("advisor", "trainer", {
             -- for first ranks; higher ranks clear at your next trainer visit.
             -- Newer clients give no rank text: a known spell listed again is a new rank.
             local firstRank = not s.modern and (s.sub == "" or s.sub == "Rank 1")
-            if known[s.name] and firstRank then learnable = false end
+            if known[s.name] and (firstRank or past[s.name]) then learnable = false end   -- (no more ranks of one that was replaced)
             if s.category == "used" then learnable = false end
             local info = classSpellInfo(s.name)
             -- (0.35.1032) A talent's spell before you take the talent: not a word (T.TalentGate).

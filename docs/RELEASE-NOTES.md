@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.49). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.50). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
 
@@ -37,6 +37,8 @@ hasn't been checked in the game yet, so every heading here says *(new, not check
   trainer, what else you have in that town, and the way home.
 - **Walk or fly is judged better**: by the ground you've really walked and how fast you usually travel. The arrow swings
   less on the last stretch.
+- **A stronger spell counts as the one it replaced**: with Dire Bear Form, Flow no longer sends you to get Bear Form, and
+  what you chose for Bear Form on your buttons works there.
 - **Hold Ctrl as you click an NPC and the whole visit is yours**: Flow accepts, hands in and picks nothing there until you
   close it and click again.
 - **Quest items in your bank or your mail count as yours**, and a quest to learn something waits until you can pay for it.

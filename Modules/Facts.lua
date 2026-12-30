@@ -192,6 +192,29 @@ function F.NoteLack(lacks, class, name, level)
     return true
 end
 
+-- (26.53.50) Has a class trainer ever listed it? Then "no trainer has it" isn't so. "No trainer had Dire Bear Form up to
+-- level 40" was noted the moment it was bought: the trainer's list no longer had it, and the spellbook didn't have it yet.
+function F.Listed(spells, class, name)
+    for _, s in pairs(spells and spells[class] or {}) do
+        if s.name == name then return true end
+    end
+    return false
+end
+-- Pure: takes back the "no trainer has it" of every spell a trainer did list (all noted before that was asked). -> the lines taken
+function F.TakeBack(facts)
+    local out = {}
+    for class, list in pairs(facts and facts.lacks or {}) do
+        for name in pairs(list) do
+            if F.Listed(facts.spells, class, name) then
+                out[#out + 1] = class .. ": " .. name
+                list[name] = nil
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
 -- Pure: which of a class list's spells a trainer's list lacks. list: the
 -- class's spells ({ spell, level, quest, note }); names: { [name] = true }
 -- the trainer listed; known: your spells; level: yours. Only spells the
@@ -337,9 +360,7 @@ function F.NotTaught(class, name, level, own, sharedFacts)
     own = own or (ns.db and ns.db.facts) or {}
     sharedFacts = sharedFacts or F.Shared()
     for _, src in ipairs({ own, sharedFacts }) do
-        for _, s in pairs(src.spells and src.spells[class] or {}) do
-            if s.name == name then return false end   -- a trainer does list it
-        end
+        if F.Listed(src.spells, class, name) then return false end   -- a trainer does list it
     end
     for _, src in ipairs({ own, sharedFacts }) do
         local lv = src.lacks and src.lacks[class] and src.lacks[class][name]
@@ -374,8 +395,11 @@ function F.TrainerRead(class, services, level, known)
         end
     end
     if firsts > 0 and class == select(2, UnitClass("player")) then F.Apply(class) end
-    for _, name in ipairs(F.Lacking(ns:Get("classSpells", class), names, known, level)) do
-        if F.NoteLack(ns.db.facts.lacks, class, name, level) then
+    F.TakeBack(ns.db.facts)
+    -- (One that another took the place of isn't missing: the trainer has no more of it for you.)
+    local list = ns:Get("classSpells", class)
+    for _, name in ipairs(F.Lacking(list, names, known and ns.replaced.With(known, list), level)) do
+        if not F.Listed(ns.db.facts.spells, class, name) and F.NoteLack(ns.db.facts.lacks, class, name, level) then
             n = n + 1
             ns:Log("facts", string.format("%s: a level %d trainer has no %s (Flow's list said it would)", class, level, name))
         end
@@ -628,6 +652,8 @@ end
 ns:On("PLAYER_LOGIN", function()
     ns.perf.After(3, function()
         local _, class = UnitClass("player")
+        local back = F.TakeBack(ns.db.facts)
+        if #back > 0 then ns:Log("facts", "a trainer does teach these, so \"no trainer has it\" is taken back: " .. table.concat(back, ", ")) end
         local ok, known = pcall(function() return ns.rotation and ns.rotation:KnownSpells() end)
         if ok and type(known) == "table" and next(known) and ns.db.facts then
             ns.db.facts.first = ns.db.facts.first or {}

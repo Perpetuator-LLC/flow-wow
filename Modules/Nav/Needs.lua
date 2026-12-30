@@ -120,7 +120,7 @@ end
 -------------------------------------------------------------------------------
 
 ns:Register("need", "spell", {
-    met = function(name) return ns.rotation:KnownSpells()[name] == true or ns.api.SpellInfo(name) ~= nil end,
+    met = function(name) return ns.replaced.Have()[name] == true or ns.api.SpellInfo(name) ~= nil end,
     label = function(name) return name end,
 })
 ns:Register("need", "level", {

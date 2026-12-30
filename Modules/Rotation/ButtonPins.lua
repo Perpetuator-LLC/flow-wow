@@ -177,11 +177,15 @@ local function nowKey(fight)
     local S = ns.situations
     return S and S.Now(fight) or P.Key("none", fight and "fight" or "calm")
 end
--- A form the bar shows for the first time (learned, or the bar loaded late): its old pins are written out.
+-- A form the bar shows for the first time (learned, or the bar loaded late): its old pins are written out. What you
+-- chose for a spell or form that another has taken the place of goes to that one first (Replaced.lua).
 local function adoptForms()
     if not (ns.db and ns.situations and type(ns.db.buttonPins) == "table") then return end
+    local okM, moved = pcall(ns.replaced.MoveChoices, store())
+    moved = okM and moved or 0
     local ok, n = pcall(ns.situations.Upgrade, store())
-    if ok and (n or 0) > 0 then BP.Invalidate() end
+    if ok and (n or 0) > 0 or moved > 0 then BP.Invalidate() end
+    if moved > 0 then P.Changed() end
 end
 ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(1, adoptForms) end)
 ns:On("SPELLS_CHANGED", adoptForms)
@@ -340,7 +344,7 @@ function P.Usable(pin, known, abilityForm, form, count)
     if pin.pick then return true end   -- (0.35.996: "follow Flow's pick" needs nothing known)
     if pin.item then return count ~= nil and (count(pin.item) or 0) > 0 end
     if not (pin.spell and known(pin.spell)) then return false end
-    if abilityForm and abilityForm ~= form then return false end
+    if abilityForm and not ns.replaced.FormIs(abilityForm, form) then return false end
     return true
 end
 -- The form you're in now (its name), or nil.

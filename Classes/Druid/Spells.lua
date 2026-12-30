@@ -7,6 +7,9 @@
 -- needs = "Bear Form": the trainer won't teach it until you know that spell
 -- (it shows red there). Flow then doesn't count it as "to train" and says
 -- what it waits for. quest / questName: the class quest that teaches a spell.
+-- replacedBy = { "Dire Bear Form" }: with one of those you have this one too
+-- (Rotation/Replaced.lua): the game takes the old one out of your spellbook, or
+-- the new one does all it did.
 
 local _, ns = ...
 
@@ -22,7 +25,7 @@ ns:Register("classSpells", "DRUID", {
     -- turn-in ("Body and Heart": 6001 Alliance, 6002 Horde in Classic) teaches
     -- it (Needs.lua: the training step goes after it on the route).
     { level = 10, spell = "Bear Form",             improves = { "Survival", "Threat" }, note = "class quest",
-      quest = { 6001, 6002 }, questName = "Body and Heart" },
+      quest = { 6001, 6002 }, questName = "Body and Heart", replacedBy = { "Dire Bear Form" } },
     { level = 10, spell = "Demoralizing Roar",     improves = { "Survival" }, needs = "Bear Form" },
     { level = 10, spell = "Growl",                 improves = { "Threat" }, needs = "Bear Form" },
     { level = 10, spell = "Maul",                  improves = { "DPS", "Threat" }, needs = "Bear Form" },
@@ -30,7 +33,7 @@ ns:Register("classSpells", "DRUID", {
     { level = 12, spell = "Regrowth",              improves = { "Healing" } },
     { level = 12, spell = "Enrage",                improves = { "Threat" }, needs = "Bear Form" },
     { level = 14, spell = "Bash",                  improves = { "Control" }, needs = "Bear Form" },
-    { level = 14, spell = "Cure Poison",           improves = { "Survival" } },
+    { level = 14, spell = "Cure Poison",           improves = { "Survival" }, replacedBy = { "Abolish Poison" } },
     { level = 16, spell = "Swipe",                 improves = { "DPS", "Threat" }, needs = "Bear Form" },
     -- Aquatic Form: a class quest chain too ("A Lesson to Learn", "Trial of the
     -- Lake", "Trial of the Sea Lion"); its last quest, "Aquatic Form" (5061

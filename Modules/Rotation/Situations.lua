@@ -536,7 +536,7 @@ function S.CastableOf(known, needs, abilityForm, real, hidden, fight, noFight, i
     if not known then return false end
     if fight and noFight then return false end
     if fight and isStealth and not hidden then return false end   -- (Prowl, Stealth: not once the fight is on)
-    if abilityForm and abilityForm ~= real then return false end
+    if abilityForm and not ns.replaced.FormIs(abilityForm, real) then return false end
     if type(needs) == "table" and #needs > 0 then
         local ok = false
         for _, f in ipairs(needs) do if f == real then ok = true end end

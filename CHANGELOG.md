@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.50
+
+Not checked in game yet:
+
+- **Flow no longer sends a druid with Dire Bear Form to get Bear Form.** Learning Dire Bear Form takes Bear Form out of your spellbook, and Flow took that for never having had it: "Get Bear Form (level 10, class quest)" was the first line of Flow Improvements. A spell that takes another's place now counts as having the old one, everywhere: Flow Improvements, class quests on your route, what a spell waits for, and what training costs. The same goes for Abolish Poison (Cure Poison), Ice Armor (Frost Armor), Demon Armor (Demon Skin), Abolish Disease (Cure Disease), Cleanse (Purify) and the paladin's Charger (Warhorse).
+- **Bear spells you haven't learned yet no longer wait for Bear Form** once you have Dire Bear Form. They'd have been left out of your trainer's step and its price.
+- **What you chose for Bear Form on your buttons works in Dire Bear Form.** A press with Maul or Bash did nothing there. Your choices move over by themselves, unless you've already chosen something else for Dire Bear Form.
+- **A class quest you've done counts as having its spell**, even if your spellbook doesn't show it.
+- **"No trainer has it" is taken back for a spell a trainer does teach.** Flow noted that for Dire Bear Form as you bought it.
+
 ## 26.53.49
 
 Not checked in game yet:
