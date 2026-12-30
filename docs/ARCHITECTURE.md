@@ -677,6 +677,10 @@ ahead" section prints the last decision.
   use `P.Try` for what may rest inside (`W.Scan`'s `finish`, `W.FinishEvery`, `SP.NodesHere`). A list the player can change while it's gone through (quests done, the log) is copied first.
 - `V.WhenReady` (Vendor.lua): a vendor's opening goes on once every bag slot has its verdict and the route's keep list is whole, `V.READY` seconds at most; a sale waits for that list before each item (`V.CanJudge`). `V.RefreshSoon` for what changes by itself, `V:Refresh` for a click.
 - The world map: `M:Redraw()` at once for a click; `M:Tick` and the first opening (`M.Make`) through the line; after `M.FILLS_NEW` new strips the areas left come in the next frame.
+  `M:Redraw(true)` draws the map only. What's pointed at (`M.Pointed`, 26.53.72) draws it once, in the next frame with room, and the minimap's areas once too (`P:SetHover`).
+- The Flow Router's rows (26.53.72): `M.FillRows` fills them over frames (one fill at a time; asked for again, or with another plan meanwhile, it goes round once more), `M._updateList` in one go. A row is whole before the fill may rest. `M.RouterShown` (the list's OnShow):
+  filled from another plan, the rows go and the first comes in that very frame. Everything is written through `ns.ui.Say`, `Across` and `New` (`Modules/UI/Same.lua`), so a fill with nothing new writes nothing: a widget call costs the game far more than the Lua round it.
+- A click that changes what the route is made of asks `N.Ticked(why)`, never `N:Collect()`: that gathers every source in the click's own frame.
 - "--- turns" in the diagnostics: frames over 8, 16 and 33 ms of Flow's, what was in the worst, who was the dearest how often. Tests: `Modules/Tests/Turns.lua`, `WhoAsks.lua`.
 - `Modules/Nav/PlanJob.lua` (`ns.planJob`) makes the route's plan: one job at a time, `PJ.MS` (3) of each frame, `PJ.HAND_MS` for what the player asked for by hand, which goes first (`PJ.Hurry`: the Flow Router opened). `N.StartRoute`
   begins it, `N.PlanRoute` is the work, `N.NoteRoute` shows it, whole. What changes meanwhile (`N.planDirty`) begins it again, `N.REPLANS` times at most, then it's finished and the next one is due. It stands still in a fight unless asked for by hand.
@@ -1628,6 +1632,10 @@ route again when the flight isn't the way any more; `FS.Held` lets go once the w
 the flight puts you down) and `flown` (the ride in running yards), a zeppelin's (`C.RideGoal`) too: the planner's `far` measures the
 next leg from there. The diagnostics (`/flow dump`)
 has its line ("flight step").
+
+`Modules/Nav/TravelPromise.lua` (`ns.travelPromise`, 26.53.72): a travel step you've gone for (`RW.Went`, the measure of a broken promise) goes on being made by its source, `FS.Step` or `C.RideStep`, though the quickest
+way is another by now. `TP.Kept(prefix, me)` gives it with the step it leads to; `TP.Over` says when it's given up or can't be, `TP.Worth` when a way without a cast is clearly quicker (the planner's margin for a trip). `TP.End(why)` lets it go, and
+`P.KeepWhy` says that reason in a broken promise: code and theme `gone`, apart from `cut` (there, and left out) and `after` (it waits for a step that isn't planned; theme `waits`). A new source of travel steps asks `TP.Kept` too.
 
 A `routeKind` may say what it does on a custom route (`custom`): `"lines"` for the quest kinds (the picked lines stand in
 for them), `false` for a kind that starts unticked there (professions), nothing for an errand that starts ticked. While a

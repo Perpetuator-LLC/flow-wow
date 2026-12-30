@@ -27,7 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.71; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.72; unchecked)
+- [ ] (26.53.72) Open the world map with the Flow Router beside it and move the mouse slowly, then fast, over its rows. **See:** the map lights the step you point at, no stutter, and no row blinks, moves or changes its words.
+  Leave the list. **See:** the map is as it was. Then `/reload` and read "--- pauses". **See:** no "world map (full redraw)" and no "minimap areas". **(unchecked)**
+- [ ] (26.53.72) With the map open, finish or pick up a quest; then shut the map, do another, and open it. **See:** the list ends on the new route each time, with no row of the old one left under it; opened, the first step is right at once. Scroll
+  the list, fold a heading, switch the drawer's tabs, resize the map. **See:** rows, tabs and badges sit where they should. **(unchecked)**
+- [ ] (26.53.72) Hide a step from its menu, hide one for 2 levels, bring one back, and tick a kind of step off and on. **See:** the route follows within a second or two, with no pause at the click. **(unchecked)**
+- [ ] (26.53.72) When the route says to fly or take a zeppelin, walk toward it until you're within 150 yd, then wander 200 to 400 yd about town for two minutes. **See:** the step stays first (a step beside you may go in between, and it comes back).
+  Then pick another step. **See:** it goes. "--- broken promises" has no new "gone". **(unchecked)**
+
 - [ ] (26.53.71) With a spell on a click at an old rank (Escape, Options, Key Bindings, Click Casting), `/reload`, wait 10 seconds, open Flow Improvements. **See:** a row with the spell's icon,
   "Alt + Left click casts Mark of the Wild Rank 4: you know Rank 5". Click it. **See:** Flow Spell Ranks with that click and "Take macro". **(unchecked)**
 - [ ] (26.53.71) Open Click Casting. **See:** the card moves beside it, and a tab on the window opens and closes the card. Press Take macro, click that line in Click Casting, press Save.

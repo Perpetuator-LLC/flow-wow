@@ -2643,7 +2643,7 @@ end
 function N:SetProfArrow(on)
     ns.db.nav.profArrow = on and true or false
     if not on then ns.db.nav.profArrowSide = false; ns.db.nav.profArrowEcho = nil end   -- (0.35.597: "beside" is a way to show the faint arrow; 0.35.975: the echo too)
-    self:Collect()
+    N.Ticked("where your profession steps go")
 end
 -- (0.35.586) The faint profession arrow beside the main one instead of under it. (0.35.597: turning it
 -- on turns the faint arrow on: "it let me keep both the faint one underneath and the one on the side".)
@@ -2748,7 +2748,7 @@ function N:SetProfMode(mode)
     if N.arrowFrame then N.arrowFrame.stackSig = nil end
     local arrow = (mode == "under" or mode == "beside" or mode == "echo" or mode == "minimap")
     if (ns.db.nav.profArrow == true) ~= arrow then self:SetProfArrow(arrow)
-    elseif wasMini ~= (mode == "minimap") then self:Collect() end
+    elseif wasMini ~= (mode == "minimap") then N.Ticked("where your profession steps go") end
 end
 -- Flow Settings' two profession-arrow ticks and /flow nav profarrow set profArrow alone, and
 -- the "On the minimap only" default (profMinimap, set for everyone at 0.35.632) wins over it, so ticking
@@ -2777,7 +2777,7 @@ function N:Hide(key)
     if not key then return end
     ns.db.nav.hidden = ns.db.nav.hidden or {}
     ns.db.nav.hidden[key] = true
-    self:Collect()
+    N.Ticked("a step you hid")   -- (26.53.72: a source a frame, as for a tick; gathered whole in the click it was one frame of 118 ms)
 end
 
 -- Pure: a step you can't pay for waits, and says what it needs. -> true when it does
@@ -2899,7 +2899,7 @@ function N:HideFor(key, secs)
     ns.db.nav.hidden[key] = back
     ns:Print(string.format("hidden for %d minutes: it's back on the route at %s (or unhide it in the Flow Router)", math.floor(secs / 60 + 0.5), date("%H:%M", back)))
     C_Timer.After(secs + 1, function() N.planDirty = true; N.RequestCollect("a step hidden for a while is back") end)
-    self:Collect()
+    N.Ticked("a step you hid")
 end
 -- (26.51.18) Hidden until you're N.LATER_LEVELS levels higher. -> the level it's back at, or nil.
 function N:HideLevels(key, levels)
@@ -2910,7 +2910,7 @@ function N:HideLevels(key, levels)
     local at = N.LevelNow() + levels
     ns.db.nav.hidden[key] = { level = at }
     ns:Print(string.format("hidden for %d levels: it's back on the route at level %d (or unhide it in the Flow Router)", levels, at))
-    self:Collect()
+    N.Ticked("a step you hid")
     return at
 end
 -- The menu entry next to "Hide this step".
@@ -2946,7 +2946,7 @@ end)
 
 function N:Unhide(key)
     if ns.db.nav.hidden then ns.db.nav.hidden[key] = nil end
-    self:Collect()
+    N.Ticked("a step you brought back")
 end
 
 -------------------------------------------------------------------------------
@@ -3008,7 +3008,7 @@ end
 function N:SetGroup(group, on)
     ns.db.nav.kindGroups = ns.db.nav.kindGroups or {}
     ns.db.nav.kindGroups[group] = on and true or false
-    self:Collect()
+    N.Ticked()
 end
 function N:Includes(kind)
     local def = ns:Get("routeKind", kind)
@@ -3127,7 +3127,7 @@ function N:SetMode(mode)
     ns.db.nav.kinds = N.ModeKinds(mode, ns.db.nav.professions)
     for _, k in ipairs(N.Kinds()) do if k.def.set then k.def.set(ns.db.nav.kinds[k.key]) end end
     ns.db.nav.mode = mode   -- (its older saved name, kept in step)
-    self:Collect()
+    N.Ticked()
 end
 
 function N:Goals() return goals end
@@ -9811,7 +9811,7 @@ ns.commands.nav = function(arg)
             ns:Print("/flow nav unhide brings them all back")
         else
             cfg.hidden = {}
-            N:Collect()
+            N.Ticked("steps you brought back")
             ns:Print(n .. " hidden stop(s) back on the route.")
         end
     elseif arg == "arrow modern" or arg == "arrow 3d" or arg == "arrow flat" then

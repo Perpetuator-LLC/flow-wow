@@ -103,6 +103,16 @@ function U.Tabs(parent, opts)
 
     -- list: the tabs, left to right; width: the row's. The tabs that aren't in it are hidden.
     function row:Put(list, width)
+        -- (26.53.72) The same tabs in the same room: nothing to measure or place again.
+        local same = { tostring(width) }
+        for i, t in ipairs(list) do
+            same[i + 1] = table.concat({ t.key, tostring(t.icon), tostring(t.name), tostring(t.number), tostring(t.mark), tostring(t.dim), tostring(t.stretch) }, "\1")
+        end
+        if not U.New(self, "tabs", table.concat(same, "\2")) then
+            for _, t in ipairs(list) do self.tabs[t.key].item = t end
+            self:Choose(self.chosen, self.lit)
+            return
+        end
         local pic = self.tall - 4
         local needs = {}
         for i, t in ipairs(list) do
@@ -143,12 +153,14 @@ function U.Tabs(parent, opts)
         self.chosen, self.lit = chosen, lit
         local c = opts.tint and opts.tint() or ns.theme.muted
         for key, b in pairs(self.tabs) do
-            local on = key == chosen
+          local on = key == chosen
+          if U.New(b, "look", on, key == (lit or chosen), b.item and b.item.dim and true or false, c[1], c[2], c[3]) then
             b.bg:SetColorTexture(c[1], c[2], c[3], (key == (lit or chosen)) and 0.38 or on and 0.26 or 0.14)
             b.line:SetShown(on)
             if on then b.text:SetTextColor(1, 0.82, 0)
             elseif b.item and b.item.dim then b.text:SetTextColor(0.55, 0.55, 0.55)
             else b.text:SetTextColor(1, 1, 1) end
+          end
         end
     end
     return row

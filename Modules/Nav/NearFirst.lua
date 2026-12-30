@@ -81,5 +81,5 @@ ns.commands.nearfirst = function(arg)
     local set = arg == "on" or arg == "off"
     if set then ns.db.nearFirst = (arg == "on") end
     ns:Print("route finishes steps near you first: " .. (F.On() and "on" or "off") .. " (/flow nearfirst on|off)")
-    if set and ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if set then ns.nav.Ticked("near steps first") end
 end

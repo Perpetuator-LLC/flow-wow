@@ -647,7 +647,7 @@ end
 -- "Path opacity" or "Path moves" changed: the trail is drawn again if the map is open.
 function M.PathChanged()
     if WorldMapFrame and WorldMapFrame:IsShown() then
-        if trailOn() then pcall(M.Redraw, M) else pcall(drawDots) end
+        if trailOn() then pcall(M.Redraw, M, true) else pcall(drawDots) end
     end
 end
 -- "Clean trail on the world map" turned on or off: everything is drawn again if the map is open, as the
@@ -1017,7 +1017,7 @@ local function shapesSoon(c, mapID, owed)
     end, function(ok, err)
         if shapesJob == mine then shapesJob = nil end
         if not ok then M.NoteError("the areas on the map", err) end
-        if WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == mapID then pcall(M.Redraw, M) end
+        if WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == mapID then pcall(M.Redraw, M, true) end
         shapesReady = {}
     end)
     shapesJob = mine
@@ -1699,6 +1699,7 @@ local function collapsed() return ns.db.nav.mapListCollapsed == true end
 -- game's own side-panel button, and each opens and closes its own panel.
 function M:SetDrawer(open)
     ns.db.nav.mapListCollapsed = not open
+    if list then list:SetShown(open and ns.nav:PlayerPos() ~= nil) end   -- (at once: its rows follow, M.RouterShown)
     -- The list opens or closes even when drawing the route on the map fails
     -- ("I'm clicking the button for Flow Router to show the list and it
     -- doesn't pull out", 0.35.315): the failure is noted for the diagnostics.
@@ -1952,6 +1953,7 @@ local function buildButton()
         local c = theme().route
         local hot = self:IsMouseOver()
         local w, h = self:GetWidth(), self:GetHeight()
+        if not ns.ui.New(self, "draw", open, hot, w, h, c[1], c[2], c[3], self.round and true or false) then return end   -- (26.53.72: twice a second otherwise)
         local look = theme().ToggleLook(open, hot, c)
         self.look = look
         M.PaintToggle(self, look)
@@ -2079,17 +2081,19 @@ function M.MakeHandle(parent, size)
         go.gold[i] = t
     end
     function go:Paint(hot)
-        for _, t in ipairs(self.gold) do t:SetShown(self.selected == true) end
         local c = theme().route
         local on = self.active and true or false
+        local rc = self.ringColor or c   -- (o): the route colour (your waypoint's: green)
+        local under = hot == true and not on and ns.nav.CtrlHeld() and true or false
+        if not ns.ui.New(self, "paint", on, hot and true or false, self.selected == true, under, c[1] + 2 * c[2] + 4 * c[3], rc[1] + 2 * rc[2] + 4 * rc[3]) then return end
+        for _, t in ipairs(self.gold) do t:SetShown(self.selected == true) end
         self.bg:SetColorTexture(c[1], c[2], c[3], on and 0 or (hot and 0.55 or 0.18))
         for _, l in ipairs(self.arms) do
             l:SetColorTexture(1, 1, 1, hot and 1 or 0.8)
             l:SetShown(not on)
         end
-        self.under:SetShown(hot == true and not on and ns.nav.CtrlHeld())
+        self.under:SetShown(under)
         self.ring:SetShown(on); self.hole:SetShown(on); self.dot:SetShown(on)
-        local rc = self.ringColor or c   -- (o): the route colour (your waypoint's: green)
         self.ring:SetVertexColor(rc[1], rc[2], rc[3], 1)
         self.dot:SetVertexColor(rc[1], rc[2], rc[3], 1)
         self.hole:SetVertexColor(0.05, 0.05, 0.08, 1)
@@ -2311,9 +2315,14 @@ local function buildHelp(f)
     return q
 end
 
-local function buildList()
+-- rest: between its rows, for M.Make
+local function buildList(rest)
     local f = CreateFrame("Frame", "FlowMapRoute", WorldMapFrame)
-    f:HookScript("OnShow", function() ns.planJob.Hurry("route") end)   -- (26.53.55: a route being worked out is served first now)
+    f:HookScript("OnShow", function()
+        ns.planJob.Hurry("route")   -- (26.53.55: a route being worked out is served first now)
+        local ok, err = pcall(M.RouterShown)
+        if not ok then M.NoteError("the Flow Router's list", err) end
+    end)
     f:SetFrameStrata("HIGH")
     f:EnableMouse(false)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -2582,7 +2591,7 @@ local function buildList()
             local row = self:GetParent()
             hover:Enter(self)
             hoverKey, hoverSolo = row.key, false   -- (as it was when the row's own leave came first)
-            if M.none then setNone(nil); pcall(M.Redraw, M) end
+            if M.none then setNone(nil); M.Pointed() end
             ns.Tip(self, "ANCHOR_RIGHT")
             if self.active then
                 M:Preview(nil)   -- (another row's preview, kept while the mouse moved here, goes)
@@ -2715,7 +2724,10 @@ local function buildList()
         end)
         return r
     end
-    for i = 1, MAX_ROWS do f.rows[i] = f.NewRow(i) end
+    for i = 1, MAX_ROWS do
+        f.rows[i] = f.NewRow(i)
+        if rest then rest() end
+    end
     return f
 end
 
@@ -2883,29 +2895,43 @@ function M.ScrollNote(offset, fit, total, steps, held)
     return string.format("Rows %d-%d of %d: scroll with the mouse wheel", offset + 1, last, total)
 end
 
+-- The words at a row's right end. narrow: a reason, in a column of its own width (M.ReasonWidth)
+function M.SayRight(leg, words, narrow)
+    narrow = narrow and true or false
+    if not ns.ui.Say(leg, words) and leg.narrow == narrow then return end
+    leg.narrow = narrow
+    leg:SetWidth(0)
+    if narrow then leg:SetWidth(M.ReasonWidth(leg.GetUnboundedStringWidth and leg:GetUnboundedStringWidth() or leg:GetStringWidth())) end
+end
+
 -- One row of "On your way". e: M.WayRows'
 function M.FillWayRow(r, e)
     r.fold, r.foldSteps, r.members, r.isHidden, r.blocked = nil, nil, nil, false, nil
     r.more = e.more and e.tip or nil
-    r.leg:SetWidth(0)
-    r.leg:SetText("")
+    M.SayRight(r.leg, "")
     if e.more then
         r.key, r.goal = "ways", nil
         r.go:Hide()
-        r.text:SetText("|cff888888" .. e.more .. "|r")
+        ns.ui.Say(r.text, "|cff888888" .. e.more .. "|r")
     else
         r.key, r.goal = e.goal.key, e.goal
         r.go.active, r.go.selected = false, M.IsGameQuest(e.goal.key, M.GameQuest())
         r.go:Paint(r.go:IsMouseOver())
         r.go:Show()
-        r.text:SetText(ns.onYourWay.Row(e.goal))
+        ns.ui.Say(r.text, ns.onYourWay.Row(e.goal))
     end
     r:Show()
     if r.badge and ns.questLine then ns.questLine.SetBadge(r.badge, r.goal) end
 end
 function M._WayRows() return list and list.ways, list and list.way end   -- (tests)
 
-local function updateList()
+-- (26.53.72) The Flow Router, whole: only what's new is written (UI/Same.lua). rest: between two pieces, for M.FillRows,
+-- which does this over frames; nil: all of it now. A row's words and what a click on it does change together.
+local function updateList(rest)
+    rest = rest or M.NoRest
+    local pause = rest
+    if M.opening then M.opening, rest = nil, M.NoRest end   -- (just opened: no frame without the right first step)
+    if M.making and not list then M.making.Rush() end   -- (it's being made just now: the rest of that first)
     list = list or buildList()
     -- (Before anything else can fail: the list opens or closes.)
     if collapsed() or not ns.nav:PlayerPos() then list:Hide() end
@@ -2918,11 +2944,14 @@ local function updateList()
     if collapsed() then list:Hide() return end
     local okP, errP = pcall(place)
     if not okP then M.NoteError("placing the Flow Router", errP) end
+    M.showing = true   -- (its OnShow has nothing to do: this fills it)
     list:Show()
+    M.showing = nil
     local hidden = collapsed()
-    list.toggle.text:SetText("Flow Router")
-    list.toggle.state:SetText(hidden and "show" or "hide")
-    list.toggle.pm:SetTexture(hidden and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    ns.ui.Say(list.toggle.text, "Flow Router")
+    if ns.ui.Say(list.toggle.state, hidden and "show" or "hide") then
+        list.toggle.pm:SetTexture(hidden and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    end
     list.bg:SetShown(not hidden)
     list.title:SetShown(not hidden)
     list.hint:SetShown(not hidden)
@@ -2936,7 +2965,7 @@ local function updateList()
             -- Greyed out on Most XP or Shortest: a Custom route starts by
             -- adding a step (Add to my custom route, or its ^), not here. (Its tooltip says how.)
             rb:SetEnabled(on)
-            rb.label:SetText(on and ns.theme:ModeText("custom", "Custom route") or "|cff777777Custom route|r")
+            ns.ui.Say(rb.label, on and ns.theme:ModeText("custom", "Custom route") or "|cff777777Custom route|r")
         end
     end
     if hidden then
@@ -2950,6 +2979,7 @@ local function updateList()
         if list.more then list.more:Hide() end
         return
     end
+    rest()
     local following = (ns.party and ns.party:Following()) or (ns.partyHelp and ns.partyHelp:Joined())
     local nBlocked = ns.nav.blockedGoals and #ns.nav.blockedGoals or 0
     local profsOnly = ns.profFocus and ns.profFocus.On()
@@ -2959,26 +2989,26 @@ local function updateList()
     -- (26.53.5) Things that drop rarely from everything around: one step for all of them, after the route's (RareDrops.lua).
     local rare = ns.rareDrops.OnWay()
     local wayList = ns.onYourWay.List(plan, ns.rareDrops.OnWay(true))   -- (26.53.37: the groups found here; one elsewhere stays after the steps)
-    list.title:SetText(string.format("%s: %d steps, about %d yd%s%s",
+    local title = string.format("%s: %d steps, about %d yd%s%s",
         following and "Party route" or modeTitle or (profsOnly and ("|cff" .. ns.theme.profPointer.hex .. "Professions mode (no quests)|r")) or (ns.xpValue:IsCustom() and ns.theme:ModeText("custom", "Custom route")) or "Your route",
         (fold and #fold.rows or #plan) + #rare, plan[#plan] and plan[#plan].cum or 0,
         nBlocked > 0 and string.format("  |cffff7070(%d blocked, listed below)|r", nBlocked) or "",
         (ns.nav.zoneNote and ("  |cff888888" .. ns.nav.zoneNote .. "|r") or "")
-            .. ((modeTitle or profsOnly) and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or "") .. (modeTitle and "  |cff888888(click: change)|r" or "")))
+            .. ((modeTitle or profsOnly) and ns.focus.State() == "first" and ("  " .. ns.theme:ModeText("custom", "(changed by you)")) or "") .. (modeTitle and "  |cff888888(click: change)|r" or ""))
     list.modeBtn:SetShown(modeTitle ~= nil)
-    if #plan == 0 and #rare == 0 then list.title:SetText(profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above).") end
+    if #plan == 0 and #rare == 0 then title = profsOnly and ns.profFocus.EmptyText() or ns.routeMode.Ask("empty") or "Nothing on this route right now. Try Route: Optimal (above)." end
     -- A dungeon run's steps on another continent (not on the route): where they are.
     local away = awayStops()
     if #plan == 0 and #away > 0 then
-        list.title:SetText(string.format("Nothing on this continent. %s",
-            ns.dungeons.TravelHint(away[1].cont, UnitFactionGroup("player")) or ""))
+        title = string.format("Nothing on this continent. %s", ns.dungeons.TravelHint(away[1].cont, UnitFactionGroup("player")) or "")
     end
     -- (26.53.9) Your custom route waits: why, in the title, not only once in chat (Focus.lua).
     local waits = not following and ns.focus.WaitText()
-    if waits then list.title:SetText((list.title:GetText() or "") .. "\n" .. ns.theme:ModeText("custom", waits)) end
+    if waits then title = title .. "\n" .. ns.theme:ModeText("custom", waits) end
     -- Your quest log is nearly full: no new quests for now (LeanLog.lua).
     local lean = ns.leanLog.RouterLine(#plan)
-    if lean then list.title:SetText((list.title:GetText() or "") .. "\n|cff9a9a9a" .. lean .. "|r") end
+    if lean then title = title .. "\n|cff9a9a9a" .. lean .. "|r" end
+    ns.ui.Say(list.title, title)
     -- The title has its words now, and it can take two lines or more ("... (4 blocked, listed below)  Finish the
     -- Barrens first"): your waypoint's line, your professions' (0.35.623) and the rows go under it, one under
     -- another (0.35.279: "it runs into the first line under it").
@@ -2998,6 +3028,7 @@ local function updateList()
     -- (26.52.125) Your professions, a tab each in one row, and the drawer under them (ProfDrawer.lua).
     local PD = ns.profDrawer
     local tabs, kept = false, 0
+    rest()
     if PD then
         local okD, errD = pcall(function()
             if folded then
@@ -3012,18 +3043,17 @@ local function updateList()
     end
     local wayRows = folded and {} or M.WayRows(wayList, M.waysOpen, M.HeadFit(list:GetHeight(), layout(tabs, kept, 0), 99) - M.WAY_LEAVE)
     local head = layout(tabs, kept, #wayRows)
+    local labels = ns.nav:PlanLabels(plan)
+    rest()
+    -- (From here to the rows' own words nothing rests: the head and the rows under it move together.)
     if tabs then PD.Place(head) end
-    local function put(r, y)
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 8, y)
-        r:SetPoint("TOPRIGHT", -8, y)
-    end
+    local put = ns.ui.Across
     if head.wp then put(list.wp, head.wp) end
     if head.prof then put(list.profRow, head.prof) end
     list.way:SetShown(head.way ~= nil)
     if head.way then
         put(list.way, head.way)
-        list.way.text:SetText((folded and "+ " or "- ") .. ns.onYourWay.TITLE .. (folded and #wayList > 0 and string.format(" (%d)", #wayList) or ""))
+        ns.ui.Say(list.way.text, (folded and "+ " or "- ") .. ns.onYourWay.TITLE .. (folded and #wayList > 0 and string.format(" (%d)", #wayList) or ""))
     end
     for k, e in ipairs(wayRows) do
         local r = list.ways[k]
@@ -3034,7 +3064,6 @@ local function updateList()
     for k = #wayRows + 1, #list.ways do list.ways[k]:Hide() end
     for i = 1, MAX_ROWS do put(list.rows[i], head.rows - (i - 1) * ROW_H) end
     M.listHead = head   -- (tests)
-    local labels = ns.nav:PlanLabels(plan)
     local fit = M.HeadFit(list:GetHeight(), head, MAX_ROWS)
     -- Route steps first, then blocked steps (lock + reason), then (if
     -- ticked) hidden steps, greyed out.
@@ -3067,10 +3096,11 @@ local function updateList()
     M.listTotal, M.listFit = #entries, fit
     local off = M.listOffset
     local note = M.ScrollNote(off, fit, #entries, nRoute, #entries - nRoute)
-    list.more:SetText(note or "")
+    ns.ui.Say(list.more, note or "")
     list.more:SetShown(note ~= nil)
     local gameQuest = M.GameQuest()
     for i = 1, MAX_ROWS do
+        if i > 1 then pause() end
         local r, e = list.rows[i], entries[i + off]
         r.fold, r.foldSteps, r.members = nil, nil, nil
         if e and i <= fit and e.fold then
@@ -3079,10 +3109,8 @@ local function updateList()
             r.fold, r.foldSteps = e.fold, e.steps
             r.go:Hide()
             local text, right = M.FoldWords(e.fold, e.steps, M.openFolds[e.fold])
-            r.text:SetText(text)
-            r.leg:SetWidth(0)
-            r.leg:SetText(right)
-            r.leg:SetWidth(M.ReasonWidth(r.leg.GetUnboundedStringWidth and r.leg:GetUnboundedStringWidth() or r.leg:GetStringWidth()))
+            ns.ui.Say(r.text, text)
+            M.SayRight(r.leg, right, true)
             r:Show()
         elseif e and i <= fit and e.stop then
             local s = e.stop
@@ -3095,9 +3123,8 @@ local function updateList()
             r.go:Paint(r.go:IsMouseOver())
             r.go:Show()
             r.members = e.members   -- (0.35.861: an area's kills, one row: Areas.lua)
-            r.text:SetText(ns.nav:FormatStop(e.i, s.goal, labels[e.i], e.members))
-            r.leg:SetWidth(0)
-            r.leg:SetText(string.format("+%d yd", e.leg or s.leg or 0))
+            ns.ui.Say(r.text, ns.nav:FormatStop(e.i, s.goal, labels[e.i], e.members))
+            M.SayRight(r.leg, string.format("+%d yd", e.leg or s.leg or 0))
             r:Show()
         elseif e and i <= fit and e.way then
             local g = e.way
@@ -3105,28 +3132,24 @@ local function updateList()
             r.go.active, r.go.selected = false, false
             r.go:Paint(r.go:IsMouseOver())
             r.go:Show()
-            r.text:SetText(ns.nav:FormatStop(0, g))
-            r.leg:SetWidth(0)
-            r.leg:SetText("|cff888888" .. (ns.rareDrops.ZoneWords(g) or "elsewhere") .. "|r")
+            ns.ui.Say(r.text, ns.nav:FormatStop(0, g))
+            M.SayRight(r.leg, "|cff888888" .. (ns.rareDrops.ZoneWords(g) or "elsewhere") .. "|r")
             r:Show()
         elseif e and i <= fit and e.blocked then
             local b = e.blocked
             r.key, r.isHidden, r.blocked, r.goal = b.key, false, b, b
             r.go:Hide()
             local text, why = ns.nav:FormatBlocked(b)
-            r.text:SetText(e.folded and ("   " .. text) or text)   -- (a step of an opened fold, set in under its line)
+            ns.ui.Say(r.text, e.folded and ("   " .. text) or text)   -- (a step of an opened fold, set in under its line)
             -- (Never wider than the row has room for: the rest is in its tooltip.)
-            r.leg:SetWidth(0)
-            r.leg:SetText(why)
-            r.leg:SetWidth(M.ReasonWidth(r.leg.GetUnboundedStringWidth and r.leg:GetUnboundedStringWidth() or r.leg:GetStringWidth()))
+            M.SayRight(r.leg, why, true)
             r:Show()
         elseif e and i <= fit and e.away then
             local g = e.away.goal
             r.key, r.isHidden, r.blocked, r.goal = g.key, false, nil, g
             r.go:Hide()
-            r.text:SetText("|cff9a9a9a" .. (g.text or g.title or "?") .. "|r")
-            r.leg:SetWidth(0)
-            r.leg:SetText("|cffffd200" .. (ns.dungeons.CONTINENTS[e.away.cont] or "other continent") .. "|r")
+            ns.ui.Say(r.text, "|cff9a9a9a" .. (g.text or g.title or "?") .. "|r")
+            M.SayRight(r.leg, "|cffffd200" .. (ns.dungeons.CONTINENTS[e.away.cont] or "other continent") .. "|r")
             r:Show()
         elseif e and i <= fit and e.hidden then
             local h = e.hidden
@@ -3134,9 +3157,8 @@ local function updateList()
             r.go:Hide()
             -- (0.35.871) A step hidden for a while says when it comes back.
             local until_ = ns.nav.HiddenUntilText and ns.nav.HiddenUntilText(ns.db.nav.hidden and ns.db.nav.hidden[h.key])
-            r.text:SetText("|cff777777(" .. (until_ or "hidden") .. ") " .. (h.text or h.title or "?") .. "|r")
-            r.leg:SetWidth(0)
-            r.leg:SetText("|cff777777click to show|r")
+            ns.ui.Say(r.text, "|cff777777(" .. (until_ or "hidden") .. ") " .. (h.text or h.title or "?") .. "|r")
+            M.SayRight(r.leg, "|cff777777click to show|r")
             r:Show()
         else
             r:Hide()
@@ -3147,12 +3169,56 @@ local function updateList()
         end
     end
 end
-M._updateList = function() updateList() end   -- (tests, and ProfDrawer.lua when its drawer opens or closes)
+function M.NoRest() end
+local filling, again   -- the fill that's under way (a handle of P.Spread), and whether another was asked for meanwhile
+-- All of it now: what a click on the list itself does (the wheel, a fold, the professions' drawer), and the tests.
+local function fillNow()
+    if filling then filling.Stop() end   -- (this one has all of it, and newer)
+    filling, again = nil, nil
+    updateList()
+    M.rowsPlan = ns.nav.plan
+end
+M._updateList, M._UpdateList = fillNow, fillNow
+-- (26.53.72) The rows brought up to date, a few ms a frame in Flow's one line (Turns.lua): one fill at a time, the top rows
+-- first. Asked for again meanwhile, or with a new route by then, it's done once more after.
+-- hand: you clicked or opened it; now: its first piece in this very frame
+function M.FillRows(hand, now)
+    if not ns.planJob.On() then fillNow() return end
+    if filling then
+        again = true
+        filling.hand = filling.hand or hand
+        return
+    end
+    local plan, first = ns.nav.plan, now
+    local mine = ns.perf.Spread("world map: the Flow Router's rows", updateList, function(ok, err)
+        filling = nil
+        if ok then M.rowsPlan = plan else M.NoteError("the Flow Router's list", err) end
+        local more = again or ok and ns.nav.plan ~= plan
+        again = nil
+        if more and M.MapOpen() then M.FillRows() end
+    end, function(_, go, h)
+        h.hand = h.hand or hand
+        if first then first = nil; filling = h; go() else ns.turns.Next(go, h) end
+    end)
+    if not mine.over then filling = mine end
+end
+-- The Router comes up with the map, before Flow's own look at it: the first rows are written in that frame. Rows of a route
+-- that isn't yours any more aren't shown meanwhile.
+function M.RouterShown()
+    if M.showing or not (ns.planJob.On() and list and list.rows and ns.nav) or collapsed() then return end
+    if M.rowsPlan ~= ns.nav.plan then
+        for _, r in ipairs(list.rows) do r:Hide() end
+        for _, r in ipairs(list.ways) do r:Hide() end
+    end
+    if filling then filling.Stop(); filling, again = nil, nil end   -- (begun while it was shut: from the top, now)
+    M.opening = true
+    M.FillRows(true, true)
+end
 -- The mouse wheel over the list: up is towards the top.
 function M.ScrollList(delta)
     local was = M.listOffset or 0
     M.listOffset = M.ScrollClamp(was - (delta or 0) * M.SCROLL_STEP, M.listTotal, M.listFit)
-    if M.listOffset ~= was then updateList() end
+    if M.listOffset ~= was then fillNow() end
     return M.listOffset
 end
 
@@ -3170,7 +3236,7 @@ function M.Hover(key, goal)
     end
     hoverKey, hoverSolo = key, key ~= nil
     M.OffPlan(goal)
-    if M.MapOpen() then pcall(M.Redraw, M) end
+    M.Pointed()
 end
 -- (26.53.37) The step pointed at isn't in the route's order (held back, hidden, a group of rare things): the map shows its
 -- places alone, as it does a step's. Pointing at one of those lit nothing: the map only looked for it among the route's.
@@ -3225,7 +3291,7 @@ function M.PointAt(key, goal)
     hoverKey, hoverSolo, previewKey = key, true, nil   -- (a dot's preview, from this row or the last, goes)
     M.OffPlan(goal)
     if ns.minimapPin then ns.minimapPin:SetHover(ns.onYourWay.Placed(goal, (ns.nav:PlayerPos() or {}).map)) end
-    M:Redraw()
+    M.Pointed()
 end
 function M._HoverKey() return hoverKey end
 function M._PreviewKey() return previewKey end
@@ -3239,7 +3305,7 @@ function M.HoverClear()
     if ns.minimapPin then ns.minimapPin:SetHover(nil) end
     if hoverKey == nil and previewKey == nil and not none then return end
     hoverKey, hoverSolo, previewKey = nil, false, nil
-    pcall(M.Redraw, M)
+    M.Pointed()
 end
 
 -- (26.52.64) Pointing at the professions' line, here or in the Flow Tracker: the map shows the place it's about,
@@ -3260,7 +3326,7 @@ function M.HoverProf(owner, T)
     elseif T then setNone(M.NoneText(M.NoneWhy(T.goal)))
     else setNone(M.NoneText("Your professions", "nothing to go to right now")) end
     hoverKey, hoverSolo, previewKey = key, key ~= nil, nil
-    if M.MapOpen() then pcall(M.Redraw, M) end
+    M.Pointed()
     return T, stop
 end
 -- (26.52.108) Pointing at something of a profession's with places of its own, not the arrow's target (a kind of herb,
@@ -3272,7 +3338,7 @@ function M.HoverStop(stop, what, why)
     if stop then offStop = stop; setNone(M.StopElsewhere(stop), false)
     else setNone(what and M.NoneText(what, why) or nil) end
     hoverKey, hoverSolo, previewKey = key, key ~= nil, nil
-    if M.MapOpen() then pcall(M.Redraw, M) end
+    M.Pointed()
 end
 -- What the pointed-at line is about: its target and what the map shows for it.
 function M.ProfPointed()
@@ -3631,10 +3697,11 @@ M.drawMark = ns.perf.Marker("world map (full redraw)")
 M.areaCost = { cost = 0 }
 -- The areas a redraw had no room for: the next one adds them.
 function M.Rest()
-    ns.turns.Once("world map: more areas", function() if M.MapOpen() then pcall(M.Redraw, M) end end, M.areaCost)
+    ns.turns.Once("world map: more areas", function() if M.MapOpen() then pcall(M.Redraw, M, true) end end, M.areaCost)
 end
--- rowsLater: the Flow Router's rows beside the map in a frame of their own (nobody clicked: M:Tick)
-local function fullDraw(rowsLater)
+-- mapOnly: what's drawn on the map alone. What the mouse points at changes no row of the Flow Router beside it.
+local function fullDraw(mapOnly)
+    M.pointDue = nil   -- (this draws what's pointed at)
     M.drawMark()
     local c = canvas()
     if not (c and M.MapOpen() and ns.nav and ns.db.nav.mapRoute ~= false) then return end
@@ -3755,12 +3822,10 @@ local function fullDraw(rowsLater)
     if owed and #owed > 0 then shapesSoon(c, mapID, owed) elseif M.moreAreas then M.Rest() end
     drawTrail()
     M.drawMark("path")
-    if rowsLater and ns.planJob.On() then
-        ns.perf.Soon("world map: the Flow Router's rows", function() if M.MapOpen() then updateList() end end)
-    else
-        updateList()
+    if not mapOnly then
+        M.FillRows(true)
+        M.drawMark("the Flow Router's rows")
     end
-    M.drawMark("the Flow Router's rows")
 end
 -- (26.53.66) Before the first draw of a session, its parts are made: the points, the Flow Router beside the map. A few ms a
 -- frame, so the map opens at once and the route is on it a moment later. -> true when there was something to make
@@ -3777,21 +3842,39 @@ function M.Make(done)
             rest()
         end
         if ns.nav:PlayerPos() then
-            list = list or buildList()
+            list = list or buildList(rest)
             rest()
             button = button or buildButton()
         end
-    end, done)
+    end, function(...)
+        M.making = nil
+        if done then done(...) end
+    end)
     h.hand = true
+    M.making = h
     return true
 end
 M.PINS_FIRST = 25
 
 -- Everything drawn again: on a click, hover, preview, colour or waypoint
 -- change (whoever calls it), and when the map opens.
-function M:Redraw(rowsLater)
+function M:Redraw(mapOnly)
     ns.startUp.Need("route")   -- (you look at the map just after a load: the route is gathered now)
-    fullDraw(rowsLater)
+    fullDraw(mapOnly)
+end
+-- (26.53.72) The mouse points at something else: the map is drawn for it once, in the next frame with room, however many
+-- rows it went over. Each row entered and each one left drew the whole map and filled every row of the Flow Router again:
+-- six times in one frame, 68 ms.
+M.pointCost = { hand = true, cost = 0 }
+function M.Pointed()
+    if not M.MapOpen() then return end
+    local function draw()
+        local ok, err = pcall(M.Redraw, M, true)
+        if not ok then M.NoteError("drawing the map", err) end
+    end
+    if not ns.planJob.On() then draw() return end
+    M.pointDue = true
+    ns.turns.Once("world map: what you point at", function() if M.pointDue and M.MapOpen() then draw() end end, M.pointCost)
 end
 
 -- The map's 0.5 s tick. Only when something on it changed (changed())
@@ -3831,12 +3914,12 @@ local function keepUp()
         if trailOn() then
             local now = GetTime()
             if M.TrailRedrawDue(lastTrailRedraw, now) then lastTrailRedraw = now; return true end
-            updateList()
+            M.FillRows()
             return false
         end
         drawDotsTimed()
     end
-    updateList()
+    M.FillRows()
     return false
 end
 keepUp = ns.perf.Wrap("world map (keeping up with you)", keepUp)
@@ -3847,7 +3930,7 @@ function M:Tick()
     if not ns.planJob.On() then M:Redraw() return end
     ns.turns.Once("world map: redraw", function()
         if not M.MapOpen() then return end
-        local ok, err = pcall(M.Redraw, M, true)
+        local ok, err = pcall(M.Redraw, M)
         if not ok then M.NoteError("drawing the map", err) end
     end, M.tickCost)
 end
@@ -3923,7 +4006,7 @@ end
 function M:Preview(key)
     if previewKey == key then return end
     previewKey = key
-    pcall(M.Redraw, M)
+    M.Pointed()
 end
 
 ns:OnLoad(function()
@@ -3937,8 +4020,8 @@ ns:OnLoad(function()
             -- Just opened: draw it all; open: keep up (cheap unless it changed).
             local ok, err
             if open then ok, err = pcall(M.Tick, M)
-            elseif M.Make(function() if M.MapOpen() then pcall(M.Redraw, M, true) end end) then ok = true
-            else ok, err = pcall(M.Redraw, M, true) end
+            elseif M.Make(function() if M.MapOpen() then pcall(M.Redraw, M) end end) then ok = true
+            else ok, err = pcall(M.Redraw, M) end
             if not ok then M.NoteError("drawing the map", err) end
             open = true
         else
@@ -4033,8 +4116,6 @@ ns:OnLoad(function()
             .. "joined by lines, in place of every step's own point. A zone's own map shows each step as before.",
         get = M.OverviewOn, set = M.SetOverview }
 end)
-M._UpdateList = updateList
-
 -- The diagnostics' "world map" lines: is the Flow Router open, where, and
 -- did drawing fail.
 function M.Lines()

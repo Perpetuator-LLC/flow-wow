@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.72
+
+Not checked in game yet:
+
+- **A flight or zeppelin you've set off for stays on your route.** Flow said "Fly from Orgrimmar to Thunder Bluff". On the walk past the auction house the step vanished, the arrow turned to the bank, and that same flight was taken four minutes later. Flow makes such a step new each time from the quickest way at that moment, so a travel spell or a slightly quicker flight was enough to lose it. Now, once you've gone for it, it stays until you take it, the step it leads to is done, or you choose something else. It also goes when you walk well away from it, or when walking or another flight is clearly quicker.
+- **Pointing at steps with the world map open is smoother.** Each row you passed drew the whole map and wrote every row of the Flow Router again, several times a frame: up to 64 ms for one drawing. Now the map is drawn once, in the next frame with room, and the rows stay as they are. A new route fills the list from the top over a few frames, and when you open the map the first step is right from the first frame.
+- **The Flow Router writes only what changed.** With the map open it wrote every word, place and colour again twice a second.
+- **Hiding a step, bringing one back, or ticking a kind of step no longer holds the game for a moment.** The route is gathered over the next frames instead of all at once in the click (118 ms, once).
+- A broken promise in the diagnostics now says whether the step was cut from the plan, had to wait, or wasn't there any more, and then why. The three put down to "the cut to the nearest" so far were all flights that had gone.
+
 ## 26.53.71
 
 Not checked in game yet:

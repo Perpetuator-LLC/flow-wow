@@ -58,8 +58,8 @@ ns:Register("test", "click: Later hides a step for 2 levels, and never turns a p
     local was = { H[key], H[key2], N.levelSeen }
     local ok, err = pcall(function()
         local collected = 0
-        local oldC, oldP = N.Collect, ns.Print
-        N.Collect, ns.Print = function() collected = collected + 1 end, function() end
+        local oldC, oldP = N.Ticked, ns.Print   -- (26.53.72: over frames, no longer whole in the click)
+        N.Ticked, ns.Print = function() collected = collected + 1 end, function() end
         local okC, errC = pcall(function()
             local item = N.LaterLevelsItem({ key = key })
             t:eq(item.text, "Later: hide for 2 levels", "the menu entry")
@@ -78,7 +78,7 @@ ns:Register("test", "click: Later hides a step for 2 levels, and never turns a p
             t:eq(N.ExpireHidden(copy, time(), N.LevelNow()), 1, "at the level: it's back")
             t:eq(copy[key], nil, "gone from the hidden list")
         end)
-        N.Collect, ns.Print = oldC, oldP
+        N.Ticked, ns.Print = oldC, oldP
         if not okC then error(errC, 0) end
     end)
     H[key], H[key2], N.levelSeen = was[1], was[2], was[3]

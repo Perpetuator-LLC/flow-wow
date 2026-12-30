@@ -544,8 +544,9 @@ function QL.SetBadge(b, goal)
     badge = ok and badge or nil
     b.badge, b.goal = badge, goal
     if badge then
-        b.text:SetText(badge.kind == "dungeon" and "|cffffd200D|r" or badge.text)
-        b:SetWidth(math.max(18, (b.text:GetStringWidth() or 12) + 8))
+        if ns.ui.Say(b.text, badge.kind == "dungeon" and "|cffffd200D|r" or badge.text) then
+            b:SetWidth(math.max(18, (b.text:GetStringWidth() or 12) + 8))
+        end
         b:Show()
     else
         b:Hide()

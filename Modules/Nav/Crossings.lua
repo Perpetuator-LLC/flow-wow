@@ -843,7 +843,9 @@ function C.RideStep(me)
     local N, T = ns.nav, ns.transit
     if not (N and T and T.Way and N.plan and me) then return nil end
     -- (0.35.852: the step a zeppelin step leading the plan was made for, as a flight's: FlightStep.lua FS.Target.)
-    local target = ns.flightStep and ns.flightStep.Target(N.plan)
+    local TP = ns.travelPromise
+    local gone, wentFor = TP.Kept("ride:", me)   -- (26.53.72: the one you've gone for)
+    local target = wentFor or ns.flightStep and ns.flightStep.Target(N.plan)
     if not (target and target.point and target.point.wx and target.point.cont == me.cont) then return nil end
     -- (26.52.50) By the one walk estimate every caller uses (N.WalkEstimate). With none given the walk was the straight
     -- line, so the log said "on foot ~1m 41s: walking" of the bank in the same second the flight step read 6 minutes.
@@ -853,8 +855,18 @@ function C.RideStep(me)
         walk, how = w, h
     end
     local ok, way = pcall(T.Way, me, target.point, walk, how)
-    if not (ok and way and way.kind == "ride" and way.dock and way.point) then return nil end
-    local key, side = C.RideOf(way.dock)
+    way = ok and way or nil
+    local key, side
+    if way and way.kind == "ride" and way.dock and way.point then key, side = C.RideOf(way.dock) end
+    if gone and gone.key ~= "ride:" .. tostring(key) then
+        local was, speed = C.ride, N.TripSpeed()
+        local ride = was and gone.key == "ride:" .. was.key and ns:Get("crossing", was.key)
+        if not ride then TP.End("you've ridden it, or it isn't known any more")
+        elseif not TP.Worth(TP.Seconds(me, was.board, tonumber(ride.sec) or 0, was.land, target.point, speed),
+            TP.OtherSec(way, walk and walk / speed), speed) then TP.End("another way there is clearly quicker")
+        else key, side, way = was.key, was.side, { point = was.board } end
+    end
+    if not key then return nil end
     local cr = key and ns:Get("crossing", key)
     if not (cr and cr.a and cr.b) then return nil end
     -- (0.35.775) Remembered: board at this tower and land at the other, and the step it's for stays first (C.Tick).
@@ -862,7 +874,7 @@ function C.RideStep(me)
     for _, e in ipairs(C.List()) do if e.key == key then land = e[side == "a" and "b" or "a"] end end
     if land then
         local was = C.ride
-        C.ride = { key = key, forStep = target.goal.key, board = way.point, land = land,
+        C.ride = { key = key, side = side, forStep = target.goal.key, board = way.point, land = land,
                    boardedAt = was and was.key == key and was.boardedAt or nil }
     end
     return C.RideGoal(key, cr, cr[side], cr[side == "a" and "b" or "a"], way.point, target.goal, land)

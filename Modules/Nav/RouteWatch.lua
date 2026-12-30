@@ -390,8 +390,11 @@ RW.AT_TRAVEL = 150   -- yards from a travel step's spot
 function RW.Broken(c)
     if type(c) ~= "table" or not c.onRoute or c.picked or c.onTheWay then return false end
     -- (0.35.927: c.login: the step first when you logged out, a promise however far you'd gone: LoginPromise.lua.)
-    local went = (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50) or c.atTravel or c.login
-    return went and true or false
+    return RW.Went(c) or c.login and true or false
+end
+-- Pure: have you gone for a step? c: { progress, elapsed, atTravel } (TravelPromise.lua asks too)
+function RW.Went(c)
+    return (c.progress or 0) >= RW.PROMISE_YARDS or ((c.elapsed or 0) >= RW.PROMISE_SECS and (c.progress or 0) > 50) or c.atTravel and true or false
 end
 -- Pure: the kind of rule that took over. c: { newKey, newText, added = { texts }, forcedBy, oldAway, steadyWon }
 RW.THEMES = {
@@ -404,6 +407,7 @@ RW.THEMES = {
     travel = "a flight or zeppelin you went for lost the step it was for",
     waits = "the step was made to wait for another (an escort, a pickup or a hand-in put before it)",   -- (0.35.863)
     cut = "the step fell out of the steps planned (the cut to the nearest)",                -- (0.35.863)
+    gone = "the step itself wasn't there any more: what makes it had let it go (the record says why)",   -- (26.53.72)
     login = "the step first when you logged out (or reloaded) wasn't first after it",       -- (0.35.927)
     countdown = "a quicker way was taken by the countdown, not by your click (Flow Settings: Take a quicker way by itself)",   -- (0.35.945)
     other = "reordered, cause not known",
@@ -427,8 +431,9 @@ function RW.Theme(c)
     if c.took == "countdown" then return "countdown" end   -- (0.35.945: whatever went first, the countdown let it)
     if c.forcedBy == "urgent" then return "urgent" end
     if c.login then return "login" end   -- (0.35.927: whatever took over, it did so across a logout)
-    if c.keep == "waits" then return "waits" end
+    if c.keep == "waits" or c.keep == "after" then return "waits" end
     if c.keep == "cut" then return "cut" end
+    if c.keep == "gone" then return "gone" end   -- (26.53.72: a travel step not made again; it was counted as "cut")
     if c.travel and not c.steadyWon then return "travel" end   -- (0.35.852)
     if key:find("^cross:") or key:find("^ride:") or key:find("^tour:") then return "crossing" end
     local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true,
@@ -607,6 +612,8 @@ function RW.Changed(old, new, steps, why, now)
             e.via = PL.firstRefused.via   -- (0.35.909: or what it waits for goes first, P.ReadyDep)
         elseif PL and PL.travelHold and PL.travelHold.released and PL.travelHold.key == RW.forced.key then
             e.letGo = true   -- (0.35.852: a travel step let go, clearly beaten: Planner.lua, not a planner fault)
+            local TP = ns.travelPromise
+            if TP.went and TP.went.key == RW.forced.key then TP.End("another order of your steps is clearly shorter") end
         elseif RW.PutOff(PL and PL.beside, RW.forced.key, new.key) then
             e.beside = true   -- (26.52.17: a step beside you, or on your way, goes first and it comes after: Beside.lua)
         elseif RW.forced.key ~= new.key then

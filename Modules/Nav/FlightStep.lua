@@ -198,11 +198,12 @@ end
 --   past it. Nothing first: the flight step while its step (or the flight step itself) was first before.
 function FS.First(goals, first, by, prev)
     if by == "flight" then return nil end
+    local w = ns.travelPromise.went   -- (26.53.72: the one you've gone for, also after something urgent in between)
     for _, g in ipairs(goals or {}) do
         if type(g) == "table" and g.flightFor then
             if first then
                 if first == g.flightFor then return g.key end
-            elseif prev and (prev == g.flightFor or prev == g.key) then
+            elseif prev and (prev == g.flightFor or prev == g.key) or w and w.key == g.key then
                 return g.key
             end
         end
@@ -286,19 +287,36 @@ function FS.Choose(me, pt)
     return fly, way, walkSec
 end
 
+-- (26.53.72) The flight you've gone for (TravelPromise.lua; w: TP.Kept's), when the quickest way now is another. me: you;
+-- pt: the step it's for; fly, way, walkSec: FS.Choose's -> { from, to, sec } to keep, or nil
+function FS.KeepWent(w, fly, way, walkSec, me, pt)
+    if not w then return nil end
+    local TP, N = ns.travelPromise, ns.nav
+    local from, to = w.key:match("^fly:(.-)>(.+)$")
+    if fly and fly.from == from and fly.to == to then return nil end
+    local flights = ns.db.flights or {}
+    if not (from and flights[from] and flights[from].wx) then TP.End("its flight path isn't known any more") return nil end
+    local speed = N.TripSpeed()
+    local sec = TP.Seconds(me, flights[from], N.FlightSeconds(from, to), flights[to], pt, speed)
+    if not TP.Worth(sec, TP.OtherSec(way, walkSec), speed) then TP.End("another way there is clearly quicker") return nil end
+    return { from = from, to = to, sec = sec }
+end
+
 -- (26.52.50) While a flight step is on the route: is it still the way? The route is gathered on an event or once a
 -- quiet minute, so a flight that had stopped being quickest stayed first until then, or until a /reload. Looked at
 -- every FS.LOOK seconds; when it isn't, the route is gathered again, once for each time it goes up.
 FS.LOOK = 5
 function FS.Recheck()
-    local N, cur = ns.nav, FS.current
+    local N, cur, TP = ns.nav, FS.current, ns.travelPromise
+    TP.Look()   -- (a zeppelin's too)
     if not (FS.last and cur and N and N.plan) or cur.gone or (UnitOnTaxi and UnitOnTaxi("player")) then return false end
     local me = N:PlayerPos()
-    local target = FS.Target(N.plan)
+    local w, wentFor = TP.Kept("fly:", me)
+    local target = wentFor or FS.Target(N.plan)
     local pt = target and target.point
     if not (me and me.wx and pt and pt.wx and pt.cont == me.cont and target.goal and target.goal.key == cur.forKey) then return false end
-    local fly, _, walkSec = FS.Choose(me, pt)
-    if fly or FS.KeepHere(cur, cur.forKey, nil, me, ns.db.flights) or FS.Held(cur, cur.forKey, GetTime(), nil, walkSec) then return false end
+    local fly, way, walkSec = FS.Choose(me, pt)
+    if fly or FS.KeepHere(cur, cur.forKey, nil, me, ns.db.flights) or FS.KeepWent(w, fly, way, walkSec, me, pt) or FS.Held(cur, cur.forKey, GetTime(), nil, walkSec) then return false end
     cur.gone = true
     ns:Log("nav", string.format("flight step: %s to %s isn't the way to %s any more: walking is as quick", tostring(cur.from), tostring(cur.to), tostring(cur.forKey)))
     N.RequestCollect("a flight that isn't the way any more")
@@ -323,18 +341,26 @@ function FS.Step(me)
     local N, T = ns.nav, ns.transit
     if not (N and T and T.Way and N.plan and me and me.wx) then return nil end
     if UnitOnTaxi and UnitOnTaxi("player") then return nil end
-    local target = FS.Target(N.plan)
+    local w, wentFor = ns.travelPromise.Kept("fly:", me)
+    local target = wentFor or FS.Target(N.plan)
     local pt = target and target.point
     if not (pt and pt.wx and pt.cont == me.cont and target.goal) then FS.current, FS.cand = nil, nil return nil end
     local now = GetTime()
     local fly, way, walkSec = FS.Choose(me, pt)
     -- (0.35.880) At the flight master of the flight shown for this step: that flight stays.
     local kept = FS.KeepHere(FS.current, target.goal.key, fly, me, ns.db.flights)
+    local went = not kept and FS.KeepWent(w, fly, way, walkSec, me, pt) or nil
+    if went then
+        kept = went
+        if not (FS.current and FS.current.forKey == target.goal.key and FS.current.from == went.from and FS.current.to == went.to) then
+            FS.current = { forKey = target.goal.key, from = went.from, to = went.to, sec = went.sec }
+        end
+    end
     if kept then
         if not (FS.current.keptLogged) then
             FS.current.keptLogged = true
-            ns:Log("nav", string.format("flight step: kept %s to %s: you're at its flight master (the quickest way now: %s)",
-                tostring(kept.from), tostring(kept.to), fly and (tostring(fly.from) .. " to " .. tostring(fly.to)) or "no flight"))
+            ns:Log("nav", string.format("flight step: kept %s to %s: you're %s (the quickest way now: %s)",
+                tostring(kept.from), tostring(kept.to), went and "on your way to it" or "at its flight master", fly and (tostring(fly.from) .. " to " .. tostring(fly.to)) or "no flight"))
         end
         fly, way = nil, nil
         FS.current.at = now
@@ -435,6 +461,7 @@ function FS.Begun()
             tostring(to), tostring(cur.to), tostring(cur.forKey)))
     end
     FS.current, FS.cand = nil, nil   -- (0.35.919: the flight began: nothing waits to settle)
+    ns.travelPromise.End("you took off")
     if not N then return nil end
     if key and N.Commit then N.Commit(key, "flight", time()) end
     if N.Ticked then pcall(N.Ticked, "your flight began") end

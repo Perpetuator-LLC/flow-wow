@@ -1328,7 +1328,10 @@ end
 -- -> nil (nothing to keep), or { key, code, text }: code "asked" (another step was asked first), "first"
 -- (it's first anyway), "cut" (it isn't among the steps planned), "waits" (it waits for another step
 -- planned: text names it), "weighed" (P.KeepFirst decides: P.steady says how).
-function P.KeepWhy(keep, asked, firstKey, stops)
+-- (26.53.72) goals: all the steps there were to plan from; left: why each left out was (leftOff). Not planned is then
+-- told apart: "gone" (no such step any more, or no place for it here), "after" (it waits for one that isn't planned), or
+-- the cut itself. Three flight steps had gone and were counted as cut, which a step you're heading to never is.
+function P.KeepWhy(keep, asked, firstKey, stops, goals, left)
     if not keep then return nil end
     if asked then return { key = keep, code = "asked", text = "another step was asked first (" .. tostring(asked) .. ")" } end
     if firstKey == keep then return { key = keep, code = "first" } end
@@ -1337,7 +1340,20 @@ function P.KeepWhy(keep, asked, firstKey, stops)
         keys[s.key] = s
         if s.key == keep then mine = s end
     end
-    if not mine then return { key = keep, code = "cut", text = "it wasn't among the steps planned (the cut to the nearest)" } end
+    if not mine then
+        local there = goals == nil
+        for _, g in ipairs(goals or NONE) do if g.key == keep then there = true break end end
+        local off = left and left[keep]
+        if not there then
+            local why = ns.travelPromise.GoneWhy(keep)
+            return { key = keep, code = "gone", text = "there was no such step any more" .. (why and (": " .. why) or "") }
+        elseif off and (off.code == "sea" or off.code == "place") then
+            return { key = keep, code = "gone", text = off.code == "sea" and "its places are all on another continent" or "no place is known for it" }
+        elseif off and off.code == "after" then
+            return { key = keep, code = "after", dep = off.key, text = "it waited for a step that isn't planned (" .. tostring(off.key) .. ")" }
+        end
+        return { key = keep, code = "cut", text = "it wasn't among the steps planned (the cut to the nearest" .. (off and (": " .. tostring(off.code)) or "") .. ")" }
+    end
     local g = mine.goal or NONE
     for _, dep in ipairs(g.deps or NONE) do
         local d = keys[dep]
@@ -1598,7 +1614,7 @@ local function makePlan(p, goals, opts)
     end
     -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
     -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
-    P.keepWhy = P.KeepWhy(OPT.keep, OPT.first, order[1] and order[1].key, stops)   -- (0.35.863, for RouteWatch)
+    P.keepWhy = P.KeepWhy(OPT.keep, OPT.first, order[1] and order[1].key, stops, goals, leftOff)   -- (0.35.863, for RouteWatch)
     if keptAlong then P.keepWhy = { key = keptAlong, code = "along", text = "it's done on the way to the steps that have one place" } end
     local keptFirst
     if OPT.keep and not OPT.first and order[1] and order[1].key ~= OPT.keep and P.FirstReady(OPT.keep, stops) then

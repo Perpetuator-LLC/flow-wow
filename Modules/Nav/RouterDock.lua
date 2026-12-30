@@ -39,19 +39,20 @@ function D.Place(list)
     local spot = D.Spot(right and right * map:GetEffectiveScale(),
         UIParent:GetRight() * UIParent:GetEffectiveScale(),
         (D.WIDTH + D.GAP) * list:GetEffectiveScale(), q ~= nil)
+    -- (26.53.72) Where it stands already, it isn't put again: everything on it would be placed anew.
+    local to = spot == "outside" and map or spot == "besideLog" and q or map.ScrollContainer or map
+    local tall = math.max(200, to:GetHeight())
+    D.lastSpot = spot
+    if not ns.ui.New(list, "dock", spot, to, tall) and list:GetNumPoints() == 1 then return spot end
     list:ClearAllPoints()
     if spot == "outside" then
-        list:SetPoint("TOPLEFT", map, "TOPRIGHT", D.GAP, 0)
-        list:SetSize(D.WIDTH, math.max(200, map:GetHeight()))
+        list:SetPoint("TOPLEFT", to, "TOPRIGHT", D.GAP, 0)
     elseif spot == "besideLog" then
-        list:SetPoint("TOPRIGHT", q, "TOPLEFT", -D.GAP, 0)
-        list:SetSize(D.WIDTH, math.max(200, q:GetHeight()))
+        list:SetPoint("TOPRIGHT", to, "TOPLEFT", -D.GAP, 0)
     else
-        local area = map.ScrollContainer or map
-        list:SetPoint("TOPRIGHT", area, "TOPRIGHT", -D.GAP, 0)
-        list:SetSize(D.WIDTH, math.max(200, area:GetHeight()))
+        list:SetPoint("TOPRIGHT", to, "TOPRIGHT", -D.GAP, 0)
     end
-    D.lastSpot = spot
+    list:SetSize(D.WIDTH, tall)
     return spot
 end
 

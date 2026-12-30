@@ -638,8 +638,11 @@ function P:SetHover(goal)
     if goal == nil and hoverGoal == nil then return end
     hoverGoal = goal
     P.lastP = P.lastP or (ns.nav and ns.nav:PlayerPos())
-    P:UpdateAreas(P.lastP, P.lastGoal, true)
+    if not ns.planJob.On() then P:UpdateAreas(P.lastP, P.lastGoal, true) return end
+    -- (26.53.72) Once, however many rows the mouse went over in this frame.
+    ns.turns.Once("minimap areas: what you point at", function() P:UpdateAreas(P.lastP, P.lastGoal, true) end, P.hoverCost)
 end
+P.hoverCost = { hand = true, cost = 0 }
 
 -- (26.53.61) What's pointed at in a list has no place known (MapOverlay.lua's M.none): for as long as it is, nothing of
 -- the route is on the minimap, no area, ring, dot or arrow, so nothing there passes for its place. All of it is put away

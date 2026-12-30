@@ -548,17 +548,16 @@ local function lineAt(d, i, top, text, right)
     local w = d.lines[i] or makeKind(d)
     d.lines[i] = w
     w.kind, w.rest, w.step = nil, nil, nil
-    w:ClearAllPoints()
-    w:SetPoint("TOPLEFT", 0, -top); w:SetPoint("TOPRIGHT", 0, -top)
-    w.text:SetText(text); w.leg:SetText(right or "")
+    ns.ui.Across(w, -top, 0)
+    ns.ui.Say(w.text, text); ns.ui.Say(w.leg, right or "")
     w:Show()
     return w
 end
 -- A profession's contents, a step's. -> how many lines, how tall
 local function fillKinds(d, m, room, keep)
     local head, far = PD.RowWords(m)
-    d.head:SetText(head)
-    d.leg:SetText(far and string.format("%d yd", math.floor(far + 0.5)) or "")
+    ns.ui.Say(d.head, head)
+    ns.ui.Say(d.leg, far and string.format("%d yd", math.floor(far + 0.5)) or "")
     d.body:Hide()
     local n, more = PD.Fit(#m.kinds, room, keep)
     for i = 1, n do lineAt(d, i, i * H, PD.KindWords(m.kinds[i], PD.Capped(m))).kind = m.kinds[i] end
@@ -572,8 +571,8 @@ local function fillKinds(d, m, room, keep)
 end
 local function fillStep(d, T, list, room, keep)
     local head, body = PD.StepWords(T)
-    d.head:SetText(head)
-    d.leg:SetText(T.kind == "here" and "here" or T.d and string.format("%d yd", math.floor(T.d + 0.5)) or "")
+    ns.ui.Say(d.head, head)
+    ns.ui.Say(d.leg, T.kind == "here" and "here" or T.d and string.format("%d yd", math.floor(T.d + 0.5)) or "")
     d.body:SetWidth(list:GetWidth() - 16 - 20)
     d.body:SetHeight(0)
     d.body:SetText(body)
@@ -611,11 +610,7 @@ function PD.FillDrawer(list, room)
 end
 -- Everything in its place. head: M.HeadLayout's
 function PD.Place(head)
-    local function put(w, y)
-        if not (w and y) then return end
-        w:ClearAllPoints()
-        w:SetPoint("TOPLEFT", 8, y); w:SetPoint("TOPRIGHT", -8, y)
-    end
+    local function put(w, y) if w and y then ns.ui.Across(w, y) end end
     put(row, head.tabs)
     put(drawer, head.drawer)
 end
