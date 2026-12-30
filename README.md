@@ -876,7 +876,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   ("Kill Rok'Alim the Pounder (elite) for Fragments of Rok'Alim 0/1"; the quest log's words in its tooltip).
   Something to do first comes first (26.53.38, not checked in game yet): "Use Fresh Carcass at the Flame of Uzel, then kill
   Frostmaw", the arrow at the flame until it's done, and in the tooltip whether you have the item or where it is. The
-  thing's own tooltip says which of your quests uses it.
+  thing's own tooltip says which of your quests uses it. A key or a bait it needs first is a step of its own, and once you have
+  it Flow goes on to what it's for: "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" (26.53.56).
 - **A quest's materials from the auction house**: when a quest asks you to collect something Flow
   has seen for sale there (5 Earthroot), buying it is an optional step at an auctioneer, with
   what it should cost, while one is close to your way and you can pay.

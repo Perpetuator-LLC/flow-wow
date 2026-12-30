@@ -101,18 +101,22 @@ function RW.Arrived(present, p)
         end
     end
     local cur = c and c.goal and c.point and { key = c.goal.key, cont = c.point.cont, wx = c.point.wx, wy = c.point.wy } or nil
+    -- (26.53.56) You were at whoever has the key, and have it now: the hold goes on to what it opens (NeedsFirst.lua).
+    local after = cur and ns.needsFirst.After(cur.key, present, p) or nil
+    local text, point = c and c.goal and c.goal.text, c and c.point
+    if after then cur, text, point = after, after.text, after end
     local key = RW.Hold(cur, RW.held, present, p)
-    if key and key == RW.held and c and c.point then saveHold(key, RW.heldText, c.point) end
+    if key and key == RW.held and point then saveHold(key, RW.heldText, point) end
     if key ~= RW.held then
         if key then
             ns:Log("nav", string.format("arrived: %s stays first until it's done (you're within %d yd of it)",
-                tostring(c.goal.text or key), RW.NEAR))
+                tostring(text or key), RW.NEAR))
         elseif RW.held then
             ns:Log("nav", string.format("arrived: %s no longer held (done, picked over, or you're over %d yd away)",
                 tostring(RW.heldText or RW.held), RW.FAR))
         end
-        RW.held, RW.heldText = key, key and c.goal.text or nil
-        saveHold(key, RW.heldText, key and c.point or nil)
+        RW.held, RW.heldText = key, key and text or nil
+        saveHold(key, RW.heldText, key and point or nil)
     end
     return key
 end

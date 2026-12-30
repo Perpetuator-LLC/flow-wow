@@ -9530,6 +9530,14 @@ function N.Ticked(why)
     collectSoon(false, type(why) == "string" and why or "a tick in the route's kinds", 0, true)
 end
 
+-- (26.53.56) What a step was there to get is in your bags now (a key: NeedsFirst.lua): from the next frame, in a fight and in
+-- a dungeon's lite mode too. It comes a few times an hour, and until then the arrow points back at whoever had it.
+function N.GotIt(why)
+    if ns.Paused() then N.litePending = true return end
+    N.planHand = true
+    collectSoon(false, why, 0, true)
+end
+
 -- Money changed: re-plan only when it crosses a skipped step's cost (so it
 -- comes back) or drops below a planned step's cost (so it's skipped).
 ns:On("PLAYER_MONEY", function()

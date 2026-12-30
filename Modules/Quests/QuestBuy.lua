@@ -135,9 +135,10 @@ function QB.Log()
                 local have = ns.api.Count and ns.api.Count(sid) or 0
                 local use = QB.ItemUse(sid)
                 local forDone = Q.ForDoneObjective and Q.ForDoneObjective(use, QB.Objectives(objs)) or false
-                if Q.StillToGet(sid, have) and not forDone then
-                    local item = Q:QuestieGet("GetItem", sid)
-                    q.objectives[#q.objectives + 1] = { i = "src" .. sid, itemId = sid, name = item and item.name, left = 1 }
+                local item = Q:QuestieGet("GetItem", sid)
+                local want = ns.needsFirst.WantOf(raw, item and item.name)   -- (26.53.56: "5 Intact Elemental Bracers")
+                if have < want and not forDone and not ns.needsFirst.UsedUp(id, sid, QB.Objectives(objs)) then
+                    q.objectives[#q.objectives + 1] = { i = "src" .. sid, itemId = sid, name = item and item.name, left = want - have }
                 end
             end
             if #q.objectives > 0 then out[#out + 1] = q end

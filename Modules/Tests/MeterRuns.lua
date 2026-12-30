@@ -11,6 +11,7 @@ ns:Register("test", "meter runs: a run begins, goes on after a step outside, and
     local list = {}
     local a, new = R.Enter(list, 36, 1, "Deadmines", 1000)
     t:ok(new and #list == 1 and a.name == "Deadmines", "walking in begins a run")
+    a.fights = 1
     local b, new2 = R.Enter(list, 36, 1, "Deadmines", 1000 + 600)
     t:ok(b == a and not new2, "back in 10 minutes later (a death, a reload, a step outside): the same run")
     t:eq(a.seen, 1600, "and it was last seen then")
@@ -20,13 +21,18 @@ ns:Register("test", "meter runs: a run begins, goes on after a step outside, and
     t:ok(not R.Same(a, 48, 1, 1700), "another instance: not the same")
     local c, new3 = R.Enter(list, 48, 1, "Blackfathom Deeps", 1700)
     t:ok(new3 and c ~= a and #list == 2, "another instance: a new run, the old one kept")
+    c.fights = 1
     local d, new4 = R.Enter(list, 36, 1, "Deadmines", 1800)
     t:ok(new4 and d ~= a, "back to the first after another: a new run (only the latest goes on)")
     d.ended = true
     local e, new5 = R.Enter(list, 36, 1, "Deadmines", 1810)
     t:ok(new5 and e ~= d, "a run that was ended (a reset, leaving the group) doesn't go on")
     -- The size bound.
-    for i = 1, R.KEPT + 4 do R.Enter(list, 1000 + i, 1, "Run " .. i, 5000 + i) end
+    for i = 1, R.KEPT + 4 do
+        local run = R.Enter(list, 1000 + i, 1, "Run " .. i, 5000 + i)
+        run.fights = 1
+        R.Tidy(list, run)   -- (as when its first fight goes in)
+    end
     t:eq(#list, R.KEPT, "only the last few runs are kept")
     t:eq(list[#list].name, "Run " .. (R.KEPT + 4), "the newest last")
     t:ok(R.SaysReset("Deadmines has been reset.", "%s has been reset."), "the game's reset message is known")
@@ -34,6 +40,35 @@ ns:Register("test", "meter runs: a run begins, goes on after a step outside, and
     t:eq(R.Key("Thrall-Stormrage"), "Thrall", "a name is kept without its realm")
     t:eq(R.Key(nil), nil, "a hidden name: none")
     t:eq(R.Clock(552), "9m 12s", "time in words")
+end)
+
+ns:Register("test", "meter runs: one with no fights isn't kept or listed, and two begun in one minute are told apart", function(t)
+    local R = ns.meterRuns
+    local list = {}
+    for i = 1, R.KEPT do R.Enter(list, i, 1, "Run " .. i, 1000 * i).fights = 2 end
+    local empty = R.Enter(list, 77, 1, "Looked in", 90000)
+    t:eq(#list, R.KEPT + 1, "looking in drops none of the runs you fought in")
+    t:ok(R.Enter(list, 77, 1, "Looked in", 90060) == empty, "it's the one you're in for as long as you are")
+    R.Enter(list, 78, 1, "Another", 90100)
+    for _, run in ipairs(list) do t:ok(run ~= empty, "the next one takes its place") end
+    R.Tidy(list)
+    t:eq(#list, R.KEPT, "outside: only those with fights")
+    -- The menu, on runs of our own. (An old save has empty ones.)
+    local at = 1700000000
+    local function run(name, start, fights) return { id = 1, diff = 1, name = name, start = start, seen = start, fights = fights, secs = 0, members = {}, log = {} } end
+    local rows, latest, bare
+    ns.tests.With(R, "shown", nil, function() ns.tests.With(R, "cur", nil, function()
+        local mine = { run("Old Mill", at, 3), run("Old Mill", at, 0), run("Old Mill", at + 1, 3), run("Old Mill", at + 1, 0) }
+        ns.tests.With(R, "List", function() return mine end, function() rows, latest = R.MenuItems(), R.Shown() end)
+        t:ok(latest == mine[3], "shown by itself: the latest with a fight")
+        ns.tests.With(R, "List", function() return { mine[2] } end, function() bare = R.MenuItems() end)
+    end) end)
+    local said = {}
+    for _, it in ipairs(rows) do if it.run then said[#said + 1] = it.text end end
+    t:eq(#said, 2, "the two with fights")
+    t:ok(said[1]:find("^Old Mill %(2%), .*, 3 fights$") ~= nil, "the later one: " .. tostring(said[1]))
+    t:ok(said[2] and said[2]:find("^Old Mill, .*, 3 fights$") ~= nil, "the first: " .. tostring(said[2]))
+    t:eq(#bare, 0, "only empty ones: no heading over nothing")
 end)
 
 -- A fight of `secs` seconds with a read each second: acts = { [name] = { d per second, h per second, from, to } }.

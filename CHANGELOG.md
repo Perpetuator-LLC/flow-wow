@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.56
+
+Not checked in game yet:
+
+- **Once you have the key, Flow sends you to what it opens.** With Cozzle's Key in your bags, the step for Goblin Sponsorship still pointed back at Foreman Cozzle. It says "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" now, with the arrow at the footlocker. The same went wrong for every quest that needs a thing first, once Questie had put it on the map: with the thing in your bags, 71 of them had their arrow at the wrong place (The Rescue at the jailors, Dark Heart at the harpies, Saving Sharpbeak at the priestess).
+- **Before that, the step says whom it's from and what it's for**: "Get Cozzle's Key from Foreman Cozzle, then open Cozzle's Footlocker". A thing that someone sells or hands over is a step at them.
+- **It changes the moment you loot it**, in a fight too, and the arrow goes on to what it was for instead of to another quest nearby. On your keyring counts. If you lose the thing, the first part comes back; if it was used up on what it's for, it doesn't. In your bank or your mail: the step says so.
+- **A quest that needs several says how many**: "Get Intact Elemental Bracer 1/5". Flow stopped at one before.
+- **You have all it needs and there's no known place for the rest** (a doll to put together, a satchel to open): the step says that, instead of pointing at whoever had the parts.
+- **Flow Meters lists only runs with fights in them.** Looking into a dungeon left a "0 fights" line in its menu, and two of them could read the same. They're gone, also from what was saved, and no longer push out a run you fought in. Two runs begun in the same minute are told apart by "(2)".
+
 ## 26.53.55
 
 Not checked in game yet:

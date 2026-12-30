@@ -604,6 +604,7 @@ local function questGoals(db, q, goals, opts)
                         -- (The item it collects: a step to get a thing that lies in your bank isn't one, QuestBags.lua.)
                         item = (od.Type == "item") and od.Id or nil,
                         moreMobs = ns.quests.MoreMobs(mobs, verb == "Collect"),   -- (hold Ctrl over the step: every mob)
+                        holders = #holders > 0 and holders or nil,   -- (26.53.56: what it's in, NeedsFirst.lua)
                         inWorld = #holders > 0 or nil,   -- (26.53.5: picked up in the world too: RareDrops.lua)
                         droppers = mobs,   -- (0.35.758: each mob's levels and chance, for its tooltip: DropTip.lua)
                         mobIds = #mobIds > 0 and mobIds or nil,   -- (0.35.802: HeldTip.lua)
@@ -773,10 +774,11 @@ local function questGoals(db, q, goals, opts)
             -- (0.35.637) Not a thing that only goes into an objective you've done: "We have chapter 3
             -- done, so we should not be doing any of those later pages." Each page's use says its
             -- chapter ("Bind Chapter 3"); a page whose use the game hasn't sent yet stays a step.
-            if ns.quests.StillToGet(itemId, ns.api.Count and ns.api.Count(itemId) or 0)
-                and not (ns.questBags and ns.questBags.InBank(itemId))
+            -- (26.53.56: as many as the quest's words say, on the keyring too, and not one just used up: NeedsFirst.lua)
+            local item = call(db, "GetItem", itemId)
+            if ns.needsFirst.ToGet(quest, q, itemId, item and item.name, function(kind, id) return call(db, kind, id) end)
+                and ns.questHeld.InBank(itemId) == 0
                 and not ns.quests.ForDoneObjective(itemUse(itemId), q.objectives) then
-                local item = call(db, "GetItem", itemId)
                 -- (0.35.648) Questie says it has too many sources to show: its few spots aren't where it
                 -- drops. "I have been out here farming for probably 20 minutes ... Are we sure?" Page 6 drops
                 -- about 1 in 100 from most mobs of the zone, never from the Saltspittle Warriors Flow named.
@@ -809,12 +811,24 @@ local function questGoals(db, q, goals, opts)
                     if dropper then targets[#targets + 1] = dropper end
                 end
                 for _, objId in ipairs(item and item.objectDrops or {}) do objectSpawns(db, spawns, objId) end
+                -- (26.53.56) Nothing has it but whoever sells it or hands it over: there, if they're on your side.
+                local sold = nil
+                if #spawns == 0 then
+                    for _, npcId in ipairs(ns.quests.Givers(item)) do
+                        local npc = call(db, "GetNPC", npcId)
+                        if npc and ns.places.FriendlyTo(npc.friendlyToFaction, UnitFactionGroup("player")) then
+                            targets[#targets + 1] = npcSpawns(db, spawns, npcId)
+                            sold = true
+                        end
+                    end
+                end
                 local points, known = pointsFrom(spawns)
                 local key = prefix .. q.id .. ":item:" .. itemId
                 local name = item and item.name or "what it needs"
                 if #points > 0 and not skip(key) then
                     goals[#goals + 1] = {
-                        key = key, points = points, known = known, title = title, level = quest.level, kind = "collect", area = true,
+                        key = key, points = points, known = known, title = title, level = quest.level, kind = sold and "merchant" or "collect",
+                        area = not sold or nil,
                         npcs = #targets > 0 and targets or nil, target = item and item.name, item = itemId,
                         text = (title and (title .. ": ") or "") .. "Get " .. name,
                         details = { "Quest: " .. (title or "?"),
@@ -1708,6 +1722,11 @@ do
         if not ok and opts.unplaced then
             opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what to do first couldn't be read: " .. tostring(err) }
         end
+        -- (26.53.56) And what it needs first, in words: whom it's from and what it's for (NeedsFirst.lua).
+        ok, err = pcall(ns.needsFirst.Apply, goals, from, quest, q, function(kind, id) return call(db, kind, id) end)
+        if not ok and opts.unplaced then
+            opts.unplaced[#opts.unplaced + 1] = { id = q.id, title = q.title, why = "what it needs first couldn't be read: " .. tostring(err) }
+        end
     end
 end
 ns.quests.QuestGoals = questGoals   -- (Party.lua, tests)
@@ -1777,8 +1796,7 @@ ns.quests.SpawnPoints = spawnPoints   -- (Focus.lua: the next quest of a custom 
 --   -> { spawns, ... }, each { [zone] = { { x, y }, ... } }
 function ns.quests.ExtraSpawns(quest)
     local out = {}
-    local special = type(quest) == "table" and quest.SpecialObjectives or nil
-    for _, so in pairs(type(special) == "table" and special or {}) do
+    for _, so in pairs(ns.quests.Marked(quest)) do
         for _, entry in pairs(type(so) == "table" and type(so.spawnList) == "table" and so.spawnList or {}) do
             if type(entry) == "table" and type(entry.Spawns) == "table" and next(entry.Spawns) then out[#out + 1] = entry.Spawns end
         end

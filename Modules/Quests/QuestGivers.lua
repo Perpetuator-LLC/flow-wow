@@ -41,8 +41,7 @@ ns.questGivers = QG
 -- in a steady order. quest: as the quest data gives it.
 function QG.Entries(quest)
     local out = {}
-    local special = type(quest) == "table" and quest.SpecialObjectives or nil
-    for _, so in pairs(type(special) == "table" and special or {}) do
+    for _, so in pairs(ns.quests.Marked(quest)) do
         for id, entry in pairs(type(so) == "table" and type(so.spawnList) == "table" and so.spawnList or {}) do
             if type(entry) == "table" and type(entry.Spawns) == "table" and next(entry.Spawns) then
                 -- (0.35.835: what the mark is for, the creature or thing it names, and its objective.)

@@ -74,8 +74,22 @@ function R.Same(run, id, diff, now, gap)
     return (now - (run.seen or run.start or 0)) < (gap or R.GAP)
 end
 
--- You are inside instance `id`: the run it belongs to (the latest one when R.Same, else a new one,
--- with the oldest dropped past `kept`). -> run, true when it is new
+-- (26.53.56) Has it anything to show? A run with no fight counted (you looked in, or the game hid every fight's numbers)
+-- was listed as "Scarlet Monastery, 27 Dec 22:38, 0 fights", and two of them read the same.
+function R.Empty(run) return (run.fights or 0) == 0 end
+-- Drops the runs with nothing to show but `but` (the one you're in), and the oldest past `kept` of the others.
+function R.Tidy(list, but, kept)
+    local real = 0
+    for n = #list, 1, -1 do
+        if list[n] ~= but then
+            if not R.Empty(list[n]) then real = real + 1 end
+            if R.Empty(list[n]) or real > (kept or R.KEPT) - ((but and not R.Empty(but)) and 1 or 0) then table.remove(list, n) end
+        end
+    end
+end
+
+-- You are inside instance `id`: the run it belongs to (the latest one when R.Same, else a new one;
+-- R.Tidy says which others stay). -> run, true when it is new
 function R.Enter(list, id, diff, name, now, kept)
     local last = list[#list]
     if R.Same(last, id, diff, now) then
@@ -86,7 +100,7 @@ function R.Enter(list, id, diff, name, now, kept)
     local run = { id = id, diff = diff or 0, name = name or "?", start = now, seen = now,
                   fights = 0, secs = 0, members = {}, log = {} }
     list[#list + 1] = run
-    while #list > (kept or R.KEPT) do table.remove(list, 1) end
+    R.Tidy(list, run, kept)
     return run, true
 end
 
@@ -373,13 +387,16 @@ function R.List()
     return d.list
 end
 function R.Latest() local l = R.List(); return l[#l] end
--- The run the meters show: the one picked in the menu while it is kept, else the latest.
+-- The run the meters show: the one picked in the menu while it is kept, else the one you're in, else the latest with a fight.
 function R.Shown()
     if R.shown then
         for _, run in ipairs(R.List()) do if run == R.shown then return run end end
         R.shown = nil
     end
-    return R.cur or R.Latest()
+    if R.cur then return R.cur end
+    local list = R.List()
+    for n = #list, 1, -1 do if not R.Empty(list[n]) then return list[n] end end
+    return list[#list]
 end
 function R.Show(run) R.shown = run; if ns.meters then pcall(ns.meters.Update) end end
 
@@ -412,6 +429,7 @@ function R.Check(groupToo)
     R.fight = nil
     local last = R.Latest()
     if groupToo and last and not last.ended and last.grouped and not grouped() then R.End("you left the group") end
+    R.Tidy(R.List())   -- (looked in and nothing fought: walking back in begins it anew)
     return nil
 end
 
@@ -429,6 +447,7 @@ function R.Finish(fight, read)
     local how = R.Close(run, fight, R.Roster(), fight.stop or now(), clock())
     run.seen = clock()
     if how == "added" then
+        R.Tidy(R.List(), run)
         local e = run.log[#run.log]
         ns:Log("meters", string.format("run fight %d: %s, %d took part, damage %d, healing %d, interrupts %d", run.fights, R.Clock(e.s), e.n, e.d, e.h, e.i))
     end
@@ -521,14 +540,21 @@ end
 
 -- The menu's lines for the kept runs (Meters.lua M.ContextItems): which one the meters show.
 function R.MenuItems()
-    local items = {}
-    local list = R.List()
+    local items, list, said = {}, {}, {}
+    for _, run in ipairs(R.List()) do
+        if not R.Empty(run) then
+            -- (Two begun in one minute, after a reset: the second is "(2)".)
+            local name, at = run.name or "?", date and date("%d %b %H:%M", run.start or 0) or "?"
+            local n = (said[name .. at] or 0) + 1
+            said[name .. at] = n
+            list[#list + 1] = { run = run, text = string.format("%s%s, %s, %d fight%s", name, n > 1 and (" (" .. n .. ")") or "", at, run.fights, run.fights == 1 and "" or "s") }
+        end
+    end
     if #list == 0 then return items end
     items[#items + 1] = { title = true, text = "Runs |cff999999(which one \"This run\" shows)|r" }
     for n = #list, 1, -1 do
-        local run = list[n]
-        items[#items + 1] = { radio = true, stay = true, run = run,
-            text = string.format("%s, %s, %d fight%s", run.name or "?", date and date("%d %b %H:%M", run.start or 0) or "?", run.fights or 0, (run.fights or 0) == 1 and "" or "s"),
+        local run = list[n].run
+        items[#items + 1] = { radio = true, stay = true, run = run, text = list[n].text,
             checked = R.Shown() == run, refresh = function(it) it.checked = R.Shown() == run end,
             func = function() R.Show(run); if ns.meters then ns.meters.SetSpan("run") end end }
     end

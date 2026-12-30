@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.55; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.56; unchecked)
 
+- [ ] (26.53.56) With Goblin Sponsorship and Cozzle's Key in your bags, look at the step in the Flow Tracker. **See:** "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" and the arrow at the footlocker. **(unchecked)**
+- [ ] (26.53.56) Take another quest that needs a thing from a mob first (a key, a carcass), and loot it. **See:** before, "Get ... from ..." with the arrow at the mob; within a second of looting it, the step and the arrow go on to what
+  it's for, and no other quest takes over. Use the thing up: the step doesn't send you back for another. **(unchecked)**
+- [ ] (26.53.56) Walk into a dungeon and out again without a fight, then right-click Flow Meters. **See:** no line with "0 fights" under Runs. **(unchecked)**
 - [ ] (26.53.55) Play half an hour the way you do: quests, a new zone, a hand-in, a flight. **See:** the game never just stands still for a moment. Then `/reload` and read "--- pauses" (Flow's an hour) and "--- over frames" (the longest frame
   of each job: under about 8 ms). **(unchecked)**
 - [ ] (26.53.55) Click a step in the Flow Router, then change the order, then finish a step. **See:** the arrow and the list follow at once or within a second, and the list is never empty or half. **(unchecked)**

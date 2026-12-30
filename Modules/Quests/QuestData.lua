@@ -945,6 +945,19 @@ function Q.SourceItems(raw)
     end
     return out
 end
+-- (26.53.56) Pure: the quest data's special objectives (what it marks apart from the objectives: who to talk to, where to
+-- use a thing) without Questie's own rows for the items it needs first. Such a row has only the item, until Questie draws
+-- the quest and lists on it everyone who drops or sells the item: no instruction, and no place to go once you carry it.
+-- "I got Cozzle's key and it keeps telling me to go back to Cozzle." SourceItems has those. -> { [as before] = special }
+function Q.Marked(raw)
+    local out, needed = {}, {}
+    for _, id in ipairs(Q.SourceItems(raw)) do needed[id] = true end
+    local special = type(raw) == "table" and raw.SpecialObjectives or nil
+    for k, so in pairs(type(special) == "table" and special or {}) do
+        if type(so) == "table" and not (so.Type == "item" and needed[tonumber(so.Id) or 0] and not so.Icon and not so.RealObjectiveIndex) then out[k] = so end
+    end
+    return out
+end
 -- Pure: still to fetch? (You carry none.)
 function Q.StillToGet(itemId, have)
     return itemId ~= nil and (tonumber(have) or 0) <= 0

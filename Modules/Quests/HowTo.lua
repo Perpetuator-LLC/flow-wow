@@ -59,10 +59,8 @@ end
 -- { { at (its number), desc, icon, index (the objective it's for, 0: the quest), kind, names, ids, spawns } }
 function H.Read(quest)
     local out = {}
-    local special = type(quest) == "table" and quest.SpecialObjectives or nil
-    for at, so in pairs(type(special) == "table" and special or {}) do
-        -- (An item the quest needs first is listed there too, with no places: SourceItems has those.)
-        if type(so) == "table" and type(so.spawnList) == "table" and type(so.Description) == "string" and so.Description ~= "" then
+    for at, so in pairs(ns.quests.Marked(quest)) do
+        if type(so.spawnList) == "table" and type(so.Description) == "string" and so.Description ~= "" then
             local p = { at = tonumber(at) or 0, desc = so.Description, icon = tonumber(so.Icon), index = tonumber(so.RealObjectiveIndex) or 0,
                 kind = so.Type, names = {}, ids = {}, spawns = {}, spots = 0 }
             local seen, keys = {}, {}
@@ -103,6 +101,33 @@ function H.Tidy(desc, tools)
         end
     end
     return s
+end
+
+-- The item the quest needs first that an instruction gets you, or nil: "Gather Coalesced Mana Crystals ...", or one done at
+-- who or what the data says has the item, whatever its words. Done once you carry it.
+--   p: one of H.Read's; get(kind, id): the quest data's record
+local WITH = { use = true, place = true, put = true, throw = true, apply = true, combine = true, give = true, plant = true }
+function H.Gets(p, quest, get)
+    local s = H.Tidy(p.desc):lower()
+    local verb = s:match("^(%a+)")
+    local what = (verb == "obtain" or verb == "gather" or verb == "get" or verb == "collect") and s:match("^%a+ (.*)$") or nil
+    local found
+    for _, id in ipairs(ns.quests.SourceItems(quest)) do
+        local item = get("GetItem", id)
+        local name = item and item.name and item.name:lower()
+        local at = name and s:find(name, 1, true)
+        if at then
+            local said = what and what:find(name, 1, true)
+            if said and said <= 6 then found = id end
+            -- (Using it on one that drops it gets you no other: "Use the Fresh Carcass on a wolf".)
+            if not found and not WITH[verb] then
+                for _, list in ipairs({ item.npcDrops or {}, item.objectDrops or {}, item.vendors or {} }) do
+                    for _, x in pairs(list) do for i = 1, #p.names do if p.ids[i] == x then found = id end end end
+                end
+            end
+        end
+    end
+    return found
 end
 
 -- Something to do, or only a name ("Silithyst") or nothing?
@@ -305,10 +330,10 @@ local function didOf(id)
     local all = ns.db and ns.db.quests and ns.db.quests.howDid
     return all and all[id] or nil
 end
--- Pure: is it done? did: { [instruction] = when }; carried(item) -> how many you have; far: you're at the objective,
+-- Pure: is it done? did: { [instruction] = when }; carried(item) -> you have it, or had it and it's used up; far: you're at the objective,
 -- which is nowhere near the place; repeats: it takes doing again for each one that counts
 function H.IsDone(p, did, now, carried, far, repeats)
-    if p.gets then return carried(p.gets) > 0 end
+    if p.gets then return carried(p.gets) end
     if repeats and p.icon ~= ns.questGivers.ICON.talk then return false end
     if far then return true end
     local when = did and did[p.at]
@@ -465,7 +490,7 @@ end
 function H.Apply(goals, from, quest, q, env)
     local Q, get = ns.quests, env.get
     local function nameOf(kind, id) local r = id and get(kind, id) return r and r.name or nil end
-    local function count(id) return ns.api.Count and ns.api.Count(id) or 0 end
+    local function carried(id) return not ns.needsFirst.ToGet(quest, q, id, nameOf("GetItem", id), get) end
     -- What it's done with: what the quest needs first and what it gives you.
     local tools, given = {}, tonumber(quest.sourceItemId)
     if given == 0 then given = nil end
@@ -486,12 +511,7 @@ function H.Apply(goals, from, quest, q, env)
         local doing
         p.lead, p.full, doing = H.Lead(p, tools, function(name) return people[name] end)
         -- It gets you a thing the quest needs first ("Gather Coalesced Mana Crystals ..."): done once you carry it.
-        local gets = p.full:lower():match("^obtain (.*)$") or p.full:lower():match("^gather (.*)$") or p.full:lower():match("^get (.*)$") or p.full:lower():match("^collect (.*)$")
-        for _, x in ipairs(gets and Q.SourceItems(quest) or {}) do
-            local n = nameOf("GetItem", x)
-            local at = n and gets:find(n:lower(), 1, true)
-            if at and at <= 6 then p.gets = x end
-        end
+        p.gets = H.Gets(p, quest, get)
         -- It ends with whoever takes the quest: that's the hand-in's step, not a place to go first.
         -- (By name in the sentence, not in a thing's: "Yeh'kinya's Bramble".)
         local ends = false
@@ -583,7 +603,7 @@ function H.Apply(goals, from, quest, q, env)
             for _, p in ipairs(mine) do p.shown = true end
             for _, p in ipairs(extra) do p.shown = true end
             H.Step(goal, mine, extra, { od = od, obj = obj, item = item, tools = tools, given = given, quest = quest, q = q, env = env, did = did, pos = pos,
-                live = live, inLive = inLive, nameOf = nameOf, count = count, itemStep = itemStep })
+                live = live, inLive = inLive, nameOf = nameOf, carried = carried, itemStep = itemStep })
         end
     end
     H.live[q.id] = #live.all > 0 and live or nil
@@ -667,7 +687,7 @@ function H.Step(goal, mine, extra, c)
             all[c.q.id] = all[c.q.id] or {}
             all[c.q.id][p.at] = c.env.now
         end
-        states[i] = H.IsDone(p, c.did, c.env.now, c.count, far, need ~= nil and need > 1)
+        states[i] = H.IsDone(p, c.did, c.env.now, c.carried, far, need ~= nil and need > 1)
         for _, n in ipairs(p.names) do for _, m in ipairs(names) do if n == m then same = true end end end
     end
     -- (Something later is done, or the mob it brings is there: so is what came before it.)

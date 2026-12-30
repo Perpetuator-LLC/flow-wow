@@ -608,6 +608,14 @@ objective's number, 0 for the quest as a whole). A wrapper round `questGoals` (G
 - `quest:item` (Actions.lua) marks its suggestion `here` while you stand where the item is used and it's still to do; nothing reads the mark yet.
 - The export's `how` field, "steps with something to do first" in the diagnostics (`H.Lines`), and the line in Flow Quest Log (`H.Say`) say what was shown. Tests: `Modules/Tests/HowTo.lua`.
 
+**What it needs first** (`Modules/Quests/NeedsFirst.lua`, `ns.needsFirst`, 26.53.56): the quest data's `requiredSourceItems`. Questie lists each of them among the `SpecialObjectives` too, and once it has drawn the quest that
+entry holds everyone who drops or sells the item: no instruction. **Read the special objectives only through `ns.quests.Marked(quest)`**, which leaves those out (H.Read, QuestGivers.lua's entries, `ns.quests.ExtraSpawns`).
+
+- **Still to get?** `NF.ToGet`: fewer with you (bags, keyring) than the quest's words ask (`NF.Want`, "5 Intact Elemental Bracers"), not used up in the last `NF.USED_SECS` (`howDid[quest]["used<item>"]`), and not gone into a later one
+  of them (`NF.Passed`: punch cards). Goals.lua makes the step (`<quest>:item:<item>`, at who drops, holds or sells it) and the quest's other steps wait for it; `NF.Apply` words both.
+- **An instruction that gets it** (`H.Gets`): it says obtain, get, gather or collect, or it names the item and is done at one the data lists as having it. Done once you have the item.
+- **The moment it changes**: `NF.Look` at `BAG_UPDATE_DELAYED` asks `ns.nav.GotIt`, which gathers from the next frame, in a fight too. `NF.After` hands the arrived hold (RouteWatch.lua) from the step that got it to the one it was for.
+
 ### Quests to learn something
 
 `Modules/Quests/LearnQuest.lua` (`ns.learnQuest`, 26.53.17). The quest data files "Learn: Apprentice Riding" as a creature, the trainer, so it was a mob to kill.
@@ -1187,7 +1195,7 @@ Flow's own record (0.35.937, `Modules/MeterRuns.lua`, `ns.meterRuns`, saved per 
   `R.Enter`): so a death and the walk back, a `/reload`, a logout or a step outside don't split it.
   Another instance, a longer gap, the game's "has been reset" message, leaving the group while outside
   (`R.Check`), or "Start a new run now" in the meters' menu end it (`R.End`). The last `R.KEPT` (5)
-  are kept; a run keeps its last `R.LOG_KEPT` (60) fights one by one (older ones folded into
+  are kept, only those with a fight counted beside the one you're in (`R.Tidy`, 26.53.56); a run keeps its last `R.LOG_KEPT` (60) fights one by one (older ones folded into
   `run.old`) and at most `R.MEMBERS_MAX` (60) members.
 - **A fight** is your own time in combat inside the instance, as the meters' "This fight" is. Flow
   reads the game's current count once a second during it (`R.Read`, `R.Sample`, keeping the biggest
