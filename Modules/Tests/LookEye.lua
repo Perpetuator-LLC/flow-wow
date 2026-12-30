@@ -57,7 +57,7 @@ ns:Register("test", "look eye: which steps get one, and which with a sound", fun
     local many = {}
     for i = 1, 7 do many[i] = mob(i, "Mob " .. i, 0, 1) end
     s = spec({ key = "9:1", kind = "kill", droppers = many }, { need = 1 })
-    t:ok(s and s.common and #s.names == E.MAX_NAMES, "seven of them: the first few, no sound")
+    t:ok(s and s.common and #s.names == 7, "seven of them: all, no sound")
     -- People: whoever gives a quest or takes it in, standing still or walking about (Land Ho!, 26.52.106).
     local p = spec({ key = "pickup:663", npcs = { "Lolo the Lookout" } })
     t:ok(p and p.friendly and p.names[1] == "Lolo the Lookout" and not p.common, "a quest to accept: its giver")
@@ -338,7 +338,7 @@ ns:Register("test", "look eye: what its tooltip says", function(t)
     s = all({ who = marcel, on = { kenata, fardel }, platesOff = true, keyNote = "F12 is also a bag" })
     t:ok(s:find("On now: " .. kenata .. ", " .. fardel, 1, true) and s:find("nameplates are off", 1, true) and s:find("F12 is also a bag", 1, true), "what's on now, and what's in the way")
     t:ok(s:find("One press, one mob", 1, true) ~= nil and not all({ who = marcel, on = { kenata } }):find("One press", 1, true), "several on: which one a press takes")
-    t:ok(s:find("No room", 1, true) == nil and all({ who = marcel, state = "eye", noRoom = { marcel } }):find("No room in the key's macro for " .. marcel, 1, true) ~= nil, "one the macro can't hold is said")
+    t:ok(s:find("The key can't find it", 1, true) == nil and all({ who = marcel, state = "eye", find = E.FindLine({ marcel }, { noRoom = { marcel } }) }):find("The key can't find it now", 1, true) ~= nil, "one the macro can't hold is said")
 end)
 
 ns:Register("test", "click: the look eye on a tracker's row, beside a quest item", function(t)

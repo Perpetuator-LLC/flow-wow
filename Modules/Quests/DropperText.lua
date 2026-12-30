@@ -6,7 +6,7 @@
 -- from one elite, Rok'Alim the Pounder, seen at two places. Now a collect step whose item drops
 -- from mobs starts with them, the person first as in 0.35.944:
 --   "Kill Rok'Alim the Pounder (elite) for Fragments of Rok'Alim 0/1"
--- With several mobs, the one or two that drop it most; a single named mob (elite, rare, boss)
+-- With several mobs, the two to kill first (26.53.63: the quickest for you, KillFirst.lua); a single named mob (elite, rare, boss)
 -- seen at a few places says it's at one of them. The quest log's words stay in the tooltip.
 
 local _, ns = ...
@@ -75,11 +75,12 @@ end
 
 -- Pure: the step's words for a collect objective whose item drops from mobs, or nil (no mob
 -- to name: the quest's own words stay).
---   what: the item; have, need: its count (nil: not known); mobs: { { name, rank, spots, rate } }
-function Q.DropperText(what, have, need, mobs)
+--   what: the item; have, need: its count (nil: not known); mobs: { { name, rank, spots, rate } };
+--   order: the same, who to kill first at the front (KillFirst.lua; nil: the likeliest)
+function Q.DropperText(what, have, need, mobs, order)
     if not what or type(mobs) ~= "table" or #mobs == 0 then return nil end
     local list = {}
-    for _, m in ipairs(Q.ByRate(mobs)) do list[#list + 1] = { m = m } end
+    for _, m in ipairs(order or Q.ByRate(mobs)) do list[#list + 1] = { m = m } end
     if #list == 0 then return nil end
     local function named(m)
         local w = Q.RankWord(m.rank)

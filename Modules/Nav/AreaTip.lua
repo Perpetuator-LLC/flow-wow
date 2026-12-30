@@ -71,15 +71,15 @@ function AT.What(goal, members, spot)
     return (tostring(goal.text or goal.title or "?"):gsub("(%d+) %-> (%d+)", "%1/%2"))
 end
 
--- Who gives it or drops it: "from Plains Creeper, Giant Plains Creeper", or nil. The likeliest first.
+-- Who gives it or drops it: "from Plains Creeper, Giant Plains Creeper", or nil. Who to kill first at the front.
 function AT.From(goal, max)
     if goal.nearby then return nil end
     local names, seen = {}, {}
     local function add(n)
         if type(n) == "string" and n ~= "" and n ~= goal.target and not seen[n] then seen[n] = true; names[#names + 1] = n end
     end
-    if type(goal.droppers) == "table" and ns.quests and ns.quests.ByRate then
-        for _, m in ipairs(ns.quests.ByRate(goal.droppers)) do add(m.name) end
+    if type(goal.droppers) == "table" then
+        for _, m in ipairs(ns.killFirst.Of(goal)) do add(m.name) end
     end
     for _, n in ipairs(type(goal.npcs) == "table" and goal.npcs or {}) do add(n) end
     if #names == 0 then return nil end

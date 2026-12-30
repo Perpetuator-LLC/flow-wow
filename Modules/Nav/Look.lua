@@ -405,11 +405,13 @@ function L.SeePlate(unit, where)
     local hit = L.Match(name, names, exact)
     if hit then
         L.seen.plates = L.seen.plates + 1
-        if unit:find("^nameplate") then L.plates[unit] = name end
+        if unit:find("^nameplate") then L.plates[unit] = name; L.NoteOther(unit, nil) end
         -- (26.51.11) A part of a name ("shadowstalker"): the whole name seen goes into the macro (LookSetup.lua).
         if L.Learn then pcall(L.Learn, hit, name) end
         alert(name, where or "its nameplate", nil, nil, nil, fromStep, unit)
         L.Ask()
+    elseif name and unit:find("^nameplate") and L.NoteOther(unit, name) then
+        L.Ask()   -- (26.53.63: a word in the macro would find this one: LookWords.lua)
     end
     return name ~= nil and name ~= UNKNOWNOBJECT   -- (false: the game hasn't its name yet)
 end
@@ -435,6 +437,7 @@ function L.ScanPlates()
     return n
 end
 ns:On("NAME_PLATE_UNIT_REMOVED", function(unit)
+    if unit and L.NoteOther(unit, nil) then L.Ask() end
     if unit and L.plates[unit] then
         pcall(L.NoteDead, unit)
         L.plates[unit] = nil
@@ -468,7 +471,7 @@ end
 L._Vignettes = vignettes
 -- Other names to look for: the nameplates kept were the old names' ones; what's in sight now is looked at again.
 function L.Rescan()
-    wipe(L.plates)
+    wipe(L.plates); wipe(L.others)
     pcall(L._Vignettes); pcall(L.ScanPlates)
 end
 ns:On("VIGNETTE_MINIMAP_UPDATED", function() pcall(vignettes) end)
@@ -495,7 +498,7 @@ function L.TipRows(names, key, mode, full)
         rows[#rows + 1] = "Hold Ctrl for more"
         return rows
     end
-    rows[#rows + 1] = "Watching for: " .. table.concat(names or {}, ", ")
+    rows[#rows + 1] = "Watching for: " .. L.Few(names, 8)
     rows[#rows + 1] = "Spam it: it targets it and casts your tag spell on it, in a fight too. Someone else's is left alone, but in a fight the key can't tell: it casts on the live enemy you have targeted."
     rows[#rows + 1] = "A press that cast nothing: the words under the button say why."
     rows[#rows + 1] = "Flow can't put a skull on it (the game keeps raid marks to its own UI): /tm 8 in a macro of yours does."
@@ -617,6 +620,7 @@ function L.StartPress(b)
         local okW, w = pcall(L.MacroWord)
         L.current.macro = okW and w or nil
     end
+    L.current.words, L.current.whole = L.macroWords, L.macroWhole   -- (26.53.63: what its macro asks for)
     L.NoteAsk(L.current)   -- (26.53.59: this press marks one that's too far)
 end
 function L.FinishPress()
@@ -639,6 +643,8 @@ function L.FinishPress()
         c.switched = okU and A.Safe(same) == true
         L.SwitchDone(c.switched, GetTime())
     end
+    local names, exact = L.Names()
+    pcall(L.CheckWord, c, names, exact)
     -- (26.52.99) It cast nothing: why, kept over a reload (LookKey.lua).
     if c.cast and not c.failed then L.lastCastAt = c.t end
     local why, words, facts = L.PressWhy(c)
@@ -668,6 +674,7 @@ function L.PressLine(c)
         tostring(c.cast or "nothing"), c.err and ("\"" .. tostring(c.err) .. "\"") or "nothing") .. (c.pick and ("; picked " .. c.pick) or "")
         .. (c.afterState and ("; your target after: " .. c.afterState) or "")
         .. (c.another and "; another one of that name" or "")
+        .. (c.byWord and ("; found by \"" .. c.byWord .. "\"" .. (c.wrong and ", NOT one looked for" or "")) or "")
         .. (c.switched ~= nil and (c.switched and "; switched to the closer one" or "; NOT the closer one") or "")
         .. (c.why and ("; cast nothing: " .. c.why) or "")
         .. (c.mark and ("; a mark asked for " .. (c.mark.target and "on your target" or "by its nameplate") .. ": "
@@ -1040,6 +1047,7 @@ function L.Apply()
     local host = L.Host()
     if #names == 0 then
         L.watch, L.keyRests = nil, nil
+        L.macroWords, L.macroWhole, L.macroDropped, L.wordsOut = nil, nil, nil, nil
         if d then d.lookedFor, d.begun = nil, nil end
         -- (0.35.746) "/flow look should open it": shown with nothing to look for yet, it does nothing
         -- when pressed and says to right-click it; "/flow look off" puts it away.
@@ -1101,11 +1109,14 @@ function L.Apply()
     local okN, near = pcall(ns.lookEye.NearFirst, entries)   -- (26.53.59: they seldom all fit)
     if okN then entries = near end
     local info = spell == tag and L.TagInfo(tag, L.KnowsTag, A.StanceSpells()) or { spell = spell }
-    local body, dropped, _, marks = L.KeyBody(pick, entries, info, { exact = L.HasTargetExact(), show = setup, far = far })
+    L.wordsOut = nil
+    local body, dropped, _, marks, words, whole = L.KeyBody(pick, entries, info, { exact = L.HasTargetExact(), show = setup, far = far,
+        words = not L.fightBegins and L.WordsNow or nil })
     if not body then return end
     local macroOk = L.EnsureMacro(body)
     L.macroMark = macroOk and marks and L.macroBody == body and far or nil
-    if macroOk and L.macroBody then L.macroNames, L.macroSpell, L.macroDropped = L.EntriesKey(entries), spell, dropped end
+    if macroOk and L.macroBody then L.macroNames, L.macroSpell, L.macroDropped = L.EntriesKey(entries), spell, dropped
+        L.macroWords, L.macroWhole = words, whole end
     tag = (not pick.friend) and spell or nil
     local mode = (pick.how == "keep" and tag) and "tag" or pick.how
     local sig = mode .. ":" .. tostring(tag) .. ":" .. L.Who(names) .. ":" .. (fromStep and "step:" or "") .. tostring(pick.unit) .. (pick.closer and (":closer:" .. tostring(pick.kind)) or "")
@@ -1380,8 +1391,11 @@ function L.AfterPress()
         say = (L.lastTagged ~= who) and ("Flow Look: " .. c.cast .. " on " .. tostring(who and L.plates[who] or names[1])) or nil
         L.lastTagged, L.tries = who, 0
     end
-    -- (26.52.99) It cast nothing: why, in a few words, for a moment. (None in reach: the count above says so.)
     if c then
+        -- (26.53.63) Found by the beginning of its name: one that counts, or another (LookWords.lua).
+        pcall(L.CheckWord, c, names, exact)
+        if c.wrong then found, say = c.wrong, string.format("Flow Look: %s isn't one you need, not tagged.", c.wrong) end
+        -- (26.52.99) It cast nothing: why, in a few words, for a moment. (None in reach: the count above says so.)
         local why, words, f = L.PressWhy(c)
         local okF, far = pcall(L.CheckFar, f)
         if okF and far then say = nil end   -- (26.53.59: said larger, LookFar.lua)
@@ -1493,6 +1507,7 @@ function L.Lines()
     end
     if L.macroRefused then out[#out + 1] = string.format("  the game kept the macro's old lines %d time(s): written again", L.macroRefused) end
     if L.macroDropped and #L.macroDropped > 0 then out[#out + 1] = "  too long for one macro, left out: " .. table.concat(L.macroDropped, ", ") end
+    for _, l in ipairs(L.WordLines()) do out[#out + 1] = l end
     for _, l in ipairs(L.FarLines()) do out[#out + 1] = l end
     for i = #L.presses, 1, -1 do out[#out + 1] = "  press " .. L.PressLine(L.presses[i]) end
     for _, l in ipairs(L.MissLines()) do out[#out + 1] = l end
@@ -1530,7 +1545,7 @@ function L.StepTick()
     local names, _, fromStep = L.Names()
     local now = table.concat(names, ",") .. (fromStep and ":step" or "")
     if now == L.watched then return end
-    wipe(L.plates)   -- (the old name's nameplates in sight: not this one's)
+    wipe(L.plates); wipe(L.others)   -- (the old name's nameplates in sight: not this one's)
     L.SafeApply()
     if fromStep then pcall(vignettes); pcall(L.ScanPlates) end
 end

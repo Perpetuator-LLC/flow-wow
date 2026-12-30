@@ -99,7 +99,7 @@ function ST.Things(members)
             if not e then
                 e = { name = name, counts = {} }
                 at[name], out[#out + 1] = e, e
-                local list = g.kind == "collect" and ns.quests.ByRate(g.droppers or {}) or {}
+                local list = g.kind == "collect" and ns.killFirst.Of(g) or {}
                 if list[1] and list[1].name ~= name then e.from = list[1].name .. (#list > 1 and " or others" or "") end
             end
             if have and need then e.counts[#e.counts + 1] = string.format("%d of %d", have, need) end

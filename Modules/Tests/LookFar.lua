@@ -91,12 +91,12 @@ ns:Register("test", "look eye: the title bar's tooltip says which ones only a na
     local names = { "Panther", "Raptor", "Scout", "Warrior", "Hunter", "Mystic" }
     local function tip(o) o.names, o.steps = o.names or names, o.steps or 6; return table.concat(E.AreaTip(o), "\n") end
     local s = tip({ on = 0, key = "F" })
-    t:ok(s:find("Click: all on", 1, true) and s:find("about four names", 1, true) and s:find("only once you see their nameplate", 1, true), "off, six names: what to expect: " .. s)
-    s = tip({ on = 6, key = "F", noRoom = { "Hunter", "Mystic" } })
-    t:ok(s:find("All on. Click: all off", 1, true) and s:find("Found only once you see their nameplate, out of a fight: Hunter, Mystic.", 1, true), "on: which ones: " .. s)
-    s = tip({ on = 2, names = { "Panther", "Raptor" }, steps = 2, noRoom = {} })
+    t:ok(s:find("Click: all on", 1, true) and s:find("room for a few names", 1, true) and s:find("only once you see their nameplate", 1, true), "off, six names: what to expect: " .. s)
+    s = tip({ on = 6, key = "F", find = E.FindLine(names, { noRoom = { "Hunter", "Mystic" } }) })
+    t:ok(s:find("All on. Click: all off", 1, true) and s:find("the key finds 4 of them, the others once you see their nameplate, out of a fight: Hunter, Mystic.", 1, true), "on: which ones: " .. s)
+    s = tip({ on = 2, names = { "Panther", "Raptor" }, steps = 2 })
     t:ok(not s:find("nameplate,", 1, true) and s:find("Right-click: set one", 1, true), "they all fit: nothing about it; no key: said")
-    t:ok(tip({ on = 3, key = "F", noRoom = {} }):find("3 of 6 on. Click: the rest too", 1, true) ~= nil, "some on")
+    t:ok(tip({ on = 3, key = "F" }):find("3 of 6 on. Click: the rest too", 1, true) ~= nil, "some on")
     t:eq(ns.look.Few(names, 3), "Panther, Raptor, Scout and 3 more", "a long list in few words")
     t:eq(ns.look.Few({ "A", "B" }, 1), "A, B", "one more isn't worth saying")
 end)
@@ -119,7 +119,7 @@ ns:Register("test", "look eye: the nearest steps' names go into the macro first,
     t:ok(not E.NearGood(near, "Raptor", at) and E.NearGood(near, "Panther", nil) and not E.NearGood(nil, "", at), "other names: again; your place not known: as it was")
     local asked = 0
     withAll({ { E, "Track", function() return { wrote = "Panther" } end }, { E, "near", near }, { L, "Ask", function() asked = asked + 1 end },
-        { ns.nav, "PlayerPos", function() return at end }, { L, "macroDropped", { "Mystic" } } }, function()
+        { ns.nav, "PlayerPos", function() return at end }, { L, "macroDropped", { "Mystic" } }, { L, "macroWords", {} }, { L, "wordRest", {} } }, function()
         t:ok(not E.WalkTick(false) and asked == 0, "standing still: nothing")
         at = { cont = 1, wx = 90, wy = 0 }
         t:ok(not E.WalkTick(true) and asked == 0, "in a fight: nothing")

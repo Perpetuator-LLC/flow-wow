@@ -209,6 +209,7 @@ local function toWorld(zone, x, y)
     local cont, wx, wy = N:ToWorld(map, x, y)
     return cont, wx, wy, map
 end
+MS.ToWorld = toWorld   -- (LookEye.lua)
 
 -- What the quest data says of an NPC (read once).
 function MS.Npc(id, get)

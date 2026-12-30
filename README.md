@@ -31,6 +31,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   for clears the map and says why, in place of leaving your route on it.
 - **What your bags would bring** (26.53.60, not checked in game yet): a small "+2.4g" beside your gold on Flow Top Bar, about what the things Flow would sell now bring.
   Point at it for how much is the auction house's and how much a vendor's, this session, an hour of farming, and what riding still needs; click it to sell.
+- **Flow Look looks for every mob that counts for a step** (26.53.63, not checked in game yet): all eleven kinds that drop a quest's thing are watched, not the first four. Its key looks for the nearest and
+  quickest by their whole names and for the others by the word they share; one that shares it but doesn't count is never tagged that way. The step's words name the quickest for you first.
 - **Flow Look for everything around you, and "too far" said** (26.53.59, not checked in game yet): the eye on the Flow Tracker's title bar turns on every mob to kill or
   loot for the steps it shows where you are, and all off again. When Flow Look's key finds one your tag spell can't reach, it says so large on the
   screen, with a sound, and puts an orange circle over its head (which mark, or none, is yours to pick), so you see where it stands.
@@ -1156,7 +1158,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   **The eye on the Flow Tracker** (26.52.93, not checked in game yet): a step for a mob, or a quest giver who
   walks about, has an eye at its row's end. Click: Flow Look watches for it until the step is done; click again: off. The eyes are
   switches (26.52.100): several can be on, Ctrl + click is only that one, a right click has every mob of its quest; names you
-  typed yourself come back when the last goes off. Common mobs (26.52.94) make no sound.
+  typed yourself come back when the last goes off. Common mobs (26.52.94) make no sound. Every mob that counts for the step is watched, however many
+  (26.53.63); the eye's tooltip says how many of them the key finds.
 - **Your own waypoint** (Ctrl or Alt-click the map, `/way 45.2 63.1`, or "Point the arrow
   here") isn't a step on the route: the arrow turns green and points there along a green line
   on the map, then goes back to the route when you arrive or clear it.

@@ -374,12 +374,12 @@ function L.RefreshSetup(f)
     local mob
     if #parts == 0 then mob = "Nothing to look for: type a name or Pick one."
     else
-        mob = "In the macro: " .. table.concat(parts, ", ") .. (fromStep and " (your step's mob)" or "")
+        mob = "In the macro: " .. L.Few(parts, 6) .. (fromStep and " (your step's mob)" or "")
         if #(info.unseen or {}) > 0 then
             mob = mob .. ". Not seen yet: " .. table.concat(info.unseen, ", ") .. " (a part of a name: Flow puts in the whole name once it sees one, between fights)"
         end
         -- (The key's own lines leave out others than these when one of them is in sight: L.KeyBody.)
-        if #left > 0 then mob = mob .. ". Too long for one macro: left out " .. table.concat(left, ", ") .. ", until one is in sight" end
+        if #left > 0 then mob = mob .. ". Too long for one macro: left out " .. L.Few(left, 4) .. ", until one is in sight" end
     end
     f.mobNote:SetText(mob)
     f.spellBtn:SetText(form.spell or ("Flow picks (now: " .. tostring(L.AutoSpell() or "none") .. ")"))
@@ -758,7 +758,7 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
     iconOf = function(v) return (type(v) == "table" and v.looking) and L.EYE_OPEN or L.EYE_SHUT end,
     detail = function(v)
         if type(v) ~= "table" or not v.looking then return "Flow Look: not looking for anything" end
-        return "Flow Look: looking for " .. table.concat(v.who or {}, ", ") .. (v.step and " (your step's mob)" or "")
+        return "Flow Look: looking for " .. L.Few(v.who, 8) .. (v.step and " (your step's mob)" or "")
     end,
     extra = function(v)
         if type(v) ~= "table" then return {} end
@@ -766,7 +766,7 @@ ns:Register("infoBarItem", "look", { name = "Flow Look", short = "Look", icon = 
         out[#out + 1] = (type(v.key) == "string" and v.key ~= "") and ("Key: " .. v.key) or "No key yet"
         if v.taken then out[#out + 1] = v.taken end
         if v.macro then out[#out + 1] = "Its macro: " .. v.macro end
-        if #(v.noRoom or {}) > 0 then out[#out + 1] = "No room in the macro now for " .. table.concat(v.noRoom, ", ") .. ": it goes in once one is in sight, out of a fight." end
+        if #(v.noRoom or {}) > 0 then out[#out + 1] = "No room in the macro now for " .. L.Few(v.noRoom, 4) .. ": it goes in once one is in sight, out of a fight." end
         return out
     end,
     click = function() L.OpenAsk() end,

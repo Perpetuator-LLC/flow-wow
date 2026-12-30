@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.63
+
+Not checked in game yet:
+
+- **The eye beside a step looks for every mob that counts.** For Bloody Bone Necklaces, Flow Look took the first four kinds and left out the Scavenger, the Mystic and the rest. Now it watches all eleven: nameplates, the minimap, alerts. An eye that was already on gets the missing ones by itself.
+- **Its key finds more of them.** A macro has room for two or three whole names. So mobs that share a first word are also looked for by that word, "Bloodscalp", when none of the whole names is about. That press only targets. Flow then checks who it is, and your next press casts the tag spell.
+- **A Bloodscalp Tiger is never tagged that way.** It shares the word but drops no necklace. Flow says "not one you need", casts nothing and leaves the word out for a while. It's also left out while such a mob's nameplate is in sight, and in a fight, when Flow can't check.
+- **Who goes first:** a mob whose nameplate you see, then those nearest you, then the quickest for you, by the same numbers as "quickest first" in the step's tooltip. The step's words follow that order too: "Kill Bloodscalp Scavenger, Bloodscalp Mystic or others for ...". It changes only when another is clearly better, and never in a fight.
+- **Point at the eye to see what the key finds**, if it can't find all of them by their whole names: "Watches 11; the key finds 7 of them, the others once you see their nameplate, out of a fight".
+
 ## 26.53.62
 
 Not checked in game yet:

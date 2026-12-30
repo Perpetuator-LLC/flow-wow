@@ -2274,6 +2274,12 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   The setting is `ns.db.look.farMark` (nil: 2, 0: none), `farGroup`; its rows (`L.MarkRows`) are a `settingsSection` with a `face` each: the picture Flow Settings puts on a choice's button.
 - **Every mob of the steps here** (`E.LayoutAll`, LookEye.lua, 26.53.59): `RT.AreaGoals` gives the steps the tracker has for where you are, `E.AreaSpecs` their mobs, `E.ClickAll` switches them
   together. `E.NearFirst` orders the macro's names by the way to each step's nearest spot, worked out again only after `E.WALKED` yards; the kind in sight still goes first (`L.KeyBody`).
+- **A step with many mobs** (26.53.63). `ns.killFirst.Of(goal)` (`Modules/Fight/KillFirst.lua`) is the one order of the mobs that drop a step's thing: `K.ListFor`'s, looked at once in `KF.SECS`, never in a fight, and
+  kept (`ns.db.killFirst`, per character) until another is better by `K.REAL` (`KF.Settle`, pure). The step's words, "from ..." in the tooltips of a step and an area, and the eyes' names all take it (an item's own tooltip still has the likeliest: `Items/ItemSource.lua`).
+  An eye watches all of them; one from before gets the rest (`E.Renewed`, not where names were taken out by hand: `cut`). `E.Order` (pure) puts the macro's names in order: yours, in sight, the mob's own nearest spot in
+  steps of `E.HERE` yards, its step's, then the quickest. What doesn't fit goes in by the word several share (`Modules/Nav/LookWords.lua`: `L.FirstWords`, pure; the game's `/target` takes the beginning of a name).
+  That line stands after the cast, as a macro can't ask a name: the press that finds one never tags it, `L.CheckWord` reads who it is, and one that doesn't count, found or in sight (`L.others`), keeps the word out
+  (`L.wordRest`). Only `[nocombat]`, and only names an eye set. `L.KeyBody` returns the words and whole names it used; `E.FindLine` (pure) is the tooltips' one line about them. What the words found: `ns.db.look.words`.
 - **Whose nameplate has Flow's (o)** (`Modules/Nav/RouteMarks.lua`, 26.52.102, `ns.routeMarks`): every arrow update calls `RM.Check(choice)`, which compares the plan, the
   arrow's step and its row with the last ones (no tables), gathers the names only when one is another (`RM.Names`, pure: each name with its rank and every step that wants it)
   and draws again only when they differ. `ns.questMarks.SetRouteNames` keeps them; `targetOf` leaves out a mob you can attack whose steps are all done by the quest log

@@ -141,7 +141,9 @@ end
 -- opts: exact (the client has /targetexact), show (#showtooltip first: the Flow Look window's macro), far (26.53.59, L.MarkNow's:
 -- one that's too far, to mark). Its line goes in only where there's room left: it costs no name, no spell and nothing else.
 -- With your own target too far the names aren't looked for, so they may be written shorter for it.
--- -> body (nil: nobody to look for), names left out to fit, fits, the mark's line is in.
+-- words (26.53.63): function(word) -> may it be in now (L.WordsNow; nil: none may, as in a fight): what several of the names
+-- begin with, for those that don't fit, after the cast (LookWords.lua). An entry the eyes set has eye = true: only those.
+-- -> body (nil: nobody to look for), names it can't find, fits, the mark's line is in, the words in it, the whole names in it.
 --
 --             out of a fight                                       in a fight, whatever it was written for
 --   (keep with a free one closer is a plate or a look: closer, L.PickMob)
@@ -169,10 +171,11 @@ function L.KeyBody(pick, entries, info, opts)
             -- last ones are left out.)
             if pick and not first and L.Match(pick.kind, { e.name }, e.whole) then at, first = 1, true end
             if e.friend then people = people + 1 end
-            table.insert(list, at, { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target " })
+            table.insert(list, at, { name = name, cmd = (e.whole and opts.exact) and "/targetexact " or "/target ",
+                eye = e.eye and e.whole, friend = e.friend })
         end
     end
-    if #list == 0 then return nil, {}, false, false end
+    if #list == 0 then return nil, {}, false, false, {}, {} end
     local hold = how == "none"
     -- What each name's line asks first. plate: only in a fight, when Flow knows of one the name shouldn't find.
     local plate = how == "plate" and pick.unit or how == "look" and pick.first or nil
@@ -187,6 +190,7 @@ function L.KeyBody(pick, entries, info, opts)
     local mark = people > 0 and not hold and not (pick and pick.marked) and not (how == "keep" and not pick.friend)
     local cast = people < #list and L.CastLine((hold or careful and how ~= "plate") and "combat," or "", info) or nil
     local far = nil   -- (the line that marks one too far)
+    local put, words = list, nil   -- (the names' lines, in the order they're asked for; the beginnings after them)
     local function build(n, o)
         local lines = {}
         if o.show then lines[#lines + 1] = "#showtooltip" end
@@ -195,39 +199,81 @@ function L.KeyBody(pick, entries, info, opts)
         if plate then lines[#lines + 1] = "/target [nocombat] " .. tostring(plate) end
         if leave then
             -- (Looked for whoever you have: the last one found is the one you end up with, so the first choice goes last.)
-            for i = n, 1, -1 do lines[#lines + 1] = list[i].cmd .. ask .. list[i].name end
+            for i = n, 1, -1 do lines[#lines + 1] = put[i].cmd .. ask .. put[i].name end
         else
-            for i = 1, n do lines[#lines + 1] = list[i].cmd .. ask .. list[i].name end
+            for i = 1, n do lines[#lines + 1] = put[i].cmd .. ask .. put[i].name end
         end
         if pick and pick.try and o.try then lines[#lines + 1] = "/target [nocombat,dead][nocombat,noexists] " .. pick.try end
         if mark and o.mark then lines[#lines + 1] = "/tm [nocombat,exists,noharm,nodead] " .. L.STAR end
         if far then lines[#lines + 1] = far end
         if cast then lines[#lines + 1] = cast end
+        for _, w in ipairs(words or {}) do lines[#lines + 1] = L.WordLine(w.word) end
         if o.back then lines[#lines + 1] = hold and "/targetlasttarget [combat,noexists]" or "/targetlasttarget [noexists]" end
         return table.concat(lines, "\n")
     end
     -- Too long for a macro: the least needed goes first, the first name and the tag never.
-    local o = { mark = true, show = opts.show and cast and info ~= nil and info.spell ~= nil, click = true, back = true, try = true }
-    local n, dropped = #list, {}
-    while n > L.MOST_NAMES do table.insert(dropped, 1, list[n].name); n = n - 1 end
-    local body = build(n, o)
-    for _, part in ipairs({ "back", "try", "show", "mark" }) do
-        if #body > L.MACRO_MAX then o[part] = false; body = build(n, o) end
+    -- use: the beginnings to go in too. With one, a whole name it doesn't stand for is worth more than one it does: those
+    -- go in after the first name. -> { body, n, o, put, words, whole = the names in it, out = names it can't find }
+    local function fit(use)
+        local o = { mark = true, show = opts.show and cast and info ~= nil and info.spell ~= nil, click = true, back = true, try = true }
+        local function has(e)
+            for _, w in ipairs(use or {}) do if e.eye and not e.friend and L.StartsWith(e.name, w.word) then return true end end
+            return false
+        end
+        put, words = list, use
+        if use then
+            put = { list[1] }
+            for _, word in ipairs({ false, true }) do
+                for i = 2, #list do if has(list[i]) == word then put[#put + 1] = list[i] end end
+            end
+        end
+        local n = math.min(#list, L.MOST_NAMES)
+        local body = build(n, o)
+        for _, part in ipairs({ "back", "try", "show", "mark" }) do
+            if #body > L.MACRO_MAX then o[part] = false; body = build(n, o) end
+        end
+        while #body > L.MACRO_MAX and n > 1 do
+            n = n - 1
+            body = build(n, o)
+        end
+        local into, whole, out = {}, {}, {}
+        for i = 1, n do into[put[i]] = true end
+        if use then   -- (asked for in the order they had: the first found is the one you get)
+            put = {}
+            for _, e in ipairs(list) do if into[e] then put[#put + 1] = e end end
+            body = build(n, o)
+        end
+        for _, e in ipairs(list) do
+            if into[e] then whole[#whole + 1] = e.name elseif not has(e) then out[#out + 1] = e.name end
+        end
+        if #body > L.MACRO_MAX then o.click = false; body = build(n, o) end
+        return { body = body, n = n, o = o, put = put, words = use, whole = whole, out = out }
     end
-    while #body > L.MACRO_MAX and n > 1 do
-        table.insert(dropped, 1, list[n].name)
-        n = n - 1
-        body = build(n, o)
+    local best = fit()
+    if #best.out > 0 and opts.words and not (hold or leave or careful) then
+        local use
+        for _, w in ipairs(L.FirstWords(list)) do
+            if opts.words(w.word) then
+                local now = {}
+                for i, x in ipairs(use or {}) do now[i] = x end
+                now[#now + 1] = w
+                local one = fit(now)
+                if one.o.click and #one.body <= L.MACRO_MAX and #one.out < #best.out then best, use = one, now end
+            end
+        end
     end
-    if #body > L.MACRO_MAX then o.click = false; body = build(n, o) end
+    local body, dropped, o = best.body, best.out, best.o
+    put, words = best.put, best.words
+    local said = {}
+    for i, w in ipairs(words or {}) do said[i] = w.word end
     if opts.far and o.click then
         far = L.MarkLine(opts.far)
-        local more = build(n, o)
+        local more = build(best.n, o)
         if #more > L.MACRO_MAX then more = more:gsub("%] ", "]") end
         if #more > L.MACRO_MAX and how == "keep" then more = more:gsub("/targetexact ", "/target ") end
-        if #more <= L.MACRO_MAX then return more, dropped, true, true end
+        if #more <= L.MACRO_MAX then return more, dropped, true, true, said, best.whole end
     end
-    return body, dropped, #body <= L.MACRO_MAX, false
+    return body, dropped, #body <= L.MACRO_MAX, false, said, best.whole
 end
 
 -- Pure: which of these names the macro had no room for. dropped: L.KeyBody's. -> list
@@ -325,6 +371,7 @@ function L.WhyNot(f)
             if (s.tapped or 0) > 0 then return "taken", "someone else's" end
             if (s.dead or 0) > 0 then return "dead", "dead" end
         end
+        if f.wrong then return "other", "not one you need" end   -- (found by the beginning of its name)
         return "nobody", "none in reach"
     end
     if f.dead then return "dead", "dead" end
@@ -372,7 +419,7 @@ function L.PressFacts(c)
         name = name, guid = L.GuidOf("target"), near = L.NearOf("target"), beyond = L.Beyond("target"), minRange = L.MinRange(spell),
         range = L.RangeOf(spell, "target"), cooldown = (okC and spell) and cd or 0, power = not noPower, spell = spell,
         tagHow = w.tagHow, inForm = form ~= nil, form = form, new = c.match ~= true, how = c.how, skipped = c.skipped,
-        sinceCast = L.lastCastAt and c.t - L.lastCastAt or nil,
+        sinceCast = L.lastCastAt and c.t - L.lastCastAt or nil, wrong = c.wrong,
     }
 end
 -- -> the reason, in words, and what was read

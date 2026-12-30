@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.62; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.63; unchecked)
 
+- [ ] (26.53.63) In Stranglethorn Vale with the step for Bloody Bone Necklaces, click its eye (or leave it on from before) and point at it. **See:** eleven kinds named or counted, and one line on what the key finds. Stand near Bloodscalp trolls that aren't
+  among the first two names of the macro, nameplates off (V), and press the key. **See:** one is targeted and nothing is cast; the next press casts your tag spell. Then `/reload`: "--- look" says how often "/target Bloodscalp" found one. **(unchecked)**
+- [ ] (26.53.63) Press the key with a Bloodscalp Tiger the nearest. **See:** at most it's targeted, "Bloodscalp Tiger: not one you need", never a spell on it. With nameplates on and the Tiger's in sight: the key doesn't take it. **(unchecked)**
+- [ ] (26.53.63) Look at the step's words while you kill a few of them. **See:** the same two names the tooltip's "quickest first" starts with, and they don't change back and forth. **(unchecked)**
 - [ ] (26.53.62) At a training dummy or a slow mob, cast Wrath again and again (any spell with a cast time) and press the next one once in the middle of the cast and once near its end. **See:** the thin cast bar on the button turns blue near the end; a press there
   puts the spell's small icon at the bar's right end until it goes off (press another spell than the one being cast to see it best); a press in the middle shows it in grey for a moment and nothing follows. After an instant spell the end of the global cooldown shows in blue. **(unchecked)**
 - [ ] (26.53.62) In a group, press a heal for someone else near the end of a cast. **See:** its icon with "Regrowth: <their name>". Do the same from your own bars: the icon, if the game tells Flow. **(unchecked)**

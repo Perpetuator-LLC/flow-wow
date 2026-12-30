@@ -143,6 +143,26 @@ ns:Register("test", "look key: the report: a taken mob targeted, a free one you 
     end
 end)
 
+ns:Register("test", "look key: a word many share finds one that doesn't count: that press tags nothing, and one that counts is tagged by the next", function(t)
+    local L = ns.look
+    local names = {}
+    for i, n in ipairs({ "Warrior", "Scout", "Hunter", "Berserker", "Headhunter", "Shaman", "Mystic" }) do names[i] = { name = "Bloodscalp " .. n, whole = true, eye = true } end
+    local function body(pick) return (L.KeyBody(pick, names, FF, { exact = true, words = function() return true end })) end
+    local tiger, mystic = mob(5, { name = "Bloodscalp Tiger" }), mob(20, { name = "Bloodscalp Mystic" })
+    local w = { mobs = { tiger, mystic } }
+    t:eq(press(w, body({ how = "look" })), nil, "the Tiger is nearer: nothing is cast")
+    t:ok(w.target == tiger, "though the word found it")
+    t:eq(press(w, body({ how = "look" })), nil, "pressed again at once: still nothing")
+    w = { mobs = { mystic } }
+    t:eq(press(w, body({ how = "look" })), nil, "a Mystic: targeted")
+    local cast, on = press(w, body({ how = "keep", unit = "target", kind = mystic.name }))
+    t:ok(cast == FF.spell and on == mystic, "and tagged by the next press")
+    -- In a fight the word finds nobody.
+    w = { fight = true, mobs = { tiger } }
+    press(w, body({ how = "look" }))
+    t:eq(w.target, nil, "in a fight: not by the word")
+end)
+
 ns:Register("test", "look key: a fight starting in any state: a live enemy targeted gets the tag, and with none the key finds one", function(t)
     local L = ns.look
     local states = {

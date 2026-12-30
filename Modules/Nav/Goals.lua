@@ -590,7 +590,8 @@ local function questGoals(db, q, goals, opts)
                     obj.need and string.format(" %d/%d", obj.have or 0, obj.need) or "")
                 -- (0.35.984) A collect step whose item drops from mobs names them first: "Kill Rok'Alim the
                 -- Pounder (elite) for Fragments of Rok'Alim 0/1" (DropperText.lua); the log's words go to the tooltip.
-                local dropText = verb == "Collect" and ns.quests.DropperText(what, obj.have, obj.need, mobs) or nil
+                local dropText = verb == "Collect" and ns.quests.DropperText(what, obj.have, obj.need, mobs,
+                    ns.killFirst.Order(od.Type == "item" and od.Id or nil, mobs)) or nil
                 local roam = verb == "Collect" and ns.quests.Roams(mobs) or nil
                 if not skip(key) then
                     goals[#goals + 1] = {

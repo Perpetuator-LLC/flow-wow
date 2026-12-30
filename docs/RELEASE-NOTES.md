@@ -42,6 +42,9 @@ and realm are taken out).
 ### Flow Look *(new, not checked in game)*
 - **Everything around you with one click**: the eye on the Flow Tracker's title bar has Flow Look's key find every mob to kill
   or loot for the steps it shows where you are, the nearest first. Click it again and they're all off.
+- **Every mob that counts for a step**, not only the first four: click its eye and all eleven kinds of Bloodscalp that drop the
+  necklaces are watched. The key looks for the nearest and quickest by name and for the others by the word they share. A mob that
+  shares the word but doesn't count is never tagged that way. The step's words name the quickest for you first.
 - **"Panther: too far"**: when the key finds a mob your spell can't reach, it says so large on the screen, with a sound, once a mob.
 - **A mark over its head**, the orange circle, so you see where it stands. Pick another mark or none by right-clicking Flow
   Look's button. In a group Flow leaves the marks alone unless you tick it. Whether the game lets Flow's macro mark a mob isn't
