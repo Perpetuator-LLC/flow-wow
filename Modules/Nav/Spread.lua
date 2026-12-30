@@ -186,11 +186,16 @@ function SP.Undo()
         undo[goal] = nil
     end
 end
+-- (26.53.55) A plan that stands still for a frame takes its own along (Planner.lua P.Aside).
+if ns.planner and ns.planner.Aside then
+    ns.planner.Aside(function() local was = undo; undo = {}; return was end, function(was) undo = was end)
+end
 function SP.Take(stops, cont, o)
     SP.Undo()
     if not SP.On() then return stops, nil end
     local found, isSpread
     for _, s in ipairs(stops) do
+        if o.rest then o.rest() end   -- (26.53.55: a plan made a little a frame may stop here, Planner.lua)
         local shape = SP.Of(s.goal, cont)
         if shape and shape.spread and not (o.first == s.key and not SP.SOFT[o.by or ""]) and not (o.picks and o.picks[s.key]) then
             found, isSpread = found or {}, isSpread or {}
@@ -215,6 +220,7 @@ function SP.Take(stops, cont, o)
     end
     local out
     for _, a in ipairs(found) do
+        if o.rest then o.rest() end
         local ends = {}   -- (where it's handed in)
         for _, s in ipairs(stops) do
             if s.goal.toCont == nil then
@@ -335,6 +341,7 @@ function SP.Place(order, pts, you, along, o)
         for i = 1, min(lo + 1, #order) do pass(i) end   -- (the leg it's put on counts: its mobs are met on it too)
         local best
         for gap = lo, hi - 1 do
+            if o.rest then o.rest() end
             if gap > lo then
                 -- (Never behind a step that's for after this zone: leaving comes after it.)
                 if o.here and o.here[a.key] and not o.here[order[gap].key] then break end

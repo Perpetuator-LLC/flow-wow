@@ -1737,26 +1737,32 @@ local function markClassQuests(goals, steps)
 end
 ns.quests.MarkClassQuests = markClassQuests   -- (tests)
 
+-- (26.53.55) A quest at a time, and the rest on the next frame once this one has had its share: 23 ms in one go, 43 at
+-- worst. pause: N.Sliced's (nil: all in one go).
+local function logSteps(pause)
+    local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
+    if not db then return nil end
+    local goals, unplaced = {}, {}
+    for _, q in ipairs(questLog()) do
+        local from = #goals + 1
+        questGoals(db, q, goals, { unplaced = unplaced })
+        -- (0.35.793) Its event is over: its people are gone, so none of it is on your route.
+        local EV = ns.events
+        local over = EV and EV.Over and EV.Over(q.id, call(db, "GetQuest", q.id))
+        if over then EV.Hold(goals, from, over) end
+        if pause then pause() end
+    end
+    ns.quests.unplaced = unplaced   -- (/flow nav why)
+    if ns.quests.ClassQuestSteps then
+        local ok, steps = pcall(ns.quests.ClassQuestSteps, ns.quests)
+        if ok then markClassQuests(goals, steps) end
+        if pause then pause() end
+    end
+    return goals
+end
 ns:Register("navGoal", "questie", {
-    collect = function()
-        local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
-        if not db then return nil end
-        local goals, unplaced = {}, {}
-        for _, q in ipairs(questLog()) do
-            local from = #goals + 1
-            questGoals(db, q, goals, { unplaced = unplaced })
-            -- (0.35.793) Its event is over: its people are gone, so none of it is on your route.
-            local EV = ns.events
-            local over = EV and EV.Over and EV.Over(q.id, call(db, "GetQuest", q.id))
-            if over then EV.Hold(goals, from, over) end
-        end
-        ns.quests.unplaced = unplaced   -- (/flow nav why)
-        if ns.quests.ClassQuestSteps then
-            local ok, steps = pcall(ns.quests.ClassQuestSteps, ns.quests)
-            if ok then markClassQuests(goals, steps) end
-        end
-        return goals
-    end,
+    collect = function() return logSteps() end,
+    slices = function() return ns.nav.Sliced(logSteps) end,
 })
 
 -- Spawn table -> map points (shared by pickups below).
@@ -2097,194 +2103,202 @@ ns:Register("navGoal", "pickups", {
 -- Errands: trainers to visit. Professions you planned but haven't learned,
 -- professions that hit their cap, and your class trainer when there are
 -- spells waiting. Locations from Places (learned spots + Questie).
+-- pause (26.53.55): N.Sliced's, called between its parts (nil: all in one go).
+local function errandSteps(pause)
+    local goals = {}
+    local function rest() if pause then pause() end end
+    local _ = ns:ClassData()
+    local wanted = {}
+    local A = ns.api
+    -- "Professions" (the route menu, /flow nav professions on|off).
+    local includeProfs = ns.nav:Includes("professions")
+    -- (26.52.3) The next tier of a profession you have goes with the Trainers tick (on by default), not
+    -- only with Profession steps (off by default): "it needs to tell me to go to Thunder Bluff to level
+    -- up my professions". Learning a new one still waits for Profession steps.
+    local includeTraining = ns.nav:Includes("training")
+
+    local out = {}
+    -- The next tier of a profession you have: on the route from 25 below
+    -- the cap (when the trainer, book or quest can teach it), not only
+    -- once you're stuck. SkillPlan builds the step; it skips the
+    -- professions planned here so there's one "train:" step each.
+    local SP = ns.skillPlan
+    local level = UnitLevel("player")
+    for _, p in ipairs((includeProfs or includeTraining) and ns:ActiveProfessionPlan() or {}) do
+        local rank = A.Skill(p.name)
+        if not rank and includeProfs then
+            for _, npc in ipairs(ns.places:TrainersFor(p.name)) do wanted[#wanted + 1] = npc end
+            goals[#goals + 1] = { profession = p.name, optional = p.optional, why = "Learn " .. p.name }
+        elseif rank and SP and SP.TierGoal then
+            local ok, tg = pcall(SP.TierGoal, p.name, level, p.optional)
+            if ok and tg and tg.points and #tg.points > 0 then
+                tg.details = tg.details or {}
+                if p.optional then tg.details[#tg.details + 1] = "Optional, so the arrow only picks it when you're close by." end
+                out[#out + 1] = tg
+            end
+        end
+        rest()
+    end
+    if ns.quests.NPCsByName then ns.quests:NPCsByName(wanted) end  -- start lookup once
+
+    for _, g in ipairs(goals) do
+        local points = {}
+        local names = ns.places:NearestFirst(ns.places:TrainersFor(g.profession))   -- (26.53.42: it names one of them)
+        for _, npc in ipairs(names) do
+            for _, pt in ipairs(ns.places:Points(npc)) do pt.npc = npc; points[#points + 1] = pt end
+        end
+        if #points > 0 then
+            out[#out + 1] = {
+                key = "train:" .. g.profession, weight = g.optional and 1.4 or 1.0, optional = g.optional, points = points,
+                npcs = names,
+                title = g.why, trainText = g.why,
+                because = string.format("%s is in your profession plan, and you haven't learned it.", g.profession),
+                details = { g.optional and "Optional, so the arrow only picks it when you're close by." or nil },
+            }
+            ns.trainStop.Name(out[#out], names[1])
+        end
+        rest()
+    end
+
+    -- Skill-ups: gathering/fishing for planned professions that are behind
+    -- your level. Optional steps, so the planner only routes you there
+    -- when it's on the way (or nothing else is left).
+    local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
+    local toolAdded = {}
+    for _, p in ipairs(includeProfs and ns:ActiveProfessionPlan() or {}) do
+        local rank, max = A.Skill(p.name)
+        local target = ns.skillPlan and ns.skillPlan.Pace(p.name, level) or A.ProfessionTarget(level)
+        if rank and rank + 10 < target and rank < max and not (ns.skillPlan and ns.skillPlan:Handles(p.name)) then
+            for _, spot in ipairs(ns.places:SpotsFor(p.name)) do
+                local points = {}
+                for _, npc in ipairs(spot.npcs or {}) do
+                    for _, pt in ipairs(ns.places:Points(npc)) do points[#points + 1] = pt end
+                end
+                for _, o in ipairs(spot.objects or {}) do
+                    if db and rank >= o.skill then
+                        local obj = ns.quests:QuestieGet("GetObject", o.id)
+                        if obj then addSpawns(points, obj.spawns, 400, here) end
+                    end
+                end
+                if #points > 0 then
+                    -- No pole (pick, ...) yet: buying one comes first.
+                    local tool, missing
+                    if ns.skillPlan and ns.skillPlan.ToolGoal then tool, missing = ns.skillPlan:ToolGoal(p.name) end
+                    if tool and not toolAdded[tool.key] then
+                        toolAdded[tool.key] = true
+                        tool.optional, tool.weight = true, 1.2
+                        out[#out + 1] = tool
+                    end
+                    -- A lure too (Shiny Bauble), from the same kind of vendor.
+                    local lure = ns.skillPlan and ns.skillPlan.LureGoal and ns.skillPlan:LureGoal(p.name)
+                    if lure and not toolAdded[lure.key] then
+                        toolAdded[lure.key] = true
+                        out[#out + 1] = lure
+                    end
+                    local guide = ns:Get("profGuide", p.name)
+                    local details = { string.format("%s is behind your level: %d now, about %d is right for level %d.",
+                            p.name, rank, target, UnitLevel("player")),
+                            "Optional: only planned when it's roughly on the way." }
+                    if guide and guide.tip then details[#details + 1] = guide.tip end
+                    out[#out + 1] = {
+                        key = "skill:" .. p.name, prof = p.name, optional = true, weight = 1.5, points = points,
+                        title = spot.text, text = string.format("%s (%s %d, aim for %d)", spot.text, p.name, rank, target),
+                        because = string.format("Your %s is behind your level: %d now, about %d is right.", p.name, rank, target),
+                        details = details,
+                        blockedBy = missing and ("needs a " .. missing) or nil,
+                    }
+                end
+                rest()
+            end
+        end
+    end
+
+    -- Class trainer, when spells are waiting (appears by itself when you
+    -- level up into new spells). The trainer you last used, else the
+    -- known class trainers for your class (Places.lua data + Questie).
+    -- Cost: what you can pay for, cheapest first. If you can't afford any
+    -- of it, the goal carries `cost` and the route skips it until you can
+    -- (Nav.lua remembers skipped steps and brings them back by itself).
+    local waiting, costs, unknownCost = 0, {}, false
+    local ok, items = pcall(ns:Get("advisor", "trainer").check)
+    rest()
+    -- Only spells you can train now count (0.35.142): a spell waiting on
+    -- another (Demoralizing Roar on Bear Form, from a class quest) and a
+    -- class quest's own spell aren't a reason to go to the trainer.
+    local later, laterFor = {}, {}
+    if ok and items then
+        for _, it in ipairs(items) do
+            if it.waitsFor then
+                later[it.waitsFor] = later[it.waitsFor] or {}
+                local name = it.text:match("^(.-): after ") or it.text
+                table.insert(later[it.waitsFor], name)
+                laterFor[#laterFor + 1] = it.waitsFor
+            elseif it.goalKey == "train:class" then
+                waiting = waiting + 1
+                if it.cost then costs[#costs + 1] = it.cost else unknownCost = true end
+            end
+        end
+    end
+    table.sort(costs)
+    local money = GetMoney and GetMoney() or 0
+    local canPay, spend = 0, 0
+    for _, c in ipairs(costs) do
+        if spend + c <= money then canPay, spend = canPay + 1, spend + c end
+    end
+    local total = 0
+    for _, c in ipairs(costs) do total = total + c end
+    local coin = ns.Money
+    if waiting > 0 then
+        -- (26.52.82) Every trainer of your class you can use, not only the last one: a druid whose last was Turak in
+        -- Thunder Bluff was never sent to Loganaar, a Teleport: Moonglade away. TrainTrip.lua weighs the trips: worth
+        -- one, the step is at that trainer; not worth one, it's optional, at whichever you pass.
+        local okT, trip = pcall(ns.trainTrip.Step)
+        trip = okT and trip or nil
+        if trip then
+            local names, points = trip.names, trip.points
+            local text = string.format("Train %d spell(s) at your class trainer", waiting)
+            if not unknownCost and canPay < waiting and canPay > 0 then
+                text = string.format("Train %d of %d spell(s) at your class trainer (money for %d)", canPay, waiting, canPay)
+            end
+            out[#out + 1] = {
+                -- A milestone when it's worth a trip: new ranks make every fight after it
+                -- faster, so it always makes the route and costs half as much "distance"
+                -- as a quest step. It still fits around the quests on the way there.
+                key = "train:class", weight = 0.5, milestone = trip.trip, optional = not trip.trip or nil, detour = trip.detour, points = points,
+                roundTrip = trip.round,   -- (26.53.9: across the sea it's a trip there and back, RoundTrip.lua)
+                npcs = names,
+                title = "Class training",
+                because = string.format("%d spell%s wait%s at your class trainer.", waiting, waiting == 1 and "" or "s", waiting == 1 and "s" or ""),
+                text = text,
+                -- Nothing affordable (and every cost known): the cheapest is what it takes.
+                cost = (not unknownCost and canPay == 0 and #costs > 0) and costs[1] or nil,
+                details = { "New spells or ranks are waiting: " .. table.concat(names, " / ") .. ".",
+                            #costs > 0 and ("Cost: " .. coin(total) .. (unknownCost and " plus spells Flow hasn't seen priced" or "")) or nil },
+            }
+            local g = out[#out]
+            g.details[#g.details + 1] = trip.line
+            -- The ones that wait: say so, and when a step on the route
+            -- teaches what they wait for (the Bear Form quest), train after
+            -- it so one trip does it all (soft: never blocks training).
+            for need, list in pairs(later) do
+                g.details[#g.details + 1] = string.format("After %s: %s.", need, table.concat(list, ", "))
+            end
+            local seen = {}
+            for _, need in ipairs(laterFor) do
+                if not seen[need] and not need:find("^something") then   -- (a spell, not "something first")
+                    seen[need] = true
+                    g.needs = g.needs or {}
+                    g.needs[#g.needs + 1] = { "spell:" .. need, soft = true }
+                end
+            end
+        end
+    end
+    return out
+end
 ns:Register("navGoal", "errands", {
-    collect = function()
-        local goals = {}
-        local _ = ns:ClassData()
-        local wanted = {}
-        local A = ns.api
-        -- "Professions" (the route menu, /flow nav professions on|off).
-        local includeProfs = ns.nav:Includes("professions")
-        -- (26.52.3) The next tier of a profession you have goes with the Trainers tick (on by default), not
-        -- only with Profession steps (off by default): "it needs to tell me to go to Thunder Bluff to level
-        -- up my professions". Learning a new one still waits for Profession steps.
-        local includeTraining = ns.nav:Includes("training")
-
-        local out = {}
-        -- The next tier of a profession you have: on the route from 25 below
-        -- the cap (when the trainer, book or quest can teach it), not only
-        -- once you're stuck. SkillPlan builds the step; it skips the
-        -- professions planned here so there's one "train:" step each.
-        local SP = ns.skillPlan
-        local level = UnitLevel("player")
-        for _, p in ipairs((includeProfs or includeTraining) and ns:ActiveProfessionPlan() or {}) do
-            local rank = A.Skill(p.name)
-            if not rank and includeProfs then
-                for _, npc in ipairs(ns.places:TrainersFor(p.name)) do wanted[#wanted + 1] = npc end
-                goals[#goals + 1] = { profession = p.name, optional = p.optional, why = "Learn " .. p.name }
-            elseif rank and SP and SP.TierGoal then
-                local ok, tg = pcall(SP.TierGoal, p.name, level, p.optional)
-                if ok and tg and tg.points and #tg.points > 0 then
-                    tg.details = tg.details or {}
-                    if p.optional then tg.details[#tg.details + 1] = "Optional, so the arrow only picks it when you're close by." end
-                    out[#out + 1] = tg
-                end
-            end
-        end
-        if ns.quests.NPCsByName then ns.quests:NPCsByName(wanted) end  -- start lookup once
-
-        for _, g in ipairs(goals) do
-            local points = {}
-            local names = ns.places:NearestFirst(ns.places:TrainersFor(g.profession))   -- (26.53.42: it names one of them)
-            for _, npc in ipairs(names) do
-                for _, pt in ipairs(ns.places:Points(npc)) do pt.npc = npc; points[#points + 1] = pt end
-            end
-            if #points > 0 then
-                out[#out + 1] = {
-                    key = "train:" .. g.profession, weight = g.optional and 1.4 or 1.0, optional = g.optional, points = points,
-                    npcs = names,
-                    title = g.why, trainText = g.why,
-                    because = string.format("%s is in your profession plan, and you haven't learned it.", g.profession),
-                    details = { g.optional and "Optional, so the arrow only picks it when you're close by." or nil },
-                }
-                ns.trainStop.Name(out[#out], names[1])
-            end
-        end
-
-        -- Skill-ups: gathering/fishing for planned professions that are behind
-        -- your level. Optional steps, so the planner only routes you there
-        -- when it's on the way (or nothing else is left).
-        local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-        local db = ns.quests.QuestieDB and ns.quests.QuestieDB()
-        local toolAdded = {}
-        for _, p in ipairs(includeProfs and ns:ActiveProfessionPlan() or {}) do
-            local rank, max = A.Skill(p.name)
-            local target = ns.skillPlan and ns.skillPlan.Pace(p.name, level) or A.ProfessionTarget(level)
-            if rank and rank + 10 < target and rank < max and not (ns.skillPlan and ns.skillPlan:Handles(p.name)) then
-                for _, spot in ipairs(ns.places:SpotsFor(p.name)) do
-                    local points = {}
-                    for _, npc in ipairs(spot.npcs or {}) do
-                        for _, pt in ipairs(ns.places:Points(npc)) do points[#points + 1] = pt end
-                    end
-                    for _, o in ipairs(spot.objects or {}) do
-                        if db and rank >= o.skill then
-                            local obj = ns.quests:QuestieGet("GetObject", o.id)
-                            if obj then addSpawns(points, obj.spawns, 400, here) end
-                        end
-                    end
-                    if #points > 0 then
-                        -- No pole (pick, ...) yet: buying one comes first.
-                        local tool, missing
-                        if ns.skillPlan and ns.skillPlan.ToolGoal then tool, missing = ns.skillPlan:ToolGoal(p.name) end
-                        if tool and not toolAdded[tool.key] then
-                            toolAdded[tool.key] = true
-                            tool.optional, tool.weight = true, 1.2
-                            out[#out + 1] = tool
-                        end
-                        -- A lure too (Shiny Bauble), from the same kind of vendor.
-                        local lure = ns.skillPlan and ns.skillPlan.LureGoal and ns.skillPlan:LureGoal(p.name)
-                        if lure and not toolAdded[lure.key] then
-                            toolAdded[lure.key] = true
-                            out[#out + 1] = lure
-                        end
-                        local guide = ns:Get("profGuide", p.name)
-                        local details = { string.format("%s is behind your level: %d now, about %d is right for level %d.",
-                                p.name, rank, target, UnitLevel("player")),
-                                "Optional: only planned when it's roughly on the way." }
-                        if guide and guide.tip then details[#details + 1] = guide.tip end
-                        out[#out + 1] = {
-                            key = "skill:" .. p.name, prof = p.name, optional = true, weight = 1.5, points = points,
-                            title = spot.text, text = string.format("%s (%s %d, aim for %d)", spot.text, p.name, rank, target),
-                            because = string.format("Your %s is behind your level: %d now, about %d is right.", p.name, rank, target),
-                            details = details,
-                            blockedBy = missing and ("needs a " .. missing) or nil,
-                        }
-                    end
-                end
-            end
-        end
-
-        -- Class trainer, when spells are waiting (appears by itself when you
-        -- level up into new spells). The trainer you last used, else the
-        -- known class trainers for your class (Places.lua data + Questie).
-        -- Cost: what you can pay for, cheapest first. If you can't afford any
-        -- of it, the goal carries `cost` and the route skips it until you can
-        -- (Nav.lua remembers skipped steps and brings them back by itself).
-        local waiting, costs, unknownCost = 0, {}, false
-        local ok, items = pcall(ns:Get("advisor", "trainer").check)
-        -- Only spells you can train now count (0.35.142): a spell waiting on
-        -- another (Demoralizing Roar on Bear Form, from a class quest) and a
-        -- class quest's own spell aren't a reason to go to the trainer.
-        local later, laterFor = {}, {}
-        if ok and items then
-            for _, it in ipairs(items) do
-                if it.waitsFor then
-                    later[it.waitsFor] = later[it.waitsFor] or {}
-                    local name = it.text:match("^(.-): after ") or it.text
-                    table.insert(later[it.waitsFor], name)
-                    laterFor[#laterFor + 1] = it.waitsFor
-                elseif it.goalKey == "train:class" then
-                    waiting = waiting + 1
-                    if it.cost then costs[#costs + 1] = it.cost else unknownCost = true end
-                end
-            end
-        end
-        table.sort(costs)
-        local money = GetMoney and GetMoney() or 0
-        local canPay, spend = 0, 0
-        for _, c in ipairs(costs) do
-            if spend + c <= money then canPay, spend = canPay + 1, spend + c end
-        end
-        local total = 0
-        for _, c in ipairs(costs) do total = total + c end
-        local coin = ns.Money
-        if waiting > 0 then
-            -- (26.52.82) Every trainer of your class you can use, not only the last one: a druid whose last was Turak in
-            -- Thunder Bluff was never sent to Loganaar, a Teleport: Moonglade away. TrainTrip.lua weighs the trips: worth
-            -- one, the step is at that trainer; not worth one, it's optional, at whichever you pass.
-            local okT, trip = pcall(ns.trainTrip.Step)
-            trip = okT and trip or nil
-            if trip then
-                local names, points = trip.names, trip.points
-                local text = string.format("Train %d spell(s) at your class trainer", waiting)
-                if not unknownCost and canPay < waiting and canPay > 0 then
-                    text = string.format("Train %d of %d spell(s) at your class trainer (money for %d)", canPay, waiting, canPay)
-                end
-                out[#out + 1] = {
-                    -- A milestone when it's worth a trip: new ranks make every fight after it
-                    -- faster, so it always makes the route and costs half as much "distance"
-                    -- as a quest step. It still fits around the quests on the way there.
-                    key = "train:class", weight = 0.5, milestone = trip.trip, optional = not trip.trip or nil, detour = trip.detour, points = points,
-                    roundTrip = trip.round,   -- (26.53.9: across the sea it's a trip there and back, RoundTrip.lua)
-                    npcs = names,
-                    title = "Class training",
-                    because = string.format("%d spell%s wait%s at your class trainer.", waiting, waiting == 1 and "" or "s", waiting == 1 and "s" or ""),
-                    text = text,
-                    -- Nothing affordable (and every cost known): the cheapest is what it takes.
-                    cost = (not unknownCost and canPay == 0 and #costs > 0) and costs[1] or nil,
-                    details = { "New spells or ranks are waiting: " .. table.concat(names, " / ") .. ".",
-                                #costs > 0 and ("Cost: " .. coin(total) .. (unknownCost and " plus spells Flow hasn't seen priced" or "")) or nil },
-                }
-                local g = out[#out]
-                g.details[#g.details + 1] = trip.line
-                -- The ones that wait: say so, and when a step on the route
-                -- teaches what they wait for (the Bear Form quest), train after
-                -- it so one trip does it all (soft: never blocks training).
-                for need, list in pairs(later) do
-                    g.details[#g.details + 1] = string.format("After %s: %s.", need, table.concat(list, ", "))
-                end
-                local seen = {}
-                for _, need in ipairs(laterFor) do
-                    if not seen[need] and not need:find("^something") then   -- (a spell, not "something first")
-                        seen[need] = true
-                        g.needs = g.needs or {}
-                        g.needs[#g.needs + 1] = { "spell:" .. need, soft = true }
-                    end
-                end
-            end
-        end
-        return out
-    end,
+    collect = function() return errandSteps() end,
+    slices = function() return ns.nav.Sliced(errandSteps) end,
 })
 
 -- Game's own waypoints (clients that have them), used when Questie isn't installed.

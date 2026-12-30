@@ -205,7 +205,7 @@ function H:Helping()
 end
 
 local function changed()
-    if ns.nav then ns.nav:Collect(); ns.nav.planDirty = true end
+    if ns.nav then ns.nav.Ticked("helping your party"); ns.nav.planDirty = true end
     if H.RefreshToggle then H:RefreshToggle() end
 end
 

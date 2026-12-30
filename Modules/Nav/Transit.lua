@@ -685,7 +685,8 @@ end
 -- Pure: the quickest seconds between every pair of places (flights, the walk
 -- from where a cast lands to a flight master, and casts from anywhere).
 --   -> D, where D[i][j] is seconds from places[i] to places[j] (math.huge: no way)
-function T.Hubs(places, speed, flightSec, jumps, rides)
+--   breathe (26.53.55): called between its rounds, for a plan worked out a little a frame (Planner.lua)
+function T.Hubs(places, speed, flightSec, jumps, rides, breathe)
     local n, D = #places, {}
     local index = {}
     for i, m in ipairs(places) do index[m.name] = i end
@@ -709,6 +710,7 @@ function T.Hubs(places, speed, flightSec, jumps, rides)
             row[j] = sec
         end
         D[i] = row
+        if breathe then breathe() end
     end
     for _, r in ipairs(rides or {}) do   -- (0.35.765) the zeppelin rides
         local i, j = index[r.a], index[r.b]
@@ -721,6 +723,7 @@ function T.Hubs(places, speed, flightSec, jumps, rides)
         end
     end
     for k = 1, n do
+        if breathe then breathe() end
         local Dk = D[k]
         for i = 1, n do
             local Di = D[i]
@@ -790,7 +793,55 @@ end
 -- nil when you know nothing to travel by. The places are solved once; each
 -- spot's nearest places are worked out once.
 -- (26.53.33) noCast: by flights and zeppelins alone, for a way whose own cast is told apart (WaysOut.lua).
-function T.PlanCost(noCast)
+--
+-- (26.53.55) Which places lie nearest a spot, and how many yards off, is kept from one plan to the next: it doesn't
+-- change while you play, and working it out again for every spot of every plan was the dearest part of ordering the
+-- route (a third of it). Kept by the spot's own place, since a gather makes the spot tables new. All forgotten
+-- when the places change (a flight path learned, another spell) or a way between maps does (what G.PlanWalk goes by).
+T.SPOTS_KEPT = 5000   -- spots kept at most; you move, so each plan brings one more
+-- (By flights and zeppelins alone, noCast, there are other places: kept apart.)
+local spotsKept = { [true] = { n = 0 }, [false] = { n = 0 } }
+local PLACE_FIELDS = { "name", "cont", "wx", "wy", "walled", "landing", "map" }
+-- Pure: are these the same places, in the same order?
+function T.SamePlaces(a, b)
+    if not (a and b) or #a ~= #b then return false end
+    for i = 1, #a do
+        local x, y = a[i], b[i]
+        for k = 1, #PLACE_FIELDS do
+            local f = PLACE_FIELDS[k]
+            if x[f] ~= y[f] then return false end
+        end
+    end
+    return true
+end
+-- What a kept answer was worked out with: the ways learned, and the functions they're read through.
+local function waysNow()
+    local G, N = ns.gates or {}, ns.nav or {}
+    return { G.walkGen or false, G.PlanWalk or false, G.Region or false, G.Touching or false, G.Between or false, G.Walled or false,
+             N.SpotMap or false, ns.trailWalk and ns.trailWalk.built or false }
+end
+local function keptSpots(places, noCast)
+    local ways, k = waysNow(), spotsKept[noCast]
+    local good = k.places ~= nil and k.n <= T.SPOTS_KEPT and T.SamePlaces(k.places, places)
+    for i = 1, #ways do good = good and k.ways[i] == ways[i] end
+    if not good then
+        k = { n = 0, places = places, ways = ways, from = {}, to = {} }
+        spotsKept[noCast] = k
+    end
+    return k
+end
+T._Kept = function(noCast) return spotsKept[noCast == true] end   -- (tests)
+-- A spot's row in the kept answers (its map, then its place), made when it's new.
+local function keptRow(side, pt)
+    local m = side[pt.map or 0]
+    if not m then m = {}; side[pt.map or 0] = m end
+    local x = m[pt.wx]
+    if not x then x = {}; m[pt.wx] = x end
+    local y = x[pt.wy]
+    if not y then y = {}; x[pt.wy] = y end
+    return y
+end
+function T.PlanCost(noCast, breathe)
     local N = ns.nav
     local places = T.Masters()
     local masters = #places
@@ -801,13 +852,17 @@ function T.PlanCost(noCast)
     for _, d in ipairs(docks) do places[#places + 1] = d end
     if masters < 2 and #jumps == 0 and #rides == 0 then return nil end
     local speed = N.TripSpeed()
-    local D = T.Hubs(places, speed, N.FlightSeconds, jumps, rides)
+    local D = T.Hubs(places, speed, N.FlightSeconds, jumps, rides, breathe)
     local index = {}
-    for i, m in ipairs(places) do index[m.name] = i end
+    for i, m in ipairs(places) do
+        index[m.name] = i
+        for j = 1, #places do D[i][j] = D[i][j] * speed end   -- (in yards from here on, as the spots' lists are)
+    end
     local casts = {}
     for _, j in ipairs(jumps) do
-        if j.from == "any" and index[j.to] then casts[#casts + 1] = { i = index[j.to], sec = j.sec, cast = true } end
+        if j.from == "any" and index[j.to] then casts[#casts + 1] = { i = index[j.to], yd = j.sec * speed } end
     end
+    local kept = keptSpots(places, noCast and true or false)
     local from, to = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
     -- (26.52.66) The walk to a flight master, and on from one, goes by the ways between zones, as every other walk of the
     -- plan does. It was the straight line: from the Alterac side of the hills Tarren Mill's flight master was 840 yd
@@ -816,40 +871,64 @@ function T.PlanCost(noCast)
     local function byWays(pt, s, list, onward)
         if not (walk and pt.map) or s.region then return end
         for _, e in ipairs(list) do
-            local m = not e.cast and places[e.i] or nil
+            local m = places[e.i]
             local at = m and not m.walled and T.PlaceSpot(m, pt.map) or nil
             if at and at.map then   -- (26.53.25: in one zone too: from where a flight lands your trails are known)
                 local ok, yards
                 if onward then ok, yards = pcall(walk, at, pt) else ok, yards = pcall(walk, pt, at) end
-                if ok and type(yards) == "number" then e.sec = math.max(e.sec, yards / speed) end
+                if ok and type(yards) == "number" then e.yd = math.max(e.yd, yards) end
             end
         end
     end
-    local function spot(pt) return { cont = pt.cont, wx = pt.wx, wy = pt.wy, region = regionOf(pt.map) } end
+    -- The few places nearest a spot: { { i, yd } }. onward: from them on to the spot, else from the spot to them.
+    local function nearestOf(pt, onward)
+        local row = keptRow(onward and kept.to or kept.from, pt)
+        local list = row[pt.cont or 0]
+        if list then return list end
+        local s = { cont = pt.cont, wx = pt.wx, wy = pt.wy, region = regionOf(pt.map) }
+        list = T.Nearest(places, onward and function(m) return walkOut(m, s) end
+            or function(m) return (not m.landing) and walkIn(s, m) or nil end, 1, T.NEAR)
+        for _, e in ipairs(list) do e.yd, e.sec = e.sec, nil end   -- (asked at a yard a second: yards)
+        byWays(pt, s, list, onward)
+        row[pt.cont or 0] = list
+        kept.n = kept.n + 1
+        return list
+    end
+    local nc = #casts
     return function(a, b)
         if not (a and b and a.wx and b.wx) then return nil end
         local fa = from[a]
-        if not fa then
-            local s = spot(a)
-            fa = T.Nearest(places, function(m) return (not m.landing) and walkIn(s, m) or nil end, speed, T.NEAR)
-            byWays(a, s, fa, false)
-            for _, c in ipairs(casts) do fa[#fa + 1] = c end
-            from[a] = fa
-        end
+        if not fa then fa = nearestOf(a, false); from[a] = fa end
         local tb = to[b]
-        if not tb then
-            local s = spot(b)
-            tb = T.Nearest(places, function(m) return walkOut(m, s) end, speed, T.NEAR)
-            byWays(b, s, tb, true)
-            to[b] = tb
+        if not tb then tb = nearestOf(b, true); to[b] = tb end
+        -- (T.Through, in yards and with nothing made: this is asked a few thousand times a plan.)
+        local best, bx, by, byCast = huge, nil, nil, false
+        local nb = #tb
+        for k = 1, #fa do
+            local x = fa[k]
+            local i, yd, Di = x.i, x.yd, D[x.i]
+            for q = 1, nb do
+                local y = tb[q]
+                if y.i ~= i then
+                    local s = yd + Di[y.i] + y.yd
+                    if s < best then best, bx, by = s, i, y.i end
+                end
+            end
         end
-        local sec, x, y = T.Through(fa, tb, D)
-        if not sec then return nil end
+        for k = 1, nc do
+            local x = casts[k]
+            local i, yd, Di = x.i, x.yd, D[x.i]
+            for q = 1, nb do
+                local y = tb[q]
+                local s = yd + Di[y.i] + y.yd
+                if s < best then best, bx, by, byCast = s, i, y.i, true end
+            end
+        end
+        if best == huge then return nil end
         -- (0.35.943) Also the first and last place of the way (a flight master's name; "@spell:..." for a
         -- cast, "@ride:..." for a zeppelin tower), for the words of a way on (T.OnwardWords).
         -- (26.52.66: and the first place itself, nil for a cast: where you leave from, Beside.lua.)
-        return sec * speed, x and places[x.i] and places[x.i].name or nil, y and places[y.i] and places[y.i].name or nil,
-            x and not x.cast and places[x.i] or nil
+        return best, places[bx].name, places[by].name, not byCast and places[bx] or nil
     end
 end
 

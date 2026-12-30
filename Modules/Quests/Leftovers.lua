@@ -68,7 +68,9 @@ function L.AddQuest(ids, raw)
 end
 
 -- What's left over right now, and whether Flow could check at all.
-function L.Now()
+-- rest (26.53.55): called between two quests and two items, for a caller that works a few ms a frame (nil: in one go).
+function L.Now(rest)
+    rest = rest or function() end
     local Q, D = ns.quests, ns.disposition
     if not (Q and D and D.Inventory and Q.Source and Q:Source()) then return {}, false end
     local ids, texts = {}, {}
@@ -85,14 +87,17 @@ function L.Now()
             local ok, title = pcall(C_QuestLog.GetTitleForQuestID, id)
             if ok and type(title) == "string" then texts[#texts + 1] = title:lower() end
         end
+        rest()
     end
     local ok, rows = pcall(D.Inventory, D)
+    rest()
     if not ok then return {}, false end
     local function starts(id)
         local item = Q:QuestieGet("GetItem", id)
         return item ~= nil and type(item.startQuest) == "number" and item.startQuest > 0
     end
     local function provided(r)
+        rest()
         local okP, only = pcall(L.ProvidedOnly, r.id, r.sell)
         return okP and only
     end
@@ -150,12 +155,13 @@ function L.Entry(it)
 end
 
 ns:Register("advisor", "leftovers", {
-    check = function()
+    check = function(rest)
         local out = {}
-        local ok, list = pcall(L.Now)
+        local ok, list = (rest and ns.perf.Try or pcall)(L.Now, rest)
         for i, it in ipairs(ok and list or {}) do
             if i > 3 then break end
-            local okE, entry = pcall(L.Entry, it)
+            if rest then rest() end
+            local okE, entry = pcall(L.Once, L.Entry, it)
             if okE and entry then out[#out + 1] = entry end
         end
         return out
@@ -478,7 +484,22 @@ function L.RouteKeys()
     return keys
 end
 
+-- (26.53.55) One line of Flow Improvements asks for it five times (its words, its step, who takes it): asked once a line (L.Entry).
+local relatedNow
+local relatedTo
 function L.Related(itemId)
+    if not relatedNow then return relatedTo(itemId) end
+    if not relatedNow[itemId] then relatedNow[itemId] = relatedTo(itemId) end
+    return relatedNow[itemId]
+end
+function L.Once(fn, ...)
+    relatedNow = {}
+    local ok, res = pcall(fn, ...)
+    relatedNow = nil
+    if not ok then error(res, 0) end
+    return res
+end
+function relatedTo(itemId)
     local Q = ns.quests
     local out = {}
     local item = Q and Q.QuestieGet and Q:QuestieGet("GetItem", itemId)

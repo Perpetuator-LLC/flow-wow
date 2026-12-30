@@ -87,19 +87,24 @@ P._depth = function() return depth end   -- (tests)
 -- (26.53.36) Long work, a few ms a frame: fn(breathe) calls breathe() between its steps (never inside a pcall: Lua 5.1
 -- can't stop there), and is taken up again the next frame once P.SPREAD_MS are gone. It starts the next frame.
 --   done(ok, what fn returned, or the error); later(secs, fn): C_Timer.After (the self-tests pass their own).
--- -> a handle: h.over; h.Rush() does all that's left now; h.Stop() drops it.
+-- -> a handle: h.over; h.Rush() does all that's left now; h.Stop() drops it; h.ms: its own share of a frame (nil:
+--    P.SPREAD_MS); h.spent, h.slices, h.longest: ms worked so far, in how many frames, and the longest of them.
+-- (26.53.55) fn gets due() too: is this frame's share used up? For work that has something to put away before it stops.
 P.SPREAD_MS = 4
 function P.Spread(name, fn, done, later)
     later = later or (C_Timer and C_Timer.After) or function() end
-    local h, t0, rush = {}, 0, false
+    local h, t0, rush = { spent = 0, slices = 0, longest = 0 }, 0, false
     local now = clock or function() return 0 end
+    local function due() return not rush and now() - t0 >= (h.ms or P.SPREAD_MS) end
     local co = coroutine.create(function()
-        return fn(function() if not rush and now() - t0 >= P.SPREAD_MS then coroutine.yield() end end)
+        return fn(function() if due() then coroutine.yield() end end, due)
     end)
     local function part()
         if h.over then return end
         t0 = now()
         local ok, a, b, c = coroutine.resume(co)
+        local ms = now() - t0
+        h.spent, h.slices, h.longest = h.spent + ms, h.slices + 1, math.max(h.longest, ms)
         if ok and coroutine.status(co) ~= "dead" then return end
         h.over = true
         if done then done(ok, a, b, c) end
@@ -114,6 +119,19 @@ function P.Spread(name, fn, done, later)
     function h.Stop() h.over = true end
     later(0, go)
     return h
+end
+
+-- (26.53.55) pcall for work that may stop inside it: Lua 5.1 can't stop inside a pcall ("attempt to yield across
+-- metamethod/C-call boundary"), so the call gets a coroutine of its own, and when it stops, so does its caller. Only for code that is itself
+-- run by P.Spread or N.Sliced; anywhere else, pcall. -> as pcall
+function P.Try(fn, ...)
+    local co = coroutine.create(fn)
+    local ok, a, b, c = coroutine.resume(co, ...)
+    while ok and coroutine.status(co) ~= "dead" do
+        coroutine.yield()
+        ok, a, b, c = coroutine.resume(co)
+    end
+    return ok, a, b, c
 end
 
 -- Time inside one timed function, split by part (Flow Actions by step):

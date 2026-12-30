@@ -364,6 +364,29 @@ function P:NearestFirst(names)
     return out, #list
 end
 
+-- (26.53.55) Where the quest data has an NPC doesn't change: each one's spots are worked out once. A profession's plan asked
+-- for every mob its materials drop from at each gathering, hundreds of spots each time.
+P.dataSpots = {}   -- { [name] = { npc = the data's record, { map, x, y }, ... } }
+local function dataSpots(name, npc)
+    local kept = P.dataSpots[name]
+    if kept and kept.npc == npc then return kept end
+    kept = { npc = npc }
+    for areaId, list in pairs(npc.spawns) do
+        local map = ns.quests:UiMapForArea(areaId)
+        if map then
+            for _, c in ipairs(list) do
+                if c[1] and c[1] >= 0 then kept[#kept + 1] = { map, c[1] / 100, c[2] / 100 } end
+            end
+        end
+    end
+    P.dataSpots[name] = kept
+    return kept
+end
+-- Looks one NPC's spots up ahead of time (a caller that works a piece a frame).
+function P:Warm(name)
+    local npc = npcOf(name)
+    if npc and npc.spawns then dataSpots(name, npc) end
+end
 function P:Points(name)
     local points = {}
     local spot = ns.db.places[name]
@@ -380,14 +403,7 @@ function P:Points(name)
         return {}
     end
     if npc and npc.spawns then
-        for areaId, list in pairs(npc.spawns) do
-            local map = ns.quests:UiMapForArea(areaId)
-            if map then
-                for _, c in ipairs(list) do
-                    if c[1] and c[1] >= 0 then points[#points + 1] = { map = map, x = c[1] / 100, y = c[2] / 100 } end
-                end
-            end
-        end
+        for _, s in ipairs(dataSpots(name, npc)) do points[#points + 1] = { map = s[1], x = s[2], y = s[3] } end
     end
     self.missing[name] = (#points == 0) or nil
     return points

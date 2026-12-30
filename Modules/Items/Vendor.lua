@@ -1323,4 +1323,4 @@ ns:Register("navGoal", "merchant", {
     end,
 })
 
-ns:On("MERCHANT_CLOSED", function() if ns.nav then ns.nav:Collect() end end)
+ns:On("MERCHANT_CLOSED", function() if ns.nav then ns.nav.RequestCollect("a merchant's window closed") end end)

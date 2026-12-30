@@ -3,6 +3,8 @@
 -- spend talent points, rotation habits from your best fights) and shows it
 -- as a small "!" button with a count. Hover for the list; /flow advice prints it.
 --
+-- check(rest): a check that looks through much calls rest() between two things, when it's given: the list is worked out a few
+-- ms a frame, and that's where it may stop (never inside a pcall: ns.perf.Try). (26.53.55)
 -- Add an advisor:
 --   ns:Register("advisor", "key", { check = function() return { advice, ... } end })
 -- (26.52.76) advice.menu = function: a right-click on its row; advice.tips = { lines } for its tooltip.
@@ -20,10 +22,15 @@ Adv.ICON = ns.theme.LOGO
 local items = {}
 local button
 
-function Adv:Collect()
+-- rest (26.53.55): the caller spreads this over frames: rest() may stop here for the next one. It's called between the
+-- advisors, and each one gets it for its own long lists (check(rest)).
+function Adv:Collect(rest)
     local out = {}
+    local call = rest and ns.perf.Try or pcall
     for key, a in ns:Each("advisor") do
-        local ok, list = pcall(a.check)
+        Adv.asking = key   -- (whose piece of the frame it is: Adv.Start)
+        if rest then rest() end
+        local ok, list = call(a.check, rest)
         if ok and a.rows then
             -- (The list as it was when its rows can't be made.)
             local okR, rows = pcall(a.rows, list, function(item) item.source = key; return self:IsHidden(item) end)
@@ -374,20 +381,82 @@ end
 
 -- (26.53.32) In a dungeon or a raid it isn't gathered by itself (InsidePause.lua: once in 63 ms, for a trainer and a talent
 -- to see to later): once when you're out. Opening the list, /flow advice and a level still answer in there.
--- asked: you want it now. -> true when it was gathered
+-- asked: you want it now. done(): the list is in. -> true when it was gathered, or is being gathered
+-- (26.53.55) A few ms a frame (Adv.Start): all 24 advisors in one frame were 112 ms, 261 at worst, a second after every thing
+-- looted. The list you have stays till the new one is whole. In one go only where the next frame isn't to be had.
 Adv.owed = false
-function Adv:Refresh(asked)
+function Adv:Refresh(asked, done)
     if InCombatLockdown and InCombatLockdown() then return end
     if ns.Paused() then
         if not asked then Adv.owed = true return false end
         ns.insidePause.Allow("Flow Improvements")
     end
     Adv.owed = false
-    return self:Gather()
+    if ns.planJob.On() then return Adv.Start(asked, done) end
+    local ok = self:Gather()
+    if done then done() end
+    return ok
 end
+Adv.MS, Adv.HAND_MS = 3, 6   -- a frame's share, in ms (HAND_MS: you're looking at the list)
+Adv.slow = {}                -- { [advisor] = its longest piece of a frame, in ms } (the diagnostics)
+local job
+function Adv.Start(asked, done)
+    if job then
+        -- (One is under way: this one's answer is that one's, and what changed meanwhile comes with the next.)
+        if done then job.done[#job.done + 1] = done end
+        if asked then job.asked, job.h.ms = true, Adv.HAND_MS end
+        return true
+    end
+    local mine = { done = { done }, asked = asked or false }
+    local clock, at, who = debugprofilestop or function() return 0 end, 0, nil
+    local function take()
+        local ms = clock() - at
+        if who and ms > (Adv.slow[who] or 0) then Adv.slow[who] = ms end
+    end
+    local list
+    local function later(_, go)
+        -- (A fight: the rest of it waits till it's over, unless you're looking at it.)
+        local function look()
+            if job ~= mine then return end
+            if ns.InFight() and not mine.asked then C_Timer.After(1, look) return end
+            at = clock()
+            go()
+        end
+        (Adv.later or C_Timer.After)(0, look)
+    end
+    mine.h = ns.perf.Spread("Flow Improvements", function(breathe)
+        at = clock()
+        list = Adv:Collect(function()
+            take()
+            breathe()
+            who, at = Adv.asking, clock()
+        end)
+        take()
+    end, function(ok, err)
+        job = nil
+        if not ok then ns:Log("advisor", "the list: " .. tostring(err)) return end
+        items = list
+        Adv.listed, Adv.gatheredAt = true, GetTime()
+        Adv:Paint()
+        for _, fn in ipairs(mine.done) do
+            local okD, errD = pcall(fn)
+            if not okD then ns:Log("advisor", tostring(errD)) end
+        end
+    end, later)
+    mine.h.ms = asked and Adv.HAND_MS or Adv.MS
+    job = mine
+    return true
+end
+function Adv.Working() return job ~= nil end
+function Adv._Items() return items end   -- (tests)
+Adv.later = nil   -- (self-tests: the next frame is theirs to give)
+ns:Register("testAside", "advice being worked out", {
+    take = function() local was = { job, items, Adv.listed, Adv.gatheredAt }; job = nil; return was end,
+    back = function(was) job, items, Adv.listed, Adv.gatheredAt, Adv.later = was[1], was[2], was[3], was[4], nil end,
+})
 function Adv:Gather()
     items = self:Collect()
-    Adv.listed = true
+    Adv.listed, Adv.gatheredAt = true, GetTime()
     self:Paint()
     return true
 end
@@ -415,17 +484,32 @@ function Adv:Paint()
 end
 
 -- Many events fire in bursts; refresh once things settle.
-local pending = false
-local function schedule()
-    if pending then return end
-    pending = true
-    C_Timer.After(1, function()
-        pending = false
+-- (26.53.55) Every thing looted had the whole list made again, a second later, with nobody looking. Now: a second later
+-- while the list is open, and after what you'd look for in it (Adv.SOON); else at most every Adv.EVERY seconds, for the count on
+-- the ! button, and every Adv.UNSEEN when that's off.
+Adv.EVERY, Adv.UNSEEN = 30, 120
+Adv.SOON = { PLAYER_LEVEL_UP = true, TRAINER_CLOSED = true, PLAYER_EQUIPMENT_CHANGED = true, CHARACTER_POINTS_CHANGED = true,
+             PLAYER_ENTERING_WORLD = true }
+-- Pure: seconds from now until the list is made again. open: it's on screen; soon: one of Adv.SOON; enabled: the ! button is on;
+-- since: seconds since it was last made (nil: not yet)
+function Adv.Wait(open, soon, enabled, since)
+    if open or soon or not since then return 1 end
+    return math.max(1, (enabled and Adv.EVERY or Adv.UNSEEN) - since)
+end
+local dueAt   -- (GetTime() when the next one is; a sooner one takes its place)
+local function schedule(ev)
+    local now = GetTime()
+    local at = now + Adv.Wait(Adv.IsOpen(), ev == nil or Adv.SOON[ev] == true, Adv.Enabled(), Adv.gatheredAt and now - Adv.gatheredAt)
+    if dueAt and dueAt <= at then return end
+    dueAt = at
+    C_Timer.After(at - now, function()
+        if dueAt ~= at then return end
+        dueAt = nil
         pcall(Adv.Refresh, Adv)
     end)
 end
 ns:Register("insidePause", "advice", { went = function() if Adv.owed then schedule() end end })
-Adv.Schedule = schedule   -- (26.52.82: a part whose answer comes later, TrainTrip.lua)
+Adv.Schedule = function() schedule("a part's answer") end   -- (26.52.82: a part whose answer comes later, TrainTrip.lua)
 
 ns:OnLoad(function(saved)
     saved.advisor = Adv.Defaults(saved.advisor)   -- (on unless you turned it off)
@@ -451,18 +535,20 @@ for _, ev in ipairs({ "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "PLAYER_EQUIPMENT_CHA
                       "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "TRAINER_CLOSED",
                       "PLAYER_REGEN_ENABLED", "ACTIONBAR_SLOT_CHANGED",
                       "CHARACTER_POINTS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
-    ns:On(ev, schedule)
+    ns:On(ev, function() schedule(ev) end)
 end
 
 ns:On("PLAYER_LOGIN", function()
     ns.perf.After(6, function()
-        pcall(Adv.Refresh, Adv)
-        if #items > 0 then Adv:Print(3, true) end
+        pcall(Adv.Refresh, Adv, nil, function() if #items > 0 then Adv:Print(3, true) end end)
     end)
 end)
 
 ns:On("PLAYER_LEVEL_UP", function()
-    C_Timer.After(2, function() pcall(Adv.Refresh, Adv, true); Adv:Print(5, true) end)
+    C_Timer.After(2, function()
+        local ok, going = pcall(Adv.Refresh, Adv, true, function() Adv:Print(5, true) end)
+        if not (ok and going) then Adv:Print(5, true) end   -- (in a fight: the list as it was)
+    end)
 end)
 
 ns.commands.advice = function(arg)
@@ -471,8 +557,7 @@ ns.commands.advice = function(arg)
         Adv.SetEnabled(arg == "on")   -- (the same switch as its tick in Flow Settings)
         ns:Print("Flow Improvements " .. arg .. (arg == "off" and ": no ! button, nothing said by itself (/flow advice still prints the list)" or ""))
     else
-        Adv:Refresh(true)
-        Adv:Print()
+        if not Adv:Refresh(true, function() Adv:Print() end) then Adv:Print() end
     end
 end
 
@@ -490,6 +575,7 @@ end
 
 local panel
 local ROWS = 16
+function Adv.IsOpen() return panel ~= nil and panel:IsShown() end
 
 -- Pure: the step with this key, wherever it is: on the route, locked (no
 -- money for the trainer yet, no known place), or hidden by you. A locked or
@@ -848,7 +934,7 @@ function Adv:FillPanel()
     panel:SetHeight(46 + math.max(1, #rows) * 20)
     if #rows == 0 then
         panel.rows[1].row = { kind = "header", count = 0 }
-        panel.rows[1].text:SetText("|cff888888Nothing to improve right now.|r")
+        panel.rows[1].text:SetText(Adv.listed and "|cff888888Nothing to improve right now.|r" or "|cff888888Looking...|r")
         panel.rows[1].link:Hide()
         panel.rows[1].hide:Hide()
         panel.rows[1]:Show()

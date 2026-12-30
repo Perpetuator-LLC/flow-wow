@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.54; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.55; unchecked)
 
+- [ ] (26.53.55) Play half an hour the way you do: quests, a new zone, a hand-in, a flight. **See:** the game never just stands still for a moment. Then `/reload` and read "--- pauses" (Flow's an hour) and "--- over frames" (the longest frame
+  of each job: under about 8 ms). **(unchecked)**
+- [ ] (26.53.55) Click a step in the Flow Router, then change the order, then finish a step. **See:** the arrow and the list follow at once or within a second, and the list is never empty or half. **(unchecked)**
+- [ ] (26.53.55) Open Flow Improvements after a `/reload`, before anything else. **See:** "Looking..." for a moment, then the list. Put on another piece of gear: the list is right a moment later. **(unchecked)**
+- [ ] (26.53.55) `/reload` and open your bags at a vendor within the first seconds. **See:** nothing the route needs is offered for sale. **(unchecked)**
 - [ ] (26.53.54) Fight something once with this version (Flow keeps what the buttons hold at a pull), then start another fight, `/reload` in the middle of it and press the Flow key as soon as you see the world; then buttons 2 to 4, and with Shift.
   **See:** the buttons are there with their spells and the key casts; or, if the game has them locked, one line in chat that says so, and all of them work the moment the fight ends. Then `/reload` once more: "--- first up" in the diagnostics says at
   which event the game had the buttons locked. **(unchecked)**

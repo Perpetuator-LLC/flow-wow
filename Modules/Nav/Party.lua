@@ -112,7 +112,7 @@ local function newId()
 end
 
 local function changed()
-    if ns.nav then ns.nav:Collect(); ns.nav.planDirty = true end
+    if ns.nav then ns.nav.Ticked("your party on the route"); ns.nav.planDirty = true end
     if P.RefreshToggle then P:RefreshToggle() end
 end
 

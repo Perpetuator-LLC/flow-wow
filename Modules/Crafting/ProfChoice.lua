@@ -221,7 +221,7 @@ function PC.Set(prof, mode)
 end
 -- The route is worked out again (a test stands in for it).
 function PC.Refresh()
-    if ns.nav and ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a profession chosen") end
 end
 
 -- Pure: the line that says what a choice does now.

@@ -1925,7 +1925,9 @@ local function planProfession(prof, t, out, pause)
         end
     end
     station = station or nil   -- (every step of the guide at one kind of place: so are the rest)
+    pause()
     local ctx = HM and HM.Ctx and HM.Ctx(prof, function(id) return stock:Avail(id) end) or nil
+    pause()
     if ctx and known then
         local function sold(id)
             local sr = src(id)
@@ -1947,8 +1949,10 @@ local function planProfession(prof, t, out, pause)
                 cands[#cands + 1] = { recipe = name, reagents = kr.reagents, chance = c, diff = kr.diff, cap = HM.CAP[kr.diff] }
             end
         end
+        pause()
         local held, endRank = HM.HeldFirst(rank, t.target, cands, function(id) return stock:Avail(id) end, sold)
         for _, h in ipairs(held) do
+            pause()
             local takes, buys = {}, {}
             for _, id in ipairs(sortedIds(h.reagents)) do
                 watched[id] = true
@@ -2009,8 +2013,10 @@ local function planProfession(prof, t, out, pause)
 
         -- The recipes you hold the materials for and haven't learned.
         local learn, ask, _, asked = HM.ToLearn(HM.RecipesOf(prof), ctx)
+        pause()
         local trainers = ns.places:NearestFirst(ns.places:TrainersFor(prof))
         local tpts = npcPoints(trainers)
+        pause()
         if #learn > 0 then
             local cost, lines = 0, {}
             local money = ns.Money
@@ -2338,7 +2344,9 @@ local function planProfession(prof, t, out, pause)
             local rate = rates / #ids
             local kills = math.ceil(n / math.max(rate, 0.05))
             local _, seenKills = SP.DropRate(id)
+            for _, m in ipairs(mobs) do ns.places:Warm(m); pause() end   -- (26.53.55: 12 ms of one frame, all of them at once)
             local pts = npcPoints(mobs)
+            pause()
             local details = {
                 string.format("About %d kills: roughly 1 in %d drops one%s.", kills, math.floor(1 / rate + 0.5),
                     seenKills >= 5 and " (from your own loot)" or ""),
@@ -2368,6 +2376,7 @@ local function planProfession(prof, t, out, pause)
                   blockedBy = #pts == 0 and ("no known " .. name .. " drops nearby") or nil })
             end
         elseif s and s.vendor then
+            pause()
             local pts, _, sellers = vendorPoints(id)
             add({ key = "buy:" .. id, kind = "merchant", points = pts, npcs = sellers,
                   cost = SP.Price(id) and SP.Price(id) * n or nil, buys = SP.VendorBuys(id, name, n),

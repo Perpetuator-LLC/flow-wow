@@ -124,7 +124,7 @@ function WO.Reason(goal)
     if #(goal.points or {}) == 0 then return { code = "place" } end
     if not plan then return { code = "unplanned" } end
     if N.planShared then return { code = "party" } end
-    if N.planDirty then return { code = "new" } end
+    if N.planDirty or (ns.planJob and ns.planJob.Is("route")) then return { code = "new" } end
     return nil
 end
 -- -> words, code; nil, "none" when nothing said why; nil, nil when it's on the route

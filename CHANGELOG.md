@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.55
+
+Not checked in game yet:
+
+- **No more short freezes while you play.** Now and then the game stood still for a tenth to half a second, with a good connection: that was Flow putting your route in order, or working out Flow Improvements, in one go. Flow does such work a few thousandths of a second at a time now, between the game's own pictures. That goes for the route, the steps on it, Flow Improvements, the dungeon list, the areas on the world map, your walked ways and what your bags must keep for the route.
+- **The route you see stays until the new one is whole**, then changes at once: never half a route, never an arrow without a target. When something happens while it's being made (a step done, a new zone) it starts again, three times at most, then it's finished. The order of your steps comes out as before.
+- **What you do yourself goes first.** A step you pick, the order you choose, the Flow Router you open: that is worked out before anything else, and faster.
+- **Less work in all.** Flow remembers how far things are from the flight masters instead of asking again for every route, doesn't put the same steps in order again when nothing about them changed, and no longer plans an empty profession route twice a second. Flow Improvements is worked out when you look at it, soon after something changed that matters for it, and otherwise every two minutes.
+- **In a fight** none of this runs, unless you ask for it.
+
 ## 26.53.54
 
 Not checked in game yet:

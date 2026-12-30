@@ -187,7 +187,7 @@ function X:SetMode(m)
     local waits = ns.db.nav.sorter == "custom" and ns.routeMode.On() ~= nil and ns.picks.Any()
     if waits then ns.db.nav.baseSorter = m else ns.db.nav.sorter, ns.db.nav.baseSorter = m, m end
     ns.nav:ClearSelection()
-    ns.nav:Collect()
+    ns.nav.Ticked("what the route is for")
 end
 function X:Set(on) self:SetMode(on and "xp" or "distance") end  -- older callers
 

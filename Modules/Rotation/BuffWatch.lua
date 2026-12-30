@@ -1,7 +1,7 @@
 -------------------------------------------------------------------------------
 -- Which buffs are missing, and why each isn't on a key (26.52.113), for the diagnostics.
 --
--- "I'm not getting any of my flow buttons to show me to buff myself when my buffs fall off." Once a second out of a
+-- "I'm not getting any of my flow buttons to show me to buff myself when my buffs fall off." Every few seconds out of a
 -- fight this reads what's missing, apart from what the buttons offer:
 --   yours     each buff your rotation keeps up that's off or about to run out
 --   group     each of your buffs someone near you in your group lacks, with their name
@@ -22,7 +22,7 @@ local E, A = ns.rotation, ns.api
 local W = {}
 ns.buffWatch = W
 
-W.EVERY = 1        -- seconds between two looks
+W.EVERY = 3        -- seconds between two looks (26.53.55: it was each second, 3 ms a time and 44 at worst, for these words alone)
 W.PEOPLE = 5       -- group members read each second (a raid takes turns)
 W.LOG = 12         -- changes kept for the diagnostics
 W.MISSED = 60      -- seconds a buff that could be cast is on no key you see before it's a problem
@@ -187,7 +187,7 @@ function W.Who(who)
     return n > 1 and string.format("%s +%d", who[1], n - 1) or tostring(who and who[1] or "someone")
 end
 -------------------------------------------------------------------------------
--- Reading it, once a second
+-- Reading it, every few seconds
 -------------------------------------------------------------------------------
 local function yes(fn, ...)
     if not fn then return false end
@@ -220,25 +220,31 @@ function W.ReadGroup(list, units, now, covered)
     return out
 end
 
-function W.Read(def, ctx, now)
+-- rest (26.53.55): called between two pieces of it; the next one may have a frame of its own.
+function W.Read(def, ctx, now, rest)
+    rest = rest or function() end
     local out = {}
     local function add(list) for _, e in ipairs(list) do out[#out + 1] = e end end
     -- (The game won't show your buffs, so nothing can be called missing: what was read last stands.)
     if A.Buffs and A.Buffs("player", W.auras) == nil then return W.entries or out, "the game won't show your buffs just now" end
     if def then
         add(W.Yours(ns.buffButton.BuffRows(def, ctx)))
+        rest()
         local list = def.groupBuffs
         if list and ns.db.rotation.groupBuffs ~= false and yes(IsInGroup) and not E.Resting() then
             local can = E.GroupCan(list)
             local held = E.GroupHeld(list, true, ctx, false, can)
             add(W.Group(list, W.ReadGroup(list, E.GroupUnits(), now, E.GroupCovered), held))
+            rest()
         end
     end
     local BI = ns.buffItems
     if BI and BI.Missing and not E.Resting() then
         local X = ns.actions
         local okX, act = pcall(function() return X and X:Context() or nil end)   -- (it knows the step you are at)
+        rest()
         local missing, left = BI.Missing()
+        rest()
         add(W.Items(missing, left, BI.Moving(), BI.Killing(okX and act or ctx)))
     end
     return out
@@ -312,7 +318,8 @@ function W.Pause()
     for _, s in pairs(W.state) do s.at = nil end
     lookedAt = nil
 end
-function W.Look()
+function W.Look(rest)
+    rest = rest or function() end
     if not ns.db then return end
     local now = GetTime()
     W.paused = W.PausedWhy({ combat = InCombatLockdown() or yes(UnitAffectingCombat, "player"),
@@ -320,7 +327,9 @@ function W.Look()
     if W.paused then W.Pause(); return end
     local okD, def = pcall(E.Definition, E)
     local okC, ctx = pcall(E.Context, E)
-    local entries, stale = W.Read(okD and def or nil, okC and ctx or {}, now)
+    rest()
+    local entries, stale = W.Read(okD and def or nil, okC and ctx or {}, now, rest)
+    rest()
     W.stale = stale
     W.entries = W.Reason(entries)
     W.Follow(W.state, W.log, W.entries, now, date("%H:%M:%S"))
@@ -332,12 +341,25 @@ function W.Look()
         if ns.problems then ns.problems.Note("buffs", "a missing buff on no key", W.MissedWords(e)) end
     end)
 end
-function W.Safely()
-    local ok, err = pcall(W.Look)
+local function looked(ok, err)
     if not ok and W.err ~= err then
         W.err = err
         if ns.problems then ns.problems.Note("lua", "BuffWatch.lua", tostring(err)) end
     end
+end
+W.MS = 1   -- (a piece a frame: the plan of the buttons is one of them)
+local job
+function W.Safely()
+    if not ns.planJob.On() then looked(pcall(W.Look)) return end
+    if job then
+        if not job.over then return end
+        job = nil
+    end
+    job = ns.perf.Spread("your buffs: what's missing (diagnostics)", W.Look, looked, function(_, go)
+        -- (A fight has begun: this look is left, the next is after it.)
+        C_Timer.After(0, function() if InCombatLockdown() then job = nil else go() end end)
+    end)
+    job.ms = W.MS
 end
 
 -------------------------------------------------------------------------------
@@ -365,7 +387,7 @@ function W.TotalLines(totals)
 end
 function W.Lines(now)
     now = now or GetTime()
-    local out = { string.format("  what's missing: %s%s", W.paused and ("not looked at: " .. W.paused) or string.format("%d, looked at each second", #(W.entries or {})),
+    local out = { string.format("  what's missing: %s%s", W.paused and ("not looked at: " .. W.paused) or string.format("%d, looked at every few seconds", #(W.entries or {})),
         W.stale and (" (" .. W.stale .. ")") or "") }
     if W.err then out[#out + 1] = "    failed: " .. tostring(W.err) end
     for _, e in ipairs(W.entries or {}) do

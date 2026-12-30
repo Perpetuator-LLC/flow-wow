@@ -55,7 +55,7 @@ function Q.SetAbove(n)
     ns.db.nav.questsAbove = (n ~= Q.HARD_ABOVE - 1) and n or nil
     if ns.nav then
         ns.nav.planDirty = true
-        if ns.nav.Collect then ns.nav:Collect() end
+        if ns.nav.Ticked then ns.nav.Ticked("quest levels") end
     end
 end
 -- The Flow menu's "Quest levels" entries: one choice.
@@ -78,7 +78,7 @@ Q.ELITE_SOLO_ABOVE = 3
 function Q.HoldHard() return not (ns.db and ns.db.nav and ns.db.nav.holdHard == false) end
 function Q.SetHoldHard(on)
     if ns.db and ns.db.nav then if on then ns.db.nav.holdHard = nil else ns.db.nav.holdHard = false end end
-    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("hard quests held") end
 end
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.route", label = "Hold hard and elite quests while solo",
@@ -91,7 +91,7 @@ end
 local wasGrouped
 local function groupChanged()
     local now = IsInGroup ~= nil and IsInGroup() or false
-    if wasGrouped ~= nil and now ~= wasGrouped and Q.HoldHard() and ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if wasGrouped ~= nil and now ~= wasGrouped and Q.HoldHard() and ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("your group changed") end
     wasGrouped = now
 end
 ns:On("GROUP_ROSTER_UPDATE", groupChanged)
@@ -1269,7 +1269,7 @@ local function scan(src)
         end
         if coroutine.status(co) == "dead" then
             missedCache, running = result, false
-            if ns.advisor then pcall(ns.advisor.Refresh, ns.advisor) end
+            if ns.advisor then ns.advisor.Schedule() end
             -- The route's "Accept:" steps come from this list: re-plan now
             -- (it used to wait for the 30 s refresh).
             if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("quests to pick up worked out") end

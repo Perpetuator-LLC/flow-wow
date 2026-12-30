@@ -87,6 +87,8 @@ end
 --   beside = what the steps beside you may go before (Beside.lua B.Opts); only the route's own plan sets it
 --   room  = your quest log's room (LogRoom.lua LR.Opts); the same
 --   (set by P:Plan: after = the step a travel step asked first leads to: it comes straight after it)
+--   due, breathe (26.53.55): the plan is made a few ms a frame (PlanJob.lua). due() -> is this frame's share
+--           used up? breathe() then stops here until the next frame. Nil: all of it now.
 local OPT = {}
 
 -- A flight never beats a short walk: below this the straight line is the
@@ -112,11 +114,56 @@ local farClock = debugprofilestop or function() return 0 end
 -- How far it is from spot a to spot b in running yards: the straight line,
 -- or by flight when that's quicker.
 local farInner
+local quick = true   -- (26.53.55) how this plan asks: farQuick, or farInner (each ask timed, and in a pcall of its own)
 -- (26.52.50) A spot you leave by a flight or zeppelin (lands: where it puts you down; flown: the ride, in yards you'd
 -- run in that time): the next leg starts where you land. The plan stood you at the flight master, so with "Fly from
 -- Freewind Post to Thunder Bluff" first the bank next was Gadgetzan's, that made a flight from Camp Taurajo, whose
 -- nearest bank was Thunder Bluff's, and the two flights took turns once a minute (24 Dec, 10:17 to 10:23).
+-- (26.53.55) The asks one by one took a good part of a plan by themselves: each in its own pcall with the clock read
+-- twice, five an answer, for what costs less than that. A plan asks straight; one plan in P.TIMED_EVERY is timed kind by
+-- kind for /flow perf, and one that ends in an error is made again with the pcalls, so a kind that fails is left out
+-- as before (P:Plan, below).
+P.TIMED_EVERY = 12
+local function farQuick(a, b)
+    asked.far = asked.far + 1
+    local O = OPT
+    local dx, dy = a.wx - b.wx, a.wy - b.wy
+    local d = sqrt(dx * dx + dy * dy)
+    if O.legs then
+        asked.legs = asked.legs + 1
+        local yards, how = O.legs(a, b, d)
+        if type(yards) == "number" then
+            if how == "exact" then return yards end
+            if yards > d then d = yards end
+        end
+    end
+    if a.map ~= b.map then
+        if O.port then
+            local t = O.port(a, b)
+            if type(t) == "number" and t < d then return t end
+        end
+        if O.ride then
+            local t = O.ride(a, b)
+            if type(t) == "number" and t < d then return t end
+        end
+        if O.walk then
+            local w = O.walk(a, b)
+            if type(w) == "number" and w > d then d = w end
+        end
+    end
+    if O.air and d > AIR_MIN then
+        asked.air = asked.air + 1
+        local t = O.air(a, b)
+        if type(t) == "number" and t < d then return t end
+    end
+    return d
+end
 local function far(a, b)
+    if quick then
+        local on = a.lands
+        if on then return (a.flown or 0) + farQuick(on, b) end
+        return farQuick(a, b)
+    end
     local t0 = farClock()
     local on = a.lands
     local d = on and (a.flown or 0) + farInner(on, b) or farInner(a, b)   -- (each answer it asks for is in a pcall of its own)
@@ -180,10 +227,10 @@ function P.FarParts(ms, add, row)
 end
 -- (for the tests)
 function P._Far(a, b, opts)
-    local keep = OPT
-    OPT = opts or {}
+    local keep, was = OPT, quick
+    OPT, quick = opts or {}, false   -- (an ask that errors is left out)
     local d = far(a, b)
-    OPT = keep
+    OPT, quick = keep, was
     return d
 end
 
@@ -209,6 +256,7 @@ end
 -- per plan (every order it tries walks the whole trip), so each answer is
 -- worked out once per plan and kept. Same answer as looking every time.
 local nearPt, nearD = {}, {}
+local rest   -- (26.53.55: below; a plan made a little a frame stops here for this one)
 local function nearest(from, s)
     local m = nearPt[from]
     if m then
@@ -224,6 +272,7 @@ local function nearest(from, s)
         if not bd or d < bd then best, bd = pt, d end
     end
     m[s], nearD[from][s] = best, bd
+    rest()
     return best, bd
 end
 
@@ -337,6 +386,59 @@ end
 -- "Flow has a step for it but it isn't on the route and nothing says why": every place that leaves one out writes here.
 local leftOff, heldIn = {}, nil
 
+-------------------------------------------------------------------------------
+-- A plan made a few milliseconds a frame (26.53.55). "The game just kind of pauses and glitches ... feels like
+-- lag, but I know I'm not lagging": an order of 45 steps held one frame for 100 to 550 ms. PlanJob.lua makes the
+-- route's plan with OPT.due and OPT.breathe, and the work stops wherever rest() is called once the frame's share
+-- is used up. What this file keeps while it plans is put aside for as long as it stands still, so a preview on the
+-- map, or whoever reads the last plan's words (P.steady, P.room ...), finds it as if nothing was being planned.
+-- Never inside a pcall, a sort or a string.gsub: Lua 5.1 can't stop there. So a plan made this way has none, and
+-- one that ends in an error is made again in one go, with them (P:Plan; PlanJob.lua).
+-------------------------------------------------------------------------------
+local fromAt, costAt = {}, {}   -- (prefix, below)
+local planT0, doing, planMark = nil, nil, nil
+local WORDS = { "steady", "keepWhy", "room", "travelHold", "firstRefused", "firstAt", "hubMoves", "beside" }   -- (P's own, a plan's answers)
+local asides = {}
+-- Another file's state while a plan is made: take() -> it, leaving it as between plans; back(it).
+function P.Aside(take, back) asides[#asides + 1] = { take = take, back = back } end
+local function capture()
+    local k = { opt = OPT, pt = nearPt, d = nearD, left = leftOff, held = heldIn, from = fromAt, cost = costAt, quick = quick, t0 = planT0, doing = doing,
+                far = asked.far, air = asked.air, legs = asked.legs, camp = ns.beside and ns.beside.camp }
+    for _, w in ipairs(WORDS) do k[w] = P[w] end
+    for i, a in ipairs(asides) do k[i] = a.take() end
+    OPT, nearPt, nearD, leftOff, heldIn, fromAt, costAt = {}, {}, {}, {}, nil, {}, {}
+    return k
+end
+local function install(k)
+    OPT, nearPt, nearD, leftOff, heldIn, fromAt, costAt = k.opt, k.pt, k.d, k.left, k.held, k.from, k.cost
+    quick, planT0, doing = k.quick, k.t0, k.doing
+    asked.far, asked.air, asked.legs = k.far, k.air, k.legs
+    if ns.beside then ns.beside.camp = k.camp end
+    for _, w in ipairs(WORDS) do P[w] = k[w] end
+    for i, a in ipairs(asides) do a.back(k[i]) end
+end
+local outside   -- what was there before this plan: there again while it stands still
+-- Safe to stop here? opts: another file's own (LookAhead.lua weighs a plan that's already made); nil: this plan's.
+function rest(opts)
+    local o = opts or OPT
+    if not (o.due and o.due()) then return end
+    if doing then planMark(doing) end
+    local mine, was = capture(), outside
+    if planT0 then mine.spent = debugprofilestop() - planT0 end
+    if was then install(was) end
+    o.breathe()
+    was = was and capture()
+    install(mine)
+    outside = was
+    if mine.spent then planT0 = debugprofilestop() - mine.spent end   -- (the time it stood still isn't the plan's)
+    if doing then planMark() end
+end
+P.Rest = function(opts) return rest(opts) end
+-- Around a whole job (PlanJob.lua): from here on there's something to put back; and it's over (or was dropped, or failed).
+-- The plan starts on tables of its own: with those outside, a plan made while it stood still wrote over its sums.
+function P.JobBegins() outside = capture() end
+function P.JobOver() outside = nil; OPT, doing = {}, nil end
+
 local function candidates(p, goals)
     leftOff, heldIn = {}, nil
     local stops = {}
@@ -353,7 +455,13 @@ local function candidates(p, goals)
             pts = P.OnFoot(pts, function(pt) return byPort(p, pt) end)
             n = #pts
         end
-        for i = 1, n do dk[pts[i]] = far(p, pts[i]) end
+        local ds = {}
+        for i = 1, n do
+            ds[i] = far(p, pts[i])
+            if i % 2 == 0 then rest() end   -- (a spot never asked about before costs most of all)
+        end
+        rest()
+        for i = 1, n do dk[pts[i]] = ds[i] end   -- (after the last stop: another plan uses dk too)
         if n > 0 then
             if n > 1 then table.sort(pts, byNear) end
             local near = dk[pts[1]]
@@ -524,6 +632,7 @@ local function expand(p, stops, to)
     for i = 1, n do
         local s = stops[i]
         local goal = s.goal
+        rest()
         if extra < P.MAX_EXTRA and goal.area and goal.points and #goal.points > 1
             and not (N and N.GatherSpots and N.GatherSpots(goal)) then
             local pts = {}
@@ -634,7 +743,7 @@ end
 -- were, so their part of the cost (and where they leave you) is kept from the order as it stands
 -- (fromAt, costAt), and a try stops adding once it can't beat the best (costFrom's limit). The rules
 -- (valid) are only checked for a try that is shorter.
-local fromAt, costAt = {}, {}
+-- (fromAt, costAt: above rest(), which puts them aside.)
 -- The order's cost, keeping where each step starts from and the cost before it.
 local function prefix(p, order)
     local from, total = p, 0
@@ -813,6 +922,7 @@ local function improve(p, order)
         local improved = false
         -- Move one step elsewhere.
         for i = 1, n do
+            rest()
             for j = 1, n do
                 if i ~= j then
                     local s = table.remove(order, i)
@@ -852,6 +962,7 @@ local function improve(p, order)
         end
         -- Reverse a segment.
         for i = 1, n - 1 do
+            rest()
             for j = i + 1, n do
                 reverse(order, i, j)
                 local keep = false
@@ -926,6 +1037,7 @@ local function prune(p, order)
     local dropped = {}
     local i = 1
     while i <= #order do
+        rest()
         local s = order[i]
         local h = helped(order, s)
         if s.goal.optional and not forced(s.key) and h ~= true then
@@ -1041,6 +1153,7 @@ local function hubFix(p, order)
         local base, _, pts = walk(p, order)
         local better
         for j = 3, #order do
+            rest()
             local t = order[j]
             local deps = t.goal.deps
             if pts[j] then
@@ -1088,6 +1201,7 @@ local function buildOrder(p, stops)
 end
 local function build(p, stops)
     local order = buildOrder(p, stops)
+    if OPT.due then return hubFix(p, order) end   -- (no pcall in a plan that may stand still: rest, above)
     local ok, fixed = pcall(hubFix, p, order)
     if ok and type(fixed) == "table" and #fixed == #order then return fixed end
     return order
@@ -1315,7 +1429,15 @@ end
 -- (0.35.831) Parts of one plan for /flow perf: "route: order steps" took 45 ms a plan, worst 211 ms, and
 -- nothing said which part. Each part is timed from the end of the one before.
 P.PERF = "route: order steps"
-local planMark = ns.perf.Marker(P.PERF)
+planMark = ns.perf.Marker(P.PERF)
+-- This part of the plan is done; the next one's name. (rest() adds up the time a part takes over its frames.)
+P.PARTS = { cut = "the cut: every spot's distance from you", visits = "visits to groups of spots", order = "ordering the steps",
+            keep = "keeping the first step", area = "this area first", drop = "dropping optional steps", room = "room in the quest log",
+            beside = "steps beside you first", along = "spread-out steps on the way", last = "the rest (together, the lines)" }
+local function part(nextOne)
+    planMark(doing)
+    doing = nextOne
+end
 -- Pure: the words beside the parts. last, most: { far, air, legs } (the last plan; the most in one plan).
 function P.AskedWords(last, most)
     return string.format("most in (distances asked: %d last plan, %d of them by flight, %d by your trips; most in one plan %d, %d, %d)",
@@ -1327,7 +1449,6 @@ end
 -- is used the moment it's asked for), and what to cut first depends on which plans are the slow ones:
 -- how many steps made the cut, how many distances they asked and of what kind, and what was asked of it.
 P.SLOW_MS, P.SLOW_KEEP = 40, 8
-local planT0
 -- Pure: one slow plan in words. r: { ms, steps, visits, far, air, legs, first, asked, keep, tour, here, at }
 function P.SlowLine(r)
     local asks = {}
@@ -1358,11 +1479,13 @@ function P.SlowLines()
     for _, r in ipairs(list) do out[#out + 1] = "  " .. P.SlowLine(r) .. (r.version and (" (Flow " .. tostring(r.version) .. ")") or "") end
     return out
 end
-function P:Plan(p, goals, opts)
+local PARTS = P.PARTS
+local function makePlan(p, goals, opts)
     planT0 = debugprofilestop and debugprofilestop() or nil
     asked.far, asked.air, asked.legs = 0, 0, 0
-    for k in pairs(farMs) do farMs[k] = 0 end   -- (26.51.31: this plan's own)
+    if not quick then for k in pairs(farMs) do farMs[k] = 0 end end   -- (26.51.31: this plan's own)
     planMark()
+    doing = PARTS.cut
     P.firstRefused = nil   -- (this plan's own, below)
     P.keepWhy = nil        -- (the same)
     P.room = nil           -- (the same: LogRoom.lua)
@@ -1381,14 +1504,14 @@ function P:Plan(p, goals, opts)
     OPT.keepAfter = (not OPT.first) and leadsTo(OPT.keep) or nil
     local challenged   -- (the settling window was asked this plan)
     local stops = candidates(p, goals)
-    planMark("the cut: every spot's distance from you")
-    if #stops == 0 then return nil end
+    part(PARTS.visits)
+    if #stops == 0 then doing = nil return nil end
     OPT.tour, OPT.lead = P.WithNeeds(OPT.picks, OPT.tour, OPT.lead, stops)
     -- (26.52.95) The steps spread all over an area are done on the way through its fixed ones: out of the order here,
     -- and what's left of them goes back in behind those (Spread.lua).
     local SP, along, spreads, keptAlong = ns.spread, nil, nil, nil
     if SP then
-        stops, along, spreads = SP.Take(stops, p.cont, { first = OPT.first, by = OPT.by, tour = OPT.tour, away = OPT.away, picks = OPT.picks })
+        stops, along, spreads = SP.Take(stops, p.cont, { first = OPT.first, by = OPT.by, tour = OPT.tour, away = OPT.away, picks = OPT.picks, rest = rest })
         if along then
             if OPT.first and along[OPT.first] then
                 P.firstRefused = { key = OPT.first, along = true, at = GetTime and GetTime() or 0 }
@@ -1413,7 +1536,7 @@ function P:Plan(p, goals, opts)
             if s.cut and s.points == s.cut and s.points[1] then m[s], md[s] = s.points[1], s.near end
         end
     end
-    planMark("visits to groups of spots")
+    part(PARTS.order)
     -- (0.35.719) A step asked to go first that still waits for another step on the route (or isn't on
     -- it): no step could ever be "ready", and the greedy pass fell back to whichever was listed first:
     -- "the route was asked to start with one step (arrived) and started with another", six times in a
@@ -1428,8 +1551,8 @@ function P:Plan(p, goals, opts)
     end
     if OPT.after and not (OPT.first and P.AfterReady(OPT.after, OPT.first, stops)) then OPT.after = nil end
     local order = build(p, stops)
-    planMark("ordering the steps")
-    if ns.perf and ns.perf.AddPart then P.FarParts(farMs, ns.perf.AddPart, P.PERF) end
+    part(PARTS.keep)
+    if not quick and ns.perf and ns.perf.AddPart then P.FarParts(farMs, ns.perf.AddPart, P.PERF) end
     -- (0.35.852) A travel step Flow asked first holds the step it leads to next. It's let go only when the
     -- route without it is clearly quicker (the costly margin) and that has settled (OPT.challenger), and
     -- never when it was your own pick or you're at it (OPT.release unset). A step near you that it put off
@@ -1516,7 +1639,7 @@ function P:Plan(p, goals, opts)
         else OPT.first, OPT.after = nil, nil end
     end
     if OPT.challenger and not challenged then pcall(OPT.challenger, nil) end   -- (the step shown won: settling starts again)
-    planMark("keeping the first step")
+    part(PARTS.area)
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.
     local areaFirst = OPT.areaFirst
@@ -1532,9 +1655,9 @@ function P:Plan(p, goals, opts)
         end
     end
     local dropped
-    planMark("this area first")
+    part(PARTS.drop)
     order, dropped = prune(p, order)
-    planMark("dropping optional steps")
+    part(PARTS.last)
     -- The steps of an area are done together (Areas.lua, 0.35.431): kept only
     -- when the order still obeys every rule it obeyed before.
     do
@@ -1544,7 +1667,12 @@ function P:Plan(p, goals, opts)
     end
     -- Your quest log's room: hand-ins that make some come earlier while it's short, and no accept without a slot (LogRoom.lua).
     -- The step first until now gives way unless it was asked for, it's a costly one, or you're on your way to it.
+    local function try(fn, ...)   -- (rest, above: no pcall in a plan that may stand still)
+        if OPT.due then return true, fn(...) end
+        return pcall(fn, ...)
+    end
     if OPT.room then
+        part(PARTS.room)
         local o, first = OPT.room, OPT.first
         local key = first or OPT.keep
         local lead = key and order[1] and order[1].key == key and order[1] or nil
@@ -1555,8 +1683,8 @@ function P:Plan(p, goals, opts)
             hold = OPT.beside.going(key, dist(p.wx, p.wy, pt.wx, pt.wy)) and true or false
         end
         if lead and not hold then OPT.first = nil end
-        local okR, new, info = pcall(ns.logRoom.Order, order, { have = o.have, max = o.max, short = o.short, own = o.own, on = o.on, opens = o.opens,
-            me = p, leg = nearest, valid = valid, from = hold and (after and order[2] and order[2].key == after and 3 or 2) or 1 })
+        local okR, new, info = try(ns.logRoom.Order, order, { have = o.have, max = o.max, short = o.short, own = o.own, on = o.on, opens = o.opens,
+            me = p, leg = nearest, rest = rest, valid = valid, from = hold and (after and order[2] and order[2].key == after and 3 or 2) or 1 })
         if okR then
             order, P.room = new, info
             for _, k in ipairs(info.dropped) do leftOff[k] = { code = "full" } end
@@ -1565,12 +1693,13 @@ function P:Plan(p, goals, opts)
             ns:Log("nav", "log room: " .. tostring(new))
             OPT.first = first
         end
-        planMark("room in the quest log")
+        part(PARTS.last)
     end
     -- (26.52.17) A long way off first, and steps beside you the plan would come back for: those first (Beside.lua).
     if OPT.beside and ns.beside then
+        part(PARTS.beside)
         local o = OPT.beside
-        local okB, before, info, camp = pcall(ns.beside.Order, order, {
+        local okB, before, info, camp = try(ns.beside.Order, order, {
             -- (26.52.66) Where a trip leaves from: the first flight master or tower of its way, when that's how it goes.
             me = p, leg = nearest,
             leave = function(from, pt, d)
@@ -1587,16 +1716,17 @@ function P:Plan(p, goals, opts)
         if OPT.picks and before ~= order and not valid(before) then before, info, camp = order, nil, nil end   -- (what you put first keeps its place)
         order, P.beside, ns.beside.camp = before, info, okB and camp or nil
         if info and info.at == 1 then OPT.first, OPT.after = nil, nil end   -- (what was asked first comes after them)
-        planMark("steps beside you first")
+        part(PARTS.last)
     end
     local _, legs, pts = walk(p, order)
     local onWay
     if along then
-        order, onWay = SP.Place(order, pts, p, along, { here = OPT.here, detour = OPTIONAL_DETOUR })
+        part(PARTS.along)
+        order, onWay = SP.Place(order, pts, p, along, { here = OPT.here, detour = OPTIONAL_DETOUR, rest = rest })
         _, legs, pts = walk(p, order)
         for key, a in pairs(onWay) do if a.off then leftOff[key] = { code = "along" } end end
         SP.Undo()
-        planMark("spread-out steps on the way")
+        part(PARTS.last)
     end
     -- One line a step, at its first visit; its later visits ride on it
     -- (entry.visits) and on plan.hops, the groups in the order they're
@@ -1626,7 +1756,7 @@ function P:Plan(p, goals, opts)
         P.firstAt = { key = OPT.first, at = at, dropped = (not at) and #(dropped or NONE) or nil }
     end
     nearPt, nearD = {}, {}
-    planMark("the rest (together, the lines)")
+    part(nil)
     local most = P.askedMost
     for k, v in pairs(asked) do if v > (most[k] or 0) then most[k] = v end end
     -- (0.35.836) A plan that asks this many distances is a slow one coming back (6,839 in one plan before
@@ -1662,5 +1792,20 @@ if ns.settings and ns.settings.AddCheck then
     })
 end
 
--- Timed for /flow perf.
-P.Plan = ns.perf.Wrap(P.PERF, P.Plan)
+local turn = 0
+local function straight(p, goals, opts)
+    turn = turn + 1
+    quick = turn % P.TIMED_EVERY ~= 0 and not (opts and opts.careful)
+    if not quick or (opts and opts.due) then return makePlan(p, goals, opts) end   -- (one made over frames: PlanJob.lua makes a failed one again)
+    local ok, out = pcall(makePlan, p, goals, opts)
+    if ok then return out end
+    quick = false
+    return makePlan(p, goals, opts)
+end
+
+-- Timed for /flow perf. (One made over frames is timed a frame at a time, on the same row: PlanJob.lua. The timer is an xpcall.)
+local timed = ns.perf.Wrap(P.PERF, straight)
+function P.Plan(_, p, goals, opts)
+    if opts and opts.due then return straight(p, goals, opts) end
+    return timed(p, goals, opts)
+end

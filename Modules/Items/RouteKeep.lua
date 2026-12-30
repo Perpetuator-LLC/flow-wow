@@ -250,7 +250,7 @@ end
 
 local function finish(b)
     local new = RK.Merge(b.lists)
-    local changed = last ~= nil and not RK.Same(last, new)
+    local changed = b.early or last ~= nil and not RK.Same(last, new)   -- (early: something was judged before there was a list)
     last, lastAt, lastKey, lastRoute = new, b.at, b.key, b.route
     build = nil
     RK.builds = RK.builds + 1
@@ -332,13 +332,22 @@ end
 -- gathered so far are gone by meanwhile. fresh: a whole list now (RK.Settle).
 function RK.Wants(fresh)
     if fresh then return RK.Settle(true) end
-    if not last then return RK.Settle() end
+    if not last then
+        if not RK.Spreads() then return RK.Settle() end
+        -- (26.53.55) The first verdict after every /reload had it made there and then, 68 ms and more in one frame. It's
+        -- built a share a frame from here too, and until it's there everything is kept (verdict, below).
+        RK.Start().early = true
+        return nil
+    end
     local now = GetTime and GetTime() or 0
     if not build and lastRoute == RK.Route() and RK.MemoFresh(true, lastAt, lastKey, now, keyNow(), RK.CACHE) then return last end
     local b = RK.Start(now)
     return b.either or last
 end
 
+-- Is there a next frame to build the rest in? (Self-tests read the answer on their next line.)
+function RK.Spreads() return ns.planJob.On() end
+RK.EARLY = "Flow is still working out what your route needs"
 -- (26.52.36) No whole list yet (after a login or a /reload)? The first verdict had it made there and then, in one
 -- frame: there was nothing to go by. Now the bags' own round of verdicts (Disposition.lua) waits for it, a few
 -- frames, while it's built a share a frame. One item asked for by itself (a tooltip, a sale) still has it made at
@@ -401,6 +410,7 @@ end
 local function verdict(i)
     if not i.id then return nil end
     local wants = RK.Wants()
+    if not wants then return { action = "keep", reason = RK.EARLY, routeKeep = true } end   -- (a moment after a reload: never let go unasked)
     local w = wants[i.id]
     if not w then return nil end
     if i.away then return RK.Verdict(i, wants, nil, bagsOf(i.id)) end

@@ -40,7 +40,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `fightType` | e.g. `boss`, `aoe`, `elite`, `normal` | `{ order, label, match = fn(info) }` | Rotation (per-type lists), profiler |
 | `metric` | e.g. `dps`, `hps`, `tps`, `dtps` | `{ label, role, higherBetter, value = fn(fight) }` | Profiler: what a "good fight" means per role |
 | `fightProbe` | any | `{ start, tick, finish, events = { EVENT = fn(fight, ...) } }` | Profiler: what gets recorded per fight. `choices` (`Modules/Fight/Choices.lua`) sets each cast beside the target button's advice at that moment (`advice` / `key` / `own`), with the situation as tags (`C.Tags`) and the choice kept on its fight (`fight.own`), so `/flow choices` (and the diagnostics) show what you do differently, when, and what it did to kill speed (`C.Outcome`). Rotation rules are changed from that report, reason first |
-| `advisor` | any | `{ check = fn() -> { {importance, text, improves}, ... } }` (26.52.76: `menu = fn` for a right-click on its row, `tips = { lines }` for its tooltip; 26.52.82: `rows = fn(list, hidden)` turns the advice into the rows shown, `sub = { advice }` on a row opens under it) | Advice button, `/flow advice` |
+| `advisor` | any | `{ check = fn(rest) -> { {importance, text, improves}, ... } }` (26.53.55: `rest()` between the pieces of a long check, never inside a `pcall`, a sort or a `gsub`; nil when it must be done in one go. 26.52.76: `menu = fn` for a right-click on its row, `tips = { lines }` for its tooltip; 26.52.82: `rows = fn(list, hidden)` turns the advice into the rows shown, `sub = { advice }` on a row opens under it) | Advice button, `/flow advice` |
 | `gearAnalyzer` | any | `fn(item) -> bonus{dps,heal,tank}, notes` | Gear scores, quest reward badges |
 | `profGuide` | profession name | `{ kind = "craft"|"gather", tool, steps = { {recipe, item, learn, yellow, green, grey, mats, station} }, nodes }` | Skill planner (`Modules/Crafting/SkillPlan.lua`) |
 | `itemSource` | item ID | `{ name, gather, objects, node, skill, yield }` or `{ smelt = {from, n, skill} }` or `{ drops = {npc names} }` or `{ vendor = true }` | Skill planner: where materials come from |
@@ -651,6 +651,19 @@ once per level, settled zone and limit (`PJ.Key`), not at every collect. The dia
 ahead" section prints the last decision.
 
 ### Route refresh
+
+**Nothing here may hold a frame for more than about 8 ms** (26.53.55; "the game just kind of pauses and glitches": an order of 45 steps held one for 100 to 550 ms). Long work goes a few milliseconds a frame:
+
+- `Modules/Nav/PlanJob.lua` (`ns.planJob`) makes the route's plan: one job at a time, `PJ.MS` (3) of each frame, `PJ.HAND_MS` for what the player asked for by hand, which goes first (`PJ.Hurry`: the Flow Router opened). `N.StartRoute`
+  begins it, `N.PlanRoute` is the work, `N.NoteRoute` shows it, whole. What changes meanwhile (`N.planDirty`) begins it again, `N.REPLANS` times at most, then it's finished and the next one is due. It stands still in a fight unless asked for by hand.
+- The planner stops at `rest()` (`P.Rest`). It works on copies of the steps, and while it stands still everything it keeps in a file's locals is put aside (`capture`, `install`; another file's with `P.Aside(take, back)`), so a preview or a look at
+  the map can plan in between. **A new file-level table the planner writes to while it plans must go in there**, or the two write over each other. `rest()` can't stop inside a `pcall`, a sort, a `gsub` or a metamethod (Lua 5.1): use `ns.perf.Try`
+  for a `pcall` round something that rests. A plan that ends in an error is made again in one go, with the pcalls.
+- `Modules/Nav/SameSteps.lua` (`ns.sameSteps`): steps gathered again for a quiet reason (`SS.QUIET`: a tick, a pick or a new zone is not one) that say the same as before aren't ordered again. Every field of a step counts but `SS.WORDS`, the ones only said to the player: keep what the order goes by out of those.
+- `T.PlanCost` (Transit.lua) keeps each spot's nearest flight masters from plan to plan, until the places or the ways change.
+- Ask for a new route with `N.Ticked(why)` or `N:RequestCollect(why)`, not `N:Collect()`: that one does it all in this frame, for tests and commands. While self-tests run everything is done in one go (`PJ.On()`); a test of the frames sets `PJ.stand` and `PJ.later`.
+- Flow Improvements (`Adv.Start`) is made the same way, when it's looked at, soon after an event in `Adv.SOON`, else every `Adv.UNSEEN` seconds. "--- over frames" in the diagnostics says how many frames each took, the longest, and the slowest advisors.
+  Tests: `Modules/Tests/NoPauses.lua`; the first one is the rule itself.
 
 A refresh reads one `navGoal` source per frame, then plans in the next (`collectSpread` in
 `Modules/Nav/Nav.lua`), so no frame does all of it. The new steps replace the old in one step at

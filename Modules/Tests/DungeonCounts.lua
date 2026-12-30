@@ -156,7 +156,7 @@ local function scene(t, fn)
         { D, "QuestList", function(_, key) return { dungeon = key, name = "Test", list = list(), runKeys = {} } end },
         { D, "finished", DONE }, { D, "lowFinished", {} }, { D, "empty", {} }, { D, "lowEmpty", {} },
         { ns.routeMode, "Ask", function() end }, { ns.routeMode, "On", function() return nil end },
-        { N, "Collect", function() gathered.n = gathered.n + 1 end }, { N, "RequestCollect", function() end },
+        { N, "Ticked", function() gathered.n = gathered.n + 1 end }, { N, "RequestCollect", function() end },
         { N, "CtrlHeld", function() return held.ctrl end },
         { ns.dungeonWings, "Split", function() return nil end },
         { ns.dungeonNow, "Key", function() return B end },

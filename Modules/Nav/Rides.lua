@@ -195,7 +195,13 @@ function R.PlanRide()
         if (not r.class or r.class == class) and (not r.faction or r.faction == faction) then any = true end
     end
     if not any then return nil end
+    -- (26.53.55) Nearly every leg starts where no ride leaves from: asked once a map, not once a leg.
+    local leaves = {}
     return function(a, b)
+        local m = a and a.map
+        if not m then return nil end
+        if leaves[m] == nil then leaves[m] = R.From(m, all(), zoneOf, class, faction) ~= nil end
+        if not leaves[m] then return nil end
         local w = R.Way(a, b, class, faction)
         return w and w.yards or nil
     end

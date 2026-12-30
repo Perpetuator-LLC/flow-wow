@@ -437,7 +437,7 @@ function FS.Begun()
     FS.current, FS.cand = nil, nil   -- (0.35.919: the flight began: nothing waits to settle)
     if not N then return nil end
     if key and N.Commit then N.Commit(key, "flight", time()) end
-    if N.Collect then pcall(N.Collect, N) end
+    if N.Ticked then pcall(N.Ticked, "your flight began") end
     return key
 end
 

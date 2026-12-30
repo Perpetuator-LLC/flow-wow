@@ -155,7 +155,7 @@ function TW.Net(tracks, net, allowed, snap, pause)
                 end
             end
         end
-        if i % 200 == 0 then pause() end
+        if i % 100 == 0 then pause() end
     end
     return { x = X, y = Y, n = n, out = out, inn = inn, piece = piece, pieces = pieces }
 end
@@ -258,7 +258,7 @@ function TW.Work(net, hubs, pause)
                 local d, p = sqrt(dx * dx + dy * dy), net.piece[i]
                 if d <= TW.PART and (not gap[p] or d < gap[p]) then node[p], gap[p] = i, d end
             end
-            if i % 1000 == 0 then pause() end
+            if i % 100 == 0 then pause() end
         end
         o.node, o.gap = node, gap
     end
@@ -269,7 +269,7 @@ function TW.Work(net, hubs, pause)
         for a = 1, count do
             local d = to[at[a]]
             if d then mine[a] = floor(d + 0.5) end
-            if a % 1000 == 0 then pause() end
+            if a % 100 == 0 then pause() end
         end
         w.to[o.key] = mine
         -- The other way round it's nearly always the same yards: only what a drop makes different is kept (false: no way).
@@ -279,7 +279,7 @@ function TW.Work(net, hubs, pause)
             d = d and floor(d + 0.5) or false
             local was = mine[a] or false
             if d ~= was and not (d and was and d - was <= TW.SAME and was - d <= TW.SAME) then other[a] = d end
-            if a % 1000 == 0 then pause() end
+            if a % 100 == 0 then pause() end
         end
         w.from[o.key] = other
         o.reach = {}   -- (and to every other gate and flight master, both of them on a trail)

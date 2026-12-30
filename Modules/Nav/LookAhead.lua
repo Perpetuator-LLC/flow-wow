@@ -258,8 +258,28 @@ local function nearShare(a, b)
     end
     return n / #a
 end
+-- (26.53.55) A list's reach, kept with it: most pairs lie in different places, and were measured spot by spot every plan.
+local boxes = setmetatable({}, { __mode = "k" })
+local function boxOf(list)
+    local b = boxes[list]
+    if b and b.n == #list then return b end
+    b = { n = #list }
+    for _, p in ipairs(list) do
+        if not b.x1 then b.cont, b.x1, b.x2, b.y1, b.y2 = p.cont, p.wx, p.wx, p.wy, p.wy end
+        if p.cont ~= b.cont then b.mixed = true end
+        b.x1, b.x2, b.y1, b.y2 = min(b.x1, p.wx), max(b.x2, p.wx), min(b.y1, p.wy), max(b.y2, p.wy)
+    end
+    boxes[list] = b
+    return b
+end
+local function apart(a, b)
+    local x, y = boxOf(a), boxOf(b)
+    if x.n == 0 or y.n == 0 or x.mixed or y.mixed then return false end
+    return x.cont ~= y.cont or x.x1 - y.x2 > LA.SAME or y.x1 - x.x2 > LA.SAME or x.y1 - y.y2 > LA.SAME or y.y1 - x.y2 > LA.SAME
+end
 -- Are two lists of spots one place? Half of either's lie by the other's.
 function LA.Shares(a, b)
+    if apart(a, b) then return false end
     return nearShare(a, b) >= LA.HALF or nearShare(b, a) >= LA.HALF
 end
 
@@ -388,6 +408,8 @@ end
 
 -- The waits, as an order between steps for one plan. goal.behind: Spread.lua (one done on the way isn't held up by it).
 local undo = {}
+-- (26.53.55) A plan that stands still for a frame takes its own along (Planner.lua P.Aside).
+P.Aside(function() local was = undo; undo = {}; return was end, function(was) undo = was end)
 function LA.Undo()
     for goal, was in pairs(undo) do goal.deps, goal.softDeps, goal.behind = was.deps, was.soft, nil; undo[goal] = nil end
 end
@@ -473,8 +495,10 @@ function LA.Pair(x)
     local wait, new, isNew, heading = {}, {}, {}, false
     for i, e in ipairs(x.plan) do
         local g = e.goal
+        if x.rest then x.rest() end
         if ns.overlap.IsStep(g) and not g.key:find("^" .. h.id .. ":") then
-            local spots = worldSpots(g.points)
+            local spots = x.spots and x.spots[g] or worldSpots(g.points)
+            if x.spots then x.spots[g] = spots end
             for _, n in ipairs(rec.steps) do
                 if not n.spread and #n.spots > 0 and #spots > 0 and LA.Shares(n.spots, spots) then
                     local mine = waits[g.key] and waits[g.key].h == h.key
@@ -491,8 +515,9 @@ function LA.Pair(x)
                     end
                     if ok and not out.steps[g.key] then
                         out.steps[g.key], out.steps[#out.steps + 1] = true, g
-                        table.insert(spots, 1, e.point)
-                        wait[#wait + 1] = { key = g.key, pts = spots, goal = g, mine = mine }
+                        local pts = { e.point }   -- (its own list: the spots are kept for the next pair)
+                        for _, pt in ipairs(spots) do pts[#pts + 1] = pt end
+                        wait[#wait + 1] = { key = g.key, pts = pts, goal = g, mine = mine }
                         if opts.keep == g.key and not mine then heading = true end
                     elseif why then out.whyNot[#out.whyNot + 1] = LA.What(g) .. ": " .. why end
                     if not isNew[n] then isNew[n] = true; new[#new + 1] = { key = "+" .. n.key, pts = n.spots } end
@@ -548,9 +573,11 @@ end
 -- The route's own plan, looked over. Changes the waits. -> { [step's key] = hand-in's key } when they're others now (nil: the same)
 LA.last = {}
 local function weigh(me, plan, goals, opts)
-    LA.last = {}
+    local last = {}   -- (26.53.55: shown once it's whole; the weighing may take a few frames)
+    if not (opts and opts.due) then LA.last = last end
     local byKey, n, changed = {}, 0, nil
-    local memo = {}
+    local memo, spots = {}, {}
+    local pause = opts and opts.due and function() P.Rest(opts) end or nil
     local function yards(a, b)
         local m = memo[a]
         if not m then m = {}; memo[a] = m end
@@ -561,10 +588,10 @@ local function weigh(me, plan, goals, opts)
     for _, h in ipairs(LA.HandIns(goals)) do
         for _, rec in ipairs((LA.Counted(h.id))) do
             if n >= LA.MOST then break end
-            local r = LA.Pair({ plan = plan, byKey = byKey, me = me, opts = opts, yards = yards, h = h, rec = rec })
+            local r = LA.Pair({ plan = plan, byKey = byKey, me = me, opts = opts, yards = yards, h = h, rec = rec, rest = pause, spots = spots })
             if r then
                 n = n + 1
-                LA.last[#LA.last + 1] = r
+                last[#last + 1] = r
                 -- (One change a plan: the next is weighed against the order this one gives.)
                 if r.wait and not changed then
                     local waits = LA.Waits()
@@ -584,6 +611,7 @@ local function weigh(me, plan, goals, opts)
             end
         end
     end
+    LA.last = last
     return changed
 end
 LA.Weigh = ns.perf.Wrap("look ahead: weighing the hand-ins", weigh)
@@ -600,11 +628,18 @@ local base = P.Plan
 function P.Plan(self, p, goals, opts)
     if not (LA.On() and p and p.wx and goals) then return base(self, p, goals, opts) end
     local main = opts and opts.main
+    -- (26.53.55) A plan made over frames: no pcall round what may stand still (Planner.lua), so an error ends it here and
+    -- PlanJob.lua makes it again in one go; the frames are timed there.
+    local bare = opts and opts.due
+    local function try(fn, ...)
+        if bare then return true, fn(...) end
+        return pcall(fn, ...)
+    end
     if main then pcall(LA.Check, goals, opts) end
     LA.Put(goals, opts)
-    local ok, out = pcall(base, self, p, goals, opts)
+    local ok, out = try(base, self, p, goals, opts)
     if main and ok and out then
-        local okW, changed = pcall(LA.Weigh, p, out, goals, opts)
+        local okW, changed = try(bare and weigh or LA.Weigh, p, out, goals, opts)
         if not okW then ns:Log("nav", "look ahead: " .. tostring(changed))
         elseif changed and not (out[1] and changed[out[1].goal.key]) then
             -- (A second plan in this frame is a stutter: the next one has it. Not when the step first now is the one
@@ -612,11 +647,11 @@ function P.Plan(self, p, goals, opts)
             ns.perf.After(0, function() if ns.nav then ns.nav.planDirty = true end end)
         elseif changed then
             LA.Put(goals, opts)
-            ok, out = pcall(base, self, p, goals, opts)
+            ok, out = try(base, self, p, goals, opts)
             if ok and out and not LA.Holds(out, changed) then
                 for key in pairs(changed) do let(key, "the route couldn't be planned that way") end
                 LA.Put(goals, opts)
-                ok, out = pcall(base, self, p, goals, opts)
+                ok, out = try(base, self, p, goals, opts)
             end
         end
     end

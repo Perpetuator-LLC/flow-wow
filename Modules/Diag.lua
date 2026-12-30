@@ -451,6 +451,8 @@ function D:Snapshot(reason, spread)
         -- (Your quests, skills and the route, for tools\route-check.ps1.)
         { "export", function() if c.export then c.export("dump") end end },
         { "flow action", function() c.action("") end },
+        -- (26.53.55: what's worked out a few ms a frame, and the longest piece of each. PlanJob.lua)
+        { "over frames", function() for _, l in ipairs(ns.planJob.Lines()) do print(l) end end },
         { "perf", function() c.perf("quick") end },   -- (26.52.104: at logout too; /flow perf says what memory is kept)
         { "tests", function()
             -- After login: the run from 8 s after login, not a second one.

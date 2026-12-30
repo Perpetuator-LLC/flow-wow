@@ -113,6 +113,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.55** Your route is worked out a few thousandths of a second at a time, so the game doesn't stand still for it; the old one stays until the new one is whole, what you ask for yourself goes first, and nothing is ordered again when nothing changed (not checked in game yet). *Just happens.*
 - **26.53.52** A step's tooltip is an overview of eight lines at most: what to do, how many, how far, and one line when something is in the way; hold Ctrl for why it's there, every mob and the rest, at once (not checked in game yet). *Point at a step in the Flow Tracker, the Flow Router, on a map or at the arrow*
 - **26.53.46** The route counts your quest log's room: hand-ins that free several slots come earlier while it's nearly full, an accept with no slot comes after them (your own picks too), and the last slots go to what matters most (not checked in game yet). *Just happens; the Flow Router's line and the step's tooltip say so*
 - **26.53.44** A lean quest log: with 10 slots free or fewer no new quests on the route or accepted for you, back at 13; of several ticked dungeons one is next and only its quests are fetched, the others say "after" it (not checked in game yet). *Just happens; put a dungeon first, go in or join a group for it to make it next*
@@ -570,6 +571,7 @@ list to walk through.
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*
 - **26.52.127** "--- elite areas": each step judged by who lives round its spot, the elites, the verdict, and what the work cost. *`tools\read-diag.ps1`*
 - **26.52.104** What a `/reload` costs, part by part, for the last ten, and whose the long frames after it were. *"--- reload", `tools\read-diag.ps1`*
+- **26.53.55** What Flow works out over several frames: how many each took, the longest, how often a plan began again, and the slowest parts of Flow Improvements. *"--- over frames", `tools\read-diag.ps1`.*
 - **26.53.54** Everything else starts one thing at a time, when there's no fight and the game runs smoothly; a `/reload` in a fight or in a group inside a dungeon is kept quick (not checked in game yet). *Just happens; "--- first up" and "--- start up", `tools\read-diag.ps1`*
 - **26.53.54** Every pause of the session: when, how long, what was going on, what Flow ran in it; how many an hour are Flow's and the job behind most. On the problems list when Flow's share grows. *"--- pauses", `tools\read-diag.ps1`; `/flow problems`*
 - **26.53.51** Flow Self-Tests: how far `/flow test` is, what failed, about how long is left; Stop, Go on and, at the end, Reload. *`/flow test`*

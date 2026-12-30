@@ -276,7 +276,18 @@ function EA.Lay(map, pause)
     return grid or false
 end
 
-local function spotKey(pt) return string.format("%s:%d:%d", tostring(pt.cont), floor(pt.wx + 0.5), floor(pt.wy + 0.5)) end
+-- (26.53.55: each spot's words are made once. Every gathering made them again for every spot of every step, two or three
+-- times: a third of what putting the steps in order for the route cost.)
+local words = {}   -- { [continent] = { [a number for the spot] = its key } }
+local function spotKey(pt)
+    local x, y = floor(pt.wx + 0.5), floor(pt.wy + 0.5)
+    local of = words[pt.cont or ""]
+    if not of then of = {}; words[pt.cont or ""] = of end
+    local n = (x + 1048576) * 2097152 + y + 1048576
+    local key = of[n]
+    if not key then key = string.format("%s:%d:%d", tostring(pt.cont), x, y); of[n] = key end
+    return key
+end
 EA.SpotKey = spotKey
 -- The kinds round a spot: counted this session, else kept from before the reload, else nil.
 local function known(pt)

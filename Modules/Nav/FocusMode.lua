@@ -110,7 +110,7 @@ function FM.Changed(why)
     zoneSet = nil
     FM.none, FM.split = {}, nil
     local N = ns.nav
-    N.planDirty = true
+    N.ByHand()
     pcall(ns.quests.ZonesPicked, ns.quests)
     if ns.dungeons then ns.dungeons.dirty = true end
     N.RequestCollect("Focus: " .. why)

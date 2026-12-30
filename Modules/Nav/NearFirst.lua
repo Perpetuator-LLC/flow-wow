@@ -69,6 +69,7 @@ function P.Plan(self, p, goals, opts)
         local m = F.Multiplier(g, F.Nearest(p, g))
         if m ~= 1 then g.farMul = m; saved[#saved + 1] = g end
     end
+    if opts and opts.due then return plan(self, p, goals, opts) end   -- (26.53.55: over a few frames, on steps of its own: PlanJob.lua)
     local ok, result = pcall(plan, self, p, goals, opts)
     for _, g in ipairs(saved) do g.farMul = nil end
     if not ok then error(result, 0) end

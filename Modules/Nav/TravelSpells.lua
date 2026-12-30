@@ -106,8 +106,19 @@ function TS.PlanPort()
         if (not s.class or s.class == class) and knows(s.name) then mine[#mine + 1] = s end
     end
     if #mine == 0 then return nil end
+    -- (26.53.55) It goes by the two maps alone, and a plan has a handful of maps and a few thousand pairs of spots.
+    local known = {}
     return function(a, b)
-        return TS.Fits(a, b, mine, zoneOf, class) and TS.YARDS or nil
+        local ma, mb = a and (a.map or 0), b and b.map
+        if not (ma and mb) then return nil end
+        local row = known[ma]
+        if not row then row = {}; known[ma] = row end
+        local yd = row[mb]
+        if yd == nil then
+            yd = TS.Fits(a, b, mine, zoneOf, class) and TS.YARDS or false
+            row[mb] = yd
+        end
+        return yd or nil
     end
 end
 

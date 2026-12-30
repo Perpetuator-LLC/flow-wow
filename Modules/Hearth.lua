@@ -410,7 +410,7 @@ function H.On() return not (ns.db and ns.db.hearth and ns.db.hearth.off) end
 function H.SetOn(on)
     ns.db.hearth.off = not on
     if not on then H.offered, H.why = nil, nil end
-    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("hearthstone suggestions") end
 end
 H.LABEL = "Hearthstone suggestions"
 H.TIP = "Suggests the inn your hearthstone saves you the most travelling at, for the steps ahead of you: a line on the crossing's step when it's across the sea, "
@@ -654,7 +654,7 @@ ns:On("HEARTHSTONE_BOUND", function()
     H.offered = nil   -- (0.35.777: set, not passed up)
     local who = UnitName and (UnitName("npc") or UnitName("target"))
     if type(who) == "string" then pcall(H.Learn, bind, who) end
-    if ns.nav then ns.nav:Collect() end
+    if ns.nav then ns.nav.Ticked("your hearthstone was set") end
 end)
 
 ns.commands.hearth = function(arg)

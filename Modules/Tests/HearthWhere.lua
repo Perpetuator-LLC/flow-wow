@@ -317,7 +317,7 @@ ns:Register("test", "click: Hearthstone suggestions is one setting: the route me
     local H, N, M = ns.hearth, ns.nav, ns.menu
     local off, offered, why = ns.db.hearth.off, H.offered, H.why
     local collects = 0
-    local ok, err = pcall(with, N, "Collect", function() collects = collects + 1 end, function()
+    local ok, err = pcall(with, N, "Ticked", function() collects = collects + 1 end, function()
         ns.db.hearth.off = nil
         t:ok(H.On() and N:Includes("hearth"), "on as it comes")
         t:eq(N.KindOf({ key = "hearth:bootybay", provider = "hearth" }, 36), "hearth", "the step belongs to it, not to the town errands")

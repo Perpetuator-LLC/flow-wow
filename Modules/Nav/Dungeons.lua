@@ -1500,7 +1500,9 @@ end
 
 -- low: the lower level dungeons instead (none of whose quests is in your log:
 -- those are in the usual list), with every quest counted whatever its level.
-local function compute(low)
+-- rest (26.53.55): may stop here for the next frame (runSpread); nil: in one go.
+local function compute(low, rest)
+    rest = rest or function() end
     local level = UnitLevel("player")
     local Q = ns.quests
     questCache = {}
@@ -1527,6 +1529,7 @@ local function compute(low)
             ctx.atEntrance = function(q) return giverAtEntrance(q, d) end
             ctx.handIn = handIn(d)
             for _, id in ipairs(d.ids) do
+                rest()
                 local q = quest(id)
                 if q and (q.level or 0) > 0 then
                     local ok, st, info = pcall(D.State, q, ctx)
@@ -1576,7 +1579,6 @@ local function compute(low)
         return tostring(a.name) < tostring(b.name)
     end)
     empty = fits
-    if low then D.lowFinished, D.lowEmpty = finished, empty else D.finished, D.empty = finished, empty end
     -- (0.35.493: "it says all done, 6 quests, and I can't select anything in
     -- it anymore ... let me go to the entrance in case I want to meet friends
     -- there." A finished dungeon gets its entrance and the rest too.)
@@ -1590,6 +1592,7 @@ local function compute(low)
     local from = here and { cont = here.cont, wx = here.wx, wy = here.wy }
     local times = charData("dungeonTimes")
     for _, run in ipairs(all) do
+        rest()
         run.entrance = entranceOf(run, from)
         local okW, where = pcall(D.WhereOfRun, run)
         run.where = okW and where or nil
@@ -1613,11 +1616,32 @@ local function compute(low)
         run.estimatedRate = estimated
     end
     table.sort(out, function(a, b) return (a.worth.ratio or 0) > (b.worth.ratio or 0) end)
+    if low then D.lowFinished, D.lowEmpty = finished, empty else D.finished, D.empty = finished, empty end
     return out
 end
 
 -- Timed in /flow perf ("dungeon runs"): it reads every dungeon's quests.
 local timedCompute = (ns.perf and ns.perf.Wrap) and ns.perf.Wrap("dungeon runs", compute) or compute
+
+-- (26.53.55) A few ms a frame, out of a fight: it was 20 to 74 ms in one, whenever a quest changed. The last list stands
+-- meanwhile; when it's whole, a run you've ticked has its steps gathered again.
+D.SPREAD_MS = 3
+local working = {}   -- { [low] = its handle }
+local function runSpread(low, done)
+    if working[low] then return end
+    working[low] = ns.perf.Spread("dungeon runs", function(breathe) return compute(low, breathe) end, function(ok, r)
+        working[low] = nil
+        if ok then done(r)
+        else
+            if not low then D.dirty = true end
+            ns:Log("quests", (low and "lower level " or "") .. "dungeon runs failed: " .. tostring(r))
+        end
+    end, function(_, go)
+        local function look() if InCombatLockdown() then C_Timer.After(1, look) else go() end end
+        C_Timer.After(0, look)
+    end)
+    working[low].ms = D.SPREAD_MS
+end
 
 -- The runs at your level (best first), or nil while Questie's data is read.
 function D:Runs()
@@ -1626,6 +1650,15 @@ function D:Runs()
     if indexState ~= "ready" then return nil end
     if (self.dirty or not runs) and not InCombatLockdown() and GetTime() - lastCompute > 3 then
         lastCompute = GetTime()
+        if ns.planJob.On() then
+            if working[false] then return runs end   -- (still at it; what changed since comes after)
+            D.dirty = false
+            runSpread(false, function(r)
+                runs, D.gen = r, (D.gen or 0) + 1
+                if #D:PreparedKeys() > 0 and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
+            end)
+            return runs
+        end
         local ok, r = pcall(timedCompute)
         if ok then runs, self.dirty = r, false; D.gen = (D.gen or 0) + 1
         else ns:Log("quests", "dungeon runs failed: " .. tostring(r)) end
@@ -1636,10 +1669,20 @@ end
 -- The lower level dungeons with a quest left for you (worked out when asked
 -- for: the menu's Lower level dungeons, or a low run on your route), or nil
 -- while Questie's data is read.
+-- wait (26.53.55): nil is fine till it's worked out (the route's own look-up); without it the first list is made at once, for a menu.
 local lowRuns, lowGen = nil, nil
-function D:LowRuns()
+function D:LowRuns(wait)
     if not self:Runs() then return nil end
     if (not lowRuns or lowGen ~= D.gen) and not InCombatLockdown() then
+        if (lowRuns or wait) and ns.planJob.On() then
+            local gen = D.gen
+            runSpread(true, function(r)
+                local first = lowRuns == nil
+                lowRuns, lowGen = r, gen
+                if first and #D:PreparedKeys() > 0 and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
+            end)
+            return lowRuns
+        end
         local ok, r = pcall(compute, true)
         if ok then lowRuns, lowGen = r, D.gen
         else ns:Log("quests", "lower level dungeon runs failed: " .. tostring(r)) end
@@ -1650,7 +1693,7 @@ end
 function D:Run(key)
     if not key then return nil end
     for _, run in ipairs(self:Runs() or {}) do if run.key == key then return run end end
-    for _, run in ipairs(self:LowRuns() or {}) do if run.key == key then return run end end
+    for _, run in ipairs(self:LowRuns(true) or {}) do if run.key == key then return run end end
     for _, run in ipairs(D.finished or {}) do if run.key == key then return run end end
     for _, run in ipairs(D.lowFinished or {}) do if run.key == key then return run end end
     -- (0.35.929: a dungeon or wing with no quest for you, at your level or below it.)
@@ -1921,7 +1964,7 @@ function D:Unprepare(key, more)
     if not ns.db.nav.dungeonRun.key then ns.db.nav.dungeonOnly = nil end
     ns.routeMode.Ask("setRun", key, false)   -- (a run you tick by hand while a route mode is on: in both)
     if not more then
-        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
         D.TicksChanged()
     end
 end
@@ -1936,7 +1979,7 @@ function D:Prepare(key, more)
     if not run then return end
     local function gather()
         if more then return end
-        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
         D.TicksChanged()
     end
     ns.db.nav.dungeonRun = D.WithRun(ns.db.nav.dungeonRun, key, run.dungeon, run.name)
@@ -1970,7 +2013,7 @@ function D:Cancel()
     ns.db.nav.dungeonOnly = nil
     local mode = ns.routeMode.On()
     if mode then ns:Print("Your own dungeon runs are cleared. " .. tostring(mode.word):gsub("^%l", string.upper) .. " keeps its runs: untick them there.") end
-    if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
     D.TicksChanged()
 end
 
@@ -2336,7 +2379,7 @@ function D:RunOnly() return ns.db.nav.dungeonOnly == true and self:Prepared() ~=
 function D:SetRunOnly(key)
     if key == false then
         ns.db.nav.dungeonOnly = nil
-        if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
         return
     end
     key = key or self:Prepared() or (self:Best() and self:Best().key)
@@ -2346,7 +2389,7 @@ function D:SetRunOnly(key)
     end
     ns.db.nav.dungeonOnly = true
     if self:Prepared() ~= key then self:Prepare(key)
-    elseif ns.nav and ns.nav.Collect then ns.nav:Collect() end
+    elseif ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
 end
 
 -- Its tick in the Route menu, under what the route includes (Menu.lua); nil
@@ -3046,7 +3089,7 @@ function D:ModeItems()
         refresh = function(it) it.checked = D:PrepOn() end,
         func = function()
             ns.db.nav.dungeonPrep = not D:PrepOn()
-            if ns.nav and ns.nav.Collect then ns.nav:Collect() end
+            if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
         end }
     items[#items + 1] = { text = "Cancel this run", func = function() D:Cancel(); D:RefreshToggle() end }
     return items
@@ -3375,7 +3418,7 @@ function D:SetRunMode(run, mode, more)
     else
         ns.db.nav.dungeonOnly = nil
         if not self:IsPrepared(run.key) then self:Prepare(run.key, more)
-        elseif not more and ns.nav and ns.nav.Collect then ns.nav:Collect() end
+        elseif not more and ns.nav and ns.nav.Ticked then ns.nav.Ticked("a dungeon run") end
     end
 end
 

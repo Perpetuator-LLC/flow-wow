@@ -199,7 +199,7 @@ function PJ.Set(on)
     PJ.state = nil
     if ns.nav then
         ns.nav.planDirty = true
-        if ns.nav.Collect then ns.nav:Collect() end
+        if ns.nav.Ticked then ns.nav.Ticked("quests to grow into") end
     end
 end
 
@@ -302,7 +302,7 @@ function PJ:Ahead(list, ceiling)
             PJ.retrying = true
             C_Timer.After(5, function()
                 PJ.retrying = false
-                if PJ.On() and ns.nav and ns.nav.plan and ns.nav.Collect then ns.nav.planDirty = true; pcall(ns.nav.Collect, ns.nav) end
+                if PJ.On() and ns.nav and ns.nav.plan and ns.nav.Collect then ns.nav.planDirty = true; ns.nav.RequestCollect("quests to grow into") end
             end)
         end
         return {}
@@ -400,7 +400,7 @@ end)
 ns:On("ZONE_CHANGED_NEW_AREA", function()
     if not PJ.On() then return end
     C_Timer.After(PJ.SETTLE + 1, function()
-        if PJ.On() and ns.nav and ns.nav.Collect then ns.nav.planDirty = true; pcall(ns.nav.Collect, ns.nav) end
+        if PJ.On() and ns.nav and ns.nav.Collect then ns.nav.planDirty = true; ns.nav.RequestCollect("quests to grow into") end
     end)
 end)
 ns:On("PLAYER_LEVEL_UP", function() PJ.state = nil end)

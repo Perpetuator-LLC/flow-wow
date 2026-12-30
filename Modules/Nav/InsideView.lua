@@ -133,6 +133,7 @@ function IV.Work(pause, spot, door, from, gather)
             pause()
             done, list = piece()
         end
+        N.gatherQuiet = nil
         N:Collect(list)
         N.litePending = true   -- (you do more in here before you're out: gathered again then)
         pause()
@@ -141,7 +142,7 @@ function IV.Work(pause, spot, door, from, gather)
         again = not IV.SameCrossings(list, now)
         pause()
     end
-    local choice, plan = N.NextFrom(spot)
+    local choice, plan = N.NextFrom(spot, true)
     pause()
     local ans = ns.waysOut.Look(door and spot or nil, choice, plan, pause)
     ans.from = from

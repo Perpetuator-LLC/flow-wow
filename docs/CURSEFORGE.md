@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.54.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.55.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **No more short freezes:** your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time, and the route you see stays until the new one is whole (not checked in game yet).
 - **Your buttons first, also in a fight:** after a `/reload` your Flow buttons and keys come up in the first frame as they were, in the middle of a fight too when the game allows it; everything else follows one thing at a time, when the game runs smoothly (not checked in game yet).
 - **A plan for gold, wherever you are:** `/flow gold` says what you're saving for, what to list, what's still up and the best farm for you with the time it takes; click it and the arrow goes there. Mobs whose drops sell are on it too (not checked in game yet).
 - **Short step tooltips:** point at a step and it says what to do, how many and how far, in eight lines at most; hold Ctrl for why it's on your route, every mob with its chance and the rest (not checked in game yet).

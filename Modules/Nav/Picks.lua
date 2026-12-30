@@ -198,7 +198,7 @@ local function changed(why)
     local N = ns.nav
     ns:Log("nav", "put first: " .. why)
     ns.theme:UpdateRoute()
-    N.planDirty = true
+    N.ByHand()
     N.Unpin()
     ns.startUp.Need("route")
     N.RequestCollect(why)

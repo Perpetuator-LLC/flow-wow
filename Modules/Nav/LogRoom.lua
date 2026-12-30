@@ -259,6 +259,7 @@ local function groups(order, pts, o)
     end
     for i, s in ipairs(order) do
         local _, what = LR.IdOf(s.goal)
+        if what == "hand" and o.rest then o.rest() end
         if what == "hand" and not used[s] and can(s) then
             local c = { set = {}, keys = {}, n = 0 }
             local changed = true
@@ -363,6 +364,7 @@ function LR.Order(order, o)
             for i, s in ipairs(order) do at = o.leg(at, s); pts[i] = at end
             local best, about
             for _, c in ipairs(groups(order, pts, o)) do
+                if o.rest then o.rest() end   -- (26.53.55: a plan made a little a frame may stop here, Planner.lua)
                 local again = false
                 for key in pairs(c.keys) do
                     if moved[key] then again = true end

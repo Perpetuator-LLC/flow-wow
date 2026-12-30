@@ -156,7 +156,7 @@ local CATEGORY_WORDS = { available = true, unavailable = true, used = true }
 ns:Register("advisor", "trainer", {
     -- (26.52.82) Shown as one row that opens to the spells, with where the trainer is and whether it's worth a trip.
     rows = function(list, hidden) return ns.trainTrip.Rows(list, hidden) end,
-    check = function()
+    check = function(rest)
         local out, listed = {}, {}
         local level = UnitLevel("player")
         -- What you have, one that took another's place counted (Replaced.lua): Dire Bear Form is Bear Form too.
@@ -167,6 +167,7 @@ ns:Register("advisor", "trainer", {
 
         -- 1. The real list from your last class-trainer visit.
         for _, s in ipairs(ns.db.trainer.services or {}) do
+            if rest then rest() end
             -- Data saved by older Flow versions on newer clients had the
             -- category in the rank field; repair it.
             if CATEGORY_WORDS[s.sub] then
@@ -216,6 +217,7 @@ ns:Register("advisor", "trainer", {
 
         -- 2. Guide data for spells you've never seen at a trainer yet.
         for _, s in ipairs(ns:Get("classSpells", classToken()) or {}) do
+            if rest then rest() end
             local waitFor = s.needs and not known[s.needs] and s.needs or nil
             -- (By the spell's own level, not yours: a trainer read at 17 that
             -- had no Cure Poison (a level 14 spell in Flow's list) still has
@@ -327,7 +329,7 @@ local function bagLinks()
 end
 
 ns:Register("advisor", "gear", {
-    check = function()
+    check = function(rest)
         local out = {}
         local level = UnitLevel("player")
         local role = ns:LevelingRole()
@@ -336,6 +338,7 @@ ns:Register("advisor", "gear", {
         -- empty slot shows up below as an upgrade.)
         local XA = ns.actions
         for _, b in ipairs(bagLinks()) do
+            if rest then rest() end
             local link = b.link
             local c = ns.gear:Compare(link)
             -- (0.35.721) Not what Flow just had you take off for an upgrade (a swap loop, Actions.lua).

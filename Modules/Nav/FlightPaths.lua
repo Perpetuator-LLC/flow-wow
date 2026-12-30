@@ -148,7 +148,7 @@ function FP.Talked(name)
     if type(name) ~= "string" or name == "" then return false end
     ns.db.flightTalked[name] = true
     cache.goals = nil
-    if ns.nav and ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a flight master spoken to") end
     return true
 end
 ns:On("TAXIMAP_OPENED", function()
@@ -177,7 +177,7 @@ function FP.NoPath(name)
     ns.db.flightNone[name] = { level = FP.Level(), at = time() }
     cache.goals = nil
     ns:Print(name .. " has no flight path for you yet: Flow will try them again when you've gained a level.")
-    if ns.nav and ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+    if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a flight master spoken to") end
     return true
 end
 local function talkedTo()

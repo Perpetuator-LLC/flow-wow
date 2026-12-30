@@ -213,7 +213,7 @@ function PR.Changed(why)
     PR.Touch()
     PR.none = nil
     local N = ns.nav
-    N.planDirty = true
+    N.ByHand()
     if ns.quests and ns.quests.ZonesPicked then pcall(ns.quests.ZonesPicked, ns.quests) end
     for id in pairs(FP.Want().quests) do if not ns.quests:InLog(id) then ns.quests:MarkDirty() break end end
     if ns.dungeons then ns.dungeons.dirty = true end

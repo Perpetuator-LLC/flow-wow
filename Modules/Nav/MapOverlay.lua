@@ -902,8 +902,16 @@ local shapes, shapesNext = {}, {}
 local shapesWarm, nWarm = {}, 0
 M.SHAPES_WARM = 60   -- kept beside the ones drawn (then all of them are let go)
 M._shapeBuilds = 0   -- (tests)
+-- (26.53.55) Opening the map, or turning it to another zone, worked every area out in that one frame (50 to 97 ms with all the
+-- rest). A redraw spends M.SHAPES_MS on new shapes; the areas left over come a moment later, all at once, worked out a few ms a
+-- frame (shapesSoon). The route's lines and points never wait for them.
+M.SHAPES_MS = 3
+local shapesReady = {}               -- worked out between two redraws, for the next
+local shapesOwed, shapesSpent = nil, 0   -- during a redraw: { { goal, routePt, allPatches } } left for later, and ms spent (nil: work out all)
+local shapesJob
 local lonePt = {}    -- (a step with one place: its only spot, for the length of a call)
-local function areaShape(c, mapID, goal, routePt, allPatches)
+local function areaShape(c, mapID, goal, routePt, allPatches, keep)
+    keep = keep or shapesNext
     local SH = ns.areaShapes
     local r, scale = blobRadius(c, mapID), canvasScale()
     local w, h = c:GetWidth(), c:GetHeight()
@@ -915,12 +923,18 @@ local function areaShape(c, mapID, goal, routePt, allPatches)
     local rx, ry = toMap(routePt, mapID)
     local join, fine = SH.Join(r, M.AREA_JOIN / scale), math.max(1, math.floor(scale))
     local key = goal.key .. (allPatches and "|all|" or "|") .. tostring(mapID)
-    local s = shapesNext[key] or shapes[key] or shapesWarm[key]
+    local s = shapesNext[key] or shapesReady[key] or shapes[key] or shapesWarm[key]
     if s and s.n == n and s.sum == sum and s.r == r and s.w == w and s.h == h and s.join == join and s.fine == fine
         and (allPatches or (s.rx == rx and s.ry == ry)) then
-        shapesNext[key] = s
+        keep[key] = s
         return s
     end
+    if shapesOwed and shapesSpent >= M.SHAPES_MS then
+        shapesOwed[#shapesOwed + 1] = { goal, routePt, allPatches }
+        if s and s.w == w and s.h == h then keep[key] = s return s end   -- (as it was drawn last, till then)
+        return nil
+    end
+    local t0 = shapesOwed and debugprofilestop() or 0
     M._shapeBuilds = M._shapeBuilds + 1
     local all = {}
     for _, pt in ipairs(pts) do
@@ -959,7 +973,8 @@ local function areaShape(c, mapID, goal, routePt, allPatches)
             e[#e + 1], e[#e + 2], e[#e + 3], e[#e + 4] = a[1] / w, a[2] / h, b[1] / w, b[2] / h
         end
     end
-    shapesNext[key] = s
+    if shapesOwed then shapesSpent = shapesSpent + debugprofilestop() - t0 end
+    keep[key] = s
     if allPatches then
         if shapesWarm[key] == nil then nWarm = nWarm + 1 end
         if nWarm > M.SHAPES_WARM then shapesWarm, nWarm = {}, 1 end
@@ -968,6 +983,31 @@ local function areaShape(c, mapID, goal, routePt, allPatches)
     return s
 end
 M._areaShape = areaShape   -- (tests)
+-- The areas a redraw left over: worked out a few ms a frame, with the strips they'll need made, then drawn.
+local function shapesSoon(c, mapID, owed)
+    if shapesJob then shapesJob.Stop() end
+    shapesReady = {}
+    local mine
+    mine = ns.perf.Spread("world map: the areas' shapes", function(rest)
+        local rows = nFills
+        for _, o in ipairs(owed) do
+            local s = areaShape(c, mapID, o[1], o[2], o[3], shapesReady)
+            rest()
+            for _, f in ipairs(s and s.fills or {}) do rows = rows + #f.rows / 4 end
+        end
+        for i = #fills + 1, math.min(rows, M.AREA_FILLS) do
+            fills[i] = host:CreateTexture(nil, "BACKGROUND")
+            fills[i]:Hide()
+            rest()
+        end
+    end, function(ok, err)
+        if shapesJob == mine then shapesJob = nil end
+        if not ok then M.NoteError("the areas on the map", err) end
+        if WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == mapID then pcall(M.Redraw, M) end
+        shapesReady = {}
+    end)
+    shapesJob = mine
+end
 
 -- A shape's strips on the map. A strip that is where it was in the last redraw is left alone: you walking redraws the map
 -- every second, and only what changed is set again.
@@ -1007,6 +1047,7 @@ local function drawArea(c, mapID, goal, level, label, routePt, allPatches)
     if not (goal.area and goal.points and goal.points[1]) and not (strong and (routePt or goal.points and goal.points[1])) then return end
     local color, look = ns.areaColors.Of(goal) or (level == "lit" and theme().hover or theme().route), M.AREA_LEVELS[level]
     local s = areaShape(c, mapID, goal, routePt, allPatches)
+    if not s then return end   -- (later: shapesSoon)
     local r, w, h = s.r, s.w, s.h
     local alpha = look[1]
     local discs = s.discs
@@ -2256,6 +2297,7 @@ end
 
 local function buildList()
     local f = CreateFrame("Frame", "FlowMapRoute", WorldMapFrame)
+    f:HookScript("OnShow", function() ns.planJob.Hurry("route") end)   -- (26.53.55: a route being worked out is served first now)
     f:SetFrameStrata("HIGH")
     f:EnableMouse(false)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -3550,6 +3592,7 @@ local function fullDraw()
     nGroups = 0
     M.overview = nil
     shapesNext = {}
+    shapesOwed, shapesSpent = ns.planJob.On() and {} or nil, 0
     local mapID = WorldMapFrame:GetMapID()
     changed(last, c, mapID, pointedKey())   -- remember what this draw is of
     links.px, links.py = toMap(ns.nav:PlayerPos(), mapID)
@@ -3628,6 +3671,9 @@ local function fullDraw()
     if ns.mobSpots then ns.mobSpots.MapEnd() end
     for i = nGroups + 1, math.max(oldGroups, #groupPins) do if groupPins[i] then groupPins[i]:Hide() end end
     shapes = shapesNext   -- area shapes not drawn this time are dropped
+    local owed = shapesOwed
+    shapesOwed = nil
+    if owed and #owed > 0 then shapesSoon(c, mapID, owed) end
     drawTrail()
     updateList()
 end

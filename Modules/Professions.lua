@@ -143,7 +143,7 @@ local function build()
             ns.menu:Open(PC.MenuItems(self.prof, function(prof)
                 P:FillChoices()
                 f.status:SetText(PC.Effect(prof))
-                if ns.nav and ns.nav.Collect then pcall(ns.nav.Collect, ns.nav) end
+                if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a profession chosen") end
             end))
         end)
         b:SetScript("OnEnter", function(self)
@@ -226,7 +226,7 @@ local function build()
         end
         ns.db.prof.plan = plan
         ns.db.prof.chosen = true
-        if ns.nav then ns.nav:Collect() end
+        if ns.nav then ns.nav.Ticked("your profession plan") end
         if ns.advisor then ns.advisor:Refresh() end
         ns:Print(#plan .. " profession(s) in your plan. The route will take you to their trainers.")
         f:Hide()

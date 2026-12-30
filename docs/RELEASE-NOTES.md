@@ -15,9 +15,14 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.54). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.55). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
+
+### Smoother *(new, not checked in game)*
+- **No more short freezes while you play**: the game could stand still for a tenth to half a second while Flow put your route
+  in order. It's done a few thousandths of a second at a time now. The route you see stays until the new one is whole, what
+  you click goes first, and Flow does less work in all.
 
 ### Your quests and your route *(new, not checked in game)*
 - **Flow finishes what you have before it takes more.** With 10 free slots or fewer in your quest log, no new quests come

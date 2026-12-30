@@ -135,7 +135,8 @@ ns:Register("test", "route: a tick in Route includes gathers over frames, not in
             t:ok(N.Busy == nil or N.Busy(), "and says it's being worked out")
         end)
         with(N, "GatherNow", function() return "later" end, function() N:SetKind("professions", on) end)
-        t:eq(whole, 1, "in a fight or a raid, where gathering waits: whole, in the click, as before")
+        t:eq(whole, 0, "in a fight too, where a gathering nobody asked for waits (26.53.55)")
+        t:ok(N.Busy == nil or N.Busy(), "it's under way there as well")
     end) end) end)
     nav.professions = profs
 end)

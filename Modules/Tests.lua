@@ -732,7 +732,7 @@ ns:Register("test", "click: Pick up quests I'll grow into, in the Flow menu's Qu
     t:ok(inQuests, "in the Quests section")
     t:eq(check and check.text, "Pick up quests I'll grow into", "its words")
     local collected = 0
-    with(ns.nav, "Collect", function() collected = collected + 1 end, function()
+    with(ns.nav, "Ticked", function() collected = collected + 1 end, function()
         ns.db.nav.questsAhead = nil
         local okC = check and pcall(check.func)
         t:ok(okC and ns.db.nav.questsAhead == true, "a click turns it on")

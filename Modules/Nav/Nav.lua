@@ -342,13 +342,13 @@ N._edgeTime, N._setEdgeTime = edgeTime, setEdgeTime   -- (tests)
 -- in one frame (x24 on 0.35.924, about 5700 points on Kalimdor). As the tidy after login or after 300
 -- new points it runs as a job of its own (N.ScheduleTidy), and these loops stop for the next frame
 -- once N.TIDY_MS have gone. Anywhere else (a test, /flow paths tidy) they never stop.
-N.TIDY_MS = 6
+N.TIDY_MS = 4
 local tidyCo                 -- the tidy's coroutine while one runs
 local tidyClock = debugprofilestop or function() return 0 end
 local tidyStart, tidyCount = 0, 0
 local function tidyPause()
     tidyCount = tidyCount + 1
-    if tidyCount % 64 ~= 0 or not tidyCo or coroutine.running() ~= tidyCo then return end
+    if tidyCount % 8 ~= 0 or not tidyCo or coroutine.running() ~= tidyCo then return end
     if tidyClock() - tidyStart >= N.TIDY_MS then
         coroutine.yield()
         tidyStart = tidyClock()
@@ -470,19 +470,31 @@ function N.JoinRadius()
     local r = tonumber(ns.db and ns.db.nav and ns.db.nav.pathJoin) or N.JOIN_DEFAULT
     return math.max(N.JOIN_MIN, math.min(N.JOIN_MAX, r))
 end
+-- Pure: 1 to n by weight(i) (nil: left out), the least first (desc: the most), those of one weight in their order.
+function N.ByWeight(n, weight, desc)
+    local has, ws, out = {}, {}, {}
+    for i = 1, n do
+        tidyPause()
+        local w = weight(i)
+        if w then
+            if not has[w] then has[w] = {}; ws[#ws + 1] = w end
+            has[w][#has[w] + 1] = i
+        end
+    end
+    table.sort(ws, function(a, b) if desc then return a > b end return a < b end)
+    for _, w in ipairs(ws) do
+        for _, i in ipairs(has[w]) do tidyPause(); out[#out + 1] = i end
+    end
+    return out
+end
 -- Pure: a converged copy of a network ({ x, y, adj, indoor, t, w }) and what happened
 -- ({ before, joined, after, radius }).
 function N.Converge(g, radius)
     radius = radius or N.JOIN_DEFAULT
     local count = #g.x
     local function wOf(i) return (g.w and g.w[i]) or 1 end
-    local order = {}
-    for i = 1, count do order[i] = i end
-    table.sort(order, function(a, b)
-        local wa, wb = wOf(a), wOf(b)
-        if wa ~= wb then return wa > wb end
-        return a < b
-    end)
+    -- (26.53.55: the most walked first, then as recorded, by weight: a sort of 6000 points can't stop halfway for the next frame.)
+    local order = N.ByWeight(count, wOf, true)
     local cell = math.max(radius, 1)
     local grid, of = {}, {}
     -- (0.35.930) A cell's key is a number: "a:b" made nine strings a point, 50,000 on Kalimdor.
@@ -651,14 +663,7 @@ function N.Forget(g, count)
     end
     -- Not enough: the least walked anywhere (fewest joins, then the oldest, first).
     if removed < count then
-        local order = {}
-        for i = 1, n do if not gone[i] then order[#order + 1] = i end end
-        table.sort(order, function(a, b)
-            local wa, wb = wOf(a), wOf(b)
-            if wa ~= wb then return wa < wb end
-            if deg[a] ~= deg[b] then return deg[a] < deg[b] end
-            return a < b
-        end)
+        local order = N.ByWeight(n, function(i) return not gone[i] and wOf(i) + deg[i] / 4096 or nil end)
         for _, i in ipairs(order) do
             if removed >= count then break end
             drop(i)
@@ -1060,7 +1065,10 @@ end
 -- Every source in one go, then planned: what commands use. The routine
 -- refresh (collectSoon below) gathers one source per frame instead and
 -- hands the list in as `gathered`, so no one frame does all of it.
-function N:Collect(gathered)
+-- rest (26.53.55): the caller spreads it over frames, and it may stop here whenever rest() is called (one piece of work,
+-- it took 40 ms, 78 at worst); between two of them you have the steps from before.
+function N:Collect(gathered, rest)
+    rest = rest or function() end
     -- (26.53.32) In a dungeon or a raid the route waits (InsidePause.lua): once you're out it's gathered, with whatever
     -- you ticked or picked in there.
     if not gathered and ns.Paused() then N.litePending = true return end
@@ -1070,6 +1078,7 @@ function N:Collect(gathered)
     -- refresh would replace this list with older steps when it finishes, so
     -- it goes once more after (N.MarkAgain, below).
     if not gathered and N.MarkAgain then N.MarkAgain() end
+    if not gathered and N.collecting then N.collecting.Stop() end   -- (a newer look at the game than the one being cut)
     if not list then
         list = {}
         for key, provider in ns:Each("navGoal") do gatherFrom(key, provider, list) end
@@ -1093,6 +1102,7 @@ function N:Collect(gathered)
     local function left(stage, now)
         if watch then HI.Left(watch, stage, now) end
         if watchAll then WO.Left(watchAll, stage, now) end
+        rest("after the cut: " .. stage)
     end
     -- (On a custom route, 0.35.377: the quest kinds are all gathered, since the
     -- lines you picked choose among them; the rest go by the custom route's own ticks.)
@@ -1159,6 +1169,7 @@ function N:Collect(gathered)
         local okC, errC = pcall(ns.crateSteps.Apply, list)
         if not okC then ns:Log("nav", "crate steps: " .. tostring(errC)) end
     end
+    rest("crates")
     -- (26.51.28) A craft step whose materials lie in your bank (CraftBank.lua): a step at a banker to take
     -- them out comes before it, and the craft waits for it.
     if ns.craftBank and ns.craftBank.Apply then
@@ -1171,23 +1182,27 @@ function N:Collect(gathered)
         local okS, errS = pcall(ns.buySteps.Apply, list)
         if not okS then ns:Log("nav", "buy steps: " .. tostring(errS)) end
     end
+    rest("things to buy")
     -- (0.35.844) Rival quests (Rivals.lua): only one side of a pair whose work undoes the other's
     -- standing is planned; the other's steps are held with the reason.
     if ns.rivals and ns.rivals.Apply then
         local okR, errR = pcall(ns.rivals.Apply, list)
         if not okR then ns:Log("nav", "rival quests: " .. tostring(errR)) end
     end
+    rest("rival quests")
     -- (26.52.127) A step that isn't about a mob, in the middle of elites (EliteAreas.lua): it says so, and waits
     -- while you're alone, as a step to kill an elite does. Before what follows, so what hangs on it says why.
     if ns.eliteAreas then
         local okE, errE = pcall(ns.eliteAreas.Apply, list)
         if not okE then ns:Log("nav", "elites round your steps: " .. tostring(errE)) end
     end
+    rest("elites")
     -- (26.53.5) Quest things that drop rarely from nearly every mob around are one step, on the way (RareDrops.lua).
     if ns.rareDrops then
         local okR, res = pcall(ns.rareDrops.Apply, list, watchAll)
         if okR then list = res else ns.rareDrops.Failed(res) end
     end
+    rest("rare drops")
     -- (26.53.17) A quest that asks you to learn what a step of Flow's own is for ("Learn riding"): that one step
     -- stands for both, and the hand-in waits for it (LearnQuest.lua).
     do
@@ -1200,6 +1215,7 @@ function N:Collect(gathered)
         local okN, errN = pcall(N.ResolveNeeds, list)
         if not okN then ns:Log("nav", "needs: " .. tostring(errN)) end
     end
+    rest("needs")
     -- Blocked steps stay off the route but are listed (with a lock and the
     -- reason) on the map list and the tracker:
     --   goal.blockedBy = "needs Mining"     set by the goal's provider
@@ -1369,6 +1385,7 @@ function N:Collect(gathered)
         local okO, errO = pcall(ns.overlap.Apply, shown)
         if not okO then ns:Log("nav", "overlap failed: " .. tostring(errO)) end
     end
+    rest("quests done where you go")
     -- A quest to pick up that your log has no slot for comes after the hand-ins that make one, or waits (LogRoom.lua).
     do
         local okR, keptR, heldR = pcall(ns.logRoom.Gather, shown, N:PlayerPos())
@@ -1381,6 +1398,7 @@ function N:Collect(gathered)
             left("held", shown)
         end
     end
+    rest("your log's room")
     -- What the hand-ins on it open, worked out on the frames after this one (LookAhead.lua, 26.52.114).
     if ns.lookAhead then
         local okL, errL = pcall(ns.lookAhead.Look, shown)
@@ -1392,11 +1410,13 @@ function N:Collect(gathered)
         local okE, errE = pcall(ns.escorts.Apply, shown)
         if not okE then ns:Log("nav", "escorts failed: " .. tostring(errE)) end
     end
+    rest("escorts")
     -- Steps done in the same area are one group (Areas.lua, 0.35.431).
     if ns.areas then
         local okG, errG = pcall(ns.areas.Apply, shown)
         if not okG then ns:Log("nav", "area groups failed: " .. tostring(errG)) end
     end
+    rest("areas")
     -- "Along the way" goals (loot meat for an optional profession): never a
     -- step of their own, so the route never sends you off to grind them.
     -- They're listed in the arrow panel and step cards, and their mobs are
@@ -1441,8 +1461,9 @@ function N:Collect(gathered)
     local keepIt = N.PickedKeep()
     local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), keepIt)
     ns.trainStop.Mark(quest, keepIt)
+    rest("your professions")
+    local before, profsBefore = goals, N.profGoals
     N.profGoals = prof
-    N.profDirty = true
     goals = quest
     -- (26.52.39) What a crossing to another continent waits for, judged on these steps (Crossings.lua C.Holds).
     if ns.crossings and ns.crossings.Judge then
@@ -1455,6 +1476,34 @@ function N:Collect(gathered)
         if not okR then ns:Log("nav", "round trip: " .. tostring(errR)) end
     end
     PK.Look()   -- (26.52.101: a step you put first that's done goes, and the last one gives your usual order back)
+    N.PlanAgain(before, profsBefore, gathered ~= nil and N.gatherQuiet)
+end
+
+-- (26.53.55) The steps are new: the route is put in order again, unless they say just what the last ones did
+-- (SameSteps.lua). quiet: nothing but the steps was asked about.
+function N.PlanAgain(before, profsBefore, quiet)
+    local SS = ns.sameSteps
+    local was, profWas = N.stepsWere, N.profsWere
+    N.stepsWere, N.profsWere = SS.Snap(goals), SS.Snap(N.profGoals)
+    if quiet and profWas and SS.Same(profWas, N.profGoals) then
+        SS.Carry(profWas, profsBefore, N.profGoals)
+        N.ProfRekey(N.profGoals)
+    else
+        N.profDirty = true
+    end
+    local same, why = false, nil
+    if quiet then same, why = SS.Same(was, goals) end
+    SS.stats[same and "same" or "new"] = SS.stats[same and "same" or "new"] + (quiet and 1 or 0)
+    SS.stats.why = quiet and why or SS.stats.why
+    -- (A trip, a first step not settled yet, a party's route: they read more than the steps.)
+    if same and not N.planDirty and N.plan and not N.planShared and not (ns.routeSettle and ns.routeSettle.pending)
+        and not (ns.roundTrip.on or ns.roundTrip.rows) and not (ns.planJob and ns.planJob.Is("route")) then
+        SS.Carry(was, before, goals)
+        ns.planJob.Rekey(N.plan, goals)
+        N.planVersion = N.planVersion + 1   -- (what's drawn from it is drawn again: a count may have changed)
+        N.planKept = true
+        return
+    end
     N.planDirty = true
 end
 
@@ -1877,7 +1926,7 @@ function N.ZoneNames(set)
     return #names > 0 and table.concat(names, ", ") or "none"
 end
 local function zonesChanged(why)
-    N.planDirty = true
+    N.ByHand()
     if ns.quests and ns.quests.ZonesPicked then pcall(ns.quests.ZonesPicked, ns.quests) end   -- (26.52.17: a new one's quests are looked up now)
     if N.RequestCollect then N.RequestCollect(why) end
     if ns.zoneNotice and ns.zoneNotice.Check then pcall(ns.zoneNotice.Check) end
@@ -1925,7 +1974,7 @@ function N.ZonesFirstSet() return ns.db.nav.zonesFirst == true end
 function N.ZonesFirstOn() return ns.routeMode.Ask("zonesFirst") == true or N.ZonesFirstSet() end
 function N.SetZonesFirst(on)
     ns.db.nav.zonesFirst = on and true or false
-    N.planDirty = true
+    N.ByHand()
     if N.RequestCollect then N.RequestCollect("finish the selected zones first " .. (on and "on" or "off")) end
 end
 -- The zones ticked: { [zone] = true }. Not picked yet: every zone with
@@ -2846,7 +2895,7 @@ function N:HideFor(key, secs)
     local back = time() + secs
     ns.db.nav.hidden[key] = back
     ns:Print(string.format("hidden for %d minutes: it's back on the route at %s (or unhide it in the Flow Router)", math.floor(secs / 60 + 0.5), date("%H:%M", back)))
-    C_Timer.After(secs + 1, function() N.planDirty = true; pcall(N.Collect, N) end)
+    C_Timer.After(secs + 1, function() N.planDirty = true; N.RequestCollect("a step hidden for a while is back") end)
     self:Collect()
 end
 -- (26.51.18) Hidden until you're N.LATER_LEVELS levels higher. -> the level it's back at, or nil.
@@ -5510,7 +5559,7 @@ function N:Select(key)
         ns.db.nav.sorter = ns.xpValue and ns.xpValue:Base() or "distance"
     end
     ns.theme:UpdateRoute()
-    self.planDirty = true
+    N.ByHand()
     pinnedKey = nil
 end
 
@@ -5880,9 +5929,15 @@ function N:OpenInGame(goal)
 end
 
 -- The constraints for planning, dropping any that refer to finished goals.
-function N:Options(sel)
+-- rests (26.53.55): { due, breathe } of a plan made over frames
+function N:Options(sel, rests)
     local main = sel == nil   -- (0.35.706: the route's own plan, not a preview: what it forces first is recorded)
     sel = sel or self.selection or {}
+    if rests then
+        local s = { rests = rests }
+        for k, v in pairs(sel) do s[k] = v end
+        sel = s
+    end
     local present = {}
     for _, g in ipairs(goals) do present[g.key] = true end
     -- (26.52.101) What you put first, the last clicked on top (Picks.lua): one step leads, or a whole quest line or
@@ -6099,7 +6154,9 @@ function N:Options(sel)
         N.planHere, N.planAway = here, away   -- (the zones check in /flow nav why; 26.52.63: a preview's sets replaced the route's)
         N.lastTour = tour                     -- (0.35.852: this hub's pickups, for a broken promise's record)
     end
-    local okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end)
+    local okT, cost
+    if sel.rests and ns.transit then okT, cost = true, ns.transit.PlanCost(nil, sel.rests.breathe)   -- (26.53.55: a plan made over frames, PlanJob.lua)
+    else okT, cost = pcall(function() return ns.transit and ns.transit.PlanCost() end) end
     return { first = first, by = by, tour = tour, lead = lead, picks = picks and picks.keys or nil, here = here, away = away, air = (okT and cost) or N.PlanAir(), walk = ns.gates and ns.gates.PlanWalk() or nil,
              port = ns.travelSpells and ns.travelSpells.PlanPort() or nil,
              ride = ns.rides and ns.rides.PlanRide() or nil,
@@ -6111,6 +6168,7 @@ function N:Options(sel)
              -- a trip already spent, urgent, or frozen: Planner.lua OPT.release.)
              release = (not picks and (by == "flight step" or by == "arrived" or by == "settling")) or nil,
              -- (26.52.17) Steps beside you before a long way off (Beside.lua). Your party's shared route keeps its order.
+             due = rests and rests.due or nil, breathe = rests and rests.breathe or nil,
              beside = main and ns.beside and not (ns.party and ns.party:Following()) and ns.beside.Opts(asked, spent) or nil,
              room = main and ns.logRoom.Opts() or nil }
 end
@@ -6127,14 +6185,52 @@ function N:PlanFor(key)
     local cacheKey = key or "-"
     local hit = previewCache[cacheKey]
     if hit ~= nil then return hit or nil end
-    local p = self:PlayerPos()
-    if not (p and ns.planner) then return nil end
-    local tour = key and key:find("^pickup:") and self:PickupKeys() or nil
-    local ok, result = pcall(ns.planner.Plan, ns.planner, p, goals, self:Options(key and { first = key, tour = tour, queue = ns.picks.With(ns.picks.List(), { key = key }) } or {}))
+    if not (self:PlayerPos() and ns.planner) then return nil end
     -- (The route's own order round a crossing is put back on the steps.)
-    if ns.crossings and ns.crossings.ForPlan then pcall(ns.crossings.ForPlan, goals) end
+    local function putBack() if ns.crossings and ns.crossings.ForPlan then pcall(ns.crossings.ForPlan, goals) end end
+    local function run(rests)
+        local tour = key and key:find("^pickup:") and self:PickupKeys() or nil
+        local opts = self:Options(key and { first = key, tour = tour, queue = ns.picks.With(ns.picks.List(), { key = key }) } or {}, rests)
+        return N.PlanWith(self:PlayerPos(), goals, opts, rests, putBack)
+    end
+    local PJ = ns.planJob
+    if PJ and PJ.On() then
+        -- (26.53.55) Not in one frame: the map draws your route alone meanwhile, and both once it's there.
+        local was = PJ.Is("preview")
+        if not (was and was.cacheKey == cacheKey) then
+            PJ.Start({ key = "preview", hand = true, cacheKey = cacheKey, run = run, done = function(ok, result)
+                previewCache[cacheKey] = (ok and result) or false
+                if ns.mapOverlay then pcall(ns.mapOverlay.Redraw, ns.mapOverlay) end
+            end })
+        end
+        return nil
+    end
+    local ok, result = pcall(run)
+    if not ok then putBack() end
     previewCache[cacheKey] = (ok and result) or false
     return ok and result or nil
+end
+-- One plan by these options, all at once or over frames (rests: PlanJob.lua). after: once the options have been read into
+-- it. -> the plan, with these steps in it
+function N.PlanWith(p, list, opts, rests, after)
+    if not rests then
+        local out = ns.planner.Plan(ns.planner, p, list, opts)
+        if after then after() end
+        return out
+    end
+    local mine, back = ns.planJob.Copies(list)
+    if after then after() end
+    local at = {}   -- (where you stood when it began, whatever happens to that table)
+    for k, v in pairs(p) do at[k] = v end
+    p = at
+    local out = ns.planJob.Home(ns.planner.Plan(ns.planner, p, mine, opts), back)
+    ns.planner.Rest(opts)   -- (what's done with the plan has the next frame, when this one's share is used up)
+    return out
+end
+-- (26.53.55) You asked for this yourself (a pick, a tick, an order): planned at once, before anything else.
+function N.ByHand()
+    N.planDirty, N.planHand = true, true
+    N.Poke()
 end
 
 -- The plan: the whole trip in order (see Planner.lua). Re-planned when goals
@@ -6200,7 +6296,144 @@ N.AWAIT = 10
 -- Pure: does the plan wait for that gathering? since: GetTime() you came out (nil: it's in).
 function N.Awaits(since, now) return since ~= nil and now - since < N.AWAIT and now >= since end
 
-local function choose(p)
+-- (26.53.55) Everything a plan of the route reads: what goes first, what's kept, and the order. Made over frames when it
+-- can be (N.StartRoute; rests: PlanJob.lua), all at once when the answer is needed on the next line. What you see isn't
+-- touched here: N.NoteRoute below puts it up. from: the spot planned from. -> { result, shared, readAt, goals }
+function N.PlanRoute(from, rests)
+    -- On the party route, everyone follows the same route: one member
+    -- plans it and the rest take that order and those spots (PartyHelp.lua).
+    local made = { goals = goals, readAt = N.gatheredFrom, at = GetTime() }
+    local shared = ns.partyHelp and ns.partyHelp.SharedPlan and ns.partyHelp:SharedPlan(from, goals)
+    if shared then
+        made.result, made.shared = shared, true
+        -- (0.35.954) Your party's shared route asks the planner nothing: what was last asked first of a plan of
+        -- your own isn't this plan's to keep (RouteWatch.lua blamed the planner 125 times in one party).
+        if ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(nil) end
+        return made
+    end
+    -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
+    local opts = N:Options(nil, rests)
+    -- (0.35.927) Just logged in or reloaded: the step first at logout is the one kept, by the same rule
+    -- (LoginPromise.lua). A trip you spent your hearthstone on is kept by the costly margin.
+    local LPm, loginKey, loginCostly = ns.loginPromise, nil, nil
+    if opts and LPm and LPm.KeepNow then
+        local okL, k, c = pcall(LPm.KeepNow, goals, time())
+        if okL then loginKey, loginCostly = k, c end
+    end
+    local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
+    -- (26.52.101) What you put first was undone: the step that led before it is the one to keep, never the pick (Picks.lua).
+    local back = N.keepBack
+    N.keepBack = nil
+    if back and not loginKey then keepKey = back.key end
+    local owedCostly
+    if ns.beside and not loginKey then
+        local there = keysOf(goals)
+        keepKey, owedCostly = ns.beside.KeepKey(keepKey, there)   -- (26.52.17: the trip put off for a step on its way)
+    end
+    if opts and not opts.first and keepKey and not (opts.picks and not opts.picks[keepKey]) then
+        opts.keep = keepKey
+        -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
+        -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
+        if ns.routeSettle and ns.routeSettle.CostlyNow and plan and plan[1] and plan[1].goal and plan[1].goal.key == keepKey then
+            local okC, why = pcall(ns.routeSettle.CostlyNow, plan[1], from)
+            opts.keepCostly = okC and why or nil
+        end
+        if keepKey == loginKey then opts.keepCostly = opts.keepCostly or loginCostly end
+        if owedCostly then opts.keepCostly = opts.keepCostly or owedCostly end
+    end
+    if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
+    if opts then opts.main = true end   -- (the route's own plan, not a preview: LookAhead.lua)
+    if ns.planner then ns.planner.beside = nil end   -- (this plan's: Beside.lua)
+    if not rests then arrowMark("choosing: the plan's options (zones, flights priced)") end
+    made.result = N.PlanWith(from, goals, opts, rests)
+    return made
+end
+
+-- The plan is made: it's the route now, and everyone who keeps something about it is told.
+function N.NoteRoute(from, ok, made)
+    local result, shared, now = ok and made.result or nil, ok and made.shared or false, GetTime()
+    N.planShared = shared and true or false
+    local readAt = N.gatheredFrom
+    if ok then readAt = made.readAt end
+    if result and made.goals ~= goals then
+        -- (The steps were gathered again while it was made: it's these steps' order now, and the next plan is due.)
+        ns.planJob.Rekey(result, goals)
+        N.planDirty = true
+    end
+    plan = result
+    if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
+    if ok and not shared then pcall(ns.roundTrip.Rows, plan) end   -- (26.53.9: a trip's steps across the sea, in their place)
+    pcall(ns.trainStop.AfterPlan, plan)   -- (26.53.42: the trainer it goes to, by name)
+    planAt, N.planNone = now, plan == nil or nil
+    N.planReadAt = readAt   -- (0.35.826: the plan knows the game as it was then)
+    N.planPos = { cont = from.cont, wx = from.wx, wy = from.wy }
+    N.planVersion = N.planVersion + 1
+    -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
+    -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
+    -- (0.35.706: which steps came and went since the plan before, for the change's record.)
+    if ns.spread then ns.spread.Note(plan) end   -- (26.52.95: what's done on the way, before the first step is judged)
+    if result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
+    if result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
+    if result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)); pcall(ns.beside.NoteCamp, ns.beside.camp) end   -- (26.52.17)
+    if result and not shared then pcall(ns.logRoom.After, ns.planner.room, result) end   -- (your quest log's room)
+    if result and N.zonePick then pcall(N.NotePicked, result) end   -- (26.52.17)
+    if result and result[1] then pcall(N.NoteFirst, result, from) end
+    -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)
+    if result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, from, time()) end
+end
+
+-- (26.53.55) The route's plan as a job (PlanJob.lua). When the world changes under it (a gathering, a pick, anything that
+-- wants another plan) it's dropped and begun again, N.REPLANS times in a row at most: then it's finished, shown, and the next one
+-- begins. Something you did by hand always begins again: you're waiting for that one.
+N.REPLANS = 3
+-- aloft: planned from where your flight lands (AloftPlan.lua)
+function N.StartRoute(from, aloft)
+    local at = {}
+    for k, v in pairs(from) do at[k] = v end
+    from = at
+    local hand, tries = N.planHand, N.planTries or 0
+    local RS, LA, AP = ns.routeSettle, ns.lookAhead, ns.aloftPlan
+    -- What a plan leaves behind for the next one, as it was before this one began.
+    local kept = { back = N.keepBack, pending = RS and RS.pending, settling = LA and LA.settling, aloft = AP and AP.state }
+    if type(kept.pending) == "table" then local c = {} for k, v in pairs(kept.pending) do c[k] = v end kept.pending = c end
+    local function put()
+        N.keepBack = N.keepBack or kept.back
+        if RS then RS.pending = kept.pending end
+        if LA then LA.settling = kept.settling end
+    end
+    if LA and LA.settling then local c = {} for k, v in pairs(LA.settling) do c[k] = v end LA.settling = c end
+    N.planDirty, N.planHand = false, nil
+    local steps = goals
+    ns.planJob.Start({
+        key = "route", hand = hand, aloft = aloft,
+        run = function(rests) steps = goals; return N.PlanRoute(from, rests) end,
+        stale = function()
+            if not (N.planDirty or goals ~= steps) then return false end
+            return N.planHand == true or tries < N.REPLANS
+        end,
+        undo = put,
+        drop = function()
+            N.planTries = tries + 1
+            N.planDirty, N.planHand = true, N.planHand or hand
+            if AP and AP.state and AP.state == kept.aloft then AP.state = nil end   -- (its one plan from the landing is still to be made)
+            N.Poke()
+        end,
+        done = function(ok, made)
+            N.planTries = nil
+            if not ok then N.lastError = "planner: " .. tostring(made) end
+            N.NoteRoute(from, ok, made)
+            N.Poke()
+        end,
+    })
+end
+
+-- Pure: does a plan that's due wait for the fight you're in? You have a route, and didn't ask for another by hand;
+-- since: how long it has waited.
+function N.PlanWaits(fight, hand, have, since) return fight and have and not hand and since < N.LITE_GATHER end
+
+-- how: nil = the route's plan is made over frames and this look goes by the one there is; "now" = it's needed on the next
+-- line; "inline" = the caller is itself spread over frames and may be stopped in here (N.Sliced)
+local function choose(p, how)
     -- "Do it where you stand" steps (e.g. crafting with no station) follow you.
     for _, goal in ipairs(goals) do
         if goal.anywhere then goal.points = { { cont = p.cont, wx = p.wx, wy = p.wy, map = p.map, x = p.x, y = p.y } } end
@@ -6224,80 +6457,35 @@ local function choose(p)
         local okA, sp, al = pcall(ns.aloftPlan.Before, p, plan ~= nil)
         if okA then pp, aloft = sp, al end
     end
-    local due = (N.planDirty or not plan or (now - planAt > 8 and moved) or now - planAt > 60) and not N.Awaits(N.cameOutAt, now)
+    -- (N.planNone, 26.53.55: the last plan came back empty. "No plan yet" had it asked for again at every look.)
+    local due = (N.planDirty or (not plan and not N.planNone) or (now - planAt > 8 and moved) or now - planAt > 60) and not N.Awaits(N.cameOutAt, now)
+    local PJ = ns.planJob
+    local job = PJ and PJ.Is("route")
+    local fight = ns.InFight()
+    if not fight then N.planHeld = nil end
     if ns.planner and ((aloft and pp ~= nil) or (not aloft and due)) then
-        -- On the party route, everyone follows the same route: one member
-        -- plans it and the rest take that order and those spots (PartyHelp.lua).
-        local shared = ns.partyHelp and ns.partyHelp.SharedPlan and ns.partyHelp:SharedPlan(pp, goals)
-        local ok, result
-        N.planShared = shared and true or false
-        if shared then
-            ok, result = true, shared
-            -- (0.35.954) Your party's shared route asks the planner nothing: what was last asked first of a plan of
-            -- your own isn't this plan's to keep (RouteWatch.lua blamed the planner 125 times in one party).
-            if ns.routeWatch and ns.routeWatch.Forced then ns.routeWatch.Forced(nil) end
+        local spread = how == nil and PJ and PJ.On()
+        if fight then N.planHeld = N.planHeld or now end
+        if spread and job and (job.aloft or not aloft) then   -- (one is being made: it finds out by itself whether it has to begin again)
+        elseif spread and not aloft and N.PlanWaits(fight, N.planHand, plan ~= nil, now - (N.planHeld or now)) then   -- (after the fight)
+        elseif spread then
+            N.planHeld = nil
+            N.StartRoute(pp, aloft)
         else
-            -- (0.35.763) The step first now stays first unless another order is clearly quicker (Planner.lua, P.KeepFirst).
-            local opts = N:Options()
-            -- (0.35.927) Just logged in or reloaded: the step first at logout is the one kept, by the same rule
-            -- (LoginPromise.lua). A trip you spent your hearthstone on is kept by the costly margin.
-            local LPm, loginKey, loginCostly = ns.loginPromise, nil, nil
-            if opts and LPm and LPm.KeepNow then
-                local okL, k, c = pcall(LPm.KeepNow, goals, time())
-                if okL then loginKey, loginCostly = k, c end
-            end
-            local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
-            -- (26.52.101) What you put first was undone: the step that led before it is the one to keep, never the pick (Picks.lua).
-            local back = N.keepBack
-            N.keepBack = nil
-            if back and not loginKey then keepKey = back.key end
-            local owedCostly
-            if ns.beside and not loginKey then
-                local there = keysOf(goals)
-                keepKey, owedCostly = ns.beside.KeepKey(keepKey, there)   -- (26.52.17: the trip put off for a step on its way)
-            end
-            if opts and not opts.first and keepKey and not (opts.picks and not opts.picks[keepKey]) then
-                opts.keep = keepKey
-                -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
-                -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
-                if ns.routeSettle and ns.routeSettle.CostlyNow and plan and plan[1] and plan[1].goal and plan[1].goal.key == keepKey then
-                    local okC, why = pcall(ns.routeSettle.CostlyNow, plan[1], pp)
-                    opts.keepCostly = okC and why or nil
-                end
-                if keepKey == loginKey then opts.keepCostly = opts.keepCostly or loginCostly end
-                if owedCostly then opts.keepCostly = opts.keepCostly or owedCostly end
-            end
-            if opts and ns.routeSettle then opts.challenger = ns.routeSettle.Challenger end
-            if opts then opts.main = true end   -- (the route's own plan, not a preview: LookAhead.lua)
-            if ns.planner then ns.planner.beside = nil end   -- (this plan's: Beside.lua)
-            arrowMark("choosing: the plan's options (zones, flights priced)")
-            ok, result = pcall(ns.planner.Plan, ns.planner, pp, goals, opts)
+            if job then PJ.Drop("route", true) end
+            N.planDirty, N.planHand, N.planHeld = false, nil, nil
+            local ok, made
+            if how == "inline" then ok, made = PJ.Inline(function(rests) return N.PlanRoute(pp, rests) end)
+            else ok, made = pcall(N.PlanRoute, pp) end
             arrowMark("choosing: the plan (route: order steps)")
+            if not ok then N.lastError = "planner: " .. tostring(made) end
+            N.NoteRoute(pp, ok, made)
+            arrowMark("choosing: noting the plan (route record, party)")
         end
-        plan = ok and result or nil
-        if not ok then N.lastError = "planner: " .. tostring(result) end
-        if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
-        if ok and not shared then pcall(ns.roundTrip.Rows, plan) end   -- (26.53.9: a trip's steps across the sea, in their place)
-        pcall(ns.trainStop.AfterPlan, plan)   -- (26.53.42: the trainer it goes to, by name)
-        planAt, N.planDirty = now, false
-        N.planReadAt = N.gatheredFrom   -- (0.35.826: the plan knows the game as it was then)
-        N.planPos = { cont = pp.cont, wx = pp.wx, wy = pp.wy }
-        N.planVersion = N.planVersion + 1
-        -- (0.35.631) Each change of first step is logged with the yards that decided it, so a
-        -- reroute can be read back afterwards (the hearth spent on Thunder Bluff, then Ashenvale first).
-        -- (0.35.706: which steps came and went since the plan before, for the change's record.)
-        if ns.spread then ns.spread.Note(plan) end   -- (26.52.95: what's done on the way, before the first step is judged)
-        if ok and result and not shared and ns.routeWatch then pcall(ns.routeWatch.NotePlan, result) end
-        if ok and result and not shared then N.optionalKept = result.optionalKept end   -- (0.35.731)
-        if ok and result and not shared and ns.beside then pcall(ns.beside.After, ns.planner.beside, result, nil, keysOf(goals)); pcall(ns.beside.NoteCamp, ns.beside.camp) end   -- (26.52.17)
-        if ok and result and not shared then pcall(ns.logRoom.After, ns.planner.room, result) end   -- (your quest log's room)
-        if ok and result and N.zonePick then pcall(N.NotePicked, result) end   -- (26.52.17)
-        if ok and result and result[1] then pcall(N.NoteFirst, result, pp) end
-        -- (0.35.927) Did the step first at logout stay first? (LoginPromise.lua: the log, and a broken promise if not.)
-        if ok and result and result[1] and not shared and ns.loginPromise then pcall(ns.loginPromise.Weighed, result, pp, time()) end
-        arrowMark("choosing: noting the plan (route record, party)")
     end
     N.plan = plan
+    -- (26.53.55) No route yet, or one of another continent, and one is being made: nothing to point at for that moment.
+    if PJ and PJ.Is("route") and not (plan and plan[1] and plan[1].point.cont == p.cont) then return nil end
     if plan and plan[1] then
         local s = plan[1]
         local pt, d = s.point, dist(p.wx, p.wy, s.point.wx, s.point.wy)
@@ -6330,6 +6518,17 @@ end
 -- route: again when something changed, or every 8 s once you've moved.
 -- Returns { goal, point, d } for the faint arrow, or nil.
 local profPlan, profPlanAt = nil, 0
+-- (26.53.55) none: the last one came back empty (nothing of it on this continent). That read as "no plan yet", so it was planned
+-- again at every look, twice a second, for as long as a profession had no step here: 327 orderings in three minutes.
+function N.ProfDone(p, ok, result)
+    profPlan = ok and result or nil
+    N.profNone = profPlan == nil or nil
+    if not ok then N.lastError = "profession route: " .. tostring(result) end
+    profPlanAt = GetTime()
+    N.profPos = { cont = p.cont, wx = p.wx, wy = p.wy }
+end
+-- The same profession steps, gathered again: its plan has the new ones.
+function N.ProfRekey(list) if profPlan then ns.planJob.Rekey(profPlan, list) end end
 local function chooseProf(p)
     local list = N.profGoals
     if not (ns.planner and list and #list > 0) then N.profPlan, profPlan = nil, nil return nil end
@@ -6339,12 +6538,20 @@ local function chooseProf(p)
     local now = GetTime()
     local moved = not N.profPos or N.profPos.cont ~= p.cont
         or dist(p.wx, p.wy, N.profPos.wx, N.profPos.wy) > 30
-    if N.profDirty or not profPlan or (now - profPlanAt > 8 and moved) or now - profPlanAt > 60 then
-        local ok, result = pcall(ns.planner.Plan, ns.planner, p, list, {})
-        profPlan = ok and result or nil
-        if not ok then N.lastError = "profession route: " .. tostring(result) end
-        profPlanAt, N.profDirty = now, false
-        N.profPos = { cont = p.cont, wx = p.wx, wy = p.wy }
+    if N.profDirty or (not profPlan and not N.profNone) or (now - profPlanAt > 8 and moved) or now - profPlanAt > 60 then
+        local PJ = ns.planJob
+        if not (PJ and PJ.On()) then
+            N.profDirty = false
+            N.ProfDone(p, pcall(ns.planner.Plan, ns.planner, p, list, {}))
+        elseif not PJ.Is("professions") and not (ns.InFight() and profPlan) then
+            N.profDirty = false
+            PJ.Start({ key = "professions",
+                run = function(rests) return N.PlanWith(p, N.profGoals or list, { due = rests and rests.due, breathe = rests and rests.breathe }, rests) end,
+                done = function(ok, result)
+                    if type(result) == "table" then PJ.Rekey(result, N.profGoals) end   -- (gathered again meanwhile)
+                    N.ProfDone(p, ok, result)
+                end })
+        end
     end
     N.profPlan = profPlan
     local s = profPlan and profPlan[1]
@@ -6417,8 +6624,9 @@ end
 -- (26.53.33) The step the arrow would lead to from `p`, by the route's own rules (your waypoint, what you put first, the
 -- step kept first), and the whole order: the plan is made if the steps are new. For "What's next?" (InsideView.lua), so the
 -- step it names is the one the arrow has when you come out.
-function N.NextFrom(p)
-    local routed = choose(p)
+-- inline (26.53.55): the caller's work is spread over frames (N.Sliced), and so is the plan's.
+function N.NextFrom(p, inline)
+    local routed = choose(p, inline and ns.planJob and ns.planJob.On() and "inline" or "now")
     return N.WaypointChoice(p) or routed, N.plan
 end
 
@@ -9149,7 +9357,7 @@ local pendingCollect, gathering, again, busy = false, false, false, false
 local gatherWhy
 local clock = debugprofilestop
 function N.Busy() return busy end
-function N.MarkAgain() if gathering then again = true end end
+function N.MarkAgain() if gathering then again, N.gatherLoud = true, true end end
 local collectSoon
 local function finishRefresh()
     pendingCollect, gathering, busy = false, false, false
@@ -9197,6 +9405,7 @@ local function collectSpread()
     -- turned in or accepted before then (AutoTurnIn.lua waits for that before refusing a quest offer).
     local readFrom = GetTime()
     local why, spent = gatherWhy or "?", 0
+    N.gatherQuiet, N.gatherLoud, N.planKept = not N.gatherLoud, nil, nil
     local piece = N.Gatherer()
     local function step()
         local t0 = clock and clock()
@@ -9210,13 +9419,49 @@ local function collectSpread()
             C_Timer.After(0, step)
             return
         end
-        pcall(N.Collect, N, list)
-        N.gatheredFrom = readFrom
         if t0 then spent = spent + clock() - t0 end
-        if ns.perf and ns.perf.AddPart then ns.perf.AddPart("route: gather steps", why, spent) end
-        finishRefresh()
+        N.CutSpread(list, function(ms)
+            N.gatheredFrom = readFrom
+            if N.planKept then N.planReadAt = readFrom end   -- (nothing it read then differs: the plan knows it too)
+            if ns.perf and ns.perf.AddPart then ns.perf.AddPart("route: gather steps", why, spent + ms) end
+            finishRefresh()
+        end)
     end
     step()
+end
+N.CUT_FIELDS = { "allSteps", "blockedGoals", "deferredGoals", "hiddenGoals", "zoneSummary", "zoneWork", "zoneWorking",
+    "zoneLeftOut", "cityLeftOut", "alongGoals" }
+-- The gathered steps cut to the route's, a few ms a frame. done(ms): it's over, whole or not.
+function N.CutSpread(list, done)
+    local h
+    local clock_, at, slow = debugprofilestop or function() return 0 end, 0, nil
+    local function fn(breathe)
+        at = clock_()
+        local was = {}
+        for _, k in ipairs(N.CUT_FIELDS) do was[k] = N[k] end
+        N:CollectSteps(list, function(what)
+            local ms = clock_() - at
+            if not slow or ms > slow.ms then slow = { ms = ms, what = what } end
+            -- (What the views read stays the last gathering's till this one is whole.)
+            local half = {}
+            for _, k in ipairs(N.CUT_FIELDS) do half[k] = N[k] end
+            for _, k in ipairs(N.CUT_FIELDS) do N[k] = was[k] end
+            breathe()
+            for _, k in ipairs(N.CUT_FIELDS) do N[k] = half[k] end
+            at = clock_()
+        end)
+    end
+    local function over(ok, err)
+        N.collecting, N.cutSlow = nil, slow
+        if not ok then
+            ns:Log("nav", "the steps were cut in one go: " .. tostring(err))
+            pcall(N.Collect, N, list)
+        end
+        done(h.spent)
+    end
+    h = ns.perf.Spread("route: gather steps", fn, over)
+    -- (Something asked for the steps at once meanwhile, N:Collect: these are older. They're gathered once more, "again".)
+    N.collecting = { Stop = function() h.Stop(); N.collecting = nil; done(h.spent) end }
 end
 -- Lite mode (a raid, a dungeon, a battleground): the route is gathered at
 -- most every N.LITE_GATHER seconds, however many quest and bag events come
@@ -9242,8 +9487,10 @@ function N.GatherNow()
     local busyNow, since = N.GatherWait(fight, ns.Lite and ns.Lite(), GetTime(), N.liteGatherAt, N.heldSince)
     return N.LiteGather(busyNow, since)
 end
-collectSoon = function(quiet, why, secs)
-    if N.GatherNow() == "later" then
+collectSoon = function(quiet, why, secs, now)   -- (now: in a fight too, you asked for it)
+    -- (Held, waiting or already gathering: what it was asked for isn't forgotten.)
+    if not quiet and not ns.sameSteps.QUIET[why or ""] then N.gatherLoud = true end
+    if ns.Paused() or not now and N.GatherNow() == "later" then
         N.litePending = true
         return
     end
@@ -9274,11 +9521,13 @@ end })
 function N.RequestCollect(why) collectSoon(false, type(why) == "string" and why or "another part of Flow") end
 -- (26.52.47) You ticked a kind of step on or off: from the next frame, one source a frame, so the route has it in
 -- about a third of a second. It was gathered whole in the click: every source in one frame, over 100 ms with the
--- game standing still. In a fight or lite mode the gathering waits, and a click shouldn't: whole, as before.
-function N.Ticked()
+-- game standing still. In a fight or lite mode the gathering waits, and a click shouldn't. (26.53.55: a source a frame there
+-- too, and for every other setting that gathered whole in its click.)
+function N.Ticked(why)
     ns.startUp.Need("route")
-    if N.GatherNow() == "later" then return N:Collect() end
-    collectSoon(false, "a tick in the route's kinds", 0)
+    if ns.Paused() then N.litePending = true return end
+    N.planHand = true   -- (the plan after it is yours: it doesn't wait for the fight, PlanJob.lua)
+    collectSoon(false, type(why) == "string" and why or "a tick in the route's kinds", 0, true)
 end
 
 -- Money changed: re-plan only when it crosses a skipped step's cost (so it
@@ -9649,6 +9898,7 @@ ns.commands.nav = function(arg)
 end
 
 -- Timed for /flow perf.
+N.CollectSteps = N.Collect   -- (untimed: for work that times itself, N.CutSpread)
 N.Collect = ns.perf.Wrap("route: gather steps", N.Collect)
 -- (0.35.936) Each cause's "worst" is one whole refresh, all its frames together (a source a frame,
 -- then the plan: some 16 frames), never one frame's time, which is what the rows "gather: ..." and
@@ -9740,6 +9990,6 @@ if ns.settings and ns.settings.AddCheck then
             .. "around you before it sends you the other way, unless going the other way first saves a lot "
             .. "of walking. Quests to pick up nearby count as part of the area.",
         get = function() return ns.db.nav.areaFirst == true end,
-        set = function(on) ns.db.nav.areaFirst = on and true or false; N.planDirty = true end,
+        set = function(on) ns.db.nav.areaFirst = on and true or false; N.ByHand() end,
     })
 end

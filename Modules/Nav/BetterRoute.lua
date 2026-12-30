@@ -174,10 +174,25 @@ local function held() return ns.nav and ns.nav.trip and ns.nav.trip.key and not 
 function BR.Look()
     local N = ns.nav
     if not (BR.On() and held() and N.plan and ns.planner) then BR.Set(nil) return nil end
-    local p = N:PlayerPos()
-    if not p then return nil end
-    local ok, alt = pcall(ns.planner.Plan, ns.planner, p, N:Goals(), N:Options({ noHold = true }))
+    if not N:PlayerPos() then return nil end
+    local function run(rests) return N.PlanWith(N:PlayerPos(), N:Goals(), N:Options({ noHold = true }, rests), rests) end
+    local PJ = ns.planJob
+    if PJ and PJ.On() then
+        -- (26.53.55) Over a few frames, and not while your own route is being made: that one decides what this is set against.
+        if PJ.Is("route") or PJ.Is("quicker way") then return BR.offer end
+        local plan = N.plan
+        PJ.Start({ key = "quicker way", run = run, done = function(ok, alt)
+            if ok and N.plan == plan and BR.On() and held() then BR.Weigh(alt) end
+        end })
+        return BR.offer
+    end
+    local ok, alt = pcall(run)
     if not ok then return nil end
+    return BR.Weigh(alt)
+end
+-- alt: the order without the hold, set against the one you follow. -> the offer, or nil
+function BR.Weigh(alt)
+    local N = ns.nav
     local o, no = BR.Judge(N.plan, alt, BR.Rec(), nil, BR.offer ~= nil)
     BR.last = (not o) and no or nil   -- (why nothing is offered, for the diagnostics)
     BR.Set(o)
@@ -230,7 +245,7 @@ function BR.Take(how)
         ns:Print(string.format("took the quicker way: %s first, about %d yd shorter. (Flow Settings, Finding your way, to be asked instead.)", tostring(o.text), o.saves))
     end
     N.trip, ns.db.nav.trip = nil, nil
-    N.planDirty = true
+    N.ByHand()
     BR.Set(nil)
     return true
 end
