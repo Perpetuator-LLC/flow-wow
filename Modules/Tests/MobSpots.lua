@@ -127,15 +127,20 @@ ns:Register("test", "click: pointing at a patrolling mob's step in the Flow Trac
             for _, row in ipairs(frame.rows) do if row:IsShown() and row.goal == goal then r = row end end
             t:ok(r ~= nil, "the step has a row")
             if not r then return end
-            local okE, errE = pcall(r:GetScript("OnEnter"), r)
-            t:ok(okE, "pointing at it: " .. tostring(errE))
-            local found = false
-            for i = 1, GameTooltip:NumLines() do
-                local fs = _G["GameTooltipTextLeft" .. i]
-                local txt = fs and fs:GetText()
-                if txt and txt:find("patrols between them", 1, true) then found = true end
+            -- (An overview without Ctrl, the whole text with it (StepTip.lua, 26.53.52), whatever key you're holding.)
+            local function pointAt(ctrl)
+                local okE, errE
+                with(ns.nav, "MoreHeld", function() return ctrl end, function() okE, errE = pcall(r:GetScript("OnEnter"), r) end)
+                t:ok(okE, "pointing at it: " .. tostring(errE))
+                local texts, n = ns.markTip.TipTexts(GameTooltip)
+                for i = 1, n do texts[i] = texts[i] or "" end
+                return table.concat(texts, "\n")
             end
-            t:ok(found, "its tooltip says it patrols between its places")
+            local all = pointAt(false)
+            t:ok(all:find("Kill Patrol Tester (elite)", 1, true) and not all:find("patrols between them", 1, true) and all:find(ns.nav.MORE_HINT, 1, true),
+                "its tooltip says what to do there, where it walks waits for Ctrl: " .. all)
+            all = pointAt(true)
+            t:ok(all:find("patrols between them", 1, true), "with Ctrl it says it patrols between its places: " .. all)
             if ns.mapOverlay and ns.mapOverlay._HoverKey then t:eq(ns.mapOverlay._HoverKey(), goal.key, "the map draws it as the step you point at") end
             pcall(r:GetScript("OnLeave"), r)
         end) end) end) end)

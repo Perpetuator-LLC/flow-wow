@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.56). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.57). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
 

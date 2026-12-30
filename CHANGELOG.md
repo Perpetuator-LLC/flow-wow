@@ -1,5 +1,9 @@
 # Changelog
 
+## 26.53.57
+
+- **Flow's own checks know the short tooltips.** Two of the self-tests still looked for a step's whole text in its tooltip without Ctrl, which is a short overview since 26.53.52, and said "failed" at every whole run. They look at both now, whichever key you're holding. Nothing changes in the tooltips.
+
 ## 26.53.56
 
 Not checked in game yet:

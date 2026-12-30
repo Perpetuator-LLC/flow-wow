@@ -207,15 +207,20 @@ ns:Register("test", "click: the Flow Tracker shows an area's kills as one row, a
             t:ok(tostring(r.text:GetText()):find("Kill Hatefury", 1, true) ~= nil, "its words: " .. tostring(r.text:GetText()))
             t:ok(ns.nav:StopVisible(8, false), "a kill of the row after the far step is on the map")
             t:ok(not ns.nav:StopVisible(7, false), "the far step isn't, with next step only")
-            local okE, err = pcall(r:GetScript("OnEnter"), r)
-            t:ok(okE, "pointing at it: " .. tostring(err))
-            local found = false
-            for i = 1, GameTooltip:NumLines() do
-                local fs = _G["GameTooltipTextLeft" .. i]
-                local txt = fs and fs:GetText()
-                if txt and txt:find("Hatefury Shadowstalker 0/2", 1, true) then found = true end
+            -- (An overview without Ctrl, the whole text with it (StepTip.lua, 26.53.52), whatever key you're holding.)
+            local function pointAt(ctrl)
+                local okE, err
+                with(ns.nav, "MoreHeld", function() return ctrl end, function() okE, err = pcall(r:GetScript("OnEnter"), r) end)
+                t:ok(okE, "pointing at it: " .. tostring(err))
+                local texts, n = ns.markTip.TipTexts(GameTooltip)
+                for i = 1, n do texts[i] = texts[i] or "" end
+                return ns.stepTip.Plain(table.concat(texts, "\n"))
             end
-            t:ok(found, "its tooltip lists each objective")
+            local all = pointAt(false)
+            for _, s in ipairs({ "Hatefury Rogue 3 of 7", "Hatefury Shadowstalker 0 of 2" }) do t:ok(all:find(s, 1, true), "its tooltip lists each objective, " .. s .. ": " .. all) end
+            t:ok(not all:find("Hate the Hatefury", 1, true) and all:find(ns.nav.MORE_HINT, 1, true), "whose they are waits for Ctrl: " .. all)
+            all = pointAt(true)
+            t:ok(all:find("Hatefury Shadowstalker 0/2", 1, true) and all:find("Hate the Hatefury", 1, true), "with Ctrl, each under its quest: " .. all)
             pcall(r:GetScript("OnLeave"), r)
         end)
         with(ns.db.nav, "stopsShown", 4, function()

@@ -27,7 +27,7 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.56; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.57; unchecked)
 
 - [ ] (26.53.56) With Goblin Sponsorship and Cozzle's Key in your bags, look at the step in the Flow Tracker. **See:** "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" and the arrow at the footlocker. **(unchecked)**
 - [ ] (26.53.56) Take another quest that needs a thing from a mob first (a key, a carcass), and loot it. **See:** before, "Get ... from ..." with the arrow at the mob; within a second of looting it, the step and the arrow go on to what
