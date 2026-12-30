@@ -526,6 +526,44 @@ The player asked why Flow said to auction Silk Cloth at about 2s when a vendor p
 - **Not known yet**: whether a look the game answers with no rows always means nobody lists it (then the mark is wrong until
   the game's next answer), and whether a day is right for `SE.SETTLED`.
 
+## What your bags would bring (29 Dec 2026, 26.53.60)
+
+`Modules/Items/BagWorth.lua` (`ns.bagWorth`) keeps one sum of what Flow would part with now, for the gold on Flow Top Bar, its tooltip and the
+route's auction house step:
+
+- **The auction house's part** is `P.RowOf`'s price, the function `P.List` (Flow Auctions' Sell list) is made of, or `SE.Usual` (a week's median,
+  else what yours sold for) where that's lower, times all you have, less the cut from your letters; never under a vendor's price.
+- **A vendor's part** is the vendor price of what's marked to sell, and of what's marked for the auction house but left out of the list.
+- **No price yet, or held for a look:** not counted, and said. Things to disenchant and everything kept: not in it.
+- **The Gold tab's "List ... from your bags"** is the auction house's part too (`GP.ToList`, by the same `P.WorthOf`).
+- Flow Auctions' Summary shows what it asks, before the cut and not capped at the usual price, so it's a little higher. The tooltip says so with Ctrl.
+
+It asks for no verdict: `D.Follow(fn)` calls it once all are in, and `D:Inventory(breathe, true)` reads the kept ones. What the bags gained this
+session (`W.Book`) stands still while an auction house, a bank, a mailbox or a trade is open, and starts anew after it.
+
+On the save of 29 Dec 17:32: 2.96g, of it 2.42g at the auction house (9 slots; the old way said 2.62g) and 54.2s at a vendor. Flow Auctions asked 2.6g.
+
+## Marked for the auction house, on no list (29 Dec 2026, 26.53.60)
+
+The problem 26.53.49 couldn't explain: "marked for the auction house, but Flow Auctions doesn't list it and Flow Seller won't sell it". The save of
+29 Dec 18:27 named it: four pages of the Green Hills of Stranglethorn (rule `leftover`), asked at 5s against a vendor's 3.75s. The list was right (5s
+leaves 4s after the cut and the deposit, the strict rule wants 4.14s); **the mark was wrong, twice**:
+
+- **They were never bought to resell.** Flow Trader bought 14 pages for the quest (its "for your route" deals), and the ledger's `L.Holding` answers for
+  every buy. `D.ResaleVerdict` took any of them for a resale. Only a resale deal has the price it was bought to fetch (`h.resale`), so that decides now;
+  the rest are judged like anything else you carry. The quest is done, so these are a vendor's. Of the 19 things that ledger still counted as
+  held, one was a resale (Shadowhide Two-handed Sword).
+- **A resale's mark never asked what the list would.** Nor did other rules that say "the auction house" by a price of their own. Every such mark is now put
+  to the list's own code as it's decided (`D.ListRefuses` -> `P.Refuses` -> `P.RowOf`, `P.LeftOut`). What the list wouldn't take is a vendor's
+  (`D.NotListed`), with the reason; what you chose to sell, not wear, stays and says so. A real resale the rule refuses is judged by the other rules first.
+
+So the mark, the Sell list, Flow Seller, the route's count and what your bags would bring have one answer. A price of your own still lists a thing whatever
+it leaves (typed or cleared, it's marked again: `P.SetYours`). What vendors refused has no vendor's price to beat (`D.VendorPays`).
+The check runs inside each verdict, so it's kept cheap: nothing is asked for what the list's own rule decided, and your own sales are read only for
+what the plain price wouldn't list.
+
+Not looked into: Flow Trader can still offer a resale whose price only just beats a vendor's; its own least gain (50s) makes that rare.
+
 ## Post what you pick, and the pouch nobody read (28 Dec 2026, 26.53.24)
 
 Asked for on 28 Dec: Maple Seeds, Stranglethorn Seeds and 53 Silk Cloth went up in the game's own window, because Flow Auctions had no way to take them.

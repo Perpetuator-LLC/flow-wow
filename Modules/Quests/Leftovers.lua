@@ -725,12 +725,9 @@ ns:Register("disposition", "leftover", { order = 1.5, check = function(i)
     if not ok or not what then return nil end
     -- (26.52.11) A leftover bought to resell through Flow Trader (2 Shellfish): back on the auction house, as the resale
     -- rule says (until Flow Auctions gives up on it). That rule comes after the plain "quest item: keep".
-    local LG, PO = ns.ledger, ns.posting
-    local held = LG and LG.Holding and i.name and LG.Holding(i.name)
-    if held and ns.disposition.ResaleVerdict then
-        local v = ns.disposition.ResaleVerdict(held, PO and PO.GaveUp and PO.GaveUp(i.id) or false)
-        if v then return v end
-    end
+    -- (26.53.60: a resale deal only, and one Flow Auctions would list: D.ResaleOf.)
+    local resale = ns.disposition.ResaleOf and ns.disposition.ResaleOf(i)
+    if resale then return resale end
     if what ~= "keep" and L.ProfessionKeeps(i, ns:Get("disposition", "professionMaterial")) then return nil end
     -- (0.35.722) Only a repeatable hand-in uses it now: the blue repeatable mark (QuestIcons.lua).
     local QI = ns.questIcons

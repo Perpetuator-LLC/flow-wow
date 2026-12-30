@@ -15,6 +15,14 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
+### Your gold and your bags *(new, not checked in game)*
+- **What your bags would bring, beside your gold** on Flow Top Bar: a small "+2.4g", about what the things Flow would sell now
+  bring after the auction house's cut. What Flow keeps for you never counts. Point at it for the auction house's and the
+  vendor's part, this session, and what riding still needs; hold Ctrl for the dearest things; click it to sell. Right-click it
+  to turn the number off.
+- **One answer for what goes to the auction house**: things could sit in your bags marked for it that Flow Auctions wouldn't list
+  and Flow Seller wouldn't sell, such as pages left over from a quest. They go to a vendor now, and the tooltip says why.
+
 ### Flow Look *(new, not checked in game)*
 - **Everything around you with one click**: the eye on the Flow Tracker's title bar has Flow Look's key find every mob to kill
   or loot for the steps it shows where you are, the nearest first. Click it again and they're all off.

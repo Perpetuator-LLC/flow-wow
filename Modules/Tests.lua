@@ -24256,9 +24256,8 @@ ns:Register("test", "route: bags full of things for the auction house lead to an
         { id = 3, action = "keep", stacks = 4, count = 80 },
         { id = 4, action = "sell", stacks = 1, count = 1 },
     }
-    local stacks, value = P.ToList(rows)
+    local stacks = P.ToList(rows)
     t:eq(stacks, 26, "the slots of things to list (not what's soulbound, kept or for a vendor)")
-    t:eq(value, 348 * 33 + 120 * 19, "and what they'd bring at the prices Flow has seen")
     t:eq((P.ToList({})), 0, "nothing: none")
     t:eq(P.WorthTrip(38, 1), "must", "38 slots to list and one free (the report): a step, detour or not")
     t:eq(P.WorthTrip(1, 0), "must", "bags full and anything to list: the same")
@@ -26952,7 +26951,7 @@ end)
 ns:Register("test", "trades: what Flow Trader bought to resell goes back on the auction house, never to a vendor", function(t)
     local L, D, T = ns.ledger, ns.disposition, ns.trader
     local rows = L.Summary({
-        { t = 1, kind = "buy", name = "Silk Cloth", qty = 20, money = -2000 },
+        { t = 1, kind = "buy", name = "Silk Cloth", qty = 20, money = -2000, resale = 250 },
         { t = 2, kind = "sale", name = "Silk Cloth", qty = 5, money = 900 },
         { t = 3, kind = "buy", name = "Iron Bar", qty = 2, money = -300 },
         { t = 4, kind = "sale", name = "Iron Bar", qty = 2, money = 500 },
@@ -26965,6 +26964,7 @@ ns:Register("test", "trades: what Flow Trader bought to resell goes back on the 
     t:ok(v and v.action == "ah" and v.reason:find("bought to resell", 1, true) and v.reason:find("paid about 100c", 1, true), "held: the auction house, saying why")
     t:eq(D.ResaleVerdict(h, true), nil, "Flow Auctions gave up on it: the usual rules decide")
     t:eq(D.ResaleVerdict(nil, false), nil, "not bought to resell: the usual rules")
+    t:eq(D.ResaleVerdict({ left = 1, each = 386 }, false), nil, "(26.53.60) bought for a step of your route: no resale")
     t:ok(ns:Get("disposition", "boughtToResell") ~= nil, "the rule is on")
     t:ok(pcall(L.Holding, "Silk Cloth"), "asking the ledger runs")
     -- Flow Trader counts on the price Flow Auctions will really ask.

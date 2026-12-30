@@ -178,7 +178,7 @@ ns:Register("test", "info bar: what each item says, and n/a for what the game wo
     end
     local it = IB.ItemTip("gold", 30000, { goldStart = 10000 })
     t:eq(it[1], "Gold", "the tip's title"); t:eq(it[3], "This session: +2g", "gold tip: the session's change")
-    t:eq(it[#it], IB.CLICK, "every item tip ends with the click line")
+    t:eq(it[#it], ns:Get("infoBarItem", "gold").clickTip, "every item tip ends with the click line")
     t:eq(#IB.ItemTip("gold", 30000, {}), 3, "no first read yet: no session line")
     -- (26.51.5) The tip lists every worn item, worst first, from Flow's own reader (stood in for: not your gear).
     local R = ns.repair
@@ -281,21 +281,21 @@ end)
 ns:Register("test", "click: an item of Flow Top Bar opens its options; a right-click on the bar opens the bar's", function(t)
     local IB = ns.infoBar
     sandbox(function(d, calls)
-        d.infoBar, d.infoBarMetrics = true, "gold clock"
+        d.infoBar, d.infoBarMetrics = true, "xp clock"
         t:ok(pcall(IB.Refresh), "the bar comes up")
         local f = IB.Frame()
         local btn
         for _, b in ipairs(IB.Buttons()) do
-            if b.id == "gold" then btn = b end
+            if b.id == "xp" then btn = b end
         end
-        t:ok(f ~= nil and btn ~= nil, "with a Gold item on it")
+        t:ok(f ~= nil and btn ~= nil, "with an Experience item on it")
         if not (f and btn) then return end
         for _, button in ipairs({ "LeftButton", "RightButton" }) do
             local got
             with(IB, "OpenItemMenu", function(id) got = id; return true end, function()
                 t:ok(pcall(btn:GetScript("OnClick"), btn, button), button .. " on the item is no error")
             end)
-            t:eq(got, "gold", button .. ": that item's options")
+            t:eq(got, "xp", button .. ": that item's options")
         end
         t:ok(pcall(btn:GetScript("OnEnter"), btn), "pointing at it is no error")
         t:ok(pcall(btn:GetScript("OnLeave"), btn), "nor leaving it")
@@ -732,8 +732,8 @@ ns:Register("test", "click: Flow Top Bar's bag item opens every bag; Fold the ga
     if not def then return end
     local tip = IB.ItemTip("bags", 12)
     t:ok(tip[#tip]:find("open or close all your bags", 1, true), "the bag item's tip says what a click does")
-    local tipGold = IB.ItemTip("gold", 100, {})
-    t:eq(tipGold[#tipGold], IB.CLICK, "the others still say: options")
+    local tipXP = IB.ItemTip("xp", { cur = 1, max = 2 }, {})
+    t:eq(tipXP[#tipXP], IB.CLICK, "one with no click of its own still says: options")
     sandbox(function(d, calls)
         d.infoBarMetrics = "gold clock"
         t:ok(pcall(IB.SetShown, true), "the bar on, without the bag item")
@@ -753,7 +753,7 @@ ns:Register("test", "click: Flow Top Bar's bag item opens every bag; Fold the ga
                 t:eq(opened, 1, "a right-click gives its options, not the bags")
                 pcall(ns.menu.Close, ns.menu)
             end
-            t:eq(IB.ClickItem("gold", "LeftButton"), "menu", "an item with no click of its own: its options")
+            t:eq(IB.ClickItem("xp", "LeftButton"), "menu", "an item with no click of its own: its options")
             pcall(ns.menu.Close, ns.menu)
         end)
         t:ok(pcall(IB.SetItem, "bags", false) and calls.fold[#calls.fold] == false, "the bag item off the bar: the game's buttons back")

@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.60
+
+Not checked in game yet:
+
+- **See what your bags would bring, beside your gold.** With Flow Top Bar on, a small "+2.4g" stands next to your gold: about what the things Flow would sell now bring, at the auction house or a vendor. What Flow keeps for you never counts. It's an estimate: the price Flow Auctions would ask, or what the thing usually goes for where that's less, after the auction house's cut.
+- **Point at your gold for more:** how much of it is for the auction house and how much for a vendor, both together with your gold, and what your bags gained this session. While you're farming, about how much an hour. And while you save for riding, how much is still to go with your bags sold. Hold Ctrl for the things that make up most of it and how old the prices are.
+- **Click your gold** to open Flow Auctions on what to sell; click again to close it. Its options are on the right button, where a tick turns the new number off.
+- **The route's "Auction house: list 8 stack(s) (about ...)" says the same amount.** It was the cheapest price Flow had seen, before the house's cut. So does "List ... things from your bags" on Flow Auctions' Gold tab.
+- **Nothing sits in your bags marked for the auction house that Flow Auctions won't list.** Four pages of the Green Hills of Stranglethorn did: "back on the auction house", on no list, and Flow Seller left them too. The mark was wrong, not the list. Flow Trader had bought them for your quest, not to resell, and they're a vendor's now that the quest is done. Now whatever Flow marks for the auction house is checked against what Flow Auctions would really list. If it leaves less than a tenth more than a vendor pays, it goes to a vendor, and its tooltip says why.
+
 ## 26.53.59
 
 Not checked in game yet:

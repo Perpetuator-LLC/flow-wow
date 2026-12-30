@@ -33,6 +33,7 @@ F.IDLE = 300     -- seconds without moving, fighting or looting before time stop
 F.WINDOW = 10    -- seconds after a loot window in which a "You receive loot" line is that window's
 F.SHOW_DAYS = 7
 F.MIN_RATE = 600 -- seconds in a zone before an hourly rate is said
+F.session = {}   -- (26.53.60) this session alone, one cell: since the last login or reload, as the Top Bar's own gold is
 
 ns:OnLoad(function(saved) saved.farm = saved.farm or {} end)
 ns:PerCharacter("farm")
@@ -347,6 +348,7 @@ function F.OnLootLine(msg)
         F.Did(source, now)
     end
     F.AddItem(days(), today(now), zone(), source, id, n)
+    F.AddItem(F.session, 1, "", source, id, n)
     lastActive = now
 end
 -- What an item is by the game's own classes (F.Is), or nil. (No request to the server: always there.)
@@ -362,7 +364,10 @@ ns:On("CHAT_MSG_LOOT", function(msg) pcall(F.OnLootLine, msg) end)
 -- Coin: the game says "You loot 3 Silver" and your money goes up; the two come in either order.
 local money, moneyLine, moneyUp = nil, 0, nil
 local function creditCoin(copper)
-    if copper > 0 then F.AddCoin(days(), today(), zone(), copper) end
+    if copper > 0 then
+        F.AddCoin(days(), today(), zone(), copper)
+        F.AddCoin(F.session, 1, "", copper)
+    end
 end
 ns:On("CHAT_MSG_MONEY", function()
     local now = time()
@@ -395,7 +400,11 @@ function F.Tick()
     local resting = IsResting and yes(IsResting()) or false
     local taxi = UnitOnTaxi and yes(UnitOnTaxi("player")) or false
     local dead = UnitIsDeadOrGhost and yes(UnitIsDeadOrGhost("player")) or false
-    if F.Counts(now, lastActive, resting, taxi, dead) then F.AddTime(days(), today(now), zone(), F.TICK) else F.Anew(now) end
+    F.out = F.Counts(now, lastActive, resting, taxi, dead)
+    if F.out then
+        F.AddTime(days(), today(now), zone(), F.TICK)
+        F.AddTime(F.session, 1, "", F.TICK)
+    else F.Anew(now) end
 end
 ns:On("PLAYER_ENTERING_WORLD", function()
     if F.ticker or not (ns.perf and C_Timer) then return end
@@ -459,6 +468,15 @@ function F.Week(nDays, breathe)
     local rows = F.Rows(days(), today(time() - (nDays - 1) * 86400), F.Value, F.ItemIs, breathe)
     week[nDays] = { at = now, rows = rows }
     return rows
+end
+-- (26.53.60) What an hour brings you this session, out in the world, by the same rules: F.MIN_RATE seconds first, and what
+-- was luck left out. -> copper an hour, or nil (too little time, or not farming now)
+function F.SessionRate(kept, value)
+    if not kept and not F.out then return nil end
+    local r = F.Rows(kept or F.session, 1, value or F.Value)[1]
+    if not (r and r.perHour) then return nil end
+    local per = F.Luck(r.items, r.total, r.secs) / r.secs * 3600
+    return per > 0 and per or nil
 end
 -- How many of each thing you've looted in all the days kept. -> { [itemID] = n }
 function F.Counted(d)

@@ -287,6 +287,50 @@ local function refusedGuard(v, item)
     return D.RefusedVerdict(v, true, how == "ah")
 end
 
+-- (26.53.60) One answer for the mark in your bags, Flow Auctions' Sell list, Flow Seller, the route's count and what your
+-- bags would bring. Several rules say "the auction house" by a price of their own, or by none; the list goes by what it
+-- would ask, and left out what doesn't leave a tenth more than a vendor pays. Such a thing was marked for the auction
+-- house, on no list and no vendor's: it stayed in the bags for good (four pages of the Green Hills of Stranglethorn,
+-- asked at 5s against a vendor's 3.75s, 29 Dec). Now every such mark is put to the list's own rule (Posting.lua
+-- P.Refuses) as it's decided, and what the list wouldn't take goes the other way, saying why.
+-- What vendors pay for it: nothing, once they've refused it.
+function D.VendorPays(id, sellPrice) return (id and D.Refused(id)) and 0 or sellPrice end
+-- What Flow Auctions would say of an item with this verdict. -> nil (it lists it, or looks its price up first), or
+-- { kind, why } (Posting.lua P.LeftOut's)
+function D.ListRefuses(v, item)
+    local P = ns.posting
+    if not (P and P.Refuses and type(v) == "table" and v.action == "ah" and type(item) == "table" and item.id) then return nil end
+    -- (Decided by the list's own rule already, or held for a look: nothing to ask again. That's most materials.)
+    local c = type(v.check) == "table" and v.check or nil
+    if c and (c.pays or c.hold or c.none) and item.bound ~= true then return nil end
+    local ok, e = pcall(function()
+        local ah, at = D:AuctionQuote(item.link)
+        local n = not item.away and tonumber((ns.api.Safe(ns.api.Count(item.id)))) or 1
+        return P.Refuses({ id = item.id, name = item.name, link = item.link, count = math.max(1, n), action = "ah", rule = v.rule, reason = v.reason,
+            check = v.check, listed = v.listed, bound = item.bound, quality = item.quality, kind = D.KindOf(item.link),
+            sell = D.VendorPays(item.id, item.sellPrice), ah = ah, ahAt = at }, P.Cut())
+    end)
+    return ok and e or nil
+end
+-- Pure: the verdict for something the list wouldn't take (changed in place). refusal: D.ListRefuses'; vendor: what one pays.
+-- What you chose to sell and not wear is never a vendor's by itself, and what no vendor buys stays: both say why.
+function D.NotListed(v, refusal, vendor, quality)
+    if not refusal then return v end
+    local sells = not v.listed and ((tonumber(vendor) or 0) > 0 or quality == 0)
+    v.action, v.unlisted, v.price, v.boe = sells and "sell" or "keep", refusal.kind, nil, nil
+    if not sells and v.listed then v.gaveUp = true end
+    if not sells and v.refused then v.destroy = true end
+    v.reason = string.format("%s; but %s%s", tostring(v.reason), refusal.why,
+        sells and ": to a vendor" or v.listed and ": wear it, or sell it to a vendor yourself" or ", and no vendor buys it")
+    if type(v.whys) == "table" and type(v.whys[1]) == "table" then v.whys[1].action, v.whys[1].reason = v.action, v.reason end
+    return v
+end
+local function listGuard(v, item)
+    local refusal = D.ListRefuses(v, item)
+    if not refusal then return v end
+    return D.NotListed(v, refusal, D.VendorPays(item.id, item.sellPrice), item.quality)
+end
+
 -- The rules' verdict for a described item (kept under `key`). mark: the timing marker of
 -- "bags: deciding an item" (D:Decide's own; nil from elsewhere): each rule's time is a part.
 local function verdictOf(item, key, mark)
@@ -324,6 +368,8 @@ local function verdictOf(item, key, mark)
                 v.reason = table.concat(reasons, "; ")
             end
             v = refusedGuard(v, item)
+            -- (26.53.60: bought to resell, and the auction house doesn't pay for it: said where it goes instead.)
+            if item.resaleNote and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.resaleNote end
             -- (26.53.11: a quest coming up wants it, and it's cheap to buy back: said where it goes.)
             if item.cheapLater and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.cheapLater end
             cache[key] = v
@@ -336,7 +382,8 @@ local function verdictOf(item, key, mark)
 end
 local function verdictFor(item, key, mark)
     item.memo = {}
-    local v = verdictOf(item, key, mark)   -- (every rule is run protected in there)
+    local v = listGuard(verdictOf(item, key, mark), item)   -- (every rule is run protected in there)
+    if mark then mark("what Flow Auctions would say") end
     item.memo = nil
     return v
 end
@@ -384,12 +431,12 @@ decideNew = function(self, bag, slot, link, key)
             local w = D.SurplusVerdict(keep + inBags, v.reason, ah, unsold, ns.auction and ns.auction.Money or nil, D.NoCopper(), D.CheckOf(item.id, ah, item.sellPrice, item.name, ahAt), words)
             w.item = item
             if type(spare) == "table" and spare.n and spare.of and spare.n < spare.of then w.spare = spare.n end
-            w = refusedGuard(w, item)
+            w = listGuard(refusedGuard(w, item), item)
             cache[key] = w
             return w
         end
     end
-    if guardSold then v = guardSold(self, v, item, link) end
+    if guardSold and v.action == "sell" then v = listGuard(guardSold(self, v, item, link), item) end
     return v
 end
 decideNew = ns.perf.Wrap(D.PERF, decideNew)
@@ -403,10 +450,14 @@ end
 -- forgotten first: the rest stay. The half-minute fresh look goes one slot a frame with this
 -- instead of forgetting every verdict at once. -> the new verdict, or nil (item not loaded).
 function D:Redecide(bag, slot, link)
-    cache[link .. ":" .. bag .. ":" .. slot] = nil
+    local key = link .. ":" .. bag .. ":" .. slot
+    local was = cache[key]
+    cache[key] = nil
     local id = tonumber(link:match("item:(%d+)"))
     if id then overMemo[id] = nil end
-    return self:Decide(bag, slot, link)
+    local v = self:Decide(bag, slot, link)
+    if was and (not v or v.action ~= was.action) and ns.bagWorth then ns.bagWorth.Soon() end   -- (it goes, or stays after all)
+    return v
 end
 
 -- Verdict for something you don't have in a bag slot: what's in your bank,
@@ -596,6 +647,9 @@ function D.WhenWarm(fn, withBank)
 end
 -- How many are still to decide (-1: not begun). (tests, /flow bags)
 function D.WarmLeft() return warm.pending and -1 or math.max(0, (warm.n - warm.i + 1) / 3) end
+-- (26.53.60) fn() each time everything has been decided again: for what follows the verdicts for good (D.WhenWarm: once).
+D.followers = {}
+function D.Follow(fn) D.followers[#D.followers + 1] = fn end
 -- One frame's share. budget, clock: for the tests. -> true when all is decided
 function D.WarmStep(budget, clock)
     if warm.pending then warmStart() end
@@ -607,6 +661,7 @@ function D.WarmStep(budget, clock)
         warm.waiting = {}
         for _, fn in ipairs(list) do pcall(fn) end
     end
+    for _, fn in ipairs(D.followers) do pcall(fn) end
     return true
 end
 -- (0.35.947) For the self-tests: the verdicts as they stand, and back. A test that forgets them (a setting
@@ -747,19 +802,32 @@ end)
 -- Bought to resell (Flow Trader, 0.35.525): back to the auction house, never
 -- to a vendor for a few copper. Not once Flow Auctions has given up on it
 -- (the deposits ate the gain): then the other rules decide, as for loot.
+-- (26.53.60) Only a resale deal is: Flow Trader buys what a step of your route needs too, and what a vendor pays more
+-- for, and one left over from those said "bought to resell" all the same (14 pages bought for The Green Hills of
+-- Stranglethorn). A resale deal has the price it was bought to fetch (h.resale); the others go by the usual rules.
 -- Pure. h: Ledger's L.Holding; gaveUp: Posting's verdict.
 function D.ResaleVerdict(h, gaveUp, money)
-    if not h or gaveUp then return nil end
+    if not h or gaveUp or not tonumber(h.resale) then return nil end
     return { action = "ah", ahCandidate = true, resale = true,
              reason = string.format("bought to resell through Flow Trader (%d left, paid about %s each): back on the auction house",
                  h.left or 0, (money or ns.Money)(h.each or 0)) }
 end
-reg("boughtToResell", 8, function(i)
+-- The verdict for an item bought to resell, or nil: it wasn't, Flow Auctions gave up on it, or (26.53.60) wouldn't list it
+-- at what it was bought to fetch: then it's judged like anything else you carry, and the reason says so (i.resaleNote).
+-- (The leftover rule asks too, Leftovers.lua: a quest's thing bought to resell.)
+function D.ResaleOf(i)
     local L, P = ns.ledger, ns.posting
-    local h = L and L.Holding and L.Holding(i.name)
+    local h = L and L.Holding and i.name and L.Holding(i.name)
     if not h then return nil end
-    return D.ResaleVerdict(h, P and P.GaveUp and i.id and P.GaveUp(i.id) or false)
-end)
+    local v = D.ResaleVerdict(h, P and P.GaveUp and i.id and P.GaveUp(i.id) or false)
+    local refusal = v and D.ListRefuses(v, i)
+    if refusal then
+        i.resaleNote = "bought to resell, but " .. refusal.why
+        return nil
+    end
+    return v
+end
+reg("boughtToResell", 8, function(i) return D.ResaleOf(i) end)
 
 -- (0.35.620) "What is with these waylaid crates I keep getting them, what should I be doing with them?"
 -- "Vendors won't buy it" said why Flow kept it, not what to do with it. The item's own words say: one to
@@ -2112,6 +2180,15 @@ function D.InventorySummary(rows, used, total)
         used or 0, total or 0, n.sell + n.ah + n.de, n.sell, n.ah, n.de), value
 end
 
+-- The kind of thing an item is, in the game's words ("Armor: Mail"), or nil.
+function D.KindOf(link)
+    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if not (get and link) then return nil end
+    local ok, _, _, _, _, _, itemType, subType = pcall(get, link)
+    if not (ok and itemType) then return nil end
+    return (subType and subType ~= "" and subType ~= itemType) and (itemType .. ": " .. subType) or itemType
+end
+
 local function stackOf(bag, slot)
     if CC and CC.GetContainerItemInfo then
         local info = CC.GetContainerItemInfo(bag, slot)
@@ -2152,27 +2229,29 @@ end
 
 -- The bags, read now: rows, slots used, slots in all.
 -- (26.53.24) And from the profession pouch what Flow would let go: it takes no bag slot, so it isn't counted as one.
-function D:Inventory(breathe)   -- (breathe: called between slots, by who builds it over several frames, 26.53.36)
+-- breathe: called between slots, by who builds it over several frames (26.53.36). going (26.53.60): only what leaves your bags,
+-- by the verdicts kept: nothing is decided for it, and the fourth answer is how many slots have none yet.
+function D:Inventory(breathe, going)
+    local unsure = 0
     local slots, used, total = {}, 0, 0
-    local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     for bag = 0, 4 do total = total + ((numSlots and numSlots(bag)) or 0) end
     local pouch = D.PouchBag()
     self:EachBagItem(function(bag, slot, link)
         if breathe then breathe() end
-        local v = self:Decide(bag, slot, link)
+        local v
+        if going then v = self:Cached(bag, slot, link) else v = self:Decide(bag, slot, link) end
+        if going and not (v and D.LETS_GO[v.action]) then
+            if not v then unsure = unsure + 1 end
+            return
+        end
         if bag == pouch then
             if not (v and D.LETS_GO[v.action]) then return end
         else used = used + 1 end
         local item = v and v.item
-        local kind
-        if get then
-            local ok, _, _, _, _, _, itemType, subType = pcall(get, link)
-            if ok and itemType then kind = (subType and subType ~= "" and subType ~= itemType) and (itemType .. ": " .. subType) or itemType end
-        end
         slots[#slots + 1] = {
             id = tonumber(link:match("item:(%d+)")), name = link:match("%[(.-)%]"), count = (v and v.spare) or stackOf(bag, slot),
             action = v and v.action or "?", reason = v and v.reason or "not loaded yet", rule = v and v.rule, destroy = v and v.destroy or nil,
-            sell = item and item.sellPrice, quality = item and item.quality, bound = item and item.bound, kind = kind,
+            sell = item and D.VendorPays(item.id, item.sellPrice), quality = item and item.quality, bound = item and item.bound, kind = D.KindOf(link),
             pouch = bag == pouch or nil,
             link = link,   -- (0.35.1005: Flow Auctions' Sell rows show the item as the game does)
             listed = v and v.listed or nil,   -- (26.52.76: you chose to sell it, not wear it)
@@ -2180,7 +2259,7 @@ function D:Inventory(breathe)   -- (breathe: called between slots, by who builds
         }
         slots[#slots].ah, slots[#slots].ahAt = self:AuctionQuote(link)
     end, true)
-    return D.InventoryRows(slots), used, total
+    return D.InventoryRows(slots), used, total, unsure
 end
 
 ns.commands.inventory = function()

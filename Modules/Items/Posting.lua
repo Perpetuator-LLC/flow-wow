@@ -386,7 +386,11 @@ function P.SetYours(id, count, each)
     local cur = y[id] or {}
     if count ~= nil then cur.count = count or nil end
     if each ~= nil then cur.each = each or nil end
+    local had = y[id] ~= nil
     y[id] = (cur.count or cur.each) and cur or nil
+    -- (26.53.60) With a price of yours it's listed whatever it leaves, without one by the rule: marked again by that.
+    if had ~= (y[id] ~= nil) and ns.postPick then ns.postPick.DecideAgain(id) end
+    if ns.bagWorth then ns.bagWorth.Soon() end   -- (what your bags would bring goes by your price too)
 end
 
 -- Pure: how many to post at once (0.35.655). Things worth P.FEW_FROM or more each go up P.FEW at a
@@ -437,6 +441,117 @@ function P.AskHeld(a, each, vendor, cut, check)
     return a
 end
 
+-- (26.53.60) Pure: what a row of this list brings, all you have of it: the price asked, or what it usually goes for where that's
+-- lower, after the cut, and never under a vendor's. One number for Flow Top Bar, the route's step and Flow Auctions' Gold tab.
+-- (nil: no price yet.) usual: P.UsualOf's.
+function P.WorthOf(row, cut, usual)
+    if row.noPrice or not row.each then return nil end
+    return math.max(math.min(row.each, usual or row.each) * (1 - cut), row.vendor or 0) * (row.have or row.count or 1)
+end
+-- What it usually goes for, by what the bag rule gathered (r: D.Inventory's), or nil
+function P.UsualOf(r, cut)
+    return r.check and ns.sellEvidence.Usual({ median = r.check.median, ours = r.check.ours, cut = cut }) or nil
+end
+-- One of D.Inventory's rows as Flow Auctions lists it: the price asked, how many. (26.53.60: a function of its own, so that
+-- what your bags would bring, BagWorth.lua, goes by the very price this list asks.)
+-- -> its row; or nil and the row that's left out (a vendor pays more); or nil, nil and what's marked for the auction house
+-- with no price to ask yet; or nothing (it isn't for the auction house)
+-- plain (26.53.60): without what this item's own sales say to ask, for P.Refuses.
+function P.RowOf(r, cut, plain)
+    -- (26.53.24) You picked it to post (PostPick.lua): always a row, the first, whatever it's worth and priced or not.
+    local pick = r.rule == "postPick" and ns.postPick and ns.postPick.Of(r.id) or nil
+    if pick and pick.n then r.count = math.min(r.count or 1, pick.n) end
+    -- (26.51.27) The price the bag rule went by (SellEvidence.lua): past a thin cheapest when that's what paid;
+    -- none when it's held on your own sales with no current price (looked up first, never posted at an old one).
+    local basis = P.BasisOf(r.ah, r.check)
+    local each = (r.action == "ah" and basis) and P.Price(basis, nil, nil, P.AllowCopper(), P.Raise(r.id)) or nil   -- (0.35.653: and more for what sold at once)
+    -- (26.52.69) What this item's own sales say to ask (PriceLearn.lua); 1% under the cheapest when that can't tell.
+    local ask
+    if each and r.id and ns.priceLearn and not plain then
+        local okA, a = pcall(ns.priceLearn.Ask, r.id, { have = r.count or 1, vendor = r.sell or 0, cut = cut, pricedAt = r.ahAt,
+            most = function(p) return P.Few(r.count or 1, p, posts()[r.id]) end })
+        ask = okA and P.AskHeld(a, each, r.sell, cut, r.check) or nil
+        if ask then each = ask.each end
+    end
+    -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
+    local raised
+    if r.action == "ah" and ns.ledger and ns.ledger.Holding then
+        local okH, h = pcall(ns.ledger.Holding, r.name)
+        local rec = r.id and posts()[r.id]
+        -- (26.52.71) What came back is read from the letters (rec.expired never counted on Forever), and after
+        -- P.RESALE_BACK times what you paid no longer holds the price: 3 Greater Mystic Essence bought at 28s each
+        -- went up at 30s five times while the market paid 23 to 25s. The gold is spent; what they fetch now isn't.
+        local back = ns.ledger.BackSince and ns.ledger.BackSince(r.name) or 0
+        back = math.max(back, rec and rec.expired or 0)
+        if okH and h and not (each and back >= P.RESALE_BACK) then each, raised = P.ResaleAsk(each, h, cut, nil, back > 0) end
+    end
+    -- (0.35.663) Something a vendor sells: asked at no more than half again that vendor's price
+    -- (P.VendorCap). Rusted Chain Boots at 25s, which a vendor sells for far less, never sold.
+    -- (0.35.665: plain armour and weapons only, P.CappedKind. Thunder Bluff's vendors against 13 days of
+    -- prices: recipes and limited stock go for 2 to 5 times their vendor price, a Strong Fishing Pole
+    -- 9s at Sewa Mistrunner and about 44s at auction; it's vendor gear that a buyer walks to the vendor for.)
+    if P.CappedKind(r.kind, r.quality) then
+        each = P.VendorCap(each, r.id and ns.db.prices and ns.db.prices[r.id] or nil)
+    end
+    -- (0.35.537) Your price for it: listed even with no price Flow saw.
+    local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
+    local flowEach = each   -- (0.35.1006: Flow's own price, for the reset button)
+    if not each and mine and mine.each then each = mine.each end
+    -- (0.35.725) An experiment's item: at the plan's price, or not at all (posting it is yours).
+    local X = ns.experiments
+    local held = X and X.Held and X.Held(r.id, r.name)
+    if held and not (pick and not held.price) then
+        each = held.price
+        mine = held.price and { each = held.price } or nil
+    end
+    -- (0.35.1027) Flow Price Ladder (PriceLadder.lua): a running ladder posts its next rung; a settled one
+    -- says what it learned. (26.52.69) Its rungs are posts like any other to PriceLearn.lua, which prices the item from
+    -- then on: the ladder's one best price stood for good, whatever the market did after.
+    local LDm = ns.priceLadder
+    local rung, rungI, ladder, learnedText
+    if LDm and r.id and not held then
+        rung, rungI, ladder = LDm.NextRung(r.id)
+        local lp = not ask and LDm.LearnedPrice(r.id)
+        if lp and not rung and not (mine and mine.each) and (P.Beats(lp, r.sell or 0, 1, cut) or not P.Beats(each, r.sell or 0, 1, cut)) then each = lp end
+        if ladder and not rung and not ask then learnedText = LDm.LearnedText(ladder) end
+        if rung then each, mine = rung.p, nil end
+    end
+    local noPrice = pick ~= nil and not each or nil
+    if noPrice then each = 0 end
+    if not each and r.action == "ah" and r.id and not r.bound then
+        return nil, nil, { id = r.id, name = r.name, held = r.check and r.check.hold or nil }
+    end
+    if each and r.id and not r.bound then
+        local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
+                      resale = raised and true or nil, quality = r.quality, link = r.link,
+                      flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil,
+                      why = P.WHY_RULES[r.rule or ""] and r.reason or nil, pick = pick, noPrice = noPrice }
+        if pick then row.link = pick.link or row.link end
+        row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+        row.usual = P.UsualOf(r, cut)
+        -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
+        -- so changing your count or price never moves it to another line.
+        row.flowValue = row.each * row.have
+        if ask and each == ask.each and not held and not rung and not (mine and mine.each) then   -- (not one a floor or a cap changed)
+            row.learn, row.count = ask, math.min(ask.count, row.have)
+            row.raise = nil
+            row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+        end
+        P.WithYours(row, mine, cut)
+        if rung then   -- (0.35.1027) a ladder's next rung: its price, its stack
+            row.rung, row.rungI, row.rungN = rung, rungI, #ladder.rungs
+            row.count = math.min(ladder.size or row.count, row.have or row.count)
+            row.gain = P.Gain(row.each, row.vendor, row.count, cut)
+        end
+        row.learned = learnedText
+        -- (How many you want up in all: the number you typed, else all you have.)
+        if pick then row.want = mine and mine.count and row.count or row.have end
+        if row.pick or row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut) then return row end
+        return nil, row
+    end
+    return nil
+end
+
 -- Rows: { id, name, count, each (the price asked), seen, vendor, gain }.
 -- skipped: when given, filled with the rows left out ({ name, gain }).
 -- unpriced (26.51.2): when given, filled with what's marked for the auction house with no price to ask yet ({ id, name,
@@ -451,96 +566,10 @@ function P.List(skipped, unpriced, breathe)
     local out, cut = {}, P.Cut()
     for _, r in ipairs(rows) do
         if breathe then breathe() end
-        -- (26.53.24) You picked it to post (PostPick.lua): always a row, the first, whatever it's worth and priced or not.
-        local pick = r.rule == "postPick" and ns.postPick and ns.postPick.Of(r.id) or nil
-        if pick and pick.n then r.count = math.min(r.count or 1, pick.n) end
-        -- (26.51.27) The price the bag rule went by (SellEvidence.lua): past a thin cheapest when that's what paid;
-        -- none when it's held on your own sales with no current price (looked up first, never posted at an old one).
-        local basis = P.BasisOf(r.ah, r.check)
-        local each = (r.action == "ah" and basis) and P.Price(basis, nil, nil, P.AllowCopper(), P.Raise(r.id)) or nil   -- (0.35.653: and more for what sold at once)
-        -- (26.52.69) What this item's own sales say to ask (PriceLearn.lua); 1% under the cheapest when that can't tell.
-        local ask
-        if each and r.id and ns.priceLearn then
-            local okA, a = pcall(ns.priceLearn.Ask, r.id, { have = r.count or 1, vendor = r.sell or 0, cut = cut, pricedAt = r.ahAt,
-                most = function(p) return P.Few(r.count or 1, p, posts()[r.id]) end })
-            ask = okA and P.AskHeld(a, each, r.sell, cut, r.check) or nil
-            if ask then each = ask.each end
-        end
-        -- (0.35.529) Bought to resell: never posted under what it was bought to fetch.
-        local raised
-        if r.action == "ah" and ns.ledger and ns.ledger.Holding then
-            local okH, h = pcall(ns.ledger.Holding, r.name)
-            local rec = r.id and posts()[r.id]
-            -- (26.52.71) What came back is read from the letters (rec.expired never counted on Forever), and after
-            -- P.RESALE_BACK times what you paid no longer holds the price: 3 Greater Mystic Essence bought at 28s each
-            -- went up at 30s five times while the market paid 23 to 25s. The gold is spent; what they fetch now isn't.
-            local back = ns.ledger.BackSince and ns.ledger.BackSince(r.name) or 0
-            back = math.max(back, rec and rec.expired or 0)
-            if okH and h and not (each and back >= P.RESALE_BACK) then each, raised = P.ResaleAsk(each, h, cut, nil, back > 0) end
-        end
-        -- (0.35.663) Something a vendor sells: asked at no more than half again that vendor's price
-        -- (P.VendorCap). Rusted Chain Boots at 25s, which a vendor sells for far less, never sold.
-        -- (0.35.665: plain armour and weapons only, P.CappedKind. Thunder Bluff's vendors against 13 days of
-        -- prices: recipes and limited stock go for 2 to 5 times their vendor price, a Strong Fishing Pole
-        -- 9s at Sewa Mistrunner and about 44s at auction; it's vendor gear that a buyer walks to the vendor for.)
-        if P.CappedKind(r.kind, r.quality) then
-            each = P.VendorCap(each, r.id and ns.db.prices and ns.db.prices[r.id] or nil)
-        end
-        -- (0.35.537) Your price for it: listed even with no price Flow saw.
-        local mine = (r.action == "ah" and r.id) and P.Yours(r.id) or nil
-        local flowEach = each   -- (0.35.1006: Flow's own price, for the reset button)
-        if not each and mine and mine.each then each = mine.each end
-        -- (0.35.725) An experiment's item: at the plan's price, or not at all (posting it is yours).
-        local X = ns.experiments
-        local held = X and X.Held and X.Held(r.id, r.name)
-        if held and not (pick and not held.price) then
-            each = held.price
-            mine = held.price and { each = held.price } or nil
-        end
-        -- (0.35.1027) Flow Price Ladder (PriceLadder.lua): a running ladder posts its next rung; a settled one
-        -- says what it learned. (26.52.69) Its rungs are posts like any other to PriceLearn.lua, which prices the item from
-        -- then on: the ladder's one best price stood for good, whatever the market did after.
-        local LDm = ns.priceLadder
-        local rung, rungI, ladder, learnedText
-        if LDm and r.id and not held then
-            rung, rungI, ladder = LDm.NextRung(r.id)
-            local lp = not ask and LDm.LearnedPrice(r.id)
-            if lp and not rung and not (mine and mine.each) and (P.Beats(lp, r.sell or 0, 1, cut) or not P.Beats(each, r.sell or 0, 1, cut)) then each = lp end
-            if ladder and not rung and not ask then learnedText = LDm.LearnedText(ladder) end
-            if rung then each, mine = rung.p, nil end
-        end
-        local noPrice = pick ~= nil and not each or nil
-        if noPrice then each = 0 end
-        if unpriced and not each and r.action == "ah" and r.id and not r.bound then
-            unpriced[#unpriced + 1] = { id = r.id, name = r.name, held = r.check and r.check.hold or nil }
-        end
-        if each and r.id and not r.bound then
-            local row = { id = r.id, name = r.name, count = P.Few(r.count or 1, each, posts()[r.id]), have = r.count or 1, each = each, seen = r.ah, vendor = r.sell or 0,
-                          resale = raised and true or nil, quality = r.quality, link = r.link,
-                          flowEach = flowEach, seenAt = r.ahAt, raise = P.Raise(r.id), held = held and true or nil,
-                          why = P.WHY_RULES[r.rule or ""] and r.reason or nil, pick = pick, noPrice = noPrice }
-            if pick then row.link = pick.link or row.link end
-            row.gain = P.Gain(row.each, row.vendor, row.count, cut)
-            -- (0.35.539) Where it sits in the list: by what Flow itself would ask for all of it,
-            -- so changing your count or price never moves it to another line.
-            row.flowValue = row.each * row.have
-            if ask and each == ask.each and not held and not rung and not (mine and mine.each) then   -- (not one a floor or a cap changed)
-                row.learn, row.count = ask, math.min(ask.count, row.have)
-                row.raise = nil
-                row.gain = P.Gain(row.each, row.vendor, row.count, cut)
-            end
-            P.WithYours(row, mine, cut)
-            if rung then   -- (0.35.1027) a ladder's next rung: its price, its stack
-                row.rung, row.rungI, row.rungN = rung, rungI, #ladder.rungs
-                row.count = math.min(ladder.size or row.count, row.have or row.count)
-                row.gain = P.Gain(row.each, row.vendor, row.count, cut)
-            end
-            row.learned = learnedText
-            -- (How many you want up in all: the number you typed, else all you have.)
-            if pick then row.want = mine and mine.count and row.count or row.have end
-            if row.pick or row.rung or row.yours or P.Beats(row.each, row.vendor, row.count, cut) then out[#out + 1] = row
-            elseif skipped then skipped[#skipped + 1] = row end
-        end
+        local row, thin, wait = P.RowOf(r, cut)
+        if row then out[#out + 1] = row
+        elseif thin and skipped then skipped[#skipped + 1] = thin
+        elseif wait and unpriced then unpriced[#unpriced + 1] = wait end
     end
     table.sort(out, function(a, b)
         local pa, pb = a.pick and a.pick.seq or 0, b.pick and b.pick.seq or 0
@@ -604,6 +633,20 @@ function P.LeftOut(rows, list, skipped, unpriced, ago, coin)
         end
     end
     return out
+end
+-- (26.53.60) What this list would leave out though it's marked for the auction house: asked as a thing is marked
+-- (Disposition.lua D.ListRefuses), so that the mark never says what the list doesn't. r: as D.Inventory's rows.
+-- -> P.LeftOut's line for it, or nil (it's listed, or its price is looked up first)
+-- (It's asked inside each verdict, as your bags change and as a vendor opens, so the dear part is left out while the answer
+-- can't hang on it: what your own sales say to ask only ever lists more, never less (P.AskHeld), so it's read only for what the
+-- plain price wouldn't list.)
+function P.Refuses(r, cut)
+    cut = cut or P.Cut()
+    if (P.RowOf(r, cut, true)) then return nil end
+    local row, thin, wait = P.RowOf(r, cut)
+    if row then return nil end
+    local e = P.LeftOut({ r }, nil, { thin }, { wait }, ns.auction and ns.auction.Ago or nil, ns.auction and ns.auction.Money or nil)[1]
+    return e and e.odd and e.kind ~= "not known why" and e or nil
 end
 -- (26.53.49) Those where the mark and the list disagreed, kept over sessions: on 29 Dec one was noted 16 s after login and
 -- gone by the next reload, and nothing said which item or why. Each with what the mark went by and what the list would do,
@@ -1873,25 +1916,26 @@ ns:Register("gameButton", "auctionhouse", {
 -- It goes to an auctioneer that's always there: not one that takes turns
 -- with a banker on the same spot (the Crossroads; Banker.lua B.TakesTurns).
 P.TRIP_STACKS = 6
--- Pure: bag slots of things to list, and what they'd bring. rows: D.Inventory's.
+-- Pure: bag slots of things to list. rows: D.Inventory's. (26.53.60: what they'd bring is ns.bagWorth's, the one sum the
+-- Flow Top Bar shows too: it was the cheapest price Flow had seen, before the house's cut, whatever Flow would ask.)
 --   allowCopper: false once the game has refused a price under a silver:
 --   what's worth less than one each can't be listed, and isn't counted.
 -- (26.52.76) And how many of them you chose to sell, not wear (SellNotWear.lua).
--- (26.53.8) And how many of the slots are only held for a look at the price: not said to be listed, nor counted in
--- what they'd bring (they may turn out a vendor's).
+-- (26.53.8) And how many of the slots are only held for a look at the price: not said to be listed (they may turn out a
+-- vendor's).
+-- -> slots, chosen, held
+function P.CantList(r, allowCopper) return allowCopper == false and type(r.ah) == "number" and r.ah < P.MIN end
 function P.ToList(rows, allowCopper)
-    local stacks, value, chosen, held = 0, 0, 0, 0
+    local stacks, chosen, held = 0, 0, 0
     for _, r in ipairs(rows or {}) do
-        local cant = allowCopper == false and type(r) == "table" and type(r.ah) == "number" and r.ah < P.MIN
-        if type(r) == "table" and r.action == "ah" and not r.bound and not cant then
+        if type(r) == "table" and r.action == "ah" and not r.bound and not P.CantList(r, allowCopper) then
             stacks = stacks + (r.stacks or 1)
             if r.listed then chosen = chosen + 1 end
             local c = type(r.check) == "table" and r.check or nil
-            if c and c.hold then held = held + (r.stacks or 1)
-            else value = value + (type(r.ah) == "number" and r.ah or 0) * (r.count or 1) end
+            if c and c.hold then held = held + (r.stacks or 1) end
         end
     end
-    return stacks, math.floor(value), chosen, held
+    return stacks, chosen, held
 end
 -- Pure: is the trip worth it? -> "must" (bags full), "worth", or nil. chosen: P.ToList's: one is enough.
 function P.WorthTrip(stacks, free, min, chosen)
@@ -1930,7 +1974,9 @@ ns:Register("navGoal", "auctionhouse", {
         if not (D and D.Inventory and S and S.All) then return nil end
         local ok, rows = pcall(D.Inventory, D)
         if not ok then return nil end
-        local stacks, value, chosen, held = P.ToList(rows, P.AllowCopper())
+        local stacks, chosen, held = P.ToList(rows, P.AllowCopper())
+        local sum = ns.bagWorth and ns.bagWorth.sum   -- (nil for a moment after login: the step says no amount then)
+        local value = sum and sum.ah or 0
         local free = ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil
         local worth = P.WorthTrip(stacks, free, nil, chosen)
         if not worth then return nil end
@@ -1972,7 +2018,8 @@ function P.Lines()
     local list = P.List(skipped, unpriced)
     local out = { string.format("Flow Auctions: %d thing(s) to post%s; posting calls: %s; the house's cut Flow reckons with: %.1f%% (from your sale letters; %d%% until one is read)",
         #list, ns.db.ah.postOff and " (window off)" or "",
-        (CA and CA.PostItem and CA.PostCommodity) and "there" or "missing", P.Cut() * 100, math.floor(P.CUT * 100 + 0.5)) }
+        (CA and CA.PostItem and CA.PostCommodity) and "there" or "missing", P.Cut() * 100, math.floor(P.CUT * 100 + 0.5)),
+        ns.bagWorth and ns.bagWorth.Line() or nil }
     for _, r in ipairs(list) do
         out[#out + 1] = string.format("  %d x %s [%d]: ask %s each (seen %s, vendor %s): %s over a vendor", r.count, tostring(r.name), r.id, money(r.each), money(r.seen), money(r.vendor),
             money(math.floor((r.gain or 0) + 0.5))) .. (r.resale and " (a resale buy: asked at no less than it was bought to fetch)" or "")

@@ -292,9 +292,15 @@ ns:Register("test", "sell evidence: the bag mark, Flow Auctions, Flow Seller and
     t:ok(listed[990034] and listed[990034].each > 280, "nobody lists it: at what yours sold for")
     t:ok(left[990032] and left[990032].why:find("until Flow has looked", 1, true) ~= nil, "the held one says what ends it")
     t:eq(#skipped, 0, "nothing marked for the auction house is called a vendor's by the list")
-    local stacks, value, _, held = P.ToList(rows, true)
+    local stacks, _, held = P.ToList(rows, true)
     t:ok(stacks == 5 and held == 1, "the route counts the same ones, and which is only to look up: " .. stacks .. ", " .. held)
-    t:eq(value, 50 * 5 + 400 * 5, "and doesn't count on the held one's price")
+    local by = {}
+    for _, x in ipairs(list) do by[x.id] = x end
+    local sum = ns.bagWorth.Sum(rows, { cut = 0.05, now = NOW, copper = true, row = function(r)
+        if by[r.id] then return by[r.id] end
+        return nil, nil, { id = r.id }
+    end })
+    t:eq(sum.wait, 2, "and what they'd bring counts neither the held one nor the one never seen")
 end)
 
 ns:Register("test", "sell evidence: what's held is said on the Sell page, the route's step and the diagnostics", function(t)
@@ -334,4 +340,159 @@ ns:Register("test", "sell evidence: a material held from another rule's vendor i
     t:eq(D.KeepSold(v(), item, weigh({ seen = 260, at = NOW, looked = NOW, vendor = 150, ours = silkSales() }), money).action, "ah", "the look says 2.60s: the auction house, not the vendor for having gone up")
     t:eq(D.KeepSold(v(), item, weigh({ seen = 197, at = NOW, looked = NOW, vendor = 150, ours = silkSales() }), money).action, "sell", "still thin: the vendor's")
     t:eq(D.KeepSold(v(), item, weigh({ seen = 260, at = NOW, vendor = 150 }), money).action, "sell", "never sold by you: the other rule stands, as before")
+end)
+
+-- (26.53.60) Fourteen pages bought through Flow Trader for The Green Hills of Stranglethorn: the four left over said "bought
+-- to resell: back on the auction house", at 5s against a vendor's 3.75s, and neither Flow Auctions nor Flow Seller took them.
+-- One made-up thing in a bag slot, decided by Flow's real rules. o: { held (the ledger's), leftover (what the quest rule says),
+-- ah, vendor, bound, copper, yours, refused, classID } -> its verdict, and the row the bags' list makes of it
+local SLOT = 950
+local function decided(o)
+    local D, P, L = ns.disposition, ns.posting, ns.ledger
+    SLOT = SLOT + 1
+    local id = 990100 + SLOT
+    local name = "Zzz Test Page " .. SLOT
+    local link = "|cffffffff|Hitem:" .. id .. "::::::::1:::::::|h[" .. name .. "]|h|r"
+    local v, row
+    swaps({
+        { D, "Describe", function() return { bag = 4, slot = SLOT, link = link, id = id, name = name, quality = 1, minLevel = 0, sellPrice = o.vendor, classID = o.classID or 12, bound = o.bound or false } end },
+        { D, "AuctionQuote", function() return o.ah, NOW - HOUR end }, { D, "KindOf", function() return "Quest" end },
+        { D, "Refused", function() return o.refused or false end }, { D, "NoCopper", function() return o.copper == false end },
+        { ns.leftovers, "For", function() return o.leftover, o.leftover and "left over from a quest you've done (The Green Hills of Stranglethorn)" or nil end },
+        { L, "Holding", function(n) return n == name and o.held or nil end }, { L, "BackSince", function() return 0, 0 end },
+        { P, "Cut", function() return 0.05 end }, { P, "Hours", function() return 24 end }, { P, "AllowCopper", function() return o.copper ~= false end },
+        { P, "GaveUp", function() return false end }, { P, "Yours", function() return o.yours end }, { ns.priceLearn, "Ask", function() return nil end },
+    }, function()
+        local seen = D:Decide(4, SLOT, link)
+        v = {}
+        for k, x in pairs(seen) do v[k] = x end
+        row = { id = id, name = name, link = link, action = v.action, reason = v.reason, rule = v.rule, check = v.check, listed = v.listed, count = 1, stacks = 1,
+            sell = D.VendorPays(id, o.vendor), quality = 1, bound = o.bound or nil, ah = o.ah, ahAt = NOW - HOUR }
+        -- What everyone else makes of it: the list, the route's count, the sum, what's left out.
+        local skipped, unpriced = {}, {}
+        local list
+        swaps({ { D, "Inventory", function() return { row } end } }, function() list = P.List(skipped, unpriced) end)
+        v.inList, v.inRoute = #list, (P.ToList({ row }, P.AllowCopper()))
+        v.odd = 0
+        for _, e in ipairs(P.LeftOut({ row }, list, skipped, unpriced, nil, money)) do if e.odd then v.odd = v.odd + 1 end end
+        v.sum = ns.bagWorth.Sum({ row }, { cut = 0.05, now = NOW, copper = P.AllowCopper() })
+    end)
+    -- (Its made-up slot is forgotten, and nothing else.)
+    local partial = D.partial
+    D.ForgetItems({ [id] = true })
+    D.partial = partial
+    return v
+end
+
+ns:Register("test", "sell evidence: what's left of a buy for your route isn't 'bought to resell'", function(t)
+    -- The report: bought at 3.86s for the quest (no resale price), a vendor pays 3.75s, the cheapest is 3.86s.
+    local v = decided({ held = { left = 1, each = 386 }, leftover = "sell", ah = 386, vendor = 375 })
+    t:eq(v.action, "sell", "left over from a quest you've done: a vendor's")
+    t:ok(not v.reason:find("bought to resell", 1, true), "and it doesn't say it was bought to resell: " .. v.reason)
+    t:ok(v.inList == 0 and v.inRoute == 0 and v.sum.vendor == 375 and v.sum.ah == 0, "the list, the route and the sum say the same")
+    v = decided({ held = { left = 1, each = 386 }, leftover = "keep", ah = 386, vendor = 375 })
+    t:eq(v.action, "keep", "its quest still to do: kept for it, not put up for sale")
+end)
+
+ns:Register("test", "sell evidence: the mark in your bags never says auction house where Flow Auctions wouldn't list it", function(t)
+    local deal = { left = 1, each = 386, resale = 500 }
+    local function agrees(v, what)
+        t:eq(v.odd, 0, what .. ": the mark and the list agree")
+        t:eq(v.inRoute, v.inList, what .. ": the route counts what the list lists")
+        t:ok((v.sum.ah > 0) == (v.inList > 0), what .. ": and what it'd bring goes by it")
+    end
+    -- A real resale deal, by the strict rule: 5s leaves 4s after the cut and the deposit, and 4.14s is wanted.
+    local v = decided({ held = deal, leftover = "sell", ah = 386, vendor = 375 })
+    t:eq(v.action, "sell", "a resale that would leave hardly more than a vendor pays: a vendor's")
+    t:ok(v.reason:find("bought to resell, but the price Flow Auctions would ask (", 1, true) ~= nil, "saying why: " .. v.reason)
+    agrees(v, "a thin resale")
+    v = decided({ held = { left = 1, each = 386, resale = 600 }, leftover = "sell", ah = 386, vendor = 375 })
+    t:ok(v.action == "ah" and v.resale and v.inList == 1, "bought to fetch 6s: back on the auction house, and listed")
+    agrees(v, "a good resale")
+    v = decided({ held = deal, leftover = "sell", ah = 386, vendor = 375, yours = { each = 450 } })
+    t:ok(v.action == "ah" and v.inList == 1, "with a price of your own: listed, whatever it leaves")
+    agrees(v, "at your price")
+    -- Any other rule's mark is put to the list too.
+    v = decided({ leftover = "ah", ah = 380, vendor = 375 })
+    t:eq(v.action, "sell", "a rule that said the auction house by itself: a vendor's when the list wouldn't take it")
+    t:ok(v.reason:find(": to a vendor", 1, true) ~= nil, "saying why: " .. v.reason)
+    agrees(v, "another rule's")
+    v = decided({ leftover = "ah", ah = 900, vendor = 375 })
+    t:ok(v.action == "ah" and v.inList == 1, "worth it: still the auction house's")
+    agrees(v, "another rule's, worth it")
+    v = decided({ leftover = "ah", ah = 900, vendor = 375, bound = true })
+    t:eq(v.action, "sell", "soulbound: it can't be listed")
+    agrees(v, "soulbound")
+    v = decided({ leftover = "ah", ah = 60, vendor = 10, copper = false })
+    t:eq(v.action, "sell", "under a silver where the house takes no such price: a vendor's")
+    agrees(v, "under a silver")
+    v = decided({ leftover = "ah", ah = 900, vendor = 0, bound = true })
+    t:ok(v.action == "keep" and v.reason:find("no vendor buys it", 1, true) ~= nil, "can't be listed and no vendor buys it: kept, and said: " .. v.reason)
+    v = decided({ leftover = "ah", ah = 380, vendor = 375, refused = true })
+    t:ok(v.action == "ah" and v.inList == 1, "vendors refused it: their price isn't one to beat")
+    agrees(v, "refused by vendors")
+end)
+
+ns:Register("test", "sell evidence: a thing you chose to sell, not wear, is never sent to a vendor by the list", function(t)
+    local D = ns.disposition
+    local no = { kind = "not worth its price", why = "the price Flow Auctions would ask (5s) isn't worth posting against a vendor's 4s" }
+    local v = D.NotListed({ action = "ah", listed = true, boe = true, reason = "you chose to sell it, not wear it" }, no, 400, 2)
+    t:ok(v.action == "keep" and v.gaveUp and v.reason:find("wear it, or sell it to a vendor yourself", 1, true) ~= nil, "it stays, and says what you can do: " .. v.reason)
+    v = D.NotListed({ action = "ah", reason = "x", price = { worth = true }, whys = { { action = "ah" } } }, no, 400, 2)
+    t:ok(v.action == "sell" and v.price == nil and v.whys[1].action == "sell", "anything else goes, and nothing on it still says it's worth posting")
+    v = { action = "ah", reason = "x" }
+    t:ok(D.NotListed(v, nil, 400, 2) == v and v.action == "ah", "nothing against it: as it was")
+end)
+
+ns:Register("test", "sell evidence: in your own bags now, nothing is marked for the auction house and left off the list", function(t)
+    local D, P = ns.disposition, ns.posting
+    local rows = D:Inventory()
+    local skipped, unpriced = {}, {}
+    local list = P.List(skipped, unpriced)
+    for _, e in ipairs(P.LeftOut(rows, list, skipped, unpriced, nil, money)) do
+        t:ok(not e.odd, string.format("%s {%s}: %s", tostring(e.name), tostring(e.row.rule), e.why))
+    end
+    t:ok(#rows >= 0, "your bags were read")
+end)
+
+ns:Register("test", "click: your own price typed and cleared marks the thing again, by the rule", function(t)
+    local P, K = ns.posting, ns.postPick
+    local again = 0
+    local was = ns.db.ah.yours
+    ns.db.ah.yours = {}
+    local ok, err = pcall(swaps, { { K, "DecideAgain", function() again = again + 1 end }, { ns.bagWorth, "Soon", function() end } }, function()
+        P.SetYours(990200, nil, 450)
+        t:eq(again, 1, "a price of yours: marked again (it's listed now, whatever it leaves)")
+        P.SetYours(990200, nil, 460)
+        t:eq(again, 1, "another price: nothing to mark again")
+        P.SetYours(990200, nil, false)
+        t:eq(again, 2, "cleared: by the rule again")
+    end)
+    ns.db.ah.yours = was
+    if not ok then error(err, 0) end
+end)
+
+-- (26.53.60) Every verdict is decided again as your bags change, all of them at once as a vendor opens: the check stays cheap.
+ns:Register("test", "sell evidence: asking the list about a mark reads your own sales only when the answer hangs on them", function(t)
+    local D, P, LN = ns.disposition, ns.posting, ns.priceLearn
+    local asked, rows = 0, 0
+    local rowOf = P.RowOf
+    local function item(id) return { id = id, name = "Zzz Test Hide", link = "|Hitem:" .. id .. "|h[Zzz Test Hide]|h", quality = 1, sellPrice = 100, classID = 7, bound = false } end
+    local seen
+    swaps({ { D, "AuctionQuote", function() return seen, NOW end }, { D, "KindOf", function() return "Trade Goods" end }, { D, "Refused", function() return false end },
+        { ns.ledger, "Holding", function() return nil end }, { P, "Cut", function() return 0.05 end }, { P, "Hours", function() return 24 end },
+        { P, "AllowCopper", function() return true end }, { P, "Yours", function() return nil end },
+        { P, "RowOf", function(...) rows = rows + 1; return rowOf(...) end },
+        { LN, "Ask", function() asked = asked + 1; return { each = 400, count = 1, turn = "main", plan = {} } end } }, function()
+        seen = 300
+        t:eq(D.ListRefuses({ action = "ah", rule = "x", check = { pays = true } }, item(990301)), nil, "decided by the list's own rule: taken")
+        t:ok(rows == 0 and asked == 0, "and nothing is worked out for it")
+        t:eq(D.ListRefuses({ action = "ah", rule = "x" }, item(990302)), nil, "the plain price pays: taken")
+        t:ok(rows == 1 and asked == 0, "without a look at your own sales")
+        seen = 110
+        t:eq(D.ListRefuses({ action = "ah", rule = "x" }, item(990303)), nil, "the plain price doesn't, what yours sold for does: taken, as the list does")
+        t:eq(asked, 1, "one look, for that one")
+        t:eq(D.ListRefuses({ action = "keep", rule = "x" }, item(990304)), nil, "what's kept isn't asked about")
+        t:eq(asked, 1, "no look")
+    end)
 end)

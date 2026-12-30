@@ -20,7 +20,10 @@
 --       read = function() return <a plain value, nil = the game won't say> end,
 --       value = function(v, ctx) return "21.8g" end,       -- nil = "n/a"
 --       detail = function(v, ctx) return "Gold: 21.8g" end, -- the tip's main line
---       extra = function(v, ctx) return { "more tip lines" } end })
+--       extra = function(v, ctx) return { "more tip lines" } end,
+--       aside = function(v, ctx) return "+2.4g" end,       -- a second value after it, smaller and muted (nil: none)
+--       hover = function(ctx) ... end })                  -- as its tip opens: put in ctx what only the tip needs
+-- What an item shows that no event tells of: IB.Again(id) reads it again.
 -- Every one of an item's functions runs in a pcall: one that fails says "n/a"
 -- and the rest of the bar carries on. A value the game hides (a secret) is
 -- unknown: "n/a", never a made-up zero.
@@ -255,17 +258,24 @@ function IB.Tiles(ids, values, sides, ctx)
                 local okI, pic = pcall(def.iconOf, values[id], ctx)
                 if okI and pic ~= nil then icon = pic end
             end
+            local aside
+            if s and type(def.aside) == "function" then
+                local okA, a = pcall(def.aside, values[id], ctx)
+                aside = okA and str(a) or nil
+            end
             out[#out + 1] = { id = id, icon = icon, label = def.short or nameOf(id), available = s ~= nil,
-                text = s or IB.NOT_AVAILABLE, side = IB.Side(id, sides) }
+                text = s or IB.NOT_AVAILABLE, aside = aside, side = IB.Side(id, sides) }
         end
     end
     return out
 end
 
--- Pure: does any tile say something else than what the bar shows now? shown: { [id] = text }.
+-- Pure: all a tile says, in one text (to tell whether it changed).
+function IB.Says(tile) return tile.aside and (tile.text .. " " .. tile.aside) or tile.text end
+-- Pure: does any tile say something else than what the bar shows now? shown: { [id] = IB.Says }.
 function IB.TextsChanged(shown, tiles)
     for _, tile in ipairs(tiles or {}) do
-        if (shown or NONE)[tile.id] ~= tile.text then return true end
+        if (shown or NONE)[tile.id] ~= IB.Says(tile) then return true end
     end
     return false
 end
@@ -276,10 +286,11 @@ function IB.AskDue(last, now, every)
     return last == nil or (now - last) >= every
 end
 
--- Pure: an item's width from its text's width: icon, gap, text.
-function IB.ItemWidth(textWidth, icon)
+-- Pure: an item's width from its text's width: icon, gap, text (and a gap and what stands beside it).
+function IB.ItemWidth(textWidth, icon, asideWidth)
     icon = icon or IB.ICON
-    return icon + IB.GAP + math.ceil(tonumber(textWidth) or 0)
+    local w = icon + IB.GAP + math.ceil(tonumber(textWidth) or 0)
+    return asideWidth and (w + IB.GAP + math.ceil(asideWidth)) or w
 end
 
 -- Pure: where each item goes in a bar `barW` wide.
@@ -348,19 +359,23 @@ local function tbl(v) return type(v) == "table" and v or NONE end
 reg("gold", { name = "Gold", icon = "Interface\\Icons\\INV_Misc_Coin_01", order = 10, alias = { "money" },
     events = { "PLAYER_MONEY" },
     read = function()
+        ns.bagWorth.ForBar(ctx)
         local g = num(GetMoney())
         if g and ctx.goldStart == nil then ctx.goldStart = g end
         return g
     end,
     value = function(v) v = num(v); if v and v >= 0 then return ns.Money(v) end end,
     detail = function(v) v = num(v); if v and v >= 0 then return "Gold: " .. ns.Money(v) end end,
+    -- (26.53.60: "I have no idea what the total bag value is right now") What your bags would bring: BagWorth.lua.
+    aside = function(_, c) return ns.bagWorth.BarText(tbl(c).worth) end,
+    hover = function(c) ns.bagWorth.Hover(c) end,
     extra = function(v, c)
         v = num(v)
-        local start = num(tbl(c).goldStart)
-        if not (v and start) then return {} end
-        local d = v - start
-        return { "This session: " .. (d >= 0 and "+" or "") .. ns.Money(d) }
-    end })
+        if not v then return {} end
+        return ns.bagWorth.Lines(v, tbl(c))
+    end,
+    click = function() ns.bagWorth.Click() end,
+    clickTip = "Click: what to sell, in Flow Auctions. Right-click: this item's options" })
 
 reg("bags", { name = "Free bag slots", short = "Free", icon = "Interface\\Icons\\INV_Misc_Bag_07", order = 20, alias = { "bag" },
     events = { "BAG_UPDATE_DELAYED" },
@@ -1035,7 +1050,7 @@ reg("clock", { name = "Clock", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01
 local bar
 local values, ids = {}, {}
 local items, sepTex = {}, {}
-local shownText = {}               -- id -> the text on the bar now (a tick lays it out again only when one changes)
+local shownText = {}               -- id -> what it says on the bar now (a tick lays it out again only when one changes)
 local asked = {}                   -- id -> when its `ask` last ran
 local ticker
 local render                       -- set below
@@ -1062,16 +1077,28 @@ end
 local function fontSize() return IB.Clamp(saved().infoBarFont, 8, 24, IB.FONT) end
 local function barHeight() return math.max(IB.ICON, fontSize()) + 8 end
 
-local function setFont(fs)
+local function setFont(fs, less)
     local path, _, flags = fs:GetFont()
-    if path then fs:SetFont(path, fontSize(), flags) end
+    if path then fs:SetFont(path, math.max(8, fontSize() - (less or 0)), flags) end
 end
 
+local tipOf                        -- the item whose tip was last shown
 local function showTip(btn)
+    tipOf = btn
+    local def = item(btn.id)
+    if def and type(def.hover) == "function" then pcall(def.hover, ctx) end
     local tt = ns.Tip(btn, dock() == "bottom" and "ANCHOR_TOP" or "ANCHOR_BOTTOM")
     ns.TipLines(tt, IB.ItemTip(btn.id, values[btn.id], ctx))
     tt:Show()
 end
+
+-- (26.53.60) Ctrl pressed or let go over an item whose tip has more to say with it.
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if (key == "LCTRL" or key == "RCTRL") and tipOf and GameTooltip:IsShown() and GameTooltip:IsOwned(tipOf) then
+        local def = item(tipOf.id)
+        if def and def.hover then pcall(showTip, tipOf) end
+    end
+end)
 
 local function itemAt(i)
     local it = items[i]
@@ -1085,6 +1112,9 @@ local function itemAt(i)
     it.text = it:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     it.text:SetPoint("LEFT", it.icon, "RIGHT", IB.GAP, 0)
     it.text:SetJustifyH("LEFT")
+    it.aside = it:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    it.aside:SetPoint("LEFT", it.text, "RIGHT", IB.GAP, 0)
+    it.aside:SetJustifyH("LEFT")
     it:SetScript("OnEnter", function(self) pcall(showTip, self) end)
     it:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Either button: this item's options. (No click opens one of the game's UI panels: an add-on
@@ -1122,7 +1152,7 @@ render = function()
     for i, tile in ipairs(list) do
         local it = itemAt(i)
         it.id = tile.id
-        shownText[tile.id] = tile.text
+        shownText[tile.id] = IB.Says(tile)
         setFont(it.text)
         local text = tile.text
         if labelOn(tile.id) then text = text .. " " .. quiet .. tostring(tile.label) .. "|r" end
@@ -1130,7 +1160,11 @@ render = function()
         if tile.available then it.text:SetTextColor(1, 1, 1, 1) else it.text:SetTextColor(muted[1], muted[2], muted[3], 1) end
         it.icon:SetTexture(tile.icon)
         it.icon:SetDesaturated(not tile.available)
-        specs[i] = { w = IB.ItemWidth(it.text:GetStringWidth()), side = tile.side }
+        setFont(it.aside, 2)
+        it.aside:SetText(tile.aside or "")
+        it.aside:SetTextColor(muted[1], muted[2], muted[3], 1)
+        it.aside:SetShown(tile.aside ~= nil)
+        specs[i] = { w = IB.ItemWidth(it.text:GetStringWidth(), nil, tile.aside and it.aside:GetStringWidth()), side = tile.side }
     end
     local h = barHeight()
     local _, _, used = IB.Layout(specs, nil)
@@ -1173,6 +1207,13 @@ local function renderIfChanged(list)
         return true
     end
     return false
+end
+
+-- (26.53.60) One item read again now, for what no event of its own tells (what your bags would bring). -> laid out again?
+function IB.Again(id)
+    if not (bar and bar:IsShown() and IB.IsChosen(id)) then return false end
+    read(id)
+    return renderIfChanged({ id })
 end
 
 -- Once a second while the bar is up and a chosen item wants it: the chosen timed items
@@ -2253,6 +2294,14 @@ local function addMenu(id, list)
     local def = item(id)
     if def then def.menu = list end
 end
+
+-- The gold: what your bags would bring, beside it and in its tip (BagWorth.lua).
+addMenu("gold", {
+    function()
+        return tick("bagworth", ns.bagWorth.LABEL, ns.bagWorth.On, ns.bagWorth.SetOn,
+            { tip = "About what the things Flow would sell now bring: a small +2.4g beside your gold, and more in its tooltip. An estimate, from the prices Flow has seen." })
+    end,
+})
 
 -- The bags: the bag slots on a strip under the item, and the game's bag bar folded away.
 -- (26.51.5: "say show all bags or something like that, so that the user could now drag and drop bags into the

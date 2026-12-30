@@ -88,6 +88,8 @@ local function decideAgain(id)
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
 end
 
+K.DecideAgain = decideAgain   -- (your price for a thing typed or cleared: Posting.lua P.SetYours)
+
 -- What the game says (the self-tests stand in for these four). The link of what's in a bag slot:
 function K.LinkAt(bag, slot) return (C_Container and C_Container.GetContainerItemLink or GetContainerItemLink)(bag, slot) end
 -- Its word on auctioning it. -> false when it can't be

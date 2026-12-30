@@ -123,7 +123,7 @@ ns:Register("test", "sell not wear: what you chose to sell is never put on, sugg
             local junk, proposed, _, _, room = ns.vendor:Candidates()
             t:eq(#junk + #proposed + #room, 0, name .. ": no vendor gets it")
             local rows = D:Inventory()
-            local stacks, _, chosen = ns.posting.ToList(rows, true)
+            local stacks, chosen = ns.posting.ToList(rows, true)
             t:ok(stacks == 1 and chosen == 1, name .. ": it's to list")
             t:eq(ns.posting.WorthTrip(stacks, 30, nil, chosen), "worth", name .. ": and worth the auction house on your way")
             t:ok(SN.Choose(RING, "wear", "Test Ring", true), name .. ": wear it after all")

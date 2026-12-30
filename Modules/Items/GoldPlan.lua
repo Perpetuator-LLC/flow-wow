@@ -55,13 +55,14 @@ function GP.Auctions(list, at, posts, now, cut, mailAt)
     return up, sold
 end
 -- What to list. list: P.List's rows. -> { n, total (after the cut), rows (the dearest stack first) }
+-- (26.53.60: all you have of each, by P.WorthOf: the auction house's part of what stands by your gold on Flow Top Bar.)
 function GP.ToList(list, cut)
     local out = { n = 0, total = 0, rows = {} }
     for _, r in ipairs(list or {}) do
         out.n = out.n + 1
-        local v = (r.each or 0) * (r.count or 1) * (1 - cut)
-        out.total = out.total + v
-        out.rows[#out.rows + 1] = { name = r.name, count = r.count or 1, v = r.each and v or nil }
+        local v = ns.posting.WorthOf(r, cut, r.usual)
+        out.total = out.total + (v or 0)
+        out.rows[#out.rows + 1] = { name = r.name, count = r.have or r.count or 1, v = v }
     end
     table.sort(out.rows, function(a, b) if (a.v or 0) ~= (b.v or 0) then return (a.v or 0) > (b.v or 0) end return tostring(a.name) < tostring(b.name) end)
     return out

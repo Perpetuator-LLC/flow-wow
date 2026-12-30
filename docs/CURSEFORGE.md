@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Your bags' worth beside your gold:** Flow Top Bar shows about what the things Flow would sell now bring, at the auction house or a vendor; point at it for the rest, click it to sell (not checked in game yet).
 - **Flow Look for everything around you:** one click on the eye in the Flow Tracker's title bar, and one key targets the mobs of all the steps where you are. Is one too far away for your spell? It says so on the screen and puts a mark over its head (not checked in game yet).
 - **No more short freezes:** your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time, and the route you see stays until the new one is whole (not checked in game yet).
 - **Your buttons first, also in a fight:** after a `/reload` your Flow buttons and keys come up in the first frame as they were, in the middle of a fight too when the game allows it; everything else follows one thing at a time, when the game runs smoothly (not checked in game yet).

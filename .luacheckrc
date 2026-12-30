@@ -8,7 +8,7 @@
 std = "lua51"
 max_line_length = false
 codes = true
-exclude_files = { "dist/**" }   -- release staging copies
+exclude_files = { "dist/**", ".claude/**" }   -- release staging copies; other sessions' worktrees
 
 ignore = {
     "113/[A-Z].*",   -- reading a capitalised global: the WoW API

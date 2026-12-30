@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.59; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.60; unchecked)
 
+- [ ] (26.53.60) With something in your bags that Flow Trader bought for a quest you've since done (pages of the Green Hills of Stranglethorn), point at it, then `/reload` and read "--- auctions" in the diagnostics. **See:** marked for a vendor with why, nothing about "bought to resell", in Flow Seller at a vendor; no "TO FIX" under "marked for the auction house, not listed".
+- [ ] (26.53.60) With Flow Top Bar and its Gold item on and things to sell in your bags, look at your gold. **See:** a small grey "+2.4g" beside it, a second or two after login. Point at it. **See:** about how much for the auction house and a vendor, together,
+  this session; hold Ctrl. **See:** the dearest things and how old the prices are. Loot something and sell something at a vendor. **See:** the number follows; in a fight it waits. Click the gold, twice. **See:** Flow Auctions on Sell, then closed.
+  Right-click it and untick "What your bags would bring". **See:** the gold alone. The route's auction house step names the same amount as "auction house" in the tooltip. **(unchecked)**
 - [ ] (26.53.59) With two or more steps to kill or loot in your Flow Tracker click the eye on its title bar. **See:** the eye of every such row is lit; the tooltip says which ones are found only by nameplate. Click again: all off, a name you typed is back. **(unchecked)**
 - [ ] (26.53.59) With Flow Look's key press at a mob you see but can't reach with your tag spell. **See:** "Panther: too far" above the middle of the screen, once, with a ping. Press again. **See:** an orange circle over its head, and a third press leaves it there. Then `/reload`:
   "--- look" says how many marks were asked for and how many mobs had it. **(unchecked)**
