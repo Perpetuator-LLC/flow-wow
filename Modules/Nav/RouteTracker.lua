@@ -82,7 +82,7 @@ end
 local function gameTracker()
     return _G.ObjectiveTrackerFrame or _G.QuestWatchFrame or _G.WatchFrame
 end
-RT._gameTracker = gameTracker
+RT._gameTracker, RT._questieTracker = gameTracker, questieTracker   -- (the menu asks these: the tests stand in for them)
 function RT.GameTrackerWanted() return db().gameTracker ~= false end
 
 -- Pure: what to do with it now. want: your setting; shown: it's showing;
@@ -303,25 +303,23 @@ end
 -- (Steps on the map among them).
 function RT.MenuItems()
     local items = {
-        { title = true, text = "Flow Tracker" },
         { text = "Open", checked = db().open == "flow",
           func = function() RT:Open(db().open == "flow" and "none" or "flow") end },
     }
-    if questieTracker() then
+    if RT._questieTracker() then
         items[#items + 1] = { text = "Docked under Questie's tracker", checked = db().dock ~= false,
             func = function() ns.commands.tracker(db().dock ~= false and "undock" or "dock") end }
         items[#items + 1] = { text = "Show Questie's tracker", checked = RT.QuestieTrackerShown() ~= false,
             func = function() RT.SetQuestieTracker(RT.QuestieTrackerShown() == false) end }
     end
-    if gameTracker() then
+    if RT._gameTracker() then
         items[#items + 1] = { text = "Show WoW's quest tracker", checked = RT.GameTrackerWanted(),
             func = function() RT.SetGameTracker(not RT.GameTrackerWanted()) end }
     end
-    -- (0.35.609) Every Flow setting about the tracker, here too.
-    if ns.settings and ns.settings.WindowItems then
-        local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "tracker", "")
-        for i, it in ipairs(okW and rows or {}) do if i > 1 then items[#items + 1] = it end end
-    end
+    -- (0.35.609) Every Flow setting about the tracker, here too: told of the rows above, it leaves out the ones it
+    -- would only say again (Questie's and WoW's tracker were in here twice).
+    local okW, rows = pcall(ns.settings.WindowItems, ns.settings, "tracker", "Flow Tracker", items)
+    if okW then items = rows end
     items[#items + 1] = { text = "Hide the Flow Tracker (/flow tracker on)", func = function() ns.commands.tracker("off") end }
     items[#items + 1] = { sep = true }
     for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
@@ -521,10 +519,11 @@ local function build()
             ns.Tip(self, "ANCHOR_LEFT")
             -- Clickable rows say so: hand cursor and an "open" hint.
             if not self.blocked then self.open:Show(); ns.nav:ClickCursor(true) end
+            ns.stepTip.Keep(self)
             ns.nav:FillTooltip(GameTooltip, self.goal, self.blocked
                 and "Joins the route by itself once that's sorted. Right-click: menu."
                 or "Click: open it. Right-click: menu. (Change the route on the world map.)")
-            RT.AddFightNote(GameTooltip)
+            if ns.nav.MoreHeld() then RT.AddFightNote(GameTooltip) end   -- (with the rest of what clicks do)
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", function(self)

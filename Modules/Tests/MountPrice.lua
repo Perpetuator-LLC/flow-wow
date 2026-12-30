@@ -141,7 +141,7 @@ ns:Register("test", "click: a held Learn riding step has the line in its tooltip
     if not (g and g.npcs) then t:ok(true, "(a race with no riding trainer in Flow's list)") return end
     g.key, g.blockedBy = "test:mount:held", "needs 100g (you have 52.5g)"   -- (as the route holds it: Nav.lua)
     local tt = N._textTooltip()
-    N:FillTooltip(tt, g)
+    N:FillDetails(tt, g)
     t:ok(table.concat(tt.lines, "\n"):find("The 100g is a guess. Right-click to set your waypoint there", 1, true) ~= nil, "the held step's tooltip and card say it")
 
     if not (M._ListRows and M._ListRows()) and M._updateList then pcall(M._updateList) end

@@ -170,12 +170,15 @@ local function makePin(name)
         -- (0.35.856) The step's own tooltip, as in the Flow Tracker: its number, how far, why it's there and
         -- every other step at the spot (MarkTip.lua). It was "Flow: <step>" and the yards.
         local MK = ns.markTip
-        local ok = MK and pcall(MK.Fill, GameTooltip, self.goal, { yards = self.yards, spot = self.spot })
+        -- (What a click does waits for Ctrl on a step, StepTip.lua; a herb's or a beast's mark has no more to show.)
+        local menu = P.HasMenu(self.goal) and "Right-click: menu." or nil
+        local mark = self.goal.fill or self.goal.nearby
+        local ok = MK and pcall(MK.Fill, GameTooltip, self.goal, { yards = self.yards, spot = self.spot, footer = not mark and menu or nil })
         if not ok then
             GameTooltip:AddLine("Flow: " .. (self.goal.text or self.goal.title or "next step"), 1, 1, 1, true)
             if self.yards then GameTooltip:AddLine(string.format("%d yd", self.yards), 0.8, 0.8, 0.8) end
         end
-        if P.HasMenu(self.goal) then GameTooltip:AddLine("Right-click: menu.", 0.6, 0.6, 0.6) end
+        if menu and (mark or not ok) then GameTooltip:AddLine(menu, 0.6, 0.6, 0.6) end
         GameTooltip:Show()
     end)
     pin:SetScript("OnLeave", function() GameTooltip:Hide() end)

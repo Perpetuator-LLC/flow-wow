@@ -140,7 +140,7 @@ ns:Register("test", "area row: the row's tooltip names each objective and quest,
     local plan = satyrPlan()
     with(ns.db.nav, "areaGroups", nil, function()
         with(ns.nav, "plan", plan, function()
-            ns.nav:FillTooltip(tt, plan[4].goal, "Click: open it.")
+            with(ns.nav, "MoreHeld", function() return true end, function() ns.nav:FillTooltip(tt, plan[4].goal, "Click: open it.") end)
         end)
     end)
     local all = table.concat(lines, "\n")

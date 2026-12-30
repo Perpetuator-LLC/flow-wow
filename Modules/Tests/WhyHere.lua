@@ -206,7 +206,7 @@ ns:Register("test", "why it's here: an area's row says it under each quest", fun
     end)
 end)
 
-ns:Register("test", "click: a Flow Router row's card says why the step is there, and so does its tooltip", function(t)
+ns:Register("test", "click: a Flow Router row's card says why the step is there, and so does its tooltip with Ctrl", function(t)
     if InCombatLockdown() then t:ok(true, "(in a fight: skipped)") return end
     local N, M = ns.nav, ns.mapOverlay
     if not (M._ListRows and M._ListRows()) and M._updateList then pcall(M._updateList) end
@@ -215,7 +215,8 @@ ns:Register("test", "click: a Flow Router row's card says why the step is there,
     local g = pickup(PRISON)
     scene(function()
         local lines = {}
-        N:FillTooltip({ AddLine = function(_, s) lines[#lines + 1] = tostring(s) end, AddDoubleLine = function() end }, g)
+        local tt = { AddLine = function(_, s) lines[#lines + 1] = tostring(s) end, AddDoubleLine = function() end }
+        with(N, "MoreHeld", function() return true end, function() N:FillTooltip(tt, g) end)
         has(t, table.concat(lines, "\n"), "It's for City of Tests, a dungeon run you picked", "the tooltip")
         local ok, err
         if row and row:GetScript("OnClick") then

@@ -5736,10 +5736,12 @@ function N.FooterLines(footer)
 end
 -- The lines the "stepNote" registrations have for a step ({ order, lines = fn(goal, more) -> { lines } or nil,
 -- hidden }), by order, with a blank line before them. One that fails is left out. more: Ctrl is held; a
--- note that has more to show with Ctrl says so (hidden), and the tooltip adds the "Hold Ctrl" hint (0.35.841).
+-- note that has more to show with Ctrl says so (hidden), and the card adds the "Hold Ctrl" hint (0.35.841).
+-- All of it is for the card and for Ctrl; the tooltip without it is StepTip.lua's overview, which only a note's
+-- `now` gets into.
 function N.StepNotes(goal, more)
     local notes, hidden = {}, false
-    for key, def in ns:Each("stepNote") do notes[#notes + 1] = { key = key, def = def } end
+    for key, def in ns:Each("stepNote") do if def.lines then notes[#notes + 1] = { key = key, def = def } end end
     table.sort(notes, function(a, b) return (a.def.order or 50) < (b.def.order or 50) end)
     local out = {}
     for _, n in ipairs(notes) do
@@ -5760,8 +5762,9 @@ end
 function N.MoreHeld() return (IsControlKeyDown and IsControlKeyDown()) and true or false end
 N.MORE_HINT = "Hold Ctrl for details"
 N.QUEST_TEXT_SHORT = 260   -- the quest's words, cut here unless Ctrl is held
+-- Everything about a step: its card, and its tooltip with Ctrl held (N:FillTooltip, StepTip.lua).
 -- head: a line above the rest (the map's disc puts its label there).
-function N:FillTooltip(tt, goal, footer, head)
+function N:FillDetails(tt, goal, footer, head)
     -- (0.35.861) A step of an area's row: the row's tooltip, every objective and its quest (Areas.lua).
     local AR = ns.areas
     local members = AR and AR.MembersOf and AR.MembersOf(N.plan, goal)
@@ -7884,7 +7887,7 @@ function N:ShowStop(goal, anchor)
 
     -- Body: what the tooltip says, minus the title and task the band shows.
     local tt = textTooltip()
-    N:FillTooltip(tt, goal)
+    N:FillDetails(tt, goal)
     local body = {}
     if goal.title and goal.title ~= task then body[1] = "|cffffd200" .. goal.title .. "|r" end
     for i = 4, #tt.lines do body[#body + 1] = tt.lines[i] end
@@ -8092,6 +8095,18 @@ local function buildArrow()
     local function tip(owner)
         if not current or (panel and panel:IsShown()) then return end   -- the drawer already shows it
         ns.Tip(owner, "ANCHOR_BOTTOM")
+        ns.stepTip.Keep(owner, tip)
+        if N.arrived and not N.MoreHeld() then
+            -- (The rest you're in the area for, as far as the overview has room.)
+            local p, also, row = N:PlayerPos(), {}, {}
+            for _, g in ipairs(ns.areas.MembersOf(N.plan, current.goal) or {}) do row[g] = true end
+            for _, g in ipairs(goals) do
+                if g ~= current.goal and not row[g] and N:InArea(g, p) then also[#also + 1] = ns.stepTip.Count(g.text or g.title or "?") end
+            end
+            ns.stepTip.Overview(GameTooltip, current.goal, { also = also, footer = true })
+            GameTooltip:Show()
+            return
+        end
         N:FillTooltip(GameTooltip, current.goal, not N.arrived and "Click: details and the trip. Right-click: options." or nil)
         -- In an area: every other quest step you're in the area for, with progress.
         if N.arrived then
@@ -8131,6 +8146,7 @@ local function buildArrow()
     f.prof.hit:SetScript("OnEnter", function(self)
         if not N.profChoice then return end
         ns.Tip(self, "ANCHOR_TOP")
+        ns.stepTip.Keep(self)
         N:FillTooltip(GameTooltip, N.profChoice.goal, "Profession step (the faint arrow). Click: open it. Right-click: menu.")
         GameTooltip:Show()
     end)

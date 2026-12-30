@@ -279,6 +279,9 @@ function H.NeedLine(name, at, from, given)
     return "You need " .. name .. " first, and don't have it yet."
 end
 
+-- Not with you: that's said before anything else about the step (StepTip.lua).
+ns:Register("stepNote", "howTo", { rank = 30, now = function(goal) return goal.how and not goal.how.done and goal.how.fetch or nil end })
+
 -- Pure: a quest item's own "Use:" words as something to do, or nil. "Place upon the Flame of Uzel." of the Fresh Carcass
 -- -> "Place Fresh Carcass upon the Flame of Uzel". Only where they say a place; the rest is a line in the tooltip.
 local WHERE = { upon = true, at = true, on = true, onto = true, ["in"] = true, into = true, near = true, over = true, inside = true }
@@ -721,6 +724,7 @@ function H.Step(goal, mine, extra, c)
                 lines[#lines + 1] = H.NeedLine(x.name, where, step and step.npcs or drops, x.id == c.given)
                 if step then step.whyFor = step.whyFor or goal.key end   -- (why it's here: it's for this)
                 c.live.need = c.live.need or lines[#lines]
+                if where ~= "bags" and where ~= "keyring" then goal.how.fetch = goal.how.fetch or lines[#lines] end
                 goal.how.needs = (goal.how.needs and goal.how.needs .. "; " or "") .. x.name .. ": " .. (where or "not yet")
             end
         end

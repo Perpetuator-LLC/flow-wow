@@ -27,8 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.51; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.52; unchecked)
 
+- [ ] (26.53.52) Point at the first step of the Flow Tracker, best one with several things in its area. **See:** eight lines at most: the step with its number and yards, a line a thing with its count, "Hold Ctrl for details". Keep the mouse there and press
+  Ctrl. **See:** the whole tooltip at once, and the short one again as you let go. **(unchecked)**
+- [ ] (26.53.52) The same on a row of the Flow Router, a step's number and its area on the world map, a dot of its mobs there, the minimap's mark, the arrow (on the way and once you're there) and the small profession arrow. **See:** each is short, and Ctrl changes each. **(unchecked)**
+- [ ] (26.53.52) Point at a locked step (its reason under the others in the Flow Tracker or Flow Router). **See:** one "Blocked: ..." line with why. Click a step. **See:** its card still has the whole text. **(unchecked)**
+- [ ] (26.53.52) Right-click the Flow Tracker's title. **See:** "Show Questie's tracker" and "Show WoW's quest tracker" once each; a click switches them. **(unchecked)**
 - [ ] (26.53.51) `/flow test`. **See:** Flow Self-Tests near the top of the screen; the count, the bar and the time left move. Press Stop, then Go on. **See:** it goes on from there. Click its X. **See:** the run goes on (the chat says so at the end); `/flow test`
   shows it again. Get into a fight. **See:** "waiting for the fight to end", then on. At the end: "tested whole", what failed, and Reload reloads. **(unchecked)**
 - [ ] (26.53.50) On a druid with Dire Bear Form open Flow Improvements. **See:** no "Get Bear Form"; `/flow training` doesn't list it and no spell says "after Bear Form". **(unchecked)**

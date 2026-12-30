@@ -52,9 +52,11 @@ ns:Register("test", "mark tooltips: several steps at one spot are all listed, wi
             local tt = N._textTooltip()
             MK.Fill(tt, plan[1].goal, { yards = 10 })
             t:ok(has(tt.lines, "Also here:"), "'Also here': " .. show(tt.lines))
-            for i = 2, 1 + MK.CAP do t:ok(has(tt.lines, "Step " .. i .. ": Turn in: Test Quest " .. i), "step " .. i .. " listed") end
-            t:ok(has(tt.lines, "and " .. (6 - MK.CAP) .. " more"), "the rest counted")
-            t:ok(has(tt.lines, N.MORE_HINT), "Ctrl offered for the rest")
+            -- (As many as the overview has room for: StepTip.lua.)
+            local n = 0
+            for i = 2, 7 do if has(tt.lines, "Step " .. i .. ": Turn in: Test Quest " .. i) then n = n + 1 end end
+            t:ok(n >= 3 and has(tt.lines, "and " .. (6 - n) .. " more. " .. N.MORE_HINT), "the first of them, the rest counted, Ctrl for all")
+            t:ok(#tt.lines <= ns.stepTip.ROWS, "still an overview: " .. #tt.lines .. " lines")
             t:ok(not has(tt.lines, "Far away"), "a step elsewhere isn't")
         end)
         with(N, "MoreHeld", function() return true end, function()

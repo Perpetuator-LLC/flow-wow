@@ -399,6 +399,13 @@ function EA.Picked(list)
     return out
 end
 
+-- (Its tooltip says so before anything else about it: StepTip.lua.)
+ns:Register("stepNote", "elites", { rank = 40, now = function(goal)
+    local v = goal.amongElites
+    return v and string.format("Among elites: %s. Hard alone at your level.", EA.Names(v.kinds, 2))
+        or goal.elite and "Elite: hard to solo at this level." or nil
+end })
+
 -- Pure: one step with what's known of its place. -> the step to use (a copy when anything changes: a source may hand
 -- back the same step next time), whether it's held. s: EA.Step's; d: your death there (or nil);
 -- o = { level, hold (the setting), group, picked, stay (you're at it already), door (a dungeon's), cap }

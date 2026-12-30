@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.48.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.52.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Short step tooltips:** point at a step and it says what to do, how many and how far, in eight lines at most; hold Ctrl for why it's on your route, every mob with its chance and the rest (not checked in game yet).
 - **See where each boss stands:** point at a boss in Flow Dungeon Map and a circle shows it on the picture; move down the list and plan your way through. Every boss is a numbered skull, dimmed once beaten (not checked in game yet).
 - **Hand-ins when your quest log needs room:** while it's nearly full, a place with several finished quests comes earlier on your route, if it's worth the walk, and the arrow never leads to a quest you have no slot for (not checked in game yet).
 - **A leaner quest log:** with 10 free slots or fewer Flow finishes the quests you have before it takes new ones, and it fetches the quests of one dungeon at a time, the one nearest to ready (not checked in game yet).
@@ -93,7 +94,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **What a buff does, when you point at it:** Flow Buffs and the buffs and debuffs on Flow Unit Frames show the game's own tooltip, with the time left counting down (not checked in game yet).
 - **Flow Buffs, your way:** right-click a buff for how many to show, a list or icons in rows, icons per row, the width, the icon size, which way it grows, your debuffs with your buffs or apart, and sort by time left; it changes at once, in a fight too (not checked in game yet).
 - **Flow windows in a fight:** every Flow window and right-click menu opens, moves and takes your changes while you're being hit; what the game locks then (a key, a button's set-up) is applied when the fight ends (not checked in game yet).
-- **Buying for your route without the loop:** what you bought comes off the list at once, a step never buys past what it needs ("You already have 2 of 2"), your press goes first even while Flow reads prices, and the button names the next step, greyed with its reason (not checked in game yet).
   or buy, and a quiet bag reminder on your route (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).

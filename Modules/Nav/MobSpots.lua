@@ -297,6 +297,7 @@ local function mapPin(host, c, x, y, size, color, alpha, goal, pt)
         f:SetScript("OnEnter", function(self)
             if not self.goal then return end
             ns.Tip(self, "ANCHOR_CURSOR")
+            ns.stepTip.Keep(self)
             -- What to look for there, as the area round it says (AreaTip.lua); a herb or vein: that one's own lines.
             local spot = self.pt and self.pt.spot or self.goal.nearby
             local fill = self.pt and self.pt.fill or self.goal.fill   -- (26.52.108: beasts to skin, ProfDrawer.lua)

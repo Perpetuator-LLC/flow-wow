@@ -17,7 +17,8 @@
 -- One builder, not one per mark: MK.Fill is the Flow Tracker's and Flow
 -- Router's step tooltip (N:FillTooltip) with a line above it ("Step 3, 240 yd
 -- (held: you got here)") and "Also here:" under it. Ctrl shows the details as
--- it does on any step, and lifts the cap on "Also here".
+-- it does on any step, and lifts the cap on "Also here". Without Ctrl it's the
+-- step's overview (StepTip.lua), the other steps at the spot in it.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -63,6 +64,19 @@ function MK.Head(n, yards, why)
     return s ~= "" and s or nil
 end
 
+-- A step's number on the route and how far, "Step 1, 515 yd" (nil: neither known), and what it's made from.
+-- opts: { spot, yards }. -> text, its place in the plan, its row's number, yards, spot
+function MK.Place(goal, opts)
+    local N = ns.nav
+    local n, s = MK.OnRoute(goal, N.plan)
+    local spot = opts and opts.spot or (s and s.point) or (N.Spot and N:Spot(goal)) or nil
+    local yards = opts and opts.yards or MK.Yards(spot)
+    -- (0.35.861: "Step n" by rows, the number the Flow Tracker and the map show: Areas.lua, AR.FoldOf.)
+    local fold = n and ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(N.plan)
+    local row = fold and fold.rowOf[n] or n
+    return MK.Head(row, yards), n, row, yards, spot
+end
+
 -- Pure: where a step stands on the route. -> its number and its plan entry, or nil.
 function MK.OnRoute(goal, plan)
     if not goal then return nil end
@@ -88,6 +102,11 @@ function MK.StepsAt(plan, spot, yards, except)
     return out
 end
 
+-- Pure: one of the other steps at the spot. words(text): how its counts are written (nil: as they are).
+function MK.AlsoText(e, words)
+    local text = tostring(e.goal.text or e.goal.title or "?")
+    return string.format("Step %d: %s", e.n, words and words(text) or text)
+end
 -- Pure: the lines for the other steps at the spot. all: Ctrl held (as many as a tooltip has room for, TipRows.lua).
 -- -> { lines } (empty with none), and true when some were left out
 function MK.AlsoLines(list, cap, all)
@@ -96,7 +115,7 @@ function MK.AlsoLines(list, cap, all)
     local shown = math.min(#list, all and ns.tipRows.LONG - 2 or cap or MK.CAP)
     for i = 1, shown do
         local e = list[i]
-        out[#out + 1] = string.format("  Step %d: %s", e.n, tostring(e.goal.text or e.goal.title or "?"))
+        out[#out + 1] = "  " .. MK.AlsoText(e)
     end
     if #list > shown then out[#out + 1] = string.format("  and %d more", #list - shown) end
     return out, not all and #list > shown
@@ -148,12 +167,8 @@ function MK.Fill(tt, goal, opts)
     if goal.key == "user:wp" then return MK.Own(tt, nil, opts) end
     if goal.fill then goal.fill(tt) return true end   -- (26.52.108: a place of a profession's, ProfDrawer.lua: not a step)
     if goal.nearby then return MK.Node(tt, goal.nearby, opts) end
-    local n, s = MK.OnRoute(goal, N.plan)
-    local spot = opts.spot or (s and s.point) or (N.Spot and N:Spot(goal)) or nil
-    local yards = opts.yards or MK.Yards(spot)
-    -- (0.35.861: "Step n" by rows, the number the Flow Tracker and the map show: Areas.lua, AR.FoldOf.)
-    local fold = n and ns.areas and ns.areas.FoldOf and ns.areas.FoldOf(N.plan)
-    local head = MK.Head(fold and fold.rowOf[n] or n, yards, MK.Why(MK.Context(goal, n)))
+    local _, n, at1, yards, spot = MK.Place(goal, opts)
+    local head = MK.Head(at1, yards, MK.Why(MK.Context(goal, n)))
     local muted = ns.theme and ns.theme.muted and ns.theme.muted.hex or "BBBBBB"
     head = headText(opts.head, head and ("|cff" .. muted .. head .. "|r"))
     local at = MK.StepsAt(N.plan, spot, MK.SAME_YARDS, goal.key)
@@ -165,14 +180,22 @@ function MK.Fill(tt, goal, opts)
         for _, e in ipairs(at) do if not mine[e.goal] then kept[#kept + 1] = e end end
         at = kept
     end
-    local also, cut = MK.AlsoLines(at, MK.CAP, N.MoreHeld and N.MoreHeld())
+    -- (By rows, as its own number above.)
+    local rowOf = ns.areas.FoldOf(N.plan).rowOf
+    for _, e in ipairs(at) do e.n = rowOf[e.n] or e.n end
+    if not N.MoreHeld() then
+        local lines = {}
+        for i, e in ipairs(at) do lines[i] = MK.AlsoText(e, ns.stepTip.Count) end
+        ns.stepTip.Overview(tt, goal, { label = opts.head, spot = spot, yards = yards, also = lines, footer = opts.footer })
+        return true
+    end
+    local also = MK.AlsoLines(at, MK.CAP, true)
     N:FillTooltip(tt, goal, #also == 0 and opts.footer or nil, head)
     if #also > 0 then
         tt:AddLine(" ")
         for i, l in ipairs(also) do
             if i == 1 then tt:AddLine(l, 1, 0.82, 0.25) else tt:AddLine(l, 0.85, 0.85, 0.85, true) end
         end
-        if cut then tt:AddLine(N.MORE_HINT, 0.5, 0.5, 0.5) end
         if opts.footer then
             tt:AddLine(" ")
             for _, hint in ipairs(N.FooterLines(opts.footer)) do tt:AddLine(hint, 0.55, 0.55, 0.55, true) end

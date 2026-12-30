@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Short step tooltips** (26.53.52, not checked in game yet): point at a step and it says what to do, how many and how far, in eight lines at most. Hold Ctrl for everything else: why it's on your route, every mob with its chance, the quest's text.
 - **Where each boss stands** (26.53.47, not checked in game yet): point at a boss in Flow Dungeon Map and a circle shows it on the dungeon's picture; go down the list and see the way through.
   Every boss of the floor is a small skull with the list's number, dimmed once you've beaten it this run. Spots Flow is only roughly sure of say "about here".
 - **Hand-ins when your quest log needs room** (26.53.46, not checked in game yet): while the log is nearly full, a place with several finished quests comes earlier on the route, if it's worth
@@ -161,7 +162,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Hand in before you leave** (26.52.66, not checked in game yet): the route no longer flies you out of a camp with finished
   quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes
   straight after. Your own pick and an open flight map still stay first.
-- **Why it's here** (26.52.63, not checked in game yet): every step's card and tooltip says why it's on your route and names
+- **Why it's here** (26.52.63, not checked in game yet): every step's card, and its tooltip with Ctrl, says why it's on your route and names
   each choice of yours it matches (a dungeon run, your zones, your quest log, Flow Plan ...). A step outside your zones says so,
   and how to change it. Click or point at a step.
 - **Flow Buttons, a tab for each button** (26.52.57, not checked in game yet): its jobs with Flow's own marked, each job's options

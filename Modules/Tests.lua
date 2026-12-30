@@ -991,6 +991,9 @@ ns:Register("test", "tooltip: step details render", function(t)
         { key = "pickup:999004", title = "Test quest", text = "Accept: Test quest", level = 5,
           details = { "XP: about 355 (full XP)" } }, "footer")
     t:ok(ok, "no error: " .. tostring(err))
+    t:ok(tt:NumLines() >= 2, "title, task, and the rest with Ctrl")
+    tt:SetOwner(UIParent, "ANCHOR_NONE")
+    ns.nav:FillDetails(tt, { key = "pickup:999004", title = "Test quest", text = "Accept: Test quest", level = 5, details = { "XP: about 355 (full XP)" } }, "footer")
     t:ok(tt:NumLines() >= 4, "title, task, details and footer")
     tt:Hide()
 end)
@@ -1528,7 +1531,7 @@ end)
 
 ns:Register("test", "step card: tooltip text and route patch", function(t)
     local tt = ns.nav._textTooltip()
-    ns.nav:FillTooltip(tt, { key = "test:card", title = "A Quest", text = "A Quest: Kill 5 Wolves", details = { "XP: 120" } })
+    ns.nav:FillDetails(tt, { key = "test:card", title = "A Quest", text = "A Quest: Kill 5 Wolves", details = { "XP: 120" } })
     t:ok(#tt.lines >= 3, "card body has lines")
     t:ok(tt.lines[3]:find("Kill 5 Wolves") ~= nil, "third line is the task (the band shows it, the body skips it)")
     local found
@@ -10329,7 +10332,7 @@ ns:Register("test", "blocked steps: a few words in the row, the whole reason in 
     local tt = _G.FlowTestTooltip or CreateFrame("GameTooltip", "FlowTestTooltip", UIParent, "GameTooltipTemplate")
     tt:SetOwner(UIParent, "ANCHOR_NONE")
     local goal = { key = "t:short", text = "Fish Chunks", points = {}, blockedBy = long, blockedShort = N.NO_SPOT }
-    local ok = pcall(N.FillTooltip, N, tt, goal, goal)
+    local ok = pcall(N.FillDetails, N, tt, goal)
     local whole = false
     for i = 1, tt:NumLines() do
         local fs = _G["FlowTestTooltipTextLeft" .. i]

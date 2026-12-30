@@ -252,6 +252,7 @@ end
 -- Puts the steps along an escort's path after it (see the top). goals: the
 -- route's steps after the filters; changed in place. pathOf(id) -> world
 -- points (tests pass their own).
+ns:Register("stepNote", "timed", { rank = 35, now = function(goal) return goal.timed end })
 function ES.Apply(goals, pathOf, timedOf)
     ES.last = {}
     if not ES.On() then return 0 end
@@ -269,8 +270,8 @@ function ES.Apply(goals, pathOf, timedOf)
             local timed = timedOf(id)
             escorts[#escorts + 1] = { key = g.key, id = id, timed = timed, path = (not timed) and pathOf(id) or {} }
             if timed and type(g.details) == "table" then
-                table.insert(g.details, 1, string.format("Timed (%s): do it on its own. Flow doesn't put other steps with it, since straying from it fails it.",
-                    ns.whoGives and ns.whoGives.Ago(timed) or (timed .. " s")))
+                g.timed = string.format("Timed (%s): do it on its own.", ns.whoGives and ns.whoGives.Ago(timed) or (timed .. " s"))
+                table.insert(g.details, 1, g.timed .. " Flow doesn't put other steps with it, since straying from it fails it.")
                 ES.last[#ES.last + 1] = string.format("%s: timed, done on its own", tostring(g.text or g.key))
             end
         elseif O and O.IsStep and O.IsStep(g) then

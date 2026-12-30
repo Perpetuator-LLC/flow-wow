@@ -509,6 +509,7 @@ function LR.RoomLine(n, have, max, quest)
     return string.format("Makes room%s: %s, your quest log is %d of %d.", quest and (" for " .. quest) or "",
         n == 1 and "1 quest to hand in" or n .. " quests to hand in", have, max)
 end
+LR.WAITS = "After a hand-in: your quest log has no room for it yet."
 function LR.Notes(goal)
     local quest, waits, n
     for _, g in ipairs(ns.nav:Goals() or NONE) do
@@ -517,13 +518,14 @@ function LR.Notes(goal)
             if g.key == goal.key then waits = true end
         end
     end
-    if waits then return { "After a hand-in: your quest log has no room for it yet." } end
+    if waits then return { LR.WAITS } end
     local info = LR.last
     if not info then return nil end
     if LR.on and LR.on.set[goal.key] then return { LR.RoomLine(LR.on.n, info.have, info.max, quest) } end
     return quest and { LR.RoomLine(n, info.have, info.max, quest) } or nil
 end
-ns:Register("stepNote", "logRoom", { order = 4, lines = LR.Notes })
+ns:Register("stepNote", "logRoom", { order = 4, lines = LR.Notes, rank = 20,
+    now = function(goal) local l = LR.Notes(goal) return l and l[1] == LR.WAITS and l[1] or nil end })
 
 -- How many go first to make room, for the Flow Router's line (LeanLog.lua), or nil.
 function LR.First() return LR.on and LR.on.n or nil end

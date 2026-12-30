@@ -405,30 +405,47 @@ function AR.FoldLines(members, more, why)
         if not byQuest[q] then byQuest[q] = {}; order[#order + 1] = q end
         table.insert(byQuest[q], g)
     end
+    -- Ctrl: every quest, why it's here and its things come first, and their mobs share the room that's left (the first
+    -- quests' long lists pushed the last ones' own lines out).
+    local whys, room, kinds = {}, TR.TALL + 1, #(members or {})
+    for _, q in ipairs(order) do
+        whys[q] = why and why(byQuest[q][1], more) or {}
+        room = room - 2 - #whys[q] - #byQuest[q]
+    end
+    local gap = { " ", 0.85, 0.85, 0.85 }
+    if more and room < 0 then gap, room = nil, room + #order - 1 end   -- (many quests: closer together before any is left out)
     -- (26.53.2: every quest is named, and what's under them as far as a tooltip has room: TipRows.lua.)
     local top, blocks = out, {}
     for _, q in ipairs(order) do
         out = {}
-        for _, l in ipairs(why and why(byQuest[q][1], more) or {}) do add(l) end
+        for _, l in ipairs(whys[q]) do add(l) end
         for _, g in ipairs(byQuest[q]) do
             local have, need, name = AR.Count(g)
+            if not need then have, need = ns.stepTip.CountOf(g) end
             local done = have and need and have >= need
             local line = "  " .. name .. (need and string.format(" %d/%d", have, need) or "")
             if done then add(line, 0.4, 0.9, 0.4) else add(line) end
             if more then
+                local list = {}
                 for _, d in ipairs(g.details or {}) do
-                    if not d:find("^Quest: ") and not d:find("^Objective: ") and not d:find("^In this area with ") then
-                        add("    " .. d, 0.7, 0.7, 0.7)
-                    end
+                    if not d:find("^Quest: ") and not d:find("^Objective: ") and not d:find("^In this area with ")
+                        and not (g.moreMobs and d:find("^%- and %d+ more$")) then list[#list + 1] = d end
                 end
-                for _, l in ipairs(TR.Cut(g.moreMobs, TR.LONG, "- and %d more")) do add("    " .. l, 0.7, 0.7, 0.7) end
+                for _, l in ipairs(g.moreMobs or {}) do list[#list + 1] = l end
+                local share = math.floor(room / kinds)
+                if share >= 2 or share >= #list then
+                    list = TR.Cut(list, share, "- and %d more")
+                    for _, l in ipairs(list) do add("    " .. l, 0.7, 0.7, 0.7) end
+                    room = room - #list
+                end
+                kinds = kinds - 1
             end
         end
         blocks[#blocks + 1] = { head = { q, 1, 0.82, 0.25 }, lines = out }
     end
     out = top
     if #blocks > 0 then add(" ") end
-    for _, l in ipairs(TR.Blocks(blocks, TR.TALL, { " ", 0.85, 0.85, 0.85 }, function(s) return { s, 0.6, 0.6, 0.6 } end)) do out[#out + 1] = l end
+    for _, l in ipairs(TR.Blocks(blocks, TR.TALL, gap, function(s) return { s, 0.6, 0.6, 0.6 } end)) do out[#out + 1] = l end
     if not more then add("Hold Ctrl: each one's mobs, spots and drop rates.", 0.5, 0.5, 0.5) end
     return out
 end

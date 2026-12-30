@@ -1073,7 +1073,7 @@ ns:Register("test", "click: a map step: Shift-click shares it in chat; Ctrl show
         return table.concat(out, "\n")
     end
     local short, long = lines(false), lines(true)
-    t:ok(short:find("- and 3 more", 1, true) and short:find(N.MORE_HINT, 1, true), "without Ctrl: '- and 3 more' and the hint")
+    t:ok(not short:find("Mob1", 1, true) and short:find(N.MORE_HINT, 1, true), "without Ctrl: no mobs, and the hint")
     t:ok(long:find("Mob9", 1, true) and not long:find("- and 3 more", 1, true), "with Ctrl: every mob")
     t:ok(not long:find(N.MORE_HINT, 1, true), "and no hint")
     -- The hovered step drawn on top keeps its own number, so its trail stays red.

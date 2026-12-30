@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.52
+
+Not checked in game yet:
+
+- **A step's tooltip is short now: hold Ctrl for the rest.** Point at a step in the Flow Tracker, the Flow Router, on the world map, on the minimap or at the arrow and it says what to do, how many ("Panther 4 of 10") and how far, eight lines at most. Several things in one area are a line each, and what doesn't fit is counted ("and 2 more"). One more line comes only when it changes what you do now: the step is locked, you need an item first, it's timed, the place is full of elites, your quest log is full, or it's someone else's quest.
+- **Hold Ctrl and everything is there as before**: why the step is on your route, every mob with its level and chance, the quest's text, rewards and what a click does. It changes as soon as you press or let go of Ctrl, without moving the mouse; before, that worked on the maps only. A step's card (click it) always has the whole text.
+- With Ctrl, an area with many quests shows every quest and its count. The first quests' long lists of mobs could push the last quest's own lines out.
+- **The Flow Tracker's menu says everything once.** "Show Questie's tracker" and "Show WoW's quest tracker" were in it twice.
+
 ## 26.53.51
 
 Not checked in game yet:

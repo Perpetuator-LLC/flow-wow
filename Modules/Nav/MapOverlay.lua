@@ -1505,6 +1505,7 @@ M._drawWaypoint = drawWaypoint   -- (tests)
 -- path from you through its next steps and a pin on the first, in the
 -- profession arrow's colour (plain smoked glass: no outline, no centre).
 M.PROF_STOPS = 5
+M.PROF_PIN = "Where the faint profession arrow points. The dotted path is your next profession steps."
 local profPin
 local function makeProfPin()
     local p = CreateFrame("Button", nil, UIParent)
@@ -1521,12 +1522,12 @@ local function makeProfPin()
         ns.Tip(self, "ANCHOR_RIGHT")
         -- (0.35.856) The profession step's own tooltip (MarkTip.lua), then what the pin is.
         local MK = ns.markTip
-        if not (self.goal and MK and pcall(MK.Fill, GameTooltip, self.goal)) then
+        ns.stepTip.Keep(self)
+        if not (self.goal and MK and pcall(MK.Fill, GameTooltip, self.goal, { footer = M.PROF_PIN })) then
             GameTooltip:ClearLines()
             GameTooltip:AddLine("Profession: " .. (self.label or "next step"))
+            GameTooltip:AddLine(M.PROF_PIN, 0.8, 0.8, 0.8, true)
         end
-        GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Where the faint profession arrow points. The dotted path is your next profession steps.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     p:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -2607,6 +2608,7 @@ local function buildList()
             elseif self.blocked then footer = "Joins the route by itself once that's sorted. Right-click: menu."
             else footer = "Click: open it. ^: add it to my custom route, at the top (Ctrl: clear the rest first). Right-click: menu." end
             if not self.blocked then ns.nav:ClickCursor(true) end
+            ns.stepTip.Keep(self)
             ns.nav:FillTooltip(GameTooltip, g, footer)
             GameTooltip:Show()
             hover:Enter(self)

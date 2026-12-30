@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.51). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.52). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
 
@@ -27,6 +27,8 @@ hasn't been checked in the game yet, so every heading here says *(new, not check
   if it's worth the walk *(checked: six handed in at one camp)*. The arrow no longer leads to a quest you have no slot for.
 - **A step says what to do first**: "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw". The arrow goes to the
   flame first, and the tooltip says whether you have the item or where it is.
+- **Short step tooltips**: point at a step and it says what to do, how many and how far, in eight lines at most. Hold Ctrl for
+  why it's on your route, every mob and its chance, and the rest. The Flow Tracker's menu no longer has two rows twice.
 - **Whole areas on the world map**: point at a step and its regions light up, with a dot at each spot.
 - **"On your way"**, in the Flow Tracker and the Flow Router: what you do in passing, apart from the steps you walk to.
   Things nearly every mob drops now and then, like the Green Hills pages, are one line there.
