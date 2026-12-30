@@ -568,6 +568,7 @@ local function readDrops()
     if not ok then return end
     for mob, e in pairs(ns.dropChance.Marks(list)) do dropStarts[mob] = e end
     ns.dropChance.Note(list)
+    ns.dropLines.Again()
 end
 ns.questMarks._readDrops = function() dropsKey = nil; readDrops() end   -- (tests)
 -- Does this mob get the "!"? lname: its name in lower case.
@@ -654,6 +655,7 @@ function ns.questMarks.Lines()
     -- (26.52.77) What starts from a drop: is it marked, how likely, since when and why ("that wasn't there before").
     local okD, drops = pcall(ns.quests.Drops, ns.quests)
     for _, l in ipairs(okD and ns.dropChance.Lines(drops, db().dropSince) or {}) do add(l) end
+    for _, l in ipairs(ns.dropLines.Lines()) do add(l) end
     -- What Flow learned from your own looting, for the items you need now.
     for mob, list in pairs(db().drops or {}) do
         for item in pairs(list) do

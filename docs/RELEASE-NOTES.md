@@ -50,6 +50,11 @@ and realm are taken out).
   Look's button. In a group Flow leaves the marks alone unless you tick it. Whether the game lets Flow's macro mark a mob isn't
   known yet.
 
+### Shorter tooltips *(new, not checked in game)*
+- **No more "Crystal in the Mountains" on every mob**: Questie names a quest on each mob that can drop the item it starts from, even
+  when hardly any ever does. With "Questie: ! at every mob that drops a quest item" off, those lines are gone. Drops worth killing
+  for, your own quests, quest givers and the item itself keep theirs. Turn the setting on and they're all back.
+
 ## Since 26.52.110
 
 **Found a problem, or have an idea? [Open an issue on GitHub](https://github.com/Perpetuator-LLC/flow-wow/issues/new/choose).**

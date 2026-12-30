@@ -1950,6 +1950,12 @@ loot, only corpses looted alone), `s` and `k` (skinned), `g` / `no` (what gather
 (`DC.Judge`: your own looting, else `Q.DropRate`, else how many kinds of mob and zones `Q:DropInfo` counted, else worth it). The nameplate's "!"
 (`ns.questMarks.DropMark`), its tooltip (`AddDropLines`) and the tracker's line (`Q:DropNear`) all ask it. `ns.db.quests.dropSince` (per character)
 keeps when each such quest came on the list and which zone let it in.
+`Modules/Quests/DropLines.lua` (`ns.dropLines`, 26.53.65) takes Questie's own line for such a quest off the mobs that aren't worth it. Questie notes it for every
+dropper (`QuestieTooltips:RegisterQuestStartTooltip`, kind "itemFromMonster", key `m_<npc>`) whatever its option `enableAvailableItems` says, which only hides
+icons. With that option off, a `hooksecurefunc` on that function takes the note out of `lookupByKey`, in memory, and keeps it in `L.hid`; `L.Back` puts the same note
+back when the option is on (a hook on `QuestieQuest.ToggleAvailableQuests`) or `DC.Of` changes its mind. Its `lookupKeysByQuestId` is left alone, so its own
+`RemoveQuest` works as before (hooked too: what it removed is never put back). A quest is judged once, over frames (`L.Go`), and a redraw then costs a table look.
+`L.Word(id)` reads Questie's table for the diagnostics. A Questie without those functions: `L.listens` is false and nothing happens.
 `Modules/Items/SellNotWear.lua` (`ns.sellNotWear`, 26.52.76) is an upgrade the player would rather sell. Two values of the per-character
 choice (`D.SetChoice`, `ns.db.sell.mine`): "list" (sell it at the auction house, don't wear it) and "wear"; `ns.db.sell.listed` keeps
 when, and `SN.Settle` ends a choice once the thing is sold, worn or gone. The rule `sellOrWear` (order 9.5, before `equip`) holds

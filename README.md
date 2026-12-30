@@ -164,7 +164,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   Rebirth has outgrown is sold, the one it takes now is kept, and with none left you're told what to buy, for how much and from whom.
 - **Locked boxes** (26.52.79, not checked in game yet): your Flow key leaves them alone, and Flow says what opens each one.
 - **A "!" you can trust** (26.52.77, not checked in game yet): the yellow "!" over a mob means it drops something that starts a quest, and now only
-  when that's likely enough to kill for. Point at the mob for what, which quest and how likely.
+  when that's likely enough to kill for. Point at the mob for what, which quest and how likely. Questie's own line for the hopeless ones is
+  gone from the mobs' tooltips too (26.53.65), with its "!" for drops off.
 - **An upgrade you'd rather sell** (26.52.76, not checked in game yet): "Sell it, don't wear it" on a right-click in Flow Improvements, and it's
   listed on the auction house instead of put on. An upgrade worth 5g or more to you (2g while you save for riding) waits for that choice by itself.
 - **The pouch, the keyring, and the cooldowns' own menu** (26.52.75, not checked in game yet): Flow Top Bar's bag slots have your

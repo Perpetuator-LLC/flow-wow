@@ -78,7 +78,7 @@ local function questieQuest()
 end
 ns:Register("setupItem", "questieDropIcons", {
     order = 46, label = "Questie: \"!\" at every mob that drops a quest item",
-    why = "Off: no ! all over the map for quests that start from a drop. Flow says it once instead: a \"quest drop\" line in the Flow Tracker when those mobs are near you, and a ! on their nameplates.",
+    why = "Off: no ! all over the map for quests that start from a drop. Flow says it once instead: a \"quest drop\" line in the Flow Tracker when those mobs are near you, and a ! on their nameplates. A drop too rare to kill for has no line in a mob's tooltip either.",
     available = function() return Questie and Questie.db and Questie.db.profile and Questie.db.profile.enableAvailableItems ~= nil end,
     isOn = function() return Questie.db.profile.enableAvailableItems ~= false end,
     set = function(on)
@@ -86,6 +86,7 @@ ns:Register("setupItem", "questieDropIcons", {
         profile.enableAvailableItems = on and true or false
         local qq = questieQuest()
         if qq and qq.ToggleAvailableQuests then pcall(qq.ToggleAvailableQuests, on and true or false) end
+        ns.dropLines.Follow()   -- (its lines on mobs for rare drops: out, or back)
     end,
     suggested = false, isNew = true,
     default = function() return true end,

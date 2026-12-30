@@ -1368,7 +1368,8 @@ end
 -- quest id -> { item, itemId, mobs = { names }, spawns = { tables }, list = { { id, name, rate, spawns } }, objects = { spawns },
 --   kinds, zones = how many kinds of mob drop it and over how many zones, many = Questie: too many sources } or false
 local dropCache = {}
-function Q:DropInfo(q)
+-- breathe: called between the mobs (ns.perf.Spread's), for a caller that works over frames (DropLines.lua).
+function Q:DropInfo(q, breathe)
     if not (q and q.dropItem) then return nil end
     local c = dropCache[q.id]
     if c ~= nil then return c or nil end
@@ -1388,6 +1389,7 @@ function Q:DropInfo(q)
                 if not zones[zone] then zones[zone] = true; info.zones = info.zones + 1 end
             end
         end
+        if breathe then breathe() end
     end
     for _, objId in ipairs(item.objectDrops or {}) do
         local o = self:QuestieGet("GetObject", objId)

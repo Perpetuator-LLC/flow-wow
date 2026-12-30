@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.64; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.65; unchecked)
 
+- [ ] (26.53.65) With "Questie: ! at every mob that drops a quest item" off (Flow Settings, Suggested WoW settings), about half a minute after a `/reload` point at a Bloodscalp troll in Stranglethorn. **See:** no "[35] Crystal in the Mountains"; with Ctrl, Flow's grey
+  line about the pendant, last. Point at a mob of a quest in your log, and at a quest giver. **See:** their lines as before. Turn the setting on and point at the troll. **See:** Questie's line is back; off again, wait a few seconds: gone.
+  Hand in a quest or gain a level, point again. **See:** still gone. **(unchecked)**
+- [ ] (26.53.65) `/reload`, then read the diagnostics. **See:** the "quest drop: Pendant of Myzrael" line ends "Questie's line: hidden on all 287"; "Questie's lines for rare drops: hidden ..., listening" with a longest of a few ms; no "SHOWS on"; no blocked action. **(unchecked)**
 - [ ] (26.53.63) In Stranglethorn Vale with the step for Bloody Bone Necklaces, click its eye (or leave it on from before) and point at it. **See:** eleven kinds named or counted, and one line on what the key finds. Stand near Bloodscalp trolls that aren't
   among the first two names of the macro, nameplates off (V), and press the key. **See:** one is targeted and nothing is cast; the next press casts your tag spell. Then `/reload`: "--- look" says how often "/target Bloodscalp" found one. **(unchecked)**
 - [ ] (26.53.63) Press the key with a Bloodscalp Tiger the nearest. **See:** at most it's targeted, "Bloodscalp Tiger: not one you need", never a spell on it. With nameplates on and the Tiger's in sight: the key doesn't take it. **(unchecked)**
@@ -241,7 +245,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.3) Click your Cat set's icon, then put on a better piece for it from your bags, by hand, with your shirt or tabard slot empty. **See:** in a second or two, "Your Feral (Cat) set now has what you're wearing", and after a
   `/reload` the diagnostics' "--- keep sets" says how the game answers for an empty slot ("nothing at all": that was the cause; "nil": it was something else).
 - [ ] (26.53.2) In Stranglethorn with the Green Hills quests in your log, point at a Bloodscalp troll. **See:** "Flow: Green Hills pages: ... you need, about 1 in ... kills drops one" and "Hold Ctrl for details", no line about the Pendant of
-  Myzrael (Questie's own green "[35] Crystal in the Mountains" stays). Hold Ctrl. **See:** which pages, which chapters, and last the pendant, "rarely"; let go: short again.
+  Myzrael (nor, since 26.53.65, Questie's own "[35] Crystal in the Mountains", with its "!" for drops off). Hold Ctrl. **See:** which pages, which chapters, and last the pendant, "rarely"; let go: short again.
 - [ ] (26.53.2) Put one of the pages you need in your bank or mail, close it, point at the troll with Ctrl. **See:** that page isn't in the list.
 - [ ] (26.53.2) Point at a mob that drops one thing for one quest. **See:** its line as before, "... from it", and with Ctrl who else drops it. On a camp's row in the Flow Tracker with Ctrl: the tooltip stays on the screen.
 - [ ] (26.53.1) Wear your Cat set, note one ring and your trinkets, press Build sets under your bags. **See:** each spec's gear goes on in turn, a line for each, then "Your own gear is back on." and it is, each ring on its finger. Click the

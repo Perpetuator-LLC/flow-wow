@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.65
+
+Not checked in game yet:
+
+- **"Crystal in the Mountains" is gone from the mobs' tooltips.** That line was Questie's: 287 kinds of mob can drop the pendant that starts the quest, each hardly ever, and it stood on all of them. With "Questie: ! at every mob that drops a quest item" off, a mob's tooltip no longer names a quest whose item is too rare to kill for. That goes for every such quest, whatever your class or side.
+- **What helps you stays:** a quest whose item is worth killing for, your own quests, whoever gives or sells something that starts one, and the item itself: loot the pendant and it says what it starts. Hold Ctrl on a mob and Flow still says it can drop it, rarely.
+- Turn that setting on, in Flow or in Questie, and Questie's lines are all back at once. Nothing of Questie's is changed on your disk.
+- The diagnostics say for each such quest whether its line is hidden.
+
 ## 26.53.64
 
 - **One of Flow's own checks failed when the eye was on the Flow Tracker's title bar.** The title bar was right and the check was out of date: a long title stops before the eye, before the map button in a dungeon, or before the number of locked steps. All of these are checked now, whatever is on your route.

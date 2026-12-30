@@ -16,7 +16,7 @@
 --     world drop. (On that day the real ones had 17 kinds of mob at most, the world drops 35 and up.) Questie's
 --     own "too many sources" list counts as one too.
 -- One that isn't worth it gets no "!" and no line: with Ctrl the mob's tooltip says quietly that it can drop it, rarely
--- (without Ctrl nothing, 26.53.2: "this tooltip is too much").
+-- (without Ctrl nothing, 26.53.2: "this tooltip is too much"). Questie's own line for it: DropLines.lua (26.53.65).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -182,9 +182,10 @@ function DC.Lines(drops, since)
             if worth and marked == 1 or not words then words, first = w, m.name end
         end
         local s = since and since[d.quest.id]
-        out[#out + 1] = string.format("  quest drop: %s starts %s [%s]: %d kind(s) of mob marked with a !, %d too rare; %s: %s; %s", tostring(d.info.item),
+        out[#out + 1] = string.format("  quest drop: %s starts %s [%s]: %d kind(s) of mob marked with a !, %d too rare; %s: %s; %s%s", tostring(d.info.item),
             tostring(d.quest.name), tostring(d.quest.id), marked, quiet, tostring(first), tostring(words),
-            s and string.format("counts since %s at level %s: %s", date("%d %b %H:%M", s.at), tostring(s.lv), tostring(s.why)) or "since when isn't known")
+            s and string.format("counts since %s at level %s: %s", date("%d %b %H:%M", s.at), tostring(s.lv), tostring(s.why)) or "since when isn't known",
+            quiet > 0 and ("; " .. ns.dropLines.Word(d.quest.id)) or "")
     end
     return out
 end
