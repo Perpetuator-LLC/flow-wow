@@ -83,6 +83,7 @@ function MM.ToPost()
     if not (P and P.List) then return 0, nil end
     local ok, list = pcall(P.List)
     list = ok and list or {}
+    MM.listed = list
     return #list, (P.FirstLive and P.FirstLive(list)) or list[1]   -- (26.52.9: the first whose price is this visit's read)
 end
 

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A plan for gold, wherever you are** (26.53.53, not checked in game yet): `/flow gold`, or Gold in the Flow menu. What you're saving for, what to list, what's still up, and the best farm you can do
+  alone with how long the rest takes there; click it for the arrow. Under it what makes you the most gold an hour, and mobs worth a try for what they drop.
 - **Short step tooltips** (26.53.52, not checked in game yet): point at a step and it says what to do, how many and how far, in eight lines at most. Hold Ctrl for everything else: why it's on your route, every mob with its chance, the quest's text.
 - **Where each boss stands** (26.53.47, not checked in game yet): point at a boss in Flow Dungeon Map and a circle shows it on the dungeon's picture; go down the list and see the way through.
   Every boss of the floor is a small skull with the list's number, dimmed once you've beaten it this run. Spots Flow is only roughly sure of say "about here".
@@ -61,7 +63,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   window, and it's the first thing to post, at Flow's price, even if Flow would have kept it. Outgrown reagents in your profession pouch are offered too.
 - **Quick fingers get the right spell** (26.53.23, not checked in game yet): the keys you hold as you press a button's key
   decide the spell, however fast you let go. Ctrl + Shift + F could cast plain F's.
-- **What makes you the most gold an hour** (26.53.16, not checked in game yet): at the top of Flow Auctions' Market view. Your zones and dungeons, the beasts you
+- **What makes you the most gold an hour** (26.53.16, not checked in game yet): in Flow Auctions' Gold view. Your zones and dungeons, the beasts you
   skin, and the herbs and ore you can gather, tried or not, best first, with how much time is behind each number.
 - **A trip across the sea does the town too** (26.53.15, not checked in game yet): trained in Moonglade and flown on to Thunder Bluff, the route has your bank and hand-in there before
   the hearthstone home. Only what's in that city or a short walk away; the rest waits until you're back.
@@ -760,9 +762,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   prices and per hour, split into kills, skinning, herbs, mining, fishing, chests and coin, with the
   things that brought most. `/flow farming 30` for 30 days. From 26.53.16 it also says how long you spent on kills,
   skinning, herbs, ore and fishing there.
-- **What makes you the most gold an hour**: the top of Flow Auctions' Market view (and the end of `/flow farming`) answers it for
-  this character, best first: each zone or dungeon of your last 7 days, lucky drops left out and named; each beast you've skinned,
-  what its corpse and skin are worth over what a kill of it takes you; and the herbs and ore your skill can gather, tried or not, with
+- **A plan for gold**: Flow Auctions' Gold view, which opens anywhere (`/flow gold`, the Flow menu's Gold, a right-click on "Learn riding", its line in Flow Improvements). At its top, in order: what you're
+  saving for, sold auctions in your mailbox, what to list and what it should bring, your auctions still up, the best farm you can do alone, and how long the rest would take there, if everything sells and if
+  nothing does. Click a farm, a mob, a zone or a herb and your waypoint is set there. Away from an auction house it says how old the prices are. At the bottom, mobs worth a try: they drop something that
+  sells, and since nobody has counted how often, Flow says so and what one is worth, never a gold an hour.
+- **What makes you the most gold an hour**: under that plan (and the end of `/flow farming`) answers it for
+  this character, best first: each zone or dungeon of your last 7 days, lucky drops left out and named; each mob you've looted or skinned,
+  what its corpse (and skin) are worth over what a kill of it takes you; and the herbs and ore your skill can gather, tried or not, with
   what one is worth and where it grows (from Questie, when you have it). Little time says "only 0.6 h" or "only 9 skinned"; a herb you
   never picked says "not tried" and gets no gold an hour. Prices are today's listings after the cut, not sales.
 - **Lasting bonuses, as the game says them**: `/flow boons` gathers what the game itself says about the Cozy
@@ -1692,7 +1698,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
 - **Professions:** `/flow professions` (`/flow prof`; `plan`, `remind`), `/flow craftplan`,
   `/flow batch`, `/flow gather`, `/flow held`.
 - **Auctions and gold:** `/flow auctions`, `/flow trader`, `/flow price <item>`, `/flow ah`,
-  `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`, `/flow buylog`,
+  `/flow gold`, `/flow market`, `/flow posts`, `/flow book <item>`, `/flow farming`, `/flow trades`, `/flow mail`, `/flow buylog`,
   `/flow exp`, `/flow money`, `/flow materials`.
 - **Fights and groups:** `/flow meter`, `/flow meters`, `/flow deaths`, `/flow threat`, `/flow combo`,
   `/flow speed`, `/flow fights`, `/flow log`, `/flow party`, `/flow invites`.

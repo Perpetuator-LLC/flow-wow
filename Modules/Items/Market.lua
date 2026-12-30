@@ -321,15 +321,13 @@ end
 -- The page, made inside Flow Auctions' window (AuctionHub.lua): no title bar, strata or place of its own.
 local function build(parent)
     local f = CreateFrame("Frame", "FlowMarket", parent)
-    local top = ns.goldHour.H
-    f:SetSize(680, top + 62 + M.ROWS * 20 + 24)
+    f:SetSize(680, 62 + M.ROWS * 20 + 24)
     f.bg = f:CreateTexture(nil, "BACKGROUND")
     f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.94)
     f:EnableMouse(true)
-    ns.goldHour.Build(f)
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.note:SetPoint("TOPLEFT", 10, -top - 6); f.note:SetPoint("TOPRIGHT", -10, -top - 6)
+    f.note:SetPoint("TOPLEFT", 10, -6); f.note:SetPoint("TOPRIGHT", -10, -6)
     f.note:SetJustifyH("LEFT")
     f.note:SetHeight(26)
     local function cells(owner, font)
@@ -345,14 +343,14 @@ local function build(parent)
         return out
     end
     f.header = CreateFrame("Frame", nil, f)
-    f.header:SetPoint("TOPLEFT", 10, -top - 38); f.header:SetPoint("TOPRIGHT", -10, -top - 38)
+    f.header:SetPoint("TOPLEFT", 10, -38); f.header:SetPoint("TOPRIGHT", -10, -38)
     f.header:SetHeight(16)
     f.header.cells = cells(f.header, "GameFontNormalSmall")
     for _, c in ipairs(M.COLS) do f.header.cells[c[1]]:SetText(c[2]) end
     f.rows = {}
     for i = 1, M.ROWS do
         local r = CreateFrame("Button", nil, f)
-        r:SetPoint("TOPLEFT", 10, -top - 56 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -10, -top - 56 - (i - 1) * 20)
+        r:SetPoint("TOPLEFT", 10, -56 - (i - 1) * 20); r:SetPoint("TOPRIGHT", -10, -56 - (i - 1) * 20)
         r:SetHeight(20)
         r.cells = cells(r, "GameFontHighlightSmall")
         r:SetScript("OnEnter", function(self)
@@ -401,7 +399,6 @@ function M.Fill(kept)
     local now = time()
     if not (kept == true and M.rows) then
         M.rows = M.Gather(now)
-        ns.goldHour.Fill(f)
     end
     local rows = M.rows
     M.offset = M.Offset(M.offset, 0, #rows, M.ROWS)

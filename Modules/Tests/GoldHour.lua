@@ -1,6 +1,6 @@
--- Self-tests for what makes you the most gold an hour (26.53.16, Modules/Items/GoldHour.lua), over Flow Auctions'
--- Market view. Same harness as Modules/Tests.lua. The numbers are made up; nothing saved is read or changed but in the
--- last two, which only read.
+-- Self-tests for what makes you the most gold an hour (26.53.16, Modules/Items/GoldHour.lua), in Flow Auctions'
+-- Gold view (its page and its clicks: Tests/GoldPlan.lua). Same harness as Modules/Tests.lua. The numbers are made up;
+-- nothing saved is read or changed but in the last one, which only reads.
 --
 -- "What is the fastest way that we have found to make gold? Is it running dungeons? Is it gathering herbs? Is it
 -- skinning? From what areas?"
@@ -47,6 +47,34 @@ ns:Register("test", "gold an hour: a beast's corpse and skin over a kill's own t
     has(t, G.MobTip(few, coin, name), "A hint: only 6 skinned and 4 kills timed", "a hint says so")
 end)
 
+ns:Register("test", "gold an hour: a mob you only loot counts too, by what its drops sell for", function(t)
+    local G, F = ns.goldHour, ns.farmLog
+    local function value(id) return ({ [1] = 11000, [2] = 50, [3] = 200 })[id] end
+    local kill = { secs = 50, walk = 10, n = 12 }
+    -- 40 elementals looted whole: 6 earths at 1.1g.
+    local m = G.Mob({ a = 40, l = { [1] = 6 } }, kill, nil, value, F.Luck)
+    if not m then return t:ok(false, "a mob looted 40 times is listed with no skin at all") end
+    t:near(m.each, 1650, 0.01, "6 of 40 had one: what a kill brings"); t:near(m.perHour, 99000, 0.5, "a kill a minute")
+    t:ok(m.hint == nil and m.skin == nil and m.skinned == 0, "40 looted is no hint, and nothing is said of a skin")
+    m.name = "Test Elemental"
+    t:eq(select(2, G.MobCells(m, coin)), "99000c, 40 looted", "its line says what stands behind it")
+    t:ok(G.Say({ kind = "mobs", row = m }, coin):find("kill Test Elemental", 1, true) == 1, "not 'kill and skin'")
+    local tip = table.concat(G.MobTip(m, coin, name), " ")
+    t:ok(not tip:find("skin", 1, true) and tip:find("item1 15%", 1, true) ~= nil, "the tip: its loot, no skin: " .. tip)
+    -- Too few, and luck.
+    t:eq(G.Mob({ a = 9, l = { [1] = 6 } }, kill, nil, value, F.Luck), nil, "9 looted says nothing yet")
+    local few = G.Mob({ a = 12, l = { [2] = 12 } }, kill, nil, value, F.Luck)
+    t:ok(few and few.hint, "12 looted is a hint"); t:eq(few and G.Behind(few), "only 12 looted", "and says so")
+    local once = G.Mob({ a = 40, l = { [1] = 1, [2] = 20 } }, kill, nil, value, F.Luck)
+    t:ok(once and once.lucky[1] and once.lucky[1].id == 1 and once.each < 30, "one that came once is luck, not a farm")
+    has(t, G.MobTip(once or m, coin, name), "Left out as luck (came once or twice, worth a lot): item1", "and that's said")
+    -- Skinned by another character of yours: this one can't.
+    local e = { a = 40, l = { [2] = 20 }, s = 40, k = { [3] = 40 }, g = "Skinning" }
+    local with, bare = G.Mob(e, kill, nil, value, F.Luck), G.Mob(e, kill, nil, value, F.Luck, true)
+    t:ok(with and bare and with.each == 225 and bare.each == 25, "without Skinning only its loot counts")
+    t:eq(G.Mob({ s = 40, k = { [3] = 40 } }, kill, nil, value, F.Luck, true), nil, "and nothing when it was only skinned")
+end)
+
 ns:Register("test", "gold an hour: herbs and ore, tried or not, and where they grow", function(t)
     local G = ns.goldHour
     -- Questie's own shape: a name and spawns by area; two objects of one kind.
@@ -90,7 +118,7 @@ ns:Register("test", "gold an hour: the best is said first, a hint as a hint, and
     t:eq(#runs, 2, "herbs or ore of a zone with ten minutes of it; not its kills"); t:ok(runs[1].zone == "A" and runs[1].hint, "best first, 20 minutes a hint")
     t:ok(runs[2].source == "mining" and not runs[2].hint, "2.5 hours of ore is none")
     local d = { zones = { { zone = "Dungeon", perHour = 9000, secs = 1800, hint = true, lucky = {} }, { zone = "Moor", perHour = 5000, secs = 9000, lucky = {} } },
-        mobs = { { name = "Raptor", perHour = 7000, skinned = 60 } }, runs = {}, nodes = { { name = "Goldthorn", each = 900, picked = 4 }, { name = "Firebloom", each = 700, picked = 0 } } }
+        mobs = { { name = "Raptor", perHour = 7000, skin = 5, skinned = 60 } }, runs = {}, nodes = { { name = "Goldthorn", each = 900, picked = 4 }, { name = "Firebloom", each = 700, picked = 0 } } }
     local best, sure = G.Best(d)
     t:ok(best and best.row.zone == "Dungeon" and sure and sure.row.name == "Raptor", "the best of all, and the best that's more than a hint")
     local say = G.Headline(d, coin)
@@ -103,7 +131,7 @@ ns:Register("test", "gold an hour: the best is said first, a hint as a hint, and
     -- The lists: what isn't known yet, what this character can't do, and five lines at most.
     local empty = { zones = {}, mobs = {}, runs = {}, nodes = {} }
     t:eq(G.ListOf("zones", nil, {}, coin, name)[1].left, "Working it out...", "still working")
-    t:eq(G.ListOf("mobs", empty, {}, coin, name)[1].left, "This needs Skinning.", "no Skinning")
+    t:ok(G.ListOf("mobs", empty, {}, coin, name)[1].left:find("Loot 10", 1, true) ~= nil, "no Skinning: looting fills it")
     t:eq(G.ListOf("nodes", empty, {}, coin, name)[1].left, "This needs Herbalism or Mining.", "no gathering")
     t:ok(G.ListOf("mobs", empty, { Skinning = true }, coin, name)[1].left:find("Skin 5", 1, true) ~= nil, "Skinning and nothing skinned: what fills it")
     local many = { zones = {}, mobs = {}, runs = {}, nodes = d.nodes }
@@ -145,52 +173,11 @@ ns:Register("test", "gold an hour: works with no Questie", function(t)
     t:ok(ok, "no error" .. (ok and "" or (": " .. tostring(err)))); t:ok(nodes[1].where and #nodes[1].where == 0, "no places, said as not known")
 end)
 
-ns:Register("test", "click: Flow Auctions' Market view says what makes the most gold an hour, and explains each line", function(t)
-    if InCombatLockdown() then return end
-    local H, M, G = ns.auctionHub, ns.market, ns.goldHour
-    local putBack = H.Keep()
-    local gather, rows0, offset0, now0, start0 = M.Gather, M.rows, M.offset, G.Now, G.Start
-    local d = { zones = { { zone = "Test Moor", perHour = 23400, secs = 3600, hint = true, lucky = {}, row = { by = { kills = 100 }, coin = 0, items = {}, acts = {} } } },
-        mobs = { { name = "Test Raptor", perHour = 36900, skinned = 83, kills = 30, fight = 40, walk = 16, secs = 56, skin = 200, loot = 100, looted = 50, parts = {} } },
-        runs = {}, nodes = { { name = "Test Herb", prof = "Herbalism", skill = 1, each = 1600, picked = 0, where = {} } } }
-    local after
-    M.Gather = function() return {} end
-    G.Now = function() return after and d or nil end
-    G.Start = function(fn) after = after or fn return true end
-    local ok, err = pcall(function()
-        G.Now = function() return nil end
-        H:Show("market")
-        local f = M._Frame()
-        local g = f and f.gold
-        t:ok(g and g:IsShown(), "the lists stand on the Market page itself")
-        if not g then return end
-        t:ok((g.say:GetText() or ""):find("working it out", 1, true) ~= nil, "while it's worked out, it says so")
-        G.Now = function() return d end
-        t:ok(type(after) == "function", "opening the view starts it"); after()
-        t:ok((g.say:GetText() or ""):find("Test Raptor", 1, true) ~= nil, "the best of all in the sentence: " .. tostring(g.say:GetText()))
-        t:eq(g.cols.zones.rows[1].left:GetText(), "Test Moor", "a zone"); t:eq(g.cols.mobs.rows[1].left:GetText(), "Test Raptor", "a beast")
-        t:ok((g.cols.nodes.rows[1].right:GetText() or ""):find("not tried", 1, true) ~= nil, "a herb you haven't tried")
-        t:ok(not g.cols.mobs.rows[2]:IsShown(), "no empty lines to point at")
-        for key, c in pairs(g.cols) do
-            for _, r in ipairs({ c.head, c.rows[1] }) do
-                local fine, why = pcall(r:GetScript("OnEnter"), r)
-                t:ok(fine and GameTooltip:NumLines() >= 2, "pointing at a line of " .. key .. " explains it" .. (fine and "" or (": " .. tostring(why))))
-                r:GetScript("OnLeave")(r)
-            end
-        end
-        H:Hide()
-    end)
-    G.Now, G.Start = now0, start0
-    M.Gather, M.rows, M.offset = gather, rows0, offset0
-    putBack()
-    t:ok(ok, "the view works" .. (ok and "" or (": " .. tostring(err))))
-end)
-
 ns:Register("test", "gold an hour: the diagnostics print the same comparison", function(t)
     local G = ns.goldHour
     local d = { zones = { { zone = "Test Moor", perHour = 23400, secs = 3600, hint = true, lucky = {}, row = { by = {}, coin = 0, items = {}, acts = {} } } }, mobs = {}, runs = {}, nodes = {}, whole = true }
     local ok, lines = t:runs("the lines build", G.Lines, d)
     if not ok then return end
-    has(t, lines, "Test Moor: ", "a zone's line"); has(t, lines, "kill and skin: 0", "an empty list says it's empty")
+    has(t, lines, "Test Moor: ", "a zone's line"); has(t, lines, "mobs, looted and skinned: 0", "an empty list says it's empty")
     t:ok(not table.concat(lines):find("|c", 1, true), "no colours in the text file")
 end)

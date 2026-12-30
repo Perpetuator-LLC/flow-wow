@@ -1,20 +1,22 @@
 -------------------------------------------------------------------------------
 -- Flow - Items/GoldHour.lua
--- What makes you the most gold an hour: at the top of Flow Auctions' Market view (26.53.16).
+-- What makes you the most gold an hour: in Flow Auctions' Gold view, under the plan (26.53.16; 26.53.53: GoldPlan.lua).
 --
 -- "What is the fastest way that we have found to make gold? Is it running dungeons? Is it gathering herbs? Is it
 -- skinning? From what areas? ... like higher quality leather will sell for more, but maybe we get less. Or, the higher
 -- quality herbs, what areas are they frequently there, or are they disparate?"
 --
--- Three short lists beside each other, each best first, and a sentence over them with the best of all:
+-- Three short lists beside each other, each best first (and a sentence with the best of all for the diagnostics):
 --   1. zones    what an hour in each zone or dungeon brought you this week, luck left out (FarmLog.lua F.Zones)
---   2. mobs     beasts you've fought and skinned: what a corpse and its skin give (DropLog.lua) at today's prices,
---               over a kill's own time: the fight, afterwards, the walk to the next (KillCost.lua). This sets poor
---               leather quickly against good leather slowly
+--   2. mobs     what you've fought and looted, beasts you skin and any other (26.53.53): what a corpse and its skin give
+--               (DropLog.lua) at today's prices, over a kill's own time: the fight, afterwards, the walk to the next
+--               (KillCost.lua). This sets poor leather quickly against good leather slowly, and either against a mob
+--               whose drops sell
 --   3. nodes    herbs and ore your skill can gather, tried or not: the price of one, and where it grows and in how
 --               many places (Questie's data read as it is, never copied; your own spots). How many are up at once
 --               isn't known, so there is no gold an hour here until you've gathered: then your own rate (FarmLog.lua's
 --               time by what you did) stands over them, zone by zone
+-- And mobs you haven't tried whose drops sell, with no gold an hour made up: MobDrops.lua, a step of the same job.
 -- Prices are F.Value's: today's listing after the house's cut, or a vendor's when that's more. A listing isn't a sale:
 -- said once, over the lists; what goes slower than you'd bring it says "slow".
 --
@@ -36,6 +38,7 @@ G.SKINS_SURE = 20   -- skinned before it's more than a hint
 G.KILLS = 3         -- its fights timed before it's listed
 G.KILLS_SURE = 5
 G.CORPSES = 10      -- corpses looted whole before their loot counts
+G.CORPSES_SURE = 30 -- and before a mob you don't skin is more than a hint
 G.PICKS = 20        -- fewer than this many of a herb or ore going an hour is slow (about what an hour of gathering brings)
 
 -------------------------------------------------------------------------------
@@ -59,29 +62,33 @@ function G.Sales(items, lucky, secs, rate)
     return out, unknown
 end
 
--- One beast. e: its DropLog entry; kill: K.Kill's; walk: the walk to any mob (its own when known); value(id); luck: F.Luck.
--- -> { perHour, secs, skin, loot (copper a corpse; nil: too few looted whole), skinned, looted, kills, walk, anyWalk,
---      hint, parts = { { id, share, v (copper a corpse) } }, lucky } or nil
-function G.Mob(e, kill, walk, value, luck)
-    if not (e and kill) or (e.s or 0) < G.SKINS or kill.n < G.KILLS then return nil end
-    local m = { skinned = e.s, looted = e.a or 0, kills = kill.n, fight = kill.secs, walk = kill.walk or walk, anyWalk = not kill.walk or nil,
-                skin = 0, parts = {}, lucky = {} }
+-- One kind of mob. e: its DropLog entry; kill: K.Kill's; walk: the walk to any mob (its own when known); value(id); luck: F.Luck;
+-- bare: you can't skin it (its skin came to another character of yours).
+-- -> { perHour, secs, skin (nil: not one you skin), loot (copper a corpse; nil: too few looted whole), skinned, looted, kills,
+--      walk, anyWalk, hint, parts = { { id, share, v (copper a corpse) } }, lucky } or nil
+function G.Mob(e, kill, walk, value, luck, bare)
+    if not (e and kill) or kill.n < G.KILLS then return nil end
+    local skins = not bare and (e.s or 0) >= G.SKINS
+    if not skins and (e.a or 0) < G.CORPSES then return nil end
+    local m = { skinned = skins and e.s or 0, looted = e.a or 0, kills = kill.n, fight = kill.secs, walk = kill.walk or walk, anyWalk = not kill.walk or nil,
+                skin = skins and 0 or nil, parts = {}, lucky = {} }
     m.secs = kill.secs + (m.walk or 0)
     if m.secs <= 0 then return nil end
-    for id, n in pairs(e.k or {}) do
+    for id, n in pairs(skins and e.k or {}) do
         local v = (value(id) or 0) * n / e.s
         m.skin = m.skin + v
         m.parts[#m.parts + 1] = { id = id, share = n / e.s, v = v, skin = true }
     end
     if m.looted >= G.CORPSES then
-        local items, total = {}, m.skin * m.looted
+        local skin = m.skin or 0
+        local items, total = {}, skin * m.looted
         for id, n in pairs(e.l or {}) do
             local v = (value(id) or 0) * n
             items[#items + 1] = { id = id, n = n, v = v, from = { kills = n } }
             total = total + v
         end
         local left, lucky = luck(items, total, m.secs * m.looted)
-        m.loot, m.lucky = math.max(0, left / m.looted - m.skin), lucky
+        m.loot, m.lucky = math.max(0, left / m.looted - skin), lucky
         local out = {}
         for _, it in ipairs(lucky) do out[it.id] = true end
         for _, it in ipairs(items) do
@@ -89,8 +96,9 @@ function G.Mob(e, kill, walk, value, luck)
         end
     end
     table.sort(m.parts, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.id < b.id end)
-    m.perHour = (m.skin + (m.loot or 0)) / m.secs * 3600
-    m.hint = (m.skinned < G.SKINS_SURE or m.kills < G.KILLS_SURE) or nil
+    m.each = (m.skin or 0) + (m.loot or 0)
+    m.perHour = m.each / m.secs * 3600
+    m.hint = m.kills < G.KILLS_SURE or (skins and m.skinned < G.SKINS_SURE) or (not skins and m.looted < G.CORPSES_SURE) or nil
     return m.perHour > 0 and m or nil
 end
 
@@ -145,11 +153,13 @@ end
 local function hours(secs) return string.format("%.1f h", secs / 3600) end
 local function many(n, one, more) return string.format("%d %s", n, n == 1 and one or (more or one .. "s")) end
 
+-- How much stands behind a mob's number: "83 skinned", "only 12 looted".
+function G.Behind(m) return string.format("%s%d %s", m.hint and "only " or "", m.skin and m.skinned or m.looted, m.skin and "skinned" or "looted") end
 -- One of the best, for the sentence: "kill and skin Highland Fleshstalker, about 2.9g while they keep coming (83 skinned)"
 function G.Say(b, coin)
     local r = b.row
     if b.kind == "mobs" then
-        return string.format("kill and skin %s, about %s while they keep coming (%s%d skinned)", r.name, coin(r.perHour), r.hint and "a hint, only " or "", r.skinned)
+        return string.format("%s %s, about %s while they keep coming (%s%s)", r.skin and "kill and skin" or "kill", r.name, coin(r.perHour), r.hint and "a hint, " or "", G.Behind(r))
     end
     local what = b.kind == "runs" and (G.RUNS[r.source]:lower() .. " in " .. r.zone) or r.zone
     return string.format("%s, %s (%s%s)", what, coin(r.perHour), r.hint and "a hint, only " or "over ", hours(r.secs))
@@ -177,7 +187,7 @@ end
 -- A line's two halves. -> left, right
 function G.ZoneCells(z, coin) return z.zone, string.format("%s, %s%s", coin(z.perHour), z.hint and "only " or "", hours(z.secs)) end
 function G.MobCells(m, coin)
-    return m.name, string.format("%s, %s%d skinned%s", coin(m.perHour), m.hint and "only " or "", m.skinned, m.slow and ", slow" or "")
+    return m.name, string.format("%s, %s%s", coin(m.perHour), G.Behind(m), m.slow and ", slow" or "")
 end
 function G.RunCells(r, coin)
     return G.RUNS[r.source] .. ", " .. r.zone, string.format("%s an hour, %s%s", coin(r.perHour), r.hint and "only " or "", hours(r.secs))
@@ -222,9 +232,9 @@ function G.ZoneTip(z, coin, name)
 end
 function G.MobTip(m, coin, name)
     local out = {}
-    out[1] = string.format("About %s an hour if there's always a next one: %d s a kill, %s a kill with its skin.", coin(m.perHour),
-        math.floor(m.secs + 0.5), coin(m.skin + (m.loot or 0)))
-    if m.hint then out[#out + 1] = string.format("A hint: only %d skinned and %s timed.", m.skinned, many(math.floor(m.kills + 0.5), "kill")) end
+    out[1] = string.format("About %s an hour if there's always a next one: %d s a kill, %s a kill%s.", coin(m.perHour),
+        math.floor(m.secs + 0.5), coin(m.each), m.skin and " with its skin" or "")
+    if m.hint then out[#out + 1] = string.format("A hint: %s and %s timed.", G.Behind(m), many(math.floor(m.kills + 0.5), "kill")) end
     out[#out + 1] = string.format("The time: %d s fighting, looting and healing up%s.", math.floor(m.fight + 0.5),
         m.walk and string.format(", %d s walking to it%s", math.floor(m.walk + 0.5), m.anyWalk and " (your usual walk: its own isn't known)" or "") or "; the walk isn't known")
     local skin, loot = {}, {}
@@ -232,12 +242,13 @@ function G.MobTip(m, coin, name)
         local to = p.skin and skin or loot
         if #to < 4 and p.v > 0 then to[#to + 1] = string.format("%s %d%%", tostring(name(p.id)), math.max(1, math.floor(p.share * 100 + 0.5))) end
     end
-    out[#out + 1] = string.format("Its skin, %s: %s.", coin(m.skin), #skin > 0 and table.concat(skin, ", ") or "nothing with a price")
+    if m.skin then out[#out + 1] = string.format("Its skin, %s: %s.", coin(m.skin), #skin > 0 and table.concat(skin, ", ") or "nothing with a price") end
     if m.loot then
         out[#out + 1] = string.format("Its loot, %s: %s. Coin, grey things and gear aren't counted.", coin(m.loot), #loot > 0 and table.concat(loot, ", ") or "nothing with a price")
     else
         out[#out + 1] = string.format("Its loot isn't counted yet (%d of %d corpses).", m.looted, G.CORPSES)
     end
+    if #m.lucky > 0 then out[#out + 1] = string.format("Left out as luck (came once or twice, worth a lot): %s.", tostring(name(m.lucky[1].id))) end
     if m.place then out[#out + 1] = string.format("Most of them: %s, %s.", m.place, many(m.places, "place")) end
     out[#out + 1] = slowLine(m.slow and { m.slow } or {}, name)
     return out
@@ -300,12 +311,18 @@ end
 -- What there is to do, a step at a time: each does a little of d. -> job = { d, steps, at }
 function G.Job()
     local F, K = ns.farmLog, ns.killCost
-    local d = { zones = {}, mobs = {}, runs = {}, nodes = {} }
+    local d = { zones = {}, mobs = {}, runs = {}, nodes = {}, drops = {}, left = {} }
     local job = { d = d, at = 1 }
     local rate = rateOf()
-    local nodes
+    local nodes, pricing
     job.steps = {
-        function() F.Week() end,   -- (the dearest step, by itself; kept, so the next one has it)
+        -- (Pricing your week is the dearest: one thing at a time, this step again until it's done. Kept, so the next has it.)
+        function()
+            pricing = pricing or coroutine.create(function() F.Week(nil, coroutine.yield) end)
+            local ok, err = coroutine.resume(pricing)
+            if not ok then error(err, 0) end
+            if coroutine.status(pricing) ~= "dead" then job.at = job.at - 1 end
+        end,
         function()
             local rows = F.Week()
             d.zones, d.runs = F.Zones(rows), G.Runs(rows, F.MIN_RATE)
@@ -319,8 +336,8 @@ function G.Job()
             if type(my) ~= "number" then return end
             local overall, walk = K.Overall(store, my), K.Walking(store, my)
             for name, e in pairs(ns.db.dropLog or {}) do
-                if (e.s or 0) >= G.SKINS and store[name] and e.g and A.Skill(e.g) then
-                    local m = G.Mob(e, K.Kill(K.Of(store, name, my), nil, overall), walk, F.Value, F.Luck)
+                if store[name] and ((e.s or 0) >= G.SKINS or (e.a or 0) >= G.CORPSES) then
+                    local m = G.Mob(e, K.Kill(K.Of(store, name, my), nil, overall), walk, F.Value, F.Luck, not (e.g and A.Skill(e.g)))
                     if m then
                         m.name = name
                         local top = m.parts[1]
@@ -351,14 +368,17 @@ function G.Job()
             end)
             d.nodes = nodes
             local here = ns.quests.QuestieDB and ns.quests.QuestieDB()
-            -- (Where each lives, last: Questie takes a moment for each. The beasts shown, then the kinds, the dearest first.)
+            -- (Where each lives, last: Questie takes a moment for each. The mobs shown, then the kinds, the dearest first.)
+            job.steps[#job.steps + 1] = function()
+                local names = {}
+                for i = 1, math.min(G.SHOWN, #d.mobs) do names[i] = d.mobs[i].name end
+                ns.mobDrops.Ask(names)
+            end
             for i = 1, math.min(G.SHOWN, #d.mobs) do
                 local m = d.mobs[i]
-                job.steps[#job.steps + 1] = function()
-                    local map, places = ns.zoneGather.HomeOf(m.name)
-                    m.place, m.places = map and mapName(map) or nil, places
-                end
+                job.steps[#job.steps + 1] = function() G.Live(m) end
             end
+            job.steps[#job.steps + 1] = function() ns.mobDrops.Add(job, rate, mapName) end   -- (26.53.53: what you haven't tried)
             for _, n in ipairs(nodes) do
                 for _, id in ipairs(n.objects or {}) do
                     if here and spawns[id] == nil then
@@ -407,10 +427,11 @@ function G.Run(job, budget, clock)
     repeat
         local step = job.steps[job.at]
         if not step then return true end
-        job.at = job.at + 1
-        local ok, err = pcall(step)
+        local this = job.at
+        job.at = this + 1
+        local ok, err = pcall(step)   -- (a step that isn't done sets job.at back to itself)
         local t1 = clock()
-        if t1 - t > (job.slow or 0) then job.slow, job.slowAt = t1 - t, job.at - 1 end
+        if t1 - t > (job.slow or 0) then job.slow, job.slowAt = t1 - t, this end
         t = t1
         if not ok then
             job.err = tostring(err)
@@ -426,18 +447,21 @@ G.last = nil        -- how that went for the view: the frames it took and its sl
 function G.Now() return kept end
 function G.Start(after)
     if going or (kept and GetTime() - at < G.KEEP) then return false end
-    going = G.Job()
+    local job = G.Job()
+    going = job
     local function step()
-        if not going then return end
-        if G.Run(going, G.BUDGET) then
-            G.last = { goes = going.goes, slow = going.slow or 0, slowAt = going.slowAt or 0, steps = #going.steps }
-            kept, at, going = going.d, GetTime(), nil
+        if going ~= job then return end   -- (stopped, and perhaps begun again since)
+        if G.Run(job, G.BUDGET) then
+            G.last = { goes = job.goes, slow = job.slow or 0, slowAt = job.slowAt or 0, steps = #job.steps }
+            kept, at, going = job.d, GetTime(), nil
             if after then after() end
         else ns.perf.After(0, step) end
     end
     ns.perf.After(0, step)
     return true
 end
+-- The view was closed before it was done: the rest isn't worked out. Opened again, it starts over.
+function G.Stop() going = nil end
 
 -------------------------------------------------------------------------------
 -- The diagnostics (the end of "--- farming")
@@ -449,10 +473,11 @@ function G.Lines(d)
         d = job.d
         if not done then G.Settle(d.nodes) end
         d.err = job.err
+        G.lined = d   -- (the plan's lines, just after, go by the same: GoldPlan.lua)
     end
     local coin = ns.Money
     local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
-    local out = { "Flow: gold an hour, as Flow Auctions' Market view has it" .. (d.whole and "" or " (where the herbs and ore grow: not all looked up in the time given)")
+    local out = { "Flow: gold an hour, as Flow Auctions' Gold view has it" .. (d.whole and "" or " (where things live and grow: not all looked up in the time given)")
         .. (d.err and ("; failed: " .. d.err) or "") }
     out[2] = "  " .. (G.Headline(d, coin):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
     local function list(title, rows, cells, tip, max)
@@ -463,9 +488,16 @@ function G.Lines(d)
         end
     end
     list("zones", d.zones, G.ZoneCells, G.ZoneTip, 8)
-    list("kill and skin", d.mobs, G.MobCells, G.MobTip, 8)
+    list("mobs, looted and skinned", d.mobs, G.MobCells, G.MobTip, 8)
     list("gathering, timed", d.runs, G.RunCells, G.RunTip, 8)
     list("herbs and ore your skill can gather", d.nodes, G.NodeCells, G.NodeTip, 8)
+    -- (26.53.53) Mobs whose drops sell and that you haven't tried enough of, and what was looked up and left out.
+    out[#out + 1] = string.format("  drops worth a try: %d (of %d things that sell and could come near your best)", #(d.drops or {}), d.looked or 0)
+    for _, r in ipairs(d.drops or {}) do
+        local l, right = ns.mobDrops.Cells(r, coin, name)
+        out[#out + 1] = string.format("    %s: %s | %s", l, right, table.concat(ns.mobDrops.Tip(r, coin, name), " "))
+    end
+    for _, x in ipairs(d.left or {}) do out[#out + 1] = string.format("    left out: %s: %s", tostring(name(x.id)), x.why) end
     if G.last then
         out[#out + 1] = string.format("  the view's last answer: %d steps over %d frames, the slowest %.1f ms (step %d)", G.last.steps, G.last.goes, G.last.slow, G.last.slowAt)
     end
@@ -473,26 +505,26 @@ function G.Lines(d)
 end
 
 -------------------------------------------------------------------------------
--- Its place in the Market view (Market.lua makes the page and calls these)
+-- Its place in the Gold view (GoldPlan.lua makes the page and calls these)
 -------------------------------------------------------------------------------
-G.TOP, G.LINE = 60, 15              -- the sentence (up to three lines) and the headings; a line
-G.H = G.TOP + G.SHOWN * G.LINE + 6
+G.TOP, G.LINE = 16, 15              -- the headings; a line
+G.H = G.TOP + G.SHOWN * G.LINE
 local COLS = {
     { key = "zones", title = "An hour there brought you", tip = "Your last 7 days by zone or dungeon, at least half an hour there: all you looted at today's prices, over the time you were out. "
         .. "A dear thing that came once or twice is luck and left out; point at a line to see it. Less than 2 hours is a hint." },
-    { key = "mobs", title = "Kill and skin, an hour", tip = "What a corpse and its skin have given you, over the time a kill takes you: the fight, looting and healing up, and the walk to the next. "
-        .. "It holds as long as there's always a next one." },
+    { key = "mobs", title = "Kill and loot, an hour", tip = "What a corpse, and its skin if you skin, has given you, over the time a kill takes you: the fight, looting and healing up, and the walk to the next. "
+        .. "It holds as long as there's always a next one. Coin and gear aren't in it. Click one: the arrow points there." },
     { key = "nodes", title = "Herbs and ore you can gather", tip = "What one of each is worth, the dearest first, and whether you've tried it. How many are up at once isn't known, so an hour of it is only said once "
-        .. "you've gathered for ten minutes in a zone: those lines come first." },
+        .. "you've gathered for ten minutes in a zone: those lines come first. Click one: the arrow points at a place." },
 }
 -- Pure: a list's lines. d: G.Job's d (nil: not yet); has: { [profession] = true }. -> { { left, right, tip = fn, title } }
 function G.ListOf(key, d, has, coin, name)
     local out = {}
-    local function add(rows, cells, tip)
+    local function add(rows, cells, tip, kind)
         for _, r in ipairs(rows) do
             if #out >= G.SHOWN then return end
             local left, right = cells(r, coin)
-            out[#out + 1] = { left = left, right = right, title = left, tip = function() return tip(r, coin, name) end }
+            out[#out + 1] = { left = left, right = right, title = left, tip = function() return tip(r, coin, name) end, kind = kind or key, row = r }
         end
     end
     if not d then return { { left = "Working it out...", right = "" } } end
@@ -501,9 +533,9 @@ function G.ListOf(key, d, has, coin, name)
         if #out == 0 then out[1] = { left = "Half an hour in a zone fills this.", right = "" } end
     elseif key == "mobs" then
         add(d.mobs, G.MobCells, G.MobTip)
-        if #out == 0 then out[1] = { left = has.Skinning and string.format("Skin %d of a beast to see it.", G.SKINS) or "This needs Skinning.", right = "" } end
+        if #out == 0 then out[1] = { left = has.Skinning and string.format("Skin %d of a kind to see it.", G.SKINS) or string.format("Loot %d of a kind to see it.", G.CORPSES), right = "" } end
     else
-        add(d.runs, G.RunCells, G.RunTip)
+        add(d.runs, G.RunCells, G.RunTip, "runs")
         -- (Room is kept for two of the kinds, so what you haven't tried is still there.)
         for i = #out, G.SHOWN - 1, -1 do if #d.nodes >= 2 then out[i] = nil end end
         add(d.nodes, G.NodeCells, G.NodeTip)
@@ -512,68 +544,84 @@ function G.ListOf(key, d, has, coin, name)
     return out
 end
 
-function G.Build(f)
+-- Made inside page f, its headings `top` under the page's top. A line is clicked through click(line) (GoldPlan.lua).
+function G.Build(f, top, click)
     local b = CreateFrame("Frame", nil, f)
-    b:SetPoint("TOPLEFT", 10, -6); b:SetPoint("TOPRIGHT", -10, -6)
+    b:SetPoint("TOPLEFT", 10, -top); b:SetPoint("TOPRIGHT", -10, -top)
     b:SetHeight(G.H)
-    b.say = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    b.say:SetPoint("TOPLEFT"); b.say:SetPoint("TOPRIGHT")
-    b.say:SetHeight(40); b.say:SetJustifyH("LEFT"); b.say:SetJustifyV("TOP")
     b.cols = {}
     local w = (f:GetWidth() - 20 + 12) / #COLS   -- (12 between two lists)
     for c, col in ipairs(COLS) do
         local list = { rows = {} }
-        local function line(i)
-            local r = CreateFrame("Frame", nil, b)
-            r:SetPoint("TOPLEFT", (c - 1) * w, i == 0 and -(G.TOP - 16) or -(G.TOP + (i - 1) * G.LINE))
-            r:SetSize(w - 12, G.LINE)
-            r.right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            r.right:SetPoint("RIGHT"); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
-            r.left = r:CreateFontString(nil, "OVERLAY", i == 0 and "GameFontNormalSmall" or "GameFontHighlightSmall")
-            r.left:SetPoint("LEFT"); r.left:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
-            r.left:SetJustifyH("LEFT"); r.left:SetWordWrap(false)
-            r:EnableMouse(true)
-            r:SetScript("OnEnter", function(self)
-                local l = self.line
-                if not (l and l.tip) then return end
-                ns.Tip(self, "ANCHOR_RIGHT")
-                GameTooltip:AddLine(l.title, 1, 0.82, 0)
-                for _, text in ipairs(l.tip()) do GameTooltip:AddLine(text, 0.85, 0.85, 0.85, true) end
-                GameTooltip:Show()
-            end)
-            r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            return r
+        for i = 0, G.SHOWN do
+            local r = G.LineOf(b, w - 12, i == 0, click)
+            r:SetPoint("TOPLEFT", (c - 1) * w, i == 0 and 0 or -(G.TOP + (i - 1) * G.LINE))
+            if i == 0 then list.head = r else list.rows[i] = r end
         end
-        list.head = line(0)
-        list.head.left:SetText(col.title)
-        list.head.line = { title = col.title, tip = function() return { col.tip } end }
-        for i = 1, G.SHOWN do list.rows[i] = line(i) end
+        G.SetLine(list.head, { left = col.title, right = "", title = col.title, tip = function() return { col.tip } end })
         b.cols[col.key] = list
     end
     f.gold = b
     return b
 end
-
-function G.Paint(f)
+-- One line of a list: words at the left, cut where the right ones begin; pointing at it explains it, a click is click(line).
+function G.LineOf(parent, width, head, click)
+    local r = CreateFrame("Button", nil, parent)
+    r:SetSize(width, G.LINE)
+    r.right = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.right:SetPoint("RIGHT"); r.right:SetJustifyH("RIGHT"); r.right:SetWordWrap(false)
+    r.left = r:CreateFontString(nil, "OVERLAY", head and "GameFontNormalSmall" or "GameFontHighlightSmall")
+    r.left:SetPoint("LEFT"); r.left:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
+    r.left:SetJustifyH("LEFT"); r.left:SetWordWrap(false)
+    if not head then
+        r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+        r.hl:SetAllPoints()
+        r.hl:SetColorTexture(1, 1, 1, 0.08)
+    end
+    r:SetScript("OnEnter", function(self)
+        local l = self.line
+        if not (l and l.tip) then return end
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(l.title, 1, 0.82, 0)
+        for _, text in ipairs(l.tip()) do GameTooltip:AddLine(text, 0.85, 0.85, 0.85, true) end
+        if l.click then GameTooltip:AddLine("Click: " .. l.click, 0.4, 0.8, 1, true) end
+        local hint = ns.priceChart.ClickHint(self)
+        if hint then GameTooltip:AddLine(hint, 0.4, 0.8, 1, true) end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    if click then
+        r:SetScript("OnClick", function(self) if self.line and self.line.click then click(self.line) end end)
+        ns.priceChart.AltClick(r, function(self) local l = self.line return l and l.row and l.row.id end)
+    end
+    return r
+end
+function G.SetLine(r, l)
+    r.line = l
+    r.left:SetText(l and l.left or ""); r.right:SetText(l and l.right or "")
+    r:SetShown(l ~= nil)
+end
+-- Where a mob lives, when that wasn't known yet (its places come with a search of the quest data that takes a moment).
+function G.Live(m)
+    if m.map then return end
+    m.map, m.places = ns.mobDrops.Home(m.name)
+    m.place = m.map and mapName(m.map) or nil
+end
+-- can(kind, row) -> what a click on such a line does, in words, or nil
+function G.Paint(f, can)
     local b = f and f.gold
     if not b then return end
     local d, coin = G.Now(), ns.Money
     local has = {}
     for _, p in ipairs({ "Skinning", "Herbalism", "Mining" }) do has[p] = A.Skill(p) ~= nil end
+    for i = 1, math.min(G.SHOWN, d and #d.mobs or 0) do G.Live(d.mobs[i]) end
     local function name(id) return A.ItemInfo and (A.ItemInfo(id)) or ("item " .. id) end
-    b.say:SetText(d and G.Headline(d, coin) or "|cffffd100Most gold an hour for you:|r working it out...")
     for _, col in ipairs(COLS) do
         local lines = G.ListOf(col.key, d, has, coin, name)
         for i, r in ipairs(b.cols[col.key].rows) do
             local l = lines[i]
-            r.line = l
-            r.left:SetText(l and l.left or ""); r.right:SetText(l and l.right or "")
-            r:SetShown(l ~= nil)
+            if l and l.row then l.click = can and can(l.kind, l.row) or nil end
+            G.SetLine(r, l)
         end
     end
-end
--- The view was opened or read again: what's kept at once, a new answer when that's old.
-function G.Fill(f)
-    G.Paint(f)
-    G.Start(function() if f:IsShown() then G.Paint(f) end end)
 end

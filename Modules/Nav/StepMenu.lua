@@ -20,6 +20,7 @@ local SM = {}
 ns.stepMenu = SM
 
 SM.POINT = "Point the arrow here (your waypoint)"
+SM.GOLD = "A plan for the gold (Flow Auctions)"
 SM.OTHERS = "Other professions, and how they show"
 
 local function pointItem(g, point)
@@ -40,6 +41,8 @@ function SM.Items(g, o)
         N.LaterLevelsItem(g),   -- (26.51.18)
         { text = "Hide this step", func = function() N:Hide(g.key) end },
     }
+    -- (26.53.53) One that waits for gold: what to do for it.
+    if g.unpayable then items[#items + 1] = { text = SM.GOLD, tip = "Flow Auctions' Gold view: what to list, what's still up, and what makes you the most gold an hour.", func = function() ns.goldPlan.Show() end } end
     if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
     return items
 end

@@ -27,8 +27,17 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.52; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.53; unchecked)
 
+- [ ] (26.53.53) Away from any auction house type `/flow gold`; close it; open it again from the Flow menu, Windows, Gold. **See:** Flow Auctions on its Gold tab, no Post next or Buy next. At the top "Learn riding: ... to go" (at 35 to 40 without
+  riding), then numbered things to do with what each brings, your auctions still up, a farm with its zone, and how long the rest takes; a grey line says how old the prices are. Three lists and "Worth a try" under it; nothing cut off or on top of
+  anything else; no stutter as it opens. **(unchecked)**
+- [ ] (26.53.53) Click the farm's line, then a line of "Kill and loot", a zone, a herb, and one under "Worth a try". **See:** each time your waypoint is set where the tooltip said, and the arrow points there. Click "List ... things". **See:** the arrow
+  points at the nearest auctioneer. **(unchecked)**
+- [ ] (26.53.53) Under "Worth a try" (with Elemental Earth carried or posted lately, level 38 or more). **See:** "Rock Elemental or Lesser Rock Elemental, Badlands", its price, "chance not known: try 50 kills". Loot ten of one kind, `/reload`, open it again.
+  **See:** that kind in "Kill and loot", "only 10 looted". **(unchecked)**
+- [ ] (26.53.53) Right-click "Learn riding" while you can't pay for it, "A plan for the gold"; then Flow Improvements, the line "Learn riding: ...". **See:** both open Gold. **(unchecked)**
+- [ ] (26.53.53) Open Gold, walk to an auctioneer and talk to them. **See:** Post next and Buy next are on the bar; "List ... things" opens Sell. Market has only its table. In the diagnostics "--- gold plan" says the same as the tab. **(unchecked)**
 - [ ] (26.53.52) Point at the first step of the Flow Tracker, best one with several things in its area. **See:** eight lines at most: the step with its number and yards, a line a thing with its count, "Hold Ctrl for details". Keep the mouse there and press
   Ctrl. **See:** the whole tooltip at once, and the short one again as you let go. **(unchecked)**
 - [ ] (26.53.52) The same on a row of the Flow Router, a step's number and its area on the world map, a dot of its mobs there, the minimap's mark, the arrow (on the way and once you're there) and the small profession arrow. **See:** each is short, and Ctrl changes each. **(unchecked)**
@@ -147,7 +156,7 @@ master. Parts 1 to 4 are the ones that must pass.
   "--- route changes" has no new "ARROW ...: its way flipped" line with (v26.53.18) or later.
 - [ ] (26.53.17) With "Learning to Ride" in your log and less gold than riding costs, look at the Flow Router, the Flow Tracker and Flow Quest Log. **See:** one locked "Learn riding" (needs 90g), the hand-in locked for the same reason, nothing at the riding trainer
   on the route, no area or mob marks there. With the gold: "Learn riding", then the hand-in; after learning, the hand-in alone. In the diagnostics "--- quests to learn something" names the kind the game gives the objective. **(unchecked)**
-- [ ] (26.53.16) At the auction house open Flow Auctions, Market. **See:** a sentence with what makes you the most gold an hour, three lists under it (zones, kill and skin, herbs and ore), and the table of items below, nothing cut off or on top of anything else. Point at a line of each list and at each heading: it says what the number is made of; a zone with under 2 hours says "only"; a herb you never picked says "not tried" and its zones. No stutter as it opens. In the diagnostics, "--- farming" ends with the same comparison and with "the view's last answer: ... the slowest N ms" (under 20). Turn Questie off and open it again: no zones for the herbs you never picked, and no error. **(unchecked)**
+- [ ] (26.53.16) Open Flow Auctions' Gold tab (26.53.53; it was the top of Market). **See:** three lists under the plan (zones, kill and loot, herbs and ore), nothing cut off or on top of anything else. Point at a line of each list and at each heading: it says what the number is made of; a zone with under 2 hours says "only"; a herb you never picked says "not tried" and its zones. No stutter as it opens. In the diagnostics, "--- farming" ends with the same comparison and with "the view's last answer: ... the slowest N ms" (under 20). Turn Questie off and open it again: no zones for the herbs you never picked, and no error. **(unchecked)**
 - [ ] (26.53.16) Fight and skin for a while, pick a few herbs, ride past a shop. **See:** after a `/reload`, "--- farming" says "timed: kills N min, skinning N min, herbs N min" for the zone, together no more than the time you were there. Leave a thing on a corpse, skin it, loot it again: the thing counts as "kills", the leather as "skinning". **(unchecked)**
 - [ ] (26.53.15) On a trip to a class trainer across the sea, train, then fly to a city over there where you have a hand-in or something in the bank for one. **See:** the trainer first until you've trained; once you land, the bank, the hand-in, then the
   way home, and nothing from outside the city. Pointed at, a step says "Before the way home: it's in the town you're in." Walk about, down the lift and back: the same steps in the same order. After the last one the way home is first. In the diagnostics, "--- broken promises" has nothing new. **(unchecked)**

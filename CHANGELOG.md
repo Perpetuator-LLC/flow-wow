@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.53
+
+Not checked in game yet:
+
+- **A plan for gold, wherever you are.** What makes you the most gold an hour has a tab of its own in Flow Auctions, Gold, and it opens anywhere: type `/flow gold`, click Gold in the Flow menu's windows, right-click "Learn riding" while it waits for its price, or click its line in Flow Improvements. It's no longer at the top of Market.
+- **What to do, in order.** At the top stands what you're saving for (riding: its price, what you have, what's left), then: sold auctions to fetch from your mailbox, what to list from your bags and what that should bring, your auctions still up, and the best farm you can do alone, with where it is, how sure that is and how long the rest would take you there. With nothing to save for, it's the same without the target. A dungeon that brought you more is named in the farm's tooltip: it takes a group.
+- **Click it and go.** A farm, a mob, a zone or a herb you click sets your waypoint there. "List 7 things" points the arrow at the nearest auctioneer, or opens the Sell view when you're at one. Away from an auction house the tab says how old its prices are, and there are no Post and Buy buttons.
+- **Mobs by what their drops sell for.** A mob you don't skin is on the list too, once you've looted 10 of them alone. Under it, "Worth a try": mobs you can farm alone that drop something dear that sells, like rock elementals and Elemental Earth. How often they drop it isn't known until you've counted it, so it says "chance not known: try 50 kills" and what one is worth, never a gold an hour. Which mobs drop what comes from Questie, when you have it; only things Flow follows at the auction house are looked at (what you've carried or posted, or watch with `/flow ah watch`).
+- **Flow Improvements says what's left to save for riding** once you're at riding level and can't pay for it yet.
+
 ## 26.53.52
 
 Not checked in game yet:

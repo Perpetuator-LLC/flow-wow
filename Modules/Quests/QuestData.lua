@@ -251,15 +251,24 @@ function Q:RememberNPC(name, id, spawns, faction)
         npcByName[name] = { id = id, spawns = spawns, friendlyToFaction = faction }
     end
 end
-function Q:NPCsByName(wanted)
+-- (26.53.53) A few milliseconds a frame (it was 300 NPCs, however long they took). while_: goes on only while that says yes,
+-- and from there when somebody asks again (Flow Auctions' Gold view, closed); nil: to the end. done(): once it's over.
+Q.NPC_MS = 4
+local npcScanWhile, npcScanStep, npcScanDone
+function Q:NPCsByName(wanted, while_, done)
     local db = questieDB()
     if not db or not db.NPCPointers then return nil end
     local missing = false
     for _, name in ipairs(wanted) do if npcByName[name] == nil then missing = true end end
     if not missing then return npcByName end
+    if while_ and not while_() then return nil end
+    if npcScanState ~= "running" and npcScanState ~= "paused" then npcScanWhile, npcScanDone = while_, {} end
+    if not while_ then npcScanWhile = nil end
+    if done then npcScanDone[done] = true end
     if npcScanState == "running" then return nil end
+    if npcScanState == "paused" then npcScanState = "running"; npcScanStep() return nil end
     npcScanState = "running"
-    local want = {}
+    local want, clock, t0 = {}, debugprofilestop, 0
     for _, name in ipairs(wanted) do want[name] = true end
     local co = coroutine.create(function()
         local n = 0
@@ -269,19 +278,25 @@ function Q:NPCsByName(wanted)
                 npcByName[npc.name] = { id = id, spawns = npc.spawns, friendlyToFaction = npc.friendlyToFaction }
             end
             n = n + 1
-            if n % 300 == 0 then coroutine.yield() end
+            if n % 300 == 0 or (n % 10 == 0 and clock() - t0 >= Q.NPC_MS) then coroutine.yield() end
         end
         for name in pairs(want) do if npcByName[name] == nil then npcByName[name] = false end end
     end)
     local function step()
+        if npcScanWhile and not npcScanWhile() then npcScanState = "paused" return end
         if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, step) return end
+        t0 = clock()
         local ok, err = coroutine.resume(co)
         if ok and coroutine.status(co) ~= "dead" then C_Timer.After(0, step)
         else
             npcScanState = "done"
             if not ok then ns:Log("quests", "NPC name search failed: " .. tostring(err)) end
+            local told = npcScanDone
+            npcScanDone = {}
+            for fn in pairs(told) do pcall(fn) end
         end
     end
+    npcScanStep = step
     step()
     return nil
 end

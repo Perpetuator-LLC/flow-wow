@@ -275,6 +275,18 @@ function MT.SaveText(level, need, have, read, zone)
     return text, false
 end
 
+-- (26.53.53) What Flow Auctions' Gold view plans for (Items/GoldPlan.lua). Pure on its inputs: s: MT:State's; seen: as in
+-- MT.Price. -> { what, need, level, from } or nil (you can ride, a class quest brings it, or it's far off yet)
+function MT.Goal(s, seen)
+    local step = MT.Next(s, seen)
+    if step ~= "save" and step ~= "riding" then return nil end
+    local need, level, read = MT.Price(seen)
+    return { what = "Learn riding", need = need, level = level,
+        from = read and string.format("%s, the price your riding trainer showed you.", coin(need)) or string.format("About %s, by players' guides: Flow hasn't seen a riding trainer's price yet.", coin(need)) }
+end
+ns:Register("goldGoal", "riding", { order = 10, check = function() return MT.Goal(MT:State(), ns.db.mount.riding) end })
+MT.PLAN = "Flow Auctions, Gold: a plan for it"
+
 ns:Register("advisor", "mount", {
     check = function()
         local s, seen = MT:State(), ns.db.mount.riding
@@ -285,12 +297,19 @@ ns:Register("advisor", "mount", {
                 text = string.format("Your class quest at level %d gives your mount and riding with it, players' guides say: no need to save %s", level, coin(need)),
                 improves = { "Every trip after it is much faster" } } }
         end
-        if step ~= "save" then return {} end
         local have = MT.Have()
+        -- (26.53.53) At riding level the step waits for its price, so what's left to find is said here too, till you have it.
+        if step == "riding" and have < need then
+            return { { importance = 70, hideAs = "riding", open = function() ns.goldPlan.Show() end, openLabel = MT.PLAN,
+                text = string.format("Learn riding: %s%s (you have %s), %s to go", read and "" or "about ", coin(need), coin(have), coin(need - have)),
+                improves = { "Every trip after it is much faster" } } }
+        end
+        if step ~= "save" then return {} end
         -- (The zones are only looked at while you're short, and seldom: F.BestZone keeps its answer.)
         local zone = have < need and ns.farmLog and ns.farmLog.BestZone() or nil
         local text, enough = MT.SaveText(level, need, have, read, zone)
         return { { importance = enough and 40 or 70, text = text, hideAs = enough and "enough" or "save",
+            open = not enough and function() ns.goldPlan.Show() end or nil, openLabel = not enough and MT.PLAN or nil,
             improves = { "Every trip after it is much faster" } } }
     end,
 })

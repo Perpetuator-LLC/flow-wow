@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.52.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.53.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A plan for gold, wherever you are:** `/flow gold` says what you're saving for, what to list, what's still up and the best farm for you with the time it takes; click it and the arrow goes there. Mobs whose drops sell are on it too (not checked in game yet).
 - **Short step tooltips:** point at a step and it says what to do, how many and how far, in eight lines at most; hold Ctrl for why it's on your route, every mob with its chance and the rest (not checked in game yet).
 - **See where each boss stands:** point at a boss in Flow Dungeon Map and a circle shows it on the picture; move down the list and plan your way through. Every boss is a numbered skull, dimmed once beaten (not checked in game yet).
 - **Hand-ins when your quest log needs room:** while it's nearly full, a place with several finished quests comes earlier on your route, if it's worth the walk, and the arrow never leads to a quest you have no slot for (not checked in game yet).
@@ -44,7 +45,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Walks counted by the ground you've walked:** how far the next zone is goes by your own trails, not straight lines over the hills, so walking or flying is judged better (not checked in game yet).
 - **Post anything you pick:** with Flow Auctions open, right-click an item in your bags or drag it onto the window, and post it at Flow's price, even if Flow would have kept it (not checked in game yet).
 - **Quick fingers get the right spell:** the Shift, Ctrl and Alt you hold as you press a button's key decide the spell, however fast you let go (not checked in game yet).
-- **What makes you the most gold an hour:** Flow Auctions' Market view compares your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not (not checked in game yet).
+- **What makes you the most gold an hour:** Flow Auctions' Gold view compares your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not (not checked in game yet).
 - **Training trips go there and back:** when your class trainer is across the sea and worth it, the route has the way there, the trainer, the bank and hand-ins of the town you're in, and the way home, then carries on where you were (not checked in game yet).
 - **Tidier bags and crafting:** one food instead of four, gear and bombs for a profession you don't have go, and materials wait for the recipe that levels you, which is named with who sells it (not checked in game yet).
 - **Tick the dungeons you're doing:** each dungeon in Flow Dungeon Map's list has a box that puts it on your route; show only yours, or only those at your level. Click a quest there for its quest line, what to do now and the way there (not checked in game yet).

@@ -203,9 +203,9 @@ local function look(id)
     end
     return b
 end
--- (26.53.16) The zone a beast you've met lives in most: its map and how many places it has there, or nil.
+-- (26.53.16) The zone a beast you've met lives in most: its map, how many places it has there and the places, or nil.
 function ZG.HomeOf(name)
-    local map, most
+    local map, most, places
     for id, n in pairs(beasts()) do
         if n == name then
             if looked[id] == nil then
@@ -213,11 +213,11 @@ function ZG.HomeOf(name)
                 looked[id] = ok and got or false
             end
             for m, list in pairs(looked[id] and looked[id].spawns or {}) do
-                if #list > (most or 0) then map, most = m, #list end
+                if #list > (most or 0) then map, most, places = m, #list, list end
             end
         end
     end
-    return map, most
+    return map, most, places
 end
 -- The beasts Flow knows of that live in this zone. -> { { name, lo, hi, elite, points } }, and how many are still to be
 -- looked up (a few at a time: the rest come with the next look)

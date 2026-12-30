@@ -388,6 +388,11 @@ function D:Snapshot(reason, spread)
             if ns.farmLog then for _, l in ipairs(ns.farmLog.Lines()) do print(l) end end
             if ns.goldHour then for _, l in ipairs(ns.goldHour.Lines()) do print(l) end end
         end },
+        { "gold plan", function()   -- (26.53.53: what Flow Auctions' Gold view tells you to do, and the farm it chose; by what the sections before it worked out: GoldPlan.lua)
+            for _, l in ipairs(ns.goldPlan.Lines(ns.goldHour.lined, ns.moneyMode and ns.moneyMode.listed)) do print(l) end
+            ns.goldHour.lined = nil
+            if ns.moneyMode then ns.moneyMode.listed = nil end
+        end },
         { "mailbox", function() if c.mail then c.mail("") end end },   -- (0.35.666: Ledger.lua L.MailLines)
         { "deaths", function() if ns.deaths then for _, l in ipairs(ns.deaths.Lines()) do print(l) end end end },
         { "pull", function() if ns.pullRecord then for _, l in ipairs(ns.pullRecord.Lines()) do print(l) end end end },   -- (0.35.866: what each button held at each pull, PullRecord.lua)

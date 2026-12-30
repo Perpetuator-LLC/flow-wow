@@ -104,7 +104,6 @@ MW.SKIP = {
     ["Flow Self-Tests"] = "comes up with /flow test and shows how far it is (26.53.51)",
     ["Flow Batch"] = "opens from a profession window",
     ["Flow Crafting Plan"] = "opens from Flow Professions",
-    ["Flow Auctions"] = "only at the auction house (its button on the game's window)",
     ["Flow Prices"] = "one item's prices: opens from an item",
     ["Flow Price Ladder"] = "opens from a row of Flow Auctions' Sell list",
     ["Flow Seller"] = "only at a vendor (its overrides are a row: Seller overrides)",

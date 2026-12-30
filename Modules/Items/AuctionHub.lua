@@ -18,6 +18,8 @@
 --   Buy      listings worth buying, a button for each (it was "Flow Trader")
 --   Market   (0.35.940) what sells here, one row an item: price, what goes an hour, the gold in it,
 --            who else sells it, what farming it brought (Market.lua's page)
+--   Gold     (26.53.53) a plan for more gold and what makes you the most an hour (GoldPlan.lua's page). It opens anywhere
+--            (/flow gold): away from an auction house the bar has no Post and Buy buttons then, only the views
 -- The Sell and Buy lists are pages of this one window (0.35.920), shown one at
 -- a time under the bar. Buying stays a click per purchase on its own view:
 -- nothing on the Summary spends your gold.
@@ -41,12 +43,13 @@ H.VIEWS = {
     { key = "sell", label = "Sell" },
     { key = "buy", label = "Buy" },
     { key = "market", label = "Market" },   -- (0.35.940) what sells here, one row an item (Market.lua)
+    { key = "gold", label = "Gold" },       -- (26.53.53) a plan, and what makes you the most gold an hour (GoldPlan.lua)
 }
 H.view = "sum"
 H.WIDTH, H.LINES = 680, 5   -- (0.35.528: as wide as Flow Trader's table, docked under it)
 H.CHECKS_H = 26             -- (0.35.658) room for the Summary's two switches
 H.BAR_H = 48                -- (0.35.920) the bar's height on Sell and Buy: the page starts under it
-H.BAR_BUTTON_W = 225       -- (0.35.940) on the bar, beside four views' words
+H.BAR_BUTTON_W = 200       -- (0.35.940) on the bar, beside the views' words (26.53.53: five of them, it was 225)
 H.BUTTON_W = 250           -- (0.35.730) the buttons on the Summary's rows and the bar (0.35.732: was 130,
                             -- "Buy for my route (none)" ran off it; now each also names its item and price)
 
@@ -226,6 +229,7 @@ local function build()
     f.tabs.sell:SetPoint("LEFT", f.tabs.sum, "RIGHT", 14, 0)
     f.tabs.buy:SetPoint("LEFT", f.tabs.sell, "RIGHT", 14, 0)
     f.tabs.market:SetPoint("LEFT", f.tabs.buy, "RIGHT", 14, 0)
+    f.tabs.gold:SetPoint("LEFT", f.tabs.market, "RIGHT", 14, 0)
     f.postBar = barButton("Post next", H.BUTTON_W, function() H:PostNext() end, "Post next",
         "Lists the next thing from your bags at the price Flow would ask, the dearest first. One click an auction: the game takes a posting only from a click of yours.", "post")
     f.buyBar = barButton("Buy next", H.BUTTON_W, function() H:BuyNext("deal") end, "Buy next",
@@ -316,11 +320,13 @@ function H.HeightWith(pageH, summaryH)
     return H.BAR_H + pageH
 end
 
--- One of the two pages under the bar, the other put away. (0.35.920: a page is part of this frame and
+-- One of the pages under the bar, the others put away. (0.35.920: a page is part of this frame and
 -- lies inside it, under the bar: nothing of it overlaps the tabs, and no level is set by hand.)
-local function dock(show, hide, hide2)
-    if hide and hide:IsShown() then hide:Hide() end
-    if hide2 and hide2:IsShown() then hide2:Hide() end
+local function dock(show, ...)
+    for i = 1, select("#", ...) do
+        local hide = select(i, ...)
+        if hide and hide:IsShown() then hide:Hide() end
+    end
     if show then
         H.PageDrag(show)
         show:ClearAllPoints()
@@ -333,21 +339,24 @@ local function dock(show, hide, hide2)
         if not was and ns.textFit then ns.textFit.SweepSoon(show, "Flow Auctions") end
     end
 end
--- The two pages (nil: not made yet). make: "sell" or "buy", that page is made inside this window
--- the first time. -> the Sell page, the Buy page, the Market page
+-- The pages (nil: not made yet). make: a view's key: its page is made inside this window
+-- the first time. -> the Sell page, the Buy page, the Market page, the Gold page
 function H.Pages(make)
-    local P, T, M = ns.posting, ns.trader, ns.market
+    local P, T, M, GP = ns.posting, ns.trader, ns.market, ns.goldPlan
+    if make == "gold" and frame then pcall(GP.Page, frame) end
     if make == "market" and frame and M and M.Page then pcall(M.Page, frame) end
     if make == "sell" and frame and P and P.Page then pcall(P.Page, frame) end
     if make == "buy" and frame and T and T.Page then pcall(T.Page, frame) end
-    return P and P._Frame and P._Frame() or nil, T and T._Frame and T._Frame() or nil, M and M._Frame and M._Frame() or nil
+    return P and P._Frame and P._Frame() or nil, T and T._Frame and T._Frame() or nil, M and M._Frame and M._Frame() or nil, GP and GP._Frame() or nil
 end
 
 -- (0.35.730) "There's 3 rows on the summary ... right across on the right side from 2 sell should be post
 -- next. And on the right from 2 buy should be buy next. And then ... buy from my route should be on the
 -- right of my route." On the Summary each button sits at the end of its row; on Sell and Buy, Post next
 -- and Buy next are at the bar's right end, so they're there whatever you're doing.
-function H.Place(f, summary)
+-- away (26.53.53): the Gold view with no auction house open: neither button, nothing there can be posted or bought.
+function H.Place(f, summary, away)
+    f.postBar:SetShown(not away); f.buyBar:SetShown(not away)
     for _, b in ipairs({ f.postBar, f.buyBar, f.next }) do b:ClearAllPoints() end
     f.postBar:SetWidth(summary and H.BUTTON_W or H.BAR_BUTTON_W)
     f.buyBar:SetWidth(summary and H.BUTTON_W or H.BAR_BUTTON_W)
@@ -386,20 +395,21 @@ end
 function H:Fill()
     if not frame then return end
     local P = ns.posting
+    if H.view == "gold" then return H.FillNow() end   -- (it makes its own list, some rows a frame)
     if P and P.Share then return P.Share(H.FillNow) end
     return H.FillNow()
 end
 function H.FillNow()
     local f = frame
     local P, T = ns.posting, ns.trader
-    local pf, tf, mf = H.Pages(H.view)
+    local pf, tf, mf, gf = H.Pages(H.view)
     for key, tb in pairs(f.tabs) do
         if key == H.view then tb.text:SetTextColor(1, 0.82, 0) else tb.text:SetTextColor(0.6, 0.6, 0.6) end
     end
     local summary = H.view == "sum"
     local summaryH = 56 + H.LINES * 26 + H.CHECKS_H
     for _, l in ipairs(f.lines) do l:SetShown(summary) end
-    H.Place(f, summary)
+    H.Place(f, summary, H.view == "gold" and not (P and P.AtHouse and P.AtHouse()))
     f.status:SetShown(summary)
     for _, b in ipairs(f.checks or {}) do
         b:SetShown(summary)
@@ -407,18 +417,23 @@ function H.FillNow()
     end
     if H.view == "sell" then
         if pf then pcall(P.Fill, P) end
-        dock(pf, tf, mf)
+        dock(pf, tf, mf, gf)
         f:SetHeight(H.HeightWith(pf and pf:GetHeight() or 0, summaryH))
     elseif H.view == "buy" then
         if tf then pcall(T.Fill, T) end
-        dock(tf, pf, mf)
+        dock(tf, pf, mf, gf)
         f:SetHeight(H.HeightWith(tf and tf:GetHeight() or 0, summaryH))
     elseif H.view == "market" then
         if mf then pcall(ns.market.Fill) end
-        dock(mf, pf, tf)
+        dock(mf, pf, tf, gf)
         f:SetHeight(H.HeightWith(mf and mf:GetHeight() or 0, summaryH))
+    elseif H.view == "gold" then
+        dock(gf, pf, tf, mf)
+        f:SetHeight(H.HeightWith(gf and gf:GetHeight() or 0, summaryH))
+        if gf then pcall(ns.goldPlan.Fill) end
+        return H.PaintButtons(true)   -- (what's next to post is named once the list is made: GP.Look)
     else
-        dock(nil, pf, tf); dock(nil, mf)
+        dock(nil, pf, tf, mf, gf)
         f:SetHeight(summaryH)
         local okS, sell = pcall(function() return P and P.Listed and P.Listed() or {} end)
         local okN, needs = pcall(function() return T and T.Needs and T.Needs() or {} end)
@@ -592,10 +607,11 @@ function H:Show(view)
 end
 function H:Hide()
     H.Light(nil)
-    local pf, tf, mf = H.Pages()
+    local pf, tf, mf, gf = H.Pages()
     if pf then pf:Hide() end
     if tf then tf:Hide() end
     if mf then mf:Hide() end
+    if gf then gf:Hide() end
     if frame then frame:Hide() end
 end
 function H.IsOpen() return frame ~= nil and frame:IsShown() end
@@ -630,6 +646,8 @@ end
 ns:On("AUCTION_HOUSE_CLOSED", function() if frame then H:Hide() end end)
 -- (What's in your bags changed, or a read came in: the Summary follows.)
 -- (26.53.36: the Sell page too, and a moment later, some rows a frame: the Summary's own list was 168 ms at worst.)
+-- (26.53.53: with Gold left open on the way there, Post next and Buy next come back.)
+ns:On("AUCTION_HOUSE_SHOW", function() if H.IsOpen() and H.view == "gold" then H:Fill() end end)
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "AUCTION_HOUSE_SHOW" }) do
     ns:On(ev, function() if H.IsOpen() and (H.view == "sum" or H.view == "sell") and ns.posting then ns.posting.RefreshSoon(ns.posting.SETTLE_AFTER) end end)
 end

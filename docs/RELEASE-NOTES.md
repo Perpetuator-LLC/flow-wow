@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.52). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.53). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
 
@@ -94,8 +94,10 @@ hasn't been checked in the game yet, so every heading here says *(new, not check
 - **Your professions are one row of tabs** at the top of the Flow Router. Rest on one to look, click to keep it open.
 
 ### Auction house and gold *(new, not checked in game)*
-- **What makes you the most gold an hour**, at the top of Flow Auctions' Market view: your zones and dungeons, the beasts you
-  skin, and the herbs and ore you can gather.
+- **A plan for gold, wherever you are**: `/flow gold`, or Gold in the Flow menu. What you're saving for, what to list, what's
+  still up, and the best farm you can do alone with how long the rest takes there. Click it and the arrow goes there.
+- **What makes you the most gold an hour**, on the same page: your zones and dungeons, the mobs you loot and skin, the herbs
+  and ore you can gather, and mobs worth a try because what they drop sells.
 - **Post anything you pick**: right-click an item in your bags, or drag it onto Flow Auctions, and post it at Flow's price.
 - **Pause or stop the price read** with two small buttons on its bar. Leave and come back and it goes on, the bar no longer
   hangs, and posting stutters less.

@@ -32,6 +32,43 @@ ns:Register("test", "mount: 100g to learn riding, the first mount in it, more ar
     end
 end)
 
+ns:Register("test", "mount: what Flow Auctions' Gold view saves for", function(t)
+    local MT = ns.mounts
+    local seen = { cost = 90 * G, level = 40 }
+    local g = MT.Goal({ level = 40 }, seen)
+    t:ok(g and g.need == 90 * G and g.level == 40, "at 40 and no riding: the trainer's price")
+    t:ok(g and g.from:find("trainer showed you", 1, true) ~= nil, "and whose price it is")
+    g = MT.Goal({ level = 36 }, nil)
+    t:ok(g and g.need == 100 * G and g.from:find("guides", 1, true) ~= nil, "from 35 on, by the guides until a trainer was read")
+    t:eq(MT.Goal({ level = 5 }, nil), nil, "level 5: nothing to save for yet")
+    t:eq(MT.Goal({ level = 45, hasRiding = true }, seen), nil, "riding known: nothing")
+    t:eq(MT.Goal({ level = 40, classMount = "Summon Felsteed" }, seen), nil, "a class quest brings it: nothing")
+end)
+
+ns:Register("test", "click: \"Learn riding\" in Flow Improvements opens the plan for its gold", function(t)
+    local MT, GP = ns.mounts, ns.goldPlan
+    local state, have, show, riding = MT.State, MT.Have, GP.Show, ns.db.mount.riding
+    local opened, short, enough, early = 0, nil, nil, nil
+    local ok, err = pcall(function()
+        GP.Show = function() opened = opened + 1 end
+        ns.db.mount.riding = { cost = 90 * G, level = 40, npc = "Test", at = 1 }
+        MT.State = function() return { level = 40 } end
+        MT.Have = function() return 63.4 * G end
+        short = ns:Get("advisor", "mount").check()[1]
+        MT.Have = function() return 90 * G end
+        enough = ns:Get("advisor", "mount").check()[1]
+        MT.State = function() return { level = 5 } end
+        early = ns:Get("advisor", "mount").check()[1]
+        ns.advisor.Open(short)
+    end)
+    MT.State, MT.Have, GP.Show, ns.db.mount.riding = state, have, show, riding
+    t:ok(ok, "it works" .. (ok and "" or (": " .. tostring(err))))
+    if not ok then return end
+    t:eq(short and short.text, "Learn riding: 90g (you have 63.4g), 26.6g to go", "what's left to find")
+    t:eq(short and (ns.advisor.LinkOf(short, function() end)), "open", "the row has a link"); t:eq(opened, 1, "a click opens the plan")
+    t:eq(enough, nil, "with the gold in hand the route says it"); t:eq(early, nil, "a new character hears nothing of it")
+end)
+
 ns:Register("test", "mount: the riding trainer's own price wins over Flow's", function(t)
     local MT = ns.mounts
     local function line(name, sub, category, level, cost) return { name = name, sub = sub, category = category, level = level, cost = cost } end

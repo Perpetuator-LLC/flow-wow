@@ -67,8 +67,18 @@ between sessions. (Started 2026-12-02.)
   often it's opened, and a herb with no `itemSource` (Fadeleaf, Wintersbite, Firebloom, Grave Moss) is herbs, not a chest's. Days kept before are
   read by the same rule (`F.Reread`). Time is kept by source as well (`a` in a day's cell, `F.Did`): from the end of one thing (a kill,
   a corpse, a skin, a plant, a vein, a catch) to the end of the next, at most 5 minutes, and none across a shop, flight, town or absence.
-- **What makes the most gold an hour** (26.53.16, `Modules/Items/GoldHour.lua`, the top of the Market view, `/flow farming`, the end of the
-  diagnostics' "farming"): three lists. *Zones*: 7 days, 30 minutes or more, luck left out, under 2 hours a hint. *Kill and skin*: a corpse's
+- **A plan for gold** (26.53.53, `Modules/Items/GoldPlan.lua`, Flow Auctions' Gold view, `/flow gold` anywhere, the diagnostics' "gold plan"): the target
+  (riding), sold auctions in the mail, what to list, what's still up, the farm. The farm is the best measured one you can do alone; a dungeon never is,
+  and is named in the tooltip when it brought more. The hours are given twice: if all that's listed and up sells, and if nothing does.
+  *An owned auction's price* (read 28 Dec, 34 of ours against their posts): each while it's up, the whole auction's once it's sold.
+- **Mobs by what they drop** (26.53.53, `Modules/Items/MobDrops.lua`): Elemental Earth, 1.17g on 28 Dec with 998 up and 277 gone in 5.4 hours, came from
+  mobs no list of ours named. A mob looted 10 times alone is ranked like a skinned one (under 30 a hint). Below that it's "worth a try", with the price and
+  no gold an hour. Looked at: things followed at the house (`ns.db.ah.mkt`), 6 or more gone an hour, worth at least half your best hour if one kill in ten gave
+  one. About 40 kinds of mob drop Elemental Earth, so "many kinds means a world drop" alone would hide it: the quest data's chance, asked as the game runs, only
+  says whether it's 2 in 100 or better (`DC.Judge`), and is never shown, kept or counted with. With no chance there, the kinds and zones decide, so a real drop
+  of many mobs that no quest wants can be missed.
+- **What makes the most gold an hour** (26.53.16, `Modules/Items/GoldHour.lua`, under that plan, `/flow farming`, the end of the
+  diagnostics' "farming"): three lists. *Zones*: 7 days, 30 minutes or more, luck left out, under 2 hours a hint. *Kill and loot*: a corpse's
   loot and skin from the drop log over the kill's own time from `KillCost.lua` (fight, afterwards, walk); it assumes there's always a next one,
   and leaves out coin, grey things and gear, which the drop log doesn't keep. *Herbs and ore*: price and places only, until you've been timed at it.
   Luck is one rule (`F.Luck`): came fewer than 3 times, not gathered, and one is worth a tenth of an hour's take or more. Slow: fewer

@@ -136,7 +136,7 @@ ns:Register("help", "more", { order = 95, title = "More commands", lines = {
     "Quests: /flow accept route|all|off, /flow turnin on|off (hold Ctrl as you click an NPC to do the whole visit yourself), /flow leftovers, /flow questshare on|off",
     "Dungeons: /flow dungeons [name|leave|back|off], /flow dungeon",
     "Bags: /flow find <part of a name>, /flow loot nojunk|junk, /flow lootroom on|off, /flow vendortalk on|off, /flow bagborders on|off, /flow keepsets, /flow gather <profession> sell|keep",
-    "Gold: /flow ah (watch <item>, scan), /flow market, /flow posts, /flow pricing (what it has learned to ask), /flow buylog (what Flow did buying at the auction house), /flow book <item>, /flow farming, /flow money on|off",
+    "Gold: /flow gold (a plan, and what makes you the most an hour), /flow ah (watch <item>, scan), /flow market, /flow posts, /flow pricing (what it has learned to ask), /flow buylog (what Flow did buying at the auction house), /flow book <item>, /flow farming, /flow money on|off",
     "Fights: /flow threat on|off (sample to see each bar, bar or badge, solo on|off), /flow combo on|off, /flow invites on|off",
     "Screen: /flow screen fix, /flow reveal all or reset, /flow errorband on|off, /flow bonus on|off",
     "Professions: /flow professions (the same as /flow prof), /flow professions remind",

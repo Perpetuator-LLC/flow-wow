@@ -427,8 +427,9 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.53.53** A plan for gold, anywhere: what you're saving for, what to list, what's still up, the best farm you can do alone and how long the rest takes there, then what makes you the most an hour, and mobs worth a try for what they drop (not checked in game yet). *`/flow gold`; the Flow menu, Gold; Flow Auctions' Gold tab; right-click "Learn riding"; click a farm for the arrow*
 - **26.53.24** Post anything you pick, whatever Flow would do with it: the first row of the Sell page, at Flow's price, until it's posted, taken off or you leave; and what Flow would sell from the profession pouch is offered (not checked in game yet). *Flow Auctions open: right-click an item in your bags, or drag it onto the window; right-click its row to take it off*
-- **26.53.16** What makes you the most gold an hour: your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not, each best first with how sure it is (not checked in game yet). *Flow Auctions, Market: at the top; point at a line for what it's made of; `/flow farming`*
+- **26.53.16** What makes you the most gold an hour: your zones and dungeons, the beasts you skin, and the herbs and ore you can gather, tried or not, each best first with how sure it is (not checked in game yet). *Flow Auctions, Gold (until 26.53.53 at the top of Market); point at a line for what it's made of; `/flow farming`*
 - **26.53.8** What's marked for the auction house is listed there, or held for one look at its price and then listed or sold to a vendor; the reason says which, with the numbers (not checked in game yet). *Point at the item in your bags; Flow Auctions, Sell: point at the line at the top*
 - **26.52.71** Auction lengths in the hours you really get (2, 8, 24), and Auto: 24 hours where the dearer deposit is worth it, else 8. *Flow Auctions, Sell, bottom left*
 - **26.52.69** Flow Auctions learns what to ask from your own sales: the price that has earned you most, a few of a stack a step dearer to find out, down when it stops selling. *Flow Auctions, Sell: point at a row's icon for why; `/flow pricing`; off in Flow Settings, Auctions and Prices*
@@ -613,7 +614,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Improvements | Flow's minimap button; its tab on the character window | 0.14.0 |
 | Flow Seller | by itself at a vendor | 0.12.0 |
 | Flow Banker | its tab on your bags and the bank; `/flow banker show` | 0.35.200 |
-| Flow Auctions (Summary, Sell, Buy, Market) | its tab on the auction house; `/flow auctions show` | 0.35.214 |
+| Flow Auctions (Summary, Sell, Buy, Market, Gold) | its tab on the auction house; `/flow auctions show`; Gold anywhere: `/flow gold` | 0.35.214 |
 | Flow Trader | the Buy view of Flow Auctions; `/flow trader` | 0.35.352 |
 | Flow Prices | `/flow price <item>`; Alt + click an item | 0.35.301 |
 | Flow Price Ladder | Flow Auctions, Sell, a row's Ladder button; `/flow ladder` lists the ladders | 0.35.1027 |

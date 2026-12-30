@@ -157,7 +157,8 @@ function F.Took(from, now) return from and math.max(0, math.min(now - from, F.ID
 --        items = { { id, n, v, from = { [source] = n } } dearest first }, unpriced,
 --        acts = { [source] = { secs, v } } (what you did there and what it brought, where that was timed) } }
 --    best an hour first
-function F.Rows(d, first, value, is)
+-- breathe() (nil: none): called between two things priced, for one who does this over frames.
+function F.Rows(d, first, value, is, breathe)
     local by = {}
     for day, zones in pairs(d or {}) do
         if day >= first then
@@ -185,6 +186,7 @@ function F.Rows(d, first, value, is)
     for _, r in pairs(by) do
         r.items = {}
         for id, from in pairs(r.n) do
+            if breathe then breathe() end
             local each, n = value(id), 0
             for source, c in pairs(from) do
                 n = n + c
@@ -450,11 +452,11 @@ function F.Best(nDays) return F.BestOf(F.Week(nDays)) end
 -- diagnostics each ask, and pricing a week's loot takes milliseconds. Read them, never change them.
 F.WEEK = 60
 local week = {}
-function F.Week(nDays)
+function F.Week(nDays, breathe)
     nDays = nDays or F.SHOW_DAYS
     local w, now = week[nDays], GetTime()
     if w and now - w.at < F.WEEK then return w.rows end
-    local rows = F.Rows(days(), today(time() - (nDays - 1) * 86400), F.Value, F.ItemIs)
+    local rows = F.Rows(days(), today(time() - (nDays - 1) * 86400), F.Value, F.ItemIs, breathe)
     week[nDays] = { at = now, rows = rows }
     return rows
 end
