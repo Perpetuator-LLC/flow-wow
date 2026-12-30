@@ -5,6 +5,7 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
+ns.firstUp.Listen()   -- (what works from the first moment: after every other file's own events)
 if ns.loadClock and debugprofilestop then ns.loadClock.files = debugprofilestop() end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if ns.loadClock and debugprofilestop and not ns.loadClock.world then ns.loadClock.world = debugprofilestop() end

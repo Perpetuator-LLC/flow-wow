@@ -342,9 +342,9 @@ function SR.FixSlots()
 end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if not (isLogin or isReload) then return end
-    C_Timer.After(20, function()
+    ns.startUp.Queue("gear sets: their slots", "rest", function()
         if not InCombatLockdown() and not ns.inside.Where() then pcall(SR.FixSlots) end
-    end)
+    end, 20, { calm = true })
 end)
 
 ns:OnLoad(function(saved)

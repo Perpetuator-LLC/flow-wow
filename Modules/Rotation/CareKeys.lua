@@ -486,7 +486,10 @@ ns:Register("pressDeck", "self button", function() return K.DeckEntries() end)
 function K.Apply(fight)
     local btn = button()
     if InCombatLockdown() or not btn then return false end
-    local plan = K.Active() and K.Now(fight) or {}
+    return K.Write(K.Active() and K.Now(fight) or {}, fight)
+end
+function K.Write(plan, fight)
+    local btn = button()
     K.plan = plan
     local changed = false
     for _, slot in ipairs(K.SLOTS) do
@@ -593,7 +596,7 @@ end
 do
     local watcher = CreateFrame("Frame")
     ns.perf.SetOnUpdate(watcher, function()
-        if InCombatLockdown() or not button() or not ns.SelfSide then return end
+        if InCombatLockdown() or not button() or not ns.SelfSide or ns.firstUp.Holds() then return end
         local side = ns.SelfSide()
         if side == K.side then return end
         local BB2 = ns.buffButton
@@ -666,8 +669,22 @@ end
 
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function()
-    if not InCombatLockdown() then pcall(K.Apply) end
+    if not InCombatLockdown() and not ns.firstUp.Holds() then pcall(K.Apply) end
 end, 0.5)
+-- (FirstUp.lua) What each press casts, as plain values, and put back as at a pull: every press bound, empty ones too.
+function K.Keep()
+    local casts, out = K.Active() and K.Casts(), {}
+    if not casts then return nil end
+    for slot, s in pairs(casts) do out[slot] = ns.firstUp.Plain(s) end
+    return out
+end
+ns:Register("firstUp", "button 2's presses", { order = 40, keep = K.Keep, run = function(k)
+    if not button() then return false end
+    if k and K.Active() then K.Write(k, true) end
+    return true
+end, paint = function()
+    for _, ic in pairs(icons) do if ic.step then ic.tex:SetTexture(texOf(ic.step) or "Interface\\Icons\\INV_Misc_QuestionMark") end end
+end })
 -- (The pull: the presses as they always are in a fight, whatever was on the button.)
 ns:On("PLAYER_REGEN_DISABLED", function() pcall(K.Apply, true) end)
 

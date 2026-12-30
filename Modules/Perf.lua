@@ -250,7 +250,10 @@ end
 
 -- C_Timer.After(secs, fn), timed as "after <file:line>" (26.52.104): what Flow puts off until a few seconds after
 -- login was in no row, so a long frame there could be anyone's.
-function P.After(secs, fn)
+-- (As Flow loads, for two seconds or more: it stands in line with the others, StartUp.lua. rank: its place in it.)
+function P.After(secs, fn, rank)
+    local SU = ns.startUp
+    if SU.taking and secs >= SU.JOIN then return SU.Join(setBy(), rank, fn, secs) end
     if not P.deep then return C_Timer.After(secs, fn) end
     return C_Timer.After(secs, P.Deep("after " .. setBy(), fn))
 end
@@ -535,9 +538,10 @@ ns:On("PLAYER_ENTERING_WORLD", function() liteAt = 0 end)
 -- the game streaming the world in), a frame that took far too long is noted
 -- with when it happened, for the first 40 seconds, and the log says so. It
 -- doesn't say whose fault a frame was; /flow perf's "once took" lines do
--- that for Flow's own work.
+-- that for Flow's own work. (26.53.54: the whole session is watched, by
+-- Pauses.lua, which tells of the first 40 seconds here.)
 -------------------------------------------------------------------------------
-local LF = { WATCH = 40, LONG = 0.15, SKIP = 1.5, KEEP = 5 }
+local LF = { WATCH = 40, LONG = 0.15, KEEP = 5 }
 ns.loginFrames = LF
 -- Pure: adds a long frame to the list (the longest KEEP are kept, longest first). -> it
 function LF.Note(list, at, seconds, keep)
@@ -583,29 +587,17 @@ function LF.Text(list, count, watch)
     return string.format("after login: %d long frame(s) in the first %d s; the longest: %s", count, watch or LF.WATCH, table.concat(parts, ", "))
 end
 ns:On("PLAYER_LOGIN", function()
-    local watcher, since, list, count = CreateFrame("Frame"), 0, {}, 0
-    LF.list, LF.count = list, 0   -- (so far: ReloadTime.lua keeps them when you leave sooner)
-    local was, wasRow, wasTop = 0, nil, 0
-    watcher:SetScript("OnUpdate", function(self, dt)
-        since = since + dt
-        -- (A frame's length is told in the next one, and Flow's work falls on either side of this look: the
-        -- dearer of the two.)
-        local ms, row, top = P.Tick()
-        -- (The first frames after the loading screen are the game's own.)
-        if since > LF.SKIP and dt >= LF.LONG then
-            count = count + 1
-            LF.count = count
-            local f = LF.Note(list, since, dt)
-            if was > ms then f.flow, f.row, f.rowMs = was, wasRow, wasTop else f.flow, f.row, f.rowMs = ms, row, top end
-            local ok, addons = pcall(LF.Addons)
-            f.addons = ok and addons or nil
-        end
-        was, wasRow, wasTop = ms, row, top
-        if since >= LF.WATCH then
-            self:SetScript("OnUpdate", nil)
-            LF.last = LF.Text(list, count)
-            if ns.reloadTime then pcall(ns.reloadTime.Frames) end
-            ns:Log("perf", LF.last)
-        end
+    LF.list, LF.count = {}, 0   -- (so far: ReloadTime.lua keeps them when you leave sooner)
+    C_Timer.After(LF.WATCH, function()
+        LF.last = LF.Text(LF.list, LF.count)
+        pcall(ns.reloadTime.Frames)
+        ns:Log("perf", LF.last)
     end)
 end)
+-- at: seconds after the world; p: Pauses.lua's { flow, row, rowMs, addons }
+function LF.Seen(at, seconds, p)
+    if not LF.list or at > LF.WATCH or seconds < LF.LONG then return end
+    LF.count = LF.count + 1
+    local f = LF.Note(LF.list, at, seconds)
+    f.flow, f.row, f.rowMs, f.addons = p.flow, p.row, p.rowMs, p.addons
+end

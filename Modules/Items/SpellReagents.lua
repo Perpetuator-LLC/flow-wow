@@ -410,7 +410,7 @@ ns:OnLoad(function(saved)
     saved.spellReagents.asked = type(saved.spellReagents.asked) == "table" and saved.spellReagents.asked or {}
 end)
 ns:PerCharacter("spellReagents")   -- (what your own ranks have asked for)
-ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then C_Timer.After(12, SR.Scan) end end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.startUp.Queue("what your spells use up", "advice", function() SR.Scan() end, 12) end)
 for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB" }) do
     ns:On(ev, function()
         -- (Several come at once, and at login before the spellbook is in: one read a little after the last.)

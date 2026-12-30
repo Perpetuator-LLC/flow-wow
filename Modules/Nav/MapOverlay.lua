@@ -3634,7 +3634,10 @@ end
 
 -- Everything drawn again: on a click, hover, preview, colour or waypoint
 -- change (whoever calls it), and when the map opens.
-function M:Redraw() fullDraw() end
+function M:Redraw()
+    ns.startUp.Need("route")   -- (you look at the map just after a load: the route is gathered now)
+    fullDraw()
+end
 
 -- The map's 0.5 s tick. Only when something on it changed (changed())
 -- is it all drawn again; otherwise only the lines from you follow you and

@@ -367,7 +367,7 @@ function SB.Resume()
     return true
 end
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
-    if isLogin or isReload then ns.perf.After(6, function() SB.Resume() end) end
+    if isLogin or isReload then ns.startUp.Queue("your gear back on", "see", function() SB.Resume() end, 3, { calm = true }) end
 end)
 
 -- Pure: a build in one line, for the diagnostics.

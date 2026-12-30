@@ -155,16 +155,6 @@ function FF.Arm()
     if not cond then FF.last = nil; return false end
     local targets = FF.Targets()
     if #targets == 0 then FF.last = { none = true }; return false end
-    if not header then
-        local ok, h = pcall(CreateFrame, "Frame", "FlowFormFollow", UIParent, "SecureHandlerStateTemplate")
-        if not ok or not h or not h.SetFrameRef then
-            if not FF.failed then ns:Log("buttons", "form follow: this client has no secure state handler") end
-            FF.failed = true
-            return false
-        end
-        header = h
-        h:SetAttribute("_onstate-flowfollow", FF.SNIPPET)
-    end
     local S = ns.situations
     local nowIndex = 0
     for _, f in ipairs(forms) do if f.active then nowIndex = f.index end end
@@ -181,30 +171,73 @@ function FF.Arm()
     local harmful = A and A.Harmful
     local handed, states = 0, { 0 }
     for _, f in ipairs(forms) do if f.index and f.index <= FF.STATES then states[#states + 1] = f.index end end
-    header:SetAttribute("count", #targets)
-    for i, t in ipairs(targets) do
-        header:SetFrameRef("f" .. i, t.frame)
-        header:SetAttribute("pre" .. i, t.pre)
-        header:SetAttribute("suf" .. i, t.suf)
-        -- (26.52.25: a press with no unit says so, or it takes the key's own: EmptyPress.lua.)
-        header:SetAttribute("nu" .. i, t.press and ns.emptyPress.NoUnit() or nil)
+    local rows = {}
+    for _, t in ipairs(targets) do
         local okH, now = pcall(FF.Held, t, function(name) return t.frame:GetAttribute(name) end)
         now = okH and now or nil
+        local row = {}
         for _, st in ipairs(states) do
             local spell, unit = FF.Entry(tabFor(st), t.b, t.slot, now, st == nowIndex, harmful)
-            header:SetAttribute("s" .. i .. "-" .. st, spell)
-            header:SetAttribute("u" .. i .. "-" .. st, unit)
+            row["s" .. st], row["u" .. st] = spell, unit
             if spell ~= "" and st ~= nowIndex then handed = handed + 1 end
         end
+        rows[FF.RowKey(t)] = row
     end
+    if not FF.Write(targets, rows, cond) then return false end
+    FF.last = { at = GetTime(), targets = #targets, handed = handed, form = nowIndex, cond = cond }
+    return handed
+end
+-- A target's name among the rows: the same button and press after a reload.
+function FF.RowKey(t) return table.concat({ t.b, t.slot, t.pre, t.suf }, ":") end
+local written = {}   -- the forms that ever had a row
+-- Hands the rows to the game's handler (made once). rows: { [FF.RowKey] = { s0 = spell in no form, u0 = its unit, s1 = ... } }
+function FF.Write(targets, rows, cond)
+    if not header then
+        local ok, h = pcall(CreateFrame, "Frame", "FlowFormFollow", UIParent, "SecureHandlerStateTemplate")
+        if not ok or not h or not h.SetFrameRef then
+            if not FF.failed then ns:Log("buttons", "form follow: this client has no secure state handler") end
+            FF.failed = true
+            return false
+        end
+        header = h
+        h:SetAttribute("_onstate-flowfollow", FF.SNIPPET)
+    end
+    local n = 0
+    for _, t in ipairs(targets) do
+        local row = rows[FF.RowKey(t)]
+        if row then
+            n = n + 1
+            header:SetFrameRef("f" .. n, t.frame)
+            header:SetAttribute("pre" .. n, t.pre)
+            header:SetAttribute("suf" .. n, t.suf)
+            -- (26.52.25: a press with no unit says so, or it takes the key's own: EmptyPress.lua.)
+            header:SetAttribute("nu" .. n, t.press and ns.emptyPress.NoUnit() or nil)
+            for st = 0, FF.STATES do
+                if row["s" .. st] ~= nil then written[st] = true end
+                if written[st] then
+                    header:SetAttribute("s" .. n .. "-" .. st, row["s" .. st])
+                    header:SetAttribute("u" .. n .. "-" .. st, row["u" .. st])
+                end
+            end
+        end
+    end
+    header:SetAttribute("count", n)
     if cond ~= headerCond then
         if headerCond and UnregisterStateDriver then UnregisterStateDriver(header, "flowfollow") end
         RegisterStateDriver(header, "flowfollow", cond)
         headerCond = cond
     end
-    FF.last = { at = GetTime(), targets = #targets, handed = handed, form = nowIndex, cond = cond }
-    return handed
+    FF.rows = { cond = cond, rows = rows }
+    return true
 end
+-- (FirstUp.lua) As the last pull handed it over.
+ns:Register("firstUp", "every button's change of form", { order = 60, words = "their change with your form",
+    keep = function() return C and C.FormKeyOn and C.FormKeyOn() and FF.rows or nil end,
+    run = function(k)
+        local targets = k and k.rows and k.cond and FF.Targets() or {}
+        if #targets > 0 then FF.Write(targets, k.rows, k.cond) end
+        return true
+    end })
 FF._Header = function() return header end   -- (tests)
 
 -- After every other button's pull handler (this file loads after them): they set what the form you pulled in

@@ -710,5 +710,5 @@ function W.MenuItems(max)
     return items
 end
 
-ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then C_Timer.After(35, function() pcall(W.Scan) end) end end)
+ns:On("PLAYER_ENTERING_WORLD", function() ns.startUp.Queue("where next", "advice", function() pcall(W.Scan) end, 20, { after = "route" }) end)
 ns:On("PLAYER_LEVEL_UP", function() if C_Timer then C_Timer.After(10, function() pcall(W.Scan, true) end) end end)

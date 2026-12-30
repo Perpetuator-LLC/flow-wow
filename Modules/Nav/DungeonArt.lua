@@ -304,10 +304,10 @@ end
 ns:OnLoad(function(saved) saved.dungeonArt = saved.dungeonArt or {} end)
 -- Once a version, after login: look through the game's files.
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(20, function()
+    ns.startUp.Queue("dungeon pictures", "rest", function()
         if not DA.Due(store().ver, DA.Version()) then return end
         pcall(DA.ProbeAll, function(found, of)
             ns:Log("nav", string.format("dungeon pictures in the game's files: %d of %d dungeons", found, of))
         end)
-    end)
+    end, 20)
 end)

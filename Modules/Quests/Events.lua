@@ -205,8 +205,8 @@ function EV.Lines(QE, now)
 end
 
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(30, function()
+    ns.startUp.Queue("the game's calendar", "rest", function()
         pcall(EV.Look)
         ns.perf.NewTicker(EV.TICK, function() pcall(EV.Look) end)
-    end)
+    end, 30)
 end)

@@ -846,10 +846,20 @@ end
 BINDING_HEADER_FLOW = "Flow"
 _G["BINDING_NAME_CLICK FlowCastButton:LeftButton"] = "Cast Flow's suggestion"
 
+-- The button and its key. FirstUp.lua asks again for what failed, or for what a fight you loaded into didn't allow.
+-- -> is it there?
+function C.Build()
+    if C.built then return true end
+    if ns.firstUp.Locked() then return false end
+    build(ns.db.rotation)
+    C.HookPresses()
+    C.built = true
+    C:ApplyKey()
+    return true
+end
 ns:OnLoad(function(saved)
     saved.cast = saved.cast or {}
-    build(saved.rotation)
-    C:ApplyKey()
+    ns.firstUp.Early("button 1", C.Build)
 
     -- Runs on its own frame: the button hides when there's nothing to press,
     -- and a hidden frame's OnUpdate never runs, so (before 0.35.22) the
@@ -857,8 +867,9 @@ ns:OnLoad(function(saved)
     local queueAcc, lastShown = 0, false
     local driver = CreateFrame("Frame")
     ns.perf.SetOnUpdate(driver, function(_, dt)
+        if not C.built then return end
         queueAcc = queueAcc + dt
-        if not InCombatLockdown() then
+        if not InCombatLockdown() and not ns.firstUp.Holds() then
             local s = E.shown
             setAction(s)
             setHeal()
@@ -1022,10 +1033,47 @@ local formHeader, formCond, formSwitched
 C.formPlan = nil
 function C.FormKeyOn() return ns.db.cast.formKey ~= false end
 
+-- The game's handler, made once. -> it, or nil on a client without one
+local function formHandler()
+    if formHeader then return formHeader end
+    local ok, h = pcall(CreateFrame, "Frame", "FlowFormKey", UIParent, "SecureHandlerStateTemplate")
+    if not ok or not h or not h.SetFrameRef then
+        if not C.formFailed then ns:Log("rotation", "form key: this client has no secure state handler (" .. tostring(h) .. ")") end
+        C.formFailed = true
+        return nil
+    end
+    formHeader = h
+    h:SetFrameRef("flowkey", btn)
+    h:SetAttribute("_onstate-flowform", formSnippet())
+    return h
+end
+-- What it's given. cond, plan: C.FormPlan's (plan nil: no form has anything of its own); units: { ["ctrl-1"] = who
+-- that press goes on in form 1 }.
+local function writeForms(cond, plan, units)
+    for i = 0, C.STEALTH_STATE do
+        local p = plan and plan[i]
+        formHeader:SetAttribute("key-" .. i, p and p.key or "")
+        for _, slot in ipairs(C.FORM_SLOTS) do
+            formHeader:SetAttribute(slot .. "-" .. i, p and p[slot] or "")
+            formHeader:SetAttribute(slot .. "u-" .. i, p and p[slot] and units[slot .. "-" .. i] or "")
+        end
+    end
+    if cond ~= formCond then
+        if formCond and UnregisterStateDriver then UnregisterStateDriver(formHeader, "flowform") end
+        RegisterStateDriver(formHeader, "flowform", cond)
+        formCond = cond
+        ns:Log("rotation", "form key: watching " .. cond)
+    end
+    C.formPlan, C.formUnits = plan, units
+    -- (0.35.942) A form's table has a press nothing had before (a new spell, your own spell for a form),
+    -- or lost its last one: the keys are bound for it now, while they still can be.
+    if C.KeysStale(appliedSig, slotText, C.formPlan) then C:ApplyKey() end
+    return true
+end
 -- Hands the handler this fight's spells. Out of a fight (and in the last
 -- moment before one) only.
 function C.SetFormKeys()
-    if InCombatLockdown() or not btn then return false end
+    if InCombatLockdown() or not btn or ns.firstUp.Holds() then return false end
     local def = E:Definition()
     local keys
     if def and def.formKeys and C.FormKeyOn() then
@@ -1038,17 +1086,7 @@ function C.SetFormKeys()
     local okH, pinForms = pcall(function() return P and P.HasFormPins and P.HasFormPins(1) end)
     pinForms = okH and pinForms or false
     if not keys and not formHeader and not pinForms then return false end   -- (a class with no forms: no handler at all)
-    if not formHeader then
-        local ok, h = pcall(CreateFrame, "Frame", "FlowFormKey", UIParent, "SecureHandlerStateTemplate")
-        if not ok or not h or not h.SetFrameRef then
-            if not C.formFailed then ns:Log("rotation", "form key: this client has no secure state handler (" .. tostring(h) .. ")") end
-            C.formFailed = true
-            return false
-        end
-        formHeader = h
-        h:SetFrameRef("flowkey", btn)
-        h:SetAttribute("_onstate-flowform", formSnippet())
-    end
+    if not formHandler() then return false end
     local slots = C.FormSlots()
     local stances = A.StanceSpells()
     -- (0.35.983) Each form's spells in their priority order, dealt across the buttons that fight, so a
@@ -1071,29 +1109,16 @@ function C.SetFormKeys()
     end)
     mine = okO and tonumber(mine) or 0
     if not okO then ns:Log("rotation", "form key: your presses per form: " .. tostring(mine)) end
-    local has = keys ~= nil or mine > 0
+    -- (Who each goes on: a heal on your heal target, the game's choice for "auto"; else your target.)
+    local units = {}
     for i = 0, C.STEALTH_STATE do
-        local p = has and plan[i]
-        formHeader:SetAttribute("key-" .. i, p and p.key or "")
         for _, slot in ipairs(C.FORM_SLOTS) do
-            local spell = p and p[slot]
-            formHeader:SetAttribute(slot .. "-" .. i, spell or "")
-            -- (Who it goes on: a heal on your heal target, the game's choice for "auto"; else your target.)
+            local spell = plan[i] and plan[i][slot]
             local okU, unit = pcall(function() return spell and P and P.OverlayUnit and P.OverlayUnit(spell) end)
-            formHeader:SetAttribute(slot .. "u-" .. i, okU and unit or "")
+            if okU and unit then units[slot .. "-" .. i] = unit end
         end
     end
-    if cond ~= formCond then
-        if formCond and UnregisterStateDriver then UnregisterStateDriver(formHeader, "flowform") end
-        RegisterStateDriver(formHeader, "flowform", cond)
-        formCond = cond
-        ns:Log("rotation", "form key: watching " .. cond)
-    end
-    C.formPlan = has and plan or nil
-    -- (0.35.942) A form's table has a press nothing had before (a new spell, your own spell for a form),
-    -- or lost its last one: the keys are bound for it now, while they still can be.
-    if C.KeysStale(appliedSig, slotText, C.formPlan) then C:ApplyKey() end
-    return true
+    return writeForms(cond, (keys ~= nil or mine > 0) and plan or nil, units)
 end
 C._FormHeader = function() return formHeader end   -- (tests)
 
@@ -1146,8 +1171,10 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     end
     if C_Timer then C_Timer.After(0.3, function() pcall(C.SetFormKeys) end) end
 end)
-ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer then ns.perf.After(3, function() pcall(C.SetFormKeys) end) end end)
-ns:On("SPELLS_CHANGED", function() if not InCombatLockdown() then pcall(C.SetFormKeys) end end)
+-- (At once: three seconds later a fight could have begun. If the game hasn't your spells or forms yet, it says when.)
+for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "UPDATE_SHAPESHIFT_FORMS" }) do
+    ns:On(ev, function() if not InCombatLockdown() then pcall(C.SetFormKeys) end end)
+end
 
 -- /flow key test: what each form is given.
 function C.FormLines()
@@ -1241,6 +1268,35 @@ end)
 ns:On("PLAYER_REGEN_ENABLED", function()
     if pendingKey then C:ApplyKey() end
 end)
+
+-- (FirstUp.lua) What the key and its presses hold in a fight, and each form's spells, as plain values; and put back.
+function C.Keep()
+    local step, slots = C.lastStep, {}
+    -- (A change of form in this fight moved the key to that form's spell: formChanged.)
+    if lockedSpell and (not step or step.spell ~= lockedSpell) then step = { spell = lockedSpell, unit = "target" } end
+    for _, slot in ipairs(C.SLOTS) do slots[slot] = ns.firstUp.Plain(slotView[slot]) end
+    return { step = ns.firstUp.Plain(step), slots = slots, start = C.HasStartAttack() or nil }
+end
+function C.Restore(k)
+    -- (Whether the game has a "Start Attack" is read off its key bindings once: not from a list it's still filling.)
+    startAttack, macro = k.start == true, nil
+    setAction(k.step)
+    C:SetQueue(k.slots)
+    startAttack = nil
+    if not btn:IsShown() then btn:Show() end   -- (it can't come up in a fight; out of one the next look hides it)
+end
+function C.KeepForms() return formHeader and formCond and ns.DeepCopy({ cond = formCond, plan = C.formPlan, units = C.formUnits }) or nil end
+function C.RestoreForms(k) return formHandler() ~= nil and writeForms(k.cond, k.plan, k.units or {}) end
+ns:Register("firstUp", "button 1", { order = 10, keep = C.Keep, run = function(k)
+    if not C.Build() then return false end
+    if k then C.Restore(k) end
+    return true
+end })
+ns:Register("firstUp", "the key in each form", { order = 20, words = "your key's change with your form", keep = C.KeepForms, run = function(k)
+    if not C.built then return false end
+    if k then C.RestoreForms(k) end
+    return true
+end, live = C.SetFormKeys })
 
 -- Re-apply the key once the game has loaded its own bindings.
 ns:On("PLAYER_ENTERING_WORLD", function() C:ApplyKey() end)
@@ -1398,8 +1454,7 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     fight = nil
 end)
 
-ns:OnLoad(function()
-    if not btn then return end
+function C.HookPresses()
     -- A Flow Action can need a step just before the press (the pole: note
     -- which weapons to put back afterwards).
     btn:HookScript("PreClick", function()
@@ -1464,6 +1519,8 @@ ns:OnLoad(function()
             end
         end
     end)
+end
+ns:OnLoad(function()
     local acc = 0
     local sampler = CreateFrame("Frame")
     ns.perf.SetOnUpdate(sampler, function(_, dt)

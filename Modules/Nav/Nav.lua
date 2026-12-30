@@ -800,7 +800,7 @@ end
 -- After login: each continent walked since its last tidy, one at a time.
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if not (isLogin or isReload) then return end
-    C_Timer.After(8, function()
+    ns.startUp.Queue("trails: tidy", "rest", function()
         local all = ns.db and ns.db.nav and ns.db.nav.graphs or {}
         local delay = 0
         for cont, g in pairs(all) do
@@ -809,7 +809,7 @@ ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
                 delay = delay + 0.5
             end
         end
-    end)
+    end, 2, { after = "route" })
 end)
 
 -------------------------------------------------------------------------------
@@ -9236,6 +9236,7 @@ function N.GatherWait(fight, lite, now, lastAt, heldSince)
 end
 function N.GatherNow()
     if ns.Paused() then return "later" end   -- (in a dungeon or a raid: not at all, InsidePause.lua)
+    if ns.startUp.Waits("route") then return "later" end   -- (just loaded: it stands in line, StartUp.lua)
     local fight = ns.InFight and ns.InFight() or false
     if fight then N.heldSince = N.heldSince or GetTime() end
     local busyNow, since = N.GatherWait(fight, ns.Lite and ns.Lite(), GetTime(), N.liteGatherAt, N.heldSince)
@@ -9259,6 +9260,12 @@ collectSoon = function(quiet, why, secs)
     C_Timer.After(secs or 1, collectSpread)
 end
 local function scheduleCollect(why) collectSoon(false, why) end
+-- (26.53.54) After a login or a /reload: the first gathering, when its turn comes (StartUp.lua). In a fight too: what's
+-- begun there is the asking (N.GatherNow weighs the fight from then on), and a gathering takes a source a frame.
+ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
+    if not (isLogin or isReload) then return end
+    ns.startUp.Queue("route", "route", function() scheduleCollect("PLAYER_ENTERING_WORLD") end, 1, { windows = { "FlowTracker" } })
+end)
 ns:Register("insidePause", "route", { went = function()
     N.cameOutAt = GetTime()
     scheduleCollect("out of a dungeon")
@@ -9269,6 +9276,7 @@ function N.RequestCollect(why) collectSoon(false, type(why) == "string" and why 
 -- about a third of a second. It was gathered whole in the click: every source in one frame, over 100 ms with the
 -- game standing still. In a fight or lite mode the gathering waits, and a click shouldn't: whole, as before.
 function N.Ticked()
+    ns.startUp.Need("route")
     if N.GatherNow() == "later" then return N:Collect() end
     collectSoon(false, "a tick in the route's kinds", 0)
 end

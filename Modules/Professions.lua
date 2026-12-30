@@ -748,7 +748,7 @@ end
 ns:On("PLAYER_ENTERING_WORLD", function()
     if remindedOnce then return end
     remindedOnce = true
-    C_Timer.After(25, function() pcall(remind, "login") end)
+    ns.perf.After(25, function() pcall(remind, "login") end)
 end)
 ns:On("PLAYER_LEVEL_UP", function() C_Timer.After(3, function() pcall(remind, "level") end) end)
 ns:On("SKILL_LINES_CHANGED", function()

@@ -171,8 +171,15 @@ end
 -- And on a release, a section that took this long after login is kept as it was read then: a player's reload isn't
 -- the place for it. A developer install reads all of them again: Claude works from those.
 D.HEAVY = 15   -- ms
-D.FRESH = { problems = true, tests = true, reload = true }   -- (always as they are now)
+D.FRESH = { problems = true, tests = true, reload = true, pauses = true }   -- (always as they are now)
 D.heavy = {}   -- { [section] = { lines, at, ms } }
+-- (26.53.54) What's read when leaving has to be quick (ReloadTime.lua RT.Short): each next to nothing. The rest is said to
+-- be left out, or told as it was read after login.
+D.QUICK = { screen = true, loading = true, problems = true, ["first up"] = true, ["start up"] = true, pauses = true, tests = true, reload = true }
+function D.CutLines(why, kept)
+    if kept then return D.KeptLines(kept) end
+    return { "(left out: you left " .. why .. ")" }
+end
 -- Pure: a section's kept lines, saying so.
 function D.KeptLines(e)
     local out = { string.format("(read at %s, soon after login: it takes %.0f ms, and a reload shouldn't wait for it. /flow dump reads it now.)", e.at, e.ms) }
@@ -198,6 +205,8 @@ function D:Snapshot(reason, spread)
     local dev = D:IsDev()
     if dev then out[3] = ns.testRun and ns.testRun.Top() or nil end
     if not spread then d.snapshot = out end
+    local short = ns.loggingOut and ns.reloadTime.Short() or nil
+    if short then out[2] = out[2] .. ", CUT SHORT: you left " .. short .. ", so the reload was kept quick (/flow dump, then /reload, has the rest)" end
     local checks = {
         -- (0.35.544) The screen and the game's UI scale: six size tests once read every
         -- frame 1.08 times the size Flow gave it; this says whether the scale or the
@@ -208,6 +217,10 @@ function D:Snapshot(reason, spread)
             if ns.auction and ns.auction.HistoryLine then print(ns.auction.HistoryLine()) end
         end },
         { "problems", function() if ns.problems then for _, l in ipairs(ns.problems.Lines()) do print(l) end end end },
+        -- (26.53.54: what came up in the first frame and what the game allowed, what began after it, and every pause.)
+        { "first up", function() for _, l in ipairs(ns.firstUp.Lines()) do print(l) end end },
+        { "start up", function() for _, l in ipairs(ns.startUp.Lines()) do print(l) end end },
+        { "pauses", function() for _, l in ipairs(ns.pauses.Lines()) do print(l) end end },
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },
         { "places", function() if c.places then c.places() end end },
@@ -484,7 +497,7 @@ function D:Snapshot(reason, spread)
         D.took = total
         local t0 = clock and clock()
         local was = ns.loggingOut and not dev and D.heavy[chk[1]] or nil
-        local lines = was and D.KeptLines(was) or capture(chk[2])
+        local lines = short and not D.QUICK[chk[1]] and D.CutLines(short, D.heavy[chk[1]]) or was and D.KeptLines(was) or capture(chk[2])
         -- (The game stopped the self-tests in the middle of tidying up after one: again.)
         if chk[1] == "tests" and ns.testRun then
             if ns.testRun.Settle() then lines[#lines + 1] = ns.testRun.Top() end
@@ -535,7 +548,7 @@ ns:On("PLAYER_LOGOUT", function() D:Snapshot("reload or logout") end)
 -- each dungeon, boat and zone change too).
 ns:On("PLAYER_ENTERING_WORLD", function(isLogin, isReload)
     if not (isLogin or isReload) then return end
-    C_Timer.After(10, function() pcall(D.Snapshot, D, "after login", true) end)
+    ns.startUp.Queue("the diagnostics", "rest", function() D:Snapshot("after login", true) end, 10)
 end)
 -- The rotation check, read once a minute while you're playing (out of
 -- combat, alive) for the snapshot taken at logout.

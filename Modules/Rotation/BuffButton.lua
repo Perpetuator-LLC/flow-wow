@@ -754,6 +754,7 @@ end
 
 local btn, tex, label, keyText, modTag, timer, sweep, edge
 local shownText          -- what the secure button is set to, to skip repeats
+local setStep            -- the step it was set to
 local lastCast           -- the buff spell you last cast (held for fights)
 local buffSpells = {}    -- every buff spell this button has shown
 local current            -- what it shows now
@@ -780,7 +781,7 @@ local function setAction(s)
     if InCombatLockdown() or not btn then return end
     local text = describe(s)
     if text == shownText then return end
-    shownText = text
+    shownText, setStep = text, s
     -- (26.52.25: twice: for the mouse, and for its key, which clicks as EP.KEY: EmptyPress.lua.)
     local function put(a, v)
         btn:SetAttribute(a, v)
@@ -1322,7 +1323,7 @@ local function tick()
     -- (0.35.567: your buffs only when they're this button's job: on button 3 or 4 they show there.)
     local live = jobHere("buffs") and fresh() or nil
     if live and live.spell then buffSpells[live.spell] = true end
-    if InCombatLockdown() then
+    if InCombatLockdown() or ns.firstUp.Holds() then   -- (just loaded into a fight: it holds what it was given)
         BB.Glow(false)
         -- The button holds what it was set to at the pull; bright when the
         -- rotation wants that spell again.
@@ -1522,12 +1523,42 @@ function BB.HeldBright(lastBright, inCombat)
     return lastBright == true
 end
 
-ns:OnLoad(function()
+-- (As button 1's: Cast.lua C.Build.)
+function BB.Build()
+    if BB.built then return true end
+    if ns.firstUp.Locked() then return false end
     build()
+    BB.built = true
     applyKey()
+    return true
+end
+ns:OnLoad(function()
+    ns.firstUp.Early("button 2", BB.Build)
     local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, tick, function() return BB.pokeNow and 0 or 0.25 end)
+    ns.perf.SetOnUpdate(driver, function() if BB.built then tick() end end, function() return BB.pokeNow and 0 or 0.25 end)
 end)
+-- (FirstUp.lua) What its key casts, as plain values: the step Flow set, or what the game's form handler put there since.
+function BB.Keep()
+    local X = ns.extraButtons
+    if not (btn and BB.On()) then return nil end
+    local cast = X.AttrStep(btn)
+    if not X.SameStep(setStep, cast) then
+        setStep = cast
+        if cast then cast.unit = btn:GetAttribute("unit") or "auto" end
+    end
+    return { step = ns.firstUp.Plain(setStep) }
+end
+function BB.Restore(k)
+    shownText = nil
+    setAction(k.step)
+    current = k.step
+    if k.step and not btn:IsShown() then btn:Show() end
+end
+ns:Register("firstUp", "button 2", { order = 30, keep = BB.Keep, run = function(k)
+    if not BB.Build() then return false end
+    if k and BB.On() then BB.Restore(k) end
+    return true
+end, paint = function() if btn and current and BB.On() then paint(current, true) end end })
 
 ns:On("PLAYER_ENTERING_WORLD", applyKey)
 ns:On("PLAYER_REGEN_ENABLED", function() if pendingKey then applyKey() end end)

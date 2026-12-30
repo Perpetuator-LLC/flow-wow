@@ -3871,7 +3871,7 @@ local function dirty() D.dirty = true end
 ns:On("PLAYER_XP_UPDATE", onXP)
 ns:On("PLAYER_ENTERING_WORLD", function()
     onXP()
-    ns.perf.After(5, function() buildIndex(); finishRun(); onZone() end)
+    ns.startUp.Queue("dungeon quests", "route", function() buildIndex(); finishRun(); onZone() end, 5)
 end)
 ns:On("ZONE_CHANGED_NEW_AREA", function() finishRun(); onZone() end)
 ns:On("QUEST_LOG_UPDATE", dirty)

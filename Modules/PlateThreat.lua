@@ -569,12 +569,18 @@ function P.Soon()
     waiting = true
     C_Timer.After(P.GAP, lookNow)
 end
-ns:On("PLAYER_REGEN_DISABLED", function()
+function P.Start()
     P.bar.FightStarts()
     if ticker or not P.Wanted() then return end
     P.UpdateAll()
     ticker = ns.perf.NewTicker(P.TICK, P.UpdateAll)
-end)
+end
+ns:On("PLAYER_REGEN_DISABLED", P.Start)
+-- (FirstUp.lua: loaded into a fight, nobody says one begins.)
+ns:Register("firstUp", "threat bars", { order = 80, free = true, run = function(_, fight, last)
+    if fight and ns.db then P.Start() end
+    return fight or last
+end })
 ns:On("PLAYER_REGEN_ENABLED", stop)
 ns:On("NAME_PLATE_UNIT_ADDED", function(unit)
     plates[unit] = true

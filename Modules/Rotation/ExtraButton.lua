@@ -1067,7 +1067,7 @@ refresh = ns.perf.Wrap(X.PERF, refresh)
 local ticker = CreateFrame("Frame")
 ns.perf.SetOnUpdate(ticker, function()
     X.pokeNow = nil
-    if InCombatLockdown() or not J() then return end
+    if InCombatLockdown() or not J() or ns.firstUp.Holds() then return end
     refresh()
 end, function() return X.pokeNow and 0 or X.TICK end)
 
@@ -1294,7 +1294,42 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     if handed and ns.look and ns.look.Pull then ns.look.Pull() end
 end)
 ns:On("PLAYER_REGEN_ENABLED", function() if pending then X.Refresh() end end)
-ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(0.5, function() pcall(X.Refresh) end) end)
+ns:On("PLAYER_ENTERING_WORLD", function() if not ns.firstUp.Holds() then pcall(X.Refresh) end end)
+-- (FirstUp.lua) Buttons 3 and 4 and what each press casts: { ["3"] = { ["1"] = step (the key), ["2"] = Shift's ... } }.
+-- (Text for the numbers: a list with holes doesn't come back from the saved file as it was.)
+function X.Keep()
+    local out = {}
+    for b, btn in pairs(btns) do
+        if shown[b] then
+            local list = X.Truth(btn.flowSteps, reader(btn), X.LooksKey(b), btn.flowKeyText)
+            local row = {}
+            for i = 1, 1 + #X.PRESSES do row[tostring(i)] = ns.firstUp.Plain(list[i]) end
+            out[tostring(b)] = row
+        end
+    end
+    return out
+end
+function X.Restore(k)
+    for b, btn in pairs(btns) do
+        local row = shown[b] and k[tostring(b)]
+        if row then
+            local list = {}
+            for i = 1, 1 + #X.PRESSES do list[i] = row[tostring(i)] end
+            if b == X.Host() then list[1] = nil end
+            btn.flowText = nil
+            setAction(b, list)
+            show(b, list)
+            if next(list) and not btn:IsShown() then btn:Show() end
+        end
+    end
+end
+ns:Register("firstUp", "buttons 3 and 4", { order = 50, keep = X.Keep, run = function(k)
+    X.Refresh()
+    if k then X.Restore(k) end
+    return not pending
+end, live = X.Refresh, paint = function()
+    for b, btn in pairs(btns) do if shown[b] and btn.flowSteps then show(b, btn.flowSteps) end end
+end })
 
 X._Buttons = function() return btns end   -- (tests)
 X._Asking = function(on) asking = on end    -- (tests)

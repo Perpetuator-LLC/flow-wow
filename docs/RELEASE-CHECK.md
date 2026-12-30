@@ -27,8 +27,15 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.53; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.54; unchecked)
 
+- [ ] (26.53.54) Fight something once with this version (Flow keeps what the buttons hold at a pull), then start another fight, `/reload` in the middle of it and press the Flow key as soon as you see the world; then buttons 2 to 4, and with Shift.
+  **See:** the buttons are there with their spells and the key casts; or, if the game has them locked, one line in chat that says so, and all of them work the moment the fight ends. Then `/reload` once more: "--- first up" in the diagnostics says at
+  which event the game had the buttons locked. **(unchecked)**
+- [ ] (26.53.54) The same as a druid: `/reload` in a fight in Cat or Bear Form, then change form. **See:** the key follows the form. **(unchecked)**
+- [ ] (26.53.54) `/reload` out of a fight and watch the first ten seconds. **See:** buttons at once, then the Flow Tracker and the arrow, then the route; no long stop. Open the world map or click a step at once. **See:** it works. **(unchecked)**
+- [ ] (26.53.54) `/reload` in a group inside a dungeon. **See:** you're back sooner; the diagnostics' second line says CUT SHORT and why. **(unchecked)**
+- [ ] (26.53.54) Play half an hour, `/reload`, read "--- pauses". **See:** how many an hour, how many of them Flow's, and what was going on at the last ones. **(unchecked)**
 - [ ] (26.53.53) Away from any auction house type `/flow gold`; close it; open it again from the Flow menu, Windows, Gold. **See:** Flow Auctions on its Gold tab, no Post next or Buy next. At the top "Learn riding: ... to go" (at 35 to 40 without
   riding), then numbered things to do with what each brings, your auctions still up, a farm with its zone, and how long the rest takes; a grey line says how old the prices are. Three lists and "Worth a try" under it; nothing cut off or on top of
   anything else; no stutter as it opens. **(unchecked)**

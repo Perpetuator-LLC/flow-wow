@@ -334,7 +334,11 @@ function W.StrataFor(own, asked, name)
     return W.STRATA
 end
 
-local function shown(f) W.Raise(f) end
+local function shown(f)
+    W.Raise(f)
+    local name = f.GetName and f:GetName()
+    if name then ns.pauses.Opened(name); ns.startUp.Opened(name) end
+end
 local function pressed(f)
     W.clickAt, W.clickedWin = GetTime(), f
     W.Raise(f)

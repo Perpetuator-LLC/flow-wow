@@ -555,5 +555,5 @@ ns:Register("help", "dungeonlevels", { order = 62, title = "Dungeon levels from 
 } })
 
 ns:On("PLAYER_LOGIN", function()
-    C_Timer.After(DL.WAIT, function() pcall(DL.Scan) end)
+    ns.startUp.Queue("dungeon levels", "advice", function() pcall(DL.Scan) end, DL.WAIT)
 end)

@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.54** After a login or a `/reload` the Flow buttons, their keys, the spells of each form, your clicks and the threat bars come up in the first frame as they were, in a fight too when the game allows it; if it doesn't, one line says so and they're ready as it ends (not checked in game yet). *Just happens*
 - **26.53.50** A spell that takes another's place (Dire Bear Form for Bear Form) counts as having the old one: no advice, class quest or training price for it, nothing waits for it, and your button choices for it go to the new one (not checked in game yet). *Just happens*
 - **26.53.41** A buff of yours that's off stays on the plain key of the button with Buffs, on screen, until you cast it: out of a fight, out in the world, for every class. Before a quest's item, loot, a snack or an elixir; after a dead friend, a cure, and healing up when you're really hurt. A quest's item doesn't go quiet where you use it (Flow Buttons, the Buffs job; not checked in game yet).
 - **26.53.30** Tanking in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that ends your form or has a cast time; any class, and your heals stay on their buttons (not checked in game yet). *Just happens; `/flow rot why` says when*
@@ -569,6 +570,8 @@ list to walk through.
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*
 - **26.52.127** "--- elite areas": each step judged by who lives round its spot, the elites, the verdict, and what the work cost. *`tools\read-diag.ps1`*
 - **26.52.104** What a `/reload` costs, part by part, for the last ten, and whose the long frames after it were. *"--- reload", `tools\read-diag.ps1`*
+- **26.53.54** Everything else starts one thing at a time, when there's no fight and the game runs smoothly; a `/reload` in a fight or in a group inside a dungeon is kept quick (not checked in game yet). *Just happens; "--- first up" and "--- start up", `tools\read-diag.ps1`*
+- **26.53.54** Every pause of the session: when, how long, what was going on, what Flow ran in it; how many an hour are Flow's and the job behind most. On the problems list when Flow's share grows. *"--- pauses", `tools\read-diag.ps1`; `/flow problems`*
 - **26.53.51** Flow Self-Tests: how far `/flow test` is, what failed, about how long is left; Stop, Go on and, at the end, Reload. *`/flow test`*
 - **26.52.104** `/flow test` does what's left of a version's self-tests and says first how long it takes; a reload runs 1.5 s of them at most. *`/flow test [all | reload | name]`*
 - **26.52.90** "--- skinning": your points per tries, the game's colours and the last corpses' own words; "--- drops seen" has all your loot and how much is kept. *The diagnostics*

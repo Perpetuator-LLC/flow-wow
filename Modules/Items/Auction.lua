@@ -1751,7 +1751,7 @@ ns:On("PLAYER_LOGIN", function()
         local ok, h = pcall(AH.LoadHistory, "moving the price history out of Flow's saved data")
         if ok and h and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
-    if C_Timer then C_Timer.After(6, go) else go() end
+    ns.startUp.Queue("the price history moved", "advice", go, 6, { calm = true })
 end)
 
 ns.commands.ah = function(arg)

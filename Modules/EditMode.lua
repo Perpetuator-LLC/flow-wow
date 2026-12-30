@@ -305,7 +305,7 @@ end
 -- Closed by a /reload or a logout before Done: put back (after the rest of Flow is up).
 ns:On("PLAYER_LOGIN", function()
     if not (ns.db and ns.db.editMode and ns.db.editMode.undo) then return end
-    ns.perf.After(2, function() E.Restore() end)
+    ns.perf.After(2, function() E.Restore() end, "see")
 end)
 
 -------------------------------------------------------------------------------

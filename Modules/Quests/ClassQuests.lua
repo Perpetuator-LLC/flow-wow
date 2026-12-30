@@ -336,5 +336,5 @@ end
 
 -- A first look a little after login, so the diagnostics have the list.
 ns:On("PLAYER_ENTERING_WORLD", function()
-    if C_Timer and not CQ.scanned then C_Timer.After(20, function() pcall(CQ.Scan) end) end
+    if not CQ.scanned then ns.startUp.Queue("class quests", "rest", function() pcall(CQ.Scan) end, 20) end
 end)

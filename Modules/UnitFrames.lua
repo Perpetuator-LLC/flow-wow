@@ -911,6 +911,11 @@ ns:On("GROUP_ROSTER_UPDATE", refreshAll)
 ns:On("RAID_TARGET_UPDATE", refreshAll)
 ns:On("PLAYER_ENTERING_WORLD", function() if built or UF.Enabled() then UF.Apply() end end)
 ns:On("PLAYER_REGEN_ENABLED", function() if UF.pending then UF.Apply() end end)
+-- (FirstUp.lua: with them, your click casts on them: they're made known to the game as they're built.)
+ns:Register("firstUp", "unit frames", { order = 90, run = function()
+    if UF.Enabled() then UF.Apply() end
+    return not UF.pending
+end })
 -- A fight starts with every frame standing to be moved: back to the game's showing and hiding, while it
 -- still may (MoveHandle.lua finishes any drag at the same moment).
 ns:On("PLAYER_REGEN_DISABLED", function() if built and UF.editing then UF.Apply(true) end end)

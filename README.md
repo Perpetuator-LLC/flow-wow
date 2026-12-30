@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your buttons first, also in a fight** (26.53.54, not checked in game yet): after a login or a `/reload` the Flow buttons, their keys and the spells of each form come up in the first frame, as they were, in the middle of a fight too when the game allows it.
+  Everything else starts after them, one thing at a time, when the game runs smoothly. Leaving in a fight or in a dungeon group is quicker, and Flow keeps an eye on every pause while you play.
 - **A plan for gold, wherever you are** (26.53.53, not checked in game yet): `/flow gold`, or Gold in the Flow menu. What you're saving for, what to list, what's still up, and the best farm you can do
   alone with how long the rest takes there; click it for the arrow. Under it what makes you the most gold an hour, and mobs worth a try for what they drop.
 - **Short step tooltips** (26.53.52, not checked in game yet): point at a step and it says what to do, how many and how far, in eight lines at most. Hold Ctrl for everything else: why it's on your route, every mob with its chance, the quest's text.
@@ -1623,6 +1625,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Learns where things are as you play** (every NPC you talk to and what they do, for all your
   characters; `/flow places`), and you can **share** that with every Flow player: opt in, NPCs
   only, nothing about you ([docs/SHARE-PLACES.md](docs/SHARE-PLACES.md)).
+- **Starting up**: the buttons, their keys and the nameplates' threat bars in the first frame, from what they last held; then the Flow Tracker and the arrow, the route, advice and prices, and the rest, one at a time when there's no fight and
+  the game runs smoothly (in a long fight a small one now and then). Opening a window that needs one runs it at once. A `/reload` in a fight, or in a group inside a dungeon, skips the self-tests and most of the diagnostics.
 - **Performance**: `/flow perf` shows Flow's CPU and memory per part; it's saved with the
   diagnostics so slow spots get noticed.
 - **Key binding mode** with save/undo/cancel (`/flow bind`). Spells you learn go into one

@@ -200,6 +200,7 @@ local function changed(why)
     ns.theme:UpdateRoute()
     N.planDirty = true
     N.Unpin()
+    ns.startUp.Need("route")
     N.RequestCollect(why)
     ns.focus.UpdateBar()
 end

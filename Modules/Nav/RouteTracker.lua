@@ -946,13 +946,16 @@ ns:OnLoad(function(saved)
 end)
 
 ns:On("PLAYER_ENTERING_WORLD", function()
+    -- (Questie's tracker is there a few seconds after the world: whether it's new to you is asked then.)
     ns.perf.After(4, function()
+        if db().init and questieTracker() and not db().questieSeen then RT:Open("flow") end
+        if questieTracker() then db().questieSeen = true end
+    end)
+    ns.startUp.Queue("Flow Tracker", "see", function()
         frame = frame or build()
         -- First run (or Questie added later): Flow open (Questie's left as it is).
         if not db().init then
             db().init = true
-            RT:Open("flow")
-        elseif questieTracker() and not db().questieSeen then
             RT:Open("flow")
         end
         -- 0.35.108: the tracker became "everything here", open by default:
@@ -961,7 +964,6 @@ ns:On("PLAYER_ENTERING_WORLD", function()
             db().hereInit = true
             RT:Open("flow")
         end
-        if questieTracker() then db().questieSeen = true end
         RT:Refresh()
         -- Follow the route as it changes.
         local acc, lastVersion = 0, -1
@@ -972,7 +974,7 @@ ns:On("PLAYER_ENTERING_WORLD", function()
             if ns.nav and ns.nav.planVersion ~= lastVersion then lastVersion = ns.nav.planVersion end
             RT:Refresh()
         end)
-    end)
+    end, 1)
 end)
 
 ns.commands.tracker = function(arg)

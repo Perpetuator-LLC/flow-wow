@@ -53,6 +53,18 @@ function RT.Left()
     o.sections, o.others = RT.Dearest(o.sections, RT.SECTION, RT.MOST), RT.Dearest(o.others, RT.OTHER, RT.MOST)
     o.t, o.time = RT.Now(), time()
 end
+-- (26.53.54) Is leaving to be quick? In a fight, or with a group inside a dungeon, a raid or a battleground, every second
+-- away counts: no self-tests, and of the diagnostics only what costs next to nothing.
+-- Pure: fight; kind: the kind of place you're inside (nil or "none": outside); grouped. -> why, in words, or nil
+function RT.ShortWhy(fight, kind, grouped)
+    if fight then return "in a fight" end
+    if grouped and kind and kind ~= "none" then return "in a group inside a dungeon" end
+    return nil
+end
+function RT.Short()
+    local inside, kind = ns.inside.Where()
+    return RT.ShortWhy(ns.firstUp.fighting or ns.InFight(), inside and kind or nil, IsInGroup and IsInGroup() or false)
+end
 -- One section of the diagnostics (Diag.lua), and the self-tests' part (TestRun.lua). Only as the session ends.
 function RT.Section(name, ms)
     local o = RT.out

@@ -265,4 +265,4 @@ function S:GoTo(kind)
     ns:Log("nav", string.format("nearest %s: %s, %s", LABEL[kind], n.name, along and ("path " .. math.floor(along)) or ("straight " .. math.floor(n.yards or 0))))
 end
 
-ns:On("PLAYER_LOGIN", function() C_Timer.After(20, function() pcall(S.Scan, S) end) end)
+ns:On("PLAYER_LOGIN", function() ns.startUp.Queue("vendors and trainers", "route", function() pcall(S.Scan, S) end, 20) end)

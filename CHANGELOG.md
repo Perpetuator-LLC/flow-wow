@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.54
+
+Not checked in game yet:
+
+- **Your buttons come first, also in the middle of a fight.** After a login or a `/reload` the Flow buttons, their keys, their Shift, Ctrl and Alt spells and the spells of each form come up in the very first frame, as they were at your last pull or when you left. Before, buttons 1 and 2 came up empty, buttons 3 and 4 half a second later and the spells of each form after three, and if you were in a fight, what wasn't there yet stayed away until it ended. The threat bars on nameplates and your clicks on unit frames come with them.
+- **If the game doesn't allow it, Flow says so.** The game lets nobody set up a button in a fight. How early that starts after a `/reload` in one isn't known yet; if it's too early, one line in chat says the buttons will be ready the moment the fight ends, and they are. If one of them can't be set up for another reason, the others still come up and it's tried again.
+- **Everything else starts one thing at a time, when the game has room.** Some forty things each had a timer of their own after a login, and two at once made a stutter. Now they stand in line: the Flow Tracker and the arrow, the route, advice and prices, then the rest. The next one starts when there's no fight and the last frames were smooth; in a long fight, or on a slow computer, a small one now and then, so nothing is left out. Open the world map or the Flow Tracker, or pick a step, and what it needs starts at once.
+- **A `/reload` in a fight, or in a group inside a dungeon, takes less time**: no self-tests, and only the quick part of the diagnostics.
+- **Flow watches for pauses all the time you play**, not only the first 40 seconds: when the game stood still for more than a tenth of a second, what was going on and what Flow was doing. It's in the diagnostics, and Flow's problems list says when Flow's share of them grows.
+
 ## 26.53.53
 
 Not checked in game yet:

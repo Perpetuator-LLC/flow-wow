@@ -84,6 +84,11 @@ function E:RefreshSpells()
 end
 
 function E:Knows(spell) return known[spell] == true end
+function E:KnownCount()
+    local n = 0
+    for _ in pairs(known) do n = n + 1 end
+    return n
+end
 
 -- Ready = known, usable (mana/resources/conditions), off cooldown, in range.
 function E:Ready(spell, unit)
@@ -2108,6 +2113,11 @@ end)
 
 ns:On("SPELLS_CHANGED", function() E:RefreshSpells() end)
 ns:On("PLAYER_LOGIN", function() E:RefreshSpells() end)
+-- (As early as the game gives them, for whatever is set up in the first frame.)
+ns:Register("firstUp", "the spells you know", { order = 5, free = true, run = function()
+    if E:KnownCount() == 0 then E:RefreshSpells() end
+    return E:KnownCount() > 0
+end })
 
 ns.commands.rot = function(arg)
     local r = ns.db.rotation

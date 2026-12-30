@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.53). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.54). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
 
@@ -65,6 +65,8 @@ hasn't been checked in the game yet, so every heading here says *(new, not check
 - **Lighter in dungeons and raids**: your route and plans wait until you're out.
 
 ### Your buttons *(new, not checked in game)*
+- **Your buttons come first, also in a fight**: after a login or a `/reload` your Flow buttons, their keys and the spells of each form are there in the first frame, as they were, in the middle of a fight too when the game allows it. If it
+  doesn't, one line says so and they're ready the moment the fight ends. Everything else starts after them, one thing at a time, when the game runs smoothly, and a `/reload` in a fight or a dungeon group takes less time.
 - **One key for every missing buff**: out of a fight, press your buffs button again and again for your own buffs, then your
   group's, then the food or elixir you used last. Your own missing buff stays on the key until you cast it.
 - **Emergency heals on your heal button**: Frenzied Regeneration in Bear Form, and your healthstone, potion or bandage in a

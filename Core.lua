@@ -284,9 +284,10 @@ ns:On("ADDON_LOADED", function(name)
     local splitOk, splitErr = pcall(ns.SplitCharacterData, ns, FlowDB, FlowCharDB, context())
     if not splitOk then print("|cffff5555Flow load error|r (character data): " .. tostring(splitErr)) end
     for _, fn in ipairs(loaders) do
-        local ok, err = pcall(fn, ns.db)
+        local ok, err = ns.problems.Call(function() return fn(ns.db) end)
         if not ok then
             print("|cffff5555Flow load error|r: " .. tostring(err))
+            pcall(ns.problems.Caught, err)
         end
     end
     if ns.loadClock and debugprofilestop then ns.loadClock.setup = debugprofilestop() end

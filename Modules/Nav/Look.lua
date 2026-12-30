@@ -953,7 +953,8 @@ function L.InSight(cands)
     return false
 end
 -- (Through a dungeon's door the key changes hands: a moment later, once the game knows where you are.)
-ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer and C_Timer.After then C_Timer.After(1, function() L.Ask() end) end end)
+-- (After a login or a /reload FirstUp.lua asks, once your macros are there.)
+ns:On("PLAYER_ENTERING_WORLD", function() if C_Timer and C_Timer.After and not ns.firstUp.loading then C_Timer.After(1, function() L.Ask() end) end end)
 -- Binds the keys (L.KeyPlan) on the button b, when what they should do changed. game: the game's binding functions
 -- { clear, macro, click } (the tests pass their own). -> true when it bound anything anew
 local keys = ns.binds.Owner("Flow Look", { state = function() return btn and btn.key end, back = function(was) if btn then btn.key = was end end })
@@ -994,9 +995,23 @@ local function setKeys(host, hasNames, macroOk)
     if InCombatLockdown() or not btn then return end
     L.BindKeys(btn, host, hasNames, macroOk and SetOverrideBindingMacro ~= nil)
 end
+-- (FirstUp.lua) Loaded into a fight: the macro is as the last pull left it (the game keeps it), so only its keys are
+-- bound again. Nothing here is worked out before the game has your macros: Flow would make a second one.
+function L.Keep()
+    return btn and { looking = L.watch ~= nil or nil, rests = L.keyRests, macro = L.macroOk ~= false or nil, shown = btn:IsShown() or nil } or nil
+end
+ns:Register("firstUp", "Flow Look", { order = 55, keep = L.Keep, run = function(k)
+    if k and k.looking then
+        if not btn then build() end
+        L.keyRests = k.rests
+        setKeys(L.Host(), true, k.macro == true)
+        if k.shown then btn:Show() end
+    end
+    return true
+end, live = function() L.Ask() end })
 -- Sets what the button does (out of a fight only: it's a secure button).
 function L.Apply()
-    if InCombatLockdown() then return end
+    if InCombatLockdown() or ns.firstUp.loading or ns.firstUp.Holds() then return end
     if not btn then build() end
     if not btn then return end
     local d = db()
