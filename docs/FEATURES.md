@@ -86,6 +86,7 @@ list to walk through.
 - **0.35.750** Holding Ctrl, Shift or Alt shows every Flow button and what that press casts. *Flow Settings, Easy keys*
 - **0.35.748** Click healing: what your clicks on unit frames cast, shown by the cursor; macros that cast your best rank. *`/flow clicks`, `/flow clicks macros`*
 - **0.35.747** The Flow key offers Cultivation at a herb. *Just happens (herbalists)*
+- **26.53.71** Flow Spell Ranks: your clicks, bar buttons and macros that still cast an old rank, each with what puts it right; a row each in Flow Improvements (not checked in game). *Click the row; `/flow ranks fix`; the tab on the game's Click Casting window*
 - **26.53.67** An old rank that went off names the click binding that holds it. *`/flow ranks`*
 - **0.35.727** The rank each button casts. *`/flow ranks`*
 - **0.35.590** Heals tuned from your own fights. *Flow Settings, Easy keys; `/flow adapt`, `/flow adapt reset`*
@@ -498,7 +499,7 @@ list to walk through.
 
 ## In a group
 
-- **26.51.20** Click-cast macros kept up to date by themselves: one "F <spell>" macro per heal, cure, buff for others and resurrection, cast by name (your best rank); drag each onto its click once (not checked in game). *Flow Settings, In a group: Keep click-cast macros up to date; `/flow clicks macros`*
+- **26.51.20** Click-cast macros kept up to date by themselves: one "F <spell>" macro per heal, cure, buff for others and resurrection, cast by name (your best rank); put each on its click once; also one for any spell a click holds at an old rank (26.53.71) (not checked in game). *Flow Settings, In a group: Keep click-cast macros up to date; `/flow clicks macros`*
 - **0.35.272** Your buffs on a player's tooltip. *Flow Settings, In a group*
 - **0.35.84** The target button buffs your group; Ctrl + key heals or buffs a friend you target; the key resurrects. *Flow Settings, In a group*
 - **0.35.73** The arrow follows a party member. *`/flow follow <name>`, `/flow follow off`*

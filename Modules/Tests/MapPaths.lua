@@ -1305,7 +1305,7 @@ ns:Register("test", "clicks: each click binding names its rank, and a lower one 
         function() return 2 end, function() return 5 end), "\n")
     t:ok(report:find("Ctrl + Left button: casts Healing Touch (Rank 2: you know Rank 5)", 1, true) ~= nil, "the binding names its rank")
     t:ok(report:find("!! Ctrl + Left button casts Healing Touch Rank 2; you know Rank 5.", 1, true) ~= nil, "and it's flagged")
-    t:ok(report:find("/cast [@mouseover]", 1, true) ~= nil, "with how to fix it (a macro by name)")
+    t:ok(report:find("/flow ranks fix", 1, true) ~= nil, "with where to fix it")
     local plain = table.concat(CC.Report(binds, function() return "Healing Touch" end), "\n")
     t:ok(not plain:find("Rank", 1, true), "no rank reader: as before")
 end)

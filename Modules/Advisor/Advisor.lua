@@ -624,7 +624,9 @@ end
 
 -- What a row's link opens: kind ("open", "goal", "spell", "item") and a label,
 -- or nil when there's nothing to open. goalOf(key) -> the route step or nil.
+-- (26.53.71) advice.act = function, advice.actLabel: a click does it at once ("do"): "Put Rank 7 there".
 function Adv.LinkOf(item, goalOf)
+    if item.act then return "do", item.actLabel or "Do it" end
     if item.onClick or item.open then return "open", item.openLabel or "it" end
     local g = item.goalKey and goalOf(item.goalKey)
     if g then return "goal", "the step on your route: " .. tostring(g.text or g.title or item.goalKey) end
@@ -649,6 +651,7 @@ end
 --          N.CustomAddLabel, the words of every such entry; it follows Ctrl while you point at it)
 --   -> { heading, line, ... }
 function Adv.LinkTip(kind, label, step, state, ctrl)
+    if kind == "do" then return { tostring(label) } end
     if kind ~= "goal" then return { "Open " .. tostring(label or "it") } end
     local N = ns.nav
     if state == "add" or (state == "on" and ctrl) then
@@ -672,8 +675,8 @@ end
 function Adv.Open(item, anchor, ctrl)
     if ctrl == nil then ctrl = ns.nav and ns.nav.CtrlHeld and ns.nav.CtrlHeld() or false end
     local kind = Adv.LinkOf(item, goalFor)
-    if kind == "open" then
-        local fn = item.onClick or item.open
+    if kind == "open" or kind == "do" then
+        local fn = item.act or item.onClick or item.open
         local ok, err = pcall(fn)
         if not ok then ns:Print("couldn't open it: " .. tostring(err)) end
     elseif kind == "goal" then
@@ -868,6 +871,7 @@ local function buildPanel()
                     local kindR = Adv.LinkOf(row.item, goalFor)
                     local gR = kindR == "goal" and goalFor(row.item.goalKey) or nil
                     GameTooltip:AddLine((kindR == "goal" and Adv.LinkState(gR) == "add") and "Click: add to my custom route (and open the step). Ctrl+click: set as my custom route (clears it first)."
+                        or (kindR == "do" and ("Click: " .. tostring(opens) .. "."))
                         or ("Click to open " .. tostring(opens) .. "."), 1, 0.65, 0, true)
                 end
                 local hint = ns.priceChart.ClickHint(self)

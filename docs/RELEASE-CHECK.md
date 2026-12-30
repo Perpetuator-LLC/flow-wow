@@ -27,7 +27,16 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.70; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.71; unchecked)
+- [ ] (26.53.71) With a spell on a click at an old rank (Escape, Options, Key Bindings, Click Casting), `/reload`, wait 10 seconds, open Flow Improvements. **See:** a row with the spell's icon,
+  "Alt + Left click casts Mark of the Wild Rank 4: you know Rank 5". Click it. **See:** Flow Spell Ranks with that click and "Take macro". **(unchecked)**
+- [ ] (26.53.71) Open Click Casting. **See:** the card moves beside it, and a tab on the window opens and closes the card. Press Take macro, click that line in Click Casting, press Save.
+  **See:** no "blocked" message, the row and the card's line are gone, and the click casts your best rank. Try once with the card opened before the window, once after. **(unchecked)**
+- [ ] (26.53.71) Put an old rank of a spell on a bar from the spellbook, out of a fight. **See:** a row for that slot; a click on it puts the best rank there. In a fight. **See:** it says the game
+  locks your bars, and does it as the fight ends; no "blocked" message. **(unchecked)**
+- [ ] (26.53.71) With Rebirth (or another spell Flow has no macro for) on a click at an old rank, `/reload`. **See:** a macro for it after the "F ..." ones in `/macro`, and every other click casts
+  what it did. Then `/reload` and read "--- clicks". **See:** "macros on your clicks, after the macro list changed": how many went along and how many stayed. **(unchecked)**
+- [ ] (26.53.71) Play, `/reload`, read "--- clicks". **See:** your own clicks listed "as last read in play", and "readings of the game's click bindings": some of your own in play, 0 as you left. **(unchecked)**
 
 - [ ] (26.53.70) Carry silk, wool or mageweave below level 60 with Quest levels as you usually have it, and point at each. **See:** no "A Donation of ..." as the reason it's kept; what your First Aid uses is kept for First Aid, and what goes to the auction house or a vendor names
   the quest as "too high for you to be sent to". What you chose to keep, or bought back, stays. **(unchecked)**

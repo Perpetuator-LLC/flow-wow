@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.62.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.71.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Still casting an old rank?** Flow Improvements lists each click, bar button and macro of yours that does. A click on the row puts your best rank on a bar button, or hands you the macro to put on that click in the game's Click Casting (not checked in game yet).
 - **The next quest at once, and why one is left to you:** the quest that follows a hand-in is accepted as its page comes up. When Flow leaves one to you, the quest window says why ("3 levels above yours"), and a click changes it where one tick or zone is enough (not checked in game yet).
 - **See what's cast next:** press just before a cast ends and the game keeps it; now its small icon stands by the cast bar on your button until it goes off, and says who a heal is for. The cast bar turns blue when a press will be kept, and grey means you pressed too early (not checked in game yet).
 - **Too low to fish here?** Flow says what gets you there now: a food or a lure in your bags, or one sold nearby, with how much it gives and for how long. The fishing button offers the food before your first cast (not checked in game yet).

@@ -1645,7 +1645,7 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
         _, y = check(f, y, "Upgrade spell ranks on your bars", "(when you learn a rank)",
             "When you learn a higher rank of a spell, every action bar slot with an older rank of it gets the new one (after the fight, if you're in one). A lower rank you put back on purpose stays until you learn the next rank.",
             function() return ns.db.spellbar.upgradeRanks ~= false end,
-            function(on) ns.db.spellbar.upgradeRanks = on end)
+            function(on) ns.db.spellbar.upgradeRanks = on; ns.oldRanks.Dirty() end)
     end)
     addRow("learn", "professions", function()
         _, y = check(f, y, "Profession reminders", "(/flow prof remind)",

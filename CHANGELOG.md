@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.71
+
+Not checked in game yet:
+
+- **Flow Improvements lists what still casts an old rank.** "Flow was just telling me how my quick casting for the buffs was casting lower level buffs." The game keeps a spell by its rank where you put it, so a click or a button goes on casting the old one after you've trained the next. Each now has a row: "Alt + Left click casts Mark of the Wild Rank 4: you know Rank 5". It looks at your clicks in the game's Click Casting, every action bar (your forms' too) and your macros, for every class. Heals come first. The row goes once it's put right, and you can hide it like any other.
+- **Click the row to put it right.** A button on a bar gets your best rank on the spot. A click opens **Flow Spell Ranks**, a small card with each wrong click and Flow's macro for it: press Take macro, click the line it replaces in Click Casting, then Save there. The macro casts the spell by name, so it stays your best rank as you learn new ones. The card stands beside the Click Casting window, and a tab on that window opens it. It's also in `/flow ranks fix` and Flow's menu.
+- **You still open Click Casting and press Save yourself.** If an add-on opened that window, the game could refuse to save your changes. The card says where it is: Escape, Options, Key Bindings, Click Casting.
+- **A macro of yours that names a rank is likely meant**, a smaller heal to save mana for one. It's at the bottom of the list, and one that also asks for your best rank isn't listed. Nor are your bars while "Upgrade spell ranks on your bars" is off.
+- **Flow makes a macro for any spell on one of your clicks at an old rank**, also those it had none for (Rebirth). A new macro is named so that it comes after the ones your clicks run: the game keeps a click's macro by its place in the list. If one of your clicks ever runs another macro than before, Flow says so in chat.
+- **A lower rank that went off is on the problems list once a session**, not at every cast, and the chat line says where to put it right.
+- `/flow clicks` said that Flow can't see which spells you bound. It can while you play; only the list the game gives as you leave is bare, and that's when the diagnostics are written. They now show the last full one, and what each reading had.
+
 ## 26.53.70
 
 Not checked in game yet:

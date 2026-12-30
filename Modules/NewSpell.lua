@@ -537,6 +537,12 @@ local function idsOf(names, book)
     return ids
 end
 
+-- Puts a spell on these slots, over what's there. Out of a fight only.
+function NS.PutOn(id, slots)
+    for _, slot in ipairs(slots) do
+        ClearCursor(); pickup(id); PlaceAction(slot); ClearCursor()
+    end
+end
 local function upgradeBars(name, book)
     if ns.db.spellbar.upgradeRanks == false then return end
     if InCombatLockdown() then upgradeWaiting[name] = true return end
@@ -551,9 +557,7 @@ local function upgradeBars(name, book)
         end
     end
     local slots = NS.OldRankSlots(actions, name, newId, function(id) return (ns.api.SpellInfo(id)) end)
-    for _, slot in ipairs(slots) do
-        ClearCursor(); pickup(newId); PlaceAction(slot); ClearCursor()
-    end
+    NS.PutOn(newId, slots)
     if #slots > 0 then
         ns:Log("newspell", string.format("%s: new rank put on %d bar slot(s) (%s)", name, #slots, table.concat(slots, ", ")))
         ns:Print(string.format("%s: the new rank is on your bars now (%d slot(s)).", name, #slots))

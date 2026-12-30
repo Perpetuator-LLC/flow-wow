@@ -26,7 +26,9 @@ ns.ranks = R
 
 R.KEEP = 12          -- lower-rank casts kept for /flow ranks
 R.CLICK_SECS = 1.5   -- a cast this soon after a Flow click is put down to the click
-R.casts = {}         -- { { name, cast, top, from, at } } newest last
+R.casts = {}         -- { { name, id, cast, top, from, at, flow, known } } newest last (flow: a press of Flow's; known: its place is found)
+R.bestAt = {}        -- [name] = when its best rank last went off (time())
+R.noted = {}         -- [name .. rank] = true: on the problems list this session (26.53.71)
 R.names = {}         -- [name] = { id, n, top, topId }: what the name stands for, when lower than the top
 R.from = nil         -- { what, set, at }: the last Flow button clicked
 
@@ -112,6 +114,7 @@ function R.Read()
         end
     end
     R.entries = #entries
+    if ns.oldRanks then ns.oldRanks.Dirty() end
     return R.book
 end
 
@@ -163,17 +166,29 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     local name = A.SpellInfo(id)
     local b = name and R.book[name]
     if not b then return end
+    if id == b.id then
+        R.bestAt[name] = time()
+        if ns.oldRanks then ns.oldRanks.BestWentOff(name) end
+        return
+    end
     local n = R.RankOf(subOf(id))
     if not R.Lower(n, b.n) then return end
-    local CC = ns.clickCheck
+    local CC, O = ns.clickCheck, ns.oldRanks
     local binding = CC and CC.HoldsNow and CC.HoldsNow(id) or nil
     local from = R.Blame(R.from, name, id, GetTime(), binding)
     if from then binding = nil end
-    local e = { name = name, cast = n, top = b.n, from = from or binding and (binding .. " in Click Casting"), at = time() }
+    -- (26.53.71) Where it stands (a click, a bar slot, a macro of yours), when that's found: Flow Improvements shows it. One
+    -- your own macro names is your choice: nothing is said about it.
+    local place = not from and O and O.PlaceOf(name, id) or nil
+    if place and place.kind == "macro" then return end
+    local e = { name = name, id = id, flow = from and true or nil, known = place and true or nil, cast = n, top = b.n, from = from or binding and (binding .. " in Click Casting"), at = time() }
     R.casts[#R.casts + 1] = e
     while #R.casts > R.KEEP do table.remove(R.casts, 1) end
     ns:Log("cast", R.Words(name, n, b.n, e.from))
-    if ns.problems and ns.problems.Note then
+    if not from and not place and O then O.Dirty(); if ns.advisor and ns.advisor.Schedule then ns.advisor.Schedule() end end
+    local key = name .. n
+    if ns.problems and ns.problems.Note and not R.noted[key] then
+        R.noted[key] = true
         pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, R.FromWords(from, CC and CC.NameFor and CC.NameFor(name) or nil, binding)))
     end
     -- (26.51.20) Not a Flow press: say once this session which of Flow's macros to bind instead ("Thorns went
@@ -208,10 +223,12 @@ end
 
 ns:Register("help", "ranks", { order = 7, title = "Spell ranks", lines = {
     "/flow ranks - which rank of a spell Flow's buttons cast: what each name stands for, and lower ranks that went off",
+    "/flow ranks fix - Flow Spell Ranks: your clicks and buttons that still cast an old rank, and what to do about each",
 } })
 
 ns.commands = ns.commands or {}
-ns.commands.ranks = function()
+ns.commands.ranks = function(arg)
     pcall(R.Read)
+    if tostring(arg or ""):lower() == "fix" and ns.oldRanks and ns.oldRanks.Open then ns.oldRanks.Open() return end
     for _, l in ipairs(R.Lines()) do print(l) end
 end
