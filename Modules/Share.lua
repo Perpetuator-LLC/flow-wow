@@ -303,15 +303,15 @@ ns:Register("auctionRead", "share", {
 })
 
 -- What vendors sell, while you share: the item, its price, and where.
-local function npcId()
-    local guid = ns.api.Safe(UnitGUID and UnitGUID("npc"))
-    return type(guid) == "string" and tonumber(select(6, strsplit("-", guid))) or nil
-end
+-- (26.53.58) Whose window is open, as the game names it. A function of its own: a self-test can say who.
+function S.NpcGuid() return ns.api.Safe(UnitGUID and UnitGUID("npc")) end
 function S.ReadVendor()
     if not (S.On() and ns.api.MerchantItem) then return 0 end
     local c = cfg()
     c.vendors = c.vendors or {}
-    local npc = npcId()
+    -- (26.53.58: tonumber(select(6, strsplit("-", guid))) also took the GUID's last part, as the number's base: an
+    -- error at every vendor, so none was ever recorded.)
+    local npc = ns.whoGives.NpcIdOfGuid(S.NpcGuid())
     local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
     local pos = map and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(map, "player")
     local px, py
@@ -331,7 +331,13 @@ function S.ReadVendor()
     end
     return n
 end
-ns:On("MERCHANT_SHOW", function() C_Timer.After(0.4, function() pcall(S.ReadVendor) end) end)
+-- A vendor's window opened. What goes wrong is on the problems list (26.53.58; it was thrown away). -> true when it ran
+function S.VendorOpened()
+    local ok, err = pcall(S.ReadVendor)
+    if not ok and not ns.problems.Caught(err) then ns.problems.Note("share", "Share.lua S.ReadVendor", "what a vendor sells couldn't be read") end
+    return ok
+end
+ns:On("MERCHANT_SHOW", function() C_Timer.After(0.4, S.VendorOpened) end)
 
 -- (0.35.801) Each auction read is left for the uploader READ_LEAVES times, then dropped. It was left at
 -- every reload for good, and kept twice (the read and its copy in the records): 13,600 price lines,

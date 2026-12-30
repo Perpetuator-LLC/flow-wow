@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.58
+
+Not checked in game yet:
+
+- **What vendors sell is recorded now, if you share what Flow learns.** Flow made a mistake reading the vendor's number from the game, so at every vendor it gave up without a word and recorded nothing. It keeps what your answer to sharing says: the item, its price, how many at a time, a limited stock, the vendor's number and where they stand. Nothing about you. If you don't share, nothing changes.
+- **If a vendor can't be read, `/flow problems` says so.**
+
 ## 26.53.57
 
 - **Flow's own checks know the short tooltips.** Two of the self-tests still looked for a step's whole text in its tooltip without Ctrl, which is a short overview since 26.53.52, and said "failed" at every whole run. They look at both now, whichever key you're holding. Nothing changes in the tooltips.

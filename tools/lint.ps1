@@ -287,6 +287,17 @@ foreach ($k in $noValue) {
 }
 if ($noval -eq 0) { "no link that may be no value handed straight on" }
 
+# (26.53.58) select(n, ...) gives everything from the nth on, and tonumber takes a second value as the number's base:
+# tonumber(select(6, strsplit("-", guid))) was an error at every vendor, and nothing they sell was ever recorded.
+$selnum = 0
+$selectCall = '\btonumber\(\s*(select|strsplit|string\.split)\s*' + $balanced + '\s*\)'
+foreach ($s in ($luaFiles | Select-String -Pattern $selectCall -CaseSensitive)) {
+    if (($s.Line -split '--', 2)[0] -cnotmatch $selectCall) { continue }
+    "{0}:{1}: tonumber takes a second value as the number's base: put the call in brackets, tonumber((select(...))): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $selnum = 1
+}
+if ($selnum -eq 0) { "no tonumber(select(...)) without brackets" }
+
 # (0.35.920) A window is made toplevel only by Modules\Windows.lua, when it becomes a Flow window (its title
 # bar, or ns.windows.Register): a frame made toplevel by hand is raised by the game apart from the window
 # it's part of. Flow Auctions' bar and its Sell and Buy lists were three such windows, docked together:
@@ -381,5 +392,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $binds -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $binds -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

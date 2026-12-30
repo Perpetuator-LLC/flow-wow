@@ -27831,7 +27831,10 @@ ns:Register("test", "share: places, facts, prices, vendors and trades in the hub
     t:ok(#trades == 1 and trades[1]:find("^E%^trade%^kind=post%^item=5370") ~= nil, "your trades after a time")
     t:eq(#S.TradeRecords({ { kind = "sale", name = "Coal", t = 50 } }, 0), 1, "all of them from the start")
     t:ok(ns:Get("auctionRead", "share") ~= nil, "it follows each auction house read")
-    t:ok(pcall(S.ReadVendor), "reading a vendor runs (shut: nothing)")
+    -- (26.53.58: it threw the error away, and passed only with no NPC's window open.)
+    with(ns.db, "share", { optIn = true, install = "8f2c4b1a9d3e7f60" }, function()
+        t:runs("reading a vendor runs, whatever window is open", S.ReadVendor)
+    end)
     -- Every record is one export line the hub reads.
     for _, l in ipairs(places) do t:ok(l:sub(1, 2) == "E^" and not l:find("\n"), "a record: " .. l) end
     -- The places list and your answer share FlowDB.share without wiping each other.

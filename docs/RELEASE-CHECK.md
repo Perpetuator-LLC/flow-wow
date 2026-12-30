@@ -27,8 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.57; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.58; unchecked)
 
+- [ ] (26.53.58) With sharing on (`/flow share on`), open a vendor's window for a second, then `/reload`. **See:** `/flow problems` names no Share.lua, and `FlowDB.share.vendors` in the saved file has a line for each thing they sell. **(unchecked)**
 - [ ] (26.53.56) With Goblin Sponsorship and Cozzle's Key in your bags, look at the step in the Flow Tracker. **See:** "Loot Fuel Regulator Blueprints from Cozzle's Footlocker (you have the key)" and the arrow at the footlocker. **(unchecked)**
 - [ ] (26.53.56) Take another quest that needs a thing from a mob first (a key, a carcass), and loot it. **See:** before, "Get ... from ..." with the arrow at the mob; within a second of looting it, the step and the arrow go on to what
   it's for, and no other quest takes over. Use the thing up: the step doesn't send you back for another. **(unchecked)**

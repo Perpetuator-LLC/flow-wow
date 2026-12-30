@@ -420,7 +420,7 @@ end
 local pending
 ns:On("QUEST_PROGRESS", function()
     local took = {}
-    local n = GetNumQuestItems and tonumber(select(2, pcall(GetNumQuestItems))) or 0
+    local n = GetNumQuestItems and tonumber((select(2, pcall(GetNumQuestItems)))) or 0
     for i = 1, n do
         local okN, name = pcall(GetQuestItemInfo, "required", i)
         local okL, link = pcall(GetQuestItemLink, "required", i)
