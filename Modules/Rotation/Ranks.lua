@@ -120,11 +120,34 @@ end
 -- outside Flow: a spell on your action bars, or a click binding, keeps the rank it was put there with
 -- (0.35.742 said only "a click binding?", which a player with none set read as wrong).
 -- (26.51.20) macro: the name of Flow's click-cast macro for the spell ("F Thorns"), to bind instead.
-function R.FromWords(from, macro)
+-- (26.53.67) binding: the click binding that holds that very rank, in words ("Alt + Left button").
+function R.FromWords(from, macro, binding)
     if from then return " (a Flow press: " .. from .. ")" end
+    if binding then
+        return " (not a Flow press: " .. binding .. " in the game's Click Casting holds that rank; bind Flow's macro '"
+            .. tostring(macro or "F ...") .. "' there instead: it casts your best rank)"
+    end
     return " (not a Flow press: a spell on your action bars or a click binding keeps the rank it was put there with;"
         .. " drag the top rank from your spellbook onto it, or bind Flow's macro '" .. tostring(macro or "F ...")
         .. "' in Click Casting instead: it casts your best rank)"
+end
+
+-- (26.53.67) "Mark of the Wild ... (a Flow press: button 2's key, set to \"Ferocious Bite\")": any press of Flow's in the
+-- second and a half before was blamed, whatever it was set to. The bite had gone off; the Mark was the player's own Alt + click
+-- a second later. Pure: could a press set to this have cast it? set: a spell's name or number, or a macro's text.
+-- -> true, false, or nil (what it was set to isn't known)
+function R.Sets(set, name, id)
+    if set == nil or set == "" then return nil end
+    if tonumber(set) then return tonumber(set) == id end
+    return tostring(set):lower():find(tostring(name):lower(), 1, true) ~= nil
+end
+-- Pure: which press of Flow's a cast is put down to, in words, or nil. from: R.from; binding: the click binding that holds
+-- that very spell number (a press Flow can't tell about yields to it).
+function R.Blame(from, name, id, now, binding)
+    if not from or now - from.at > R.CLICK_SECS then return nil end
+    local sets = R.Sets(from.set, name, id)
+    if sets == false or (sets == nil and binding) then return nil end
+    return from.what .. (sets and (", set to \"" .. tostring(from.set) .. "\"") or "")
 end
 
 -- A Flow button was clicked (ClickSlots.lua and others): what it was set to.
@@ -142,21 +165,20 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if not b then return end
     local n = R.RankOf(subOf(id))
     if not R.Lower(n, b.n) then return end
-    local from
-    if R.from and GetTime() - R.from.at <= R.CLICK_SECS then
-        from = R.from.what .. (R.from.set and (", set to \"" .. tostring(R.from.set) .. "\"") or "")
-    end
-    local e = { name = name, cast = n, top = b.n, from = from, at = time() }
+    local CC = ns.clickCheck
+    local binding = CC and CC.HoldsNow and CC.HoldsNow(id) or nil
+    local from = R.Blame(R.from, name, id, GetTime(), binding)
+    if from then binding = nil end
+    local e = { name = name, cast = n, top = b.n, from = from or binding and (binding .. " in Click Casting"), at = time() }
     R.casts[#R.casts + 1] = e
     while #R.casts > R.KEEP do table.remove(R.casts, 1) end
-    ns:Log("cast", R.Words(name, n, b.n, from))
+    ns:Log("cast", R.Words(name, n, b.n, e.from))
     if ns.problems and ns.problems.Note then
-        local CC = ns.clickCheck
-        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, R.FromWords(from, CC and CC.NameFor and CC.NameFor(name) or nil)))
+        pcall(ns.problems.Note, "spell rank", name, string.format("a lower rank went off: Rank %d, you know Rank %d%s", n, b.n, R.FromWords(from, CC and CC.NameFor and CC.NameFor(name) or nil, binding)))
     end
     -- (26.51.20) Not a Flow press: say once this session which of Flow's macros to bind instead ("Thorns went
     -- off at Rank 3 ... Bind 'F Thorns' in Click Casting instead"). ClickCheck.lua words it.
-    if not from and ns.clickCheck and ns.clickCheck.TellRank then pcall(ns.clickCheck.TellRank, name, n, b.n) end
+    if not from and ns.clickCheck and ns.clickCheck.TellRank then pcall(ns.clickCheck.TellRank, name, n, b.n, binding) end
 end)
 
 local function reread() C_Timer.After(1, function() pcall(R.Read) end) end

@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.67
+
+Not checked in game yet:
+
+- **"Interface action failed because of an AddOn" as you change form in a fight: Flow now writes down what leads to it.** On 29 December the game refused its own change to its action buttons in six changes of form. The game blames Questie; nothing shows that Flow had a part in it, and its log doesn't say what happened before. So this isn't fixed yet. The next time, the diagnostics have what they need to tell: when the buttons were touched, what had just run and from which add-on, and what stood on them when it was blocked. Flow only reads the game's buttons for this.
+- **A lower rank is no longer blamed on the wrong button.** "Mark of the Wild went off at Rank 4 (a Flow press: button 2's key, set to Ferocious Bite)" was your own Alt + click a second after the bite. Flow only names one of its buttons now if that button was set to the spell, and it names the click that holds the old rank: "Alt + Left button in Click Casting holds that rank. Bind 'F Mark of the Wi' instead".
+
 ## 26.53.66
 
 Not checked in game yet:

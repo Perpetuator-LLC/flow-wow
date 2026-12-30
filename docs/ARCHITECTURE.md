@@ -972,6 +972,16 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   the game's error handler asks `P.ChainNow` (Diag.lua), and code that catches its own errors runs through
   `P.Call(fn)` (an xpcall with `P.Handler`) before `P.Caught(err)`, as the arrow's ticker does. Not in the
   shared `E^problem` record.
+- **Who touched the action buttons** (26.53.67, `Modules/BarTaint.lua`, `ns.barTaint`): reads only. `BT.CALLS` are the game's functions that make its buttons
+  work before the call comes back (macros, spells put on a bar, bindings, settings); each is watched by `hooksecurefunc` and kept with the add-ons' lines it came
+  through (`BT.From`). `W.Look` asks `issecurevariable` of `action` and `AutoCastOverlay.autoCastEnabled` of the 96 buttons: every 2 s out of a fight, as one begins
+  and ends, right after such a call (4 a frame). The first look is only where it stood; a change after it goes to `ns.db.barTaint.turns` with what ran before, and
+  out of a fight to the problems list. A blocked action (`W.Blocked`) keeps all of it, the errors the game's error window took (whose file only: that window keeps an
+  add-on's mark, and an error in the game's own button code reads it) and Questie's own notes with its debug mode on. `BT.Measure` finds out in whose name this client
+  lays a mark, on a table of Flow's own. `BT.New(o)` makes a watch with a clock, buttons and an `issecurevariable` passed in: the tests use that. A new call of that kind: a row in `BT.CALLS`.
+  What 29 Dec showed: all 46 blocks were in six changes of form in a fight (`SPELL_UPDATE_ICON`, every button's `Update()`), the mark laid some time in the 100 s before the first (none at the change of form before that).
+- **Which press a lower rank came from** (26.53.67, `Modules/Rotation/Ranks.lua`): `R.Blame` names a Flow press only if it was set to that spell (`R.Sets`: a name, a
+  number or a macro's text); else `CC.HoldsNow(id)` (ClickCheck.lua) names the click binding that holds that very spell number.
 - Walked paths (`Modules/Nav/Nav.lua` `N.Converge`, `Modules/Nav/MapPaths.lua`): the learned trail network
   (`ns.db.nav.graphs[cont]`: x, y, adj, t, indoor, and w = how often each point was walked) is
   joined where tracks run closer than `N.JoinRadius()` (weighted middle, indoor apart) after login and

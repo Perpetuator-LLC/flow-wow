@@ -22,6 +22,12 @@ and realm are taken out).
   Flow sells just what it did before, and never something it hasn't decided about.
 - The stop about 13 seconds after a login is gone: Flow's own checks are read in small pieces.
 
+### Old ranks, and blocked action buttons *(new, not checked in game)*
+- **When an old rank of a spell goes off, Flow names the click that did it**: "Alt + Left button in Click Casting holds that rank",
+  and which of Flow's macros to bind there instead. It blamed its own button before, if you had pressed one just then.
+- **"Interface action failed because of an AddOn" as you change form in a fight** isn't fixed yet: the game blames Questie and
+  doesn't say what happened. Flow now writes down what it takes to find out the next time.
+
 ### Your gold and your bags *(new, not checked in game)*
 - **What your bags would bring, beside your gold** on Flow Top Bar: a small "+2.4g", about what the things Flow would sell now
   bring after the auction house's cut. What Flow keeps for you never counts. Point at it for the auction house's and the

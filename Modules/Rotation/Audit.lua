@@ -488,7 +488,11 @@ local function preClick(btn, button)
     if not other then sent = nil end
     if ns.ranks and ns.ranks.Clicked then
         local get = SecureButton_GetModifiedAttribute
-        local okS, set = pcall(function() return get and get(btn, "spell", button) or btn:GetAttribute("spell") end)
+        -- (26.53.67: a press that runs a macro is set to the macro's words, not to a spell left on the button.)
+        local okS, set = pcall(function()
+            if get and get(btn, "type", button) == "macro" then return get(btn, "macrotext", button) end
+            return get and get(btn, "spell", button) or btn:GetAttribute("spell")
+        end)
         ns.ranks.Clicked(Au.PressWords(b, id), okS and set or nil)
     end
 end

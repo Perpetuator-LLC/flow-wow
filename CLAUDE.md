@@ -249,6 +249,8 @@ If anything is there, fix it before other work, even if nobody mentioned it:
    protected frames or settings in combat. Also tests that stand in for a game function
    (`with(_G, "UnitExists", ...)`): even a moment taints it for the whole session and blocks
    the Flow key (0.35.102). Stand in for Flow's own functions or pass values in; lint refuses it.
+   **The game's own action buttons blocked** (`MultiBar...:SetAttribute()`): the log says who, not what. Read "action buttons" under
+   "--- problems" (26.53.67, `Modules/BarTaint.lua`): when a button's field was touched, what ran just before, and all of it at the block.
 4. Add a test (see "taint:" tests in `Modules/Tests.lua`, which use `issecurevariable`).
 5. If you can't tell the root cause from the log and taint.log, ask the player what they clicked.
    Don't guess-fix.

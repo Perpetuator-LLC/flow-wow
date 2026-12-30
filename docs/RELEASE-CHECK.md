@@ -27,8 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.66; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.67; unchecked)
 
+- [ ] (26.53.67) `/reload`, play half an hour as a druid with fights in which you change form, `/reload`, then read "--- problems". **See:** "action buttons:" with "all the game's own"; the line under it says in whose name a mark is laid on this client (three answers, none of them "?").
+  If the game said "Interface action failed": a "blocked" row with what ran before. No blocked action of Flow's, no hitch when bags or bars change. **(unchecked)**
+- [ ] (26.53.67) Press Flow's button 2, and within a second Alt + click yourself with an old rank bound there in Click Casting. **See:** the chat line and `/flow ranks` name "Alt + Left button in Click Casting", not Flow's button. **(unchecked)**
 - [ ] (26.53.66) Play an hour as usual: quests, looting, hand-ins. Then `/reload` and read "--- turns" and "--- pauses". **See:** frames over 33 ms of Flow's are rare (a few an hour, not a few a minute), fewer pauses are Flow's than the 17 an hour before, and each of those left names what was in it. **(unchecked)**
 - [ ] (26.53.66) Open a vendor with full bags, auto-sell on. **See:** no hitch; Flow Seller fills in within a second; the junk goes, then what it marks, and nothing that was marked "keep". Click "sell" on a row: it goes at once. Close and open again quickly. **See:** the same. **(unchecked)**
 - [ ] (26.53.66) Open the world map just after a login, then again; change zone on it; let the route change while it's open. **See:** the map opens at once, your route and the areas are on it a moment later and whole, none missing. Click a step in the Flow Router beside it. **See:** at once. **(unchecked)**

@@ -282,6 +282,7 @@ function P.Lines()
     local l = list() or {}
     local out = { string.format("Flow problems: %d kept (Lua errors, blocked actions, screen)", #l) }
     for _, line in ipairs(P.LinesOf(l)) do out[#out + 1] = line end
+    if ns.barTaint then for _, line in ipairs(ns.barTaint.Lines()) do out[#out + 1] = line end end   -- (26.53.67: BarTaint.lua)
     return out
 end
 

@@ -86,6 +86,7 @@ list to walk through.
 - **0.35.750** Holding Ctrl, Shift or Alt shows every Flow button and what that press casts. *Flow Settings, Easy keys*
 - **0.35.748** Click healing: what your clicks on unit frames cast, shown by the cursor; macros that cast your best rank. *`/flow clicks`, `/flow clicks macros`*
 - **0.35.747** The Flow key offers Cultivation at a herb. *Just happens (herbalists)*
+- **26.53.67** An old rank that went off names the click binding that holds it. *`/flow ranks`*
 - **0.35.727** The rank each button casts. *`/flow ranks`*
 - **0.35.590** Heals tuned from your own fights. *Flow Settings, Easy keys; `/flow adapt`, `/flow adapt reset`*
 - **0.35.554** Up to four Flow buttons, each with a key and a second key. *Flow Settings (top): Add one, Remove; Flow Buttons*
@@ -594,6 +595,7 @@ list to walk through.
 - **26.51.41** "--- auction house actions": each buy press, look-up, price and payment with its time, the scans' times and the game's errors, the last three sessions; a buy loop, a stale buy row, a slow scan or an error after a press goes on the problems list. *`/flow buylog`; `tools\read-diag.ps1`*
 - **26.51.6** "--- settings cog": what the last cog asked the game for (the sub-page, its ID), what opened, and the scroll it wanted and got. *`tools\read-diag.ps1`*
 
+- **26.53.67** Who touched the game's action buttons, when, and what had just run; at a blocked action, all of it as it stood. *`/flow problems`, or `tools\read-diag.ps1`, "--- problems"*
 - **26.53.63** What the word several mobs share found when Flow Look's key asked for it: how often one looked for, how often another and which. *`tools\read-diag.ps1`, "--- look"*
 - **26.53.59** Whether a mark Flow Look's key asked for was on the mob a second later, for your target and by nameplate, and at each press that cast nothing. *`tools\read-diag.ps1`, "--- look"*
 - **26.52.99** Flow Look's presses that cast nothing, kept over a reload, with why, the macro's lines and what the game said. *`tools\read-diag.ps1`, "--- look"*

@@ -220,6 +220,21 @@ local function modText(mods)
     return "modifier " .. tostring(mods) .. " + "
 end
 
+-- (26.53.67) Pure: the click binding that holds this very spell number, in words ("Alt + Left button"), or nil.
+function CC.Holds(bindings, id, words)
+    for _, b in ipairs(CC.SortBindings(bindings)) do
+        if b.type == TYPE.SPELL and b.actionID == id then
+            local btn = CC.Button(b.button)
+            return (words and words(b.modifiers or 0) or "") .. (BUTTON_NAME[btn] or tostring(b.button))
+        end
+    end
+end
+-- The same, of the game's bindings as they are now.
+function CC.HoldsNow(id)
+    local list = CC.Read()
+    return list and CC.Holds(list, id, modText) or nil
+end
+
 local function spellName(id) return (ns.api.SpellInfo(id or 0)) end
 
 -- The rank a spell number is ("Rank 2" -> 2), from the game's sub text.
@@ -574,18 +589,20 @@ end
 
 -- Pure: what to say when a lower rank of a spell went off and it wasn't a Flow press (Ranks.lua).
 -- made: the macro exists.
-function CC.RankWords(spell, cast, top, name, made)
+-- (26.53.67) binding: the click binding that holds that rank, when it's known which ("Alt + Left button").
+function CC.RankWords(spell, cast, top, name, made, binding)
     name = name or CC.MacroName(spell)
     local head = string.format("%s went off at Rank %s (you know Rank %s).", tostring(spell), tostring(cast), tostring(top))
+    local whose = binding and (" " .. binding .. " in Click Casting holds that rank.") or " From a click binding?"
     if made then
-        return head .. " From a click binding? Bind '" .. name .. "' in Click Casting instead: it always casts your best rank."
+        return head .. whose .. " Bind '" .. name .. "' in Click Casting instead: it always casts your best rank."
     end
-    return head .. " From a click binding? /flow clicks macros makes '" .. name .. "'; bind that in Click Casting instead:"
+    return head .. whose .. " /flow clicks macros makes '" .. name .. "'; bind that in Click Casting instead:"
         .. " it always casts your best rank."
 end
 -- Said once a session for each spell. -> the words (nil: said already)
 CC.rankTold = {}
-function CC.TellRank(spell, cast, top)
+function CC.TellRank(spell, cast, top, binding)
     if not spell or CC.rankTold[spell] then return nil end
     CC.rankTold[spell] = true
     local name = CC.NameFor(spell)
@@ -594,7 +611,7 @@ function CC.TellRank(spell, cast, top)
         local ok, idx = pcall(GetMacroIndexByName, name)
         made = ok and (tonumber(idx) or 0) > 0
     end
-    local text = CC.RankWords(spell, cast, top, name, made)
+    local text = CC.RankWords(spell, cast, top, name, made, binding)
     ns:Print(text)
     return text
 end
