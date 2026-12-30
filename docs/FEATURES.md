@@ -382,6 +382,7 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.53.70** Your bags keep nothing for a quest your route won't send you to: too high for your Quest levels setting, low-level with that tick off, or one you took off your route. Only what has a price and isn't soulbound goes (not checked in game yet). *Point at the item: the reason names the quest; Flow menu, Quest levels*
 - **26.53.11** One food: the one that heals about as well as your best and makes you Well Fed, for the bags, the Eat button and the XP bonuses alike; another stays only while you have fewer than 5 of it (not checked in game yet). *Point at a food in your bags; Flow Settings, Loot and selling: Keep only your best food and drink*
 - **26.53.11** What needs a profession you don't have (gear, bombs) goes, and so does what's cheap to buy back for a quest more than 5 levels away (not checked in game yet). *Point at the item: the reason says which*
 - **26.53.5** Flow Seller keeps things for quests you can take now, and buys back what it sold when a quest asks for it (not checked in game yet). At any vendor, while it's in the buyback tab.

@@ -1238,12 +1238,15 @@ end
 --   zones: Q.PickupZones' (nil: any); level: yours; src: the quest data;
 --   offered: an NPC has it on their window for you now: you stand in its zone, and can take it (Q:WhyNot)
 -- -> "take", or why not: "zone", "level", "notDoable"
+-- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan): with "Get my XP bonuses"
+-- ticked its quests count wherever they are (Nav/XpBonuses.lua). So does one you added to your plan by name.
+function Q.AskedAnywhere(id)
+    return ((ns.xpBonus and ns.xpBonus.Allows(id)) or ns.flowPlan.Wants(id)) and true or false
+end
 function Q.PickUp(q, zones, level, src, offered)
     if not q then return "zone" end
     if offered then return Q:WhyNot(q.raw or {}, 0, true, true) and "notDoable" or "take" end
-    -- (0.35.1030) A boon's chain goes to zones you haven't quested in (Westfall, Loch Modan):
-    -- with "Get my XP bonuses" ticked its quests count wherever they are (Nav/XpBonuses.lua).
-    if zones and not (Q.InPickupZone(q, zones) or (ns.xpBonus and ns.xpBonus.Allows(q.id)) or ns.flowPlan.Wants(q.id)) then return "zone" end
+    if zones and not (Q.InPickupZone(q, zones) or Q.AskedAnywhere(q.id)) then return "zone" end
     if (q.minLevel or 0) > level then return "level" end
     if src.doable and src.doable(q.id, q.raw) == false then return "notDoable" end
     return "take"
@@ -1468,7 +1471,8 @@ function Q:DropNear(map, centres, radius)
 end
 
 local function invalidate() dirty = true end
-function Q:MarkDirty() dirty = true end   -- (Events.lua: an event began or ended)
+local itemsAnew   -- (what the quests ahead need is looked through again: below)
+function Q:MarkDirty() dirty = true; itemsAnew() end   -- (Events.lua: an event began or ended)
 -- (26.52.17) Pure: is a picked zone among those the last look didn't go through?
 function Q.NotLooked(picked, zones)
     for area in pairs(picked or {}) do if not (zones and zones[area]) then return true end end
@@ -1477,7 +1481,7 @@ end
 -- The zones picked changed: a new one is looked through now, not at the next turn-in. -> a look is wanted
 function Q:ZonesPicked()
     local new = Q.NotLooked(self:PickedAreas(), Q.scanZones)
-    if new then dirty = true end
+    if new then dirty = true; itemsAnew() end
     return new
 end
 ns:On("QUEST_TURNED_IN", invalidate)
@@ -1511,8 +1515,13 @@ end
 --   now      : item objectives of quests in your log
 --   upcoming : item objectives of quests you haven't done, can do within a
 --              few levels, in zones you've quested in (or class quests)
--- Returns { [itemID] = { quest = name, level = n, inLog = bool } } (may be
+-- Returns { [itemID] = { quest = name, level = n, inLog = bool, refused = why } } (may be
 -- incomplete while the background scan runs). Needs Questie for full data.
+--
+-- (26.53.70) refused: every quest coming up that asks for it is one your route won't send you to as you've set it
+-- (Q.ComingRefused), so it keeps only what can't easily be had again (Disposition.lua's questNeeds). "Why are there so
+-- many stacks of silk staying in my bag?": 169 Silk Cloth stood by for A Donation of Silk, which asks for level 26 and
+-- is a level 60 quest: the bags went by the first number, the route by the second.
 -------------------------------------------------------------------------------
 
 local questItems, qiDirty, qiRunning = {}, true, false
@@ -1523,21 +1532,25 @@ Q.itemsEarly = false
 function Q.ItemsDue(dirty, early, ready) return (dirty or (early and ready)) and true or false end
 local UPCOMING_LEVELS = 3
 
-local function addItems(map, quest, id, inLog)
+-- refused: why the route won't send you to this one (a quest coming up; nil: it counts)
+local function addItems(map, quest, id, inLog, refused)
     for _, od in ipairs(quest.ObjectiveData or {}) do
         if od.Type == "item" and od.Id then
             local cur = map[od.Id]
             if not cur or (inLog and not cur.inLog) then
                 -- (26.51.44) later: a quest coming up asks for it too, so a quest you're on doesn't
-                -- keep only the number it asks for (Disposition.lua's questNeeds).
-                map[od.Id] = { quest = quest.name, level = quest.level, inLog = inLog, questID = id,
-                    later = (cur and not cur.inLog) or nil }
+                -- keep only the number it asks for (Disposition.lua's questNeeds). (laterOut: one that's refused does.)
+                local before = cur and not cur.inLog
+                map[od.Id] = { quest = quest.name, level = quest.level, inLog = inLog, questID = id, refused = refused,
+                    later = before and not cur.refused or nil, laterOut = before and cur.refused and true or nil }
             elseif cur.inLog and not inLog then
-                cur.later = true
-            elseif not inLog and (quest.level or 0) < (cur.level or 0) then
+                if refused then cur.laterOut = true else cur.later = true end
+            elseif not inLog and ((cur.refused and not refused)
+                    or (not cur.refused) == (not refused) and (quest.level or 0) < (cur.level or 0)) then
                 -- (26.53.11) Two quests coming up ask for it: the one you'll do first is named, and its level is
-                -- what the "easy to buy back" rule goes by (Disposition.lua D.ComingLetGo).
-                cur.quest, cur.level, cur.questID = quest.name, quest.level, id
+                -- what the "easy to buy back" rule goes by (Disposition.lua D.ComingLetGo). One that counts goes before
+                -- one that doesn't.
+                cur.quest, cur.level, cur.questID, cur.refused = quest.name, quest.level, id, refused
             end
         end
     end
@@ -1545,37 +1558,169 @@ end
 
 Q.AddQuestItems = addItems   -- (tests)
 
+-- (26.53.70) Is a quest coming up one the route will never send you to, as you've set it? The one judgement for what your
+-- bags keep things for, by the route's own rules: the level it takes (Q.LevelFits, a dungeon's by its dungeon), your
+-- Low-level quests tick, and what you took off your route for good.
+-- Only a refusal that lasts lets things go. Not one that passes: a level or two more (it's judged UPCOMING_LEVELS on, as
+-- far as "coming up" looks), a full log, a part before it, professions mode, a custom route, a zone not ticked now, a
+-- dungeon you haven't picked. Nor one you take by hand: an object's quest, a city's.
+--   q: { id, level }; o: Q.ComingRules'
+-- -> nil (it counts), or "hidden", "high", "low"
+function Q.ComingRefused(q, o)
+    if o.reading then return nil end
+    local level, code = tonumber(q.level) or 0, nil
+    if o.hidden(q.id) then code = "hidden"
+    elseif level > 0 then   -- (0: the data doesn't say)
+        local fits, dungeon = Q.LevelFits(q.id, level, o.level + UPCOMING_LEVELS)
+        if not fits then code = "high"
+        elseif not (o.low or dungeon) and level < o.level - ns.nav.LOW_QUEST_BELOW and not o.continues(q) then code = "low" end
+    end
+    return code and not o.asked(q) and code or nil
+end
+-- What it goes by, now: { level, low (your Low-level tick), reading (the dungeons' quests aren't read yet),
+--   asked(q) (yours: your class's, one you picked or added, a run's, a boon's, one a quest of yours makes a step),
+--   hidden(id), continues(q) (the next part of a chain you're doing) }
+function Q.ComingRules()
+    local N, D = ns.nav, ns.dungeons
+    local picked, hidden = ns.focus.Sets(), ns.db.nav.hidden or {}
+    local handedAt, now = ns.journal and ns.journal.HandedAt and ns.journal.HandedAt() or {}, time()
+    return {
+        level = ns.api.Safe(UnitLevel("player")) or 0, low = N:YourTick("lowQuests"), reading = D.Indexing(),
+        asked = function(q)
+            local class = q.raw and tonumber(q.raw.requiredClasses) or 0
+            return class ~= 0 or picked[q.id] or Q.AskedAnywhere(q.id) or (Q.handOver and Q.handOver[q.id]) or D:Claims(q.id) or false
+        end,
+        hidden = function(id) return hidden["pickup:" .. id] == true end,   -- (a time or a level there: it comes back)
+        continues = function(q) return Q.ContinuesChain(q.raw, inLog, handedAt, now) and true or false end,
+    }
+end
+-- All of that which can change without a new look through the quests, in a word.
+function Q.ComingStamp()
+    local N, D = ns.nav, ns.dungeons
+    local list = {}
+    for id in pairs((ns.focus.Sets())) do list[#list + 1] = "c" .. id end
+    for key, v in pairs(ns.db.nav.hidden or {}) do if v == true and tostring(key):find("^pickup:") then list[#list + 1] = key end end
+    for _, key in ipairs(D:PreparedKeys()) do list[#list + 1] = "d" .. tostring(key) end
+    table.sort(list)
+    return table.concat({ tostring(ns.api.Safe(UnitLevel("player"))), Q.Above(), tostring(N:YourTick("lowQuests")), tostring(D.Indexing()),
+        table.concat(list, ",") }, "|")
+end
+-- Pure: why, for the reason your things show.
+function Q.ComingWords(code, name, questLevel)
+    name = tostring(name or "a quest coming up")
+    if code == "hidden" then return "you took " .. name .. " off your route" end
+    name = string.format("%s (level %s)", name, tostring(questLevel or "?"))
+    if code == "low" then return name .. " is low-level for you, and those are off your route" end
+    return name .. " is too high for you to be sent to"
+end
+
+local function asksItems(raw)
+    for _, od in ipairs(raw.ObjectiveData) do if od.Type == "item" and od.Id then return true end end
+    return false
+end
+local coming = {}   -- the quests coming up that ask for items, of the last look: { { id, level, raw }, ... }
+local judgedBy      -- Q.ComingStamp as they were judged (nil: not yet)
+Q.comingOut = {}    -- [quest id] = why it's refused
+local function judge(map, breathe)
+    judgedBy = Q.ComingStamp()
+    local rules, out = Q.ComingRules(), {}
+    for _, q in ipairs(coming) do
+        out[q.id] = Q.ComingRefused(q, rules)
+        addItems(map, q.raw, q.id, false, out[q.id])
+        breathe()
+    end
+    Q.comingOut = out
+end
+local function addLog(map)
+    for id in pairs(inLog) do
+        local q = Q:QuestieGet("GetQuest", id)
+        if q then addItems(map, q, id, true) end
+    end
+end
+
 local function scanQuestItems()
     qiRunning = true
     local level = UnitLevel("player")
     local map = {}
     ns.perf.Spread(Q.ITEMS_PERF, function(breathe)
-        for id in pairs(inLog) do
-            local q = Q:QuestieGet("GetQuest", id)
-            if q then addItems(map, q, id, true) end
-        end
+        addLog(map)
         local src = Q:Source()
         Q.itemsEarly = not src
         if not (src and src.label == "Questie") then return end
-        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), breathe, Q:PickedAreas())
+        local zones, found = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), breathe, Q:PickedAreas()), {}
         for _, id in ipairs(src.allIds()) do
             if not completed[id] and not inLog[id] then
                 local q = Q:QuestieGet("GetQuest", id)
-                if q and (q.requiredLevel or 0) <= level + UPCOMING_LEVELS and q.ObjectiveData then
+                if q and (q.requiredLevel or 0) <= level + UPCOMING_LEVELS and q.ObjectiveData and asksItems(q) then
                     local zone = q.zoneOrSort and q.zoneOrSort > 0 and q.zoneOrSort
                     local classQuest = q.requiredClasses and q.requiredClasses ~= 0
-                    if classQuest or (zone and zones[zone]) then
+                    if classQuest or (zone and zones[zone]) or Q.AskedAnywhere(id) then
                         local doable = src.doable and src.doable(id, q, UPCOMING_LEVELS)
-                        if doable ~= false then addItems(map, q, id, false) end
+                        if doable ~= false then found[#found + 1] = { id = id, level = q.level, raw = q } end
                     end
                 end
             end
             breathe()
         end
-    end, function()
+        coming = found
+        judge(map, breathe)
+    end, function(ok, err)
+        if not ok then ns:Log("quests", "what the quests ahead need: " .. tostring(err)) end
         questItems, qiRunning = map, false
         if ns.disposition then ns.disposition:Invalidate() end
     end, ns.perf.OutOfFights(1))
+end
+
+-- Pure: do two lists say the same of everything? (What a verdict reads of them.)
+function Q.SameItems(a, b)
+    for id, x in pairs(a) do
+        local y = b[id]
+        if not y then return false end
+        for _, k in ipairs({ "questID", "level", "inLog", "later", "laterOut", "refused" }) do if x[k] ~= y[k] then return false end end
+    end
+    for id in pairs(b) do if not a[id] then return false end end
+    return true
+end
+-- (26.53.70) Your steps were gathered again, which every change of what you've picked does (N:Collect): was what the quests
+-- coming up are judged by among it? Then those of the last look are judged again, and your things are decided again only
+-- when that changed something. -> judged again?
+function Q:ComingAgain()
+    if qiRunning or not judgedBy then return false end
+    if qiDirty then self:QuestItems() return true end   -- (a level, a quest or a zone more: all of it is looked through)
+    if Q.ComingStamp() == judgedBy then return false end
+    qiRunning = true
+    local map = {}
+    ns.perf.Spread(Q.ITEMS_PERF, function(breathe)
+        addLog(map)
+        judge(map, breathe)
+    end, function(ok, err)
+        qiRunning = false
+        if not ok then ns:Log("quests", "the quests ahead, judged again: " .. tostring(err)) return end
+        local same = Q.SameItems(questItems, map)
+        questItems = map
+        if not same and ns.disposition then ns.disposition:Invalidate() end
+    end, ns.perf.OutOfFights(1))
+    return true
+end
+itemsAnew = function() qiDirty = true end
+-- The diagnostics' "quests coming up": how many count for your bags, how many don't, and what you hold for those.
+function Q.ComingLines()
+    local n, by = 0, { high = 0, low = 0, hidden = 0 }
+    for _, code in pairs(Q.comingOut) do n, by[code] = n + 1, by[code] + 1 end
+    local out = { string.format("Flow: quests coming up that ask for items: %d; %d of them your route won't send you to, and they keep only what can't be had again (%d too high, %d low-level, %d you took off it)%s",
+        #coming, n, by.high, by.low, by.hidden, qiRunning and "; being looked at now" or "") }
+    local list = {}
+    for id, need in pairs(questItems) do
+        local held = (need.refused or need.laterOut) and (tonumber(ns.api.Safe(ns.api.Count(id))) or 0) + (tonumber(ns.skillPlan.BankCount(id)) or 0) or 0
+        if held > 0 then
+            list[#list + 1] = string.format("  %s x%d: %s", tostring(ns.api.ItemInfo(id) or ("item " .. id)), held,
+                need.inLog and "a quest in your log keeps the number it asks for; one coming up is refused" or Q.ComingWords(need.refused, need.quest, need.level))
+        end
+    end
+    table.sort(list)
+    for i = 1, math.min(12, #list) do out[#out + 1] = list[i] end
+    if #list > 12 then out[#out + 1] = string.format("  and %d more", #list - 12) end
+    return out
 end
 
 function Q:QuestItems()
@@ -1584,10 +1729,7 @@ function Q:QuestItems()
         -- What your log asks for counts at once (0.35.340): the scan below
         -- takes a moment (longer in a fight), and until it ended a quest you
         -- had just accepted, or any quest right after login, kept nothing.
-        for id in pairs(inLog) do
-            local q = Q:QuestieGet("GetQuest", id)
-            if q then addItems(questItems, q, id, true) end
-        end
+        addLog(questItems)
         scanQuestItems()
     end
     return questItems

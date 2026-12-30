@@ -370,7 +370,7 @@ local function verdictOf(item, key, mark)
             v = refusedGuard(v, item)
             -- (26.53.60: bought to resell, and the auction house doesn't pay for it: said where it goes instead.)
             if item.resaleNote and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.resaleNote end
-            -- (26.53.11: a quest coming up wants it, and it's cheap to buy back: said where it goes.)
+            -- (26.53.11: a quest coming up wants it, and it's cheap to buy back, or one your route won't send you to: said where it goes.)
             if item.cheapLater and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.cheapLater end
             cache[key] = v
             return v
@@ -1026,22 +1026,35 @@ function D.BuyBackEach(id, link)
     if ah and ah <= 0 then ah = nil end
     return vendor and ah and math.min(vendor, ah) or vendor or ah
 end
+local function questOnRoute(need)
+    local L = ns.leftovers
+    local ok, on = pcall(function() return need.questID and L.OnRoute(need.questID, L.RouteKeys()) end)
+    return ok and on or false
+end
 local function comingLetGo(i, need)
     if need.inLog or i.bound then return false end
     local level = ns.api.Safe(UnitLevel("player"))
     if type(level) ~= "number" or (tonumber(need.level) or 0) <= level + D.COMING_LEVELS then return false end
     local each = D.BuyBackEach(i.id, i.link)
     if not each then return false end
-    local SP, L = ns.skillPlan, ns.leftovers
-    local held = (tonumber(ns.api.Count(i.id)) or 0) + (tonumber(SP.BankCount(i.id)) or 0)
+    local held = (tonumber(ns.api.Count(i.id)) or 0) + (tonumber(ns.skillPlan.BankCount(i.id)) or 0)
     if not D.ComingLetGo(need, level, held, each, i.bound, false) then return false end
-    local ok, on = pcall(function() return need.questID and L.OnRoute(need.questID, L.RouteKeys()) end)
-    return D.ComingLetGo(need, level, held, each, i.bound, ok and on or false)
+    return D.ComingLetGo(need, level, held, each, i.bound, questOnRoute(need))
+end
+-- (26.53.70) Can it be had again when a quest does come? Not what's soulbound, a quest's own item, or anything Flow has seen
+-- no price for. How much it comes to doesn't matter here: the quest is one your route won't send you to (Quests/QuestData.lua
+-- Q.ComingRefused), and D.COMING_COST kept nine stacks of silk for it where one stack would have gone.
+function D.EasyAgain(i)
+    return not i.bound and i.classID ~= 12 and D.BuyBackEach(i.id, i.link) ~= nil
 end
 
 -- Needed by a quest you're on, or one coming up within a few levels.
 reg("questNeeds", 6, function(i)
     local need = ns.quests and ns.quests.QuestItems and ns.quests:QuestItems()[i.id]
+    if need and need.refused and not need.inLog and D.EasyAgain(i) and not questOnRoute(need) then
+        i.cheapLater = ns.quests.ComingWords(need.refused, need.quest, need.level)
+        return nil
+    end
     if need and comingLetGo(i, need) then
         i.cheapLater = string.format("cheap to buy again for %s (level %d)", need.quest or "a quest coming up", need.level or 0)
         return nil
@@ -1053,7 +1066,8 @@ reg("questNeeds", 6, function(i)
         -- rules (decideNew, D.KeepTotal). One coming up (or one on and one coming up), or one that doesn't say
         -- how many: all of it.
         local Q = ns.quests
-        if need.inLog and not need.later and Q and Q.CountInLog then
+        -- (26.53.70: one coming up that your route won't send you to adds nothing, unless it can't be had again.)
+        if need.inLog and not need.later and not (need.laterOut and not D.EasyAgain(i)) and Q and Q.CountInLog then
             local ok, n = pcall(Q.CountInLog, Q, i.id)
             if ok and type(n) == "number" then v.keepCount, v.inBags = n, true end
         end

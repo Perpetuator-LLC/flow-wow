@@ -1478,6 +1478,8 @@ function N:Collect(gathered, rest)
     end
     PK.Look()   -- (26.52.101: a step you put first that's done goes, and the last one gives your usual order back)
     N.PlanAgain(before, profsBefore, gathered ~= nil and N.gatherQuiet)
+    -- (Not for a self-test: your things are judged by your own ticks.)
+    if not (ns.tests and ns.tests.running) then ns.quests:ComingAgain() end   -- (26.53.70: your level, ticks or picks changed: what the quests ahead keep in your bags)
 end
 
 -- (26.53.55) The steps are new: the route is put in order again, unless they say just what the last ones did
@@ -3016,8 +3018,13 @@ function N:Includes(kind)
     local mode = ns.profFocus and ns.profFocus.Kind(def)
     if mode ~= nil then return mode end
     if customTick(kind) then return ns.focus.KindOn(kind) end
+    return self:YourTick(kind)
+end
+-- (26.53.70) Your own tick for a kind, whatever professions mode, a route mode or a custom route makes of it meanwhile.
+function N:YourTick(kind)
     local saved = ns.db.nav.kinds and ns.db.nav.kinds[kind]
     if saved ~= nil then return saved end
+    local def = ns:Get("routeKind", kind)
     return not def or def.default ~= false
 end
 function N:SetKind(kind, on)

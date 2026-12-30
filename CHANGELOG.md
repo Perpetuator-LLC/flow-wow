@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.70
+
+Not checked in game yet:
+
+- **Your bags no longer hold things for quests your route won't send you to.** "Why are there so many stacks of silk staying in my bag?" They stood by for A Donation of Silk. You could take it at level 26, so your bags counted it; it's a level 60 quest, so your route never would. Now both go by the same rules: your Quest levels setting, Low-level quests, and what you took off your route. What such a quest would take goes like anything else you carry: your professions keep what they use, and the rest is for the auction house or a vendor.
+- **Only things you can get again go this way.** What's soulbound, what's a quest's own item, and anything Flow has seen no price for stay. So does what a quest in your log wants, what you told Flow to keep, and what you bought back from a vendor.
+- **A quest that's only waiting still counts**: your quest log is full, another quest comes first, it's a level or two away, or its zone isn't ticked now. So do your class's quests, the ones you picked or planned, and those of the dungeons you picked.
+- **Point at such a thing and it says so**: "A Donation of Wool (level 60) is too high for you to be sent to". Change Quest levels, tick Low-level quests or put a quest back on your route, and your bags follow a moment later.
+- The diagnostics have a new part, "quests coming up": how many ask for items, how many of those your route leaves out and why, and what you hold for them.
+
 ## 26.53.69
 
 Not checked in game yet:

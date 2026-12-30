@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.69; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.70; unchecked)
 
+- [ ] (26.53.70) Carry silk, wool or mageweave below level 60 with Quest levels as you usually have it, and point at each. **See:** no "A Donation of ..." as the reason it's kept; what your First Aid uses is kept for First Aid, and what goes to the auction house or a vendor names
+  the quest as "too high for you to be sent to". What you chose to keep, or bought back, stays. **(unchecked)**
+- [ ] (26.53.70) Set Quest levels to any, wait a few seconds out of a fight and point again. **See:** the quest is the reason again. Set it back. **See:** gone again; no stop of the game either time. **(unchecked)**
+- [ ] (26.53.70) `/reload`, then read "--- quests coming up". **See:** how many ask for items and how many are refused, by kind, and a line for each thing you hold for one. **(unchecked)**
 - [ ] (26.53.69) Hand in a quest whose giver has the next one for you, in one of your zones and near your level. **See:** the next one is accepted as its page comes up, no wait. Do it at an NPC with several quests too. **(unchecked)**
 - [ ] (26.53.69) Open a quest too high for you, and one in a zone you haven't picked. **See:** "Left to you: ..." with the reason over Flow's bar on the quest window, its tooltip with what changes it, nothing in chat. Click the zone's line. **See:** the
   zone is picked and the quest is accepted within a second. Talk to an NPC with two or more you don't want. **See:** "2 quests are left to you", each with its reason in the tooltip. **(unchecked)**

@@ -526,6 +526,18 @@ The player asked why Flow said to auction Silk Cloth at about 2s when a vendor p
 - **Not known yet**: whether a look the game answers with no rows always means nobody lists it (then the mark is wrong until
   the game's next answer), and whether a day is right for `SE.SETTLED`.
 
+## Cloth held for quests nobody would be sent to (29 Dec 2026, 26.53.70)
+
+About 170 Silk Cloth, 27 Mageweave and 10 Wool were held at level 41 for the cloth donations: level 60 quests that can be taken far earlier. Flow's
+bags went by the level a quest can be taken at, the route by the quest's own. They go by the same rules now (`Q.ComingRefused`; docs/ARCHITECTURE.md).
+What that changes for selling, worked out on that evening's save outside the game:
+
+- **Wool goes to the auction house**: about 1.48s each, First Aid being past it.
+- **Mageweave stays**, all of it: First Aid can use more than is held.
+- **Silk stays there**, because it had been bought back from a vendor, and that choice wins. Without it, First Aid would keep some and the rest would be a **vendor's**: 1.94s asked
+  against a vendor's 1.5s doesn't pass the strict tenth after the cut and deposit.
+- Held stock of this kind never showed in "What your bags would bring", so that sum can grow by an update alone.
+
 ## What your bags would bring (29 Dec 2026, 26.53.60)
 
 `Modules/Items/BagWorth.lua` (`ns.bagWorth`) keeps one sum of what Flow would part with now, for the gold on Flow Top Bar, its tooltip and the

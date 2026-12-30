@@ -1824,6 +1824,13 @@ yet" doesn't count. The diagnostics ("offered, not a step") judge `OR.AGREE` of 
 has read and hasn't as a step is a problem entry (`OR.Gap`). Each offer that isn't a step is kept (`ns.db.quests.offRoute`); `OR.Say` is a line in chat, only
 with the bar off (once a quest, `offRouteSaid`; `quiet` reasons are the player's own choice). `N.planReadAt` counts from when the look the pickups
 came from *began* (`N.KnowsFrom`, `Q:MissedFrom`): a plan made while it runs knows nothing of what changed since.
+**The quests coming up, for your bags** (26.53.70, `Modules/Quests/QuestData.lua`): `Q:QuestItems()` says what items the quests in your log and those coming up ask for.
+`Q.ComingRefused(q, Q.ComingRules())` asks whether the route will ever send you to one coming up, by the route's own parts: `Q.LevelFits` (judged `UPCOMING_LEVELS`
+on), `N:YourTick("lowQuests")` (your tick, whatever a mode or custom route makes of it), `Q.ContinuesChain`, `nav.hidden`; `Q.AskedAnywhere`, your class's, picked and
+a run's quests always count. **Only a refusal that lasts refuses here**, unlike `OR.Reason`: a full log, a part before it, a mode, a zone or dungeon not picked now, a city's or an
+object's quest still count. A refused one is `refused` on the item's entry (`later` / `laterOut` beside a quest in your log), and the bags' rule `questNeeds` then keeps only what
+`D.EasyAgain` says can't be had again. `Q:ComingAgain()`, at the end of `N:Collect`, judges the last look's quests again when `Q.ComingStamp` changed, and forgets the
+verdicts only when the list did. Questie's data has no number for most of these quests, so none is kept by count. Diagnostics "quests coming up" (`Q.ComingLines`).
 `Modules/Nav/WhyHere.lua` (`ns.whyHere`, 26.52.63): the other side, why a step *is* on the route. `W.Of(goal)` gives every reason,
 strongest first, from what let the step on: `W.Facts` asks the functions the route is cut with (`D.WhyRuns` / `D.RoleIn` for the runs,
 `F.LineOf` for the custom route, a route mode's `why`, `N.ZoneOn`), and `W.Reasons` (pure) words them. **A source of steps that aren't

@@ -21,6 +21,10 @@ and realm are taken out).
 - **When Flow leaves a quest to you, the quest window says why**: "Left to you: 3 levels above yours (Flow takes up to 2 above)."
   Point at the line for what changes it; where one tick or zone is enough, click it and the quest is taken.
 
+### Tidier bags *(new, not checked in game)*
+- **Your bags no longer hold stacks of cloth and the like for quests your route won't send you to**, because they're too high for your Quest levels
+  setting, low-level, or taken off your route. What your professions use stays, and so does what can't be had again.
+
 ### Fewer short stops *(new, not checked in game)*
 - **All of Flow's background work takes turns now**, with one small share of each frame between it. After a hand-in, a corpse or a
   bag change a dozen small jobs used to land in the same moment and stop the game for a tenth of a second. What you click goes first.

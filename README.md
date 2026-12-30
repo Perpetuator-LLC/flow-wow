@@ -84,6 +84,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   skin, and the herbs and ore you can gather, tried or not, best first, with how much time is behind each number.
 - **A trip across the sea does the town too** (26.53.15, not checked in game yet): trained in Moonglade and flown on to Thunder Bluff, the route has your bank and hand-in there before
   the hearthstone home. Only what's in that city or a short walk away; the rest waits until you're back.
+- **Nothing kept for quests you won't be sent to** (26.53.70, not checked in game yet): your bags held stacks of cloth for quests you could take but that are far too high for you. They go by
+  your route's own rules now, and the item says which quest it was. What can't be had again stays.
 - **Tidier bags and crafting** (26.53.11, not checked in game yet): one food instead of four, the one that heals and makes you Well Fed; gear and bombs for a
   profession you don't have go; cheap things aren't kept for a quest twenty levels away; and a stack of silk waits for the recipe that levels you, which is
   named with who sells it.
@@ -227,7 +229,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Bags that stay clean** (26.52.11, not checked in game yet): Flow keeps a stack of your best potion of each kind,
   your best bandage (a stack with you, a stack in the bank), one food (26.53.11) and your best drink, and lets the weaker ones go;
   quest items no quest of yours needs, spare quest starters and reagents nothing of yours uses go too, and library
-  books become a step to the librarian. Each is a tick under Loot and selling; your own keep or sell choice still wins.
+  books become a step to the librarian. Nothing you can buy again is kept for a quest your route won't send you to (26.53.70). Each is a tick under Loot and selling; your own keep or sell choice still wins.
 
 - **See Flow read prices, and post at this visit's** (26.52.9, not checked in game yet): at the auction house a bar shows
   at once how far Flow is reading prices, your bags' things to post first (green), then the market; each Sell row in Flow
