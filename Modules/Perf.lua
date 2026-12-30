@@ -201,6 +201,16 @@ function P.Spread(name, fn, done, later)
     return h
 end
 
+-- (26.53.68) A `later` for work that stands still in a fight and looks again every `secs` seconds.
+function P.OutOfFights(secs)
+    return function(_, go, h)
+        local function look()
+            if ns.InFight() then P.Later(secs, look) else ns.turns.Next(go, h) end
+        end
+        look()
+    end
+end
+
 -- (26.53.55) pcall for work that may stop inside it: Lua 5.1 can't stop inside a pcall ("attempt to yield across
 -- metamethod/C-call boundary"), so the call gets a coroutine of its own, and when it stops, so does its caller. Only for code that is itself
 -- run by P.Spread or N.Sliced; anywhere else, pcall. -> as pcall
@@ -315,12 +325,12 @@ end
 P.deep = devInstall() and true or false
 
 -- Pure: "Nav.lua:7121" from a debugstack text: its first line in a Flow file
--- other than this one, or nil.
-function P.Where(stack)
+-- other than this one, or nil. skip: another file to look past.
+function P.Where(stack, skip)
     if type(stack) ~= "string" then return nil end
     for line in stack:gmatch("[^\n]+") do
         local file, n = line:match("([%w_]+)%.lua\"?%]?:(%d+)")
-        if file and file ~= "Perf" then return file .. ".lua:" .. n end
+        if file and file ~= "Perf" and file ~= skip then return file .. ".lua:" .. n end
     end
     return nil
 end

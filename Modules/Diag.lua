@@ -204,6 +204,11 @@ D.heavy = {}   -- { [section] = { lines, at, ms } }
 D.PIECE = 8
 D.LEAVE_MS = 150   -- a release: as much of those as a reload has time for
 function D.TooLong(took) return (took or 0) > D.PIECE end
+-- (26.53.68) What a section is taken to need, from the time before and this one, as you leave. What it has worked out once it
+-- keeps, so as you leave it's quick, and after the next login it was read while you played, for 62 ms: a dear one is taken for
+-- cheap only once it has been cheap many times.
+D.CHEAPER = 0.95
+function D.TookNow(before, ms) return math.max(ms, (before or 0) * D.CHEAPER) end
 -- (26.53.54) What's read when leaving has to be quick (ReloadTime.lua RT.Short): each next to nothing. The rest is said to
 -- be left out, or told as it was read after login.
 D.QUICK = { screen = true, loading = true, problems = true, ["first up"] = true, ["start up"] = true, pauses = true, turns = true, tests = true, reload = true }
@@ -564,7 +569,7 @@ function D:Snapshot(reason, spread)
         if ms > slowMs then slowName, slowMs = chk[1], ms end
         if not spread then
             ns.reloadTime.Section(chk[1], ms)
-            if not short and not was and chk[1] ~= "tests" and not D.RESTS[chk[1]] then d.took[chk[1]] = ms end
+            if not short and not was and chk[1] ~= "tests" and not D.RESTS[chk[1]] then d.took[chk[1]] = D.TookNow(d.took[chk[1]], ms) end
         elseif not dev and ms >= D.HEAVY and not D.FRESH[chk[1]] then D.heavy[chk[1]] = { lines = lines, at = date("%H:%M:%S"), ms = ms } end
         out[#out + 1] = string.format("--- %s (%.1f ms)", chk[1], ms)
         for _, l in ipairs(lines) do out[#out + 1] = l end

@@ -121,6 +121,23 @@ function U.Look(why)
     lastList = now
 end
 
+-- (26.53.68) A look once Flow has decided your bags again, a few things a frame (D.WhenWarm). It came a second and a half
+-- after every change of your bags, gear or skills and had whatever wasn't decided yet decided in its own frame: up to 70 things,
+-- 75 ms on 29 Dec. Several asked for meanwhile are one look. -> true when it looked there and then
+local looking
+function U.LookSoon(why)
+    if looking then return false end
+    looking = true
+    return ns.disposition.WhenWarm(function()
+        looking = false
+        pcall(U.Look, why)
+    end)
+end
+ns:Register("testAside", "upgrades: a look on its way", {
+    take = function() local was = looking; looking = nil; return was end,
+    back = function(was) looking = was end,
+})
+
 -- The fresh look: what the kept verdicts say, then every bag slot decided again.
 -------------------------------------------------------------------------------
 -- (0.35.831) One slot a frame. The fresh look forgot every verdict and decided the whole bag at
@@ -138,6 +155,7 @@ function U.Fresh()
     if ns.Paused() then return end   -- (26.53.32: a second look at every slot, which waits till you're out)
     local D = ns.disposition
     if not (D and D.EachBagItem and D.Redecide and D.Cached) then return end
+    if D.Warmed and not D.Warmed() then return end   -- (26.53.68: they're being decided again as it is)
     U.stats.fresh = U.stats.fresh + 1
     local A = X()
     local job = { kept = (A and A.Upgrades) and A.Upgrades() or {}, slots = {}, i = 1, was = {} }
@@ -151,6 +169,8 @@ function U.Step()
     if not job then return false end
     if InCombatLockdown() or UnitIsDeadOrGhost("player") then U.job = nil return false end
     local D = ns.disposition
+    -- (26.53.68) Your bags changed on the way: every verdict is new soon, and U.LookSoon says what's an upgrade then.
+    if D.Warmed and not D.Warmed() then U.job = nil return false end
     for _ = 1, U.PER_FRAME do
         local s = job.slots[job.i]
         if not s then break end
@@ -196,7 +216,7 @@ local function soon(why, delay)
         pending = false
         if InCombatLockdown() then return end   -- (PLAYER_REGEN_ENABLED looks again)
         pcall(U.RoleCheck)
-        pcall(U.Look, why)
+        U.LookSoon(why)
     end)
 end
 
@@ -224,11 +244,11 @@ ns:On("PLAYER_LOGIN", function()
     -- (After the login words: Advisor.lua says the top improvements at 6 s.)
     -- (26.52.104: each in a frame of its own, and not in the one other jobs begin in, Repair.lua says which.)
     ns.perf.After(8.3, function() pcall(U.RoleCheck) end)
-    ns.perf.After(8.8, function() pcall(U.Look, "login") end)
+    ns.perf.After(8.8, function() U.LookSoon("login") end)
     local acc = 0
     local f = CreateFrame("Frame")
     ns.perf.SetOnUpdate(f, function(_, dt)
-        if U.job then pcall(U.Step) end
+        if U.job and not ns.turns.Full(1) then pcall(U.Step) end   -- (26.53.68: never on top of a frame that's full)
         acc = acc + dt
         if acc < U.FRESH_EVERY then return end
         acc = 0

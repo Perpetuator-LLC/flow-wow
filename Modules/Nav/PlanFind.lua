@@ -75,7 +75,7 @@ function F.Zones()
     local N, W = ns.nav, ns.whereNext
     local out, seen = {}, {}
     for _, z in ipairs(FP.Zones()) do seen[z.zone] = true; out[#out + 1] = z end
-    if W and #(W.every or {}) == 0 then pcall(W.Scan, true) end
+    if W and #(W.every or {}) == 0 then pcall(W.Scan, true, true) end
     for _, r in ipairs(N.NotCities(W and W.every or {}, N.IsCity)) do
         if r.zone and not seen[r.zone] then
             seen[r.zone] = true

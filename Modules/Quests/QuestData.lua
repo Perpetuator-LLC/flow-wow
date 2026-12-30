@@ -327,7 +327,19 @@ end
 
 -- Fallback: find the map with the same name as the zone, among the zones of
 -- the continent you're on. (For clients where Questie's zone table differs.)
-local byName = {}
+-- (26.53.68) The continent's maps by name, read once: they were read whole again for every area Questie has no map for.
+local byName, namesOf = {}, {}
+-- read(continent) -> { { name, mapID } }; kept: what's been read. The first map of a name counts; none read: asked again.
+function Q.MapNames(continent, read, kept)
+    if kept[continent] then return kept[continent] end
+    local names, list = {}, read(continent) or {}
+    for _, child in ipairs(list) do
+        if child.name and not names[child.name] then names[child.name] = child.mapID end
+    end
+    if #list > 0 then kept[continent] = names end
+    return names
+end
+local function childMaps(continent) return C_Map.GetMapChildrenInfo(continent, nil, true) end
 local function mapByZoneName(areaId)
     if not (C_Map and C_Map.GetAreaInfo and C_Map.GetBestMapForUnit and C_Map.GetMapInfo) then return nil end
     local name = C_Map.GetAreaInfo(areaId)
@@ -339,12 +351,7 @@ local function mapByZoneName(areaId)
     while info and info.mapType and Enum.UIMapType and info.mapType > Enum.UIMapType.Continent and info.parentMapID do
         info = C_Map.GetMapInfo(info.parentMapID)
     end
-    local found = false
-    if info and C_Map.GetMapChildrenInfo then
-        for _, child in ipairs(C_Map.GetMapChildrenInfo(info.mapID, nil, true) or {}) do
-            if child.name == name then found = child.mapID break end
-        end
-    end
+    local found = info and C_Map.GetMapChildrenInfo and Q.MapNames(info.mapID, childMaps, namesOf)[name] or false
     byName[name] = found
     return found or nil
 end
@@ -1123,7 +1130,6 @@ end
 local missedCache      -- last finished result (kept while a new one is computed)
 local dirty = true
 local running = false
-local BATCH = 150      -- quests checked per frame, so the game never freezes
 
 -- A map as Questie's area id (nil if unknown). A sub-zone map (a town,
 -- a cave) falls back to the zone it's in.
@@ -1162,17 +1168,18 @@ end
 -- (Only the first used to count, so a brand-new character, who has finished
 -- nothing, got no pickups at all: no arrow to the first quest giver.)
 --   done, log : { [questId] = true };  get(id) -> { zoneId } or nil
---   here      : your zone's area id;   yield : called every BATCH quests
+--   here      : your zone's area id;   yield : called after each quest (P.Spread's breathe: it rests when its time is up)
 --   picked    : { [area id] = true } the zones you picked (26.52.17)
 function Q.PickupZones(done, log, get, here, yield, picked)
-    local zones, n = {}, 0
+    -- (The numbers first: a quest handed in while this rests changes the lists it goes through.)
+    local zones, all = {}, {}
     for _, ids in ipairs({ done or {}, log or {} }) do
-        for id in pairs(ids) do
-            local q = get(id)
-            if q and q.zoneId then zones[q.zoneId] = true end
-            n = n + 1
-            if yield and n % BATCH == 0 then yield() end
-        end
+        for id in pairs(ids) do all[#all + 1] = id end
+    end
+    for _, id in ipairs(all) do
+        local q = get(id)
+        if q and q.zoneId then zones[q.zoneId] = true end
+        if yield then yield() end
     end
     if here then zones[here] = true end
     for area in pairs(picked or {}) do zones[area] = true end
@@ -1222,12 +1229,14 @@ function Q.ContinuesChain(raw, inLogNow, handedAt, now, keep)
     return nil
 end
 
--- Runs the scan in small batches across frames (pausing in combat).
+-- Runs the scan a few ms a frame (pausing in combat). (26.53.68: by time. It took 150 quests a frame whatever they cost: 20 ms
+-- where many of them are for you.)
+Q.SCAN_PERF, Q.ITEMS_PERF = "quests: what there is to pick up", "quests: what the quests ahead need"
 local function scan(src)
     running = true
     local level = UnitLevel("player")
-    local co = coroutine.create(function()
-        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield, Q:PickedAreas())
+    ns.perf.Spread(Q.SCAN_PERF, function(breathe)
+        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), breathe, Q:PickedAreas())
         -- What leads to each quest. Whether one waits for it is asked as things are then, not here: where you are
         -- and what your route does first decide it (LeadIns.lua, L.Hold).
         local prevOf = {}   -- next part -> the parts before it
@@ -1241,7 +1250,7 @@ local function scan(src)
             link(raw and Q.NextOf(id, raw), id)
         end
         local out, stats = {}, { scanned = 0, here = 0, level = 0, notDoable = 0 }
-        for i, id in ipairs(src.allIds()) do
+        for _, id in ipairs(src.allIds()) do
             if not completed[id] and not inLog[id] then
                 local q = src.get(id)
                 if q and q.raw and (tonumber(q.raw.nextQuestInChain) or 0) > 0 then link(Q.NextOf(id, q.raw), id) end
@@ -1257,7 +1266,7 @@ local function scan(src)
                     end
                 end
             end
-            if i % BATCH == 0 then coroutine.yield() end
+            breathe()
         end
         -- (26.52.17: the zones looked through: OffRoute.lua says why a quest isn't a step.)
         Q.prevOf, Q.scanZones = prevOf, zones
@@ -1266,10 +1275,7 @@ local function scan(src)
         Q.scanStats = stats
         table.sort(out, function(a, b) return (a.level or 0) > (b.level or 0) end)
         return out
-    end)
-    local function step()
-        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(1, step) return end
-        local ok, result = coroutine.resume(co)
+    end, function(ok, result)
         if not ok then
             running = false
             -- (Always logged: a failed scan means no quests to pick up at all.)
@@ -1280,17 +1286,12 @@ local function scan(src)
             C_Timer.After(30, function() dirty = true end)
             return
         end
-        if coroutine.status(co) == "dead" then
-            missedCache, running = result, false
-            if ns.advisor then ns.advisor.Schedule() end
-            -- The route's "Accept:" steps come from this list: re-plan now
-            -- (it used to wait for the 30 s refresh).
-            if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("quests to pick up worked out") end
-        else
-            ns.perf.Later(0, step)
-        end
-    end
-    step()
+        missedCache, running = result, false
+        if ns.advisor then ns.advisor.Schedule() end
+        -- The route's "Accept:" steps come from this list: re-plan now
+        -- (it used to wait for the 30 s refresh).
+        if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("quests to pick up worked out") end
+    end, ns.perf.OutOfFights(1))
 end
 
 -- Returns the last finished list (may be nil while the first scan runs) and
@@ -1528,7 +1529,7 @@ local function scanQuestItems()
     qiRunning = true
     local level = UnitLevel("player")
     local map = {}
-    local co = coroutine.create(function()
+    ns.perf.Spread(Q.ITEMS_PERF, function(breathe)
         for id in pairs(inLog) do
             local q = Q:QuestieGet("GetQuest", id)
             if q then addItems(map, q, id, true) end
@@ -1536,8 +1537,8 @@ local function scanQuestItems()
         local src = Q:Source()
         Q.itemsEarly = not src
         if not (src and src.label == "Questie") then return end
-        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), coroutine.yield, Q:PickedAreas())
-        for i, id in ipairs(src.allIds()) do
+        local zones = Q.PickupZones(completed, inLog, src.get, Q:HereArea(), breathe, Q:PickedAreas())
+        for _, id in ipairs(src.allIds()) do
             if not completed[id] and not inLog[id] then
                 local q = Q:QuestieGet("GetQuest", id)
                 if q and (q.requiredLevel or 0) <= level + UPCOMING_LEVELS and q.ObjectiveData then
@@ -1549,20 +1550,12 @@ local function scanQuestItems()
                     end
                 end
             end
-            if i % 150 == 0 then coroutine.yield() end
+            breathe()
         end
-    end)
-    local function step()
-        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(1, step) return end
-        local ok = coroutine.resume(co)
-        if ok and coroutine.status(co) ~= "dead" then
-            ns.perf.Later(0, step)
-        else
-            questItems, qiRunning = map, false
-            if ns.disposition then ns.disposition:Invalidate() end
-        end
-    end
-    step()
+    end, function()
+        questItems, qiRunning = map, false
+        if ns.disposition then ns.disposition:Invalidate() end
+    end, ns.perf.OutOfFights(1))
 end
 
 function Q:QuestItems()

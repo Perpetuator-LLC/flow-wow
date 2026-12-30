@@ -2346,7 +2346,7 @@ local function everyMenu()
     local W = ns.whereNext
     local p = N:PlayerPos()
     local rows = W and W.every or {}
-    if W and #rows == 0 then pcall(W.Scan, true) end
+    if W and #rows == 0 then pcall(W.Scan, true, true) end
     ns.menu:Open(N.EveryZoneItems(rows, p and p.cont, N.ZoneOn, p and N.ZoneOf(p.map)),
         { home = { name = "Your zones", section = "Zones", build = function() return ns.menu:RouteItems() end } })
 end
@@ -9401,15 +9401,24 @@ function N.Gatherer()
     return piece
 end
 N.READY = 2   -- seconds a gathering waits for the verdicts on your bags at most
-local function collectSpread(since)
-    -- (26.53.66) Half the sources ask what's in your bags is for. After a corpse all of it is decided again, a few things a
-    -- frame: they'd have it decided whole, in the frame of whoever asks first. What you clicked for waits a moment at most.
-    local D, hand = ns.disposition, N.gatherHand
-    if ns.planJob.On() and not D.Warmed() then
-        since = since or GetTime()
-        if hand then D.Hurry() end
-        if GetTime() - since < (hand and 0.3 or N.READY) then ns.perf.Later(0, function() collectSpread(since) end) return end
-    end
+-- (26.53.66) Half the sources ask what's in your bags is for. After a corpse all of it is decided again, a few things a
+-- frame: they'd have it decided whole, in the frame of whoever asks first. What you clicked for waits a moment at most.
+-- (26.53.68) And then the rest is decided a thing at a time, not in the next source's frame (D.Settle). w: one gathering's
+-- { hand = you asked for it, since = when it began to wait }; again(settled) goes on. -> true: they're all in, go on now
+function N.BagsReady(w, again)
+    local D = ns.disposition
+    if not ns.planJob.On() or D.Warmed() then return true end
+    w.since = w.since or GetTime()
+    if w.hand then D.Hurry() end
+    if GetTime() - w.since < (w.hand and 0.3 or N.READY) then ns.perf.Later(0, again) return false end
+    local h = ns.perf.Spread(D.SETTLE_PERF, function(breathe) D.Settle(breathe) end, function() again(true) end)
+    if w.hand then h.ms, h.hand = ns.planJob.HAND_MS, true end
+    return false
+end
+local function collectSpread(w, settled)
+    w = w or {}
+    w.hand = w.hand or N.gatherHand
+    if not settled and not N.BagsReady(w, function(s) collectSpread(w, s) end) then return end
     N.gatherHand = nil
     gathering = true
     -- (0.35.826) When this gathering began reading the game: a plan made from it knows every quest
@@ -9418,12 +9427,14 @@ local function collectSpread(since)
     local why, spent = gatherWhy or "?", 0
     N.gatherQuiet, N.gatherLoud, N.planKept = not N.gatherLoud, nil, nil
     local piece = N.Gatherer()
-    local function step()
-        local t0 = clock and clock()
+    local function step(sure)
         if ns.Paused() then   -- (you went into a dungeon meanwhile: gathered when you're out)
             pendingCollect, gathering, again, busy, N.litePending = false, false, false, false, true
             return
         end
+        -- (26.53.68) Your bags changed since the last source: the next one waits for the verdicts too (75 things in one frame).
+        if not sure and not N.BagsReady(w, step) then return end
+        local t0 = clock and clock()
         local done, list = piece()
         if not done then
             if t0 then spent = spent + clock() - t0 end
@@ -9440,6 +9451,7 @@ local function collectSpread(since)
     end
     step()
 end
+N._collectSpread = collectSpread   -- (tests)
 N.CUT_FIELDS = { "allSteps", "blockedGoals", "deferredGoals", "hiddenGoals", "zoneSummary", "zoneWork", "zoneWorking",
     "zoneLeftOut", "cityLeftOut", "alongGoals" }
 -- The gathered steps cut to the route's, a few ms a frame. done(ms): it's over, whole or not.

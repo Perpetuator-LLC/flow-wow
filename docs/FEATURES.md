@@ -115,6 +115,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.68** Upgrades in your bags, zones and quests for your level are looked for in small pieces too: the longest stops that were left (not checked in game yet). *Just happens.*
 - **26.53.66** All of Flow's background work takes turns within one small share of each frame: hand-ins, loots, a vendor's window and the world map no longer stop the game for a moment (not checked in game yet). *Just happens.*
 - **26.53.55** Your route is worked out a few thousandths of a second at a time, so the game doesn't stand still for it; the old one stays until the new one is whole, what you ask for yourself goes first, and nothing is ordered again when nothing changed (not checked in game yet). *Just happens.*
 - **26.53.52** A step's tooltip is an overview of eight lines at most: what to do, how many, how far, and one line when something is in the way; hold Ctrl for why it's there, every mob and the rest, at once (not checked in game yet). *Point at a step in the Flow Tracker, the Flow Router, on a map or at the arrow*

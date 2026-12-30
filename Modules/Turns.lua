@@ -183,5 +183,6 @@ function TU.Lines()
     table.sort(most, function(a, b) return a[2] > b[2] or a[2] == b[2] and a[1] < b[1] end)
     for i = 1, math.min(8, #most) do most[i] = string.format("%s (%d)", most[i][1], most[i][2]) end
     if #most > 0 then out[#out + 1] = "  dearest in a frame over 16 ms: " .. table.concat(most, ", ", 1, math.min(8, #most)) end
+    if ns.disposition and ns.disposition.SpotLines then for _, l in ipairs(ns.disposition.SpotLines()) do out[#out + 1] = l end end
     return out
 end

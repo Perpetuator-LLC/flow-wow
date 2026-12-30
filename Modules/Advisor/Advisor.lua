@@ -445,6 +445,14 @@ function Adv.Start(asked, done)
                 if not wait() then break end
                 at = clock()
             end
+            -- (26.53.68) Waited long enough: what isn't decided yet is, a thing at a time (D.Settle). The first advisor to ask
+            -- had all of it decided in one piece: "keptForUnlearned" 51 ms, "materials" 46.
+            if not D.Warmed(true) then
+                take()
+                who = nil
+                D.Settle(breathe, true)
+                at = clock()
+            end
         end)
         take()
     end, function(ok, err)

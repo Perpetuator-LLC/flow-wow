@@ -21,6 +21,8 @@ and realm are taken out).
 - **Opening a vendor or the world map no longer stops the game**: Flow Seller and your route on the map fill in a moment later.
   Flow sells just what it did before, and never something it hasn't decided about.
 - The stop about 13 seconds after a login is gone: Flow's own checks are read in small pieces.
+- **Looking for upgrades in your bags, and for zones and quests for your level, goes in small pieces too.** These were the longest
+  stops left. A new upgrade is still named once, a moment after it lands in your bags.
 
 ### Old ranks, and blocked action buttons *(new, not checked in game)*
 - **When an old rank of a spell goes off, Flow names the click that did it**: "Alt + Left button in Click Casting holds that rank",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.68
+
+Not checked in game yet:
+
+- **More of the short stops while you play are gone.** Four things still came in one piece: Flow's look for upgrades after a bag change, its list of zones with quests for your level, its look through the quests you could pick up, and whatever asked about your bags before they were worked out (Flow Improvements, the route). All of them go in small pieces now. An upgrade is still named once, a moment after it lands in your bags.
+- **Flow Banker's list waits for your bank to be worked out**, also when your bags change just as you open the bank. Before, all of it could be worked out in one go. This is what one of Flow's own checks had found.
+- **A stop some seconds after a login** came from Flow writing down its own checks: it read one in play that takes long, because it had been quick as you left. A slow one is remembered as slow now. The first load after this update may still have it once.
+- The diagnostics' "--- turns" says which part of Flow had many things decided in one frame, if any still does.
+
 ## 26.53.67
 
 Not checked in game yet:

@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.67; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.68; unchecked)
 
+- [ ] (26.53.68) `/flow test`, then `/reload`. **See:** 0 failed, "hitches: verdicts are decided again a few each frame" among those that passed. **(unchecked)**
+- [ ] (26.53.68) Play an hour as usual, `/reload`, read "--- pauses" and "--- turns". **See:** no pause named "where next", "bags: deciding an item", "quests: what there is to pick up" or "after UpgradeNotice.lua"; the line "5 or more of your things decided in one frame for" says nobody, or names who is left to fix. **(unchecked)**
+- [ ] (26.53.68) Loot or buy something better than what you wear. **See:** Flow says so once, within a few seconds. Open the bank right after looting. **See:** Flow Banker's list fills in without a stop, with the things to take out. **(unchecked)**
+- [ ] (26.53.68) Open the Flow Router's Zones list, then "Every zone", soon after a login or a level. **See:** it fills in within a few seconds; the zones as before. **(unchecked)**
 - [ ] (26.53.67) `/reload`, play half an hour as a druid with fights in which you change form, `/reload`, then read "--- problems". **See:** "action buttons:" with "all the game's own"; the line under it says in whose name a mark is laid on this client (three answers, none of them "?").
   If the game said "Interface action failed": a "blocked" row with what ran before. No blocked action of Flow's, no hitch when bags or bars change. **(unchecked)**
 - [ ] (26.53.67) Press Flow's button 2, and within a second Alt + click yourself with an old rank bound there in Click Casting. **See:** the chat line and `/flow ranks` name "Alt + Left button in Click Casting", not Flow's button. **(unchecked)**

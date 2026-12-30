@@ -223,7 +223,8 @@ end
 -- The nodes of a profession that grow on the map you're on: { { name, skill } }.
 local nodesHereCache = {}
 -- map: another map than the one you're on (the zone you're headed for).
-function SP.NodesHere(prof, map)
+-- (26.53.68) rest: called between two kinds, by who works this out over frames (WhereNext.lua: P.Spread's breathe).
+function SP.NodesHere(prof, map, rest)
     local other = map ~= nil and map ~= here()
     map = map or here()
     if not map then return {} end
@@ -238,6 +239,7 @@ function SP.NodesHere(prof, map)
             if other then ok, pts, onMap = pcall(SP.ObjectPointsOn, nd.objects, names, map)
             else ok, pts, onMap = pcall(objectPoints, nd.objects, names) end
             if ok and onMap and pts and #pts > 0 then out[#out + 1] = { name = name, skill = nd.skill or 1 } end
+            if rest then rest(); other = map ~= here() end   -- (you may have crossed into another zone meanwhile)
         end
     end
     -- (Kept only once Questie's data is there to ask.)

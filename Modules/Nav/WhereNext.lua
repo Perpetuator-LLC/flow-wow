@@ -37,7 +37,6 @@ local _, ns = ...
 local W = {}
 ns.whereNext = W
 
-W.CHUNK = 200
 W.BELOW, W.ABOVE = 4, 3      -- quest levels this far under and over yours count
 W.SHOW = 8                   -- zones listed by /flow where
 W.KEEP = 14                  -- zones looked at closely (gathering, the Zones list)
@@ -323,7 +322,10 @@ end
 -- The scan.
 -------------------------------------------------------------------------------
 
-local function gatherFor(zoneId)
+-- (26.53.68) rest: P.Spread's breathe, called between two pieces when this is worked out over frames (nil: all of it now).
+-- What may rest inside is tried by P.Try: Lua can't stop inside a pcall.
+local function try(rest, fn, ...) return (rest and ns.perf.Try or pcall)(fn, ...) end
+local function gatherFor(zoneId, rest)
     local SP, Q = ns.skillPlan, ns.quests
     if not (SP and SP.NodesHere and Q and Q.UiMapForArea) then return nil end
     local map = Q:UiMapForArea(zoneId)
@@ -331,7 +333,7 @@ local function gatherFor(zoneId)
     for _, prof in ipairs({ "Herbalism", "Mining" }) do
         local rank = ns.api.Skill and ns.api.Skill(prof)
         if rank then
-            local ok, nodes = pcall(SP.NodesHere, prof, map)
+            local ok, nodes = try(rest, SP.NodesHere, prof, map, rest)
             if ok and nodes and #nodes > 0 then
                 local text = W.GatherText(prof, SP.PickNames(nodes, rank, ns.nearby and ns.nearby.SkillUp), SP.ZoneNeed(rank, nodes), rank)
                 if text then return text end
@@ -404,7 +406,7 @@ local function looksAt(z, q)
     if elite then z.elites = z.elites + 1 end
 end
 
-local function finish(zones)
+local function finish(zones, rest)
     local Q, N = ns.quests, ns.nav
     local list = W.Rank(zones, 2)
     for i = #list, W.KEEP + 1, -1 do list[i] = nil end
@@ -419,22 +421,24 @@ local function finish(zones)
         end
         z.places, z.biggest = W.Hubs(z.givers)
         z.spacing = W.Middle(z.spacings)
-        local ok, text = pcall(gatherFor, z.zone)
+        if rest then rest() end
+        local ok, text = try(rest, gatherFor, z.zone, rest)
         z.gather = ok and text or nil
         local ui = map and N and N.ZoneOf and N.ZoneOf(map) or map
         if ui and (not byUi[ui] or byUi[ui].xp < z.xp) then
             z.ui = ui
             byUi[ui] = z
         end
+        if rest then rest() end
     end
     W.Suggest(list)
     W.zones, W.byUi, W.ofLevel = list, byUi, byUi
     W.stale, W.said = true, nil
-    W.Recount()
 end
+W._finish = finish   -- (tests)
 
--- (26.52.41) What each zone's quests are to you now: a few a frame, out of a fight, all put on the tallies at the end.
-W.RECOUNT = 40       -- quests asked a frame
+-- (26.52.41) What each zone's quests are to you now: a few ms a frame, out of a fight, all put on the tallies at the end.
+W.SCAN_PERF, W.COUNT_PERF = "where next: looking through the quests", "where next: what's there for you now"
 W.OLD = 120          -- seconds before it's asked again by itself (a quest hidden or unhidden)
 W.stale, W.recounting, W.countedAt = false, false, 0
 -- What Flow knows of a quest now (W.Kind's o).
@@ -459,22 +463,18 @@ end
 function W.Recount()
     if W.recounting or not W.stale then return end
     W.recounting, W.stale = true, false
-    local list, o, zi, qi = W.zones, nil, 1, 0
-    local kinds = {}
-    local function step()
-        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, step) return end
-        if W.zones ~= list then W.recounting = false W.stale = true return end   -- (another level's zones came)
-        local ok, err = pcall(function()
-            o = o or W.AskNow()
-            for _ = 1, W.RECOUNT do
-                qi = qi + 1
-                while list[zi] and qi > #(list[zi].list or {}) do zi, qi = zi + 1, 1 end
-                local q = list[zi] and list[zi].list[qi]
-                if not q then return end
+    local list, kinds = W.zones, {}
+    ns.perf.Spread(W.COUNT_PERF, function(breathe)
+        local o = W.AskNow()
+        for _, z in ipairs(list) do
+            for _, q in ipairs(z.list or {}) do
                 kinds[q] = W.Kind(q, o) or false
+                breathe()
+                if W.zones ~= list then return end
             end
-        end)
-        if ok and list[zi] then ns.perf.Later(0, step) return end
+        end
+    end, function(ok, err)
+        if W.zones ~= list then W.recounting = false W.stale = true return end   -- (another level's zones came)
         W.recounting, W.countedAt = false, GetTime()
         if ns.zonesLeft then ns.zonesLeft.Recount() end   -- (26.52.81: and what is left in the zones you ticked)
         if not ok then ns:Log("route", "zones: " .. tostring(err)) return end
@@ -494,8 +494,7 @@ function W.Recount()
             ns:Log("route", string.format("zones for level %s: %d with quests; suggested %s", tostring(W.forLevel), #list,
                 #names > 0 and table.concat(names, ", ") or "none"))
         end
-    end
-    ns.perf.Later(0, step)
+    end, ns.perf.OutOfFights(2))
 end
 for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do ns:On(ev, function() W.stale = true end) end
 
@@ -564,11 +563,12 @@ end
 
 -- (26.52.81) A quest far above its zone (a cloth donation at 60 in Mulgore) is only filed there: not counted. And each
 -- zone keeps its quests' numbers, for ZonesLeft.lua. tallies: { [zoneId] = { zone, ids, levels } }.
-function W.FinishEvery(tallies)
+function W.FinishEvery(tallies, rest)
     local Q, N = ns.quests, ns.nav
     local ZL, mine = ns.mapZoneLevels, UnitLevel("player")
     local byUi = {}
     for _, z in pairs(tallies or {}) do
+        if rest then rest() end
         local map = Q.UiMapForArea and Q:UiMapForArea(z.zone)
         local ui = map and N and N.ZoneOf and N.ZoneOf(map) or map
         if ui then
@@ -601,9 +601,12 @@ function W.EveryByZone()
     return W.everyByUi or {}
 end
 
--- Looks through every quest for your level, a few hundred a frame.
-function W.Scan(force)
+-- Looks through every quest for your level, a few ms a frame. (26.53.68: with what's made of them, the zones' names, places and
+-- herbs, which came whole in the last frame: 87 ms on 29 Dec.) looking: you have a list open that waits for it: more of a frame.
+local scanJob
+function W.Scan(force, looking)
     local level = UnitLevel("player")
+    if W.scanning and looking and scanJob then scanJob.ms, scanJob.hand = ns.planJob.HAND_MS, true end
     if W.scanning or (not force and W.forLevel == level) then return end
     local Q, X = ns.quests, ns.xpValue
     local src = Q and Q.Source and Q:Source()
@@ -612,18 +615,15 @@ function W.Scan(force)
     if not ok or type(ids) ~= "table" then return end
     W.scanning = true
     local log = Q:LogIds() or {}
-    local i, zones, every = 1, {}, {}
+    local zones, every = {}, {}
     -- (26.52.43) A dungeon's quest counts when the dungeon fits you, however far above you the quest is (D.Fits).
     local D = ns.dungeons
     local function counts(id, q)
         if W.InWindow(q.level, q.minLevel, level) then return true end
         return (q.level or 0) > level + W.ABOVE and (q.minLevel or 0) <= level and D and D.Fits and D.Fits(id) == true or false
     end
-    local function step()
-        if i == 1 and D and D.Indexing and D.Indexing() then ns.perf.Later(1, step) return end   -- (which quests are a dungeon's isn't known yet)
-        local last = math.min(#ids, i + W.CHUNK - 1)
-        for k = i, last do
-            local id = ids[k]
+    local function look(breathe)
+        for _, id in ipairs(ids) do
             local okQ, q = pcall(src.get, id)
             if okQ and q and q.zoneId and counts(id, q) and not log[id]
                 and not Q:IsCompleted(id) and (Q.ForMe == nil or Q.ForMe(q.raw)) and Q:Offered(id, q.raw) then
@@ -643,14 +643,22 @@ function W.Scan(force)
                 if not e then e = { zone = q.zoneId, ids = {}, levels = {} }; every[q.zoneId] = e end
                 e.ids[#e.ids + 1], e.levels[#e.levels + 1] = id, q.level
             end
+            breathe()
         end
-        i = last + 1
-        if i <= #ids then ns.perf.Later(0, step) return end
-        W.scanning, W.forLevel = false, level
-        pcall(finish, zones)
-        pcall(W.FinishEvery, every)
+        local fine = ns.perf.Try(finish, zones, breathe)
+        ns.perf.Try(W.FinishEvery, every, breathe)
+        return fine
     end
-    ns.perf.Later(0, step)
+    local function begin()
+        if D and D.Indexing and D.Indexing() then ns.perf.Later(1, begin) return end   -- (which quests are a dungeon's isn't known yet)
+        scanJob = ns.perf.Spread(W.SCAN_PERF, look, function(ok, fine)
+            W.scanning, W.forLevel, scanJob = false, level, nil
+            if not ok then ns:Log("route", "zones, looking through the quests: " .. tostring(fine)) end
+            if ok and fine then W.Recount() end
+        end)
+        if looking then scanJob.ms, scanJob.hand = ns.planJob.HAND_MS, true end
+    end
+    ns.perf.Later(0, begin)
 end
 
 -- The zones with quests for your level, by the zone map the route uses

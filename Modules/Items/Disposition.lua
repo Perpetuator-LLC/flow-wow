@@ -142,7 +142,7 @@ local cache = {}
 local overMemo = {}   -- [itemID] = the bag slots over the amount kept (D.OverSlots)
 D._cache = cache   -- (tests)
 -- (0.35.936) What's decided again a few each frame after the verdicts are forgotten (D.Warmed, below).
-local warm = { list = {}, i = 1, n = 0, pending = true, bank = false, wantBank = false, waiting = {} }
+local warm = { list = {}, i = 1, n = 0, pending = true, bank = false, wantBank = false, waitBank = false, waiting = {} }
 D.gen = 0   -- counts every time the verdicts are forgotten
 -- (26.52.29) ... and D.keyGen every time but for a price or the route's keep list: what isn't about prices
 -- (RouteKeep.lua's list of what the route keeps, BagSweep.lua's potions and food by tier) is kept across them. At
@@ -397,9 +397,38 @@ local decideNew
 local guardSold   -- (26.51.27: Flow Seller's guard, defined with the material rule below)
 
 -- Verdict for the item in a bag slot (cached per link + bound state).
+-- (26.53.68) Who had many decided in one frame, instead of waiting for them (D.WhenWarm, D.Settle)? Counted by the line of
+-- Flow's that asked, for "--- turns": the frames were on record as "bags: deciding an item", which says what, not whose.
+D.SPOT = 5   -- so many in one frame, outside the queue
+D.spots = {}   -- { [file:line] = { frames, most } }
+local queued, spot = false, { n = 0 }
+function D.OnTheSpot(now, stack)
+    if queued then return end
+    if now ~= spot.at then spot.at, spot.n, spot.who = now, 0, nil end
+    spot.n = spot.n + 1
+    if spot.n < D.SPOT then return end
+    if not spot.who then
+        spot.who = ns.perf.Where(stack(), "Disposition") or "?"
+        local s = D.spots[spot.who] or { frames = 0, most = 0 }
+        s.frames, D.spots[spot.who] = s.frames + 1, s
+    end
+    local s = D.spots[spot.who]
+    if s and spot.n > s.most then s.most = spot.n end
+end
+local function stackNow() return debugstack and debugstack(4, 14, 0) or nil end
+local function onTheSpot() if ns.perf.deep and not (ns.tests and ns.tests.running) then D.OnTheSpot(GetTime(), stackNow) end end
+function D.SpotLines()
+    local list = {}
+    for who, s in pairs(D.spots) do list[#list + 1] = { who, s.frames, s.most } end
+    table.sort(list, function(a, b) return a[2] > b[2] or a[2] == b[2] and a[1] < b[1] end)
+    for i, s in ipairs(list) do list[i] = string.format("%s (%d frames, up to %d)", s[1], s[2], s[3]) end
+    return { "  " .. D.SPOT .. " or more of your things decided in one frame for: " .. (#list > 0 and table.concat(list, ", ", 1, math.min(6, #list)) or "nobody") }
+end
+
 function D:Decide(bag, slot, link)
     local key = link .. ":" .. bag .. ":" .. slot
     if cache[key] then return cache[key] end
+    onTheSpot()
     return decideNew(self, bag, slot, link, key)
 end
 
@@ -468,6 +497,7 @@ end
 function D:DecideId(id)
     local key = "id:" .. tostring(id)
     if cache[key] then return cache[key] end
+    onTheSpot()
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
     local ok, name, link = pcall(get, id)
     if not (ok and type(name) == "string" and type(link) == "string") then return nil end
@@ -609,13 +639,19 @@ local function warmAdd(a, bag, slot)
     warm.n = n + 3
 end
 -- What's in your bank, as last read (Flow Banker's take-out list asks about each).
-local function warmBank()
-    warm.bank, warm.wantBank = true, false
+local function eachBanked(fn)
     local items = ns.db and ns.db.bank and ns.db.bank.items
     for id, count in pairs(type(items) == "table" and items or {}) do
-        if type(id) == "number" and type(count) == "number" and count > 0 then warmAdd(id) end
+        if type(id) == "number" and type(count) == "number" and count > 0 then fn(id) end
     end
 end
+local function warmBank()
+    warm.bank, warm.wantBank = true, false
+    eachBanked(warmAdd)
+end
+-- (26.53.68) Does anybody still want the bank's things? Asked for while the verdicts stood forgotten (wantBank), by a
+-- function that hasn't run yet (waitBank), or in the queue and not through.
+local function bankAsked() return warm.wantBank or warm.waitBank or warm.bank and warm.i <= warm.n end
 local function warmStart()
     -- (0.35.952) The bank's things again when they were in the queue being dropped: the verdicts forgotten
     -- midway (a bag change, a price read) began again with your bags only, the functions left with
@@ -623,7 +659,7 @@ local function warmStart()
     -- of 13 Dec: "all decided, the bank's things too: got false", 59 left).
     -- (26.53.66) Not when they were all decided and nobody has asked for them since: once asked for, the whole bank was
     -- decided again after every corpse looted, for nobody.
-    local bank = warm.wantBank or warm.bank and warm.i <= warm.n
+    local bank = bankAsked()
     if warm.i <= warm.n then D.warmAgain = D.warmAgain + 1 end
     wipe(warm.list)
     warm.i, warm.n, warm.pending, warm.bank = 1, 0, false, false
@@ -631,13 +667,18 @@ local function warmStart()
     if bank then warmBank() end
 end
 local function warmOne(a, bag, slot)
+    queued = true
     if bag then pcall(D.Decide, D, bag, slot, a) else pcall(D.DecideId, D, a) end
+    queued = false
 end
 -- Is every bag slot decided since the verdicts were last forgotten (withBank: and everything in
 -- your bank)? Asking with the bank puts its things in the queue.
+-- (26.53.68) While they stand forgotten, asking with the bank always counts. It did only when the bank hadn't been decided
+-- before: else it was dropped with the rest, and Flow Banker's list decided all of it in one frame ("all decided, the
+-- bank's things too: got false", 29 Dec).
 function D.Warmed(withBank)
-    if withBank and not warm.bank then
-        if warm.pending then warm.wantBank = true else warmBank() end
+    if withBank then
+        if warm.pending then warm.wantBank = true elseif not warm.bank then warmBank() end
     end
     return (not warm.pending) and warm.i > warm.n
 end
@@ -645,6 +686,24 @@ end
 function D.WhenWarm(fn, withBank)
     if D.Warmed(withBank) then fn() return true end
     warm.waiting[#warm.waiting + 1] = fn
+    if withBank then warm.waitBank = true end
+    return false
+end
+-- (26.53.68) For who has waited long enough (after a login they're forgotten every other second, as the items' details come
+-- in): decided now, but one thing at a time, with rest() between two (P.Spread's breathe). The first to ask had them all
+-- decided in its own frame, 53 ms. -> true: all of them; false: forgotten on the way each time
+D.SETTLE_PERF, D.ROUNDS = "bags: deciding what couldn't wait", 3
+function D.Settle(rest, withBank)
+    for _ = 1, D.ROUNDS do
+        local gen, list = D.gen, {}
+        D:EachBagItem(function(bag, slot, link) list[#list + 1] = { link, bag, slot } end, true)
+        if withBank then eachBanked(function(id) list[#list + 1] = { id } end) end
+        for _, e in ipairs(list) do
+            warmOne(e[1], e[2], e[3])
+            rest()
+        end
+        if D.gen == gen then return true end
+    end
     return false
 end
 -- How many are still to decide (-1: not begun). (tests, /flow bags)
@@ -660,7 +719,7 @@ function D.WarmStep(budget, clock)
     if warm.pending or warm.i <= warm.n then return false end
     if warm.waiting[1] then
         local list = warm.waiting
-        warm.waiting = {}
+        warm.waiting, warm.waitBank = {}, false
         for _, fn in ipairs(list) do pcall(fn) end
     end
     for _, fn in ipairs(D.followers) do pcall(fn) end
@@ -676,7 +735,7 @@ function D.TestKeep()
     wipe(kept.cache); wipe(kept.over)
     for k, v in pairs(cache) do kept.cache[k] = v end
     for k, v in pairs(overMemo) do kept.over[k] = v end
-    kept.gen, kept.done, kept.bank = D.gen, (not warm.pending) and warm.i > warm.n, warm.bank
+    kept.gen, kept.done, kept.bank, kept.want = D.gen, (not warm.pending) and warm.i > warm.n, warm.bank, bankAsked()
 end
 function D.TestBack()
     if kept.gen == nil or kept.gen == D.gen then kept.gen = nil return false end
@@ -689,6 +748,7 @@ function D.TestBack()
     else
         warm.pending = true
     end
+    warm.wantBank = not kept.done and kept.want or false   -- (26.53.68: asked for before the test: still wanted. By the test: not.)
     kept.gen = nil
     return true
 end
