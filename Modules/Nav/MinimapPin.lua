@@ -367,7 +367,7 @@ local function signature(p, goal)
         tostring(hoverGoal and hoverGoal.key), tostring(ns.db.nav.minimapAreas), Minimap:GetWidth())
         .. ":" .. tostring(ns.db.nav.nearbyNodes) .. ":" .. tostring(ns.nearby and ns.nearby.version)
         .. ":" .. tostring(ns.nav and ns.nav.planVersion) .. ":" .. tostring(ns.questMarks and ns.questMarks.StepDone(hoverGoal and hoverGoal.key))
-        .. ":" .. tostring(P.hereColor ~= nil) .. ":" .. tostring(ns.areaTip and ns.areaTip.version)
+        .. ":" .. tostring(P.empty) .. ":" .. tostring(P.hereColor ~= nil) .. ":" .. tostring(ns.areaTip and ns.areaTip.version)
 end
 
 -- Pure: the same step? (A step is made again with each new route: by its key.)
@@ -610,7 +610,7 @@ function P:UpdateAreas(p, goal, force)
     local oldD = nDiscs
     nDiscs = 0
     local n = 0
-    if P.AreasOn() and p then
+    if P.AreasOn() and p and not P.empty then
         local lit, nLit = litNow()
         _, n = P.WhatToDraw(goal, lit, nLit, toDraw)
         for i = 1, n do drawAreaMini(p, toDraw[i].goal, P.CloudColor(toDraw[i].goal), toDraw[i].level) end
@@ -628,7 +628,7 @@ function P:UpdateAreas(p, goal, force)
     -- Ore and herbs you can gather near you (Crafting/Nearby.lua): a thin ring on each spot.
     -- (0.35.640: no clouds round them any more: "I don't think we need these areas around it. I think we
     -- just need ... a little dot on each of the places where we know that we can get a herb from".)
-    if ns.nearby and not (ns.Lite and ns.Lite()) then pcall(P.DrawNodeIcons, p) end
+    if ns.nearby and not (ns.Lite and ns.Lite()) then pcall(P.DrawNodeIcons, not P.empty and p or nil) end
     for i = nDiscs + 1, oldD do discs[i]:Hide() end
 end
 P.UpdateAreas = ns.perf.Wrap("minimap areas", P.UpdateAreas)   -- (/flow perf)
@@ -641,6 +641,22 @@ function P:SetHover(goal)
     P:UpdateAreas(P.lastP, P.lastGoal, true)
 end
 
+-- (26.53.61) What's pointed at in a list has no place known (MapOverlay.lua's M.none): for as long as it is, nothing of
+-- the route is on the minimap, no area, ring, dot or arrow, so nothing there passes for its place. All of it is put away
+-- and back at once, not at the next look.
+P.empty = nil
+ns:Register("testAside", "minimap, no place", { of = function() return P end, none = { "empty" } })
+local stepNow, profNow = {}, {}   -- what P:Update and P:UpdateProf were last told
+function P:SetEmpty(on)
+    on = on and true or nil
+    if P.empty == on then return end
+    P.empty = on
+    if P.hidden or not (pin and P.lastP) then return end
+    P:UpdateAreas(P.lastP, P.lastGoal, true)
+    P:Update(P.lastP, stepNow.pt, P.lastGoal, stepNow.col, stepNow.here)
+    if profPin then P:UpdateProf(P.lastP, profNow.pt, profNow.goal, nil, profNow.noArrow) end
+end
+
 -- p: player position (Nav:PlayerPos), pt: the step's point (nil: no dot),
 -- goal: the step, col: the arrow's colour { r, g, b } (the dot matches it),
 -- here: you've arrived.
@@ -648,10 +664,12 @@ function P:Update(p, pt, goal, col, here)
     if not Minimap then return end
     if not pin then build() end
     P.lastP, P.lastGoal, P.hidden = p, goal, nil
+    stepNow.pt, stepNow.col, stepNow.here = pt, col, here
     P.markedPt = nil   -- (where the step's marker points, once one is drawn: MinimapFrame.lua, one marker per target)
     P.hereColor = (here and col) or nil
     pcall(P.UpdateAreas, P, p, goal)
     local MF = ns.minimapFrame
+    if P.empty then pin:Hide(); if MF then MF:HideDot("step") end return end
     if not (p and pt and pt.wx and pt.cont == p.cont) then
         -- Arrived: a groove marker (only there when its tick is on) stays where it was, in the "here" colour.
         if MF then
@@ -737,8 +755,9 @@ function P:UpdateProf(p, pt, goal, color, noArrow)   -- (color: unused since 0.3
         profPin.turn = nil
         profPin:SetTurn(P.RING_TURN)
     end
+    profNow.pt, profNow.goal, profNow.noArrow = pt, goal, noArrow
     local MF = ns.minimapFrame
-    if not (p and pt and pt.wx and pt.cont == p.cont) then
+    if P.empty or not (p and pt and pt.wx and pt.cont == p.cont) then
         profPin:Hide(); if MF then MF:HideDot("prof") end
         return
     end

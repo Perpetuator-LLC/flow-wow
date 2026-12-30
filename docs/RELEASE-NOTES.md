@@ -23,6 +23,14 @@ and realm are taken out).
 - **One answer for what goes to the auction house**: things could sit in your bags marked for it that Flow Auctions wouldn't list
   and Flow Seller wouldn't sell, such as pages left over from a quest. They go to a vendor now, and the tooltip says why.
 
+### Fishing, and the map *(new, not checked in game)*
+- **Too low to fish where you are? Flow says how to do it now**: "7 points short: eat a Bristle Whisker Catfish (+8 for 15 min)
+  and fish here". First what's in your bags, a food or a lure, then a lure sold near you, else how many points are missing. The
+  fishing button offers the food before your first cast, and the Fishing step stays in this zone. Whether the game counts such
+  a bonus for a zone's water isn't known yet: Flow says so, and learns it from your catches.
+- **Point at something Flow knows no place for and the map is empty**, with one line that says why, in place of your usual route.
+  It's all back when you leave.
+
 ### Flow Look *(new, not checked in game)*
 - **Everything around you with one click**: the eye on the Flow Tracker's title bar has Flow Look's key find every mob to kill
   or loot for the steps it shows where you are, the nearest first. Click it again and they're all off.

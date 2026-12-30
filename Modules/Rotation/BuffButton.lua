@@ -703,7 +703,8 @@ local function pickItem(ctx)
 end
 
 -- Fishing (Flow Actions), one press per step: at a fishing step without your
--- pole on, equip it; pole on with no lure, the best lure you carry; line
+-- pole on, equip it; water that asks more than your skill, the food that makes it
+-- up (26.53.61: FishSkill.lua); pole on with no lure, the best lure you carry; line
 -- out, reel in (only with a buff key: the key is turned into Interact, a
 -- mouse click can't reach the bobber); else cast.
 local function pickFish(ctx)
@@ -715,8 +716,8 @@ local function pickFish(ctx)
         local okW, back = pcall(X.WeaponBack, false)
         return okW and back or nil
     end
-    local steps = { X.EquipStep, X.LureStep, (cfg().key or cfg().key2) and X.ReelStep or nil, X.CastStep }
-    for i = 1, 4 do
+    local steps = { X.EquipStep, ns.fishSkill.Step, X.LureStep, (cfg().key or cfg().key2) and X.ReelStep or nil, X.CastStep }
+    for i = 1, 5 do
         if steps[i] then
             local ok, s = pcall(steps[i], ctx)
             if ok and s then return s end

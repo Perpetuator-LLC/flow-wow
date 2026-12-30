@@ -214,7 +214,7 @@ ns:Register("test", "on your way: a group of rare things shows the places of the
     t:eq(OW.StopFor({ key = "test:none", points = {} }, MAP, here), nil, "a step with no known place: nothing")
     local locked = { key = "test:locked", points = { parts[1].points[1] } }
     t:ok(OW.StopFor(locked, MAP, here).goal == locked, "a locked step with a place: its own")
-    -- Pointing at them: the map shows them alone, and what it can't show leaves it as it is.
+    -- Pointing at them: the map shows them alone, and what has no place clears it.
     local id = WorldMapFrame and WorldMapFrame:GetMapID() or MAP
     for _, p in ipairs(parts) do for _, pt in ipairs(p.points) do pt.map = id end end
     local own = { key = "rare:test2", rare = true, along = true, title = "Pages", text = "Pages", left = 4, points = {}, parts = parts }
@@ -225,7 +225,7 @@ ns:Register("test", "on your way: a group of rare things shows the places of the
         M.Hover(own.key, own)
         t:ok(M._OffStop() ~= nil, "still, on the same row again")
         M.Hover("test:none", { key = "test:none", points = {} })
-        t:ok(M._OffStop() == nil and M._HoverKey() == nil, "a step with none: the map stays as it is")
+        t:ok(M._OffStop() == nil and M._HoverKey() == nil and M.none ~= nil, "a step with none: nothing lit, and the map is cleared (NoPlace.lua)")
         with(ns.nav, "plan", { { goal = { key = "test:in" } } }, function()
             M.Hover("test:in", { key = "test:in", points = {} })
             t:ok(M._HoverKey() == "test:in" and M._OffStop() == nil, "one on the route: found there, as before")

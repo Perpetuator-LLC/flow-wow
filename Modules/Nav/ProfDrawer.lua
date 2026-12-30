@@ -106,12 +106,12 @@ end
 function PD.Capped(m) return not m.unsure and (m.max or 0) > 0 and m.rank >= m.max and m.rank < ns.skinLog.TOP end
 local function rankText(m)
     if m.unsure then return m.prof end
-    return string.format("%s %d/%d", m.prof, m.rank, m.max or 0) .. (PD.Capped(m) and " (your cap: train first)" or "")
+    return string.format("%s %d/%d", m.prof, m.rank, m.max or 0) .. (m.about and m.about.on and string.format(" (+%d on you)", m.about.on) or "") .. (PD.Capped(m) and " (your cap: train first)" or "")
 end
 -- The drawer's first line: "Herbalism 207/225: Liferoot, Goldthorn, Fadeleaf", nearest first; and the yards to the
 -- nearest (nil: none).
 function PD.RowWords(m)
-    if m.note then return rankText(m) .. ": " .. m.note, nil end
+    if m.note then return rankText(m) .. ": " .. (m.about and m.about.brief or m.note), nil end
     local up, rest = own(m)
     local list = #up > 0 and up or rest
     if #list == 0 then return rankText(m) .. ": " .. string.lower(m.kinds[1] and m.kinds[1].name or "nothing here"), m.kinds[1] and m.kinds[1].d end
@@ -138,7 +138,8 @@ end
 function PD.KindWords(k, capped)
     local T = ns.theme
     local name = k.name
-    if k.apart or k.up == false then name = "|cff" .. T.muted.hex .. name .. "|r"
+    if k.first then name = "|cff" .. T.good.hex .. name .. "|r"
+    elseif k.apart or k.up == false then name = "|cff" .. T.muted.hex .. name .. "|r"
     elseif k.up and not capped then name = name .. " |cff" .. T.good.hex .. "+skill|r" end
     return name, k.right or (k.d and string.format("%d yd", math.floor(k.d + 0.5))) or ""
 end
@@ -244,13 +245,20 @@ function PD.Target(prof)
     return T, list
 end
 
+-- (26.53.61) Why there's no place to show, for the line on the map: of a kind here, what its profession says of all its
+-- places (the zoneGather's nowhere); with no kind here, why there's none.
+function PD.Nowhere(m)
+    local def = ns:Get("zoneGather", m.prof) or {}
+    if #m.kinds > 0 then return def.nowhere end
+    return m.note or def.none
+end
 -- A tab's places, lit on the map. (The row is what's pointed at, whichever tab: its Target() and Tip() are that one's.)
 local function light(key)
     local M = ns.mapOverlay
     row.about = key
     if row:Target() then M.HoverProf(row) return end
     local m = mineOf(key)
-    M.HoverStop(m and PD.ProfStop(m) or nil)
+    M.HoverStop(m and PD.ProfStop(m) or nil, m and m.prof, m and PD.Nowhere(m))
 end
 local function lightKind(line)
     local k = line.kind
@@ -262,11 +270,25 @@ local function lightKind(line)
         return
     end
     if not k then GameTooltip:Hide() return end
-    ns.mapOverlay.HoverStop(PD.KindStop(k))
+    PD.kindTip = line
+    ns.mapOverlay.HoverStop(PD.KindStop(k), k.name, (ns:Get("zoneGather", k.prof) or {}).nowhere)
+    PD.TipOfKind(line)
+end
+function PD.TipOfKind(line)
     ns.Tip(line, "ANCHOR_RIGHT")
-    PD.FillKind(GameTooltip, k, true)
+    PD.FillKind(GameTooltip, line.kind, true)
     GameTooltip:Show()
 end
+-- (26.53.61) Ctrl down or up over a kind or a tab: its tooltip again, with the rest or without.
+function PD.CtrlChanged()
+    local line = PD.kindTip
+    if line and line.kind and line:IsVisible() and GameTooltip:IsOwned(line) then PD.TipOfKind(line) return true end
+    if row and row.about ~= PD.STEP and row:IsVisible() and GameTooltip:IsOwned(row) then row:Tip() return true end
+    return false
+end
+ns:On("MODIFIER_STATE_CHANGED", function(key)
+    if key == "LCTRL" or key == "RCTRL" then pcall(PD.CtrlChanged) end
+end)
 
 -------------------------------------------------------------------------------
 -- Pointing and clicking
@@ -423,6 +445,10 @@ local function makeRow(list)
         else
             local m, c, g = mineOf(key), ns.theme.profSide, ns.theme.muted
             if m then GameTooltip:AddLine(PD.HeadWords(m), c[1], c[2], c[3], true) end
+            for _, l in ipairs(m and m.about and m.about.tip and m.about.tip(ns.nav.CtrlHeld()) or {}) do
+                local k = l[2]
+                GameTooltip:AddLine(l[1], k and k[1] or 1, k and k[2] or 1, k and k[3] or 1, true)
+            end
             GameTooltip:AddLine(click, g[1], g[2], g[3], true)
         end
         GameTooltip:Show()

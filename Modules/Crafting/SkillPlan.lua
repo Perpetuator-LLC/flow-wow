@@ -1033,9 +1033,21 @@ end
 -- A lure for a profession that uses one (Fishing: guide `lure`, the Shiny
 -- Bauble), when you carry none. Optional and cheap: planned when its vendor
 -- is roughly on the way (often the same one that sells the pole).
-function SP:LureGoal(prof)
+-- boost: the lure that makes the water where you are fishable (FishSkill.lua): bought first, whatever else you carry.
+function SP:LureGoal(prof, boost)
     local g = ns:Get("profGuide", prof)
     if not (g and g.lure) then return nil end
+    if boost then
+        watched[boost.id] = true
+        local pts, _, sellers = vendorPoints(boost.id)
+        if boost.at then pts = { { map = boost.at.map, x = boost.at.x, y = boost.at.y } } end
+        return {
+            key = "buy:" .. boost.id, kind = "merchant", points = pts, npcs = boost.who and { boost.who } or sellers, cost = boost.price,
+            buys = SP.VendorBuys(boost.id, boost.name),
+            title = prof, text = "Buy " .. boost.name .. " (lure)", because = "The water here asks for more than your skill, and this makes it up.",
+            details = { string.format("On your pole it's %s.", ns.fishSkill.Gain(boost)), "Flow's key puts it on when you're fishing." },
+        }
+    end
     watched[g.lure] = true
     for _, id in ipairs(ns.actions and ns.actions.LURES or { g.lure }) do
         watched[id] = true
@@ -1792,7 +1804,8 @@ local function planProfession(prof, t, out, pause)
         end
         local tool, missing = SP:ToolGoal(prof)
         if tool then add(tool) end
-        local lure = SP:LureGoal(prof)
+        local buy = place and place.buy
+        local lure = SP:LureGoal(prof, buy)
         if lure then add(lure) end
         -- What to pick here, by name ("Pick Earthroot, Silverleaf or Peacebloom").
         local okP, picks = pcall(function() return SP.PickNames(SP.NodesHere(prof), rank, ns.nearby and ns.nearby.SkillUp) end)
@@ -1807,7 +1820,7 @@ local function planProfession(prof, t, out, pause)
             if g.tip then placeDetails[#placeDetails + 1] = g.tip end
         end
         add({ key = "skill:" .. prof, kind = "skill", prof = prof, points = points, area = (#points > 1) or nil,
-              anywhere = place and place.anywhere or nil,
+              anywhere = place and place.anywhere or nil, deps = buy and { "buy:" .. buy.id } or nil,
               text = (what and ("Pick " .. what .. ": ") or "") .. string.format("%s %d -> %d", prof == "Fishing" and "Fish" or prof, rank, t.target)
                   .. (t.zone and string.format(t.ahead and (" (%s in " .. t.ahead .. " needs %d)") or " (%s here needs %d)", t.zone, t.target)
                       or (place and place.where and (", " .. place.where)) or ""),

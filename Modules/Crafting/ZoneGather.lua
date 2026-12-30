@@ -14,6 +14,7 @@
 --   points  where it is ({ cont, wx, wy, map, spot, fill }); near, d: the nearest of them, and its yards
 --   lines   its tooltip under the name: { { text, colour } }, or a function giving them
 --   apart   true: not one of the profession's own (the beasts not tried yet): the profession's line doesn't light it
+--   first   true: before all the others (what makes the water here fishable: FishSkill.lua)
 --
 -- Where each comes from:
 --   Herbalism, Mining  Nearby.lua: Questie's spots and the ones you gathered at; only what your skill can gather.
@@ -24,7 +25,9 @@
 --             (SkinLog.lua).
 --   Fishing   the zone's own numbers and catches (MapZoneLevels.lua, MapZoneFish.lua: the first game's records), and
 --             the places where you've caught something.
--- Another profession: ns:Register("zoneGather", "<profession>", { order = n, kinds = fn(ctx) -> kinds, note }).
+-- Another profession: ns:Register("zoneGather", "<profession>", { order = n, kinds = fn(ctx) -> kinds, more to look up, note, about,
+-- none = why there's nothing, nowhere = why a kind that's here has no place (the line on the cleared map: M.NoneText) }).
+-- about: { brief = the note for the drawer's one line, on = a bonus on you, tip(ctrl) -> more lines for the tab's tooltip }.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -70,6 +73,7 @@ end
 -- The kinds in the order they're shown: what raises your skill, then the rest; the best for it first.
 function ZG.Sort(kinds)
     table.sort(kinds, function(a, b)
+        if (a.first or false) ~= (b.first or false) then return a.first == true end
         if (a.apart or false) ~= (b.apart or false) then return not a.apart end
         if (a.up ~= false) ~= (b.up ~= false) then return a.up ~= false end
         if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) > (b.order or 0) end
@@ -346,27 +350,44 @@ function ZG.Fish(ctx)
             if wx then pts[#pts + 1] = { cont = cont, wx = wx, wy = wy, map = s.map } end
         end
     end
-    local able = ctx.rank >= need
+    -- (26.53.61) By your own skill and what's on you now; too low: what you can put on to fish here (FishSkill.lua).
+    local FK = ns.fishSkill
+    local k = FK.Here(ctx.rank, ctx.zone)
+    local able, on = k.way == nil, k.bonus
+    local have = on > 0 and string.format("%d +%d on you", ctx.rank, on) or tostring(ctx.rank)
     local rows, few = ZL.FishList(ctx.zone)
     local out = {}
+    if k.way and k.way.use then
+        local words = FK.Do(k.way.use[1])
+        for i = 2, #k.way.use do words = words .. ", " .. FK.Do(k.way.use[i]) end
+        words = words:sub(1, 1):upper() .. words:sub(2)
+        out[1] = { id = "way", first = true, apart = true, name = words:gsub(" %(.*", ""), right = #k.way.use == 1 and FK.Gain(k.way.use[1]) or string.format("%d things", #k.way.use), points = pts, lines = function()
+            local l = { { string.format("The water here needs Fishing %d, you have %s.", need, have), ns.skinLog.COLOR.red }, { words .. " and fish here." } }
+            for _, x in ipairs(FK.Lines(k, ns.nav.CtrlHeld())) do l[#l + 1] = x end
+            return l
+        end }
+    end
     for _, f in ipairs(rows or {}) do
         out[#out + 1] = { name = f.name, right = f.pct .. "%", up = able, order = f.pct, points = pts, lines = function()
             return {
                 { string.format("%d of 100 catches here in the first game's records%s.", f.pct, few and " (only a few were kept)" or "") },
-                { able and string.format("The water here needs Fishing %d, you have %d.", need, ctx.rank)
-                    or string.format("The water here needs Fishing %d, you have %d: too low yet.", need, ctx.rank), not able and ns.skinLog.COLOR.red or nil },
+                { able and string.format("The water here needs Fishing %d, you have %s.", need, have)
+                    or string.format("The water here needs Fishing %d, you have %s. %s.", need, have, FK.Words(k.way)), not able and ns.skinLog.COLOR.red or nil },
                 { #pts > 0 and string.format("You've caught something at %d place%s in this zone: the map shows them.", #pts, #pts == 1 and "" or "s")
                     or "Flow knows no place to fish in this zone yet: it keeps each one where you catch something." },
             }
         end }
     end
-    return out, nil, not able and string.format("the water here needs %d", need) or nil
+    return out, nil, not able and string.format("the water here needs %d. %s", need, FK.Words(k.way)) or nil,
+        { brief = not able and string.format("the water here needs %d", need) or nil, on = on > 0 and on or nil,
+          tip = not able and function(ctrl) return FK.Lines(k, ctrl) end or nil }
 end
 
 ns:Register("zoneGather", "Herbalism", { order = 1, kinds = ZG.Nodes, none = "no herb your skill can pick in this zone" })
 ns:Register("zoneGather", "Mining", { order = 2, kinds = ZG.Nodes, none = "no ore your skill can mine in this zone" })
 ns:Register("zoneGather", "Skinning", { order = 3, kinds = ZG.Hides, none = "no beast you've met lives in this zone" })
-ns:Register("zoneGather", "Fishing", { order = 4, kinds = ZG.Fish, none = "no water to fish in this zone" })
+ns:Register("zoneGather", "Fishing", { order = 4, kinds = ZG.Fish, none = "no water to fish in this zone",
+    nowhere = "any water in this zone; Flow keeps each place you catch something" })
 
 -------------------------------------------------------------------------------
 -- Now
@@ -411,14 +432,14 @@ function ZG.Now()
         local def = ns:Get("zoneGather", m.prof)
         local ctx = { prof = m.prof, rank = m.rank, max = m.max, unsure = m.unsure, me = me, map = me.map, zone = N.ZoneOf(me.map) or me.map,
                       level = A.Safe(UnitLevel("player")) }
-        local ok, kinds, more, note = pcall(def.kinds, ctx)
+        local ok, kinds, more, note, about = pcall(def.kinds, ctx)
         if not ok then
             if ns.problems and ns.problems.Note then ns.problems.Note("data", "what " .. m.prof .. " offers here", tostring(kinds)) end
-            kinds, more, note = {}, nil, nil
+            kinds, more, note, about = {}, nil, nil, nil
         end
         m.kinds = ZG.Finish(m.prof, kinds, me)
         if #kinds == 0 then note = m.unsure and "Flow can't read your skill" or note or (more and "still looking") or def.none end
-        m.more, m.note = more, note
+        m.more, m.note, m.about = more, note, about
         out[#out + 1] = m
     end
     kept, keptAt, keptFor = out, GetTime(), me.map

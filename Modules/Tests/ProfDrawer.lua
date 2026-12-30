@@ -114,6 +114,10 @@ ns:Register("test", "professions here: herbs, hides and fish, each with what it 
         has(t, lines(kinds[2]), "Bear 33")
         has(t, lines(kinds[2]), "can't say if you can", "nothing claimed about them")
     end) end) end) end)
+    local FK = ns.fishSkill   -- (nothing on you, in your bags or for sale: FishSkill.lua's tests have those)
+    local function none() return {} end
+    FK.Forget()
+    with(FK, "On", function() return FK.SumUp(0, {}) end, function() with(FK, "Bag", none, function() with(FK, "Sold", none, function()
     with(ns.db, "fishSpots", {}, function()
         local kinds, _, note = ZG.Fish({ prof = "Fishing", rank = 123, zone = 1417 })
         has(t, note, "needs 130", "the water asks for more than you have")
@@ -124,6 +128,8 @@ ns:Register("test", "professions here: herbs, hides and fish, each with what it 
         t:eq(note, nil, "enough skill: nothing to say")
         t:eq(#ZG.Fish({ prof = "Fishing", rank = 140, zone = -5 }), 0, "a place with no water known")
     end)
+    end) end) end)
+    FK.Forget()
     -- Every profession of yours, and only those.
     local mine = ZG.Mine(function(prof) if prof == "Skinning" then return 232, 300 elseif prof == "Mining" then return 0, 0, true end end)
     t:ok(#mine == 2 and mine[1].prof == "Mining" and mine[2].prof == "Skinning" and mine[1].unsure, "the ones you have, in order")
@@ -291,8 +297,10 @@ ns:Register("test", "hover list: resting on a profession's tab opens its drawer 
         script(t, skins, "OnLeave"); script(t, fish, "OnEnter")
         has(t, d.head:GetText(), "Fishing 123/150", "along the row to the next tab: that one's at once")
         t:eq(M._HoverKey(), nil, "no place known: nothing lit")
+        t:eq(M.none, "Fishing: any water in this zone; Flow keeps each place you catch something.", "and the map is cleared, with why")
         script(t, fish, "OnLeave"); script(t, skins, "OnEnter")
         has(t, d.head:GetText(), "Skinning", "and back")
+        t:eq(M.none, nil, "the map has its places again")
         PD.Track(1); mouse[1], mouse[2] = mouse[1] + 10, mouse[2] - 12
         script(t, skins, "OnLeave"); script(t, fish, "OnEnter")
         t:ok(d.lines[1].kind.id == "Highland Fleshstalker" and M._HoverKey() == "gather:Skinning", "on the way down past a neighbour: still Skinning's")
@@ -314,6 +322,15 @@ ns:Register("test", "hover list: resting on a profession's tab opens its drawer 
         script(t, herbs, "OnEnter")
         t:ok(not open(d), "the next visit waits for a rest again")
         script(t, herbs, "OnLeave"); rest(q)
+        -- A fish with no place known: the map is cleared, a click holds nothing, and leaving brings the map back.
+        script(t, fish, "OnEnter"); rest(q)
+        local cod = d.lines[1]
+        script(t, fish, "OnLeave"); script(t, cod, "OnEnter")
+        has(t, M.none, "Raw Rockscale Cod: any water in this zone", "a kind with no place the same way")
+        script(t, cod, "OnClick", "LeftButton")
+        t:eq(M._PointedKey(), nil, "a click on it holds nothing on the map")
+        script(t, cod, "OnLeave"); rest(q)
+        t:ok(M.none == nil and M._OffStop() == nil, "left: the map as it was")
         -- The Router closing takes it along.
         script(t, skins, "OnEnter"); rest(q)
         d:Hide()

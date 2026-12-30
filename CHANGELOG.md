@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.61
+
+Not checked in game yet:
+
+- **Too low to fish where you are? Flow says how to fish there now.** Point at Fishing at the top of the Flow Router: "7 points short: eat a Bristle Whisker Catfish (+8 for 15 min) and fish here". First a food or potion you carry, then a lure you carry and have the skill for, then one a vendor near you sells, with the way and the price. Hold Ctrl for the other ways. With none of those it says how many points are missing. The Fishing step's own tooltip says it too.
+- **At your own fishing, the fishing button offers that food before the first cast**, when it's what makes the water fishable. Never by itself, and never when your skill is enough without it.
+- **The Fishing step stays in this zone** when what you carry, or a lure sold nearby, gets you there; a lure to buy is a step of its own first. It used to send you to another zone.
+- **What's on you now counts** (a food, a lure, your pole): in the zone card's Fishing line on the world map, in where Flow sends you to fish and in what's listed here. Your own skill still decides training and what raises it.
+- Flow hasn't seen yet whether this game counts such a bonus for a zone's water, as the first game did, and says so. It notes your catches and refusals, and goes by them once one tells.
+- **Pointing at something Flow knows no place for clears the map.** Your route stayed on the world map and the minimap, as if it were the answer. Now both are empty while you point at it, one line on the map says why ("Fishing: any water in this zone; Flow keeps each place you catch something"), and it's all back when you leave. The same for a herb, a beast, a step or a rare drop with no place known.
+
 ## 26.53.60
 
 Not checked in game yet:

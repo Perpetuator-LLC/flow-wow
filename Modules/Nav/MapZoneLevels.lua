@@ -155,11 +155,13 @@ function ZL.FishColor(z, skill)
     if clean and skill >= clean then return 0.25, 0.85, 0.25, "green" end
     return 1, 0.82, 0, "yellow"
 end
--- Your Fishing skill, or nil: you don't have it, or the game doesn't say how much.
-function ZL.Skill()
+-- Your own Fishing skill, or nil: you don't have it, or the game doesn't say how much.
+function ZL.OwnSkill()
     local rank, _, unsure = ns.api.Skill("Fishing")
     return not unsure and rank or nil
 end
+-- (26.53.61) The same with the food and the lure that are on you now: what a zone's water is compared with (FishSkill.lua).
+function ZL.Skill() return ns.fishSkill.Water(ZL.OwnSkill()) end
 
 local function mapName(id)
     local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id)

@@ -37,6 +37,16 @@ local focusKey, focusUntil = nil, 0   -- a step opened from the tracker / arrow 
 -- step is) or held by a click (over the route): where your professions send you (ProfTarget.lua). A plan entry
 -- ({ goal, point }), found by its goal's key.
 local offStop
+-- (26.53.61) Pointing at something with no place to show is a state of its own, not "pointing at nothing": "Fishing has
+-- nothing known, and it still shows the route, so it looks like those are the fishing spots". While it is, the map has
+-- nothing of Flow's on it but these words, which say why; off it, everything is back. nowhere: no place is known at all
+-- (then the minimap is cleared too); false: they're on another map. Every way of pointing ends here, with words or none.
+M.none = nil
+ns:Register("testAside", "pointed at, no place", { of = function() return M end, none = { "none" } })
+local function setNone(text, nowhere)
+    M.none = text
+    if ns.minimapPin then ns.minimapPin:SetEmpty(text ~= nil and nowhere ~= false) end
+end
 
 local function theme() return ns.theme end
 
@@ -2566,6 +2576,7 @@ local function buildList()
             local row = self:GetParent()
             hover:Enter(self)
             hoverKey, hoverSolo = row.key, false   -- (as it was when the row's own leave came first)
+            if M.none then setNone(nil); pcall(M.Redraw, M) end
             ns.Tip(self, "ANCHOR_RIGHT")
             if self.active then
                 M:Preview(nil)   -- (another row's preview, kept while the mouse moved here, goes)
@@ -3144,10 +3155,11 @@ end
 -- does. nil: none.
 -- goal: the step itself, for one that isn't in the route's order (M.OffPlan).
 function M.Hover(key, goal)
-    local off = offStop
+    local off, none = offStop, M.none
     M.LeaveProf()
-    if hoverKey == key then
+    if hoverKey == key and (key or not none) then
         if off and off.goal.key == key then offStop = off end   -- (the same row again: still shown)
+        M.none = none
         return
     end
     hoverKey, hoverSolo = key, key ~= nil
@@ -3156,13 +3168,50 @@ function M.Hover(key, goal)
 end
 -- (26.53.37) The step pointed at isn't in the route's order (held back, hidden, a group of rare things): the map shows its
 -- places alone, as it does a step's. Pointing at one of those lit nothing: the map only looked for it among the route's.
--- None of them on this map: the map stays as it is.
+-- (26.53.61) None of them on this map, or none known at all: the map is cleared and says so (M.none).
 function M.OffPlan(goal)
-    if not (goal and hoverKey and M.MapOpen()) or M.SoloAt(ns.nav.plan, hoverKey) then return end
+    if not (goal and hoverKey) then setNone(nil) return end
+    local at = M.SoloAt(ns.nav.plan, hoverKey)
+    if at then
+        local s = ns.nav.plan[at]
+        setNone((M.FollowsYou(s) or not s.point) and M.NoneText(M.NoneWhy(goal)) or nil)
+        return
+    end
+    local g = ns.onYourWay.Placed(goal, nil)   -- (in any zone: the map may show another than the one you're in)
+    if not (g.points and g.points[1]) then
+        hoverKey, hoverSolo = nil, false
+        setNone(M.NoneText(M.NoneWhy(goal)))
+        return
+    end
+    setNone(nil)
+    if not M.MapOpen() then return end
     local mapID = WorldMapFrame:GetMapID()
     local ok, stop = pcall(ns.onYourWay.StopFor, goal, mapID, function(pt) return toMap(pt, mapID) ~= nil end)
     if not ok then M.NoteError("where a step is", stop) end
-    if ok and stop then offStop = stop else hoverKey, hoverSolo = nil, false end
+    if ok and stop then offStop = stop return end
+    hoverKey, hoverSolo = nil, false
+    setNone(M.ElsewhereText(M.ZoneName(g.points[1]), false, (M.NoneWhy(goal))), false)
+end
+-- Pure: the line at the top of the map while something with no place is pointed at. what: its name; why: nil: not known yet
+function M.NoneText(what, why) return string.format("%s: %s.", what, why or "Flow knows no place for it yet") end
+-- A step's name, and why it has no place (nil: Flow doesn't know one).
+function M.NoneWhy(goal)
+    return goal.rare and ns.onYourWay.Plain(goal) or goal.text or goal.title or "This step",
+        goal.nowhere or goal.anywhere and "you do it where you are, so there's no place to go to" or nil
+end
+-- Of a place that isn't on the route (a kind of herb, the professions' line): the words when none of it is on the map
+-- that's open. nil: some is, or no map is open.
+function M.StopElsewhere(stop)
+    if not (stop and M.MapOpen()) then return nil end
+    local mapID = WorldMapFrame:GetMapID()
+    if toMap(stop.point, mapID) then return nil end
+    for _, pt in ipairs(stop.goal.points or {}) do if toMap(pt, mapID) then return nil end end
+    return M.ElsewhereText(M.ZoneName(stop.point), false, stop.goal.nearby and stop.goal.nearby.name or (M.NoneWhy(stop.goal)))
+end
+function M.ZoneName(pt)
+    local zone = pt and pt.map and ns.nav.ZoneOf(pt.map)
+    local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
+    return info and info.name or nil
 end
 -- The same from a row of the Flow Router, on the minimap too.
 function M.PointAt(key, goal)
@@ -3178,9 +3227,11 @@ function M._PreviewKey() return previewKey end
 -- The mouse has left the Flow Router's rows (and the grace has run out,
 -- HoverList.lua): the map goes back to the step you're heading to.
 function M.HoverClear()
+    local none = M.none
     M.LeaveProf()
+    setNone(nil)
     if ns.minimapPin then ns.minimapPin:SetHover(nil) end
-    if hoverKey == nil and previewKey == nil then return end
+    if hoverKey == nil and previewKey == nil and not none then return end
     hoverKey, hoverSolo, previewKey = nil, false, nil
     pcall(M.Redraw, M)
 end
@@ -3199,17 +3250,21 @@ function M.HoverProf(owner, T)
     local stop = PT.Stop(T, list)
     local key = stop and stop.goal.key or nil
     M.profHover = { owner = owner, key = key, sig = PT.Sig(T), T = T, stop = stop }
-    if stop then offStop = stop end
+    if stop then offStop = stop; setNone(M.StopElsewhere(stop), false)
+    elseif T then setNone(M.NoneText(M.NoneWhy(T.goal)))
+    else setNone(M.NoneText("Your professions", "nothing to go to right now")) end
     hoverKey, hoverSolo, previewKey = key, key ~= nil, nil
     if M.MapOpen() then pcall(M.Redraw, M) end
     return T, stop
 end
 -- (26.52.108) Pointing at something of a profession's with places of its own, not the arrow's target (a kind of herb,
--- the beasts to skin: ProfDrawer.lua): the map shows them alone. stop: a plan entry of its own, or nil: no place known.
-function M.HoverStop(stop)
+-- the beasts to skin: ProfDrawer.lua): the map shows them alone. stop: a plan entry of its own, or nil: no place known, and then what it is and why
+-- (M.NoneText).
+function M.HoverStop(stop, what, why)
     M.LeaveProf()
     local key = stop and stop.goal.key or nil
-    if stop then offStop = stop end
+    if stop then offStop = stop; setNone(M.StopElsewhere(stop), false)
+    else setNone(what and M.NoneText(what, why) or nil) end
     hoverKey, hoverSolo, previewKey = key, key ~= nil, nil
     if M.MapOpen() then pcall(M.Redraw, M) end
 end
@@ -3221,7 +3276,7 @@ end
 -- The line isn't pointed at any more (what a click holds stays until its time is up).
 local heldStop   -- what a click holds: back when the mouse leaves another kind's line
 function M.LeaveProf()
-    M.profHover = nil
+    M.profHover, M.none = nil, nil
     if heldStop and not (focusKey == heldStop.goal.key and GetTime() < focusUntil) then heldStop = nil end
     offStop = heldStop
 end
@@ -3293,6 +3348,7 @@ local function changed(st, c, mapID, pointed)
     d = setv(st, "scale", canvasScale()) or d
     d = setv(st, "pointed", pointed or false) or d
     d = setv(st, "preview", previewKey or false) or d
+    d = setv(st, "none", M.none or false) or d
     d = setv(st, "lines", ns.db.nav.mapLines ~= false) or d
     d = setv(st, "palette", T.palette or false) or d
     d = setv(st, "r", route[1]) or d
@@ -3563,9 +3619,10 @@ local function drawOverview(c, mapID, plan, T)
     return groups
 end
 
+M._Drawn = function() return nPins, nLines, nBlobs + nFills, nGroups end   -- (tests: what the last draw put on the map)
 local function fullDraw()
     local c = canvas()
-    if not (c and WorldMapFrame:IsShown() and ns.nav and ns.db.nav.mapRoute ~= false) then return end
+    if not (c and M.MapOpen() and ns.nav and ns.db.nav.mapRoute ~= false) then return end
     pcall(M.Banner, WorldMapFrame:GetMapID())
     if not host then
         host = CreateFrame("Frame", nil, c)
@@ -3603,24 +3660,26 @@ local function fullDraw()
         local labels = ns.nav:PlanLabels(plan)
         -- (26.52.64) Your professions' place, which isn't on the route: alone while its line is pointed at, over
         -- the route while a click holds it.
-        local off = offStop and not previewKey and pointed == offStop.goal.key and offStop or nil
+        -- (26.53.61) Something with no place on this map is pointed at: nothing of Flow's is drawn (M.none).
+        local none = M.none ~= nil and not previewKey
+        local off = offStop and not none and not previewKey and pointed == offStop.goal.key and offStop or nil
         local offAlone = off ~= nil and hoverSolo and hoverKey == pointed
-        local soloAt = not off and M.SoloAt(plan, hoverSolo and not previewKey and hoverKey or nil) or nil
+        local soloAt = not off and not none and M.SoloAt(plan, hoverSolo and not previewKey and hoverKey or nil) or nil
         -- Your own waypoint is set: the map shows it alone, without Flow's route
         -- ("it gets super confusing ... should we hide Flow's objectives when
         -- one is selected? we are showing so much", 0.35.210). Pointing at a
         -- step in a list still shows that step.
-        local wayOnly = M.WaypointOnly(ns.waypoint ~= nil and ns.waypoint:Get() ~= nil, ns.db.nav.mapWaypointOnly ~= false,
+        local wayOnly = not none and M.WaypointOnly(ns.waypoint ~= nil and ns.waypoint:Get() ~= nil, ns.db.nav.mapWaypointOnly ~= false,
             pointed ~= nil)
         -- Far out (a continent, the world): one mark a zone instead of every step.
         local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
         local overview = M.IsOverview(info and info.mapType, M.OverviewOn(), Enum and Enum.UIMapType and Enum.UIMapType.Continent)
-            and not wayOnly and not previewKey and not soloAt and not offAlone
+            and not wayOnly and not previewKey and not soloAt and not offAlone and not none
         -- The areas: which ones, and how solid, is MapAreas.lua's (a switch of their own, in either look).
         -- The step you're on and the one you point at: every place its mobs live, each spot, a patrol's path; a later
         -- step: the patch the route goes to. Each in its own colour (AreaColors.lua). Drawn last = on top.
         for _, e in ipairs(ns.mapAreas.Plan({ plan = plan, on = ns.mapAreas.On(), clean = trailOn(), pointed = pointed, soloAt = soloAt,
-            none = wayOnly or overview or offAlone, follows = M.FollowsYou,
+            none = wayOnly or overview or offAlone or none, follows = M.FollowsYou,
             visible = function(i) return ns.nav:StopVisible(i, false) end,
             members = function(g) return ns.areas and ns.areas.MembersOf(plan, g) end })) do
             local s = plan[e.i]
@@ -3636,7 +3695,7 @@ local function fullDraw()
             -- doesn't jump).
             drawRoute(c, mapID, ns.nav.plan, T.proposed, true, 0.95, true)
             drawRoute(c, mapID, ns.nav:PlanFor(previewKey), T.proposed, false, 0.95)
-        elseif offAlone then   -- (drawn below)
+        elseif offAlone or none then   -- (drawn below, or nothing is)
         elseif soloAt then
             drawSolo(c, mapID, plan, soloAt, T)
         elseif overview then
@@ -3646,7 +3705,7 @@ local function fullDraw()
             drawRoute(c, mapID, ns.nav.plan, T.route, true)
         end
         if wayOnly then   -- (drawn above)
-        elseif soloAt or offAlone then
+        elseif soloAt or offAlone or none then
             if wpPin then wpPin:Hide() end
             if profPin then profPin:Hide() end
         elseif overview then
@@ -3774,6 +3833,7 @@ function M.Banner(mapID)
         local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
         text = M.ElsewhereText(info and info.name or nil, x ~= nil, what)
     end
+    if M.none and not previewKey then text = M.none end
     if not text then
         if M.banner then M.banner:Hide() end
         return nil

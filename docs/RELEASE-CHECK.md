@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.60; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.61; unchecked)
 
+- [ ] (26.53.61) In a zone whose water asks a little more than your Fishing (Stranglethorn Vale asks 130), with a Bristle Whisker Catfish in your bags, open the world map and point at Fishing at the top of the Flow Router. **See:** the route is gone
+  from the map and the minimap, one line says why; the drawer's first line says to eat it; Ctrl adds the other ways. Move off. **See:** all of it is back at once. Point at the Fishing step in the Flow Tracker. **See:** the same "7 points short: eat ..." without Ctrl. **(unchecked)**
+- [ ] (26.53.61) There, pole on and at the water, press your fishing button. **See:** "Eat: Bristle Whisker Catfish", then "Stay sitting", then the cast. Catch something, or note the game's words if it refuses, then `/reload`: the diagnostics' fishing
+  lines say whether a bonus counts. **(unchecked)**
 - [ ] (26.53.60) With something in your bags that Flow Trader bought for a quest you've since done (pages of the Green Hills of Stranglethorn), point at it, then `/reload` and read "--- auctions" in the diagnostics. **See:** marked for a vendor with why, nothing about "bought to resell", in Flow Seller at a vendor; no "TO FIX" under "marked for the auction house, not listed".
 - [ ] (26.53.60) With Flow Top Bar and its Gold item on and things to sell in your bags, look at your gold. **See:** a small grey "+2.4g" beside it, a second or two after login. Point at it. **See:** about how much for the auction house and a vendor, together,
   this session; hold Ctrl. **See:** the dearest things and how old the prices are. Loot something and sell something at a vendor. **See:** the number follows; in a fight it waits. Click the gold, twice. **See:** Flow Auctions on Sell, then closed.

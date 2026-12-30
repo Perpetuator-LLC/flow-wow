@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.55.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.61.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Too low to fish here?** Flow says what gets you there now: a food or a lure in your bags, or one sold nearby, with how much it gives and for how long. The fishing button offers the food before your first cast (not checked in game yet).
 - **Your bags' worth beside your gold:** Flow Top Bar shows about what the things Flow would sell now bring, at the auction house or a vendor; point at it for the rest, click it to sell (not checked in game yet).
 - **Flow Look for everything around you:** one click on the eye in the Flow Tracker's title bar, and one key targets the mobs of all the steps where you are. Is one too far away for your spell? It says so on the screen and puts a mark over its head (not checked in game yet).
 - **No more short freezes:** your route, Flow Improvements and the rest are worked out a few thousandths of a second at a time, and the route you see stays until the new one is whole (not checked in game yet).

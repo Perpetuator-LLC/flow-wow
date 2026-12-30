@@ -6,6 +6,9 @@
 --   learned   where you stood each time you caught something, kept for every character on the account;
 --   a guess   where fishing trainers stand (ns.places): mostly by water, and said to be a guess;
 --   the zone  no spot known: a zone whose water you can fish, by name.
+-- (26.53.61) A bonus on you counts (what will have run out on the way there doesn't), and when something you carry, or can
+-- buy near you, makes the water here fishable, the step stands here and says what to put on (FishSkill.lua). `rank` is
+-- your own skill throughout.
 -- What skill a zone's water asks for is the world map's zone card's (MapZoneLevels.lua, ZL.ZONES[zone][4]).
 -- The level of the zone doesn't rule a spot out: the step says "(High Level Area)" (ProfFocus.lua).
 --
@@ -34,8 +37,9 @@ function FS.Need(zone, zones)
     return z and z[4] or nil
 end
 
--- Pure: what going to a spot costs. e: { need, sec, learned }
+-- Pure: what going to a spot costs. e: { need, sec, learned, have = your skill there with a bonus (nil: your own) }
 function FS.Cost(e, rank)
+    rank = e.have or rank
     local c = e.sec
     if not e.learned then c = c * FS.GUESS end
     if e.need and rank < e.need + FS.EDGE and e.need > 1 then c = c * FS.EDGE_COST end
@@ -43,6 +47,7 @@ function FS.Cost(e, rank)
 end
 -- Pure: can your skill fish it? (A learned spot in a zone Flow doesn't know: you did fish there.)
 function FS.Can(e, rank)
+    rank = e.have or rank
     if e.need then return rank >= e.need end
     return e.learned == true
 end
@@ -130,36 +135,50 @@ local function find(rank)
     local zones = ns.mapZoneLevels.ZONES
     local here = N.ZoneOf(me.map)
     local hereNeed = FS.Need(here, zones)
-    local canHere = hereNeed ~= nil and rank >= hereNeed
+    -- Your own skill isn't enough here: is it with what's on you, or what you could put on? Then it's here and nowhere else.
+    local FK = ns.fishSkill
+    local k = hereNeed and FK.Here(rank, here) or nil
+    local way = k and k.way and k.way.use and k.way or nil
+    local canHere = hereNeed ~= nil and (k == nil and rank >= hereNeed or k ~= nil and (k.way == nil or way ~= nil))
+    local stay = canHere and rank < hereNeed
     local speed = N.TripSpeed()
     local list, looked, spotHere = known(me), 0, false
     for _, e in ipairs(list) do
         e.sec = e.yd / speed
+        if e.zone == here then e.have = canHere and math.max(rank, hereNeed or 0) or nil
+        elseif stay then e.have, e.need = -1, e.need or 1   -- (not another zone's)
+        else e.have = FK.Water(rank, e.sec) end
         if FS.Can(e, rank) then
             if e.zone == here then spotHere = true end
             if looked < FS.LOOK and ns.transit then
                 looked = looked + 1
-                local ok, way = pcall(ns.transit.Now, me, e.pt, e.yd, speed)
-                if ok and way and way.sec and way.sec < e.sec then e.sec = way.sec end
+                local ok, trip = pcall(ns.transit.Now, me, e.pt, e.yd, speed)
+                if ok and trip and trip.sec and trip.sec < e.sec then e.sec = trip.sec end
             end
         end
     end
     local details = {}
     if hereNeed and not canHere then
         details[1] = string.format("The water in %s asks for Fishing %d; yours is %d.", zoneName(here), hereNeed, rank)
+    elseif way then
+        details[1] = string.format("The water here asks for Fishing %d; yours is %d. %s.", hereNeed, rank + k.bonus, FK.Words(way))
+        details[2] = FK.Lines(k)[1][1]
+    elseif stay then
+        details[1] = string.format("The water here asks for Fishing %d: yours is %d, and %d with what's on you now.", hereNeed, rank, rank + k.bonus)
     end
+    local buy = way and way.buy and way.use[#way.use] or nil
     local e = FS.Choose(list, rank, heading)
-    if canHere and not spotHere and (not e or e.sec > FS.ANY_WATER) then
+    if canHere and not spotHere and (stay or not e or e.sec > FS.ANY_WATER) then
         heading = nil
-        details[#details + 1] = "Your skill can fish here, but Flow doesn't know a spot in this zone yet. Catch something once and it remembers the place."
-        return { points = { me }, anywhere = true, where = "any water in " .. zoneName(here), details = details }
+        details[#details + 1] = (stay and "Flow" or "Your skill can fish here, but Flow") .. " doesn't know a spot in this zone yet. Catch something once and it remembers the place."
+        return { points = { me }, anywhere = true, where = "any water in " .. zoneName(here), details = details, buy = buy }
     end
     if e then
         heading = e.key
         details[#details + 1] = e.learned and "You've caught fish there before."
             or "A guess: a fishing trainer stands there, and they're mostly by the water. Catch something and Flow remembers the place."
         if canHere and e.zone ~= here then details[#details + 1] = "Any water where you are now does too." end
-        return { points = { e.pt }, where = zoneName(e.zone), details = details }
+        return { points = { e.pt }, where = zoneName(e.zone), details = details, buy = buy }
     end
     heading = nil
     local zone = nearestZone(rank, me)
@@ -173,8 +192,9 @@ end
 
 function FS.Spots(rank)
     local now = GetTime()
-    if answer and answerFor == rank and now - answerAt < FS.KEEP then return answer end
-    answer, answerAt, answerFor = find(rank), now, rank
+    local sig = rank .. "|" .. ns.fishSkill.Sig(ns.fishSkill.Here(rank))   -- (a food eaten, a lure bought: another answer)
+    if answer and answerFor == sig and now - answerAt < FS.KEEP then return answer end
+    answer, answerAt, answerFor = find(rank), now, sig
     return answer
 end
 ns:Register("profSpots", "Fishing", function(rank) return FS.Spots(rank) end)
@@ -182,6 +202,7 @@ ns:Register("profSpots", "Fishing", function(rank) return FS.Spots(rank) end)
 -- For the diagnostics.
 function FS.Lines()
     local out = { string.format("fishing spots learned from your catches: %d%s", #db(), IsFishingLoot and "" or " (this game has no IsFishingLoot: none can be learned)") }
-    if answer then out[2] = string.format("  the last answer, at Fishing %d: %s%s", answerFor or 0, tostring(answer.where or answer.blockedBy), heading and (" (" .. heading .. ")") or "") end
+    if answer then out[2] = string.format("  the last answer, at Fishing %s: %s%s", tostring(answerFor), tostring(answer.where or answer.blockedBy), heading and (" (" .. heading .. ")") or "") end
+    for _, l in ipairs(ns.fishSkill.Diag()) do out[#out + 1] = l end
     return out
 end

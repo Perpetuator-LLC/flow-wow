@@ -24,6 +24,9 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Too low to fish here? How to do it now** (26.53.61, not checked in game yet): the Fishing tab of the Flow Router says what in your bags, or at a vendor near you, makes up the points this zone's
+  water asks ("7 points short: eat a Bristle Whisker Catfish (+8 for 15 min) and fish here"), and the fishing button offers it before the first cast. Pointing at something Flow knows no place
+  for clears the map and says why, in place of leaving your route on it.
 - **What your bags would bring** (26.53.60, not checked in game yet): a small "+2.4g" beside your gold on Flow Top Bar, about what the things Flow would sell now bring.
   Point at it for how much is the auction house's and how much a vendor's, this session, an hour of farming, and what riding still needs; click it to sell.
 - **Flow Look for everything around you, and "too far" said** (26.53.59, not checked in game yet): the eye on the Flow Tracker's title bar turns on every mob to kill or
@@ -583,6 +586,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   needs, whatever your level, marked "(High Level Area)" when a zone is well above you. When one is capped until a
   level, Flow tells you. Your custom route and your usual ticks wait untouched. Below it in the same section: how
   profession steps fit into your usual route (off, or on the minimap only, the route, a needle, a small arrow, an echo).
+- **How to fish here when your skill is too low** (26.53.61, not checked in game yet): a food or potion you carry, a lure you carry,
+  or one sold near you, with how much it gives and for how long. The Fishing step then stays in this zone, with the lure bought first,
+  and the fishing button offers the food before the first cast. Whether this game counts such a bonus isn't seen yet: Flow says
+  so, and learns it from your catches.
 - **Where to fish** (26.52.3, not checked in game yet): the nearest water your Fishing can fish, by travel time. Flow
   remembers each place you catch something, for all your characters; before that it goes by where fishing trainers stand
   (said to be a guess) or names a zone where any water does.

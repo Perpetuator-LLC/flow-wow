@@ -226,6 +226,7 @@ list to walk through.
 
 ## The world map and the minimap
 
+- **26.53.61** Pointing at something with no place known (a profession's tab, a kind, a step, a rare drop) clears the world map and the minimap while you point at it, and one line on the map says why (not checked in game). *The Flow Router and the Flow Tracker, with the map open: point at it*
 - **26.53.37** Whole regions: pointing at any step lights its region, filled and outlined, thicker where many stand together, with a dot at each spot; one place gets a small one; the step you're on shows its own (not checked in game yet). *Point at a row of the Flow Router or Flow Tracker, or at a point on the map; the Flow menu, On the map, "Quest areas" and "Paths you've walked"*
 - **26.52.125** Your professions are one row of tabs at the top of the Flow Router: the profession step, then each gathering profession with its icon and skill; rest on one to see it over the steps, click to keep it open, click again or the - to close (not checked in game yet). *The Flow Router, with the map open; Flow Settings, Finding your way, "Your professions at the top of the Flow Router"*
 - **26.52.108** Your gathering professions at the top of the Flow Router (a line each until 26.52.125), and a drawer under them with what this zone has: herbs, ore, beasts to skin with their levels and leather, beasts not tried yet, fish; pointing at a kind lights its places (not checked in game yet). *The Flow Router, with the map open: rest on a tab, click to keep it open; Flow Settings, Finding your way, "Your professions at the top of the Flow Router"; diagnostics "professions here"*
@@ -408,6 +409,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.61** Fishing too low for a zone's water: what gets you there now, from your bags (a food, a lure) or a vendor near you, with how much and for how long; the fishing button offers the food before the first cast, and the Fishing step stays in this zone (not checked in game). *The Flow Router, the Fishing tab; Ctrl for the other ways*
 - **26.53.42** Right-click a profession step wherever it shows and act on it: open it, point the arrow there or at its trainer, your custom route, later, hide; then that profession's choices and "Do only Herbalism for now" (not checked in game yet). *Right-click a profession's tab or line, the small arrow, a mark on the map or the minimap*
 - **26.53.11** A green recipe doesn't use up a material the levelling guide's better recipe takes when you only have to learn that one; the material names it and who sells it (not checked in game yet). *Point at the material; Flow Professions, point at a profession's button*
 - **26.53.11** Who sells a recipe is learned from the vendors you open, for the route's buying steps, and shared with `/flow places share` (not checked in game yet)
