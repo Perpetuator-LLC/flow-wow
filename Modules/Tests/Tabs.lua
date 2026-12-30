@@ -39,7 +39,7 @@ ns:Register("test", "click: a row of tabs keeps one frame a tab, shows which is 
     row:SetPoint("TOPLEFT"); row:SetPoint("TOPRIGHT")
     row:Put({ { key = "a", name = "Alpha", number = 5 }, { key = "b", name = "Beta", dim = true } }, 300)
     local a, b = row.tabs.a, row.tabs.b
-    t:ok(row.order[1] == a and row.order[2] == b and a:GetHeight() == 16, "in order, one line tall")
+    t:ok(row.order[1] == a and row.order[2] == b and math.abs(a:GetHeight() - 16) < 0.5, "in order, one line tall")
     local _, right, _, below = a:GetHitRectInsets()
     t:ok(right == -ns.ui.TAB_GAP and below == -2, "their mouse areas reach the next tab and what's under the row")
     row:Choose("b", "a")

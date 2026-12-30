@@ -312,6 +312,18 @@ ns:Register("test", "sell evidence: what's held is said on the Sell page, the ro
     t:eq(#left, 2, "marked and not listed: both named, the vendor's not")
     t:ok(left[1].odd and left[1].why:find("158c", 1, true) ~= nil, "the mark and the list disagree: said, with the price: " .. left[1].why)
     t:ok(left[2].odd and left[2].why:find("soulbound", 1, true) ~= nil, "and so is one that can't be listed")
+    -- (26.53.49) Kept over sessions, with what each side went by: one was gone by the time anybody looked.
+    t:ok(left[1].kind == "not worth its price" and left[2].kind == "soulbound", "which way they disagree, without a name: " .. tostring(left[1].kind) .. ", " .. tostring(left[2].kind))
+    rows[1].rule, rows[1].check = "oneRule", { ask = 170, vendor = 150, basis = 172 }
+    local kept = P.KeepOdd({}, left[1], 1000, 16.4, 3)
+    P.KeepOdd(kept, left[2], 1010, 26, 3)
+    P.KeepOdd(kept, left[1], 1020, 36, 3)
+    t:ok(#kept == 2 and kept[1].id == 7 and kept[1].times == 2 and kept[2].id == 8, "the same one again: one line, the newest first")
+    local line = P.OddLine(kept[1], money)
+    t:ok(line:find("36 s after login", 1, true) ~= nil and line:find("would ask 170c (from 172c)", 1, true) ~= nil and line:find("the list: would ask 158c", 1, true) ~= nil, "both prices, so what moved can be told: " .. line)
+    for i = 1, P.ODD_KEEP + 3 do P.KeepOdd(kept, { id = 100 + i, kind = "soulbound", row = {} }, 2000 + i) end
+    t:eq(#kept, P.ODD_KEEP, "only the last few")
+    t:runs("a line with nothing known", P.OddLine, kept[1], money)
 end)
 
 ns:Register("test", "sell evidence: a material held from another rule's vendor is listed once its price pays", function(t)

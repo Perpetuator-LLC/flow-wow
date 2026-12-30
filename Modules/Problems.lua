@@ -26,11 +26,23 @@ ns.problems = P
 P.MAX = 60       -- problems kept (the oldest seen goes first)
 P.TEXT = 160     -- letters of a problem's words kept
 
-local function list()
+-- (26.53.49) What a self-test's made-up steps and bags set off isn't your problem: a test of "off the route" put a step in
+-- your list that was never yours (29 Dec). While one runs, `yours` is your list and what's noted goes to `theirs`; a test
+-- that stands its own list in gets it there, as ever. A Lua error or a blocked action is real whatever ran, and kept.
+P.REAL = { ["lua error"] = true, blocked = true }
+local yours, theirs = nil, {}
+-- kind: what's to be noted (nil: only to read)
+local function list(kind)
     if not (ns.db and ns.db.diag) then return nil end
     ns.db.diag.problems = ns.db.diag.problems or {}
-    return ns.db.diag.problems
+    local l = ns.db.diag.problems
+    if kind and l == yours and not P.REAL[kind] then return theirs end
+    return l
 end
+ns:Register("testAside", "problems", {
+    take = function() local was = yours; yours = list(); return was end,
+    back = function(was) yours = was; wipe(theirs) end,
+})
 
 -- (26.53.29) Frames of one family blocked together are one problem: StanceButton1 to StanceButton10 were ten rows, the
 -- action bar's buttons and their containers dozens more, and they pushed everything else off the list.
@@ -89,10 +101,10 @@ end
 -- Notes a problem. kind: "lua error", "blocked", "screen"; where: a file and
 -- line, a function, a frame; text: what happened. -> the entry
 function P.Note(kind, where, text, now)
-    local l = list()
+    kind, where, text = tostring(kind or "?"), tostring(where or "?"), tostring(text or "")
+    local l = list(kind)
     if not l then return nil end
     now = now or time()
-    kind, where, text = tostring(kind or "?"), tostring(where or "?"), tostring(text or "")
     local family, nums
     if kind == "blocked" then family, nums = P.Family(where) end
     for _, e in ipairs(l) do

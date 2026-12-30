@@ -66,3 +66,39 @@ ns:Register("test", "tests: a trip, picks and a custom route of yours are put as
         t:ok(nav.roundTrip == trip and nav.sorter == "custom" and nav.focus == focus, "and yours is there again")
     end) end) end) end) end) end) end) end) end) end)
 end)
+
+ns:Register("test", "tests: each starts with the Flow Router open and unfolded, however you keep yours (26.53.49)", function(t)
+    local M, PV, nav, seen = ns.mapOverlay, ns.buttonPreview, ns.db.nav, nil
+    with(nav, "wayFolded", true, function() with(nav, "mapListCollapsed", true, function() with(nav, "profPinned", "Mining", function() with(PV, "freshUntil", nil, function()
+        A.Take()
+        seen = { folded = M.WayFolded(), closed = nav.mapListCollapsed, pinned = nav.profPinned }
+        nav.wayFolded, nav.profPinned = nil, "Fishing"
+        PV.SetFresh(true)
+        A.Back()
+        t:ok(seen.folded == false and not seen.closed and seen.pinned == nil, "during a test: open, \"On your way\" unfolded, no drawer kept open")
+        t:ok(M.WayFolded() and nav.mapListCollapsed == true and nav.profPinned == "Mining", "after it: folded as you keep it")
+        t:eq(PV.freshUntil, nil, "and your buttons aren't \"just set up\" because a test clicked through the guide")
+    end) end) end) end)
+end)
+
+ns:Register("test", "tests: what a test's made-up steps set off isn't put on your list of problems (26.53.49)", function(t)
+    local P, yours = ns.problems, { { kind = "off the route", where = "yours", text = "real", count = 1, last = 1 } }
+    with(ns.db.diag, "problems", yours, function()
+        A.Take()
+        P.Note("off the route", "a test's", "made up")
+        P.Note("off the route", "yours", "real")
+        P.Note("blocked", "a real one", "whatever ran")
+        local own = {}
+        with(ns.db.diag, "problems", own, function()
+            P.Note("off the route", "a test's", "looked at by the test")
+            A.Take(); P.Note("off the route", "a test in a test", "made up"); A.Back()
+        end)
+        P.Note("off the route", "a test's", "after it")
+        A.Back()
+        t:ok(#yours == 2 and yours[1].count == 1 and yours[2].kind == "blocked", "yours: as it was, and the blocked action, which is real: " .. #yours)
+        t:ok(#own == 1 and own[1].text == "looked at by the test", "a list the test put in itself gets what it notes")
+        -- (This test's own run still holds: only with none running is a note yours.)
+        P.Note("off the route", "yours", "real")
+        t:eq(yours[1].count, 2, "and after it yours are counted again")
+    end)
+end)

@@ -116,6 +116,8 @@ function PV.FreshAt(untilAt, now) return untilAt ~= nil and now < untilAt end
 function PV.Fresh() return PV.FreshAt(PV.freshUntil, GetTime()) end
 function PV.SetFresh(on) PV.freshUntil = on and (GetTime() + PV.FRESH_SECS) or nil end
 ns:On("PLAYER_REGEN_ENABLED", function() PV.freshUntil = nil end)
+-- (26.53.49) The self-test that clicks through that guide left all your buttons up for the ten minutes after a run.
+ns:Register("testAside", "buttons just set up", { of = function() return PV end, none = { "freshUntil" } })
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function(_, dt)
     if InCombatLockdown() then

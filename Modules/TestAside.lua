@@ -37,9 +37,11 @@ local A = {}
 ns.testAside = A
 
 -- The trip there and back, the picks, the custom route, a crossing or a flight you've set off with, the step you've arrived at.
+-- (26.53.49) And how you've folded the Flow Router: with "On your way" folded it has no line and no tabs for your professions,
+-- and five tests that point at them failed (29 Dec). The Router is open and unfolded in a test, no drawer kept open.
 ns:Register("testAside", "nav saved", {
     of = function() return ns.db and ns.db.nav end,
-    none = { "roundTrip", "roundDone", "selectedKey", "picks", "trip", "arrivedHold" },
+    none = { "roundTrip", "roundDone", "selectedKey", "picks", "trip", "arrivedHold", "mapListCollapsed", "wayFolded", "profPinned" },
     empty = { "focus", "focusLog", "hidden", "dungeonIn" },   -- (dungeonIn: the dungeon you're in or just left)
     keep = { "sorter", "baseSorter" },
     -- (A custom route without its lines is your usual order, as at a load: Focus.lua.)

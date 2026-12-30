@@ -160,6 +160,8 @@ ns:Register("test", "click: a boss's circle on the picture, moving down the list
                 for _, c in ipairs(f.spotRings or {}) do if c:IsShown() then out[#out + 1] = c end end
                 return out
             end
+            -- (The game gives a size back a hair off what it was set to, at most screens' scale: 26.53.49.)
+            local function across(r, size) return math.abs(r:GetWidth() - size) < 0.5 end
             local function point(r) r:GetScript("OnEnter")(r) end
             local function away(r) r:GetScript("OnLeave")(r); HL.Flush() end
             t:eq(f.shown, "art:1", "it opens on floor 1")
@@ -174,11 +176,11 @@ ns:Register("test", "click: a boss's circle on the picture, moving down the list
             -- Down the list.
             point(rows[1])
             local r = rings()
-            t:ok(f.shown == "art:2" and #r == 1 and r[1].spot.rough and r[1]:GetWidth() == DS.ROUGH, "Ann: her floor, one wide circle")
+            t:ok(f.shown == "art:2" and #r == 1 and r[1].spot.rough and across(r[1], DS.ROUGH), "Ann: her floor, one wide circle")
             t:ok(f.pointBar.text:GetText():find("about here", 1, true), f.pointBar.text:GetText())
             point(rows[2])
             r = rings()
-            t:ok(f.shown == "art:1" and #r == 1 and r[1]:GetWidth() == DS.SURE, "Bob: floor 1, a small circle")
+            t:ok(f.shown == "art:1" and #r == 1 and across(r[1], DS.SURE), "Bob: floor 1, a small circle")
             t:ok(f.pointBar.text:GetText():find("the circle", 1, true), f.pointBar.text:GetText())
             t:ok(skulls()[1].lit and not skulls()[2].lit, "and his skull lit")
             point(rows[3])

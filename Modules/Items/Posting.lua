@@ -578,7 +578,8 @@ end
 
 -- (26.53.8) Pure: what's marked for the auction house and not in Flow Auctions' list, each with why. Such a
 -- thing isn't Flow Seller's either, so without an end to it, it never leaves your bags (Silk Cloth, 28 Dec). rows: D.Inventory's; list, skipped, unpriced: P.List's; ago(s) -> text.
--- -> { { id, name, count, why, ends (it's held, and its next look-up ends that), odd (the mark and the list disagree) } }
+-- -> { { id, name, count, why, ends (it's held, and its next look-up ends that), odd (the mark and the list disagree),
+-- kind (26.53.49: which way they do, in a word with no name in it), row, ask (what the list would ask) } }
 function P.LeftOut(rows, list, skipped, unpriced, ago, coin)
     local SE = ns.sellEvidence
     coin = coin or ns.Money
@@ -587,21 +588,48 @@ function P.LeftOut(rows, list, skipped, unpriced, ago, coin)
     local out = {}
     for _, r in ipairs(rows or {}) do
         if type(r) == "table" and r.action == "ah" and not (r.id and listed[r.id]) then
-            local e = { id = r.id, name = r.name, count = r.count or 1 }
+            local e = { id = r.id, name = r.name, count = r.count or 1, row = r }
             local c = type(r.check) == "table" and r.check or nil
-            if r.bound then e.why, e.odd = "it's soulbound: it can't be listed", true
+            if r.bound then e.why, e.odd, e.kind = "it's soulbound: it can't be listed", true, "soulbound"
             elseif c and c.hold then
                 e.why, e.ends = SE.Against(c, coin) .. "; " .. SE.WhyHeld(c, coin) .. "; " .. SE.UntilWords(c, ago), true
             elseif c and c.none then e.why, e.ends = "nobody lists it at the auction house now, and it isn't sold to a vendor: looked up again at each visit", true
             elseif r.id and thin[r.id] then
                 e.why, e.odd = string.format("the price Flow Auctions would ask (%s) isn't worth posting against a vendor's %s", coin(thin[r.id].each or 0), coin(thin[r.id].vendor or 0)), true
+                e.kind, e.ask = "not worth its price", thin[r.id].each
             elseif r.id and wait[r.id] and not r.ah then e.why, e.ends = "no auction price seen yet: looked up first at the auction house", true
-            elseif r.id and wait[r.id] then e.why, e.odd = "no price to ask from the one Flow saw (" .. coin(r.ah) .. ")", true
-            else e.why, e.odd = "not known why", true end
+            elseif r.id and wait[r.id] then e.why, e.odd, e.kind = "no price to ask from the one Flow saw (" .. coin(r.ah) .. ")", true, "no price to ask"
+            else e.why, e.odd, e.kind = "not known why", true, "not known why" end
             out[#out + 1] = e
         end
     end
     return out
+end
+-- (26.53.49) Those where the mark and the list disagreed, kept over sessions: on 29 Dec one was noted 16 s after login and
+-- gone by the next reload, and nothing said which item or why. Each with what the mark went by and what the list would do,
+-- so the two can be told apart. (On this computer only: the problems list has the kind, never the item.)
+P.ODD_KEEP = 6
+-- Pure but for `kept`: puts e (P.LeftOut's) first in it; the same item in the same way again is the same line.
+-- now: time(); up: seconds since login; n: how many the list had
+function P.KeepOdd(kept, e, now, up, n)
+    local r = e.row or {}
+    local c = type(r.check) == "table" and r.check or {}
+    local times = 1
+    for i = #kept, 1, -1 do
+        if kept[i].id == e.id and kept[i].kind == e.kind then times = (kept[i].times or 1) + 1; table.remove(kept, i) end
+    end
+    table.insert(kept, 1, { at = now, up = up and math.floor(up) or nil, times = times, id = e.id, name = e.name, count = e.count, kind = e.kind, ask = e.ask,
+        rule = r.rule, sell = r.sell, ah = r.ah, ahAt = r.ahAt, checkAsk = c.ask, checkVendor = c.vendor, basis = c.basis, listed = n })
+    while #kept > P.ODD_KEEP do table.remove(kept) end
+    return kept
+end
+-- Pure: one of them in words.
+function P.OddLine(o, coin)
+    coin = coin or ns.Money
+    local function c(v) return type(v) == "number" and coin(v) or "none" end
+    return string.format("%s x%d, %s s after login: %s x %s [%s]: %s. The mark: rule %s, would ask %s (from %s) against a vendor's %s; the list: would ask %s against %s, %s other thing(s) in it; auction price seen %s, %s old",
+        date("%d %b %H:%M", o.at or 0), o.times or 1, tostring(o.up or "?"), tostring(o.count or 1), tostring(o.name), tostring(o.id), tostring(o.kind), tostring(o.rule),
+        c(o.checkAsk), c(o.basis), c(o.checkVendor), c(o.ask), c(o.sell), tostring(o.listed or "?"), c(o.ah), o.ahAt and string.format("%.1f h", ((o.at or 0) - o.ahAt) / 3600) or "?")
 end
 
 -- Pure: which of an item's bag slots to post from. slots: { { bag, slot, link, bound } } in bag order; link: the one you
@@ -1961,8 +1989,15 @@ function P.Lines()
     for _, e in ipairs(left) do
         out[#out + 1] = string.format("  marked for the auction house, not listed: %d x %s [%s]%s: %s", e.count, tostring(e.name), tostring(e.id), e.odd and " TO FIX" or "", e.why)
         if e.odd and ns.problems and ns.problems.Note then
-            ns.problems.Note("auctions", "Posting.lua P.List", "marked for the auction house, but Flow Auctions doesn't list it and Flow Seller won't sell it")
+            ns.problems.Note("auctions", "Posting.lua P.List", "marked for the auction house, but Flow Auctions doesn't list it and Flow Seller won't sell it: " .. tostring(e.kind))
         end
+        if e.odd and not (ns.tests and ns.tests.running) then
+            ns.db.ah.odd = P.KeepOdd(ns.db.ah.odd or {}, e, time(), ns.devMode and ns.devMode.loginAt and GetTime() - ns.devMode.loginAt or nil, #list)
+        end
+    end
+    for i, o in ipairs(ns.db.ah.odd or {}) do
+        if i == 1 then out[#out + 1] = "  where the mark and the list disagreed (the last ones, any session):" end
+        out[#out + 1] = "    " .. P.OddLine(o, money)
     end
     for id, rec in pairs(posts()) do
         out[#out + 1] = string.format("  record %s [%d]: posted %d, unsold since its last sale %d, deposits lost since then %s%s", tostring(rec.name), id, rec.posted or 0, rec.expired or 0,

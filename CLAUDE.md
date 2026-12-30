@@ -46,7 +46,9 @@ registry first, or add one.
   Restore any saved data you change inside a test: the verdicts on your bags from before a test are put
   back after it (0.35.947, `D.TestKeep` / `D.TestBack`), so a test that leaves a setting changed leaves them wrong.
   The route you're in the middle of (a trip, picks, a custom route, hidden steps, the crossings) is put aside for every test and back after it
-  (26.53.12, `Modules/TestAside.lua`): register new state of that kind as a `testAside`.
+  (26.53.12, `Modules/TestAside.lua`): register new state of that kind as a `testAside`. So is how they've folded the Flow Router, and
+  what a test notes with `ns.problems.Note` stays off their list (26.53.49).
+  Compare a frame's size with `t:near`, never `==`: the game gives it back a hair off at most screens' scale.
   A test starts standing still in no form, on foot, not hidden or eating (26.53.43, `ns.buffCycle.stand`; nil there asks the game): the buffs' own rule only.
   The keys Flow has bound, and buttons 3 and 4 on the screen, are put back after every test, and the run names the test that changed them
   (26.53.48): bind only through `ns.binds` (`Modules/Rotation/Binds.lua`; lint refuses the game's own calls elsewhere).

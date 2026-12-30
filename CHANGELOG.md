@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.49
+
+Not checked in game yet:
+
+- **Buttons 3 and 4 no longer flash up with nothing on them** at a loading screen, after you change your buttons, or while `/flow test` runs. One with nothing to do stays away; in Flow Edit Mode all of them still show.
+- **Your buttons go away again after `/flow test`.** A self-test left them all on screen for ten minutes, or until your next fight.
+- **`/flow test` no longer fails because of how you keep your windows.** With "On your way" folded in the Flow Router, five self-tests looked for your professions' tabs and didn't find them. Nothing was wrong with the tabs: click the heading and they're there. The circles in Flow Dungeon Map do work in the game too; the test of them was too strict about their size.
+- **What a self-test makes up isn't put on your list of problems** (`/flow problems`) any more.
+- `/flow auctions` keeps the last few things that were marked for the auction house but not listed there, with both prices, so the cause can be found.
+
 ## 26.53.48
 
 Not checked in game yet:

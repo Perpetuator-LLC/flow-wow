@@ -155,3 +155,26 @@ ns:Register("test", "buttons 3 and 4: the time left on the button and on each sm
         end
     end
 end)
+
+ns:Register("test", "buttons 3 and 4: one with nothing due stays away when your buttons are set up again (26.53.49)", function(t)
+    local X, PV = ns.extraButtons, ns.buttonPreview
+    t:ok(not X.ShownAfter(false, true, false, false), "hidden before: still hidden, no flash")
+    t:ok(X.ShownAfter(true, false, false, false), "up before: still up")
+    t:ok(not X.ShownAfter(nil, false, false, false), "taken off and put back: as last decided")
+    t:ok(X.ShownAfter(nil, nil, false, false), "a new one, never looked at: it shows")
+    t:ok(X.ShownAfter(false, false, true, false) and X.ShownAfter(false, false, false, true), "unlocked to move, or edit mode: all of them")
+    if InCombatLockdown() then return end
+    -- The real ones, hidden, set up again as at a loading screen, then as edit mode does; then as they were.
+    local was, count = {}, ns.buttons.Count()
+    for b, btn in pairs(X._Buttons()) do if b <= count then was[b] = btn:IsShown(); btn:Hide() end end
+    if not next(was) then return end
+    with(ns.db.rotation, "locked", true, function()
+        with(PV, "active", false, function() X.Refresh() end)
+        for b in pairs(was) do t:ok(not X._Buttons()[b]:IsShown(), "button " .. b .. " hidden: set up again, it stays hidden") end
+        with(PV, "active", true, function() X.Refresh() end)
+        for b, is in pairs(was) do
+            t:ok(X._Buttons()[b]:IsShown(), "button " .. b .. " in edit mode: it comes up")
+            X._Buttons()[b]:SetShown(is)
+        end
+    end)
+end)

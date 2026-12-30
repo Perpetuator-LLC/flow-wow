@@ -845,20 +845,31 @@ function X.ApplyKeys()
     if ns.look and ns.look.SafeApply then ns.look.SafeApply() end
 end
 
+-- (26.53.49) Pure: is a button you have on screen once it's set up again? is: it showed (nil: it wasn't one of yours until
+-- now); last: what was decided at the last look (nil: never looked at). As it was, and the next look, a quarter second on,
+-- decides anew: each used to come up, so one with nothing due flashed at every loading screen and change of the buttons.
+function X.ShownAfter(is, last, unlocked, previewing)
+    if is == nil then is = last end
+    return X.Wanted(is ~= false, unlocked, previewing)
+end
 -- Builds, shows or hides each button for the count (out of a fight).
 function X.Refresh()
     if not (J() and ns.db) then return end
     if InCombatLockdown() then pending = true return end
     local count = J().Count()
     if ns.careKeys then ns.careKeys.places = nil end   -- (as flowPlaces below, for button 2)
+    local unlocked = not (ns.db.rotation and ns.db.rotation.locked)
+    local previewing = ns.buttonPreview and ns.buttonPreview.active or false
     for b = J().FIRST_EXTRA, J().MAX do
         local on = b <= count
         if on and not btns[b] then build(b) end
         local btn = btns[b]
         if btn then
+            local is, up = nil, X.up[b]
+            if shown[b] then is = btn:IsShown() and true or false end
             shown[b] = on
             btn.flowPlaces = nil   -- (26.52.115: its jobs may have changed)
-            btn:SetShown(on)
+            btn:SetShown(on and X.ShownAfter(is, up and up.shown, unlocked, previewing))
             if on then
                 local c = edgeColour(b)
                 btn.edge:SetColorTexture(c[1] or 0.4, c[2] or 0.8, c[3] or 0.4, 0.9)

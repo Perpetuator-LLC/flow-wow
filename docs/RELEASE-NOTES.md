@@ -15,16 +15,16 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Two busy days of changes (26.52.111 to 26.53.48). **What hasn't been tried:** all of it is self-tested, but none of it has
-been checked in the game yet, so every heading here says *(new, not checked in game)*. The one exception is marked. If
-something misbehaves, please open an issue.
+Three busy days of changes (26.52.111 to 26.53.49). **What hasn't been tried:** all of it is self-tested, but most of it
+hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
+*(checked)*. If something misbehaves, please open an issue.
 
 ### Your quests and your route *(new, not checked in game)*
 - **Flow finishes what you have before it takes more.** With 10 free slots or fewer in your quest log, no new quests come
-  until 13 are free. The next part of a chain, class quests and your own picks still do, and you can accept any quest
+  until 13 are free *(checked)*. The next part of a chain, class quests and your own picks still do, and you can accept any quest
   yourself.
 - **It hands in when you need the room**: with a nearly full log, a place that takes several finished quests comes earlier,
-  if it's worth the walk. The arrow no longer leads to a quest you have no slot for.
+  if it's worth the walk *(checked: six handed in at one camp)*. The arrow no longer leads to a quest you have no slot for.
 - **A step says what to do first**: "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw". The arrow goes to the
   flame first, and the tooltip says whether you have the item or where it is.
 - **Whole areas on the world map**: point at a step and its regions light up, with a dot at each spot.
@@ -46,8 +46,8 @@ something misbehaves, please open an issue.
   numbered skull, dimmed once beaten; a rough spot says "about here". 193 bosses in 19 dungeons; Scholomance and the new
   dungeons have none yet. The spots come from EzWoW Dungeon Route Guide: thank you to its authors, and to the CMaNGOS
   project it builds on.
-- **One dungeon at a time**: with several ticked, Flow fetches the quests of the one nearest to ready. Put another first
-  and it's that one.
+- **One dungeon at a time**: with several ticked, Flow fetches the quests of the one nearest to ready *(checked)*. Put
+  another first and it's that one.
 - **Tick your dungeons in Flow Dungeon Map's list**, show only yours or those at your level, and click a quest for its
   quest line and what to do now.
 - **Nothing left behind**: when the last boss is dead or you begin your hearthstone, Flow Dungeon Reminder names what your
@@ -64,7 +64,7 @@ something misbehaves, please open an issue.
 - **One key for every missing buff**: out of a fight, press your buffs button again and again for your own buffs, then your
   group's, then the food or elixir you used last. Your own missing buff stays on the key until you cast it.
 - **Emergency heals on your heal button**: Frenzied Regeneration in Bear Form, and your healthstone, potion or bandage in a
-  fight. Potions and bandages work in Bear and Cat Form and don't end the form *(checked, in combat logs)*.
+  fight. Potions and bandages work in Bear and Cat Form and don't end the form *(checked in combat logs)*.
 - **Each heal, cure and buff has one press**, the same in every form, in a fight and out. Yours may move once with this
   version, then they stay; a press you chose yourself doesn't move.
 - **Quick fingers get the right spell**: the Shift, Ctrl and Alt you hold as you press decide it, however fast you let go.
