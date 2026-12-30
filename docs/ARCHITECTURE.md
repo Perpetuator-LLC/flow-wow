@@ -1761,6 +1761,8 @@ for by itself (a tooltip, a click) is still decided on the spot.
 `D.WhenWarm(fn, true)` keeps the bank asked for until it has run (`warm.waitBank`); nobody asked since: the bank isn't decided again. A look for upgrades goes through `U.LookSoon`
 (UpgradeNotice.lua), one however often it's asked for. **Out of patience** (after a login the items' details forget them every other second): `D.Settle(rest, withBank)` decides them
 one at a time inside a `P.Spread`, never the next asker in its own frame (Flow Improvements after `Adv.READY` s, the route's sources after `N.READY`: `N.BagsReady`). "--- turns" names who still had `D.SPOT` or more decided in one frame.
+**Work that rests on its way** (26.53.74) goes by them again only once they stand: `D.Resting(breathe, withBank, wait)` is a rest after which they all do, whatever changed meanwhile (Flow Improvements hands it to every advisor). What runs later than it asked asks again
+(`B.NotYet`, the bag marks), and what follows a move of things runs in `ns.banker.WhenSure(fn)`. `D.Paced(fn, ...)`: decided within a share of the frame, so not put down in "--- turns".
 (26.53.60) What follows the verdicts for good registers once with `D.Follow(fn)`, called each time all are in, and reads only the kept ones
 of what leaves your bags with `D:Inventory(breathe, true)`: `Modules/Items/BagWorth.lua` (`ns.bagWorth`), what your bags would bring, one sum
 for the gold on Flow Top Bar and the route's auction house step (what counts: [TRADING.md](TRADING.md)). It uses `P.RowOf`, one row of Flow Auctions'

@@ -209,7 +209,7 @@ ns:Register("test", "no pauses: Flow Improvements is made over frames, and chang
     Adv.later = function(_, fn) q[#q + 1] = fn end
     local gave, ended = nil, 0
     with(Adv, "Paint", function() end, function() with(Adv, "MS", -1, function() with(Adv, "HAND_MS", -1, function() with(ns, "InFight", function() return false end, function()
-    with(Adv, "Collect", function(_, rest) for i = 1, 3 do Adv.asking = "test"; if rest then rest() end end return { { text = "test", priority = 1 } } end, function()
+    with(ns.disposition, "Warmed", function() return true end, function() with(Adv, "Collect", function(_, rest) for i = 1, 3 do Adv.asking = "test"; if rest then rest() end end return { { text = "test", priority = 1 } } end, function()
         local before = Adv._Items()
         t:ok(Adv.Start(true, function() ended = ended + 1; gave = Adv._Items() end), "begun")
         t:ok(Adv.Start(false, function() ended = ended + 1 end), "asked for again meanwhile: the same one answers")
@@ -218,7 +218,7 @@ ns:Register("test", "no pauses: Flow Improvements is made over frames, and chang
         for _ = 1, 5 do if q[1] then table.remove(q, 1)() end end
         t:ok(not Adv.Working() and ended == 2, "both hear of it")
         t:ok(gave and #gave == 1 and gave[1].text == "test", "and the new list is whole")
-    end) end) end) end) end)
+    end) end) end) end) end) end)
 end)
 
 ns:Register("test", "no pauses: Flow Improvements isn't worked out for nobody", function(t)

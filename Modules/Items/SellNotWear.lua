@@ -240,7 +240,7 @@ local function follow()
     if Adv and Adv.Refresh then pcall(Adv.Refresh, Adv) end
     if N and N.RequestCollect then pcall(N.RequestCollect, "a sell or wear choice") end
     if P and P.RefreshShown and P.RefreshShown() then pcall(P.RefreshNow, "bags") end
-    if B and B.frame and B.frame:IsShown() then pcall(B.Fill, B) end
+    if B then pcall(B.FillSoon) end
 end
 SN.SAID = {
     list = "%s: Flow puts it on the auction house and won't have you wear it. Undo: right-click it in Flow Improvements, \"Wear it after all\".",

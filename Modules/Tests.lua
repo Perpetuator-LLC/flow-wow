@@ -24018,7 +24018,10 @@ ns:Register("test", "banker: its window follows your bags, your bank and your sk
     t:ok(B.SYNC_DELAY > 0 and B.SYNC_DELAY <= 1, "soon after the change, not at every one of a burst")
     -- The refresh itself runs, with the windows open or not.
     local before = B.syncs
-    local ok, err = pcall(B.SyncNow)
+    -- (26.53.74: its lists are drawn once your bags are decided; here they are.)
+    local D = ns.disposition
+    local function sync() with(D, "WhenWarm", function(fn) fn() return true end, B.SyncNow) end
+    local ok, err = pcall(sync)
     t:ok(ok and B.syncs == before + 1, "the refresh runs" .. (ok and "" or (": " .. tostring(err))))
     if InCombatLockdown() then return end
     local f = B._Frame()
@@ -24028,7 +24031,7 @@ ns:Register("test", "banker: its window follows your bags, your bank and your sk
     f = B._Frame()
     if f then
         f.note:SetText("stale")
-        ok, err = pcall(B.SyncNow)
+        ok, err = pcall(sync)
         t:ok(ok and f.note:GetText() ~= "stale", "with Flow Banker open it's drawn again" .. (ok and "" or (": " .. tostring(err))))
         t:eq(B.SyncSoon(), true, "a change with the window open asks for a refresh")
     end

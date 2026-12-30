@@ -70,6 +70,8 @@ end
 -- What's left over right now, and whether Flow could check at all.
 -- rest (26.53.55): called between two quests and two items, for a caller that works a few ms a frame (nil: in one go).
 function L.Now(rest)
+    local call = rest and ns.perf.Try or pcall
+    local slow = rest   -- (26.53.74: your bags a slot at a time too)
     rest = rest or function() end
     local Q, D = ns.quests, ns.disposition
     if not (Q and D and D.Inventory and Q.Source and Q:Source()) then return {}, false end
@@ -89,7 +91,7 @@ function L.Now(rest)
         end
         rest()
     end
-    local ok, rows = pcall(D.Inventory, D)
+    local ok, rows = call(D.Inventory, D, slow)
     rest()
     if not ok then return {}, false end
     local function starts(id)

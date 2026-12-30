@@ -326,7 +326,7 @@ local function paint(button, bag, slot, inBank)
     -- The quality's border (BagBorder.lua, 0.35.429): on every item, whether or not Flow's marks are on.
     if ns.bagBorder then pcall(ns.bagBorder.PaintLink, button, link) end
     if not link or not ns.db.bags.enabled then clear(button) return end
-    local v = D:Decide(bag, slot, link)
+    local v = D.Paced(D.Decide, D, bag, slot, link)
     if not v then clear(button) return end
     -- (0.35.662) Marked to destroy: yellow as your bags fill, red when they're full (BagBorder.lua).
     if v.destroy and not inBank and ns.bagBorder then pcall(ns.bagBorder.PaintDestroy, button, ns.bagBorder.FreeNow()) end
@@ -615,7 +615,15 @@ B._eachBankButton = eachBankButton   -- (tests)
 -- (0.35.848) Timed as its own row with parts: "OnUpdate BagIcons.lua" took 60 ms now and then
 -- (x13 on 0.35.845) and couldn't say whether it was Flow Banker's lists or the slots' decisions.
 B.PERF = "bags: marks on the slots"
+-- (26.53.74) The tick asks whether all is decided, but its turn may come frames later (TU.Due), and a bag change in between
+-- forgets it all: Flow Banker's list then had up to 122 things decided in this one frame. -> true: asked again, not painted
+function B.NotYet()
+    if not (D and D.Warmed) or D.Warmed(true) then return false end
+    dirty = true
+    return true
+end
 local refresh = ns.perf.Wrap(B.PERF, function()
+    if B.NotYet() then return end
     local mark = ns.perf.Marker(B.PERF)
     mark()
     B.RefreshBankSet()
@@ -641,6 +649,7 @@ end)
 -- (0.35.930) While the bank is open its slots are gone over again (see the tick below): timed too,
 -- once the slots queued before are all painted.
 local refreshBankSlots = ns.perf.Wrap(B.PERF, function()
+    if B.NotYet() then return end
     local mark = ns.perf.Marker(B.PERF)
     mark()
     if B.Waiting() > 0 then return end

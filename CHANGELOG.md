@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.74
+
+Not checked in game yet:
+
+- **No more short freeze when your bags change while Flow is working out its advice.** Every bag change makes Flow look at each thing you carry again, a few a frame. When one came while Flow Improvements was halfway, the next line of it had all 66 looked at in one frame: 77 ms, a stutter you can see. Now it goes on only once they've been looked at, wherever it was.
+- **The same for Flow Banker and the marks on your bags.** After you put things in or take them out, the lists are drawn a moment later, once everything has been looked at, and once for several changes.
+- The diagnostics name only who really had many things looked at in one frame, not those that keep to their share of it.
+
 ## 26.53.73
 
 Not checked in game yet:

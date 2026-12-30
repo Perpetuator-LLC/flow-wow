@@ -866,7 +866,7 @@ function B:Deposit(noClean)
         local okL, list = pcall(B.List)
         for _, l in ipairs(B.WaitLines(okL and list or {})) do ns:Print(l) end
         C_Timer.After(#slots * B.STEP + 0.5, function()
-            if B.frame and B.frame:IsShown() then B:Fill() end
+            B.FillSoon()
             if not noClean then B:Cleanup(#slots) end   -- (Move items tidies once, at the very end)
         end)
     end
@@ -947,7 +947,7 @@ function B:Withdraw(noClean)
         C_Timer.After(n * B.STEP + 0.8, function()
             takeMemo.at = -100
             if ns.disposition then ns.disposition:Invalidate() end
-            if B.frame and B.frame:IsShown() then B:Fill() end
+            B.FillSoon()
             if not noClean then B:Cleanup(n) end
         end)
     elseif #slots > 0 then
@@ -1981,26 +1981,28 @@ function B:Both(round)
         C_Timer.After(pairs_ * B.STEP + 1.2, function()
             takeOutReset()
             if ns.disposition then ns.disposition:Invalidate() end
-            if B.frame and B.frame:IsShown() then B:Fill() end
-            B.bothMoved = (B.bothMoved or 0) + pairs_
-            if bankOpen and not InCombatLockdown() and pairs_ > 0 and round < B.ROUNDS then self:Both(round + 1)
-            else self:BothDone() end
+            B.WhenSure(function()
+                if B.frame and B.frame:IsShown() then B:Fill() end
+                B.bothMoved = (B.bothMoved or 0) + pairs_
+                if bankOpen and not InCombatLockdown() and pairs_ > 0 and round < B.ROUNDS then self:Both(round + 1)
+                else self:BothDone() end
+            end)
         end)
         return first
     end
     local moved = (first == "put" and self:Deposit(true) or self:Withdraw(true)) or 0
-    C_Timer.After(moved * B.STEP + 1.2, function()
+    C_Timer.After(moved * B.STEP + 1.2, function() B.WhenSure(function()
         if not bankOpen or InCombatLockdown() then return end
         local second = (first == "put" and self:Withdraw(true) or self:Deposit(true)) or 0
-        C_Timer.After(second * B.STEP + 1.2, function()
+        C_Timer.After(second * B.STEP + 1.2, function() B.WhenSure(function()
             B.bothMoved = (B.bothMoved or 0) + moved + second
             if bankOpen and B.AnotherRound(round, B.ROUNDS, moved + second, B.Stacks(B.List()) + B.TakeStacks()) then
                 self:Both(round + 1)
             else
                 self:BothDone()
             end
-        end)
-    end)
+        end) end)
+    end) end)
     return first
 end
 
@@ -2173,11 +2175,16 @@ end)
 -- (26.52.84) The window filled again once your things are decided, a few a frame: it was filled in the frame the
 -- bank closed, and decided everything in your bags and bank there (120 ms). -> true when it was filled there and then
 function B.FillSoon()
-    local function fill() if B.frame and B.frame:IsShown() then B:Fill() end end
+    return B.WhenSure(function() if B.frame and B.frame:IsShown() then B:Fill() end end)
+end
+-- (26.53.74) fn() once your bags and bank are decided: at once when they are, else a few frames on, before what nobody
+-- waits for. For whatever goes by both lists after something moved. -> true when it ran there and then
+function B.WhenSure(fn)
     local D = ns.disposition
-    if D and D.WhenWarm then return D.WhenWarm(fill, true) end
-    fill()
-    return true
+    if not (D and D.WhenWarm) then fn() return true end
+    if D.WhenWarm(fn, true) then return true end
+    D.Hurry()
+    return false
 end
 ns:On("BANKFRAME_CLOSED", function()
     bankOpen = false
@@ -2219,17 +2226,24 @@ function B.SyncWanted(bankerShown, planShown, atBank)
     return (bankerShown or planShown or atBank) and true or false
 end
 B.syncs = 0
+-- (26.53.74) What was forgotten here was decided again in the same frame, all of it, by the lists drawn next: up to 122
+-- things (30 Dec). They're drawn once it's decided, and another change on the way is answered by the same drawing.
+local drawing = false
+local function drawAgain()
+    drawing = false
+    if ns.questBags and ns.questBags.Now then pcall(ns.questBags.Now, true) end
+    if B.frame and B.frame:IsShown() then pcall(B.Fill, B) end
+    local CP = ns.craftPlan
+    if CP and CP._Frame and CP._Frame() and CP._Frame():IsShown() then pcall(CP.Fill, CP) end
+end
 function B.SyncNow()
     B.syncs = B.syncs + 1
     local SP = ns.skillPlan
     if bankOpen and SP and SP.ReadBank then pcall(SP.ReadBank) end
     takeOutReset()
     if ns.disposition and ns.disposition.Invalidate then pcall(ns.disposition.Invalidate, ns.disposition) end
-    if ns.questBags and ns.questBags.Now then pcall(ns.questBags.Now, true) end
-    if B.frame and B.frame:IsShown() then pcall(B.Fill, B) end
+    if not drawing then drawing = true; B.WhenSure(drawAgain) end
     if bankOpen then B.LookSoon() end   -- (26.52.72: put away: the step is done there and then)
-    local CP = ns.craftPlan
-    if CP and CP._Frame and CP._Frame() and CP._Frame():IsShown() then pcall(CP.Fill, CP) end
     if ns.bagIcons and ns.bagIcons.MarkDirty then ns.bagIcons.MarkDirty() end
 end
 local syncTimer
@@ -2301,7 +2315,11 @@ function B.BagLookStart(after)
     bagLook.busy, bagLook.dirty = true, false   -- (a change while it looks marks it again)
     -- (Each part timed on the perf list's row of its own.)
     -- (26.53.66: each in a frame with room for it, Turns.lua.)
-    after = after or function(fn) ns.turns.Next(ns.perf.Wrap(B.LOOK_PERF, fn), B.lookCost) end
+    -- (26.53.74: and each once all is decided: a bag change between the two had the second decide the whole bank.)
+    after = after or function(fn)
+        local part = ns.perf.Wrap(B.LOOK_PERF, fn)
+        ns.turns.Next(function() B.WhenSure(part) end, B.lookCost)
+    end
     after(function()
         local okS, stacks = pcall(function() return B.Stacks(B.List()) end)
         local okF, free = pcall(function() return ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil end)

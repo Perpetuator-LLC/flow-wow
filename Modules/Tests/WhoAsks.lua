@@ -114,6 +114,89 @@ ns:Register("test", "verdicts: who can't wait any longer has them decided one at
     end)
 end)
 
+-- (26.53.74) 30 Dec 00:35:35: "tidy" in Flow Improvements rested on its way, a bag change forgot the verdicts, and its next line had
+-- 66 things decided in one frame, 77 ms.
+ns:Register("test", "verdicts: forgotten while work over frames rests, they all stand again when it goes on", function(t)
+    banked(5, function(D, count)
+        local rests, forget, waited = 0, false, 0
+        local rest = D.Resting(function() rests = rests + 1; if forget then forget = false; D:Invalidate() end end, true, function() waited = waited + 1 end)
+        rest(); rest()
+        t:ok(rests == 2 and count() == 0 and waited == 0, "nothing changed: a rest like any other")
+        forget = true
+        rest()
+        t:ok(count() == 5 and waited == 1, "forgotten during it: the queue gets its time, then all five are decided: " .. count())
+        t:eq(rests, 8, "with a rest after each of them")
+        rest()
+        t:eq(count(), 5, "and not again until something changes")
+    end)
+end)
+
+ns:Register("test", "verdicts: who decides within a share of the frame isn't put down as one who had them all decided", function(t)
+    local D = ns.disposition
+    with(D, "spots", {}, function()
+        local function ask() for _ = 1, D.SPOT + 1 do D.OnTheSpot(-5, function() return "" end) end return "v" end
+        t:eq(D.Paced(ask), "v", "it gives the answer")
+        t:eq(next(D.spots), nil, "nobody is named")
+        t:ok(not pcall(D.Paced, function() error("x") end), "an error is still one")
+        ask()
+        t:ok(next(D.spots) ~= nil, "and the next one, without a share, is named")
+    end)
+end)
+
+ns:Register("test", "advice: a bag change while an advisor rests: its next line finds everything decided", function(t)
+    local Adv, D = ns.advisor, ns.disposition
+    local ready, order = true, {}
+    with(Adv, "later", nil, function() held(function(step)
+        with(Adv, "Paint", function() end, function() with(Adv, "MS", -1, function() with(Adv, "READY", 0, function() with(D, "Warmed", function() return ready end, function()
+        with(D, "Settle", function(rest) order[#order + 1] = "decided"; rest(); ready = true return true end, function()
+        with(Adv, "Collect", function(_, rest) rest(); order[#order + 1] = "first line"; rest(); order[#order + 1] = "next line " .. tostring(ready) return {} end, function()
+            Adv.Start()
+            local n = 0
+            while Adv.Working() and n < 30 do
+                step(); n = n + 1
+                if #order == 1 then ready = false end   -- (looted while it rests)
+            end
+            t:eq(table.concat(order, ", "), "first line, decided, next line true", "in that order")
+        end) end) end) end) end) end)
+    end) end)
+end)
+
+ns:Register("test", "leftovers: for work over frames your bags are read a slot at a time", function(t)
+    local L, D = ns.leftovers, ns.disposition
+    local q = { Source = function() return true end, LogIds = function() return {} end, QuestieGet = function() end }
+    local got, rested = "none", 0
+    local function rest() rested = rested + 1 end
+    with(ns, "quests", q, function() with(D, "Inventory", function(_, breathe) got = breathe return {} end, function()
+        L.Now(rest)
+        t:ok(got == rest and rested == 1, "it hands its rest on")
+        L.Now()
+        t:eq(got, nil, "asked at once: in one go, as ever")
+    end) end)
+end)
+
+ns:Register("test", "bags: the marks' turn comes after a bag change: they wait for the verdicts again", function(t)
+    local B, D = ns.bagIcons, ns.disposition
+    with(D, "Warmed", function() return false end, function() t:eq(B.NotYet(), true, "forgotten since: not now") end)
+    with(D, "Warmed", function() return true end, function() t:eq(B.NotYet(), false, "decided: painted") end)
+end)
+
+ns:Register("test", "banker: after a change its lists are drawn once everything is decided, once for several changes", function(t)
+    local B, D = ns.banker, ns.disposition
+    local waits, fills, hurried = {}, 0, 0
+    with(B, "frame", { IsShown = function() return true end }, function() with(B, "Fill", function() fills = fills + 1 end, function()
+    with(B, "LookSoon", function() end, function() with(ns.questBags, "Now", function() end, function() with(D, "Hurry", function() hurried = hurried + 1 end, function()
+    with(D, "WhenWarm", function(fn, bank) waits[#waits + 1] = bank and fn or nil return false end, function()
+        B.SyncNow(); B.SyncNow()
+        t:ok(#waits == 1 and fills == 0 and hurried == 1, "two changes: one waits, nothing drawn yet, and it's hurried")
+        waits[1]()
+        t:eq(fills, 1, "decided: drawn once")
+        B.SyncNow()
+        t:eq(#waits, 2, "and the next change waits its turn")
+        waits[2]()
+    end) end) end) end) end) end)
+    D:Invalidate()
+end)
+
 ns:Register("test", "verdicts: many decided in one frame are put down to the line that asked; the queue's own aren't", function(t)
     local D = ns.disposition
     local stack = [=[

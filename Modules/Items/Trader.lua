@@ -619,7 +619,7 @@ end
 function T.Tradable(id)
     local D = ns.disposition
     if not (D and D.DecideId) then return true end
-    local ok, v = pcall(D.DecideId, D, id)
+    local ok, v = pcall(D.Paced, D.DecideId, D, id)   -- (T.Deals rests between two)
     if not ok or type(v) ~= "table" then return true end
     return v.action ~= "keep" and v.action ~= "equip"
 end

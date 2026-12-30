@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.73; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.74; unchecked)
+- [ ] (26.53.74) Play with some looting, then at a bank with Flow Banker open use Move items, Deposit and Take out. **See:** the lists and the marks on your bags follow within a moment, and Move items does all its rounds. `/reload` and read "--- turns".
+  **See:** "5 or more of your things decided in one frame for" no longer names Leftovers.lua, QuestBags.lua or Banker.lua (a click on one of its tabs right after a change still may). **(unchecked)**
+
 - [ ] (26.53.73) At an auction house, Flow Auctions, Sell: point at "Post 6" (or any number), "Post 1", "Post next" and the bar's Post button. **See:** the price each and in all, what you get after the cut, the deposit and
   whether it comes back; Ctrl adds a line or two and takes them off again. Each row has its total beside the count, and a line under the list has all asks and all deposits. No row's name is cut too short. **(unchecked)**
 - [ ] (26.53.73) Post 3 stacks at Booty Bay, a few seconds apart, with nothing else going on, one of them a single bag or piece of gear. `/reload`, read "--- posts". **See:** "deposit ... quoted, ... paid" for each. This answers whether

@@ -433,11 +433,7 @@ function Adv.Start(asked, done)
     mine.h = ns.perf.Spread("Flow Improvements", function(breathe, _, wait)
         at = clock()
         local D, since = ns.disposition, GetTime()
-        list = Adv:Collect(function()
-            take()
-            breathe()
-            who, at = Adv.asking, clock()
-        end, function()
+        local function patience()
             while not D.Warmed(true) and GetTime() - since < Adv.READY do
                 if mine.asked then D.Hurry() end
                 take()
@@ -445,14 +441,22 @@ function Adv.Start(asked, done)
                 if not wait() then break end
                 at = clock()
             end
-            -- (26.53.68) Waited long enough: what isn't decided yet is, a thing at a time (D.Settle). The first advisor to ask
-            -- had all of it decided in one piece: "keptForUnlearned" 51 ms, "materials" 46.
-            if not D.Warmed(true) then
-                take()
-                who = nil
-                D.Settle(breathe, true)
-                at = clock()
-            end
+        end
+        -- (26.53.68) Waited long enough: what isn't decided yet is, a thing at a time (D.Settle). The first advisor to ask
+        -- had all of it decided in one piece: "keptForUnlearned" 51 ms, "materials" 46.
+        -- (26.53.74) At every rest, not only before an advisor: a bag change while one rested on its way, and its next line
+        -- had them all decided: "tidy" 77 ms.
+        local stand = D.Resting(breathe, true, patience)
+        list = Adv:Collect(function()
+            take()
+            who = nil
+            stand()
+            who, at = Adv.asking, clock()
+        end, function()
+            take()
+            who = nil
+            stand()
+            at = clock()
         end)
         take()
     end, function(ok, err)

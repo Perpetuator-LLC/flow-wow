@@ -415,6 +415,16 @@ function D.OnTheSpot(now, stack)
     local s = D.spots[spot.who]
     if s and spot.n > s.most then s.most = spot.n end
 end
+-- (26.53.74) fn(...) by who has a share of the frame of its own and stops when it's used up (the slots' marks, a list made with
+-- breathe): not put down as one who had them all decided at once.
+function D.Paced(fn, ...)
+    local was = queued
+    queued = true
+    local ok, a = pcall(fn, ...)
+    queued = was
+    if not ok then error(a, 0) end
+    return a
+end
 local function stackNow() return debugstack and debugstack(4, 14, 0) or nil end
 local function onTheSpot() if ns.perf.deep and not (ns.tests and ns.tests.running) then D.OnTheSpot(GetTime(), stackNow) end end
 function D.SpotLines()
@@ -728,6 +738,18 @@ function D.Settle(rest, withBank)
         if D.gen == gen then return true end
     end
     return false
+end
+-- (26.53.74) The rest of work over frames that goes by many verdicts: a bag change while it rests forgets them all, and its
+-- next line had them all decided in its own frame ("tidy" in Flow Improvements, 77 ms, 66 of them). After this rest they
+-- stand, whatever happened meanwhile. breathe: P.Spread's; wait (nil: none): called first, to give the queue its time.
+function D.Resting(breathe, withBank, wait)
+    local sure   -- the D.gen they were all decided at
+    return function()
+        breathe()
+        if D.gen == sure or D.Warmed(withBank) then return end
+        if wait then wait() end
+        if not D.Warmed(withBank) and D.Settle(breathe, withBank) then sure = D.gen end
+    end
 end
 -- How many are still to decide (-1: not begun). (tests, /flow bags)
 function D.WarmLeft() return warm.pending and -1 or math.max(0, (warm.n - warm.i + 1) / 3) end
@@ -2347,7 +2369,9 @@ function D:Inventory(breathe, going)
     self:EachBagItem(function(bag, slot, link)
         if breathe then breathe() end
         local v
-        if going then v = self:Cached(bag, slot, link) else v = self:Decide(bag, slot, link) end
+        if going then v = self:Cached(bag, slot, link)
+        elseif breathe then v = D.Paced(self.Decide, self, bag, slot, link)
+        else v = self:Decide(bag, slot, link) end
         if going and not (v and D.LETS_GO[v.action]) then
             if not v then unsure = unsure + 1 end
             return
