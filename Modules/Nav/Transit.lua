@@ -645,11 +645,15 @@ function T.Way(p, pt, walkYd, how)
     local now = GetTime()
     local c = kept[pt]
     if c and now - c.at < 1 and math.abs((c.yd or 0) - (walkYd or 0)) < 30 then return c.way or nil end
+    -- (26.53.66) The same leg, only a second older: in a frame with room for it (Turns.lua), a second more at most.
+    if c and now - c.at < 2 and math.abs((c.yd or 0) - (walkYd or 0)) < 30 and ns.planJob.On() and ns.turns.Full(T.wayCost) then return c.way or nil end
+    local t0 = debugprofilestop and debugprofilestop() or 0
     -- (0.35.794) Timed on its own row ("the game locks up every 2 or 3 seconds": the arrow's row had grown
     -- to 2.8 ms a call and 2.4 MB a second of memory, and couldn't say which part of it).
     if not T.timedNow then T.timedNow = ns.perf and ns.perf.Wrap and ns.perf.Wrap("arrow: walk or fly (1/s)", T.Now) or T.Now end
     local ok, way = pcall(T.timedNow, p, pt, walkYd, nil, nil, how)
     way = ok and way or nil
+    T.wayCost = math.max(debugprofilestop and debugprofilestop() - t0 or 0, (T.wayCost or 0) * 0.8)
     kept[pt] = { at = now, yd = walkYd, way = way or false }
     return way
 end

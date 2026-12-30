@@ -110,10 +110,10 @@ function F.Read(after)
             F.reading, F.names = false, {}
             ns:Log("plan", "the quests' names: " .. tostring(fin))
         elseif fin then F.reading, F.names = false, names
-        else C_Timer.After(0, go) return end
+        else ns.perf.Later(0, go) return end
         if after then after() end
     end
-    C_Timer.After(0, go)
+    ns.perf.Later(0, go)
 end
 -- (The window closed: a few thousand names aren't kept for nothing.)
 function F.Forget() if not F.reading then F.names = nil end; F.kept = nil end

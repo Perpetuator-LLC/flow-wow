@@ -643,9 +643,9 @@ end)
 
 
 ns:On("SKILL_LINES_CHANGED", function() checkReached(); if anyShown() then H:Refresh() end end)
-ns:On("CHAT_MSG_SKILL", function() C_Timer.After(0.2, checkReached) end)
+ns:On("CHAT_MSG_SKILL", function() ns.perf.Later(0.2, checkReached) end)
 for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE" }) do
-    ns:On(ev, function() C_Timer.After(0.4, function() pcall(H.Refresh, H) end) end)
+    ns:On(ev, function() ns.perf.Later(0.4, function() pcall(H.Refresh, H) end) end)
 end
 ns:On("TRADE_SKILL_CLOSE", hideAll)
 

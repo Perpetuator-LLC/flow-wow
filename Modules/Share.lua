@@ -337,7 +337,7 @@ function S.VendorOpened()
     if not ok and not ns.problems.Caught(err) then ns.problems.Note("share", "Share.lua S.ReadVendor", "what a vendor sells couldn't be read") end
     return ok
 end
-ns:On("MERCHANT_SHOW", function() C_Timer.After(0.4, S.VendorOpened) end)
+ns:On("MERCHANT_SHOW", function() ns.perf.Later(0.4, S.VendorOpened) end)
 
 -- (0.35.801) Each auction read is left for the uploader READ_LEAVES times, then dropped. It was left at
 -- every reload for good, and kept twice (the read and its copy in the records): 13,600 price lines,
@@ -521,7 +521,7 @@ end
 S._Frame = function() return ask end
 ns:On("PLAYER_LOGIN", function()
     if cfg().optIn ~= nil then return end
-    C_Timer.After(S.ASK_AFTER, function()
+    ns.perf.Later(S.ASK_AFTER, function()
         if cfg().optIn == nil and not InCombatLockdown() then pcall(S.Ask) end
     end)
 end)

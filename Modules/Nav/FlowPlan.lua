@@ -351,7 +351,7 @@ function FP.Soon(secs)
     if running then again = true return end
     if timer then return end
     timer = true
-    C_Timer.After(secs or FP.SETTLE, function() timer = nil; FP.Start() end)
+    ns.perf.Later(secs or FP.SETTLE, function() timer = nil; FP.Start() end)
 end
 -- Does anybody look? (PlanView.lua: the window is open.)
 FP.wants = {}
@@ -439,7 +439,7 @@ function FP.Start()
         local ok, fin, res = pcall(timed)
         if not ok then done(false, fin) return end
         if fin then done(true, res, why) return end
-        C_Timer.After(0, go)
+        ns.perf.Later(0, go)
     end
     go()
 end

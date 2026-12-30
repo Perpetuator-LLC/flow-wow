@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.66
+
+Not checked in game yet:
+
+- **Fewer short stops while you play.** Flow already worked in small pieces, but a dozen small pieces could land in the same moment: after a hand-in, a corpse looted or a bag change they came to a tenth of a second together. Now all of Flow's background work takes turns, and has one small share of each frame between it. What you click still answers at once and goes first.
+- **A vendor opens without a hitch.** Flow Seller fills in a moment after the vendor's window. What Flow sells by itself is the same as before, and it still never sells anything it hasn't decided about: it waits for that.
+- **Looting is lighter.** What's in your bank isn't gone through again after every corpse, only when something asks about it.
+- **The world map draws your route in parts** when it has a lot to draw, so opening it, or a new route while it's open, no longer stops the game. The first time after a login the route shows a moment after the map.
+- **About 13 seconds after a login** there was one stop, from Flow writing down its own checks. Those are read in small pieces now, never in a fight, and the few that can't be split wait until you leave.
+- The diagnostics have a new part, "--- turns": how many frames had more of Flow's work than they should, what was in the worst of them, and how long the line got. "--- pauses" names everything Flow did in a stop, not only its dearest job.
+
 ## 26.53.65
 
 Not checked in game yet:

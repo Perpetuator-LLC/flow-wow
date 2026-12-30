@@ -864,7 +864,7 @@ end
 local function countLater()
     if DW.countPending or not (C_Timer and C_Timer.After) then return end
     DW.countPending = true
-    C_Timer.After(0.1, function()
+    ns.perf.Later(0.1, function()
         DW.countPending = nil
         if frame and frame:IsShown() and not InCombatLockdown() then DW:Refresh() end
     end)

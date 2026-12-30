@@ -92,7 +92,7 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
         open = rec
         ns:Log("cultivation", "cast Cultivation; in front of you: " .. tostring(rec.front or "nothing the game names"))
         if C_Timer and C_Timer.After then
-            C_Timer.After(1, function()
+            ns.perf.Later(1, function()
                 local f = CU.Facts()
                 rec.cd = f.left
                 if f.left and f.left > 0 then d.cooldown = f.left end

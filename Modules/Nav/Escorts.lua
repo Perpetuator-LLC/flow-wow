@@ -216,7 +216,7 @@ local function noteTimers()
 end
 ES.NoteTimers = noteTimers
 ns:On("QUEST_ACCEPTED", function()
-    if C_Timer then C_Timer.After(1, function() pcall(noteTimers) end) else pcall(noteTimers) end
+    if C_Timer then ns.perf.Later(1, function() pcall(noteTimers) end) else pcall(noteTimers) end
 end)
 ns:On("PLAYER_ENTERING_WORLD", function()
     if C_Timer then ns.perf.After(5, function() pcall(noteTimers) end) end

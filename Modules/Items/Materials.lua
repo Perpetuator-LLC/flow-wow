@@ -90,10 +90,18 @@ function MT.Holdings()
     return out
 end
 
+-- (26.53.66) The same, once for all the advisors of one list (Adv:Collect), while the verdicts stand.
+function MT.Shared()
+    local s, D = ns.advisor and ns.advisor.shared, ns.disposition
+    if not s then return MT.Holdings() end
+    if not s.holdings or s.holdingsGen ~= D.gen then s.holdings, s.holdingsGen = MT.Holdings(), D.gen end
+    return s.holdings
+end
+
 function MT.Lines()
     local coin = ns.auction and ns.auction.Money or ns.Money
     local list = {}
-    for _, m in pairs(MT.Holdings()) do list[#list + 1] = m end
+    for _, m in pairs(MT.Shared()) do list[#list + 1] = m end
     table.sort(list, function(a, b) return ((a.bags or 0) + (a.bank or 0)) > ((b.bags or 0) + (b.bank or 0)) end)
     local out = { string.format("Flow: your materials (bags and bank): %d kind(s)", #list) }
     local spareTotal, spareValue = 0, 0

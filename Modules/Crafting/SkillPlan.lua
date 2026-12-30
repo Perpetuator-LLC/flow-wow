@@ -299,7 +299,7 @@ local function recordPrices()
         if it and it.price > 0 then ns.db.prices[it.id] = math.ceil(it.price / math.max(it.stack or 1, 1)) end
     end
 end
-ns:On("MERCHANT_SHOW", function() C_Timer.After(0.3, function() pcall(recordPrices) end) end)
+ns:On("MERCHANT_SHOW", function() ns.perf.Later(0.3, function() pcall(recordPrices) end) end)
 
 -- Who sells an item, by Questie: { { name, spawns, faction } }. (26.52.38) Read once a session: Questie builds an
 -- item and every one of its sellers anew each time it's asked, dozens for a common spice, and the plan asked at
@@ -1446,7 +1446,7 @@ local function rereadBank()
     local ok, changed = pcall(SP.ReadBank)
     if ok and changed and ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("bank changed") end
 end
-ns:On("BANKFRAME_OPENED", function() bankOpen = true; C_Timer.After(0.3, rereadBank) end)
+ns:On("BANKFRAME_OPENED", function() bankOpen = true; ns.perf.Later(0.3, rereadBank) end)
 ns:On("BANKFRAME_CLOSED", function() bankOpen = false end)
 SP.BankOpen = function() return bankOpen end   -- (0.35.645: the item tooltip says your bank's worth while it's open)
 for _, ev in ipairs({ "PLAYERBANKSLOTS_CHANGED", "PLAYERREAGENTBANKSLOTS_CHANGED" }) do

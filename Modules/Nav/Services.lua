@@ -89,9 +89,9 @@ function S:Scan()
         end
     end)
     local function step()
-        if InCombatLockdown() then C_Timer.After(1, step) return end
+        if InCombatLockdown() then ns.perf.Later(1, step) return end
         local ok = coroutine.resume(co)
-        if ok and coroutine.status(co) ~= "dead" then C_Timer.After(0, step) else scan = "done" end
+        if ok and coroutine.status(co) ~= "dead" then ns.perf.Later(0, step) else scan = "done" end
     end
     step()
     return scan

@@ -216,7 +216,7 @@ function SR.Scan()
     queue = { spells = spells, known = known, at = 1, again = false }
     local function step()
         if not queue then return end
-        if InCombatLockdown() then C_Timer.After(3, step) return end
+        if InCombatLockdown() then ns.perf.Later(3, step) return end
         for _ = 1, SR.SLICE do
             local spell = queue.spells[queue.at]
             if not spell then
@@ -234,9 +234,9 @@ function SR.Scan()
             if not (ok and had) then queue.again = true end
             queue.at = queue.at + 1
         end
-        C_Timer.After(0, step)
+        ns.perf.Later(0, step)
     end
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
 end
 function SR.Ready() return readFor ~= nil end
 

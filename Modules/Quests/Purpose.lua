@@ -172,9 +172,9 @@ function QP.Start(fn)
     end, QP.SLICE_MS)
     step = ns.perf and ns.perf.Wrap and ns.perf.Wrap("quest purposes: what follows what", step) or step
     local function go()
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, go) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, go) return end
         local ok, fin, res = pcall(step)
-        if ok and not fin then C_Timer.After(0, go) return end
+        if ok and not fin then ns.perf.Later(0, go) return end
         running = false
         if not ok then ns:Log("route", "quest purposes: " .. tostring(fin)) return end
         before, QP.ready, QP.read = res.out, true, res.n
@@ -183,7 +183,7 @@ function QP.Start(fn)
         QP.waiting = nil
         for _, f in ipairs(list) do pcall(f) end
     end
-    C_Timer.After(0, go)
+    ns.perf.Later(0, go)
     return true
 end
 
@@ -270,7 +270,7 @@ end
 ns:On("QUEST_TURNED_IN", function(id)
     local function drop() for _, k in ipairs(QP.Touched(looked, id)) do kept[k], looked[k] = nil, nil end end
     drop()
-    C_Timer.After(2, drop)   -- (the game's list of done quests may come a moment later)
+    ns.perf.Later(2, drop)   -- (the game's list of done quests may come a moment later)
 end)
 -- The same as words to show beside the quest. "It leads to a good quest" is only worth saying of one you'd otherwise
 -- skip for its level. -> QP.Short's words, or nil

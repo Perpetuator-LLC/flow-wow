@@ -225,7 +225,7 @@ end
 for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
     ns:On(event, function()
         local f = QR._Frame()
-        if f and f:IsShown() then C_Timer.After(0.5, function() pcall(QH.Follow) end) end
+        if f and f:IsShown() then ns.perf.Later(0.5, function() pcall(QH.Follow) end) end
     end)
 end
 

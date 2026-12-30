@@ -260,7 +260,9 @@ local function contOf(g)
 end
 
 -- The facts about each quest in your log: { [id] = info } (see QR.Verdict).
-function QR.Facts()
+-- rest (26.53.66): called between two quests, for a caller that works a few ms a frame (nil: in one go).
+function QR.Facts(rest)
+    rest = rest or function() end
     local N, Q = ns.nav, ns.quests
     local log = Q and Q.LogEntries and Q.LogEntries() or {}
     local facts = {}
@@ -283,6 +285,7 @@ function QR.Facts()
             eventOver = ns.events and ns.events.Over and ns.events.Over(q.id, raw and raw.raw) or nil,
             gone = ns.newQuests and ns.newQuests.Gone and ns.newQuests.Gone(q.id) or nil,
             zoneId = raw and raw.zoneId, header = q.header, stepList = {}, had = (select(2, ns.questHeld.Of(q))) }
+        rest()
     end
     -- (0.35.844) Rival quests: which side Flow plans, and the one to drop (Rivals.lua).
     if ns.rivals and ns.rivals.Now then
@@ -359,6 +362,7 @@ function QR.Facts()
         for _, e in pairs(ns.handIns and ns.handIns.off or {}) do off[#off + 1] = e.goal end
         look(off, false)
     end
+    rest()
     -- (26.52.37) Where each quest goes on: its next step's map and continent, else those of any step it has. (An
     -- unfinished quest's hand-in is listed first, and was taken for the place it's done.)
     local GR = ns.questGroups
@@ -378,6 +382,7 @@ function QR.Facts()
         if (f.complete or f.parked) and ns.handIns then
             local okS, state, standWhy, over = pcall(ns.handIns.Now, id, planned, f.cont, f.myCont)
             if okS then f.stand, f.standWhy, f.over = state, standWhy, over end
+            rest()
         end
     end
     -- (26.52.85) What it's needed for, and why a route mode leaves it off your route.
@@ -385,6 +390,7 @@ function QR.Facts()
         f.purpose = not f.complete and ns.questPurpose.Say(id, tonumber(f.level)) or nil
         f.nextRun = nextRun and ns.leanLog.ForNext(id) and nextRun.name or nil
         f.modeWhy, f.modeDrop = ns.routeMode.Ask("parked", id)
+        rest()
     end
     -- Its chain: does a quest follow it? How far along its quest line are you?
     local QL = ns.questLine
@@ -397,6 +403,7 @@ function QR.Facts()
                 if #ids > 1 then f.lineFirst = QR.QuestName(ids[1]) end
             end
         end
+        rest()
     end
     -- (0.35.811) Where each quest is (QR.ZoneOf), and how many of your other quests have a step on your route there.
     local ZQ = ns.zoneQuests
@@ -423,6 +430,7 @@ function QR.Facts()
         f.zones = okS and zones or {}
         if f.place.unknown then f.zones[f.zone or "?"] = f.zones[f.zone or "?"] or { name = f.zoneName } end
         f.stepMap = f.stepMap or f.anyMap   -- (its Map link)
+        rest()
     end
     for _, f in pairs(facts) do
         local n = 0
@@ -489,9 +497,10 @@ function QR.ZoneOf(f, uiOf, zoneOfMap, nameOf, areaName)
 end
 
 -- One row per quest: { id, title, word, why, more, level, cont, badge, line, zone, ... }, sorted.
-function QR.Rows()
+function QR.Rows(rest)
     local rows = {}
-    for _, f in pairs(QR.Facts()) do
+    for _, f in pairs(QR.Facts(rest)) do
+        if rest then rest() end
         local word, why, more, short = QR.Verdict(f)
         local badge = f.dungeon and "D" or ((f.chainN or 1) > 1 and string.format("%d/%d", f.chainAt, f.chainN)) or nil
         rows[#rows + 1] = { id = f.id, title = f.title, word = word, why = why, more = more, level = f.level, cont = f.cont,
@@ -1405,8 +1414,8 @@ function QR:Toggle()
 end
 function QR._Frame() return frame end   -- (tests)
 
-ns:On("QUEST_REMOVED", function() C_Timer.After(0.3, function() pcall(QR.Refresh) end) end)
-ns:On("QUEST_ACCEPTED", function() C_Timer.After(0.3, function() pcall(QR.Refresh) end) end)
+ns:On("QUEST_REMOVED", function() ns.perf.Later(0.3, function() pcall(QR.Refresh) end) end)
+ns:On("QUEST_ACCEPTED", function() ns.perf.Later(0.3, function() pcall(QR.Refresh) end) end)
 
 -------------------------------------------------------------------------------
 -- Changing continent: the quests left behind you could drop

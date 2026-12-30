@@ -380,7 +380,7 @@ function ZQ.BuildIndex(done)
         list[#list + 1] = ent
     end
     local function step()
-        if InCombatLockdown() then C_Timer.After(1, step) return end
+        if InCombatLockdown() then ns.perf.Later(1, step) return end
         local last = math.min(#ids, i + ZQ.CHUNK - 1)
         for k = i, last do
             local id = ids[k]
@@ -395,13 +395,13 @@ function ZQ.BuildIndex(done)
             end
         end
         i = last + 1
-        if i <= #ids then C_Timer.After(0, step) return end
+        if i <= #ids then ns.perf.Later(0, step) return end
         ZQ.index, ZQ.indexing = by, false
         local calls = waitingIndex
         waitingIndex = {}
         for _, fn in ipairs(calls) do pcall(fn) end
     end
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
     return false
 end
 -- The zones the Zone header lists: { zone } with enough quests, by name.
@@ -551,7 +551,7 @@ function ZQ.Start(zones, done)
         local rows, k = {}, 1
         local function step()
             if mine ~= job then return end
-            if InCombatLockdown() then C_Timer.After(1, step) return end
+            if InCombatLockdown() then ns.perf.Later(1, step) return end
             local last = math.min(#list, k + ZQ.BATCH - 1)
             for n = k, last do
                 local okR, r = pcall(ZQ.Row, list[n], c, src)
@@ -559,7 +559,7 @@ function ZQ.Start(zones, done)
                 elseif not okR then ns:Log("quests", "zone quests: " .. tostring(r)) end
             end
             k = last + 1
-            if k <= #list then C_Timer.After(0, step) return end
+            if k <= #list then ns.perf.Later(0, step) return end
             ZQ.Sort(rows)
             ZQ.result = { rows = rows, counts = ZQ.Counts(rows), zones = zones, at = GetTime() }
             ZQ.dirty, ZQ.working = false, false

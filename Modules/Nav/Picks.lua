@@ -325,7 +325,7 @@ function PK.Look()
     if ns.focus.State() == "first" then pcall(ns.focus.NoteDungeons, list, N:Goals()) end
     if not N.PickDone(nil, nil, true, GetTime() - (N.loadedAt or 0)) then return end
     local left, went, missed = PK.Left(list, PK.There)
-    if missed then C_Timer.After(1, function() N.RequestCollect("is a step put first done?") end) end
+    if missed then ns.perf.Later(1, function() N.RequestCollect("is a step put first done?") end) end
     if not went[1] then return end
     local state = ns.focus.State()
     local head = left[1] == list[1]

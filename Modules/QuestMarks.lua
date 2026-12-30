@@ -619,8 +619,9 @@ local function platesNote()
     toldPlates = true
     ns:Print("your enemy nameplates are off, so Flow can't mark quest mobs (the skull, diamond and count sit on nameplates). Press V to turn them on, or type /flow quest plates.")
 end
-ns:On("QUEST_LOG_UPDATE", function() readQuests(); pcall(readDrops); updateAll(); pcall(platesNote) end)
-ns:On("PLAYER_LEVEL_UP", function() C_Timer.After(5, function() pcall(readDrops); updateAll() end) end)
+local function logMarks() readQuests(); pcall(readDrops); updateAll(); pcall(platesNote) end
+ns:On("QUEST_LOG_UPDATE", function() ns.perf.Soon("quest marks: your log changed", logMarks) end)
+ns:On("PLAYER_LEVEL_UP", function() ns.perf.Later(5, function() pcall(readDrops); updateAll() end) end)
 ns:On("PLAYER_ENTERING_WORLD", function() readQuests(); updateAll() end)
 ns:On("LOOT_OPENED", onLoot)
 -- (Looted some Kodo Meat: the profession mobs' counts follow.)

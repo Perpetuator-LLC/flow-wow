@@ -310,6 +310,39 @@ function V.GaveUp(e)
     return r
 end
 
+-- (26.53.66) Is the route's keep list there to judge the next item by? Each thing sold changes your bags, and the list was
+-- made again in one frame before the next went: 50 ms and more an item. Now it's made over frames and the sale waits for it,
+-- V.JUDGE seconds an item at most (then as before: V.StillKept has it made there and then).
+V.JUDGE = 2
+function V.CanJudge(q, now)
+    local RK = ns.routeKeep
+    if q.waiting or not q.items[q.i] or not (RK and RK.Ready and ns.planJob.On()) then return true end
+    if RK.Ready() then q.judge = nil return true end
+    q.judge = q.judge or now
+    if now - q.judge < V.JUDGE then return false end
+    q.judge = nil
+    return true
+end
+-- (26.53.66) fn() once every bag slot has its verdict (list: and the route's keep list is whole), a few ms a frame before
+-- the rest of Flow's work: V.READY seconds at most. A vendor opened decided the whole bag in one frame, 160 ms of it.
+-- Nothing is ever sold undecided: whoever comes after asks for each slot, and one with no verdict yet gets it there.
+V.READY = 3
+function V.WhenReady(fn, list)
+    if not ns.planJob.On() then fn() return true end
+    local since, visit = GetTime(), V.visit
+    local function look()
+        if not canSell() or visit ~= V.visit then return end   -- (the vendor closed: another one asks for itself)
+        local RK = ns.routeKeep
+        local ready = not list or not (RK and RK.Ready) or RK.Ready()
+        ready = D.Warmed() and ready
+        if ready or GetTime() - since >= V.READY then fn() return end
+        D.Hurry()
+        ns.turns.Next(look, { hand = true })
+    end
+    look()
+    return false
+end
+
 local running            -- the sale under way, or nil
 local finish             -- (below: says what went, tidies the bags)
 local runner = CreateFrame("Frame")
@@ -322,6 +355,7 @@ ns.perf.SetOnUpdate(runner, function(self, dt)
     local q = running
     if not q then self:Hide() return end
     if not canSell() then running = nil; self:Hide(); finish(q, true) return end
+    if not V.CanJudge(q, GetTime()) then paceAcc = V.PACE return end   -- (looked at again the next frame)
     -- An item that's gone (or was already) doesn't cost a beat.
     for _ = 1, 4 do
         local what, e, why = V.Step(q, GetTime(), V.LinkAt, V.UseItem, nil, V.StillKept)
@@ -562,9 +596,32 @@ local function build()
     return f
 end
 
+-- (26.53.66) What Flow Seller shows while it sells: the lists the sale began with, less what has gone. Each thing sold had
+-- the whole bag decided again for it.
+local shown
+function V.StillThere(list, linkAt)
+    local out = {}
+    for _, e in ipairs(list) do if linkAt(e.bag, e.slot) == e.link then out[#out + 1] = e end end
+    return out
+end
+-- Refreshed once your bags are decided: for what changes by itself (a bag change, the vendor's own update; several in one
+-- frame are one). Your own clicks call V:Refresh, which answers there and then.
+function V.RefreshSoon()
+    if not panel or not canSell() then return end
+    if running and shown and ns.planJob.On() then V:Refresh() return end
+    if V.refreshing then return end
+    V.refreshing = true
+    V.WhenReady(function() V.refreshing = nil; V:Refresh() end)
+end
 function V:Refresh()
     if not panel or not canSell() then return end
-    local junk, proposed, ah, de, room = self:Candidates()
+    local junk, proposed, ah, de, room
+    if running and shown and ns.planJob.On() then
+        junk, proposed, ah, de, room = V.StillThere(shown[1], V.LinkAt), V.StillThere(shown[2], V.LinkAt), shown[3], shown[4], shown[5]
+    else
+        junk, proposed, ah, de, room = self:Candidates()
+        shown = { junk, proposed, ah, de, room }
+    end
     local f = panel
 
     -- Collapsed (just the header) when there's nothing to sell or buy back,
@@ -630,7 +687,7 @@ function V:Refresh()
             r.price:SetText(money(e.price))
             r.btn:SetText("Sell")
             r.btn:Show()
-            r.act = function() sellOne(e); C_Timer.After(0.3, function() V:Refresh() end) end
+            r.act = function() sellOne(e); C_Timer.After(0.3, V.RefreshSoon) end
             r:Show()
             batchValue = batchValue + e.price
         else
@@ -672,7 +729,7 @@ function V:Refresh()
                 if e.id then ns.db.sell.never[e.id] = true end
                 for k, s in ipairs(sold) do if s == e then table.remove(sold, k) break end end
                 D:Invalidate()
-                C_Timer.After(0.3, function() V:Refresh() end)
+                C_Timer.After(0.3, V.RefreshSoon)
             end
             r:Show()
         else
@@ -1059,13 +1116,14 @@ ns:On("PLAYER_MONEY", function()
 end)
 
 ns:On("MERCHANT_SHOW", function()
-    merchantOpen = true
+    merchantOpen, V.visit = true, (V.visit or 0) + 1
     saidPoor, lastRepair = nil, nil
     if not ns.db.sell.enabled then V:AutoRepair(true) return end
     V:Panel()
     wipe(sold); junkSold = 0
     V.visitCollapsed = nil  -- each visit starts open if there's something to sell, else collapsed
     D:Invalidate()
+    shown, V.refreshing = nil, nil
     -- Next frame, once the vendor window is on screen to anchor to.
     C_Timer.After(0, function()
         if not merchantOpen then return end
@@ -1075,26 +1133,30 @@ ns:On("MERCHANT_SHOW", function()
         if not okB then ns:Log("sell", "what to buy back: " .. tostring(back)); back = {} end
         V.BuyBack(back, function() return merchantOpen end, function()
             if not merchantOpen then return end
-            -- Junk first, then what Flow marks to sell, one at a time (V.Sell);
-            -- the bags are tidied when it's done (finish), then your gear repaired.
-            local junk, proposed = V:Candidates()
-            local list = V.SellOrder(junk, ns.db.sell.autoAll and proposed or {}, ns.db.sell.autoJunk, BATCH)
-            local started = V.Sell(list, function(n)
-                if not merchantOpen then return end
-                -- Repair after selling, so what you just sold helps pay for it
-                -- (its gold comes in a moment later; PLAYER_MONEY tries again too).
-                if V.RepairWhen(true, n) == "now" then
-                    V:AutoRepair(true)
-                else
-                    C_Timer.After(0.8, function() if merchantOpen then V:AutoRepair(false) end end)
-                    C_Timer.After(2.5, function() if merchantOpen and lastRepair == "poor" then V:AutoRepair(true) end end)
-                end
-            end, true)
-            if not started then V:AutoRepair(true) end
-            V:Refresh()
+            V.WhenReady(V.Opened, true)
         end)
     end)
 end)
+-- Your bags are decided, and so is what your route keeps.
+function V.Opened()
+    -- Junk first, then what Flow marks to sell, one at a time (V.Sell);
+    -- the bags are tidied when it's done (finish), then your gear repaired.
+    local junk, proposed = V:Candidates()
+    local list = V.SellOrder(junk, ns.db.sell.autoAll and proposed or {}, ns.db.sell.autoJunk, BATCH)
+    local started = V.Sell(list, function(n)
+        if not merchantOpen then return end
+        -- Repair after selling, so what you just sold helps pay for it
+        -- (its gold comes in a moment later; PLAYER_MONEY tries again too).
+        if V.RepairWhen(true, n) == "now" then
+            V:AutoRepair(true)
+        else
+            C_Timer.After(0.8, function() if merchantOpen then V:AutoRepair(false) end end)
+            C_Timer.After(2.5, function() if merchantOpen and lastRepair == "poor" then V:AutoRepair(true) end end)
+        end
+    end, true)
+    if not started then V:AutoRepair(true) end
+    V:Refresh()
+end
 
 -- Auto-sell (Options: "Auto-sell everything Flow marks to sell"): the
 -- non-junk items Flow says you don't need, as soon as you open a vendor.
@@ -1153,20 +1215,18 @@ finish = function(q, stopped)
     end
     D:Invalidate()
     V:Cleanup(#q.sold)   -- Auto-cleanup: tidy your bags after the sale
-    if canSell() then V:Refresh() end
+    V.RefreshSoon()
     if q.done then q.done(#q.sold) end
 end
 
 ns:On("MERCHANT_CLOSED", function()
-    merchantOpen = false
+    merchantOpen, V.refreshing = false, nil
     if panel then panel:Hide() end
 end)
 ns:On("BAG_UPDATE_DELAYED", function()
-    if panel and canSell() then D:Invalidate(); V:Refresh() end
+    if panel and canSell() then D:Invalidate(); V.RefreshSoon() end
 end)
-ns:On("MERCHANT_UPDATE", function()
-    if panel and canSell() then V:Refresh() end
-end)
+ns:On("MERCHANT_UPDATE", function() V.RefreshSoon() end)
 
 -------------------------------------------------------------------------------
 -- Bought back from the vendor's own Buyback tab: never sold again either.

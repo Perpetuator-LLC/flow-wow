@@ -55,7 +55,7 @@ local count = 0
 local function pause()
     count = count + 1
     if count % 400 ~= 0 then return end
-    if coroutine.running() and clock() - started > PC.BUDGET then
+    if coroutine.running() and clock() - started > (PC.share or PC.BUDGET) then
         coroutine.yield()
         started = clock()
     end
@@ -565,7 +565,7 @@ function PC.Step()
     if not j then return end
     if InCombatLockdown() then return end
     j.frames = j.frames + 1
-    started = clock()
+    started, PC.share = clock(), ns.turns.Share(PC.BUDGET)
     local ok, res = coroutine.resume(j.co)
     if not ok then
         PC.job = nil
@@ -607,8 +607,9 @@ ns:OnLoad(function(saved)
     saved.nav.clean = saved.nav.clean or {}
     local f = CreateFrame("Frame")
     local acc = 0
+    local turn = ns.turns.Worker(function() return PC.job ~= nil end, function() pcall(PC.Step) end, { slack = 1 })
     ns.perf.SetOnUpdate(f, function(_, dt)
-        if PC.job then pcall(PC.Step) return end
+        if PC.job then turn() return end
         acc = acc + dt
         if acc < 20 then return end   -- (a look every 20 s: anything to make again?)
         acc = 0

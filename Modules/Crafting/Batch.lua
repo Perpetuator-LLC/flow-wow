@@ -322,7 +322,7 @@ local pending
 local function soon()
     if pending or not (frame and frame:IsShown()) then return end
     pending = true
-    C_Timer.After(0.4, function() pending = nil; pcall(B.Refresh, B) end)
+    ns.perf.Later(0.4, function() pending = nil; pcall(B.Refresh, B) end)
 end
 for _, ev in ipairs({ "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE", "BAG_UPDATE_DELAYED",
     "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do

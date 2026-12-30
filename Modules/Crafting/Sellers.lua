@@ -107,7 +107,7 @@ function SL.Read()
     end
     return n
 end
-ns:On("MERCHANT_SHOW", function() C_Timer.After(0.35, function() pcall(SL.Read) end) end)
+ns:On("MERCHANT_SHOW", function() ns.perf.Later(0.35, function() pcall(SL.Read) end) end)
 
 -- Pure: "sold by Wulan in Desolace" / "... and 2 more". who: { { name, zone } }; nil: nobody known.
 function SL.Text(who)

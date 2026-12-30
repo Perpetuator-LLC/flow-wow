@@ -54,7 +54,7 @@ function WL.Row(i)
 end
 function WL.Now() return GetTime() end
 function WL.Clock() return debugprofilestop and debugprofilestop() or 0 end
-function WL.After(secs, fn) if C_Timer and C_Timer.After then C_Timer.After(secs, fn) end end
+function WL.After(secs, fn) if C_Timer and C_Timer.After then ns.perf.Later(secs, fn) end end
 
 function WL.Asks()
     ns.db.ah.asks = ns.db.ah.asks or {}

@@ -300,7 +300,7 @@ function PJ:Ahead(list, ceiling)
         -- (No route yet, at login: decided once it's planned, a few seconds on.)
         if not PJ.retrying and C_Timer then
             PJ.retrying = true
-            C_Timer.After(5, function()
+            ns.perf.Later(5, function()
                 PJ.retrying = false
                 if PJ.On() and ns.nav and ns.nav.plan and ns.nav.Collect then ns.nav.planDirty = true; ns.nav.RequestCollect("quests to grow into") end
             end)
@@ -399,7 +399,7 @@ end)
 -- A new zone is decided once you've settled in it.
 ns:On("ZONE_CHANGED_NEW_AREA", function()
     if not PJ.On() then return end
-    C_Timer.After(PJ.SETTLE + 1, function()
+    ns.perf.Later(PJ.SETTLE + 1, function()
         if PJ.On() and ns.nav and ns.nav.Collect then ns.nav.planDirty = true; ns.nav.RequestCollect("quests to grow into") end
     end)
 end)

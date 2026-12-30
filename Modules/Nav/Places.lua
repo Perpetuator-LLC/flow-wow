@@ -477,7 +477,7 @@ ns:On("GOSSIP_SHOW", function() remember(isInnkeeper() and "inn" or "npc") end)
 ns:On("MERCHANT_SHOW", function()
     -- (whether they repair: asked a moment later, once the window is up)
     remember("vendor")
-    C_Timer.After(0.2, function()
+    ns.perf.Later(0.2, function()
         if CanMerchantRepair then remember("vendor", { repair = CanMerchantRepair() and true or false }) end
     end)
 end)
@@ -522,7 +522,7 @@ local function talked()
     if not (name and S and S.DataHas and S.DataHas(name, "bank")) or P.NotRole(name, "bank") then return end
     local at = GetTime()
     if not C_Timer then return end
-    C_Timer.After(P.NOT_AFTER + 0.5, function()
+    ns.perf.Later(P.NOT_AFTER + 0.5, function()
         if P.ProvedNot(at, bankOpenedAt, GetTime(), P.NOT_AFTER) then
             P.NoteNot(ns.db.placesNot, name, "bank")
             ns:Print(name .. " isn't a bank you can use (the quest data says banker): Flow won't send you there to bank again.")
@@ -548,7 +548,7 @@ ns:On("QUEST_COMPLETE", function() remember("quest") end)
 -- remembered, so it's one of that profession's trainers from then on.
 ns:On("TRAINER_SHOW", function()
     remember("trainer")
-    C_Timer.After(0.3, function()
+    ns.perf.Later(0.3, function()
         local what = P.TrainerProfession()
         if what then remember("trainer", { trains = what }) end
     end)

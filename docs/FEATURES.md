@@ -114,6 +114,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.66** All of Flow's background work takes turns within one small share of each frame: hand-ins, loots, a vendor's window and the world map no longer stop the game for a moment (not checked in game yet). *Just happens.*
 - **26.53.55** Your route is worked out a few thousandths of a second at a time, so the game doesn't stand still for it; the old one stays until the new one is whole, what you ask for yourself goes first, and nothing is ordered again when nothing changed (not checked in game yet). *Just happens.*
 - **26.53.52** A step's tooltip is an overview of eight lines at most: what to do, how many, how far, and one line when something is in the way; hold Ctrl for why it's there, every mob and the rest, at once (not checked in game yet). *Point at a step in the Flow Tracker, the Flow Router, on a map or at the arrow*
 - **26.53.46** The route counts your quest log's room: hand-ins that free several slots come earlier while it's nearly full, an accept with no slot comes after them (your own picks too), and the last slots go to what matters most (not checked in game yet). *Just happens; the Flow Router's line and the step's tooltip say so*
@@ -579,6 +580,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.66** How many frames had more than 8, 16 and 33 ms of Flow's work, what was in the worst, and who was the dearest how often. *"--- turns", `tools\read-diag.ps1`.*
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*
 - **26.52.127** "--- elite areas": each step judged by who lives round its spot, the elites, the verdict, and what the work cost. *`tools\read-diag.ps1`*
 - **26.52.104** What a `/reload` costs, part by part, for the last ten, and whose the long frames after it were. *"--- reload", `tools\read-diag.ps1`*

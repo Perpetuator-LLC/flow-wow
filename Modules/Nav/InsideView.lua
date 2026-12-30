@@ -150,7 +150,7 @@ function IV.Work(pause, spot, door, from, gather)
 end
 
 local tick
-local function later(secs) C_Timer.After(secs or 0, function() tick() end) end
+local function later(secs) ns.perf.Later(secs or 0, function() tick() end) end
 local function finish(job)
     IV.job = nil
     ns.insidePause.Asked(job.was)   -- (/flow perf: what ran for this was meant)

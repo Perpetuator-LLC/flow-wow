@@ -479,7 +479,7 @@ function FM.Choose(why, left)
     step = ns.perf.Wrap("Focus: weighing the zones", step)
     local function go()
         local ok, fin, res = pcall(step)
-        if ok and not fin then C_Timer.After(0, go) return end
+        if ok and not fin then ns.perf.Later(0, go) return end
         local want = FM.wants or {}
         FM.choosing, FM.wants = nil, nil
         if not ok then   -- (again in FM.AGAIN seconds)
@@ -489,7 +489,7 @@ function FM.Choose(why, left)
         end
         if S().on then FM.Take(res.list, res.full, want.why or "chosen", want.left) end
     end
-    C_Timer.After(0, go)
+    ns.perf.Later(0, go)
 end
 
 -- One of its zones is behind you.

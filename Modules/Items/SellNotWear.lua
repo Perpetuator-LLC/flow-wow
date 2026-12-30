@@ -407,7 +407,7 @@ local due
 function SN.SettleSoon(secs)
     if due then return end
     due = true
-    C_Timer.After(secs or 2, function() due = nil; pcall(SN.Settle) end)
+    ns.perf.Later(secs or 2, function() due = nil; pcall(SN.Settle) end)
 end
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do ns:On(ev, function() SN.SettleSoon() end) end
 

@@ -594,7 +594,7 @@ local function paintQueued(b, bag, slot, inBank)
     if b and b.IsShown and b:IsShown() then pcall(paint, b, bag, slot, inBank) end
 end
 local function drain()
-    qNext = B.Drain(queue, qNext, qN, B.SLOT_MS, debugprofilestop or function() return 0 end, paintQueued)
+    qNext = B.Drain(queue, qNext, qN, ns.turns.Share(B.SLOT_MS), debugprofilestop or function() return 0 end, paintQueued)
     if qNext > qN then clearQueue() end
 end
 -- How many slots are still waiting to be painted. (tests, /flow bags)
@@ -691,9 +691,12 @@ ns:OnLoad(function(saved)
     saved.bags = saved.bags or {}
     if saved.bags.enabled == nil then saved.bags.enabled = true end
     local driver = CreateFrame("Frame")
+    -- (26.53.66) In Flow's one line, before what nobody is looking at: the bag is open.
+    local turn = ns.turns.Worker(function() return qN >= qNext end, drainSlots, { hand = true, slack = 1 })
+    local repaint, reSlots, reBank = { hand = true, cost = 0 }, { cost = 0 }, { cost = 0 }
     ns.perf.SetOnUpdate(driver, function(_, dt)
         -- (0.35.930) Slots still waiting: a few more each frame.
-        if qN >= qNext then drainSlots() end
+        if qN >= qNext then turn() end
         acc = acc + dt
         if acc < 0.3 then return end
         acc = 0
@@ -716,9 +719,9 @@ ns:OnLoad(function(saved)
             acc = 0.3   -- (looked at again next frame: the marks come as soon as all is decided)
         elseif work == "all" then
             dirty = false
-            refresh()
+            ns.turns.Due(refresh, repaint)
         elseif work == "slots" then
-            refreshSlots()
+            ns.turns.Due(refreshSlots, reSlots)
         elseif work == "later" then
             -- (Flow Banker's grids read B.bankOut while the bank is shut: read again when next asked.)
             B.bankOut, B.bankOutWhy = nil, nil
@@ -726,7 +729,7 @@ ns:OnLoad(function(saved)
             -- (The bank's tabs change what its slots hold with no event Flow
             -- hears: while it's open its slots are gone over every time.
             -- Decisions are remembered, so this is cheap.)
-            refreshBankSlots()
+            ns.turns.Due(refreshBankSlots, reBank)
         end
     end)
 end)

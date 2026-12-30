@@ -403,7 +403,7 @@ function L.Offered(id)
     -- The route is behind the game: auto accept waits for it, then takes the quest if it's a step.
     if ns.autoTurnIn then ns.autoTurnIn.NoteChange() end
     if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a quest offered before its lead-in") end
-    C_Timer.After(L.CONFIRM, function() pcall(L.Confirm, id) end)
+    ns.perf.Later(L.CONFIRM, function() pcall(L.Confirm, id) end)
     return true
 end
 -- Is it an NPC or an object that has the window up (not an item of yours, not another player)?

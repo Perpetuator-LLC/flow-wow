@@ -367,7 +367,7 @@ function EA.Start()
         local ok, done, found = pcall(step)
         local ms = clock() - t0
         EA.cost.ms, EA.cost.frames, EA.cost.worst = EA.cost.ms + ms, EA.cost.frames + 1, max(EA.cost.worst, ms)
-        if ok and not done then C_Timer.After(0, go) return end
+        if ok and not done then ns.perf.Later(0, go) return end
         working = false
         if not ok then
             EA.waiting = {}

@@ -581,7 +581,7 @@ ns:Register("advisor", "keptForUnlearned", {
         local out = {}
         local PR, A, MT = ns.professions, ns.api, ns.materials
         if not (PR and PR.KeepForSet and A and MT and MT.Holdings) then return out end
-        local okH, holdings = pcall(MT.Holdings)
+        local okH, holdings = pcall(MT.Shared or MT.Holdings)
         if not okH then return out end
         for prof, on in pairs(PR.KeepForSet()) do
             if on and not A.Skill(prof) then

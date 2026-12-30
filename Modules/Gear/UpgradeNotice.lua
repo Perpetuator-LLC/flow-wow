@@ -192,7 +192,7 @@ local pending
 local function soon(why, delay)
     if pending then return end
     pending = true
-    C_Timer.After(delay or 1.5, function()
+    ns.perf.Later(delay or 1.5, function()
         pending = false
         if InCombatLockdown() then return end   -- (PLAYER_REGEN_ENABLED looks again)
         pcall(U.RoleCheck)
@@ -209,7 +209,7 @@ local itemWait
 ns:On("GET_ITEM_INFO_RECEIVED", function()
     if itemWait then return end
     itemWait = true
-    C_Timer.After(2, function()
+    ns.perf.Later(2, function()
         itemWait = false
         -- (26.53.32) In a dungeon only what had no verdict for want of its details is decided again: others' links and
         -- loot bring them in all the time, and each forgot the whole bag.
@@ -218,7 +218,7 @@ ns:On("GET_ITEM_INFO_RECEIVED", function()
     end)
 end)
 for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED" }) do
-    ns:On(ev, function() C_Timer.After(1, function() pcall(U.RoleCheck) end) end)
+    ns:On(ev, function() ns.perf.Later(1, function() pcall(U.RoleCheck) end) end)
 end
 ns:On("PLAYER_LOGIN", function()
     -- (After the login words: Advisor.lua says the top improvements at 6 s.)

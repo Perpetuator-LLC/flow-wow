@@ -39,19 +39,85 @@ function P.Guard(fn, ...)
 end
 -- (26.52.104) All timed work since the last look, and the dearest row in it: how much of a long frame was
 -- Flow's (ns.loginFrames below reads it once a frame after login, and the self-tests at each slow one).
-local tick = { ms = 0, top = 0 }
+-- (26.53.66) And every row in it, with how often it ran: "111 ms, the dearest 11" was one job ten times or ten jobs once.
+local tick = { ms = 0, top = 0, rows = {}, n = 0 }
+local lastRows, olderRows = { n = 0 }, { n = 0 }   -- (this look's and the one before: a pause is told of a frame late)
 P.testMs = 0   -- (26.53.32) all timed work that ran under a self-test, and st.test for a row: a stay in a dungeon is told without it (InsidePause.lua)
--- -> ms, the dearest row, its ms; and starts again
+-- -> ms, the dearest single run's row, its ms; and starts again
 function P.Tick()
     local ms, name, top = tick.ms, tick.name, tick.top
-    tick.ms, tick.name, tick.top = 0, nil, 0
+    lastRows, olderRows = olderRows, lastRows
+    for i = 1, tick.n do
+        local st = tick.rows[i]
+        lastRows[i] = lastRows[i] or {}
+        lastRows[i][1], lastRows[i][2], lastRows[i][3] = st.name, st.tickMs, st.tickN
+        st.tickMs = nil
+    end
+    lastRows.n = tick.n
+    tick.ms, tick.name, tick.top, tick.n = 0, nil, 0, 0
     return ms, name, top
 end
+-- The rows of the last look (older: of the one before it), the dearest first.
+-- -> "bags: marks 12.1 ms (3x), ..." (n of them), the first one's name; nil: none
+function P.TickRows(n, older)
+    local from = older and olderRows or lastRows
+    if from.n == 0 then return nil end
+    local l = {}
+    for i = 1, from.n do l[i] = from[i] end
+    table.sort(l, function(a, b) return a[2] > b[2] end)
+    local out = {}
+    for i = 1, math.min(n or 5, #l) do
+        if l[i][2] >= 0.5 or i == 1 then out[i] = string.format("%s %.1f ms%s", l[i][1], l[i][2], l[i][3] > 1 and " (" .. l[i][3] .. "x)" or "") end
+    end
+    return table.concat(out, ", "), l[1][1]
+end
+
+-- (26.53.66) How much of this frame Flow has had: what's timed, once. The game's clock stands still within a frame, so a new
+-- time is a new frame. Turns.lua goes by it; each frame over 8, 16 and 33 ms is counted.
+local fr = { ms = 0, last = 0 }
+P.over = { 0, 0, 0, worst = {}, rows = {} }
+P.OVER, P.WORST = { 8, 16, 33 }, 5
+local function frameOver(ms, tests)
+    if ms < P.OVER[1] or tests then return end
+    local v = P.over
+    for i, least in ipairs(P.OVER) do if ms >= least then v[i] = v[i] + 1 end end
+    if ms < P.OVER[2] then return end
+    local top, most
+    for i = 1, fr.n do
+        local st = fr[i]
+        if not most or st.frameMs > most then top, most = st, st.frameMs end
+    end
+    if top then v.rows[top.name] = (v.rows[top.name] or 0) + 1 end
+    local w = v.worst
+    if #w >= P.WORST and ms <= w[#w].ms then return end
+    local l, out = {}, {}
+    for i = 1, fr.n do l[i] = fr[i] end
+    table.sort(l, function(a, b) return a.frameMs > b.frameMs end)
+    for i = 1, math.min(5, #l) do out[i] = string.format("%s %.0f", l[i].name, l[i].frameMs) end
+    w[#w + 1] = { at = time(), ms = ms, rows = table.concat(out, ", ") }
+    table.sort(w, function(a, b) return a.ms > b.ms end)
+    w[P.WORST + 1] = nil
+end
+fr.n = 0
+function P.FrameMs()
+    local now = GetTime()
+    if now ~= fr.at then
+        frameOver(fr.ms, fr.tests)
+        for i = 1, fr.n do fr[i].frameMs = nil end
+        fr.last, fr.ms, fr.at, fr.n, fr.tests = fr.ms, 0, now, 0, nil
+    end
+    return fr.ms
+end
+function P.LastFrame() P.FrameMs() return fr.last end
+-- (What isn't timed by a row of its own: never counted twice.)
+function P.FrameAtLeast(ms) if ms > P.FrameMs() then fr.ms = ms end end
 function P.Wrap(name, fn)
     if not clock then return fn end
     local st = P.stats[name] or { calls = 0, total = 0, max = 0, kb = 0 }
+    st.name = name
     P.stats[name] = st
     return function(...)
+        if depth == 0 then P.FrameMs() end
         depth = depth + 1
         local lvl = depth
         childMs[lvl], childKb[lvl] = 0, 0
@@ -62,16 +128,22 @@ function P.Wrap(name, fn)
         if depth > 0 then
             childMs[depth] = childMs[depth] + ms
             if made > 0 then childKb[depth] = childKb[depth] + made end
+        else
+            fr.ms = fr.ms + ms
         end
         local own, ownKb = ms - childMs[lvl], made - childKb[lvl]
         st.calls, st.total = st.calls + 1, st.total + own
         if own > st.max then st.max = own end
         tick.ms = tick.ms + own
         if own > tick.top then tick.top, tick.name = own, name end
+        if st.tickMs then st.tickMs, st.tickN = st.tickMs + own, st.tickN + 1
+        else tick.n = tick.n + 1; tick.rows[tick.n] = st; st.tickMs, st.tickN = own, 1 end
+        if st.frameMs then st.frameMs = st.frameMs + own else fr.n = fr.n + 1; fr[fr.n] = st; st.frameMs = own end
         -- Memory it made (garbage to clean up later): the cleaner's work is
         -- CPU too, and a big number here is what swells "memory".
         if ownKb > 0 then st.kb = st.kb + ownKb end
         if ns.tests and ns.tests.running then
+            fr.tests = true
             local x = st.test
             if not x then x = { calls = 0, total = 0, kb = 0 }; st.test = x end
             x.calls, x.total = x.calls + 1, x.total + own
@@ -86,24 +158,32 @@ P._depth = function() return depth end   -- (tests)
 
 -- (26.53.36) Long work, a few ms a frame: fn(breathe) calls breathe() between its steps (never inside a pcall: Lua 5.1
 -- can't stop there), and is taken up again the next frame once P.SPREAD_MS are gone. It starts the next frame.
---   done(ok, what fn returned, or the error); later(secs, fn): C_Timer.After (the self-tests pass their own).
+--   done(ok, what fn returned, or the error); later(secs, fn): Flow's one line (Turns.lua), where it takes turns with
+--   everything else and gets what the frame has left (the self-tests pass their own).
 -- -> a handle: h.over; h.Rush() does all that's left now; h.Stop() drops it; h.ms: its own share of a frame (nil:
 --    P.SPREAD_MS); h.spent, h.slices, h.longest: ms worked so far, in how many frames, and the longest of them.
 -- (26.53.55) fn gets due() too: is this frame's share used up? For work that has something to put away before it stops.
+-- (26.53.66) And wait(): stands still until the next frame whatever is left of this one, for what somebody else works out.
 P.SPREAD_MS = 4
 function P.Spread(name, fn, done, later)
-    later = later or (C_Timer and C_Timer.After) or function() end
-    local h, t0, rush = { spent = 0, slices = 0, longest = 0 }, 0, false
+    local h, t0, rush, share = { spent = 0, slices = 0, longest = 0, slack = 0 }, 0, false, 0
+    later = later or function(_, go) ns.turns.Next(go, h) end   -- (a caller's own gets h too)
     local now = clock or function() return 0 end
-    local function due() return not rush and now() - t0 >= (h.ms or P.SPREAD_MS) end
+    local function due() return not rush and now() - t0 >= share end
     local co = coroutine.create(function()
-        return fn(function() if due() then coroutine.yield() end end, due)
+        return fn(function() if due() then coroutine.yield() end end, due, function()
+            if rush then return false end   -- (all of it now: nothing to wait for)
+            coroutine.yield()
+            return true
+        end)
     end)
     local function part()
         if h.over then return end
+        share = ns.turns.Share(h.ms or P.SPREAD_MS, h.slack)
         t0 = now()
         local ok, a, b, c = coroutine.resume(co)
         local ms = now() - t0
+
         h.spent, h.slices, h.longest = h.spent + ms, h.slices + 1, math.max(h.longest, ms)
         if ok and coroutine.status(co) ~= "dead" then return end
         h.over = true
@@ -113,11 +193,11 @@ function P.Spread(name, fn, done, later)
     local function go()
         if h.over then return end
         timed()
-        if not h.over then later(0, go) end
+        if not h.over then later(0, go, h) end
     end
     function h.Rush() rush = true; while not h.over do timed() end end
     function h.Stop() h.over = true end
-    later(0, go)
+    later(0, go, h)
     return h
 end
 
@@ -193,11 +273,27 @@ function P.Every(secs, name, fn, opts)
     opts = opts or {}
     local timed = P.Wrap(name, fn)
     local waits = opts.outside and ns.insidePause.Gate(name, opts.outside) or nil
-    return C_Timer.NewTicker(secs, function()
+    return P.Ticks(secs, function()
         if not P.RunsNow(opts.calm, opts.calm and ns.InFight() or false, opts.lite and ns.Lite and ns.Lite() or false, opts.lite) then return end
         if waits and waits() then return end
         pcall(timed)
     end)
+end
+-- (26.53.66) What comes round every so many seconds has its turn in a frame with room for it (Turns.lua): a dozen that fall
+-- due together were one long frame. One that's still waiting isn't put in twice.
+function P.Ticks(secs, fn)
+    local ticker, waits
+    local h = { cost = 0 }
+    local function go()
+        waits = nil
+        if not (ticker.IsCancelled and ticker:IsCancelled()) then fn() end
+    end
+    ticker = C_Timer.NewTicker(secs, function()
+        if waits then return end
+        waits = true
+        ns.turns.Due(go, h)
+    end)
+    return ticker
 end
 
 -------------------------------------------------------------------------------
@@ -246,24 +342,38 @@ end
 -- (26.53.32) every: seconds between runs (a number, or a function that says so now): fn(frame, the time since its last run).
 -- The frames between cost one sum. A dozen jobs counted to a fifth of a second inside fn, and each count was timed: about
 -- half a millisecond of every second a job, for nothing. -> with `every`, a function that has it run at the next frame.
+-- (26.53.66) With `every`, a frame that is full already (Turns.lua) is let by, a few at most.
 function P.SetOnUpdate(frame, fn, every)
     if not fn then return frame:SetScript("OnUpdate", nil) end
     local run = P.Deep("OnUpdate " .. setBy(), fn)
     if not every then return frame:SetScript("OnUpdate", run) end
     local fixed = type(every) == "number" and every or nil
-    local acc, now = 0, false
+    local acc, now, cost, passed = 0, false, 0, 0
+    local function went(before, t0, ...)
+        local ms = clock() - t0
+        P.FrameAtLeast(before + ms)
+        cost = math.max(ms, cost * 0.8)
+        return ...
+    end
     frame:SetScript("OnUpdate", function(self, dt)
         acc = acc + (dt or 0)
-        if not now and acc < (fixed or every()) then return end
+        if not now then
+            if acc < (fixed or every()) then return end
+            if passed < ns.turns.PATIENCE and ns.turns.Full(cost) then passed = passed + 1 return end
+        end
         local gone = acc
-        acc, now = 0, false
-        return run(self, gone)
+        acc, now, passed = 0, false, 0
+        if not clock then return run(self, gone) end
+        return went(P.FrameMs(), clock(), run(self, gone))
     end)
     return function() now = true end
 end
 -- C_Timer.NewTicker(secs, fn, n), timed as "ticker <file:line>".
+-- (n of them: each when it's due, for the last one may be what ends something.)
 function P.NewTicker(secs, fn, n)
-    return C_Timer.NewTicker(secs, P.Deep("ticker " .. setBy(), fn), n)
+    fn = P.Deep("ticker " .. setBy(), fn)
+    if n then return C_Timer.NewTicker(secs, fn, n) end
+    return P.Ticks(secs, fn)
 end
 
 -- C_Timer.After(secs, fn), timed as "after <file:line>" (26.52.104): what Flow puts off until a few seconds after
@@ -272,8 +382,25 @@ end
 function P.After(secs, fn, rank)
     local SU = ns.startUp
     if SU.taking and secs >= SU.JOIN then return SU.Join(setBy(), rank, fn, secs) end
-    if not P.deep then return C_Timer.After(secs, fn) end
-    return C_Timer.After(secs, P.Deep("after " .. setBy(), fn))
+    return P.Later(secs, fn)
+end
+-- (26.53.66) The same, never in the line for a login: work put off for a moment, in the first frame with room for it.
+local rowOf, costOf = {}, {}
+function P.Later(secs, fn, h)
+    if not P.deep then return ns.turns.After(secs, fn, h) end
+    local at = setBy()
+    local run = rowOf[at]
+    if not run then run = P.Wrap("after " .. at, function(f) f() end); rowOf[at], costOf[at] = run, { cost = 0 } end
+    return ns.turns.After(secs, function() run(fn) end, h or costOf[at])
+end
+
+-- (26.53.66) fn once, in the next frame with room, however often it's asked for before that: what only brings Flow's views
+-- up to date after an event the game sends in bursts (a quest log changes three times in one hand-in). Timed as `name`.
+local soonRow, soonCost = {}, {}
+function P.Soon(name, fn)
+    if not soonRow[name] then soonRow[name], soonCost[name] = P.Wrap(name, function(f) f() end), { cost = 0 } end
+    local run = soonRow[name]
+    return ns.turns.Once(name, function() run(fn) end, soonCost[name])
 end
 
 -- Game events (Core.lua's ns:On hands them here while P.deep is on): one row
@@ -574,7 +701,8 @@ end
 -- Pure: f: { flow, row, rowMs, addons = { { name, ms }... } } -> the words, or nil when nothing was measured
 function LF.Why(f)
     if not f.flow then return nil end
-    local text = string.format("Flow's timed work %.0f ms%s", f.flow, f.row and string.format(" (most: %s, %.0f)", f.row, f.rowMs) or "")
+    local text = string.format("Flow's timed work %.0f ms%s", f.flow, f.rows and " (" .. f.rows .. ")"
+        or f.row and string.format(" (most: %s, %.0f)", f.row, f.rowMs) or "")
     if not f.addons then return text .. "; other add-ons not known (the game's add-on profiler isn't here or is off)" end
     local bits = {}
     for i, a in ipairs(f.addons) do bits[i] = string.format("%s %.0f ms", a[1], a[2]) end
@@ -617,5 +745,5 @@ function LF.Seen(at, seconds, p)
     if not LF.list or at > LF.WATCH or seconds < LF.LONG then return end
     LF.count = LF.count + 1
     local f = LF.Note(LF.list, at, seconds)
-    f.flow, f.row, f.rowMs, f.addons = p.flow, p.row, p.rowMs, p.addons
+    f.flow, f.row, f.rowMs, f.addons, f.rows = p.flow, p.row, p.rowMs, p.addons, p.rows
 end

@@ -95,11 +95,11 @@ function CQ.Scan()
             end
         end
         i = last + 1
-        if i <= #ids then C_Timer.After(0, step) return end
+        if i <= #ids then ns.perf.Later(0, step) return end
         CQ.list, CQ.scanning, CQ.scanned = found, false, true
         pcall(CQ.Wire)
     end
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
 end
 
 -- The list with what you've done and what's in your log, now.

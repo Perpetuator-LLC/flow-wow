@@ -104,7 +104,7 @@ end
 
 local function finish()
     local b = batch
-    C_Timer.After(2.5, function()
+    ns.perf.Later(2.5, function()
         if batch == b then batch = nil; if bar then bar:Hide() end end
     end)
 end

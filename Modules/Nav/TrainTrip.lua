@@ -346,14 +346,14 @@ function TT.Now(items)
         TT.triedAt = GetTime()
         running = ns.nav.Sliced(TT.Look, 3)
         local function step()
-            if InCombatLockdown() then C_Timer.After(3, step) return end
+            if InCombatLockdown() then ns.perf.Later(3, step) return end
             local ok, done, v = pcall(running)
-            if ok and not done then C_Timer.After(0, step) return end
+            if ok and not done then ns.perf.Later(0, step) return end
             running = nil
             if not ok then TT.err = tostring(done) return end
             if v then TT.Take(v) end
         end
-        C_Timer.After(0, step)
+        ns.perf.Later(0, step)
     end
     local v = TT.now
     if v and v.sig == sig then return v end

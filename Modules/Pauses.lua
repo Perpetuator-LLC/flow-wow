@@ -92,6 +92,8 @@ function PZ.Frame(dt)
         local now = GetTime()
         local p = { at = time(), ms = math.floor(dt * 1000 + 0.5) }
         if was > ms then p.flow, p.row, p.rowMs = was, wasRow, wasTop else p.flow, p.row, p.rowMs = ms, row, top end
+        -- (26.53.66) What it was made of: the dearest single run says nothing where ten small ones share a frame.
+        p.rows = ns.perf.TickRows(5, was > ms)
         local ok, addons = pcall(ns.loginFrames.Addons)
         p.addons = ok and addons or nil
         local tests = ns.testRun and ns.testRun.typed ~= nil or false

@@ -104,7 +104,7 @@ end)
 local function lookSoon()
     if waiting then return end
     waiting = true
-    C_Timer.After(SL.WAIT, function()
+    ns.perf.Later(SL.WAIT, function()
         waiting = false
         if ns.vendor and ns.vendor.Selling() then return lookSoon() end   -- (Flow's own are still going)
         SL.Look()

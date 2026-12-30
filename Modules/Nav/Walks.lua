@@ -297,8 +297,8 @@ function W.Lines()
     if okB and boxes and #boxes > 0 then
         local g = ns.db.nav.graphs and ns.db.nav.graphs[cont]
         local both, at = ns.diag.Once("walks " .. tostring(cont), function()
-            return { W.InBoxes(boxes, function(fn) if g and g.x then for i = 1, #g.x do fn(g.x[i], g.y[i]) end end end),
-                     W.InBoxes(boxes, function(fn) W.Each(cont, function(pts) for _, q in ipairs(pts) do fn(q[1], q[2]) end end) end) }
+            return { W.InBoxes(boxes, function(fn) if g and g.x then for i = 1, #g.x do fn(g.x[i], g.y[i]); if i % 500 == 0 then ns.diag.Rest() end end end end),
+                     W.InBoxes(boxes, function(fn) W.Each(cont, function(pts) for _, q in ipairs(pts) do fn(q[1], q[2]) end; ns.diag.Rest() end) end) }
         end)
         local net, walked = both[1], both[2]
         table.sort(boxes, function(a, b) return (net[a[1]] or 0) > (net[b[1]] or 0) end)

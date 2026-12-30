@@ -361,7 +361,7 @@ function DL.Scan()
     local total = DL.SCAN_ACTIVITIES + (hasL and DL.SCAN_LFG or 0)
     local counts = { finder = 0, list = 0 }
     local function step()
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, step) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, step) return end
         local n = 0
         while i < total and n < DL.PER_FRAME do
             i, n = i + 1, n + 1
@@ -373,7 +373,7 @@ function DL.Scan()
                 counts[e.src] = counts[e.src] + 1
             end
         end
-        if i < total then C_Timer.After(0, step) return end
+        if i < total then ns.perf.Later(0, step) return end
         DL.scanning = false
         DL.entries, DL.counts = list, counts
         DL.state = string.format("read: %d entries from the game, Flow's dungeons not in yet", #list)

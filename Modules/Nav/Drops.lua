@@ -292,9 +292,12 @@ end)
 -- Pure: stretches walked many times one way and never back. tracks: a list of
 -- point lists ({ { x, y, indoor } }); cell: yards; least: how many times.
 --   -> how many, how many stretches walked `least` times or more, the top few { key, times }
-function D.OneWay(tracks, cell, least)
+-- rest (26.53.66): called between two tracks and now and then after (nil: in one go).
+function D.OneWay(tracks, cell, least, rest)
     local dir, floor_ = {}, floor
+    rest = rest or function() end
     for _, pts in ipairs(tracks) do
+        rest()
         local prev, pi, pj
         for _, q in ipairs(pts) do
             if not q[3] then
@@ -313,7 +316,10 @@ function D.OneWay(tracks, cell, least)
         end
     end
     local one, busy, top, seen = 0, 0, {}, {}
+    local n = 0
     for e, f in pairs(dir) do
+        n = n + 1
+        if n % 200 == 0 then rest() end
         local a, b = e:match("^(.-)>(.*)$")
         local back = b .. ">" .. a
         local u = a < b and e or back
@@ -358,8 +364,8 @@ function D.Lines()
     if p and p.cont and W and W.Each then
         local got, at = ns.diag.Once("one way " .. tostring(p.cont), function()   -- (26.52.104)
             local tracks = {}
-            W.Each(p.cont, function(pts) tracks[#tracks + 1] = pts end)
-            return { D.OneWay(tracks, D.ONEWAY_CELL, D.ONEWAY_LEAST) }
+            W.Each(p.cont, function(pts) tracks[#tracks + 1] = pts; ns.diag.Rest() end)
+            return { D.OneWay(tracks, D.ONEWAY_CELL, D.ONEWAY_LEAST, ns.diag.Rest) }
         end)
         local one, busy, top = got[1], got[2], got[3]
         local parts = {}

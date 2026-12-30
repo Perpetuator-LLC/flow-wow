@@ -15,6 +15,13 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
+### Fewer short stops *(new, not checked in game)*
+- **All of Flow's background work takes turns now**, with one small share of each frame between it. After a hand-in, a corpse or a
+  bag change a dozen small jobs used to land in the same moment and stop the game for a tenth of a second. What you click goes first.
+- **Opening a vendor or the world map no longer stops the game**: Flow Seller and your route on the map fill in a moment later.
+  Flow sells just what it did before, and never something it hasn't decided about.
+- The stop about 13 seconds after a login is gone: Flow's own checks are read in small pieces.
+
 ### Your gold and your bags *(new, not checked in game)*
 - **What your bags would bring, beside your gold** on Flow Top Bar: a small "+2.4g", about what the things Flow would sell now
   bring after the auction house's cut. What Flow keeps for you never counts. Point at it for the auction house's and the

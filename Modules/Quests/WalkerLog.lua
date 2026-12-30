@@ -639,7 +639,7 @@ local pending = false
 ns:On("QUEST_LOG_UPDATE", function()
     if pending or not next(runs()) or not (C_Timer and C_Timer.After) then return end
     pending = true
-    C_Timer.After(1, function() pending = false pcall(checkRuns) end)
+    ns.perf.Later(1, function() pending = false pcall(checkRuns) end)
 end)
 ns:On("PLAYER_ENTERING_WORLD", function()
     if C_Timer and C_Timer.After then ns.perf.After(6, function() pcall(scanLog) end) end

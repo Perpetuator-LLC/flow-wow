@@ -349,7 +349,7 @@ local tidyStart, tidyCount = 0, 0
 local function tidyPause()
     tidyCount = tidyCount + 1
     if tidyCount % 8 ~= 0 or not tidyCo or coroutine.running() ~= tidyCo then return end
-    if tidyClock() - tidyStart >= N.TIDY_MS then
+    if tidyClock() - tidyStart >= (N.tidyShare or N.TIDY_MS) then
         coroutine.yield()
         tidyStart = tidyClock()
     end
@@ -756,7 +756,7 @@ function N.TidyJob(cont)
     local co = coroutine.create(function() return N.ConvergeInPlace(cont) end)
     return function()
         tidyCo, N.tidying = co, cont
-        tidyStart = tidyClock()
+        tidyStart, N.tidyShare = tidyClock(), ns.turns.Share(N.TIDY_MS)
         local ok, res = coroutine.resume(co)
         tidyCo = nil
         local done = not ok or coroutine.status(co) == "dead"
@@ -791,7 +791,8 @@ function N.ScheduleTidy(cont)
     if not tidyFrame then
         tidyFrame = CreateFrame("Frame")
         tidyFrame:Hide()
-        ns.perf.SetOnUpdate(tidyFrame, runTidies)
+        ns.perf.SetOnUpdate(tidyFrame, ns.turns.Worker(function() return tidyFrame:IsShown() end,
+            function() runTidies(tidyFrame) end, { slack = 1 }))
     end
     tidyJobs[#tidyJobs + 1] = cont
     C_Timer.After(1, function() tidyFrame:Show() end)
@@ -1045,16 +1046,16 @@ end
 N.SLICE_MS = 5
 function N.Sliced(fn, ms, now)
     now = now or debugprofilestop or function() return 0 end
-    local t0
+    local t0, share
     local function pause(out, back)
-        if now() - t0 < (ms or N.SLICE_MS) then return end
+        if now() - t0 < share then return end
         if out then out() end
         coroutine.yield()
         if back then back() end
     end
     local co = coroutine.create(fn)
     return function()
-        t0 = now()
+        t0, share = now(), ns.turns.Share(ms or N.SLICE_MS)
         local ok, res = coroutine.resume(co, pause)
         if not ok then error(res, 0) end
         if coroutine.status(co) == "dead" then return true, res end
@@ -9399,7 +9400,17 @@ function N.Gatherer()
     end
     return piece
 end
-local function collectSpread()
+N.READY = 2   -- seconds a gathering waits for the verdicts on your bags at most
+local function collectSpread(since)
+    -- (26.53.66) Half the sources ask what's in your bags is for. After a corpse all of it is decided again, a few things a
+    -- frame: they'd have it decided whole, in the frame of whoever asks first. What you clicked for waits a moment at most.
+    local D, hand = ns.disposition, N.gatherHand
+    if ns.planJob.On() and not D.Warmed() then
+        since = since or GetTime()
+        if hand then D.Hurry() end
+        if GetTime() - since < (hand and 0.3 or N.READY) then ns.perf.Later(0, function() collectSpread(since) end) return end
+    end
+    N.gatherHand = nil
     gathering = true
     -- (0.35.826) When this gathering began reading the game: a plan made from it knows every quest
     -- turned in or accepted before then (AutoTurnIn.lua waits for that before refusing a quest offer).
@@ -9416,7 +9427,7 @@ local function collectSpread()
         local done, list = piece()
         if not done then
             if t0 then spent = spent + clock() - t0 end
-            C_Timer.After(0, step)
+            ns.perf.Later(0, step)
             return
         end
         if t0 then spent = spent + clock() - t0 end
@@ -9496,6 +9507,7 @@ collectSoon = function(quiet, why, secs, now)   -- (now: in a fight too, you ask
     end
     N.liteGatherAt, N.litePending, N.heldSince = GetTime(), nil, nil
     if not quiet then busy = true end
+    if now then N.gatherHand = true end
     if pendingCollect then
         -- Waiting the 1 s: this change is picked up anyway. Gathering: the
         -- sources already read may be out of date, so go again after.
@@ -9504,7 +9516,7 @@ collectSoon = function(quiet, why, secs, now)   -- (now: in a fight too, you ask
     end
     pendingCollect = true
     gatherWhy = why or (quiet and "a minute with no event") or "?"
-    C_Timer.After(secs or 1, collectSpread)
+    ns.perf.Later(secs or 1, function() collectSpread() end)
 end
 local function scheduleCollect(why) collectSoon(false, why) end
 -- (26.53.54) After a login or a /reload: the first gathering, when its turn comes (StartUp.lua). In a fight too: what's
@@ -9687,8 +9699,10 @@ function N.LogChanged(sig)
 end
 ns:On("QUEST_LOG_UPDATE", function()
     if ns.Paused() then N.litePending = true return end   -- (gathered when you're out, whatever changed)
-    local ok, sig = pcall(function() return N.LogSignature(ns.quests.LogEntries()) end)
-    if N.LogChanged(ok and sig or nil) then scheduleCollect("QUEST_LOG_UPDATE") end
+    ns.perf.Soon("route: did your log change?", function()
+        local ok, sig = pcall(function() return N.LogSignature(ns.quests.LogEntries()) end)
+        if N.LogChanged(ok and sig or nil) then scheduleCollect("QUEST_LOG_UPDATE") end
+    end)
 end)
 
 ns.commands.nav = function(arg)

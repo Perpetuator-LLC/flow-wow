@@ -605,7 +605,7 @@ end
 local function scheduleCheck()
     if checkPending then return end
     checkPending = true
-    C_Timer.After(1, checkNew)
+    ns.perf.Later(1, checkNew)
 end
 ns:On("PLAYER_ENTERING_WORLD", function()
     knownNames, checkPending = nil, true

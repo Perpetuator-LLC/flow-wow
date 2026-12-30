@@ -2295,11 +2295,13 @@ local cache = { at = 0, goals = nil }
 -- Until it's done the bank step goes by the look before; then the route is gathered again.
 -- Steps: a function of the next step (the tests run them in turn). -> true when a look began
 B.LOOK_PERF = "Flow Banker: looking at your bags (a frame each part)"
+B.lookCost = { cost = 0 }
 function B.BagLookStart(after)
     if bagLook.busy then return false end
     bagLook.busy, bagLook.dirty = true, false   -- (a change while it looks marks it again)
     -- (Each part timed on the perf list's row of its own.)
-    after = after or function(fn) C_Timer.After(0, ns.perf and ns.perf.Wrap and ns.perf.Wrap(B.LOOK_PERF, fn) or fn) end
+    -- (26.53.66: each in a frame with room for it, Turns.lua.)
+    after = after or function(fn) ns.turns.Next(ns.perf.Wrap(B.LOOK_PERF, fn), B.lookCost) end
     after(function()
         local okS, stacks = pcall(function() return B.Stacks(B.List()) end)
         local okF, free = pcall(function() return ns.export and ns.export.BagsFree and ns.export.BagsFree() or nil end)

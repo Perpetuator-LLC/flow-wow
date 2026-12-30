@@ -256,12 +256,12 @@ local function update(why)
     -- Item info may not be loaded the first time; try once more shortly.
     if missing and not retried then
         retried = true
-        C_Timer.After(0.5, function() pcall(update, why) end)
+        ns.perf.Later(0.5, function() pcall(update, why) end)
     end
 end
 local function schedule(why)
     retried = false
-    C_Timer.After(0, function() pcall(update, why) end)
+    ns.perf.Later(0, function() pcall(update, why) end)
 end
 
 ns:On("QUEST_COMPLETE", function() schedule("turn in") end)

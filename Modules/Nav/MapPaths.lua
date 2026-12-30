@@ -67,11 +67,15 @@ local function joinsSlow(g, max)
     return out
 end
 P._JoinsSlow = joinsSlow   -- (tests: the number sort gives the same list)
-function P.Joins(g, max)
+-- rest (26.53.66): called now and then, for a caller that works a few ms a frame (nil: in one go).
+P.REST_EVERY = 200
+function P.Joins(g, max, rest)
     local w, N, W = g.w, P.KEY_N, P.KEY_W
-    local keys = {}
-    for a, list in pairs(g.adj or {}) do
-        for _, b in ipairs(list) do
+    local keys, adj = {}, g.adj or {}
+    -- (By number, not by pairs: a point can be added while this rests, and pairs may not go on after that.)
+    for a = 1, math.max(#(g.x or {}), #adj) do
+        if rest and a % P.REST_EVERY == 0 then rest() end
+        for _, b in ipairs(adj[a] or {}) do
             if a < b then
                 local wa, wb = (w and w[a]) or 1, (w and w[b]) or 1
                 local m = wa < wb and wa or wb
@@ -80,14 +84,16 @@ function P.Joins(g, max)
             end
         end
     end
+    if rest then rest() end
     table.sort(keys)
     local n = #keys
     if max and n > max then n = max end
     local out, NN = {}, N * N
     for i = 1, n do
+        if rest and i % P.REST_EVERY == 1 then rest() end
         local k = keys[i]
-        local rest = k % NN
-        out[i] = { math.floor(rest / N), rest % N, W - math.floor(k / NN) }
+        local ab = k % NN
+        out[i] = { math.floor(ab / N), ab % N, W - math.floor(k / NN) }
     end
     return out
 end
@@ -182,7 +188,8 @@ end
 -- Each point's place on the map (0..1, or beyond it), worked out once per map and network.
 -- (0.35.805) The map open: 6000 asks of the game (a new table each) were a good part of a 192 ms draw.
 -- Now three asks and a sum per point, into the same two lists; a new point adds only itself.
-local function project(g, cont, mapID)
+-- rest (26.53.66): as P.Joins'.
+local function project(g, cont, mapID, rest)
     local base = table.concat({ mapID, tostring(cont), (ns.nav.graphVersion and ns.nav.graphVersion[cont]) or 0 }, ":")
     local n = #g.x
     if proj.base == base and proj.n == n then return proj end
@@ -191,7 +198,9 @@ local function project(g, cont, mapID)
     if proj.base == base and proj.n and proj.n < n then from = proj.n + 1   -- (only the new points)
     else proj.k = fitFor(g, cont, mapID) end
     local k, px, py = proj.k, proj.x, proj.y
+    if rest and from == 1 then proj.base = nil end   -- (given up halfway: it isn't this map's yet)
     for i = from, n do
+        if rest and i % P.REST_EVERY == 0 then rest() end
         if k then px[i], py[i] = P.Apply(k, g.x[i], g.y[i])
         else px[i], py[i] = gamePos(cont, g.x[i], g.y[i], mapID) end
     end
@@ -211,9 +220,12 @@ function P.JoinsKey(g, version)
     for i = 1, #(g.x or {}) do wsum = wsum + ((g.w and g.w[i]) or 1) end
     return string.format("%s:%s:%d:%d:%d", tostring(g), tostring(version or 0), #(g.x or {}), nj, wsum)
 end
-function P.JoinsOf(g, version)
+function P.JoinsOf(g, version, rest)
     local key = P.JoinsKey(g, version)
-    if joinsKept.key ~= key then joinsKept.key, joinsKept.list = key, P.Joins(g) end
+    if joinsKept.key ~= key then
+        local list = P.Joins(g, nil, rest)
+        joinsKept.key, joinsKept.list = key, list
+    end
     return joinsKept.list
 end
 local function inside(x, y) return x and y and x >= -0.02 and x <= 1.02 and y >= -0.02 and y <= 1.02 end
@@ -328,7 +340,7 @@ local function newLine() return host:CreateLine(nil, "ARTWORK") end
 -- The next slice of the draw in progress (the first comes from P.Draw, the rest a frame each). -> lines so far
 function P.Continue()
     if not job then return nil end
-    local done, n = P.DrawSlice(job, lines, newLine, P.SLICE_MS, sliceClock)
+    local done, n = P.DrawSlice(job, lines, newLine, ns.turns.Share(P.SLICE_MS), sliceClock)
     if not done then
         nLines = math.max(n, job.old)
         return n
@@ -340,11 +352,31 @@ function P.Continue()
     return n
 end
 function P.Drawing() return job ~= nil end
+-- (26.53.66) The points placed and the joins sorted over a few frames, then drawn: 12 ms in one before, as the map opened.
+local readying
+function P.DrawSoon()
+    if readying then readying.Stop(); readying = nil end
+    local mapID = WorldMapFrame:GetMapID()
+    local cont = P.ContOf(mapID)
+    local g = graphOf(cont)
+    if not ns.planJob.On() or P.CleanOn() or not (g and g.x and #g.x > 1) then P.Draw() return end
+    local mine
+    mine = ns.perf.Spread("world map (walked paths)", function(rest)
+        project(g, cont, mapID, rest)
+        P.JoinsOf(g, ns.nav.graphVersion and ns.nav.graphVersion[cont], rest)
+    end, function()
+        if readying ~= mine then return end
+        readying = nil
+        if WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == mapID then P.Draw() else P.last = nil end
+    end)
+    readying = mine
+end
 
 -- (0.35.805) By part in /flow perf (a draw at the map's opening took 192 ms).
 local drawMark = ns.perf.Marker("world map (walked paths)")
 -- Draws the walked paths of the map shown. -> how many lines, or nil (off, or no map)
 function P.Draw()
+    if readying then readying.Stop(); readying = nil end   -- (both write the same list of points)
     local M = ns.mapOverlay
     local c = M and M.Canvas and M.Canvas()
     if not (c and WorldMapFrame and WorldMapFrame:IsShown() and P.Showing()) then hideAll() return nil end
@@ -425,7 +457,7 @@ function P.Tick()
     if key == P.last then return end
     if P.last and not P.Due(P.lastBase, base, P.drawnAt, GetTime()) then return end   -- (P.last nil: asked to redraw)
     P.last, P.lastBase, P.drawnAt = key, base, GetTime()
-    P.Draw()
+    P.DrawSoon()
 end
 -- (0.35.801) A full redraw of a continent's paths is 50 ms, up to 200: it ran each time you walked
 -- one new trail point with the map open (every half second while you walk). A new point waits for
@@ -444,6 +476,8 @@ ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     local acc = 0
     local driver = CreateFrame("Frame")
+    local turn = ns.turns.Worker(function() return job ~= nil end, function() pcall(P.ContinueTimed) end, { slack = 1 })
+    local tickCost = { cost = 0 }
     ns.perf.SetOnUpdate(driver, function(_, dt)
         -- (0.35.570) Another map: the old one's paths go at once, and the new one's are drawn on
         -- the next frame ("it takes it a few seconds for the trails to disappear ... seeing the
@@ -457,13 +491,13 @@ ns:OnLoad(function(saved)
         -- (26.51.30) A draw in progress: its next slice, every frame. The map shut (or the paths turned off)
         -- meanwhile: it stops, and is drawn whole again when the map opens.
         if job then
-            if WorldMapFrame and WorldMapFrame:IsShown() and P.Showing() then pcall(P.ContinueTimed)
+            if WorldMapFrame and WorldMapFrame:IsShown() and P.Showing() then turn()
             else job, P.last = nil, nil end
         end
         acc = acc + dt
         if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
         acc = 0
-        if WorldMapFrame and WorldMapFrame:IsShown() then pcall(P.Tick) end
+        if WorldMapFrame and WorldMapFrame:IsShown() then ns.turns.Due(function() pcall(P.Tick) end, tickCost) end
     end)
 end)
 

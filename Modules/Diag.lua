@@ -85,6 +85,30 @@ end
 
 local clock = debugprofilestop
 
+-- (26.53.66) One section read over frames (the snapshot after a login): its loops call D.Rest() between two things, never
+-- inside a pcall, and it goes on in the next frame with room. What others print meanwhile isn't its own.
+local reading
+function D.Rest()
+    if reading and coroutine.running() == reading.co and clock() - reading.t0 >= reading.share then coroutine.yield() end
+end
+-- -> step(share) -> its lines once it's whole, else nil; and the longest piece so far, ms
+function D.Reader(fn)
+    local r = { lines = {}, longest = 0 }
+    r.co = coroutine.create(fn)
+    return function(share)
+        r.t0, r.share = clock and clock() or 0, share
+        local got = capture(function()
+            reading = r
+            local ok, err = coroutine.resume(r.co)
+            reading = nil
+            if not ok then error(err, 0) end
+        end)
+        for _, l in ipairs(got) do r.lines[#r.lines + 1] = l end
+        r.longest = math.max(r.longest, (clock and clock() or 0) - r.t0)
+        return coroutine.status(r.co) == "dead" and r.lines or nil, r.longest
+    end
+end
+
 -- `spread`: one check per frame, so the after-login snapshot never stalls
 -- the game (all 13 checks plus the self-tests in one frame did). At logout
 -- it runs all at once: the game writes the saved data straight after.
@@ -171,11 +195,18 @@ end
 -- And on a release, a section that took this long after login is kept as it was read then: a player's reload isn't
 -- the place for it. A developer install reads all of them again: Claude works from those.
 D.HEAVY = 15   -- ms
-D.FRESH = { problems = true, tests = true, reload = true, pauses = true }   -- (always as they are now)
+D.RESTS = { drops = true, walks = true, leftovers = true }   -- (their loops rest: only their pieces count)
+D.FRESH = { problems = true, tests = true, reload = true, pauses = true, turns = true }   -- (always as they are now)
 D.heavy = {}   -- { [section] = { lines, at, ms } }
+-- (26.53.66) "About 13 s after a load, one frame of 100 ms": the snapshot after a login read a section a frame, and some are
+-- far more than a frame's. That snapshot is only there for a game that never got to write the one it takes as you leave. So a
+-- section whose longest piece was over D.PIECE ms the last time isn't read while you play.
+D.PIECE = 8
+D.LEAVE_MS = 150   -- a release: as much of those as a reload has time for
+function D.TooLong(took) return (took or 0) > D.PIECE end
 -- (26.53.54) What's read when leaving has to be quick (ReloadTime.lua RT.Short): each next to nothing. The rest is said to
 -- be left out, or told as it was read after login.
-D.QUICK = { screen = true, loading = true, problems = true, ["first up"] = true, ["start up"] = true, pauses = true, tests = true, reload = true }
+D.QUICK = { screen = true, loading = true, problems = true, ["first up"] = true, ["start up"] = true, pauses = true, turns = true, tests = true, reload = true }
 function D.CutLines(why, kept)
     if kept then return D.KeptLines(kept) end
     return { "(left out: you left " .. why .. ")" }
@@ -221,6 +252,7 @@ function D:Snapshot(reason, spread)
         { "first up", function() for _, l in ipairs(ns.firstUp.Lines()) do print(l) end end },
         { "start up", function() for _, l in ipairs(ns.startUp.Lines()) do print(l) end end },
         { "pauses", function() for _, l in ipairs(ns.pauses.Lines()) do print(l) end end },
+        { "turns", function() for _, l in ipairs(ns.turns.Lines()) do print(l) end end },   -- (26.53.66: Turns.lua)
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },
         { "places", function() if c.places then c.places() end end },
@@ -484,9 +516,16 @@ function D:Snapshot(reason, spread)
         { "reload", function() for _, l in ipairs(ns.reloadTime.Lines()) do print(l) end end },
     }
     local i, total, slowName, slowMs = 0, 0, nil, 0
+    d.took = d.took or {}   -- { [section] = its longest piece, ms }
+    local asked, reader, soFar = GetTime(), nil, 0   -- (soFar: ms of a section read over frames)
     local function step()
         if gen ~= D.gen then return end  -- a newer snapshot took over
-        i = i + 1
+        -- (Not in a fight, and not before your bags are decided: half the sections would decide them.)
+        if spread and not reader and (ns.InFight() or not ns.disposition.Warmed(true) and GetTime() - asked < 20) then
+            ns.perf.Later(1, step)
+            return
+        end
+        if not reader then i = i + 1 end
         local chk = checks[i]
         if not chk then
             out[2] = out[2] .. string.format(", snapshot took %.0f ms", total)
@@ -500,20 +539,36 @@ function D:Snapshot(reason, spread)
         D.took = total
         local t0 = clock and clock()
         local was = ns.loggingOut and not dev and D.heavy[chk[1]] or nil
-        local lines = short and not D.QUICK[chk[1]] and D.CutLines(short, D.heavy[chk[1]]) or was and D.KeptLines(was) or capture(chk[2])
+        local known = d.took[chk[1]]
+        local lines, longest
+        if spread then
+            if not reader and D.TooLong(known) then
+                lines = { string.format("(not read while you play: it takes %.0f ms in one piece. It's read as you leave, and by /flow dump.)", known) }
+            else
+                reader = reader or D.Reader(chk[2])
+                lines, longest = reader(ns.turns.Share(4))
+                if not lines then soFar = soFar + clock() - t0; ns.perf.Later(0, step) return end
+                reader, d.took[chk[1]] = nil, longest
+            end
+        elseif ns.loggingOut and not dev and not was and D.TooLong(known) and total > D.LEAVE_MS then
+            lines = { string.format("(left out: it takes %.0f ms, and a reload shouldn't wait for it. /flow dump reads it now.)", known) }
+        end
+        lines = lines or short and not D.QUICK[chk[1]] and D.CutLines(short, D.heavy[chk[1]]) or was and D.KeptLines(was) or capture(chk[2])
         -- (The game stopped the self-tests in the middle of tidying up after one: again.)
         if chk[1] == "tests" and ns.testRun then
             if ns.testRun.Settle() then lines[#lines + 1] = ns.testRun.Top() end
             if dev then out[3] = ns.testRun.Top() end
         end
-        local ms = t0 and (clock() - t0) or 0
-        total = total + ms
+        local ms = soFar + (t0 and (clock() - t0) or 0)
+        total, soFar = total + ms, 0
         if ms > slowMs then slowName, slowMs = chk[1], ms end
-        if not spread then ns.reloadTime.Section(chk[1], ms)
+        if not spread then
+            ns.reloadTime.Section(chk[1], ms)
+            if not short and not was and chk[1] ~= "tests" and not D.RESTS[chk[1]] then d.took[chk[1]] = ms end
         elseif not dev and ms >= D.HEAVY and not D.FRESH[chk[1]] then D.heavy[chk[1]] = { lines = lines, at = date("%H:%M:%S"), ms = ms } end
         out[#out + 1] = string.format("--- %s (%.1f ms)", chk[1], ms)
         for _, l in ipairs(lines) do out[#out + 1] = l end
-        if spread then C_Timer.After(0, step) end
+        if spread then ns.perf.Later(0, step) end
     end
     if spread then step() return end
     while gen == D.gen and i <= #checks do step() end

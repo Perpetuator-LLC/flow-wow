@@ -294,7 +294,7 @@ local soon
 function SI.AgainSoon()
     if soon or not SI.on then return end
     soon = true
-    C_Timer.After(0.15, function() soon = nil; pcall(SI.Again) end)
+    ns.perf.Later(0.15, function() soon = nil; pcall(SI.Again) end)
 end
 
 local function makeIcon(bar, i)
@@ -350,7 +350,7 @@ function SI.PutOn(set, waited)
     if ns.setEdit.busy then ns:Print("Flow is still swapping your gear: try again in a moment.") return "busy" end
     local rows, stay = ns.setChange.For(set)   -- (before it goes on: what the tooltip said)
     if SI.Use(set) then
-        C_Timer.After(0.6, function() SI.Refresh() end)
+        ns.perf.Later(0.6, function() SI.Refresh() end)
         -- (A spec's set is then brought up to date with your bags: KeepSets.lua, 0.35.385.)
         if ns.keepSets and ns.keepSets.Clicked then pcall(ns.keepSets.Clicked, set.name, rows, stay) end
     end

@@ -299,7 +299,7 @@ end
 
 ns:On("TRAINER_SHOW", function()
     -- Trainer list fills in a moment after the window opens.
-    C_Timer.After(0.2, function() pcall(listAvailable); pcall(record, true); pcall(TR.ReadTier) end)
+    ns.perf.Later(0.2, function() pcall(listAvailable); pcall(record, true); pcall(TR.ReadTier) end)
 end)
 
 ns:On("TRAINER_UPDATE", function() pcall(record, false); pcall(TR.ReadTier) end)

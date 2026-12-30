@@ -110,7 +110,7 @@ local queue, queued = {}, nil
 local function checkSoon()
     if queued then return end
     queued = true
-    C_Timer.After(G.TIP_CHECK, function() queued = nil; G.TipCheck() end)
+    ns.perf.Later(G.TIP_CHECK, function() queued = nil; G.TipCheck() end)
 end
 function G.TipCheck()
     local n = 0

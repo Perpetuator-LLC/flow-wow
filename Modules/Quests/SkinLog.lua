@@ -374,11 +374,11 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     now_.done, now_.at = true, GetTime()
     S.MarkSkinned(now_.guid)
     local cast = now_
-    C_Timer.After(2, function() settle(cast) end)   -- (the point comes with the skin, a moment later)
+    ns.perf.Later(2, function() settle(cast) end)   -- (the point comes with the skin, a moment later)
 end)
 -- A corpse just emptied: what the game says of it now. (Once, out of a fight.)
 ns:On("LOOT_CLOSED", function()
-    C_Timer.After(0.7, function()
+    ns.perf.Later(0.7, function()
         if InCombatLockdown() then return end
         local c = S.Corpse(nil, { "target" }) or S.Corpse(nil, { "mouseover" })
         if c and not skinned[c.guid] then pcall(S.ReadCorpse, c) end

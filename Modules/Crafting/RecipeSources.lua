@@ -323,6 +323,6 @@ local function record(settled)
 end
 
 ns:On("TRAINER_SHOW", function()
-    C_Timer.After(0.3, function() pcall(record, true) end)
+    ns.perf.Later(0.3, function() pcall(record, true) end)
 end)
 ns:On("TRAINER_UPDATE", function() pcall(record, false) end)

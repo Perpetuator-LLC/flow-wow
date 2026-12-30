@@ -105,13 +105,15 @@ function TW.Net(tracks, net, allowed, snap, pause)
         end
         if went then walked[ab] = true end
     end
-    local read = ns.walks and ns.walks.Read
+    local read, read_ = ns.walks and ns.walks.Read, 0
     for _, t in ipairs(tracks or {}) do
         local prev
         local function step(x, y, indoor)
             local here = node(x, y, indoor)
             if prev then join(prev, here, true) end
             prev = here
+            read_ = read_ + 1
+            if read_ % 25 == 0 then pause() end   -- (26.53.66: an hour's walk is one track)
         end
         if type(t) == "table" then for _, q in ipairs(t) do step(q[1], q[2], q[3]) end elseif read then read(t, step) end
         pause()
@@ -120,18 +122,19 @@ function TW.Net(tracks, net, allowed, snap, pause)
         local mine = {}
         for i = 1, #net.x do
             mine[i] = node(net.x[i], net.y[i], net.indoor and net.indoor[i])
-            if i % 100 == 0 then pause() end
+            if i % 25 == 0 then pause() end
         end
         for i = 1, #mine do   -- (points walked since the first look have no name here)
             for _, j in ipairs(net.adj[i] or {}) do if mine[j] then join(mine[i], mine[j], false) end end
-            if i % 100 == 0 then pause() end
+            if i % 25 == 0 then pause() end
         end
     end
     local out, inn, piece, pieces = {}, {}, {}, 0
     for i = 1, n do out[i], inn[i] = {}, {} end
     for i = 1, n do
         local o = out[i]
-        for _, j in ipairs(nb[i] or {}) do
+        for k, j in ipairs(nb[i] or {}) do
+            if k % 2 == 0 then pause() end
             if not allowed or allowed(X[i], Y[i], X[j], Y[j], walked[i * KEY + j]) then
                 local d = dist(X[i], Y[i], X[j], Y[j])
                 o[#o + 1], o[#o + 2] = j, d
@@ -139,9 +142,9 @@ function TW.Net(tracks, net, allowed, snap, pause)
                 r[#r + 1], r[#r + 2] = i, d
             end
         end
-        if i % 50 == 0 then pause() end
+        if i % 10 == 0 then pause() end
     end
-    local stack = {}
+    local stack, taken = {}, 0
     for i = 1, n do
         if not piece[i] then
             pieces = pieces + 1
@@ -150,12 +153,14 @@ function TW.Net(tracks, net, allowed, snap, pause)
             while top > 0 do
                 local a = stack[top]
                 top = top - 1
+                taken = taken + 1
+                if taken % 50 == 0 then pause() end
                 for _, b in ipairs(nb[a] or {}) do
                     if not piece[b] then piece[b] = pieces; top = top + 1; stack[top] = b end
                 end
             end
         end
-        if i % 100 == 0 then pause() end
+        if i % 25 == 0 then pause() end
     end
     return { x = X, y = Y, n = n, out = out, inn = inn, piece = piece, pieces = pieces }
 end
@@ -203,7 +208,7 @@ function TW.Spread(links, from, pause)
             end
         end
         popped = popped + 1
-        if popped % 100 == 0 then pause() end
+        if popped % 25 == 0 then pause() end
     end
     return best
 end
@@ -236,7 +241,7 @@ function TW.Work(net, hubs, pause)
             w.cells[c] = w.cells[c] or {}
             table.insert(w.cells[c], count)
         end
-        if i % 100 == 0 then pause() end
+        if i % 25 == 0 then pause() end
     end
     w.points = count
     local list = {}
@@ -258,7 +263,7 @@ function TW.Work(net, hubs, pause)
                 local d, p = sqrt(dx * dx + dy * dy), net.piece[i]
                 if d <= TW.PART and (not gap[p] or d < gap[p]) then node[p], gap[p] = i, d end
             end
-            if i % 100 == 0 then pause() end
+            if i % 25 == 0 then pause() end
         end
         o.node, o.gap = node, gap
     end
@@ -269,7 +274,7 @@ function TW.Work(net, hubs, pause)
         for a = 1, count do
             local d = to[at[a]]
             if d then mine[a] = floor(d + 0.5) end
-            if a % 100 == 0 then pause() end
+            if a % 25 == 0 then pause() end
         end
         w.to[o.key] = mine
         -- The other way round it's nearly always the same yards: only what a drop makes different is kept (false: no way).
@@ -279,7 +284,7 @@ function TW.Work(net, hubs, pause)
             d = d and floor(d + 0.5) or false
             local was = mine[a] or false
             if d ~= was and not (d and was and d - was <= TW.SAME and was - d <= TW.SAME) then other[a] = d end
-            if a % 100 == 0 then pause() end
+            if a % 25 == 0 then pause() end
         end
         w.from[o.key] = other
         o.reach = {}   -- (and to every other gate and flight master, both of them on a trail)
@@ -291,7 +296,7 @@ function TW.Work(net, hubs, pause)
         end
         pause()
     end
-    w.aside = TW.Aside(list)
+    w.aside = TW.Aside(list, nil, pause)
     for _, o in ipairs(list) do o.node, o.reach = nil, nil end
     return w
 end
@@ -312,7 +317,8 @@ end
 --   * a city's gates have rules of their own (Gates.lua) and aren't judged.
 -- Set aside: a leg on that side counts along your trails whatever they come to; with none, as the straight line and the
 -- detour (TW.AsideYards). So no place is lost if it's wrong, and once you walk on from it into the zone it counts again.
-function TW.Aside(list, walled)
+function TW.Aside(list, walled, pause)
+    pause = pause or nothing
     walled = walled or function(r) return ns.gates and ns.gates.Walled and ns.gates.Walled(r) end
     local found = {}
     for _, g in ipairs(list) do
@@ -324,6 +330,7 @@ function TW.Aside(list, walled)
                     local inZone = x ~= g and (x.zone == zone or (x.a and (x.a == zone or x.b == zone) and x.a ~= other and x.b ~= other))
                     local d = inZone and g.reach[x.key]
                     if d then
+                        pause()
                         local back, backD
                         for _, h in ipairs(list) do
                             if h ~= g and h ~= x and h.a and (h.a == other or h.b == other) then
@@ -478,7 +485,7 @@ local jobStart     -- when this slice began
 local clock = debugprofilestop or function() return 0 end
 
 local function pause()
-    if job and job.co and coroutine.running() == job.co and clock() - jobStart >= TW.MS then coroutine.yield() end
+    if job and job.co and coroutine.running() == job.co and clock() - jobStart >= (TW.share or TW.MS) then coroutine.yield() end
 end
 
 local function hubsOf(cont)
@@ -562,7 +569,7 @@ function TW.Slice()
     if not job then driver:Hide() return end
     if ns.InFight() then return end
     if ns.Paused() then driver:Hide() return end   -- (in a dungeon: goes on when you're out)
-    jobStart = clock()
+    jobStart, TW.share = clock(), ns.turns.Share(TW.MS)
     local ok, w = coroutine.resume(job.co)
     local ms = clock() - jobStart
     job.ms, job.slices = job.ms + ms, job.slices + 1
@@ -595,7 +602,8 @@ ns:Register("insidePause", "walked ways", { went = function() if driver and job 
 ns:OnLoad(function()
     driver = CreateFrame("Frame")
     driver:Hide()
-    ns.perf.SetOnUpdate(driver, ns.perf.Wrap("walked ways (a little a frame, now and then)", TW.Slice))
+    ns.perf.SetOnUpdate(driver, ns.turns.Worker(function() return driver:IsShown() end,
+        ns.perf.Wrap("walked ways (a little a frame, now and then)", TW.Slice), { slack = 1 }))
     ns.perf.After(TW.FIRST, function()
         TW.Start()
         ns.perf.Every(TW.LOOK, "walked ways: work them out again?", TW.Start, { calm = true, lite = true, outside = true })

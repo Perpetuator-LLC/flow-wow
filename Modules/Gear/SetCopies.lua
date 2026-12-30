@@ -186,7 +186,7 @@ function SC.Look(watching)
     end
 end
 
-ns:On("EQUIPMENT_SETS_CHANGED", function() C_Timer.After(0.3, function() pcall(SC.Look, true) end) end)
+ns:On("EQUIPMENT_SETS_CHANGED", function() ns.perf.Later(0.3, function() pcall(SC.Look, true) end) end)
 ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(3, function() pcall(SC.Look, false) end) end)
 
 -- Kept while a deleted set's copy is held (before "in your set", whatever its tick says).
@@ -235,7 +235,7 @@ function SC.RestoreJob(name)
             if not ok then return nil, err end
             c.gone = nil
             ns:Log("gear", string.format("restored the set '%s' with %d piece(s), %d missing", name, #got, #missing))
-            C_Timer.After(SC.SETTLE, function() pcall(SC.Look, false) end)
+            ns.perf.Later(SC.SETTLE, function() pcall(SC.Look, false) end)
             return name
         end,
         text = function()

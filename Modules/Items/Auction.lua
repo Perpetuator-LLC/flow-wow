@@ -1965,7 +1965,7 @@ function AH.BarMissing(scanning, shown, hostShown)
 end
 function AH.CheckBarSoon()
     if not (C_Timer and C_Timer.After) then return end
-    C_Timer.After(AH.BAR_CHECK, function()
+    ns.perf.Later(AH.BAR_CHECK, function()
         if not open then return end
         pcall(AH.UpdateBar)
         local words = AH.BarMissing(AH.Scanning(), AH.BarShown(), AH.BarHost() ~= nil)

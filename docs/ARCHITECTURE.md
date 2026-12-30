@@ -665,8 +665,17 @@ ahead" section prints the last decision.
 
 ### Route refresh
 
-**Nothing here may hold a frame for more than about 8 ms** (26.53.55; "the game just kind of pauses and glitches": an order of 45 steps held one for 100 to 550 ms). Long work goes a few milliseconds a frame:
+**Nothing here may hold a frame for more than about 8 ms** (26.53.55; "the game just kind of pauses and glitches": an order of 45 steps held one for 100 to 550 ms). Long work goes a few milliseconds a frame, and all of it out of **one budget a frame** (26.53.66):
 
+- `Modules/Turns.lua` (`ns.turns`) is the one line all of it stands in: `TU.MS` (8) of a frame for everything together, what the frame has had already counted (`P.FrameMs`: all that's timed). Each job used to come back by a `C_Timer.After(0)` of its own with a share of its own,
+  so a hand-in or a loot, which sets off a dozen, made frames of 100 to 150 ms with no job over 16. **Never `C_Timer.After(0, fn)`, a raw `C_Timer.NewTicker` or an own `OnUpdate` for work** (lint refuses the last two): `ns.perf.Spread` for a long job,
+  `ns.perf.Later(secs, fn)` for something put off, `ns.perf.Soon(name, fn)` for what follows an event the game sends in bursts (once, however often it's asked for), `ns.perf.NewTicker` / `ns.perf.SetOnUpdate(f, fn, every)` for what comes round; they
+  stand in the line by themselves. A driver that works off a list a little a frame: `TU.Worker(wants, step, h)`, its share from `TU.Share(ms, h.slack)`. `h.hand = true`: the player asked for it, before the rest. What waits longer than `TU.PATIENCE` frames gets a turn however
+  full the frame is. A click's own answer isn't put in the line.
+- A job that needs what another works out stands still for it with `wait()`, the third argument of `P.Spread`'s function (Flow Improvements and the route's steps wait for the verdicts on the bags: `D.Warmed`, `D.Hurry` when somebody looks).
+- `V.WhenReady` (Vendor.lua): a vendor's opening goes on once every bag slot has its verdict and the route's keep list is whole, `V.READY` seconds at most; a sale waits for that list before each item (`V.CanJudge`). `V.RefreshSoon` for what changes by itself, `V:Refresh` for a click.
+- The world map: `M:Redraw()` at once for a click; `M:Tick` and the first opening (`M.Make`) through the line; after `M.FILLS_NEW` new strips the areas left come in the next frame.
+- "--- turns" in the diagnostics: frames over 8, 16 and 33 ms of Flow's, what was in the worst, who was the dearest how often. Tests: `Modules/Tests/Turns.lua`.
 - `Modules/Nav/PlanJob.lua` (`ns.planJob`) makes the route's plan: one job at a time, `PJ.MS` (3) of each frame, `PJ.HAND_MS` for what the player asked for by hand, which goes first (`PJ.Hurry`: the Flow Router opened). `N.StartRoute`
   begins it, `N.PlanRoute` is the work, `N.NoteRoute` shows it, whole. What changes meanwhile (`N.planDirty`) begins it again, `N.REPLANS` times at most, then it's finished and the next one is due. It stands still in a fight unless asked for by hand.
 - The planner stops at `rest()` (`P.Rest`). It works on copies of the steps, and while it stands still everything it keeps in a file's locals is put aside (`capture`, `install`; another file's with `P.Aside(take, back)`), so a preview or a look at
@@ -2154,6 +2163,8 @@ Three questions for anything new that starts by itself:
 3. **Neither?** A plain timer, for what only waits for the game and takes under 2 ms.
 
 **Leaving** in a fight, or in a group inside a dungeon, is quick (`RT.Short`): no self-tests, of the diagnostics only `D.QUICK`, and their second line says CUT SHORT.
+
+**The snapshot after a login** is read a piece a frame, outside fights: a section's long loop calls `ns.diag.Rest()` between two things (never inside a `pcall`). One whose longest piece was over `D.PIECE` (8) ms last time isn't read while you play, only as you leave and by `/flow dump` (`ns.db.diag.took`, 26.53.66).
 
 **Pauses** (`Modules/Pauses.lua`, `ns.pauses`): the whole session is watched. A frame over 100 ms, and twice what frames have been taking, is kept with Flow's timed work in it (`ns.perf.Tick`), the game's add-on profiler where it's on, and what was going
 on; loading screens and typed self-test runs are left out. "--- pauses": how many an hour, how many Flow's (half of it or more), the job behind most, the last 20, the six sessions before. More than twice as many an hour as in those: the problems list. Only

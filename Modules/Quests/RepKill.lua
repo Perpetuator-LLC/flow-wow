@@ -534,7 +534,7 @@ function RK.OnMessage(msg)
     RK.Settle(RK.state, now)
     local dead = RK.DeadTarget() or RK.RecentDead(now)
     if dead then RK.SeeKill(RK.state, store(), dead, now) end
-    C_Timer.After(0.3, function()
+    ns.perf.Later(0.3, function()
         local npcId, why = RK.OnChange(RK.state, store(), change, now, busy(GetTime()), RK.HasBonus())
         hear(msg, npcId and ("creature " .. npcId) or why)
         -- (The game's own words, the first few a session, in the diagnostics: what Forever says and

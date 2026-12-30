@@ -40,7 +40,7 @@ end
 -- You're looking at it now (the Flow Router opened): the bigger share.
 function PJ.Hurry(key)
     local j = PJ.Is(key)
-    if j then j.hand = true; if j.handle then j.handle.ms = PJ.HAND_MS end end
+    if j then j.hand = true; if j.handle then j.handle.ms, j.handle.hand = PJ.HAND_MS, true end end
 end
 
 -- Pure: does a job stand still for this fight? since: seconds it has stood still for it
@@ -78,16 +78,16 @@ end
 local function begin(job)
     running = job
     local held = 0
-    local after = PJ.later or C_Timer.After
+    local after = PJ.later or ns.turns.After   -- (26.53.66: in Flow's one line)
     -- Between two frames: is it still wanted, and is this the moment?
-    local function later(_, go)
+    local function later(_, go, h)
         local function look()
             if running ~= job then return end
             if job.stale and job.stale(job) then drop(job); nextJob() return end
-            if PJ.Waits(ns.InFight(), job.hand, held) then held = held + 0.5; after(0.5, look) return end
+            if PJ.Waits(ns.InFight(), job.hand, held) then held = held + 0.5; after(0.5, look, h) return end
             go()
         end
-        after(0, look)
+        after(0, look, h)
     end
     local function done(ok, res)
         local h = job.handle
@@ -107,7 +107,7 @@ local function begin(job)
         ns.planner.JobBegins()
         return job.run({ due = due, breathe = breathe })
     end, done, later)
-    job.handle.ms = job.hand and PJ.HAND_MS or PJ.MS
+    job.handle.ms, job.handle.hand = job.hand and PJ.HAND_MS or PJ.MS, job.hand and true or nil
 end
 function nextJob()
     if running then return end
@@ -141,11 +141,11 @@ function PJ.Inline(run, ms)
         table.insert(waiting, 1, r)
     end
     local now = debugprofilestop or function() return 0 end
-    local t0 = now()
-    local rests = { due = function() return now() - t0 >= (ms or PJ.MS) end, breathe = function() coroutine.yield() end }
+    local t0, share = now(), 0
+    local rests = { due = function() return now() - t0 >= share end, breathe = function() coroutine.yield() end }
     local co = coroutine.create(function() ns.planner.JobBegins(); return run(rests) end)
     while true do
-        t0 = now()
+        t0, share = now(), ns.turns.Share(ms or PJ.MS)
         local ok, res = coroutine.resume(co)
         if not ok then
             ns.planner.JobOver()

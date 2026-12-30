@@ -163,7 +163,7 @@ local pending = false
 local function soon()
     if pending then return end
     pending = true
-    C_Timer.After(2, function() pending = false; pcall(H.SendMine) end)
+    ns.perf.Later(2, function() pending = false; pcall(H.SendMine) end)
 end
 
 -------------------------------------------------------------------------------
@@ -500,7 +500,7 @@ function H:Publish(plan)
     if now - lastOrderAt < 2 then
         if not H.publishSoon then
             H.publishSoon = true
-            C_Timer.After(2, function() H.publishSoon = false; if ns.nav then pcall(H.Publish, H, ns.nav.plan) end end)
+            ns.perf.Later(2, function() H.publishSoon = false; if ns.nav then pcall(H.Publish, H, ns.nav.plan) end end)
         end
         return
     end
@@ -707,7 +707,7 @@ local function onRoster()
     if GetTime() - lastSentAt > 5 then H.SendMine(true) end   -- (roster updates come in bursts)
 end
 
-ns:On("GROUP_ROSTER_UPDATE", function() C_Timer.After(1, onRoster) end)
+ns:On("GROUP_ROSTER_UPDATE", function() ns.perf.Later(1, onRoster) end)
 ns:On("PLAYER_ENTERING_WORLD", function() ns.perf.After(3, onRoster) end)
 ns:On("QUEST_LOG_UPDATE", soon)
 ns:On("QUEST_ACCEPTED", soon)

@@ -70,7 +70,8 @@ registry first, or add one.
   tests, and whose the long frames after were. A test over 20 ms or a diagnostics section over 20 ms is on it or in "slowest tests":
   make it cheaper when you're there. What Flow does after a login stands in one line, a job at a time (26.53.54, `ns.startUp.Queue`, or
   `ns.perf.After`, which joins it): never a timer of its own for real work. What must work in the first frame, in a fight too, is a `firstUp`
-  registration (docs/ARCHITECTURE.md, "What starts when"). "--- pauses" has every long frame of the session and whose it was: read it each time.
+  registration (docs/ARCHITECTURE.md, "What starts when"). While you play, all of Flow's background work shares 8 ms of a frame (26.53.66, `Modules/Turns.lua`,
+  docs/ARCHITECTURE.md "Route refresh"): use `ns.perf.Spread`, `Later`, `Soon`, `NewTicker` or `SetOnUpdate` with a time, never `C_Timer.After(0, ...)`. "--- turns" counts the frames that had more. "--- pauses" has every long frame of the session and whose it was: read it each time.
 - The saved file is written when the game reloads or logs out, so it shows the **previous**
   session. Ask the player to `/reload` (twice if you need the run that includes your change).
 - Useful in game: `/console scriptErrors 1`, `/flow api` (which APIs this client has),

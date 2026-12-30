@@ -270,11 +270,8 @@ function M.ShortLabel(label)
     s = s:gsub(" %[%d+%]", "")
     return s
 end
-local function pin(c, x, y, label, color, stop, top, target)
-    nPins = nPins + 1
-    local p = pins[nPins]
-    if not p then
-        p = CreateFrame("Button", nil, c)
+function M.NewPin(c)
+        local p = CreateFrame("Button", nil, c)
         -- A small round point: dark ring + coloured dot (the portrait mask
         -- is a white circle, tinted).
         p:SetSize(11, 11)
@@ -350,8 +347,12 @@ local function pin(c, x, y, label, color, stop, top, target)
             end
             ns.nav:OpenStop(g, self)
         end)
-        pins[nPins] = p
-    end
+        return p
+end
+local function pin(c, x, y, label, color, stop, top, target)
+    nPins = nPins + 1
+    local p = pins[nPins]
+    if not p then p = M.NewPin(c); pins[nPins] = p end
     p.stop = stop
     p.fx, p.fy, p.raised = x, y, nil   -- (where it is on the map shown: Shift-click shares it)
     p:SetAlpha(1)
@@ -916,6 +917,9 @@ M._shapeBuilds = 0   -- (tests)
 -- rest). A redraw spends M.SHAPES_MS on new shapes; the areas left over come a moment later, all at once, worked out a few ms a
 -- frame (shapesSoon). The route's lines and points never wait for them.
 M.SHAPES_MS = 3
+-- (26.53.66) And their strips: hundreds of them put in place at once were a long frame by themselves. After this many new
+-- ones a redraw leaves the areas that are left to the next frame; the ones there stay as they are, so it only adds.
+M.FILLS_NEW, M.fillsSet = 300, 0
 local shapesReady = {}               -- worked out between two redraws, for the next
 local shapesOwed, shapesSpent = nil, 0   -- during a redraw: { { goal, routePt, allPatches } } left for later, and ms spent (nil: work out all)
 local shapesJob
@@ -1033,6 +1037,7 @@ local function fill(c, rows, color, alpha)
         end
         if t.rows ~= rows or t.at ~= i or t.w ~= w or t.h ~= h then
             t.rows, t.at, t.w, t.h = rows, i, w, h
+            M.fillsSet = M.fillsSet + 1
             t:ClearAllPoints()
             t:SetPoint("TOPLEFT", c, "TOPLEFT", rows[i] * w, -rows[i + 1] * h)
             t:SetPoint("BOTTOMRIGHT", c, "TOPLEFT", rows[i + 2] * w, -rows[i + 3] * h)
@@ -1053,6 +1058,7 @@ end
 -- A step at one place has a small region round it, when it's the one you're on or point at.
 local function drawArea(c, mapID, goal, level, label, routePt, allPatches)
     if not goal then return end
+    if shapesOwed and M.fillsSet >= M.FILLS_NEW then M.moreAreas = true return end   -- (in the next frame: M.Rest)
     local strong = level == "lit" or level == "plain"
     if not (goal.area and goal.points and goal.points[1]) and not (strong and (routePt or goal.points and goal.points[1])) then return end
     local color, look = ns.areaColors.Of(goal) or (level == "lit" and theme().hover or theme().route), M.AREA_LEVELS[level]
@@ -3620,7 +3626,16 @@ local function drawOverview(c, mapID, plan, T)
 end
 
 M._Drawn = function() return nPins, nLines, nBlobs + nFills, nGroups end   -- (tests: what the last draw put on the map)
-local function fullDraw()
+-- (26.53.66) By part in /flow perf: a redraw took 80 ms once, and nothing said of what.
+M.drawMark = ns.perf.Marker("world map (full redraw)")
+M.areaCost = { cost = 0 }
+-- The areas a redraw had no room for: the next one adds them.
+function M.Rest()
+    ns.turns.Once("world map: more areas", function() if M.MapOpen() then pcall(M.Redraw, M) end end, M.areaCost)
+end
+-- rowsLater: the Flow Router's rows beside the map in a frame of their own (nobody clicked: M:Tick)
+local function fullDraw(rowsLater)
+    M.drawMark()
     local c = canvas()
     if not (c and M.MapOpen() and ns.nav and ns.db.nav.mapRoute ~= false) then return end
     pcall(M.Banner, WorldMapFrame:GetMapID())
@@ -3650,6 +3665,7 @@ local function fullDraw()
     M.overview = nil
     shapesNext = {}
     shapesOwed, shapesSpent = ns.planJob.On() and {} or nil, 0
+    M.fillsSet, M.moreAreas = 0, nil
     local mapID = WorldMapFrame:GetMapID()
     changed(last, c, mapID, pointedKey())   -- remember what this draw is of
     links.px, links.py = toMap(ns.nav:PlayerPos(), mapID)
@@ -3678,6 +3694,7 @@ local function fullDraw()
         -- The areas: which ones, and how solid, is MapAreas.lua's (a switch of their own, in either look).
         -- The step you're on and the one you point at: every place its mobs live, each spot, a patrol's path; a later
         -- step: the patch the route goes to. Each in its own colour (AreaColors.lua). Drawn last = on top.
+        M.drawMark("what's on it")
         for _, e in ipairs(ns.mapAreas.Plan({ plan = plan, on = ns.mapAreas.On(), clean = trailOn(), pointed = pointed, soloAt = soloAt,
             none = wayOnly or overview or offAlone or none, follows = M.FollowsYou,
             visible = function(i) return ns.nav:StopVisible(i, false) end,
@@ -3686,6 +3703,7 @@ local function fullDraw()
             drawArea(c, mapID, s.goal, e.level, labels[e.i], ns.nav.LeadSpot(s), e.all)
             if e.spots and ns.mobSpots then pcall(ns.mobSpots.Map, c, mapID, s.goal, s, ns.areaColors.Of(s.goal) or (e.level == "lit" and T.hover or T.route), M) end
         end
+        M.drawMark("areas")
         if wayOnly then
             drawWaypoint(c, mapID)
             if profPin then profPin:Hide() end
@@ -3723,7 +3741,9 @@ local function fullDraw()
     end
     for i = nLines + 1, oldLines do lines[i]:Hide() end
     for i = nPins + 1, oldPins do pins[i]:Hide() end
+    M.drawMark("route")
     if not trailOn() then pcall(declutter) end   -- labels push apart (a disc has no label to place)
+    M.drawMark("labels")
     for i = nBlobs + 1, oldBlobs do blobs[i]:Hide() end
     for i = nFills + 1, oldFills do fills[i]:Hide(); fills[i].on = false end
     if blobWatch:IsShown() and blobWatch.disc and blobWatch.disc:IsShown() then M.DotEnter(blobWatch.disc) end   -- (still under the mouse: still lit)
@@ -3732,16 +3752,46 @@ local function fullDraw()
     shapes = shapesNext   -- area shapes not drawn this time are dropped
     local owed = shapesOwed
     shapesOwed = nil
-    if owed and #owed > 0 then shapesSoon(c, mapID, owed) end
+    if owed and #owed > 0 then shapesSoon(c, mapID, owed) elseif M.moreAreas then M.Rest() end
     drawTrail()
-    updateList()
+    M.drawMark("path")
+    if rowsLater and ns.planJob.On() then
+        ns.perf.Soon("world map: the Flow Router's rows", function() if M.MapOpen() then updateList() end end)
+    else
+        updateList()
+    end
+    M.drawMark("the Flow Router's rows")
 end
+-- (26.53.66) Before the first draw of a session, its parts are made: the points, the Flow Router beside the map. A few ms a
+-- frame, so the map opens at once and the route is on it a moment later. -> true when there was something to make
+function M.Make(done)
+    local c = canvas()
+    if host or not (c and ns.planJob.On() and ns.nav and ns.db.nav.mapRoute ~= false) then return false end
+    host = CreateFrame("Frame", nil, c)
+    host:SetAllPoints(c)
+    host:EnableMouse(false)
+    local h = ns.perf.Spread("world map: made for the first time", function(rest)
+        for i = #pins + 1, math.min(#(ns.nav.plan or {}), M.PINS_FIRST) do
+            pins[i] = M.NewPin(c)
+            pins[i]:Hide()
+            rest()
+        end
+        if ns.nav:PlayerPos() then
+            list = list or buildList()
+            rest()
+            button = button or buildButton()
+        end
+    end, done)
+    h.hand = true
+    return true
+end
+M.PINS_FIRST = 25
 
 -- Everything drawn again: on a click, hover, preview, colour or waypoint
 -- change (whoever calls it), and when the map opens.
-function M:Redraw()
+function M:Redraw(rowsLater)
     ns.startUp.Need("route")   -- (you look at the map just after a load: the route is gathered now)
-    fullDraw()
+    fullDraw(rowsLater)
 end
 
 -- The map's 0.5 s tick. Only when something on it changed (changed())
@@ -3790,8 +3840,16 @@ local function keepUp()
     return false
 end
 keepUp = ns.perf.Wrap("world map (keeping up with you)", keepUp)
+-- (26.53.66) What nobody clicked for has a frame with room for it: the route changed, or you walked on.
+M.tickCost = { cost = 0 }
 function M:Tick()
-    if keepUp() then M:Redraw() end
+    if not keepUp() then return end
+    if not ns.planJob.On() then M:Redraw() return end
+    ns.turns.Once("world map: redraw", function()
+        if not M.MapOpen() then return end
+        local ok, err = pcall(M.Redraw, M, true)
+        if not ok then M.NoteError("drawing the map", err) end
+    end, M.tickCost)
 end
 
 -- Highlight one step for a few seconds (opened from the tracker or arrow menu).
@@ -3878,7 +3936,9 @@ ns:OnLoad(function()
         if WorldMapFrame and WorldMapFrame:IsShown() then
             -- Just opened: draw it all; open: keep up (cheap unless it changed).
             local ok, err
-            if open then ok, err = pcall(M.Tick, M) else ok, err = pcall(M.Redraw, M) end
+            if open then ok, err = pcall(M.Tick, M)
+            elseif M.Make(function() if M.MapOpen() then pcall(M.Redraw, M, true) end end) then ok = true
+            else ok, err = pcall(M.Redraw, M, true) end
             if not ok then M.NoteError("drawing the map", err) end
             open = true
         else

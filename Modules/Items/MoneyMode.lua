@@ -164,7 +164,7 @@ local function keyName()
 end
 local function arrive(where)
     if not MM.On() then return end
-    C_Timer.After(1.5, function()
+    ns.perf.Later(1.5, function()
         memo.at = -10
         local m = MM.Now()
         if not m then return end

@@ -462,7 +462,7 @@ function W.Recount()
     local list, o, zi, qi = W.zones, nil, 1, 0
     local kinds = {}
     local function step()
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, step) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, step) return end
         if W.zones ~= list then W.recounting = false W.stale = true return end   -- (another level's zones came)
         local ok, err = pcall(function()
             o = o or W.AskNow()
@@ -474,7 +474,7 @@ function W.Recount()
                 kinds[q] = W.Kind(q, o) or false
             end
         end)
-        if ok and list[zi] then C_Timer.After(0, step) return end
+        if ok and list[zi] then ns.perf.Later(0, step) return end
         W.recounting, W.countedAt = false, GetTime()
         if ns.zonesLeft then ns.zonesLeft.Recount() end   -- (26.52.81: and what is left in the zones you ticked)
         if not ok then ns:Log("route", "zones: " .. tostring(err)) return end
@@ -495,7 +495,7 @@ function W.Recount()
                 #names > 0 and table.concat(names, ", ") or "none"))
         end
     end
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
 end
 for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do ns:On(ev, function() W.stale = true end) end
 
@@ -620,7 +620,7 @@ function W.Scan(force)
         return (q.level or 0) > level + W.ABOVE and (q.minLevel or 0) <= level and D and D.Fits and D.Fits(id) == true or false
     end
     local function step()
-        if i == 1 and D and D.Indexing and D.Indexing() then C_Timer.After(1, step) return end   -- (which quests are a dungeon's isn't known yet)
+        if i == 1 and D and D.Indexing and D.Indexing() then ns.perf.Later(1, step) return end   -- (which quests are a dungeon's isn't known yet)
         local last = math.min(#ids, i + W.CHUNK - 1)
         for k = i, last do
             local id = ids[k]
@@ -645,12 +645,12 @@ function W.Scan(force)
             end
         end
         i = last + 1
-        if i <= #ids then C_Timer.After(0, step) return end
+        if i <= #ids then ns.perf.Later(0, step) return end
         W.scanning, W.forLevel = false, level
         pcall(finish, zones)
         pcall(W.FinishEvery, every)
     end
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
 end
 
 -- The zones with quests for your level, by the zone map the route uses
@@ -711,4 +711,4 @@ function W.MenuItems(max)
 end
 
 ns:On("PLAYER_ENTERING_WORLD", function() ns.startUp.Queue("where next", "advice", function() pcall(W.Scan) end, 20, { after = "route" }) end)
-ns:On("PLAYER_LEVEL_UP", function() if C_Timer then C_Timer.After(10, function() pcall(W.Scan, true) end) end end)
+ns:On("PLAYER_LEVEL_UP", function() if C_Timer then ns.perf.Later(10, function() pcall(W.Scan, true) end) end end)

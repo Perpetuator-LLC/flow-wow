@@ -750,16 +750,16 @@ ns:On("PLAYER_ENTERING_WORLD", function()
     remindedOnce = true
     ns.perf.After(25, function() pcall(remind, "login") end)
 end)
-ns:On("PLAYER_LEVEL_UP", function() C_Timer.After(3, function() pcall(remind, "level") end) end)
+ns:On("PLAYER_LEVEL_UP", function() ns.perf.Later(3, function() pcall(remind, "level") end) end)
 ns:On("SKILL_LINES_CHANGED", function()
     if P.skillTimer then return end
     P.skillTimer = C_Timer.NewTimer(2, function() P.skillTimer = nil; pcall(remind, "change") end)
 end)
-ns:On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(3, function() pcall(remind, "town") end) end)
+ns:On("ZONE_CHANGED_NEW_AREA", function() ns.perf.Later(3, function() pcall(remind, "town") end) end)
 ns:On("PLAYER_REGEN_ENABLED", function()
     local why = waiting
     waiting = nil
-    if why then C_Timer.After(2, function() pcall(remind, why) end) end
+    if why then ns.perf.Later(2, function() pcall(remind, why) end) end
 end)
 
 ns.commands.professions = function(arg)

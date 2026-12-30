@@ -745,7 +745,7 @@ local function buildIndex()
         end
     end)
     local function step()
-        if InCombatLockdown() then C_Timer.After(1, step) return end
+        if InCombatLockdown() then ns.perf.Later(1, step) return end
         local ok, err = coroutine.resume(co)
         if not ok then
             indexState = "failed"
@@ -758,7 +758,7 @@ local function buildIndex()
             -- A run you prepared before the index was ready: its steps now.
             if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("dungeon list ready") end
         else
-            C_Timer.After(0, step)
+            ns.perf.Later(0, step)
         end
     end
     step()
@@ -1637,8 +1637,8 @@ local function runSpread(low, done)
             ns:Log("quests", (low and "lower level " or "") .. "dungeon runs failed: " .. tostring(r))
         end
     end, function(_, go)
-        local function look() if InCombatLockdown() then C_Timer.After(1, look) else go() end end
-        C_Timer.After(0, look)
+        local function look() if InCombatLockdown() then ns.perf.Later(1, look) else go() end end
+        ns.perf.Later(0, look)
     end)
     working[low].ms = D.SPREAD_MS
 end

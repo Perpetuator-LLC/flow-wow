@@ -189,7 +189,7 @@ local function look(event)
     if (new > 0 or gone > 0) and ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("an NPC's own quests") end
 end
 for _, ev in ipairs({ "GOSSIP_SHOW", "QUEST_DETAIL" }) do
-    ns:On(ev, function() C_Timer.After(0.3, function() pcall(look, ev) end) end)
+    ns:On(ev, function() ns.perf.Later(0.3, function() pcall(look, ev) end) end)
 end
 
 -- Has a quest Flow saw offered gone from its NPC? -> the day it went, or nil.

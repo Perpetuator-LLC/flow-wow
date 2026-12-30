@@ -306,9 +306,12 @@ function T.Objectives(id)
     return out
 end
 
-function T.Now()
+-- rest (26.53.66): called between two quests, for a caller that works a few ms a frame (nil: in one go).
+function T.Now(rest)
     local QR, QG, F, Q = ns.questReview, ns.questBags, ns.focus, ns.quests
-    local okR, rows = pcall(QR.Rows)
+    local call = rest and ns.perf.Try or pcall
+    local okR, rows = call(QR.Rows, rest)
+    if rest then rest() end
     local ctx = { objectives = T.Objectives, bagSlots = QG and QG.SlotsByQuest and QG.SlotsByQuest() or {} }
     if F and F.SetAside then
         local okA, all, words = pcall(F.SetAside)
@@ -319,9 +322,10 @@ function T.Now()
     end
     if Q and Q.FreeSlots then ctx.free, ctx.max = ns.leanLog.Slots() end
     if ns.leftovers and ns.leftovers.Now then
-        local okL, left = pcall(ns.leftovers.Now)
+        local okL, left = call(ns.leftovers.Now, rest)
         ctx.leftovers = okL and left or {}
     end
+    if rest then rest() end
     return T.Build(okR and rows or {}, T.HeldNow(), ctx)
 end
 
@@ -397,8 +401,8 @@ function T.Advice(b)
     return out
 end
 ns:Register("advisor", "tidy", {
-    check = function()
-        local ok, b = pcall(T.Now)
+    check = function(rest)
+        local ok, b = (rest and ns.perf.Try or pcall)(T.Now, rest)
         return ok and T.Advice(b) or {}
     end,
 })

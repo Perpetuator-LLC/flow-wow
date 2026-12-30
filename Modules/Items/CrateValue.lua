@@ -564,7 +564,7 @@ function CV.ReadShop()
     end
     return n
 end
-ns:On("MERCHANT_SHOW", function() C_Timer.After(0.4, function() pcall(CV.ReadShop) end) end)
+ns:On("MERCHANT_SHOW", function() ns.perf.Later(0.4, function() pcall(CV.ReadShop) end) end)
 
 -- What a hand-in pays: the quest window's required items (QUEST_PROGRESS) and its rewards (QUEST_COMPLETE),
 -- kept for each item it took once the quest is handed in.

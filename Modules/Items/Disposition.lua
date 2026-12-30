@@ -621,7 +621,9 @@ local function warmStart()
     -- midway (a bag change, a price read) began again with your bags only, the functions left with
     -- D.WhenWarm(fn, true) ran with the bank undecided, and D.Warmed(true) then said no (the self-test
     -- of 13 Dec: "all decided, the bank's things too: got false", 59 left).
-    local bank = warm.wantBank or warm.bank
+    -- (26.53.66) Not when they were all decided and nobody has asked for them since: once asked for, the whole bank was
+    -- decided again after every corpse looted, for nobody.
+    local bank = warm.wantBank or warm.bank and warm.i <= warm.n
     if warm.i <= warm.n then D.warmAgain = D.warmAgain + 1 end
     wipe(warm.list)
     warm.i, warm.n, warm.pending, warm.bank = 1, 0, false, false
@@ -693,15 +695,23 @@ end
 -- (26.53.32) Pure: do they wait? In a dungeon or a raid, for the end of the fight. (One asked for by itself, a tooltip or a
 -- sale, is decided there and then, as ever: D:Decide.)
 function D.WarmHolds(paused, fight) return paused and fight and true or false end
+-- (26.53.66) Its share comes from the one line (Turns.lua). Somebody waits for them at a vendor (D.Hurry): before the rest,
+-- and more a frame. Not while Flow sells: each thing sold forgets them all, and they're asked for when the sale is over.
+D.warmTurn = { slack = 1 }
+function D.Hurry() D.warmTurn.hand = true end
 do
-    local step = ns.perf.Wrap(D.WARM_PERF, function() D.WarmStep() end)
+    local step = ns.perf.Wrap(D.WARM_PERF, function()
+        local h = D.warmTurn
+        if D.WarmStep(ns.turns.Share(h.hand and ns.planJob.HAND_MS or D.WARM_MS, h.slack)) then h.hand = nil end
+    end)
     local driver = CreateFrame("Frame")
+    local work = ns.turns.Worker(function() return warm.pending or warm.i <= warm.n or warm.waiting[1] ~= nil end, step, D.warmTurn)
     ns.perf.SetOnUpdate(driver, function()
         if not (warm.pending or warm.i <= warm.n or warm.waiting[1]) then return end
-        if D.WarmHolds(ns.Paused(), ns.InFight()) then return end
+        if D.WarmHolds(ns.Paused(), ns.InFight()) or ns.vendor and ns.vendor.Selling() then return end
         local RK = ns.routeKeep
         if RK and RK.FirstWait and RK.FirstWait() then return end   -- (26.52.36: the route's first keep list is on its way)
-        step()
+        work()
     end)
 end
 

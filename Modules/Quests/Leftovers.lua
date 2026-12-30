@@ -169,17 +169,20 @@ ns:Register("advisor", "leftovers", {
 })
 
 function L.Lines()
-    local list, could = L.Now()
+    local rest = ns.diag and ns.diag.Rest or function() end   -- (26.53.66: the snapshot after a login reads it over frames)
+    local list, could = L.Now(rest)
     if not could then return { "leftover quest items: Flow needs its quest data (Questie) to check" } end
     local out = { string.format("leftover quest items: %d in your bags that no quest in your log asks for", #list) }
     local okI, rows = pcall(function() return ns.disposition:Inventory() end)
     for _, r in ipairs(okI and rows or {}) do
+        rest()
         local okQ, titles = pcall(L.QuestFor, r.id)
         if okQ and titles and tostring(r.kind or ""):find("^Quest") then
             out[#out + 1] = string.format("  for a quest in your log: %d x %s [%d]: %s", r.count or 1, tostring(r.name), r.id, table.concat(titles, ", "))
         end
     end
     for _, it in ipairs(list) do
+        rest()
         local okA, what, why = pcall(L.For, it.id, it.name, it.sell)
         out[#out + 1] = string.format("  %d x %s [%d]: %s", it.count, tostring(it.name), it.id, okA and what and (what .. ": " .. tostring(why)) or "no advice")
         local okR, related = pcall(L.Related, it.id)
@@ -360,7 +363,7 @@ function L.StartScan(itemId, more)
             end
         end
         sc.i = last + 1
-        if sc.i <= #sc.ids then C_Timer.After(0, step) return end
+        if sc.i <= #sc.ids then ns.perf.Later(0, step) return end
         for want, found in pairs(sc.want) do L.scan[want] = found end
         L.scanning = nil
         needsAt = -100
@@ -376,7 +379,7 @@ function L.StartScan(itemId, more)
         end
     end
     sc.step = step   -- (tests)
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
 end
 -- Pure: one list of quest ids from the quest data's own and the scan's.
 function L.MergeIds(own, scanned)

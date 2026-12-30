@@ -387,7 +387,7 @@ local function moved()
     ns:Log("dungeon", "tracker: left " .. tostring(was) .. " with " .. #lines .. " quest(s) not done")
     DT.lastLeft = { name = was, n = #lines, at = time() }
 end
-local function soon() if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(moved) end) end end
+local function soon() if C_Timer and C_Timer.After then ns.perf.Later(2, function() pcall(moved) end) end end
 ns:On("PLAYER_ENTERING_WORLD", soon)
 ns:On("ZONE_CHANGED_NEW_AREA", soon)
 ns:On("PLAYER_UNGHOST", soon)   -- (26.52.120: brought back outside is leaving too)
@@ -397,7 +397,7 @@ local queued = false
 ns:On("QUEST_LOG_UPDATE", function()
     if not DT.wasIn or queued or not (C_Timer and C_Timer.After) then return end
     queued = true
-    C_Timer.After(0.25, function()
+    ns.perf.Later(0.25, function()
         queued = false
         if ns.routeTracker and ns.routeTracker.Refresh then pcall(ns.routeTracker.Refresh, ns.routeTracker) end
     end)

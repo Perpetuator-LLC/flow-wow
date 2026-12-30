@@ -488,7 +488,7 @@ ns:PerCharacter("crafting", { later = true, adopt = function(old, _, current)
 end })
 
 for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE" }) do
-    ns:On(ev, function() C_Timer.After(0.3, function() R:Record() end) end)
+    ns:On(ev, function() ns.perf.Later(0.3, function() R:Record() end) end)
 end
 
 -- Learning a recipe at a trainer doesn't open the profession window, so the

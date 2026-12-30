@@ -24,10 +24,14 @@ local button
 
 -- rest (26.53.55): the caller spreads this over frames: rest() may stop here for the next one. It's called between the
 -- advisors, and each one gets it for its own long lists (check(rest)).
-function Adv:Collect(rest)
+-- ready (26.53.66): stands still until everything in your bags and bank has its verdict (Adv.Start). Half the advisors go
+-- through them, and the first after a bag change decided all of them in its one piece: 60 ms.
+function Adv:Collect(rest, ready)
     local out = {}
     local call = rest and ns.perf.Try or pcall
+    Adv.shared = {}   -- (what one advisor worked out and the next would again: Materials.lua)
     for key, a in ns:Each("advisor") do
+        if ready then ready() end
         Adv.asking = key   -- (whose piece of the frame it is: Adv.Start)
         if rest then rest() end
         local ok, list = call(a.check, rest)
@@ -45,6 +49,7 @@ function Adv:Collect(rest)
             ns:Debug("advisor " .. key .. ": " .. tostring(list))
         end
     end
+    Adv.shared = nil
     table.sort(out, function(a, b) return (a.importance or 0) > (b.importance or 0) end)
     return out
 end
@@ -399,12 +404,13 @@ function Adv:Refresh(asked, done)
 end
 Adv.MS, Adv.HAND_MS = 3, 6   -- a frame's share, in ms (HAND_MS: you're looking at the list)
 Adv.slow = {}                -- { [advisor] = its longest piece of a frame, in ms } (the diagnostics)
+Adv.READY = 8                -- seconds a list waits for the verdicts at most, in all
 local job
 function Adv.Start(asked, done)
     if job then
         -- (One is under way: this one's answer is that one's, and what changed meanwhile comes with the next.)
         if done then job.done[#job.done + 1] = done end
-        if asked then job.asked, job.h.ms = true, Adv.HAND_MS end
+        if asked then job.asked, job.h.ms, job.h.hand = true, Adv.HAND_MS, true end
         return true
     end
     local mine = { done = { done }, asked = asked or false }
@@ -414,26 +420,35 @@ function Adv.Start(asked, done)
         if who and ms > (Adv.slow[who] or 0) then Adv.slow[who] = ms end
     end
     local list
-    local function later(_, go)
+    local function later(_, go, h)
         -- (A fight: the rest of it waits till it's over, unless you're looking at it.)
         local function look()
             if job ~= mine then return end
-            if ns.InFight() and not mine.asked then C_Timer.After(1, look) return end
+            if ns.InFight() and not mine.asked then (Adv.later or ns.turns.After)(1, look, h) return end
             at = clock()
             go()
         end
-        (Adv.later or C_Timer.After)(0, look)
+        (Adv.later or ns.turns.After)(0, look, h)
     end
-    mine.h = ns.perf.Spread("Flow Improvements", function(breathe)
+    mine.h = ns.perf.Spread("Flow Improvements", function(breathe, _, wait)
         at = clock()
+        local D, since = ns.disposition, GetTime()
         list = Adv:Collect(function()
             take()
             breathe()
             who, at = Adv.asking, clock()
+        end, function()
+            while not D.Warmed(true) and GetTime() - since < Adv.READY do
+                if mine.asked then D.Hurry() end
+                take()
+                who = nil
+                if not wait() then break end
+                at = clock()
+            end
         end)
         take()
     end, function(ok, err)
-        job = nil
+        job, Adv.shared = nil, nil
         if not ok then ns:Log("advisor", "the list: " .. tostring(err)) return end
         items = list
         Adv.listed, Adv.gatheredAt = true, GetTime()
@@ -443,7 +458,7 @@ function Adv.Start(asked, done)
             if not okD then ns:Log("advisor", tostring(errD)) end
         end
     end, later)
-    mine.h.ms = asked and Adv.HAND_MS or Adv.MS
+    mine.h.ms, mine.h.hand = asked and Adv.HAND_MS or Adv.MS, asked and true or nil
     job = mine
     return true
 end
@@ -502,7 +517,7 @@ local function schedule(ev)
     local at = now + Adv.Wait(Adv.IsOpen(), ev == nil or Adv.SOON[ev] == true, Adv.Enabled(), Adv.gatheredAt and now - Adv.gatheredAt)
     if dueAt and dueAt <= at then return end
     dueAt = at
-    C_Timer.After(at - now, function()
+    ns.perf.Later(at - now, function()
         if dueAt ~= at then return end
         dueAt = nil
         pcall(Adv.Refresh, Adv)
@@ -692,7 +707,7 @@ function Adv.ShowItemLink(hyper, tries)
     local id = tonumber(tostring(hyper):match("^item:(%d+)"))
     if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     Adv.itemWait = hyper
-    C_Timer.After(0.5, function()
+    ns.perf.Later(0.5, function()
         if Adv.itemWait == hyper then Adv.ShowItemLink(hyper, tries) end
     end)
 end

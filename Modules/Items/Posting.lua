@@ -1517,7 +1517,7 @@ function P.RefreshShown()
     local H = ns.auctionHub
     return (H and H.IsOpen and H.IsOpen()) or (frame and frame:IsShown()) or false
 end
-function P.Later(secs, fn) if C_Timer and C_Timer.After then C_Timer.After(secs, fn) else fn() end end   -- (the self-tests stand in for it)
+function P.Later(secs, fn) if C_Timer and C_Timer.After then ns.perf.Later(secs, fn) else fn() end end   -- (the self-tests stand in for it)
 function P.RefreshSoon(secs, why)
     if why == "bags" then P.refreshBags = true end
     if P.refreshDue then return end

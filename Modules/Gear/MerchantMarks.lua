@@ -93,7 +93,9 @@ local said = {}        -- [item link] = true: already told this session
 local retried = false
 MM.marked = 0          -- (diagnostics, tests)
 
-local function update()
+local update
+-- rest (26.53.66): between two items, over frames: ten pieces weighed for every spec were one frame's work as a vendor opened.
+local function mark(rest)
     if not (MerchantFrame and MerchantFrame:IsShown() and GetMerchantItemLink) then return end
     if ns.db.gear and ns.db.gear.enabled == false then hideAll() return end
     -- The buyback tab shows other items on the same buttons: no badges there.
@@ -107,6 +109,10 @@ local function update()
     local missing, marked, ups = false, 0, {}
     for i = 1, MM.BUTTONS do
         local b = button(i)
+        if rest then
+            rest()
+            if not MerchantFrame:IsShown() then return end
+        end
         if b then
             local index = MM.Index(page, perPage, i)
             local link = (i <= perPage and index <= total) and GetMerchantItemLink(index) or nil
@@ -134,13 +140,22 @@ local function update()
     if line then ns:Print(line) end
     if missing and not retried then
         retried = true
-        C_Timer.After(0.5, function() pcall(update) end)
+        ns.perf.Later(0.5, function() pcall(update) end)
     end
+end
+local job
+function update()
+    if job then job.Stop(); job = nil end   -- (another page: begun again)
+    if not ns.planJob.On() then mark() return end
+    local mine
+    mine = ns.perf.Spread("vendor: upgrade marks", mark, function() if job == mine then job = nil end end)
+    mine.hand = true
+    job = mine
 end
 
 local function schedule()
     retried = false
-    C_Timer.After(0, function() pcall(update) end)
+    ns.perf.Later(0, function() pcall(update) end)
 end
 MM._update = update   -- (tests)
 

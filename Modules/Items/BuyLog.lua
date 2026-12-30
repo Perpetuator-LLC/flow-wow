@@ -219,7 +219,7 @@ function BL.Snap()
     end
     BL.snap = s
     -- (After every read, so what arrived is crossed off and the route follows: a timer of its own could look before it.)
-    if not testing() then C_Timer.After(0.1, function() pcall(BL.MailRead); replan("the mailbox was read") end) end
+    if not testing() then ns.perf.Later(0.1, function() pcall(BL.MailRead); replan("the mailbox was read") end) end
 end
 -- The mailbox closed: Flow reads it again only once its updates have settled, so letters emptied and the mailbox shut
 -- at once were counted as still there. What your bags hold more than at the last read came out of it.
@@ -315,7 +315,7 @@ function BL.SystemLine(msg)
     end
 end
 ns:On("CHAT_MSG_SYSTEM", function(msg) BL.SystemLine(msg) end)
-ns:On("MAIL_CLOSED", function() C_Timer.After(0.6, function() pcall(BL.MailClosed) end) end)
+ns:On("MAIL_CLOSED", function() ns.perf.Later(0.6, function() pcall(BL.MailClosed) end) end)
 ns:On("AUCTION_HOUSE_SHOW", function() BL.Add("open", "the auction house opened") end)
 ns:On("AUCTION_HOUSE_CLOSED", function() BL.lastClick = nil; BL.Add("close", "the auction house closed") end)
 

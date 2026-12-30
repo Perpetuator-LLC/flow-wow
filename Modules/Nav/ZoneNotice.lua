@@ -254,7 +254,7 @@ ns:On("QUEST_ACCEPTED", function(a, b)
     local N = ns.nav
     local p = N and N.PlayerPos and N:PlayerPos()
     local here = p and N.ZoneOf and N.ZoneOf(p.map)
-    if Z.Accepted(here) and C_Timer then C_Timer.After(1, function() pcall(Z.Check) end) end
+    if Z.Accepted(here) and C_Timer then ns.perf.Later(1, function() pcall(Z.Check) end) end
 end)
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
@@ -265,7 +265,7 @@ ns:PerCharacter("nav.zoneNo")
 ns:On("PLAYER_LOGIN", function()
     ns.perf.Every(Z.CHECK, "zone notice", Z.Check, { outside = "last" })
 end)
-ns:On("ZONE_CHANGED_NEW_AREA", function() if C_Timer then C_Timer.After(1, function() pcall(Z.Check) end) end end)
+ns:On("ZONE_CHANGED_NEW_AREA", function() if C_Timer then ns.perf.Later(1, function() pcall(Z.Check) end) end end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck{ group = "route", topic = "travel.route", label = "Say when you're in a zone you haven't picked", frame = "FlowZoneNotice",

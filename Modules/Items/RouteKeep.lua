@@ -376,13 +376,33 @@ function RK.Due(now)
     if build or not last or lastKey == keyNow() then return false end
     return now - lastAt >= RK.AGAIN
 end
+-- (26.53.66) Its share comes from the one line (Turns.lua): with the verdicts, the marks and the route it made one long frame.
+local turnOf = { slack = 1 }
 do
     local driver = CreateFrame("Frame")
+    local work = ns.turns.Worker(function() return build ~= nil end, function()
+        pcall(stepTimed, ns.turns.Share(turnOf.hand and ns.planJob.HAND_MS or RK.SLICE_MS, turnOf.slack))
+        if not build then turnOf.hand = nil end
+    end, turnOf)
     ns.perf.SetOnUpdate(driver, function()
         if last and (build or lastKey ~= keyNow()) and D.WarmHolds(ns.Paused(), ns.InFight()) then return end
-        if build then pcall(stepTimed)
+        if build then work()
         elseif last and RK.Due(GetTime()) then RK.Start() end
     end)
+end
+-- (26.53.66) A sale waits for this instead of having the list made whole in one frame (RK.Settle, still there for who can't
+-- wait): is it whole, and of now? If not, one of now is on its way, before the rest of Flow's work.
+function RK.Ready()
+    D.Whole()
+    if RK.Settled() then return true end
+    if build and (build.key ~= keyNow() or build.route ~= RK.Route()) then
+        local early = build.early
+        build = nil
+        RK.Start().early = early
+    end
+    RK.Start()
+    turnOf.hand = true
+    return false
 end
 
 

@@ -265,7 +265,7 @@ function L.Recount()
     L.running, L.again = true, false
     local X, o, ji, qi = ns.xpValue, nil, 1, 0
     local function step()
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, step) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(2, step) return end
         local ok, err = pcall(function()
             o = o or lookups(src)
             for _ = 1, L.CHUNK do
@@ -285,7 +285,7 @@ function L.Recount()
                 end
             end
         end)
-        if ok and list[ji] then C_Timer.After(0, step) return end
+        if ok and list[ji] then ns.perf.Later(0, step) return end
         L.running = false
         if not ok then ns:Log("route", "zones, what's left: " .. tostring(err)) return end
         local by = {}
@@ -293,5 +293,5 @@ function L.Recount()
         L.by = by
         if L.again then L.Recount() end
     end
-    C_Timer.After(0, step)
+    ns.perf.Later(0, step)
 end

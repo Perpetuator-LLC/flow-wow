@@ -27,8 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.65; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.66; unchecked)
 
+- [ ] (26.53.66) Play an hour as usual: quests, looting, hand-ins. Then `/reload` and read "--- turns" and "--- pauses". **See:** frames over 33 ms of Flow's are rare (a few an hour, not a few a minute), fewer pauses are Flow's than the 17 an hour before, and each of those left names what was in it. **(unchecked)**
+- [ ] (26.53.66) Open a vendor with full bags, auto-sell on. **See:** no hitch; Flow Seller fills in within a second; the junk goes, then what it marks, and nothing that was marked "keep". Click "sell" on a row: it goes at once. Close and open again quickly. **See:** the same. **(unchecked)**
+- [ ] (26.53.66) Open the world map just after a login, then again; change zone on it; let the route change while it's open. **See:** the map opens at once, your route and the areas are on it a moment later and whole, none missing. Click a step in the Flow Router beside it. **See:** at once. **(unchecked)**
+- [ ] (26.53.66) After a login, stand still for half a minute. **See:** no stop after about 13 seconds. **(unchecked)**
 - [ ] (26.53.65) With "Questie: ! at every mob that drops a quest item" off (Flow Settings, Suggested WoW settings), about half a minute after a `/reload` point at a Bloodscalp troll in Stranglethorn. **See:** no "[35] Crystal in the Mountains"; with Ctrl, Flow's grey
   line about the pendant, last. Point at a mob of a quest in your log, and at a quest giver. **See:** their lines as before. Turn the setting on and point at the troll. **See:** Questie's line is back; off again, wait a few seconds: gone.
   Hand in a quest or gain a level, point again. **See:** still gone. **(unchecked)**

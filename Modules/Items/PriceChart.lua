@@ -617,7 +617,7 @@ function PC.HookAuctionLists()
     if n > 0 then ns:Log("ah", "Alt + click opens Flow Prices from the auction house's lists: " .. table.concat(PC.ahLists, ", ")) end
     return n
 end
-ns:On("AUCTION_HOUSE_SHOW", function() C_Timer.After(0.5, function() pcall(PC.HookAuctionLists) end) end)
+ns:On("AUCTION_HOUSE_SHOW", function() ns.perf.Later(0.5, function() pcall(PC.HookAuctionLists) end) end)
 
 if ns.settings and ns.settings.AddCheck then
     ns.settings:AddCheck({

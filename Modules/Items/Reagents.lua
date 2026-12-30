@@ -104,5 +104,5 @@ ns:PerCharacter("reagents", { later = true, adopt = function(old, _, current)
 end })
 
 for _, ev in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE" }) do
-    ns:On(ev, function() C_Timer.After(0.3, scan) end)
+    ns:On(ev, function() ns.perf.Later(0.3, scan) end)
 end

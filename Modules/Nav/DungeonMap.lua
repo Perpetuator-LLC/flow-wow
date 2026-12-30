@@ -850,7 +850,7 @@ ns:OnLoad(function(saved) saved.dungeonMaps = saved.dungeonMaps or {} end)
 
 local function entered()
     if not (C_Timer and C_Timer.After) then return end
-    C_Timer.After(3, function()
+    ns.perf.Later(3, function()
         local ok, name, f = pcall(DM.Learn)
         if ok and name and f and (f.tiles or 0) > 0 and DM.told ~= name then
             DM.told = name

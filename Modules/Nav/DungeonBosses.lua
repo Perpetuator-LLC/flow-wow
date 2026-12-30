@@ -1147,7 +1147,7 @@ function DB.Changed(now)
     local f = DM._Frame and DM._Frame()
     if not (f and f:IsShown() and f.bossDungeon) then return end
     pending = true
-    C_Timer.After(DB.REDRAW, function()
+    ns.perf.Later(DB.REDRAW, function()
         pending = false
         local fr = DM._Frame and DM._Frame()
         if fr and fr:IsShown() and fr.bossDungeon then pcall(DB.Draw, fr, fr.bossDungeon) end

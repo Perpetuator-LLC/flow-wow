@@ -284,10 +284,10 @@ function Q:NPCsByName(wanted, while_, done)
     end)
     local function step()
         if npcScanWhile and not npcScanWhile() then npcScanState = "paused" return end
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, step) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(1, step) return end
         t0 = clock()
         local ok, err = coroutine.resume(co)
-        if ok and coroutine.status(co) ~= "dead" then C_Timer.After(0, step)
+        if ok and coroutine.status(co) ~= "dead" then ns.perf.Later(0, step)
         else
             npcScanState = "done"
             if not ok then ns:Log("quests", "NPC name search failed: " .. tostring(err)) end
@@ -735,7 +735,7 @@ local function checkOffers(event)
     if changed and ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("a quest not offered") end
 end
 for _, ev in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
-    ns:On(ev, function() C_Timer.After(0.2, function() pcall(checkOffers, ev) end) end)
+    ns:On(ev, function() ns.perf.Later(0.2, function() pcall(checkOffers, ev) end) end)
 end
 
 -- Old-style entries (a time per quest) came from the over-eager check:
@@ -1268,7 +1268,7 @@ local function scan(src)
         return out
     end)
     local function step()
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, step) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(1, step) return end
         local ok, result = coroutine.resume(co)
         if not ok then
             running = false
@@ -1287,7 +1287,7 @@ local function scan(src)
             -- (it used to wait for the 30 s refresh).
             if ns.nav and ns.nav.RequestCollect then ns.nav.RequestCollect("quests to pick up worked out") end
         else
-            C_Timer.After(0, step)
+            ns.perf.Later(0, step)
         end
     end
     step()
@@ -1553,10 +1553,10 @@ local function scanQuestItems()
         end
     end)
     local function step()
-        if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, step) return end
+        if InCombatLockdown and InCombatLockdown() then ns.perf.Later(1, step) return end
         local ok = coroutine.resume(co)
         if ok and coroutine.status(co) ~= "dead" then
-            C_Timer.After(0, step)
+            ns.perf.Later(0, step)
         else
             questItems, qiRunning = map, false
             if ns.disposition then ns.disposition:Invalidate() end
