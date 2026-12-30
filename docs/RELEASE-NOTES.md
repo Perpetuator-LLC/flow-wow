@@ -15,7 +15,7 @@ How to cut a release: docs/PUBLISHING.md.
 In game, `/flow feedback` makes the text to paste and `/flow report` adds Flow's version and its own checks (your name
 and realm are taken out).
 
-Three busy days of changes (26.52.111 to 26.53.50). **What hasn't been tried:** all of it is self-tested, but most of it
+Three busy days of changes (26.52.111 to 26.53.51). **What hasn't been tried:** all of it is self-tested, but most of it
 hasn't been checked in the game yet, so every heading here says *(new, not checked in game)*. What has been is marked
 *(checked)*. If something misbehaves, please open an issue.
 
@@ -102,6 +102,7 @@ hasn't been checked in the game yet, so every heading here says *(new, not check
 ### Your screen *(new, not checked in game)*
 - **Flow's pieces line up with each other** in Flow Edit Mode: a line shows when two are level, and the one you drag settles
   there. Right-click a buff or a cooldown to choose where the icons stand.
+- **`/flow test` shows how far it is**: a small window with a bar, the time left and what failed, and a Stop button.
 
 - Every feature, with where to click and the version it came in: [docs/FEATURES.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
   Every version's own notes: [CHANGELOG.md](https://github.com/Perpetuator-LLC/flow-wow/blob/main/CHANGELOG.md).

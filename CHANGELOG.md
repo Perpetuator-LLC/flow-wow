@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.51
+
+Not checked in game yet:
+
+- **You can see how far `/flow test` is.** A small window, Flow Self-Tests, opens when it starts: a bar, "1,240 of 2,919", how many failed, about how long is left, and "waiting for the fight to end" while it pauses. **Stop** stops it and keeps what's done; **Go on** does the rest. At the end it stays, says whether this version is tested whole and names what failed, and **Reload** saves the results. The X hides it and the run goes on; type `/flow test` again to see it.
+- Failed tests no longer open a second window at the end: **Copy the details** has them.
+- One self-test failed when Flow Banker had last been on its Summary page. A test now starts on none, and your page is back after it.
+
 ## 26.53.50
 
 Not checked in game yet:

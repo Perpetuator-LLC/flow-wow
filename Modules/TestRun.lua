@@ -20,7 +20,8 @@
 --   * What a test had stood in for when it was cut off (or failed with an error) is put back: Flow's saved
 --     data, Flow's own functions and the verdicts on your bags (R.Keeper). At a logout the saved data is
 --     written a moment later, so a stand-in left there would have become yours.
---   * /flow test typed by hand runs over frames (R.Typed), so it can't be cut off and the game goes on.
+--   * /flow test typed by hand runs over frames (R.Typed), so it can't be cut off and the game goes on;
+--     Flow Self-Tests shows how far it is (TestWindow.lua, 26.53.51).
 
 local _, ns = ...
 local R = {}
@@ -535,10 +536,28 @@ function R.Settle()
     return true
 end
 
+-- The window that shows where a typed run is (TestWindow.lua). It must never stop the run: what goes wrong in it is logged.
+local function window(what, ...)
+    local TW = ns.testWindow
+    if not TW then return nil end
+    local ok, res = pcall(TW[what], ...)
+    if not ok then ns:Log("tests", "Flow Self-Tests, " .. what .. ": " .. tostring(res)) return nil end
+    return res
+end
+-- Stops a typed run after the test it's in. What's done is kept: /flow test carries on. -> was one running?
+function R.Stop()
+    local st = R.typed
+    if not st then return false end
+    R.typed = nil
+    window("End", st, "stopped")
+    ns:Print("tests: stopped at " .. R.Num(st.i) .. " of " .. R.Num(st.total) .. ". /flow test does the rest.")
+    return true
+end
+
 -- /flow test [name]: over frames. Whole runs carry on the kept one ("all": from the start); a filtered one is only
 -- printed.
 function R.Typed(filter)
-    if R.typed then ns:Print("tests: already running, " .. R.Num(R.typed.i) .. " of " .. R.Num(R.typed.total) .. " done.") return end
+    if R.typed then ns:Print("tests: already running, " .. R.Num(R.typed.i) .. " of " .. R.Num(R.typed.total) .. " done.") window("Again") return end
     if filter and filter:lower() == "all" then ns.db.tests.forceNext, filter = true, nil end
     local list = R.List(filter)
     local kept = not filter or filter == ""
@@ -550,12 +569,15 @@ function R.Typed(filter)
         ns:Print(string.format("tests: running %s%s, about %.0f s while the game goes on (it stutters; they wait for a fight to end).", R.Num(#list - st.i),
             st.i > 0 and " more, the rest of this version's (/flow test all: every one again)" or "", math.max(1, R.LeftMs(list, st, slow) / 1000)))
     end
+    window("Begin", st, { kept = kept, version = ns.tests.Version(), filter = filter, left = function() return R.LeftMs(list, st, slow) end })
     if kept and st.failed > 0 then pcall(R.Again, st, list, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME, note = note }) end
     local queue = R.Queue(list, st, slow, failing)
+    local turn = {}   -- (stopped and gone on with before the last step came round: that one doesn't run beside the new one)
+    R.turn = turn
     local function step()
-        if R.typed ~= st then return end
+        if R.typed ~= st or R.turn ~= turn then return end
         -- (A fight: tests open windows and set the key, which the game doesn't allow in one. Wait.)
-        if InCombatLockdown() then C_Timer.After(2, step) return end
+        if InCombatLockdown() then window("Tick", st, true) C_Timer.After(2, step) return end
         local began = clockNow()
         local ok, how = pcall(R.Go, list, st, { clock = clockNow, one = ns.tests.RunOne, most = R.FRAME, queue = queue, note = note, tick = ns.perf.Tick })
         if not ok or how == "cut" then
@@ -563,14 +585,14 @@ function R.Typed(filter)
             local name = R.Cut(st, clockNow() - began)
             if name then problem(name, "the game stopped the self-tests here before they were done") end
         end
-        if st.i < #list then C_Timer.After(0, step) return end
+        if st.i < #list then window("Tick", st, false) C_Timer.After(0, step) return end
         R.typed = nil
         local slowest = kept and R.Finish(st, list) or R.SlowestOf(st)
         local lines = R.Lines(st, true, slowest)
-        for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else print(l) end end
+        for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else R.Say(l) end end
         if kept then ns:Print("Flow " .. ns.tests.Version() .. " is tested whole. /reload puts it in the diagnostics.") end
-        -- A failure: open it in the copy window too, so it can be copied out.
-        if st.failed > 0 and ns.copyBox then pcall(ns.copyBox.Show, ns.copyBox, "Flow self-tests: " .. st.failed .. " failed", lines) end
+        -- A failure: open it in the copy window too, so it can be copied out. (26.53.51: from a button, with the window up.)
+        if not window("End", st, "done", lines) and st.failed > 0 and ns.copyBox then pcall(ns.copyBox.Show, ns.copyBox, "Flow self-tests: " .. st.failed .. " failed", lines) end
     end
     step()
 end

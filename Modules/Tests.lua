@@ -16556,8 +16556,10 @@ ns:Register("test", "click: Flow Prices opens from /flow price and from a line o
     t:ok(pcall(ns.commands.price, ""), "/flow price with nothing says how")
     t:ok(not PC._Frame():IsShown(), "and opens nothing")
     -- A line of Flow Banker's Auction prices.
-    t:ok(K.RowClick(K, { id = 2447 }) == true and PC._Frame():IsShown(), "a click on a price line opens that item's chart")
-    t:ok(K.RowClick(K, {}) == false, "a line with no item does nothing")
+    with(K, "view", "prices", function()
+        t:ok(K.RowClick(K, { id = 2447 }) == true and PC._Frame():IsShown(), "a click on a price line opens that item's chart")
+        t:ok(K.RowClick(K, {}) == false, "a line with no item does nothing")
+    end)
     local _, lines = K.ViewLines("prices")
     t:ok(type(K.lineIds) == "table" and #K.lineIds == #lines, "every price line knows its item")
     K.ViewLines("put")

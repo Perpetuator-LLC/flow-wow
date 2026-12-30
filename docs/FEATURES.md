@@ -567,6 +567,7 @@ list to walk through.
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*
 - **26.52.127** "--- elite areas": each step judged by who lives round its spot, the elites, the verdict, and what the work cost. *`tools\read-diag.ps1`*
 - **26.52.104** What a `/reload` costs, part by part, for the last ten, and whose the long frames after it were. *"--- reload", `tools\read-diag.ps1`*
+- **26.53.51** Flow Self-Tests: how far `/flow test` is, what failed, about how long is left; Stop, Go on and, at the end, Reload. *`/flow test`*
 - **26.52.104** `/flow test` does what's left of a version's self-tests and says first how long it takes; a reload runs 1.5 s of them at most. *`/flow test [all | reload | name]`*
 - **26.52.90** "--- skinning": your points per tries, the game's colours and the last corpses' own words; "--- drops seen" has all your loot and how much is kept. *The diagnostics*
 - **26.52.84** "--- off the route": every step Flow knows of that isn't on the route, with its reason; one with none is a problem entry. *`tools\read-diag.ps1`, `tools\route-check.ps1`*
@@ -600,6 +601,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |
 | Flow Dungeon Map | its tab on the world map; `/flow dungeonmap`; its key | 0.35.481 |
+| Flow Self-Tests | by itself when `/flow test` starts | 26.53.51 |
 | Flow Dungeon Reminder | by itself before you leave a dungeon with something of yours left in it; `/flow dungeonleft` | 26.52.120 |
 | Flow Boss Drops | by itself in a boss fight, once ticked in Flow Settings | 0.35.895 |
 | Flow Look | `/flow look` | 0.35.741 |

@@ -2189,6 +2189,9 @@ ns:On("BANKFRAME_CLOSED", function()
     B.LookSoon()
 end)
 ns:OnLoad(function(saved) saved.banker = saved.banker or {} end)
+-- (26.53.51) What a click on a line does goes by the page the window is on: a self-test starts on none, as a new session
+-- does, and yours is back after it. (On Summary the test of a price line's click went to Deposit instead, 29 Dec.)
+ns:Register("testAside", "Flow Banker's page", { of = function() return B end, none = { "view" } })
 
 -------------------------------------------------------------------------------
 -- Keeping in step with your bags and bank (0.35.465)

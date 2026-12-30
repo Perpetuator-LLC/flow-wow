@@ -1641,7 +1641,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Places that survive a new screen**: Flow keeps where you put each element from the nearest edge
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.
-- **Self-tests**: `/flow test` runs Flow's built-in checks over a few seconds while you play; a developer install also runs
+- **Self-tests**: `/flow test` runs Flow's built-in checks over a few seconds while you play; Flow Self-Tests shows how far
+  they are, with a Stop button (26.53.51, not checked in game yet). A developer install also runs
   them at a `/reload`, once a version.
 - **Ask Claude from the game** (optional): `/claude make the arrow green`. A Claude session on
   your PC (Claude desktop or Claude Code, told to "watch Flow's in-game chat") picks it up through

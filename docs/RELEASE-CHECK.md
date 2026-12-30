@@ -27,10 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.50; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.51; unchecked)
 
+- [ ] (26.53.51) `/flow test`. **See:** Flow Self-Tests near the top of the screen; the count, the bar and the time left move. Press Stop, then Go on. **See:** it goes on from there. Click its X. **See:** the run goes on (the chat says so at the end); `/flow test`
+  shows it again. Get into a fight. **See:** "waiting for the fight to end", then on. At the end: "tested whole", what failed, and Reload reloads. **(unchecked)**
 - [ ] (26.53.50) On a druid with Dire Bear Form open Flow Improvements. **See:** no "Get Bear Form"; `/flow training` doesn't list it and no spell says "after Bear Form". **(unchecked)**
 - [ ] (26.53.50) On Flow Buttons choose Maul for a press in Dire Bear Form, then change into it with a mob targeted. **See:** Maul is on that press and casts. **(unchecked)**
+- [ ] (26.53.49) Buttons 3 and 4 with nothing due, out of a fight: `/reload`, go through a loading screen, change a button's jobs. **See:** neither flashes up empty. Open Flow Edit Mode. **See:** both are there. **(unchecked)**
 - [ ] (26.53.47) `/flow dungeonmap Scarlet Monastery Cathedral`, "Bosses and loot". **See:** small numbered skulls on the picture, each number the one in the list. Point at the bosses from top to bottom. **See:** an orange circle
   pulses round each, the picture turning to its floor; the line under it says "the circle". Point at one of its drops: the same. Click a boss, move away: the circle stays; click again: it goes. **(unchecked)**
 - [ ] (26.53.47) Point at a skull. **See:** its line at the right lights up and scrolls into view; the tooltip names it. Click it on the Quests tab. **See:** "Bosses and loot" with that boss. **(unchecked)**
