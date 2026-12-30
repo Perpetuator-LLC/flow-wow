@@ -116,7 +116,7 @@ function R.Step(group, count, bank, role, buffOf, itemName)
             (best and q.id == best.id) and "  <- for the role you play" or "")
     end
     if best then details[#details + 1] = "(What each gives is as in classic: check its text before you hand anything in.)" end
-    if carried <= 0 and banked > 0 then details[#details + 1] = "What they take is in your bank: Flow Banker's To sell list has a Take out button for it." end
+    if carried <= 0 and banked > 0 then details[#details + 1] = "What they take is in your bank: there, Flow Banker's Withdraw takes it out." end
     details[#details + 1] = "Flow never does these for you: talk to them and pick. It's only on your route when it's on your way."
     local fetch
     if carried <= 0 and banked > 0 and item then fetch = { [item] = 1 } end

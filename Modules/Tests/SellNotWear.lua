@@ -289,7 +289,7 @@ ns:Register("test", "click: a right-click on a Sell row of Flow Auctions wears i
     end)
 end)
 
-ns:Register("test", "click: Flow Banker sells it, not wears it, with Shift + click, and undoes it in To sell", function(t)
+ns:Register("test", "click: Flow Banker sells it, not wears it, with Shift + click, and undoes it in your choices", function(t)
     local B = ns.banker
     bag({ bound = false, price = 160000 }, function()
         with(B, "Fill", function() end, function()
@@ -302,9 +302,9 @@ ns:Register("test", "click: Flow Banker sells it, not wears it, with Shift + cli
             t:ok(B:CellClick({ cell = cell, quiet = true }, "LeftButton", false, true), "Shift + click")
             t:eq(D.Choice(RING), "list", "to the auction house, not worn")
             local line = B.SellRows(D:Inventory())[1]
-            t:ok(line and line.notWorn and line.mine and line.action == "ah", "it's in To sell, as your choice")
-            t:ok(line and B.RowTip("sell", line)[2]:find("wear it after all", 1, true) ~= nil, "its line says how to undo it")
-            with(B, "view", "sell", function()
+            t:ok(line and line.notWorn and line.mine and line.action == "ah", "it's listed, as your choice")
+            t:ok(line and B.RowTip("choices", line)[2]:find("wear it after all", 1, true) ~= nil, "its line says how to undo it")
+            with(B, "view", "choices", function()
                 B:RowClick({ id = RING, row = line }, "LeftButton")
                 t:eq(D.Choice(RING), "wear", "a click: worn after all")
                 local mine = B.ChoiceRows(ns.db.sell.mine, {}, function() return "Test Ring" end)[1]

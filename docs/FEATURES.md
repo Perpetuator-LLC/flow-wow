@@ -163,7 +163,7 @@ list to walk through.
 - **26.52.50** A city you've walked into is a walk by your own trails, not a flight; a flight step goes once walking is as quick (not checked in game yet). *Just happens*
 - **26.52.39** A zeppelin, boat or cast to another continent, and the flight to it, waits for the steps near you and in your picked zones; one far step doesn't hold up a boat many steps wait for; its details say why (not checked in game yet). *Just happens; the crossing step's card*
 - **26.52.39** Quests for dungeons across the sea that are given close by are steps before you cross; those further off are named on the crossing (not checked in game yet). *Just happens; the crossing step's card*
-- **26.51.28** A craft step whose materials lie in your bank gets "Bank: take out ..." before it (Flow Banker's Take out, "Not here: use another"), and says where they are; Well Fed food (Get my XP bonuses) is on the route only when the trip is worth the buff, about 315 yd a dish (not checked in game yet). *The route; Flow Router; `/flow diag` "--- craft bank"*
+- **26.51.28** A craft step whose materials lie in your bank gets "Bank: take out ..." before it (Flow Banker's Withdraw, "Not here: use another"), and says where they are; Well Fed food (Get my XP bonuses) is on the route only when the trip is worth the buff, about 315 yd a dish (not checked in game yet). *The route; Flow Router; `/flow diag` "--- craft bank"*
 - **26.51.21** A picked zone with nothing left at your level is "done for now": it leaves the Flow Router's "Finishing ... first" line (the zones you're working, by name, at most three) and is marked in the Zones list; its tick stays and it comes back by itself; all done: the next suggested zone (not checked in game). *Flow Router, Route, Zones; `/flow zones`*
 - **26.51.19** Every "Add to my custom route" says so, and with Ctrl held reads "Set as my custom route (clears it first)": Ctrl+click clears your custom route first (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker); the step card; Flow Improvements' links; a dungeon's menu; Flow Quest Line; Ctrl+click a Flow Router ^*
 - **26.51.19** Later: hide a step for 2 levels; it comes back by itself when you reach the level (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
@@ -383,6 +383,8 @@ list to walk through.
 
 ## Bags, vendors and the bank
 
+- **26.53.76** Flow Banker's Withdraw shows your bank as a grid like Deposit's: green comes out, grey stays, a click switches one, and it's one choice for both; each button says how many stacks go now, or why none. The Summary has Deposit, Withdraw and Move all (not checked in game yet). *At a bank, Flow Banker; `/flow banker withdraw`*
+- **26.53.76** What you chose to sell or keep is a page of its own, with what Flow sells from your bags; click a thing in the Flow Seller to keep it (not checked in game yet). *Flow Seller, Overrides; the Flow menu, Windows, Seller overrides; `/flow banker sell`*
 - **26.53.70** Your bags keep nothing for a quest your route won't send you to: too high for your Quest levels setting, low-level with that tick off, or one you took off your route. Only what has a price and isn't soulbound goes (not checked in game yet). *Point at the item: the reason names the quest; Flow menu, Quest levels*
 - **26.53.11** One food: the one that heals about as well as your best and makes you Well Fed, for the bags, the Eat button and the XP bonuses alike; another stays only while you have fewer than 5 of it (not checked in game yet). *Point at a food in your bags; Flow Settings, Loot and selling: Keep only your best food and drink*
 - **26.53.11** What needs a profession you don't have (gear, bombs) goes, and so does what's cheap to buy back for a quest more than 5 levels away (not checked in game yet). *Point at the item: the reason says which*
@@ -413,7 +415,7 @@ list to walk through.
 - **0.35.449** Find an item in your bags and bank. *`/flow find <part of a name>`*
 - **0.35.429** A quality border on every bag item. *`/flow bagborders on|off`*
 - **0.35.341** A bank step when you pass one with things to put away. *The route menu: "The bank"*
-- **0.35.200** Flow Banker: what to put in the bank, what's in it, the last auction prices. *The Flow Banker tab on your bags and the bank; `/flow banker [show|bank|sell|prices|on|off]`*
+- **0.35.200** Flow Banker: what to put in the bank, what's in it, the last auction prices. *The Flow Banker tab on your bags and the bank; `/flow banker [show|deposit|withdraw|bank|prices|sell|on|off]`*
 - **0.35.171** Every bag item with what Flow would do with it and why. *`/flow inventory` (`/flow inv`)*
 - **0.12.0** Flow Seller: what to sell at a vendor and why, auto-sell, auto-repair, buy back. *Opens at a vendor; `/flow sell [on|off|forget]`*
 

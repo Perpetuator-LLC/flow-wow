@@ -24,6 +24,7 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A menu, or a pick from a list | `ns.menu:Open(items)` | `Modules/Menu.lua` |
 | A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
+| A tooltip that follows a click | `ns.TipAgain(rows, cells, button)` as the last line of the function that fills a list or grid: the tooltip on screen, if it's one of theirs, is written again for what's under the mouse now | `Core.lua` |
 | A route step's tooltip | `ns.nav:FillTooltip(tip, goal, footer)`, and `ns.stepTip.Keep(owner)` so Ctrl changes it at once | `Modules/Nav/StepTip.lua` |
 | A tooltip that writes a line for each thing of a list | `ns.tipRows.Short`, `.Blocks`, `.Cut` (they keep it to 3 lines, 15 with Ctrl, "and N more") | `Modules/TipRows.lua` |
 | Rows that light something when pointed at | `ns.hoverList` | `Modules/HoverList.lua` |

@@ -14,7 +14,7 @@
 --   * its materials are set against your bags first, then your bank, shared by every such step in the
 --     list (and less what another step already takes out), so nothing is counted twice;
 --   * whatever must come from the bank becomes a step at a banker before it: "Bank: take out 1 Raw
---     Brilliant Smallfish (for Brilliant Smallfish)", with the numbers Flow Banker's Take out reads
+--     Brilliant Smallfish (for Brilliant Smallfish)", with the numbers Flow Banker's Withdraw reads
 --     (goal.fetch) and "Not here: use another" on its menu (ServiceSwap.lua: a step with fetch is a bank's);
 --   * the craft waits for it (its deps), is the step the bank visit is for (goal.before: going to the bank
 --     first keeps the craft's promise, RouteWatch.lua RW.WayTo), and says where its materials are;
@@ -145,7 +145,7 @@ function CB.Step(g, rows, bank, nameOf)
         points = pts, npcs = bank and bank.names or nil, fetch = fetch, icon = g.icon,
         title = g.title, text = string.format("Bank: take out %s (for %s)", table.concat(words, ", "), what),
         details = { string.format("For the step after it: %s.", tostring(g.text or what)),
-                    "At the banker, Flow Banker's Take out brings them to your bags.",
+                    "At the banker, Flow Banker's Withdraw brings them to your bags.",
                     bank and bank.note or nil },
         blockedBy = blocked, blockedShort = blocked and ns.nav and ns.nav.NO_SPOT or nil,
     }

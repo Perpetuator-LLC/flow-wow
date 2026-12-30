@@ -11,7 +11,7 @@
 -- Flow already knew what to sell and where (Disposition, Flow Banker, Flow
 -- Auctions), but each part waited for its own window and its own click. With
 -- the switch on, your Flow key does the selling errands, one press a move:
---   * at an open bank: Flow Banker's Move items (what's for the auction house
+--   * at an open bank: Flow Banker's Move all (what's for the auction house
 --     or a vendor comes out as your bags allow; what's kept goes in);
 --   * at an open auction house: Flow Auctions' Post next (the dearest first,
 --     at the price Flow would ask; things worth 5s or more a few at a time).
@@ -59,7 +59,7 @@ function MM.Press(kind)
         local B = ns.banker
         if B and B.Both then
             local ok, err = pcall(B.Both, B)
-            ns:Log("money", "bank: Move items " .. (ok and tostring(err or "nothing") or ("failed: " .. tostring(err))))
+            ns:Log("money", "bank: Move all " .. (ok and tostring(err or "nothing") or ("failed: " .. tostring(err))))
         end
     elseif kind == "post" then
         local H = ns.auctionHub

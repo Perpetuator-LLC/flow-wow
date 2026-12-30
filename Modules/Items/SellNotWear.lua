@@ -13,7 +13,7 @@
 --   * a choice, "Sell it, don't wear it" (D.Choice "list"): it goes to the auction house through Flow Auctions,
 --     nothing of Flow's puts it on or suggests it, and no vendor gets it. "Wear it after all" (D.Choice "wear")
 --     undoes it. Right-click its Flow Improvements row or its row in Flow Auctions' Sell list; in Flow Banker,
---     Shift-click it in Deposit and click its line in Withdraw. The choice ends by itself once the item is sold, worn or gone.
+--     Shift-click it in Deposit and click its line in Seller overrides. The choice ends by itself once the item is sold, worn or gone.
 --   * and without a choice: an upgrade a sale would leave real gold for (SN.ASK, less while you save for riding:
 --     SN.ASK_SAVING) isn't put on by a key press. It waits in your bags and Flow Improvements asks which.
 --     A listing is what somebody asks, not a sale: a price from a single listing, or an old one, counts as half.

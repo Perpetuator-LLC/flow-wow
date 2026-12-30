@@ -12,7 +12,6 @@ button Modules\Feedback.lua 3
 button Modules\Gear\KeepSets.lua 1
 button Modules\Gear\RollWindow.lua 2
 button Modules\Items\AuctionHub.lua 1
-button Modules\Items\Banker.lua 4
 button Modules\Items\Posting.lua 5
 button Modules\Items\PriceLadder.lua 2
 button Modules\Items\Trader.lua 1

@@ -753,7 +753,7 @@ local function questGoals(db, q, goals, opts)
                 details = { "Quest: " .. (title or "?"),
                     not askedFor and "What this quest needs before the rest can be done is in your bank. Take it out first: the quest's other steps wait for this one."
                         or "You already have what this quest asks for: it's in your bank, where the quest log doesn't count it. Take it out and the quest is ready to hand in.",
-                    "Flow Banker's To sell list has a Take out button for it while the bank is open." },
+                    "At the bank, Flow Banker's Withdraw takes it out." },
                 blockedBy = #pts == 0 and "What it asks for is in your bank, and Flow knows no banker to send you to yet (talk to one once)." or nil,
                 blockedShort = #pts == 0 and "in your bank" or nil,
             }

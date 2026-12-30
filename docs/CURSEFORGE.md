@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.74.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.76.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Withdraw is your bank, as a grid:** in Flow Banker, green comes out and grey stays; click a thing to switch it, and the button says how many stacks it takes. What you take out isn't put back by the next Deposit. What you chose to sell or keep has a page of its own, behind the Flow Seller's Overrides button (not checked in game yet).
 - **What posting costs, before you post:** point at a Post button in Flow Auctions for the total, what reaches you after the cut, and the deposit with how much of it comes back. Neutral auction houses have fees of their own, and what you have up there is shown from home (not checked in game yet).
 - **Your professions on Flow Top Bar:** each with its icon and level, and what your gear, food or a lure adds beside it. Click one to open it, again to close it; orange means there's a next rank to train (not checked in game yet).
 - **Still casting an old rank?** Flow Improvements lists each click, bar button and macro of yours that does. A click on the row puts your best rank on a bar button, or hands you the macro to put on that click in the game's Click Casting (not checked in game yet).

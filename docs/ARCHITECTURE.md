@@ -1178,6 +1178,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   line wrapped at `ns.TIP_WIDTH`. A tooltip a Flow frame opens with its own `SetOwner` calls
   `ns.TipOwn(tt, owner)` after it. One that still comes out wider than `ns.TIP_MAX_W` (an unwrapped
   line) is wrapped again as it shows (`ns.FitTip`; never an item's, spell's or unit's tooltip).
+  A list or grid filled again ends with `ns.TipAgain(rows, ...)` (26.53.76): its tooltip follows the click.
 - A step's tooltip (`Modules/Nav/StepTip.lua`, `ns.stepTip`, 26.53.52): `N:FillTooltip` and `MK.Fill` show `ST.Overview` without Ctrl
   (title with number and yards, `ST.Do` or `ST.Things` a line a thing, the steps also there, `ST.Now`, the hint; `ST.Layout` is pure
   and keeps it to `ST.ROWS`) and `N:FillDetails` with it, which is also the step card's text. What shows one calls
@@ -1677,6 +1678,12 @@ keeps the quickest by pair of 40-yard squares (`ns.db.nav.legs`, shared by your 
 bank / finish / stuck (`QG.Plan`, pure). `QG.MarkTurnIn` (called from Goals.lua) sets `goal.frees`, and with
 nearly full bags `goal.keep` (the planner never cuts it as too far) and a low weight. `QG.Waits()` and
 `QG.NeededHere(id)` tell Flow Banker what to put away and what to take back out.
+
+`Modules/Items/BankMoves.lua` (`ns.banker`, 26.53.76): what Flow Banker's buttons move, and its grids. `B.List` (in) and `B.TakeOut`
+(out) decide; `B.AgreePut` and `B.OutCells` make the cells of Deposit and Withdraw from those same lists, so green is just what
+goes (`B.Green`). One choice an item for both, `B.Rules()`: "bank" or "carry". `B.PutPlan` and `B.TakePlan` give `{ green, n, slots }`,
+the stacks to go and those that fit now; `B.Button` turns one into a button's words, on or off, and its tooltip. What's held back is in
+`B.stayWhy` with its reason. Sell, keep and destroy choices are the page "choices" (`B:ShowOverrides`, `B.ChoiceLines`), which has no tab.
 
 `Modules/Items/KeepAmount.lua` (`ns.keepAmount`, pure): how many of a material your professions need
 (`K.Need`: a guide's remaining points, one craft of a grey extra, a stack for Skinning's and Herbalism's

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Withdraw is your bank, as a grid** (26.53.76, not checked in game yet): Flow Banker's Withdraw shows what's in your bank the way Deposit shows your bags. Green comes out, grey stays,
+  a click switches one, and its button says how many stacks it takes. The Summary has Deposit, Withdraw and Move all. What you chose to sell or keep is behind the Flow Seller's Overrides button.
 - **What posting costs, before you post** (26.53.73, not checked in game yet): point at a Post button in Flow Auctions for the price each and in all, what reaches you after the cut, and the deposit with
   how much of it comes back. A line under the list has all of it together. Fees are kept apart for your own auction house and the neutral ones, where the deposit is about five times as high; what only pays at home isn't
   put up there. The Summary shows what's still up at the house you're not at, and the Market view is easier to read.
@@ -1484,14 +1486,14 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   equipment sets for the ticked ones (`/flow keepsets`): each spec's own set goes on, then what's better for it, it's saved,
   and your own gear goes back on. If a piece is missing or a fight starts, that set stays as it was and Flow says why. What a set was
   before it was saved over is in its icon's right-click menu ("Back to how it was before ...").
-- **Flow Banker, To sell**: what the Flow Seller takes at the next vendor or auction house, and
-  what's in your bank that Flow would now sell (a material your skill has moved past): Take out
-  at a bank brings those to your bags. Hover a thing in To bank for why Flow keeps it; Alt-click
-  one you once bought back to let Flow sell it again.
-  Your own choice: Shift-click a thing there to sell it, click a To sell line to flip it between
-  sell and keep, right-click for Flow's own choice; "Reset to Flow's" drops all your choices.
-  A step that has you fetch something ("Get from your bank: 5 Mild Spices") is in the Take out
-  list too, and the window opens on it at the bank. Flow never moves a thing one way and then
+- **What to sell and what to keep** (26.53.76, not checked in game yet): click a thing in the Flow Seller to keep it,
+  Shift-click one on Flow Banker's Deposit to sell it. Every such choice, also for things you don't have now, is behind
+  the Flow Seller's Overrides button (and Seller overrides in the Flow menu, Windows), with what Flow sells from your
+  bags under it: click a line to flip it between sell and keep, Shift-click to mark it to destroy, right-click for
+  Flow's own choice; "Reset all" drops all your choices. Alt-click a thing on Deposit you once bought back to let Flow
+  sell it again.
+  A step that has you fetch something ("Get from your bank: 5 Mild Spices") comes out with Flow Banker's
+  Withdraw, and the window opens on it at the bank. Flow never moves a thing one way and then
   back: what's parked for a quest across the sea stays parked until you're there. A quest's thing in your bank or mail
   counts as one you have in every list of Flow's, though the game counts only your bags (26.52.122, not checked in game yet).
 - **Materials go to the auction house, unless a vendor pays about as much** (after the house's cut and the
@@ -1531,7 +1533,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   visit to the auction house (hover for the price and when), with the averages of the last 7 and
   30 days and your own buys, posts and sales of it as coloured marks. Alt + click an item (bags,
   chat, a row of the auction house's own lists, the Auctions tab included, or any of Flow's own
-  lists), click a line of Flow Banker's Auction prices, or `/flow price <item>`.
+  lists), click a line of Flow Banker's Prices, or `/flow price <item>`.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click
   posts each, and each row says what it earns over a vendor. Nothing is listed that a vendor
   would pay more for, after the house's cut. What keeps coming back unsold becomes a vendor item.
@@ -1544,13 +1546,15 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Bigger bags for your bank** (26.52.119, not checked in game yet): a bag you carry that's bigger than one in your bank's bag slots is
   kept, and "Swap bag" on Flow Banker's Summary puts it there. The one that comes out is sold or auctioned.
 - **Flow Banker**: at a bank it opens on a Summary of what goes into the bank and what comes
-  out (point at a line to see why), with Move items to move all of it; Deposit and Withdraw
-  show each side, and Overrides on either lists what you switched yourself. It lists what
+  out (point at a line to see why), with Deposit, Withdraw and Move all. Deposit shows your bags and Withdraw
+  your bank, both as a grid (26.53.76, not checked in game yet): the green ones move, the grey ones stay, and a gold
+  edge is your own choice. Click a thing to switch it, right-click for Flow's choice; it's one choice for both, so what
+  you take out isn't put back. Each button says how many stacks go now, and grey, why not; pointing at a thing says where it goes
+  and why. Overrides on either lists what you switched yourself. It puts away what
   you won't need soon (materials Flow keeps for
-  later that no step on your route uses) and deposits it at a click; the route adds a bank
-  step when one is on your way. Away from a bank its "In your bank" view shows what was there
+  later that no step on your route uses) at a click; the route adds a bank  step when one is on your way. Away from a bank its Bank view shows what was there
   when you last opened it (laid out like the bank, your things from the top left), and
-  "Auction prices" what Flow last saw at the auction house. A Flow Banker tab on your bags and
+  Prices what Flow last saw at the auction house. A Flow Banker tab on your bags and
   on the bank window opens it (`/flow banker`). An NPC the quest data calls a banker who opens
   no bank is learned as not one.
 - **Leave junk behind when looting** (Flow Settings, off by default; `/flow loot nojunk`): Flow

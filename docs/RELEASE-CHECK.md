@@ -27,14 +27,21 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.75; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.76; unchecked)
+- [ ] (26.53.76) At a bank, Flow Banker, Withdraw. **See:** your bank as a grid like Deposit's, green first, and the button's number is the stacks that come out. Click a grey one, then again. **See:** it turns green, then grey, in the
+  same place, and its tooltip and the button's number change while the mouse stays on it. Right-click it. **See:** the gold edge is gone. **(unchecked)**
+- [ ] (26.53.76) Click a grey one to green, press Withdraw, then open Deposit. **See:** just the green ones came out, as many as the button said, and the one you picked is grey on Deposit: it isn't put back. Click it green there and press Deposit. **See:** it goes in. **(unchecked)**
+- [ ] (26.53.76) At a bank with no auction house near, with something in it for the auction house. **See:** it's on Withdraw, grey, and its tooltip says none is near. **(unchecked)**
+- [ ] (26.53.76) With nearly full bags and more green than fits. **See:** the line above says "room for 2 now" (or how many) and the button says that number; with no room at all it's grey, and pointing at it says why. The same on Deposit with a full bank. **(unchecked)**
+- [ ] (26.53.76) The Summary at a bank. **See:** Deposit, Withdraw and Move all side by side with their numbers, no words cut off, also beside Swap bag when it's there. One with nothing to do is grey and says so. Each does its own; Move all does both. **(unchecked)**
+- [ ] (26.53.76) At a vendor, click a thing in the Flow Seller's list, then its Overrides button. **See:** the thing is gone from the list and the tooltip is the next one's; the page has "What you chose to sell or keep" with it, "What Flow sells ..." under that, and no Withdraw button. A click on a line flips it, Shift-click marks it to destroy, right-click gives it back to Flow. **(unchecked)**
 - [ ] (26.53.75) With Flow Top Bar on, right-click it and tick Professions. **See:** each profession you have, icon and level, the main ones first, then First Aid, Cooking, Fishing; the levels match the game's. **(unchecked)**
 - [ ] (26.53.75) Click each one, then click it again. **See:** that very profession's window (Herbalism, Skinning and Fishing too; Fishing casts no line), then it's shut. Click another while one is open. **See:** it changes to that one. Click one in a fight. **See:** a chat line, no "blocked" message. **(unchecked)**
 - [ ] (26.53.75) Put on and take off a fishing pole, or gloves that raise a profession; eat a meal that raises Fishing. **See:** the green +number comes and goes by itself within a second, and the tooltip names what gives it. **(unchecked)**
 - [ ] (26.53.75) With one at the cap of its rank (150 of 150). **See:** the level in orange, and pointing at it says where to train the next rank. One at 300 is grey and stays. **(unchecked)**
 - [ ] (26.53.75) Right-click one and untick a profession, `/reload`. **See:** it's still off for this character, and another character has its own. Read "--- top bar". **See:** a line for each profession, "behind when pointed at: 0", and "a window came: yes". **(unchecked)**
 
-- [ ] (26.53.74) Play with some looting, then at a bank with Flow Banker open use Move items, Deposit and Take out. **See:** the lists and the marks on your bags follow within a moment, and Move items does all its rounds. `/reload` and read "--- turns".
+- [ ] (26.53.74) Play with some looting, then at a bank with Flow Banker open use Move all, Deposit and Withdraw. **See:** the lists and the marks on your bags follow within a moment, and Move all does all its rounds. `/reload` and read "--- turns".
   **See:** "5 or more of your things decided in one frame for" no longer names Leftovers.lua, QuestBags.lua or Banker.lua (a click on one of its tabs right after a change still may). **(unchecked)**
 
 - [ ] (26.53.73) At an auction house, Flow Auctions, Sell: point at "Post 6" (or any number), "Post 1", "Post next" and the bar's Post button. **See:** the price each and in all, what you get after the cut, the deposit and
@@ -564,7 +571,7 @@ master. Parts 1 to 4 are the ones that must pass.
   at the auction house"; the Flow key doesn't offer it. Right-click the row, "Sell it, don't wear it". **See:** the row says it goes to the
   auction house, the bag mark is the auctioneer's, and Flow Auctions, Sell lists it. Right-click it there, "Wear it after all". **See:** the Flow key offers it.
 - [ ] (26.52.76) Post one you chose to sell, and let it sell (or come back). **See:** back in your bags it's still to sell, not to wear; once sold, `/flow banker`,
-  Withdraw, Overrides no longer lists it.
+  the Flow Seller's Overrides no longer lists it.
 
 - [ ] (26.52.75) Flow Top Bar, right-click the bag item, "Show bag slots". **See:** the backpack, four bags, the profession pouch, the keyring. Click the
   pouch. **See:** it opens. Out of a fight drag it off and back on. **See:** the slot empties, then shows it again; no "action blocked".

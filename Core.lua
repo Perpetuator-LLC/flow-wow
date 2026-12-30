@@ -452,6 +452,34 @@ function ns.TipOnHover(region, lines)
     region:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- (26.53.76) A tooltip says how things are when the mouse arrives. "If I change the selection, the tooltip doesn't
+-- update ... I have to move the mouse off and back on." A list that was just filled again calls this with its rows (lists
+-- of regions, or single ones): when the tooltip on screen belongs to one of them, it's written again for the one under
+-- the mouse now, also when another row moved there. Each row's own OnLeave and OnEnter do it. -> the row it's for; false
+-- when there's none any more (the tooltip goes); nil when the tooltip on screen isn't theirs (it's left alone).
+function ns.TipAgain(...)
+    local owner = GameTooltip:IsShown() and GameTooltip:GetOwner() or nil
+    if not owner then return nil end
+    local ours, under = false, nil
+    local function look(f)
+        if f == owner then ours = true end
+        if (under == nil or f == owner) and f:IsVisible() and f:IsMouseOver() then under = f end
+    end
+    for i = 1, select("#", ...) do
+        local part = select(i, ...)
+        if part and part.GetObjectType then look(part)
+        else for _, f in ipairs(part or {}) do look(f) end end
+    end
+    if not ours then return nil end
+    under = under or (owner:IsVisible() and owner) or nil
+    local leave = owner:GetScript("OnLeave")
+    if leave then leave(owner) end
+    GameTooltip:Hide()   -- (a row with nothing to say now puts no tooltip in its place)
+    local enter = under and under:GetScript("OnEnter")
+    if enter then enter(under) end
+    return under or false
+end
+
 -- A frame that hears the mouse over it (for its tooltip) and lets every click through to what's under it. ->
 -- "hover", or "all" on a client without the split (a click then stops at it, as on any icon). Called after the
 -- frame's OnEnter is set: on Forever that turns its whole mouse on. 26.52.18: one for Flow Cooldowns' faces and

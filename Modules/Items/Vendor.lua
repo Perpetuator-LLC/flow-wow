@@ -439,6 +439,8 @@ local function makeRow(parent)
     V.SmallText(r.btn)
     r.btn:SetScript("OnClick", function() if r.act then r.act() end end)   -- (r.act: what it does for the item shown, V:Refresh)
     -- (26.52.68) Alt + click on the item or its button: its price chart, and nothing is sold or bought back.
+    -- (26.53.76) A click on one it would sell: keep it (V.Keep; r.keep: V:Refresh).
+    r:SetScript("OnMouseUp", function(self, button) if button == "LeftButton" and self.keep then V.Keep(self.keep) end end)
     ns.priceChart.AltClick(r, function() return r.link end)
     ns.priceChart.AltClick(r.btn, function() return r.link end)
     -- Gear: the same spec badge as in your bags (Gear/SpecBadge.lua).
@@ -453,10 +455,19 @@ local function makeRow(parent)
         local D = ns.disposition
         local words = self.facts and D and D.PriceWords and D.PriceWords(self.facts, time(), ns.auction and ns.auction.Money or nil)
         if words then GameTooltip:AddLine(words, 0.75, 0.7, 0.55, true) end
+        if self.keep then GameTooltip:AddLine("Click: keep it, Flow won't sell it. Overrides undoes it.", 0.6, 0.6, 0.6, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return r
+end
+-- Your click on a thing Flow would sell: it's kept, by your choice (D.SetChoice). Not while a sale is under way.
+-- e: { id, link }; quiet: no chat line (the self-tests). -> true when it changed
+function V.Keep(e, quiet)
+    if running or not (e and e.id) or not D.SetChoice(e.id, "keep") then return false end
+    if not quiet then ns:Print(tostring(e.link) .. ": kept, your choice. Overrides undoes it.") end
+    V:Refresh()
+    return true
 end
 
 local function build()
@@ -552,7 +563,7 @@ local function build()
     f.sellAll:SetScript("OnClick", function() V:SellAll() end)
     -- Overrides (0.35.466): "a button to open a dialog that shows all of the
     -- auto-ignored items, or items that Flow will no longer sell, and the user
-    -- can control it there." That list is Flow Banker's Withdraw, Overrides.
+    -- can control it there." That list is a page of Flow Banker's (B:ShowOverrides).
     f.overrides = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     f.overrides:SetSize(84, 24)
     f.overrides:SetPoint("LEFT", f.sellAll, "RIGHT", 6, 0)
@@ -561,7 +572,7 @@ local function build()
     f.overrides:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Overrides", 1, 0.82, 0)
-        GameTooltip:AddLine("Everything you've told Flow to sell or to keep, and what you bought back from a vendor (Flow never sells that again). Click a line there to flip it; right-click to let Flow decide again.", 1, 1, 1, true)
+        GameTooltip:AddLine("What you chose to sell or keep, and what you bought back from a vendor (Flow never sells that again). Click a line there to flip it; right-click to let Flow decide again.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     f.overrides:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -675,6 +686,7 @@ function V:Refresh()
     local batchValue = junkOn and junkValue or 0
     for i = 1, BATCH do
         local r, e = f.propRows[i], proposed[i]
+        r.keep = e
         if e then
             r:ClearAllPoints(); r:SetPoint("TOPLEFT", 10, y); y = y - ROW_H
             r.link, r.reason, r.facts = e.link, e.reason, e.facts
@@ -774,6 +786,8 @@ function V:Refresh()
         f.sellAll:SetEnabled(false)
         f.sellAll:SetText(string.format("Selling... %d left", V.Left(running)))
     end
+    -- (26.53.76) What's under the mouse changed (sold, kept, the list moved up): its tooltip says so at once.
+    ns.TipAgain(f.propRows, f.soldRows, f.room)
 end
 
 -- Pure: the items sold this visit that the vendor can still sell back
@@ -1028,7 +1042,7 @@ end
 -- to a vendor, it'd be nice if it was on top of the vendor window ... I prefer it under the vendor window
 -- ... the one in Banker could have the same view, Seller overrides ... then we don't need a Flow Seller tab
 -- on my bags." At a vendor it stands by the vendor window (V.Place: on top, or under it), folded to its title bar or open (a click on
--- the title bar), and your overrides are Flow Banker's Withdraw, Overrides, from anywhere (Windows,
+-- the title bar), and your overrides are a page of Flow Banker's, from anywhere (Windows,
 -- Seller overrides, in Flow's menus).
 -- (Kept for the log: what the game's other tabs did at this vendor.)
 local function tabSoon()

@@ -23,8 +23,8 @@
 --            such a hand-in, pulled forward and marked "frees N bag slots"
 --            while your bags are nearly full)
 --   bank     its quest's next step is on another continent, or it waits for a
---            quest you don't have: Flow Banker puts it away, and lists it
---            under "To sell" (Take out) when a quest here needs it again
+--            quest you don't have: Flow Banker puts it away, and takes it
+--            out again (Withdraw) when a quest here needs it
 --   sell     a leftover a vendor buys
 --   finish   its quest is in progress here: what's left to do
 --   stuck    its quest has no step Flow can place: your quest log says how
@@ -643,5 +643,5 @@ ns.commands.questbags = function()
 end
 ns:Register("help", "questbags", { order = 59, title = "Quest items in your bags", lines = {
     "/flow questbags: every quest thing in your bags and what clears it: hand in (finished), sell, bank (nothing to do with it here), finish, or see your quest log.",
-    "With nearly full bags, a finished quest's hand-in always stays on your route, comes early and says how many slots it frees. Flow Banker puts away what waits for another continent or another quest, and offers it back (To sell, Take out) when a quest here needs it.",
+    "With nearly full bags, a finished quest's hand-in always stays on your route, comes early and says how many slots it frees. Flow Banker puts away what waits for another continent or another quest, and takes it out again (Withdraw) when a quest here needs it.",
 } })

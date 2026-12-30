@@ -12042,7 +12042,7 @@ ns:Register("test", "click: the Flow Banker tab on your bags opens and closes it
         local tb = f and f.tabs[v.key]
         local ok2, err2 = pcall(function() tb:GetScript("OnClick")(tb) end)
         t:ok(ok2 and B.view == v.key, "the '" .. v.label .. "' word switches to it" .. (ok2 and "" or (": " .. tostring(err2))))
-        t:eq(f.go:IsShown(), v.key == "put" or (v.key == "sell" and (B.takeCount or 0) > 0), "Deposit only shows with the list to put away (Take out with To sell)")
+        t:eq(f.go:IsShown(), v.key == "put" or v.key == "out", "one button for its own grid, on Deposit and on Withdraw")
     end
     local ok3 = pcall(function() f:GetScript("OnMouseWheel")(f, -1) end)
     t:ok(ok3, "the wheel scrolls")
@@ -18032,11 +18032,11 @@ ns:Register("test", "selling: the log names which of your items were sold", func
 end)
 
 -------------------------------------------------------------------------------
--- 0.35.341: Flow Banker's "To sell": what the seller takes, what to take out
+-- 0.35.341: Flow Banker's choices: what the seller takes, what to take out
 -- of the bank to sell; why Flow keeps a thing; undoing "bought back".
 -------------------------------------------------------------------------------
 
-ns:Register("test", "banker: To sell lists what leaves your bags, and what's in the bank that Flow would sell", function(t)
+ns:Register("test", "banker: what leaves your bags is listed, and what's in the bank that Flow would sell comes out", function(t)
     local B = ns.banker
     local bags = B.SellRows({
         { id = 1, name = "Broken Fang", action = "sell", reason = "junk", count = 3, stacks = 1 },
@@ -18063,15 +18063,9 @@ ns:Register("test", "banker: To sell lists what leaves your bags, and what's in 
     t:eq(out[2].action, "ah", "the auction house counts too")
     t:eq(#B.TakeOutRows(nil, function() return nil end, nil), 0, "a bank Flow hasn't seen: nothing")
 
-    local note, lines = B.SellLines(bags, out, false)
-    t:eq(#lines, 4, "a line each: bags first, then the bank")
-    t:ok(lines[1]:find("3 x Broken Fang", 1, true) and lines[1]:find("(vendor: junk)", 1, true), "what, how many, where it goes and why")
-    t:ok(lines[3]:find("In your bank:", 1, true) and lines[3]:find("40 x Linen Cloth", 1, true), "the bank's are marked")
-    t:ok(note:find("2 thing(s) in your bags", 1, true) and note:find("2 more in your bank", 1, true) and note:find("at a bank, Take out", 1, true),
-        "the line above counts both and says where Take out works")
-    t:ok((B.SellLines(bags, out, true)):find("Take out brings them", 1, true), "at the bank it just says Take out")
-    t:ok((B.SellLines({}, {}, false)):find("Nothing to sell", 1, true), "nothing either way: said so")
-    t:ok(not (B.SellLines(bags, {}, false)):find("in your bank", 1, true), "nothing in the bank to sell: the bank isn't mentioned")
+    local lines = B.ChoiceLines({}, bags)
+    t:eq(#lines, 4, "two headings and a line each")
+    t:ok(lines[3]:find("3 x Broken Fang", 1, true) and lines[3]:find("(vendor: junk)", 1, true), "what, how many, where it goes and why")
 
     t:eq(B.TakeCount(5, 3), 3, "only as many stacks as your bags have room for")
     t:eq(B.TakeCount(5, 0), 0, "full bags: none")
@@ -18113,23 +18107,20 @@ ns:Register("test", "banker: a thing's tooltip says why Flow keeps it; a bought-
     t:ok(v == nil or (type(v.action) == "string" and v.item and v.item.away), "something not in your bags gets a verdict by its ID")
 end)
 
-ns:Register("test", "click: Flow Banker's To sell view opens, and Alt-click lets a bought-back thing go", function(t)
+ns:Register("test", "click: Flow Banker's Withdraw opens, and Alt-click lets a bought-back thing go", function(t)
     local B = ns.banker
     if InCombatLockdown() then return end
     local was = B._Frame() and B._Frame():IsShown()
     local view, offset = B.view, B.offset
-    local ok, err = pcall(B.Show, B, "sell")
-    t:ok(ok and B.view == "sell", "the view opens" .. (ok and "" or (": " .. tostring(err))))
+    local ok, err = pcall(B.Show, B, "out")
+    t:ok(ok and B.view == "out", "the view opens" .. (ok and "" or (": " .. tostring(err))))
     local f = B._Frame()
-    t:ok(f and f.tabs.sell and f.tabs.sell:IsShown(), "it has its word under the title")
+    t:ok(f and f.tabs.out and f.tabs.out:IsShown(), "it has its word under the title")
     t:ok(f and f.tabs.prices:GetRight() == nil or f.tabs.prices:GetRight() <= f:GetRight() + 1, "the four words fit the window")
     t:ok(f and f.all:IsShown() and not f.search:IsShown(), "the choices button, no search box")
-    t:eq(f and f.go:IsShown(), (B.takeCount or 0) > 0, "Take out shows only with something in the bank to sell")
-    if f and f.go:IsShown() then
-        t:eq(f.go:GetText(), B.AtBank() and "Withdraw all" or "At a bank", "and says where it works")
-        t:eq(f.go:IsEnabled(), B.AtBank(), "enabled at a bank")
-    end
+    t:ok(f and f.go:IsShown(), "Withdraw's button is there")
     if not B.AtBank() then
+        t:ok(f and f.go:GetText() == "At a bank" and not f.go:IsEnabled(), "and says where it works")
         t:ok(pcall(B.GoClick, B), "the button's click runs away from a bank")
         t:eq(B:Withdraw(), 0, "and moves nothing there")
     end
@@ -18284,18 +18275,17 @@ ns:Register("test", "items: your own sell or keep choice comes before Flow's rul
     D:Invalidate()
 end)
 
-ns:Register("test", "click: Flow Banker's To sell lines and To bank cells set your own choice", function(t)
+ns:Register("test", "click: the lines of your sell choices and Deposit's cells set your own choice", function(t)
     local B, D = ns.banker, ns.disposition
     t:eq(B.NextSellChoice(nil, false), "keep", "a click on a thing Flow sells: keep it")
     t:eq(B.NextSellChoice(true, false), "sell", "on one you keep: sell it after all")
     t:eq(B.NextSellChoice(nil, true), nil, "a right-click: Flow's choice")
-    t:ok(B.RowTip("sell", { mine = true })[1]:find("Sold: your choice", 1, true), "your own line says so")
-    t:ok(B.RowTip("sell", {})[2]:find("keep it", 1, true), "Flow's line offers to keep it")
+    t:ok(B.RowTip("choices", { mine = true })[1]:find("Sold: your choice", 1, true), "your own line says so")
+    t:ok(B.RowTip("choices", {})[2]:find("keep it", 1, true), "Flow's line offers to keep it")
     t:ok(B.RowTip("prices", nil)[1]:find("Flow Prices", 1, true), "a price line still opens the chart")
     local rows = B.SellRows({ { id = 1, name = "Linen Cloth", action = "sell", reason = "you chose to sell it", rule = "yourChoice", count = 4 } })
     t:ok(rows[1].mine, "a row sold by your choice is marked")
-    local _, lines = B.SellLines(rows, {}, false)
-    t:ok(lines[1]:find("Your choice:", 1, true), "and its line says so")
+    t:ok(B.ChoiceLine(rows[1]):find("you chose to sell it", 1, true), "and its line says so")
     local why = B.WhyLines({ id = 5, rule = "yourChoice", reason = "you chose to keep it", sell = 12 })
     t:ok(table.concat(why, " "):find("Alt-click: Flow's own choice again", 1, true), "a kept thing's tooltip says how to undo")
     t:ok(table.concat(why, " "):find("Shift-click: sell it", 1, true), "and a thing vendors buy offers to sell it")
@@ -18320,10 +18310,10 @@ ns:Register("test", "click: Flow Banker's To sell lines and To bank cells set yo
     t:eq(B.Rules()[id], nil, "without touching your banking choice")
     t:ok(not B:CellClick({ quiet = true, cell = { id = id, name = "Soulbound", sell = 0, quality = 1 } }, "LeftButton", false, true),
         "Shift-click on a thing vendors won't buy does nothing")
-    -- A click on its To sell line: undone.
-    B.view = "sell"
+    -- A click on its line among your choices: undone.
+    B.view = "choices"
     local okR = pcall(B.RowClick, B, { id = id, row = { mine = true } }, "RightButton")
-    t:ok(okR, "a right-click on your own To sell line runs")
+    t:ok(okR, "a right-click on your own line runs")
     t:eq(D.Choice(id), nil, "and it's Flow's choice again")
     pcall(B.RowClick, B, { id = id, row = {} }, "LeftButton")
     t:eq(D.Choice(id), "keep", "a click on a line Flow sells: kept")
@@ -18478,8 +18468,7 @@ ns:Register("test", "banker: quest things go to the bank only when there's nothi
         {}, function(id) return id == 5165 and "The Angry Scytheclaws" or nil end)
     t:eq(#out, 1, "only what a quest here needs (kept things stay in the bank)")
     t:ok(out[1].action == "quest" and out[1].reason == "The Angry Scytheclaws" and out[1].count == 9, "for which quest, and how many")
-    local _, lines = B.SellLines({}, out, true)
-    t:ok(lines[1]:find("In your bank:", 1, true) and lines[1]:find("(your quest: The Angry Scytheclaws)", 1, true), "its line says it's for your quest")
+    t:eq((B.OutWords(out[1])), "for your quest The Angry Scytheclaws", "its tooltip says it's for your quest")
     t:eq(#B.SellRows({ { id = 1, name = "x", action = "quest" } }), 0, "(nothing in your bags is ever listed that way)")
     t:eq(#B.TakeOutRows({ [5165] = 9 }, function() return nil end, { [5165] = "bank" }, function() return "Q" end), 0, "what you chose to bank stays there")
 
@@ -18509,11 +18498,11 @@ ns:Register("test", "quest bags: your own bags and log can be read, and /flow qu
 end)
 
 -------------------------------------------------------------------------------
--- 0.35.345: To sell keeps showing what you chose to keep; a click flips it,
--- a right-click goes back to Flow's choice; "All my choices" lists them all.
+-- 0.35.345: what you chose to keep stays listed; a click flips it,
+-- a right-click goes back to Flow's choice.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "banker: what you chose to keep stays in To sell, marked Kept", function(t)
+ns:Register("test", "banker: what you chose to keep stays listed, marked Kept", function(t)
     local B = ns.banker
     local rows = B.SellRows({
         { id = 1, name = "Linen Cloth", action = "keep", rule = "yourChoice", reason = "you chose to keep it", count = 8, sell = 13, quality = 1 },
@@ -18525,17 +18514,11 @@ ns:Register("test", "banker: what you chose to keep stays in To sell, marked Kep
     t:eq(rows[1].name, "Broken Fang", "what sells comes first")
     t:ok(rows[2].kept and rows[2].mine and rows[2].name == "Linen Cloth", "then your own keep")
     t:ok(rows[3].kept and rows[3].bought, "and a thing you bought back")
-    local note, lines = B.SellLines(rows, {}, false)
-    t:ok(lines[2]:find("Kept:", 1, true) and lines[2]:find("8 x Linen Cloth", 1, true) and lines[2]:find("(your choice)", 1, true), "a kept line says so, and why")
-    t:ok(lines[3]:find("(you bought it back)", 1, true), "a buy-back says so")
-    t:ok(note:find("1 thing(s) in your bags", 1, true), "only what sells is counted as selling")
-    local only = B.SellLines({ rows[1] }, {}, false)
-    t:ok(not only:find("Nothing to sell", 1, true), "(something sells)")
-    note, lines = B.SellLines({ rows[2], rows[3] }, {}, false)
-    t:ok(note:find("Nothing to sell now", 1, true) and note:find("2 thing(s) you keep by your own choice", 1, true) and #lines == 2,
-        "nothing selling, but kept things: they're still listed, with how to sell them")
-    t:ok(B.RowTip("sell", rows[2])[2]:find("sell it after all", 1, true), "a kept line's tooltip: click sells it")
-    t:ok(B.RowTip("sell", rows[3])[1]:find("bought it back", 1, true), "a buy-back's says what it is")
+    local line = B.ChoiceLine(rows[2])
+    t:ok(line:find("Kept:", 1, true) and line:find("8 x Linen Cloth", 1, true) and line:find("(your choice)", 1, true), "a kept line says so, and why")
+    t:ok(B.ChoiceLine(rows[3]):find("(you bought it back)", 1, true), "a buy-back says so")
+    t:ok(B.RowTip("choices", rows[2])[2]:find("sell it after all", 1, true), "a kept line's tooltip: click sells it")
+    t:ok(B.RowTip("choices", rows[3])[1]:find("bought it back", 1, true), "a buy-back's says what it is")
     t:eq(B.NextSellChoice(nil, false), "keep", "click on a selling line: keep")
     t:eq(B.NextSellChoice(true, false), "sell", "click on a kept line: sell")
     t:eq(B.NextSellChoice(true, true), nil, "right-click on either: Flow's own choice")
@@ -18544,11 +18527,11 @@ ns:Register("test", "banker: what you chose to keep stays in To sell, marked Kep
     t:eq(#all, 3, "every choice once: sell, keep, bought back")
     t:ok(all[1].id == 11 and not all[1].kept and all[1].mine, "what you chose to sell first")
     t:ok(all[2].id == 10 and all[2].kept and all[3].id == 13 and all[3].bought, "then what you keep, and what you bought back")
-    local _, l2 = B.SellLines(all, {}, false)
-    t:ok(l2[1]:find("Your choice:", 1, true) and not l2[1]:find("0 x", 1, true), "a thing you don't carry is listed without a count")
+    local l2 = B.ChoiceLine(all[1])
+    t:ok(l2:find("you chose to sell it", 1, true) and not l2:find("0 x", 1, true), "a thing you don't carry is listed without a count")
 end)
 
-ns:Register("test", "click: a To sell line flips between sell and keep and back to Flow's choice; All my choices opens", function(t)
+ns:Register("test", "click: a line of your sell choices flips between sell and keep and back to Flow's choice", function(t)
     local B, D = ns.banker, ns.disposition
     if InCombatLockdown() then return end
     local id, bought = 987654325, 987654326
@@ -18556,8 +18539,8 @@ ns:Register("test", "click: a To sell line flips between sell and keep and back 
     ns.db.sell.mine[id] = nil
     local frame = B._Frame()
     local shown = frame and frame:IsShown()
-    local view, offset, allSell = B.view, B.offset, B.allSell
-    t:ok(pcall(B.Show, B, "sell"), "To sell opens")
+    local view, offset = B.view, B.offset
+    t:ok(pcall(B.ShowOverrides, B), "your choices open")
     frame = B._Frame()
     -- (0.35.938) The clicks are checked by the choice each one sets; the window, drawn whole after every one
     -- (8 times, 2.6 s of a reload), is drawn once more at the end. That each click asks for it is counted.
@@ -18595,7 +18578,7 @@ ns:Register("test", "click: a To sell line flips between sell and keep and back 
     end
     ns.db.sell.mine[id], ns.db.sell.mine[bought], ns.db.sell.never[bought] = wasMine, nil, wasNever
     D:Invalidate()
-    B.view, B.offset, B.allSell = view, offset, allSell
+    B.view, B.offset = view, offset
     if frame then if shown then B:Fill() else frame:Hide() end end
 end)
 
@@ -18762,7 +18745,7 @@ ns:Register("test", "banker: a thing is never both taken out of the bank and put
     t:eq(type(QG.Needs()), "table", "what quests here need is listed")
 end)
 
-ns:Register("test", "click: To sell's button drops your sell and keep choices, back to Flow's own", function(t)
+ns:Register("test", "click: Reset all drops your sell and keep choices, back to Flow's own", function(t)
     local B, D = ns.banker, ns.disposition
     if InCombatLockdown() then return end
     -- (Your real choices are put aside for the test and put back after.)
@@ -18772,18 +18755,17 @@ ns:Register("test", "click: To sell's button drops your sell and keep choices, b
     local frame = B._Frame()
     local shown = frame and frame:IsShown()
     local view, offset = B.view, B.offset
-    pcall(B.Show, B, "sell")
+    pcall(B.ShowOverrides, B)
     frame = B._Frame()
     if frame then
-        t:eq(frame.all:GetText(), "Overrides", "the left button lists your overrides (0.35.456)")
-        t:ok(frame.all:IsShown() and frame.all:IsEnabled(), "and can be clicked while you have choices")
+        t:ok(frame.reset:IsShown() and frame.reset:IsEnabled(), "Reset all can be clicked while you have choices")
     end
     local ok, n = pcall(B.ResetSell, B, true)
     t:ok(ok and n == 3, "the reset runs and says how many it dropped" .. (ok and "" or (": " .. tostring(n))))
     t:eq(B.ChoiceCount(), 0, "none left: Flow decides what sells")
     t:eq(D.Choice(987654327), nil, "a kept thing is Flow's again")
     if frame then t:ok(frame.reset ~= nil and not frame.reset:IsEnabled(), "with nothing to reset, Reset all is greyed") end
-    t:eq(type(frame and frame.all:GetScript("OnClick")), frame and "function" or "nil", "the real button has its click")
+    t:eq(type(frame and frame.reset:GetScript("OnClick")), frame and "function" or "nil", "the real button has its click")
     ns.db.sell.mine, ns.db.sell.never = mine, never
     D:Invalidate()
     B.view, B.offset = view, offset
@@ -19195,8 +19177,8 @@ ns:Register("test", "banker: a step that has you take things out of the bank put
         {}, nil, function(id) return fetch[id] end)
     t:eq(#rows, 1, "what the step asks for comes out; what Flow just keeps stays in")
     t:ok(rows[1].action == "route" and rows[1].name == "Mild Spices" and rows[1].reason == "Get from your bank: 5 Mild Spices", "for which step")
-    local _, lines = B.SellLines({}, rows, true)
-    t:ok(lines[1]:find("In your bank:", 1, true) and lines[1]:find("(your route: Get from your bank: 5 Mild Spices)", 1, true), "its line says it's for your route")
+    local what, why = B.OutWords(rows[1])
+    t:ok(what == "for a step on your route" and why == "Get from your bank: 5 Mild Spices", "its tooltip says it's for your route")
     t:ok(B.TakeUrgent(rows), "a step's things are needed now: the window opens on them")
     t:ok(not B.TakeUrgent({ { action = "sell" }, { action = "ah" } }), "things only to sell aren't")
     t:ok(B.NeededBy({ { fetch = { [2678] = 5 } } })[2678], "and what a step takes out isn't offered back in")
@@ -23295,7 +23277,7 @@ ns:Register("test", "click: Flow Banker's Do both starts on the side that has ro
     local f = B._Frame()
     t:ok(okS and f and f.both, "the window has a Do both button")
     if f and f.both then
-        t:eq(f.both:GetText(), "Move items", "called Move items (Do both until 0.35.457)")
+        t:eq(f.both:GetText(), "Move all", "called Move all (Do both until 0.35.457, Move items until 26.53.76)")
         t:eq(f.both:IsShown() and true or false, B.AtBank() and true or false, "shown at a bank only")
         if not B.AtBank() then t:ok(pcall(f.both:GetScript("OnClick"), f.both), "its click runs") end
         pcall(B.Show, B, "put")
@@ -23404,8 +23386,7 @@ ns:Register("test", "banker: the three buttons at the bottom don't overlap, and 
     if f and f.all and f.reset and f.go then
         local allRight = 10 + f.all:GetWidth()
         local goLeft = f:GetWidth() - 10 - f.go:GetWidth()
-        local midLeft = goLeft - 6 - f.reset:GetWidth()
-        t:ok(midLeft >= allRight + 4, string.format("the middle button starts clear of the left one (%d against %d)", midLeft, allRight))
+        t:ok(goLeft >= allRight + 4, string.format("the right button starts clear of the left one (%d against %d)", goLeft, allRight))
         t:ok(f.all:GetScript("OnEnter") ~= nil and pcall(f.all:GetScript("OnEnter"), f.all), "pointing at the left button shows what it does")
         GameTooltip:Hide()
         t:ok(f.note:GetText() == nil or not f.note:GetText():find("Green: to the bank", 1, true), "the line above says what Deposit all will do")
@@ -23519,7 +23500,7 @@ ns:Register("test", "click: Flow Banker's Summary lists what goes in and what co
     t:ok(tip[1] == "Comes out of your bank." and tip[2]:find("your route", 1, true) ~= nil and tip[2]:find("Mild Spices", 1, true) ~= nil, "out: why: " .. tostring(tip[2]))
     -- The line above.
     t:ok(B.SumNote(0, 0, true, nil):find("Nothing to move", 1, true) ~= nil, "nothing to move: it says so")
-    t:ok(B.SumNote(3, 2, false, "put"):find("At a bank, Move items does all of this: 3 stack(s) into your bank, 2 thing(s) out", 1, true) ~= nil, "away from a bank: what Do both would do there")
+    t:ok(B.SumNote(3, 2, false, "put"):find("At a bank, Move all does all of this: 3 stack(s) into your bank, 2 thing(s) out", 1, true) ~= nil, "away from a bank: what Do both would do there")
     t:ok(B.SumNote(3, 2, true, "take"):find("takes out first", 1, true) ~= nil, "at a bank: which way it starts")
     t:ok(B.SumNote(3, 2, true, "swap"):find("swaps a thing for a thing", 1, true) ~= nil, "no room either side: it says it swaps")
     -- No room on either side: a swap, not a deposit that can't happen.
@@ -23531,11 +23512,11 @@ ns:Register("test", "click: Flow Banker's Summary lists what goes in and what co
     end
     -- The overrides, named the same on both views.
     t:eq(B.AllTip("put", false)[1], "Overrides", "Deposit: Overrides")
-    t:eq(B.AllTip("sell", false)[1], "Overrides", "Withdraw: Overrides too")
-    t:eq(B.AllTip("sell", true)[1], "Flow's list", "and back")
+    t:eq(B.AllTip("out", false)[1], "Overrides", "Withdraw: Overrides too")
+    t:eq(B.AllTip("out", true)[1], "In my bank", "and back")
     if InCombatLockdown() then return end
     local shown = B._Frame() and B._Frame():IsShown()
-    local view, offset, allRules, allSell = B.view, B.offset, B.allRules, B.allSell
+    local view, offset, allRules = B.view, B.offset, B.allRules
     local mine, never = ns.db.sell.mine, ns.db.sell.never
     ns.db.sell.mine, ns.db.sell.never = { [987654341] = "keep" }, {}
     local okS, err = pcall(B.Show, B, "sum")
@@ -23547,34 +23528,35 @@ ns:Register("test", "click: Flow Banker's Summary lists what goes in and what co
         pcall(B.Show, B, "put")
         t:ok(not f.both:IsShown(), "Do both is not on Deposit")
         t:eq(f.all:GetText(), "Overrides", "Deposit's left button: Overrides")
-        pcall(B.Show, B, "sell")
+        pcall(B.Show, B, "out")
         t:ok(not f.both:IsShown(), "nor on Withdraw")
         t:eq(f.all:GetText(), "Overrides", "Withdraw's left button: Overrides")
-        t:ok(not f.reset:IsShown(), "Reset all waits for the overrides")
+        t:ok(not f.reset:IsShown(), "Reset all is only with your sell and keep choices")
         local okC, errC = pcall(function() f.all:GetScript("OnClick")(f.all) end)
-        t:ok(okC and B.allSell == true, "a click lists your overrides" .. (okC and "" or (": " .. tostring(errC))))
-        t:eq(f.all:GetText(), "Flow's list", "the button leads back")
-        t:ok(f.reset:IsShown() and f.reset:IsEnabled(), "Reset all shows with them")
-        t:ok((f.rows[1]:GetText() or ""):find("Kept:", 1, true) ~= nil, "the override is listed, though the thing isn't in your bags: " .. tostring(f.rows[1]:GetText()))
+        t:ok(okC and B.allRules == true, "a click lists your overrides" .. (okC and "" or (": " .. tostring(errC))))
+        t:eq(f.all:GetText(), "In my bank", "the button leads back")
+        pcall(function() f.all:GetScript("OnClick")(f.all) end)
+        t:eq(B.allRules, false, "a second click: your bank again")
+        pcall(B.ShowOverrides, B)
+        t:ok(f.reset:IsShown() and f.reset:IsEnabled(), "Reset all shows with your sell and keep choices")
+        t:ok((f.rows[2]:GetText() or ""):find("Kept:", 1, true) ~= nil, "the override is listed, though the thing isn't in your bags: " .. tostring(f.rows[2]:GetText()))
         t:ok(pcall(function() f.reset:GetScript("OnEnter")(f.reset) end), "pointing at Reset all says what it does")
         GameTooltip:Hide()
-        pcall(function() f.all:GetScript("OnClick")(f.all) end)
-        t:eq(B.allSell, false, "a second click: Flow's list again")
         -- A line of the Summary leads to its view.
         B.view = "sum"
-        t:ok(B:RowClick({ id = 22, row = { dir = "out", row = take[1] } }, "LeftButton") and B.view == "sell", "a click on a thing coming out: Withdraw")
+        t:ok(B:RowClick({ id = 22, row = { dir = "out", row = take[1] } }, "LeftButton") and B.view == "out", "a click on a thing coming out: Withdraw")
         B.view = "sum"
         t:ok(B:RowClick({ id = 11, row = { dir = "in", row = put[1] } }, "LeftButton") and B.view == "put", "on a thing going in: Deposit")
     end
     ns.db.sell.mine, ns.db.sell.never = mine, never
     if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
-    B.view, B.offset, B.allRules, B.allSell = view, offset, allRules, allSell
+    B.view, B.offset, B.allRules = view, offset, allRules
     if f then if shown then B:Fill() else f:Hide() end end
 end)
 
 -------------------------------------------------------------------------------
 -- 0.35.457: how much of a material your professions need; what's over it is
--- sold. Flow Banker's button on the Summary is "Move items".
+-- sold. Flow Banker's button on the Summary is "Move all".
 -------------------------------------------------------------------------------
 
 ns:Register("test", "keep amount: a material is kept as far as your professions need it, and the rest is sold", function(t)
@@ -23662,7 +23644,7 @@ ns:Register("test", "keep amount: a material is kept as far as your professions 
     local okA, list = pcall(adv.check)
     t:ok(okA and type(list) == "table", "the advice builds" .. (okA and "" or (": " .. tostring(list))))
     -- Flow Banker's button.
-    t:ok(B.SumNote(3, 2, true, "put"):find("Move items", 1, true) ~= nil, "the Summary's words name the button: Move items")
+    t:ok(B.SumNote(3, 2, true, "put"):find("Move all", 1, true) ~= nil, "the Summary's words name the button: Move all")
 end)
 
 -------------------------------------------------------------------------------
@@ -24087,18 +24069,18 @@ ns:Register("test", "click: Flow Seller's tab on your bags, its Overrides button
     t:ok(f and f.overrides and f.overrides:GetText() == "Overrides", "Flow Seller has an Overrides button")
     local bf = B._Frame()
     local shown = bf and bf:IsShown()
-    local view, offset, allSell, allRules = B.view, B.offset, B.allSell, B.allRules
+    local view, offset, allRules = B.view, B.offset, B.allRules
     if f and f.overrides then
         local ok, err = pcall(function() f.overrides:GetScript("OnClick")(f.overrides) end)
         bf = B._Frame()
-        t:ok(ok and bf and bf:IsShown() and B.view == "sell" and B.allSell == true, "a click opens Flow Banker on your overrides" .. (ok and "" or (": " .. tostring(err))))
-        if bf then t:eq(bf.all:GetText(), "Flow's list", "its left button leads back to Flow's list") end
+        t:ok(ok and bf and bf:IsShown() and B.view == "choices", "a click opens Flow Banker on your overrides" .. (ok and "" or (": " .. tostring(err))))
+        if bf then t:ok(not bf.all:IsShown() and not bf.go:IsShown() and bf.reset:IsShown(), "no button there moves anything: only Reset all") end
         t:ok(pcall(function() f.overrides:GetScript("OnEnter")(f.overrides) end), "pointing at it says what it lists")
         GameTooltip:Hide()
         local allRight = 10 + f.sellAll:GetWidth() + 6 + f.overrides:GetWidth()
         t:ok(allRight + 4 <= f:GetWidth() - 10 - f.close:GetWidth(), "the three buttons at the bottom are clear of each other")
     end
-    B.view, B.offset, B.allSell, B.allRules = view, offset, allSell, allRules
+    B.view, B.offset, B.allRules = view, offset, allRules
     if bf then B:Fill(); if not shown then bf:Hide() end end
 end)
 
@@ -27388,9 +27370,7 @@ ns:Register("test", "bags: marked to destroy is a flag: listed in Flow Banker, n
     t:eq(B.NextSellChoice(nil, false, true, true, false), nil, "click on your mark: off again")
     t:eq(B.NextSellChoice(nil, false, nil, nil, true), "destroy", "Shift-click on another line: mark it")
     t:eq(B.NextSellChoice(nil, false), "keep", "a plain click still keeps")
-    local note = B.SellLines(rows, {}, false)
-    t:ok(note:find("1 marked to destroy", 1, true) ~= nil and note:find("1 thing(s) in your bags the Flow Seller takes", 1, true) ~= nil,
-        "the note counts them apart: " .. tostring(note))
+    t:ok(B.ChoiceLine(rows[1]):find("to destroy", 1, true) ~= nil, "its line says so: " .. B.ChoiceLine(rows[1]))
     -- Never put in the bank.
     t:ok(not B.Banks({ id = 1, action = "keep", rule = "yourChoice", destroy = true, kind = "Trade Goods", reason = "x" }, {}, {}, {}), "not banked")
     -- The border: its quality's while there's room, yellow when tight, red when full.

@@ -1,5 +1,19 @@
 # Changelog
 
+## 26.53.76
+
+Not checked in game yet:
+
+- **Flow Banker's Withdraw is your bank now, as a grid like Deposit's.** It used to be a list of what Flow sells and what you'd chosen to keep, with a "Withdraw all" under it that took out something else. Now you see what's in your bank: green comes out to your bags, grey stays, a gold edge is your own choice. Click a thing to switch it, right-click for Flow's choice.
+- **It's one choice for Deposit and Withdraw.** What you pick to take out isn't put back by the next Deposit, and what you leave in the bank isn't taken out. Change it on either.
+- **Each button says what it does.** "Withdraw 4" takes 4 stacks and nothing else, and "Deposit 6" puts in 6. When fewer fit than are green, it counts what fits now and the line above says so. With nothing to move, or no room, it's grey, and pointing at it says which.
+- **Point at a thing in your bank and it says where it goes and why:** to sell, for a quest here, for a step, for a profession plan, or your choice. What waits because no auction house is near is there too, grey, and says so.
+- **The Summary has three buttons:** Deposit, Withdraw and Move all (it was Move items). Swap bag stays beside them when there's a bigger bag to put in.
+- **What you chose to sell or keep has its own page.** The Flow Seller's Overrides button opens it (also the Flow menu, Windows, Seller overrides). Under your choices is what Flow sells from your bags. Click a line to flip it, Shift-click to mark it to destroy, right-click for Flow's choice.
+- **Click a thing in the Flow Seller to keep it.** Overrides undoes it.
+- **Tooltips follow your click.** Deposit's, Withdraw's and the lists' tooltips change the moment you click, and when the list moves up you get the next line's. The Flow Seller's do the same after a sale.
+- Deposit's grid now shows spare stacks of food or potions as green, with how many go, and what Flow has just taken out as grey. Before, the button moved or left them and the grid didn't say so.
+- With your bags and your bank both full, Move all swaps a thing for a thing again. It had stopped doing that.
 ## 26.53.75
 
 Not checked in game yet:

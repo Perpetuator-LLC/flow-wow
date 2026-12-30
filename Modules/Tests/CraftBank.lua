@@ -33,7 +33,7 @@ ns:Register("test", "craft bank: a craft whose material is only in your bank get
     if not s then return end
     t:eq(s.key, "bank:xpbonus:cook:Brilliant Smallfish", "its key names the craft it's for")
     t:eq(s.text, "Bank: take out 1 Raw Brilliant Smallfish (for Brilliant Smallfish)", "what it says")
-    t:eq(s.fetch and s.fetch[FISH], 1, "the count Flow Banker's Take out reads")
+    t:eq(s.fetch and s.fetch[FISH], 1, "the count Flow Banker's Withdraw reads")
     t:ok(has(g.deps, s.key), "the craft waits for it")
     t:eq(s.before, g.key, "and it's the way to the craft (a promise to the craft is kept by going to the bank first)")
     t:eq(s.helps, g.key, "weighed with the craft")

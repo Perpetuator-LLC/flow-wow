@@ -16,9 +16,9 @@ Menu.WINDOW_TIPS = {
     Settings = "Flow Settings: every option, grouped by when you'd use it.",
     Improvements = "Flow Improvements: what would help most now, best first: gear, bag room, skills, quests to hand in.",
     Professions = "Flow Professions: what to make next to skill up, what it takes, and where to get it.",
-    Banker = "Flow Banker: what goes in and out of your bank, and what to sell. It opens at the bank by itself.",
+    Banker = "Flow Banker: what goes in and out of your bank, and what's in it. It opens at the bank by itself.",
     Buttons = "Flow Buttons: a tab for each button (its jobs, presses and keys) and one for all of them; every button shows and can be dragged.",
-    SellerOverrides = "What you told Flow to sell or to keep, and what you bought back (Flow never sells that again): click a line to flip it, right-click to let Flow decide. Flow Banker's Withdraw, Overrides.",
+    SellerOverrides = "What you told Flow to sell or to keep, and what you bought back (Flow never sells that again): click a line to flip it, right-click to let Flow decide. The Flow Seller's Overrides button opens it too.",
     Look = "Flow Look: watch for a rare, a boss or a quest NPC by name; a sound when it shows, and one key targets and tags it from range (its macro and key set up in the window).",
 }
 
