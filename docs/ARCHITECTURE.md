@@ -889,6 +889,9 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   Flow's that shows an item opens Flow Prices instead of the region's own click. `PC.WorksOn(owner, id)` says whether that click works on what a
   tooltip belongs to (such a region, a bag slot, a row of the auction house's lists): the item tooltip's words go by it. `PC.Held()`
   is the keys held, for tests to stand in for.
+- Flow Prices' zoom (26.53.118): `PC:Fill` reads the item once into `PC.got`; `PC.Draw` draws it, `PC.zoom` steps in (`PC.ZoomMost`, `PC.ZoomFrom`, `PC.InView`, pure), and a
+  turn of the wheel only asks for `PC.Draw`. The plot takes the wheel only while Ctrl is down (`PC.TakeWheel`): a frame that takes it takes every turn, and without Ctrl it's the
+  game's. Do the same for any window where only Ctrl + wheel means something. The zoom isn't saved; a `testAside` puts it back after a self-test.
 - `ns.ui.DragRows(list, opts)` (`Modules/UI/DragRows.lua`, 26.52.52): rows you drag into another order. `U.DropAt` (pure) says
   where a thing let go lands; the name goes with the mouse and a line shows the place. Flow Plan's stops use it.
 - Flow Unit Frames (`Modules/UnitFrames.lua`, `ns.unitFrames`; pull request 77, review 0.35.981; off until

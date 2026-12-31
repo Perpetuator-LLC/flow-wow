@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.118
+
+Not checked in game yet:
+
+- **Flow Prices: Ctrl + scroll over the chart zooms in on the latest prices.** The newest look stays at the right edge; each step up shows three quarters of the time before it, down goes back out to all of it. The prices beside the chart follow, so a small change you couldn't see before is easy to read. It stops at the last three looks, or an hour. Another item starts with all of its time again.
+- **Scrolling without Ctrl does what it did:** the game has it.
+- **The prices stand on the right of the chart now,** beside the newest look. Where three of them would read the same, they're written out to the copper ("123g 45s 67c").
+- **No date twice under the chart.** With two to three days on it the same day could stand there two times; now it gives the hours too.
+
 ## 26.53.117
 
 Not checked in game yet:

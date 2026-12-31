@@ -28,6 +28,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   and zones, your quests first, then every other one, with your filters set aside while you type. Flow Plan's box does the same. `/flow findquest <words>`.
 - **Flow Click Casting** (26.53.116, not checked in game yet): a tab on your spellbook shows what each click on a unit frame casts, and the macros Flow keeps so it's always your best rank. One button
   brings them all up to date: grey when there's nothing to do, red when there is. Take a macro from there and put it on a click in the game's Click Casting. `/flow clicking` opens it too.
+- **Zoom in on an item's latest prices** (26.53.118, not checked in game yet): Ctrl + scroll over the chart in Flow Prices. The newest look stays at the right edge, where the prices are now too.
 - **Both auction houses' prices, each by name** (26.53.111, not checked in game yet): an item's tooltip says "Auction (Horde): ...", with
   "Auction (Neutral): ..." under it in Booty Bay, Gadgetzan and Everlook, and both anywhere with Ctrl. Flow Prices draws a line for each.
 - **The (o) on every book and recipe you can read now** (26.53.109, not checked in game yet): in your bags, whichever step is first; its tooltip says why, and
@@ -1603,7 +1604,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Flow Prices**: an item's auction price over time as a chart, a named line for your own side's auction
   house and one for the neutral house, time to scale, a dot for each
   visit to the auction house (hover for the price and when), with the averages of the last 7 and
-  30 days and your own buys, posts and sales of it as coloured marks. Alt + click an item (bags,
+  30 days and your own buys, posts and sales of it as coloured marks. Ctrl + scroll over the chart
+  zooms in on the latest prices and back out. Alt + click an item (bags,
   chat, a row of the auction house's own lists, the Auctions tab included, or any of Flow's own
   lists), click a line of Flow Banker's Prices, or `/flow price <item>`.
 - **Flow Auctions**: at the auction house, what Flow would post and at what price; one click

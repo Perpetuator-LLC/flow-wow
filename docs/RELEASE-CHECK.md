@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.117; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.118; unchecked)
+- [ ] (26.53.118) Alt + click an item seen many times. **See:** the prices right of the chart, whole and inside the window, the last date not under them. Hold Ctrl and scroll up over the empty chart, then with the mouse on a dot, then on a mark of yours. **See:** closer each time, the newest look staying at the right edge, the line coming in from the left edge, dates turning into hours, no label twice, nothing outside the dark plot. It stops with three looks of a house left. Down: all of it again. **(unchecked)**
+- [ ] (26.53.118) Over the chart, scroll without Ctrl, before and after zooming, and once after letting Ctrl go. **See:** the camera moves (or what you bound to the wheel), the chart doesn't. Zoom in and Alt + click another item: all of its time. **(unchecked)**
 - [ ] (26.53.117) Open Flow Quest Log on a zone with few quests, pick something in the What header, and type "way" (or a word of an objective of yours) in Find. **See:** every quest with it, in your log first, then "Not in your log: ..." with the others filling in within some seconds, each with where it matched; the two ticks gone, "With my filters (...)" in their place. Tick it: only what the filters let through. Escape: the list as it was. **(unchecked)**
 - [ ] (26.53.117) Search for a word of a quest's text, a person's name, an item a quest gives, a zone. **See:** each finds its quest. Type fast: no stutter; `/reload`, and "--- pauses" names no "quest search". **(unchecked)**
 - [ ] (26.53.117) The same words in Flow Plan's box. **See:** the same quests, with where they matched, and the tick puts one in the plan. **(unchecked)**

@@ -468,6 +468,7 @@ list to walk through.
 
 ## Auctions and gold
 
+- **26.53.118** Flow Prices: Ctrl + scroll zooms the chart in on the latest prices and back out, the newest look at the right edge; the prices stand on the right (not checked in game yet). *Alt + click an item, then Ctrl + scroll over the chart*
 - **26.53.111** Both auction houses' prices: an item's tooltip names the house, with the neutral one's price on a second line in Booty Bay, Gadgetzan and Everlook; Flow Prices draws both, each named (not checked in game yet). *Point at an item, hold Ctrl for both houses anywhere; Alt + click it for the chart*
 - **26.53.110** At a neutral auction house Flow Auctions says so at every visit, with its cut and how much dearer its deposits are; the route's auction step says it on its card (not checked in game yet). *Flow Auctions, Summary; Sell, beside Post next: point at it for more*
 - **26.53.73** Fees by auction house: each keeps its own cut and deposit, learned from your letters and posts; every Post button says what it brings in all, what reaches you and what the deposit is, with a line for the whole list (not checked in game yet). *Flow Auctions, Sell: point at Post, Post 1 or Post next, hold Ctrl for more; `/flow posts`*

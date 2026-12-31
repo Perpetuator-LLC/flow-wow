@@ -18,6 +18,9 @@
 -- It shows what Flow saw on this realm, nothing else: an item nobody listed while you were there has no point for that visit.
 -- (26.53.111) Both auction houses, each a line in its own colour with its name on it: your own side's, and the neutral one
 -- of Booty Bay, Gadgetzan and Everlook. Every number says which house it's of, your own side's first.
+-- "Can we support CTRL+Scroll on the graph to zoom in with the right part locked so the user zooms into the most recent
+-- data? Can we move the prices axis to the right side of the chart?" (26.53.118) Fill reads the item's prices once; Draw draws them,
+-- all of the time or the last part of it (PC.zoom).
 
 local _, ns = ...
 local PC = {}
@@ -25,7 +28,9 @@ ns.priceChart = PC
 
 PC.W, PC.H = 460, 392            -- the window (0.35.530: taller, for the averages and the marks' key; 0.35.666: your trades under it;
                                  -- 0.35.667: a line for how many were listed; 0.35.669: wider and taller, for the fees)
-PC.PLOT = { left = 62, right = 14, top = 118, bottom = 124 }   -- (0.35.1007: 20 more for the strip under the times)
+PC.PLOT = { left = 14, right = 78, top = 118, bottom = 124 }   -- (0.35.1007: 20 more for the strip under the times; 26.53.118: the prices
+                                 -- on the right, beside the newest look, with room for "123g 45s 67c")
+PC.PRICE_GAP, PC.PRICE_EDGE = 8, 4   -- between the plot and a price (your mark on the newest look reaches 6 past it), and to the window's edge
 PC.MINE_H = 72                   -- (0.35.666) the "your trades" lines under the times (0.35.669: four of them)
 PC.PAD = 0.12                    -- room above the highest and under the lowest, as a share of the spread
 PC.TICKS = 4                     -- time labels under the chart
@@ -171,6 +176,47 @@ function PC.ChangeText(change)
     return string.format("%s %d%%", change > 0 and "up" or "down", pct)
 end
 
+-- (26.53.118) The zoom. Pure: how many steps in it goes for looks from t0 to t1, each step showing PC.ZOOM_STEP of the time before
+-- it. houses: PC.Houses'. The closest one still has the last PC.ZOOM_KEEP looks of a house (the one looked at last, of two
+-- with that many), and no less than PC.ZOOM_LEAST seconds. Fewer looks than that: nothing to zoom, 0.
+PC.ZOOM_STEP, PC.ZOOM_KEEP, PC.ZOOM_LEAST = 0.75, 3, 3600
+function PC.ZoomMost(t0, t1, houses)
+    if not t0 or t1 <= t0 then return 0 end
+    local keep
+    for _, hs in ipairs(houses) do
+        local p = hs.points[#hs.points - PC.ZOOM_KEEP + 1]
+        if p then keep = math.max(keep or p.at, p.at) end
+    end
+    if not keep then return 0 end
+    local need = math.max(t1 - keep, PC.ZOOM_LEAST) / (t1 - t0)
+    return need < 1 and math.floor(math.log(need) / math.log(PC.ZOOM_STEP) + 1e-6) or 0
+end
+-- Pure: the first moment shown, `steps` in. The last is always t1.
+function PC.ZoomFrom(t0, t1, steps)
+    if steps <= 0 then return t0 end
+    return t1 - (t1 - t0) * PC.ZOOM_STEP ^ steps
+end
+-- Pure: the steps after a turn of the wheel (delta over 0: up, closer).
+function PC.ZoomTurn(steps, delta, most)
+    return math.max(0, math.min(most, steps + (delta > 0 and 1 or -1)))
+end
+-- Pure: a house's looks from `from` on. Where its line comes in from before, first a point on that line at `from` itself
+-- (edge: no look, so no dot). None since then: nothing.
+function PC.InView(points, from)
+    local out, before = {}, nil
+    for _, p in ipairs(points) do
+        if p.at < from then
+            before = p
+        else
+            if #out == 0 and before and p.at > from then
+                out[1] = { at = from, price = before.price + (p.price - before.price) * (from - before.at) / (p.at - before.at), edge = true }
+            end
+            out[#out + 1] = p
+        end
+    end
+    return out
+end
+
 -- Pure: how long a stretch is, in words.
 function PC.Span(seconds)
     seconds = math.max(0, seconds or 0)
@@ -180,23 +226,27 @@ function PC.Span(seconds)
 end
 
 -- Pure: the times to label under the chart: `n` of them, evenly spread from
--- the first look to the last, each with where it sits (0..1). One look: one label.
+-- the first moment shown to the last, each with where it sits (0..1) and its words
+-- ("" where they'd be the ones before again: a few minutes in all). One look: one label.
 function PC.Ticks(t0, t1, n)
     if not t0 then return {} end
-    if t1 <= t0 then return { { at = t0, share = 0.5 } } end
-    local out = {}
+    if t1 <= t0 then return { { at = t0, share = 0.5, text = PC.Stamp(t0, 0) } } end
+    local out, said = {}, nil
     for i = 0, n - 1 do
         local share = i / (n - 1)
-        out[#out + 1] = { at = t0 + (t1 - t0) * share, share = share }
+        local at = t0 + (t1 - t0) * share
+        local text = PC.Stamp(at, t1 - t0)
+        out[#out + 1] = { at = at, share = share, text = text ~= said and text or "" }
+        said = text
     end
     return out
 end
 
--- A time as the label under the chart: the hour when the whole chart is
--- within two days, the day otherwise.
+-- A time as the label under the chart: with the hour when the labels are less than a day apart (26.53.118: it was within two
+-- days, and two to three days gave the same day twice), the day otherwise.
 function PC.Stamp(at, span)
-    if (span or 0) < 2 * 86400 then return date("%d %b %H:%M", at) end
-    return date("%d %b", at)
+    if (span or 0) < (PC.TICKS - 1) * 86400 then return date("%d %b %H:%M", math.floor(at)) end
+    return date("%d %b", math.floor(at))
 end
 
 -- (26.53.111) An auction house's colour on the chart, and its name in it.
@@ -214,6 +264,34 @@ function PC.Houses(id)
 end
 
 local money = ns.Money
+-- (26.53.118) Pure: a price to the copper, "123g 45s 67c", without the parts that are 0. From 1000g on, to the silver.
+function PC.Exact(c)
+    c = math.floor(c + 0.5)
+    if c >= 1e7 then c = math.floor(c / 100 + 0.5) * 100 end
+    local parts = {}
+    for _, u in ipairs({ { 10000, "g" }, { 100, "s" }, { 1, "c" } }) do
+        local n = math.floor(c / u[1])
+        if n > 0 then parts[#parts + 1] = n .. u[2] end
+        c = c - n * u[1]
+    end
+    return #parts > 0 and table.concat(parts, " ") or "0c"
+end
+-- Pure: the words for the price lines, from the bottom up. Short ("123g") while that tells them apart; zoomed in on a price that
+-- hardly moved, to the copper. Two still the same (a copper apart): said once.
+function PC.PriceTexts(prices)
+    local function say(how)
+        local out, same = {}, false
+        for i, p in ipairs(prices) do
+            out[i] = how(math.floor(p + 0.5))
+            if i > 1 and out[i] == out[i - 1] then same = true end
+        end
+        return out, same
+    end
+    local out, same = say(money)
+    if same then out, same = say(PC.Exact) end
+    if same then for i = #out, 2, -1 do if out[i] == out[i - 1] then out[i] = "" end end end
+    return out
+end
 local function nameOf(id)
     local name = (ns.api and ns.api.ItemInfo or GetItemInfo)(id)
     return name or ("item " .. tostring(id))
@@ -226,7 +304,7 @@ end
 -- what: { at, price, house } (a look: the cheapest listed then) or { mark = { kind, at, price, qty, house } };
 --   off: dearer than the chart reaches, so it stands at its top edge (26.53.111);
 -- post: the post's record (PostLog.lua) for a "you posted" mark; now: time(); coin: copper -> text.
-PC.HINT = "|cff888888Point at a dot or a mark: what it was shows here.|r"
+PC.HINT = "|cff888888Point at a dot or a mark: what it was shows here. Ctrl + scroll: zoom in on the latest.|r"
 function PC.DotText(what, post, now, coin)
     coin = coin or tostring
     if not what then return PC.HINT end
@@ -357,7 +435,23 @@ local function build()
     f.strip:SetHeight(28)
     f.strip:SetJustifyH("LEFT"); f.strip:SetJustifyV("TOP")
     f.strip:SetText(PC.HINT)
+    f.plot:SetScript("OnMouseWheel", function(_, delta) PC.Wheel(delta) end)
     return f
+end
+
+-- (26.53.118) Ctrl + wheel over the plot. A frame that takes the wheel takes all of it, and without Ctrl the wheel over this window
+-- was always the game's (the camera, or what you bound to it). So the plot takes it only while Ctrl is down. The dots and marks
+-- never take it: the game hands it on to the plot under them.
+function PC.TakeWheel()
+    if PC.frame then PC.frame.plot:EnableMouseWheel(PC.frame:IsShown() and ns.hands.Ctrl()) end
+end
+ns:On("MODIFIER_STATE_CHANGED", PC.TakeWheel)
+PC.zoom = 0   -- steps in; 0: all of the time
+function PC.Wheel(delta)
+    if not ns.hands.Ctrl() then PC.TakeWheel() return end   -- (Ctrl let go where the game didn't say so)
+    local was = PC.zoom
+    PC.zoom = PC.ZoomTurn(was, delta, PC.got and PC.got.most or 0)
+    if PC.zoom ~= was then ns.perf.Soon("Flow Prices: zoom", PC.Draw) end   -- (several steps in a frame: drawn once)
 end
 
 -- (26.53.111) With both houses there are more words over the chart: the window grows by as much, and the plot keeps its size.
@@ -432,7 +526,7 @@ function PC.NameSpots(ends, w, h)
     return out
 end
 
--- Draws item `id` (or what it showed last).
+-- Reads the item's prices and your trades of it, writes the words, and draws the chart.
 function PC:Fill()
     local f = PC.frame
     if not f then return end
@@ -454,19 +548,45 @@ function PC:Fill()
     local okS, st = pcall(function() return L and L.ItemStats and L.ItemStats(ledger and ledger.entries, nameOf(id)) end)
     local mine = okS and L and L.StatsLines(st, money) or {}
     f.mine:SetText(#mine > 0 and table.concat(mine, "\n") or "|cff888888You haven't traded this one yet.|r")
+    local got = { houses = houses, marks = marks }
+    PC.got = got
+    local all = {}
+    for _, hs in ipairs(houses) do for _, p in ipairs(hs.points) do all[#all + 1] = p end end
+    for _, m in ipairs(marks) do all[#all + 1] = m end
+    got.t0, got.t1 = PC.Range(all)
+    got.most = PC.ZoomMost(got.t0, got.t1, houses)
+    PC.Draw()
+end
+
+-- The chart itself, from what Fill read: all of the time, or the last part of it.
+function PC.Draw()
+    local f, got = PC.frame, PC.got
+    if not (f and got) then return end
+    local houses, marks = got.houses, got.marks
+    PC.zoom = math.min(PC.zoom, got.most)
+    PC.drawn = PC.zoom
+    local from = got.t0 and PC.ZoomFrom(got.t0, got.t1, PC.zoom)
     -- (The plot's own size, the same however tall the window is: PC.Fit. Asked of the frame, it could be the size before.)
     local w, h = PC.W - PC.PLOT.left - PC.PLOT.right, PC.H - PC.PLOT.top - PC.PLOT.bottom
     -- One pair of axes for both houses (PC.Scale): the first one's looks and the marks not known to be the other's set them.
     local main, more, both = {}, {}, #houses > 1
-    for i, hs in ipairs(houses) do for _, p in ipairs(hs.points) do table.insert(i == 1 and main or more, p) end end
-    for _, m in ipairs(marks) do table.insert(m.house and houses[1] and m.house ~= houses[1].house and more or main, m) end
-    local range = { PC.Scale(main, more) }
+    local seen = {}   -- each house's looks in view, and the marks in view: what the axes go by
+    for i, hs in ipairs(houses) do
+        seen[i] = PC.InView(hs.points, from)
+        for _, p in ipairs(seen[i]) do table.insert(i == 1 and main or more, p) end
+    end
+    for _, m in ipairs(marks) do
+        if m.at >= from then table.insert(m.house and houses[1] and m.house ~= houses[1].house and more or main, m) end
+    end
+    local _, _, lo, hi = PC.Scale(main, more)
+    local t0, t1 = from, got.t1
+    local range = { t0, t1, lo, hi }
     local placedMarks = PC.Place(marks, w, h, nil, range)
     f.marks = f.marks or {}
     for i = 1, math.max(#f.marks, #marks) do
         local m, pm = marks[i], placedMarks[i]
         local d = f.marks[i]
-        if m and pm then
+        if m and pm and m.at >= from then
             if not d then
                 -- (0.35.666) Above the price dots, as round marks with a dark edge: "the nice circle, you bought,
                 -- you posted, and sold ... just don't show up. I think they're just on the wrong Z index ... there's
@@ -501,11 +621,11 @@ function PC:Fill()
         end
     end
     -- Each house's line, its dots (a lighter shade of its colour) and its name at the last one.
-    local nLines, nDots, ends = 0, 0, {}
+    local nLines, nDots, ends, names = 0, 0, {}, {}
     for i, hs in ipairs(houses) do
         local c = PC.HouseColor(hs.house)
-        local before
-        for _, p in ipairs(PC.Place(hs.points, w, h, nil, range)) do
+        local placed, before = PC.Place(seen[i], w, h, nil, range), nil
+        for _, p in ipairs(placed) do
             if before then
                 nLines = nLines + 1
                 local l = line(f, nLines)
@@ -514,35 +634,44 @@ function PC:Fill()
                 l:SetEndPoint("BOTTOMLEFT", f.plot, p.x, p.y)
                 l:Show()
             end
-            nDots = nDots + 1
-            local d = dot(f, nDots)
-            d:ClearAllPoints()
-            d:SetPoint("CENTER", f.plot, "BOTTOMLEFT", p.x, p.y)
-            d.tex:SetColorTexture((1 + c[1]) / 2, (1 + c[2]) / 2, (1 + c[3]) / 2, 1)
-            d.at, d.price, d.house, d.off = p.at, p.price, hs.house, p.off
-            d:Show()
             before = p
         end
-        ends[i] = before
+        -- (A dot is the same look's at every zoom, so the one you point at doesn't turn into another.)
+        local out = #hs.points - #placed
+        for n, look in ipairs(hs.points) do
+            nDots = nDots + 1
+            local d, p = dot(f, nDots), look.at >= from and placed[n - out]
+            if p then
+                d:ClearAllPoints()
+                d:SetPoint("CENTER", f.plot, "BOTTOMLEFT", p.x, p.y)
+                d.tex:SetColorTexture((1 + c[1]) / 2, (1 + c[2]) / 2, (1 + c[3]) / 2, 1)
+                d.at, d.price, d.house, d.off = p.at, p.price, hs.house, p.off
+            end
+            d:SetShown(p and true or false)
+        end
+        -- (No look of this house in view: no line, and no name.)
+        if before then ends[#ends + 1], names[#names + 1] = before, hs.house end
     end
     for i = nLines + 1, #f.lines do f.lines[i]:Hide() end
     for i = nDots + 1, #f.dots do f.dots[i]:Hide() end
     local spots = PC.NameSpots(ends, w, h)
-    for i = 1, math.max(#f.houseLabels, #houses) do
+    for i = 1, math.max(#f.houseLabels, #ends) do
         local at, t = spots[i], label(f.houseLabels, f.plot, i)
         t:ClearAllPoints()
         if at then
             t:SetPoint(at.right and "RIGHT" or "LEFT", f.plot, "BOTTOMLEFT", at.x, at.y)
-            t:SetText(PC.HouseName(houses[i].house))
+            t:SetText(PC.HouseName(names[i]))
         else
             t:SetText("")
         end
     end
-    -- Price lines across (bottom, middle, top of the axis) with their prices,
+    -- Price lines across (bottom, middle, top of the axis) with their prices at their right end,
     -- and the times underneath.
-    local t0, t1, lo, hi = range[1], range[2], range[3], range[4]   -- (with your marks: the axes they're drawn on)
-    local bottom, top = 0, 0
-    if t0 then bottom, top = PC.Axis(lo, hi) end
+    local texts, widest = {}, 0
+    if t0 then
+        local bottom, top = PC.Axis(lo, hi)
+        texts = PC.PriceTexts({ bottom, (bottom + top) / 2, top })
+    end
     for i = 1, 3 do
         local share = (i - 1) / 2
         local g = f.grid[i]
@@ -558,9 +687,14 @@ function PC:Fill()
         g:SetShown(t0 ~= nil)
         local t = label(f.priceLabels, f, i)
         t:ClearAllPoints()
-        t:SetPoint("RIGHT", f.plot, "BOTTOMLEFT", -5, h * share)
-        t:SetText(t0 and money(math.floor(bottom + (top - bottom) * share + 0.5)) or "")
+        t:SetPoint("LEFT", f.plot, "BOTTOMRIGHT", PC.PRICE_GAP, h * share)
+        if t.SetTextScale then t:SetTextScale(1) end
+        t:SetText(texts[i] or "")
+        widest = math.max(widest, ns.textFit.FullWidth(t) or 0)
     end
+    -- (One longer than its room: all three a step smaller, never past the window's edge.)
+    local scale = ns.textFit.Plan(widest, PC.PLOT.right - PC.PRICE_GAP - PC.PRICE_EDGE)
+    if scale ~= 1 then for _, t in ipairs(f.priceLabels) do if t.SetTextScale then t:SetTextScale(scale) end end end
     local ticks = PC.Ticks(t0, t1, PC.TICKS)
     for i = 1, math.max(#f.timeLabels, #ticks) do
         local tk = ticks[i]
@@ -570,7 +704,7 @@ function PC:Fill()
             if tk then
                 local anchor = tk.share <= 0 and "TOPLEFT" or (tk.share >= 1 and "TOPRIGHT" or "TOP")
                 t:SetPoint(anchor, f.plot, "BOTTOMLEFT", w * tk.share, -5)
-                t:SetText(PC.Stamp(tk.at, t1 - t0))
+                t:SetText(tk.text)
             else
                 t:SetText("")
             end
@@ -580,12 +714,26 @@ end
 
 function PC:Show(id)
     if not id then return false end
+    if id ~= PC.item or not (PC.frame and PC.frame:IsShown()) then PC.zoom = 0 end   -- (opened, or another item: all of its time)
     PC.item = id
     PC.frame = PC.frame or build()
     PC.frame:Show()
+    PC.TakeWheel()
     PC:Fill()
     return true
 end
+-- (A self-test starts with all of the time shown; yours is back after it, drawn again when the test drew over it.)
+ns:Register("testAside", "price chart", {
+    take = function()
+        local was = PC.zoom
+        PC.zoom = 0
+        return was
+    end,
+    back = function(was)
+        PC.zoom = was
+        if PC.frame and PC.frame:IsShown() and PC.drawn ~= was then PC.Draw() end
+    end,
+})
 function PC._Frame() return PC.frame end
 
 -- Alt + click on an item opens its chart (bags, chat links, the auction
@@ -738,6 +886,7 @@ ns:Register("help", "prices", { order = 57.5, title = "Flow Prices", lines = {
     "An item's auction price over time, as a chart: the cheapest buyout (each) Flow saw at each visit to the auction house.",
     "Open it: Alt + click an item (bags, chat, auction house, Flow's own lists), click a line in Flow Banker's Auction prices, or /flow price <item>.",
     "Time runs to scale: scans close together sit close together. Point at a dot or a mark: what it was shows in the strip under the chart.",
+    "Ctrl + scroll over the chart: up zooms in on the latest, down back out to all of it.",
     "Both auction houses are on it, each a line with its name: your own side's, and the neutral one of Booty Bay, Gadgetzan and Everlook.",
     "It only knows what Flow saw on this realm while you had an auction house open.",
 } })
