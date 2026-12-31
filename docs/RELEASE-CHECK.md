@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.129; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.130; unchecked)
+- [ ] (26.53.130) "Only this quest" on one that waits for something (materials you haven't got, a level, a quest you can't take yet). **See:** the window and chat say what it waits for within a few seconds; one step with those words is on top of the arrow, Flow Router and Flow Tracker and nothing else is on the route; materials: the arrow goes to an auctioneer. Get what's missing. **See:** "... can go on now." and its own steps. **(unchecked)**
+- [ ] (26.53.130) "Only this quest" on a quest across the sea. **See:** within ten seconds the zeppelin or boat is the step, never "Flow doesn't know where to go". **(unchecked)**
 - [ ] (26.53.129) In Thunder Bluff, First Aid on "Push to the cap" with buying ticked and neither manual bought, look at the route and point at both steps. **See:** one step for each manual, both at the auction house, Heavy Silk first; the tooltip names the vendor in Dustwallow Marsh and about what it asks. Open the auction house: Flow Auctions lists the same two. **(unchecked)**
 - [ ] (26.53.129) The same steps while you're in Dustwallow Marsh, near the vendor. **See:** "from a vendor in Dustwallow Marsh", both, with the auction house's price in the tooltip; walking about, a step doesn't change from one to the other and back. **(unchecked)**
 - [ ] (26.53.129) `/reload` a minute or two after a login, and read "--- buy steps" in the diagnostics. **See:** "an hour counts as" with what your zones brought this week, and each thing's two ways with price, minutes and the choice; "--- pauses" has no long frame named "what your time brings". **(unchecked)**

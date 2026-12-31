@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.130
+
+Not checked in game yet:
+
+- **"Only this quest" on a quest that can't go on right now says so, on top of everything.** One step stays on the arrow, the Flow Router and the Flow Tracker: "Needs 40 Mageweave Cloth, you have 9: gather them, or buy them at the auction house". It stands at the nearest auctioneer, a dungeon's entrance or the quest's giver when there's one to go to.
+- **It says it where you clicked,** in the window and in chat, and again when it can go on.
+- **Your usual route doesn't slip back in its place.** It did for a custom route with nothing to do, and that was easy to miss. It comes back when you press "x back", or when the quest is done.
+
 ## 26.53.129
 
 Not checked in game yet:

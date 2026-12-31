@@ -826,6 +826,10 @@ Three fields of a mode came with it: `whole` (a round trip or the party's quests
 off) and `back` (a click on the bar ends it, the right button has its menu). It ends by itself when the quest was in your log and is gone at two gatherings (`OQ.Over`), and when another whole route is asked for.
 `F.AddQuest(id)` puts a quest alone on your custom route.
 
+(26.53.130) **When none of it can be done** the mode's `last` (asked by `N:Collect` after everything that takes steps off) puts one step on top, `OQ.WAIT`: `OQ.Stuck` (pure) walks what each held, skipped
+or passing step waits for down to the first cause, `OQ.WaitWords` (pure) says it ("Needs 40 Mageweave Cloth, you have 9: ..."), and it stands at the nearest auctioneer, the dungeon's entrance or the giver when there's one on this side of the
+sea, else where you are. The usual route is never mixed in: not noticing that it had come back was the report. `OQ.Said` has the same words, and the window clicked in is told again (`after(true)`) once the route is worked out.
+
 `Modules/Nav/GameFocus.lua` (`ns.gameFocus`, 26.53.125): the game says which quest it follows, not who asked. Focus counts as pressed (`GF.Judge`, pure) only when the game's own menu was opened on that very
 quest just before (`Menu.ModifyMenu`, read only) and no quest was taken, handed in or moved on in that moment; a login, progress, an accept and Flow's own pin never pass. The menus' names
 (`GF.TAGS`) weren't checked on Forever: "--- only this quest" in the diagnostics says whether they opened. The same menu gets Flow's entry, and the game's quest text a tab (`gameButton` `onlyquest`; `action = true`: it opens no view).

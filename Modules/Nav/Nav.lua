@@ -1470,6 +1470,7 @@ function N:Collect(gathered, rest)
     shown, held = N.HoldCrafts(shown, present)
     for _, g in ipairs(held) do blockedGoals[#blockedGoals + 1] = g end
     for _, g in ipairs(leanHeld) do blockedGoals[#blockedGoals + 1] = g end
+    shown = RM.Ask("last", shown, blockedGoals) or shown   -- (26.53.130: "Only this quest" says what it waits for)
     -- Profession steps (training, skill-ups) get their own faint arrow when
     -- it's on, so the quest arrow never sends you off to them.
     -- (On a custom route a profession step you picked is the route: the main arrow has it.)

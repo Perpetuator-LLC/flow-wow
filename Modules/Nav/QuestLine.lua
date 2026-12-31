@@ -479,7 +479,7 @@ end
 function QL.OnlyClick()
     local v = frame and frame.view
     if not v then return false end
-    ns.onlyQuest.Toggle(v.quest, v.rows[v.at] and v.rows[v.at].name)
+    ns.onlyQuest.Toggle(v.quest, v.rows[v.at] and v.rows[v.at].name, function() QL.Again() end)
     QL.Again()
     return true
 end

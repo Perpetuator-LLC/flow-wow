@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A quest that can't go on says so** (26.53.130, not checked in game yet): with "Only this quest" on a quest that waits, one step stays on top of the arrow, the Flow Router and the Flow Tracker:
+  "Needs 40 Mageweave Cloth, you have 9: gather them, or buy them at the auction house", at the nearest auctioneer. Your usual route comes back only when you press x back.
 - **A vendor or the auction house, with the way counted** (26.53.129, not checked in game yet): Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price.
 - **"Finish the selected zones first" finishes them** (26.53.126, not checked in game yet): one zone at a time, and what you started before new quests elsewhere or a trip
   over the sea. The Flow Router says how many quests are left there and what comes next, and a line in chat says how many you leave behind.
@@ -1147,6 +1149,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   where to go first. It's in the right-click menu of a Flow Quest Log row and of any quest step (Flow Router, Flow Tracker, arrow, map), a button on Flow Quest Line, a line under
   a quest found in Flow Plan, a tab on the game's quest text and an entry in the game's own quest menu; Focus there does the same. Your custom route, zones, what you put first, your waypoint and Flow Plan wait
   untouched: "x back" on the bar under the Flow Tracker, or handing the quest in, brings them back.
+  When it can't go on right now, one step on top says what it waits for and what to do (26.53.130).
 - **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click
   opens the dungeon's quests), or 2/10 for where it stands in its chain (a click opens Flow Quest
   Line: the chain in order, what each quest is for you, who gives it, what to do now and the way there (26.53.10), a button for your waypoint and one that adds what's

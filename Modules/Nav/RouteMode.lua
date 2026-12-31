@@ -34,7 +34,8 @@
 --     -- (26.53.125, for "Only this quest":)
 --     whole = true,                 -- it's the whole route: a trip there and back or a party member's quests don't cut it
 --     keys = fn(steps) -> { [key] = any },   -- steps that count as picked by you: no zone, tick or full log takes them off
---     back = { words, func },       -- a click on the bar ends it at once; its menu is the right button })
+--     back = { words, func },       -- a click on the bar ends it at once; its menu is the right button
+--     last = fn(shown, held) -> shown,   -- the last word on what's on the route (26.53.130): a step that says why there's none })
 --
 -- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
 -- (without yourTicks).

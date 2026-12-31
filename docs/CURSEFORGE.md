@@ -3,8 +3,8 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.127.
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.127.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.130.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.130.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A quest that can't go on says so:** with "Only this quest" on one that waits, the arrow and the route say what for, "Needs 40 Mageweave Cloth, you have 9", and take you to the nearest auctioneer, until you press "x back" (not checked in game yet).
 - **A vendor or the auction house, with the way counted:** Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price (not checked in game yet).
 - **Finish the selected zones first:** the route finishes one of your ticked zones at a time, and the quests you started before new ones elsewhere or a trip over the sea. It says how many are left and what comes next, and tells you when you leave some behind (not checked in game yet).
 - **Only this quest:** one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click a quest in Flow Quest Log or on any of its steps; "x back" brings your route back as it was (not checked in game yet).

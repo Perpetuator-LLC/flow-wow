@@ -959,6 +959,7 @@ function QR.DetailLines(r)
 end
 function QR.ShowDetails(lines)
     if not (frame and frame.details) then return end
+    QR.saidOnly = nil
     frame.details:SetText(type(lines) == "table" and table.concat(lines, "\n") or tostring(lines or ""))
 end
 QR.DETAILS_HINT = "|cff888888Point at a quest: the whole reason shows here, and with the world map open its places are marked on the map.|r"
@@ -1002,7 +1003,12 @@ QR.MARK = "Mark its places on the map"
 function QR.RowItems(row)
     local N, OQ = ns.nav, ns.onlyQuest
     local items = { { title = true, text = tostring(row.title) } }
-    items[#items + 1] = OQ.Item(row.id, row.title, function() QR.ShowDetails(QR.DetailLines(row)) end)
+    items[#items + 1] = OQ.Item(row.id, row.title, function(again)
+        -- (Again, a moment later: only while the panel still says it.)
+        if again and QR.saidOnly ~= row.id then return end
+        QR.ShowDetails(QR.DetailLines(row))
+        QR.saidOnly = OQ.Is(row.id) and row.id or nil
+    end)
     items[#items + 1] = N.CustomAddItem({ why = row.title, says = "This quest, with what must be done first for it.",
         add = function()
             local title = ns.focus.AddQuest(row.id, row.title)

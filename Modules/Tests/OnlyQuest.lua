@@ -59,7 +59,7 @@ local function world(t, fn)
         { ns.party, "SetFollowing", function(_, on) st.party = on end },
         { ns, "Print", function(_, line) st.said[#st.said + 1] = tostring(line) end },
     }
-    local kept = { gen = OQ.gen, plan = N.plan, blocked = N.blockedGoals, all = N.allSteps, loaded = N.loadedAt }
+    local kept = { gen = OQ.gen, plan = N.plan, blocked = N.blockedGoals, all = N.allSteps, loaded = N.loadedAt, hidden = N.hiddenGoals, along = N.alongGoals }
     N.plan, N.blockedGoals, N.allSteps, N.loadedAt = nil, {}, {}, -1000
     OQ.testing = true
     local function go(i)
@@ -70,6 +70,7 @@ local function world(t, fn)
     ns.db.nav.only, OQ.testing = nil, nil
     OQ.gen = OQ.gen + 1   -- (nothing read of these quests is used again)
     N.plan, N.blockedGoals, N.allSteps, N.loadedAt = kept.plan, kept.blocked, kept.all, kept.loaded
+    N.hiddenGoals, N.alongGoals = kept.hidden, kept.along
     ns.menu:Close()
 end
 local function runLater(st) local l = st.later st.later = {} for _, f in ipairs(l) do f() end end
@@ -143,7 +144,7 @@ end)
 
 ns:Register("test", "only this quest: it says at once where to go first, or what it waits for", function(t)
     t:eq(OQ.Line({ title = "A", what = "Kill wolves", way = "About 20 yd from you" }), "A is your whole route now. First: Kill wolves. About 20 yd from you.", "where to go")
-    t:eq(OQ.Line({ title = "A", what = "x", waits = "you have 9 of 40." }), "A is your whole route now. It waits: you have 9 of 40.", "what it waits for")
+    t:eq(OQ.Line({ title = "A", what = "x", waits = "Needs 40, you have 9." }), "A is your whole route now. It can't go on right now. Needs 40, you have 9.", "what it waits for")
     world(t, function(st)
         st.steps = steps()
         local f = OQ.First(90501)
@@ -152,7 +153,7 @@ ns:Register("test", "only this quest: it says at once where to go first, or what
         OQ.gen = OQ.gen + 1
         st.steps = { { key = "90501:1", text = "Deliver crates 0/3", blockedBy = "you have 9 of 40 cloth", points = {} } }
         f = OQ.First(90501)
-        t:ok(f.waits and f.waits:find("9 of 40", 1, true) ~= nil, "held: why")
+        t:ok(f.waits and f.waits:find("Needs 40 cloth, you have 9", 1, true) ~= nil, "held: why")
         st.inLog = {}
         OQ.gen = OQ.gen + 1
         st.steps = {}
@@ -209,8 +210,92 @@ ns:Register("test", "only this quest: through the whole gathering: no zone, skip
         t:eq(on["90501:1"], true, "its objective")
         t:ok(on["90501:done"] ~= nil, "its hand-in")
         t:ok(not on["90777:1"] and not on["zz:repair"] and not on["90502:1"], "no other quest, no errand")
+        -- None of it can be done: one step, and none of the others that could be.
+        local list = steps()
+        for i = #list, 1, -1 do if list[i].key:find("^90500") or list[i].key == "zz:rope" or list[i].key == "cross:there" then table.remove(list, i) end end
+        for _, g in ipairs(list) do if g.key:find("^90501") then g.blockedBy = "you have 9 of 40 cloth" end end
+        with(N, "Includes", function() return true end, function() N:Collect(list) end)
+        local now = realGoals(N) or {}
+        t:ok(#now == 1 and now[1].key == OQ.WAIT and now[1].text:find("Needs 40 cloth", 1, true) ~= nil, "stuck: only the step that says why, of " .. #now)
     end)
     N.RequestCollect("test done")
+end)
+
+-- The case: "You're Hired!" waited for cloth, and the usual route stood there without a word.
+local CLOTH = "you have 9 of 40 Mageweave Cloth (or one of: 10 Liferoot): gather them, or buy them at the auction house"
+local function stuckSteps()
+    return {
+        { key = "90501:1", text = "Deliver crates 1/3", deps = { "crate:fill:7" }, points = {}, blockedBy = "first: Fill the crate" },
+        { key = "90501:done", text = "Turn in: Crates for the Bay", deps = { "90501:1" }, points = {}, blockedBy = "first: Deliver crates" },
+        { key = "crate:fill:7", text = "Fill the crate", deps = { "crate:mats:7" }, blockedBy = "first: Get 40 Mageweave Cloth" },
+        { key = "crate:mats:7", text = "Get 40 Mageweave Cloth for the crate", blockedBy = CLOTH, details = { "For it." } },
+    }
+end
+ns:Register("test", "only this quest: stuck, the words are what it waits for at the bottom of it, and what to do", function(t)
+    local g, how = OQ.Stuck({ 90500, 90501 }, stuckSteps(), {}, {})
+    t:ok(g and g.key == "crate:mats:7" and how == "held", "the cloth, not the step that waits for it: " .. tostring(g and g.key))
+    local words, where = OQ.WaitWords(g, how)
+    t:eq(words, "Needs 40 Mageweave Cloth, you have 9: gather them, or buy them at the auction house", "in plain words")
+    t:eq(where, "auction", "and the auction house has it")
+    t:eq((OQ.WaitWords({ text = "x", blockedBy = "you have 0 of 40 Mageweave Cloth to spare, 25 more are for First Aid: gather them" }, "held")),
+        "Needs 40 Mageweave Cloth, you have 0 to spare: gather them, or buy them at the auction house", "what your crafting plan counts on isn't yours to give")
+    t:eq((OQ.WaitWords({ text = "Kill the chief", blockedBy = "Flow doesn't know where." }, "held")), "Waits: Kill the chief: Flow doesn't know where", "any other reason as it is")
+    local held = stuckSteps()
+    held[4].blockedBy = nil
+    table.remove(held, 4)
+    g, how = OQ.Stuck({ 90501 }, held, { { key = "crate:mats:7", text = "Buy cloth" } }, {})
+    t:ok(how == "skipped" and OQ.WaitWords(g, how):find("You skipped the step: Buy cloth", 1, true) ~= nil, "one you skipped")
+    g, how = OQ.Stuck({ 90501 }, {}, {}, { { key = "rare:x", text = "Pages: 15 to get", parts = { { key = "90501:2" } } } })
+    t:ok(how == "along" and g.key == "rare:x", "one that comes in passing")
+    t:eq(OQ.Stuck({ 90501 }, { { key = "90777:1" } }, {}, {}), nil, "never another quest's")
+    local a = { key = "90501:1", deps = { "b" } }
+    t:ok(OQ.Stuck({ 90501 }, { a, { key = "b", deps = { "90501:1" } } }, {}, {}) ~= nil, "two that wait for each other end")
+end)
+
+ns:Register("test", "only this quest: stuck, one step stays on top and says why; the usual route comes back only at your press", function(t)
+    local N = ns.nav
+    world(t, function(st)
+        st.done[90500] = true; st.inLog[90500] = nil
+        local again = 0
+        OQ.Start(90501, nil, function(a) if a then again = again + 1 end end)
+        local me = { cont = 990, wx = 0, wy = 0, map = 1, x = 0.5, y = 0.5 }
+        local swaps = function(fn)
+            with(N, "PlayerPos", function() return me end, function() with(N, "ToWorld", function(_, _, x, y) return 990, x * 100, y * 100 end, function()
+            with(ns.services, "NearestWay", function() return { name = "Auctioneer Test", map = 1, x = 0.7, y = 0.2 } end, function()
+                N.hiddenGoals, N.alongGoals = {}, {}
+                fn()
+            end) end) end)
+        end
+        swaps(function()
+            st.said, st.later = {}, {}
+            local shown = ns.routeMode.Ask("last", {}, stuckSteps())
+            local g = shown[1]
+            t:ok(#shown == 1 and g.key == OQ.WAIT and g.text:find("^Needs 40 Mageweave Cloth, you have 9") ~= nil, "on top: " .. tostring(g and g.text))
+            t:ok(g.points[1] and g.points[1].x == 0.7 and not g.anywhere, "at the nearest auctioneer")
+            t:ok(table.concat(g.details, "\n"):find("Your usual route waits", 1, true) ~= nil, "it says how to get the usual route back")
+            t:ok(#st.said == 1 and st.said[1]:find("Needs 40 Mageweave Cloth", 1, true) ~= nil, "said at once in chat")
+            runLater(st)
+            t:eq(again, 1, "and in the window it was clicked in")
+            t:ok(OQ.Said(90501):find("Needs 40 Mageweave Cloth, you have 9", 1, true) ~= nil, "which says the same words")
+            ns.routeMode.Ask("last", {}, stuckSteps())
+            t:eq(#st.said, 1, "said once, not at every look")
+            t:ok(ns.routeMode.Ask("why", g) ~= nil and OQ.On(), "it's still your whole route")
+            local doable = { key = "90501:1", text = "Deliver crates 1/3" }
+            shown = ns.routeMode.Ask("last", { doable }, {})
+            t:ok(#shown == 1 and shown[1] == doable and st.said[2]:find("can go on now", 1, true) ~= nil, "the cloth is there: its own step again")
+            -- What you put first yourself isn't one of its steps.
+            with(ns.picks, "Keys", function() return { ["zz:repair"] = 1 } end, function()
+                shown = ns.routeMode.Ask("last", { { key = "zz:repair" } }, stuckSteps())
+                t:ok(#shown == 2 and shown[1].key == OQ.WAIT, "a repair you put first doesn't hide it")
+            end)
+            -- Nothing known of it at all.
+            shown = ns.routeMode.Ask("last", {}, {})
+            t:eq(#shown, 0, "right after the click it's still being looked for")
+            OQ.State().at = time() - 60
+            shown = ns.routeMode.Ask("last", {}, {})
+            t:ok(#shown == 1 and shown[1].anywhere and shown[1].text:find("your quest log says", 1, true) ~= nil, "later it says Flow doesn't know: " .. tostring(shown[1] and shown[1].text))
+        end)
+    end)
 end)
 
 local function find(items, words)
