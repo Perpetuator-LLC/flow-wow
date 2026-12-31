@@ -320,6 +320,7 @@ function GR.Title(g)
 end
 -- Pure: a heading's lines in the details panel.
 function GR.DetailLines(g, folded)
+    if g.say then return { g.say, g.tip } end   -- (a line of the search's: QuestSearch.lua)
     local titles, lines = {}, { GR.Title(g) }
     if g.unknown then
         lines[2] = "Flow doesn't know where these are done next. Each says where it was taken, or where the quest data files it (maybe), when that's known."
@@ -387,6 +388,7 @@ end
 
 -- A heading clicked: folded or opened.
 function GR.Click(g)
+    if g.say then return end
     local folds = GR.Folds()
     folds[g.key] = not folds[g.key] or nil
     QR.Paint()
@@ -422,6 +424,12 @@ function GR.PaintHead(b, line)
     b.headBg:SetColorTexture(bar[1], bar[2], bar[3], line.depth == 1 and bar[4] or bar[4] * 0.5)
     b.pm:ClearAllPoints()
     b.pm:SetPoint("LEFT", 2 + (line.depth - 1) * GR.INDENT, 0)
+    b.pm:SetShown(not g.say)
+    if g.say then
+        b.headText:SetFontObject(GameFontNormalSmall)
+        b.headText:SetText(g.say)
+        return
+    end
     b.pm:SetTexture(GR.Folds()[g.key] and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
     b.headText:SetFontObject(line.depth == 1 and GameFontNormal or GameFontNormalSmall)
     b.headText:SetText(GR.Title(g))

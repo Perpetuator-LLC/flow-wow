@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
+  and zones, your quests first, then every other one, with your filters set aside while you type. Flow Plan's box does the same. `/flow findquest <words>`.
 - **Flow Click Casting** (26.53.116, not checked in game yet): a tab on your spellbook shows what each click on a unit frame casts, and the macros Flow keeps so it's always your best rank. One button
   brings them all up to date: grey when there's nothing to do, red when there is. Take a macro from there and put it on a click in the game's Click Casting. `/flow clicking` opens it too.
 - **Both auction houses' prices, each by name** (26.53.111, not checked in game yet): an item's tooltip says "Auction (Horde): ...", with
@@ -1074,7 +1076,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   quest or is done in a zone you've picked or the one you're in. Any other stays on its window for you,
   and a chat line says which were left and why. "Accept everything my party shares" (Flow Settings, In
   a group; `/flow questshare all`) takes them all, as before.
-- **Flow Quest Log**: it opens on the zone you're in (26.52.91, not checked in game yet). **This zone**, ticked at the top, lists the
+- **Flow Quest Log**: **Find** at its top (26.53.117, not checked in game yet) finds a quest by two letters or more of anything in it: its name,
+  objectives, text, items, people, mobs or zone. Your quests come first, then the others Flow knows of, each with where it matched; your
+  filters are set aside until the box is empty ("With my filters" keeps them on). It opens on the zone you're in (26.52.91, not checked in game yet). **This zone**, ticked at the top, lists the
   quests with a step here, handed in here, or for a dungeon whose entrance is here, and follows you into the next zone; untick it for
   every zone. A line says how many are elsewhere ("12 here, 18 elsewhere"), and a click on it shows them. With none here (a city) all
   are shown, and the tick says so. **Worth dropping (3)** beside it lists only the quests Flow would drop, from every zone, each with its
@@ -1811,7 +1815,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   (`leave`, `back`, `off`), `/flow dungeon`.
 - **Gear, bags and the bank:** `/flow gear` (`sets`, `set`, `save`, `forget`, `offspec`, `why`),
   `/flow keepsets`, `/flow sets`, `/flow talents`, `/flow advice`, `/flow roll` (`window`),
-  `/flow upgrades`, `/flow bags`, `/flow bagborders`, `/flow inventory` (`/flow inv`), `/flow find`,
+  `/flow upgrades`, `/flow bags`, `/flow bagborders`, `/flow inventory` (`/flow inv`), `/flow find`, `/flow findquest`,
   `/flow goal`, `/flow sell`, `/flow banker`, `/flow loot`, `/flow lootroom`, `/flow vendortalk`,
   `/flow onechoice`.
 - **Professions:** `/flow professions` (`/flow prof`; `plan`, `remind`), `/flow craftplan`,

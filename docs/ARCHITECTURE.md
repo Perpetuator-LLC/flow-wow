@@ -773,8 +773,8 @@ What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-
   `PS.MoveTo` lets it (a job another needs stays before it, and `PS.CantWords` says which); `PS.Order` keeps the order and puts a
   place that isn't in it where it costs least. A stop behind you leaves it (`PR.Trim`); one put first while the plan runs is
   where you go now (`PR.Moved`). `FP.turn` goes up with each change of yours: a plan begun before it is thrown away.
-- `Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks names, `F.Read` reads the quests' names once,
-  over frames (the source's light `name(id)`), and they're forgotten when the window closes. A quest you add that you don't have is
+- `Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks dungeons and zones by name; the quests come from `ns.questFind` (Quests/QuestFind.lua),
+  each with where it matched. A quest you add that you don't have is
   picked up through `FP.Wants` (asked by QuestData.lua and Goals.lua). `FP.StaleLine`: the ticks with nothing left for you.
 
 `/flow plan why` tells the plan in chat, with the reason for every quest left out.
@@ -1969,6 +1969,13 @@ other headers filter what's left (`QR.Passes`). `QH.Follow` looks again at a zon
 Worth dropping (`QH.SetDrop`) is the What filter "Could drop" over `QR.Rows` in either view, with the zones, the What picks and `only`
 put aside in `QR.dropWas` and given back by `QH.EndDrop`. Diagnostics "quest log" (`QH.Lines`). A test that opens the window gets it
 with no tick on (`ns.tests.QuestLogAside` turns `QH.OPENS_HERE` off).
+`Modules/Quests/QuestFind.lua` (`ns.questFind`, 26.53.117) finds a quest by anything in it, for every window with a box. A quest is an
+*entry* (`QF.Entry`: its name and parts by kind, `QF.KINDS`); `QF.Look`, `QF.Pick` and `QF.Where` are pure. A window calls
+`QF.Use(who, after)` when its box is typed in and `QF.Leave(who)` when it closes: the names, then your quests' parts, then everybody's are
+read over frames from single fields of Questie's (`QF.DataParts`), not in a fight, and dropped with the last window. `QF.Search(typed)`
+answers from what's in so far. The game's and Questie's calls are `QF.env`'s, which the tests replace.
+`Modules/Quests/QuestSearch.lua` (`ns.questSearch`) is Flow Quest Log's box: while `QS.On()`, `QR.Paint` lists `QS.List` and nothing is
+written to the filters; the other quests' rows are the Zones view's (`ZQ.Row`), worked out over frames (`QS.Fill`).
 `Modules/Quests/QuestText.lua` (`ns.questText`, Flow Quest Text, 26.52.26) is a quest's text beside Flow Quest Log: a child
 of its window (it stacks, moves and closes with it), opened by a row's Text link (`QR.TextLink`, `QR.TextClick`), by
 `QR.Select`, and followed by `QR.RowClick`; `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s

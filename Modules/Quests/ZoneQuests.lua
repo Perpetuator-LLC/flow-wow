@@ -429,7 +429,8 @@ local function keyIndex(list, out)
 end
 
 -- What's the same for every quest in the batch: your level, the route's rules, its steps.
-function ZQ.Context()
+-- facts: QR.Facts' when the caller has them ({}: none of the quests asked about is in your log).
+function ZQ.Context(facts)
     local N, Q, QR = ns.nav, ns.quests, ns.questReview
     local level = UnitLevel("player")
     local c = { level = level, planned = {}, blocked = {}, hidden = {}, goals = {} }
@@ -451,8 +452,9 @@ function ZQ.Context()
         c.missed = {}
         for _, q in ipairs(missed) do c.missed[q.id] = true end
     end
-    local okF, facts = pcall(QR and QR.Facts or function() return {} end)
-    c.facts = okF and facts or {}
+    local okF, read = true, facts
+    if not read then okF, read = pcall(QR and QR.Facts or function() return {} end) end
+    c.facts = okF and read or {}
     return c
 end
 
@@ -470,7 +472,7 @@ function ZQ.Row(ent, c, src)
     local raw = q.raw or {}
     local okP, places = pcall(ZQ.Places, q)
     if not okP then places = { filed = q.zoneId } end
-    local zone = ent.zone or ent.listZone
+    local zone = ent.zone or ent.listZone or ZQ.ZonesFor(places, ZQ.UiOf)[1] or ZQ.UiOf(q.zoneId)   -- (the last two: found by the search)
     local i = { id = id, level = q.level, myLevel = c.level, zoneName = ZQ.NameOf(zone),
         floor = c.floor, ceiling = c.ceiling, newOn = c.newOn, lowOn = c.lowOn, logFull = c.logFull }
     local f = c.facts[id]

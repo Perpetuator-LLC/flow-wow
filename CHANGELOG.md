@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.117
+
+Not checked in game yet:
+
+- **Flow Quest Log has a search box.** Type two letters or more of anything in a quest: its name, what it asks ("way" finds You're Hired! by "Waylaid Crates delivered"), its text, the items it wants or gives, the people and mobs in it, its zone. Your quests come first, then every other quest Flow knows of, and each says where it matched.
+- **While you search, your filters are set aside:** This zone, Worth dropping, the headers' picks and the folded headings. They're back just as they were when the box is empty: press Escape in it, or click "Clear the search". A tick, "With my filters", keeps them on for that search.
+- **Flow Plan's box finds quests the same way,** not only by their names, and says where each matched.
+- **`/flow findquest <words>`** opens Flow Quest Log on what it finds.
+
 ## 26.53.116
 
 Not checked in game yet:

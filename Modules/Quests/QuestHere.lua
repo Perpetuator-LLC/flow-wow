@@ -251,8 +251,8 @@ function QH.Build(f)
     b.text:SetPoint("LEFT")
     b.text:SetTextColor(QR.LINK[1], QR.LINK[2], QR.LINK[3])
     b:SetSize(20, 12)
-    b:SetScript("OnClick", function() QH.SetHere(false) end)
-    says(b, function() return { "|cffffffff" .. tostring(b.text:GetText()) .. "|r", QH.HERE_ALL[QR.dropOn and "log" or QR.view] or QH.HERE_ALL.log } end)
+    b:SetScript("OnClick", function() if ns.questSearch.On() then ns.questSearch.Clear() else QH.SetHere(false) end end)
+    says(b, function() return ns.questSearch.On() and { "|cffffffffClear the search|r", "Empties the box: the list is as it was, filters and all." } or { "|cffffffff" .. tostring(b.text:GetText()) .. "|r", QH.HERE_ALL[QR.dropOn and "log" or QR.view] or QH.HERE_ALL.log } end)
     b:HookScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1) end)
     b:HookScript("OnLeave", function(self) self.text:SetTextColor(QR.LINK[1], QR.LINK[2], QR.LINK[3]) end)
     f.elsewhere = b
@@ -320,6 +320,7 @@ function QH.Lines()
         for _ in pairs(QR.only) do n = n + 1 end
         out[#out + 1] = string.format("  opened on %d certain quest(s)", n)
     end
+    out[#out + 1] = ns.questSearch.DumpLine()
     -- What it would open on now: which quests count for this zone, and through what.
     local ok, rows = pcall(QR.Rows)
     if not ok then out[#out + 1] = "  its rows failed: " .. tostring(rows) return out end

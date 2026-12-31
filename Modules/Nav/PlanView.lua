@@ -84,15 +84,17 @@ end
 function V.Found(found)
     local out = {}
     local function add(l) out[#out + 1] = l end
-    if found.short then return { { say = "Type two letters or more of a dungeon, a zone or a quest." } } end
+    if found.short then return { { say = "Type two letters or more: a dungeon, a zone, or anything in a quest." } } end
     local function group(head, rows, more, set, words)
         if #rows == 0 then return end
         add({ head = head })
         for _, r in ipairs(rows) do
-            if r.no then add({ say = r.name .. ": " .. r.no, tip = { r.name, "Can't be added: " .. r.no .. "." } })
+            if r.no then add({ say = r.name .. ": " .. r.no, tip = { r.name, "Can't be added: " .. r.no .. "." .. (r.where and (" Found by its " .. r.where .. ".") or "") } })
             else
-                add({ text = r.name, right = r.words, on = r.on, stale = r.stale, run = r.key, zone = r.zone, quest = r.id, set = function() set(r) end,
-                    tip = { r.name, words .. " " .. tostring(r.words) .. ".", r.on and "Click: out of the plan." or "Click: into the plan." } })
+                -- (26.53.117: a quest found by something else than its name says by what)
+                add({ text = r.name .. (r.where and ("  |cff999999" .. r.where .. "|r") or ""), right = r.words, on = r.on, stale = r.stale, run = r.key,
+                    zone = r.zone, quest = r.id, set = function() set(r) end,
+                    tip = { r.name, words .. " " .. tostring(r.words) .. "." .. (r.where and (" Found by its " .. r.where .. ".") or ""), r.on and "Click: out of the plan." or "Click: into the plan." } })
             end
         end
         if (more or 0) > 0 then add({ say = more .. " more fit: type more letters." }) end
@@ -100,7 +102,7 @@ function V.Found(found)
     group("Dungeons", found.runs, found.more.runs, function(r) FP.SetRun(r.key, not r.on, r.name, r.dungeon) end, "A dungeon run. For you there:")
     group("Zones", found.zones, found.more.zones, function(r) FP.SetZone(r.zone, not r.on, r.name) end, "Everything you can do there:")
     group("Quests", found.quests, found.more.quests, function(r) FP.SetQuest(r.id, not r.on, r.name) end, "A quest:")
-    if #out == 0 and not found.wait then add({ say = "Nothing of that name." }) end
+    if #out == 0 and not found.wait then add({ say = "Nothing found." }) end
     if found.wait then add({ say = "Still reading the quest data..." }) end
     if found.none then add({ say = "Without Questie's quest data only your own quests are found." }) end
     add({ text = "Back to the whole list", link = true, set = function() V.ClearFind() end, tip = { "Back to the whole list", "Empties the box. So does Escape in it." } })

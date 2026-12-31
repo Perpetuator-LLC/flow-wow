@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.116; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.117; unchecked)
+- [ ] (26.53.117) Open Flow Quest Log on a zone with few quests, pick something in the What header, and type "way" (or a word of an objective of yours) in Find. **See:** every quest with it, in your log first, then "Not in your log: ..." with the others filling in within some seconds, each with where it matched; the two ticks gone, "With my filters (...)" in their place. Tick it: only what the filters let through. Escape: the list as it was. **(unchecked)**
+- [ ] (26.53.117) Search for a word of a quest's text, a person's name, an item a quest gives, a zone. **See:** each finds its quest. Type fast: no stutter; `/reload`, and "--- pauses" names no "quest search". **(unchecked)**
+- [ ] (26.53.117) The same words in Flow Plan's box. **See:** the same quests, with where they matched, and the tick puts one in the plan. **(unchecked)**
 - [ ] (26.53.116) Open your spellbook. **See:** a tab "Flow Click Casting" beside "Flow Key Bindings", with a pointing hand, neither over the other. Click it. **See:** a line for each of your clicks with the right spell, every "F ..." macro with its click or "on no click", nothing cut short that matters, and the button at the bottom grey, "Up to date". The tab again closes it; so does Escape. **(unchecked)**
 - [ ] (26.53.116) Close the macro window after changing a word in one "F ..." macro and deleting another, with "Keep click-cast macros up to date" off (Flow Settings, In a group). **See:** the first line red, "needs an update"; the other "you deleted it" with "Bring back"; the button red, "Update 1 macro". Press it: grey at once. Press Bring back: the macro is there again. Tick the setting again. **(unchecked)**
 - [ ] (26.53.116) With the window open, type `/clickcasting`. **See:** the game's window opens and Flow's stands beside it, over nothing. Press Take on F Cure Poison, click a line there, Save. **See:** the game takes the Save with no "blocked" message, and Flow's lines follow when you close it. Point at another line there, press a free click, Save. **See:** the same. **(unchecked)**

@@ -336,6 +336,9 @@ function ns.tests.QuestLogAside(fn)
         local QR, QT, db = ns.questReview, ns.questText, ns.db.questReview
         local log, was, text = QR._Frame(), {}, { QT.id, QT.name, QT.level, QT.reads }
         local up = log ~= nil and log:IsShown()
+        local QS = ns.questSearch
+        local find, filtered = QS.text, QS.withFilters   -- (26.53.117: and what you're looking for in it)
+        QS.Clear(true)
         local function back() for _, k in ipairs(LOG_KEPT) do QR[k] = was[k] end end
         for _, k in ipairs(LOG_KEPT) do was[k] = QR[k] end
         local ok, err
@@ -354,6 +357,7 @@ function ns.tests.QuestLogAside(fn)
             pcall(QR.Show, QR, was.only, was.view, was.onlyWords)
             back()
             pcall(QR.Refresh)
+            if find ~= "" then pcall(QS.Put, find); pcall(QS.SetFilters, filtered) end
         else
             back()
             if log then log:Hide() end
