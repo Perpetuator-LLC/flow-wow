@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.131
+
+Not checked in game yet:
+
+- **A hitch names what really took the time.** "bags: the route's keep list" said its slowest part was "xpbonus, 5 ms of 61": the longest single piece of many. A long run now names the part that took most of it with its pieces together, on the list of problems and in `/flow perf`.
+- **That list's long runs look like self-tests',** which make it in one go. While you play it's made a few ms a frame, and since 26.53.127 a self-test's run isn't noted as a hitch. Posting at the auction house can still have it finished in one go; if you ever see that, it's now noted with its cause.
+
 ## 26.53.130
 
 Not checked in game yet:

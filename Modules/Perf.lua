@@ -126,13 +126,24 @@ function P.Unfelt()
     if P.covered then return "loading" end
     return nil
 end
+-- (26.53.130) Pure: the part that took most of the run just over, all its pieces together: st.most = { part, ms, pieces }. "xpbonus,
+-- 5 ms of 61" named the longest single piece of a list made in one go; the 61 were many of them together.
+function P.MostOf(st)
+    st.most = nil
+    for part, pt in pairs(st.parts) do
+        if pt.run == st.run and (not st.most or pt.runMs > st.most[2]) then st.most = { part, pt.runMs, pt.runN } end
+    end
+end
 -- Pure: a run of ms into a row, or a part of one. why: P.Unfelt's. st.hits: how many you'd have seen
 function P.Ran(st, ms, why)
     if why then
         if ms > (st.hid or 0) then st.hid, st.hidWhy = ms, why end
         return
     end
-    if ms > st.max then st.max = ms end
+    if ms > st.max then
+        st.max = ms
+        if st.parts then P.MostOf(st) end
+    end
     if ms >= P.HITCH[1] then st.hits = (st.hits or 0) + 1 end
 end
 -- Pure: the longest run of a row or a part of one, felt or not.
@@ -150,6 +161,7 @@ function P.Wrap(name, fn)
         depth = depth + 1
         local lvl = depth
         childMs[lvl], childKb[lvl] = 0, 0
+        st.run, st.inRun = (st.run or 0) + 1, true
         local m0, t0 = collectgarbage("count"), clock()
         local ok, a, b, c, d = P.Guard(fn, ...)
         local ms, made = clock() - t0, collectgarbage("count") - m0
@@ -162,6 +174,7 @@ function P.Wrap(name, fn)
         end
         local own, ownKb = ms - childMs[lvl], made - childKb[lvl]
         st.calls, st.total = st.calls + 1, st.total + own
+        st.inRun = nil
         P.Ran(st, own, P.Unfelt())
         tick.ms = tick.ms + own
         if own > tick.top then tick.top, tick.name = own, name end
@@ -283,6 +296,10 @@ function P.AddPart(name, part, ms, kb)
     parts[part] = pt
     pt.total, pt.n = pt.total + ms, pt.n + 1
     P.Ran(pt, ms, P.Unfelt())
+    if st.inRun then
+        if pt.run ~= st.run then pt.run, pt.runMs, pt.runN = st.run, 0, 0 end
+        pt.runMs, pt.runN = pt.runMs + ms, pt.runN + 1
+    end
     if kb and kb > 0 then pt.kb = (pt.kb or 0) + kb end
 end
 
@@ -515,7 +532,9 @@ function P.HitchStep(ms)
     return step
 end
 -- (0.35.949) Pure: the part of a timed function whose worst run was the longest, and that run's ms (nil: no parts).
+-- (26.53.130) When it's known what the longest run was made of: the part that took most of it, its ms there, in how many pieces.
 function P.WorstPart(st)
+    if st and st.most then return st.most[1], st.most[2], st.most[3] end
     local best, ms
     for part, pt in pairs(st and st.parts or {}) do
         if (pt.max or 0) > (ms or 0) then best, ms = part, pt.max end
@@ -536,6 +555,7 @@ end
 -- the evidence that its time is one call into the game (P.Once(name, why)).
 P.ONCE = {}
 function P.Once(name, why) P.ONCE[name] = why end
+function P.Pieces(n) return n and n > 1 and string.format(" in %d pieces", n) or "" end
 P.HITCH_SAID = "one run took %d ms or more while you played (a hitch you can see)"
 function P.Watch(stats)
     if not (ns.problems and ns.problems.Note) then return end
@@ -547,9 +567,9 @@ function P.Watch(stats)
             local ok, e = pcall(ns.problems.Note, "perf", name, string.format(P.HITCH_SAID, step))
             -- (26.52.38) And its slowest part, on the entry: "gather: skillplan" x18 outlived the session whose
             -- /flow perf could still say which profession it was.
-            local part, ms = P.WorstPart(st)
+            local part, ms, n = P.WorstPart(st)
             if ok and e then
-                e.slow = part and string.format("%s, %.0f ms of %.0f", part, ms, st.max or 0) or nil
+                e.slow = part and string.format("%s, %.0f ms of %.0f%s", part, ms, st.max or 0, P.Pieces(n)) or nil
                 e.felt, st.entry = (e.felt or 0) + math.max(more, 1), e
             end
         elseif more > 0 and st.entry then
@@ -601,7 +621,7 @@ end
 function P:Reset()
     for _, st in pairs(self.stats) do
         st.calls, st.total, st.max, st.kb, st.parts, st.test, st.fms, st.fkb = 0, 0, 0, 0, nil, nil, nil, nil
-        st.hid, st.hidWhy, st.hits, st.told = nil, nil, nil, nil
+        st.hid, st.hidWhy, st.hits, st.told, st.most = nil, nil, nil, nil, nil
     end
     self.since = GetTime()
     P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
@@ -668,9 +688,9 @@ function P:Report(quick)
         if r.st.max > 16 then
             -- (0.35.949) With the part that was slowest at its worst: the "most in" line goes by time in all,
             -- and a part that is quick but for one run (the 50 ms of "the way there") wasn't on it.
-            local part, ms = P.WorstPart(r.st)
+            local part, ms, n = P.WorstPart(r.st)
             out[#out + 1] = string.format("  ! %s once took %.0f ms (a visible hitch%s)%s", r.name, r.st.max,
-                part and string.format("; its slowest part at worst: %s, %.0f ms", part, ms) or "",
+                part and string.format("; its slowest part at worst: %s, %.0f ms%s", part, ms, P.Pieces(n)) or "",
                 P.ONCE[r.name] and (": " .. P.ONCE[r.name]) or "")
         end
     end

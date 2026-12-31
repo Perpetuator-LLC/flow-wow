@@ -253,3 +253,32 @@ ns:Register("test", "hitches: Flow Improvements' materials and class quests made
         t:ok(ok and ok2 and same(one, two), key .. ": the same advice both ways")
     end
 end)
+
+ns:Register("test", "hitches: a long run names the part that took most of it, its pieces together (26.53.130)", function(t)
+    local P = ns.perf
+    local row = "zz a row in pieces"
+    local pieces = {}
+    local f = P.Wrap(row, function() for _, p in ipairs(pieces) do P.AddPart(row, p[1], p[2]) end end)
+    local st = P.stats[row]
+    t:runs("timed", function()
+        with(P, "Unfelt", function() return nil end, function()
+            P.AddPart(row, "before it ran", 90)   -- (in no run: not what a run was made of)
+            pieces = { { "xpbonus", 5 }, { "steps", 9 }, { "xpbonus", 4 }, { "xpbonus", 3 } }
+            f()
+            st.max = 0
+            P.Ran(st, 61, nil)
+            local part, ms, n = P.WorstPart(st)
+            t:ok(part == "xpbonus" and ms == 12 and n == 3, string.format("three pieces of one source: %s %s %s", tostring(part), tostring(ms), tostring(n)))
+            pieces = { { "steps", 30 } }
+            f()
+            P.Ran(st, 40, nil)
+            t:eq((P.WorstPart(st)), "xpbonus", "a shorter run after it changes nothing")
+            P.Ran(st, 70, "a self-test")
+            t:eq((P.WorstPart(st)), "xpbonus", "nor a self-test's")
+            local noted = {}
+            with(ns.problems, "Note", function() return noted end, function() P.Watch({ ["prices: a made-up row in pieces"] = st }) end)
+            t:eq(noted.slow, "xpbonus, 12 ms of 61 in 3 pieces", "and the list of problems says so")
+        end)
+    end)
+    P.stats[row] = nil
+end)
