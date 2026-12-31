@@ -771,6 +771,7 @@ local function questGoals(db, q, goals, opts)
     -- Flow planned only the objectives. Now, while you don't carry it, getting
     -- it is a step of its own where it's found, and the quest's other steps
     -- wait for it.
+    local openFirst          -- something in your bags that holds one of them (its item number)
     local noSpotNeeds = {}   -- what it needs first that Questie can't place either (names)
     local needKeys, needPoints = {}, {}   -- the steps getting what it needs first, and where they are (0.35.595)
     if not opts.who then
@@ -850,9 +851,9 @@ local function questGoals(db, q, goals, opts)
                 elseif #points == 0 and not tooMany then
                     -- (It comes out of something you carry: say so. 0.35.387: Warsong
                     -- Report is in the Bundle of Reports the quest gave you.)
-                    local holder = ns.quests.HeldIn(item, function(id) return ns.api.Count and ns.api.Count(id) or 0 end,
+                    local holder, holderId = ns.quests.HeldIn(item, function(id) return ns.api.Count and ns.api.Count(id) or 0 end,
                         function(id) local it = call(db, "GetItem", id) return it and it.name end)
-                    unplacedNeeds[#unplacedNeeds + 1] = { itemId = itemId, name = name, key = key, holder = holder }
+                    unplacedNeeds[#unplacedNeeds + 1] = { itemId = itemId, name = name, key = key, holder = holder, holderId = holderId }
                 end
             end
         end
@@ -878,6 +879,7 @@ local function questGoals(db, q, goals, opts)
                 local name = u.holder and string.format("%s (open %s in your bags)", u.name, u.holder) or u.name
                 cant(string.format("it needs %s first, and Questie has no spot for where that's found", name))
                 noSpotNeeds[#noSpotNeeds + 1] = name
+                openFirst = openFirst or u.holderId
             end
         end
         if #needKeys > 0 then
@@ -1011,6 +1013,7 @@ local function questGoals(db, q, goals, opts)
                         details = { "Quest: " .. (title or "?"), "Objective: " .. ns.quests.Words(m.text, "see your quest log") },
                     }
                     goals[#goals + 1] = g
+                    if openFirst then g.useItem, g.inBags = openFirst, true end   -- (26.53.109: the (o) on it, UseNow.lua)
                     m.needs = #noSpotNeeds > 0 and noSpotNeeds or nil
                     -- (0.35.595) Made from what its other steps get (The Lost Pages' chapters, from pages):
                     -- done where those are found, after them.
@@ -1512,11 +1515,11 @@ function ns.quests.RewardsOf(item, itemId)
     return (ok and type(list) == "table") and list or nil
 end
 
--- Pure: the name of something you carry that this item comes out of, or nil.
+-- Pure: the name of something you carry that this item comes out of, and its item number; or nil.
 --   count(id) -> how many you carry; nameOf(id) -> its name
 function ns.quests.HeldIn(item, count, nameOf)
     for _, id in ipairs(type(item) == "table" and type(item.itemDrops) == "table" and item.itemDrops or {}) do
-        if type(id) == "number" and (count(id) or 0) > 0 then return nameOf(id) or "what holds it" end
+        if type(id) == "number" and (count(id) or 0) > 0 then return nameOf(id) or "what holds it", id end
     end
     return nil
 end

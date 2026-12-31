@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The (o) on every book and recipe you can read now** (26.53.109, not checked in game yet): in your bags, whichever step is first; its tooltip says why, and
+  Flow Banker leaves it with you.
 - **The bank first, then the cooking** (26.53.107, not checked in game yet): Flow never tells you to make something whose materials lie in your bank. It names the bank, what to
   take out and what to make then, one visit for all your crafts, and puts it on your route when you pass a bank anyway.
 - **Sold by hand is just that once** (26.53.106, not checked in game yet): Flow Seller says so, with "Always sell it" if you do want that; a choice that lasts says
@@ -1428,8 +1430,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Off: Flow Settings, Loot and selling.
 - **Upgrades at vendors**: the same badge on gear a vendor sells, and one line in chat when
   something for sale is better for the spec you level as, or another whose set you keep, with its price.
-- **Bag icons**: top left, what Flow will do with it: the (o) marker on an item your current
-  step wants you to use, a bank icon on what Flow Banker will put in your bank at your next
+- **Bag icons**: top left, what Flow will do with it: the (o) marker on what to read or use now (the
+  step you're on uses it, or another you can do where you stand, or you can learn what it teaches;
+  the tooltip says which), a bank icon on what Flow Banker will put in your bank at your next
   visit, the gold coin to sell, the auctioneer's mark for the auction house, DE to disenchant.
   Top right, what it is: a quest "!" for items your quests need, a profession's icon for its
   materials and tools. Along the bottom, spec marks per role. The tooltip lists every reason to keep an item (e.g. "Linen for

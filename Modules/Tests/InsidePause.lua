@@ -220,6 +220,8 @@ ns:Register("test", "inside pause: Flow Improvements waits, but answers when you
 end)
 
 ns:Register("test", "perf: a job that looks a few times a second costs nothing in the frames between", function(t)
+    -- (A frame with room: the self-tests' own is full, and a full one is let by, tests "turns: what comes round ...".)
+    ns.tests.With(ns.turns, "Full", function() return false end, function()
     local f, runs, got = CreateFrame("Frame"), 0, 0
     local soon = ns.perf.SetOnUpdate(f, function(_, dt) runs, got = runs + 1, dt end, 0.2)
     local tick = f:GetScript("OnUpdate")
@@ -245,4 +247,5 @@ ns:Register("test", "perf: a job that looks a few times a second costs nothing i
     gap = 0.05
     tick(f, 0.01)
     t:eq(runs, 3, "something is: at once")
+    end)
 end)

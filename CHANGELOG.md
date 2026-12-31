@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.109
+
+Not checked in game yet:
+
+- **The (o) is on everything in your bags to read or use now.** Expert Fishing, Expert Cookbook and Expert First Aid had none, though Flow told you to read them. A book or a recipe also has it while another step is first, when its own step can be done where you stand or when you can learn what it teaches. So has a bag or a parcel you carry that holds what a quest needs ("Open ... for ..."). It comes when the item does, or when your skill gets there, and goes once you've read it. Not on what you know already, what you can't learn yet, or a recipe you chose to sell or bank.
+- **Point at it and the tooltip says why:** "Use it now, for your step: Read Expert Fishing ...", or "Use it now: right-click it to learn what it teaches."
+- **Flow Banker leaves those in your bags,** unless you chose the bank for one yourself.
+- Two self-tests failed because of what you were doing in the game (a bank visit planned, a busy frame), not because Flow was wrong. They look at their own made-up state now, and your planned bank visit is put back after them.
+
 ## 26.53.108
 
 Not checked in game yet:

@@ -531,6 +531,8 @@ function CB.Ask()
 end
 
 CB.step, CB.town, CB.short = nil, nil, {}   -- the visit as last planned; its town; the crafts with nothing to make them of (diagnostics)
+-- (26.53.109: the town your own route goes to, CB.planned, named a self-test's bank; and those tests left all four empty.)
+ns:Register("testAside", "craft bank", { of = function() return CB end, none = { "step", "town", "planned" }, empty = { "short" } })
 -- Before each plan (Nav.lua N:Collect): the bank step goes into the list. -> how many (0 or 1)
 function CB.Apply(list)
     if type(list) ~= "table" then return 0 end

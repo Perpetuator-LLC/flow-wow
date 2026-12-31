@@ -3363,7 +3363,7 @@ ns:Register("test", "look: action borders, bag focus, pillars, router header", f
     local w = ns.ActionColor({ type = "item", item = "item:6256" })
     t:ok(w[1] > 0.9 and w[2] > 0.9, "common item: white border")
     -- The bag focus: the current step's item.
-    t:ok(type(ns.bagIcons.FocusItem) == "function", "bags know the step's item")
+    t:ok(type(ns.useNow.Now()) == "table", "bags know what to use now")
     -- Pillars: small when arrived, bouncing up for the change.
     if ns.db.nav.arrowStyle ~= "flat" then
         local a = ns.nav:MakeArrow3D(UIParent)
@@ -16437,7 +16437,7 @@ ns:Register("test", "bags: what goes into your bank at the next visit has a bank
     t:ok(set[2447] and set[2589], "Flow Banker's list as a set")
     t:ok(B.ToBank(2447, set, nil), "on the list: the bank icon")
     t:ok(not B.ToBank(765, set, nil), "not on the list: none")
-    t:ok(not B.ToBank(2447, set, 2447), "the item your step uses keeps its (o)")
+    t:ok(not B.ToBank(2447, set, { why = "step" }), "the item your step uses keeps its (o)")
     t:ok(not B.ToBank(nil, set, nil) and not B.ToBank(2447, nil, nil), "nothing known: none")
     -- The same list the Deposit button uses, and your own choices count.
     local K = ns.banker

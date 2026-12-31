@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.108; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.109; unchecked)
+- [ ] (26.53.109) Buy a recipe you can learn (or the book for your next profession tier) while another step is first, bags open. **See:** the (o) on it within a second, no bank icon; its tooltip ends with "Use it now ..."; read it, and the next one, or nothing, has the mark, no reload. **(unchecked)**
+- [ ] (26.53.109) Carry a recipe your skill is too low for and one you know. **See:** no (o) on either; `/reload`, and "--- use now" in the diagnostics names both with why. Raise the skill far enough: the (o) comes. **(unchecked)**
+- [ ] (26.53.109) At a bank with a book or recipe you can read now. **See:** in Flow Banker, Deposit, it stays with you, and pointing at it says why; click it ("put it in the bank") and Deposit takes it. **(unchecked)**
 - [ ] (26.53.108) Right after a login, with materials for a dish in your bank, put the bank step on your custom route. **See:** real item names in the step and in the custom route's line within a few seconds, no "item 3685". **(unchecked)**
 - [ ] (26.53.107) With a craft's materials in your bank and none in your bags (clams or eggs for Cooking), profession steps "On the minimap only", and a quest to hand in where a bank is, look at the Flow Tracker's professions line, the Cooking tab in the Flow Router and the route. **See:** "Bank in <town>: take out ..., then cook ..." in each, never "Cook ..." alone, no campfire on a Flow button; on the route one bank step in that town, after the steps on the way there, and the arrow stays on the step you were walking to. **(unchecked)**
 - [ ] (26.53.107) Open that bank. **See:** Flow Banker's Withdraw lists the same things and counts as the step; no cloth for a bandage you haven't learned. Take them out: the lines say "Cook ..." within a few seconds, where you stand if you carry wood and flint. **(unchecked)**

@@ -4,9 +4,10 @@
 -- it's going to do ... the auctioneer icon, however, is on the right. I think
 -- that one should go on the left, and we should make this a generalization"):
 --   top left, what Flow will do with it (group "action"):
---     (o) your current route step uses it, the bank (Flow Banker puts it away
---     at your next visit), the gold coin (sell), the auctioneer's mark (the
---     auction house), DE (disenchant)
+--     (o) read or use it now: the step you're on uses it, or another step you
+--     can do where you stand, or you can learn what it teaches (UseNow.lua),
+--     the bank (Flow Banker puts it away at your next visit), the gold coin
+--     (sell), the auctioneer's mark (the auction house), DE (disenchant)
 --   top right, why it's kept (group "kind"), ONE reason, the strongest (KeepCorner.lua, 0.35.1028):
 --     a profession's tool or gear, its material, a quest item "!", a gear set, a spec, BoE
 --   bottom row (gear): one icon per spec, with a mark above: green arrow up =
@@ -22,12 +23,6 @@ local D = ns.disposition
 local B = {}
 ns.bagIcons = B
 
--- The item your current route step wants you to use (a recipe to learn...).
-function B.FocusItem()
-    local c = ns.nav and ns.nav.current
-    return c and c.goal and c.goal.useItem or nil
-end
-
 -- What goes into your bank at your next visit (Flow Banker's own list, so the
 -- icon and the Deposit button always agree; your choices in its window count).
 -- Pure: the list's rows as a set. rows: { { id } } -> { [itemID] = true }
@@ -38,11 +33,10 @@ function B.BankSet(rows)
     end
     return set
 end
--- Pure: does this bag item get the bank icon? Never the item your current
--- step uses (that one has the (o) in the same corner).
-function B.ToBank(id, set, focus)
-    if not (id and set and set[id]) then return false end
-    return not (focus and focus == id)
+-- Pure: does this bag item get the bank icon? Never what you should use now
+-- (that has the (o) in the same corner). use: UseNow.lua's answer for it, or nil.
+function B.ToBank(id, set, use)
+    return (id and set and set[id] and not use) and true or false
 end
 B.bankSet = {}
 function B.RefreshBankSet()
@@ -102,7 +96,7 @@ end
 -- Pure: the mark each corner shows: { [group] = key }. list: marks as
 -- B.MarkList gives them ({ key, group, order, wants }), lowest order first;
 -- ctx: { v = Flow's decision (D:Decide: action, icon, reason, item), id,
--- focus = your current step uses it, bank = Flow Banker puts it away }.
+-- focus = to read or use now (UseNow.lua), bank = Flow Banker puts it away }.
 function B.PickMarks(list, ctx)
     local out = {}
     for _, m in ipairs(list or {}) do
@@ -131,8 +125,8 @@ local function icon(m, size)
     return t
 end
 
--- Flow's target marker (o) in the route colour: your current step wants you
--- to use this ("Learn Brilliant Smallfish: use the recipe in your bags").
+-- Flow's target marker (o) in the route colour: read or use this now ("Learn
+-- Brilliant Smallfish: use the recipe in your bags"). Which: UseNow.lua.
 ns:Register("bagMark", "step", { group = "action", order = 10, x = -3, y = 3,
     build = function(m)
         local f = CreateFrame("Frame", nil, m)
@@ -350,12 +344,12 @@ local function paint(button, bag, slot, inBank)
     if v.destroy and not inBank and ns.bagBorder then pcall(ns.bagBorder.PaintDestroy, button, ns.bagBorder.FreeNow()) end
     local m = marks(button)
     local id = tonumber(link:match("item:(%d+)"))
-    local focusItem = B.FocusItem()
+    local use = not inBank and ns.useNow.For(id, v) or nil
     if inBank then v = B.BankVerdict(v, B.bankOut and B.bankOut[id] or nil, B.bankOutWhy and B.bankOutWhy[id] or nil) end
     m.bag, m.slot = not inBank and bag or nil, not inBank and slot or nil   -- (26.53.82: which stack the button shows, for the tooltip)
-    local ctx = { v = v, id = id, focus = id ~= nil and id == focusItem, bag = m.bag, slot = m.slot }
+    local ctx = { v = v, id = id, focus = use ~= nil, bag = m.bag, slot = m.slot }
     -- (The "goes to the bank" mark is for your bags: a thing in the bank is there already.)
-    ctx.bank = (not inBank) and v.action == "keep" and B.ToBank(id, B.bankSet, focusItem)
+    ctx.bank = (not inBank) and v.action == "keep" and B.ToBank(id, B.bankSet, use)
     B.ShowMarks(m, ctx)
     -- (26.52.126) The arrows go by what a click on each spec's set icon does: green goes on, yellow waits (KeepSets.lua).
     local g = v.item.gear
@@ -379,7 +373,7 @@ function B.PaintId(button, id, inBank, toBank)
         v = B.BankVerdict(v, B.bankOut[id], B.bankOutWhy and B.bankOutWhy[id] or nil)
     end
     local m = marks(button)
-    local ctx = { v = v, id = id, focus = id == B.FocusItem(), bank = (not inBank) and toBank == true }
+    local ctx = { v = v, id = id, focus = not inBank and ns.useNow.For(id, v) ~= nil, bank = (not inBank) and toBank == true }
     B.ShowMarks(m, ctx)
     local g = v.item and v.item.gear
     if g and g.canUse then m.specs:Set(g.diffs, not inBank and ns.keepSets.MarkStates(g.diffs, nil, id) or nil) else m.specs:Hide() end
@@ -681,6 +675,12 @@ local drainSlots = ns.perf.Wrap(B.PERF, function()
     mark("slots, a few each frame")
 end)
 
+-- Did what to use now change since last asked? sig: UseNow.lua's UN.Sig()
+function B.UseChanged(sig)
+    if sig == B.lastUse then return false end
+    B.lastUse = sig
+    return true
+end
 -- Pure: what the bag marks' tick does. dirty: something changed; open: the backpack is showing;
 -- anyShown: any bag frame or the bank is showing; bankShown: the bank is; roll: a random 0..1.
 -- -> "all" (Flow Banker's lists, your bags and the bank's slots), "slots" (your bags' slots only,
@@ -730,11 +730,11 @@ ns:OnLoad(function(saved)
         local open = (ContainerFrameCombinedBags and ContainerFrameCombinedBags:IsShown())
             or (ContainerFrame1 and ContainerFrame1:IsShown())
         if open and not wasOpen then dirty = true end
-        local focus = B.FocusItem()
-        if focus ~= B.lastFocus then B.lastFocus = focus; dirty = true end
         wasOpen = open
         local bankShown = B.BankShown()
         local anyShown = open or bankShown or B.AnyBagShown()
+        -- (26.53.109) What to use now changed: another step, one you've come to, a skill gained. Asked only while a bag shows.
+        if anyShown and B.UseChanged(ns.useNow.Sig()) then dirty = true end
         -- (Only asked while something shows. With the bank's things, whether it's open or not: the
         -- take-out list asks about each of them either way, for Flow Banker's grids.)
         local warmed = true
@@ -774,7 +774,7 @@ ns.commands.bags = function(arg)
         dirty = true
         ns:Print("bag icons " .. arg)
     else
-        ns:Print("/flow bags on|off. Top left, what Flow will do with it: (o) your current step uses it, the bank icon (goes into your bank at your next visit), "
+        ns:Print("/flow bags on|off. Top left, what Flow will do with it: (o) read or use it now (a step you can do here, or something you can learn), the bank icon (goes into your bank at your next visit), "
             .. "the gold coin (sell), the auctioneer's mark (auction house), DE (disenchant), a red X (nothing uses it: destroy it). "
             .. "With 4 free slots or fewer an amber x beside the coin or the auctioneer's mark: worth 10 silver or less, it could go; the one in a box first. Top right, what it is: a quest item's !, a profession's icon. "
             .. "Bottom: spec icons, green arrow up = better, yellow = better but waiting (hover it), red down = worse, grey dash = same.")
@@ -833,8 +833,15 @@ ns:Register("itemTip", "disposition", function(tooltip, link)
     local v = D:Decide(bag, slot, l)
     if not v then return end
     local id = tonumber(tostring(l):match("item:(%d+)"))
-    local toBank = v.action == "keep" and B.ToBank(id, B.bankSet, B.FocusItem())
+    local use = ns.useNow.For(id, v)
+    local toBank = v.action == "keep" and B.ToBank(id, B.bankSet, use)
     tooltip:AddLine(B.TipLine(D.LABEL[v.action] or v.action, ACTION_COLOR[v.action], v.reason, toBank), 0.9, 0.9, 0.9, true)
+    -- (26.53.109) Why it has the (o), in the (o)'s colour.
+    local words = ns.useNow.TipWords(use, v.reason)
+    if words then
+        local c = ns.theme.route
+        tooltip:AddLine(words, c[1], c[2], c[3], true)
+    end
     B.PriceTip(tooltip, v)
     B.SellerTip(tooltip, v)
     tooltip:Show()

@@ -944,6 +944,7 @@ function SP.TierGoal(prof, level, optional)
         local name = itemName(id)
         if count(id) > 0 then
             return goal({ kind = "skill", points = { playerPoint() }, anywhere = true,
+                          icon = BAG_ICON, useItem = id, reads = true,   -- (26.53.109: the (o) on it in your bags, as on a recipe)
                           text = string.format("Read %s (in your bags): %s", name, title),
                           details = { why, "Right-click it in your bags to learn it." } }), tier
         end

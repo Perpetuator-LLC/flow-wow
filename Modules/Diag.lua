@@ -291,6 +291,7 @@ function D:Snapshot(reason, spread)
         { "bank bags", function() if ns.bankBags then for _, l in ipairs(ns.bankBags.Lines()) do print(l) end end end },   -- (26.52.119: BankBags.lua: the bank's bags, what goes in, what this client says)
         { "vendor sales", function() if ns.salesLog then for _, l in ipairs(ns.salesLog.Lines()) do print(l) end end end },   -- (26.52.119: SalesLog.lua: the last 200 and why)
         { "sell choices", function() if ns.sellChoice then for _, l in ipairs(ns.sellChoice.Lines()) do print(l) end end end },   -- (26.53.106: SellChoice.lua: each lasting choice, by what click and when)
+        { "use now", function() for _, l in ipairs(ns.useNow.Lines()) do print(l) end end },   -- (26.53.109: UseNow.lua: what has the (o) in your bags, and why)
         { "how you got it", function() if ns.howGot then for _, l in ipairs(ns.howGot.Lines()) do print(l) end end end },   -- (26.53.94: HowGot.lua: counts, no names)
         { "kept worth selling", function() if ns.keptWorth then for _, l in ipairs(ns.keptWorth.Lines()) do print(l) end end end },   -- (26.51.10: KeptWorth.lua)
         { "prof plan", function() c.professions("plan") end },

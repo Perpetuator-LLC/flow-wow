@@ -159,7 +159,10 @@ ns:Register("test", "needs first: how many, by the quest's own words", function(
         data.GetItem(PAPERS).itemDrops = { KEY }
         data.GetItem(PAPERS).name = "Clay Pot"
         held[KEY] = 1
-        t:eq(steps(data, pot)["1"].blockedShort, "in your bags", "in a thing you carry: open it")
+        local open = steps(data, pot)["1"]
+        t:eq(open.blockedShort, "in your bags", "in a thing you carry: open it")
+        t:ok(open.useItem == PAPERS or open.useItem == KEY, "it says which thing in your bags: " .. tostring(open.useItem))
+        t:eq(open.inBags, true, "done in your bags, though it has no place on the map")
     end)
 end)
 

@@ -221,10 +221,12 @@ function NF.Apply(goals, from, quest, q, get)
         if goal.blockedShort == ns.nav.NO_SPOT and #(goal.points or {}) == 0 then
             local all, names = true, {}
             for i, n in ipairs(needs) do all = all and n.have >= n.want; names[i] = n.name end
-            local inside = item and ns.quests.HeldIn(item, NF.Have, function(id) local it = get("GetItem", id) return it and it.name end)
+            local inside, holder
+            if item then inside, holder = ns.quests.HeldIn(item, NF.Have, function(id) local it = get("GetItem", id) return it and it.name end) end
             if inside then
                 goal.text = (goal.title and (goal.title .. ": ") or "") .. "Open " .. inside .. " for " .. item.name
                 goal.blockedBy, goal.blockedShort = item.name .. " is in " .. inside .. ", in your bags: open it there.", "in your bags"
+                goal.useItem, goal.inBags = holder, true   -- (26.53.109: the (o) on it, UseNow.lua)
             elseif all then
                 goal.blockedBy = "You have what it needs first" .. (#names <= 3 and (" (" .. ns.quests.AndList(names) .. ")") or "")
                     .. ", and the quest data has no place for the rest: your quest log says how. Try using it from your bags."

@@ -10,7 +10,8 @@ local NAMES = { [CLAM] = "Tangy Clam Meat", [EGG] = "Raptor Egg", [CLOTH] = "Mag
 local CONT = 987
 local function at(x, y) return { cont = CONT, wx = x, wy = y } end
 
--- A made-up character: what its bags and bank hold, and where the banks are ({ point... }).
+-- A made-up character: what its bags and bank hold, and where the banks are ({ point... }). The bank visit starts and ends
+-- with none planned; yours is put aside for the whole test and put back after it (CraftBank.lua's testAside).
 local function as(o, fn)
     local CB = ns.craftBank
     local bank = { points = o.banks or { at(0, 5000) }, names = { "A Banker" }, town = o.town or "Testport" }

@@ -285,6 +285,9 @@ function X.TargetRestores(mode, pole, fishing, inLine, hasSaved)
     return not (mode == "target" and pole)
 end
 
+-- Are you at this step? (UseNow.lua)
+function X.AtStep(goal, p) return near(goal, p, NEAR) end
+
 function X:Context()
     local p = ns.nav and ns.nav:PlayerPos()
     local choice = ns.nav and ns.nav.current
@@ -665,6 +668,8 @@ end })
 ns:Register("action", "bag:use", { order = 48, get = function(ctx)
     local g = ctx.goal
     if not (g and g.useItem) or count(g.useItem) == 0 then return nil end
+    -- (26.53.109) A book the game won't let you read yet isn't offered: bag:learn below has it once it can be read, as before.
+    if g.reads and not usable(g.useItem) then return nil end
     return { type = "item", item = "item:" .. g.useItem, icon = itemIcon(g.useItem), label = g.text }
 end })
 
@@ -678,6 +683,9 @@ ns:On("BAG_UPDATE_DELAYED", function() learnDirty = true end)
 ns:On("LEARNED_SPELL_IN_TAB", function() learnDirty = true end)
 ns:On("LEARNED_SPELL_IN_SKILL_LINE", function() learnDirty = true end)   -- (its name on newer clients, Forever too)
 ns:On("NEW_RECIPE_LEARNED", function() learnDirty = true end)
+-- (26.53.109) A skill or a level gained makes a recipe one you can learn, with no change in your bags.
+ns:On("SKILL_LINES_CHANGED", function() learnDirty = true end)
+ns:On("PLAYER_LEVEL_UP", function() learnDirty = true end)
 local function tooltipLines(bag, slot)
     local T = C_TooltipInfo
     if not (T and T.GetBagItem) then return nil end
@@ -725,33 +733,44 @@ function X.MayTeach(lines, classID, retrieving)
     end
     return false
 end
+-- Pure: can you learn what it teaches now? -> true; or false and why not (nil: it teaches nothing). lines, red: its tooltip;
+-- classID: the game's kind; skill(name): your rank in a profession.
+function X.CanLearn(lines, red, classID, skill)
+    if X.RecipeBlocked(lines, red, skill) then return false, "it asks for more than you have" end
+    local teaches, known = classID == 9, ITEM_SPELL_KNOWN or "Already known"
+    for _, t in ipairs(lines or {}) do
+        if t:find(known, 1, true) then return false, "you know it already" end
+        if t:find("Teaches", 1, true) or t:find("teaches you", 1, true) then teaches = true end
+    end
+    return teaches
+end
 ns:Register("tipReadAgain", "learnables", function(id) if id then X.dull[id] = nil end end)
-function X.Learnables()
-    if not learnDirty then return learnables end
+X.notNow = {}   -- [itemID] = why something that teaches isn't on the list (the diagnostics)
+-- asRead: the list as last read, no tooltip read for it (UseNow.lua in a fight).
+function X.Learnables(asRead)
+    if asRead or not learnDirty then return learnables end
     learnDirty = false
     wipe(learnables)
+    wipe(X.notNow)
     local C = C_Container
     local slots = (C and C.GetContainerNumSlots) or GetContainerNumSlots
     local itemAt = (C and C.GetContainerItemID) or GetContainerItemID
     if not (slots and itemAt) then return learnables end
-    local known = ITEM_SPELL_KNOWN or "Already known"
     for bag = 0, 4 do
         for slot = 1, (slots(bag) or 0) do
             local id = itemAt(bag, slot)
-            if id and not X.dull[id] and usable(id) then
+            if id and not X.dull[id] and not usable(id) then
+                if select(6, instant(id)) == 9 then X.notNow[id] = "the game says you can't use it yet" end
+            elseif id and not X.dull[id] then
                 local _, _, _, _, _, classID = instant(id)
                 local lines, red = tooltipLines(bag, slot)
                 if X.MayTeach(lines, classID, RETRIEVING_ITEM_INFO) == false then X.dull[id] = true; lines = nil end
-                local teaches, isKnown = classID == 9, false
-                if X.RecipeBlocked(lines, red, A.Skill) then teaches = false; lines = nil end
-                for _, t in ipairs(lines or {}) do
-                    if t:find(known, 1, true) then isKnown = true end
-                    if t:find("Teaches", 1, true) or t:find("teaches you", 1, true) then teaches = true end
-                end
-                if teaches and not isKnown then
+                local can, why = X.CanLearn(lines, red, classID, A.Skill)
+                if can then
                     local name = (A.ItemInfo and A.ItemInfo(id)) or "it"
                     learnables[#learnables + 1] = { id = id, name = name }
                 end
+                X.notNow[id] = why
             end
         end
     end

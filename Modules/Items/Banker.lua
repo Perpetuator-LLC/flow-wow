@@ -66,7 +66,8 @@ function B.Banks(row, needed, rules, waits, whys)
     local mine = rules and row.id and rules[row.id]
     if mine == "carry" then return false, "you chose to carry it" end
     if mine == "bank" then return true, "you chose to bank it" end
-    if needed and row.id and needed[row.id] then return false, "a step on your route uses it" end
+    local need = needed and row.id and needed[row.id]
+    if need then return false, type(need) == "string" and need or "a step on your route uses it" end
     -- Quest things (0.35.344). Nothing to do with it on this continent: the
     -- bank holds it as well as your bags. A leftover that waits for a quest
     -- you don't have: the same. What a quest in your log asks for stays with
@@ -224,6 +225,8 @@ function B.Needed()
     -- And what a quest's step had you take out, while that quest is in your log (0.35.707, B.TakenOut).
     local okT, kept = pcall(B.TakenOut, all)
     for id in pairs(okT and kept or {}) do out[id] = true end
+    -- And what you should read or use now (26.53.109, UseNow.lua): a book or a recipe you can learn.
+    for id, e in pairs(ns.useNow.Now()) do out[id] = out[id] or e.why ~= "learn" or "you can learn what it teaches now" end
     return out
 end
 
