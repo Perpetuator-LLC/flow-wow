@@ -426,6 +426,13 @@ function F.IdsOf(line)
     if not line.quest then return nil, line.title end
     local get, isDone = source()
     if not get then return { line.quest }, line.title end
+    -- (26.53.125) A quest alone, with what must be done before it: "Only this quest" (OnlyQuest.lua), "Add to my custom route"
+    -- in Flow Quest Log's menu. Titled by itself, not by the end of its chain ("Special Deliveries").
+    if line.alone then
+        local alone = F.Before(line.quest, get, isDone)
+        alone[#alone + 1] = line.quest
+        return alone, line.title or (get(line.quest) or {}).name
+    end
     local ids, title = F.Line(line.quest, get, isDone, teaching())
     return F.Cut(ids, line.stop), title
 end
@@ -609,6 +616,19 @@ function F.OnlyStep(key, text)
     ns.db.nav.sorter = "custom"
     changed("only this step: " .. tostring(title))
     return title
+end
+
+-- (26.53.125) A quest alone, with what must be done before it: to the top of your route, or beside the lines of a custom
+-- route. -> its title, or nil when it was in already
+function F.AddQuest(id, title)
+    local entry = { quest = id, alone = true, title = title }
+    entry.title = select(2, F.IdsOf(entry)) or ("quest " .. tostring(id))
+    if ns.nav.addFirst then return ns.picks.Lead(entry) end
+    if F.Sets()[id] then return nil end
+    table.insert(lines(), entry)
+    ns.db.nav.sorter = "custom"
+    changed("added the quest " .. tostring(entry.title))
+    return entry.title
 end
 
 -- "Add its quest line" (0.35.786: "right click and say add quest line ... it'll

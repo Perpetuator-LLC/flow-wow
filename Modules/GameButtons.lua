@@ -17,6 +17,7 @@
 --       icon = T.ICON,                       -- its view's title-bar icon (none: Flow's logo; a test fails)
 --       x = -52,                             -- optional: from the window's top right corner
 --       beside = "professions",              -- optional: left of that tab on the same window
+--       action = true,                       -- optional: it does something, it opens no view (named for what it does)
 --       above = true,                        -- optional: one strata above the window when the tab
 --                                            -- has to drop inside it (the world map, maximized)
 --   })

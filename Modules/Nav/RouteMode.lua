@@ -30,7 +30,11 @@
 --     keeps = fn(step) -> bool,     -- a quest to pick up that stays although its zone isn't one of the mode's
 --     parked = fn(quest) -> why it's off your route, true when nothing needs it (Flow Quest Log),
 --     customAdded = fn(),           -- you added to your custom route: the mode lets it lead
---     whyHow = "click ...",         -- what changes the mode's own reason (WhyHere.lua) })
+--     whyHow = "click ...",         -- what changes the mode's own reason (WhyHere.lua)
+--     -- (26.53.125, for "Only this quest":)
+--     whole = true,                 -- it's the whole route: a trip there and back or a party member's quests don't cut it
+--     keys = fn(steps) -> { [key] = any },   -- steps that count as picked by you: no zone, tick or full log takes them off
+--     back = { words, func },       -- a click on the bar ends it at once; its menu is the right button })
 --
 -- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
 -- (without yourTicks).
@@ -92,6 +96,12 @@ local function openMenu()
     local def = RM.Said()
     if def and def.menu then ns.menu:Open(def.menu()) end
 end
+-- The bar: one press ends a mode that says how (back).
+local function pressBar(_, button)
+    local def = RM.Said()
+    if def and def.back and button ~= "RightButton" then return def.back.func() end
+    openMenu()
+end
 local function tipLines()
     local d = RM.Said()
     local ok, lines = pcall(d and d.tip or function() end)
@@ -134,12 +144,15 @@ function RM.UpdateBar()
         bar.text:SetPoint("LEFT", 6, 0); bar.text:SetPoint("RIGHT", bar.x, "LEFT", -6, 0)
         bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
         bar:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-        bar:SetScript("OnClick", openMenu)
+        bar:SetScript("OnClick", pressBar)
         ns.TipOnHover(bar, tipLines)
         RM.bar = bar
         ns.routeTracker.Hang(bar, 8)
     end
-    if def then bar.text:SetText(waiting and ("|cff999999" .. words .. "|r") or words) end
+    if def then
+        bar.text:SetText(waiting and ("|cff999999" .. words .. "|r") or words)
+        bar.x:SetText(def.back and def.back.words or "change")
+    end
     bar:SetShown(def ~= nil)
 end
 

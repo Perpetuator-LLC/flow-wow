@@ -9380,7 +9380,7 @@ ns:Register("test", "click: Flow's buttons on WoW's windows open their Flow view
     for _, e in ipairs(GB.List()) do
         keys[e.key] = true
         t:ok(type(e.def.click) == "function" and #(e.def.frames or {}) > 0, e.key .. ": a window to sit on and a view to open")
-        t:ok((e.def.label or ""):find("^Flow ") ~= nil, e.key .. ": named for its Flow view (" .. tostring(e.def.label) .. ")")
+        t:ok(e.def.action or (e.def.label or ""):find("^Flow ") ~= nil, e.key .. ": named for its Flow view (" .. tostring(e.def.label) .. ")")
     end
     t:ok(keys.talents and keys.spellbook and keys.professions and keys.character, "talents, spellbook, professions and character windows")
     with(ns.db.settings, "gameButtons", false, function() t:eq(GB.On(), false, "the setting turns them all off") end)

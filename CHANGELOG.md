@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.125
+
+Not checked in game yet:
+
+- **"Only this quest": one click and it's all your route has.** The quest, what must be done before it, and what those need; no errands, no other quests, not the ones that follow. It says at once where to go first, and the arrow points there.
+- **Where it is:** right-click a quest in Flow Quest Log (which had no menu; it also has Add to my custom route, its places on the map, its quest line and Drop), right-click any quest step in the Flow Router, the Flow Tracker, on the map or the arrow, a button on Flow Quest Line, a line under a quest you find in Flow Plan, and a tab on the game's own quest text.
+- **Getting back is one press:** the bar under the Flow Tracker says "Only: You're Hired!  x back". Your custom route, zones, dungeon runs, what you had put first, your waypoint and Flow Plan are as you left them. It also ends by itself when the quest is handed in or dropped.
+- **It counts as your own choice:** a zone you haven't ticked, a step you had skipped, a level or elites don't take the quest off.
+- **The game's Focus does the same.** Right-click a quest in the game's quest list and press Focus: it's your whole route. Only when you pressed it there yourself: the game changing the quest it follows, or Flow's own pin, never touches your route. That menu has "Flow: Only this quest" too.
+
 ## 26.53.124
 
 Not checked in game yet:

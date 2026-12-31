@@ -939,6 +939,8 @@ function QR.DetailLines(r)
         .. (r.inLog and "  " .. QR.LogMark(r) or "")
     lines[2] = whatWords(r, ns.questSearch.As(r) or QR.view) .. ": " .. tostring(r.why)
         .. (r.long and (" |cffbbbbbb" .. r.long .. "|r") or "") .. (r.more and (" |cffbbbbbb" .. r.more .. "|r") or "")
+    local only = ns.onlyQuest.Said(r.id)   -- (26.53.125: it's your whole route: where to go first, or what it waits for)
+    if only then lines[2] = ns.theme:ModeText("custom", only) end
     local function carry(id) return (tonumber(ns.api and ns.api.Count and ns.api.Count(id) or 0) or 0) > 0 end
     local okP, place = pcall(QR.PlaceText, r.places, carry)
     local where = okP and place or (r.zoneName and ("In " .. tostring(r.zoneName) .. ".")) or nil
@@ -952,7 +954,7 @@ function QR.DetailLines(r)
     -- (0.35.950) What you hold of it, bags and bank, and what dropping it frees (Tidy.lua).
     local okT, held = pcall(function() return ns.tidy and ns.tidy.RowLine and ns.tidy.RowLine(r) end)
     if okT and held then lines[#lines + 1] = "|cffd0c080" .. held .. "|r" end
-    lines[#lines + 1] = "|cff777777Click: Flow Quest Line.  Text: read the quest." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
+    lines[#lines + 1] = "|cff777777Click: Flow Quest Line.  Right-click: only this quest, and more.  Text: read the quest." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
     return lines
 end
 function QR.ShowDetails(lines)
@@ -994,6 +996,28 @@ function QR.AfterMap(link)
     local row = link and link:GetParent() and link:GetParent().row
     if row and ns.questPlaces then C_Timer.After(0.2, function() pcall(ns.questPlaces.Show, row.id) end) end
 end
+
+-- (26.53.125) A row's right-click menu. "I can't like right click on it and say take me there."
+QR.MARK = "Mark its places on the map"
+function QR.RowItems(row)
+    local N, OQ = ns.nav, ns.onlyQuest
+    local items = { { title = true, text = tostring(row.title) } }
+    items[#items + 1] = OQ.Item(row.id, row.title, function() QR.ShowDetails(QR.DetailLines(row)) end)
+    items[#items + 1] = N.CustomAddItem({ why = row.title, says = "This quest, with what must be done first for it.",
+        add = function()
+            local title = ns.focus.AddQuest(row.id, row.title)
+            ns:Print(title and N.AddedWords(title) or tostring(row.title) .. " is on your custom route already.")
+            return title
+        end })
+    items[#items + 1] = { text = QR.MARK, tip = "With the world map open. The Map link on its row opens the map on its zone.", func = function()
+        if not (WorldMapFrame and WorldMapFrame:IsShown()) then ns:Print("press M: Flow marks the quest's places on your map.") end
+        pcall(ns.questPlaces.Show, row.id)
+    end }
+    items[#items + 1] = { text = "Its quest line (Flow Quest Line)", func = function() QR.RowClick(row) end }
+    if row.inLog then items[#items + 1] = { text = "Drop it...", opens = true, tip = "Asks first.", func = function() QR.AskDrop(row) end } end
+    return items
+end
+function QR.RowMenu(row) if row then ns.menu:Open(QR.RowItems(row)) end end
 
 local function rowEnter(self)
     local r, g = self.row, self.group
@@ -1195,8 +1219,11 @@ local function build()
             return s
         end)
         ns.questGroups.MakeHead(b)
-        b:SetScript("OnClick", function(self)
-            if self.group then ns.questGroups.Click(self.group) else QR.RowClick(self.row) end
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(self, button)
+            if self.group then ns.questGroups.Click(self.group)
+            elseif button == "RightButton" then QR.RowMenu(self.row)
+            else QR.RowClick(self.row) end
         end)
         b:SetScript("OnEnter", rowEnter)
         b:Hide()

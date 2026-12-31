@@ -81,6 +81,7 @@ function V.Wishes(w, o)
     return out
 end
 
+V.ONLY_MOST = 3   -- quests found with a line of "Only this quest" each
 -- Pure: the left list while you search. found: PlanFind.lua's F.Find.
 function V.Found(found)
     local out = {}
@@ -103,6 +104,17 @@ function V.Found(found)
     group("Dungeons", found.runs, found.more.runs, function(r) FP.SetRun(r.key, not r.on, r.name, r.dungeon) end, "A dungeon run. For you there:")
     group("Zones", found.zones, found.more.zones, function(r) FP.SetZone(r.zone, not r.on, r.name) end, "Everything you can do there:")
     group("Quests", found.quests, found.more.quests, function(r) FP.SetQuest(r.id, not r.on, r.name) end, "A quest:")
+    -- (26.53.125) "I don't have a way to say, look, all I want to do is this one." (OnlyQuest.lua; with a few found: a line each)
+    if #found.quests <= V.ONLY_MOST then
+        for _, r in ipairs(found.quests) do
+            local it = ns.onlyQuest.Item(r.id, r.name, function() V.Paint() end)
+            if it then
+                add({ text = it.text .. ": " .. r.name, link = true, only = r.id, set = it.func, tip = { it.text, it.tip } })
+                local said = ns.onlyQuest.Said(r.id)
+                if said then add({ say = said, tip = { r.name, said } }) end
+            end
+        end
+    end
     if #out == 0 and not found.wait then add({ say = "Nothing found." }) end
     if found.wait then add({ say = "Still reading the quest data..." }) end
     if found.none then add({ say = "Without Questie's quest data only your own quests are found." }) end

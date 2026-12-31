@@ -393,6 +393,7 @@ function EA.Picked(list)
     for _, e in ipairs(ns.picks.List()) do
         if not e.dungeon then for key in pairs(ns.picks.StepsOf(e, list)) do out[key] = true end end
     end
+    for key in pairs(ns.routeMode.Ask("keys", list) or {}) do out[key] = true end   -- (26.53.125: "Only this quest")
     local F = ns.focus
     if F and F.Active and F.Active() then
         local quests = {}

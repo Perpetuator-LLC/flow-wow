@@ -72,7 +72,7 @@ ns:Register("test", "step menu: a profession's step has its own entries first, t
     end
     t:eq(SM.ProfOf({ key = "train:class" }), nil, "a class trainer's is no profession's")
     t:eq(SM.ProfOf({ key = "629:done" }), nil, "nor a quest's")
-    t:eq(#SM.AddProf(SM.Items({ key = "629:done", text = "x" }), { key = "629:done", text = "x" }), #FIRST + 1, "a quest's step gets nothing of it")
+    t:eq(#SM.AddProf(SM.Items({ key = "629:done", text = "x" }), { key = "629:done", text = "x" }), #FIRST + 2, "a quest's step gets nothing of it: only this quest is its own entry")
 end)
 
 ns:Register("test", "step menu: Ctrl changes the custom route's words, on every kind of step", function(t)

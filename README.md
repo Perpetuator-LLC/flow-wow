@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Only this quest** (26.53.125, not checked in game yet): one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click it in Flow Quest Log
+  or on any of its steps, or use the button on Flow Quest Line, Flow Plan's search or the game's own quest text. "x back" under the Flow Tracker brings your route back as it was.
 - **Flow Copy says when it's copied** (26.53.120, not checked in game yet): "Selected. Press Ctrl+C.", then "Copied: 42 lines", or that the keyboard has left the
   text and how to get it back. Flow Self-Tests has "Copy" and "View" at the end of every run, and the results say which run they are.
 - **Filled crates count** (26.53.119, not checked in game yet): with enough sealed crates in your bags for "You're Hired!", the route says
@@ -1137,6 +1139,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Only this step**: click the dot (o) on the Flow Router's top row and your custom route is that
   one step, nothing else on the route or the map. Add more with a right-click on a step: "Add to my custom route", or "Add
   its quest line to my custom route", which adds what's left of its line without making it next.
+- **Only this quest** (26.53.125, not checked in game yet): makes one quest your whole route, with the quests that must be done before it and what they need, and nothing else. It says at once
+  where to go first. It's in the right-click menu of a Flow Quest Log row and of any quest step (Flow Router, Flow Tracker, arrow, map), a button on Flow Quest Line, a line under
+  a quest found in Flow Plan, a tab on the game's quest text and an entry in the game's own quest menu; Focus there does the same. Your custom route, zones, what you put first, your waypoint and Flow Plan wait
+  untouched: "x back" on the bar under the Flow Tracker, or handing the quest in, brings them back.
 - **Flow Quest Line**: a quest step in the Flow Router wears a badge: D for a dungeon's quest (a click
   opens the dungeon's quests), or 2/10 for where it stands in its chain (a click opens Flow Quest
   Line: the chain in order, what each quest is for you, who gives it, what to do now and the way there (26.53.10), a button for your waypoint and one that adds what's

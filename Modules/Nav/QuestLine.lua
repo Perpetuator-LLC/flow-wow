@@ -282,6 +282,8 @@ function QL.DetailsOf(v)
     end
     local now = not v.cant and QL.NowFor(v) or nil
     if now then lines[#lines + 1] = now.line end
+    local only = ns.onlyQuest.Said(mine.id)
+    if only then table.insert(lines, 1, ns.theme:ModeText("custom", only)) end
     return lines, now
 end
 
@@ -374,6 +376,14 @@ local function build()
         local now = f.view and f.view.now
         return { QL.GO_TEXT, now and now.point and ("Your arrow points at it: " .. now.note .. ".") or QL.NO_GO }
     end)
+    -- (26.53.125) The quest shown and nothing else on your route (OnlyQuest.lua); on already: back.
+    f.only = ns.theme.PanelButton(f, ns.onlyQuest.WORDS, 180, 22)
+    f.only:SetPoint("LEFT", f.go, "RIGHT", 6, 0)
+    f.only:SetScript("OnClick", function() QL.OnlyClick() end)
+    ns.TipOnHover(f.only, function()
+        local it = ns.onlyQuest.Item(f.view and f.view.quest)
+        return it and { it.text, it.tip } or { ns.onlyQuest.WORDS }
+    end)
     f.add:SetScript("OnClick", function() QL.AddClick() end)
     f.add:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_TOP")
@@ -437,6 +447,8 @@ local function paint()
         end
     end
     f.add:SetEnabled(left > 0)
+    f.only:SetText(ns.onlyQuest.Is(v.quest) and ns.onlyQuest.BACK or ns.onlyQuest.WORDS)
+    f.only:SetEnabled(mine ~= nil and mine.state ~= "done")
 end
 function QL.Scroll(delta)
     QL.offset = (QL.offset or 0) - (delta or 0)
@@ -461,6 +473,21 @@ function QL.GoClick()
     if not (now and now.point) then return false end
     ns.waypoint:Set(now.point.map, now.point.x, now.point.y, now.note)
     return true
+end
+
+-- "Only this quest", for the part shown: the window says at once where to go first.
+function QL.OnlyClick()
+    local v = frame and frame.view
+    if not v then return false end
+    ns.onlyQuest.Toggle(v.quest, v.rows[v.at] and v.rows[v.at].name)
+    QL.Again()
+    return true
+end
+-- What it says is worked out again (your route changed).
+function QL.Again()
+    if not (frame and frame.view and frame:IsShown()) then return end
+    frame.view.details, frame.view.now = nil, nil
+    paint()
 end
 
 -- Opens Flow Quest Line on a quest's chain. key: the step it was opened from. o (optional, Flow Dungeon Map's): { lines =

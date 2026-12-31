@@ -1,0 +1,341 @@
+-- Self-tests for "Only this quest" (Nav/OnlyQuest.lua) and the game's own Focus (Nav/GameFocus.lua), 26.53.125.
+-- Same harness as Modules/Tests.lua.
+--
+-- The case: 31 Dec 2026. "You're Hired!" was set as the custom route from Flow Quest Line with Ctrl, and "my plan of things
+-- to do looks almost identical": the quests after it were on it, and the usual route showed whenever none could be done.
+
+local _, ns = ...
+
+local with = ns.tests.With
+local OQ, GF = ns.onlyQuest, ns.gameFocus
+
+-- Four quests of our own: 90500 comes before 90501, 90502 follows it, 90777 is another.
+local QUESTS = {
+    [90500] = { id = 90500, name = "A Word First", raw = { nextQuestInChain = 90501 }, level = 30 },
+    [90501] = { id = 90501, name = "Crates for the Bay", raw = { preQuestSingle = { 90500 }, nextQuestInChain = 90502 }, level = 30, starter = { name = "Dockmaster Orrin" } },
+    [90502] = { id = 90502, name = "Special Goods", raw = { preQuestSingle = { 90501 } }, level = 31 },
+    [90777] = { id = 90777, name = "Elsewhere", raw = {}, level = 30 },
+}
+local function at(x) return { { map = 1, x = 0.5, y = 0.5, cont = 990, wx = x, wy = 0 } } end
+local function steps()
+    return {
+        { key = "90777:1", text = "Kill wolves", points = at(10), provider = "quests" },
+        { key = "90501:1", text = "Deliver crates 0/3", points = at(20), deps = { "90500:done", "zz:rope" }, provider = "quests" },
+        { key = "90501:done", text = "Turn in: Crates for the Bay", points = at(20), deps = { "90501:1" }, provider = "quests" },
+        { key = "90500:done", text = "Turn in: A Word First", points = at(30), provider = "quests" },
+        { key = "90502:1", text = "Carry goods", points = at(40), provider = "quests" },
+        { key = "zz:rope", text = "Buy rope", points = at(50), routeKind = "town" },
+        { key = "zz:repair", text = "Repair", points = at(60), routeKind = "town" },
+        { key = "cross:there", text = "Zeppelin", points = at(70), forQuests = { [90501] = true } },
+        { key = "cross:other", text = "Boat", points = at(80), forQuests = { [90777] = true } },
+    }
+end
+local function keysOf(list)
+    local out = {}
+    for i, g in ipairs(list) do out[i] = g.key end
+    table.sort(out)
+    return table.concat(out, " ")
+end
+
+-- Runs fn(st) with those quests, the route's work left out. st: { inLog, done (sets), said = { lines }, later = { fns },
+-- way (the waypoint) }
+local function world(t, fn)
+    local N, Q = ns.nav, ns.quests
+    local st = { inLog = { [90501] = true, [90500] = true }, done = {}, said = {}, later = {} }
+    local none = function() end
+    local swaps = {
+        { Q, "Source", function() return { get = function(id) return QUESTS[id] end } end },
+        { Q, "LogIds", function() return st.inLog end },
+        { Q, "IsCompleted", function(_, id) return st.done[id] == true end },
+        { Q, "ZonesPicked", none }, { Q, "MarkDirty", none },
+        { Q, "ChainNow", function() return "unknown" end },
+        { N, "RequestCollect", none }, { N, "ByHand", none }, { N, "Goals", function() return st.steps or {} end },
+        { ns.startUp, "Need", none },
+        { ns.perf, "Later", function(_, f) st.later[#st.later + 1] = f end },
+        { ns.waypoint, "Get", function() return st.way end },
+        { ns.waypoint, "Set", function(_, map, x, y, note) st.way = { map = map, x = x, y = y, note = note } end },
+        { ns.waypoint, "Clear", function() st.way = nil end },
+        { ns.party, "Following", function() return st.party == true end },
+        { ns.party, "SetFollowing", function(_, on) st.party = on end },
+        { ns, "Print", function(_, line) st.said[#st.said + 1] = tostring(line) end },
+    }
+    local kept = { gen = OQ.gen, plan = N.plan, blocked = N.blockedGoals, all = N.allSteps, loaded = N.loadedAt }
+    N.plan, N.blockedGoals, N.allSteps, N.loadedAt = nil, {}, {}, -1000
+    OQ.testing = true
+    local function go(i)
+        local s = swaps[i]
+        if s then with(s[1], s[2], s[3], function() go(i + 1) end) else t:runs("ran", fn, st) end
+    end
+    go(1)
+    ns.db.nav.only, OQ.testing = nil, nil
+    OQ.gen = OQ.gen + 1   -- (nothing read of these quests is used again)
+    N.plan, N.blockedGoals, N.allSteps, N.loadedAt = kept.plan, kept.blocked, kept.all, kept.loaded
+    ns.menu:Close()
+end
+local function runLater(st) local l = st.later st.later = {} for _, f in ipairs(l) do f() end end
+
+ns:Register("test", "only this quest: it, what comes before it and what those wait for; not what follows, no errands", function(t)
+    world(t, function()
+        OQ.Start(90501)
+        t:eq(keysOf(OQ.Filter(steps())), "90500:done 90501:1 90501:done cross:there zz:rope", "its steps, the quest before, the rope it waits for, its zeppelin")
+        t:eq(select(2, ns.routeMode.On()), "only", "it leads")
+        t:ok(ns.flowPlan.Wants(90500) and ns.flowPlan.Wants(90501) and not ns.flowPlan.Wants(90777), "its quests are wanted by name")
+        local keys = ns.nav.PickedIn(steps()) or {}
+        t:ok(keys["90501:1"] and keys["zz:rope"] and not keys["90777:1"], "they count as your pick: no zone or tick takes them off")
+        t:ok(ns.eliteAreas.Picked(steps())["90501:1"], "nor elites round them")
+        t:eq(OQ.Title(), "Only: Crates for the Bay", "named by the quest itself, not by the end of its line")
+    end)
+end)
+
+ns:Register("test", "only this quest: one held for its level is on the route, one held for another reason still waits", function(t)
+    local hard = { key = "a", heldAt = 38, blockedBy = "level 36 quest: back on the route at level 38", details = { "Held off the route until level 38.", "Drops here" } }
+    local g = OQ.Released(hard)
+    t:ok(g.blockedBy == nil and g.heldAt == nil and g.details[1] == OQ.HARD and g.details[2] == "Drops here" and #g.details == 2, "yours to choose, and it says so")
+    t:ok(hard.blockedBy ~= nil, "the route's own step is as it was")
+    local dark = { key = "b", blockedBy = "Flow doesn't know where" }
+    t:ok(OQ.Released(dark) == dark, "no place: still held")
+end)
+
+ns:Register("test", "only this quest: your custom route, your picks, a skip and the waypoint are back after it", function(t)
+    world(t, function(st)
+        local nav, F = ns.db.nav, ns.focus
+        nav.focus = { { quest = 90777, title = "Elsewhere" } }
+        nav.sorter = "custom"
+        ns.picks.Set({ { key = "zz:repair", title = "Repair" } })
+        nav.hidden = { ["90501:1"] = true, ["zz:repair"] = true }
+        st.way = { map = 1, x = 0.2, y = 0.3, note = "there" }
+        t:eq(F.State(), "lines", "a custom route")
+        OQ.Start(90501)
+        t:ok(F.State() == nil and not ns.picks.Any(), "it waits, and nothing is put first")
+        t:ok(nav.focus[1].quest == 90777 and nav.sorter == "custom", "it isn't written to")
+        t:ok(nav.hidden["90501:1"] == nil and nav.hidden["zz:repair"], "the skipped step of this quest is on again, no other")
+        t:eq(st.way, nil, "the arrow goes to the quest, not to the waypoint")
+        OQ.Start(90777)
+        t:ok(OQ.Is(90777) and not OQ.Is(90501), "from one straight to another")
+        t:ok(ns.routeMode.On().back.func(), "x back")
+        t:ok(not OQ.On() and F.State() == "lines" and nav.focus[1].quest == 90777, "the custom route leads again")
+        t:eq(ns.picks.List()[1] and ns.picks.List()[1].key, "zz:repair", "what was put first")
+        t:ok(nav.hidden["90501:1"] == true, "the skip")
+        t:ok(st.way and st.way.x == 0.2 and st.way.note == "there", "the waypoint")
+        t:eq(st.said[#st.said], OQ.ENDS.back, "and it says so")
+    end)
+end)
+
+ns:Register("test", "only this quest: handed in or dropped it ends by itself, never on one look or right after a load", function(t)
+    local s = {}
+    t:eq(OQ.Over(s, false, false, true, 2), nil, "still to pick up: no end")
+    t:ok(OQ.Over(s, true, false, true, 2) == nil and s.had, "in your log")
+    t:eq(OQ.Over(s, false, false, false, 2), nil, "right after a load the log may not be in")
+    t:eq(OQ.Over(s, false, false, true, 2), nil, "gone at one look: looked at again")
+    t:eq(OQ.Over(s, false, false, true, 2), "dropped", "gone at two")
+    t:eq((OQ.Over({ had = true, miss = 1 }, false, true, true, 2)), "done", "handed in")
+    t:eq((OQ.Over({ had = true, miss = 1, turned = true }, false, false, true, 2)), "done", "one you can do again counts as done too")
+    world(t, function(st)
+        OQ.Start(90501)
+        OQ.Filter(steps())
+        st.inLog, st.done, st.later = {}, { [90500] = true, [90501] = true }, {}
+        OQ.Filter(steps()); OQ.Filter(steps())
+        runLater(st)
+        t:ok(not OQ.On(), "over")
+        t:ok(table.concat(st.said, "\n"):find("Crates for the Bay is done. Your usual route is back.", 1, true) ~= nil, "said once")
+    end)
+end)
+
+ns:Register("test", "only this quest: it says at once where to go first, or what it waits for", function(t)
+    t:eq(OQ.Line({ title = "A", what = "Kill wolves", way = "About 20 yd from you" }), "A is your whole route now. First: Kill wolves. About 20 yd from you.", "where to go")
+    t:eq(OQ.Line({ title = "A", what = "x", waits = "you have 9 of 40." }), "A is your whole route now. It waits: you have 9 of 40.", "what it waits for")
+    world(t, function(st)
+        st.steps = steps()
+        local f = OQ.First(90501)
+        t:ok(f.id == 90500 and f.what == "Turn in: A Word First", "the quest before it: " .. tostring(f.what))
+        st.done[90500] = true; st.inLog[90500] = nil
+        OQ.gen = OQ.gen + 1
+        st.steps = { { key = "90501:1", text = "Deliver crates 0/3", blockedBy = "you have 9 of 40 cloth", points = {} } }
+        f = OQ.First(90501)
+        t:ok(f.waits and f.waits:find("9 of 40", 1, true) ~= nil, "held: why")
+        st.inLog = {}
+        OQ.gen = OQ.gen + 1
+        st.steps = {}
+        f = OQ.First(90501)
+        t:eq(f.what, "pick up Crates for the Bay from Dockmaster Orrin", "not in your log: who gives it")
+    end)
+end)
+
+ns:Register("test", "only this quest: what you ask for next leads", function(t)
+    world(t, function()
+        ns.picks.Set({ { key = "zz:repair", title = "Repair" } })
+        OQ.Start(90501)
+        t:ok(ns.nav:Select("90777:1") == true and OQ.On() and ns.picks.Is("90777:1"), "a step picked goes before it")
+        with(ns.nav, "CtrlHeld", function() return true end, function()
+            ns.nav.CustomAdd(true, function() return ns.focus.AddQuest(90777, "Elsewhere") end, "Elsewhere")
+        end)
+        t:ok(not OQ.On() and ns.focus.State() == "lines", "Set as my custom route: that one leads")
+        t:ok(not ns.picks.Any(), "cleared first, as it says")
+        OQ.Start(90501)
+        ns.focus.OnlyStep("90777:1", "Kill wolves")
+        t:ok(not OQ.On() and ns.focus.OnlyThis("90777:1"), "only one step (the Flow Router's dot) leads too")
+    end)
+end)
+
+ns:Register("test", "only this quest: professions mode waits for it and goes on after", function(t)
+    local PF = ns.profFocus
+    world(t, function()
+        local s = PF.State()
+        local was, testing = s.on, PF.testing
+        s.on, PF.testing = true, true
+        local before = PF.On()
+        OQ.Start(90501)
+        local during = PF.On()
+        OQ.Stop("back")
+        local after = PF.On()
+        s.on, PF.testing = was, testing
+        t:ok(before and not during and after, "on, waiting, on")
+    end)
+end)
+
+local realGoals = ns.nav.Goals
+ns:Register("test", "only this quest: through the whole gathering: no zone, skip or tick takes its steps, nothing else gets on", function(t)
+    local N = ns.nav
+    world(t, function()
+        OQ.Start(90501)
+        with(N, "ZonesSel", function() return { [1] = false } end, function()
+        with(N, "Includes", function() return false end, function()
+            N:Collect(steps())
+        end) end)
+        local on = {}
+        for _, g in ipairs(realGoals(N) or {}) do on[g.key] = true end
+        for _, g in ipairs(N.blockedGoals or {}) do on[g.key] = "held: " .. tostring(g.blockedBy) end
+        t:eq(on["90500:done"], true, "the quest before it")
+        t:eq(on["90501:1"], true, "its objective")
+        t:ok(on["90501:done"] ~= nil, "its hand-in")
+        t:ok(not on["90777:1"] and not on["zz:repair"] and not on["90502:1"], "no other quest, no errand")
+    end)
+    N.RequestCollect("test done")
+end)
+
+local function find(items, words)
+    for _, it in ipairs(items) do if it.text == words then return it end end
+end
+ns:Register("test", "click: Only this quest from a step's menu, Flow Quest Line, Flow Plan and the game's quest window", function(t)
+    world(t, function(st)
+        st.steps = steps()
+        local it = find(ns.stepMenu.Items(st.steps[2]), OQ.WORDS)
+        t:ok(it ~= nil and find(ns.stepMenu.Items(st.steps[7]), OQ.WORDS) == nil, "a quest's step has it, a repair hasn't")
+        t:runs("the menu's click", it.func)
+        t:ok(OQ.Is(90501), "it's on")
+        it = find(ns.stepMenu.Items(st.steps[2]), OQ.BACK)
+        t:ok(it ~= nil, "the same entry leads back")
+        t:runs("back", it.func)
+        t:ok(not OQ.On(), "and it's off")
+        -- Flow Quest Line.
+        local QL = ns.questLine
+        local was = QL._Frame() and QL._Frame():IsShown() and QL._Frame().view.quest
+        with(QL, "ChainOf", function() return { 90500, 90501, 90502 }, 2 end, function()
+            local f = QL:Show(90501)
+            t:eq(f.only:GetText(), OQ.WORDS, "its button")
+            t:runs("the button", function() f.only:GetScript("OnClick")(f.only, "LeftButton") end)
+            t:ok(OQ.Is(90501) and f.only:GetText() == OQ.BACK, "on, and it leads back now")
+            t:ok(f.more:GetText():find("is your whole route now", 1, true) ~= nil, "the window says where to go first")
+            f.only:GetScript("OnClick")(f.only, "LeftButton")
+            t:ok(not OQ.On() and not f.more:GetText():find("whole route now", 1, true), "back")
+        end)
+        if was then QL:Show(was) else QL:Hide() end
+        -- Flow Plan's found quests.
+        local V, line = ns.planView, nil
+        local found = { runs = {}, zones = {}, more = {}, quests = { { id = 90501, name = "Crates for the Bay", words = "in your log" } } }
+        for _, l in ipairs(V.Found(found)) do if l.only == 90501 then line = l end end
+        t:ok(line ~= nil and line.link and line.text:find(OQ.WORDS, 1, true) ~= nil, "a line of its own under the quest")
+        with(V, "Paint", function() end, function() t:runs("Flow Plan's click", line.set) end)
+        t:ok(OQ.Is(90501), "on")
+        for i = 1, V.ONLY_MOST do found.quests[i + 1] = { id = 90777, name = "Elsewhere", words = "" } end
+        line = nil
+        for _, l in ipairs(V.Found(found)) do line = line or l.only end
+        t:eq(line, nil, "with many found, no line each")
+        OQ.Stop("back")
+        -- The tab on the game's quest text.
+        local def = ns:Get("gameButton", "onlyquest")
+        with(ns.mapOpen, "TextShown", function() return 90501 end, function()
+            t:runs("the tab's click", def.click)
+            t:ok(OQ.Is(90501) and def.isOpen(), "on, and lit")
+            t:runs("again", def.click)
+            t:ok(not OQ.On(), "off")
+        end)
+    end)
+end)
+
+ns:Register("test", "click: a right click on a Flow Quest Log row has Only this quest, and the panel says where to go", function(t)
+    world(t, function()
+        local QR, said = ns.questReview, nil
+        local row = { id = 90501, title = "Crates for the Bay", inLog = true, word = "now", why = "beside you", level = 30 }
+        with(QR, "ShowDetails", function(lines) said = type(lines) == "table" and table.concat(lines, "\n") or lines end, function()
+            local items = QR.RowItems(row)
+            t:ok(items[1].title and items[2].text == OQ.WORDS and items[3].customAdd, "first, then your custom route")
+            t:ok(find(items, QR.MARK) and find(items, "Its quest line (Flow Quest Line)") and find(items, "Drop it..."), "the map, its line, Drop")
+            row.inLog = false
+            t:ok(not find(QR.RowItems(row), "Drop it..."), "nothing to drop when it isn't in your log")
+            t:runs("the click", items[2].func)
+            t:ok(OQ.Is(90501) and said and said:find("is your whole route now", 1, true) ~= nil, "on, and said in the window: " .. tostring(said))
+            OQ.Stop("back")
+            t:runs("Add", items[3].func)
+            t:ok(ns.picks.List()[1] and ns.picks.List()[1].quest == 90501 and ns.picks.List()[1].alone, "the quest goes first, without what follows")
+            t:eq(keysOf({ { key = tostring(#ns.focus.IdsOf(ns.picks.List()[1])) } }), "2", "it and the one before")
+        end)
+        if not InCombatLockdown() then
+            local f = QR._Frame() or QR:Show()
+            local shown, opened = f:IsShown(), nil
+            local b = f.rows[1]
+            local was, group = b.row, b.group
+            b.row, b.group = row, nil
+            with(QR, "RowMenu", function(r) opened = r end, function() b:GetScript("OnClick")(b, "RightButton") end)
+            t:eq(opened, row, "the right button opens it")
+            b.row, b.group = was, group
+            if not shown then f:Hide() end
+        end
+    end)
+end)
+
+ns:Register("test", "the game's Focus: your own press on a quest's menu, never the game's doing or Flow's pin", function(t)
+    local menu = { id = 90501, at = 100 }
+    t:ok(GF.Judge(menu, 90501, nil, 103, nil), "its menu, then it's followed: you pressed Focus")
+    t:ok(not GF.Judge(nil, 90501, nil, 103, nil), "no menu: a quest taken, a login, a click on the map")
+    t:ok(not GF.Judge(menu, 90777, nil, 103, nil), "another quest than the menu's")
+    t:ok(not GF.Judge(menu, nil, 90501, 103, nil), "none followed: Flow's pin took over, or you stopped")
+    t:ok(not GF.Judge(menu, 90501, 90501, 103, nil), "it was followed already")
+    t:ok(not GF.Judge(menu, 90501, nil, 100 + GF.SECS + 1, nil), "long after the menu")
+    t:ok(not GF.Judge(menu, 90501, nil, 103, 102.8), "a quest changed in that moment")
+    t:eq(GF.QuestOf({ questID = 5 }, { questID = 6 }), 5, "what the game hands the menu first")
+    t:eq(GF.QuestOf(nil, { questID = 6 }), 6, "else its button's")
+    t:eq(GF.QuestOf("x", {}), nil, "neither")
+    world(t, function()
+        local made
+        local root = { CreateDivider = function() end, CreateButton = function(_, text, fn) made = { text = text, fn = fn } end }
+        local seen, none = GF.seen, GF.noQuest
+        GF.seen = {}
+        GF.Opened("zz", { questID = 90501 }, root)
+        t:ok(made and made.text == "Flow: " .. OQ.WORDS, "Flow's own entry is in the menu too")
+        t:ok(not GF.Changed(nil, GetTime()) and not OQ.On(), "nothing is followed: nothing changes")
+        t:ok(GF.Changed(90501, GetTime()) and OQ.Is(90501), "Focus: only this quest")
+        t:ok(not GF.Changed(90777, GetTime()) and OQ.Is(90501), "the game moves to another by itself: the route stays")
+        t:runs("the entry", made.fn)
+        t:ok(not OQ.On(), "the entry leads back")
+        GF.seen, GF.noQuest = seen, none
+    end)
+end)
+
+ns:Register("test", "click: the bar of Only this quest brings your route back with one press, its right button has more", function(t)
+    world(t, function()
+        if not _G.FlowTracker then return end
+        OQ.Start(90501)
+        ns.routeMode.UpdateBar()
+        local bar = ns.routeMode.bar
+        t:ok(bar and bar:IsShown() and bar.text:GetText() == "Only: Crates for the Bay", "the bar says which quest")
+        t:ok(bar.x:GetText():find("x back", 1, true) ~= nil, "and how to end it")
+        local opened
+        with(ns.menu, "Open", function(_, items) opened = items end, function() bar:GetScript("OnClick")(bar, "RightButton") end)
+        t:ok(opened and OQ.On() and find(opened, OQ.BACK) ~= nil, "the right button: a menu")
+        bar:GetScript("OnClick")(bar, "LeftButton")
+        t:ok(not OQ.On(), "one press: back")
+        ns.routeMode.UpdateBar()
+    end)
+    ns.routeMode.UpdateBar()
+end)

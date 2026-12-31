@@ -64,7 +64,7 @@ function PK.Read(saved)
     local out = {}
     for _, e in ipairs(type(saved) == "table" and saved or NONE) do
         if type(e) == "table" and (type(e.key) == "string" or type(e.quest) == "number" or type(e.dungeon) == "string") then
-            out[#out + 1] = { key = e.key, quest = e.quest, dungeon = e.dungeon, title = e.title, ran = e.ran, own = e.own }
+            out[#out + 1] = { key = e.key, quest = e.quest, dungeon = e.dungeon, title = e.title, ran = e.ran, own = e.own, alone = e.alone }
         end
     end
     return out

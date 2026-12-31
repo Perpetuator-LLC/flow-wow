@@ -108,7 +108,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `dungeonMoment` | any (`left`, `tracker`) | `{ order, at = fn(whys, name), count = fn(name) }` | (26.53.81) What says something of the dungeon you're in: `at` at one of its few moments (`whys`: `came`, `wing`, `boss`, `quest`, `drops`, `out`; `name` nil once you're out), `count` when only a number of a quest's line went up. Never in a fight. It draws from `ns.dungeonMoments.Facts(name)`, and has no ticker, timer or event of its own (`Modules/Nav/DungeonMoments.lua`; "When a dungeon is worked out") |
 | `insidePause` | any (`route`, `promise`, `bags`, ...) | `{ came = fn(now), went = fn(now, secs) }` | (26.53.32) What has to happen when the player goes into a dungeon or a raid and comes out (`Modules/InsidePause.lua`): in there `ns.Paused()` says why the outside's work waits (nil: it doesn't). `secs`: how long they were in; `went` also runs at a reload or logout in there |
 | `firstUp` | any (`button 2`, `threat bars`, ...) | `{ order, keep = fn() -> plain values, run = fn(kept, fight, last) -> true when done, free, paint, live, words }` | (26.53.54) What works from the first frame after a load, in a fight too: put back from what was kept (`Modules/FirstUp.lua`; "What starts when") |
-| `routeMode` | any (`plan`, `focus`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut (Flow Plan), and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
+| `routeMode` | any (`only`, `plan`, `focus`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut (Flow Plan), and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
 | `goldGoal` | any (`riding`) | `{ order, check = fn() -> { what, need, level, from } or nil }` | (26.53.53) Something you save gold for: the target of the plan in Flow Auctions' Gold view (`Modules/Items/GoldPlan.lua`; riding: `Modules/Nav/Mounts.lua`). `need` in copper, `from` whose price it is, a sentence. The lowest `order` that has one is shown. |
 | `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
 | `barStyle` | any (`flat`, `shaded`) | `{ label, texture, tip }` | (26.53.93) A look every bar of Flow's can have, picked once (`Modules/UI/Bar.lua`, `ns.bars`; "UI helpers" below) |
@@ -798,8 +798,22 @@ What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
 back, whatever ends it. **Read those four, never the saved fields.** `N:Collect` cuts with the mode's `filter` where a custom route
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
-Professions mode is older and goes in front of any of them. The last one you asked for leads: starting a plan stops professions mode; ticking
+Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: starting a plan stops professions mode; ticking
 Focus stops professions mode, pauses the plan and puts the custom route aside; starting one of those puts Focus aside until it ends.
+
+### Only this quest
+
+`Modules/Nav/OnlyQuest.lua` (`ns.onlyQuest`, 26.53.125) is the third route mode, `only`, before the others (order 5): one quest and what must be done before it
+(`F.IdsOf` of a line with `alone = true`: never what follows in its chain) are the whole route. Saved per character, `nav.only`. As with every mode nothing of
+yours is written: what was put first, the waypoint and the skips of that quest's own steps are kept in it and handed back by `OQ.Stop`. `OQ.Start(id)`, `OQ.Toggle(id)`; **every
+entry anywhere is `OQ.Item(id, title, after)`**, one wording, and `OQ.Said(id)` is the line a window shows at once (where to go first, or what it waits for).
+Three fields of a mode came with it: `whole` (a round trip or the party's quests don't cut it), `keys` (its steps count as picked, `N.PickedIn`, so no zone, tick, level or elites take them
+off) and `back` (a click on the bar ends it, the right button has its menu). It ends by itself when the quest was in your log and is gone at two gatherings (`OQ.Over`), and when another whole route is asked for.
+`F.AddQuest(id)` puts a quest alone on your custom route.
+
+`Modules/Nav/GameFocus.lua` (`ns.gameFocus`, 26.53.125): the game says which quest it follows, not who asked. Focus counts as pressed (`GF.Judge`, pure) only when the game's own menu was opened on that very
+quest just before (`Menu.ModifyMenu`, read only) and no quest was taken, handed in or moved on in that moment; a login, progress, an accept and Flow's own pin never pass. The menus' names
+(`GF.TAGS`) weren't checked on Forever: "--- only this quest" in the diagnostics says whether they opened. The same menu gets Flow's entry, and the game's quest text a tab (`gameButton` `onlyquest`; `action = true`: it opens no view).
 
 ### Focus: Flow picks what's worth doing
 

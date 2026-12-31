@@ -1063,6 +1063,17 @@ function N.Sliced(fn, ms, now)
     end
 end
 
+-- The steps among these that are your own pick: what you put first, and the quest that's your whole route
+-- (RouteMode.lua keys). { [key] = any }, or nil. cut: the mode has made its choice among them, so for one that's the
+-- whole route everything left is yours (its steps folded into one, what they buy, the bank visit for them).
+function N.PickedIn(steps, cut)
+    local RM = ns.routeMode
+    local keys, more = ns.picks.Keys(steps), RM.Ask("keys", steps)
+    if cut and more and RM.On().whole then for _, g in ipairs(steps) do more[g.key] = 1 end end
+    for key in pairs(more or {}) do keys = keys or {}; keys[key] = keys[key] or 1 end
+    return keys
+end
+
 -- Every source in one go, then planned: what commands use. The routine
 -- refresh (collectSoon below) gathers one source per frame instead and
 -- hands the list in as `gathered`, so no one frame does all of it.
@@ -1116,7 +1127,7 @@ function N:Collect(gathered, rest)
     -- the custom route was made of.)
     -- (26.52.101: nor a step you put first, on any route: Picks.lua.)
     local PK = ns.picks
-    local pickedKeys = PK.Keys(list)
+    local pickedKeys = N.PickedIn(list)
     local RM = ns.routeMode
     local mode = RM.On()   -- (26.52.51: something else decides what's on the route: Flow Plan)
     if not mode and customOn and FK.Sets then
@@ -1260,7 +1271,8 @@ function N:Collect(gathered, rest)
     left("held", list)
     -- "Just <name>'s" quests (PartyHelp.lua): only theirs, and yours where
     -- they need the same thing.
-    if ns.partyHelp and not profsOnly then list = ns.partyHelp:FilterGoals(list) end
+    local wholeRoute = mode ~= nil and mode.whole == true   -- (26.53.125: "Only this quest" is the whole route)
+    if ns.partyHelp and not profsOnly and not wholeRoute then list = ns.partyHelp:FilterGoals(list) end
     left("party", list)
     -- Inside a dungeon: only its quests (Dungeons.lua).
     if ns.dungeons then list = ns.dungeons:FilterInside(list) end
@@ -1276,7 +1288,7 @@ function N:Collect(gathered, rest)
     end
     N.hiddenGoals = hiddenGoals
     left("hidden", shown)
-    local picked, unhidden = PK.Keys(shown), shown   -- (26.52.101: the zones don't take a step you put first)
+    local picked, unhidden = N.PickedIn(shown, true), shown   -- (26.52.101: the zones don't take a step you put first)
     -- Your quests by zone, and the zones you haven't picked (0.35.293; picked
     -- one by one since 0.35.316, N.ZoneOn).
     do
@@ -1438,7 +1450,7 @@ function N:Collect(gathered, rest)
     end
     left("order", shown)
     -- (26.53.9) Over the sea for one step, there and back: only that, what's beside it and the way home (RoundTrip.lua).
-    do
+    if not wholeRoute then
         local okR, cutR = pcall(ns.roundTrip.Cut, shown)
         if okR then shown = cutR else ns:Log("nav", "round trip: " .. tostring(cutR)) end
         left(ns.roundTrip.STAGE, shown)
@@ -2643,7 +2655,7 @@ function N.PickedKeep(steps)
     local F = ns.focus
     local keys = F and F.Active and F.Active() and not F.idle and F.LineKeys and F.LineKeys() or nil
     -- (26.52.101: every step you put first, not only the one that leads)
-    local function picked(g) return N.PickedStepOf(g, nil, keys) or (g ~= nil and ns.picks.At(g.key) ~= nil) end
+    local function picked(g) return N.PickedStepOf(g, nil, keys) or (g ~= nil and (ns.picks.At(g.key) ~= nil or ns.onlyQuest.Has(g.key))) end
     local with = ns.picks.WaitedFor(steps, picked)
     if not with then return picked end
     return function(g) return picked(g) or (g ~= nil and with[g.key] == true) end

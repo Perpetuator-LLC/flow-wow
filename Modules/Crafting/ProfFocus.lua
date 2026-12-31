@@ -42,6 +42,7 @@ PF.State = state
 -- Is it on? (Not while a self-test runs, unless the test is about it: the others are about the usual route.)
 function PF.On()
     if ns.tests and ns.tests.running and not PF.testing then return false end
+    if ns.onlyQuest and ns.onlyQuest.On() then return false end   -- (26.53.125: it waits while one quest is the whole route)
     return state().on == true
 end
 

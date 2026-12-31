@@ -248,7 +248,8 @@ ns:Register("test", "click: Flow Plan: the search box finds, a tick adds, and th
                 if b then local okC, e = pcall(b:GetScript("OnClick"), b, "LeftButton"); t:ok(okC, "a click answers: " .. tostring(e)) end
             end
             t:ok(st.want.runs["a:"] and st.want.zones[1417] and st.want.quests[900] == "A test", "all three are ticked")
-            local back = row(function(l) return l.link end)
+            t:ok(row(function(l) return l.only == 900 end) ~= nil, "and the quest can be the only one")
+            local back = row(function(l) return l.link and not l.only end)
             if back then back:GetScript("OnClick")(back, "LeftButton") end
             t:ok(V.typed == nil and row(function(l) return l.text == "Clean up my quest log" end) ~= nil, "the whole list again")
             t:ok(row(function(l) return l.quest == 900 end) ~= nil, "with the quest you added")

@@ -480,6 +480,10 @@ function D:Snapshot(reason, spread)
         { "forms", function() if c.forms then c.forms() end end },
         { "class quests", function() if c.classquests then c.classquests() end end },
         { "focus", function() for _, l in ipairs(ns.focusMode.Lines()) do print(l) end end },   -- (26.52.85)
+        { "only this quest", function()
+            for _, l in ipairs(ns.onlyQuest.Lines()) do print(l) end
+            for _, l in ipairs(ns.gameFocus.Lines()) do print(l) end
+        end },   -- (26.53.125)
         { "where next", function() if c.where then c.where() end end },
         { "area hop", function() if c.hop then c.hop("") end end },
         { "self button", function() if c.selfbutton then c.selfbutton("why quick") end end },

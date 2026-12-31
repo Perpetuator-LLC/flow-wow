@@ -6,8 +6,8 @@
 -- That should work for whether I'm doing skinning, fishing, whatever." A profession step's right-click opened only how
 -- profession steps show, and the entries of any other step were written out in five places.
 --
---   SM.Items(g, o)     what any step's menu begins with: Open it, Add to my custom route (Ctrl: Set as ...), Point the
---                      arrow here, Skip this step (its ways in a pull-out). The world map's marks and areas, the Flow
+--   SM.Items(g, o)     what any step's menu begins with: Open it, Add to my custom route (Ctrl: Set as ...), Only this
+--                      quest (a quest's step), Point the arrow here, Skip this step (its ways in a pull-out). The world map's marks and areas, the Flow
 --                      Router's and Flow Tracker's rows and the arrow add their own after it.
 --   SM.AddProf(items)  a profession's step also has that profession's ticks (ProfChoice.lua PC.MenuItems: Focus on it,
 --                      level it or keep what you gather), then one entry for your other professions and one for how
@@ -46,6 +46,9 @@ function SM.Items(g, o)
         pointItem(g, o.point),
         N.SkipItem(g),   -- (26.53.112: until cleared, for 30 minutes, for 2 levels, in its pull-out)
     }
+    -- (26.53.125) A quest's step: that quest and nothing else (OnlyQuest.lua), one that waits too: the click says for what.
+    local only = ns.onlyQuest.Item(ns.focus.QuestOf(g.key))
+    if only then table.insert(items, 4, only) end
     -- (26.53.53) One that waits for gold: what to do for it.
     if g.unpayable then items[#items + 1] = { text = SM.GOLD, tip = "Flow Auctions' Gold view: what to list, what's still up, and what makes you the most gold an hour.", func = function() ns.goldPlan.Show() end } end
     if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
