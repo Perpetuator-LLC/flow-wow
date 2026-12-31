@@ -4,7 +4,6 @@ line of dashes is pasted into the site by the maintainer: authors.curseforge.com
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
 docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.137.
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.137.
 -->
 
 ----------------------------------------------------------------------------------------------
