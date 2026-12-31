@@ -183,7 +183,8 @@ end
 -- quests is on, QuestShare.lua), repeatable, route, all (the quest window's two ticks), onRoute (a pickup
 -- step of the route), judged (OR.Judge: true, one for the route; false, not, and off says why; nil, can't be said yet),
 -- fromItem (an item of yours starts it), behind (AT.RouteBehind, or the quest data still being read), waited (seconds),
--- rival (words: it undoes a quest you're on, Rivals.lua), sharedAll, fit, fitWhy (a shared quest: QS.Fit),
+-- rival (words: it undoes a quest you're on, Rivals.lua), yours (words: a writ's quest that isn't on your route, Writs.lua),
+-- sharedAll, fit, fitWhy (a shared quest: QS.Fit),
 -- starts (words: it starts an escort or a fight at once, StartsNow.lua), list (offered in an NPC's list, not on its page),
 -- lean (words: your log is nearly full, or its dungeon waits its turn, LeanLog.lua),
 -- room (words: the slots left are for others on the route, or a hand-in comes first, LogRoom.lua) }
@@ -211,6 +212,7 @@ function AT.Decide(o)
     if not (o.route or o.all) then return "skip", "accepting quests is off" end
     -- (0.35.844) A rival of a quest you're on (Rivals.lua): never taken for you, Accept everything or not.
     if o.rival then return "rival", o.rival end
+    if o.yours then return "leave", o.yours end   -- (26.53.139: a writ costs money and a trip, so taking its quest is up to you: Writs.lua)
     -- Your log is nearly full, or its dungeon waits: not taken for you, Accept everything or not. (One still on the route is:
     -- you were on your way to it.)
     local lean = o.room or not o.onRoute and o.lean or nil
@@ -279,6 +281,11 @@ function AT.Facts(id, title, fromItem, waited, at)
     local o = { id = id, starts = kind and ns.startsNow.Why(kind, by) or nil, startsKind = kind, list = at.list, held = not at.anyway and AT.Paused(),
         route = AT.RouteOn(), all = AT.AllOn(), free = freeSlots(), onRoute = AT.Routed(id, title), fromItem = fromItem and true or false,
         behind = AT.RouteBehind(AT.changedAt, AT.RouteReadAt()), waited = waited or 0, rival = rival, room = id and ns.logRoom.Waits("pickup:" .. id) or nil }
+    if id and fromItem then
+        local okW, words = pcall(ns.writs.OfferWords, id, title)
+        if not okW then ns:Log("quests", "a writ's quest: " .. tostring(words)) end
+        o.yours = okW and words or nil
+    end
     -- (26.53.69) The quest by itself, now: the route may not have heard of it yet.
     if o.onRoute then o.judged = true
     elseif not (o.fromItem or o.all) then

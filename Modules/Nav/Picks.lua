@@ -77,7 +77,7 @@ function PK.Order(list, keysOf)
         local mine = keysOf(e)
         if next(mine) then
             n = n + 1
-            if n == 1 then first, top = e.key, e end
+            if n == 1 then first, top = mine[e.key or 0] and e.key or nil, e end   -- (one that waits, with steps of its own in its place: they lead as a group)
             for key in pairs(mine) do keys[key] = keys[key] or n end
         end
     end

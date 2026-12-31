@@ -1062,7 +1062,15 @@ listing can make it low, so treat a single number as a hint and the ledger's sal
   **Special Deliveries** (3 writs) 4,000 reputation, 30 Favor, a Sealed writ of your choice. [web: Wowhead 9 Dec] The
   player has done the label and 1 of 3 for You're Hired!. [game: crates section]
   A writ begins a quest of its own that asks for the writ and one made thing, handed in to a customer (174 of them, asking for level 10, 20, 35 or 55).
-  [quest data] It doesn't say how many. Flow sends you to one only when it can be done cheaply (26.53.133, `Modules/Quests/Writs.lua`).
+  [quest data] It doesn't say how many; the Lesser Mana Potion one asked for 1. [game: 31 Dec] The profession isn't needed when you buy the thing.
+  [web: rankedboost, theclick.gg] A writ's item number is its quest's + 169,800 for the five compared (94213 -> 264013); Flow asks the quest data instead.
+- **What a writ costs is its writ, its thing and the trip.** Each has a customer of its own: Lesser Mana Potion to Ash'alari in Ashenvale (2,345 yd from
+  the camp by the Crossroads). [game: 31 Dec, 16:39] Prices that day: that writ 98s, its potion 29c; Blue Glittering Axe writ 2.9s, the axe 3.8g; Major Rejuvenation
+  Potion writ 9.7s, the potion 2.22g. **The cheapest writs are the bad buys:** their thing costs gold. At the neutral house, writ + thing: Gyromatic
+  Micro-Adjuster 1s + 14.98s (one listed), Lesser Invisibility Potion 19.98s + 4.45s, Crafted Solid Shot 24.97s + 0.08s, Elixir of Defense 23.06s + 4.99s. [game: 16:22]
+- **What they pay:** You're Hired! and both sealed crates gave 0 XP at level 43. [game: quest journal, 31 Dec] What a writ or Special Deliveries gives in XP and
+  gold isn't known: the diagnostics' "writs" now has the game's own answer for each writ in the log. The quest item stays in the bags when its quest is abandoned. [game]
+  So Flow leaves them to the player and offers unwanted ones for sale (26.53.139, `Modules/Quests/Writs.lua`).
 - **The filled crates** seen so far: Sealed Journeyman Crate [248766] and Sealed Expert Crate [248767], white, soulbound, class Junk, no
   vendor price. [game: bags, 31 Dec] The hand-in is a repeatable quest, "A Sealed Crate"; the quest data has nine of that name at the same
   NPC and none says which crate it takes. [quest data] Both counted for You're Hired! when handed in on 31 Dec. [game]

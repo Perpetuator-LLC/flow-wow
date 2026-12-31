@@ -32,11 +32,14 @@ local function byKey(list)
 end
 
 -- The plan pass. o: { items, log = { [quest] = writ }, have = { [item] = n }, price = { [item] = copper }, make = { [item] = { .. } },
--- asks = { [quest] = n }, level, done = { [quest] }, noBuy, list } -> the steps by key, the list, the plan
+-- asks = { [quest] = n }, level, done = { [quest] }, noBuy, list, asked = { [quest] = true } (nil: Special Deliveries is on your
+-- route by your own hand; {}: nothing is), who = { [writ] = { name, zone, wx } }, bases, leads, near, found, houses }
+-- -> the steps by key, the list, the plan, the diagnostics' lines, what was saved
 local function pass(t, o)
     local WR, Q = ns.writs, ns.quests
-    local was = { last = WR.last, watch = WR.watch, saved = ns.db.writs }
-    ns.db.writs = { families = {} }
+    local was = { last = WR.last, watch = WR.watch, saved = ns.db.writs, on = WR.on, asked = WR.asked, found = WR.found }
+    ns.db.writs = { families = {}, near = o.near or {}, buying = o.buying or {} }
+    WR.found = o.found or {}
     local list = o.list or goals()
     local stand = {
         { WR, "Items", function() return o.items or {} end },
@@ -56,6 +59,17 @@ local function pass(t, o)
             return m and { prof = m.prof, recipe = m.recipe, reagents = m.reagents or {}, short = m.short or {}, n = n } or nil
         end },
         { WR, "Level", function() return o.level or 43 end },
+        { WR, "Asked", function() return o.asked or { [100363] = true } end },
+        { WR, "Customer", function(q)
+            for id, quest in pairs(QUEST) do
+                local w = quest == q and o.who and o.who[id]
+                if w then return { name = w[1], zone = w[2], points = { { cont = 987651, wx = w[3], wy = 0 } } } end
+            end
+        end },
+        { WR, "Bases", function() return o.bases or { { cont = 987651, wx = 0, wy = 0 } }, not o.noPlan, o.leads end },
+        { WR, "Houses", function() return o.houses or {} end },
+        { WR, "Look", function() end },
+        { WR, "Settle", function() end },
         { ns.rareDrops, "Fits", function(cost) return cost <= 50000 end },
         { ns.questBuy, "On", function() return not o.noBuy end },
         { Q, "LogIds", function() return o.log or {} end },
@@ -72,10 +86,11 @@ local function pass(t, o)
     end
     local ok, err = pcall(run, 1)
     local plan = WR.last[1] and WR.last[1].plan
-    local lines = ok and WR.Lines() or {}
-    WR.last, WR.watch, ns.db.writs = was.last, was.watch, was.saved
+    local lines, saved = ok and WR.Lines() or {}, ns.db.writs
+    saved.on = WR.on
+    WR.last, WR.watch, ns.db.writs, WR.on, WR.asked, WR.found = was.last, was.watch, was.saved, was.on, was.asked, was.found
     t:ok(ok, "the pass runs: " .. tostring(err))
-    return byKey(list), list, plan, lines
+    return byKey(list), list, plan, lines, saved
 end
 -- As N:Collect parts them: what's on the route, what isn't.
 local function route(list)
@@ -159,7 +174,7 @@ ns:Register("test", "writs: done before, too low for it, none at all: each says 
     s = pass(t, { items = { writ(POTION) }, have = { [ITEM[POTION]] = 9 }, level = 30 })
     t:ok(s["100363:1"].blockedBy:find("asks for level 35", 1, true) ~= nil, tostring(s["100363:1"].blockedBy))
     s = pass(t, {})
-    t:eq(s["100363:1"].blockedBy, "no writ you can fulfil: you have none", "none")
+    t:ok(s["100363:1"].blockedBy:find("no writ you can fulfil: none to buy at a price Flow has seen", 1, true) == 1, "none: " .. s["100363:1"].blockedBy)
 end)
 
 ns:Register("test", "writs: one in your quest log is what comes first; one that's too dear waits, and isn't bought", function(t)
@@ -234,4 +249,235 @@ ns:Register("test", "writs: names, sealed ones, and what changes in the bags", f
     t:ok(WR.Signature({ a, { id = 5, name = "Rock", n = 1 } }, { [5] = true }, { "Craftsman's Writ" }) ~= before, "and so does what one asks for")
     t:runs("the lines for the diagnostics", WR.Lines)
     t:ok(ns.rareDrops.Fits(0), "nothing to pay always fits")
+end)
+
+-------------------------------------------------------------------------------
+-- Left to you by default, and what happens when you ask for it (26.53.139)
+-------------------------------------------------------------------------------
+-- The save of 31 December, 16:39: one writ's quest finished and its customer in Ashenvale, 2,345 yards off and first on the
+-- route; two more in the log had put a 3.8g axe and a 2.22g potion on it to buy.
+local FAR = { [POTION] = { "Ash'alari", "Ashenvale", 2345 }, [YETI] = { "Scout Raroul", "Desolace", 5000 }, [SHEEP] = { "Kirala Fairgrass", "Ashenvale", 2400 } }
+local function withLog(...)
+    local l = goals()
+    for _, id in ipairs({ ... }) do
+        local q = QUEST[id]
+        l[#l + 1] = { key = q .. ":2", title = WRIT .. NAME[id], text = "0 -> 1 " .. NAME[id], item = ITEM[id], points = {}, details = {} }
+        l[#l + 1] = { key = q .. ":done", title = WRIT .. NAME[id], text = "Someone: turn in the writ", points = {} }
+        l[#l + 1] = { key = "qbuy:" .. q .. ":2", title = WRIT .. NAME[id], kind = "buy", cost = 38000, item = ITEM[id], points = {} }
+    end
+    return l
+end
+
+ns:Register("test", "writs: left to you by default: no step, nothing to buy, and the reason has the cost, the customer and the pay", function(t)
+    local s, all, _, _, saved = pass(t, { asked = {}, list = withLog(POTION, YETI), log = { [QUEST[POTION]] = true, [QUEST[YETI]] = true },
+        items = { writ(POTION), writ(YETI), writ(SHEEP) }, have = { [ITEM[POTION]] = 1 }, asks = { [QUEST[POTION]] = 1, [QUEST[YETI]] = 1 },
+        price = { [ITEM[YETI]] = 38000, [ITEM[SHEEP]] = 900 }, who = FAR })
+    local kept = route(all)
+    t:eq(#kept, 1, "only the other quest is on the route: no customer to run to, nobody to talk to")
+    for _, g in ipairs(all) do t:ok(g.kind ~= "buy", "nothing to buy: " .. g.key) end
+    local why = s["100363:1"].blockedBy
+    t:ok(why:find("left to you: each writ is handed in to a customer of its own, and it pays reputation and Favor", 1, true) == 1, why)
+    t:ok(why:find("Mana Potion: you have what it asks for, to Ash'alari in Ashenvale", 1, true) ~= nil, "what you have, and where it goes: " .. why)
+    t:ok(why:find("Tranquil Mechanical Yeti: about " .. ns.Money(38000) .. ", to Scout Raroul in Desolace", 1, true) ~= nil, "what the dear one costs: " .. why)
+    local one = s[QUEST[POTION] .. ":done"].blockedBy
+    t:eq(one, "left to you: its customer is Ash'alari in Ashenvale, it pays reputation and Favor", "the writ's own hand-in says the same")
+    t:ok(s["100363:1"].canPick and s[QUEST[POTION] .. ":done"].canPick, "each can be put on the route by hand")
+    t:ok(s["100363:1"].details[2] == ns.writs.HOW, "and it says how")
+    t:ok(next(saved.near) == nil and next(saved.on) == nil, "none counts as wanted")
+    -- With no quest that counts them the writs' own are left to you too.
+    local alone = withLog(POTION)
+    table.remove(alone, 1); table.remove(alone, 1)
+    s = pass(t, { asked = {}, list = alone, log = { [QUEST[POTION]] = true }, items = {}, have = { [ITEM[POTION]] = 1 }, who = FAR })
+    t:ok(s[QUEST[POTION] .. ":done"].blockedBy ~= nil, "a writ's quest by itself as well")
+end)
+
+ns:Register("test", "writs: one whose customer is on your way is a step, and stays one until it's done", function(t)
+    local WR = ns.writs
+    local q = QUEST[POTION]
+    local function go(o)
+        o.asked, o.list, o.log, o.items, o.who = {}, withLog(POTION), { [q] = true }, {}, FAR
+        o.have, o.asks = o.have or { [ITEM[POTION]] = 1 }, { [q] = 1 }
+        local s, _, _, _, saved = pass(t, o)
+        return s[q .. ":done"].blockedBy == nil, saved
+    end
+    local function at(x) return { { cont = 987651, wx = 0, wy = 0 }, { cont = 987651, wx = x, wy = 0 } } end
+    local on, saved = go({ bases = at(2345 - WR.NEAR + 5) })
+    t:ok(on and saved.near[q], "a step of yours beside it: on the route")
+    t:ok(not go({ bases = at(2345 - WR.NEAR - 5) }), "further than that isn't")
+    t:ok(go({ bases = at(2345 - WR.NEAR_KEEP + 5), near = { [q] = true } }), "once on it, it stays while that step is still near")
+    t:ok(go({ near = { [q] = true }, leads = q }), "and once you're on your way to it")
+    t:ok(go({ near = { [q] = true }, noPlan = true }), "and right after a reload, before there's a plan")
+    t:ok(not go({ near = { [q] = true } }), "else it's left to you again")
+    t:ok(not go({ bases = at(2345), have = {}, price = { [ITEM[POTION]] = 38000 } }), "never one that asks for something dear")
+    t:ok(not WR.IsNear({ { cont = 987652, wx = 0, wy = 0 } }, at(0)), "another continent is never near")
+end)
+
+-- Two houses with their own prices. The writs: Mana Potion's is dear to buy, the Yeti's cheap but not what it asks for.
+local function market()
+    local found = {}
+    for id, quest in pairs(QUEST) do found[id] = { id = id, name = WRIT .. NAME[id], what = NAME[id], family = "Craftsman's Writ", quest = quest, level = 35 } end
+    return found
+end
+local function house(x, prices) return { points = { { cont = 987651, wx = x, wy = 0 } }, secs = 10, price = function(id) return prices[id] end } end
+
+ns:Register("test", "writs: put on your route: the cheapest are bought, writ and item, then each customer", function(t)
+    local prices = { [YETI] = 100, [ITEM[YETI]] = 220000, [POTION] = 1900, [ITEM[POTION]] = 500, [SHEEP] = 2400, [ITEM[SHEEP]] = 8 }
+    local s, all, plan, lines, saved = pass(t, { items = {}, found = market(), houses = { house(20, prices) }, who = FAR })
+    t:eq(#plan.buy, 2, "two are missing: two to buy, and never the one whose item is dear")
+    local buy, thing, to = s["writ:buy:" .. POTION], s["writ:item:" .. QUEST[POTION] .. ":" .. ITEM[POTION]], s["writ:to:" .. QUEST[POTION]]
+    t:ok(buy and thing and to and s["writ:buy:" .. SHEEP] and s["writ:to:" .. QUEST[SHEEP]], "the writ, what it asks for, its customer; the same for the other")
+    t:ok(buy.text:find("Buy Craftsman's Writ: Mana Potion at the auction house (about " .. ns.Money(1900) .. ", " .. ns.Money(2400) .. " with what it asks for)", 1, true) == 1, buy.text)
+    t:ok(buy.buys.item == POTION and buy.buys.need == 1 and buy.buys.from == "ah" and thing.buys.item == ITEM[POTION], "Flow Auctions lists both")
+    t:ok(ns.buySteps.FieldOf(buy) ~= nil and buy.points[1].wx == 20, "at the house whose prices they are")
+    t:ok(to.deps[1] == buy.key and to.deps[2] == thing.key and to.points[1].wx == 2345 and to.text:find("Ash'alari", 1, true) == 1, "its customer after both")
+    t:ok(s["100363:1"].blockedBy:find("first: buy ", 1, true) == 1, "nobody to talk to at Dokimi meanwhile: " .. s["100363:1"].blockedBy)
+    t:ok(byKey((route(all)))["100363:done"] == nil, "nor a hand-in")
+    t:ok(saved.buying[QUEST[POTION]] and saved.on[QUEST[POTION]], "what was chosen is remembered, and wanted")
+    t:ok(table.concat(lines, "\n"):find("to buy: Craftsman's Writ: Mana Potion", 1, true) ~= nil, "the diagnostics have it")
+    -- Put first, its steps lead.
+    local PK = ns.picks
+    local o = PK.Order({ { key = "100363:1" } }, function(e) return PK.StepsOf(e, (route(all))) end)
+    t:ok(o and o.first == nil and o.keys[buy.key] and o.keys[to.key] and not o.keys["987:done"], "put first, all of them go first, as a group")
+    -- What you hold is free, and one you have isn't bought.
+    s, _, plan = pass(t, { items = { writ(SHEEP) }, have = { [ITEM[SHEEP]] = 1, [ITEM[POTION]] = 1 }, found = market(), houses = { house(20, prices) }, who = FAR })
+    t:ok(s["writ:read:" .. SHEEP] and s["writ:buy:" .. SHEEP] == nil and s["writ:to:" .. QUEST[SHEEP]].deps[1] == "writ:read:" .. SHEEP, "yours is read, then its customer")
+    t:ok(#plan.buy == 1 and plan.buy[1].money == 1900 and s["writ:item:" .. QUEST[POTION] .. ":" .. ITEM[POTION]] == nil, "one to buy, its potion is yours")
+    -- Done before, too dear, no price: none, with the reason.
+    s = pass(t, { items = {}, found = market(), houses = { house(20, prices) }, who = FAR, done = { [QUEST[POTION]] = true, [QUEST[SHEEP]] = true } })
+    t:ok(s["writ:buy:" .. YETI] == nil and s["100363:1"].blockedBy:find("the cheapest to buy, Tranquil Mechanical Yeti, comes to about 22", 1, true) ~= nil, s["100363:1"].blockedBy)
+    s = pass(t, { items = {}, found = market(), houses = { house(20, {}) }, who = FAR })
+    t:ok(s["100363:1"].blockedBy:find("open the auction house once", 1, true) ~= nil, "no prices: " .. s["100363:1"].blockedBy)
+    -- The neutral house has them for less: there.
+    s = pass(t, { items = {}, found = market(), houses = { house(20, prices), house(70, { [POTION] = 100, [ITEM[POTION]] = 50, [SHEEP] = 100, [ITEM[SHEEP]] = 8 }) }, who = FAR })
+    t:eq(s["writ:buy:" .. POTION].points[1].wx, 70, "at the house where all of it is cheapest")
+end)
+
+ns:Register("test", "writs: the trip to its customer counts, and two customers side by side are one trip", function(t)
+    local WR = ns.writs
+    local function c(q, money, x) return { quest = q, name = "w" .. q, writ = money, items = 0, who = { points = { { wx = x } } } } end
+    local cands = { c(1, 1000, 3000), c(2, 1500, 100), c(3, 1200, 3010), c(4, 1300, -2000) }
+    local function trip(a, chosen)
+        local best = math.abs(a.who.points[1].wx)
+        for _, x in ipairs(chosen) do best = math.min(best, math.abs(a.who.points[1].wx - x.who.points[1].wx)) end
+        return best
+    end
+    local o = { limit = 5000, fits = function() return true end, trip = trip }
+    local list = WR.Pick(cands, 1, o)
+    t:eq(list[1].quest, 2, "a dearer one close by beats a cheap one far off")
+    list = WR.Pick({ cands[1], cands[3], cands[4] }, 2, o)
+    t:ok(list[1].quest == 4 and list[2].quest == 1, "the second goes by its own trip")
+    list = WR.Pick({ cands[1], cands[3], c(5, 1300, -2900) }, 2, o)
+    t:ok(list[1].quest == 1 and list[2].quest == 3, "beside one already chosen it costs no trip")
+    o.kept = { [1] = true }
+    t:eq(WR.Pick({ cands[1], c(6, 1000, 2900) }, 1, o)[1].quest, 1, "a choice doesn't change for a little")
+    o.fits = function(all) return all <= 1600 end
+    t:eq(#WR.Pick(cands, 3, o), 1, "no more than you can spare in all")
+    local none, _, _, low = WR.Pick(cands, 1, { limit = 900, fits = o.fits, trip = trip })
+    t:ok(#none == 0 and low.quest == 1, "over the limit: none, and the cheapest is named")
+end)
+
+ns:Register("test", "writs: a writ's own quest you put on your route stands, whatever it costs", function(t)
+    local q = QUEST[YETI]
+    local s = pass(t, { asked = { [q] = true }, list = withLog(YETI, POTION), log = { [q] = true, [QUEST[POTION]] = true }, items = {}, who = FAR,
+        price = { [ITEM[YETI]] = 38000 }, have = { [ITEM[POTION]] = 1 }, asks = { [q] = 1, [QUEST[POTION]] = 1 } })
+    t:ok(s["qbuy:" .. q .. ":2"] and not s[q .. ":done"].blockedBy, "you asked for that one: buying it and handing it in")
+    t:ok(s[QUEST[POTION] .. ":done"].blockedBy ~= nil, "the other is still left to you")
+    t:runs("which quests you put on your route, from the game", ns.writs.Asked)
+end)
+
+ns:Register("test", "writs: \"Only this quest\" on the quest that counts them has the steps of those in your log", function(t)
+    local WR = ns.writs
+    local list = withLog(POTION)
+    WR.Link(list)
+    local s, q = byKey(list), QUEST[POTION]
+    local with = ns.picks.WithDeps({ ["100363:1"] = 1 }, list)
+    t:ok(with[q .. ":done"] and with["qbuy:" .. q .. ":2"] and not with["987:done"], "they come with it")
+    t:eq(s[q .. ":done"].inGroup, "100363:1", "and lead when it's put first")
+    local n = #s["100363:1"].deps
+    WR.Link(list)
+    t:eq(#s["100363:1"].deps, n, "once each")
+end)
+
+ns:Register("test", "writs: before you take one: its tooltip, auto accept, and selling what you don't want", function(t)
+    local WR, AT, D = ns.writs, ns.autoTurnIn, ns.disposition
+    local a = { family = "Craftsman's Writ", what = "Lesser Mana Potion", who = { name = "Ash'alari", zone = "Ashenvale" }, short = true, cost = 29,
+        needs = { { id = 1, name = "Lesser Mana Potion" } } }
+    local line, more = WR.TipLines(a, 9800, ns.Money)
+    t:eq(line, "To Ash'alari in Ashenvale; asks for Lesser Mana Potion (about " .. ns.Money(29) .. "); sells for about " .. ns.Money(9800), "one line: where, what, what it's worth")
+    t:ok(#more == 2 and more[1]:find("reputation and Favor", 1, true) ~= nil, "the rest under Ctrl")
+    a.short, a.done = nil, true
+    t:ok(WR.TipLines(a, 9800, ns.Money):find("each counts once", 1, true) ~= nil, "one done says so")
+    -- Auto accept.
+    local v, why = AT.Decide({ route = true, all = true, fromItem = true, free = 5, yours = "yours to take or not: x" })
+    t:ok(v == "leave" and why == "yours to take or not: x", "a writ's quest isn't taken for you, \"Accept everything\" or not")
+    t:eq((AT.Decide({ route = true, fromItem = true, free = 5 })), "accept", "another item's quest still is")
+    -- Is it wanted? For sale only while it isn't, and only when it's worth that.
+    local on, asked = WR.on, WR.asked
+    WR.on, WR.asked = {}, {}
+    local bag = { id = POTION, name = WRIT .. "Mana Potion", link = "item:" .. POTION, sellPrice = 1 }
+    local sale = "ah"
+    with(WR, "QuestOf", function() return QUEST[POTION] end, function()
+        with(WR, "Customer", function() return a.who end, function()
+            with(WR, "Needs", function() return { { id = 1, name = "Mana Potion", have = 0, price = 29 } } end, function()
+                with(D, "SaleOf", function(_, what) return { action = sale, reason = what } end, function()
+                    t:eq(WR.OfferWords(QUEST[POTION], WRIT .. "Mana Potion"),
+                        "yours to take or not: its customer is Ash'alari in Ashenvale, what it asks for costs about " .. ns.Money(29) .. ", it pays reputation and Favor", "what auto accept says")
+                    t:ok(WR.OfferWords(5, "The Defias Brotherhood") == nil, "nothing about another quest")
+                    t:ok((WR.Verdict(bag) or {}).action == "ah", "not wanted: to the auction house")
+                    sale = "sell"
+                    t:ok(WR.Verdict(bag) == nil, "a vendor's copper isn't worth it: kept as before")
+                    sale = "ah"
+                    WR.on = { [QUEST[POTION]] = true }
+                    t:ok(WR.Verdict(bag) == nil and WR.OfferWords(QUEST[POTION], bag.name) == nil, "on your route: kept, and taken when you read it")
+                    WR.on, WR.asked = {}, { ["Craftsman's Writ"] = true }
+                    t:ok(WR.Verdict(bag) == nil, "and while a quest you asked for counts them")
+                    WR.asked, bag.bound = {}, true
+                    t:ok(WR.Verdict(bag) == nil, "a soulbound one isn't sold")
+                end)
+            end)
+        end)
+    end)
+    WR.on, WR.asked = on, asked
+end)
+
+ns:Register("test", "writs: who takes one, where you go anyway, and the houses, as the game and the quest data say", function(t)
+    local WR, Q, AH = ns.writs, ns.quests, ns.auction
+    local quest = 98765077
+    with(WR, "Raw", function() return { Finisher = { NPC = { 5 } } } end, function()
+        with(Q, "QuestieGet", function(_, what, id) return what == "GetNPC" and id == 5 and { name = "Ash'alari", spawns = { [331] = { { 60.2, 72.7 } } } } or nil end, function()
+            with(Q, "SpreadPoints", function() return { { map = 987, x = 0.602, y = 0.727 } } end, function()
+                with(ns.nav, "ToWorld", function() return 987651, 10, 20 end, function()
+                    with(ns.mapOverlay, "ZoneName", function() return "Ashenvale" end, function()
+                        local who = WR.Customer(quest)
+                        t:ok(who and who.name == "Ash'alari" and who.zone == "Ashenvale" and who.points[1].wx == 10, "its customer, with a place")
+                    end)
+                end)
+            end)
+        end)
+    end)
+    t:ok(WR.Customer(nil) == nil, "no quest, no customer")
+    local N, plan = ns.nav, ns.nav.plan
+    N.plan = { { goal = { key = "55:done" }, point = { cont = 1, wx = 1, wy = 1 } }, { goal = { key = "66:1" }, point = { cont = 1, wx = 2, wy = 2 } },
+        { goal = { key = "writ:to:66", writ = 66 }, point = { cont = 1, wx = 3, wy = 3 } } }
+    local ok, bases, planned, leads = pcall(WR.Bases, { [55] = "Craftsman's Writ" })
+    N.plan = plan
+    t:ok(ok and planned and leads == 55, "a writ's own step leads: " .. tostring(bases))
+    local n = 0
+    for _, b in ipairs(ok and bases or {}) do if b.wx == 2 then n = n + 1 end t:ok(b.wx ~= 1 or b.cont ~= 1, "a writ's own steps aren't a place you go anyway") end
+    t:eq(n, 1, "the others are")
+    with(ns.craftPlan, "HousePoints", function() return { { map = 987, x = 0.5, y = 0.5 } } end, function()
+        with(N, "ToWorld", function() return 987651, 10, 20 end, function()
+            with(AH, "NeutralSpot", function() return false end, function()
+                local at = time()
+                with(AH, "PriceAt", function() return 500, at end, function()
+                    local h = WR.Houses({ { cont = 987651, wx = 0, wy = 20 } })
+                    t:ok(#h == 1 and h[1].price(1) == 500 and h[1].points[1].wx == 10, "your side's house, with its prices")
+                    at = time() - WR.FRESH - 60
+                    t:ok(h[1].price(1) == nil, "an old price is none")
+                end)
+            end)
+        end)
+    end)
+    t:runs("what's in your bags", WR.Items)
+    t:runs("the tooltip of a thing that is no writ", function() return WR.About("Rock", 1, 1) end)
 end)

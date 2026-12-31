@@ -2226,6 +2226,14 @@ always off the route (`blockedBy`), since the game counts it when a writ's own q
 (after `writ:bank:<item>`), or "no writ you can fulfil: ...". What's blocked is in no crossing's list (`C.Holds` sees only the route's steps).
 Cheap is `WR.CHEAP` and `ns.rareDrops.Fits(cost, quest)`. For one in the log, too dear blocks its steps and takes out its `qbuy:` (`WR.Block`), and one
 yours to make gets `writ:make:<quest>:<item>`. None of these steps has a `useItem`: the Flow key opens and reads no writ.
+Since 26.53.139 all of it is left to the player ("left to you: ...", `goal.canPick`) unless `WR.Asked()` has the quest (put first, a custom route, "Only
+this quest", Flow Plan) or a writ that can be done has its customer within `WR.NEAR` of a step of the plan (`WR.IsNear`; it stays within
+`WR.NEAR_KEEP`, or while it leads: `ns.db.writs.near`, per character). Asked for, `WR.Buy` finds what's missing: the writs among Flow's prices
+(`WR.Look`, by name from the quest data, a few a frame), each at one house's prices, chosen by `WR.Pick` (pure: writ + items + `BW.Fare` of the trip, a
+customer beside one already chosen costs none; `ns.db.writs.buying` keeps the choice), as `writ:buy:`, `writ:item:` and `writ:to:` steps. Those and
+the log's own (`WR.Link`, before the route's filters) are the objective's `deps` and have it as `inGroup`, so a pick or "Only this quest" brings them, and a
+pick that waits lets them lead as a group (`PK.Order`). `WR.OfferWords` keeps auto accept off a writ's quest (`o.yours`), `WR.TipLines` is the
+`itemTipPart` "writ", and the disposition "writNotWanted" (1.955) sells one when the auction house pays more than a vendor.
 `Modules/Items/CrateValue.lua` (`ns.crateValue`, 26.51.10) weighs each crate to fill: `CV.Apply` (inside `CR.Now`) gives each entry
 its sale empty (`CV.SaleOf`: Flow Auctions' `P.Check`), its cheapest bundle (`CV.FillCost`, materials valued by `CV.ValueOf`),
 what a hand-in pays (`CV.PayOf`: learned, or a crate of the same tier, quality and kind) and `CV.Plan`'s act: "quest" (the

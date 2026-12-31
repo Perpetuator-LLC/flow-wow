@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.139
+
+Not checked in game yet:
+
+- **Craftsman's Writs and "Special Deliveries" are left to you.** One finished writ was the first step of the route, 2,345 yards away in Ashenvale, and two more had put an axe for 3.8g and a potion for 2.22g on it to buy. Each writ is handed in to a customer of its own, often zones away, and what it's known to pay is reputation and Favor. So none of it is on your route by itself, nothing is bought for it and no trip waits for it. The locked step says what each one costs, who its customer is and where, and what it pays.
+- **Want it after all?** Right-click the step: "Add to my custom route" or "Only this quest". Flow then uses the writs you have and buys the cheapest for the rest, the writ, what it asks for and the trip to its customer added up, at 1 gold each at most. Then each customer, and Dokimi once all are done.
+- **One you can do now, with its customer within 300 yards of a step you go to anyway,** still comes along.
+- **A writ's tooltip says it before you take it:** "To Ash'alari in Ashenvale; asks for Lesser Mana Potion (about 29c); sells for about 98s". What it pays is under Ctrl.
+- **Reading a writ no longer takes its quest for you,** not with "Accept everything" either, unless it's on your route. The line over the action bars says why.
+- **A writ you don't want is for sale** at the auction house when that pays; put it on your route and it's kept.
+
 ## 26.53.138
 
 Not checked in game yet:

@@ -1102,6 +1102,11 @@ function N:Collect(gathered, rest)
         local okT, errT = pcall(ns.rareDrops.Tag, list)
         if not okT then ns:Log("nav", "rare drops: " .. tostring(errT)) end
     end
+    -- (26.53.139) A quest that counts Craftsman's Writs has the steps of the writs in your log with it (Writs.lua).
+    do
+        local okW, errW = pcall(ns.writs.Link, list)
+        if not okW then ns:Log("nav", "writs: " .. tostring(errW)) end
+    end
     -- Only the kinds of step you ticked (the route menu's "Route includes":
     -- current quests, new quests, training, professions...). Steps no kind
     -- claims stay: a dungeon run you prepared, party steps. First of all, so
@@ -1186,7 +1191,7 @@ function N:Collect(gathered, rest)
         if not okC then ns:Log("nav", "crate steps: " .. tostring(errC)) end
     end
     -- (26.53.133) An objective that counts other quests, begun by things in your bags (Writs.lua): off the route, saying
-    -- why, until one of them can be done; then the step is to read that one.
+    -- why; with one on your way, or once you put it on your route, the steps for those quests (26.53.139).
     do
         local okW, errW = pcall(ns.writs.Apply, list)
         if not okW then ns:Log("nav", "writs: " .. tostring(errW)) end
