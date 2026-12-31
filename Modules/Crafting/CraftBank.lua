@@ -272,9 +272,43 @@ function CB.Fetch(uses, o)
     return out, ids, cut
 end
 
+-- (26.53.108) Pure: how many of each recipe these materials make, the first craft served first: two dishes that want the same
+-- three clams can't both be cooked. stock: { [id] = n }. -> { [recipe] = n }, { [recipe] = { id, the recipe that has it } }
+function CB.Makes(uses, stock)
+    local want, order, left, taker = {}, {}, {}, {}
+    for id, n in pairs(stock) do left[id] = n end
+    for _, u in ipairs(uses) do
+        local w = want[u.recipe]
+        if not w then w = { n = 0, takes = {}, per = {} }; want[u.recipe] = w; order[#order + 1] = u.recipe end
+        w.n = math.max(w.n, u.n)
+        for id, k in pairs(u.takes) do w.takes[id], w.per[id] = math.max(w.takes[id] or 0, k), u.per[id] or 1 end
+    end
+    local makes, lost = {}, {}
+    for _, recipe in ipairs(order) do
+        local w = want[recipe]
+        local n = w.n
+        for id, k in pairs(w.takes) do
+            local short = k - (left[id] or 0)
+            if short > 0 then
+                n = math.min(n, w.n - math.ceil(short / w.per[id]))
+                lost[recipe] = { id = id, to = taker[id] }
+            end
+        end
+        makes[recipe] = math.max(0, n)
+        if n > 0 then
+            for id, k in pairs(w.takes) do
+                left[id] = math.max(0, (left[id] or 0) - math.max(0, k - (w.n - n) * w.per[id]))
+                taker[id] = recipe
+            end
+        end
+    end
+    return makes, lost
+end
+
 -- Says and counts a bank step for the crafts it's for (step.uses), changed in place. o: CB.Fetch's, and nameOf
 function CB.Fill(step, o)
     local fetch, ids, cut = CB.Fetch(step.uses, o)
+    local makes = CB.Makes(step.uses, fetch)   -- (as many as what comes out makes)
     local things, dos, said, details, optional, weight, prof = {}, {}, {}, {}, true, nil, nil
     for _, id in ipairs(ids) do if fetch[id] then things[#things + 1] = string.format("%d %s", fetch[id], o.nameOf(id)) end end
     local serves = {}
@@ -283,7 +317,10 @@ function CB.Fill(step, o)
         optional = optional and u.optional
         prof = (prof == nil or prof == u.prof) and u.prof or false
         weight = math.min(weight or u.weight, u.weight)
-        if u.what and not said[u.recipe] then said[u.recipe] = true; dos[#dos + 1] = u.what end
+        if not u.first and not said[u.recipe] and makes[u.recipe] > 0 then
+            said[u.recipe] = true
+            dos[#dos + 1] = ns.craftFirst.Do(u, makes[u.recipe])
+        end
         local mats = {}
         for _, id in ipairs(ids) do if u.takes[id] then mats[#mats + 1] = string.format("%d %s", u.takes[id], o.nameOf(id)) end end
         details[#details + 1] = string.format("%s: %s.%s", tostring(u.name), table.concat(mats, ", "), u.first and (" " .. u.first) or "")
@@ -310,8 +347,8 @@ function CB.Say(step, town)
 end
 
 local function use(g, takes, first)
-    return { key = g.key, recipe = g.recipe or g.key, name = g.recipe or g.title or g.key, what = not first and ns.craftFirst.Do(g) or nil,
-             prof = g.prof, detour = g.detour, takes = takes, optional = g.optional and true or false, weight = g.weight or 1, first = first }
+    return { key = g.key, recipe = g.recipe or g.key, name = g.recipe or g.title or g.key, station = g.station,
+             n = ns.craftFirst.Count(g), per = g.reagents or {}, prof = g.prof, detour = g.detour, takes = takes, optional = g.optional and true or false, weight = g.weight or 1, first = first }
 end
 -- Pure: one bank step for the crafts of a list, in place of each one's own.
 --   list: the steps, changed in place; added: CB.Plan's; bank = { points, names, note, town }; o: CB.Fill's
@@ -336,6 +373,25 @@ function CB.Merge(list, added, bank, o)
         end
     end
     for i = #list, 1, -1 do if list[i].craftFetch then table.remove(list, i) end end
+    -- What the bank has goes to the first craft that wants it; one left with none isn't something to do now.
+    local stock = {}
+    for _, u in ipairs(uses) do for id, n in pairs(u.takes) do stock[id] = o.bank and o.bank(id) or n end end
+    local makes, lost = CB.Makes(uses, stock)
+    for i = #uses, 1, -1 do
+        local u = uses[i]
+        if makes[u.recipe] == 0 then
+            table.remove(uses, i)
+            for j = #waits, 1, -1 do
+                local g = waits[j]
+                if g.key == u.key then
+                    CB.Keep(g)
+                    local l = lost[u.recipe]
+                    g.blockedBy = l.to and string.format("your %s goes to %s", o.nameOf(l.id), l.to) or string.format("needs more %s", o.nameOf(l.id))
+                    table.remove(waits, j)
+                end
+            end
+        end
+    end
     if #uses == 0 then return nil end
     local step = { key = CB.ALL, kind = "merchant", bank = true, craftFetch = true, uses = uses, points = bank.points, npcs = bank.names,
                    note = bank.note, town = bank.town, provider = plan and "skillplan" or waits[1].provider, title = "Your bank" }
@@ -415,10 +471,7 @@ CB.WHY = "you pass a bank with what your crafts need: at most " .. CB.DETOUR .. 
 -- From the game
 -------------------------------------------------------------------------------
 
-local function itemName(id)
-    local n = A.ItemInfo and A.ItemInfo(id)
-    return n or ("item " .. tostring(id))
-end
+local function itemName(id) return ns.skillPlan.ItemName(id) end   -- (one the game hasn't loaded yet: asked for, and said again once it has)
 
 local function bagsOf(id) return A.Count and A.Count(id) or 0 end
 local function bankOf(id)
@@ -462,7 +515,7 @@ function CB.AfterPlan(plan)
         local g = s.goal
         if g.key == CB.ALL and g.things and s.point then
             local town = ns.craftFirst.TownAt(s.point)
-            CB.town = town or CB.town
+            CB.town, CB.planned = town or CB.town, town
             if town and town ~= g.town then CB.Say(g, town) end
         end
     end
@@ -489,9 +542,11 @@ function CB.Apply(list)
         if g.key == CB.ALL then table.remove(list, i)
         elseif CB.Wants(g) or g.craftFetch or (g.stocked and g.bankTakes) then any = true end
     end
-    if not any then return 0 end
+    if not any then CB.planned = nil return 0 end
     local bank = CB.Bank()
-    CB.town = bank.town
+    -- (The town the plan chose stays: steps that say the same aren't planned again, and it's the plan that names it.)
+    CB.town = CB.planned or bank.town
+    bank.town = CB.town
     local added = CB.Plan(list, CB.Stock(CB.BagsOf, CB.BankOf), bank, CB.ItemName)
     CB.step = CB.Merge(list, added, bank, CB.Ask())
     for _, g in ipairs(list) do if g.bankWas and g.blockedBy then CB.short[#CB.short + 1] = g end end

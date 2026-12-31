@@ -478,12 +478,17 @@ function F.KindsOn()
     return F.Active() or (ns.routeMode.On() ~= nil and not ns.routeMode.Ask("yourTicks"))
 end
 
+-- (26.53.108) A step on its own is called what it says now: a pick kept "take out 12 item 3685" from before the game had
+-- the name. nil: it isn't among the steps.
+function F.SaysNow(key)
+    for _, g in ipairs(ns.nav:Goals() or {}) do if g.key == key then return ns.craftFirst.Text(g) end end
+end
 -- What the route keeps: the quests and the steps of every line; each line's titles.
 function F.Sets()
     local quests, keys, titles = {}, {}, {}
     for _, line in ipairs(lines()) do
         local ids, title = F.IdsOf(line)
-        line.title = title or line.title
+        line.title = title or (not ids and line.key and F.SaysNow(line.key)) or line.title
         titles[#titles + 1] = line.title or "a step"
         if ids then for _, id in ipairs(ids) do quests[id] = true end
         elseif line.key then keys[line.key] = true end

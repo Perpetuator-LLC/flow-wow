@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.108
+
+Not checked in game yet:
+
+- **Two dishes that want the same few materials: only one is a step.** With 3 clams in the bank and two recipes that take them, Flow says the one it plans to cook, and the other waits with "your Tangy Clam Meat goes to ...". The bank step also says how many you can cook with what comes out, when your bags have no room for all of it.
+- **"item 3685" is called Raptor Egg once the game has its name.** A step written before the name had loaded kept the number, and so did your custom route when you had picked that step. A step on your custom route is now called what it says at the moment.
+
 ## 26.53.107
 
 Not checked in game yet:

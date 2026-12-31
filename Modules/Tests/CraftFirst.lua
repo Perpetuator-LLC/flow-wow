@@ -27,7 +27,7 @@ local function as(o, fn)
             end)
         end)
     end)
-    CB.step, CB.town, CB.short = nil, nil, {}
+    CB.step, CB.town, CB.planned, CB.short = nil, nil, nil, {}
 end
 -- The cook for Well Fed, on the route by its own tick, at a campfire where you stand.
 local function wellFed(over)
@@ -209,10 +209,81 @@ ns:Register("test", "craft first: only what you can use comes out, and what your
     s = visit({ bank = bank, free = 2 }, { planned("Goblin Deviled Clams", CLAM, 3), planned("Curiously Tasty Omelet", EGG, 32) })
     t:ok(s.fetch[CLAM] == 3 and s.fetch[EGG] == 20 and s.noRoom[EGG] == 12, "two free slots: the clams and one stack of eggs")
     t:ok(table.concat(s.details, " "):find("12 Raptor Egg more stay there", 1, true), "and it says what stays")
+    t:ok(s.text:find("20 Raptor Egg, then cook 3 Goblin Deviled Clams and 20 Curiously Tasty Omelet", 1, true), "and as many as that makes: " .. s.text)
     s = visit({ bank = bank, free = 0, bags = { [EGG] = 15 } }, { planned("Curiously Tasty Omelet", EGG, 32) })
     t:eq(s.fetch[EGG], 5, "full bags: what a stack you carry still takes")
     s = visit({ bank = bank, free = 0 }, { planned("Curiously Tasty Omelet", EGG, 32) })
     t:ok(s.blockedBy and s.blockedBy:find("bags are full", 1, true), "no room at all: locked, and says so")
+end)
+
+ns:Register("test", "craft first: two dishes that want the same few clams: the first cooks them, the other isn't a step", function(t)
+    local CB = ns.craftBank
+    local STEW = "Clam Stew"
+    as({ bank = { [CLAM] = 3 } }, function()
+        local list = { planned(STEW, CLAM, 3), planBank({ [CLAM] = 3 }), wellFed() }
+        local cook = list[3]
+        CB.Apply(list)
+        t:eq(find(list, BANK).text, "Bank in Testport: take out 3 Tangy Clam Meat, then cook 3 Clam Stew", "the stew's")
+        t:eq(cook.blockedBy, "your Tangy Clam Meat goes to Clam Stew", "the other waits, and says why")
+        t:ok(not find(list, BANK).serves[cook.key], "the visit isn't for it")
+        CB.Apply(list)
+        t:eq(cook.blockedBy, "your Tangy Clam Meat goes to Clam Stew", "the same at the next look")
+    end)
+    as({ bank = { [CLAM] = 5 } }, function()
+        local list = { planned(STEW, CLAM, 3), wellFed() }
+        CB.Apply(list)
+        t:eq(find(list, BANK).text, "Bank in Testport: take out 5 Tangy Clam Meat, then cook 3 Clam Stew and 2 Goblin Deviled Clams", "enough for some of it: that many")
+    end)
+    -- The same dish wanted by two, one of them more of it: the larger count, once.
+    as({ bank = { [EGG] = 44 } }, function()
+        local list = { planned("Curiously Tasty Omelet", EGG, 32), planBank({ [EGG] = 32 }),
+            wellFed({ key = "xpbonus:cook:Curiously Tasty Omelet", recipe = "Curiously Tasty Omelet", reagents = { [EGG] = 1 }, makeCount = 44 }) }
+        CB.Apply(list)
+        t:eq(find(list, BANK).text, "Bank in Testport: take out 44 Raptor Egg, then cook 44 Curiously Tasty Omelet", "44 eggs of 44")
+    end)
+end)
+
+ns:Register("test", "craft first: the Well Fed cook that led the route goes behind its bank, though it was the step you were on", function(t)
+    as({ bank = { [CLAM] = 3 }, banks = { at(0, 5000) } }, function()
+        -- As in the save of 30 Dec: the plan's bank step takes the same 3 clams, the fire is 86 yd off, the cook was first.
+        local list = { { key = "9001:done", text = "Hand in", points = { at(30, 5000) } }, { key = "9002:1", text = "Kill", points = { at(0, 900) } },
+            planned("Goblin Deviled Clams", CLAM, 3), planBank({ [CLAM] = 3 }), wellFed({ anywhere = false, points = { at(0, 86) } }) }
+        ns.craftBank.Apply(list)
+        ns.craftBank.Settled(list)
+        local quest, prof = ns.nav.SplitProfessions(list, true)
+        ns.craftBank.Split(quest, prof, false)
+        local p = ns.planner:Plan(at(0, 0), quest, { keep = COOK })
+        local keys, where = {}, {}
+        for i, s in ipairs(p) do keys[i] = s.goal.key; where[s.goal.key] = i end
+        local said = table.concat(keys, " ")
+        t:eq(keys[1], "9002:1", "the quests on the way first: " .. said)
+        t:ok(not where[COOK] or where[BANK] and where[BANK] < where[COOK], "the cook never before the bank: " .. said)
+    end)
+end)
+
+ns:Register("test", "craft first: a name the game hadn't loaded is said once it has, on the step and on a pick of it", function(t)
+    local SP, F, id = ns.skillPlan, ns.focus, 99991234
+    local name, asked
+    with(ns.api, "ItemInfo", function() return name end, function()
+        with(ns.nav, "RequestCollect", function(why) asked = why end, function()
+            t:eq(SP.ItemName(id), "item " .. id, "not loaded yet: its number")
+            SP.ItemInfoArrived(id, true)
+            t:eq(asked, "an item's info loaded (skill plan)", "it came: the steps are gathered again")
+            name = "Raptor Egg"
+            t:eq(SP.ItemName(id), "Raptor Egg", "with the name")
+        end)
+    end)
+    SP._pendingItems[id] = nil
+    local step = { key = BANK, text = "Bank: take out 12 item 3685" }
+    with(ns.nav, "Goals", function() return { step } end, function()
+        local pick = { key = BANK, title = step.text }
+        with(ns.picks, "List", function() return { pick } end, function()
+            step.text = "Bank: take out 12 Raptor Egg"
+            t:eq(ns.picks.Titles()[1], step.text, "the pick is called what the step says now")
+        end)
+        t:eq(F.SaysNow(BANK), step.text, "and so is a line of your custom route")
+        t:eq(F.SaysNow("bank:gone"), nil, "one that isn't there keeps its name")
+    end)
 end)
 
 -- The skill plan itself: First Aid at 212 with the cloth in the bank, the manual known or not.

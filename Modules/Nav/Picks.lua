@@ -135,9 +135,7 @@ end
 function PK.Titles()
     local out = {}
     for _, e in ipairs(PK.List()) do
-        if not e.title and e.key then
-            for _, g in ipairs(ns.nav:Goals() or NONE) do if g.key == e.key then e.title = g.text or g.title end end
-        end
+        if e.key and not e.quest and not e.dungeon then e.title = ns.focus.SaysNow(e.key) or e.title end
         out[#out + 1] = tostring(e.title or "a step") .. (e.waits and " (waiting)" or "")
     end
     return out

@@ -2105,7 +2105,9 @@ makes the bank visit the way to the craft for RouteWatch (`RW.WayTo`). "--- craf
 (26.53.107) Then `CB.Merge` puts one step in place of all of them, and of the skill plan's own (`craftFetch`; what each craft takes is its
 `bankTakes`, only for a recipe you can make, or one whose step, `byTrip`, is in the bank's town: `SP.SameTrip`): key `bank:crafts` (`CB.ALL`),
 `uses` = the crafts, `CB.Fetch` = what comes out (one recipe from two sides once, no more than the bank has and your bags have room for),
-`serves` = their keys. A craft with nothing to make it of is locked (`CB.Missing`). `CB.Keep` / `CB.Undo`: a step handed back at the next
+`serves` = their keys. A craft with nothing to make it of is locked (`CB.Missing`), and so is one whose materials go to a craft before it
+(26.53.108, `CB.Makes`: how many of each recipe what comes out makes, which the step's words say too). An item name the game hasn't loaded
+is asked for by `SP.ItemName` and the steps are gathered again when it comes; a pick or a custom route's own step is called what it says now (`F.SaysNow`). `CB.Keep` / `CB.Undo`: a step handed back at the next
 gathering is as it came. `CB.Settled`, late in Collect, leaves out crafts that went; `CB.Split`, after `N.SplitProfessions`, puts the visit in both lists: before
 the crafts beside the route, and on the route as `passing` (optional, `detour` = `CB.DETOUR`), as training is (TrainStop.lua). `CB.AfterPlan` names the
 town of the bank the plan chose. The planner's `prune` takes what waits for a dropped step off with it (`waiters`), and weighs that step without them.
