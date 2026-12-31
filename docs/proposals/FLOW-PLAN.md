@@ -61,6 +61,22 @@ yards of running (420 yd a minute). "Shortest found" is a search over the same s
   one more order the planner tries before it picks the shortest. That touches every route, so it isn't part of this.
 - What this doesn't know: a step has one place in the export, and the replay leaves out the rules for levels, hubs and keeping the first step.
 
+### Again after "one zone at a time" (26.53.126)
+
+The quests started in the druid's log on 31 December that could be done, 37 steps in 11 zones on both continents, no new quests, replayed
+outside the game with `FZ.Choose` picking each zone:
+
+| Order | Yards of running | Crossings |
+|---|---|---|
+| One zone at a time, as `FinishZone.lua` chooses | 71,461 | 4 |
+| The same, with what's on the way done on the way | 73,749 | 4 |
+| By places, as the old plan's stops | 57,424 | 1 |
+| Shortest found | 46,993 | 3 |
+
+Finishing zone by zone is what the player asked for, and it costs way: about a quarter more than going by places here. The replay went to
+Stranglethorn first although Kalimdor's quests were nearer, and back to Kalimdor last. It's a stand-in for the planner, on one log: no save made with that
+version existed yet. Measure again on one before changing anything.
+
 ## The versions
 
 1. 26.53.121: the window shows the route on opening.

@@ -114,8 +114,13 @@ ns:Register("test", "flow plan: a quest added by name leaves when it's handed in
     end)
     t:eq(FP.RunWords({ count = 1 }), "1 quest", "a run in words")
     t:eq(FP.RunWords({ finished = true, count = 0 }), "quests all done", "one that's done")
-    t:eq(FP.ZoneWords(1, 5), "1 step, 5 to pick up", "a zone")
-    t:eq(FP.ZoneWords(0, 0), "nothing for you now", "an empty one")
+    t:eq(FP.ZoneWords({ n = 2, hard = 0 }, 5), "2 started, 5 new", "a zone")
+    t:eq(FP.ZoneWords({ n = 4, hard = 1 }, 5), "4 started, 1 too hard", "one with a quest that's too hard for now")
+    t:eq(FP.ZoneWords(nil, 5), "5 new", "one with none of yours")
+    t:eq(FP.ZoneWords(nil, 0), "nothing for you now", "an empty one")
+    t:eq(FP.ZoneNames({ n = 3, names = { { title = "A", how = "too hard for now" }, { title = "B", how = "hand in" }, { title = "C" } } }),
+        "Started: C, B (hand in), A (too hard for now).", "by name, what you can go on with first")
+    t:eq(FP.ZoneNames({ n = 0, names = {} }), nil, "none started")
 end)
 
 -- A saved plan of 26.52.51 to 26.53.124.

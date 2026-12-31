@@ -83,7 +83,7 @@ function V.Wishes(o)
         or "Ticked: its quests are on your route. Not ticked: they aren't."
     for _, z in ipairs(o.zones) do
         add({ text = z.name, right = z.words, on = z.on, stale = z.stale, zone = z.zone, set = function() FP.SetZone(z.zone, not z.on, z.name) end,
-            tip = { z.name, does, (z.suggested and "Flow suggests it at your level. " or "") .. "There now: " .. z.words .. "." .. (z.take == nil and " How many quests there are to pick up isn't known yet." or "") } })
+            tip = { z.name, z.names, does .. (z.suggested and " Flow suggests it at your level." or "") .. (z.take == nil and " How many quests there are to pick up isn't known yet." or "") } })
     end
     if #o.zones == 0 then add({ say = "None known yet." }) end
     return out
@@ -351,7 +351,7 @@ function V.Look4New()
     if V.stale or sig ~= V.sig then V.stale, V.sig = nil, sig; PL.Look(V.Drawn) end
     if seen ~= V.seen or (V.reading and ns.dungeons:Runs()) then V.seen = seen; V.Paint() end
 end
-function V.Drawn() V.Paint("right") end
+function V.Drawn() V.Paint() end   -- (your quest log's own answers: the zones on the left go by them too)
 for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }) do
     ns:On(ev, function() V.stale = true end)
 end
@@ -419,7 +419,7 @@ function V.Paint(side)
     local plan = PL.Plan()
     local _, n = PL.Stops(plan, PL.PlaceOf)
     f.rightTitle:SetText("Your route: " .. plural(n, "stop", "stops") .. ", " .. plural(#plan, "step", "steps"))
-    f.foot:SetText("The Flow Router has the same steps, in the same order.")
+    f.foot:SetText(PL.extra.startedWords or "The Flow Router has the same steps, in the same order.")
     f.sub:SetText(V.note and ("|cffff9933" .. V.note .. "|r") or (V.GREY .. "Order: " .. PL.OrderWords() .. ".|r"))
     f.flows:SetShown(ns.picks.Any())
     f.undo:SetShown(PM.CanUndo() ~= nil)

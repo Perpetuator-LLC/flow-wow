@@ -372,6 +372,7 @@ function QR.Facts(rest)
         f.stepList = GR.Steps(all, f.complete or f.parked)
         local first = f.stepList[1]
         if first then f.stepMap, f.cont, f.at = first.map, first.cont, first.at end
+        f.tough = f.heldAt ~= nil and first ~= nil and first.blocked or nil   -- (nothing of it can be done yet, and it's for its level or elites)
         for _, s in ipairs(all) do
             f.anyMap = f.anyMap or s.map
             if f.cont == nil then f.cont = s.cont end
@@ -509,7 +510,7 @@ function QR.Rows(rest)
             place = f.place, at = f.at, others = f.others, zones = f.zones, zoneBy = f.zoneBy, header = f.header, eventOver = f.eventOver,   -- (26.52.37)
             -- (0.35.950: for the tidy list, Tidy.lua)
             parked = f.parked, had = f.had, placed = f.placed, steps = f.steps, dungeon = f.dungeon, battleground = f.battleground,
-            deliver = f.deliver, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
+            deliver = f.deliver, tough = f.tough, aside = f.aside, handTo = f.handTo, handZone = f.handZone, onRoute = f.onRoute, myCont = f.myCont,
             purpose = f.purpose, modeWhy = f.modeWhy, short = short, stand = f.stand, standWhy = f.standWhy, over = f.over }   -- (26.52.13)
     end
     return QR.Sort(rows)

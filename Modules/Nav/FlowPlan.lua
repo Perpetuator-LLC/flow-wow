@@ -338,12 +338,27 @@ function FP.RunWords(run)
     if run.empty or (run.count or 0) == 0 then return "no quests for you" end
     return plural(run.count, "quest", "quests")
 end
--- Pure: a zone's: "3 steps, 5 to pick up".
-function FP.ZoneWords(steps, take)
+-- Pure: a zone's: "4 started, 1 too hard", "2 started, 5 new", "5 new". z: PlanList.lua PL.Started's, or nil; take: to pick up there
+function FP.ZoneWords(z, take)
+    local n, hard = z and z.n or 0, z and z.hard or 0
     local parts = {}
-    if (steps or 0) > 0 then parts[1] = plural(steps, "step", "steps") end
-    if (take or 0) > 0 then parts[#parts + 1] = take .. " to pick up" end
+    if n > 0 then parts[1] = n .. " started" end
+    if hard > 0 then parts[#parts + 1] = hard .. " too hard"
+    elseif (take or 0) > 0 then parts[#parts + 1] = take .. " new" end
     return #parts > 0 and table.concat(parts, ", ") or "nothing for you now"
+end
+-- Pure: its quests by name, for the window's foot: those you can go on with first. nil: none started.
+FP.NAMES = 6
+function FP.ZoneNames(z)
+    if not (z and z.n > 0) then return nil end
+    local by, out = { {}, {}, {} }, {}
+    for _, q in ipairs(z.names) do
+        local g = by[q.how == nil and 1 or q.how == "hand in" and 2 or 3]
+        g[#g + 1] = q.title .. (q.how and (" (" .. q.how .. ")") or "")
+    end
+    for _, g in ipairs(by) do for _, s in ipairs(g) do out[#out + 1] = s end end
+    local more = #out - FP.NAMES
+    return "Started: " .. table.concat(out, ", ", 1, math.min(#out, FP.NAMES)) .. (more > 0 and (" and " .. more .. " more") or "") .. "."
 end
 -- Quests to pick up in a zone you can take now, by the last look at the quest data (WhereNext.lua). nil: not known.
 function FP.ToTake(zone)
@@ -390,30 +405,34 @@ function FP.Dungeons()
     end)
     return out
 end
--- The zones with steps of yours, those you ticked and those Flow suggests: { { zone, name, steps, take, words, on } },
--- those with most steps first, one ticked with nothing left last.
+-- The zones with quests you've started, those you ticked and those Flow suggests: { { zone, name, n, take, words, names, on } },
+-- those with most started first, one ticked with nothing left last.
 function FP.Zones()
     local N, W = ns.nav, ns.whereNext
-    local by, out = {}, {}
+    local by, out, started = {}, {}, ns.planList.extra.started
     local function row(zone)
         if zone == nil or N.IsCity(zone) then return nil end
         local r = by[zone]
         if not r then
-            r = { zone = zone, name = N.ZoneNameOf(zone), steps = 0, take = FP.ToTake(zone), on = N.ZoneOn(zone) and true or false }
+            r = { zone = zone, name = N.ZoneNameOf(zone), n = 0, take = FP.ToTake(zone), on = N.ZoneOn(zone) and true or false }
             by[zone] = r
             out[#out + 1] = r
         end
         return r
     end
-    for _, z in ipairs(N.zoneSummary or NONE) do local r = row(z.zone) if r then r.steps = z.log or 0 end end
+    for zone in pairs(started or NONE) do row(zone) end
+    for _, z in ipairs(N.zoneSummary or NONE) do row(z.zone) end
     for zone in pairs(N.ZonesSel() or NONE) do row(zone) end
     for zone, z in pairs(W and W.byUi or NONE) do if z.suggested then local r = row(zone) if r then r.suggested = true end end end
     for _, r in ipairs(out) do
-        r.words = FP.ZoneWords(r.steps, r.take)
-        r.stale = r.on and r.steps == 0 and r.take == 0 or nil
+        local z = started and started[r.zone]
+        r.n = z and z.n or 0
+        r.words = started and FP.ZoneWords(z, r.take) or "..."   -- (your quest log is read when the window opens)
+        r.names = (FP.ZoneNames(z) or "Nothing started there.") .. ((r.take or 0) > 0 and (" " .. plural(r.take, "new quest", "new quests") .. ".") or "")
+        r.stale = r.on and started ~= nil and r.n == 0 and r.take == 0 or nil
     end
     table.sort(out, function(a, b)
-        if a.steps ~= b.steps then return a.steps > b.steps end
+        if a.n ~= b.n then return a.n > b.n end
         if (a.take or 0) ~= (b.take or 0) then return (a.take or 0) > (b.take or 0) end
         return tostring(a.name) < tostring(b.name)
     end)

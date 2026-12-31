@@ -70,7 +70,7 @@ function F.Zones()
         if r.zone and not seen[r.zone] then
             seen[r.zone] = true
             out[#out + 1] = { zone = r.zone, name = tostring(r.name), on = N.ZoneOn(r.zone), take = FP.ToTake(r.zone),
-                words = r.min and r.max and string.format("levels %d to %d", r.min, r.max) or FP.ZoneWords(0, FP.ToTake(r.zone)) }
+                words = r.min and r.max and string.format("levels %d to %d", r.min, r.max) or FP.ZoneWords(nil, FP.ToTake(r.zone)) }
         end
     end
     return out, W and W.scanning and "reading" or nil

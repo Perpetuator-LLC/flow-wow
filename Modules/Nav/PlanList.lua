@@ -103,7 +103,7 @@ function PL.NeededFor(stops, i)
 end
 
 -- o: { picked = fn(key) -> "own" (in an order made here), true (put first by a click), zoneOn = fn(place) -> true, false or nil (nil: the zones don't decide), sea = fn(goal) -> a
--- continent's name, secs = { [stop key] = the way there } }
+-- continent's name, secs = { [stop key] = the way there }, finish = { place, name, words }: the zone being finished (FinishZone.lua) }
 function PL.Why(stops, i, o)
     local st = stops[i]
     if st.travel then
@@ -118,6 +118,9 @@ function PL.Why(stops, i, o)
         if g and PL.Travels(g) then
             words = "Before you leave" .. (o.sea and o.sea(g) and (" for " .. o.sea(g)) or "") .. "."
         elseif g then words = "Needed first for: " .. tostring(g.text or g.title or g.key) .. "."
+        elseif o.finish and st.place == o.finish.place then words = o.finish.words
+        elseif o.finish and o.zoneOn and o.zoneOn(st.place) ~= nil then
+            for k = 1, i - 1 do if stops[k].place == o.finish.place then words = "After " .. o.finish.name .. ", which is finished first." break end end
         elseif o.zoneOn then
             local mine = o.zoneOn(st.place)
             for k = 1, #stops do
@@ -211,6 +214,34 @@ function PL.Rest(rows)
     return out
 end
 
+-- Pure: the quests you've started, by the zone each goes on in (a dungeon's: the zone of its entrance). rows: Flow Quest Log's.
+-- "I have unfinished quests spread all over": how many wait where, which are only to hand in, which are too hard for now.
+-- -> { [zone] = { n, hand, hard, cont, names = { { title, how = "hand in" | "too hard for now" | nil } } } }, n in all, zones, how many too hard
+function PL.Started(rows)
+    local out, n, zones, hard = {}, 0, 0, 0
+    for _, r in ipairs(rows or NONE) do
+        local p = r.place or NONE
+        local zone = p.entrance or p.zone
+        local tough = r.tough and not r.complete or false
+        n, hard = n + 1, hard + (tough and 1 or 0)
+        if type(zone) == "number" then
+            local z = out[zone]
+            if not z then z = { n = 0, hand = 0, hard = 0, cont = p.cont, names = {} }; out[zone] = z; zones = zones + 1 end
+            z.n = z.n + 1
+            local how = r.complete and "hand in" or tough and "too hard for now" or nil
+            if r.complete then z.hand = z.hand + 1 elseif tough then z.hard = z.hard + 1 end
+            z.names[#z.names + 1] = { title = tostring(r.title), how = how }
+        end
+    end
+    return out, n, zones, hard
+end
+-- Pure: all of it in a line: "28 quests started, in 9 zones, 5 too hard for now."; nil: none.
+function PL.StartedWords(n, zones, hard)
+    if not n or n == 0 then return nil end
+    return plural(n, "quest", "quests") .. " started" .. (zones > 0 and (", in " .. plural(zones, "zone", "zones")) or "")
+        .. (hard > 0 and (", " .. hard .. " too hard for now") or "") .. "."
+end
+
 -- The way past every step, by a cost in yards of running (nil: a leg isn't known, so nothing is said).
 --   spots: { { key = its stop's, spot } }; me: where you are; speed: yards a second
 -- -> seconds in all, { [stop key] = seconds to get there }
@@ -252,7 +283,7 @@ local function whyNone()
 end
 -- The route's steps; for a moment the order you just asked for (PlanMoves.lua).
 function PL.Plan() return ns.planMoves.Ahead() or ns.nav.plan or NONE end
-PL.extra = {}   -- what PL.Look worked out: { rest, secs, by, sig }
+PL.extra = {}   -- what PL.Look worked out: { rest, started, startedWords, secs, by, order }
 -- The route now, as PL.Lines wants it.
 function PL.Now()
     local N, F = ns.nav, ns.focus
@@ -268,6 +299,11 @@ function PL.Now()
             if not zone or N.IsCity(zone) then return nil end
             return N.ZoneOn(zone)
         end or nil }
+    local FZ = ns.finishZone
+    local now = FZ.On() and FZ.now
+    if now then
+        o.finish = { place = "z:" .. tostring(now.zone), name = now.name, words = "Being finished first: " .. FZ.Go(now) .. "." }
+    end
     local why, skipped = {}, {}
     for i in ipairs(stops) do why[i] = PL.Why(stops, i, o) end
     local hidden = ns.db.nav.hidden or NONE
@@ -304,7 +340,11 @@ function PL.Look(after)
     if running then again = true return end
     local N, FP = ns.nav, ns.flowPlan
     local step = N.Sliced(function(pause)
-        local res = { order = PL.Sig(), rest = PL.Rest(ns.questReview.Rows(pause)) }
+        local rows = ns.questReview.Rows(pause)
+        local res = { order = PL.Sig(), rest = PL.Rest(rows) }
+        local n, zones, hard
+        res.started, n, zones, hard = PL.Started(rows)
+        res.startedWords = PL.StartedWords(n, zones, hard)
         local me, spots = FP.Me(), {}
         for _, st in ipairs((PL.Stops(PL.Plan(), PL.PlaceOf))) do
             if not st.travel then

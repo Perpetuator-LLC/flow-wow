@@ -66,6 +66,31 @@ ns:Register("test", "plan list: what there is to do at a stop, and why it comes 
     t:eq(PL.Why(two, 2, { secs = { ["z:990002"] = 250 } }), "Next on the way.  About 4 min to get there.", "and the way")
 end)
 
+ns:Register("test", "plan list: the quests you've started, by zone, with what's too hard for now", function(t)
+    local function at(zone, more) local p = { key = "z:" .. zone, zone = zone, cont = 1 } for k, v in pairs(more or {}) do p[k] = v end return p end
+    local by, n, zones, hard = PL.Started({
+        { title = "A", place = at(990001) }, { title = "B", place = at(990001), tough = true }, { title = "C", place = at(990001), complete = true, tough = true },
+        { title = "D", place = { key = "d:X", zone = "d:X", dungeon = true, entrance = 990002 } }, { title = "E", place = { key = "?", unknown = true } } })
+    t:ok(n == 5 and zones == 2 and hard == 1, "five in two zones, one too hard")
+    local z = by[990001]
+    t:ok(z.n == 3 and z.hand == 1 and z.hard == 1, "a finished one is a hand-in, never too hard")
+    t:eq(by[990002].n, 1, "a dungeon's counts where its entrance is")
+    t:eq(PL.StartedWords(n, zones, hard), "5 quests started, in 2 zones, 1 too hard for now.", "in a line")
+    t:eq(PL.StartedWords(1, 1, 0), "1 quest started, in 1 zone.", "one")
+    t:eq(PL.StartedWords(0, 0, 0), nil, "none")
+end)
+
+ns:Register("test", "plan list: a stop says which zone is being finished first, and what comes after it", function(t)
+    local zones = { ["z:990001"] = true, ["z:990002"] = true }
+    local stops = PL.Stops({ step("a", 990002), step("b", 990001), step("c", 990002), step("d", 990003) }, placeOf)
+    local o = { zoneOn = function(p) return zones[p] end, finish = { place = "z:990001", name = "Test Hills", words = "Being finished first: 7 quests to go." } }
+    t:eq(PL.Why(stops, 1, o), "First on the way.", "one on the way there")
+    t:eq(PL.Why(stops, 2, o), "Being finished first: 7 quests to go.", "that zone")
+    t:eq(PL.Why(stops, 3, o), "After Test Hills, which is finished first.", "your next one")
+    t:eq(PL.Why(stops, 4, o), "Next on the way.", "a place no zone rule is about, as a city")
+    t:eq(ns.finishZone.Go({ n = 7, hard = 2, new = 3 }), "7 quests to go, 2 too hard for now", "the Flow Router's own words")
+end)
+
 ns:Register("test", "plan list: whose order it is: yours, a custom route, a mode, a party's", function(t)
     t:eq(PL.Order({ order = "shortest path" }), "shortest path", "Flow's")
     t:eq(PL.Order({ order = "shortest path", state = "first" }), "your own order, then shortest path", "changed by you")

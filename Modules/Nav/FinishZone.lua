@@ -625,13 +625,14 @@ end
 -- Words
 -------------------------------------------------------------------------------
 local function count(n, one, many) return string.format("%d %s", n, n == 1 and one or many) end
+-- Pure: "7 quests to go, 2 too hard for now" (Flow Plan says it too).
+function FZ.Go(now)
+    return (now.n > 0 and count(now.n, "quest", "quests") .. " to go" or count(now.new, "new quest", "new quests") .. " left")
+        .. (now.hard > 0 and (", " .. now.hard .. " too hard for now") or "")
+end
 -- Pure: "Finishing Stranglethorn Vale: 7 quests to go, 2 too hard for now, then Arathi Highlands"
 function FZ.Note(now)
-    local s = "Finishing " .. now.name .. ": "
-    if now.n > 0 then s = s .. count(now.n, "quest", "quests") .. " to go"
-    else s = s .. count(now.new, "new quest", "new quests") .. " left" end
-    if now.hard > 0 then s = s .. ", " .. now.hard .. " too hard for now" end
-    return s .. (now.next and (", then " .. now.next) or "")
+    return "Finishing " .. now.name .. ": " .. FZ.Go(now) .. (now.next and (", then " .. now.next) or "")
 end
 -- One zone's line for its tooltip in the Zones list, or nil.
 function FZ.TipLine(zone)
