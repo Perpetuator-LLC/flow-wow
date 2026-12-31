@@ -229,8 +229,10 @@ Modules\Deaths.lua
 Modules\PlateThreat.lua
 Modules\PlateThreatBar.lua
 Modules\PlateTank.lua
-Modules\PlateThreatSample.lua
 Modules\PlateCombo.lua
+Modules\PlateSlim.lua
+Modules\PlateOwn.lua
+Modules\PlateThreatSample.lua
 Modules\UnitFrames.lua
 Modules\Fight\Profiler.lua
 Modules\Rotation\SpellUse.lua
@@ -793,6 +795,7 @@ Modules\Tests\Visit.lua
 Modules\Tests\EscortParty.lua
 Modules\Tests\ThreatBar.lua
 Modules\Tests\BarStyle.lua
+Modules\Tests\Nameplates.lua
 Modules\Tests\SkillBooks.lua
 Modules\Tests\MobTip.lua
 Modules\Tests\KillCost.lua

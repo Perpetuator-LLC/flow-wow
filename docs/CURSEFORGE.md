@@ -26,8 +26,9 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Very slim nameplates:** each enemy as a few thin lines, health, threat and your combo points, with a cast's name and seconds in the name's own line. Off until you tick them; try sizes and looks first with `/flow threat sample` (not checked in game yet).
 - **Where should I fish?** Focus on Fishing and Flow names the best place to level and the best for the catch, each with its reason: how far, how many fish get away, what an hour brings. A lure is on the way only when it saves you missed catches (not checked in game yet).
-- **A shorter professions menu:** ticks that say what they do, "Keep herbs for Alchemy", an aim for each craft ("Use what I carry", "Keep pace with my level", "Push to the cap"), a tick to buy what's missing, and "Focus on Fishing" to make your route one profession (not checked in game yet).
+- **A shorter professions menu:** ticks that say what they do, "Keep herbs for Alchemy", "Level it", "Buy what's missing at the auction house", and "Focus on Fishing" to make your route one profession (not checked in game yet).
 - **Who sent me this?** An item's tooltip says how you got it: sent by a friend, back from the auction house unsold, looted from what, a quest's, a vendor's or a trade, and how long ago. Hold Ctrl for cloth, herbs and the like (not checked in game yet).
 - **What to do when you get there:** at a step the arrow says who to talk to ("Talk to Nerrist"), or "Open the mailbox", where it said "You're here". And your profession step goes on your custom route with one click in the Flow Router; what it needs from the bank or a vendor comes first (not checked in game yet).
 - **Buy 32 of something in one click:** at a vendor who sells what your route wants, a button names the number and the price and buys 20, then 12. Shift-click an item for any other number (not checked in game yet).
@@ -111,7 +112,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Prices that learn:** Flow Auctions asks what has earned you most, by what sold and what came back, and tries a few of each stack a little dearer to find out if buyers pay it (not checked in game yet).
 - **The route and Flow Auctions agree on what to buy:** everything your route sends you to the auction house for is on its list by name and number, and once it's bought the step sends you to the mailbox (not checked in game yet).
 - **Read a quest in Flow Quest Log:** Text on a quest's row, or a step card's link, shows the giver's whole text, what to do with your progress and the rewards beside the list; it follows the row you click (not checked in game yet).
-- **Quests beside you first, and why one isn't on your route:** quests right where you stand go before a step a long way off when leaving them would mean walking back; open a quest Flow left off and one line says why and what changes it; a zone you tick has its quests on the route within seconds (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

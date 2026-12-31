@@ -271,6 +271,15 @@ local function stop()
     if ticker then ticker:Cancel(); ticker = nil end
     if bar then bar:Hide() end
     PC.shown = false
+    PC.OnOwn(nil)
+end
+-- (26.53.98) On a nameplate of Flow's own they're one of its lines (PlateSlim.lua), and this file's row is put away. own: that
+-- plate, or nil: none has them now.
+local ownNow
+function PC.OnOwn(own, points, max, ready)
+    if ownNow and ownNow ~= own then ns.plateSlim.Combo(ownNow, nil) end
+    ownNow = own
+    if own then ns.plateSlim.Combo(own, points, max, ready) end
 end
 
 local function callShown(frame) return frame:IsShown() end
@@ -335,11 +344,11 @@ function PC.Update()
     if not plate then
         if bar then bar:Hide() end
         PC.shown = false
+        PC.OnOwn(nil)
         -- (No nameplate for it yet: keep looking while the target is there.)
         if not wanted then stop() end
         return false
     end
-    bar = bar or PC.New(UIParent)
     local points, max = PC.Fill(A.ComboPoints(), maxPoints())
     -- (The game says every bit of energy: the rules are asked at a new point, else at most every PC.READY_SECS.)
     local now = GetTime()
@@ -347,6 +356,14 @@ function PC.Update()
         PC.readyFor, PC.readyAt, PC.readyNow = points, now, PC.Ready(points)
         if PC.readyNow then PC.readySeen = (PC.readySeen or 0) + 1 end
     end
+    local own = ns.plateOwn and ns.plateOwn.Of(plate) or nil
+    PC.OnOwn(own, points, max, PC.readyNow)
+    if own then
+        if bar then bar:Hide(); bar.under = nil end
+        PC.under, PC.shown, PC.last = "Flow's own nameplate", true, points
+        return true
+    end
+    bar = bar or PC.New(UIParent)
     PC.Draw(bar, points, max, PC.readyNow)
     local under, what, drop, textHow, casting = PC.Hang(plate, "target")
     if casting then
@@ -405,6 +422,11 @@ end)
 ns:On("NAME_PLATE_UNIT_REMOVED", function()
     if bar and bar:IsShown() then bar.under = nil; refresh() end
 end)
+-- (PlateOwn.lua: a plate became Flow's own, or the game's again.)
+function PC.Again()
+    if bar then bar.under = nil end
+    refresh()
+end
 ns:On("UNIT_POWER_UPDATE", function(unit) if unit == "player" and PC.shown then pcall(PC.Update) end end)
 -- Your target starts or stops a cast: at once, not at the next look.
 for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",

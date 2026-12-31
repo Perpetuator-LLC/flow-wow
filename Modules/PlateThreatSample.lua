@@ -1,19 +1,20 @@
 -------------------------------------------------------------------------------
 -- Flow - PlateThreatSample.lua
 -- (26.52.88) Flow Threat Bars: each thing the threat bar can say, on sample nameplates, so it can be seen before
--- the next dungeon. Drawn by the bar's own code (PlateThreatBar.lua B.Paint), with made-up numbers. (26.53.87: with the
--- numbers hidden, as in a dungeon, the bars are drawn the same way, so there's no second set of samples any more.)
+-- the next dungeon. (26.53.98) The samples are Flow's own slim nameplates, drawn by their own code (PlateSlim.lua) with
+-- made-up numbers, and the window is where you try things: the style of the bars, the sizes, how combo points look, what a
+-- cast looks like, the threat in numbers. Each changes every sample at once, and the real ones when you use them.
 -- /flow threat sample; shown by Flow Edit Mode too.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
 local P = ns.plateThreat
-local B = P.bar
+local B, S, O = P.bar, ns.plateSlim, ns.plateOwn
 local X = {}
 P.sample = X
 
 X.TITLE = "Flow Threat Bars"
-X.W, X.COL, X.ROW, X.PLATE = 520, 254, 46, 110
+X.W, X.COL, X.ROW = 596, 290, 34
 
 -- What each sample shows. back: the threat behind, as a share of a full track (nil: none); vals: the bars in front;
 -- dots: combo points { how many, a finisher is ready }.
@@ -31,8 +32,23 @@ X.ROWS = {
     { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
 }
--- What you can try at the top of the window, a line each: { label, options = { { key, words, tip, width }, ... }, get(), set(key) }.
--- Every one is one of a few, and every bar here is drawn again at once.
+X.LINES = 6
+X.TOP = 1000
+X.CAST_SECS = 3
+
+X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Combo points turn green when a finisher is ready. Without the tick above, the bar stands under the health bar of the game's own nameplates."
+
+-------------------------------------------------------------------------------
+-- What you can try: a line for each choice, then the ticks
+-------------------------------------------------------------------------------
+-- { key, label, options() = { { key, words, tip, width }, ... }, get(), set(key) }
+local function listed(list, tip)
+    return function()
+        local out = {}
+        for i, d in ipairs(list) do out[i] = { d.key, d.label, d.tip or tip } end
+        return out
+    end
+end
 X.CHOICES = {
     { key = "style", label = ns.bars.CHOICE, get = function() return ns.bars.Style() end, set = function(k) ns.bars.Set(k) end,
       options = function()
@@ -40,14 +56,24 @@ X.CHOICES = {
           for k, def in ns:Each("barStyle") do out[#out + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
           return out
       end },
+    { key = "size", label = "Sizes", get = function() return S.Size().key end, set = function(k) S.Choose("size", k) end,
+      options = listed(S.SIZES, "How high health, threat and combo points are, in that order. Always whole pixels of your screen, never less than one.") },
+    { key = "combo", label = "Combo points", get = function() return S.Look() end, set = function(k) S.Choose("combo", k) end,
+      options = listed(S.LOOKS) },
 }
-X.CHOICE_H, X.CHOICE_X, X.CHOICE_W = 18, 84, 84
-function X.Top() return ns.theme.TITLE_H + 6 + #X.CHOICES * X.CHOICE_H + 6 end   -- where the samples' headings start
-
-X.LINES = 6
-X.TOP = 1000
-
-X.NOTE = "Blue: the tank's threat, drawn to one scale on every enemy. In front: yours, or while you tank, the closest player's. Where the blue ends, the enemy turns. Dots: your combo points, green when a finisher is ready."
+X.casting = false       -- the samples cast (only while the window is looked at)
+X.TICKS = {
+    { key = "casting", label = "Casting", width = 90, tip = "Shows every sample casting. Amber can be interrupted, grey can't.",
+      get = function() return X.casting end, set = function(on) X.casting = on end },
+    { key = "numbers", label = "Threat in numbers", width = 140,
+      tip = "The share of the threat at which the enemy turns, at the right of its name: yours, or while you tank the closest player's. Where the game hides several at once, none is written.",
+      get = function() return S.Numbers() end, set = function(on) S.Choose("numbers", on) end },
+    { key = "use", label = "Use these nameplates", width = 300, words = "Use these nameplates (not checked in game yet)", tip = O.TIP,
+      get = function() return ns.db.plateOwn.on == true end, set = function(on) O.Set(on) end },
+}
+X.CHOICE_H, X.CHOICE_X, X.CHOICE_W, X.TICK_H = 18, 100, 80, 24
+function X.TicksAt() return ns.theme.TITLE_H + 6 + #X.CHOICES * X.CHOICE_H + 2 end
+function X.Top() return X.TicksAt() + X.TICK_H + 6 end                 -- where the samples' headings start
 
 -- Pure: a sample as B.Read would have found it.
 function X.Made(row)
@@ -56,50 +82,57 @@ function X.Made(row)
     return r
 end
 
+-- A made-up cast, again and again while the tick is on.
+local function castAgain(f)
+    local now = GetTime() * 1000
+    local locked = f.index % 2 == 0
+    S.Cast(f, { name = locked and "Can't be interrupted" or "Can be interrupted", start = now, finish = now + X.CAST_SECS * 1000, channel = false,
+        locked = locked, after = function(g) if X.casting and X.Shown() then castAgain(g) end end })
+end
+
 function X.Fill()
     local f = X.frame
     if not f then return end
     for _, c in ipairs(f.choices) do
         c:Put(c.option[2], c.option[4] or X.CHOICE_W, c.choice.get() == c.option[1], { c.option[2], c.option[3] })
     end
+    for _, c in ipairs(f.ticks) do
+        c:Put(c.tick.words or c.tick.label, c.tick.width, c.tick.get(), { c.tick.label, c.tick.tip })
+    end
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
-        B.Paint(p.bar, X.Made(row), true)
-        if p.dots then ns.plateCombo.Draw(p.dots, row.dots[1], 5, row.dots[2]); p.dots:Show() end
+        if X.casting and not S.Casting(p) then castAgain(p) elseif not X.casting then S.CastOver(p) end
+        local r = X.Made(row)
+        B.Paint(p.bar, r, true)
+        S.Threat(p, r)
+        if row.dots then S.Combo(p, row.dots[1], 5, row.dots[2]) end
     end
 end
 
+-------------------------------------------------------------------------------
+-- The window
+-------------------------------------------------------------------------------
 local function plate(f, i)
     local row = X.ROWS[i]
     local col, line = row.tank and 0 or 1, (i - 1) % X.LINES
-    local p = CreateFrame("Frame", nil, f)
-    p:SetSize(X.PLATE, 9)
-    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(X.Top() + 36 + line * X.ROW))
-    p.name = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    p.name:SetPoint("BOTTOM", p, "TOP", 0, 2)
-    p.name:SetText("Sample enemy")
-    p.health = ns.ui.Bar(p, { area = "threat" })
-    p.health:SetAllPoints(p)
-    p.health:SetStatusBarColor(0.8, 0.1, 0.1)
+    local p = S.New(f)
+    p.index = i
+    S.Wide(p, math.max(90, math.min(140, O.Wide())))
+    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(X.Top() + 34 + line * X.ROW))
+    S.Name(p, "Sample enemy", "")
+    S.Target(p, true)
+    S.Color(p, S.HOSTILE)
     p.health:SetMinMaxValues(0, 100); p.health:SetValue(70)
-    p.back = p:CreateTexture(nil, "BACKGROUND"); p.back:SetAllPoints(p); p.back:SetColorTexture(0, 0, 0, 0.8)
-    p.bar = B.New(p)
-    p.bar:SetHeight(B.TARGET_HEIGHT)
-    p.bar:SetPoint("TOPLEFT", p, "BOTTOMLEFT", 0, -B.DROP); p.bar:SetPoint("TOPRIGHT", p, "BOTTOMRIGHT", 0, -B.DROP)
-    if row.dots then
-        p.dots = ns.plateCombo.New(p)
-        p.dots:SetPoint("TOP", p.bar, "BOTTOM", 0, -ns.plateCombo.DROP - 1)
-    end
     p.says = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    p.says:SetPoint("LEFT", p, "RIGHT", 8, -4)
-    p.says:SetWidth(X.COL - X.PLATE - 24)
+    p.says:SetPoint("LEFT", p, "RIGHT", 8, 2)
+    p.says:SetWidth(X.COL - p.wide - 20)
     p.says:SetJustifyH("LEFT")
     p.says:SetText(row.says)
     return p
 end
 
 local function choiceRows(f)
-    f.choices = {}
+    f.choices, f.ticks = {}, {}
     for n, choice in ipairs(X.CHOICES) do
         local y = -(ns.theme.TITLE_H + 6 + (n - 1) * X.CHOICE_H)
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -114,11 +147,19 @@ local function choiceRows(f)
             f.choices[#f.choices + 1] = c
         end
     end
+    local x = 11
+    for _, tick in ipairs(X.TICKS) do
+        local c = ns.ui.Check(f, { onClick = function(self) self.tick.set(not self.tick.get()); X.Fill() end })
+        c.tick = tick
+        c:SetPoint("TOPLEFT", x, -X.TicksAt())
+        x = x + tick.width
+        f.ticks[#f.ticks + 1] = c
+    end
 end
 
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, X.Top() + 36 + X.LINES * X.ROW + 50)
+    f:SetSize(X.W, X.Top() + 34 + X.LINES * X.ROW + 54)
     f:SetPoint("CENTER", 0, 120)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
@@ -144,7 +185,8 @@ local function build()
     f.note:SetText(X.NOTE)
     f.note:SetJustifyH("LEFT")
     f:SetScript("OnHide", function(self)
-        for _, p in ipairs(self.plates) do B.Off(p.bar) end   -- (nothing left pulsing)
+        X.casting = false
+        for _, p in ipairs(self.plates) do B.Off(p.bar); S.CastOver(p) end   -- (nothing left pulsing or running)
     end)
     f:Hide()
     return f
@@ -161,12 +203,15 @@ function X.Show(on)
     X.Fill()
 end
 function X.Toggle() X.Show(not X.Shown()) end
-ns.bars.OnChange(function() if X.Shown() then X.Fill() end end)   -- (changed elsewhere: the lit one here follows)
+-- (Changed elsewhere: what's lit here follows.)
+local function follow() if X.Shown() then X.Fill() end end
+ns.bars.OnChange(follow)
+S.OnChange(follow)
 
 -- Flow Edit Mode shows it with everything else, and it's gone when edit mode ends.
 ns:Register("editEntry", "threatbars", {
-    label = "Threat bars on nameplates (samples)", place = "On your screen", frame = "FlowThreatBars", sample = true,
-    tip = "Each thing the bar under an enemy's health bar can say, tanking and not. Also /flow threat sample.",
+    label = "Nameplates and threat bars (samples)", place = "On your screen", frame = "FlowThreatBars", sample = true,
+    tip = "Each thing Flow's bars on an enemy's nameplate can say, tanking and not, and the looks to choose from. Also /flow threat sample.",
     get = function() return X.Shown() end,
     set = function(on) X.Show(on) end,
 })

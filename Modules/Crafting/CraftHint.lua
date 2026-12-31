@@ -385,7 +385,7 @@ local function build()
         GameTooltip:AddLine("What Flow aims for in " .. panel.prof, 1, 1, 1)
         for _, x in ipairs(CA.AIMS) do
             local on = x.key == CA.Get(panel.prof)
-            GameTooltip:AddLine((on and "> " or "") .. x.text .. ": " .. CA.Tip(panel.prof, x.key), on and 0.6 or 0.8, on and 0.9 or 0.8, on and 1 or 0.8, true)
+            GameTooltip:AddLine((on and "> " or "") .. x.text .. ": " .. x.tip, on and 0.6 or 0.8, on and 0.9 or 0.8, on and 1 or 0.8, true)
         end
         GameTooltip:Show()
     end)
@@ -636,7 +636,7 @@ function H:Refresh()
     local guide = prof and ns:Get("profGuide", prof)
     panel.aimBtn:SetShown(hasGoal and ns.craftAim ~= nil and guide ~= nil and guide.kind == "craft")
     if panel.aimBtn:IsShown() then
-        panel.aimBtn.label:SetText("Aim: " .. ns.craftAim.State(ns.craftAim.Get(prof)) .. "  |cff888888(click to change)|r")
+        panel.aimBtn.label:SetText("Aim: " .. ns.craftAim.Text(ns.craftAim.Get(prof)) .. "  |cff888888(click to change)|r")
     end
     if hasGoal then layoutGoal(matLines); goal:Show() else goal:Hide() end
     -- A window too narrow for both boxes side by side (the old profession

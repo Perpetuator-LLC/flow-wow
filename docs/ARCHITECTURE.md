@@ -1329,7 +1329,10 @@ What the player agreed to, and the steps after this one: [proposals/NAMEPLATES.m
   has to lead for `K.LEAD` seconds) are pure. `K.now` is what a look goes by. In a raid only those with the Tank role are asked, `K.RAID_TANKS` at most.
 - `Modules/PlateThreatBar.lua` (`P.bar`, B): `B.Read` turns one mob into a mode, the threat behind and the shares in front; `B.Style` says what a mode looks like; `B.Paint` draws it.
   The modes: `hold`, `lost` (you're the tank), `pull`, `loose`, `onyou` (you aren't); the file's heading has each.
-- `Modules/PlateThreatSample.lua` (`P.sample`): the same drawing from made-up ones (Flow Threat Bars).
+- `Modules/PlateSlim.lua` (`ns.plateSlim`, S; 26.53.98): how Flow's own nameplate is drawn. Pure: `S.Lay` (where each line stands), `S.Px` (whole pixels, never less than one), `S.Words` (what
+  the name's line says, casting or not), `S.Level`, `S.Share`. The choices are `S.SIZES`, `S.LOOKS` and `S.Choose`, saved in `plateOwn`. Its cast line runs in every frame, only while something casts.
+- `Modules/PlateOwn.lua` (`ns.plateOwn`, O; 26.53.98): that drawing on the real nameplates. `O.Whose` says which stay the game's. See "Flow's own nameplates" below.
+- `Modules/PlateThreatSample.lua` (`P.sample`): the same drawing from made-up numbers, with every choice at the top (Flow Threat Bars). A new choice is a row in `X.CHOICES` or `X.TICKS`.
 
 **Drawing what can't be read.** The amounts are secret values in dungeons: they may go to a widget, never be compared, added or tested. Who a mob is on isn't
 (`UnitThreatSituation` for you and your group), so the mode is read and only the lengths are handed on.
@@ -1349,6 +1352,13 @@ Every game call goes through `B.Ask`, `B.AskState`, `B.AskLead` and `B.Hidden`, 
 The combo dots (`Modules/PlateCombo.lua`) hang under it (`plate.FlowThreatBar`), or by `PC.Hang` under the spell's name while your target casts. `PC.Ready` asks the rotation's own list: a finisher
 (`ns.fightKinds.Of`) whose rule is met by `E.lastCtx` and that `E:Ready` could cast.
 The badge at the side (`P.Read`, `P.PaintBadge`, `P.PaintHidden`) is a choice (`plateThreat.badge`), and what's left if the game won't fill a bar.
+
+**Flow's own nameplates** (26.53.98, off at first). The game's plate stays, and stays what you click. `O.Clear` sets the alpha of its visible parts (`O.PARTS`) to 0 and `O.Restore` puts back
+what each had; nothing is hidden, moved, hooked or written into the game's tables, and a protected or forbidden part means that plate is left alone. Not `UnitFrame` itself: the game sets its
+alpha again, and the debuffs would go too. The game colours the name again on many events, which brings its alpha back, so each plate's own event frame, registered after the game's, clears it
+in the same frame; `O.Keep` looks at all parts with each look at the threat and counts what was found visible ("--- nameplates" in the diagnostics). `B.Update` and `PC.Update` draw on
+`O.Of(plate)` when there is one. An error of Flow's gives every plate back and keeps them off until a reload (`O.Failed`).
+Hidden values go to `SetValue`, `SetText` and `SetFormattedText` only. Measured outside the game with 8 mobs in a fight: 0.36 ms a second and no garbage, against 0.29 for the threat bar alone.
 
 ### Rotation adaptation (and its limits)
 
@@ -1771,13 +1781,10 @@ the `craftNow` advisor (what you can craft for skill with what you've saved).
 plan's auction step only for these) or `notnow` (`P.ForGold` true, so nothing is kept; `ns:ActiveProfessionPlan()`
 leaves it out of the route's profession steps). `PC.Migrate` reads the old `prof.gold` / `prof.keepFor` ticks until a
 choice is saved; `PC.Partners` moves a gathering profession and its crafts together (26.53.95: a craft on `notnow` leaves its
-gatherer alone). Shown as ticks since 26.53.95, all from one pure maker, `PC.Ticks(prof, q)`: a craft's `aim:<key>` and `buy`, a gathering
+gatherer alone). Shown as ticks since 26.53.95, all from one pure maker, `PC.Ticks(prof, q)`: a craft's `level` and `buy`, a gathering
 profession's `keep:<craft>`, which is the craft's own choice (`PC.Tied`) or, for a craft that lives on something else too
 (`PC.SIDE`: fish and Cooking), `prof.sellFrom[gatherer][craft]`, asked by `professionMaterial` through `PC.SoldFrom`. `prof.mustBuy[prof]`: buying
-came with the aim because nothing gathers for it (`PC.CantGather`), so it isn't a tick. A craft's aim (26.53.98) is `Modules/Crafting/CraftAim.lua`'s
-(`ns.craftAim`, saved in `crafting.aim`: `pace`, `carry`, `cap`), and `CA.Of(choice, aim)` (pure) says the one in use: `notnow` when the choice is, and never
-`carry` with `fast`. `CA.Set` is the one way to pick it, from every menu and the goal box; `PC.Aimed` moves the choice with it, `PC.Shown` repaints the places
-that say it. `SP.Pace` is 300 for `cap` with `fast`, your level's for `pace` with `fast`. `PC.CarryAims` gave the old `fast` its aim once a character (`prof.aimed`). `PC.MenuItems` wraps them ("Focus on ...", `PF.OnlyItem`, first) for a
+came with "Level it" because nothing gathers for it, so it isn't a tick. `PC.MenuItems` wraps them ("Focus on ...", `PF.OnlyItem`, first) for a
 profession step's menu, `PC.RouteMenuItems` (your other professions) and Flow Professions' buttons; `/flow profchoice` sets the same. A menu row with
 `gone = true` (set in its `refresh`) isn't drawn (`Menu.Here`). `SM.Items(g, { left = true })` is a left click's menu: no "Open it". The diagnostics' "profession choices"
 (`PC.DiagLines`, 0.35.1040) say each choice and where it came from; `PC.GoldNote` is the Fast plan's gold check.

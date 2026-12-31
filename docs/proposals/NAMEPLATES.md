@@ -3,7 +3,8 @@
 Agreed 2026-12-30. The player, a tank or a cat in five-player dungeons: the plates stood too tall and lay over each other, and "I want to see how much
 threat the tank has on each mob, so I know which one I can hit."
 
-**Step 1 is built (26.53.87, not checked in game yet). Steps 2 and 3 aren't approved: ask before building them.**
+**Step 1 is built (26.53.87), and step 2 (26.53.98, off at first); of step 3 only the shared style (26.53.93). None is checked in game yet. The rest of
+step 3 isn't approved: ask before building it.**
 
 ## Step 1: slim bars on the game's own plates (built)
 
@@ -23,13 +24,17 @@ itself to the pull: two mobs past a full track look the same, and at the start a
   undone (it takes no nil). One try in a fight could leave the plates wrong until a `/reload`.
 - It isn't needed: the game keeps 18 units under a health bar for the cast bar, and the bar with its dots takes 16. The diagnostics ("threat") say what the size is.
 
-## Step 2: Flow's own plates (not approved)
+## Step 2: Flow's own plates (built, off at first)
 
-- Flow draws the whole plate: health, name, threat, debuffs, each a thin line.
-- A cast takes the name's line, so a plate never grows and never pushes its neighbours.
-- The game's own plates stay for special bosses, whose plates carry parts of their own.
-- On your target: energy and the global cooldown, if the game lets an add-on read them in a fight.
-- To find out first: whether the game's plate can be put out of sight without marking it as an add-on's (blocked actions), and what is hidden in dungeons.
+"3 on the health, 2 on the threat, 1 on the combo, and then if they start casting, I think it should be 2 pixels tall."
+
+- Name, health, threat, combo points: thin lines, no borders, whole pixels. Sizes 3 2 1, 4 3 2 or 6 4 2; combo points as dashes or dots.
+- A cast takes the name's line (the spell, the seconds left) with a line of 2 under it. The other layout shown, a taller cast bar with the words in it, would be a change to `S.Lay` and `S.Words`.
+- The game's plate is made see-through part by part (alpha only), never hidden: it's still what you click. Read in the game's own UI source; blocked actions are to be watched for in the game.
+- Debuffs are left to the game's own row, as it is.
+- Special bosses, players and friends keep the game's plates.
+- The threat in numbers is a tick. In dungeons a hidden number can be written only when there's one player to write it for: several can't be compared.
+- Not built: energy and the global cooldown on your target.
 
 ## Step 3: unit frames in the same style (the shared style is built, the rest isn't approved)
 

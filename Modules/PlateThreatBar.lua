@@ -337,13 +337,16 @@ local function flash(f, on)
     if on then ns.pulse.Add(f.glow) else ns.pulse.Remove(f.glow) end
 end
 
--- up: how far above its parent (set before its bars are made: theirs count from it).
-function B.New(parent, up)
+-- up: how far above its parent (set before its bars are made: theirs count from it). plain: without the edge round it
+-- (Flow's own nameplates: "maybe no borders").
+function B.New(parent, up, plain)
     local f = CreateFrame("Frame", nil, parent)
     f:SetFrameLevel((parent:GetFrameLevel() or 0) + (up or 1))
     f:SetHeight(B.HEIGHT)
-    f.edge = f:CreateTexture(nil, "BACKGROUND", nil, -3)
-    f.edge:SetPoint("TOPLEFT", -1, 1); f.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    if not plain then
+        f.edge = f:CreateTexture(nil, "BACKGROUND", nil, -3)
+        f.edge:SetPoint("TOPLEFT", -1, 1); f.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    end
     f.track = f:CreateTexture(nil, "BACKGROUND", nil, -2)
     f.track:SetAllPoints(f)
     f.glow = f:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -384,7 +387,7 @@ function B.Paint(f, r, target)
     local behind, tone, edge, blink, along = B.Style(r.mode, r.past)
     if f.colors ~= colors or f.edgeKey ~= edge then
         f.edgeKey = edge
-        paint(f.edge, B.COLORS[edge])
+        if f.edge then paint(f.edge, B.COLORS[edge]) end
         paint(f.track, colors.track); paint(f.glow, colors.glow)
     end
     if f.colors ~= colors or f.behind ~= behind then f.behind = behind; tint(f.back, colors, behind) end
@@ -466,9 +469,33 @@ local function count(r)
         if r.back > B.most then B.most, B.mostOf = r.back, r.top end
     end
 end
+function B.OnOwn(own, plate, unit, o, target)
+    local S = ns.plateSlim
+    if plate.FlowThreatBar then B.Off(plate.FlowThreatBar) end
+    ns.plateOwn.Look(plate)
+    if not B.Read(work, unit, o) then S.Threat(own, nil) return false end
+    local mode = B.Paint(own.bar, work, target)
+    if not mode then S.Threat(own, nil) return nil end
+    own.bar:SetAlpha(B.Alpha(A.Safe(plate:GetAlpha())))
+    S.Fit(own)
+    S.Threat(own, work)
+    count(work)
+    P.lastState, P.lastHidden = mode, work.hidden
+    B.Sample(work, unit, o)
+    return true
+end
+-- Off this plate, whichever of the two it's drawn on.
+function B.Away(plate)
+    if not plate then return end
+    if plate.FlowThreatBar then B.Off(plate.FlowThreatBar) end
+    local own = ns.plateOwn and ns.plateOwn.Of(plate)
+    if own then ns.plateSlim.Threat(own, nil) end
+end
 -- o: K.now; target: it's your target's. -> true: drawn; false: nothing to show; nil: can't be drawn on this game (the
 -- badge then)
 function B.Update(plate, unit, o, target)
+    local own = ns.plateOwn and ns.plateOwn.Of(plate)
+    if own then return B.OnOwn(own, plate, unit, o, target) end      -- (26.53.98: Flow's own nameplate has it as a line)
     local f = plate.FlowThreatBar
     if not B.Read(work, unit, o) then B.Off(f) return false end
     if not f then

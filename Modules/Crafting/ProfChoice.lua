@@ -4,10 +4,7 @@
 -- sense ... it's almost like this should just be a check mark ... should we buy the mats or just gather the mats? And if
 -- the user doesn't have the gathering thing, then it's not even really an option." So the menus have ticks (PC.Ticks):
 --   a gathering profession   one tick a craft that uses what it brings: "Keep herbs for Alchemy". Nothing else.
---   a craft                  its aim, and "Buy what's missing at the auction house"
--- (26.53.98) "I love this concept of use what I carry, keep pace with my level, push to the cap ... these should be showing
--- up in that menu ... what am I aiming at?" A craft's aim (CraftAim.lua, CA.AIMS) and "Not now" stand where "Level it" was:
--- two answers to one question were saved, and only one was shown in each place.
+--   a craft                  "Level it" and "Buy what's missing at the auction house"
 -- They're another way to say the same saved choice, asgo, fast or notnow, below. What's kept always went by the craft's
 -- choice, so "Keep herbs for Alchemy" IS Alchemy's choice (PC.Tied); only a craft that lives on something else too has a
 -- note of its own (PC.SIDE, ns.db.prof.sellFrom: fish sold while Cooking goes on with meat).
@@ -39,14 +36,12 @@ ns.profChoice = PC
 PC.ASGO, PC.FAST, PC.NOTNOW = "asgo", "fast", "notnow"
 PC.GATHER = { Mining = true, Herbalism = true, Skinning = true, Fishing = true }
 -- The ticks' words, the same wherever they show (menus, Flow Professions' buttons, professions mode).
-PC.AIM = "Aim"
-PC.AIMS = { "carry", "pace", "cap", "notnow" }   -- (the default first; CraftAim.lua has their words)
+PC.LEVEL = "Level it"
 PC.BUY = "Buy what's missing at the auction house"
 PC.SOLD = "Not kept: Flow Seller sells it or lists it."
 PC.NO_STEPS = "No steps for it: tick it in Flow Professions"
 PC.WHAT = { Mining = "ore", Herbalism = "herbs", Skinning = "leather", Fishing = "fish" }
-PC.CARRY_TIP = "\"Use what I carry\" buys nothing. Choose \"Keep pace\" or \"Push to the cap\" to have it bought."
-PC.MODE_TIP = "Professions mode is raising it to 300 now. This is its aim after that."
+PC.LEVEL_TIP = "On: its materials are kept, and its steps are on your route. Off: they're sold, and it has no steps."
 PC.BUY_TIP = "On: what you're short of is bought there, as steps with their price (each waits until you can pay). Off: only what you gather or loot."
 -- Crafting partners of each gathering profession (Professions.lua's CRAFTS_FOR itself, 26.51.37), and back.
 PC.CRAFTS_FOR = ns.professions.CRAFTS_FOR
@@ -127,10 +122,8 @@ end
 -- "Buy what it needs", and its materials are kept, whatever you chose here; your choice is back after.
 function PC.Of(prof)
     local PF = ns.profFocus
-    return PF and PF.Choice(prof) or PC.Mine(prof)
-end
--- Your own, professions mode or not.
-function PC.Mine(prof)
+    local mode = PF and PF.Choice(prof)
+    if mode then return mode end
     local pr = db()
     local saved = pr and pr.choice and pr.choice[prof]
     if saved == PC.ASGO or saved == PC.FAST or saved == PC.NOTNOW then return saved end
@@ -139,17 +132,6 @@ function PC.Mine(prof)
     return ok and m or PC.ASGO
 end
 function PC.Saved(prof) local pr = db(); return pr and pr.choice and pr.choice[prof] or nil end
--- (26.53.98) Once a character: "Level it fast" went for 300 whatever the aim beside it said, so that's its aim now. From
--- then on "Keep pace" with the buying tick on is a choice of its own: bought up to your level's skill.
--- Pure. choices, aims: { [prof] = saved }; the aims are changed.
-function PC.CarryAims(choices, aims)
-    for prof, m in pairs(choices or {}) do if m == PC.FAST then aims[prof] = "cap" end end
-end
-ns:OnLoad(function(saved)
-    if saved.prof.aimed then return end
-    PC.CarryAims(saved.prof.choice, saved.crafting.aim)
-    saved.prof.aimed = true
-end)
 function PC.IsFast(prof) return PC.Of(prof) == PC.FAST end
 function PC.IsNotNow(prof) return PC.Of(prof) == PC.NOTNOW end
 -- Any profession on Fast? (names: a list to look in; nil: every profession of yours)
@@ -238,7 +220,6 @@ function PC.Set(prof, mode)
     local moves = PC.Partners(prof, mode,
         function(n) return has(n) or planned(n) or PC.Of(n) ~= PC.NOTNOW end, PC.Of, has)
     apply(prof, mode)
-    if mode == PC.FAST then ns.craftAim.Store(prof, ns.craftAim.Get(prof)) end   -- (never "Use what I carry", which buys nothing)
     if pr.mustBuy then pr.mustBuy[prof] = nil end
     for name, m in pairs(moves) do apply(name, m) end
     -- Fast puts its steps on the route ("I want professions on my route").
@@ -246,33 +227,9 @@ function PC.Set(prof, mode)
         pcall(ns.nav.SetKind, ns.nav, "professions", true)
     end
     if ns.professions and ns.professions.Changed then ns.professions.Changed() end
-    PC.Shown()
+    if PC.ForgetPlans then PC.ForgetPlans() end
     PC.Refresh()
     return true, moves
-end
--- Every place on the screen that says it, at once: Flow Professions' buttons and the goal box.
-function PC.Shown()
-    if PC.ForgetPlans then PC.ForgetPlans() end
-    if ns.professions then ns.professions:FillChoices() end
-    local H = ns.craftHint
-    if H and H.Refresh then pcall(H.Refresh, H) end
-end
--- An aim was picked for a craft (CraftAim.lua, CA.Set): the choice that goes with it.
---   Not now -> notnow. Use what I carry -> nothing bought. The others keep the buying as it is; with no gathering
---   profession for a craft of yours they start it (PC.CantGather: their tooltips and the line under them say so first).
-function PC.Aimed(prof, key)
-    if key == PC.NOTNOW then return PC.Set(prof, PC.NOTNOW) end
-    local was, alone = PC.Mine(prof), PC.CantGather(prof) ~= nil
-    ns.craftAim.Store(prof, key)
-    local want = key ~= "carry" and (was == PC.FAST or alone) and PC.FAST or PC.ASGO
-    if want == was then PC.Shown() return true end
-    PC.Set(prof, want)
-    if want == PC.FAST then
-        db().mustBuy = db().mustBuy or {}
-        db().mustBuy[prof] = true
-        PC.Shown()
-    end
-    return true
 end
 -- The route is worked out again (a test stands in for it).
 function PC.Refresh()
@@ -283,25 +240,23 @@ end
 --   n, worth: materials kept for it alone (Not now: those sold); plan: Fast's { total, buys } (nil: none yet);
 --   have: your gold (copper; nil: not known)
 -- (0.35.1040) Fast says whether you can pay: "you have 3g: 1g 20s short; the route waits for it".
--- aim: its aim (CraftAim.lua)
-function PC.EffectText(prof, mode, n, worth, money, plan, have, aim)
+function PC.EffectText(prof, mode, n, worth, money, plan, have)
     money = money or ns.Money
-    local lead = prof .. ": " .. ns.craftAim.Text(ns.craftAim.Of(mode, aim)):gsub("^%u", string.lower)
     if mode == PC.NOTNOW then
         if (n or 0) > 0 then
-            return string.format("%s: not now: %d material%s will be sold%s. No steps for it until you choose another aim.", prof, n, n == 1 and "" or "s",
+            return string.format("%s: not now: %d material%s will be sold%s. No steps for it until you tick it again.", prof, n, n == 1 and "" or "s",
                 (worth or 0) > 0 and (", worth about " .. tostring(money(worth))) or "")
         end
-        return string.format("%s: not now: nothing is kept for it, and no steps for it until you choose another aim.", prof)
+        return string.format("%s: not now: nothing is kept for it, and no steps for it until you tick it again.", prof)
     elseif mode == PC.FAST then
         if plan and (plan.total or 0) > 0 then
-            return string.format("%s, buying what's missing: about %s at the auction house to reach %d (%d thing%s to buy), on your route%s.", lead,
+            return string.format("%s: levelled, buying what's missing: about %s at the auction house to reach %d (%d thing%s to buy), on your route%s.", prof,
                 tostring(money(plan.total)), plan.target or 0, plan.buys or 0, (plan.buys or 0) == 1 and "" or "s",
                 PC.GoldNote(plan.total, have, money))
         end
-        return lead .. ". What it's missing is bought at the auction house, as steps on your route."
+        return string.format("%s: levelled: what it's missing is bought at the auction house, as steps on your route.", prof)
     end
-    return lead .. ". Its materials are kept; nothing is bought for it."
+    return string.format("%s: levelled: its materials are kept; nothing is bought for it.", prof)
 end
 -- Pure: the same for a gathering profession. kept: the crafts it's kept for; off: it has no steps
 function PC.GatherText(prof, kept, off)
@@ -360,7 +315,7 @@ function PC.Effect(prof)
     end
     local plan = mode == PC.FAST and PC.FastPlan and select(2, pcall(PC.FastPlan, prof)) or nil
     return PC.EffectText(prof, mode, n, worth, ns.auction and ns.auction.Money or nil, type(plan) == "table" and plan or nil,
-        GetMoney and GetMoney() or nil, ns.craftAim.Get(prof))
+        GetMoney and GetMoney() or nil)
 end
 
 -- Pure: the plan without professions you chose Not now for.
@@ -385,14 +340,14 @@ function PC.Gathers(craft, q)
 end
 -- What the ticks go by, as it is now.
 local function picked(prof) local PF = ns.profFocus; return PF ~= nil and PF.Picked(prof) end
-local NOW = { of = PC.Of, aim = function(prof) return ns.craftAim.Get(prof) end, has = has, mode = picked,
+local NOW = { of = PC.Of, has = has, mode = picked,
     sold = function(g, craft) local s = db() and db().sellFrom; return s ~= nil and s[g] ~= nil and s[g][craft] == true end,
     must = function(prof) local m = db() and db().mustBuy; return m ~= nil and m[prof] == true end }
 
 -- Pure: a profession's rows, always the same ones in the same order.
---   q: { of(prof) -> the choice, aim(prof), has(prof), sold(gatherer, craft), must(prof), mode(prof): professions mode is raising it }
---   -> { { id, text, on (nil: only words), radio, aim, off = greyed, gone = not shown now, tip, craft } }
--- must: choosing the aim itself started the buying, because there's no gathering profession for it. Then buying isn't a tick,
+--   q: { of(prof) -> the choice, has(prof), sold(gatherer, craft), must(prof), mode(prof): professions mode is raising it }
+--   -> { { id, text, on (nil: only words), off = greyed, gone = not shown now, tip, craft } }
+-- must: "Level it" itself started the buying, because there's no gathering profession for it. Then buying isn't a tick,
 -- only a line. A choice made before keeps its tick, with the line beside it: nobody's gold is spent without them seeing it.
 function PC.Ticks(prof, q)
     q = q or NOW
@@ -406,8 +361,8 @@ function PC.Ticks(prof, q)
             local tip
             if not mine then tip = string.format("You don't have %s yet: only what its first points take is kept, the rest is sold.", craft)
             elseif own then tip = string.format("Off: %s is sold, and %s goes on with the rest of its materials.", what, craft)
-            else tip = string.format("Off is \"Not now\" as %s's aim: nothing is kept for it, and it has no steps.", craft) end
-            if own and not kept then tip = string.format("%s's aim is \"Not now\", so nothing is kept for it.", craft) end
+            else tip = string.format("The same as %s's \"%s\": off, it isn't levelled either.", craft, PC.LEVEL) end
+            if own and not kept then tip = string.format("%s isn't levelled now, so nothing is kept for it.", craft) end
             if q.mode(craft) then tip = "Professions mode is raising " .. craft .. " now: its materials are kept." end
             out[#out + 1] = { id = "keep:" .. craft, craft = craft, side = own, tip = tip, off = q.mode(craft) or own and not kept or false,
                 on = kept and not (own and not q.mode(craft) and q.sold(prof, craft)),
@@ -419,25 +374,16 @@ function PC.Ticks(prof, q)
         out[#out + 1] = { id = "nosteps", text = PC.NO_STEPS, gone = q.of(prof) ~= PC.NOTNOW, tip = "It has no steps on your route. Click: Flow Professions." }
         return out
     end
-    local aim, mode, buy = q.aim(prof), q.mode(prof), q.of(prof) == PC.FAST
-    local buys = mode or aim == "pace" or aim == "cap"   -- (the aims that can)
-    local words = PC.CantGather(prof, q)
-    for _, key in ipairs(PC.AIMS) do
-        out[#out + 1] = { id = "aim:" .. key, aim = key, radio = true, on = key == aim, off = mode, text = ns.craftAim.Text(key),
-            tip = mode and PC.MODE_TIP or ns.craftAim.Tip(prof, key) }
-    end
-    out[#out + 1] = { id = "buy", text = PC.BUY, on = buy, off = not buys, tip = aim == "carry" and not mode and PC.CARRY_TIP or PC.BUY_TIP,
-        gone = words ~= nil and not mode and (not buys or buy and q.must(prof)) }
-    out[#out + 1] = { id = "nogather", gone = not words, text = not words and ""
-        or not buys and string.format("You don't gather %s: to keep pace or reach the cap, they're bought.", words)
-        or not buy and string.format("You don't gather %s: without buying, only what you loot is used.", words)
+    local m, mode = q.of(prof), q.mode(prof)
+    local level, buy = m ~= PC.NOTNOW, m == PC.FAST
+    local none = q.has(prof) and not PC.Gathers(prof, q)
+    local words = none and PC.WHAT[PC.GATHER_FOR[prof][1]] or nil
+    out[1] = { id = "level", text = PC.LEVEL, on = level, off = mode, tip = mode and "Professions mode is raising it now." or PC.LEVEL_TIP }
+    out[2] = { id = "buy", text = PC.BUY, on = buy, off = not level, tip = PC.BUY_TIP, gone = none and not mode and (not level or buy and q.must(prof)) }
+    out[3] = { id = "nogather", gone = not none, text = not none and "" or (level and not buy)
+        and string.format("You don't gather %s: without buying, only what you loot is used.", words)
         or string.format("You don't gather %s, so its materials are bought.", words) }
     return out
-end
--- What a craft of yours needs and nothing of yours gathers ("herbs"), or nil.
-function PC.CantGather(prof, q)
-    q = q or NOW
-    return not PC.GATHER[prof] and q.has(prof) and not PC.Gathers(prof, q) and PC.WHAT[PC.GATHER_FOR[prof][1]] or nil
 end
 local function tick(prof, id)
     for _, r in ipairs(PC.Ticks(prof)) do if r.id == id then return r end end
@@ -469,6 +415,14 @@ function PC.SetSoldFrom(g, craft, on)
     if ns.professions and ns.professions.Changed then ns.professions.Changed() end
     PC.Refresh()
 end
+-- "Level it", ticked: gathered for; with no gathering profession for a craft of yours, bought for.
+function PC.LevelOn(prof)
+    if not (has(prof) and not PC.Gathers(prof, NOW)) then return PC.Set(prof, PC.ASGO) end
+    if not PC.Set(prof, PC.FAST) then return false end
+    db().mustBuy = db().mustBuy or {}
+    db().mustBuy[prof] = true
+    return true
+end
 -- A click on a row.
 function PC.Toggle(prof, id)
     local r = tick(prof, id)
@@ -476,8 +430,8 @@ function PC.Toggle(prof, id)
     if id == "nosteps" then ns.professions:Open() return end
     if r.on == nil or r.off then return end
     if r.side then PC.SetSoldFrom(prof, r.craft, r.on)
-    elseif r.aim then ns.craftAim.Set(prof, r.aim)
-    elseif r.craft then PC.Set(r.craft, r.on and PC.NOTNOW or PC.ASGO)
+    elseif r.craft or id == "level" then
+        if r.on then PC.Set(r.craft or prof, PC.NOTNOW) else PC.LevelOn(r.craft or prof) end
     elseif id == "buy" then
         if picked(prof) then ns.profFocus.SetBuy(not r.on) else PC.Set(prof, r.on and PC.ASGO or PC.FAST) end
     end
@@ -489,9 +443,8 @@ function PC.MenuItems(prof, after)
     focus.indent = true
     local items = { focus }
     for i, first in ipairs(PC.Ticks(prof)) do
-        if first.aim and i == 1 then items[#items + 1] = { text = PC.AIM, disabled = true, caption = true, indent = true } end
         local link = first.id == "nosteps"
-        local it = { tick = first.id, stay = not link, minor = true, indent = true, radio = first.radio }
+        local it = { tick = first.id, stay = not link, minor = true, indent = true }
         function it.refresh(row)
             local r = PC.Ticks(prof)[i]
             row.text, row.tip, row.checked, row.gone = r.text, r.tip, r.on, r.gone or false
@@ -506,11 +459,11 @@ function PC.MenuItems(prof, after)
     end
     return items
 end
--- The aim, or what's kept, in a word or two, for a button.
-PC.WORD = { carry = "Carry", pace = "Pace", cap = "Cap", notnow = "Not now" }
+-- The choice in a word or two, for a button.
 function PC.Short(prof)
     if not PC.GATHER[prof] then
-        return PC.WORD[ns.craftAim.Get(prof)] .. (PC.Mine(prof) == PC.FAST and ", buy" or "")
+        local m = PC.Of(prof)
+        return m == PC.NOTNOW and "Not now" or m == PC.FAST and "Level, buy" or PC.LEVEL
     end
     local n, on = 0, #PC.KeptFor(prof)
     for _, r in ipairs(PC.Ticks(prof)) do if r.craft then n = n + 1 end end
@@ -541,30 +494,16 @@ function PC.RouteMenuItems(skip)
     return items
 end
 
--- /flow profchoice <name> carry | pace | cap | off | buy | nobuy | plan (and the words of before: asgo, level, fast, notnow)
--- Pure: a line's word -> an aim, and the buying (true, false, nil: leave it). "fast" was the cap, bought for; "asgo"
--- after it is what it was before it: nothing bought, and no aim for the cap.
-function PC.Word(a, bought)
-    local function says(w) return a:find(w, 1, true) ~= nil end
-    if says("nobuy") then return nil, false end
-    if says("fast") then return "cap", true end
-    if says("buy") then return nil, true end
-    if says("not") or says("off") then return PC.NOTNOW end
-    for _, k in ipairs({ "carry", "pace", "cap" }) do if says(k) then return k end end
-    if says("asgo") or says("as i go") or says("level") then return bought and "carry" or nil, false end
-end
+-- /flow profchoice <name> level | buy | off | plan (and their words of before: asgo, fast, notnow)
 ns.commands.profchoice = function(arg)
     local a = (arg or ""):lower()
     for _, name in ipairs({ "Mining", "Herbalism", "Skinning", "Fishing", "Blacksmithing", "Engineering", "Alchemy",
                             "Leatherworking", "Tailoring", "Enchanting", "First Aid", "Cooking" }) do
         if a:find(name:lower(), 1, true) then
-            local aim, buy = PC.Word(a:gsub(name:lower(), "", 1), PC.Mine(name) == PC.FAST)
-            if PC.GATHER[name] then
-                if aim == PC.NOTNOW or buy == false then PC.Set(name, aim == PC.NOTNOW and aim or PC.ASGO) end
-            else
-                if aim then ns.craftAim.Set(name, aim) end
-                if buy ~= nil then PC.Set(name, buy and PC.FAST or PC.ASGO) end
-            end
+            local mode = (a:find("fast", 1, true) or a:find("buy", 1, true)) and PC.FAST
+                or (a:find("not", 1, true) or a:find("off", 1, true)) and PC.NOTNOW
+                or (a:find("go", 1, true) or a:find("level", 1, true)) and PC.ASGO or nil
+            if mode then PC.Set(name, mode) end
             if a:find("plan", 1, true) then
                 local okP, plan = pcall(PC.FastPlan, name)
                 local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}
@@ -577,7 +516,7 @@ ns.commands.profchoice = function(arg)
         end
     end
     for _, n in ipairs(PC.Names()) do ns:Print(PC.Effect(n)) end
-    ns:Print("/flow profchoice <profession> carry | pace | cap | off | buy | nobuy | plan")
+    ns:Print("/flow profchoice <profession> level | buy | off | plan")
 end
 
 -------------------------------------------------------------------------------
@@ -718,8 +657,7 @@ function PC.DiagLines()
                 tostring(o.keepFor), #gold > 0 and table.concat(gold, "+") or "none")
         end
         for g, crafts in pairs(pr.sellFrom or {}) do if crafts[prof] then how = how .. ", what " .. g .. " brings sold" end end
-        if pr.mustBuy and pr.mustBuy[prof] then how = how .. ", buying came with the aim" end
-        if not PC.GATHER[prof] then how = how .. ", aim " .. ns.craftAim.Get(prof) .. " (saved " .. tostring(ns.db.crafting.aim[prof]) .. ")" end
+        if pr.mustBuy and pr.mustBuy[prof] then how = how .. ", buying came with Level it" end
         local okE, effect = pcall(PC.Effect, prof)
         out[#out + 1] = string.format("  %s: %s (%s); sold, not kept: %s; %s", prof, PC.Of(prof), how,
             tostring(PC.IsNotNow(prof)), okE and tostring(effect) or ("effect failed: " .. tostring(effect)))

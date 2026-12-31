@@ -109,16 +109,10 @@ ns:Register("test", "step menu: your other professions are one entry, each with 
         t:ok(others ~= nil, "one entry for the others")
         local names = {}
         for _, it in ipairs(others and others.sub or {}) do
-            if it.caption and it.text ~= ns.profChoice.AIM then names[#names + 1] = it.text; t:ok(not it.text:find("What to do", 1, true), "only its name") end
+            if it.caption then names[#names + 1] = it.text; t:ok(not it.text:find("What to do", 1, true), "only its name") end
         end
         t:eq(table.concat(names, ","), "Herbalism,Skinning,First Aid,Cooking", "the ones you have, not Alchemy or Leatherworking")
         for _, name in ipairs(names) do t:ok(find(others.sub, "Focus on " .. name) ~= nil, "Focus on " .. name) end
-        local aims = 0
-        for _, it in ipairs(others and others.sub or {}) do
-            t:ok(not tostring(it.text):find("as I go", 1, true) and not tostring(it.text):find("Don't level", 1, true), "none of the words of before")
-            if it.text == ns.profChoice.AIM then aims = aims + 1 end
-        end
-        t:eq(aims, 2, "an aim for each craft, none for what you gather")
         t:eq(ns.menu.SectionState(others and others.sub or {}), nil, "and no \"3 of 9\" beside it")
         t:eq(N.ProfMenuItems()[3].text, SM.MINE, "with none clicked: My professions")
     end) end)

@@ -475,7 +475,7 @@ end
 local function hide(unit)
     local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
     if plate and plate.FlowThreat then plate.FlowThreat:Hide() end
-    if plate and plate.FlowThreatBar then P.bar.Off(plate.FlowThreatBar) end
+    P.bar.Away(plate)
 end
 
 -- (26.52.88) The bar, unless you'd rather have the badge.
@@ -494,7 +494,7 @@ function P.DrawBar(plate, unit, group, target)
     local ok, drawn = pcall(P.bar.Update, plate, unit, group, target)
     if ok then return drawn end
     P.Failed(drawn)
-    P.bar.Off(plate.FlowThreatBar)
+    P.bar.Away(plate)
     return nil
 end
 
@@ -504,7 +504,7 @@ local function update(unit, wanted, tank, group, target)
     if not plate then return end
     local attack = wanted and ns.rotation.Yes(UnitCanAttack("player", unit), false)
     if not (attack and not P.Badge()) then
-        if plate.FlowThreatBar then P.bar.Off(plate.FlowThreatBar) end
+        P.bar.Away(plate)
     else
         local drawn = P.DrawBar(plate, unit, group, plate == target)
         if drawn ~= nil then

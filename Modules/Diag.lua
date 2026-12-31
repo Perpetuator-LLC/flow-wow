@@ -468,6 +468,10 @@ function D:Snapshot(reason, spread)
         { "stops", function() if c.stops then c.stops("") end end },
         { "meters", function() if c.meters then c.meters("") end end },
         { "threat", function() if c.threat then c.threat("") end end },
+        { "nameplates", function()
+            for _, l in ipairs(ns.plateOwn.Lines()) do print(l) end
+            for _, l in ipairs(ns.bars.Lines()) do print(l) end
+        end },
         { "combo points", function() if c.combo then c.combo("") end end },
         { "zones", function() if c.zones then c.zones("") end end },
         { "forms", function() if c.forms then c.forms() end end },

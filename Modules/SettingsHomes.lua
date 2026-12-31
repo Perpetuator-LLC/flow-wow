@@ -75,7 +75,7 @@ for _, p in ipairs({ "Short item tooltips", "How many you have", "How you got an
 local GAME = "on the game's own windows, chat or nameplates"
 for _, p in ipairs({ "A Copy button on the chat", "Clickable web addresses", "Keep what you typed", "Your whispers back",
     "Flow buttons on WoW's windows", "Search box on the macro", "A dark band behind the game's red",
-    "Combo points on your target's", "Your threat on enemy", "Show threat on your own", "A small threat badge", "Keep click-cast macros",
+    "Flow's own slim nameplates", "Combo points on your target's", "Your threat on enemy", "Show threat on your own", "A small threat badge", "Keep click-cast macros",
     "Wait for me before starting an escort" }) do general(p, GAME) end
 local ALL = "every Flow window and the whole game"
 for _, p in ipairs({ "Flow's menus open in a fight", "Restart WoW's sound", "Ease off in raids" }) do general(p, ALL) end
