@@ -419,11 +419,13 @@ function FK.Lines(k, ctrl)
     end
     return out
 end
--- The Fishing step's short tooltip (StepTip.lua): what to put on to fish here, the one line that changes what you do now.
+-- The Fishing step's short tooltip (StepTip.lua), one line: what to put on to fish here, when here is where it goes
+-- (26.53.96); else why it goes where it does (FishPlan.lua).
 ns:Register("stepNote", "fishing", { rank = 32, now = function(goal)
     if goal.key ~= "skill:Fishing" then return nil end
     local k = FK.Here()
-    return k and k.way and k.way.use and (FK.Words(k.way) .. ".") or nil
+    if k and k.way and k.way.use and k.zone == (goal.fishZone or k.zone) then return FK.Words(k.way) .. "." end
+    return goal.fishZone and ns.fishPlan.Line() or nil
 end })
 -- What says whether the answer is another one.
 function FK.Sig(k)
@@ -469,11 +471,12 @@ ns:Register("action", "fish:boost", { order = 15, get = FK.Step })
 -------------------------------------------------------------------------------
 -- What the game did, for the next save to settle it
 -------------------------------------------------------------------------------
--- Pure: what a red message says about fishing: "low" (and the number it names), "away" (it got away), or nil.
+-- Pure: what a message says about fishing: "low" (and the number it names), "away" (it got away), "early" (nothing was on
+-- the hook yet), or nil.
 -- g: the game's own words
 function FK.Refusal(msg, g)
     if type(msg) ~= "string" then return nil end
-    for _, e in ipairs({ { g.SPELL_FAILED_FISHING_TOO_LOW, "low" }, { g.ERR_FISH_ESCAPED, "away" } }) do
+    for _, e in ipairs({ { g.SPELL_FAILED_FISHING_TOO_LOW, "low" }, { g.ERR_FISH_ESCAPED, "away" }, { g.ERR_FISH_NOT_HOOKED, "early" } }) do
         if type(e[1]) == "string" then
             local p = e[1]:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%%d?%$?d", "(%%d+)"):gsub("%%%d?%$?s", ".-")
             local _, to, n = msg:find("^" .. p .. "$")
@@ -498,7 +501,7 @@ ns:On("LOOT_OPENED", function()
 end)
 ns:On("UI_ERROR_MESSAGE", function(_, msg)
     local what, number = FK.Refusal(A.Safe(msg), _G)
-    if what then pcall(FK.Note, what, number) end
+    if what and what ~= "early" then pcall(FK.Note, what, number) end
 end)
 
 function FK.Diag()

@@ -305,6 +305,7 @@ function PF.Stop()
     local s = state()
     if not s.on then return end
     s.on, s.said = false, nil
+    ns.fishPlan.Stop()   -- (the water you picked was for this)
     local F = ns.focus
     ns:Print("Professions mode is off. Back to " .. ((F and F.Active and F.Active()) and "your custom route." or "your usual route."))
     changed("stopped")

@@ -146,12 +146,14 @@ end
 -- (blizzardwatch.com's fishing guide, from El's Anglin'). The six starting zones: from 25.
 ZL.CLEAN = { [1] = 75, [55] = 150, [130] = 225, [205] = 300, [330] = 425 }
 ZL.CLEAN_START = 25
+-- From which skill nothing gets away in a zone, or nil. z: its ZL.ZONES entry.
+function ZL.CleanOf(z) return z[2] == 1 and ZL.CLEAN_START or ZL.CLEAN[z[4]] end
 -- The colour of a zone's fishing line for someone with that Fishing skill: green nothing gets away, yellow
 -- some does, red nothing bites. z: its ZL.ZONES entry. skill nil (no Fishing, or not known): the plain blue.
 function ZL.FishColor(z, skill)
     if not skill then return ZL.FISH_COLOR[1], ZL.FISH_COLOR[2], ZL.FISH_COLOR[3], "plain" end
     if skill < z[4] then return 1, 0.1, 0.1, "red" end
-    local clean = z[2] == 1 and ZL.CLEAN_START or ZL.CLEAN[z[4]]
+    local clean = ZL.CleanOf(z)
     if clean and skill >= clean then return 0.25, 0.85, 0.25, "green" end
     return 1, 0.82, 0, "yellow"
 end

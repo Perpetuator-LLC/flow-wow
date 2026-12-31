@@ -365,14 +365,18 @@ end
 
 -- A lure step for a pole that's on with no lure (nil otherwise). The buff
 -- button shows it whenever the pole is on; the Flow key at a fishing spot.
+-- (26.53.96) Only where fish get away without it: "I don't know that there's much value in having a higher fishing level
+-- unless it gets you beyond where you miss" (FishPlan.lua). Water Flow doesn't know: as before.
 function X.LureStep(ctx)
     if not (ctx and ctx.pole) or lured() or channeling("Fishing") then return nil end
+    local helps = ns.fishPlan.LureHelps()
+    if helps == false then return nil end
     local id = X.BestLure(count, usable)
     if not id then return nil end
     local name = (A.ItemInfo and A.ItemInfo(id)) or "a lure"
     return { type = "item", item = "item:" .. id, targetSlot = MAIN, icon = itemIcon(id), fish = true,
              label = "Put " .. name .. " on your pole",
-             reason = "Your fishing pole has no lure on it" }
+             reason = helps and "Fish get away here without one" or "Your fishing pole has no lure on it" }
 end
 
 -- Fishing: a lure on the pole (best one you carry that you can use).

@@ -1032,39 +1032,30 @@ function SP:ToolGoal(prof)
     }, name
 end
 
--- A lure for a profession that uses one (Fishing: guide `lure`, the Shiny
--- Bauble), when you carry none. Optional and cheap: planned when its vendor
--- is roughly on the way (often the same one that sells the pole).
--- boost: the lure that makes the water where you are fishable (FishSkill.lua): bought first, whatever else you carry.
-function SP:LureGoal(prof, boost)
+-- A lure for a profession that uses one (Fishing: guide `lure`), only when it pays: fish get away where you're going, and
+-- it saves more time than buying it takes (26.53.96, FishPlan.lua). "Have me stop and get a bubble or whatever ... And only
+-- if I am missing things." It was a Shiny Bauble whenever you carried no lure.
+-- place: the profession's own answer to where it goes (registry "profSpots": buy, buyN, lure); nil: asked for here.
+function SP:LureGoal(prof, place)
     local g = ns:Get("profGuide", prof)
     if not (g and g.lure) then return nil end
-    if boost then
-        watched[boost.id] = true
-        local pts, _, sellers = vendorPoints(boost.id)
-        if boost.at then pts = { { map = boost.at.map, x = boost.at.x, y = boost.at.y } } end
-        return {
-            key = "buy:" .. boost.id, kind = "merchant", points = pts, npcs = boost.who and { boost.who } or sellers, cost = boost.price,
-            buys = SP.VendorBuys(boost.id, boost.name),
-            title = prof, text = "Buy " .. boost.name .. " (lure)", because = "The water here asks for more than your skill, and this makes it up.",
-            details = { string.format("On your pole it's %s.", ns.fishSkill.Gain(boost)), "Flow's key puts it on when you're fishing." },
-        }
+    for _, id in ipairs(ns.actions and ns.actions.LURES or { g.lure }) do watched[id] = true end
+    if not place then
+        local source, rank, _, unsure = ns:Get("profSpots", prof), A.Skill(prof)
+        local ok, res = pcall(source or function() end, rank)
+        place = rank and not unsure and ok and res or nil
     end
-    watched[g.lure] = true
-    for _, id in ipairs(ns.actions and ns.actions.LURES or { g.lure }) do
-        watched[id] = true
-        if count(id) > 0 then return nil end
-    end
-    local name = itemName(g.lure)
-    local pts, _, sellers = vendorPoints(g.lure)
-    if #pts == 0 then return nil end   -- nobody known sells it: just the tip
+    local boost, n = place and place.buy, place and place.buyN or 1
+    if not boost then return nil end
+    local pts, _, sellers = vendorPoints(boost.id)
+    if boost.at then pts = { { map = boost.at.map, x = boost.at.x, y = boost.at.y } } end
+    if #pts == 0 then return nil end
     return {
-        key = "buy:" .. g.lure, kind = "merchant", points = pts, npcs = sellers, cost = SP.Price(g.lure),
-        buys = SP.VendorBuys(g.lure, name),
-        title = prof, text = "Buy a " .. name .. " (lure)", optional = true, weight = 1.2,
-        because = string.format("Your %s is behind your level, and you carry no lure.", prof),
-        details = { g.tip or ("Catches more while your " .. prof .. " skill is low."),
-                    "Flow's key puts it on your pole when you're fishing." },
+        key = "buy:" .. boost.id, kind = "merchant", points = pts, npcs = boost.who and { boost.who } or sellers, cost = boost.price and boost.price * n,
+        buys = SP.VendorBuys(boost.id, boost.name, n),
+        title = prof, text = string.format("Buy %d %s (lure)", n, boost.name),
+        because = place.lure and string.format("Fish would get away in %s. %s", place.where, ns.fishPlan.LureWords(place.lure)) or "Fish would get away where you're going.",
+        details = { string.format("On your pole it's %s.", ns.fishSkill.Gain(boost)), "Flow's key puts it on when you're fishing." },
     }
 end
 
@@ -1806,9 +1797,12 @@ local function planProfession(prof, t, out, pause)
         end
         local tool, missing = SP:ToolGoal(prof)
         if tool then add(tool) end
-        local buy = place and place.buy
-        local lure = SP:LureGoal(prof, buy)
+        local lure = SP:LureGoal(prof, place or {})
         if lure then add(lure) end
+        -- (26.53.96) What comes before the water: the lure, and the next tier when its trainer or book is nearer.
+        local deps = {}
+        if lure then deps[1] = lure.key end
+        if place and place.train then deps[#deps + 1] = place.train end
         -- What to pick here, by name ("Pick Earthroot, Silverleaf or Peacebloom").
         local okP, picks = pcall(function() return SP.PickNames(SP.NodesHere(prof), rank, ns.nearby and ns.nearby.SkillUp) end)
         local what = okP and SP.NameList(picks) or nil
@@ -1819,10 +1813,9 @@ local function planProfession(prof, t, out, pause)
         if place then
             placeDetails = {}
             for _, d in ipairs(place.details or {}) do placeDetails[#placeDetails + 1] = d end
-            if g.tip then placeDetails[#placeDetails + 1] = g.tip end
         end
         add({ key = "skill:" .. prof, kind = "skill", prof = prof, points = points, area = (#points > 1) or nil,
-              anywhere = place and place.anywhere or nil, deps = buy and { "buy:" .. buy.id } or nil,
+              anywhere = place and place.anywhere or nil, deps = #deps > 0 and deps or nil, fishZone = place and place.zone or nil,
               text = (what and ("Pick " .. what .. ": ") or "") .. string.format("%s %d -> %d", prof == "Fishing" and "Fish" or prof, rank, t.target)
                   .. (t.zone and string.format(t.ahead and (" (%s in " .. t.ahead .. " needs %d)") or " (%s here needs %d)", t.zone, t.target)
                       or (place and place.where and (", " .. place.where)) or ""),

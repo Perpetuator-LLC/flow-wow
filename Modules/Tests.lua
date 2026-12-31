@@ -2711,17 +2711,14 @@ ns:Register("test", "actions: any fishing step counts, not just the quest's", fu
     t:eq(P({ key = "99128:1", text = "Slimy Menace: 0 -> 7 Murloc slain" }), nil, "a kill quest isn't fishing")
 end)
 
-ns:Register("test", "skillplan: fishing suggests a lure", function(t)
-    local g = ns:Get("profGuide", "Fishing")
+ns:Register("test", "skillplan: a lure is a step only when where you're going makes it pay", function(t)
+    local g, SP = ns:Get("profGuide", "Fishing"), ns.skillPlan
     t:eq(g.lure, 6529, "Shiny Bauble is Fishing's lure")
-    local stop = ns.skillPlan:LureGoal("Fishing")
-    if stop then
-        t:eq(stop.key, "buy:6529", "buy step for the bauble")
-        t:ok(stop.optional, "optional: only when it's on the way")
-    else
-        t:ok(true, "no step: you carry a lure, or no known vendor")
-    end
-    t:eq(ns.skillPlan:LureGoal("Mining"), nil, "no lure for Mining")
+    t:eq(SP:LureGoal("Fishing", { where = "Undercity" }), nil, "nothing gets away there: no step, though you carry none")
+    local ok, stop = pcall(SP.LureGoal, SP, "Fishing")
+    t:ok(ok, "asked for where you are: " .. tostring(stop))
+    t:ok(not stop or stop.key:find("^buy:%d+$") and stop.because, "and one it does plan says why")
+    t:eq(SP:LureGoal("Mining"), nil, "no lure for Mining")
 end)
 
 ns:Register("test", "skillplan: Fishing paces with the water, crafting with your level", function(t)

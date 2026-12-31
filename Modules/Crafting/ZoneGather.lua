@@ -337,12 +337,29 @@ function ZG.Hides(ctx)
     return out, left > 0
 end
 
+-- (26.53.96) With Fishing in focus: where to level and where the catch is best, wherever you are; a click goes there.
+local function places()
+    local FP, out = ns.fishPlan, {}
+    local a = ns.profFocus.Picked("Fishing") and FP.Now()
+    for i, r in ipairs(a and a.lead and FP.Rows(a) or {}) do
+        local goes = r.p.zone == a.zone
+        out[i] = { id = "place" .. r.p.zone, first = true, apart = true, order = 10 - i, name = FP.HEAD[r.what] .. ": " .. r.p.name,
+            right = r.p.here and "here" or FP.Mins(r.p.sec), points = { r.p.pt }, goesThere = goes, picked = a.why == "pick" and goes or nil,
+            pick = function() FP.Pick(r.p.zone) end, lines = function()
+                local l = { { r.words }, { FP.SpotWords(r.p) } }
+                if r.also then l[#l + 1] = { "Best catch there too: " .. r.also } end
+                if goes then l[#l + 1] = { "Your Fishing step goes there.", ns.skinLog.COLOR.green } end
+                return l
+            end }
+    end
+    return out
+end
 -- Fish. (The needs and the catches are the first game's.)
 function ZG.Fish(ctx)
     local ZL = ns.mapZoneLevels
     local z = ZL and ZL.ZONES[ctx.zone]
     local need = z and z[4]
-    if not need then return {} end
+    if not need then return places() end
     local pts = {}
     for _, s in ipairs(ns.db.fishSpots or {}) do
         if ns.nav.ZoneOf(s.map) == ctx.zone then
@@ -358,15 +375,20 @@ function ZG.Fish(ctx)
     local rows, few = ZL.FishList(ctx.zone)
     local out = {}
     if k.way and k.way.use then
+        local FP, z4 = ns.fishPlan, { need = need, clean = ZL.CleanOf(z) }
         local words = FK.Do(k.way.use[1])
         for i = 2, #k.way.use do words = words .. ", " .. FK.Do(k.way.use[i]) end
         words = words:sub(1, 1):upper() .. words:sub(2)
         out[1] = { id = "way", first = true, apart = true, name = words:gsub(" %(.*", ""), right = #k.way.use == 1 and FK.Gain(k.way.use[1]) or string.format("%d things", #k.way.use), points = pts, lines = function()
             local l = { { string.format("The water here needs Fishing %d, you have %s.", need, have), ns.skinLog.COLOR.red }, { words .. " and fish here." } }
             for _, x in ipairs(FK.Lines(k, ns.nav.CtrlHeld())) do l[#l + 1] = x end
+            local more = 0
+            for _, b in ipairs(k.way.use) do more = more + b.amount end
+            l[#l + 1] = { "But " .. FP.MissWords(z4, math.max(need, ctx.rank + on + more)) .. " even so." }
             return l
         end }
     end
+    for _, p in ipairs(places()) do out[#out + 1] = p end
     for _, f in ipairs(rows or {}) do
         out[#out + 1] = { name = f.name, right = f.pct .. "%", up = able, order = f.pct, points = pts, lines = function()
             return {

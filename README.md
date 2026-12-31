@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Where to fish, and whether a lure is worth it** (26.53.96, not checked in game yet): with Fishing in focus its step's card and the Fishing tab of the Flow Router name the best place to level, the best for the
+  catch and one more, each with its reason; click one to go there. A lure is a step only where fish get away and it saves more time than it costs. Flow counts your casts, and until it has enough it says it goes by the first game's rule.
 - **Your professions as ticks** (26.53.95, not checked in game yet): "Keep herbs for Alchemy", "Level it", "Buy what's missing at the auction house", and "Focus on Fishing" to make your route
   one profession. Your choices from before stay as they were. Under "On your way" a left click has your custom route first.
 - **Who sent me this?** (26.53.94, not checked in game yet): an item's tooltip says who sent it, that it came back from the auction house unsold, whom you looted, or the quest, vendor or trade it's from, and how long ago.
@@ -624,10 +626,13 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   level, Flow tells you. Your custom route and your usual ticks wait untouched. Below it in the same section: how
   profession steps fit into your usual route (off, or on the minimap only, the route, a needle, a small arrow, an echo).
 - **How to fish here when your skill is too low** (26.53.61, not checked in game yet): a food or potion you carry, a lure you carry,
-  or one sold near you, with how much it gives and for how long. The Fishing step then stays in this zone, with the lure bought first,
-  and the fishing button offers the food before the first cast. Whether this game counts such a bonus isn't seen yet: Flow says
+  or one sold near you, with how much it gives and for how long, on the Flow Router's Fishing tab;
+  the fishing button offers the food before the first cast. Whether this game counts such a bonus isn't seen yet: Flow says
   so, and learns it from your catches.
-- **Where to fish** (26.52.3, not checked in game yet): the nearest water your Fishing can fish, by travel time. Flow
+- **Where to fish** (26.53.96, not checked in game yet): the best place to level is the one where your next points come soonest, the
+  trip, the casts and what gets away counted; the best catch is what an hour there brings, by your own catch or, as a guess, the first
+  game's records at today's prices. A lure is bought on the way only when it saves more time than it takes. When the next tier can be
+  learned nearer than the water, that comes first. Flow
   remembers each place you catch something, for all your characters; before that it goes by where fishing trainers stand
   (said to be a guess) or names a zone where any water does.
 - **Flow Crafting Plan**: your crafting professions in the order to work on them, each step set

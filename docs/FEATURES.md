@@ -431,6 +431,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.96** Where to fish: the best place to level, the best for the catch and one more, each with its reason; a lure is a step only where fish get away and it saves time; your casts are counted (caught, got away, too early) (not checked in game yet). *Focus on Fishing: the Fishing step's card, the Fishing tab of the Flow Router (click a place to go there)*
 - **26.53.95** Your professions as ticks: "Level it" and "Buy what's missing at the auction house" for a craft, "Keep herbs for Alchemy" for what you gather (fish sold while Cooking goes on), "Focus on Fishing" on each, and how the steps show in an entry of its own; it replaced the choice of three (not checked in game yet). *Right-click a profession's tab, line or arrow; Flow Professions, the button on a row; `/flow profchoice alchemy level | buy | off`*
 - **26.53.90** Make in a form that forbids crafting: the click takes you out of it first, then makes the thing; and the line under "make 7" says why the button says 4 (not checked in game yet). *Make beside the profession window; Make in Flow Batch; the Flow key*
 - **26.53.61** Fishing too low for a zone's water: what gets you there now, from your bags (a food, a lure) or a vendor near you, with how much and for how long; the fishing button offers the food before the first cast, and the Fishing step stays in this zone (not checked in game). *The Flow Router, the Fishing tab; Ctrl for the other ways*
@@ -438,7 +439,7 @@ list to walk through.
 - **26.53.11** A green recipe doesn't use up a material the levelling guide's better recipe takes when you only have to learn that one; the material names it and who sells it (not checked in game yet). *Point at the material; Flow Professions, point at a profession's button*
 - **26.53.11** Who sells a recipe is learned from the vendors you open, for the route's buying steps, and shared with `/flow places share` (not checked in game yet)
 - **26.52.3** Professions mode: tick which professions (or all) and the whole route is raising them, to 300, no quests, until you stop it; a cap or a high level area is said plainly; Buy what it needs is a tick (not checked in game). *The Flow menu, Professions; the violet bar under the Flow Tracker stops it; `/flow prof focus fishing|all|buy|off`*
-- **26.52.3** Where to fish: the nearest water your skill can fish, learned from your own catches (not checked in game). *Professions mode, Fishing*
+- **26.52.3** Places to fish are learned from your own catches (not checked in game). *Professions mode, Fishing*
 - **26.52.3** A profession's next tier (Journeyman Cooking) is a route step under the Trainers tick, on by default (not checked in game). *The Flow menu, Route, Trainers*
 - **0.35.1040** A profession's choice says more: Level it fast says how much gold you're short; the diagnostics list each profession's choice (not checked in game). *Flow Professions; `/flow profchoice <profession> plan`*
 - **0.35.1026** Level it fast: the cheapest way up from your skill, in order (learn, buy, make), with each thing's price at the cheaper of a vendor and the auction house and the total; the route buys for the whole path (not checked in game). *Flow Professions, point at a profession's Fast button; `/flow profchoice alchemy plan`*

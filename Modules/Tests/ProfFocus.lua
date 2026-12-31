@@ -1,4 +1,4 @@
--- Self-tests: professions mode (Crafting/ProfFocus.lua) and where to fish (Crafting/FishSpots.lua), 26.52.3.
+-- Self-tests: professions mode (Crafting/ProfFocus.lua) and the places to fish (Crafting/FishSpots.lua), 26.52.3.
 -- "Go get my fishing up right now, where is the closest to get my next level - this mode is no quests."
 
 local _, ns = ...
@@ -218,35 +218,11 @@ ns:Register("test", "professions mode: /flow prof focus", function(t)
     t:ok(pcall(PF.Lines) and pcall(ns.fishSpots.Lines), "the diagnostics' lines")
 end)
 
-ns:Register("test", "fishing: the nearest water your skill can fish, and it holds", function(t)
-    local FS = ns.fishSpots
-    local Z = ns.mapZoneLevels.ZONES
-    t:eq(FS.Need(1441, Z), 130, "Thousand Needles' water asks for 130")
-    t:eq(FS.Need(1418, Z), nil, "the Badlands have none")
-    local near = { key = "near", need = 130, sec = 60, learned = true }
-    local far = { key = "far", need = 1, sec = 200, learned = true }
-    t:eq(FS.Choose({ near, far }, 87).key, "far", "at 87, the near water can't be fished: the next one")
-    t:eq(FS.Choose({ near, far }, 160).key, "near", "at 160 it can: the nearest")
-    t:eq(FS.Choose({ near }, 87), nil, "none you can fish: none")
-    local guess = { key = "guess", need = 1, sec = 100 }
-    t:eq(FS.Choose({ guess, { key = "known", need = 1, sec = 110, learned = true } }, 50).key, "known", "a place you've caught fish beats a guess about as far")
-    t:ok(not FS.Can({ need = nil }, 300) and FS.Can({ need = nil, learned = true }, 1), "a zone Flow doesn't know: only where you did catch something")
-    -- It doesn't swing between two as you walk.
-    local a, b = { key = "a", need = 1, sec = 100, learned = true }, { key = "b", need = 1, sec = 90, learned = true }
-    t:eq(FS.Choose({ a, b }, 50, "a").key, "a", "a little nearer: you keep the one you're heading for")
-    b.sec = 50
-    t:eq(FS.Choose({ a, b }, 50, "a").key, "b", "much nearer: it changes")
-    t:ok(type(ns:Get("profSpots", "Fishing")) == "function", "the skill plan asks it where to fish")
-    local ok, res = pcall(FS.Spots, 1)
-    FS.Forget()
-    t:ok(ok, "asked for real, from where you stand: " .. tostring(not ok and res or ""))
-    t:ok(not ok or res == nil or #res.points > 0 or res.blockedBy, "a place, or why there's none")
-end)
-
 ns:Register("test", "fishing: a catch is kept as a spot, once", function(t)
     local FS, N = ns.fishSpots, ns.nav
     with(ns.db, "fishSpots", {}, function()
         with(N, "ToWorld", function(_, _, x, y) return 1, x * 1000, y * 1000 end, function()
+            t:ok(FS.Need(1441, ns.mapZoneLevels.ZONES) == 130 and FS.Need(1418, ns.mapZoneLevels.ZONES) == nil, "Thousand Needles' water asks for 130, the Badlands have none")
             t:ok(FS.Note({ map = 1413, x = 0.5, y = 0.5, cont = 1, wx = 500, wy = 500 }), "a new one")
             t:ok(not FS.Note({ map = 1413, x = 0.51, y = 0.5, cont = 1, wx = 510, wy = 500 }), "10 yards on: the same")
             t:ok(FS.Note({ map = 1413, x = 0.7, y = 0.5, cont = 1, wx = 700, wy = 500 }), "200 yards on: another")

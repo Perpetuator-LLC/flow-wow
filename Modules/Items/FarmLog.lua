@@ -490,6 +490,20 @@ function F.Counted(d)
     return out
 end
 
+-- What you've fished in all the days kept, by zone (26.53.96, FishPlan.lua). -> { [zone's name] = { [itemID] = n } }
+function F.Fished(d)
+    local out = {}
+    for _, zones in pairs(d or days()) do
+        for zone, c in pairs(zones) do
+            for id, n in pairs(c.i and c.i.fishing or {}) do
+                out[zone] = out[zone] or {}
+                out[zone][id] = (out[zone][id] or 0) + n
+            end
+        end
+    end
+    return out
+end
+
 -- (26.52.65) The zone that pays again: the best an hour with your lucky drops left out. "Hillsbrad Foothills 2.9g
 -- an hour" was half an hour and one Searing Blade worth 84.6s: true, and no use to somebody choosing where to farm.
 -- (26.53.16) The one rule for luck, everywhere: a thing that came once or twice (F.OFTEN), from a kill or a chest, and is

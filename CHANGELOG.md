@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.96
+
+Not checked in game yet:
+
+- **Focus on Fishing now says where to go, and why.** The Fishing step picks the water where your next points come soonest, with the trip counted in: often a city, not the lake beside you where most fish would get away. Its card names the best place to level, the best place for the catch and one more to level, each with one line of reasons: how far, what gets away, how long your points take or what an hour brings.
+- The same places stand at the top of the Fishing tab in the Flow Router while Fishing is in focus. Click one and your Fishing step goes there; click it again for Flow's own choice.
+- **A lure only when it pays.** Flow used to plan a Shiny Bauble whenever you carried no lure. Now it's a step only when fish get away where you're going and the lure saves more time than buying it takes, with how many to buy, the price and the time saved. Food and lures you carry are counted first. Where nothing gets away, the fishing button keeps your lure in your bags too.
+- **Flow counts your casts:** what you caught, what got away, how long a cast takes and how many catches a skill point needs. Until it has seen 20 fish on the hook somewhere it goes by the first game's rule for what gets away, and says so.
+- What the catch is worth goes by what you've fished there yourself, at today's prices. Without that it's a guess from the first game's records, and Flow calls it one.
+- When the next tier (Expert Fishing) can be learned nearer than the water, that comes first. If it can't be learned yet, the card says from which skill.
+
 ## 26.53.95
 
 Not checked in game yet:

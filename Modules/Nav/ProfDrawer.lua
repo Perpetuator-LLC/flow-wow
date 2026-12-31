@@ -138,7 +138,8 @@ end
 function PD.KindWords(k, capped)
     local T = ns.theme
     local name = k.name
-    if k.first then name = "|cff" .. T.good.hex .. name .. "|r"
+    if k.first then   -- (white: a place to fish your step doesn't go to)
+        if k.goesThere ~= false then name = "|cff" .. T.good.hex .. name .. "|r" end
     elseif k.apart or k.up == false then name = "|cff" .. T.muted.hex .. name .. "|r"
     elseif k.up and not capped then name = name .. " |cff" .. T.good.hex .. "+skill|r" end
     return name, k.right or (k.d and string.format("%d yd", math.floor(k.d + 0.5))) or ""
@@ -181,7 +182,9 @@ function PD.FillKind(tt, k, click)
         tt:AddLine(l[1], c and c[1] or 1, c and c[2] or 1, c and c[3] or 1, true)
     end
     if k.d then tt:AddLine(string.format("The nearest is %d yd away.", math.floor(k.d + 0.5)), 1, 1, 1, true) end
-    if click and k.near then
+    if click and k.pick then
+        tt:AddLine(k.picked and "Click: back to Flow's own choice." or "Click: make this your Fishing step.", T.muted[1], T.muted[2], T.muted[3], true)
+    elseif click and k.near then
         if M.OffShownMap(k.near) then
             tt:AddLine("That's not on the map you have open: right-click the map to zoom out and find it.", T.waypoint[1], T.waypoint[2], T.waypoint[3], true)
         end
@@ -405,6 +408,7 @@ function PD.ClickKind(line, button)
         return
     end
     if line.rest then return end
+    if line.kind and line.kind.pick then GameTooltip:Hide(); line.kind.pick(); PD.Again() return end   -- (a place to fish)
     local stop = line.kind and PD.KindStop(line.kind)
     if stop then ns.mapOverlay.HoldProf(stop) end
 end

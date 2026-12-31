@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.95; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.96; unchecked)
+- [ ] (26.53.96) Focus on Fishing (or tick it in Professions mode) and open its step's card. **See:** "Best to level", "Best catch" and "Also to level", each with how far and why; the arrow leads to the first (after the training step, if that's nearer). No Shiny Bauble step when the card says nothing should get away. **(unchecked)**
+- [ ] (26.53.96) The Fishing tab at the top of the Flow Router. **See:** the same places above the zone's fish. Click another one. **See:** its name turns green and the Fishing step goes there; click it again: back. Stop professions mode. **See:** they're gone. **(unchecked)**
+- [ ] (26.53.96) Fish about 25 casts in one place, let one bobber go, click one too early, then `/reload`. **See:** in the diagnostics, "professions mode", a line "casts in zone ..." with those numbers; "got away" above 0 if the game said a fish did, and few "broken off". The card then says "none of 25 fish got away there" (or how many did). **(unchecked)**
+- [ ] (26.53.96) With a lure in your bags, fish where the card says nothing gets away. **See:** the fishing button doesn't offer the lure. In water above your skill it does. **(unchecked)**
 - [ ] (26.53.95) `/flow profchoice` before the update if you can, then `/reload` and again. **See:** each profession does what it did: nothing newly bought, nothing newly sold at a vendor. **(unchecked)**
 - [ ] (26.53.95) Right-click Herbalism's tab in the Flow Router. **See:** "Focus on Herbalism", "Keep herbs for Alchemy" ("(for later)" without Alchemy), one grey line, then "My other professions" and "How profession steps show" with the way in use beside it; nothing says "What to do with". Tick and untick the herbs. **See:** the tick stays where you put it, the menu stays open, and herbs in your bags turn kept, then for sale. **(unchecked)**
 - [ ] (26.53.95) Under "My other professions", Fishing: untick "Keep fish for Cooking". **See:** the Flow Seller offers raw fish; meat is still kept. Tick it again. **(unchecked)**

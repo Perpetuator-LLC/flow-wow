@@ -2214,7 +2214,7 @@ local function errandSteps(pause)
                         tool.optional, tool.weight = true, 1.2
                         out[#out + 1] = tool
                     end
-                    -- A lure too (Shiny Bauble), from the same kind of vendor.
+                    -- A lure too, where fish would get away (FishPlan.lua).
                     local lure = ns.skillPlan and ns.skillPlan.LureGoal and ns.skillPlan:LureGoal(p.name)
                     if lure and not toolAdded[lure.key] then
                         toolAdded[lure.key] = true
