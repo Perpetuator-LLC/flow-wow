@@ -339,11 +339,17 @@ C.HOLD_PRICE = 24       -- steps whose way is priced, the furthest first; the re
 
 -- Pure: which steps hold a crossing. cross: its step (waits: how many wait over there; waitsPicked: some of them
 -- in a picked zone; cast); goals: the route's; o = { me, awayOf(goal), picked(goal), way(a, b) -> yards, inn (your
--- hearthstone's spot when it brings you back here, or nil) }
+-- hearthstone's spot when it brings you back here, or nil); ask(goal, spot, yards) -> true: it waits for this one, false:
+-- this one comes after, nil: the rule above says (FinishZone.lua) }
 -- -> { keys = the steps it waits for, far = { [key] = true } let go, farList = keys, n (steps far of themselves) }
+-- Pure: the yards coming back for a step at `at` costs once you've crossed.
+function C.BackYards(cross, board, inn, at, way)
+    if inn and not (cross.cast and cross.cast.kind == "hearth") then return C.CAST_YARDS + way(inn, at) end
+    return C.RIDE_BACK + (board and way(board, at) or 0)
+end
 function C.Holds(cross, goals, o)
     local me, board = o.me, not cross.cast and cross.points and cross.points[1] or nil
-    local steps, byKey, maybe = {}, {}, {}
+    local steps, byKey, maybe, far, n = {}, {}, {}, {}, 0
     for _, key in ipairs(C.HereKeys(goals, o.awayOf)) do byKey[key] = true end
     for _, g in ipairs(goals or {}) do
         -- (A travel step is part of the way to another; one that follows you is nowhere to come back to.)
@@ -357,14 +363,16 @@ function C.Holds(cross, goals, o)
             end
             if at then
                 steps[#steps + 1] = g
-                if d > C.HOLD_NEAR and not (o.stays and o.stays(g)) then maybe[#maybe + 1] = { g = g, at = at, d = d, picked = o.picked(g) and true or false } end
+                local say
+                if o.ask then say = o.ask(g, at, d) end
+                if say == false then far[g.key] = true; n = n + 1
+                elseif say == nil and d > C.HOLD_NEAR and not (o.stays and o.stays(g)) then maybe[#maybe + 1] = { g = g, at = at, d = d, picked = o.picked(g) and true or false } end
             end
         end
     end
     local waiting = cross.waits or 0
     local many = waiting >= C.MANY
     local close = board ~= nil and o.inn ~= nil and dist(me.wx, me.wy, board.wx, board.wy) <= C.CLOSE
-    local far, n = {}, 0
     if many or close or cross.waitsPicked then
         table.sort(maybe, function(a, b) if a.d ~= b.d then return a.d > b.d end return a.g.key < b.g.key end)
         local toBoard = board and o.way(me, board) or 0
@@ -372,9 +380,7 @@ function C.Holds(cross, goals, o)
         for i = 1, math.min(#maybe, C.HOLD_PRICE) do
             local m = maybe[i]
             local detour = o.way(me, m.at) + (board and o.way(m.at, board) or 0) - toBoard
-            local back = (o.inn and not (cross.cast and cross.cast.kind == "hearth")) and (C.CAST_YARDS + o.way(o.inn, m.at))
-                or (C.RIDE_BACK + (board and o.way(board, m.at) or 0))
-            if detour > back then distant[#distant + 1] = m end
+            if detour > C.BackYards(cross, board, o.inn, m.at, o.way) then distant[#distant + 1] = m end
         end
         many = many and waiting >= C.MANY_EACH * #distant
         for _, m in ipairs(distant) do
@@ -433,7 +439,9 @@ function C.WhenWords(state, hold, textOf, waiting, continent)
     else
         s = #far > 0 and "Nothing near you is left to do first." or "Nothing is left to do here first."
     end
-    if #far > 0 then
+    if #far > 0 and hold.why then
+        s = s .. string.format(" It comes before %s: %s.", named(far), hold.why)
+    elseif #far > 0 then
         s = s .. string.format(" It comes before %s: going there first is further than coming back for %s, and %d step%s wait%s in %s.",
             named(far), #far == 1 and "it" or "them", waiting or 0, waiting == 1 and "" or "s", waiting == 1 and "s" or "", tostring(continent or "another continent"))
     end
@@ -499,7 +507,7 @@ function C.Judge(goals)
                 inn = C.InnHere(me.cont)
                 zones = N.ZonesFirstOn() and N.SelectedZones() or nil
             end
-            x.hold = C.Holds(x, goals, { me = me, inn = inn,
+            local o = { me = me, inn = inn,
                 awayOf = function(g)
                     local ok, away = pcall(N.AwayCont, g, me.cont)
                     if not ok then return true end
@@ -510,7 +518,11 @@ function C.Judge(goals)
                 way = function(a, b)
                     local ok, w = pcall(on, a, b)
                     return ok and type(w) == "table" and tonumber(w.yards) or dist(a.wx, a.wy, b.wx, b.wy)
-                end })
+                end }
+            local FZ = ns.finishZone   -- ("Finish the selected zones first": new quests don't hold it, started ones by their way)
+            o.ask = FZ.Ask(x, goals, o)
+            x.hold = C.Holds(x, goals, o)
+            x.hold.why = o.ask and FZ.WhyFar() or nil
         end
     end
 end
@@ -765,6 +777,7 @@ ns:Register("navGoal", "crossing", {
                 details[#details + 1] = C.WhenWords(picked and "picked" or "waits")   -- (said again by each plan: C.ForPlan)
                 goals[#goals + 1] = {
                     key = key, kind = "merchant", weight = 1, toCont = cont,
+                    land = ca.land,
                     cast = { kind = ca.kind, spell = ca.spell, text = ca.kind == "hearth" and ("Use your hearthstone (" .. tostring(ca.name) .. ")") or ("Cast " .. tostring(ca.spell)) },
                     points = { { cont = me.cont, wx = me.wx, wy = me.wy, map = me.map, x = me.x, y = me.y } },
                     title = "Crossing", text = C.CastText(ca, n, C.NAMES[cont], C.ThenWords(byCast.on, flyWords)),
@@ -791,6 +804,7 @@ ns:Register("navGoal", "crossing", {
                     whenAt = whenAt, waits = n, waitsPicked = picksWait(e.goals, cont),
                     points = { { cont = best.board.cont, wx = best.board.wx, wy = best.board.wy, map = best.from.map,
                                  x = (C.Share(best.from.x, best.from.y)), y = select(2, C.Share(best.from.x, best.from.y)) } },
+                    land = best.land,
                     title = "Crossing", text = C.Text(best.cr.how, best.to.name, n, C.NAMES[cont]),
                     landFor = C.NearestTo(e.goals, best.land),   -- (0.35.775: held first once you land there, C.Tick)
                     whyFor = C.NearestTo(e.goals, best.land), because = C.Because(n, cont),

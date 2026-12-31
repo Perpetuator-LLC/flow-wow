@@ -746,6 +746,19 @@ never with why, `L.WHY`), `L.Sum` a zone into `L.by[zone]`, `L.Words` the row, `
 under each ticked zone. A quest over `L.FILED` levels above its zone's top is only filed there. `N.UntickItem` is the row that unticks the
 zones `N.ZoneWork` calls done.
 
+`Modules/Nav/FinishZone.lua` (`ns.finishZone`, 26.53.126) is "Finish the selected zones first" (`N.ZonesFirstSet`), while nothing in `FZ.Own` chooses the
+route (a custom route that only waits, `ns.focus.idle`, doesn't). `FZ.Hold` in `N:Collect`, after LeanLog's: `FZ.Tally` (pure) counts each zone's quests in the
+log with a step that can be done now, `FZ.Choose` picks the one zone being finished (kept per character, `nav.finishing`; the score is quests less way /
+`FZ.QUEST_YARDS`; ticked zones, then the others), and `FZ.HoldNew` takes off the quests to pick up in zones where nothing of yours is under way, as held
+steps with `leanHeld = "zone"` (every exception is in `may` and `FZ.RULES`). `FZ.Area` answers `N:Options` like a route mode's `area` (`FZ.Split`: here, away,
+and what costs little on the way, `FZ.HAND_IN` / `FZ.ON_WAY`). `FZ.Ask` gives `C.Holds` its `ask(goal, spot, yards)`: true holds the crossing, false comes
+after it, nil leaves it to the rules there. `FZ.Under` is what you're on your way to: it stays through all of these. `FZ.After` remembers quests whose steps
+the route's objective drops, so they don't keep a zone open. All costs are `C.OnwardFn`'s. With no zone being finished (`FZ.now` nil: the setting off, or no
+quest of yours to do) the split by all ticked zones (`N.AreaSplit`) stands as before. "--- zones" has the zone, why, what keeps it open, what comes after
+and which quests were held or let on.
+`Modules/Nav/Leaving.lua` has both lines about leaving: training still to do here (your next step is in another zone), and, with a zone being finished,
+the quests you leave behind (`L.Depart`: a cast that takes you away, a flight of `L.LONG` yards, a crossing; once a departure; `L.Errand` when you'll be back).
+
 `Modules/Nav/OnTheMap.lua` (`ns.onMap`, 26.52.81) is the Flow menu's section "On the map" and the words of its two rows in Flow Settings: how
 many zones a continent's map marks (`nav.zonesShown`, MapOverlay.lua) and how many steps a zone's map draws (`nav.stopsShown`, Nav.lua).
 
@@ -1758,7 +1771,7 @@ their level, and any other whose detour on the way to the boat costs no more tha
 (planned after the crossing) when many steps wait over there (`C.MANY`, and `C.MANY_EACH` for each let go), or, outside your
 picked zones, when you stand by the boat with the way back ready or the crossing leads to a picked zone. `C.ForPlan` in
 `N:Options` turns that into `deps` for each plan and undoes it after (`C.Undo`), so a pick counts at once. It holds nothing for
-your own pick, or once you've set off (`C.SetOff`). A held crossing's flight waits too (`FS.First` isn't asked). The card's line
+your own pick, or once you've set off (`C.SetOff`). With "Finish the selected zones first" on, `FinishZone.lua` answers for each quest step first (`o.ask`). A held crossing's flight waits too (`FS.First` isn't asked). The card's line
 is `C.WhenWords`. Until then the planner's weight alone held it: that multiplies the way *into* a step, so it said "board from
 where the way is shortest", not "last", and a ready hearthstone took the rest away.
 A crossing whose two ends are on one continent (Grom'gol to Undercity, optional `sec`: the ride and the wait) is never a

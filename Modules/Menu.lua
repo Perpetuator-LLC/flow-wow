@@ -1183,7 +1183,7 @@ function Menu:RouteItemsRaw()
         -- (0.35.311: was "Finish the area you're in first", which stays in
         -- Flow Settings. The zones to finish are ticked under Zones below.)
         { text = "Finish selected zones", checked = nav.ZonesFirstSet(),
-          tip = "On: the route does the zones ticked under Zones (below) first; quests already in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked. "
+          tip = "On: the route finishes one of the zones ticked under Zones (below) at a time, and the quests you started before new ones elsewhere; quests in your log in other zones come after them. Off: an unticked zone is left out of the route. Either way Flow never offers a quest to pick up in a zone you haven't ticked. "
             .. "A ticked zone with nothing at your level doesn't hold you or pull you there: it's done for now, and counts again when it has a quest you can do.",
           func = function() nav.SetZonesFirst(not nav.ZonesFirstSet()) end }
     -- (26.52.49) What you want to do, as a few stops (PlanView.lua).

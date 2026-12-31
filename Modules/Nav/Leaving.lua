@@ -12,6 +12,11 @@
 -- tier to buy. It says it again only after you've been somewhere else.
 -- It tells you; it doesn't hold the route back (Flow can't know which of
 -- them you mean to do).
+--
+-- And the quests you leave behind: "I have all of these unfinished quests spread all over". With "Finish the selected
+-- zones first" on, a line when you set off from a zone with quests of yours you could do now (FinishZone.lua FZ.Left): as
+-- your hearthstone or a teleport starts casting, on a flight of L.LONG yards or more, and aboard a zeppelin or boat.
+-- Once a departure. On an errand of the route's (a vendor, a trainer, a trip there and back) it says you'll be back.
 
 local _, ns = ...
 local L = {}
@@ -73,6 +78,100 @@ function L.Check()
     if Adv and Adv.NoteSaid then Adv.NoteSaid(lines) end
     return true
 end
-function L._Forget() said = nil end   -- (tests)
+-------------------------------------------------------------------------------
+-- The quests you leave behind
+-------------------------------------------------------------------------------
+L.LONG = 3000     -- yards, straight: a flight to another zone this far is leaving
+L.AGAIN = 600     -- seconds: a cast that was broken off and begun again is the same departure
+L.ground = nil    -- { zone, cont, wx, wy } where you last stood
+L.gone = nil      -- { zone, at } the departure that was told
+L.ride = nil      -- the flight or crossing looked at already
 
-ns.perf.Every(5, "leaving a zone: what's left (every 5 s)", L.Check, { outside = true })
+local dist = ns.api.Dist
+
+-- Pure: the line. n: quests of yours to do now there; back: the route brings you back
+function L.GoneWords(name, n, back)
+    local quests = n == 1 and "1 quest" or n .. " quests"
+    if back then return string.format("Leaving %s on an errand: the route brings you back after it, for %s you can do there now.", name, quests) end
+    return string.format("Leaving %s with %s you can do now.", name, quests)
+end
+-- Pure: is this a departure? how: "cast" | "flight" | "crossing"; from: L.ground; dest: { zone, cont, wx, wy } (nil: not known)
+function L.Leaves(how, from, dest)
+    if not from then return false end
+    if not dest then return true end
+    if dest.zone ~= nil and dest.zone == from.zone then return false end
+    if how ~= "flight" or dest.cont ~= from.cont or not (dest.wx and from.wx) then return true end
+    return dist(from.wx, from.wy, dest.wx, dest.wy) >= L.LONG
+end
+-- Pure: does going to dest bring you nearer to the errand that's next on the route? goal, pt: that step and its place
+function L.Errand(goal, pt, from, dest, zoneOf)
+    if not (pt and dest and dest.wx and pt.wx and ns.finishZone.IsErrand(goal)) then return false end
+    if pt.cont ~= dest.cont or pt.map and zoneOf(pt.map) == from.zone then return false end
+    return from.cont ~= pt.cont or dist(dest.wx, dest.wy, pt.wx, pt.wy) < dist(from.wx, from.wy, pt.wx, pt.wy)
+end
+
+-- You set off. -> the line that was said, or nil
+function L.Depart(how, dest)
+    local N, FZ, from, now = ns.nav, ns.finishZone, L.ground, GetTime()
+    if not L.Leaves(how, from, dest) then return nil end
+    if L.gone and L.gone.zone == from.zone and now - L.gone.at < L.AGAIN then return nil end
+    local n, name = FZ.Left(from.zone)
+    if not n then return nil end
+    L.gone = { zone = from.zone, at = now }
+    local next = ns.flightStep.Target(N.plan)
+    local back = FZ.now.zone == from.zone and L.Errand(next and next.goal, next and next.point, from, dest, N.ZoneOf)
+    local line = L.GoneWords(name, n, back)
+    ns:Print(line)
+    return line
+end
+-- Where you are, every few seconds: on the ground, or carried off.
+function L.Look()
+    local N = ns.nav
+    if (ns.inside.Where()) then return end
+    local p = N:PlayerPos()
+    local onTaxi = UnitOnTaxi and UnitOnTaxi("player") and true or false
+    local ab = not onTaxi and ns.aloftPlan.aboard or nil
+    local trip = onTaxi and N.taxiTrip or nil
+    local id = trip and trip.start or ab and ab.at or nil
+    if id and id ~= L.ride then
+        L.ride = id
+        local spot = trip and ns.aloftPlan.Landing(trip, ns.db.flights) or ab and ab.spot or nil
+        L.Depart(trip and "flight" or "crossing", spot and { zone = spot.map and N.ZoneOf(spot.map) or nil, cont = spot.cont, wx = spot.wx, wy = spot.wy, map = spot.map })
+    end
+    local zone = p and p.map and N.ZoneOf(p.map) or nil
+    if not (onTaxi or ab) and zone then
+        L.ground = { zone = zone, cont = p.cont, wx = p.wx, wy = p.wy }
+        if L.gone and L.gone.zone ~= zone then L.gone = nil end
+    end
+    ns.finishZone.Look(zone, onTaxi or ab ~= nil, GetTime())
+end
+-- Where a spell takes you: { zone, cont, wx, wy }, or nil when it isn't one that takes you anywhere (false: not known where).
+L.HOME = { ["Hearthstone"] = true, ["Astral Recall"] = true }
+function L.CastTo(name)
+    local N, at = ns.nav, nil
+    if L.HOME[name] then at = ns.hearth:BindPoint()
+    else
+        for _, s in ipairs(ns.travelSpells.All()) do if s.name == name then at = { map = s.map, x = 0.5, y = 0.5 } break end end
+        if not at then return nil end
+    end
+    if not (at and at.map) then return false end
+    local cont, wx, wy = N:ToWorld(at.map, at.x, at.y)
+    return { zone = N.ZoneOf(at.map), cont = cont, wx = wx, wy = wy, map = at.map }
+end
+ns:On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+    if unit ~= "player" or not (ns.db and ns.finishZone.now) then return end
+    local A = ns.api
+    local name = A.SpellInfo(A.Safe(spellID) or 0)
+    local dest = name and L.CastTo(name)
+    if dest == nil then return end
+    L.Look()   -- (where you stand as it begins)
+    L.Depart("cast", dest or nil)
+end)
+
+function L._Forget() said = nil end   -- (tests)
+ns:Register("testAside", "leaving", { of = function() return L end, none = { "ground", "gone", "ride" } })
+
+ns.perf.Every(5, "leaving a zone: what's left (every 5 s)", function()
+    L.Look()
+    return L.Check()
+end, { outside = true })

@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.125.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.126.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Finish the selected zones first:** the route finishes one of your ticked zones at a time, and the quests you started before new ones elsewhere or a trip over the sea. It says how many are left and what comes next, and tells you when you leave some behind (not checked in game yet).
 - **Only this quest:** one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click a quest in Flow Quest Log or on any of its steps; "x back" brings your route back as it was (not checked in game yet).
 - **Flow Copy says when it's copied:** "Selected. Press Ctrl+C.", then "Copied: 42 lines", for every text Flow gives you to copy, with a "Select all" button for when the keyboard has left it (not checked in game yet).
 - **Filled crates count:** with enough sealed crates in your bags for "You're Hired!", the route says "hand in 2 sealed crates to Dokimi" and stops asking you to fill more (not checked in game yet).

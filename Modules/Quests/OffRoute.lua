@@ -281,7 +281,7 @@ function OR.Facts(id, offer)
             if not yes and not (f.class or f.run or f.handOver) then f.rule = no end
         end
     end
-    f.lean = judge and judge(id, raw, function() return continues end) or nil
+    f.lean = judge and judge(id, raw, function() return continues end) or held and held.leanHeld == "zone" and held.blockedBy or nil   -- (FinishZone.lua)
     -- (Where you stand counts for one offered to you there, wherever the quest data has its giver.)
     f.zoneOn = not zone or N.ZoneOn(zone)
     if f.here and not f.zoneOn and mine and mine ~= zone and N.ZoneOn(mine) then f.zoneOn, f.loose = true, true end

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **"Finish the selected zones first" finishes them** (26.53.126, not checked in game yet): one zone at a time, and what you started before new quests elsewhere or a trip
+  over the sea. The Flow Router says how many quests are left there and what comes next, and a line in chat says how many you leave behind.
 - **Only this quest** (26.53.125, not checked in game yet): one click makes a quest your whole route, with what must be done first for it, and says where to go. Right-click it in Flow Quest Log
   or on any of its steps, or use the button on Flow Quest Line, Flow Plan's search or the game's own quest text. "x back" under the Flow Tracker brings your route back as it was.
 - **Flow Copy says when it's copied** (26.53.120, not checked in game yet): "Selected. Press Ctrl+C.", then "Copied: 42 lines", or that the keyboard has left the
@@ -314,8 +316,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   step (Buy, Buy 2, Pay), greyed with its reason when it can't. Flow keeps a log of what it did there
   (`/flow buylog`, the diagnostics), and a loop or a stale row goes on its problems list by itself.
 - **Picked zones that are done for now drop off the line of zones** (26.51.21, not checked in game yet): with
-  "Finish the selected zones first" on, the Flow Router names the zones you're working ("Finishing Desolace, Thousand
-  Needles, The Barrens and 1 more first"). A picked zone with nothing left at your level is marked "done for now" in
+  "Finish the selected zones first" on, the Flow Router names the zone being finished and what comes next ("Finishing Desolace: 4 quests to go, then
+  Thousand Needles": one at a time since 26.53.126). A picked zone with nothing left at your level is marked "done for now" in
   the Zones list and keeps its tick; it comes back by itself when there's a quest there for your level again.
 - **Click-cast macros kept up to date** (26.51.20, not checked in game yet): Flow makes one character macro per heal,
   cure, buff you give others and resurrection ("F Thorns"), cast by name so it always casts your best rank, and keeps
@@ -944,7 +946,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   levels, so you can pick the zone you're heading for (its quests come onto your route as you
   reach them; a picked zone stays in the list). A flight path to learn never waits behind your
   zones. Under a line: Quest in the zone you're in, Select all zones, Select no zones and Current
-  zone only. With "Finish selected zones" (Order) on, an unticked zone isn't left out:
+  zone only. With "Finish selected zones" (Order) on, the route finishes one ticked zone at a time (the one you're in, else the
+  one with the most of your quests to do for the way) and what you started before new quests elsewhere (26.53.126), and an unticked zone isn't left out:
   its quests come after your zones'. `/flow zones` (`all`, `none`, `here`, `on <zone>`,
   `off <zone>`, `first`). A ticked zone with nothing for you now says what's left ("done: 3 left, all far below you"; its tooltip names
   the quest that opens the waiting ones), and one row above them unticks all such zones. Cities aren't picked: from every city Flow brings in your class quests, a

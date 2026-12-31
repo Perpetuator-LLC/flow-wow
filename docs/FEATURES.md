@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.126** "Finish the selected zones first" does one zone at a time, what you started before new quests, and says how many are left and what comes next; a line in chat when you leave quests behind (not checked in game yet). *Flow menu, Order: "Finish selected zones"; Zones to tick them; `/flow zones`*
 - **26.53.112** "Skip this step" in place of three "hide" entries, with a pull-out: Until cleared, For 30 minutes, For 2 levels (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **26.53.95** Under "On your way" a left click opens a menu with your custom route first, Ctrl to set it; "Open it" is on the right click (not checked in game yet). *Click a row under "On your way" in the Flow Router or the Flow Tracker*
 - **26.53.91** At a step the arrow says what to do and with whom: "Talk to Nerrist", "Open the mailbox", "At the fire: cook it here", in place of "You're here" (not checked in game yet). *Just happens, at the step.*
@@ -227,7 +228,7 @@ list to walk through.
 - **0.35.157** What the route includes: current, new and low-level quests, trainers, profession steps, repair and selling, repeatables, the bank, flight paths, crossings, battlegrounds. *The route menu; `/flow nav include all|none|<kind> on|off`*
 - **0.35.133** A repair step, and a warning before your gear wears out. *Flow Setup: "Warn early when gear wears out"*
 - **0.35.126** Steps near you first. *`/flow nearfirst on|off`*
-- **0.35.75** Finish a zone before leaving it; the selected zones first; the area you're in first. *Flow Settings, Finding your way*
+- **0.35.75** Finish a zone before leaving it; the selected zones first (one at a time since 26.53.126); the area you're in first. *Flow Settings, Finding your way*
 - **0.35.60** A custom route: pick the steps yourself, add a quest line or a dungeon run. *Right-click a step; `/flow focus`, `/flow focus clear`*
 - **0.35.50** The nearest repair, vendor, flight master, inn, bank, auction house or mailbox. *`/flow way repair|vendor|flight|inn|bank|auction|mail`*
 - **26.52.65** Saving for your mount: 100g with the first mount in it (your riding trainer's own price once you've opened its window), what's left, and the zone that paid you best this week (not checked in game). *Flow Improvements, from 5 levels before riding*

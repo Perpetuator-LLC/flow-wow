@@ -434,6 +434,7 @@ function LL.RunTip(key)
     return nil
 end
 
+-- (goal.leanHeld is "log" or "run" here, "full" from LogRoom.lua and "zone" from FinishZone.lua.)
 -- Why Flow doesn't accept an offered quest, in words; nil: none of these rules. It's a step that waits; or, with "Accept
 -- everything" ticked (all), any quest that would. id: nil when the NPC's list gives only its title.
 function LL.Offer(id, title, all)

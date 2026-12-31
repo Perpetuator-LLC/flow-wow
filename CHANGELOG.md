@@ -1,5 +1,17 @@
 # Changelog
 
+## 26.53.126
+
+Not checked in game yet:
+
+- **"Finish the selected zones first" now finishes them.** It does one of your ticked zones at a time: the one you're in, or else the one with the most of your quests to do for the way there. It stays with that zone until nothing is left there that you can do now. If you have it on, your route's first step may change with this update.
+- **What you started comes before new quests.** While a quest in your log can be done, no new one is put on the route in a zone where you have nothing under way. Still taken: quests in the zone being finished, and one a quest of yours, your class or your next dungeon needs, one you picked yourself, or one right beside you that belongs to that zone. The rest wait under "new quests for later".
+- **New quests no longer hold you back from a boat, a zeppelin or your hearthstone.** What you started on this side does, when doing it now costs no more than coming back for it, and half as much way again for a finished one. Until now they waited for every step in every ticked zone.
+- **Finished quests on your way are handed in,** up to 1,500 yards out of the way (about three and a half minutes on foot), and started ones done, up to 600.
+- **The Flow Router says it:** "Finishing Stranglethorn Vale: 7 quests to go, 2 too hard for now, then Arathi Highlands". Too hard ones don't keep you. Zones you didn't tick come last, with only the quests you already have there.
+- **A line when you leave quests behind:** "Leaving Stranglethorn Vale with 7 quests you can do now." It comes once, in chat, as your hearthstone or a teleport starts casting, on a long flight, or aboard a boat or zeppelin. On an errand it says the route brings you back.
+- **With the setting off nothing changes.** Focus, Flow Plan, professions mode, a party's route and a custom route still go before it. A custom route that only waits doesn't.
+
 ## 26.53.125
 
 Not checked in game yet:

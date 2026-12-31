@@ -1356,6 +1356,12 @@ function N:Collect(gathered, rest)
     do
         local okL, keptL, heldL = pcall(ns.leanLog.Hold, shown, picked)
         if okL then shown, leanHeld = keptL, heldL else ns:Log("nav", "lean log: " .. tostring(keptL)) end
+        -- One zone at a time, what you started before new quests ("Finish the selected zones first": FinishZone.lua).
+        local okF, keptF, heldF = pcall(ns.finishZone.Hold, shown, present, blockedGoals, picked)
+        if okF then
+            shown = keptF
+            for _, g in ipairs(heldF) do leanHeld[#leanHeld + 1] = g end
+        else ns:Log("nav", "finish zone: " .. tostring(keptF)) end
     end
     -- A step that waits for one you skipped (a quest's hand-in, its objective
     -- skipped) can't be done yet either: off the route, with the reason
@@ -1449,6 +1455,7 @@ function N:Collect(gathered, rest)
         if okA and count then shown = PK.Keep(count, shown, picked) end
     end
     left("order", shown)
+    ns.finishZone.After(shown)
     -- (26.53.9) Over the sea for one step, there and back: only that, what's beside it and the way home (RoundTrip.lua).
     if not wholeRoute then
         local okR, cutR = pcall(ns.roundTrip.Cut, shown)
@@ -2289,6 +2296,7 @@ function N.ZoneChoiceTip(c)
     local lines = { tostring(c.name) .. (c.cont and (" (" .. c.cont .. ")") or "") }
     local w, r = c.where, c.route
     if c.range then lines[#lines + 1] = string.format("The zone: levels %d-%d", c.range[1], c.range[2]) end
+    lines[#lines + 1] = c.zone and ns.finishZone.TipLine(c.zone) or nil
     if w and w.suggested then lines[#lines + 1] = "|cffffd100Suggested: " .. tostring(w.why) .. "|r" end
     if c.done then
         lines[#lines + 1] = "Done for now: nothing here you can do at your level, so it doesn't pull your route. It stays picked, and comes back by itself when there's a quest here for you."
@@ -2389,6 +2397,7 @@ function N.ZoneLines()
         N.ZonesFirstOn() and "; finishing the picked zones first" or "") }
     -- (26.51.21) The zones being worked now, as the Flow Tracker says it.
     if N.ZonesFirstOn() and N.zoneNote then out[#out + 1] = "  now: " .. N.zoneNote end
+    for _, l in ipairs(ns.finishZone.Lines()) do out[#out + 1] = l end
     for _, c in ipairs(choices) do
         out[#out + 1] = "  " .. (c.on and "[x] " or "[ ] ") .. N.ZoneChoiceText(c)
         if c.left then out[#out + 1] = "        " .. ns.zonesLeft.SplitText(c.left) end   -- (26.52.81: which quests those are)
@@ -2489,7 +2498,7 @@ function N.ZoneMenuItems()
     for _, c in ipairs(choices) do
         items[#items + 1] = { text = N.ZoneChoiceText(c), stay = true, checked = N.ZoneOn(c.zone),
             tipLines = N.ZoneChoiceTip(c),
-            tip = first and "Ticked: the route finishes this zone's quests first. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
+            tip = first and "Ticked: the route finishes your zones one at a time, and what you started before new quests. Unticked: no new quests from it; your own quests there come after the ticked zones, and while you're in it, first (with its errands)."
                 or "Ticked: you quest here, and its quests are on your route. Unticked: left out (quests in your log stay there).",
             func = function() N.SetZoneOn(c.zone, not N.ZoneOn(c.zone)) end,
             refresh = function(it) it.checked = N.ZoneOn(c.zone) end }
@@ -6186,6 +6195,7 @@ function N:Options(sel, rests)
     -- to hold you there anyway, and its errands (a trainer, the bank, a vendor in a city you ticked) stay as
     -- they were, not sent behind your zones. So a zone turning done never moves a step: no broken promise.
     local area = ns.routeMode.Ask("area", goals, p, BRIEF)   -- (26.52.85: Focus's one rule about leaving, FocusPick.lua FK.Split)
+        or ns.finishZone.Area(goals, p, zone, main)          -- (one of your zones at a time: FinishZone.lua)
     local chosen = not area and N.ZonesFirstOn() and N.SelectedZones() or nil
     local picked = chosen and N.FocusZones(chosen, N.zoneWork) or nil
     if area then
@@ -6212,7 +6222,7 @@ function N:Options(sel, rests)
     end
     N.zoneNote, N.zoneNoteDone = nil, nil
     if area then
-        N.zoneNote = here and area.note or nil
+        N.zoneNote = (here or area.always) and area.note or nil
     elseif chosen and next(chosen) then
         if next(picked) then
             if here and away then N.zoneNote = N.PickedNote(picked, zoneName, N.zoneWorking) end
@@ -10125,7 +10135,8 @@ if ns.settings and ns.settings.AddCheck then
         group = "route", topic = "travel.route",
         label = "Finish the selected zones first",
         note = "(tick them in the Flow menu, Zones)",
-        tip = "On: the route does the zones ticked in the Flow menu (Zones) first, and the other zones' quests after them. "
+        tip = "On: the route finishes one of the zones ticked in the Flow menu (Zones) at a time: the one you're in, else the one with the most of your quests to do. "
+            .. "What you started comes before new quests in other zones, and before a boat, zeppelin or hearthstone away. Quests you have in zones you didn't tick come last. "
             .. "Off (default): a zone you untick there is left out of the route.",
         get = function() return N.ZonesFirstSet() end,
         set = function(on) N.SetZonesFirst(on) end,
