@@ -82,6 +82,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **An upgrade for any set you keep:** a quest reward that's better for your bear gets Flow's green arrow too, not only one for the spec you level as, and it says for which. Loot rolls, vendors, crafts and boss drops go by the same specs (not checked in game yet).
 - **Nothing of yours left behind in a dungeon:** when the last boss is dead, or you begin your hearthstone, Flow names each thing your quests still want in there, the ones to pick up first (not checked in game yet).
 - **Bigger bags for your bank:** a bag bigger than one in your bank isn't sold any more. One click at the bank swaps it in, and the smaller one goes instead (not checked in game yet).
+- **Your potion in time:** your healthstone or potion comes before all other advice when you're low, and sooner alone with three or more on you (not checked in game yet).
 - **Emergency heals on your heal button:** in Bear Form its key is Frenzied Regeneration, and in a fight your healthstone, potion or bandage takes a press whose spell can't be cast then (not checked in game yet).
 - **Your heals, cures and buffs stay on one press:** the same in every form, in a fight and out. Change form in a fight and the small icons show the new form's spells (not checked in game yet).
 - **One visit for two quests:** when handing in a quest opens another one right where you still have something to do, the route hands it in first, then has you do both together (not checked in game yet).

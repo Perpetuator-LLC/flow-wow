@@ -223,12 +223,12 @@ function EH.Follows(b)
     local X = ns.extraButtons
     return b == EH.Button() and EH.HasForms() and not (X and X.Host and X.Host() == b)
 end
--- The press of buttons 3 and 4 an item is on now ("Ctrl + Shift + R"), or nil.
-function EH.PressOf(item)
+-- The press of buttons 3 and 4 an item ("item:929") or a spell is on now ("Ctrl + Shift + R"), or nil.
+function EH.PressOf(id)
     local J, X = ns.buttons, ns.extraButtons
     for b = J.FIRST_EXTRA, J.Count() do
         for slot, s in pairs(X.Casts(b) or {}) do
-            if s.item == item then
+            if s.item == id or s.spell == id then
                 local key = J.KeyWord(b)
                 return key and (slot == "key" and key or (ns.emptyPress.HELD[slot] .. " + " .. key)) or nil
             end
@@ -301,6 +301,7 @@ function EH.Lines()
     local places = {}
     for _, slot in ipairs(EH.SLOTS) do if EH.now.at and EH.now.at[slot] then places[#places + 1] = slot .. " " .. EH.now.at[slot] end end
     out[#out + 1] = "  their presses for a fight: " .. (#places > 0 and table.concat(places, ", ") or "none")
+    for _, l in ipairs(ns.potionNow.Lines()) do out[#out + 1] = l end
     out[#out + 1] = "  Rebirth's reagent: " .. (EH.Lacks("Rebirth") and "none with you" or "there, or not read")
     out[#out + 1] = "  what the game lets each form use:"
     for form, list in pairs(store() or {}) do

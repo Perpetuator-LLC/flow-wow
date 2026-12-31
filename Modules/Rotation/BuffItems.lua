@@ -1184,11 +1184,11 @@ ns:On("BAG_UPDATE_DELAYED", function() healCache = nil end)
 ns:On("GET_ITEM_INFO_RECEIVED", function() healCache, bagNames, carriedCache = nil, nil, nil end)
 
 -- The item of this kind to use: the highest rank, or the lowest with
--- lowFirst. ready(id) -> bool (nil: all count).
+-- lowFirst. ready(id, kind) -> bool (nil: all count).
 function BI.PickKind(items, kind, lowFirst, ready)
     local best
     for _, it in ipairs(items or {}) do
-        if it.kind == kind and (not ready or ready(it.id)) then
+        if it.kind == kind and (not ready or ready(it.id, kind)) then
             if not best or (lowFirst and it.rank < best.rank) or (not lowFirst and it.rank > best.rank) then best = it end
         end
     end
@@ -1229,6 +1229,8 @@ local function bandaged()
     return false
 end
 
+BI.HealItems, BI.BagByName, BI.ItemReady, BI.Bandaged = healItems, bagByName, itemReady, bandaged   -- (PotionNow.lua)
+
 local function useStep(it, kind, label, reason, unit)
     return { type = "item", item = "item:" .. it.id, icon = itemIcon(it.id), kind = kind,
              unit = unit, label = label, reason = reason }
@@ -1237,8 +1239,8 @@ end
 -- Only one you can press in a fight: on your bars, or the one Alt + your key
 -- is set to. (The key itself is locked to its spell, so a healthstone you
 -- can't press anywhere is advice you can't act on.)
-local function readyToPress(id)
-    if not itemReady(id) then return false end
+local function readyToPress(id, kind)
+    if not itemReady(id) or ns.potionNow.Cooling(kind) then return false end   -- (one you just drank: PotionNow.lua)
     if not ns.ItemOnBar or ns.ItemOnBar(id) then return true end
     local C = ns.cast
     if C ~= nil and C.EmergencyItem ~= nil and C:EmergencyItem() == "item:" .. id then return true end
@@ -1259,7 +1261,8 @@ function BI.EmergencyHow(item, altItem, altKey)
     return "press it on your bar or in your bag: the key is locked in a fight"
 end
 
-function BI.EmergencyStep()
+-- why: "several" (PotionNow.lua: several on you, and the heal shown wasn't cast), else low health.
+function BI.EmergencyStep(why)
     local it = BI.PickEmergency(healItems(), readyToPress)
     if not it then return nil end
     local C = ns.cast
@@ -1272,7 +1275,8 @@ function BI.EmergencyStep()
     local press = ns.emergencyHeals.PressOf("item:" .. it.id)
     if press then how = "press " .. press end
     return useStep(it, "emergency", it.kind == "healthstone" and "Healthstone!" or "Healing potion!",
-        "Low health: use your " .. it.name .. " now (" .. how .. ")")
+        (why == "several" and "Several on you: " or "Low health: ") .. "use your " .. it.name .. " now (" .. how .. "). It goes off at once"
+        .. (ns.emergencyHeals.HasForms() and A.Form() and " and you stay in " .. A.Form() or ""))
 end
 
 -- How much a bandage heals: its tooltip ("Heals 66 damage over 6 sec."),

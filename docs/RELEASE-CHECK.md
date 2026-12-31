@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.103; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.104; unchecked)
+- [ ] (26.53.104) Carry a healing potion. In Cat Form (or any class, no form) let one enemy bring you down until the game's red low-health warning comes. **See:** the potion on the icon at once, with its press, and it stays until you drink it; you're still a cat, and it isn't shown again in that fight. **(unchecked)**
+- [ ] (26.53.104) Alone, pull three enemies and cast no heal. **See:** first your class's advice, and once you're badly hurt and a heal was up for 3 seconds, the potion, before the warning; not drunk, it goes for 12 seconds. With two on you it waits for the warning. **(unchecked)**
+- [ ] (26.53.104) Cast War Stomp (or another spell with a long wait) in a fight with several on you. **See:** it isn't suggested again until it's back. **(unchecked)**
+- [ ] (26.53.104) After a death with a potion left, "[death]" in the diagnostics (developer mode: chat). **See:** the first line names the potion, how many, and the press that drinks it. **(unchecked)**
+- [ ] (26.53.104) Fight Kurzen's men in Stranglethorn (their shield hurts whoever hits it), then `/reload`. **See:** "--- emergency heals", the line "an enemy's own effects in a fight": named (Flow can warn of the shield then) or hidden. **(unchecked)**
 - [ ] (26.53.102) Out of a fight with nothing targeted, take Thorns off (or another buff of yours) and watch its button for a minute without pressing. **See:** it comes up and doesn't go once. With a druid or rogue, hide: **see** it go once and stay away; `/reload`, and "buttons up" says "nothing due: Thorns waits: you're hidden", "what's missing" the same. **(unchecked)**
 - [ ] (26.53.101) `/flow threat sample`: click None, My target and All enemies, and tick Casting. **See:** on the brighter samples "1.24K/2.01K" at the right end of the name's line and "82%" beside the threat bar; with All, a small grey percent on the others; while casting the seconds in that place. No number cut off, none over the words beside it. **(unchecked)**
 - [ ] (26.53.101) Slim nameplates on, fight alone and then in a dungeon. **See:** your target's health falls in steps you can read and matches the game's target frame, rounded down; the name doesn't move; another target has its number at once. In a dungeon the same, or no number at all. **(unchecked)**

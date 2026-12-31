@@ -123,7 +123,7 @@ end
 -- new table for every answer: most of what Flow threw away in a fight (0.6 MB a second in The Drowned City, 30 Dec), which the
 -- game then stops to clear up. Nothing of it changes within a frame but by an event, so an answer is kept until the frame is
 -- over or an event says otherwise (these handlers are the first to hear of it: this file loads before all that ask).
-local cools = { at = -1, start = {}, dur = {} }
+local cools = { at = -1, start = {}, dur = {}, hidden = {} }
 local function coolsMoved() cools.at = -1 end
 for _, ev in ipairs({ "SPELL_UPDATE_COOLDOWN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP",
     "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
@@ -137,7 +137,7 @@ function A.CooldownRaw(spell)
         cools.at = now
         wipe(cools.start)
     elseif spell and cools.start[spell] then
-        return cools.start[spell], cools.dur[spell]
+        return cools.start[spell], cools.dur[spell], cools.hidden[spell]
     end
     local start, dur
     if C_Spell and C_Spell.GetSpellCooldown then
@@ -146,10 +146,36 @@ function A.CooldownRaw(spell)
     else
         start, dur = GetSpellCooldown(spell)
     end
+    local hidden = issecret ~= nil and issecret(start) or false   -- (asked before anything is compared)
     start, dur = Safe(start) or 0, Safe(dur) or 0
-    if spell then cools.start[spell], cools.dur[spell] = start, dur end
-    return start, dur
+    if spell then
+        cools.start[spell], cools.dur[spell], cools.hidden[spell] = start, dur, hidden
+        if start > 0 and dur > 1.5 then A.ownCools.real[spell] = dur end
+    end
+    return start, dur, hidden
 end
+
+-- (26.53.104) In a fight the game hides cooldowns, and hidden read as "ready": War Stomp was advised 3 seconds after it was
+-- cast, for the last seconds of a lost fight (30 Dec). What Flow does know is your own cast, and how long the spell takes
+-- to come back: its length as last read out of a fight, or the time between two casts of yours (a talent may shorten it),
+-- else the game's own number for it.
+A.ownCools = { back = {}, real = {}, at = {} }   -- [spell] = when it's back; its length as read; when you last cast it
+A.COOLDOWN_RESETS = { ["Preparation"] = true, ["Cold Snap"] = true, ["Readiness"] = true }   -- (they bring the others back: nothing known then)
+function A.NoteOwnCast(spell, base, now)
+    local own = A.ownCools
+    if A.COOLDOWN_RESETS[spell] then own.back, own.at = {}, {} end
+    base, now = type(base) == "number" and base or 0, now or GetTime()
+    if type(spell) ~= "string" or base <= 1.5 then return end
+    local since = own.at[spell] and now - own.at[spell]
+    if since and since > 1.5 and since < math.min(base, own.real[spell] or base) then own.real[spell] = since end   -- (it was back sooner)
+    own.at[spell], own.back[spell] = now, now + math.min(base, own.real[spell] or base)
+end
+function A.OwnCooldown(spell, now) return math.max(0, (A.ownCools.back[spell] or 0) - (now or GetTime())) end
+ns:Register("testAside", "own cooldowns", { of = function() return A.ownCools end, empty = { "back", "real", "at" } })
+-- (Just out of a fight the game says it again: the length of those still coming back.)
+ns:On("PLAYER_REGEN_ENABLED", function()
+    for spell, back in pairs(A.ownCools.back) do if back > GetTime() then A.CooldownRaw(spell) end end
+end)
 
 -- Effects: read one by one as they're asked for, each once. reads[filter][unit] = { at, n, names, ends, over, refused }
 local reads = {}
@@ -189,7 +215,8 @@ end
 
 -- Seconds until the spell's own cooldown is up, ignoring the GCD.
 function A.Cooldown(spell)
-    local start, dur = A.CooldownRaw(spell)
+    local start, dur, hidden = A.CooldownRaw(spell)
+    if hidden then return A.OwnCooldown(spell) end
     if start == 0 or dur <= 1.5 then return 0 end
     return math.max(0, start + dur - GetTime())
 end
@@ -919,6 +946,9 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if type(name) == "string" then
         A.RememberCast(name)
         A.RememberDebuff(name, Safe(UnitGUID("target")))
+        local ok, ms = pcall(GetSpellBaseCooldown or function() end, id)
+        ms = ok and Safe(ms)
+        if type(ms) == "number" then A.NoteOwnCast(name, ms / 1000) end
     end
 end)
 

@@ -223,6 +223,21 @@ All of it is set at the pull. A press you gave a spell is never taken. A class w
 Healing potions and bandages can be used in Bear and Cat Form and don't end it (a player's combat logs, November and December 2026:
 43 uses, none refused for the form). No healthstone was in those logs; the diagnostics' "emergency heals" keep the game's answers.
 
+### When the healthstone or potion comes first (26.53.104)
+
+`PotionNow.lua` (`ns.potionNow`), for every class: before the plan for several and before any heal, `PN.Why` says
+- `low`: the game's low-health warning is on (35% of your health). It stays until you use it.
+- `several`: alone, `E.OVERWHELMED` or more on you, badly hurt by Flow's estimate, and a heal shown for more than `E.OW_PATIENCE`
+  seconds since your last. Shown 3 seconds, then it steps aside for 12 like other advice.
+
+The numbers, from 4,263 fights in 51 of a player's combat logs: low and alone with one enemy 29 of 400 died, with two 41 of 137, with
+three or more 31 of 55. The rule with three or more comes up in 62 fights: 31 died, 26 of the others lived without a potion, only 4 of
+those never got low. With two enemies the early part would come up in 206 fights and 145 were won without: so not then. In a group
+116, and 91 never got low: so only at the warning.
+
+What you drank is remembered for 2 minutes (`PN.Cooling`), and your own spells' cooldowns the same way (`A.OwnCooldown`,
+Compat.lua), as the game hides both in a fight.
+
 ### Tanking with a healer (26.53.30)
 
 In a fight, while you hold the enemies and a healer of your group has you, Flow's advice leaves out your heals that cost you the

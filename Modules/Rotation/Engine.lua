@@ -527,16 +527,27 @@ end
 -- it's shown): your healthstone, else your best healing potion, before any
 -- heal spell. Every class. The key is locked in a fight, so it shows on the
 -- Flow icon and glows on your bar: press it there.
+-- (26.53.104) Also before that, alone with several on you when the heal shown isn't cast: when, and why: PotionNow.lua.
 E.EMERGENCY_PCT = 0.35
-function E:Emergency(ctx)
-    local BI = ns.buffItems
+function E:Emergency(ctx, now)
+    local BI, PN = ns.buffItems, ns.potionNow
     if not (BI and ctx.inCombat) or ns.db.rotation.emergencyItems == false then return nil end
-    if UnitIsDeadOrGhost("player") then return nil end
-    local low = ctx.lowHealth or (ctx.maxHp > 0 and ctx.hpPct <= E.EMERGENCY_PCT)
-    if not low then return nil end
-    local s = BI.EmergencyStep()
-    if s then s.fightType = ctx.fightType end
+    if UnitIsDeadOrGhost("player") or E.HealthFine(ctx) then return nil end
+    local why = PN.WhyNow(ctx)
+    local s = why and BI.EmergencyStep(why)
+    if not s or (why == "several" and not E.TakeTurn(E.turns, PN.TURN, now or GetTime())) then return nil end
+    s.fightType = ctx.fightType
     return s
+end
+-- Is this piece of advice a heal spell? (War Stomp and Bash are "emergency" too.)
+function E.IsHeal(s, def)
+    if not (s and s.spell) then return false end
+    if s.kind == "heal" then return true end
+    if s.kind ~= "emergency" then return false end
+    for _, field in ipairs({ "heals", "hots" }) do
+        for _, spell in ipairs(def and def[field] or {}) do if spell == s.spell then return true end end
+    end
+    return false
 end
 
 -- Out of a fight and hurt (Flow's estimate): your recovery steps in the
@@ -1259,6 +1270,15 @@ function E:ChooseBare()
     if ctx.inCombat then return nil end
     return self:HealStep(ctx, E.NO_ROTATION)
 end
+-- A heal or a potion advised: once in the log each time it changes.
+local function adviseHeal(h, ctx)
+    local key = (h.spell or h.label or "item") .. (ctx.inCombat and " (in a fight)" or "")
+    if key ~= E.lastEarlyLog then
+        E.lastEarlyLog = key
+        ns:Log("heal", string.format("suggest %s: hurt %.0f%s", key, E.hurt, ctx.hostile and ", enemy targeted" or ""))
+    end
+    return h
+end
 function E:Choose()
     local def = self:Definition()
     if not def then return self:ChooseBare() end
@@ -1274,6 +1294,11 @@ function E:Choose()
     chooseMark("break free")
     if brk then return brk end
 
+    -- (26.53.104) Your healthstone or potion when it's time for it: before the plan for several, which hid it (PotionNow.lua).
+    local item = self:Emergency(ctx)
+    chooseMark("a potion")
+    if item then return adviseHeal(item, ctx) end
+
     -- Several enemies on you: your class's plan for that, before the heals.
     local many = self:Overwhelmed(ctx, def)
     chooseMark("several enemies")
@@ -1282,14 +1307,7 @@ function E:Choose()
     -- Healing: items and spells in a fight, your recovery order out of one.
     local h = self:HealStep(ctx, def)
     chooseMark("heals")
-    if h then
-        local key = (h.spell or h.label or "item") .. (ctx.inCombat and " (in a fight)" or "")
-        if key ~= E.lastEarlyLog then
-            E.lastEarlyLog = key
-            ns:Log("heal", string.format("suggest %s: hurt %.0f%s", key, E.hurt, ctx.hostile and ", enemy targeted" or ""))
-        end
-        return h
-    end
+    if h then return adviseHeal(h, ctx) end
     E.lastEarlyLog = nil
 
     -- Your target is casting: stop it (War Stomp when it's close).
@@ -2148,6 +2166,7 @@ function E:Evaluate()
     local was, new = adviceName(self.current), adviceName(s)
     if was ~= new then self.adviceBefore, self.adviceChangedAt = was, GetTime() end
     self.current = s
+    ns.potionNow.NoteShown(s, self.lastCtx, GetTime())
     return s
 end
 
@@ -2334,6 +2353,7 @@ function E.OnOwnCast(unit, _, spellID)
     if unit ~= "player" then return end
     local name = A.SpellInfo(A.Safe(spellID) or 0)   -- (the name: the same for every rank)
     if not name then return end
+    if E.IsHeal({ spell = name, kind = "emergency" }, E:Definition()) then ns.potionNow.Healed() end
     E.OverwhelmedCast(name)
     E.turns[name] = nil
     if known[name] and E.CostsMana(name) then E.spent = math.min(E.SPENT.max, E.spent + 1) end
@@ -2363,7 +2383,7 @@ ns:On("PLAYER_UNGHOST", function() E.hurt = E.HURT.outBig + 5; health.since = Ge
 
 local track     -- the fight you're in (or were last in)
 local function newTrack()
-    return { start = GetTime(), casts = {}, seen = {}, heals = 0, healSeen = 0, shift = 0, hurtMax = E.hurt }
+    return { start = GetTime(), casts = {}, seen = {}, heals = 0, healSeen = 0, shift = 0, hurtMax = E.hurt, could = {}, used = {}, most = 0 }
 end
 ns:On("PLAYER_REGEN_DISABLED", function() track = newTrack() end)
 ns.perf.NewTicker(0.5, function()
@@ -2371,19 +2391,24 @@ ns.perf.NewTicker(0.5, function()
     if not t or UnitIsDeadOrGhost("player") or not UnitAffectingCombat("player") then return end
     local now = GetTime() - t.start
     local s = E.current
-    if s and s.spell then
-        t.seen[s.spell] = (t.seen[s.spell] or 0) + 1
-        if s.kind == "heal" or s.kind == "emergency" then
-            t.healSeen = t.healSeen + 1
-            t.healAt = t.healAt or now
-        end
+    local shows = s and (s.spell or s.label)   -- (26.53.104: an item too; the potion was missing from what Flow suggested)
+    if shows then t.seen[shows] = (t.seen[shows] or 0) + 1 end
+    if E.IsHeal(s, E:Definition()) then
+        t.healSeen = t.healSeen + 1
+        t.healAt = t.healAt or now
+        if ns.formSpells.Drops({ spell = s.spell, kind = "heal" }) then t.healForm = A.Form() or t.healForm end
     end
-    if A.LowHealthWarning() == true then t.lowAt = t.lowAt or now end
+    local low = A.LowHealthWarning() == true
+    if low then t.lowAt = t.lowAt or now end
+    local ctx = E.lastCtx or {}
+    t.most = math.max(t.most, ctx.inCombat and (ctx.inGroup and (ctx.onYou or 0) or ctx.attackers) or 0)
     t.hurtMax = math.max(t.hurtMax, E.hurt)
     if UnitExists("target") and UnitCanAttack("player", "target") then
         t.enemy = { name = A.Safe(UnitName("target")), level = A.Safe(UnitLevel("target")),
                     class = A.Safe(UnitClassification("target")) }
     end
+    -- (What you carry or could cast to save yourself, while you're in trouble: the verdict names what was left.)
+    if low or E.Critical(ctx) then ns.potionNow.Look(t.could, 0.5, E.BeingHit() > 0) end
 end)
 ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if unit ~= "player" or not track then return end
@@ -2391,13 +2416,18 @@ ns:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     if not name then return end
     if #track.casts < 40 then track.casts[#track.casts + 1] = string.format("%s@%ds", name, GetTime() - track.start) end
     if E.HEAL_VALUE[name] then track.heals = track.heals + 1 end
+    E.NoteUsed(E.IsBandage(name) and "bandage" or name)
 end)
 -- Cast.lua: Shift + key (your heal) was pressed.
 function E.NoteShiftPress() if track then track.shift = track.shift + 1 end end
+-- You used this: a spell by its name, else "healthstone", "potion" (PotionNow.lua) or "bandage".
+function E.NoteUsed(kind) if track then track.used[kind] = true end end
 
 -- One line on what happened. r: { fight, level, lowAt, healAt, healSeen,
 -- heals, shift, oom, enemy = { name, level, class }, hurtMax, healKnown,
--- healHeld (you tanked with a healer there, so your own heals weren't advised: TankHeal.lua) }.
+-- healHeld (you tanked with a healer there, so your own heals weren't advised: TankHeal.lua), could and used (what you
+-- had to save yourself, and what of it you used: PotionNow.lua), healForm (the form a heal would have cost you), most
+-- (enemies on you at once) }.
 function E.DeathSummary(r)
     local parts = { string.format("died after %d s", r.fight or 0) }
     local e = r.enemy
@@ -2415,6 +2445,7 @@ function E.DeathSummary(r)
     return table.concat(parts, "; ")
 end
 
+E.HEAL_LONG, E.HEAL_EACH = 10, 6   -- a heal was on the icon this many seconds in all, and this many for each you cast: the verdict says so
 -- What could have saved you: 1-3 findings, most useful first.
 function E.DeathFindings(r)
     local out = {}
@@ -2422,6 +2453,9 @@ function E.DeathFindings(r)
     if r.oom then
         out[#out + 1] = "You were out of mana, so heals and spells couldn't be cast. Drink to full between fights."
     end
+    -- (26.53.104) What you still had: it needs no cast and keeps your form. "You had 4 Superior Healing Potions and drank none".
+    local left = r.could and ns.potionNow.Unused(r.could, r.used, ns.potionNow.Order(r.could))
+    out[#out + 1] = left
     if r.healHeld then
         out[#out + 1] = "You were tanking and a healer of your group was near, so Flow kept to your tanking spells and left the healing to them."
     elseif r.lowAt and r.healKnown and (r.heals or 0) == 0 then
@@ -2433,6 +2467,15 @@ function E.DeathFindings(r)
         out[#out + 1] = string.format("Flow didn't suggest a heal this fight (its estimate of how hurt you were only reached %d): it should have warned you sooner.", r.hurtMax or 0)
     elseif r.healAt and r.lowAt and r.healAt >= r.lowAt then
         out[#out + 1] = "Flow's first heal suggestion came only with the low-health warning: too late."
+    end
+    -- A heal shown for long and hardly cast: that has its reason.
+    local shown, cast = (r.healSeen or 0) * 0.5, r.heals or 0
+    if not r.healHeld and shown >= E.HEAL_LONG and shown >= E.HEAL_EACH * cast and not (cast == 0 and r.lowAt) then
+        out[#out + 1] = string.format("Flow showed a heal for %d s and you cast %s. %s", shown, cast == 0 and "none" or tostring(cast),
+            r.healForm and string.format("No wonder: each one costs you %s and a cast.", r.healForm) or "With enemies hitting you a cast is easily cut off: heal sooner, or after a stun.")
+    end
+    if (r.most or 0) >= E.OVERWHELMED then
+        out[#out + 1] = string.format("%d enemies were on you at once: pull fewer here, or step away when another joins in.", r.most)
     end
     local e = r.enemy
     if e and e.name then
@@ -2468,6 +2511,7 @@ ns:On("PLAYER_DEAD", function()
     local level = UnitLevel("player")
     local r = { fight = GetTime() - t.start, level = level, lowAt = t.lowAt, healAt = t.healAt, healSeen = t.healSeen,
                 heals = t.heals, shift = t.shift, oom = oom, enemy = t.enemy, hurtMax = t.hurtMax, healKnown = healKnown,
+                could = t.could, used = t.used, healForm = t.healForm, most = t.most,
                 healHeld = ns.tankHeal and ns.tankHeal.said and not t.healAt or nil }   -- (one suggested later, the healer dead: as ever)
     local summary, findings = E.DeathSummary(r), E.DeathFindings(r)
     -- Saved for the post-mortem (tools\claude-bridge.ps1 passes it on as a DEATH line).

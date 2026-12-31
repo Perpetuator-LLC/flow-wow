@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your potion in time** (26.53.104, not checked in game yet): your healthstone or potion comes before all other advice at the low-health warning, sooner when you're
+  alone with three or more on you, and the notes on a death say what you still carried and which press uses it.
 - **What your crafting plan counts on is never sold** (26.53.103, not checked in game yet): Flow Seller, the bank and Flow Auctions keep each material by the plan's own count,
   and up to two stacks more while you hold too little of the next one.
 - **Button 1 stays while there's something to fight** (26.53.100, not checked in game yet): with an enemy targeted, auto attack on or in a fight, in every form. The auto-attack badge

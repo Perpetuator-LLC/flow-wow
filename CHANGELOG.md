@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.104
+
+Not checked in game yet:
+
+- **Your healthstone or potion comes before all other advice once you're low on health.** With three enemies on you Flow showed one heal after another first, and the potion got two of the last seven seconds of a lost fight, in Cat Form, with four in the bag. Now it's there the moment the game's low-health warning comes on, and stays. For every class and form; it goes off at once and your form stays.
+- **Alone with three or more on you it comes sooner:** when you're badly hurt and a heal has been on the button for three seconds without you casting one. If you don't use it, it steps aside for a while. With one or two on you, or in a group, it waits for the warning, so potions aren't wasted.
+- **One you just drank isn't asked for again** for the two minutes it takes to come back. In a fight the game hides that wait, so Flow remembers it. A mana potion counts too.
+- **A spell you just cast isn't shown as ready.** The game hides your spells' waits in a fight as well, so War Stomp was shown again three seconds after it was cast. Flow now goes by your own cast, for every class.
+- **Flow's notes on a death say what you still had** (in the diagnostics, and in chat in developer mode). "You had 4 Superior Healing Potions and drank none: Ctrl + Shift + R." The same for a healthstone, a bandage and your class's own (Lay on Hands, Last Stand), and only if you could have used it. It also says when a heal was shown for long and you had a good reason not to cast it, and how many enemies were on you.
+
 ## 26.53.103
 
 Not checked in game yet:
