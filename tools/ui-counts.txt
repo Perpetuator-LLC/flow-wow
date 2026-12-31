@@ -3,7 +3,6 @@
 # kind, file, how many
 button Modules\BindMode.lua 5
 button Modules\ChatCopy.lua 1
-button Modules\CopyBox.lua 1
 button Modules\Crafting\Batch.lua 3
 button Modules\Crafting\CraftHint.lua 1
 button Modules\DevMode.lua 1
@@ -33,7 +32,6 @@ button Modules\Share.lua 2
 button Modules\Talents.lua 1
 button Modules\Whispers.lua 1
 tooltip Modules\ChatCopy.lua 1
-tooltip Modules\CopyBox.lua 1
 tooltip Modules\Crafting\Batch.lua 1
 tooltip Modules\Crafting\CraftHint.lua 2
 tooltip Modules\Items\Posting.lua 1

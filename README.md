@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Copy says when it's copied** (26.53.120, not checked in game yet): "Selected. Press Ctrl+C.", then "Copied: 42 lines", or that the keyboard has left the
+  text and how to get it back. Flow Self-Tests has "Copy" and "View" at the end of every run, and the results say which run they are.
 - **Filled crates count** (26.53.119, not checked in game yet): with enough sealed crates in your bags for "You're Hired!", the route says
   "hand in 2 sealed crates to Dokimi" and stops asking you to fill more.
 - **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
@@ -574,6 +576,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Flow's checks on itself, failed self-tests). Nothing is sent, and it never has your name or realm.
 - **`/flow feedback`** (Flow Feedback): pick a problem, a suggestion or an idea, type a few lines, and get one block
   of text in Flow Copy to paste into an issue. Nothing is sent; your name, emails and file paths are taken out.
+- **Flow Copy**, the window every text to copy opens in, selects it all and says under it how copying stands: "Selected. Press Ctrl+C.",
+  then "Copied: 42 lines" once it saw you press it. If the keyboard or the selection is gone it says so; a click on the text or
+  "Select all" puts it right (26.53.120, not checked in game yet).
 - **Copy chat text**: `/flow chat copy [n]` puts the main chat window's last lines in Flow Copy. A Copy button on
   the chat window and clickable web addresses in chat are in Flow Settings, On your screen (off at first, not
   checked in game yet). From YourBIMpossible's pull request 61.
@@ -1779,7 +1784,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   or the middle, and puts everything back after login and when the window or UI scale changes
   (Remote Desktop, a second monitor). `/flow screen` lists them, `/flow screen fix` puts them back.
 - **Self-tests**: `/flow test` runs Flow's built-in checks over a few seconds while you play; Flow Self-Tests shows how far
-  they are, with a Stop button (26.53.51, not checked in game yet). A developer install also runs
+  they are, with a Stop button (26.53.51, not checked in game yet), and at the end Copy and View for the results, which say
+  which run they are (26.53.120, not checked in game yet). A developer install also runs
   them at a `/reload`, once a version.
 - **Ask Claude from the game** (optional): `/claude make the arrow green`. A Claude session on
   your PC (Claude desktop or Claude Code, told to "watch Flow's in-game chat") picks it up through

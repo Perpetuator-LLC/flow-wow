@@ -66,8 +66,8 @@ if ($asks -eq 0) { "being in a dungeon is asked in one place" }
 # (26.53.80) What you hold down is asked in one place, Modules\Hands.lua (ns.hands): a self-test starts with nothing held there,
 # and three failed because the left button was down as they ran. Not yet moved over: the rotation's buttons and the dungeon tracker.
 $held = 0
-foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Hands.lua" -and $_.FullName -notlike "*\Modules\Rotation\*" -and $_.FullName -notlike "*\Modules\Nav\DungeonTracker.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])(Is(Left|Right)?(Control|Shift|Alt)KeyDown|IsModifierKeyDown|IsMouseButtonDown|IsModifiedClick)(?![\w`"'])")) {
-    "{0}:{1}: asks the game what you hold down; use ns.hands.Ctrl, Shift, Alt, Mouse or Modified (Modules\Hands.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Hands.lua" -and $_.FullName -notlike "*\Modules\Rotation\*" -and $_.FullName -notlike "*\Modules\Nav\DungeonTracker.lua" } | Select-String -CaseSensitive -Pattern "^(?!\s*--)(?:(?!--).)*?(?<![\w`"'])(Is(Left|Right)?(Control|Shift|Alt|Meta)KeyDown|IsModifierKeyDown|IsMouseButtonDown|IsModifiedClick)(?![\w`"'])")) {
+    "{0}:{1}: asks the game what you hold down; use ns.hands.Ctrl, Shift, Alt, Command, Mouse or Modified (Modules\Hands.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
     $held = 1
 }
 if ($held -eq 0) { "held keys and buttons are asked in one place" }

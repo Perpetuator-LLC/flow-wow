@@ -215,6 +215,8 @@ end
 --   font       U.AREA_FONT unless it's a small box in a small panel
 --   readOnly   to copy from: whatever is typed, the text U.Put gave it comes back, selected (or a function: now?)
 --   form, onChange(box, text, user), onEscape(box)   as for a one-line box
+--   onFocus(box, has)   it has the keyboard now, or let go of it
+--   onPutBack(box)      (readOnly) something was typed, and the text is back, all of it selected
 function U.TextArea(parent, opts)
     opts = opts or {}
     local b = CreateFrame("EditBox", nil, parent)
@@ -224,7 +226,11 @@ function U.TextArea(parent, opts)
     b:SetFontObject(opts.font or U.AREA_FONT)
     b:SetMaxLetters(opts.max or 0)
     if parent.SetScrollChild then intoScroll(b, parent) end
-    b:SetScript("OnEditFocusGained", function() U.LookKeys() end)
+    b:SetScript("OnEditFocusGained", function(self)
+        U.LookKeys()
+        if opts.onFocus then opts.onFocus(self, true) end
+    end)
+    if opts.onFocus then b:SetScript("OnEditFocusLost", function(self) opts.onFocus(self, false) end) end
     b:SetScript("OnEscapePressed", opts.onEscape or function(self) self:ClearFocus() end)
     b:SetScript("OnTabPressed", function(self) U.Tab(self, ns.hands.Shift()) end)
     b:SetScript("OnTextChanged", function(self, user)
@@ -233,6 +239,7 @@ function U.TextArea(parent, opts)
         if ro and user and self:GetText() ~= self.flowWas then
             self:SetText(self.flowWas or "")
             self:HighlightText()
+            if opts.onPutBack then opts.onPutBack(self) end
         elseif opts.onChange then
             opts.onChange(self, self:GetText() or "", user)
         end

@@ -79,15 +79,36 @@ ns:Register("test", "click: Flow Self-Tests follows a run, its X hides it, Stop,
         -- The end.
         st.i = 40
         t:ok(TW.End(st, "done", { "tests: 39 passed, 1 failed" }), "it stays at the end")
-        t:ok(f.names:GetText() == "- made-up: bad" and f.go:GetText() == "Reload" and f.copy:IsShown(), "what failed, and its two buttons")
-        local reloads, copied = 0, nil
+        t:ok(f.names:GetText() == "- made-up: bad" and f.go:GetText() == "Reload" and f.copy:IsShown() and f.view:IsShown(), "what failed, and its three buttons")
+        local reloads, copied, how = 0, nil, nil
         with(TW, "Reload", function() reloads = reloads + 1 end, function() click(f.go) end)
         t:eq(reloads, 1, "Reload")
-        with(ns, "copyBox", { Show = function(_, _, lines) copied = lines end }, function() click(f.copy) end)
-        t:eq(copied and copied[1], "tests: 39 passed, 1 failed", "Copy the details")
-        for _, b in ipairs({ f.go, f.copy }) do
+        with(ns, "copyBox", { Show = function(_, _, lines, opts) copied, how = lines, opts end }, function()
+            click(f.copy)
+            t:ok(copied and copied[1] == "tests: 39 passed, 1 failed" and not how.view, "Copy: the results, ready to copy")
+            click(f.view)
+            t:eq(how.view, true, "View: to read")
+        end)
+        for _, b in ipairs({ f.go, f.copy, f.view }) do
             t:runs("its tooltip", function() b:GetScript("OnEnter")(b); b:GetScript("OnLeave")(b) end)
         end
+    end)
+end)
+
+ns:Register("test", "tests: the results to copy say which run they are, and when a newer one has begun (26.53.120)", function(t)
+    local R = ns.testRun
+    local e = { at = 1000000, version = "9.8.7", whole = true, run = {} }
+    local h = R.Head(e, 1000060, false)
+    t:ok(h[1]:find("^Flow 9%.8%.7 self%-tests, all of them%. This run ended .*%d%d:%d%d:%d%d%.$") ~= nil, h[1])
+    t:ok(h[2]:find("no self-test has run since", 1, true) ~= nil, h[2])
+    t:ok(R.Head(e, 1000060, true)[2]:find("this one is old", 1, true) ~= nil, "another run since: said")
+    e.whole, e.filter = false, "map:"
+    t:ok(R.Head(e, 1000060)[1]:find("\"map:\" in their name", 1, true) ~= nil, "some by name: which")
+    with(R, "begun", e.run, function()
+        local text = R.Text(e, { "tests: 1 passed, 0 failed" }, 1000060)
+        t:ok(#text == 3 and text[3] == "tests: 1 passed, 0 failed" and text[2]:find("no self-test", 1, true) ~= nil, "above its lines")
+        R.begun = {}
+        t:ok(R.Text(e, {}, 1000060)[2]:find("old", 1, true) ~= nil, "the run that began last is another")
     end)
 end)
 
@@ -115,6 +136,7 @@ ns:Register("test", "tests: /flow test opens Flow Self-Tests and leaves the resu
             t:ok(seen[1] and f:IsShown() and R.typed == nil, "typed: open from before the first test")
             t:ok(f.count:GetText():find("tested whole: 2 passed, 1 failed", 1, true) ~= nil and f.names:GetText() == "- made-up: 2", "the result on it: " .. tostring(f.count:GetText()))
             t:ok(not copied, "the box to copy from is a button there, not another window over it")
+            t:ok(R.ended and R.ended.run == R.begun and R.ended.whole and TW.s.ended == R.ended, "and it knows which run it was")
             -- For the length of a test it isn't one of Flow's windows.
             local at
             for i, x in ipairs(W.list) do if x == f then at = i end end

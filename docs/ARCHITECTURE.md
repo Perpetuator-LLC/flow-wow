@@ -1302,7 +1302,9 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   again: `BT.PressLine`, `BT.Does`). `step.tipItem`: the item to show when the press mustn't use it (an equip step). Rows
   with rules go through `ns.itemTip.TidyRules(rows, above)`: none first with nothing above, none twice, none last.
 - `ns.copyBox:Show(title, lines)` (`Modules/CopyBox.lua`): the Flow Copy window, text selected
-  for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`.
+  for Ctrl+C. Everything `ns:Print` says is kept for `/flow copy`. (26.53.120) The line under the text is `C.Say(state, key)`, pure: "Copied" only for a Ctrl+C or Cmd+C seen
+  in the box (`C.Key`, `ns.hands.Command()`) with something selected. `C:View` opens it to read. `opts.about` names whose text it is, and `C.Old(about, words)` says it's out of
+  date while it's up. A `testAside` gives self-tests a window of their own (`FlowCopyBoxTest`), so yours keeps its text.
 
 ### Flow Meters: a fight, all fights, a run
 
@@ -2395,6 +2397,7 @@ both windows as the player left them after.
   stay and are put back. (26.53.49) The Flow Router is open and unfolded in a test too (`mapListCollapsed`, `wayFolded`, `profPinned`): folded by the player it has no tabs to point at. (26.53.77) No dungeon run is ticked (`dungeonRun`, `dungeonOnly`, `dungeonGo`). It matters most at a reload: the tests run before the step you were on and your picks are saved (the order in `Flow.toc`). Where you stand isn't stood in for: a test that needs a place stands in `N.PlayerPos`.
 - **Where a typed run is** (26.53.51, `Modules/TestWindow.lua`, `ns.testWindow`): Flow Self-Tests. `R.Typed` calls `TW.Begin`, `TW.Tick` between two lots of tests (written every `TW.EVERY` s at most, not at all when hidden) and `TW.End`,
   through a guard that logs what goes wrong there and goes on; `R.Stop` ends a run and keeps it to carry on. `R.AtLogout` never opens it. A `testAside` takes it out of `ns.windows`' list for each test; its own tests make another one (`TW.unnamed`).
+  (26.53.120) `R.ended` is the last typed run that came to its end; `R.Text` puts which run it was above the results Copy and View open.
 - **What a test sets off isn't your problem** (26.53.49, `Modules/Problems.lua`): while one runs, `ns.problems.Note` keeps what it's given in a list of the tests' own; a Lua error and a blocked action are real and go to yours. A test that
   looks at what's noted puts its own list in `ns.db.diag.problems`.
 - **A test starts standing still, however you are** (26.53.43, `Modules/Rotation/BuffCycle.lua`): `BC.State`, what the buffs' rule `BC.Held` goes by (form, moving, riding, hidden, eating, on a flight), gives `BC.stand` when it's set,
@@ -2404,7 +2407,7 @@ both windows as the player left them after.
   and what it buys are put back too, and `D.TestBack` drops a verdict the test decided (`D.decided`). A test about a choice makes its own.
 - **A test starts with nobody typing, and Flow Key Bindings closed** (26.53.114): `ns.ui.Typing()` gives `ns.ui.typing` when it's set (`false`: nobody), put there by a
   `testAside`. Another (`Modules/BindMode.lua`) puts an open Flow Key Bindings aside with its unsaved changes, and closes one a test left open.
-- **A test starts with nothing held down, whatever you hold** (26.53.80, `Modules/Hands.lua`, `ns.hands`): the one place that asks the game for Ctrl, Shift, Alt (`H.Ctrl`, `H.Shift`, `H.Alt`), a mouse button (`H.Mouse("LeftButton")`) and its own
+- **A test starts with nothing held down, whatever you hold** (26.53.80, `Modules/Hands.lua`, `ns.hands`): the one place that asks the game for Ctrl, Shift, Alt (`H.Ctrl`, `H.Shift`, `H.Alt`; `H.Command` is Ctrl or a Mac's Cmd), a mouse button (`H.Mouse("LeftButton")`) and its own
   "is this click a ..." (`H.Modified("CHATLINK")`). A `testAside` sets `H.stand` to `H.NOTHING`; a test that wants something held puts it there (`{ ctrl = true, LeftButton = true, CHATLINK = true }`). `tools/lint.ps1` refuses the game's own calls
   elsewhere, except for now in `Modules/Rotation/` and `Modules/Nav/DungeonTracker.lua`, not moved over yet.
 - **A test starts outside, wherever you are** (26.53.27, `Modules/Inside.lua`, `ns.inside`): the one place that asks the game whether you're in a dungeon. `I.Where()` gives inside or not and the kind (`party`, `raid`, `pvp`, ..., `none`),

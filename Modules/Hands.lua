@@ -31,6 +31,11 @@ function H.Alt()
     if H.stand then return H.stand.alt == true end
     return IsAltKeyDown and IsAltKeyDown() and true or false
 end
+-- Ctrl, or the Cmd key of a Mac: what copies and pastes there (26.53.120).
+function H.Command()
+    if H.stand then return H.stand.ctrl == true or H.stand.meta == true end
+    return H.Ctrl() or (IsMetaKeyDown and IsMetaKeyDown()) and true or false
+end
 -- button: "LeftButton", "RightButton"...
 function H.Mouse(button)
     if H.stand then return H.stand[button] == true end

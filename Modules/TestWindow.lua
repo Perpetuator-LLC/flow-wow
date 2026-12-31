@@ -17,7 +17,7 @@ ns.testWindow = TW
 
 TW.TITLE = "Flow Self-Tests"
 TW.EVERY = 0.2     -- seconds between two looks
-TW.NAMES = 8       -- failed tests named in it (all of them: Copy the details)
+TW.NAMES = 8       -- failed tests named in it (all of them: Copy, View)
 TW.WIDTH = 400
 
 -- Pure: seconds left. leftMs: what the tests still to do should take; doneMs: what those done since it began should have
@@ -98,10 +98,15 @@ local function build()
     f.go:SetPoint("BOTTOMRIGHT", -12, 10)
     f.go:SetScript("OnClick", function() TW.Press() end)
     ns.TipOnHover(f.go, function() return TW.Tip() end)
-    f.copy = ns.theme.PanelButton(f, "Copy the details", 130)
+    -- (26.53.120: "just a button I could click, really copy the details ... and then maybe another button that says view".)
+    f.copy = ns.theme.PanelButton(f, "Copy", 80)
     f.copy:SetPoint("BOTTOMLEFT", 12, 10)
     f.copy:SetScript("OnClick", function() TW.Copy() end)
-    ns.TipOnHover(f.copy, { "Copy the details", "What each failed test says, in a box you can copy from." })
+    ns.TipOnHover(f.copy, function() return { "Copy", "Opens the results with all of it selected: press " .. ns.copyBox.KeyName() .. " and it says \"Copied\"." } end)
+    f.view = ns.theme.PanelButton(f, "View", 80)
+    f.view:SetPoint("LEFT", f.copy, "RIGHT", 6, 0)
+    f.view:SetScript("OnClick", function() TW.Copy(true) end)
+    ns.TipOnHover(f.view, { "View", "The results, to read." })
     f:Hide()
     return f
 end
@@ -135,7 +140,8 @@ function TW.Paint()
         f.names:SetText(names)
         f.go:SetText(BUTTON[s.state])
         f.go:SetShown(s.state ~= "done" or s.kept)
-        f.copy:SetShown(s.state == "done" and st.failed > 0)
+        f.copy:SetShown(s.state == "done")
+        f.view:SetShown(s.state == "done")
         f:SetHeight(ns.theme.TITLE_H + 100 + (names ~= "" and (f.names:GetStringHeight() or 0) + 6 or 0))
     end
     return true
@@ -146,6 +152,7 @@ function TW.Begin(st, o)
     TW.frame = TW.frame or build()
     TW.s = { st = st, state = "run", kept = o.kept, version = o.version, filter = o.filter, leftMs = o.left, first = o.left(), secs = 0, at = o.now or GetTime() }
     TW.s.left = TW.Left(TW.s.first, 0, 0)
+    if ns.copyBox and ns.copyBox.Old then ns.copyBox.Old(TW.ABOUT, "Old results: another run has begun.") end
     TW.frame:Show()
     TW.Paint()
 end
@@ -167,11 +174,12 @@ function TW.Tick(st, waiting, now)
     end
     return TW.Paint()
 end
--- It's over: state "done" or "stopped". lines: what the chat says too. -> is it on screen (or was it hidden)?
-function TW.End(st, state, lines)
+-- It's over: state "done" or "stopped". lines: what the chat says too; ended: which run it was (TestRun.lua R.ended).
+-- -> is it on screen (or was it hidden)?
+function TW.End(st, state, lines, ended)
     local s = TW.s
     if not (s and s.st == st) then return false end
-    s.state, s.lines = state, lines
+    s.state, s.lines, s.ended = state, lines, ended
     return TW.Paint()
 end
 -- /flow test while one runs: the window again.
@@ -190,9 +198,12 @@ function TW.Press()
     elseif s.state == "stopped" then ns.commands.test(s.kept and "" or s.filter or "")   -- (says so itself in a fight)
     else ns.testRun.Stop() end
 end
-function TW.Copy()
+TW.ABOUT = "self-tests"
+-- The results in Flow Copy, ready for Ctrl+C. view: only to read.
+function TW.Copy(view)
     local s = TW.s
-    if s and s.lines and ns.copyBox then ns.copyBox:Show("Flow self-tests: " .. s.st.failed .. " failed", s.lines) end
+    if not (s and s.lines and ns.copyBox) then return end
+    ns.copyBox:Show("self-tests, " .. s.st.failed .. " failed", ns.testRun.Text(s.ended, s.lines), { about = TW.ABOUT, view = view })
 end
 
 -- Not one of Flow's windows while a test runs (Windows.lua keeps the list): put back after it, where it was.

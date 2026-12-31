@@ -546,6 +546,21 @@ local function window(what, ...)
     if not ok then ns:Log("tests", "Flow Self-Tests, " .. what .. ": " .. tostring(res)) return nil end
     return res
 end
+-- (26.53.120) The run a text to copy is of. Two pasted results looked the same whichever run they were from.
+-- R.ended: { at (time), version, whole, filter }: the last run typed by hand that came to its end; R.begun: when one last began.
+-- Pure: what stands above its lines. now: when it's copied; later: another run began after it
+function R.Head(e, now, later)
+    local what = e.whole and "all of them" or string.format("only those with \"%s\" in their name", tostring(e.filter or ""))
+    return { string.format("Flow %s self-tests, %s. This run ended %s.", tostring(e.version), what, date("%d %b %H:%M:%S", e.at)),
+        string.format("Read %s: %s.", date("%d %b %H:%M:%S", now), later and "another run has begun since, so this one is old" or "no self-test has run since") }
+end
+function R.Text(e, lines, now)
+    if not e then return lines end
+    local out = R.Head(e, now or time(), R.begun ~= nil and R.begun ~= e.run)
+    for _, l in ipairs(lines) do out[#out + 1] = l end
+    return out
+end
+
 -- Stops a typed run after the test it's in. What's done is kept: /flow test carries on. -> was one running?
 function R.Stop()
     local st = R.typed
@@ -565,7 +580,7 @@ function R.Typed(filter)
     local kept = not filter or filter == ""
     local st = kept and R.Open(list) or R.New(ns.tests.Version(), #list, R.Sign(list))
     local slow, failing, note = R.Known()
-    R.typed = st
+    R.typed, R.begun = st, st
     st.parts = st.parts + 1
     if kept then
         ns:Print(string.format("tests: running %s%s, about %.0f s while the game goes on (it stutters; they wait for a fight to end).", R.Num(#list - st.i),
@@ -593,11 +608,15 @@ function R.Typed(filter)
         local lines = R.Lines(st, true, slowest)
         for i, l in ipairs(lines) do if i == 1 then ns:Print(l) else R.Say(l) end end
         if kept then ns:Print("Flow " .. ns.tests.Version() .. " is tested whole. /reload puts it in the diagnostics.") end
+        R.ended = { at = time(), version = ns.tests.Version(), whole = kept and true or false, filter = filter, run = st }
         -- A failure: open it in the copy window too, so it can be copied out. (26.53.51: from a button, with the window up.)
-        if not window("End", st, "done", lines) and st.failed > 0 and ns.copyBox then pcall(ns.copyBox.Show, ns.copyBox, "Flow self-tests: " .. st.failed .. " failed", lines) end
+        if not window("End", st, "done", lines, R.ended) and st.failed > 0 and ns.copyBox then pcall(ns.copyBox.Show, ns.copyBox, "self-tests, " .. st.failed .. " failed", R.Text(R.ended, lines)) end
     end
     step()
 end
+
+-- (A test that types a run of its own isn't one of yours.)
+ns:Register("testAside", "the last run", { of = function() return R end, keep = { "ended", "begun" } })
 
 -- At login: a run the game stopped so hard that nothing after it ran, or an older version's.
 -- Pure but for the run: run, version -> "cut" | "older" | nil

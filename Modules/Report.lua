@@ -94,7 +94,8 @@ function R.Lines(info, checks, tests, names)
     if #(checks or {}) == 0 then add("  (none registered)") end
     add("")
     if tests then
-        add(string.format("Self-tests this session: %d passed, %d failed", tests.passed or 0, tests.failed or 0))
+        add(string.format("Self-tests this session: %d passed, %d failed%s", tests.passed or 0, tests.failed or 0,
+            tests.at and " (the run that ended " .. tests.at .. ")" or ""))
         for _, l in ipairs(tests.out or {}) do add("  " .. tostring(l)) end
     else
         add("Self-tests: not run this session (type /flow test, then /flow report again, for a fuller report)")
@@ -129,7 +130,7 @@ end
 
 function R:Show()
     local run = ns.lastTestRun
-    local lines, wrong = R.Lines(R.Info(), R.Checks(), run and { passed = run.passed, failed = run.failed, out = run.out } or nil, R.Names())
+    local lines, wrong = R.Lines(R.Info(), R.Checks(), run and { passed = run.passed, failed = run.failed, out = run.out, at = run.at } or nil, R.Names())
     if ns.copyBox then ns.copyBox:Show("report", lines) end
     ns:Print(string.format("Flow report: %s. It's in the copy window: Ctrl+C copies it, then paste it into a new issue at %s. Nothing was sent anywhere.",
         wrong > 0 and (wrong .. " of Flow's checks on itself found something") or "Flow's checks on itself found nothing wrong", R.PLACE))

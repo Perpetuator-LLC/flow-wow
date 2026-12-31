@@ -614,6 +614,7 @@ list to walk through.
 
 ## Chat, sharing and feedback
 
+- **26.53.120** Flow Copy says how copying stands ("Selected. Press Ctrl+C.", "Copied: 42 lines", or that the keyboard has left the text), with a "Select all" button, for every text Flow gives you to copy (not checked in game yet). *`/flow copy`, `/flow report`, Flow Feedback*
 - **26.51.4** Every pointer to file a problem names GitHub's issue forms (github.com/Perpetuator-LLC/flow-wow/issues): `/flow report`, Flow Feedback, `/flow help`, the end of Flow Settings' main page (not checked in game). *`/flow report`, `/flow feedback`*
 - **26.51.1** Flow's version is the year, the week and a count within the week (26.51.1 follows 0.35.1053). *`/flow report`; the AddOns list*
 - **0.35.896** Flow Feedback: pick problem, suggestion or idea, type a few lines, get a text to copy into a GitHub issue (your name, emails and file paths taken out). *`/flow feedback`*
@@ -628,6 +629,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.120** Flow Self-Tests: "Copy" and "View" at the end of every run; the results say the version, when the run ended and whether another has begun since (not checked in game yet). *`/flow test`*
 - **26.53.85** What Flow cost in each dungeon stay, in fights and out of them apart, also after a reload in a group in there; long frames name the handlers behind them (not checked in game yet). *`/flow perf`; "--- inside" and "--- turns" in the diagnostics*
 - **26.53.66** How many frames had more than 8, 16 and 33 ms of Flow's work, what was in the worst, and who was the dearest how often. *"--- turns", `tools\read-diag.ps1`.*
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*

@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.119; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.120; unchecked)
+- [ ] (26.53.120) `/flow test`; at the end press Copy. **See:** Flow Copy with all of it selected and "Selected. Press Ctrl+C."; the first line has the version and when the run ended. Press Ctrl+C. **See:** green, "Copied: N lines". Paste it outside the game. **See:** the same text, N lines. **(unchecked)**
+- [ ] (26.53.120) With Flow Copy open, click on the ground, or open the chat with Enter. **See:** "The keyboard has left the text. Click it, then press Ctrl+C." Click the text. **See:** all selected, "Selected ..." again. Press an arrow key. **See:** "Nothing is selected ..."; "Select all" puts it right. Drag over a few words, Ctrl+C. **See:** "Copied: the part you selected". **(unchecked)**
+- [ ] (26.53.120) Press View on Flow Self-Tests. **See:** the same text, nothing selected, and you can still walk with the keys. `/flow report`, "Select a web address", Ctrl+C. **See:** "Copied: the web address", and it pastes into your browser. No "blocked" message anywhere. **(unchecked)**
+- [ ] (26.53.120) Leave the results open and type `/flow test` again. **See:** Flow Copy says "Old results: another run has begun." and keeps its text while the tests run. **(unchecked)**
 - [ ] (26.53.119) With two sealed crates in your bags and "You're Hired!" at 1/3, `/reload`. **See:** its step says "hand in 2 sealed crates to Dokimi", nothing asks for cloth, herbs or a crate to fill, and the quest's own turn-in comes right after. Point at the step: which crates, and that each is a hand-in of its own. Point at a sealed crate in your bags: "Hand it in to Dokimi for You're Hired!". The empty crates say what they'd sell for. **(unchecked)**
 - [ ] (26.53.119) At Dokimi with auto turn-in on, open "A Sealed Crate" from the list if Flow doesn't. **See:** Flow presses it through; the quest goes to 2/3; the second the same way (Flow may open that one itself), then "You're Hired!" is handed in. No third crate goes. With auto turn-in off, or Ctrl held: all of it is yours to press. **(unchecked)**
 - [ ] (26.53.119) `/reload` after that, then "--- crates" in the diagnostics. **See:** both sealed crates learned as counted (or "handed in, and not counted": then open an issue), and "the game's words for hand-in ...". **(unchecked)**

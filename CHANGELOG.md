@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.120
+
+Not checked in game yet:
+
+- **Flow Self-Tests has "Copy" and "View" at the end of every run.** Copy opens the results in Flow Copy with all of it selected and the keyboard in the text; View opens the same to read. Both are there when nothing failed too.
+- **Flow Copy says how copying stands, in one line under the text.** "Selected. Press Ctrl+C.", and when you press it, green: "Copied: 42 lines". It says that only when it saw you press Ctrl+C (Cmd+C on a Mac) with the text selected and the keyboard in it.
+- **When the keyboard or the selection is gone, it says so,** and a click on the text or the new "Select all" button puts it right. The same everywhere Flow gives you a text to copy: Flow Feedback, `/flow report`, the chat, coordinates, your settings and web addresses.
+- **The results say which run they are:** Flow's version, when the run ended, and whether another has begun since. If one begins while they're still open, Flow Copy says "Old results: another run has begun."
+- An add-on can't put text on your clipboard by itself: the game keeps that for its own windows. So the Ctrl+C stays yours to press.
+
 ## 26.53.119
 
 Not checked in game yet:

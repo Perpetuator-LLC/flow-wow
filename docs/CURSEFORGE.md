@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.101.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.120.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Copy says when it's copied:** "Selected. Press Ctrl+C.", then "Copied: 42 lines", for every text Flow gives you to copy, with a "Select all" button for when the keyboard has left it (not checked in game yet).
 - **Filled crates count:** with enough sealed crates in your bags for "You're Hired!", the route says "hand in 2 sealed crates to Dokimi" and stops asking you to fill more (not checked in game yet).
 - **Find a quest by anything in it:** Flow Quest Log's search box looks through names, objectives, texts, items, people, mobs and zones, your quests first, then every other one. Your filters step aside while you type (not checked in game yet).
 - **Flow Click Casting:** a tab on your spellbook shows what each click on a unit frame casts and the macros Flow keeps so it's always your best rank. One button brings them up to date, grey when there's nothing to do; take a macro from there to put it on another click (not checked in game yet).

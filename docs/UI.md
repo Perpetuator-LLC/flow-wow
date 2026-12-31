@@ -116,6 +116,12 @@ f.scroll:SetPoint("BOTTOMRIGHT", -32, 40)
 f.edit = ns.ui.TextArea(f.scroll, { max = 2000 })        -- readOnly = true: a text to select and copy
 ```
 
+`onFocus(box, has)` hears the keyboard come and go; `onPutBack(box)` that something typed in a read-only text was undone (26.53.120).
+
+**A text to copy out of the game goes in Flow Copy** (`ns.copyBox:Show(title, lines)`), never in a box of your own: it selects the text, takes the
+keyboard and says how copying stands (`C.Say`). `ns.copyBox:View` opens it to read. An add-on can't write the clipboard (`CopyToClipboard` is for the game's own
+code, and calling it only raises the "blocked" message), so never say "copied" for anything but a Ctrl+C that was seen.
+
 ## Waiting for a key
 
 ```lua
