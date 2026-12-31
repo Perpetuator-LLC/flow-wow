@@ -16524,7 +16524,7 @@ ns:Register("test", "prices: the chart places each look by its time and its pric
     t:eq(#PC.Ticks(nil, nil, 4), 0, "no looks: none")
     local _, none = PC.Words(2447, {}, 6000)
     t:ok(none:find("No auction price yet", 1, true) ~= nil, "no price: it says so")
-    local head, stats = PC.Words(2447, pts, 5000 + 7200)
+    local head, stats = PC.Words(2447, { { house = "Horde", points = pts } }, 5000 + 7200)
     t:ok(head:find("2 h ago", 1, true) ~= nil, "the price now and how old it is")
     t:ok(stats:find("3 looks", 1, true) ~= nil and stats:find("down", 1, true) == nil and stats:find("up 50%", 1, true) ~= nil, "low, high, average and the change")
     t:eq(PC.IsChartClick("|cffffffff|Hitem:2447::::::::20:::::|h[Peacebloom]|h|r", true, false, false, true), 2447, "Alt + click on an item: its chart")
@@ -16538,6 +16538,9 @@ ns:Register("test", "click: Flow Prices opens from /flow price and from a line o
     local PC, AH, K = ns.priceChart, ns.auction, ns.banker
     local prices = AH:Prices()
     local had = prices[2447]
+    -- (26.53.111: your own side's house only: what the neutral one had of it isn't this test's.)
+    local entryAt = AH.EntryAt
+    AH.EntryAt = function(_, neutral) if not neutral then return prices[2447] end end
     prices[2447] = { price = 150, at = time() - 60, looks = {}, h = { time() - 90000, 100, time() - 40000, 200, time() - 60, 150 } }
     local wasItem = PC.item
     local wasShown = PC._Frame() and PC._Frame():IsShown()
@@ -16574,6 +16577,7 @@ ns:Register("test", "click: Flow Prices opens from /flow price and from a line o
     K.ViewLines("put")
     t:eq(K.lineIds, nil, "the other views' lines aren't clickable")
     prices[2447] = had
+    AH.EntryAt = entryAt
     PC.item = wasItem
     if wasShown then pcall(PC.Fill, PC) else PC._Frame():Hide() end
 end)
@@ -29593,6 +29597,7 @@ ns:Register("test", "item tooltip: what the stack and your bags fetch; the short
     t:eq(AH.PriceLine(33, 15, coin), "Auction: 495c (33c each)", "the stack, and each")
     t:eq(AH.PriceLine(33, 1, coin), "Auction: 33c", "one of it: just its price")
     t:eq(AH.PriceLine(33, nil, coin), "Auction: 33c", "not over a bag slot: one")
+    t:eq(AH.PriceLine(33, 15, coin, "Horde"), "Auction (Horde): 495c (33c each)", "with the house it's the price at (26.53.111)")
     t:eq(AH.AllLine(33, 15, 18, 3, coin), "  All you have: 18 in your bags 594c; 3 in your bank 99c; 21 in all 693c", "under Ctrl: bags, bank, together")
     t:eq(AH.AllLine(33, 15, 15, 0, coin), nil, "all you have is this stack: no line")
     t:eq(AH.AllLine(33, 1, 0, 4, coin), "  All you have: 4 in your bank 132c", "only in the bank")

@@ -139,15 +139,7 @@ function HF.Commodity(id)
 end
 
 -- fn as if you stood at no auction house: your own side's prices and fees (AH:Price, AH.House, this file).
-function HF.Home(fn, ...)
-    local AH = ns.auction
-    local was = AH.house
-    AH.house = nil
-    local ok, a, b = pcall(fn, ...)
-    AH.house = was
-    if not ok then error(a, 0) end
-    return a, b
-end
+function HF.Home(fn, ...) return ns.auction.At(nil, fn, ...) end
 
 -------------------------------------------------------------------------------
 -- What was kept before each house had its own

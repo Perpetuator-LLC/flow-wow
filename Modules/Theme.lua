@@ -67,6 +67,10 @@ ns.theme = {
     profPointer = rgb("B48CFF"),
     profSide = rgb("B48CFF"),     -- violet: the small profession arrow beside the main one (0.35.599), apart from the main arrow's orange-to-green and blue
     queued = rgb("56B4E9"),       -- sky blue: a press now is kept and cast next (the cast bar on a Flow button, 26.53.62); apart from the bar's gold for every kind of colour blindness
+    -- (26.53.111) The two auction houses on the price chart: your own side's in Flow's orange, the neutral one in violet. Both
+    -- apart from the marks on it (green, grey, blue).
+    houseOwn = rgb("E69F00"),
+    houseNeutral = rgb("C69BFF"),
     walked = rgb("FFD23F"),       -- warm yellow: the paths you've walked, on the world map (MapPaths.lua; 0.35.570: "more of a yellow")
 }
 

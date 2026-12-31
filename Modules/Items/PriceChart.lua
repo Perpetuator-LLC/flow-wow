@@ -15,8 +15,9 @@
 --     and how it moved from the first look to the last.
 -- Open it with Alt + click on an item (bags, a chat link, the auction house, Flow's own lists),
 -- a click on a line of Flow Banker's "Auction prices", or /flow price <item>.
--- It shows what Flow saw on this realm and faction, nothing else: an item
--- nobody listed while you were there has no point for that visit.
+-- It shows what Flow saw on this realm, nothing else: an item nobody listed while you were there has no point for that visit.
+-- (26.53.111) Both auction houses, each a line in its own colour with its name on it: your own side's, and the neutral one
+-- of Booty Bay, Gadgetzan and Everlook. Every number says which house it's of, your own side's first.
 
 local _, ns = ...
 local PC = {}
@@ -68,17 +69,32 @@ function PC.Axis(lo, hi, pad)
     return math.max(0, lo - room), hi + room
 end
 
+-- (26.53.111) Pure: the range the chart covers. main: your own side's looks, with your marks there; more: the neutral house's.
+-- All of the time, and all of main's prices. The neutral ones reach at most PC.REACH times main's highest: most things are
+-- dearer there, and one listed at fifty times the price would press your own side's line flat along the bottom. What's
+-- dearer still stands at the top edge (`off`, PC.Place), and says its price when you point at it.
+PC.REACH = 2
+function PC.Scale(main, more)
+    local t0, t1, lo, hi = PC.Range(main)
+    if not t0 then return PC.Range(more) end
+    local m0, m1, mlo, mhi = PC.Range(more)
+    if not m0 then return t0, t1, lo, hi end
+    return math.min(t0, m0), math.max(t1, m1), math.min(lo, mlo), math.max(hi, math.min(mhi, hi * PC.REACH))
+end
+
 -- Pure: where each point goes in a plot of w by h (x from the left, y from
 -- the bottom). Time is to scale; one point alone sits in the middle.
-function PC.Place(points, w, h, pad)
+-- range: { t0, t1, lo, hi } to go by (nil: the points' own); dearer than its top: at the top edge, off = true.
+function PC.Place(points, w, h, pad, range)
     local out = {}
-    local t0, t1, lo, hi = PC.Range(points)
+    local t0, t1, lo, hi
+    if range then t0, t1, lo, hi = range[1], range[2], range[3], range[4] else t0, t1, lo, hi = PC.Range(points) end
     if not t0 then return out end
     local bottom, top = PC.Axis(lo, hi, pad)
     for i, p in ipairs(points) do
         local x = (t1 > t0) and (p.at - t0) / (t1 - t0) * w or w / 2
         local y = (top > bottom) and (p.price - bottom) / (top - bottom) * h or h / 2
-        out[i] = { x = x, y = y, at = p.at, price = p.price }
+        out[i] = { x = x, y = math.min(y, h), at = p.at, price = p.price, off = y > h or nil }
     end
     return out
 end
@@ -88,7 +104,7 @@ end
 -- see the price that we bought it at and then where it's currently at too,
 -- like when we sell it"). From the trade ledger (Ledger.lua): what Flow
 -- Trader bought (by item number), what Flow Auctions posted, what sold (the
--- sale letters name the item). -> { { at, price (each), kind = "buy" | "post" | "sale", qty } }, oldest first
+-- sale letters name the item). -> { { at, price (each), kind = "buy" | "post" | "sale", qty, house (nil: not known) } }, oldest first
 function PC.Marks(entries, id, name)
     local out = {}
     for _, e in ipairs(entries or {}) do
@@ -97,11 +113,11 @@ function PC.Marks(entries, id, name)
         local at = tonumber(e.t)
         if mine and at then
             if e.kind == "buy" and tonumber(e.money) then
-                out[#out + 1] = { at = at, price = -e.money / q, kind = "buy", qty = q }
+                out[#out + 1] = { at = at, price = -e.money / q, kind = "buy", qty = q, house = e.house }
             elseif e.kind == "post" and tonumber(e.each) then
-                out[#out + 1] = { at = at, price = e.each, kind = "post", qty = q }
+                out[#out + 1] = { at = at, price = e.each, kind = "post", qty = q, house = e.house }
             elseif e.kind == "sale" and tonumber(e.bid) then
-                out[#out + 1] = { at = at, price = e.bid / q, kind = "sale", qty = q }
+                out[#out + 1] = { at = at, price = e.bid / q, kind = "sale", qty = q, house = e.house }
             end
         end
     end
@@ -183,6 +199,20 @@ function PC.Stamp(at, span)
     return date("%d %b", at)
 end
 
+-- (26.53.111) An auction house's colour on the chart, and its name in it.
+function PC.HouseColor(house) return house == "Neutral" and ns.theme.houseNeutral or ns.theme.houseOwn end
+function PC.HouseName(house) return "|cff" .. PC.HouseColor(house).hex .. house .. "|r" end
+-- The houses with a price for an item, your own side's first: { { house, entry, points } }. Loads the history.
+function PC.Houses(id)
+    local out, AH = {}, ns.auction
+    for _, neutral in ipairs({ false, true }) do
+        local ok, e = pcall(AH.EntryAt, id, neutral, true)
+        local points = PC.Points(ok and e or nil)
+        if #points > 0 then out[#out + 1] = { house = neutral and "Neutral" or ns.houseFees.Own(), entry = e, points = points } end
+    end
+    return out
+end
+
 local money = ns.Money
 local function nameOf(id)
     local name = (ns.api and ns.api.ItemInfo or GetItemInfo)(id)
@@ -193,7 +223,8 @@ end
 -- (0.35.1007) Pure: the strip under the chart for what you point at, one line. "The dots with prices are
 -- very valuable, but the tooltip is in the top left corner and the chart is in the centre, hard to
 -- correlate: when I hover a dot, show its details in a strip under the chart."
--- what: { at, price } (a look: the cheapest listed then) or { mark = { kind, at, price, qty } };
+-- what: { at, price, house } (a look: the cheapest listed then) or { mark = { kind, at, price, qty, house } };
+--   off: dearer than the chart reaches, so it stands at its top edge (26.53.111);
 -- post: the post's record (PostLog.lua) for a "you posted" mark; now: time(); coin: copper -> text.
 PC.HINT = "|cff888888Point at a dot or a mark: what it was shows here.|r"
 function PC.DotText(what, post, now, coin)
@@ -202,6 +233,9 @@ function PC.DotText(what, post, now, coin)
     local m = what.mark
     local at = m and m.at or what.at
     local when = string.format("%s (%s ago)", date("%d %b %Y, %H:%M", at or 0), PC.Span((now or 0) - (at or 0)))
+    local house = m and m.house or what.house
+    if house then when = PC.HouseName(house) .. "  " .. when end
+    if what.off then when = when .. ", off the top of the chart" end
     if not m then
         return string.format("|cffffd100%s each|r  %s: the cheapest anyone listed it at, in Flow's look at the auction house (not a sale).",
             coin(math.floor((what.price or 0) + 0.5)), when)
@@ -232,20 +266,40 @@ function PC.Point(f, what)
     f.strip:SetText(PC.DotText(what, post, time(), money))
 end
 -- The words above the chart. -> title line, stats line (or a line saying why there's no chart).
-function PC.Words(id, points, now)
-    local s = PC.Stats(points)
-    if not s then
+-- (26.53.111) houses: PC.Houses' ({ house, points, entry }), your own side's first: the title is the first one's price now,
+-- and every line under it begins with the house it's about.
+function PC.Words(id, houses, now)
+    local main = houses and houses[1]
+    if not main then
         return nameOf(id), "No auction price yet. Flow notes one each time you open the auction house and this item is listed."
     end
-    local t0, t1 = PC.Range(points)
-    local head = string.format("%s: |cffffd100%s|r each, %s ago", nameOf(id), money(s.now), PC.Span((now or time()) - t1))
-    if s.looks == 1 then
-        return head, "One look so far. The chart grows a point each time Flow reads the auction house."
+    now = now or time()
+    local head, out
+    for _, h in ipairs(houses) do
+        local s = PC.Stats(h.points)
+        local t0, t1 = PC.Range(h.points)
+        local ago = PC.Span(now - t1)
+        local who, latest = PC.HouseName(h.house), ""
+        if h == main then
+            head = string.format("%s (%s): |cffffd100%s|r each, %s ago", nameOf(id), who, money(s.now), ago)
+            out = {}
+        else
+            latest = string.format("|cffffd100%s|r each, %s ago. ", money(s.now), ago)
+        end
+        if s.looks == 1 then
+            out[#out + 1] = string.format("%s: %sOne look so far%s", who, latest, h == main and ": a point more each time Flow reads that auction house." or ".")
+        else
+            local change = PC.ChangeText(s.change)
+            out[#out + 1] = string.format("%s: %sLow %s, high %s, average %s.", who, latest, money(s.low), money(s.high), money(s.avg))
+            out[#out + 1] = string.format("%s: %d looks over %s%s.", who, s.looks, PC.Span(t1 - t0), change and (": " .. change) or "")
+            local avg = PC.AvgLine(h.points, now, money)
+            if avg then out[#out] = out[#out] .. " " .. avg end
+        end
+        -- (0.35.667) How many were listed at the last whole read.
+        local sup = ns.auction.SupplyLine(h.entry, now)
+        if sup then out[#out + 1] = who .. ": " .. sup end
     end
-    local change = PC.ChangeText(s.change)
-    local avg = PC.AvgLine(points, now or time(), money)
-    return head, string.format("Low %s, high %s, average %s. %d looks over %s%s.%s", money(s.low), money(s.high), money(s.avg),
-        s.looks, PC.Span(t1 - t0), change and (": " .. change) or "", avg and ("\n" .. avg) or "")
+    return head, table.concat(out, "\n")
 end
 
 -------------------------------------------------------------------------------
@@ -288,7 +342,7 @@ local function build()
     f.plot.bg = f.plot:CreateTexture(nil, "BACKGROUND")
     f.plot.bg:SetAllPoints()
     f.plot.bg:SetColorTexture(0, 0, 0, 0.35)
-    f.lines, f.dots, f.grid, f.priceLabels, f.timeLabels = {}, {}, {}, {}, {}
+    f.lines, f.dots, f.grid, f.priceLabels, f.timeLabels, f.houseLabels = {}, {}, {}, {}, {}, {}
     -- (0.35.666) "Maybe we have a section at the bottom that's like custom to me and what I've done in my
     -- trading ... cost basis and profit": your trades of the item (Ledger.lua L.ItemStats).
     f.mine = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -304,6 +358,16 @@ local function build()
     f.strip:SetJustifyH("LEFT"); f.strip:SetJustifyV("TOP")
     f.strip:SetText(PC.HINT)
     return f
+end
+
+-- (26.53.111) With both houses there are more words over the chart: the window grows by as much, and the plot keeps its size.
+function PC.Fit(f)
+    local need = math.ceil((f.stats:GetStringHeight() or 0) + 56)   -- (the title bar, the title, and a gap under the words)
+    local top = math.max(PC.PLOT.top, need)
+    if f.plotTop == top then return end
+    f.plotTop = top
+    f:SetHeight(PC.H + top - PC.PLOT.top)
+    f.plot:SetPoint("TOPLEFT", PC.PLOT.left, -top)
 end
 
 local function line(f, i)
@@ -328,7 +392,7 @@ local function dot(f, i)
         d:SetScript("OnEnter", function(self)
             if not self.at then return end
             self.tex:SetSize(8, 8)
-            PC.Point(f, { at = self.at, price = self.price })
+            PC.Point(f, { at = self.at, price = self.price, house = self.house, off = self.off })
         end)
         d:SetScript("OnLeave", function(self) self.tex:SetSize(5, 5); PC.Point(f, nil) end)
         f.dots[i] = d
@@ -346,22 +410,35 @@ local function label(list, f, i)
     return t
 end
 
+-- (26.53.111) Pure: where each house's name goes: by the last dot of its line, clear of it: over it, or under it for the
+-- lower of two; never outside the plot, and never one on the other. ends: { { x, y } } -> { { x, y, right (it ends there) } }
+PC.NAME_OFF, PC.NAME_H = 11, 12
+function PC.NameSpots(ends, w, h)
+    local out = {}
+    local a, b = ends[1], ends[2]
+    for i, e in ipairs(ends) do
+        local other = i == 1 and b or a
+        if other == e then other = nil end
+        local under = other ~= nil and (e.y < other.y or (e.y == other.y and i == 1))
+        local y = e.y + (under and -PC.NAME_OFF or PC.NAME_OFF)
+        if y > h - PC.NAME_H / 2 then y = e.y - PC.NAME_OFF elseif y < PC.NAME_H / 2 then y = e.y + PC.NAME_OFF end
+        local right = e.x > w / 2
+        out[i] = { x = right and math.min(w - 2, e.x + 4) or math.max(2, e.x - 4), y = y, right = right }
+    end
+    -- (Both turned back from the same edge: the second one step further in.)
+    if out[2] and out[1].right == out[2].right and math.abs(out[1].x - out[2].x) < 50 and math.abs(out[1].y - out[2].y) < PC.NAME_H then
+        out[2].y = out[1].y > h / 2 and out[1].y - PC.NAME_H or out[1].y + PC.NAME_H
+    end
+    return out
+end
+
 -- Draws item `id` (or what it showed last).
 function PC:Fill()
     local f = PC.frame
     if not f then return end
     local id = PC.item
-    local AH = ns.auction
-    local e
-    if AH and AH.Prices and id then
-        local ok, prices = pcall(AH.Prices, AH)
-        e = ok and type(prices) == "table" and prices[id] or nil
-    end
-    local points = PC.Points(e)
-    local title, stats = PC.Words(id, points, time())
-    -- (0.35.667) How many were listed at the last whole read.
-    local okSup, sup = pcall(function() return AH and AH.SupplyLine and AH.SupplyLine(e, time()) end)
-    if okSup and sup then stats = stats .. "\nListed: " .. sup end
+    local houses = id and PC.Houses(id) or {}
+    local title, stats = PC.Words(id, houses, time())
     -- (0.35.530) Your own buys, posts and sales of it, on the same axes.
     local ledger = ns.db and ns.db.ledger
     local okM, marks = pcall(PC.Marks, ledger and ledger.entries, id, nameOf(id))
@@ -372,21 +449,22 @@ function PC:Fill()
     f.title:SetText(title)
     if f.strip then f.strip:SetText(PC.HINT) end
     f.stats:SetText(stats)
+    PC.Fit(f)
     local L = ns.ledger
     local okS, st = pcall(function() return L and L.ItemStats and L.ItemStats(ledger and ledger.entries, nameOf(id)) end)
     local mine = okS and L and L.StatsLines(st, money) or {}
     f.mine:SetText(#mine > 0 and table.concat(mine, "\n") or "|cff888888You haven't traded this one yet.|r")
-    local w, h = f.plot:GetWidth(), f.plot:GetHeight()
-    if not w or w <= 0 then w, h = PC.W - PC.PLOT.left - PC.PLOT.right, PC.H - PC.PLOT.top - PC.PLOT.bottom end
-    local all = {}
-    for _, p in ipairs(points) do all[#all + 1] = p end
-    for _, m in ipairs(marks) do all[#all + 1] = m end
-    local placedAll = PC.Place(all, w, h)
-    local placed = {}
-    for i = 1, #points do placed[i] = placedAll[i] end
+    -- (The plot's own size, the same however tall the window is: PC.Fit. Asked of the frame, it could be the size before.)
+    local w, h = PC.W - PC.PLOT.left - PC.PLOT.right, PC.H - PC.PLOT.top - PC.PLOT.bottom
+    -- One pair of axes for both houses (PC.Scale): the first one's looks and the marks not known to be the other's set them.
+    local main, more, both = {}, {}, #houses > 1
+    for i, hs in ipairs(houses) do for _, p in ipairs(hs.points) do table.insert(i == 1 and main or more, p) end end
+    for _, m in ipairs(marks) do table.insert(m.house and houses[1] and m.house ~= houses[1].house and more or main, m) end
+    local range = { PC.Scale(main, more) }
+    local placedMarks = PC.Place(marks, w, h, nil, range)
     f.marks = f.marks or {}
     for i = 1, math.max(#f.marks, #marks) do
-        local m, pm = marks[i], placedAll[#points + i]
+        local m, pm = marks[i], placedMarks[i]
         local d = f.marks[i]
         if m and pm then
             if not d then
@@ -404,50 +482,65 @@ function PC:Fill()
                 d.tex:SetTexture(PC.ROUND)
                 d:EnableMouse(true)
                 d:SetScript("OnEnter", function(self)
-                    if self.mark then PC.Point(f, { mark = self.mark }) end
+                    if self.mark then PC.Point(f, { mark = self.mark, off = self.off }) end
                 end)
                 d:SetScript("OnLeave", function() PC.Point(f, nil) end)
                 f.marks[i] = d
             end
             local col = PC.MARK_COLOR[m.kind] or { 1, 1, 1 }
             d.tex:SetVertexColor(col[1], col[2], col[3], 1)
+            -- (26.53.111) With both houses drawn, its ring in the colour of the house it was at, where that's known.
+            local ring = both and m.house and PC.HouseColor(m.house)
+            if ring then d.edge:SetVertexColor(ring[1], ring[2], ring[3], 1) else d.edge:SetVertexColor(0, 0, 0, 0.9) end
             d:ClearAllPoints()
             d:SetPoint("CENTER", f.plot, "BOTTOMLEFT", pm.x, pm.y)
-            d.mark = m
+            d.mark, d.off = m, pm.off
             d:Show()
         elseif d then
             d:Hide()
         end
     end
-    local c = ns.theme.arrow or { 1, 0.6, 0.1 }
-    for i = 1, math.max(#f.lines, #placed - 1) do
-        local a, b = placed[i], placed[i + 1]
-        if a and b then
-            local l = line(f, i)
-            l:SetColorTexture(c[1], c[2], c[3], 0.95)
-            l:SetStartPoint("BOTTOMLEFT", f.plot, a.x, a.y)
-            l:SetEndPoint("BOTTOMLEFT", f.plot, b.x, b.y)
-            l:Show()
-        elseif f.lines[i] then
-            f.lines[i]:Hide()
-        end
-    end
-    for i = 1, math.max(#f.dots, #placed) do
-        local p = placed[i]
-        if p then
-            local d = dot(f, i)
+    -- Each house's line, its dots (a lighter shade of its colour) and its name at the last one.
+    local nLines, nDots, ends = 0, 0, {}
+    for i, hs in ipairs(houses) do
+        local c = PC.HouseColor(hs.house)
+        local before
+        for _, p in ipairs(PC.Place(hs.points, w, h, nil, range)) do
+            if before then
+                nLines = nLines + 1
+                local l = line(f, nLines)
+                l:SetColorTexture(c[1], c[2], c[3], 0.95)
+                l:SetStartPoint("BOTTOMLEFT", f.plot, before.x, before.y)
+                l:SetEndPoint("BOTTOMLEFT", f.plot, p.x, p.y)
+                l:Show()
+            end
+            nDots = nDots + 1
+            local d = dot(f, nDots)
             d:ClearAllPoints()
             d:SetPoint("CENTER", f.plot, "BOTTOMLEFT", p.x, p.y)
-            d.tex:SetColorTexture(1, 0.9, 0.5, 1)
-            d.at, d.price = p.at, p.price
+            d.tex:SetColorTexture((1 + c[1]) / 2, (1 + c[2]) / 2, (1 + c[3]) / 2, 1)
+            d.at, d.price, d.house, d.off = p.at, p.price, hs.house, p.off
             d:Show()
-        elseif f.dots[i] then
-            f.dots[i]:Hide()
+            before = p
+        end
+        ends[i] = before
+    end
+    for i = nLines + 1, #f.lines do f.lines[i]:Hide() end
+    for i = nDots + 1, #f.dots do f.dots[i]:Hide() end
+    local spots = PC.NameSpots(ends, w, h)
+    for i = 1, math.max(#f.houseLabels, #houses) do
+        local at, t = spots[i], label(f.houseLabels, f.plot, i)
+        t:ClearAllPoints()
+        if at then
+            t:SetPoint(at.right and "RIGHT" or "LEFT", f.plot, "BOTTOMLEFT", at.x, at.y)
+            t:SetText(PC.HouseName(houses[i].house))
+        else
+            t:SetText("")
         end
     end
     -- Price lines across (bottom, middle, top of the axis) with their prices,
     -- and the times underneath.
-    local t0, t1, lo, hi = PC.Range(all)   -- (with your marks: the axes they're drawn on)
+    local t0, t1, lo, hi = range[1], range[2], range[3], range[4]   -- (with your marks: the axes they're drawn on)
     local bottom, top = 0, 0
     if t0 then bottom, top = PC.Axis(lo, hi) end
     for i = 1, 3 do
@@ -645,5 +738,6 @@ ns:Register("help", "prices", { order = 57.5, title = "Flow Prices", lines = {
     "An item's auction price over time, as a chart: the cheapest buyout (each) Flow saw at each visit to the auction house.",
     "Open it: Alt + click an item (bags, chat, auction house, Flow's own lists), click a line in Flow Banker's Auction prices, or /flow price <item>.",
     "Time runs to scale: scans close together sit close together. Point at a dot or a mark: what it was shows in the strip under the chart.",
-    "It only knows what Flow saw on this realm and faction while you had the auction house open.",
+    "Both auction houses are on it, each a line with its name: your own side's, and the neutral one of Booty Bay, Gadgetzan and Everlook.",
+    "It only knows what Flow saw on this realm while you had an auction house open.",
 } })

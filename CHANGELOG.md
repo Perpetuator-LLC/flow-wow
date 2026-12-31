@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.111
+
+Not checked in game yet:
+
+- **An item's tooltip says which auction house its price is from:** "Auction (Horde): ...", or Alliance. It's always your own side's, even while you stand at a neutral auctioneer. In a neutral town (Booty Bay, Gadgetzan, Everlook) a second line has the neutral house's: "Auction (Neutral): ...". Anywhere else, hold Ctrl for both.
+- **Under Ctrl every auction line begins with its house:** when each price was seen, the lowest, highest and average, how many were listed. In a neutral town you get all of that for the neutral house too. A house with no price yet has no line.
+- **Flow Prices draws both houses:** your own side's line in orange, the neutral one in violet, each with its name at the end, on the same axes. The numbers above say whose they are, your own side's first. Point at a dot and the line under the chart names the house. With both lines drawn, what you posted or sold has a ring in its house's colour.
+- **One very dear neutral listing no longer flattens the chart.** It goes up to twice your own side's highest price; what's dearer sits at the top edge, and pointing at it says its price.
+- **What comes in as you walk away from a neutral auctioneer is kept as that house's.** A price or your own auctions' list that arrived just after the window closed could be filed as your own side's.
+- **No long frame when you leave a neutral house while Flow is still reading it.** Its prices go in over the next frames, as they did at your own side's house.
+
 ## 26.53.110
 
 Not checked in game yet:

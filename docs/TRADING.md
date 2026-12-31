@@ -42,6 +42,7 @@ between sessions. (Started 2026-12-02.)
 - **Which house**: prices are kept per realm and house since 0.35.919: a neutral town's house
   (Booty Bay, Gadgetzan, Everlook) goes under `<realm>-Neutral`. The log says at each visit which
   house it was and why (the auctioneer's faction, the map). Reads from before that are mixed in.
+  Both are shown side by side since 26.53.111 ("Two houses' prices side by side", below).
 - **What sells here** (0.35.923, `Modules/Items/Market.lua`, `/flow market`, the diagnostics' "market"):
   each look at a followed item (a whole read or a search) against the one before at that house, 2 minutes
   to 12 hours apart: the units fewer at each of the earlier look's cheapest 12 prices are "gone" (bought or
@@ -197,6 +198,23 @@ auctions, the first at a neutral house. From the player's save of 30 Dec 00:48 (
 - **Say it at every visit, or its absence says something too.** The line about a neutral house came once in seven days, so O'reely's window had it and Graves'
   didn't, and the player took Graves for a cheaper auctioneer. Since 26.53.110 it's there for as long as a neutral house is open, on the Summary and beside Post next.
 - Trading between the two houses isn't built. The player agreed to a small test by hand (30 Dec): "Experiment: two houses", below.
+
+### Two houses' prices side by side (31 Dec 2026, 26.53.111)
+
+- **What's shown.** The tooltip's price names its house and is always your own side's; the neutral one is a second line in a neutral town, and both are under
+  Ctrl. Flow Prices draws both. "We want to keep it simple and just really short, but we want it to be clear what it is": no modes and no setting. "The highest"
+  or "the lowest of the two" was turned down: of 5,812 items priced at both houses, 71% are listed over 20% dearer at the neutral one, so the highest would
+  nearly always be a price nobody at home pays.
+- **A neutral town** is within 300 yards of the middle of Booty Bay, Gadgetzan or Everlook (`AH.NEUTRAL_TOWNS`, `AH.InNeutralTown`), not the whole zone:
+  Grom'gol is in Booty Bay's. Booty Bay's middle fits where its auctioneer and its dock were read; the other two are from the maps and not checked in the game.
+- **"Neutral prices stay on after you leave": they didn't.** `AH.house` is cleared as the window closes since 0.35.921 (11 Dec 2026), and the bags are judged
+  again then; a self-test holds it now.
+- **What was wrong was the other way round.** Flow was back at your own side's house in the first moment of the close, and what came after that was filed
+  there: a search's answer (its price since 26.53.8, its book since 0.35.921), your own auctions' list (since 26.53.73), and the price and listings noted
+  beside a post decided after you'd left. Four visits to Booty Bay on 31 Dec show no answer left waiting at the close, so little of it can have
+  happened, and what did can't be told from a real price: nothing was cleaned up. Now `AH.AsRead` files an answer at the house it's from, and `AH.At(house, fn)`
+  runs what's left of a read as at its own house.
+- So a read left at a neutral house needn't be kept whole in the frame it closes any more (6,370 prices took 264 ms in one frame at your own side's, 26.52.84).
 
 ## A letter once (30 Dec 2026, 26.53.77)
 

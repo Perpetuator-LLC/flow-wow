@@ -325,19 +325,23 @@ function WL.Finish(job)
     for key, r in ns:Each("auctionRead") do
         if r.done then tasks[#tasks + 1] = { "prices: after a whole read, " .. tostring(key), function(breathe) r.done(job.at, breathe) end } end
     end
+    for _, task in ipairs(tasks) do task.house = AH.HouseIn(job.house) end
     st.tasks = tasks
     WL.NextTask()
 end
+-- (26.53.111) Each share as at the house the list was read at (AH.At): you may have left it by then. Before that, all that was
+-- left was done in the frame a neutral house closed.
 function WL.NextTask()
     local task = st.tasks and table.remove(st.tasks, 1)
     if not task then st.tasks, st.task = nil, nil return end
     st.task = ns.perf.Spread(task[1], task[2], function(ok, err)
         if not ok then AH.Note(task[1] .. " failed: " .. tostring(err)) end
         WL.NextTask()
-    end, WL.After)
+    end, function(secs, go) WL.After(secs, function() AH.At(task.house, go) end) end)
+    st.task.house = task.house
 end
--- All of it now: the prices' place is about to change (a neutral house closing), or the game is saving.
-function WL.Rush() while st.task do st.task.Rush() end end
+-- All of it now: the game is saving.
+function WL.Rush() while st.task do AH.At(st.task.house, st.task.Rush) end end
 function WL.KeepAll(job, breathe)
     local kept = AH.KeepWhole(job.best, job.qty, job.auctions, job.at, breathe)
     -- What you carry and nobody lists was looked at too.
@@ -359,7 +363,6 @@ end
 function WL.Closed()
     WL.Stop("the window closed")
     st.due = false
-    if AH.house then WL.Rush() end   -- (a neutral house: its prices' place goes with the window)
     local rec = st.wait
     if rec and not rec.closed then
         rec.closed = math.floor(WL.Now() - (st.askedAt or WL.Now()) + 0.5)

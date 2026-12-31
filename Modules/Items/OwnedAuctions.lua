@@ -327,7 +327,8 @@ function OW.AskWhenFree()
 end
 ns:On("AUCTION_HOUSE_SHOW", function() if C_Timer then C_Timer.After(3, OW.AskWhenFree) end end)
 ns:On("AUCTION_HOUSE_AUCTION_CREATED", function() if C_Timer then C_Timer.After(1, OW.AskWhenFree) end end)
-ns:On("OWNED_AUCTIONS_UPDATED", function() pcall(OW.ReadNow) end)
+-- (26.53.111: as at the house that answers, AH.AsRead: a list that came as the window shut at a neutral house was kept as your own side's.)
+ns:On("OWNED_AUCTIONS_UPDATED", function() pcall(ns.auction.AsRead, OW.ReadNow) end)
 
 -- Lines for Flow Price Experiments.
 function OW.Lines()

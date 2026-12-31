@@ -52,6 +52,7 @@ AH.HISTORY_ADDON = "FlowPrices"
 -------------------------------------------------------------------------------
 AH.NEUTRAL_MAPS = { [1434] = true, [1446] = true, [1452] = true }
 AH.house = nil   -- "Neutral" while a neutral house is open; nil: your faction's
+AH.leftHouse = nil   -- (26.53.111) "Neutral" from a neutral house's close to the next opening (AH.AsRead); nil: your faction's
 -- Pure: the house's name: your faction, or "Neutral". npcFaction: UnitFactionGroup("npc") (nil: not
 -- said); maps: the map you stand on and its parents, innermost first; faction: yours.
 function AH.HouseOf(npcFaction, maps, faction)
@@ -64,6 +65,23 @@ end
 -- Is a spot on the map ({ map }) in a town with a neutral house?
 function AH.NeutralSpot(p)
     return p ~= nil and (AH.NEUTRAL_MAPS[p.map] == true or AH.NEUTRAL_MAPS[ns.nav.ZoneOf(p.map) or 0] == true)
+end
+-- (26.53.111) Are you in one of those towns? The item tooltip has the neutral house's price on a line of its own there. By the
+-- town, not its zone: Grom'gol is in Booty Bay's zone, and the whole of Tanaris in Gadgetzan's. The middle of each town
+-- on its zone's map; within AH.TOWN_YARDS of it you're there. Where the game doesn't say where you stand exactly, the zone
+-- decides. Always while a neutral house is open.
+AH.NEUTRAL_TOWNS = { [1434] = { 0.270, 0.755 }, [1446] = { 0.515, 0.285 }, [1452] = { 0.612, 0.385 } }
+AH.TOWN_YARDS = 300
+function AH.InNeutralTown(p)
+    if AH.house then return true end
+    p = p or ns.nav:PlayerPos()
+    if not AH.NeutralSpot(p) then return false end
+    local map = AH.NEUTRAL_MAPS[p.map] and p.map or ns.nav.ZoneOf(p.map)
+    local town = AH.NEUTRAL_TOWNS[map]
+    if not town then return true end
+    local cont, wx, wy = ns.nav:ToWorld(map, town[1], town[2])
+    if not (wx and p.wx and cont == p.cont) then return true end
+    return (wx - p.wx) ^ 2 + (wy - p.wy) ^ 2 <= AH.TOWN_YARDS ^ 2
 end
 -- The map you stand on and its parents, innermost first.
 function AH.MapChain()
@@ -95,6 +113,27 @@ function AH.House()
     return AH.house or faction
 end
 
+-- (26.53.111) fn as if you stood at that house: "Neutral", or anything else for your own side's. Its prices, its fees and
+-- where what fn keeps is filed. For what comes after the window closed, or is asked about the house you aren't at.
+function AH.At(house, fn, ...)
+    local was = AH.house
+    AH.house = house == "Neutral" and "Neutral" or nil
+    local ok, a, b, c = pcall(fn, ...)
+    AH.house = was
+    if not ok then error(a, 0) end
+    return a, b, c
+end
+-- (26.53.111) fn at the house whose answers the game is giving: the one that's open, else the one you just left. A search's
+-- answer or your own auctions' list that came as the window shut at Booty Bay was filed under your own side's house:
+-- by then Flow was back at that one.
+function AH.AsRead(fn, ...)
+    if AH.IsOpen() or not AH.leftHouse then return fn(...) end
+    return AH.At(AH.leftHouse, fn, ...)
+end
+ns:Register("testAside", "the auction house you left", { of = function() return AH end, none = { "leftHouse" } })
+-- Pure: the house in a realm key ("Realm-Neutral" -> "Neutral").
+function AH.HouseIn(key) return type(key) == "string" and key:match("%-([^%-]*)$") or nil end
+
 -- The latest prices (always loaded).
 local function latest()
     local key = realmKey()
@@ -104,10 +143,10 @@ local function latest()
     l.n = l.n or {}   -- (26.53.36: when a look last found nobody listing it: AH.NoneSeen)
     return l
 end
-local knownCount
+local knownCount = {}   -- (26.53.111: by house, as `views` below: Flow may ask about one while you stand at the other)
 local function noteLatest(id, price, at)
     local l = latest()
-    if l.p[id] == nil then knownCount = nil end
+    if l.p[id] == nil then knownCount[realmKey()] = nil end
     l.p[id], l.t[id], l.n[id] = price, at, nil
 end
 
@@ -252,12 +291,16 @@ AH.hist, AH.where = nil, nil
 AH.root, AH.histKey = nil, nil
 -- The latest prices of the house now (a neutral one has its own: ns.db.ah.now["<realm>-Neutral"]), from
 -- its history, for whatever a session without the history missed.
+-- (26.53.111) Once for each list: whatever is recorded later goes into both.
+local caught = setmetatable({}, { __mode = "k" })
 local function catchUp(items)
+    if not items or caught[items] then return end
+    caught[items] = true
     local l = latest()
     for id, e in pairs(items or {}) do
         if type(e) == "table" and e.price and (l.t[id] == nil or (tonumber(e.at) or 0) > l.t[id]) then l.p[id], l.t[id] = e.price, e.at end
     end
-    knownCount = nil
+    knownCount[realmKey()] = nil
 end
 -- Loads the history (the FlowPrices add-on), once a session, never while you log out. -> the store, or nil
 -- (0.35.919) Once loaded, the house you stand at picks which part of it: your faction's, or a neutral one's.
@@ -326,8 +369,8 @@ function AH.LoadHistory(why)
     return AH.hist
 end
 -- The history to read: loaded (asked for now, unless `noLoad`), else what's known without it: a view of
--- the latest prices ({ [id] = { price, at } }), kept for the session, never saved.
-local view, viewKey
+-- the latest prices ({ [id] = { price, at } }), one a house, kept for the session, never saved.
+local views = {}
 local function history(why, noLoad)
     local key = realmKey()
     if AH.hist and AH.histKey == key then return AH.hist end
@@ -336,11 +379,12 @@ local function history(why, noLoad)
         local ok, h = pcall(AH.LoadHistory, why)
         if ok and h then return h end
     end
-    if viewKey ~= key then view, viewKey = nil, key end
+    local view = views[key]
     if not view then
         view = {}
         local l = latest()
         for id, p in pairs(l.p) do view[id] = { price = p, at = l.t[id] } end
+        views[key] = view
     end
     return view
 end
@@ -348,6 +392,7 @@ end
 local function record(prices, id, unit, now)
     local e = AH.Record(prices, id, unit, now)
     noteLatest(id, e.price, e.at)
+    local view = views[realmKey()]
     if view and prices ~= view then view[id] = { price = e.price, at = e.at } end
     return e
 end
@@ -430,6 +475,19 @@ function AH:PriceAt(id, neutral)
     return l.p[id], l.t[id]
 end
 
+-- (26.53.111) One item's entry at your own side's house or the neutral ones, wherever you stand: from the history when it's
+-- loaded (or `load`: ask for it now), else the latest price alone ({ price, at }).
+function AH.EntryAt(id, neutral, load)
+    if not id then return nil end
+    if load and not AH.root then pcall(AH.LoadHistory, "an item's price history") end
+    local _, _, key = realmKey()
+    if neutral then key = key:gsub("%-[^%-]*$", "-Neutral") end
+    local items = AH.root and AH.root[key]
+    if items and items[id] then return items[id] end
+    local p, at = AH:PriceAt(id, neutral)
+    return p and { price = p, at = at } or nil
+end
+
 -- (0.35.667) Pure: notes how many were listed at a whole read, keeping the read before.
 --   e: an item's entry; qty: how many in all; auctions: in how many listings; now: time()
 function AH.NoteSupply(e, qty, auctions, now)
@@ -474,10 +532,11 @@ end
 
 -- How many items Flow has a price for, on this realm and faction.
 function AH:Known()
-    if knownCount then return knownCount end
+    local key = realmKey()
+    if knownCount[key] then return knownCount[key] end
     local n = 0
     for _ in pairs(latest().p) do n = n + 1 end
-    knownCount = n
+    knownCount[key] = n
     return n
 end
 
@@ -660,14 +719,19 @@ end
 
 -- (26.52.84) The same, some a frame. Walking away in the middle of a whole read kept its 6,370 prices in the frame
 -- the window closed: 264 ms, a stop you can see. Nobody waits for them there, so they go in over the next frames, at
--- the time they were read. For your own faction's house only: at a neutral one the prices' place is given up as the
--- window closes (AH.house), so those are kept at once. A reload or logout keeps what's left (AH.KeepRest).
+-- the time they were read. A reload or logout keeps what's left (AH.KeepRest).
+-- (26.53.111) At a neutral house too, each share under the house it was read at: until then those were kept at once, for
+-- after the close Flow was back at your own side's prices.
 AH.KEEP_A_FRAME = 150
-local owed   -- { prices, list = { id, unit, id, unit... }, i, now }
+local owed   -- { house, prices, list = { id, unit, id, unit... }, i, now }
+local keepShare
 -- Up to n more. -> true when there are none left
 function AH.KeepSome(n)
+    if not owed then return true end
+    return AH.At(owed.house, keepShare, n)
+end
+keepShare = function(n)
     local o = owed
-    if not o then return true end
     local last = math.min(#o.list, o.i + n * 2 - 1)
     for i = o.i, last, 2 do
         keepOne(o.prices, o.list[i], o.list[i + 1], o.now)
@@ -683,11 +747,11 @@ function AH.KeepRest() if owed then AH.KeepSome(math.huge) end end
 function AH.KeepSoon(best, later, at)
     AH.KeepRest()   -- (a read before this one that isn't in yet)
     later = later or (C_Timer and C_Timer.After)
-    if AH.house or not later then return keep(best, at) end
+    if not later then return keep(best, at) end
     local list = {}
     for id, unit in pairs(best) do list[#list + 1] = id; list[#list + 1] = unit end
     if #list == 0 then return 0 end
-    owed = { prices = history("the auction house"), list = list, i = 1, now = at or time() }
+    owed = { house = AH.house, prices = history("the auction house"), list = list, i = 1, now = at or time() }
     local mine = owed
     local function go()
         if owed ~= mine then return end
@@ -702,8 +766,9 @@ end
 -- (tests) The latest prices of these items gone again: made-up ones.
 function AH.ForgetForTest(best)
     local l = latest()
+    local view = views[realmKey()]
     for id in pairs(best) do l.p[id], l.t[id], l.n[id] = nil, nil, nil; if view then view[id] = nil end end
-    knownCount = nil
+    knownCount[realmKey()] = nil
 end
 
 -- Pure: a progress line for a long read, or nil: at most one every `every`
@@ -1336,7 +1401,8 @@ local function tellSearch(id, rows, complete)
         if r.search then pcall(r.search, id, rows, complete) end
     end
 end
-ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
+-- (26.53.111: both as at the house that gave the answer, AH.AsRead: one may come as the window shuts.)
+local function commodityAnswer(itemID)
     if not (CA and CA.GetCommoditySearchResultInfo) then return end
     local id = itemID or one.id
     if id and CA.GetNumCommoditySearchResults then
@@ -1350,8 +1416,9 @@ ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
     local ok, row = pcall(CA.GetCommoditySearchResultInfo, id, 1)
     if not AH.Pending(id) then AH.YourLook(id, ok and row or nil) return end
     AH.Answer(id, ok and row or nil, not ok)
-end)
-ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
+end
+ns:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID) AH.AsRead(commodityAnswer, itemID) end)
+local function itemAnswer(itemKey)
     if not (CA and CA.GetItemSearchResultInfo) then return end
     local key = itemKey or one.key
     local id = type(key) == "table" and tonumber(key.itemID) or one.id
@@ -1363,7 +1430,8 @@ ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
     if not (id and AH.Pending(id)) then return end
     local ok, row = pcall(CA.GetItemSearchResultInfo, key, 1)
     AH.Answer(id, ok and row or nil, not ok)
-end)
+end
+ns:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey) AH.AsRead(itemAnswer, itemKey) end)
 
 -- Is Flow in the middle of reading prices (a search of its own would get
 -- another search's answer)?
@@ -1516,11 +1584,8 @@ function AH.NoteHouse()
     local maps = AH.MapChain()
     local house = AH.HouseOf(npc, maps, faction)
     local was = AH.house
-    AH.house = (house == "Neutral") and "Neutral" or nil
-    if was ~= AH.house then
-        view, knownCount = nil, nil
-        if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
-    end
+    AH.house, AH.leftHouse = (house == "Neutral") and "Neutral" or nil, nil
+    if was ~= AH.house and ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     AH.Note(string.format("auction house: %s (the auctioneer's faction: %s; map %s)", house, tostring(npc or "not said"), table.concat(maps, " < ")))
     return house
 end
@@ -1592,13 +1657,16 @@ function AH.Left()
     pcall(ns.wholeList.Closed)
     AH.scan = nil
     local left = #queue + #AH.parked
-    AH.Reset()
+    local okR, err = pcall(AH.Reset)   -- (26.53.111: whatever goes wrong in it, the house is put back; said after)
     pcall(AH.EndVisit, time(), left)
-    -- (0.35.919) Away from a neutral house: your own faction's prices again.
+    -- (0.35.921) Away from a neutral house: your own faction's prices again. (26.53.111: what the game still says of the one
+    -- you left is filed there, AH.AsRead.)
+    AH.leftHouse = AH.house
     if AH.house then
-        AH.house, view, knownCount = nil, nil, nil
+        AH.house = nil
         if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate("prices") end
     end
+    if not okR then error(err, 0) end
 end
 ns:On("AUCTION_ITEM_LIST_UPDATE", function()
     if not open or not classic() then return end
@@ -1635,14 +1703,16 @@ AH.COIN_SIZE = 14
 -- Money on a tooltip: the game's coins, everywhere beside the price above (26.53.24: "where it says to buy from a vendor,
 -- it would be nice if that used the actual coin symbols like we do for auction").
 function AH.Icons(copper) return ns.MoneyIcons(copper, AH.COIN_SIZE) end
-function AH.PriceLine(price, stack, icons)
+-- (26.53.111) With the house it's the price at: "We want to keep it simple and just really short, but we want it to be clear
+-- what it is." house: "Horde", "Alliance" or "Neutral".
+function AH.PriceLine(price, stack, icons, house)
     if not price then return nil end
     stack = math.max(1, tonumber(stack) or 1)
-    return "Auction: " .. icons(price * stack) .. (stack > 1 and (" (" .. icons(price) .. " each)") or "")
+    return (house and ("Auction (" .. house .. "): ") or "Auction: ") .. icons(price * stack) .. (stack > 1 and (" (" .. icons(price) .. " each)") or "")
 end
 -- (0.35.652) Pure: the Ctrl line: all you have, in your bags and your bank, and together. nil: only what
 -- you're pointing at.
-function AH.AllLine(price, stack, bags, bank, icons)
+function AH.AllLine(price, stack, bags, bank, icons, house)
     if not price then return nil end
     stack, bags, bank = math.max(1, tonumber(stack) or 1), tonumber(bags) or 0, tonumber(bank) or 0
     if bags + bank <= stack then return nil end
@@ -1650,42 +1720,68 @@ function AH.AllLine(price, stack, bags, bank, icons)
     if bags > 0 then parts[#parts + 1] = string.format("%d in your bags %s", bags, icons(price * bags)) end
     if bank > 0 then parts[#parts + 1] = string.format("%d in your bank %s", bank, icons(price * bank)) end
     if bags > 0 and bank > 0 then parts[#parts + 1] = string.format("%d in all %s", bags + bank, icons(price * (bags + bank))) end
-    return "  All you have: " .. table.concat(parts, "; ")
+    return "  All you have" .. (house and (" (" .. house .. ")") or "") .. ": " .. table.concat(parts, "; ")
 end
--- (0.35.598) Pure: the auction house lines of an item's tooltip. The first is the short one (the
--- price now); the rest show while you hold Ctrl: the range and averages of every look Flow has had,
--- how it moved, what a vendor pays against it, and how to see the chart.
---   price, at: the last look; points: the looks, oldest first; now: time(); vendor: copper a vendor
---   pays (nil: none); coin(copper) -> text; stats(points), avgLine(points, now, coin), change(x): PriceChart's.
---   chart (26.52.68): Alt + click opens the chart where this tooltip is (PriceChart.lua PC.WorksOn).
-function AH.TipLines(price, at, points, now, vendor, coin, stats, avgLine, change, first, all, chart)
-    if not price then return {} end
-    -- (0.35.647: the first line is AH.PriceLine's; when it was seen is under Ctrl. 0.35.652: then all you have.)
-    local out = { first or string.format("Auction: %s each", coin(price)) }
+-- (0.35.598) Pure: the auction house lines of an item's tooltip: the price now, then, while you hold Ctrl, the range and
+-- averages of every look Flow has had, how it moved, what a vendor pays against it, and how to see the chart.
+-- (26.53.111) Of both houses, each line saying which it's about. A price line each, your own side's first (it alone shows
+-- without Ctrl, and the neutral one's beside it in a town that has one); when each was seen; the rest of what Flow knows
+-- for your own side's, and for the neutral one in its town or when that's the only price there is.
+--   houses: { { house, price, at, points (its looks, oldest first), entry } }, your own side's first
+--   o: { now = time(), town (in a neutral town), full (Ctrl), stack, bags, bank, vendor (copper a vendor pays), coin(copper) -> text,
+--        stats(points), avgLine(points, now, coin), change(x) (PriceChart.lua's), chart (Alt + click opens it here: PC.WorksOn) }
+-- -> the lines, how many of them stand on top
+function AH.TipLines(houses, o)
+    local out, main = {}, houses and houses[1]
+    if not main then return out, 0 end
+    local coin, now = o.coin, o.now or 0
+    for i, h in ipairs(houses) do out[i] = AH.PriceLine(h.price, o.stack, coin, h.house) end
+    local all = AH.AllLine(main.price, o.stack, o.bags, o.bank, coin, main.house)
     if all then out[#out + 1] = all end
-    out[#out + 1] = string.format("  Seen at the auction house %s", AH.Ago((now or 0) - (at or now or 0)))
-    local s = points and #points > 1 and stats and stats(points) or nil
-    if s then
-        out[#out + 1] = string.format("  %d looks: lowest %s, highest %s, average %s%s", s.looks, coin(s.low), coin(s.high),
-            coin(math.floor(s.avg + 0.5)), s.change and change and (", " .. change(s.change) .. " since the first") or "")
-        local avg = avgLine and avgLine(points, now, coin)
-        if avg then out[#out + 1] = "  " .. avg end
+    for _, h in ipairs(houses) do
+        local function add(text) out[#out + 1] = "  " .. h.house .. ": " .. text end
+        add("seen " .. AH.Ago(now - (h.at or now)))
+        if h == main or o.town then
+            local s = h.points and #h.points > 1 and o.stats and o.stats(h.points) or nil
+            if s then
+                add(string.format("%d looks, lowest %s, highest %s, average %s%s", s.looks, coin(s.low), coin(s.high),
+                    coin(math.floor(s.avg + 0.5)), s.change and o.change and (", " .. o.change(s.change) .. " since the first") or ""))
+                local avg = o.avgLine and o.avgLine(h.points, now, coin)
+                if avg then add((avg:gsub("^Average:", "average"))) end
+            end
+            -- (0.35.667) How many were listed at the last whole read.
+            local sup = AH.SupplyLine(h.entry, now)
+            if sup then add(sup) end
+        end
     end
+    local vendor = o.vendor
     if vendor and vendor > 0 then
-        local times = price / vendor
+        local times = main.price / vendor
         out[#out + 1] = string.format("  A vendor pays %s%s", coin(vendor),
-            times >= 1.5 and string.format(" (the auction house %.0fx that)", times) or times < 1 and ": more than the auction house" or "")
+            times >= 1.5 and string.format(" (the %s auction house %.0fx that)", main.house, times)
+                or times < 1 and (": more than the " .. main.house .. " auction house") or "")
     end
-    if chart then out[#out + 1] = "  Alt + click it for its price chart (Flow Prices)" end
+    if o.chart then out[#out + 1] = "  Alt + click it for its price chart (Flow Prices)" end
+    return out, (o.town or o.full) and #houses or main.house ~= "Neutral" and 1 or 0
+end
+-- Both houses' prices of an item, your own side's first; a house with none isn't there. load: ask for the history now.
+function AH.TipHouses(id, load)
+    local out, PC = {}, ns.priceChart
+    for _, neutral in ipairs({ false, true }) do
+        local price, at = AH:PriceAt(id, neutral)
+        if price then
+            local e = AH.EntryAt(id, neutral, load)
+            out[#out + 1] = { house = neutral and "Neutral" or ns.houseFees.Own(), price = price, at = at, entry = e,
+                points = PC and PC.Points and PC.Points(e) or nil }
+        end
+    end
     return out
 end
 local function addLines(tt, id)
-    local price, at = AH:Price(id)
-    if not price then return end
-    local PC = ns.priceChart
     -- (0.35.772) The history only when it's loaded, or with Ctrl held (out of a fight): a tooltip never loads it otherwise.
-    local entry = AH.Entry(id, ns.hands.Ctrl() and not (InCombatLockdown and InCombatLockdown()))
-    local points = PC and PC.Points and PC.Points(entry) or nil
+    local houses = AH.TipHouses(id, ns.hands.Ctrl() and not (InCombatLockdown and InCombatLockdown()))
+    if #houses == 0 then return end
+    local PC = ns.priceChart
     local vendor
     if ns.api and ns.api.ItemInfo then
         local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(ns.api.ItemInfo, id)
@@ -1706,15 +1802,13 @@ local function addLines(tt, id)
     end
     -- (0.35.652: coins the size of the game's own Sell Price line's, about.)
     local icons = AH.Icons
-    local first = AH.PriceLine(price, stack, icons)
-    local all = AH.AllLine(price, stack, bags, bank, icons)
     local okC, chart = pcall(function() return PC and PC.WorksOn(owner, id) end)
-    for i, l in ipairs(AH.TipLines(price, at, points, time(), vendor, icons, PC and PC.Stats, PC and PC.AvgLine, PC and PC.ChangeText, first, all, okC and okO and chart)) do
-        if i == 1 then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
+    local lines, top = AH.TipLines(houses, { now = time(), town = AH.InNeutralTown(), full = tt.flowFull, stack = stack, bags = bags, bank = bank,
+        vendor = vendor, coin = icons, stats = PC and PC.Stats, avgLine = PC and PC.AvgLine, change = PC and PC.ChangeText, chart = okC and okO and chart })
+    for i, l in ipairs(lines) do
+        if i <= #houses then tt:AddLine(l, 1, 1, 1) else tt:AddLine(l, 0.75, 0.7, 0.55) end   -- (0.35.647: white, as the game's Sell Price)
     end
-    -- (0.35.667) How many were listed at the last whole read, under Ctrl.
-    local sup = AH.SupplyLine(entry, time())
-    if sup then tt:AddLine("  Listed: " .. sup, 0.75, 0.7, 0.55) end
+    tt.flowTop = top   -- (ItemTip.lua: so many of its lines stand on top)
     -- (0.35.666) Your own trades of it, under Ctrl (Ledger.lua L.ItemStats): bought, sold, posted, cost.
     local L = ns.ledger
     local name = ns.api and ns.api.ItemInfo and ns.api.ItemInfo(id)
@@ -1725,7 +1819,7 @@ local function addLines(tt, id)
 end
 -- (0.35.598) A part of Flow's item tooltip (ItemTip.lua), not a hook of its own.
 -- (0.35.647: its first line on top, right under the game's Sell Price, before Flow's rule: "now they're really
--- close and we can compare them, like sell price versus auction price".)
+-- close and we can compare them, like sell price versus auction price". 26.53.111: both houses' where both show, tt.flowTop.)
 ns:Register("itemTipPart", "auction", { order = 50, top = true, write = function(tt, _, id) if id then addLines(tt, id) end end })
 
 -------------------------------------------------------------------------------
@@ -1748,7 +1842,7 @@ ns:On("PLAYER_LOGIN", function()
         for id, e in pairs(here) do
             if type(e) == "table" and e.price and l.p[id] == nil then l.p[id], l.t[id] = e.price, e.at end
         end
-        knownCount = nil
+        knownCount[realmKey()] = nil
     end
     local function go()
         if InCombatLockdown and InCombatLockdown() then C_Timer.After(5, go) return end

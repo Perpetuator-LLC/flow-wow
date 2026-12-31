@@ -1071,15 +1071,17 @@ ns:Register("test", "item tooltips: short with a Ctrl hint, everything with Ctrl
     local coin = function(c) return c .. "c" end
     local pts = { { at = 0, price = 80 }, { at = 100, price = 120 } }
     local stats = function() return { looks = 2, low = 80, high = 120, avg = 100, change = 0.5 } end
-    local out = AH.TipLines(120, 100, pts, 160, 20, coin, stats, function() return "Average: last 7 days 100c (2 looks)." end, function() return "up 50%" end)
-    t:eq(out[1], "Auction: 120c each", "short: the price now (0.35.652: the word Auction alone)")
-    t:eq(out[2], "  Seen at the auction house 1 min ago", "Ctrl: when it was seen")
+    local own = { { house = "Horde", price = 120, at = 100, points = pts } }
+    local out = AH.TipLines(own, { now = 160, vendor = 20, coin = coin, stats = stats,
+        avgLine = function() return "Average: last 7 days 100c (2 looks)." end, change = function() return "up 50%" end })
+    t:eq(out[1], "Auction (Horde): 120c", "short: the price now, and whose (26.53.111)")
+    t:eq(out[2], "  Horde: seen 1 min ago", "Ctrl: when it was seen")
     t:ok(out[3]:find("lowest 80c, highest 120c, average 100c, up 50% since the first", 1, true) ~= nil, "Ctrl: the range and how it moved")
-    t:ok(out[5]:find("A vendor pays 20c (the auction house 6x that)", 1, true) ~= nil, "against a vendor")
+    t:ok(out[5]:find("A vendor pays 20c (the Horde auction house 6x that)", 1, true) ~= nil, "against a vendor")
     t:ok(not table.concat(out, "\n"):find("Alt + click", 1, true), "a tooltip where Alt + click does nothing doesn't promise it")
-    out = AH.TipLines(120, 100, pts, 160, 20, coin, stats, nil, nil, nil, nil, true)
+    out = AH.TipLines(own, { now = 160, vendor = 20, coin = coin, stats = stats, chart = true })
     t:ok(out[#out]:find("Alt + click it for its price chart", 1, true) ~= nil, "where it opens the chart, it says so")
-    t:eq(#AH.TipLines(nil), 0, "no price: nothing")
+    t:eq(#AH.TipLines({}, { coin = coin }), 0, "no price: nothing")
     t:ok(IT.Fill(GameTooltip, nil) == 0, "no item: nothing")
 end)
 

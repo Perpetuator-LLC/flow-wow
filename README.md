@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Both auction houses' prices, each by name** (26.53.111, not checked in game yet): an item's tooltip says "Auction (Horde): ...", with
+  "Auction (Neutral): ..." under it in Booty Bay, Gadgetzan and Everlook, and both anywhere with Ctrl. Flow Prices draws a line for each.
 - **The (o) on every book and recipe you can read now** (26.53.109, not checked in game yet): in your bags, whichever step is first; its tooltip says why, and
   Flow Banker leaves it with you.
 - **The bank first, then the cooking** (26.53.107, not checked in game yet): Flow never tells you to make something whose materials lie in your bank. It names the bank, what to
@@ -1589,7 +1591,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   in one stack. Short by default: one line of each thing Flow knows, under a thin rule, and "Hold Ctrl
   for details". Hold Ctrl for all of it, a rule between each part, with the auction house's lowest,
   highest and average prices, how they moved, and what a vendor pays (Flow Settings, Loot and selling).
-- **Flow Prices**: an item's auction price over time as a chart, time to scale, a dot for each
+  The auction price names its house and is your own side's; in a neutral town, and with Ctrl anywhere,
+  the neutral house's is under it.
+- **Flow Prices**: an item's auction price over time as a chart, a named line for your own side's auction
+  house and one for the neutral house, time to scale, a dot for each
   visit to the auction house (hover for the price and when), with the averages of the last 7 and
   30 days and your own buys, posts and sales of it as coloured marks. Alt + click an item (bags,
   chat, a row of the auction house's own lists, the Auctions tab included, or any of Flow's own

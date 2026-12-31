@@ -273,12 +273,16 @@ function PS.Count(rec, n, by)
     if n <= 0 then return 0 end
     rec.counted = rec.counted + n
     local sent = { src = rec.src, by = by, aid = rec.aid, t = rec.t, house = rec.house, com = rec.commodity and true or nil, dur = rec.dur }
+    -- (26.53.111: as at the house it was posted at, AH.At: a post may be decided after you walked away, and the price and the
+    -- listings kept beside it are that house's.)
+    local AH = ns.auction
+    local house = rec.house or AH.House()
     if rec.src == "flow" then
         local P = ns.posting
-        if P and P.Record then pcall(P.Record, rec, n, sent) end
+        if P and P.Record then pcall(AH.At, house, P.Record, rec, n, sent) end
     else
         local X = ns.experiments
-        if X and X.NotePost then pcall(X.NotePost, rec.id, rec.name, n, rec.each, sent) end
+        if X and X.NotePost then pcall(AH.At, house, X.NotePost, rec.id, rec.name, n, rec.each, sent) end
     end
     return n
 end

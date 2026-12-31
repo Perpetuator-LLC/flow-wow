@@ -22,7 +22,10 @@
 --
 --   ns:Register("itemTipPart", key, { order = n, write = function(tooltip, link, id) ... end,
 --       brief = function(lines) -> { line indexes } (default: the first),
---       anyTooltip = true (also the comparison and chat-link tooltips; default: GameTooltip only) })
+--       anyTooltip = true (also the comparison and chat-link tooltips; default: GameTooltip only),
+--       top = true (its first line over Flow's rule, right under the game's own lines; the rest only under Ctrl) })
+-- write may ask tooltip.flowFull (is everything shown?), and a `top` part may set tooltip.flowTop: how many of its
+-- first lines stand on top this time (0: none, it's all under Ctrl).
 -- A part writes with tooltip:AddLine / AddDoubleLine as before; Flow keeps
 -- them and decides what shows. The older "itemTip" registrations are parts too.
 -------------------------------------------------------------------------------
@@ -102,9 +105,11 @@ function IT.Layout(parts, full)
     for _, p in ipairs(parts or {}) do
         local lines = p.lines or {}
         if p.top and #lines > 0 then
-            out[#out + 1] = lines[1]
+            -- (26.53.111: or its first few: the auction price at each house.)
+            local n = p.top == true and 1 or p.top
+            for i = 1, n do out[#out + 1] = lines[i] end
             local more = {}
-            for i = 2, #lines do more[#more + 1] = lines[i] end
+            for i = n + 1, #lines do more[#more + 1] = lines[i] end
             rest[#rest + 1] = { key = p.key, lines = more, brief = {} }
         else
             rest[#rest + 1] = p
@@ -203,6 +208,7 @@ function IT.Fill(tooltip, link, full)
         local def = p.def
         if (def.anyTooltip or tooltip == GameTooltip) and not (quiet and def.quiet) then
             local rec = IT.Recorder(tooltip)
+            rec.flowFull = full and true or false
             local ok = pcall(def.write, rec, link, id)
             if ok and #rec.lines > 0 then
                 local brief
@@ -210,7 +216,7 @@ function IT.Fill(tooltip, link, full)
                     local okB, b = pcall(def.brief, rec.lines)
                     brief = okB and b or nil
                 end
-                got[#got + 1] = { key = p.key, lines = rec.lines, brief = brief, shorten = def.shorten, top = def.top }
+                got[#got + 1] = { key = p.key, lines = rec.lines, brief = brief, shorten = def.shorten, top = def.top and (rawget(rec, "flowTop") or def.top) }
             end
         end
     end

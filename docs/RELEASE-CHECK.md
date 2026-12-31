@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.110; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.111; unchecked)
+- [ ] (26.53.111) Point at something you've seen at both auction houses (Silk Cloth), away from a neutral town, then with Ctrl. **See:** "Auction (Horde): ..." (or Alliance) under the game's Sell Price and nothing of the neutral house; with Ctrl "Auction (Neutral): ..." right under it, and below, every auction line begins with its house. **(unchecked)**
+- [ ] (26.53.111) The same in Booty Bay, on the dock, at the auctioneer with the window open, and again just after closing it; then in Grom'gol. If you pass there, in Gadgetzan and Everlook. **See:** both lines without Ctrl in the town, your own side's always first; one line in Grom'gol. **(unchecked)**
+- [ ] (26.53.111) Alt + click an item seen at both houses, then one seen at only one. **See:** an orange and a violet line, each with its name at its end, nothing over anything else; the words above say whose they are and don't touch the chart; pointing at a dot names the house; your posts have a ring in their house's colour. With one house one line, still named. **(unchecked)**
+- [ ] (26.53.111) In Booty Bay press Read prices and close the window while the bar runs, then `/reload` and the diagnostics. **See:** no stutter at the close; "--- pauses" has no long frame then; at your own side's house the prices are your own side's. **(unchecked)**
 - [ ] (26.53.110) In Booty Bay open one auctioneer, then the other a few steps away. **See:** with both, "Neutral house: 15% cut, deposits 5 times your own side's." on the Summary, and "Neutral house: 15% cut, 5x deposits" on Sell between Read prices and Post next, whole and over nothing; pointing at it says more. Then at your own side's house: neither. **(unchecked)**
 - [ ] (26.53.110) With things to list and the route's auction step leading to Booty Bay, click the step. **See:** its card says "This one is a neutral auction house: ..."; not when it leads to your own side's. **(unchecked)**
 - [ ] (26.53.109) Buy a recipe you can learn (or the book for your next profession tier) while another step is first, bags open. **See:** the (o) on it within a second, no bank icon; its tooltip ends with "Use it now ..."; read it, and the next one, or nothing, has the mark, no reload. **(unchecked)**
