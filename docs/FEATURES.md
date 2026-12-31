@@ -493,6 +493,7 @@ list to walk through.
 
 ## Fights, meters and nameplates
 
+- **26.53.85** Your buttons' spells for every form are made ready before a fight, so the frame it begins in is lighter (not checked in game yet). *By itself*
 - **26.53.83** Flow Meters count dispels: who takes off the curses, poisons, diseases and magic, with which spells, in a fight, over all fights or a whole run. *Right-click Flow Meters, tick Dispels; point at the meters for the spells*
 - **26.52.88** A threat bar under each enemy's health bar; full means it's about to switch. Tanking: how close the next player is, or how close you are to getting it back; otherwise how close you are to pulling it. *Just happens in a group; `/flow threat sample` shows each one, `/flow threat bar|badge`*
 - **0.35.993** Flow Meters' Taking part is a choice (off at first): "(4/6)" after each name in a run's lists, how many of its fights each person was in; no column of its own. *Right-click Flow Meters, Taking part (this run)*
@@ -595,6 +596,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.85** What Flow cost in each dungeon stay, in fights and out of them apart, also after a reload in a group in there; long frames name the handlers behind them (not checked in game yet). *`/flow perf`; "--- inside" and "--- turns" in the diagnostics*
 - **26.53.66** How many frames had more than 8, 16 and 33 ms of Flow's work, what was in the worst, and who was the dearest how often. *"--- turns", `tools\read-diag.ps1`.*
 - **26.53.32** What your last four dungeons and raids cost: ms and garbage a second, the dearest jobs, any that ran though it should have waited. *`/flow perf`; "--- perf", `tools\read-diag.ps1`*
 - **26.52.127** "--- elite areas": each step judged by who lives round its spot, the elites, the verdict, and what the work cost. *`tools\read-diag.ps1`*

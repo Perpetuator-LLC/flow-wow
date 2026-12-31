@@ -443,7 +443,12 @@ function S.FightRows(rows, first, lock)
 end
 -- Flow's default for the Fight buttons in a form (its name, "none" or "stealth"): FightOrder.lua's
 -- layout by kind, the very tables the pull writes. -> { [b] = { [slot] = step } }
+-- (26.53.85) Kept while nothing it goes by has changed: PullReady.lua. S.WorkOut works it out.
 function S.FightDefault(form)
+    if ns.pullReady then return ns.pullReady.Fight(form) end
+    return S.WorkOut(form)
+end
+function S.WorkOut(form)
     local FO, FK, E = ns.fightOrder, ns.fightKinds, ns.rotation
     if not (FO and FK and FO.Def) then return {} end
     local def = FO.Def()

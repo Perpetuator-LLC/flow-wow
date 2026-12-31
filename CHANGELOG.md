@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.85
+
+Not checked in game yet:
+
+- **A smaller hitch as a fight begins.** Flow gives your buttons the spells of every form just before the game locks them, and worked out each form from scratch in that one frame. That's done ahead now, while you're out of a fight, and used only while nothing it goes by has changed (your spells, your buttons, the presses your spells keep). In a test outside the game the frame went from 30 to 12 milliseconds.
+- **A smaller hitch as a fight ends.** After every loot Flow read the tooltip of each thing in your bags again to see whether it teaches you something. An item that teaches nothing is read once now.
+- Flow doesn't read new gear a second time in the middle of a fight any more.
+- **Diagnostics:** what Flow cost you in a dungeon is told apart for fights and the time between them, and it's there after a reload in a group inside one too. A long frame names the part of Flow behind it.
+
 ## 26.53.84
 
 Not checked in game yet:

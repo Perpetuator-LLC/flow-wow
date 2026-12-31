@@ -392,15 +392,22 @@ end
 
 -- The pull. Registered after every button's own PLAYER_REGEN_DISABLED (this file loads after
 -- theirs, Flow.toc), so it reads what they just locked in.
-function PR.OnPull()
+-- (26.53.85) What the buttons hold is read in that very frame (a change of form or coming out of stealth may move them
+-- in the next one); comparing it with the pulls before and the line in the log wait for the frames after.
+-- later(fn): does that then (nil: at once).
+function PR.OnPull(later)
     local st = PR.Store()
     if not st then return nil end
     local ok, rec = pcall(PR.Take)
     if not ok then ns:Log("pull", "couldn't record the pull: " .. tostring(rec)) return nil end
     PR.Push(st, rec, PR.MAX)
-    -- (26.51.17) A spell on two presses of a button, or one of Flow's moved between pulls of a form: Flow Problems.
-    if ns.pressWatch and ns.pressWatch.Check then pcall(ns.pressWatch.Check, rec, st.list) end
-    ns:Log("pull", PR.Line(rec))
+    local function rest()
+        -- (26.51.17) A spell on two presses of a button, or one of Flow's moved between pulls of a form: Flow Problems.
+        if ns.pressWatch and ns.pressWatch.Check then pcall(ns.pressWatch.Check, rec, st.list) end
+        ns:Log("pull", PR.Line(rec))
+    end
+    if later then later(rest) else rest() end
     return rec
 end
-ns:On("PLAYER_REGEN_DISABLED", function() PR.OnPull() end)
+function PR.Later(fn) ns.perf.Soon("the pull: written down", fn) end
+ns:On("PLAYER_REGEN_DISABLED", function() PR.OnPull(PR.Later) end)

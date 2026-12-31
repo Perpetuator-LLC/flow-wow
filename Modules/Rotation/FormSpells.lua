@@ -80,11 +80,19 @@ end
 
 -- The form abilities of the class list: { [spell] = form } (Maul = Bear Form). Not the form that takes its place
 -- (Dire Bear Form needs Bear Form too, and is cast from any form).
+-- (26.53.85: the class's list doesn't change while you play, so it's read once: this was a tenth of the frame a fight
+-- begins in. Everybody gets the one table: read it, don't write in it.)
+local abilities = {}   -- [class] = { list, n, out }
 function FS.FormAbilities(class)
+    class = class or myClass() or ""
+    local list = ns:Get("classSpells", class) or {}
+    local had = abilities[class]
+    if had and had.list == list and had.n == #list then return had.out end
     local out = {}
-    for _, s in ipairs(ns:Get("classSpells", class or myClass() or "") or {}) do
+    for _, s in ipairs(list) do
         if s.spell and type(s.needs) == "string" and s.needs:find(" Form$") and not ns.replaced.FormIs(s.needs, s.spell) then out[s.spell] = s.needs end
     end
+    abilities[class] = { list = list, n = #list, out = out }
     return out
 end
 

@@ -116,10 +116,17 @@ function J.CanTake(b, job)
 end
 
 -- The jobs, in order: { { key, def } }.
+-- (26.53.85: sorted once, and again only when one was registered: it was made anew some forty times in the frame a fight
+-- begins in. Everybody gets the one list: read it, don't write in it.)
+local inOrder, jobCount
 function J.Jobs()
+    local n = 0
+    for _ in ns:Each("buttonJob") do n = n + 1 end
+    if inOrder and jobCount == n then return inOrder end
     local out = {}
     for key, def in ns:Each("buttonJob") do out[#out + 1] = { key = key, def = def } end
     table.sort(out, function(a, b) return (a.def.order or 0) < (b.def.order or 0) end)
+    inOrder, jobCount = out, n
     return out
 end
 -- The jobs' names before 0.35.843 (healOthers: before 26.52.56), for code, saved data and /flow jobs that still

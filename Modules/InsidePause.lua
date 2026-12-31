@@ -82,24 +82,38 @@ end
 -------------------------------------------------------------------------------
 IP.KEEP = 4     -- stays kept
 IP.TOP = 24     -- rows named
+IP.TOP_PART = 10   -- of those in a fight, and out of one
 
--- Pure: the rows as they are now. -> { [name] = { calls, ms, kb } }. (Perf.lua keeps what ran under a self-test apart: st.test.)
+-- Pure: the rows as they are now. -> { [name] = { calls, ms, kb, ms in fights, kb in fights } }. (Perf.lua keeps what ran under a self-test apart: st.test.)
 function IP.Snap(stats)
     local out = {}
     for name, st in pairs(stats or {}) do
         local x = st.test
-        out[name] = { (st.calls or 0) - (x and x.calls or 0), (st.total or 0) - (x and x.total or 0), (st.kb or 0) - (x and x.kb or 0) }
+        out[name] = { (st.calls or 0) - (x and x.calls or 0), (st.total or 0) - (x and x.total or 0), (st.kb or 0) - (x and x.kb or 0),
+            st.fms or 0, st.fkb or 0 }
+    end
+    return out
+end
+-- (26.53.85) Pure: one part of a stay (in a fight, or out of one). list: { { name, ms, kb } }, in all; secs: how long.
+-- -> { secs, ms, kb (each a second), top = { { name, ms } } }
+local function partOf(list, secs)
+    local out = { secs = math.floor(secs + 0.5), ms = 0, kb = 0, top = {} }
+    secs = math.max(secs, 1)
+    table.sort(list, function(x, y) if x.ms ~= y.ms then return x.ms > y.ms end return x.name < y.name end)
+    for i, r in ipairs(list) do
+        out.ms, out.kb = out.ms + r.ms / secs, out.kb + r.kb / secs
+        if i <= IP.TOP_PART and r.ms > 0 then out.top[i] = { name = r.name, ms = r.ms / secs } end
     end
     return out
 end
 -- Pure: what a stay cost. from, to: IP.Snap's; secs; isRow(name): it should have waited; allowed: { [name] = runs that were
--- meant (the last look on the way in, what you asked for) }.
+-- meant (the last look on the way in, what you asked for) }; fightSecs: how much of it was fights (nil: not known).
 -- -> { secs, ms, kb (each a second), top = { { name, ms, kb, n } }, ran = { { name, n, ms } }, rows, tests = ms of the
---      self-tests' own run }
-function IP.Cost(from, to, secs, isRow, allowed)
+--      self-tests' own run, fight, calm = partOf's (26.53.85) }
+function IP.Cost(from, to, secs, isRow, allowed, fightSecs)
     secs = math.max(secs or 0, 1)
     local out = { secs = math.floor(secs + 0.5), ms = 0, kb = 0, top = {}, ran = {}, rows = 0, tests = 0 }
-    local list = {}
+    local list, fight, calm = {}, {}, {}
     for name, b in pairs(to) do
         local a = from[name]
         -- (Fewer than before: /flow perf reset meanwhile. All of it is since then.)
@@ -109,6 +123,9 @@ function IP.Cost(from, to, secs, isRow, allowed)
         elseif n > 0 then
             out.ms, out.kb, out.rows = out.ms + ms, out.kb + kb, out.rows + 1
             list[#list + 1] = { name = name, ms = ms / secs, kb = kb / secs, n = n }
+            local fms, fkb = (b[4] or 0) - (a and a[4] or 0), (b[5] or 0) - (a and a[5] or 0)
+            fight[#fight + 1] = { name = name, ms = fms, kb = fkb }
+            calm[#calm + 1] = { name = name, ms = math.max(0, ms - fms), kb = math.max(0, kb - fkb) }
             local over = isRow(name) and n - (allowed and allowed[name] or 0) or 0
             if over > 0 then out.ran[#out.ran + 1] = { name = name, n = over, ms = ms / secs } end
         end
@@ -117,6 +134,11 @@ function IP.Cost(from, to, secs, isRow, allowed)
     table.sort(out.ran, function(x, y) if x.ms ~= y.ms then return x.ms > y.ms end return x.name < y.name end)
     for i = 1, math.min(IP.TOP, #list) do out.top[i] = list[i] end
     out.ms, out.kb = out.ms / secs, out.kb / secs
+    if fightSecs then
+        fightSecs = math.min(math.max(fightSecs, 0), secs)
+        if fightSecs >= 1 then out.fight = partOf(fight, fightSecs) end
+        if secs - fightSecs >= 1 then out.calm = partOf(calm, secs - fightSecs) end
+    end
     return out
 end
 -- Pure: a stay in lines. s: { name, kind, t, cost, tests (ms the self-tests took), on (the tick), going }
@@ -127,7 +149,17 @@ function IP.StayLines(s)
         math.floor(c.secs / 60), c.secs % 60, c.ms, c.ms / 10, c.kb,
         (s.tests or 0) + (c.tests or 0) >= 1 and string.format("; self-tests apart: %.0f ms in all", (s.tests or 0) + (c.tests or 0)) or "",
         s.on == false and "; easing off is turned off, so nothing waited" or "") }
-    local bits = {}
+    local bits
+    for _, w in ipairs({ { c.fight, "in fights" }, { c.calm, "out of them" } }) do
+        local p = w[1]
+        if p then
+            bits = {}
+            for i, r in ipairs(p.top) do bits[i] = string.format("%s %.2f", r.name, r.ms) end
+            out[#out + 1] = string.format("  %s (%dm %02ds): %.1f ms and %.0f KB a second; dearest: %s", w[2], math.floor(p.secs / 60), p.secs % 60, p.ms, p.kb,
+                #bits > 0 and table.concat(bits, "; ") or "nothing")
+        end
+    end
+    bits = {}
     for i, r in ipairs(c.top) do bits[i] = string.format("%s %.2f (%dx)", r.name, r.ms, r.n) end
     if #bits > 0 then out[#out + 1] = "  dearest, ms a second: " .. table.concat(bits, "; ") end
     if s.on ~= false then
@@ -160,7 +192,7 @@ end
 function IP.Cur()
     if not stay then return nil end
     return { name = stay.name, kind = stay.kind, t = stay.t, tests = testMs() - stay.tests, on = stay.on,
-        cost = IP.Cost(stay.from, IP.Snap(ns.perf.stats), GetTime() - stay.at, IP.IsRow, stay.allowed) }
+        cost = IP.Cost(stay.from, IP.Snap(ns.perf.stats), GetTime() - stay.at, IP.IsRow, stay.allowed, ns.perf.FightSecs() - (stay.fights or 0)) }
 end
 local function kept()
     if not ns.db then return {} end
@@ -204,7 +236,7 @@ function IP.Check(now)
     -- The measure goes by the place, whether or not the tick lets anything wait: with it off, that's what it costs.
     if stay and (not within or stay.name ~= name) then close() end
     if within and not stay then
-        stay = { name = name, kind = kind, t = now, at = GetTime(), from = IP.Snap(ns.perf.stats), allowed = {}, tests = testMs(),
+        stay = { name = name, kind = kind, t = now, at = GetTime(), from = IP.Snap(ns.perf.stats), allowed = {}, tests = testMs(), fights = ns.perf.FightSecs(),
             on = not (ns.db and ns.db.perf and ns.db.perf.lite == false) }
     end
     local why = ns.Paused()

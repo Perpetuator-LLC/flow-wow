@@ -27,7 +27,13 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.84; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.85; unchecked)
+- [ ] (26.53.85) As a druid, pull in cat, in bear and in no form, and change form in each fight. **See:** every button casts what its icon shows, before and after the change, as it did before this version. Learn or train a spell, or give one a press in Flow Buttons, and pull
+  at once. **See:** the change is on the buttons in that fight. **(unchecked)**
+- [ ] (26.53.85) `/flow problems` after an evening of fights. **See:** nothing named "ready for the pull" (a form's presses came out otherwise with nothing changed). **(unchecked)**
+- [ ] (26.53.85) Carry a recipe or book you can learn, loot something, and wait out of a fight. **See:** your Flow key still offers "Learn: ..."; learn it. **See:** the offer goes. **(unchecked)**
+- [ ] (26.53.85) `/reload` in a group inside a dungeon after some fights, then read the diagnostics. **See:** "--- inside" has the stay, with a line for fights and one for out of them, and "--- turns" names the handlers of the pull with their longest time
+  (Cast.lua, FormFollow.lua), well under the 33 ms of 30 December in all. **(unchecked)**
 - [ ] (26.53.84) In Cat Form in a dungeon with a tank, several enemies in the fight. **See:** Rake soon after you turn to each enemy, Faerie Fire after it and not for more than a few seconds, then Claw, Ferocious Bite at 4 points. Never Dire Bear Form or War Stomp while they're all on the tank. **(unchecked)**
 - [ ] (26.53.84) There, let your target turn on you for a few seconds. **See:** Cower, "It's on you, not on your tank". Press it, or leave it. **See:** it goes after a few seconds either way. **(unchecked)**
 - [ ] (26.53.84) Out of energy with no Rake on your target. **See:** Rake on the icon with "next, as soon as you have the energy", not Claw. **(unchecked)**

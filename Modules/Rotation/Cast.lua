@@ -1093,8 +1093,7 @@ function C.SetFormKeys()
     -- change of form in a fight gives button 1 the presses the plan would (FightOrder.lua FO.FormKeys).
     local FO = ns.fightOrder
     if keys and FO and FO.On and FO.On() and FO.FormKeys then
-        local okF, dealt = pcall(FO.FormKeys, keys, def, FO.FightButtons(), function(spell) return E:Knows(spell) end, E, slots,
-            ns.buttonPlan and ns.buttonPlan.UTILITY or nil)
+        local okF, dealt = pcall(ns.pullReady.Keys, keys, def, slots)   -- (26.53.85: worked out before the pull)
         if okF and type(dealt) == "table" then keys = dealt
         elseif not okF then ns:Log("rotation", "form key: the fight order: " .. tostring(dealt)) end
     end
@@ -1169,7 +1168,11 @@ ns:On("PLAYER_REGEN_ENABLED", function()
         -- handler had put on it, and its icon: nothing was written since "empty" matched "empty".)
         for _, slot in ipairs(C.FORM_SLOTS) do slotText[slot] = "?" end
     end
-    if C_Timer then C_Timer.After(0.3, function() pcall(C.SetFormKeys) end) end
+    -- (26.53.85) What the forms' presses go by first, a form a frame (PullReady.lua); then they're handed over.
+    if C_Timer then C_Timer.After(0.3, function()
+        local function set() pcall(C.SetFormKeys) end
+        if not (ns.pullReady and ns.pullReady.Make(set)) then set() end
+    end) end
 end)
 -- (At once: three seconds later a fight could have begun. If the game hasn't your spells or forms yet, it says when.)
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "UPDATE_SHAPESHIFT_FORMS" }) do
@@ -1262,7 +1265,8 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     -- And what each form casts, for a change of form mid-fight (above).
     pcall(C.SetFormKeys)
     -- (0.35.942) The keys are final for this fight: is every press a form can fill bound?
-    pcall(C.CheckKeys, "the pull")
+    -- (26.53.85: looked at in a frame after this one; nothing can change them meanwhile.)
+    ns.perf.Soon("the pull: every press bound?", function() pcall(C.CheckKeys, "the pull") end)
 end)
 
 ns:On("PLAYER_REGEN_ENABLED", function()

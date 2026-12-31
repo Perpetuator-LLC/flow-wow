@@ -93,7 +93,11 @@ local function frameOver(ms, tests)
     local l, out = {}, {}
     for i = 1, fr.n do l[i] = fr[i] end
     table.sort(l, function(a, b) return a.frameMs > b.frameMs end)
-    for i = 1, math.min(5, #l) do out[i] = string.format("%s %.0f", l[i].name, l[i].frameMs) end
+    -- (26.53.85: an event's row with the dearest of its handlers in that frame. "event GET_ITEM_INFO_RECEIVED 34" named no one.)
+    for i = 1, math.min(5, #l) do
+        local st = l[i]
+        out[i] = string.format("%s %.0f%s", st.name, st.frameMs, st.framePart and (st.framePartMs or 0) >= 1 and string.format(" (%s %.0f)", st.framePart, st.framePartMs) or "")
+    end
     w[#w + 1] = { at = time(), ms = ms, rows = table.concat(out, ", ") }
     table.sort(w, function(a, b) return a.ms > b.ms end)
     w[P.WORST + 1] = nil
@@ -103,7 +107,7 @@ function P.FrameMs()
     local now = GetTime()
     if now ~= fr.at then
         frameOver(fr.ms, fr.tests)
-        for i = 1, fr.n do fr[i].frameMs = nil end
+        for i = 1, fr.n do local st = fr[i]; st.frameMs, st.framePart, st.framePartMs = nil, nil, nil end
         fr.last, fr.ms, fr.at, fr.n, fr.tests = fr.ms, 0, now, 0, nil
     end
     return fr.ms
@@ -149,12 +153,29 @@ function P.Wrap(name, fn)
             x.calls, x.total = x.calls + 1, x.total + own
             if ownKb > 0 then x.kb = x.kb + ownKb end
             P.testMs = P.testMs + own
+        elseif P.fighting then
+            -- (26.53.85) What of it fell in a fight, apart: a stay in a dungeon says both (InsidePause.lua).
+            st.fms = (st.fms or 0) + own
+            if ownKb > 0 then st.fkb = (st.fkb or 0) + ownKb end
         end
         if not ok then error(a, 0) end
         return a, b, c, d
     end
 end
 P._depth = function() return depth end   -- (tests)
+-- (26.53.85) Seconds of the session you were in a fight. (This file's handlers are the first: the pull's own frame counts as
+-- the fight's, the frame it ends in doesn't.)
+P.fighting = InCombatLockdown and InCombatLockdown() and true or false
+local fightAt, fightSecs = P.fighting and GetTime() or nil, 0
+function P.Fighting(on)
+    if on == P.fighting then return end
+    local now = GetTime()
+    if on then fightAt = now else fightSecs = fightSecs + (now - (fightAt or now)); fightAt = nil end
+    P.fighting = on
+end
+function P.FightSecs() return fightSecs + (fightAt and GetTime() - fightAt or 0) end
+ns:On("PLAYER_REGEN_DISABLED", function() P.Fighting(true) end)
+ns:On("PLAYER_REGEN_ENABLED", function() P.Fighting(false) end)
 
 -- (26.53.36) Long work, a few ms a frame: fn(breathe) calls breathe() between its steps (never inside a pcall: Lua 5.1
 -- can't stop there), and is taken up again the next frame once P.SPREAD_MS are gone. It starts the next frame.
@@ -429,7 +450,10 @@ function P.Event(event, list, run, onWhere, ...)
                     w = P.Where(onWhere and onWhere[fn]) or "?"
                     whereOf[fn] = w
                 end
-                P.AddPart(name, w, clock() - t0, collectgarbage("count") - m0)
+                local ms = clock() - t0
+                P.AddPart(name, w, ms, collectgarbage("count") - m0)
+                local st = P.stats[name]
+                if ms > (st.framePartMs or 0) then st.framePart, st.framePartMs = w, ms end
             end
         end)
         eventRows[event] = row
@@ -472,6 +496,15 @@ function P.WorstPart(st)
         if (pt.max or 0) > (ms or 0) then best, ms = part, pt.max end
     end
     return best, ms
+end
+-- (26.53.85) An event's handlers by their longest run, those of 1 ms on: "Cast.lua:1215 7.1, FormFollow.lua:247 3.8" (nil: none).
+function P.LongestParts(st, n)
+    local l = {}
+    for part, pt in pairs(st and st.parts or {}) do if (pt.max or 0) >= 1 then l[#l + 1] = { part, pt.max } end end
+    if #l == 0 then return nil end
+    table.sort(l, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+    for i = 1, #l do l[i] = string.format("%s %.1f", l[i][1], l[i][2]) end
+    return table.concat(l, ", ", 1, math.min(n or 6, #l))
 end
 -- (0.35.949) Rows whose one long run is known, happens once a session and isn't Flow's to spread: said in
 -- /flow perf with the reason, not put on the problems list again each session. A row goes here only with
@@ -534,7 +567,7 @@ function P.PartsLine(st, secs, n)
 end
 
 function P:Reset()
-    for _, st in pairs(self.stats) do st.calls, st.total, st.max, st.kb, st.parts, st.test = 0, 0, 0, 0, nil, nil end
+    for _, st in pairs(self.stats) do st.calls, st.total, st.max, st.kb, st.parts, st.test, st.fms, st.fkb = 0, 0, 0, 0, nil, nil, nil, nil end
     self.since = GetTime()
     P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
 end
@@ -625,7 +658,7 @@ ns.commands.perf = function(arg)
     end
     ns:Print("performance:")
     print("  lite mode: " .. ((ns.Lite() and ("on (" .. tostring(ns.liteWhy) .. ")")) or "off") .. (ns.loginFrames.last and ("; " .. ns.loginFrames.last) or ""))
-    for _, line in ipairs(ns.insidePause.Lines()) do print("  " .. line) end
+    if arg ~= "quick" then for _, line in ipairs(ns.insidePause.Lines()) do print("  " .. line) end end   -- (the snapshot has them as "inside")
     for _, line in ipairs(P:Report(arg == "quick")) do print(line) end
     print("  /flow perf reset")
 end

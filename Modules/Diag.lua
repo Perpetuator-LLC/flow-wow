@@ -211,7 +211,7 @@ D.CHEAPER = 0.95
 function D.TookNow(before, ms) return math.max(ms, (before or 0) * D.CHEAPER) end
 -- (26.53.54) What's read when leaving has to be quick (ReloadTime.lua RT.Short): each next to nothing. The rest is said to
 -- be left out, or told as it was read after login.
-D.QUICK = { screen = true, loading = true, problems = true, ["first up"] = true, ["start up"] = true, pauses = true, turns = true, tests = true, reload = true }
+D.QUICK = { screen = true, loading = true, problems = true, ["first up"] = true, ["start up"] = true, pauses = true, turns = true, inside = true, tests = true, reload = true }
 function D.CutLines(why, kept)
     if kept then return D.KeptLines(kept) end
     return { "(left out: you left " .. why .. ")" }
@@ -258,6 +258,11 @@ function D:Snapshot(reason, spread)
         { "start up", function() for _, l in ipairs(ns.startUp.Lines()) do print(l) end end },
         { "pauses", function() for _, l in ipairs(ns.pauses.Lines()) do print(l) end end },
         { "turns", function() for _, l in ipairs(ns.turns.Lines()) do print(l) end end },   -- (26.53.66: Turns.lua)
+        -- (26.53.85: what your stays in dungeons cost. In "perf" only, a reload in there left them out, the very ones to read.)
+        { "inside", function()
+            for _, l in ipairs(ns.insidePause.Lines()) do print(l) end
+            for _, l in ipairs(ns.pullReady.Lines()) do print(l) end
+        end },
         { "api", function() c.api("") end },
         { "nav why", function() c.nav("why") end },
         { "places", function() if c.places then c.places() end end },

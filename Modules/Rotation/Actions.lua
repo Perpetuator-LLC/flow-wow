@@ -703,6 +703,21 @@ function X.RecipeBlocked(lines, red, skill)
     return false
 end
 X._MIN_SKILL = MIN_SKILL
+-- (26.53.85) An item whose words teach nothing never will, so its tooltip is read once. After every loot the first look
+-- out of the fight read all of them again, your potions and cloth too: 16 to 40 ms as a fight ended ("flow actions").
+-- What does teach is read each time: "Already known" and your skill change.
+X.dull = {}
+-- Pure: do these words teach something, now or once your skill is there? classID: the game's kind (9: a recipe). nil: no
+-- telling yet (the game hasn't its words).
+function X.MayTeach(lines, classID, retrieving)
+    if classID == 9 then return true end
+    if not lines or #lines < 2 or (retrieving and lines[1] == retrieving) then return nil end
+    for _, t in ipairs(lines) do
+        if t:find("Teaches", 1, true) or t:find("teaches you", 1, true) then return true end
+    end
+    return false
+end
+ns:Register("tipReadAgain", "learnables", function(id) if id then X.dull[id] = nil end end)
 function X.Learnables()
     if not learnDirty then return learnables end
     learnDirty = false
@@ -715,9 +730,10 @@ function X.Learnables()
     for bag = 0, 4 do
         for slot = 1, (slots(bag) or 0) do
             local id = itemAt(bag, slot)
-            if id and usable(id) then
+            if id and not X.dull[id] and usable(id) then
                 local _, _, _, _, _, classID = instant(id)
                 local lines, red = tooltipLines(bag, slot)
+                if X.MayTeach(lines, classID, RETRIEVING_ITEM_INFO) == false then X.dull[id] = true; lines = nil end
                 local teaches, isKnown = classID == 9, false
                 if X.RecipeBlocked(lines, red, A.Skill) then teaches = false; lines = nil end
                 for _, t in ipairs(lines or {}) do

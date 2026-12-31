@@ -91,6 +91,7 @@ end
 
 -- A spell's kind: the list above, else its role (SpellRoles.lua), else the game's text, else filler.
 -- text: its tooltip text (nil: read the game's description, when it can).
+FK.unread = 0   -- (26.53.85) times a kind was a guess because the game hadn't the spell's words yet: PullReady.lua keeps no layout made so
 function FK.Of(spell, text)
     if type(spell) ~= "string" then return "filler" end
     local k = ns:Get("fightKind", spell)
@@ -102,6 +103,7 @@ function FK.Of(spell, text)
     if text == nil and ns.api and ns.api.Description then
         local ok, d = pcall(ns.api.Description, spell)
         text = ok and d or nil
+        if text == nil or text == "" then FK.unread = FK.unread + 1 end
     end
     return FK.FromText(text) or "filler"
 end

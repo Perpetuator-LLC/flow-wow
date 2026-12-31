@@ -237,6 +237,11 @@ under "--- pull".
 `FF.Entry`, `FF.Cond`, `FF.Lines`; `Modules/Rotation/SwingEdge.lua`, `ns.swingEdge`: `SW.Progress`, `SW.LineFor`, `SW.Paint`, the setting
 `ns.db.rotation.swingEdge`; `ButtonsSituations.lua` `V.Overflow`, `V.MeasureFit`, `V.FitLines`).
 
+(26.53.85) **Ready before the pull** (`Modules/Rotation/PullReady.lua`, `ns.pullReady`): the layouts of the forms you aren't in (`S.FightDefault`, `FO.FormKeys`) are kept with everything they go by (`PY.Inputs`: known spells, the class's lists, Fight buttons,
+presses taken by emergency heals, kept presses; and the spell the key locks to), and used at the pull only while all of it is the same, compared there by what it holds (`PY.Good`); else worked out on the spot (`S.WorkOut`). `PY.Make` readies them a form a
+frame, out of fights: after a fight, a change of form, a new enemy targeted. Something new that a layout goes by belongs in `PY.Inputs`; every five minutes a fresh one is held against the kept one, and a difference is a Flow Problem ("ready for the pull").
+**In the frame a fight begins in** only what must be on the buttons before the game locks them is done; writing down, checking and logging go through `ns.perf.Soon`. "--- turns" names each event's handlers by their longest run.
+
 (26.53.62) **What's cast next** (`Modules/Rotation/SpellQueue.lua`, `ns.spellQueue`; docs/BUTTONS.md): `SQ.busy` is what runs (a cast, a channel, the
 global cooldown), `SQ.press` the press waiting. Pure: `SQ.Reckon(busy, now, window)` (kept, too early or at once), `SQ.Open`, `SQ.GapAt`, `SQ.FaceFor`. The clicks are
 read by hooks (`SQ.Hook`, `SQ.ReadPress`), your own bars by `SQ.OnBars`; `SQ.Tick` runs only while something does. `CE.Draw` (CastEdge.lua) paints the bar, blue by `SQ.Blue`
@@ -2250,6 +2255,7 @@ both windows as the player left them after.
   from the old steps. `LP.CameOut` moves the holds and promises on by the time inside. Bags: `D.Changed` forgets only the verdicts of items whose slots changed, `D.Whole` all of them before a sale and on the way out; `D.WarmHolds` waits out fights.
   (26.53.81) Two looks through the quest data wait too: what there is to pick up (`Q:Missed`) and people by name (`Q:NPCsByName`, unless a window asked).
   Timing: a row that must wait is `IP.Row`'s or a job's with `outside`; `IP.Lines` (`/flow perf`, "--- perf") compares the rows with those on the way in, self-tests apart (`st.test`), and names a waiting row that ran. The last four stays: `ns.db.perf.stays`.
+  (26.53.85) Each stay's cost in fights and out of them apart (`cost.fight`, `cost.calm`; Perf.lua keeps `st.fms`, `st.fkb` and `P.FightSecs`), and a section of its own, "--- inside", that a reload cut short keeps (`D.QUICK`).
 - **By hand** (`R.Typed`): the rest of the kept run (`/flow test all`: every one again) at `R.FRAME` ms a frame, no copy (you're playing
   meanwhile), waiting in a fight; it says first how long it takes (`R.LeftMs`). This is how a version is tested whole before a release.
 - **Said:** `R.TopLine` is the diagnostics' third line on a developer install; a stopped run is a

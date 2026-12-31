@@ -172,17 +172,20 @@ function FF.Arm()
     local handed, states = 0, { 0 }
     for _, f in ipairs(forms) do if f.index and f.index <= FF.STATES then states[#states + 1] = f.index end end
     local rows = {}
-    for _, t in ipairs(targets) do
-        local okH, now = pcall(FF.Held, t, function(name) return t.frame:GetAttribute(name) end)
-        now = okH and now or nil
-        local row = {}
-        for _, st in ipairs(states) do
-            local spell, unit = FF.Entry(tabFor(st), t.b, t.slot, now, st == nowIndex, harmful)
-            row["s" .. st], row["u" .. st] = spell, unit
-            if spell ~= "" and st ~= nowIndex then handed = handed + 1 end
+    ns.pullReady.Together(function()
+        for _, t in ipairs(targets) do
+            local okH, now = pcall(FF.Held, t, function(name) return t.frame:GetAttribute(name) end)
+            now = okH and now or nil
+            local row = {}
+            for _, st in ipairs(states) do
+                -- (26.53.85: the form you're in goes by what the press holds: no table of its own to work out.)
+                local spell, unit = FF.Entry(st ~= nowIndex and tabFor(st) or nil, t.b, t.slot, now, st == nowIndex, harmful)
+                row["s" .. st], row["u" .. st] = spell, unit
+                if spell ~= "" and st ~= nowIndex then handed = handed + 1 end
+            end
+            rows[FF.RowKey(t)] = row
         end
-        rows[FF.RowKey(t)] = row
-    end
+    end)
     if not FF.Write(targets, rows, cond) then return false end
     FF.last = { at = GetTime(), targets = #targets, handed = handed, form = nowIndex, cond = cond }
     return handed
@@ -291,7 +294,9 @@ end, FF.TICK)
 ns:On("UPDATE_SHAPESHIFT_FORM", function() lookNow() end)
 ns:On("PLAYER_REGEN_ENABLED", function()
     FF.Forget()
-    pcall(ns.careKeys.Apply)   -- (buttons 3 and 4, and button 2's key, look again at the next frame: X.Poke)
+    -- (Buttons 3 and 4, and button 2's key, look again at the next frame: X.Poke. 26.53.85: button 2's presses in a
+    -- frame after this one too; it was 8 ms on top of all else a fight's end brings.)
+    ns.perf.Soon("after a fight: button 2's presses", function() pcall(ns.careKeys.Apply) end)
 end)
 
 -- The diagnostics: whether it was armed at the last pull, and what each press holds now. Tells "it didn't follow"

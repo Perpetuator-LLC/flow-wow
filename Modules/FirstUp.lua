@@ -232,7 +232,8 @@ function FU.Listen()
             FU.Mark("PLAYER_REGEN_DISABLED")
             FU.Try("PLAYER_REGEN_DISABLED", true)
         elseif ns.db then
-            ns.db.firstUp = FU.Keep(true)
+            -- (26.53.85: a moment later; should you leave before, FU.Leave reads it.)
+            ns.perf.Soon("the pull: kept for a reload", function() if FU.fighting then ns.db.firstUp = FU.Keep(true) end end)
         end
     end)
     ns:On("PLAYER_REGEN_ENABLED", function()

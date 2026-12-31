@@ -27,7 +27,8 @@ local G = ns.gear
 G.TIP_WAIT = 0.3      -- seconds after the last one arrives before the verdicts are forgotten (a login sends many)
 G.TIP_AGAIN = 5       -- times one tooltip is read again because the game sent more
 G.TIP_CHECK = 8       -- seconds after gear is first read that it's read once more
-G.TIP_EACH = 25       -- of those, this many at a time
+G.TIP_EACH = 6        -- of those, this many at a time (26.53.85: it was 25, 10 ms in one frame, a pull's once)
+G.TIP_NEXT = 2        -- seconds between two such lots
 
 local kept = {}       -- [link] = its lines, whole
 local seen = {}       -- [link] = { lines, whole, why, half = times it wasn't whole, again = times read again, id }
@@ -107,10 +108,17 @@ end
 
 -- Gear read for the first time: once more later.
 local queue, queued = {}, nil
-local function checkSoon()
+local function checkSoon(secs)
     if queued then return end
     queued = true
-    ns.perf.Later(G.TIP_CHECK, function() queued = nil; G.TipCheck() end)
+    ns.perf.Later(secs or G.TIP_CHECK, G.TipDue)
+end
+-- Their time has come; in a fight they wait again. -> true: read
+function G.TipDue()
+    queued = nil
+    if ns.InFight() then checkSoon() return false end
+    G.TipCheck()
+    return true
 end
 function G.TipCheck()
     local n = 0
@@ -118,7 +126,7 @@ function G.TipCheck()
         n = n + 1
         G.TipAgain(table.remove(queue), "read once more")
     end
-    if #queue > 0 then checkSoon() end
+    if #queue > 0 then checkSoon(G.TIP_NEXT) end
     return n
 end
 

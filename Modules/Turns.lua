@@ -170,6 +170,7 @@ function TU.Worker(wants, step, h)
     end
 end
 
+TU.EVENT_MS = 8   -- an event is told of with its handlers from this long a run on
 function TU.Lines()
     local v = P.over
     local out = { string.format("Flow: turns (%d ms of a frame for all of Flow's work over frames; %d at least a turn)", TU.MS, TU.LEAST) }
@@ -183,6 +184,16 @@ function TU.Lines()
     table.sort(most, function(a, b) return a[2] > b[2] or a[2] == b[2] and a[1] < b[1] end)
     for i = 1, math.min(8, #most) do most[i] = string.format("%s (%d)", most[i][1], most[i][2]) end
     if #most > 0 then out[#out + 1] = "  dearest in a frame over 16 ms: " .. table.concat(most, ", ", 1, math.min(8, #most)) end
+    -- (26.53.85) The events with a long run, by handler: what the frame a fight begins in is made of.
+    local events = {}
+    for name, st in pairs(P.stats) do
+        if (st.max or 0) >= TU.EVENT_MS and name:find("^event ") then events[#events + 1] = st end
+    end
+    table.sort(events, function(a, b) if a.max ~= b.max then return a.max > b.max end return a.name < b.name end)
+    for i = 1, math.min(5, #events) do
+        local st = events[i]
+        out[#out + 1] = string.format("  %s, longest %.0f ms of %d runs; its handlers' longest: %s", st.name, st.max, st.calls, P.LongestParts(st) or "none over 1 ms")
+    end
     if ns.disposition and ns.disposition.SpotLines then for _, l in ipairs(ns.disposition.SpotLines()) do out[#out + 1] = l end end
     return out
 end
