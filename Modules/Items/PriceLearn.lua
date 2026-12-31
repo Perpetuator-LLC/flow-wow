@@ -85,7 +85,7 @@ function LN.Kind(b) return (tonumber(b and b.u) or 0) >= LN.DEEP and "many" or "
 -- What became of a post: the share of it that sold (0 .. 1), or nil while that isn't known (or you took it down).
 function LN.Result(p)
     local sold, back, qty = p.sold or 0, p.back or 0, math.max(1, p.qty or 1)
-    if p.out then
+    if p.out and p.out ~= "unknown" then   -- (LettersBack.lua: closed, and nobody can say how)
         if p.backKind == "cancelled" and back > 0 then return nil end
         return sold / math.max(1, sold + back)
     end

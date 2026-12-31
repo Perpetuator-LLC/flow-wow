@@ -204,8 +204,17 @@ Two faults in how the ledger knew a letter it had counted. Both from the player'
   three days after they're gone; the first read of a visit only adds.
 - **The false sales are taken out once** at login (`LT.Doubles`): only an exact twin within 10 seconds whose removal still leaves all you ever had up at
   that price sold. On that save: those ten and no other.
-- **The false returns before 26.53.77 are still there.** They look like real ones (a thing can come back twice), so a reading of returns from before this
-  version should count a thing back at visit after visit once. (29 Dec 18:41 to 30 Dec 00:23: Heavy Hide, Heavy Leather, Heavy Stone, Liferoot, a writ.)
+- **The false returns are taken out once too** (26.53.78, `Modules/Items/LettersBack.lua`; the player's choice). A repeat goes only when the same thing and count
+  came back at an earlier look, nothing of yours could have run out between the two looks (each post's own length; 2 to 48 hours where it isn't known; what
+  sold is out), and at least two such stand at that look. On that save: 42 of 122 returns, the same seven at six visits (29 Dec 19:07 to 30 Dec 00:23: Heavy
+  Hide x1 and x2, Heavy Leather x1 and x2, Heavy Stone x2, Liferoot x1, a Craftsman's Writ), and no other. The deposit can't be compared: Flow puts it there,
+  from the item's latest post (Liferoot's read 15c, then 2.25s).
+- **Left, as it can't be told**: an Eggscilloscope Prototype back 23 Dec 22:34, 24 Dec 08:26 and 09:30: the last two may be repeats, but stand alone. Each return of 27 and 28 Dec that looks like
+  an earlier one had a post of its own that could have run out.
+- **What that changes**: back since the last sale, Heavy Hide 14 to 2, Heavy Leather 13 to 1, Liferoot 8 to 2, the writ 10 to 4, so none of them is given up on
+  any more (Heavy Stone had sold since). Deposits lost in all 3.72g to 3.39g. The items' own records and the ladders had counted none of it.
+- **Five old posts had been closed or filled by them** (Heavy Hide 11 and 20 Dec, Heavy Leather x4 and x1 27 Dec, Liferoot x9 20 Dec): their letters never came. The
+  four that were closed stay closed as "unknown" (`p.out`), which learned prices don't count; open, they'd take the next return of that item for theirs.
 - What it can still miss: a letter alike in everything that came within a minute of one already taken.
 
 ## Prices Flow learns by itself (27 Dec 2026, 26.52.69)

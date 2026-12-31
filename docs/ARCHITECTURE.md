@@ -1459,6 +1459,8 @@ What a post brings and costs is `P.CostOf(row, ask)` and `P.CostLines` (every Po
 (26.53.77) **Which auction letters are new is decided in one place**: `Modules/Items/Letters.lua` (`ns.letters`). `LT.Read` lists the mailbox's, `LT.Sort` says which weren't
 counted yet, by what never changes in a letter (`LT.Key`, no buyer's name: it comes late) and when it ends; `ns.db.ledger.known` keeps them. `L.ScanInbox(early, letters, now)`
 puts the new ones in the ledger, and from there everything else hears of them (`ledgerEntry`). Never count from the mailbox yourself.
+What was counted wrong before that is mended once at login: sales by `LT.MendOnce`, returns by `Modules/Items/LettersBack.lua` (26.53.78, `ns.lettersBack`: `LB.Find`, `LB.Posts`,
+`LB.Rungs`; `ns.db.ledger.falseBacks` says what went). A post's `out` can be "unknown" since: closed, and nobody can say how; it's neither sold nor back.
 
 (26.52.69) What Flow Auctions asks is learned: `Modules/Items/PriceLearn.lua` (`ns.priceLearn`) reads every post with its book and result
 (`ns.db.postLog`) into six price steps, and `P.List` asks `LN.Ask` for each row's price and count (`row.learn`; `p.plan` "main" or "try" on the post).

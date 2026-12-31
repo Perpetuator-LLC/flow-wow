@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.78
+
+Not checked in game yet:
+
+- **Auctions that were counted as "back unsold" again at every mailbox visit are taken out of your record**, once, when you next log in or reload. One of each real return stays, and anything that may truly have come back twice is left alone.
+- **Flow no longer gives up on things because of those.** What it had sent to a vendor for coming back too often can go to the auction house again, and the deposits it says you lost are right.
+- Posts those false returns had closed no longer count as failed when Flow learns what to ask.
+
 ## 26.53.77
 
 Not checked in game yet:

@@ -214,5 +214,6 @@ function LT.Lines()
     end
     return { string.format("  letters known: %d there at the last look, %d gone since; %d got the buyer's name only later (each would have counted twice before 26.53.77); a letter's end moved %d s at most between two looks",
         there, gone, s.lateNames or 0, math.floor(s.endMoved or 0)),
-        string.format("  sales counted twice before 26.53.77 and taken out: %s", s.doubles and tostring(s.doubles) or "not looked at yet") }
+        string.format("  sales counted twice before 26.53.77 and taken out: %s", s.doubles and tostring(s.doubles) or "not looked at yet"),
+        ns.lettersBack.Line(s.falseBacks) }
 end

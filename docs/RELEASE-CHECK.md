@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.77; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.78; unchecked)
+- [ ] (26.53.78) `/flow trades` after the first `/reload`. **See:** at the end "returns counted again at later visits ... taken out" with a number (42 on the character this was found on) and of what. `/reload` again. **See:** the same number, nothing more gone. Then, with
+  one of those things in your bags, Flow Auctions. **See:** it can be posted again if its price is worth it, not "didn't sell at auction". **(unchecked)**
 - [ ] (26.53.77) At an auction house, Flow Auctions, Sell, with a long name in the list. **See:** more of the name than before between its icon and the Ladder button, beside the total. Then Buy, Market and Gold. **See:** each fills the wider window, nothing cut off or
   lying over its neighbour. **(unchecked)**
 - [ ] (26.53.77) `/flow trades` after the first `/reload`. **See:** at the end "sales counted twice before 26.53.77 and taken out" with a number (10 on the character this was found on). **(unchecked)**

@@ -342,6 +342,7 @@ function PL.Line(p, coin, date)
     elseif p.ok then out[#out + 1] = string.format("still the cheapest %d min after", math.floor(p.ok / 60)) end
     if (p.sold or 0) > 0 then out[#out + 1] = string.format("%d sold%s", p.sold, p.merged and " (one letter with another post)" or "") end
     if (p.back or 0) > 0 then out[#out + 1] = string.format("%d %s", p.back, p.backKind == "cancelled" and "cancelled" or "back unsold") end
+    if p.out == "unknown" then out[#out + 1] = "what became of it isn't known" end
     parts[#parts + 1] = (#out > 0 and table.concat(out, ", ") or "open")
     return table.concat(parts, " | ")
 end
@@ -349,12 +350,13 @@ end
 -- Pure: the totals. -> { posts, sold, part, back, open, heard = { hours... }, stale (Flow's posts from a
 -- price over an hour old), first (time of the oldest) }
 function PL.Totals(list)
-    local t = { posts = 0, sold = 0, part = 0, back = 0, open = 0, heard = {}, stale = 0 }
+    local t = { posts = 0, sold = 0, part = 0, back = 0, open = 0, unknown = 0, heard = {}, stale = 0 }
     for _, p in ipairs(list or {}) do
         t.posts = t.posts + 1
         t.first = t.first or p.t
         if p.out == "sold" then t.sold = t.sold + 1
         elseif p.out == "part" then t.part = t.part + 1
+        elseif p.out == "unknown" then t.unknown = t.unknown + 1   -- (26.53.78: LettersBack.lua)
         elseif p.out then t.back = t.back + 1
         else t.open = t.open + 1 end
         if p.heard and p.t then t.heard[#t.heard + 1] = (p.heard - p.t) / 3600 end
@@ -435,8 +437,8 @@ function PL.Lines(n)
     local s = store()
     local tot = PL.Totals(s.list)
     local med = #tot.heard > 0 and tot.heard[math.floor((#tot.heard + 1) / 2)] or nil
-    local out = { string.format("Flow: posts kept: %d%s; sold %d, partly %d, back %d, open %d; first sale heard %s; Flow's posts from a price over 1 h old: %d",
-        tot.posts, tot.first and (" since " .. date("%Y-%m-%d", tot.first)) or "", tot.sold, tot.part, tot.back, tot.open,
+    local out = { string.format("Flow: posts kept: %d%s; sold %d, partly %d, back %d, open %d%s; first sale heard %s; Flow's posts from a price over 1 h old: %d",
+        tot.posts, tot.first and (" since " .. date("%Y-%m-%d", tot.first)) or "", tot.sold, tot.part, tot.back, tot.open, tot.unknown > 0 and string.format(", not known %d", tot.unknown) or "",
         med and string.format("for %d, median %.1f h after posting", #tot.heard, med) or "for none yet", tot.stale) }
     local coin = ns.Money
     local function when(t) return date("%m-%d %H:%M", t) end
@@ -487,7 +489,8 @@ function PL.Outcome(p)
     if (p.sold or 0) > 0 then out[#out + 1] = string.format("%d sold", p.sold) end
     if (p.back or 0) > 0 then out[#out + 1] = string.format("%d %s", p.back, p.backKind == "cancelled" and "cancelled" or "back unsold") end
     local up = (p.qty or 1) - (p.sold or 0) - (p.back or 0)
-    if up > 0 then out[#out + 1] = string.format("%d not sold yet", up) end
+    if p.out == "unknown" then out[#out + 1] = "what became of it isn't known"
+    elseif up > 0 then out[#out + 1] = string.format("%d not sold yet", up) end
     if p.heard then out[#out + 1] = string.format("first buyer %.1f h after posting", (p.heard - (p.t or 0)) / 3600) end
     local OWm = ns.ownedAuctions
     local seenW = OWm and OWm.Words(p)
