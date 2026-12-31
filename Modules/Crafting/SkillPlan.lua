@@ -2588,6 +2588,19 @@ local function gatherSliced(prof, t, out)
         return done
     end
 end
+-- (26.53.115) What the last gathering found, back after a self-test that gathered: it went by the usual choices for the
+-- professions, not yours (ProfChoice.lua).
+ns:Register("testAside", "skill plan", {
+    take = function()
+        local was = { handled = handled, watched = watched, lastStops = SP.lastStops }
+        for _, k in ipairs(KEEPS) do was[k] = SP[k] end
+        return was
+    end,
+    back = function(was)
+        handled, watched, SP.lastStops = was.handled, was.watched, was.lastStops
+        for _, k in ipairs(KEEPS) do SP[k] = was[k] end
+    end,
+})
 local function gatherEnd(out)
     -- Drop steps with no place at all, unless blocked (those are listed, not routed).
     local kept, seen = {}, {}

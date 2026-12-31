@@ -361,13 +361,16 @@ end
 local function bagCount(id) return ns.api.Count and ns.api.Count(id) or 0 end
 
 -- On the route: a step at an auction house for each thing to buy.
-local buyCache = { at = -100, goals = nil }
+-- (CP.buys: the last answer, a new table each time, so a self-test's is dropped after it: the testAside below.)
+CP.buys = { at = -100, goals = nil }
+ns:Register("testAside", "what the plan buys", { of = function() return CP end, keep = { "buys" } })
 ns:Register("navGoal", "craftbuy", {
     collect = function()
         local now = GetTime()
         -- (26.52.30) Not once your bags hold more (or less) of what they buy: "Buy 5" stayed up to 10 s after you had them.
-        if now - buyCache.at < 10 and not CP.BagsMoved(buyCache.goals, bagCount) then return buyCache.goals end
-        buyCache.at, buyCache.goals = now, nil
+        if now - CP.buys.at < 10 and not CP.BagsMoved(CP.buys.goals, bagCount) then return CP.buys.goals end
+        local buys = { at = now, goals = nil }
+        CP.buys = buys
         local S, B = ns.services, ns.banker
         if not (S and S.All and ns.auction) then return nil end
         local okR, rows = pcall(CP.ShoppingNow)
@@ -390,7 +393,7 @@ ns:Register("navGoal", "craftbuy", {
         -- (In professions mode, ProfFocus.lua, buying is part of the plan: not only when it's on the way.)
         local goals = CP.BuyGoals(buy, points, itemName, money, not (ns.profFocus and ns.profFocus.On()) or nil)
         for _, g in ipairs(goals) do g.bagsAt = bagCount(g.item) end
-        buyCache.goals = goals
+        buys.goals = goals
         return goals
     end,
 })

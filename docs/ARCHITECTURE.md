@@ -2369,6 +2369,9 @@ both windows as the player left them after.
   looks at what's noted puts its own list in `ns.db.diag.problems`.
 - **A test starts standing still, however you are** (26.53.43, `Modules/Rotation/BuffCycle.lua`): `BC.State`, what the buffs' rule `BC.Held` goes by (form, moving, riding, hidden, eating, on a flight), gives `BC.stand` when it's set,
   and a `testAside` sets it to `BC.STILL`. A test of another state puts its own there; one that wants the game asked sets it to nil.
+- **A test goes by the usual choices for the professions, never the player's** (26.53.115, `Modules/Crafting/ProfChoice.lua`): the aims, the buying and keeping ticks, the plan
+  and professions mode (`PC.SAVED`, `ns.db.crafting.aim`, `.active`) are empty in a test, and back after it. What a test gathers from them doesn't stay: the skill plan's last steps
+  and what it buys are put back too, and `D.TestBack` drops a verdict the test decided (`D.decided`). A test about a choice makes its own.
 - **A test starts with nobody typing, and Flow Key Bindings closed** (26.53.114): `ns.ui.Typing()` gives `ns.ui.typing` when it's set (`false`: nobody), put there by a
   `testAside`. Another (`Modules/BindMode.lua`) puts an open Flow Key Bindings aside with its unsaved changes, and closes one a test left open.
 - **A test starts with nothing held down, whatever you hold** (26.53.80, `Modules/Hands.lua`, `ns.hands`): the one place that asks the game for Ctrl, Shift, Alt (`H.Ctrl`, `H.Shift`, `H.Alt`), a mouse button (`H.Mouse("LeftButton")`) and its own

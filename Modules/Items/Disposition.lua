@@ -143,6 +143,7 @@ local overMemo = {}   -- [itemID] = the bag slots over the amount kept (D.OverSl
 D._cache = cache   -- (tests)
 -- (0.35.936) What's decided again a few each frame after the verdicts are forgotten (D.Warmed, below).
 local warm = { list = {}, i = 1, n = 0, pending = true, bank = false, wantBank = false, waitBank = false, waiting = {} }
+D.decided = 0   -- (26.53.115) counts every verdict decided (did a self-test decide some? D.TestBack)
 D.gen = 0   -- counts every time the verdicts are forgotten
 -- (26.52.29) ... and D.keyGen every time but for a price or the route's keep list: what isn't about prices
 -- (RouteKeep.lua's list of what the route keeps, BagSweep.lua's potions and food by tier) is kept across them. At
@@ -372,12 +373,12 @@ local function verdictOf(item, key, mark)
             if item.resaleNote and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.resaleNote end
             -- (26.53.11: a quest coming up wants it, and it's cheap to buy back, or one your route won't send you to: said where it goes.)
             if item.cheapLater and v.action ~= "keep" and v.reason then v.reason = v.reason .. "; " .. item.cheapLater end
-            cache[key] = v
+            cache[key], D.decided = v, D.decided + 1
             return v
         end
     end
     local v = { action = "keep", reason = "no rule matched", item = item }
-    cache[key] = v
+    cache[key], D.decided = v, D.decided + 1
     return v
 end
 local function verdictFor(item, key, mark)
@@ -782,8 +783,20 @@ function D.TestKeep()
     for k, v in pairs(cache) do kept.cache[k] = v end
     for k, v in pairs(overMemo) do kept.over[k] = v end
     kept.gen, kept.done, kept.bank, kept.want = D.gen, (not warm.pending) and warm.i > warm.n, warm.bank, bankAsked()
+    kept.decided, kept.at = D.decided, warm.i
+end
+-- (26.53.115) Nothing forgotten, but some decided: a test goes by the usual choices for your professions, not yours, so
+-- what it decided isn't your verdict. Those go, and whoever goes by the count looks again.
+local function undecide()
+    for k in pairs(cache) do if kept.cache[k] == nil then cache[k] = nil end end
+    for k in pairs(overMemo) do if kept.over[k] == nil then overMemo[k] = nil end end
+    for k, v in pairs(kept.cache) do cache[k] = v end
+    for k, v in pairs(kept.over) do overMemo[k] = v end
+    if not kept.done and warm.i ~= kept.at then warm.pending = true end   -- (decided ahead by the test: from the start)
+    D.gen, D.keyGen = D.gen + 1, D.keyGen + 1
 end
 function D.TestBack()
+    if kept.gen == D.gen and kept.decided ~= D.decided then undecide() kept.gen = nil return false end
     if kept.gen == nil or kept.gen == D.gen then kept.gen = nil return false end
     wipe(cache); wipe(overMemo)
     for k, v in pairs(kept.cache) do cache[k] = v end
@@ -2385,7 +2398,7 @@ function D.OverSlots(id, keep, inBags)
     for idx, n in pairs(KA.SpareInSlots(counts, (inBags or 0) + KA.KeptInBags(keep, bank))) do
         m[keys[idx]] = { n = n, of = counts[idx] }
     end
-    overMemo[id] = m
+    overMemo[id], D.decided = m, D.decided + 1
     return m
 end
 

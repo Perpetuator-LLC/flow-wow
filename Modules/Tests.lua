@@ -23206,12 +23206,13 @@ ns:Register("test", "professions: gather to sell, and keep materials for a profe
         for k, v in pairs(x) do o[k] = v end
         return o
     end
-    local saved = { gold = copy(pr.gold), later = pr.later, keepFor = copy(pr.keepFor), choice = copy(pr.choice) }
+    local saved = { gold = copy(pr.gold), later = pr.later, keepFor = copy(pr.keepFor), choice = copy(pr.choice), plan = pr.plan }
     local refresh, changed = PC.Refresh, P.Changed
     PC.Refresh, P.Changed = function() end, function() end   -- (Flow's own: nothing is worked out again for a test)
     local ok, err = pcall(function()
         local has = function(n) return ns.api.Skill(n) ~= nil end
-        pr.choice, pr.gold, pr.later, pr.keepFor = nil, nil, "Alchemy", nil
+        -- (26.53.115: nothing in the plan. A class whose suggested plan has Blacksmithing keeps for it anyway, and it isn't ticked.)
+        pr.choice, pr.gold, pr.later, pr.keepFor, pr.plan = nil, nil, "Alchemy", nil, {}
         t:ok(P.KeptFor("Alchemy") and pr.later == nil, "the old Later profession moves into keep for")
         if not has("Alchemy") then t:eq(PC.Of("Alchemy"), "asgo", "and reads as Level it as I go") end
         t:ok(not P.ForGold("Skinning"), "nothing chosen: kept")
@@ -23228,7 +23229,7 @@ ns:Register("test", "professions: gather to sell, and keep materials for a profe
             t:ok(P.ForGold("Blacksmithing") and not P.ForGold("Alchemy"), "and read so by what keeps materials")
         end
     end)
-    pr.gold, pr.later, pr.keepFor, pr.choice = saved.gold, saved.later, saved.keepFor, saved.choice
+    pr.gold, pr.later, pr.keepFor, pr.choice, pr.plan = saved.gold, saved.later, saved.keepFor, saved.choice, saved.plan
     PC.Refresh, P.Changed = refresh, changed
     t:ok(ok, "no errors" .. (ok and "" or (": " .. tostring(err))))
 end)

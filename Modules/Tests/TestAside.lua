@@ -118,3 +118,64 @@ ns:Register("test", "tests: the dungeon runs you've ticked are put aside for eac
         t:ok(nav.dungeonRun == run and run.key == "test:" and nav.dungeonOnly == true and nav.dungeonGo == go, "after it: yours, as it was")
     end) end) end)
 end)
+
+ns:Register("test", "tests: what you chose for your professions is put aside for each test, and back (26.53.115)", function(t)
+    local SP, PC, CA, PF, pr, crafting = ns.skillPlan, ns.profChoice, ns.craftAim, ns.profFocus, ns.db.prof, ns.db.crafting
+    -- Yours, as odd as they come: every craft bought for and pushed to the cap, herbs sold, professions mode on, a plan of your own.
+    local odd = { choice = { ["First Aid"] = "fast", Alchemy = "notnow", Cooking = "fast" }, gold = { Herbalism = true }, keepFor = { Tailoring = true },
+        sellFrom = { Fishing = { Cooking = true } }, mustBuy = { Cooking = true }, focus = { on = true, all = true, picks = {}, buy = true },
+        plan = { { name = "Tailoring" } }, chosen = true }
+    local aim, active, was = { ["First Aid"] = "cap", Cooking = "cap" }, { Cooking = 300 }, {}
+    for _, k in ipairs(PC.SAVED) do was[k] = pr[k] end
+    local wasAim, wasActive, stops, buys = crafting.aim, crafting.active, SP.lastStops, ns.craftPlan.buys
+    local seen, acc = {}, { passed = 0, failed = 0, checks = 0, out = {} }
+    local ok, err = pcall(function()
+        for _, k in ipairs(PC.SAVED) do pr[k] = odd[k] end
+        crafting.aim, crafting.active = aim, active
+        t:eq(SP.Pace("First Aid", 10), SP.FAST_TARGET, "yours: First Aid is bought up to 300")
+        with(ns, "disposition", nil, function() with(ns, "diag", nil, function() with(ns.tests, "running", true, function()
+            ns.tests.RunOne("made-up", function(tt)
+                seen = { pace = SP.Pace("First Aid", 10), aim = CA.Get("First Aid"), fast = PC.AnyFast(), sold = next(PC.Old("Herbalism").gold) ~= nil,
+                    plan = ns:ProfessionPlan() == odd.plan, held = next(crafting.active) ~= nil }
+                PF.testing = true
+                seen.mode = PF.On()
+                PF.testing = nil
+                PC.SetSoldFrom("Fishing", "Cooking", true)
+                CA.Store("First Aid", "pace")
+                pr.choice, SP.lastStops, ns.craftPlan.buys = { ["First Aid"] = "notnow" }, {}, {}
+                tt:ok(true, "ran")
+            end, acc)
+            -- The one that failed on 31 December, and the plan's others that ask for a pace.
+            for _, name in ipairs({ "skillplan: Fishing paces with the water, crafting with your level", "crafting past the goal: what more gives, and the aim you pick" }) do
+                ns.tests.RunOne(name, ns:Get("test", name), acc)
+            end
+        end) end) end)
+        t:eq(acc.failed, 0, "they pass whatever you chose: " .. table.concat(acc.out, " "))
+        t:ok(seen.pace == 75 and seen.aim == "carry" and not seen.fast, "during a test: your level's pace, use what you carry, nothing bought")
+        t:ok(not seen.sold and not seen.plan and not seen.held and not seen.mode, "nothing sold off, no plan of yours, none under way, no professions mode")
+        for _, k in ipairs(PC.SAVED) do t:ok(pr[k] == odd[k], "after it: yours again, " .. k) end
+        t:ok(crafting.aim == aim and aim["First Aid"] == "cap" and crafting.active == active, "the aims too, untouched")
+        t:ok(SP.lastStops == stops and ns.craftPlan.buys == buys, "and the steps your plan has")
+    end)
+    for _, k in ipairs(PC.SAVED) do pr[k] = was[k] end
+    crafting.aim, crafting.active = wasAim, wasActive
+    PC.ForgetPlans()
+    t:ok(ok, "no error: " .. tostring(err))
+end)
+
+ns:Register("test", "tests: a verdict a test decided by its own choices isn't left on your bags (26.53.115)", function(t)
+    local D = ns.disposition
+    local cache, gen, key = D._cache, D.gen, D.keyGen
+    local yours = { action = "keep" }
+    cache["test:yours"] = yours
+    D.TestKeep()
+    cache["test:yours"], cache["test:new"], D.decided = { action = "sell" }, { action = "sell" }, D.decided + 2
+    t:eq(D.TestBack(), false, "none forgotten")
+    t:ok(cache["test:new"] == nil and cache["test:yours"] == yours, "what it decided is gone, yours stays")
+    t:ok(D.gen > gen and D.keyGen > key, "and whoever goes by the count looks again")
+    gen = D.gen
+    D.TestKeep()
+    D.TestBack()
+    t:eq(D.gen, gen, "none decided: nothing to look at again")
+    cache["test:yours"] = nil
+end)

@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.114; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.115; unchecked)
+- [ ] (26.53.115) Put a craft on "Push to the cap" with "Buy what's missing at the auction house" ticked, then `/flow test`, whole. **See:** 0 failed; afterwards Flow Professions still has your choices, and your bags' icons and profession steps are what they were. **(unchecked)**
 - [ ] (26.53.114) Type `/flow copy`, open Flow Key Bindings (its tab on the spellbook), hover a button and press a free key. Then click in Flow Copy's text: Ctrl+A, Ctrl+C, and paste it outside the game. **See:** the text is there; Flow Key Bindings says "You're typing in a text box ..." and has no change for A or C. Escape: Flow Copy closes, Flow Key Bindings stays with your change. Hover a button and press a key: it's listed. Escape again closes it. **(unchecked)**
 - [ ] (26.53.114) With Flow Key Bindings open, click in the spellbook's search box (or the chat's text box), put the mouse over an action button and type a few letters, then Escape. **See:** the letters in the box, none bound; Flow Key Bindings is still there. **(unchecked)**
 - [ ] (26.53.114) Set a key in Flow Buttons, Flow Look, Flow Settings and on a new spell's card, once in a fight. **See:** the first key you press is taken, as before. **(unchecked)**

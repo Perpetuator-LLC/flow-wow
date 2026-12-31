@@ -1,5 +1,12 @@
 # Changelog
 
+## 26.53.115
+
+Not checked in game yet:
+
+- **What you chose for your professions no longer makes a self-test fail.** With First Aid on "Push to the cap" and its buying ticked, `/flow test` said "crafting keeps the general curve: got 300, expected 75". Every self-test now goes by the usual choices: your aims, the buying and "Keep herbs for" ticks, your profession plan and professions mode are put aside for it and back right after.
+- **Nothing a self-test worked out that way stays with you:** the verdicts on your bags, your plan's steps and what it wants to buy are yours again after each.
+
 ## 26.53.114
 
 Not checked in game yet:

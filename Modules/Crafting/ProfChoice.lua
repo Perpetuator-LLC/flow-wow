@@ -699,6 +699,17 @@ function PC.FastPlan(prof)
 end
 function PC.ForgetPlans() fastCache = {} end
 
+-------------------------------------------------------------------------------
+-- A self-test goes by the usual choices, never yours (26.53.115)
+-------------------------------------------------------------------------------
+-- "Fishing paces with the water, crafting with your level" failed on 31 Dec: First Aid was on "Push to the cap" with the
+-- buying ticked, chosen twelve minutes after the test had passed. So nothing is chosen while a test runs: Flow's own plan
+-- for your class, "Use what I carry", nothing bought, no professions mode. A test about a choice makes its own.
+PC.SAVED = { "choice", "gold", "keepFor", "later", "sellFrom", "mustBuy", "focus", "plan", "chosen" }
+ns:Register("testAside", "profession choices", { of = db, none = PC.SAVED })
+ns:Register("testAside", "crafting aims", { of = function() return ns.db and ns.db.crafting end, empty = { "aim", "active" } })
+ns:Register("testAside", "profession plans", { take = function() PC.ForgetPlans() end, back = function() PC.ForgetPlans() end })
+
 -- (0.35.1040) For the diagnostics ("profession choices"): each profession's choice, whether you chose
 -- it or it was read from the old ticks (and from which), what it does now, and Fast's plan head. So a
 -- report like "it still keeps my herbs" can be read without asking what was ticked.
