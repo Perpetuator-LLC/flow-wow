@@ -56,7 +56,8 @@ registry first, or add one.
   A test also starts outside, wherever the player is (26.53.27): Flow asks "in a dungeon?" only through `ns.inside.Where()` / `ns.inside.Info()`
   (`Modules/Inside.lua`; lint refuses the game's own calls elsewhere), and a test that wants a dungeon stands in `ns.inside.stand`.
   And it starts with nothing held down (26.53.80): ask for Ctrl, Shift, Alt, a mouse button or a modified click only through `ns.hands` (`Modules/Hands.lua`; lint refuses the game's own calls elsewhere);
-  a test that wants one held puts it in `ns.hands.stand`. A made-up spot that must be on no open map has a map number of its own and no world place: the map last opened may well have that place on it.
+  a test that wants one held puts it in `ns.hands.stand`.
+  Nobody is typing in it either (26.53.114): a window that waits for a key, and "is the player typing?", go through `ns.ui.CatchKeys` / `ns.ui.Typing` (`Modules/UI/KeyCatch.lua`, docs/UI.md; lint refuses the game's own calls elsewhere). A made-up spot that must be on no open map has a map number of its own and no world place: the map last opened may well have that place on it.
   Start a name with its area and a colon: the run's time is told by area ("by area" under "slowest tests").
 - Tests run at a `/reload` until a version has been tested whole, and with `/flow test`. (26.52.104) A reload runs at most
   **1.5 s** of them (it was 8 s): what failed last time first, then all the quick ones, then as many of the slow ones as fit, the

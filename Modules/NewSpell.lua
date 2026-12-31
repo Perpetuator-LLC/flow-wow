@@ -230,8 +230,7 @@ local function build()
             f.target = r.e
             setMode("capture")
             setStatus("Press the key you want for " .. r.e.name .. " (with Shift, Ctrl or Alt if you like). Esc cancels.")
-            f:EnableKeyboard(true)
-            if f.SetPropagateKeyboardInput and not InCombatLockdown() then f:SetPropagateKeyboardInput(false) end   -- (refused in a fight; a frame keeps the keys it takes already)
+            ns.ui.Catch(f, true)
         end)
         f.rows[i] = r
     end
@@ -262,22 +261,22 @@ local function build()
     f.timer:SetStatusBarColor(o[1], o[2], o[3])
     f.timer:SetMinMaxValues(0, SHOW)
 
-    f:SetScript("OnKeyDown", function(self, key)
-        if self.mode ~= "capture" then return end
+    ns.ui.CatchKeys(f, { onKey = function(key)
+        if f.mode ~= "capture" then return end
         if key == "ESCAPE" then
-            self:EnableKeyboard(false); setMode("choose"); setStatus("Cancelled: no key changed.")
+            ns.ui.Catch(f, false); setMode("choose"); setStatus("Cancelled: no key changed.")
             return
         end
         if MODIFIERS[key] then return end
         local full = withMods(key)
-        self:EnableKeyboard(false)
-        self.pending = full
+        ns.ui.Catch(f, false)
+        f.pending = full
         local now, moves = NS.KeyNow(full)
         setMode("confirm")
-        setStatus(string.format("Bind %s to %s?%s", full, self.target.name,
+        setStatus(string.format("Bind %s to %s?%s", full, f.target.name,
             now ~= "" and string.format("\n%s does now: %s%s", full, now, moves and "  |cffff6060(it moves you!)|r" or "")
             or "\n(that key isn't used yet)"))
-    end)
+    end })
     f.yes:SetScript("OnClick", function()
         local key, e = f.pending, f.target
         f.pending = nil
@@ -293,7 +292,7 @@ local function build()
         setMode("choose")
     end)
     f.cancel:SetScript("OnClick", function()
-        f:EnableKeyboard(false); f.pending = nil
+        ns.ui.Catch(f, false); f.pending = nil
         setMode("choose")
         setStatus("No key changed.")
     end)
@@ -304,7 +303,7 @@ local function build()
             self.captureLeft = (self.captureLeft or 15) - dt
             if self.captureLeft <= 0 then
                 self.captureLeft = nil
-                self:EnableKeyboard(false); setMode("choose"); setStatus("No key pressed: nothing changed.")
+                ns.ui.Catch(self, false); setMode("choose"); setStatus("No key pressed: nothing changed.")
             end
             return
         end
@@ -367,7 +366,7 @@ end
 
 function NS:Close()
     if card then
-        card:EnableKeyboard(false)
+        ns.ui.Catch(card, false)
         card.target, card.pending = nil, nil
         card:Hide()
     end

@@ -870,6 +870,10 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   past hidden and disabled ones (`U.NextBox`, pure). `U.Put(box, text)` shows a value of Flow's: Escape goes back to it.
   `ns.ui.TextArea(scroll, opts)` (26.52.33) is the box of many lines (Escape keeps your words; `readOnly` to copy from).
   Every box of Flow's is one of the two, except the icon search on the game's macro window (`Modules/MacroIcons.lua`).
+- `ns.ui.CatchKeys(frame, { onKey, onAside, whileShown })`, `ns.ui.Catch(frame, on)`, `ns.ui.Typing()` (`Modules/UI/KeyCatch.lua`, 26.53.114):
+  every window that waits for a key (Flow Key Bindings, Flow Buttons, Flow Look, Flow Spells, Flow Settings). While a text box has the
+  keyboard the catcher's `EnableKeyboard` is off, so the box gets every key, in a fight too; the box is asked for as Flow's boxes are entered and once a
+  frame while something waits. A box that's left is only seen the next frame, so the Escape that left it isn't the catcher's as well.
 - `ns.ui.Check(parent, opts)` (`Modules/UI/Check.lua`, 26.52.57): a tick, or with `radio` one of a few choices, with its words;
   `c:Put(words, width, on, tip, enabled)`. Flow Buttons and Flow Edit Mode's options use it.
 - `ns.ui.Bar(parent, { name, area })` (`Modules/UI/Bar.lua`, `ns.bars`, 26.53.93): every bar of Flow's, in the one style the player picked
@@ -2365,6 +2369,8 @@ both windows as the player left them after.
   looks at what's noted puts its own list in `ns.db.diag.problems`.
 - **A test starts standing still, however you are** (26.53.43, `Modules/Rotation/BuffCycle.lua`): `BC.State`, what the buffs' rule `BC.Held` goes by (form, moving, riding, hidden, eating, on a flight), gives `BC.stand` when it's set,
   and a `testAside` sets it to `BC.STILL`. A test of another state puts its own there; one that wants the game asked sets it to nil.
+- **A test starts with nobody typing, and Flow Key Bindings closed** (26.53.114): `ns.ui.Typing()` gives `ns.ui.typing` when it's set (`false`: nobody), put there by a
+  `testAside`. Another (`Modules/BindMode.lua`) puts an open Flow Key Bindings aside with its unsaved changes, and closes one a test left open.
 - **A test starts with nothing held down, whatever you hold** (26.53.80, `Modules/Hands.lua`, `ns.hands`): the one place that asks the game for Ctrl, Shift, Alt (`H.Ctrl`, `H.Shift`, `H.Alt`), a mouse button (`H.Mouse("LeftButton")`) and its own
   "is this click a ..." (`H.Modified("CHATLINK")`). A `testAside` sets `H.stand` to `H.NOTHING`; a test that wants something held puts it there (`{ ctrl = true, LeftButton = true, CHATLINK = true }`). `tools/lint.ps1` refuses the game's own calls
   elsewhere, except for now in `Modules/Rotation/` and `Modules/Nav/DungeonTracker.lua`, not moved over yet.

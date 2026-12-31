@@ -43,10 +43,7 @@ function PV.AnyHeld(ctrl, shift, alt, typing)
     return (ctrl or shift or alt) and true or false
 end
 -- Is a text box taking your keys (chat, a search box)?
-function PV.Typing()
-    local f = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
-    return f ~= nil
-end
+function PV.Typing() return ns.ui.Typing() ~= nil end
 
 -- What button 1 shows while it would be hidden: what its key casts at the pull.
 function PV.TargetStep()

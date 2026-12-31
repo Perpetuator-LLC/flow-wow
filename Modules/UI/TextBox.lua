@@ -110,6 +110,7 @@ local function gained(box)
     box.flowRevert = nil
     box.flowWas = box:GetText()
     box:HighlightText()
+    U.LookKeys()   -- (a window that waits for a key lets go of the keyboard: KeyCatch.lua)
 end
 
 -- The box let go (Enter, Tab, a click elsewhere, its window closing; Escape came through U.Revert).
@@ -223,6 +224,7 @@ function U.TextArea(parent, opts)
     b:SetFontObject(opts.font or U.AREA_FONT)
     b:SetMaxLetters(opts.max or 0)
     if parent.SetScrollChild then intoScroll(b, parent) end
+    b:SetScript("OnEditFocusGained", function() U.LookKeys() end)
     b:SetScript("OnEscapePressed", opts.onEscape or function(self) self:ClearFocus() end)
     b:SetScript("OnTabPressed", function(self) U.Tab(self, ns.hands.Shift()) end)
     b:SetScript("OnTextChanged", function(self, user)

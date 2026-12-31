@@ -1629,7 +1629,7 @@ spy:SetScript("OnKeyDown", function(_, key)
     if fight then fight.keys = (fight.keys or 0) + 1 end
     if spyLogged < 6 then
         spyLogged = spyLogged + 1
-        local focus = GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()
+        local focus = ns.ui.Typing()
         ns:Log("cast", string.format("key %s pressed: bound to %s, button %s, focus %s",
             tostring(key), tostring(GetBindingAction(mine, true)), btn and (btn:IsShown() and "shown" or "hidden") or "missing",
             focus and (focus:GetName() or "a text box") or "none"))

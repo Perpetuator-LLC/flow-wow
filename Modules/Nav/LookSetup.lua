@@ -588,17 +588,14 @@ local function build()
     cap.more = cap:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cap.more:SetPoint("TOP", cap.text, "BOTTOM", 0, -10); cap.more:SetWidth(360)
     cap.more:SetText("Escape: cancel. Hold Ctrl, Shift or Alt for those with it.\nA mouse button, or the wheel: with the mouse over this window.")
-    cap:EnableKeyboard(true)
     cap:EnableMouseWheel(true)
-    -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the window may be built.)
-    if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
     local function took(key)
         key = key and L.KeyFrom(key, ns.hands.Ctrl(), ns.hands.Shift(), ns.hands.Alt())
         if not key then return end
         cap:Hide()
         if key ~= "" then L.TakeKey(f, key) end   -- ("": Escape)
     end
-    cap:SetScript("OnKeyDown", function(_, key) took(key) end)
+    ns.ui.CatchKeys(cap, { whileShown = true, onKey = took })
     cap:SetScript("OnMouseDown", function(_, mb) took(L.MouseKey(mb)) end)
     cap:SetScript("OnMouseWheel", function(_, way) took(way > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN") end)
     cap:Hide()

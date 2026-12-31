@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.114
+
+Not checked in game yet:
+
+- **Ctrl+A and Ctrl+C work in Flow Copy while Flow Key Bindings is open.** Flow Key Bindings took every key, also the ones you pressed for a text box. Now a text box you're in has the keyboard, Flow's or the game's own (chat, a search box), and Flow Key Bindings waits: its window says so, and nothing you type is bound to a button. Escape leaves the box first; after that keys bind again, with the changes you hadn't saved still there.
+- **The same wherever Flow says "press a key":** Flow Buttons, Flow Look, Flow Spells and Flow Settings.
+- **Flow Key Bindings closed by its tab on the spellbook says how many changes weren't saved.** It dropped them without a word.
+- **`/flow test` leaves an open Flow Key Bindings as it was,** unsaved changes and all, and typing somewhere while the self-tests run no longer changes what they see.
+
 ## 26.53.113
 
 Not checked in game yet:

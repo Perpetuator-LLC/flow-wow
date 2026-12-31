@@ -1990,14 +1990,11 @@ local function build(parent, filing, only, into)   -- (into: the table a main pa
     cap.text = cap:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     cap.text:SetPoint("CENTER")
     cap.text:SetText("Press a key for Flow (Escape cancels)")
-    cap:EnableKeyboard(true)
-    -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the page may be built now.)
-    if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
-    cap:SetScript("OnKeyDown", function(_, key)
+    ns.ui.CatchKeys(cap, { whileShown = true, onKey = function(key)
         if key == "ESCAPE" then stopCapture("Cancelled.") return end
         if MODIFIER_KEYS[key] then return end
         choose(withModifiers(key))
-    end)
+    end })
     cap:RegisterForClicks("AnyUp")
     cap:SetScript("OnMouseDown", function(_, mb)
         if MOUSE[mb] then choose(withModifiers(MOUSE[mb])) end

@@ -72,6 +72,16 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Hands
 }
 if ($held -eq 0) { "held keys and buttons are asked in one place" }
 
+# (26.53.114) A window that waits for a key goes through ns.ui.CatchKeys (Modules\UI\KeyCatch.lua): it lets go of the keyboard
+# while a text box has it. Flow Key Bindings took Ctrl+C from Flow Copy. (Cast.lua's own only listens and passes every key on.)
+$catches = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\UI\KeyCatch.lua" } | Select-String -CaseSensitive -Pattern '^(?!\s*--)(?:(?!--).)*?(:EnableKeyboard\(|:SetPropagateKeyboardInput\(|\bGetCurrentKeyBoardFocus\b)')) {
+    if ($s.Path -like "*\Modules\Rotation\Cast.lua" -and $s.Line -match '^\s*spy:') { continue }
+    "{0}:{1}: takes keys, or asks who has the keyboard, by itself: use ns.ui.CatchKeys and ns.ui.Typing (Modules\UI\KeyCatch.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $catches = 1
+}
+if ($catches -eq 0) { "every window that waits for a key lets a text box go first" }
+
 # (26.53.93) Every bar is made by ns.ui.Bar (Modules\UI\Bar.lua), so it follows the one style the player picked.
 $ownBars = 0
 foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\UI\Bar.lua" -and $_.FullName -notlike "*\Modules\Tests*" } | Select-String -CaseSensitive -Pattern 'CreateFrame\(\s*"StatusBar"|:SetStatusBarTexture\(')) {
@@ -409,5 +419,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $catches -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

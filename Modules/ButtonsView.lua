@@ -407,15 +407,12 @@ local function build()
     cap.bg:SetColorTexture(0, 0, 0, 0.88)
     cap.text = cap:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     cap.text:SetPoint("CENTER")
-    cap:EnableKeyboard(true)
-    -- (A new frame keeps the keys it takes already; the game refuses this call in a fight, when the window may be built now.)
-    if cap.SetPropagateKeyboardInput and not InCombatLockdown() then cap:SetPropagateKeyboardInput(false) end
-    cap:SetScript("OnKeyDown", function(_, key)
+    ns.ui.CatchKeys(cap, { whileShown = true, onKey = function(key)
         local S = ns.settings
         if key == "ESCAPE" then stopCapture("Cancelled."); if V.guiding then V.GuideNext() end return end
         if S and S.MODIFIER_KEYS and S.MODIFIER_KEYS[key] then return end
         V.Choose(S and S.WithModifiers and S.WithModifiers(key) or key)
-    end)
+    end })
     cap:RegisterForClicks("AnyUp")
     cap:SetScript("OnMouseDown", function(_, mb)
         local S = ns.settings

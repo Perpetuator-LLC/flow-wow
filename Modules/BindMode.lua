@@ -8,6 +8,8 @@
 --     again (or "Keep editing") takes you back to binding
 --   * right-click a button to clear its keys (also listed until you save)
 -- Bindings can't change in combat, so the mode closes if a fight starts.
+-- While a text box has the keyboard (Flow Copy, chat), the keys are the box's (UI/KeyCatch.lua): the first Escape leaves
+-- the box, the next one is this window's.
 
 local _, ns = ...
 local B = {}
@@ -36,6 +38,7 @@ local overlays = {}   -- list of { frame, cmd, label }
 local hovered         -- overlay entry under the mouse
 local staged = {}     -- { { key, cmd, label, was } } in order; cmd nil = clear key
 local capture, panel, confirm
+local turns = 0       -- how often it was opened or closed (did a self-test?)
 
 local function keyText(key) return (GetBindingText and GetBindingText(key, "KEY_", true)) or key end
 local function cmdName(cmd)
@@ -93,6 +96,8 @@ local function refresh()
     end
 end
 
+local HELP = "Right-click a button to clear it.  Ctrl+Z: undo last.  Esc: cancel."
+B.TYPING = "You're typing in a text box. Esc there first, then press keys here."
 local function buildPanel()
     local f = CreateFrame("Frame", "FlowBindPanel", UIParent)
     f:SetSize(420, 140)
@@ -111,7 +116,7 @@ local function buildPanel()
     f.title:SetText("Flow Key Bindings: hover a button, press a key")
     f.help = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.help:SetPoint("TOPLEFT", 12, -28)
-    f.help:SetText("Right-click a button to clear it.  Ctrl+Z: undo last.  Esc: cancel.")
+    f.help:SetText(HELP)
     f.list = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     f.list:SetPoint("TOPLEFT", 12, -50)
     f.list:SetWidth(396)
@@ -179,7 +184,7 @@ local function stageClear(entry)
     refresh()
 end
 
-local function onKey(_, key)
+local function onKey(key)
     if confirm and confirm:IsShown() then
         if key == "ESCAPE" then confirm:Hide() end   -- back to binding
         return
@@ -302,11 +307,9 @@ end
 -- Is hover-to-bind mode on? (Flow's button on the spellbook lights up with it.)
 function B:Active() return active end
 
-function B:Start()
-    if InCombatLockdown() then ns:Print("key bindings can't change in combat") return end
-    if active then return end
-    active = true
-    wipe(staged)
+-- Everything on the screen. keepBox: a text box you're in keeps the keyboard (put back after a self-test).
+local function open(keepBox)
+    active, turns = true, turns + 1
     panel = panel or buildPanel()
     confirm = confirm or buildConfirm()
     if not capture then
@@ -314,27 +317,67 @@ function B:Start()
         capture:SetAllPoints()
         capture:SetFrameStrata("FULLSCREEN")
         capture:EnableMouse(false)
-        capture:SetScript("OnKeyDown", onKey)
+        ns.ui.CatchKeys(capture, { onKey = onKey, onAside = function(aside)
+            panel.help:SetText(aside and ("|cffffd200" .. B.TYPING .. "|r") or HELP)
+        end })
     end
-    capture:EnableKeyboard(true)
-    if capture.SetPropagateKeyboardInput then capture:SetPropagateKeyboardInput(false) end
     capture:Show()
     addOverlays()
     panel:Show()
     refresh()
+    ns.ui.Catch(capture, true, keepBox)
 end
-
-function B:Stop(msg)
-    active = false
+local function close()
+    active, turns = false, turns + 1
     hovered = nil
     wipe(staged)
-    if capture then capture:EnableKeyboard(false); capture:Hide() end
+    if capture then ns.ui.Catch(capture, false); capture:Hide() end
     for _, o in ipairs(overlays) do o.frame:Hide() end
     wipe(overlays)
     if panel then panel:Hide() end
     if confirm then confirm:Hide() end
+end
+
+function B:Start()
+    if InCombatLockdown() then ns:Print("key bindings can't change in combat") return end
+    if active then return end
+    wipe(staged)
+    open()
+end
+
+function B:Stop(msg)
+    -- (Closed another way, its tab on the spellbook: changes you hadn't saved aren't dropped without a word.)
+    if not msg and #staged > 0 then msg = string.format("closed: %d change(s) not saved", #staged) end
+    close()
     if msg then ns:Print("key binding mode " .. msg) end
 end
+
+-- Yours is put aside for each self-test, with the changes you haven't saved, and back after it; one that a test left open
+-- is closed. (/flow test runs while you play: its window may well be open.)
+ns:Register("testAside", "Flow Key Bindings", {
+    take = function()
+        local was = { turns = turns, active = active }
+        if active then
+            was.staged, was.overlays, was.hovered, was.confirm = staged, overlays, hovered, confirm:IsShown()
+            active, staged, overlays, hovered = false, {}, {}, nil
+        end
+        return was
+    end,
+    back = function(was)
+        local touched, left = turns ~= was.turns, active
+        if touched and (active or was.active) then close() end
+        if was.active then
+            staged = was.staged
+            if touched then
+                open(true)
+                confirm:SetShown(was.confirm)
+            else
+                active, overlays, hovered = true, was.overlays, was.hovered
+            end
+        end
+        return left and "left open" or nil
+    end,
+})
 
 function B:Save()
     if InCombatLockdown() then ns:Print("can't save bindings in combat") return end

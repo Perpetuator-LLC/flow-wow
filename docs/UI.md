@@ -21,6 +21,8 @@ protected. They have their own rules: "Blocked actions" and "WoW: Forever quirks
 | A button with words | `ns.theme.PanelButton(parent, words, width, height)` | `Modules/Theme.lua` |
 | A box to type in | `ns.ui.TextBox(parent, opts)` | `Modules/UI/TextBox.lua` |
 | Many lines, to write or to copy | `ns.ui.TextArea(scroll, opts)` | `Modules/UI/TextBox.lua` |
+| "Press a key": a window that waits for one | `ns.ui.CatchKeys(frame, opts)`: see [below](#waiting-for-a-key) | `Modules/UI/KeyCatch.lua` |
+| "Is the player typing?" | `ns.ui.Typing()`: the text box that has the keyboard, Flow's or the game's, or nil | `Modules/UI/KeyCatch.lua` |
 | A menu, or a pick from a list | `ns.menu:Open(items)` | `Modules/Menu.lua` |
 | A tooltip with fixed lines | `ns.TipOnHover(region, lines)` | `Core.lua` |
 | A tooltip you fill yourself | `ns.Tip(region, anchor)`, then `GameTooltip` | `Core.lua` |
@@ -114,6 +116,23 @@ f.scroll:SetPoint("BOTTOMRIGHT", -32, 40)
 f.edit = ns.ui.TextArea(f.scroll, { max = 2000 })        -- readOnly = true: a text to select and copy
 ```
 
+## Waiting for a key
+
+```lua
+ns.ui.CatchKeys(cover, { whileShown = true, onKey = function(key) if key == "ESCAPE" then cover:Hide() else take(key) end end })
+cover:Show()                                             -- it waits; Hide() ends it
+```
+
+**A text box always comes first** (26.53.114). While one has the keyboard, Flow's own or the game's, the catcher lets go of it whole and
+hears nothing, not even Escape; it has it again when the box is left. Flow Key Bindings took Ctrl+C from Flow Copy before that. Flow Buttons,
+Flow Look, Flow Spells, Flow Settings and Flow Key Bindings all wait this way, and lint refuses `EnableKeyboard`, `SetPropagateKeyboardInput`
+and `GetCurrentKeyBoardFocus` anywhere else.
+
+- Without `whileShown`, `ns.ui.Catch(frame, true)` starts it and `false` ends it (Flow Spells: the window itself waits, for one row).
+- Starting it leaves a box of Flow's that has the cursor, for the player just asked for a key. A box of the game's is never touched.
+- `onAside(aside)`: say it when the window stays on the screen meanwhile, as Flow Key Bindings does.
+- A test has nobody typing, whatever the player does; it puts a box in `ns.ui.typing` and calls `ns.ui.LookKeys()`.
+
 ## Menus
 
 ```lua
@@ -188,7 +207,8 @@ the same** (an arrow up and down): not everybody can drag. The key that moves wi
 1. **Tab and Shift+Tab** go through every box of a form, and round. The text is selected on the way in.
 2. **Enter** keeps what you typed and leaves the box. **A click elsewhere** keeps it too.
 3. **Escape** in a box puts back what was there and leaves it. With no box in use, it closes the window.
-4. **The keyboard is the player's.** Nothing takes it by itself, unless the player just asked for that box.
+4. **The keyboard is the player's.** Nothing takes it by itself, unless the player just asked for that box. A window that
+   waits for a key lets a text box go first ([Waiting for a key](#waiting-for-a-key)).
    A box left with the cursor in it stops their character from moving.
 5. **Every window stacks whole.** No `SetFrameStrata`, `SetFrameLevel` or `SetToplevel` of your own; a child's level is its
    parent's plus something.
