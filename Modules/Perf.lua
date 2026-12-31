@@ -126,7 +126,7 @@ function P.Unfelt()
     if P.covered then return "loading" end
     return nil
 end
--- (26.53.130) Pure: the part that took most of the run just over, all its pieces together: st.most = { part, ms, pieces }. "xpbonus,
+-- (26.53.131) Pure: the part that took most of the run just over, all its pieces together: st.most = { part, ms, pieces }. "xpbonus,
 -- 5 ms of 61" named the longest single piece of a list made in one go; the 61 were many of them together.
 function P.MostOf(st)
     st.most = nil
@@ -532,7 +532,7 @@ function P.HitchStep(ms)
     return step
 end
 -- (0.35.949) Pure: the part of a timed function whose worst run was the longest, and that run's ms (nil: no parts).
--- (26.53.130) When it's known what the longest run was made of: the part that took most of it, its ms there, in how many pieces.
+-- (26.53.131) When it's known what the longest run was made of: the part that took most of it, its ms there, in how many pieces.
 function P.WorstPart(st)
     if st and st.most then return st.most[1], st.most[2], st.most[3] end
     local best, ms
