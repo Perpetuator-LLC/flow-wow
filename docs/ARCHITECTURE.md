@@ -1465,6 +1465,15 @@ line of `BL.Add(kind, text, id)` (`ns.db.buyLog.sessions`, the last `BL.SESSIONS
 "auction house actions"); `BL.Problem` puts a buy loop (`BL.Loop`), a stale row (`T.CheckStale`), a slow scan
 (`AH.SlowWords`), a look-up, price or payment with no answer, and a game error right after a press on the problems list.
 
+Buying at a vendor (26.53.92, `Modules/Items/VendorBuy.lua`, `ns.vendorBuy`): the steps whose `goal.buys.from` is "vendor", in one click.
+`W.Wants(goals, gained)` is what they still lack (`BS.Merge` with "vendor"; `BS.Gained` takes off what came into your bags since the route
+took the step in), `W.Plan` what of it your money, bags and the vendor's stock allow, in whole bundles, `W.Lots` the purchases (at most
+`GetMerchantItemMaxStack` each). `W.Click(offer)` works it out again and buys only what the button said; `W.Next` makes one purchase (`W.Buy`, the
+one line that spends money), `W.Came` waits for it in your bags, `W.Stop` ends it on an error, a closed vendor or no answer. A Shift-click on an item
+(a hook after `MerchantItemButton_BuyMultipleStacks`) opens a box for any number (`W.Pick`); the game's `StackSplitFrame` is never touched. Nothing with an
+extended cost, nor what the game would ask about first (`W.Plain`, `W.HIGH`). If the client blocks `BuyMerchantItem` for Flow, the button is gone on
+that version (`ns.db.vendorBuy.refused`). Tests stand in for `W.Buy`, `W.Item`, `W.Have`, never the game's. "--- vendor buying" in the diagnostics.
+
 What a step buys (26.52.30, `Modules/Nav/BuySteps.lua`, `ns.buySteps`): whoever makes a step that buys something sets
 `goal.buys = { item, name, need, price, from, bank, same, words }`. `need` is what the maker still lacks by its own count,
 before the mail; `price` copper each (nil: unknown); `from` "ah" or "vendor"; `bank` "counted" (the bank is off `need`

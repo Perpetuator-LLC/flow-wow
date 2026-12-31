@@ -26,6 +26,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
 - **What to do at a step, and your custom route in one click** (26.53.91, not checked in game yet): at a step the arrow says "Talk to Nerrist" or "Open the mailbox" where it said "You're here". Your profession step's tab in the Flow Router
   has "Add to my custom route" right under "Open this step"; hold Ctrl to clear your route and set it. What the step waits for (the bank, the spices) comes with it, first.
+- **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12.
+  Shift-click an item there for any other number. It says before the click when your bags, your money or the vendor's stock allow only part.
 - **Which enemy can I hit?** (26.53.87, not checked in game yet): a thin bar under each enemy's health bar shows how much threat the tank has on it, in blue, to one scale: the longest is
   the safest. Your own is in front, and where the blue ends the enemy turns on you. Combo points are small dots under it, green when a finisher is ready. `/flow threat sample` shows each picture.
 - **Better advice for a cat in a group** (26.53.84, not checked in game yet): Rake comes up whenever its bleed is missing, Faerie Fire while your energy comes back, and Flow no longer tells
@@ -1389,6 +1391,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Quest reward badges**: the same spec icons and arrows on quest rewards: the big green arrow
   on the best upgrade for the spec you're levelling, else for another whose set you keep, or, when none is one, a gold
   coin on the one that sells for most (wearable or not). The reward's tooltip and the chat line say why, and for which spec.
+- **A number of something at a vendor** (26.53.92): the game takes one stack a purchase at most. With a step such as "Buy 32 Hot Spices",
+  a button under the vendor's items buys the number you still need in one click, a stack at a time, each once the last is in your bags. Shift-click an
+  item for a box that takes any number. The button names the number and the price, and says when only part can be bought ("Buy 20 of 32 (bags full)").
+  Only for plain money, never without your click; it stops at the first error. The item's tooltip says "Flow needs 32: buy 20, then 12".
+  Off: Flow Settings, Loot and selling.
 - **Upgrades at vendors**: the same badge on gear a vendor sells, and one line in chat when
   something for sale is better for the spec you level as, or another whose set you keep, with its price.
 - **Bag icons**: top left, what Flow will do with it: the (o) marker on an item your current

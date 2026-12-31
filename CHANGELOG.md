@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.92
+
+Not checked in game yet:
+
+- **Buy what a step needs from a vendor in one click, also more than one stack.** At a vendor who sells what your route wants, one button stands in the vendor's window, under the items: "Buy 32 Hot Spices", with the price. One click buys 20, then 12, each once the last is in your bags.
+- **Any other number:** Shift-click an item, as you do for the game's own box, and the same place has a box for the number, 45 or 200. Then press the button beside it. The game's box still takes one stack at most.
+- If you can't have all of it, the button says so before you click: "Buy 20 of 32 (bags full)", "all you can pay" or "all they have". Things sold five at a time are bought in fives.
+- **Point at the item** and it says "Flow needs 32: buy 20, then 12" when one purchase isn't enough. How many stack is still under Ctrl.
+- Nothing is bought without your click, never more than the button says, and only for plain money. It stops at the first error or when the vendor closes, and says how many came.
+- Not wanted? Flow Settings, Loot and selling: "Buy what your route needs from a vendor in one click".
+
 ## 26.53.91
 
 Not checked in game yet:

@@ -88,12 +88,14 @@ end
 -- -> { { id, name, price, need, left, held, parts, texts, steps = { { g, f, need, left } } } }, in the list's order
 -- Two steps for one item add up, unless they count the same shortfall (f.same). What you hold is counted once:
 -- each step took your bags off its own need, so with two of them the bags are put back once.
-function BS.Merge(goals, extraOf)
+-- from: "vendor" for the steps that buy at one (26.53.92, VendorBuy.lua); nil: the auction house's.
+function BS.Merge(goals, extraOf, from)
+    from = from or "ah"
     local out, byId, seen = {}, {}, {}
     for _, g in ipairs(goals or {}) do
         local f = BS.FieldOf(g)
         local need = f and tonumber(f.need) or 0
-        if f and f.from == "ah" and need > 0 and not (g.key and seen[g.key]) then
+        if f and f.from == from and need > 0 and not (g.key and seen[g.key]) then
             if g.key then seen[g.key] = true end
             local it = byId[f.item]
             if not it then
@@ -247,11 +249,26 @@ local function noteMissing(g)
     if BL and BL.Problem then BL.Problem("buy step", string.format("%s (from %s) doesn't say what it buys (goal.buys)", g.key, tostring(g.provider))) end
 end
 
+-- (26.53.92) A vendor's step says what was missing when it was made. How many of it you carried when the route took it
+-- in, by its goal.buys, so that what you've bought since comes off at once.
+BS.had = setmetatable({}, { __mode = "k" })
+local function noteBags(list)
+    for _, g in ipairs(list) do
+        local f = BS.FieldOf(g)
+        if f and f.from == "vendor" and BS.had[f] == nil then BS.had[f] = A.Count(f.item) end
+    end
+end
+function BS.Gained(f)
+    local had = BS.had[f]
+    return had and math.max(0, A.Count(f.item) - had) or 0
+end
+
 BS.last = {}   -- the last plan's changed steps, for the diagnostics
 -- Before each plan (Nav.lua N:Collect).
 function BS.Apply(list)
     if type(list) ~= "table" then return 0 end
     for _, g in ipairs(list) do if BS.LooksBought(g) then noteMissing(g) end end
+    noteBags(list)
     local T, BL, QB = ns.trader, ns.buyLog, ns.questBuy
     local pts
     local function points()
