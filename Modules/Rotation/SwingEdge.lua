@@ -54,12 +54,11 @@ local lines = {}
 function SW.LineFor(parent)
     local l = lines[parent]
     if l or not parent then return l end
-    l = CreateFrame("StatusBar", nil, parent)
+    l = ns.ui.Bar(parent, { area = "buttons" })
     l:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     l:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, 0)
     l:SetHeight(SW.HEIGHT)
     l:SetFrameLevel(parent:GetFrameLevel() + 6)
-    l:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     l:SetStatusBarColor(0.85, 0.85, 0.9, 0.9)
     l:SetMinMaxValues(0, 1)
     l:Hide()

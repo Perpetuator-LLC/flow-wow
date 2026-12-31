@@ -62,7 +62,6 @@ B.COLORS = {
 B.DIMMED = 0.72                           -- other enemies' bars beside your target's
 B.DIM = {}
 for k, c in pairs(B.COLORS) do B.DIM[k] = { c[1] * B.DIMMED, c[2] * B.DIMMED, c[3] * B.DIMMED } end
-local FLAT = "Interface\\Buttons\\WHITE8X8"
 
 -- The game's calls, each through one of Flow's own (the self-tests stand in for these, never for the game's: taint).
 function B.Hidden(v) return issecretvalue ~= nil and issecretvalue(v) end
@@ -276,8 +275,7 @@ end
 -- Drawing it
 -------------------------------------------------------------------------------
 local function plainBar(f, up, on)
-    local b = CreateFrame("StatusBar", nil, f)
-    b:SetStatusBarTexture(FLAT)
+    local b = ns.ui.Bar(f, { area = "threat" })
     b:SetFrameLevel(f:GetFrameLevel() + up)
     b:SetAllPoints(on)
     b:Hide()

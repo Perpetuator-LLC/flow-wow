@@ -31,6 +31,7 @@ itself to the pull: two mobs past a full track look the same, and at the start a
 - On your target: energy and the global cooldown, if the game lets an add-on read them in a fight.
 - To find out first: whether the game's plate can be put out of sight without marking it as an add-on's (blocked actions), and what is hidden in dungeons.
 
-## Step 3: unit frames in the same style (not approved)
+## Step 3: unit frames in the same style (the shared style is built, the rest isn't approved)
 
+- Built (26.53.93): one bar style for every bar of Flow's, flat or shaded, picked once (`Modules/UI/Bar.lua`).
 - You, your target and your party as the same slim bars, the same colours, the same threat picture.

@@ -47,12 +47,11 @@ local bars = {}
 local function barFor(parent)
     local b = bars[parent]
     if b then return b end
-    b = CreateFrame("StatusBar", nil, parent)
+    b = ns.ui.Bar(parent, { area = "cast" })
     b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
     b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     b:SetHeight(CE.HEIGHT)
     b:SetFrameLevel(parent:GetFrameLevel() + 6)
-    b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     b:SetStatusBarColor(CE.COLOR[1], CE.COLOR[2], CE.COLOR[3], 1)
     b:SetMinMaxValues(0, 1)
     b.back = b:CreateTexture(nil, "BACKGROUND")

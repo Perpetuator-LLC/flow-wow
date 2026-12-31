@@ -1720,8 +1720,7 @@ local function progTip(self)
 end
 -- A strip; with `track`, a dim stretch of that colour under it all along, for its marks to read on.
 local function strip(parent, c, alpha, track)
-    local s = CreateFrame("StatusBar", nil, parent)
-    s:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    local s = ns.ui.Bar(parent, { area = "topbar" })
     s:SetStatusBarColor(c[1], c[2], c[3], alpha or 1)
     s:SetMinMaxValues(0, 1)
     s:SetHeight(IB.STRIP)

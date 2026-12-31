@@ -72,6 +72,14 @@ foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\Hands
 }
 if ($held -eq 0) { "held keys and buttons are asked in one place" }
 
+# (26.53.93) Every bar is made by ns.ui.Bar (Modules\UI\Bar.lua), so it follows the one style the player picked.
+$ownBars = 0
+foreach ($s in ($luaFiles | Where-Object { $_.FullName -notlike "*\Modules\UI\Bar.lua" -and $_.FullName -notlike "*\Modules\Tests*" } | Select-String -CaseSensitive -Pattern 'CreateFrame\(\s*"StatusBar"|:SetStatusBarTexture\(')) {
+    "{0}:{1}: a bar with a look of its own: use ns.ui.Bar(parent, opts) (Modules\UI\Bar.lua): {2}" -f $s.Path.Substring($root.Length + 1), $s.LineNumber, $s.Line.Trim()
+    $ownBars = 1
+}
+if ($ownBars -eq 0) { "every bar follows the bar style" }
+
 # (26.53.48) Every key Flow binds goes through Modules\Rotation\Binds.lua (ns.binds): what a self-test changed is put back
 # from what's written down there. A key bound past it wouldn't be.
 $binds = 0
@@ -401,5 +409,5 @@ if (-not $tocV -or $tocV -ne $logV) {
     $version = 1
 } else { "Flow.toc and CHANGELOG.md agree on the version" }
 
-if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $binds -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
+if ($noval -ne 0 -or $selnum -ne 0 -or $safeor -ne 0 -or $version -ne 0 -or $ui -ne 0 -or $toplevel -ne 0 -or $andor -ne 0 -or $lua -ne 0 -or $tex -ne 0 -or $taint -ne 0 -or $asks -ne 0 -or $held -ne 0 -or $binds -ne 0 -or $ownBars -ne 0 -or $dupes -ne 0 -or $closes -ne 0 -or $cmds -ne 0 -or $tables -ne 0 -or $untimed -ne 0) { "LINT FAILED: fix the lines above before committing."; exit 1 }
 "lint OK"

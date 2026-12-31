@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.92; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.93; unchecked)
+- [ ] (26.53.93) `/flow threat sample`, with Flow Unit Frames and Flow Meters on the screen: click Shaded, then Flat, at the top. **See:** the samples, your unit frames, the meters and Flow Top Bar's strips all change at the click, each in the colour it had; the threat bars in front still end where they did. **(unchecked)**
+- [ ] (26.53.93) The same choice in Flow Settings, On your screen, "Bar style", and in Flow Unit Frames' right-click menu; then `/reload`. **See:** the same one is lit in all three, and it's kept. **(unchecked)**
 - [ ] (26.53.92) With a step such as "Buy 32 Hot Spices", open a vendor who sells it. **See:** one button under the vendor's items, "Buy 32 Hot Spices" and the price, over nothing else (try a vendor with two pages too); pointing at the item says "Flow needs 32: buy 20, then 12". Click it once. **See:** 20 come, then 12, the price was right, the button goes, and no "blocked action" message. **(unchecked)**
 - [ ] (26.53.92) Shift-click another item there, type 25 in Flow's box and press the button beside it. **See:** 25 come; the game's own box opened too, and Escape closes it. Try something sold five at a time. **See:** the number it says is the number you get. **(unchecked)**
 - [ ] (26.53.92) The same with one free bag slot. **See:** "Buy 20 of 32 (bags full)" before you click, and 20 come. Close the vendor right after a click for 32. **See:** it stops, and says how many came. **(unchecked)**

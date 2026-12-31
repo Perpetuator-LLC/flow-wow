@@ -567,7 +567,7 @@ local function paint(f, r, style, size, width, now, here)
         full = (finite(full) and full > 0) and full or left
         local share = (full > 0) and math.max(0, math.min(1, left / full)) or 0
         local c = r.harm and { 0.85, 0.15, 0.15 } or ns.theme.user
-        f.bar:SetColorTexture(c[1], c[2], c[3], 0.9)
+        ns.bars.Fill(f.bar, c[1], c[2], c[3], 0.9, "buffs")
         f.bar:SetWidth(math.max(1, (width - size - 2) * share))
         f.barBg:Show(); f.bar:Show()
         f:SetAlpha(1)

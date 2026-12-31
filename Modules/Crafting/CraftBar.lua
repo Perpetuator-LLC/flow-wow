@@ -37,11 +37,10 @@ end
 local bar
 
 local function build()
-    local f = CreateFrame("StatusBar", "FlowCraftBar", UIParent)
+    local f = ns.ui.Bar(UIParent, { name = "FlowCraftBar", area = "cast" })
     f:SetSize(CB.MIN_W, 14)
     local cast = _G.PlayerCastingBarFrame or _G.CastingBarFrame
     if cast then f:SetPoint("TOP", cast, "BOTTOM", 0, -14) else f:SetPoint("CENTER", UIParent, "CENTER", 0, -230) end
-    f:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     f:SetStatusBarColor(1, 0.7, 0.2)
     f:SetMinMaxValues(0, 1)
     f.bg = f:CreateTexture(nil, "BACKGROUND")

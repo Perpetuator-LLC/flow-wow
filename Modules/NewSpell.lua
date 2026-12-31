@@ -256,9 +256,8 @@ local function build()
     f.more.text:SetText("all keys: hover to bind")
     f.more:SetScript("OnClick", function() NS:Close(); if ns.bind then ns.bind:Start() end end)
     -- The time left, a thin bar along the bottom (it waits while you use it).
-    f.timer = CreateFrame("StatusBar", nil, f)
+    f.timer = ns.ui.Bar(f)
     f.timer:SetPoint("BOTTOMLEFT"); f.timer:SetPoint("BOTTOMRIGHT"); f.timer:SetHeight(3)
-    f.timer:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     local o = ns.theme.arrow
     f.timer:SetStatusBarColor(o[1], o[2], o[3])
     f.timer:SetMinMaxValues(0, SHOW)

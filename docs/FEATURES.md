@@ -527,6 +527,7 @@ list to walk through.
 
 ## Settings, set-up and your screen
 
+- **26.53.93** One style for every bar of Flow's, flat or shaded, changed at once everywhere (not checked in game yet). *Flow Settings, On your screen: "Bar style"; also at the top of `/flow threat sample` and in Flow Unit Frames' right-click menu*
 - **26.53.79** An add-on's minimap button (or a part of the game's screen) that Flow hides stays in sight while a yellow hint hangs from it, so you can click the hint away (not checked in game yet). *The add-on buttons' item on Flow Top Bar: "Hide them on the minimap"*
 - **26.52.111** Every Flow piece lines up with every other while you move it (edges and middles, a small gap where two meet), and settles exactly in line whatever its size (not checked in game). *Flow Edit Mode: drag one near another; off: Flow Settings, "Alignment lines while you move Flow's buttons or arrow"*
 - **26.52.111** Where the icons stand: Flow Buffs' left, center or right and top, middle or bottom of their room; Flow Cooldowns from the first icon or centered (not checked in game). *Right-click a buff: "Icons across", "Icons up and down"; right-click a cooldown icon: "Line up"*

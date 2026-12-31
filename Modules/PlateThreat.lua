@@ -416,10 +416,9 @@ local function barAt(f, i)
     f.bars = f.bars or {}
     local b = f.bars[i]
     if not b then
-        b = CreateFrame("StatusBar", nil, f)
+        b = ns.ui.Bar(f, { area = "threat" })
         b:SetAllPoints(f.bg)
         b:SetFrameLevel(f:GetFrameLevel() + i)
-        b:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
         f.bars[i] = b
     end
     return b

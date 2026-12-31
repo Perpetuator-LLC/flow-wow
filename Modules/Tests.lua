@@ -14688,10 +14688,11 @@ end)
 -- 0.35.257: flat meter bars; the dungeon route shows, and says what's done.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "meters: the bars are a plain colour (flat)", function(t)
+ns:Register("test", "meters: the bars are a plain colour (flat)", function(t)   -- (one of the styles since 26.53.93: UI/Bar.lua)
     local M = ns.meters
-    t:ok(M.BAR_TEXTURE:find("WHITE8X8", 1, true) ~= nil, "a plain texture, no gloss")
-    t:ok(M.BAR_TEXTURE:find("\\", 1, true) ~= nil, "its path kept its backslashes")
+    local flat = ns:Get("barStyle", "flat").texture
+    t:ok(flat:find("WHITE8X8", 1, true) ~= nil, "a plain texture, no gloss")
+    t:ok(flat:find("\\", 1, true) ~= nil, "its path kept its backslashes")
     t:ok(pcall(M.Update), "the meters draw")
 end)
 

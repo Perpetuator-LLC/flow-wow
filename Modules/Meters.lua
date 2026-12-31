@@ -42,7 +42,6 @@ end
 M.ROW_H = 13
 M.WIDTH = 150
 M.HEAD_H, M.HEAD_ACCENT = 12, 3   -- each list's heading bar, and its orange accent
-M.BAR_TEXTURE = "Interface\\Buttons\\WHITE8X8"   -- a plain colour: flat bars (0.35.257: "more flat")
 M.ROWS = { 3, 5, 10 }
 -- (0.35.581's "Columns" is Rows of meters now, 0.35.605: M.MeterRows, M.Place. A saved one column is one above the other.)
 
@@ -636,10 +635,9 @@ local function row(l, i)
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(0, 0, 0, 0.35)
     -- The bar: a status bar, which the game fills even from a hidden number.
-    r.bar = CreateFrame("StatusBar", nil, r)
+    r.bar = ns.ui.Bar(r, { area = "meters" })
     r.bar:SetPoint("TOPLEFT", 0, -1)
     r.bar:SetPoint("BOTTOMRIGHT", 0, 0)
-    r.bar:SetStatusBarTexture(M.BAR_TEXTURE)
     r.bar:SetMinMaxValues(0, 1)
     r.bar:SetValue(1)
     r.text = CreateFrame("Frame", nil, r)

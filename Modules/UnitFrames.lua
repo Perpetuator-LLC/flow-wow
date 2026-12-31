@@ -316,7 +316,6 @@ UF.pending = false       -- something waits for the fight to end
 UF.editing = false       -- every frame stands now, its unit there or not, to be moved (edit mode)
 function UF.Built() return built end
 
-local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local BAR_BG = { 0, 0, 0, 0.55 }
 
 -- One of Flow's colours (Theme.lua), or the one given when the theme hasn't it.
@@ -327,8 +326,7 @@ local function themed(key, r, g, b)
 end
 
 local function newBar(parent)
-    local b = CreateFrame("StatusBar", nil, parent)
-    b:SetStatusBarTexture(BAR)
+    local b = ns.ui.Bar(parent, { area = "unitframes" })
     b:SetMinMaxValues(0, 1)
     b:SetValue(1)
     local bg = b:CreateTexture(nil, "BACKGROUND")
@@ -850,6 +848,9 @@ function UF.MenuRows(unit)
                 func = function() UF.SetText(m) end }
         end)
     end
+    -- (26.53.93) The same choice as in Flow Settings and on Flow Threat Bars.
+    add(function() return { title = true, text = ns.bars.CHOICE .. " (every bar of Flow's)" } end)
+    for i = 1, #ns.bars.Rows() do add(function() return ns.bars.Rows()[i] end) end
     if unit then
         add(function() return { title = true, text = "Size of " .. UF.Label(unit) } end)
         add(function() return { kind = "bigger", text = "Bigger", stay = true, func = function() UF.Resize(unit, 0.1) end } end)

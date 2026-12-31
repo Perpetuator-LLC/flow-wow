@@ -31,6 +31,19 @@ X.ROWS = {
     { mode = "loose", vals = {},                 says = "The tank hasn't touched it." },
     { mode = "onyou", back = 0.55, vals = { 60 }, says = "It's on you. Blue fills the red: the tank has it back." },
 }
+-- What you can try at the top of the window, a line each: { label, options = { { key, words, tip, width }, ... }, get(), set(key) }.
+-- Every one is one of a few, and every bar here is drawn again at once.
+X.CHOICES = {
+    { key = "style", label = ns.bars.CHOICE, get = function() return ns.bars.Style() end, set = function(k) ns.bars.Set(k) end,
+      options = function()
+          local out = {}
+          for k, def in ns:Each("barStyle") do out[#out + 1] = { k, def.label, def.tip .. " " .. ns.bars.TIP } end
+          return out
+      end },
+}
+X.CHOICE_H, X.CHOICE_X, X.CHOICE_W = 18, 84, 84
+function X.Top() return ns.theme.TITLE_H + 6 + #X.CHOICES * X.CHOICE_H + 6 end   -- where the samples' headings start
+
 X.LINES = 6
 X.TOP = 1000
 
@@ -46,6 +59,9 @@ end
 function X.Fill()
     local f = X.frame
     if not f then return end
+    for _, c in ipairs(f.choices) do
+        c:Put(c.option[2], c.option[4] or X.CHOICE_W, c.choice.get() == c.option[1], { c.option[2], c.option[3] })
+    end
     for i, p in ipairs(f.plates) do
         local row = X.ROWS[i]
         B.Paint(p.bar, X.Made(row), true)
@@ -58,13 +74,12 @@ local function plate(f, i)
     local col, line = row.tank and 0 or 1, (i - 1) % X.LINES
     local p = CreateFrame("Frame", nil, f)
     p:SetSize(X.PLATE, 9)
-    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(ns.theme.TITLE_H + 42 + line * X.ROW))
+    p:SetPoint("TOPLEFT", 14 + col * X.COL, -(X.Top() + 36 + line * X.ROW))
     p.name = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     p.name:SetPoint("BOTTOM", p, "TOP", 0, 2)
     p.name:SetText("Sample enemy")
-    p.health = CreateFrame("StatusBar", nil, p)
+    p.health = ns.ui.Bar(p, { area = "threat" })
     p.health:SetAllPoints(p)
-    p.health:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     p.health:SetStatusBarColor(0.8, 0.1, 0.1)
     p.health:SetMinMaxValues(0, 100); p.health:SetValue(70)
     p.back = p:CreateTexture(nil, "BACKGROUND"); p.back:SetAllPoints(p); p.back:SetColorTexture(0, 0, 0, 0.8)
@@ -83,9 +98,27 @@ local function plate(f, i)
     return p
 end
 
+local function choiceRows(f)
+    f.choices = {}
+    for n, choice in ipairs(X.CHOICES) do
+        local y = -(ns.theme.TITLE_H + 6 + (n - 1) * X.CHOICE_H)
+        local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        l:SetPoint("TOPLEFT", 14, y - 3)
+        l:SetText(choice.label)
+        local x = X.CHOICE_X
+        for _, o in ipairs(choice.options()) do
+            local c = ns.ui.Check(f, { radio = true, onClick = function(self) self.choice.set(self.option[1]); X.Fill() end })
+            c.choice, c.option = choice, o
+            c:SetPoint("TOPLEFT", x, y)
+            x = x + (o[4] or X.CHOICE_W)
+            f.choices[#f.choices + 1] = c
+        end
+    end
+end
+
 local function build()
     local f = CreateFrame("Frame", "FlowThreatBars", UIParent)
-    f:SetSize(X.W, ns.theme.TITLE_H + 42 + X.LINES * X.ROW + 50)
+    f:SetSize(X.W, X.Top() + 36 + X.LINES * X.ROW + 50)
     f:SetPoint("CENTER", 0, 120)
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
@@ -100,9 +133,10 @@ local function build()
     f.close:SetScript("OnClick", function() f:Hide() end)
     for i, words in ipairs({ "Tanking", "Not tanking" }) do
         local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        h:SetPoint("TOPLEFT", 14 + (i - 1) * X.COL, -(ns.theme.TITLE_H + 6))
+        h:SetPoint("TOPLEFT", 14 + (i - 1) * X.COL, -X.Top())
         h:SetText(words)
     end
+    choiceRows(f)
     f.plates = {}
     for i = 1, #X.ROWS do f.plates[i] = plate(f, i) end
     f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -127,6 +161,7 @@ function X.Show(on)
     X.Fill()
 end
 function X.Toggle() X.Show(not X.Shown()) end
+ns.bars.OnChange(function() if X.Shown() then X.Fill() end end)   -- (changed elsewhere: the lit one here follows)
 
 -- Flow Edit Mode shows it with everything else, and it's gone when edit mode ends.
 ns:Register("editEntry", "threatbars", {

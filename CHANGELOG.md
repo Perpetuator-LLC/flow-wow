@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.93
+
+Not checked in game yet:
+
+- **One bar style for all of Flow.** Pick "Flat" (one plain colour) or "Shaded" (lighter in the middle, like the game's own bars) once, and every bar of Flow's follows at once: Flow Unit Frames, the threat bars, Flow Meters, casts, swings, the power a spell waits for, Flow Buffs, Flow Top Bar's strips and the small timers.
+- It's in Flow Settings under "On your screen" ("Bar style"), at the top of Flow Threat Bars (`/flow threat sample`), and in the right-click menu of Flow Unit Frames.
+- **Flat is what everyone starts with,** because most of Flow's bars were flat already. Flow Unit Frames and the cast bar on your buttons were shaded: pick Shaded if you want them back that way. The game's own bars aren't touched.
+
 ## 26.53.92
 
 Not checked in game yet:

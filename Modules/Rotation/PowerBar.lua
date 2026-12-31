@@ -95,8 +95,7 @@ function P.CostOf(spell)
 end
 
 local function build(host)
-    local bar = CreateFrame("StatusBar", nil, host)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    local bar = ns.ui.Bar(host, { area = "buttons" })
     bar:SetFrameLevel((host:GetFrameLevel() or 1) + 4)
     bar:SetPoint("TOPLEFT", 1, -1)
     bar:SetPoint("TOPRIGHT", -1, -1)
@@ -110,7 +109,7 @@ local function build(host)
     -- then moved to the right". It used to shrink to the left.)
     bar.back = bar:CreateTexture(nil, "BACKGROUND")
     bar.back:SetAllPoints()
-    bar.back:SetColorTexture(1, 1, 1, 1)
+    ns.bars.Fill(bar.back, 1, 1, 1, 1, "buttons")   -- (the colour you see is this one, so it has the style too)
     bar:SetStatusBarColor(0.05, 0.05, 0.05, 1)
     if bar.SetReverseFill then bar:SetReverseFill(P.FROM_RIGHT) end
     bar.edge = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
@@ -147,7 +146,7 @@ function ns.PaintPower(host, s)
     if not ok then bar:Hide() return false end
     bar:SetHeight(P.Height(host:GetHeight()))
     local col = P.COLORS[c.type] or P.OTHER
-    bar.back:SetColorTexture(col[1], col[2], col[3], 1)
+    ns.bars.Fill(bar.back, col[1], col[2], col[3], 1, "buttons")
     bar.colour = col
     bar:Show()
     return true

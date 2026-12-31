@@ -1620,6 +1620,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   you click. `/flow buttons`; one registration each (`gameButton`).
 
 ### Quality of life
+- **One bar style** (26.53.93, not checked in game yet): flat or shaded, picked once, and every bar of Flow's follows at once. Flow Settings,
+  On your screen, "Bar style"; also at the top of `/flow threat sample` and in the unit frames' right-click menu.
 - **Flow Unit Frames** (0.35.980; off until you switch them on: Flow Settings, On your screen, or `/flow frames on`): Flow's own
   frames for you, your target, its target, your pet and your party: health and power bars, a cast bar, the
   target's buffs and debuffs. Move and size them in edit mode (right-click a Flow button, Edit buttons: drag,
