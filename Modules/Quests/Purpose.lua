@@ -12,7 +12,7 @@
 --   boon        a lasting XP bonus's chain, while "Get my XP bonuses" is on
 --   profession  a quest that wants a profession you have
 --   xp          a quest at your level, at most QP.XP_AHEAD further on (one far along isn't worth the walk to it)
--- nil: nothing Flow knows of needs it. Asked by Focus (FocusMode.lua), Flow Plan's "as fast as I can" (PlanStops.lua),
+-- nil: nothing Flow knows of needs it. Asked by Focus (FocusMode.lua),
 -- Flow Quest Log (QuestReview.lua) and "Why it's here" (WhyHere.lua), so all four say the same.
 --
 -- Which quests follow another isn't in the quest's own data (only its next in line is), so what each quest asks for

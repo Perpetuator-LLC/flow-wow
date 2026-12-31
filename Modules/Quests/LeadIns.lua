@@ -225,7 +225,7 @@ function L.IsStep(id)
     if Q:WhyNot(q.raw or {}) then return false, "you can't take it now" end
     if not (q.starter and q.starter.spawns) then return false, "no giver to walk to" end
     if (ns.db.nav.hidden or {})["pickup:" .. id] then return false, "you skipped it" end
-    if ns.routeMode and ns.routeMode.Ask("refuses", id) then return false, "your plan leaves it out" end
+    if ns.routeMode and ns.routeMode.Ask("refuses", id) then return false, "Focus leaves it out" end
     if ns.repeatables and ns.repeatables.Is(q.raw) then return false, "a repeatable hand-in" end
     if ns.dungeons and ns.dungeons.Unpicked and ns.dungeons:Unpicked(id) then return false, "for a dungeon that isn't one of your runs" end
     local level = UnitLevel("player")

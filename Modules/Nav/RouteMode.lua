@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/RouteMode.lua
--- When something else decides what's on the route for a while (26.52.51): Flow Plan is the first (PlanRoute.lua).
+-- When something else decides what's on the route for a while (26.52.51): Focus (FocusMode.lua).
 --
 -- A route mode lays its own answers over yours. Your zones, dungeon runs, custom route and step ticks are never written
 -- by it, so there's nothing to put back when it ends: not after a /reload, a logout or an error either. The places that
@@ -14,7 +14,7 @@
 --     filter = fn(steps) -> steps,  aside = fn() -> every step before the cut, words,
 --     asideBy = fn(words) -> who, how to undo it,         -- for Flow Quest Log, when the words are its own
 --     pick = fn(nav, step key or nil, toCustom) -> true: it took the pick (N:Select),
---     word = "your plan",  title = fn() -> "Stop 2 of 4: Undercity",  short = fn() -> the same for a narrow place,
+--     word = "Focus",  title = fn() -> "Focus: Arathi Highlands",  short = fn() -> the same for a narrow place,
 --     empty = fn() -> words for an empty route,
 --     refuses = fn(quest) -> why a quest given here isn't on the route, or nil,
 --     why = fn(step) -> words, or nil: why the mode has it on the route (WhyHere.lua),
@@ -40,8 +40,8 @@
 -- With a mode on, the route's other kinds of step (trainers, repairs, the bank...) go by the custom route's ticks
 -- (without yourTicks).
 --
--- One leads at a time, the last you asked for. Starting a plan stops professions mode; ticking Focus stops professions
--- mode, pauses the plan and puts the custom route aside; starting any of those puts Focus aside until they end.
+-- One leads at a time, the last you asked for: ticking Focus stops professions mode and puts the custom route aside;
+-- starting either of those puts Focus aside until they end. (Until 26.53.132 Flow Plan was a mode too: now it's the route itself.)
 -------------------------------------------------------------------------------
 
 local _, ns = ...

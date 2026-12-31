@@ -73,11 +73,8 @@ ns:Register("test", "quest purpose: Flow Quest Log says it, and never calls such
     t:eq((QR.Verdict({ level = 27, myLevel = 37, dungeon = "Razorfen Downs" })), "drop", "unticked: as before")
 end)
 
-ns:Register("test", "quest purpose: Flow Plan's fast way keeps a low quest something needs; the step says why", function(t)
-    local PS, WH = ns.planStops, ns.whyHere
-    local want = { fast = true, level = 37 }
-    t:eq(select(2, PS.Chosen({ id = 1, doable = true, level = 27 }, want)), "low", "left out")
-    t:eq((PS.Chosen({ id = 1, doable = true, level = 27, purpose = "needed for x" }, want)), "fast", "kept")
+ns:Register("test", "quest purpose: the step says what a quest is needed for", function(t)
+    local WH = ns.whyHere
     local r = WH.Reasons({ quest = true, log = true, purpose = "It's needed for Razorfen Downs." })
     t:eq(r[1] and r[1].code, "need", "a reason of its own")
     r = WH.Reasons({ quest = true, log = true, class = true, purpose = "It's a quest for your class." })

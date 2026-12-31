@@ -1861,7 +1861,7 @@ function ns.quests.PickupRules(just)
     -- (0.35.1030) "Get my XP bonuses": a boon's chain (the sleeping bag's) though it's low level (Nav/XpBonuses.lua).
     local XB = ns.xpBonus
     local boons = XB and XB.On() and XB.ChainSet() or nil
-    if not (new or low or reps or boons) then return nil end
+    if not (new or low or reps or boons or ns.flowPlan.WantsAny()) then return nil end
     local R = { new = new, low = low, reps = reps, boons = boons }
     R.floor = low and -math.huge or level - ns.nav.LOW_QUEST_BELOW
     -- And not ones above you that are hard (orange or red, 3+ levels up):
@@ -1892,7 +1892,7 @@ function ns.quests.PickupRules(just)
     function R.wants(q, ahead)
         if not (q.starter and q.starter.spawns) then return false, "Flow knows no giver to walk to" end
         if R.boonOf(q) and R.within(q) then return true end
-        if ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added to your plan by name)
+        if ns.flowPlan.Wants(q.id) then return true end   -- (26.52.52: added by name in Flow Plan)
         if not (new or low) then return false, "\"New quests\" isn't ticked" end
         if not ((q.level or 0) >= R.floor or R.continues(q)) then return false, "low level for you" end
         if not (R.within(q) or ahead) then return false, "above your level" end

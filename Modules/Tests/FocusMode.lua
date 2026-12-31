@@ -80,14 +80,14 @@ local function near(g) return g.near == true end
 ns:Register("test", "focus: while there's something to do in the area, everything elsewhere waits, a crossing too", function(t)
     local goals = { step("1:1", "hills"), step("2:1", "arathi"), step("vendor:x", "arathi"), step("cross:1", "hills", { toCont = 1 }),
         step("train:class", "city", { milestone = true }), step("3:1", "arathi", { near = true }), step("bank:x", "hills") }
-    local here, away, n = FK.Split(goals, "hills", same, ns.planStops.QuestOf, near)
+    local here, away, n = FK.Split(goals, "hills", same, ns.focus.QuestOf, near)
     t:eq(n, 1, "one quest holds")
     t:ok(here and here["1:1"] and not here["bank:x"], "the quest, not the bank")
     t:ok(away["2:1"] and away["vendor:x"] and away["cross:1"], "all of these wait")
     t:ok(not (away["train:class"] or away["3:1"] or away["bank:x"]), "what your level opened, what's beside you and what's here don't")
-    t:eq(FK.Split({ step("1:1", "hills", { optional = true }), step("2:1", "arathi") }, "hills", same, ns.planStops.QuestOf, near), nil, "an optional one doesn't hold")
-    t:eq(FK.Split({ step("1:1", "hills", { deps = { "2:1" } }), step("2:1", "arathi") }, "hills", same, ns.planStops.QuestOf, near), nil, "nor one that waits for a step elsewhere")
-    t:eq(FK.Split(goals, nil, same, ns.planStops.QuestOf, near), nil, "nowhere known")
+    t:eq(FK.Split({ step("1:1", "hills", { optional = true }), step("2:1", "arathi") }, "hills", same, ns.focus.QuestOf, near), nil, "an optional one doesn't hold")
+    t:eq(FK.Split({ step("1:1", "hills", { deps = { "2:1" } }), step("2:1", "arathi") }, "hills", same, ns.focus.QuestOf, near), nil, "nor one that waits for a step elsewhere")
+    t:eq(FK.Split(goals, nil, same, ns.focus.QuestOf, near), nil, "nowhere known")
 end)
 
 ns:Register("test", "focus: the area changes only when you've really left it", function(t)
@@ -148,7 +148,7 @@ local function lead(fn)
     for _, k in ipairs(KEPT) do was[k] = nav[k] end
     for _, k in ipairs(MODS) do mods[k] = FM[k] end
     ns.db.focusMode = { on = true, n = 1, zones = { { zone = 1417, name = "Arathi Highlands", why = "made up", now = 9 } } }
-    ns.db.plan = { want = { clean = true, new = "plan", zones = {}, quests = {}, runs = {} } }
+    ns.db.plan = {}
     if ns.db.prof then ns.db.prof.focus = nil end
     nav.zonesOn, nav.sorter, nav.baseSorter, nav.focus, nav.selectedKey, nav.zonesFirst, nav.hidden = { [1413] = true }, "distance", "distance", {}, nil, false, {}
     N.selection, FM.testing, FM.noData, FM.wants, FM.choosing, FM.all = nil, true, nil, nil, nil, nil
@@ -211,7 +211,7 @@ ns:Register("test", "focus: skip, pin and turning it off", function(t)
     end)
 end)
 
-ns:Register("test", "focus: the last you asked for leads: your custom route, professions mode, Flow Plan", function(t)
+ns:Register("test", "focus: the last you asked for leads: your custom route, professions mode, another mode", function(t)
     lead(function(s, said, nav)
         nav.focus, nav.sorter = { { quest = 77, title = "Your own line" } }, "custom"
         t:eq(FM.On(), true, "a custom route from before waits")
@@ -239,8 +239,7 @@ ns:Register("test", "focus: the last you asked for leads: your custom route, pro
             t:eq(FM.On(), false, "professions mode leads")
             t:ok(tostring(FM.Waits()):find("professions mode", 1, true), tostring(FM.Waits()))
         end)
-        with(ns:Get("routeMode", "plan"), "on", function() return true end, function()
-            t:eq(select(2, RM.On()), "plan", "Flow Plan leads")
+        with(RM, "On", function() return { word = "another mode" }, "other" end, function()
             t:ok(tostring(FM.Waits()):find("waits for", 1, true), tostring(FM.Waits()))
         end)
         FM.noData = true

@@ -28,7 +28,7 @@ ns:Register("test", "inside: a self-test starts outside, wherever you really are
 end)
 
 ns:Register("test", "inside: each part of Flow keeps what it means by a dungeon", function(t)
-    local DM, L, PR, BI, R = ns.dungeonMap, ns.look, ns.planRoute, ns.buffItems, ns.meterRuns
+    local DM, L, FM, BI, R = ns.dungeonMap, ns.look, ns.focusMode, ns.buffItems, ns.meterRuns
     -- For each place: Flow Dungeon Map and food before a fight (a dungeon or a raid), a run (Flow Meters' own kinds), nothing
     -- judged and no quest XP counted (anything inside), and light mode.
     for _, w in ipairs({ { "none" }, { "party", true, true }, { "raid", true, true }, { "pvp", false, true }, { "arena", false, true } }) do
@@ -39,7 +39,7 @@ ns:Register("test", "inside: each part of Flow keeps what it means by a dungeon"
             t:eq(name, fights and "A place" or nil, kind .. ": Flow Dungeon Map")
             t:eq(map, fights and 7 or nil, kind .. ": its map")
             t:eq(BI.InDungeon(), fights, kind .. ": a fight ahead")
-            t:eq(PR.Inside(), inside, kind .. ": the route isn't judged")
+            t:eq(FM.Inside(), inside, kind .. ": the route isn't judged")
             t:eq(L.Place(), inside and "129" or "", kind .. ": which one")
             local run, id = R.Where()
             t:eq(run, inside and R.RUN_KIND[kind] and true or false, kind .. ": a run")

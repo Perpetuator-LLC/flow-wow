@@ -27,6 +27,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Plan is your route:** see every step as a few stops in order, each with why it's there. Move, skip or tick what you want, and the arrow follows at once; every change can be undone (not checked in game yet).
 - **A quest that can't go on says so:** with "Only this quest" on one that waits, the arrow and the route say what for, "Needs 40 Mageweave Cloth, you have 9", and take you to the nearest auctioneer, until you press "x back" (not checked in game yet).
 - **A vendor or the auction house, with the way counted:** Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price (not checked in game yet).
 - **Finish the selected zones first:** the route finishes one of your ticked zones at a time, and the quests you started before new ones elsewhere or a trip over the sea. It says how many are left and what comes next, and tells you when you leave some behind (not checked in game yet).
@@ -119,7 +120,7 @@ each marked "not checked in game yet": reports are very welcome.
 - **Hand in before you leave:** the route no longer flies you out of a camp with finished quests to hand in there. They go first, with a stop at a merchant while your bags are nearly full, and the flight comes straight after (not checked in game yet).
 - **Why it's here:** every step's card and tooltip says why it's on your route and names each choice of yours it matches: a dungeon run, your zones, your quest log, your plan. A step outside your zones says so, and how to change it (not checked in game yet).
 - **Flow Buttons, a tab for each button:** its jobs with Flow's own marked, each job's options right under it, what each press casts, its keys and when it shows, and a reset for that button alone; one more tab for how many, where they go and how they look (not checked in game yet).
-- **Flow Plan:** your route as a few stops in order, each with why it comes there, and what isn't on it. Move, drag, skip or undo, and the route follows at once. Or tick what you want to do (dungeons, zones, tidying up your quest log, levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go. Start it and your route goes one stop at a time, until you skip, pause or stop it. Drag the stops into your own order, and find a dungeon, zone or quest by name (not checked in game yet).
+- **Flow Plan:** your route as a few stops in order, each with why it comes there, and what isn't on it. Move, drag, skip or undo, or tick dungeons, zones and quests: the route follows at once, with nothing to start (not checked in game yet).
 - **Hearthstone suggestions:** Flow works out which inn saves you the most travelling for the steps ahead of you, and says so on the boat's or zeppelin's step, or with a step when you're there; one tick in the route menu turns it off (not checked in game yet).
 - **Your area before the boat:** a zeppelin, boat or cast to another continent waits for the steps near you and in the zones you picked, and quests given close by for dungeons over there are taken before you go (not checked in game yet).
 - **Your quests by where you do them next:** Flow Quest Log puts each quest under the continent and zone of its next step, not where you took it, with a count on each heading; click one to fold it (not checked in game yet).
@@ -152,8 +153,8 @@ The full list, with where to click: [every feature](https://github.com/Perpetuat
   passing.
 - When your quest log is nearly full it hands in first; it keeps you out of places full of elites
   while you're alone.
-- You choose the zones, the kinds of step, and can build a custom route of your own, or let Flow Plan
-  make one from what you want to do.
+- You choose the zones, the kinds of step, and can build a custom route of your own, or change the
+  order and what's on it in Flow Plan.
 
 **Quests**
 - Accepts the quests on your route and turns in finished ones (two ticks on the quest window). Hold

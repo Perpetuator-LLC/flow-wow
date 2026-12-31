@@ -20,7 +20,7 @@
 --   3. What could be dropped (QuestReview.lua) is suggested from the same number of free slots, and a quest a party member
 --      shares is left to you from it (QuestShare.lua). Never one the next run needs.
 --
--- Flow Plan, Focus, professions mode, a party's route and a custom route choose their quests themselves: rule 1 leaves
+-- Focus, professions mode, a party's route and a custom route choose their quests themselves: rule 1 leaves
 -- them alone, and rule 2 all but Focus (it goes by your ticked dungeons).
 --
 -- A quest that waits is a held step with its reason, like any other (N.blockedGoals): the Flow Router, Flow Quest Log's

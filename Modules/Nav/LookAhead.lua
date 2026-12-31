@@ -119,7 +119,7 @@ function LA.Judge(id, from, before)
     local refused = not planned and ns.routeMode.Ask("refuses", id)
     if refused then return no(refused) end
     if ns.profFocus and ns.profFocus.On() then return no("professions mode leaves quests out") end
-    if ns.focus.Active() and not ns.focus.Sets()[id] then return no("it isn't on your custom route") end
+    if not planned and ns.focus.Active() and not ns.focus.Sets()[id] then return no("it isn't on your custom route") end
     if ns.dungeons and ns.dungeons.RunOnly and ns.dungeons:RunOnly() then return no("your route is the dungeon run only") end
     local rival = ns.rivals and ns.rivals.OfferWords(id, q.name)
     if rival then return no("rivals with a quest you're on") end

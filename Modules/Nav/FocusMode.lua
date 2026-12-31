@@ -68,7 +68,7 @@ function FM.On()
     if ns.tests and ns.tests.running and not FM.testing then return false end
     return not (ns.profFocus and ns.profFocus.On())
 end
--- Does the route follow it now? (Flow Plan goes in front: its order in the registry is lower.)
+-- Does the route follow it now?
 function FM.Leads() return select(2, ns.routeMode.On()) == "focus" end
 -- What it waits for, in words, or nil.
 function FM.Waits()
@@ -124,7 +124,7 @@ local function yours(s) s.n = (s.n or 0) + 1 end   -- (a choice of yours: LoginP
 -------------------------------------------------------------------------------
 -- Which steps are on the route
 -------------------------------------------------------------------------------
-local questOf = ns.planStops.QuestOf
+local questOf = ns.focus.QuestOf
 
 -- Where a step is, for FK.Judge: one of the zones being worked when any of its places is, else the area, else its first.
 local function placeOf(g, c)
@@ -222,6 +222,29 @@ function FM.Bind(errands)
     end
 end
 
+-- Pure: drops from `kept` every step that waits for one the cut took out, and what waits for those: a hand-in of work
+-- elsewhere looked ready once its work was off the route. (A run's entrance and your pick stay.)
+function FM.DropWaiting(kept, list, pick)
+    local cut, again = {}, true
+    for _, g in ipairs(list) do cut[g.key] = true end
+    for _, g in ipairs(kept) do cut[g.key] = nil end
+    while again do
+        again = false
+        local out = {}
+        for _, g in ipairs(kept) do
+            local waits = false
+            if g.key ~= pick and not g.finished and not g.key:find("^dungeon:") then
+                for _, dep in ipairs(g.deps or {}) do
+                    if cut[dep] and not (g.softDeps and g.softDeps[dep]) then waits = true break end
+                end
+            end
+            if waits then cut[g.key] = true; again = true else out[#out + 1] = g end
+        end
+        kept = out
+    end
+    return kept
+end
+
 -- N:Collect's cut.
 function FM.Filter(list)
     local N, c = ns.nav, context()
@@ -309,7 +332,7 @@ function FM.Filter(list)
         local p, q = a.points and a.points[1], b.points and b.points[1]
         return p and q and p.wx and q.wx and p.cont == q.cont and (p.wx - q.wx) ^ 2 + (p.wy - q.wy) ^ 2 <= FM.TOGETHER ^ 2 or false
     end)
-    kept = ns.planRoute.DropWaiting(kept, list, c.pick)
+    kept = FM.DropWaiting(kept, list, c.pick)
     -- What's left to do in each zone, for "is it done?" and the title.
     local left, counted, on = {}, {}, {}
     for _, g in ipairs(kept) do on[g.key] = g end
@@ -509,8 +532,9 @@ function FM.Leave(zone, words, why)
     end
 end
 
-function FM.OnTaxi() return ns.planRoute.OnTaxi() end
-function FM.Inside() return ns.planRoute.Inside() end
+-- Where no zone is judged. (26.52.67: functions of their own, so the self-tests can say where you are.)
+function FM.OnTaxi() return UnitOnTaxi ~= nil and ns.rotation ~= nil and ns.rotation.Yes(UnitOnTaxi("player"), false) and true or false end
+function FM.Inside() return (ns.inside.Where()) end
 -- Is a zone done? (every 2 s)
 function FM.Tick()
     local s, now = S(), GetTime()
@@ -584,9 +608,8 @@ end
 -------------------------------------------------------------------------------
 function FM.Start()
     local s = S()
-    local PF, PR, RM = ns.profFocus, ns.planRoute, ns.routeMode
+    local PF = ns.profFocus
     if PF and PF.On() then PF.Stop() end   -- (what you asked for last leads)
-    if select(2, RM.On()) == "plan" then PR.Pause() end
     if s.on ~= true or s.custom then
         -- What you put first on your own route isn't this route's: put away, and back when Focus ends.
         s.pick = ns.picks.Away()

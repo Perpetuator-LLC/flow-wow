@@ -74,7 +74,7 @@ local function lower(words)
     return words
 end
 
--- f = { picked, custom (its line's title), plan (the route mode's words), owner ("your plan", a route mode's), runs = { { name,
+-- f = { picked, asked (its quest was added by name in Flow Plan), custom (its line's title), plan (the route mode's words), owner ("your plan", a route mode's), runs = { { name,
 --       wing, dungeon, role, other } }, sea (a dungeon across the sea), class (the spell; true: a quest for your class), boon, because, kind (its tick's name),
 --       ticked (the tick that lets such quests on), offered (its giver offers it; Flow's quest data doesn't have it),
 --       lead = { text, reason (that step's strongest, or nil) }, quest, pickup, chain, into, along, zone = { name, on, city, any },
@@ -85,10 +85,11 @@ function W.Reasons(f)
     local out = {}
     local function add(code, words, how) out[#out + 1] = { code = code, words = words, how = how } return out[#out] end
     if f.picked then add("picked", "You put it first.") end
+    if f.asked then add("asked", "You added its quest by name.", "untick it in Flow Plan") end
     if f.custom then
         add("custom", string.format("It's on your custom route (%s).", f.custom), "right-click it, \"Remove this step and what follows it\"")
     end
-    if f.plan then add("plan", f.plan, f.planHow or "open Flow Plan") end
+    if f.plan then add("plan", f.plan, f.planHow) end
     -- The dungeon runs, those the step means the same thing to together.
     local groups, by = {}, {}
     for _, r in ipairs(f.runs or {}) do
@@ -224,6 +225,7 @@ function W.Facts(goal, inner)
     local mode = RM.On()
     local f = { owner = mode and tostring(mode.word) or nil, because = goal.because }
     f.picked = ns.picks.Is(key)
+    f.asked = qid ~= nil and ns.flowPlan.Wants(qid) or nil
     if mode then
         f.plan, f.planHow, f.yourRuns = RM.Ask("why", goal), RM.Ask("whyHow"), RM.Ask("yourRuns")
     elseif F.Active() and not F.idle then

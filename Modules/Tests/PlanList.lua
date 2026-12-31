@@ -117,15 +117,15 @@ end)
 
 -- fn() with the made-up route as yours, and the window on it.
 function PL._with(steps, fn)
-    local db, open, kinds, L, R, as = ns.db.plan, V.open, V.openKind, V.offset.left, V.offset.right, V.asPlan
-    ns.db.plan = { want = { clean = true, new = "plan", runs = {}, zones = {}, quests = {} } }
-    V.open, V.openKind, V.offset.left, V.offset.right, V.asPlan = {}, {}, 0, 0, nil
+    local db, open, kinds, L, R = ns.db.plan, V.open, V.openKind, V.offset.left, V.offset.right
+    ns.db.plan = {}
+    V.open, V.openKind, V.offset.left, V.offset.right = {}, {}, 0, 0
     local ok, err = pcall(with, N, "plan", steps, function()
-        with(FP, "Soon", function() end, function() with(PL, "Look", function() end, function() with(PL, "PlaceOf", placeOf, function()
+        with(PL, "Look", function() end, function() with(PL, "PlaceOf", placeOf, function()
         with(FP, "Dungeons", function() return {} end, function() with(FP, "Zones", function() return {} end, fn) end)
-        end) end) end)
+        end) end)
     end)
-    ns.db.plan, V.open, V.openKind, V.offset.left, V.offset.right, V.asPlan = db, open, kinds, L, R, as
+    ns.db.plan, V.open, V.openKind, V.offset.left, V.offset.right = db, open, kinds, L, R
     if not ok then error(err, 0) end
 end
 
@@ -138,7 +138,6 @@ ns:Register("test", "click: Flow Plan opens on the route you have, and opening a
             local picks = ns.picks.Choice()
             local f = V.Show()
             t:ok(f.rightTitle:GetText():find("5 stops, 10 steps", 1, true) ~= nil, "the whole route: " .. tostring(f.rightTitle:GetText()))
-            t:ok(not f.start:IsShown() and not f.stop:IsShown(), "nothing to start")
             local function row(has) return FP._rowWith("right", has) end
             local function click(b, button) local okC, e = pcall(b:GetScript("OnClick"), b, button or "LeftButton"); t:ok(okC, "a click answers: " .. tostring(e)); pcall(b:GetScript("OnEnter"), b) end
             local top = row(function(l) return l.first end)
@@ -158,18 +157,6 @@ ns:Register("test", "click: Flow Plan opens on the route you have, and opening a
             f.close:GetScript("OnClick")(f.close)
             t:eq(asked, 0, "no gathering, no new plan")
             t:eq(ns.picks.Choice(), picks, "nothing put first")
-            -- What your ticks would make is looked at, and left again.
-            V.Show()
-            V.offset.right = 99
-            V.Paint()
-            local b = row(function(l) return l.link end)
-            t:ok(b ~= nil, "a link to the stops of your ticks")
-            if b then click(b) end
-            t:ok(V.Shows() == "plan" and f.start:IsShown(), "they show, with their Start")
-            b = row(function(l) return l.link end)
-            if b then click(b) end
-            t:eq(V.Shows(), "route", "and back")
-            f:Hide()
         end) end) end) end)
     end)
     t:ok(ok, "the window works" .. (ok and "" or (": " .. tostring(err))))
@@ -201,7 +188,7 @@ ns:Register("test", "plan list: drawn again only when the route is another one, 
     local drawn, looked = 0, 0
     local ok, err = pcall(PL._with, route(), function()
         local f = V.Show()
-        with(V, "Drawn", function() drawn = drawn + 1 end, function() with(PL, "Look", function() looked = looked + 1 end, function()
+        with(V, "Paint", function() drawn = drawn + 1 end, function() with(PL, "Look", function() looked = looked + 1 end, function()
             V.Look4New(); V.Look4New(); V.Look4New()
             t:ok(drawn == 1 and looked == 1, "the same route is drawn once")
             table.remove(N.plan, 1)

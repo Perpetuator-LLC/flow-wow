@@ -69,7 +69,7 @@ function F.Zones()
     for _, r in ipairs(N.NotCities(W and W.every or {}, N.IsCity)) do
         if r.zone and not seen[r.zone] then
             seen[r.zone] = true
-            out[#out + 1] = { zone = r.zone, name = tostring(r.name), on = FP.Want().zones[r.zone] ~= nil, take = FP.ToTake(r.zone),
+            out[#out + 1] = { zone = r.zone, name = tostring(r.name), on = N.ZoneOn(r.zone), take = FP.ToTake(r.zone),
                 words = r.min and r.max and string.format("levels %d to %d", r.min, r.max) or FP.ZoneWords(0, FP.ToTake(r.zone)) }
         end
     end
@@ -82,7 +82,7 @@ function F.Forget() ns.questFind.Leave("plan"); F.kept = nil end
 -- A quest found, as a row: { id, name, on, words, no (why it can't be ticked) }.
 function F.QuestRow(id, name)
     local Q = ns.quests
-    local row = { id = id, name = name, on = FP.Want().quests[id] ~= nil }
+    local row = { id = id, name = name, on = FP.Wants(id) }
     if Q:InLog(id) then row.words = "in your log" return row end
     if Q:IsCompleted(id) then row.no = "done already" return row end
     local raw = Q.QuestieGet and Q:QuestieGet("GetQuest", id)

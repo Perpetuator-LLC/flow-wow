@@ -1,5 +1,5 @@
 -- Self-tests for what a /reload costs (Modules/ReloadTime.lua, Perf.lua's long frames, 26.52.104), and for what was made
--- cheaper with it: Flow Banker's prices and Flow Plan's search. All on made-up numbers.
+-- cheaper with it: Flow Banker's prices. All on made-up numbers.
 
 local _, ns = ...
 local with = ns.tests.With
@@ -124,36 +124,6 @@ ns:Register("test", "banker: the prices keep their names and order between fills
     same((B.KeptPriceRows(kept, prices, name, 100)), "one gone, one new")
     t:eq(#(B.KeptPriceRows(kept, nil, name, 100)), 0, "none left")
     t:eq(B.PriceLine({ name = "Ale", price = 7, at = 40 }, 100, function(c) return c .. "c" end), "Ale  |cffffd1007c|r each  |cff999999(just now)|r", "a line")
-end)
-
-ns:Register("test", "plan order: the quick walk of an order comes to what the whole one does, and gives up only on a longer one", function(t)
-    local PS = ns.planStops
-    -- Five places on two continents; what's done at one opens work at another.
-    local spots, places, me, jobs = {}, {}, { cont = 1, wx = 0, wy = 0 }, {}
-    for i = 1, 5 do places[i] = "z:" .. i; spots[places[i]] = { cont = i < 4 and 1 or 0, wx = i * 700 % 1900, wy = i * 1300 % 2300 } end
-    for i = 1, 12 do
-        jobs[i] = { key = "j" .. i, place = places[i * 3 % 5 + 1], what = i == 7 and "run" or "do", needs = i > 4 and { ["j" .. (i - 4)] = true } or nil }
-    end
-    local function cost(a, b) return a.cont ~= b.cont and 5000 or math.sqrt((a.wx - b.wx) ^ 2 + (a.wy - b.wy) ^ 2) end
-    local way, total = { [me] = {} }, 11 + PS.RUN
-    for _, p in ipairs(places) do
-        way[me][p], way[p] = cost(me, spots[p]), {}
-        for _, q in ipairs(places) do way[p][q] = p == q and 0 or cost(spots[p], spots[q]) end
-    end
-    local quick = PS.Quick(jobs, places, spots, me, way, total)
-    local visits, over, sum, order = PS.Order(jobs, spots, me, cost)
-    t:eq(#over, 0, "all of it can be done, in " .. #visits .. " visits")
-    t:near(quick(order), sum, 1e-6, "the same cost as the whole walk's")
-    t:eq(quick(order, sum), nil, "nothing under it: given up")
-    t:near(quick(order, sum + 1) or 0, sum, 1e-6, "under the limit: told")
-    local worse = 0
-    for i = 1, 5 do
-        local other = { places[i], places[i % 5 + 1], places[(i + 1) % 5 + 1] }
-        if quick(other) >= sum - 1 then worse = worse + 1 end
-    end
-    t:eq(worse, 5, "no other beginning is shorter")
-    jobs[2].key = "j1"
-    t:eq(PS.Quick(jobs, places, spots, me, way, total), nil, "two jobs by one key: left to the whole walk")
 end)
 
 ns:Register("test", "reload: what a session has counted once isn't counted again as you leave", function(t)

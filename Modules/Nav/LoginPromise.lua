@@ -107,7 +107,7 @@ function LP.Choice()
         profs = table.concat(ps, ",") .. (PF.Buying() and "+buy" or "")
     end
     return { order = tostring(order), custom = custom, pick = N and ns.picks.Choice() or nil, profs = profs,
-        mode = ns.routeMode.Ask("choice") }   -- (26.52.51: Flow Plan: started, skipped, paused or stopped by you)
+        mode = ns.routeMode.Ask("choice") }   -- (26.52.51: Focus: turned on or off, or a zone skipped, by you)
 end
 -- Pure: the choice as one string (RouteWatch compares it over a trip).
 function LP.ChoiceKey(c)
@@ -121,7 +121,7 @@ function LP.ChoiceWords(was, now)
         return now.profs and (was.profs and "you changed what professions mode raises" or "you turned professions mode on") or "you stopped professions mode"
     end
     if was.mode ~= now.mode then
-        return now.mode and (was.mode and "you changed where your plan goes" or "you started your plan") or "your plan ended, or you paused it"
+        return now.mode and (was.mode and "you changed what Focus does" or "you turned Focus on") or "Focus ended, or you turned it off"
     end
     if was.custom ~= now.custom then
         if (now.custom or "") == "" then return "you cleared your custom route" end

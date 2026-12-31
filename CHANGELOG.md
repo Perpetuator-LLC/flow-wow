@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.132
+
+Not checked in game yet:
+
+- **A tick in Flow Plan changes your route at once.** The left side is now the route's own choices, the same ones the Flow menu and the Flow Router have: which quests (current, new, low-level), Focus, your dungeon runs and your zones. The right side shows what a tick did, and Undo takes it back.
+- **There's nothing to start any more.** "Start this plan", Pause, Stop and Done are gone, because Flow Plan is the route you're on. "Clean up my quest log" is the tick "Current quests", "Level as fast as I can" is Focus, and "Only for this plan" is "New quests" unticked. `/flow plan start` and the like say so and open the window.
+- **Nothing you ticked is lost.** If a plan was running, it goes on: its dungeons, zones and quests are ticked on your route, beside yours, in the plan's order. If you had only ticked things, or paused, your route stays as it is and the window offers those ticks: "Tick them on your route" or "Forget them". Your zones, dungeon runs, custom route and what you put first stay as they were.
+- **A quest you find by name is on your route wherever it is,** through your zones, Focus and a custom route, until it's handed in. Its card says you added it and where to take it out.
+- **With a custom route on, the window shows its lines.** Take one out, add a dungeon or a quest to it, or clear it to go back to your usual route. It says which of your ticks wait meanwhile, and the same with Focus, professions mode, "Only this quest" or a dungeon run on its own.
+
 ## 26.53.131
 
 Not checked in game yet:

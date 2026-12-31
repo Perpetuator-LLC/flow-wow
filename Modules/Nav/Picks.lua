@@ -389,7 +389,7 @@ function PK.Look()
 end
 
 -------------------------------------------------------------------------------
--- Put away while a route mode leads (Flow Plan, Focus), and across a reload
+-- Put away while a route mode leads (Focus, "Only this quest"), and across a reload
 -------------------------------------------------------------------------------
 -- -> what to keep (false: nothing); PK.Back takes it.
 function PK.Away()

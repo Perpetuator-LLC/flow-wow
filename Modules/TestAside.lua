@@ -55,6 +55,8 @@ ns:Register("testAside", "nav", {
     none = { "selection", "trip", "keepBack", "addFirst", "addingCustom" },
     keep = { "plan", "blockedGoals", "hiddenGoals", "profGoals", "alongGoals", "allSteps", "allGathered" },
 })
+-- (26.53.132) The quests you added by name in Flow Plan are kept on any route: a made-up one has none.
+ns:Register("testAside", "flow plan", { of = function() return ns.db and ns.db.plan end, none = { "quests" } })
 ns:Register("testAside", "round trip", { of = function() return ns.roundTrip end, none = { "on", "rows", "why" } })
 -- (last: with no crossing on the route a step of the other continent is picked like any other, whichever one you're on.)
 ns:Register("testAside", "crossings", { of = function() return ns.crossings end, none = { "last", "ride", "offNow" }, keep = { "weighed" } })

@@ -7,14 +7,14 @@
 -- brought the quests that follow, and with an errand or two and the usual route showing whenever none of it could be
 -- done, "my plan of things to do looks almost identical".
 --
--- So it's a route mode (RouteMode.lua): your zones, dungeon runs, custom route, what you put first, Flow Plan, Focus and
+-- So it's a route mode (RouteMode.lua): your zones, dungeon runs, custom route, what you put first, Focus and
 -- professions mode are never written by it. They wait, and are back as they were the moment it ends.
 --   * On the route: that quest's steps, the quests that must be done before it (not those that follow: "Add its quest
 --     line" is for them), what those steps wait for, and the zeppelin or boat there. No errands, no other quests.
 --   * Your pick counts as yours everywhere: a zone you haven't ticked, a level or an elite hold, a skipped step of it
 --     don't take it off (ns.flowPlan.Wants, the "keys" of the mode).
 --   * It ends when the quest is handed in or dropped, when you press "x back" on the bar under the Flow Tracker, or when
---     you ask for another whole route (Ctrl + Set as my custom route, Flow Plan, Focus, professions mode).
+--     you ask for another whole route (Ctrl + Set as my custom route, Focus, professions mode).
 --
 -- One entry, one wording, everywhere a quest is shown: OQ.Item. Other files: the steps' menus (StepMenu.lua), Flow Quest
 -- Log's rows (QuestReview.lua), Flow Quest Line's button, Flow Plan's found quests (PlanView.lua V.Found), and the
@@ -32,7 +32,7 @@ OQ.WORDS = "Only this quest"
 OQ.BACK = "Back to my usual route"
 OQ.WORD = "the one quest you picked"
 OQ.TIP = "This quest is your whole route: what must be done first for it, then it. Everything else waits as it is, and is back when it's done or you press x back under the Flow Tracker."
-OQ.BACK_TIP = "Your route as it was before: your custom route, what you put first, Flow Plan."
+OQ.BACK_TIP = "Your route as it was before: your ticks, your custom route, what you put first."
 OQ.LOOKS = 2        -- gatherings in a row without it before it counts as done or dropped
 OQ.gen = 0          -- gatherings it has cut
 
@@ -461,7 +461,7 @@ local function endsIt(tbl, fn)
         return was(...)
     end
 end
-for _, e in ipairs({ { ns.planRoute, "Start" }, { ns.planRoute, "GoOn" }, { ns.focusMode, "Start" }, { ns.profFocus, "Start" }, { ns.focus, "OnlyStep" } }) do endsIt(e[1], e[2]) end
+for _, e in ipairs({ { ns.focusMode, "Start" }, { ns.profFocus, "Start" }, { ns.focus, "OnlyStep" } }) do endsIt(e[1], e[2]) end
 -- A quest you want by name is one to pick up and keep, wherever it is and however hard (Flow Plan's own question, asked
 -- by the quest data, the log's room and the lean log).
 local wanted = ns.flowPlan.Wants

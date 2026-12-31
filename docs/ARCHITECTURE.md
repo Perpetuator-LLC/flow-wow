@@ -110,7 +110,7 @@ for key, value in ns:Each(kind) do ... end   -- all of a kind, in load order
 | `dungeonMoment` | any (`left`, `tracker`) | `{ order, at = fn(whys, name), count = fn(name) }` | (26.53.81) What says something of the dungeon you're in: `at` at one of its few moments (`whys`: `came`, `wing`, `boss`, `quest`, `drops`, `out`; `name` nil once you're out), `count` when only a number of a quest's line went up. Never in a fight. It draws from `ns.dungeonMoments.Facts(name)`, and has no ticker, timer or event of its own (`Modules/Nav/DungeonMoments.lua`; "When a dungeon is worked out") |
 | `insidePause` | any (`route`, `promise`, `bags`, ...) | `{ came = fn(now), went = fn(now, secs) }` | (26.53.32) What has to happen when the player goes into a dungeon or a raid and comes out (`Modules/InsidePause.lua`): in there `ns.Paused()` says why the outside's work waits (nil: it doesn't). `secs`: how long they were in; `went` also runs at a reload or logout in there |
 | `firstUp` | any (`button 2`, `threat bars`, ...) | `{ order, keep = fn() -> plain values, run = fn(kept, fight, last) -> true when done, free, paint, live, words }` | (26.53.54) What works from the first frame after a load, in a fight too: put back from what was kept (`Modules/FirstUp.lua`; "What starts when") |
-| `routeMode` | any (`only`, `plan`, `focus`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut (Flow Plan), and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
+| `routeMode` | any (`only`, `focus`) | `{ order, on, zones, runs, filter, title, menu, ... }`: see `Modules/Nav/RouteMode.lua` | (26.52.51) What decides what's on the route for a while, laid over your own choices: its zones, runs and cut, and `why` a step is on it (26.52.63). It gets a line under the Flow Tracker and the arrow |
 | `goldGoal` | any (`riding`) | `{ order, check = fn() -> { what, need, level, from } or nil }` | (26.53.53) Something you save gold for: the target of the plan in Flow Auctions' Gold view (`Modules/Items/GoldPlan.lua`; riding: `Modules/Nav/Mounts.lua`). `need` in copper, `from` whose price it is, a sentence. The lowest `order` that has one is shown. |
 | `menuWindow` | any (`settings`, `buffs`, `infobar`, ...) | `{ label, tip, order, title, noCombat, open = fn }` (a window) or `{ kind = "bar", get = fn, set = fn }` (a tick) or `{ items = fn }` (rows of its own, the meters) | (0.35.987) One row of the Flow menu's Windows section (`Modules/MenuWindows.lua`, `MW.Items()`): windows by `order`, a line, then bars by `order`. A bar's `get`/`set` are the same ones Flow Settings and its own right-click use (one saved state; on shows it at once). `noCombat`: greyed in a fight. `title`: its title bar's words; a view with a title bar must be registered or named in `MW.SKIP` (self-test "menu windows: every view with a title bar ..."). |
 | `barStyle` | any (`flat`, `shaded`) | `{ label, texture, tip }` | (26.53.93) A look every bar of Flow's can have, picked once (`Modules/UI/Bar.lua`, `ns.bars`; "UI helpers" below) |
@@ -776,49 +776,29 @@ whose order it is, `PL.Lines` makes the rows. `PL.Look` works out Flow Quest Log
 too; a flight's own step is left out. An urgent step (`goal.urgentYards`) goes before an `own` order, not before a click's pick (`N:Options`). Each change notes how to take it back
 (`PM.Note`), until the window closes. `PM.Ahead` shows the new order for the moment the plan takes.
 
-The stops of your ticks:
+`Modules/Nav/FlowPlan.lua` (`ns.flowPlan`, 26.53.132) is the left side: ticks that are the route's own, never a second set. `FP.SetKind`, `FP.SetZone`, `FP.SetRun`, `FP.ToggleFocus` and, with a custom
+route on, `FP.RemoveLine` and `FP.ClearLines` call what the Flow menu calls (`N:SetKind`, `N.SetZoneOn`, `D:Prepare`, Focus.lua) and note how to undo it. `FP.Leads` says what decides the route in place of some of them.
+One thing is kept here: the quests added by name (`ns.db.plan.quests`, per character). `FP.Wants(id)` has them picked up (QuestData.lua, Goals.lua); their steps count as picked (`N.PickedIn`), and `FP.Keep`, in
+`N:Collect`, keeps them on a custom route's or a mode's route, but not under a mode that's `whole`. `FP.CarryOver` reads a plan saved before 26.53.132, once: one that ran becomes ticks and an `own` order, any other is kept in
+`ns.db.plan.old` and offered (`FP.Offer`, `FP.TakeOffer`). `FP.KeptCost` is Flow's travel cost, each pair of places asked once.
+`Modules/Nav/PlanView.lua` (`ns.planView`) is the window; `V.Wishes` (pure) makes the left list's rows.
+`Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks dungeons and zones by name; the quests come from `ns.questFind` (Quests/QuestFind.lua), each with where it matched.
 
-What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-PLAN.md`). Three files:
-
-- `Modules/Nav/PlanStops.lua` (`ns.planStops`) thinks, and is pure. `PS.Read` turns the route's steps (`N.allSteps`: every step
-  gathered, before anything is cut) and Flow Quest Log's rows into *jobs* (hand in, do, take, a run, quests there) at *places*
-  (a zone, a dungeon). `PS.Chosen` says whether a quest is in the plan and what for, `PS.Pick` which jobs. `PS.Order` finds
-  the order: an order is walked and costed, and made shorter by moving one place or changing two round, until nothing helps;
-  what's needed comes first, leaving something on this side of the sea costs `PS.BACK`. `PS.Make` leaves out trips that aren't
-  worth it (`PS.FAR` yards a quest, never for one you ticked) and joins neighbours into stops; `PS.Reasons` says why each is there,
-  `PS.Rest` what every other quest waits for.
-- `Modules/Nav/FlowPlan.lua` (`ns.flowPlan`) keeps the ticks (`ns.db.plan`, per character) and reads the game. `FP.Work(pause)`
-  runs under `N.Sliced`, `FP.SLICE_MS` a frame, only while someone looks (`FP.wants`) and something changed (`FP.Soon`). Travel is
-  `W.CostFn` (HearthWhere.lua), each pair of places asked once and kept (`FP.KeptCost`).
-- `Modules/Nav/PlanView.lua` (`ns.planView`) is the window; `V.Wishes` and `V.Lines` are pure: ticks and plan in, rows out.
-- `Modules/Nav/PlanRoute.lua` (`ns.planRoute`, 26.52.51) makes the route follow it. It's a *route mode* (next). `PR.Keeps` says which
-  steps belong to the stop you're on; `PR.DropWaiting` takes out a hand-in whose work is at a later stop. `PR.Tick` looks every 2 s
-  whether the stop is done: only when nothing of it is on the route for `PR.LOOKS` gatherings and `PR.DONE_SECS`, and its quests say
-  so (`PR.Settled`); with quests left, `PR.STUCK_SECS`, and it says so. `PR.Took` takes a plan worked out again: the later stops are
-  its own, the one you're on stays first (`FP.Fixed`).
-- Your own order (26.52.52) is `ns.db.plan.order`, each stop's places (`PS.OrderOf`). `FP.Move` moves a stop as far as
-  `PS.MoveTo` lets it (a job another needs stays before it, and `PS.CantWords` says which); `PS.Order` keeps the order and puts a
-  place that isn't in it where it costs least. A stop behind you leaves it (`PR.Trim`); one put first while the plan runs is
-  where you go now (`PR.Moved`). `FP.turn` goes up with each change of yours: a plan begun before it is thrown away.
-- `Modules/Nav/PlanFind.lua` (`ns.planFind`) is the search box: `F.Pick` (pure) ranks dungeons and zones by name; the quests come from `ns.questFind` (Quests/QuestFind.lua),
-  each with where it matched. A quest you add that you don't have is
-  picked up through `FP.Wants` (asked by QuestData.lua and Goals.lua). `FP.StaleLine`: the ticks with nothing left for you.
-
-`/flow plan why` tells the plan in chat, with the reason for every quest left out.
+`/flow plan why` tells it in chat: the stops with their reasons, and what isn't on the route.
 
 ### Route modes: something else decides what's on the route
 
-`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`; Flow Plan is the first, Focus the second (below). A mode never writes your zones
+`Modules/Nav/RouteMode.lua` (`ns.routeMode`, 26.52.51), registry kind `routeMode`: "Only this quest" and Focus (below). (Flow Plan was one until 26.53.132.) A mode never writes your zones
 (`nav.zonesOn`), dungeon runs (`nav.dungeonRun`), custom route (`nav.focus`) or order: readers ask `N.ZonesSel()`, `D.RunRec()`,
 `F.Active()` and `X:Mode()`, which give the mode's answer while one is on (`RM.On()`), and yours otherwise. (A step put first by a click goes first within the mode, which goes on: `F.State()` is `"first"` then too, 26.52.101.) So there is nothing to put
 back, whatever ends it. **Read those four, never the saved fields.** `N:Collect` cuts with the mode's `filter` where a custom route
 would; an answer that fails is logged and yours is used. While self-tests run no mode is on, unless a test asks for it.
-Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: starting a plan stops professions mode; ticking
-Focus stops professions mode, pauses the plan and puts the custom route aside; starting one of those puts Focus aside until it ends.
+Professions mode is older and goes in front of any of them but `only`, for which it waits. The last one you asked for leads: ticking
+Focus stops professions mode and puts the custom route aside; starting one of those puts Focus aside until it ends.
 
 ### Only this quest
 
-`Modules/Nav/OnlyQuest.lua` (`ns.onlyQuest`, 26.53.125) is the third route mode, `only`, before the others (order 5): one quest and what must be done before it
+`Modules/Nav/OnlyQuest.lua` (`ns.onlyQuest`, 26.53.125) is the route mode `only`, before the other (order 5): one quest and what must be done before it
 (`F.IdsOf` of a line with `alone = true`: never what follows in its chain) are the whole route. Saved per character, `nav.only`. As with every mode nothing of
 yours is written: what was put first, the waypoint and the skips of that quest's own steps are kept in it and handed back by `OQ.Stop`. `OQ.Start(id)`, `OQ.Toggle(id)`; **every
 entry anywhere is `OQ.Item(id, title, after)`**, one wording, and `OQ.Said(id)` is the line a window shows at once (where to go first, or what it waits for).
@@ -840,7 +820,7 @@ quest just before (`Menu.ModifyMenu`, read only) and no quest was taken, handed 
 
 - `Modules/Quests/Purpose.lua` (`ns.questPurpose`): `QP.Of(id, o)` (pure) is what a quest is needed for; `QP.For(id)` asks the game and keeps the
   answer, `QP.Say(id, level)` is the words. What follows what is read once a session, `QP.SLICE_MS` a frame (`QP.ready`). **The one place that says
-  whether a low quest is needed**: Focus, Flow Plan, Flow Quest Log and WhyHere.lua ask it.
+  whether a low quest is needed**: Focus, Flow Quest Log and WhyHere.lua ask it.
 - `Modules/Nav/FocusPick.lua` (`ns.focusPick`) is the arithmetic, all pure: `FK.Pick` the zones, `FK.Judge` a quest step, `FK.Split` the rule about
   leaving (`FK.BREAKS` lists what may), `FK.Area` which zone you're in, `FK.Done` when a zone is done.
 - `Modules/Nav/FocusMode.lua` (`ns.focusMode`, saved per character in `ns.db.focusMode`) is the route mode. `FM.Filter` cuts, on copies: a source's own

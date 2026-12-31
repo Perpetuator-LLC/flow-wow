@@ -59,7 +59,7 @@ function OR.Reason(f)
     local function tick(kind) return { kind = kind } end
     if f.profs then return r("professions", "professions mode is on, and quests wait", nil, yours) end
     if f.hidden then return r("hidden", "you skipped it", nil, { quiet = true, fix = f.key and { unhide = f.key } or nil }) end
-    if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Flow Plan)
+    if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Focus)
     if f.custom then return r("custom", "you're on a custom route", "clear it in the Flow Router", yours) end
     if f.runOnly then return r("runOnly", "your route is only your dungeon run", "Flow Router, Dungeons", yours) end
     if f.party then return r("party", "your party's route is only the quests you already have", nil, yours) end
@@ -236,7 +236,7 @@ function OR.Facts(id, offer)
     f.mode = not planned and ns.routeMode.Ask("refuses", id) or nil
     local custom = ns.focus and ns.focus.Active and ns.focus.Active() or false
     local line = custom and ns.focus.Sets()[id] and true or false
-    f.custom = custom and not line
+    f.custom = custom and not line and not planned
     f.chosen = planned or line
     f.hidden = (hasKey(N.hiddenGoals, key) or (ns.db.nav.hidden and ns.db.nav.hidden[key])) and true or false
     f.run = D and D:Claims(id) and (D.Of(id) or "dungeon") or nil

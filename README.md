@@ -37,10 +37,9 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   "hand in 2 sealed crates to Dokimi" and stops asking you to fill more.
 - **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
   and zones, your quests first, then every other one, with your filters set aside while you type. Flow Plan's box does the same. `/flow findquest <words>`.
-- **Change your route in Flow Plan** (26.53.124, not checked in game yet): move a stop or a step with its arrows, drag a stop, skip it for a while, undo it; the arrow
-  follows at once. What has to come first stays first, and Flow's order is one press away.
-- **Flow Plan is your route** (26.53.121, not checked in game yet): it opens on the steps the Flow Router has, in the same order, gathered by place, each stop with why it comes there; then what you
-  skipped, what waits, and the quests for later or to drop, with why. `/flow plan`.
+- **Flow Plan is your route, and you change it there** (26.53.121 to 26.53.132, not checked in game yet): it opens on the steps the Flow Router has, in the same order, gathered by place, each stop
+  with why it comes there; then what you skipped, what waits, and the quests for later or to drop. Move, drag, skip or undo on the right, tick dungeons, zones and quests on the left: the arrow follows
+  at once, with nothing to start. `/flow plan`.
 - **Flow Click Casting** (26.53.116, not checked in game yet): a tab on your spellbook shows what each click on a unit frame casts, and the macros Flow keeps so it's always your best rank. One button
   brings them all up to date: grey when there's nothing to do, red when there is. Take a macro from there and put it on a click in the game's Click Casting. `/flow clicking` opens it too.
 - **Zoom in on an item's latest prices** (26.53.118, not checked in game yet): Ctrl + scroll over the chart in Flow Prices. The newest look stays at the right edge, where the prices are now too.
@@ -255,11 +254,6 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Flow Buttons, a tab for each button** (26.52.57, not checked in game yet): its jobs with Flow's own marked, each job's options
   under it, what each press casts, its keys and when it shows, with a reset for that button; and *All buttons* for how many, where
   they go and how they look. The long right-click menu is a short one. Right-click a Flow button, or `/flow jobs`.
-- **Flow Plan** (26.52.49 to 26.52.52, not checked in game yet): tick what you want to do (dungeons, zones, tidying up your quest
-  log, levelling fast) and see it as a few stops in order, each with why it's there; every other quest says why it can wait or go.
-  Start it, and your route goes one stop at a time; your own zones, runs and custom route wait and come back. Drag the stops into
-  your own order, and find a dungeon, zone or quest by name.
-  `/flow plan`, the Flow menu, or Plan in the Flow Router.
 - **Hearthstone suggestions** (26.52.40, not checked in game yet): Flow works out which inn saves you the most travelling for
   the steps ahead of you, and says so on the boat's or zeppelin's step ("Set your hearthstone in Booty Bay when you get
   there") or with a step when you're there. One tick in the route menu turns it off.
@@ -801,17 +795,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
   Flow Quest Log says what's parked and why, and what nothing needs. Click its line for another zone, to stay in this one, or to turn it
   off; your own zones, runs and custom route are never changed. The Flow menu, Order; `/flow focusmode`.
-- **Flow Plan**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo: the route follows at once. To plan something else, tick what you want to do: dungeons at your level, zones to finish, "Clean up my quest log", "Level as fast as
-  I can", and whether new quests are only for this plan or anything on the way. Flow shows it as a short list of stops, a
-  place with a few things to do at each, in an order that keeps the travelling short: what's needed for a dungeon comes before
-  it, and what's near is finished before you cross the sea. Each stop says why it's there and opens to its quests. A trip
-  that's too long for one quest is left for later, with about how long it would take. Every quest outside the plan stands
-  under Later or Could drop with its reason; Drop asks you first. `/flow plan` opens it, `/flow plan why` tells it in chat.
-  Press Start this plan and your route is one stop at a time, with the errands on the way: "Stop 2 of 4: Undercity" stands under
-  the Flow Tracker and the arrow, and a click there skips the stop, calls it done, pauses or stops the plan. Your own zones, dungeon
-  runs and custom route wait as they are and are back when it ends. A stop is done when its quests say so.
-  Drag a stop, or use its arrows, for an order of your own (what's needed first stays first); the box above the ticks finds a
-  dungeon, a zone or a quest by a part of its name; and a tick with nothing left for you says so in one quiet line.
+- **Flow Plan**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. Move a stop or a step, skip it, bring it back, undo:
+  the route follows at once. On the left are the route's own ticks: which quests, Focus, the dungeons at your level and your zones, each saying how much there is for you; or type a part of
+  a name in Find. What has to come first stays first, and Flow's order is one press away. With a custom route on you see its lines and can take one out. `/flow plan`, the Flow menu,
+  Plan in the Flow Router, or the button in Flow Quest Log; `/flow plan why` tells it in chat (not checked in game yet).
 - **Hearthstone suggestions**: Flow weighs every inn you can use by the travelling your hearthstone would save from it over
   the steps ahead of you, going by what you really have to get about: your flights, boats and teleports. An inn your own
   teleport gets you to is worth little; a town with a bank and a boat goes before a village about as good. When the best one

@@ -27,7 +27,11 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.131; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.132; unchecked)
+- [ ] (26.53.132) `/reload`, then `/flow plan`. **See:** the Flow Router's steps on the right as before the update, the first one the arrow's; on the left Quests, Dungeons and Zones ticked as in the Flow menu. If you had ticked things there before: "From your earlier plan" with their names, and none of them on your route yet. "Tick them on your route", then Undo. **See:** on the route, then off it and offered again. **(unchecked)**
+- [ ] (26.53.132) Tick and untick a dungeon, a zone, "New quests" and Focus. **See:** the list on the right, the arrow and the Flow Router follow within a second or two, no stutter; the Flow menu has the same ticks; Undo takes each back, one by one. Once in a fight. **(unchecked)**
+- [ ] (26.53.132) Find a quest by name in a zone you haven't ticked, and tick it. **See:** its pick-up step on the route, "You added its quest by name" on its card; it stays with Focus on, and goes when you untick it. **(unchecked)**
+- [ ] (26.53.132) With a custom route on, open Flow Plan. **See:** its lines on the left, and that quest kinds and zones wait. Take a line out, add a dungeon, clear it, then Undo three times. **See:** the custom route as it was. **(unchecked)**
 - [ ] (26.53.131) After an evening with bag changes and a post at the auction house, `/reload` and read "--- problems". **See:** no new "bags: the route's keep list ... while you played"; if there is one, its slowest part is most of the time it took, "in N pieces". **(unchecked)**
 - [ ] (26.53.130) "Only this quest" on one that waits for something (materials you haven't got, a level, a quest you can't take yet). **See:** the window and chat say what it waits for within a few seconds; one step with those words is on top of the arrow, Flow Router and Flow Tracker and nothing else is on the route; materials: the arrow goes to an auctioneer. Get what's missing. **See:** "... can go on now." and its own steps. **(unchecked)**
 - [ ] (26.53.130) "Only this quest" on a quest across the sea. **See:** within ten seconds the zeppelin or boat is the step, never "Flow doesn't know where to go". **(unchecked)**
@@ -709,7 +713,7 @@ master. Parts 1 to 4 are the ones that must pass.
   finished one never does. Open the card of a low quest that's on the route. **See:** "It's needed for ...".
 - [ ] (26.52.85) Click the Focus line. **See:** "Not <zone>: pick another", "Stay in ...", "Choose the zone yourself", "Turn Focus off"; each does what it says.
 - [ ] (26.52.85) With Focus on add a step to your custom route. **See:** the custom route leads and the line says Focus waits. Clear it. **See:** Focus goes on.
-  Start a Flow Plan. **See:** the plan leads. Turn Focus off. **See:** the zones you had ticked are ticked as before.
+  Turn Focus off. **See:** the zones you had ticked are ticked as before.
 - [ ] (26.52.85) After a while with it on, `/flow perf`. **See:** "Focus: weighing the zones" and "quest purposes" at a few ms a frame, no new hitch in "--- problems".
 - [ ] (26.52.82) With spells to train, open Flow Improvements. **See:** one row, "N spells to train at your class trainer, about ...", with a place. Click it.
   **See:** the spells under it, those you use first. Click again. **See:** folded away.
@@ -868,30 +872,15 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.52) Drag the dungeon above the stop that opens its quest. **See:** it stops just after it, and an orange line says why.
   **Flow's order** puts all back. Then drag with Ctrl held: the window moves, not the stop.
 - [ ] (26.52.52) Type part of a dungeon's, a zone's and a quest's name in Find; tick one of each. **See:** the results within a second or
-  two of the first letters (the quests' names are read once), no stutter; the plan has them; Escape empties the box, a second one
-  leaves it, a third closes the window. A quest you don't have, with the plan started: its pick-up step comes on the route at its stop.
-- [ ] (26.52.52) With a dungeon ticked whose quests you've all handed in (City of Dalaran). **See:** one grey line under the stops, and
+  two of the first letters (the quests' names are read once), no stutter; they're on the route; Escape empties the box, a second one
+  leaves it, a third closes the window. A quest you don't have: its pick-up step comes on the route.
+- [ ] (26.52.52) With a dungeon ticked whose quests you've all handed in (City of Dalaran). **See:** it's grey in Flow Plan, and so is
   the dungeon in the Flow Router's Dungeons list, saying your quests there are all done.
-- [ ] (26.52.51) Note your ticked zones, dungeon runs and custom route. `/flow plan`, Start this plan. **See:** the route is the first
-  stop's quests and errands only; "Stop 1 of n: ..." under the Flow Tracker, under the arrow and in the Flow Router's Route box; for a
-  stop across the sea, the zeppelin or boat comes up within a few seconds.
-- [ ] (26.52.51) Hand in the last quest of a stop. **See:** within about 15 seconds "Done at ...", and the next stop; not before, and
-  never while you ride a zeppelin or fly.
-- [ ] (26.52.51) `/reload` with a plan on. **See:** the same stop. Then stop the plan (click the line, Stop your plan). **See:** your
-  zones, runs and custom route as you noted them.
-- [ ] (26.52.51) With a plan on, click ^ on another step in the Flow Router; tick a zone in the Flow menu; Pause, then Go on. **See:** the
-  step first, then the plan again; the zone ticked in Flow Plan too; your usual route while it's paused.
-- [ ] (26.52.51) A dungeon stop: go in, come out with a quest left. **See:** Flow doesn't call it done; Done on the line does.
 - [ ] (26.52.50) `/reload` in Mulgore near Thunder Bluff, with a step in the city (the bank) and the hearthstone at Freewind Post.
   **See:** no "Fly from Freewind Post to Thunder Bluff"; the arrow leads along your trail to the lift. The step's walk in read-diag:
   "your trails lead into the city". The log has "Thunder Bluff: your trails lead in on foot".
 - [ ] (26.52.50) Stand still a few minutes with a flight step first. **See:** the first step doesn't swap between two flights
   (route changes in read-diag; "went back and forth between two steps" stops counting).
-- [ ] (26.52.49) `/flow plan` with quests on both continents. Tick "Clean up my quest log" and a dungeon you have quests for.
-  **See:** a few stops in an order you'd walk yourself, each with why; the place you're in first; a hand-in that opens the
-  dungeon's quest before the dungeon; no word running out of its row. Every quest in your log is in a stop, Later or Could drop.
-- [ ] (26.52.49) In it, untick and tick a few things quickly. **See:** the stops follow in about a second and the game doesn't
-  stutter; `/flow perf` has "Flow Plan: the stops" at a few ms at most and says what "Flow Plan: your quest log" takes.
 - [ ] (26.52.49) Click a stop, a quest in it, Later, Could drop and a Drop button. **See:** the quests; Flow Quest Line; the
   reasons; the question before anything is dropped. Open the window from the Flow menu, Plan in the Flow Router's list
   and Flow Quest Log. Once in a fight. **See:** it opens, and Escape closes it.

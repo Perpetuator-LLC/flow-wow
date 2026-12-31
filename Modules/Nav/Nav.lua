@@ -1063,12 +1063,13 @@ function N.Sliced(fn, ms, now)
     end
 end
 
--- The steps among these that are your own pick: what you put first, and the quest that's your whole route
+-- The steps among these that are your own pick: what you put first, a quest you added by name (FlowPlan.lua), and the quest that's your whole route
 -- (RouteMode.lua keys). { [key] = any }, or nil. cut: the mode has made its choice among them, so for one that's the
 -- whole route everything left is yours (its steps folded into one, what they buy, the bank visit for them).
 function N.PickedIn(steps, cut)
     local RM = ns.routeMode
     local keys, more = ns.picks.Keys(steps), RM.Ask("keys", steps)
+    keys = ns.flowPlan.Both(keys, ns.flowPlan.Asked(steps))
     if cut and more and RM.On().whole then for _, g in ipairs(steps) do more[g.key] = 1 end end
     for key in pairs(more or {}) do keys = keys or {}; keys[key] = keys[key] or 1 end
     return keys
@@ -1096,7 +1097,7 @@ function N:Collect(gathered, rest)
         for key, provider in ns:Each("navGoal") do gatherFrom(key, provider, list) end
     end
     if ns.crossings and ns.crossings.Undo then ns.crossings.Undo(list) end   -- (26.52.39: the last plan's order round a crossing)
-    N.allSteps = list   -- (26.52.49: every step there is, before anything is cut: Flow Plan reads them, FlowPlan.lua)
+    N.allSteps = list   -- (26.52.49: every step there is, before anything is cut)
     if ns.rareDrops then
         local okT, errT = pcall(ns.rareDrops.Tag, list)
         if not okT then ns:Log("nav", "rare drops: " .. tostring(errT)) end
@@ -1129,7 +1130,7 @@ function N:Collect(gathered, rest)
     local PK = ns.picks
     local pickedKeys = N.PickedIn(list)
     local RM = ns.routeMode
-    local mode = RM.On()   -- (26.52.51: something else decides what's on the route: Flow Plan)
+    local mode = RM.On()   -- (26.52.51: something else decides what's on the route: Focus)
     if not mode and customOn and FK.Sets then
         local okS, _, keys = pcall(FK.Sets)
         if okS then
@@ -1164,6 +1165,8 @@ function N:Collect(gathered, rest)
         if okF and type(cut) == "table" then list = cut
         elseif not okF then ns:Log("nav", "custom route: " .. tostring(cut)) end
     end
+    -- (26.53.132) Nor does a mode or a custom route take off a quest you added by name in Flow Plan.
+    if not profsOnly then list = ns.flowPlan.Keep(list, whole) end
     -- (26.52.101) What you put first stays on whatever route you're on: a mode's, a dungeon run's, your own.
     if PK.Any() then
         if ns.focus.State() == "first" then
@@ -1926,7 +1929,7 @@ ns:PerCharacter("nav.zonesOn")
 -- gives you is decided by the zones you did pick (N.CityRiders), it isn't in the zone lists, and no note
 -- asks you to quest there. A city ticked before this is simply no longer read.
 function N.IsCity(zone) return zone ~= nil and ns:Get("walledMap", zone) ~= nil end
--- (26.52.51) The zones that count as picked now: a route mode's (Flow Plan, RouteMode.lua) while one is on, else
+-- (26.52.51) The zones that count as picked now: a route mode's (RouteMode.lua) while one is on, else
 -- yours. Every reader asks here; only what you pick by hand writes nav.zonesOn. nil: not picked yet.
 function N.ZonesSel() return ns.routeMode.Ask("zones") or ns.db.nav.zonesOn end
 -- Is this zone one of yours? (Not picked yet: every zone, as before. A city: always.)
@@ -5620,7 +5623,7 @@ function N:Select(key)
     end
     -- (26.52.3) In professions mode a step of its route just goes first: your custom route waits as it is.
     if ns.profFocus and ns.profFocus.TakePick(self, key) then return true end
-    if ns.routeMode.Ask("pick", self, key, N.addingCustom) then return true end   -- (26.52.51: Flow Plan)
+    if ns.routeMode.Ask("pick", self, key, N.addingCustom) then return true end   -- (26.52.51)
     -- Picking a step: Custom route (orange). Clearing it: back to optimised
     -- (your last objective).
     if key then
@@ -5653,7 +5656,7 @@ function N.CtrlHeld() return ns.hands.Ctrl() end
 --                 custom route of picked lines (Focus.lua) it joins them.
 --   Ctrl held     "Set as my custom route (clears it first)": your route is cleared, then this, its quest line with
 --                 it, is all of it.
--- Either way the order says Custom route until nothing of yours is left in it. In a route mode (Flow Plan, Focus,
+-- Either way the order says Custom route until nothing of yours is left in it. In a route mode (Focus,
 -- professions mode) a click puts it first within the mode.
 -- (History: until 26.51.8 the ^ made your custom route that step's quest line and nothing else; then it only put the
 -- step first, and the order went on saying Most XP, which it no longer was, while "Add" from Most XP cut the rest.)

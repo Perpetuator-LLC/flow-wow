@@ -63,9 +63,12 @@ yards of running (420 yd a minute). "Shortest found" is a search over the same s
 
 ## The versions
 
-1. The window shows the route on opening. The stops made from your ticks are still there, one click away.
-2. Moving, skipping, bringing back, Undo and Flow's order change the route.
-3. The ticks are the route's own; starting, pausing and stopping go; what was ticked or running comes over.
+1. 26.53.121: the window shows the route on opening.
+2. 26.53.124: moving, skipping, bringing back, Undo and Flow's order change the route.
+3. 26.53.132: the ticks are the route's own; starting, pausing and stopping are gone; what was ticked is offered, what was running goes on.
+
+Settled while building: a quest added by name joins a custom route too (a tick that did nothing there would be a second kind of tick), but not
+"Only this quest", which is one quest by its own word. With a custom route on, its lines stand first on the left and can be taken out there.
 
 # Until 26.53.120: say what you want to do, see it as a few stops, and the route follows
 
