@@ -530,13 +530,15 @@ ns:Register("test", "crafting past the goal: what more gives, and the aim you pi
     local saved = ns.db.crafting and ns.db.crafting.aim
     ns.db.crafting = ns.db.crafting or {}
     ns.db.crafting.aim = {}
+    local choice = ns.db.prof.choice
+    ns.db.prof.choice = { Cooking = "asgo", Tailoring = "asgo" }   -- (26.53.98: the aim goes with the choice, ProfChoice.lua)
     t:eq(CA.Get("Cooking"), "carry", "nothing picked: use what I carry")
     local items = CA.MenuItems("Cooking")
     local cap
     for _, it in ipairs(items) do if it.text == "Push to the cap" then cap = it end end
     t:ok(cap and pcall(cap.func) and CA.Get("Cooking") == "cap", "click: Push to the cap is now the aim")
     t:eq(CA.Get("Tailoring"), "carry", "another profession keeps its own")
-    ns.db.crafting.aim = saved
+    ns.db.crafting.aim, ns.db.prof.choice = saved, choice
     -- The goal box's aim button opens that menu.
     local H = ns.craftHint
     local p = H and H.Panel and H.Panel()

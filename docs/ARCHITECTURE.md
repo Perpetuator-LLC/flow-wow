@@ -1771,10 +1771,13 @@ the `craftNow` advisor (what you can craft for skill with what you've saved).
 plan's auction step only for these) or `notnow` (`P.ForGold` true, so nothing is kept; `ns:ActiveProfessionPlan()`
 leaves it out of the route's profession steps). `PC.Migrate` reads the old `prof.gold` / `prof.keepFor` ticks until a
 choice is saved; `PC.Partners` moves a gathering profession and its crafts together (26.53.95: a craft on `notnow` leaves its
-gatherer alone). Shown as ticks since 26.53.95, all from one pure maker, `PC.Ticks(prof, q)`: a craft's `level` and `buy`, a gathering
+gatherer alone). Shown as ticks since 26.53.95, all from one pure maker, `PC.Ticks(prof, q)`: a craft's `aim:<key>` and `buy`, a gathering
 profession's `keep:<craft>`, which is the craft's own choice (`PC.Tied`) or, for a craft that lives on something else too
 (`PC.SIDE`: fish and Cooking), `prof.sellFrom[gatherer][craft]`, asked by `professionMaterial` through `PC.SoldFrom`. `prof.mustBuy[prof]`: buying
-came with "Level it" because nothing gathers for it, so it isn't a tick. `PC.MenuItems` wraps them ("Focus on ...", `PF.OnlyItem`, first) for a
+came with the aim because nothing gathers for it (`PC.CantGather`), so it isn't a tick. A craft's aim (26.53.98) is `Modules/Crafting/CraftAim.lua`'s
+(`ns.craftAim`, saved in `crafting.aim`: `pace`, `carry`, `cap`), and `CA.Of(choice, aim)` (pure) says the one in use: `notnow` when the choice is, and never
+`carry` with `fast`. `CA.Set` is the one way to pick it, from every menu and the goal box; `PC.Aimed` moves the choice with it, `PC.Shown` repaints the places
+that say it. `SP.Pace` is 300 for `cap` with `fast`, your level's for `pace` with `fast`. `PC.CarryAims` gave the old `fast` its aim once a character (`prof.aimed`). `PC.MenuItems` wraps them ("Focus on ...", `PF.OnlyItem`, first) for a
 profession step's menu, `PC.RouteMenuItems` (your other professions) and Flow Professions' buttons; `/flow profchoice` sets the same. A menu row with
 `gone = true` (set in its `refresh`) isn't drawn (`Menu.Here`). `SM.Items(g, { left = true })` is a left click's menu: no "Open it". The diagnostics' "profession choices"
 (`PC.DiagLines`, 0.35.1040) say each choice and where it came from; `PC.GoldNote` is the Fast plan's gold check.

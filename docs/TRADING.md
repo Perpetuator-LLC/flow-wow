@@ -899,7 +899,8 @@ What we keep doing because it pays, and how each next idea is tested:
 
 ## Buying to level a profession (0.35.1027)
 
-(26.53.95: shown as two ticks, "Level it" and "Buy what's missing at the auction house"; the saved choice is the same.)
+(26.53.98: shown as an aim and a tick, "Buy what's missing at the auction house". "Level it fast" below is that tick on, with
+"Push to the cap" for the whole way up, or with "Keep pace with my level" up to your level's skill; "as I go" is it off.)
 Each profession has one choice (`Modules/Crafting/ProfChoice.lua`, Flow Professions' rows): **Level it as
 I go**, **Level it fast** or **Not now**. Only "Level it fast" makes buying steps: the Crafting Plan's
 "Buy N X at the auction house" (`craftbuy`, read by Flow Auctions' Buy view) and the skill plan's
