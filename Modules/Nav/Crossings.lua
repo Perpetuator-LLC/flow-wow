@@ -325,7 +325,8 @@ end
 -- A step further than that is let go, and comes after the crossing, only when
 --   many steps wait over there for each one like it (C.MANY, C.MANY_EACH);
 --   or, outside your picked zones, you stand by the boarding place with the way back ready (0.35.372), or
---   the crossing is the way to a zone you picked.
+--   the crossing is the way to a zone you picked;
+--   and it isn't beside one that holds: you're there anyway, so one place isn't split in two (26.53.138).
 -- A step that waits for one let go is let go with it. Not while the crossing is your own pick, nor once
 -- you've set off for it (C.SetOff): the route keeps its promises. The flight to the boat waits with it.
 --
@@ -350,6 +351,7 @@ end
 function C.Holds(cross, goals, o)
     local me, board = o.me, not cross.cast and cross.points and cross.points[1] or nil
     local steps, byKey, maybe, far, n = {}, {}, {}, {}, 0
+    local spots = {}   -- where each step here is done
     for _, key in ipairs(C.HereKeys(goals, o.awayOf)) do byKey[key] = true end
     for _, g in ipairs(goals or {}) do
         -- (A travel step is part of the way to another; one that follows you is nowhere to come back to. What's taken out
@@ -363,7 +365,7 @@ function C.Holds(cross, goals, o)
                 end
             end
             if at then
-                steps[#steps + 1] = g
+                steps[#steps + 1], spots[g.key] = g, at
                 local say
                 if o.ask then say = o.ask(g, at, d) end
                 if say == false then far[g.key] = true; n = n + 1
@@ -384,9 +386,29 @@ function C.Holds(cross, goals, o)
             if detour > C.BackYards(cross, board, o.inn, m.at, o.way) then distant[#distant + 1] = m end
         end
         many = many and waiting >= C.MANY_EACH * #distant
+        local go = {}
         for _, m in ipairs(distant) do
-            if many or (not m.picked and (close or cross.waitsPicked)) then far[m.g.key] = true; n = n + 1 end
+            if many or (not m.picked and (close or cross.waitsPicked)) then far[m.g.key] = true; go[#go + 1] = m end
         end
+        -- (26.53.138) Desolace had five quests to pick up before the hearthstone to Grom'gol and three after it, some 11 minutes of
+        -- way back: each was weighed as if you came from here for it alone. From a step you do first anyway, it's there and back.
+        local again = #go > 0
+        while again do
+            again = false
+            for i = #go, 1, -1 do
+                local m, best, by = go[i], C.HOLD_NEAR, nil
+                for _, s in ipairs(steps) do
+                    local d = not far[s.key] and spots[s.key] and dist(spots[s.key].wx, spots[s.key].wy, m.at.wx, m.at.wy)
+                    if d and d <= best then best, by = d, spots[s.key] end
+                end
+                if by and 2 * o.way(by, m.at) <= C.BackYards(cross, board, o.inn, m.at, o.way) then
+                    far[m.g.key] = nil
+                    table.remove(go, i)
+                    again = #go > 0
+                end
+            end
+        end
+        n = n + #go
     end
     local changed = n > 0
     while changed do

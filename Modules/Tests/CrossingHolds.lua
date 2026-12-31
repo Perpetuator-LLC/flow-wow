@@ -89,6 +89,26 @@ ns:Register("test", "crossings: a step in a picked zone holds one however far an
     t:eq(#C.Holds(goals[1], goals, opts(o)).keys, 0, "one that follows you holds nothing")
 end)
 
+ns:Register("test", "crossings: one place isn't split in two: a far step beside one that's done first is done with it", function(t)
+    local C = ns.crossings
+    local line = function(a, b) return dist(a.wx, a.wy, b.wx, b.wy) end
+    -- Many wait over there. One step a place away holds (coming back costs more than going now); two beside it lie a little further.
+    local me = { cont = 1, wx = 0, wy = 0 }
+    local function hold(more, inn)
+        local goals = { step("cross:0", 0, 3000, { toCont = 0, waits = 60 }), step("1:done", 0, -1600), step("pickup:2", 0, -2300), step("pickup:3", 0, -3100) }
+        for _, g in ipairs(more or {}) do goals[#goals + 1] = g end
+        return C.Holds(goals[1], goals, opts({ me = me, way = line, inn = inn or { cont = 1, wx = 0, wy = -2400 } }))
+    end
+    local inn = { cont = 1, wx = 0, wy = -5000 }
+    local h = hold(nil, inn)
+    t:ok(h.far["1:done"] == nil and h.far["pickup:2"] == nil and h.far["pickup:3"] == nil, "all three go before the crossing: " .. table.concat(h.farList, ", "))
+    t:eq(h.n, 0, "none is counted as let go")
+    h = hold({ step("4:done", 0, -9000), step("4:1", 200, -9000) }, inn)
+    t:ok(h.far["4:done"] and h.far["4:1"] and h.n == 2, "two far ones with none of them done first come after it, both")
+    h = hold({ step("5:done", 6000, -1600) }, inn)
+    t:ok(h.far["5:done"] and h.n == 1, "nor does one as far in another direction")
+end)
+
 ns:Register("test", "crossings: a step let go comes after the crossing, with what waits for it", function(t)
     local C = ns.crossings
     local goals = { step("cross:0", 0, 3000, { toCont = 0, waits = 40, weight = C.WEIGHT }), step("9:1", 0, -200), step("1:1", 0, -9000),

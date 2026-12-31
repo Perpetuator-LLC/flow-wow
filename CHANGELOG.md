@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.138
+
+Not checked in game yet:
+
+- **A boat, a zeppelin or your hearthstone no longer splits one place in two.** On one real route five quests in Desolace were to be picked up before the hearthstone and three more there after it, about 11 minutes of coming back. A step right beside one you do before you leave is done with it now. With "Finish the selected zones first" on, your quests go by that setting's own rule, as before.
+
 ## 26.53.137
 
 Not checked in game yet:

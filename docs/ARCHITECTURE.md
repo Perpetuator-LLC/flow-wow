@@ -1783,7 +1783,8 @@ a zeppelin or boat between two continents. Its `navGoal` gives one step a contin
 `C.Holds(cross, goals, o)` which steps it waits for: those within `C.HOLD_NEAR` yards of you or in a picked zone, whatever
 their level, and any other whose detour on the way to the boat costs no more than coming back. One that costs more is let go
 (planned after the crossing) when many steps wait over there (`C.MANY`, and `C.MANY_EACH` for each let go), or, outside your
-picked zones, when you stand by the boat with the way back ready or the crossing leads to a picked zone. `C.ForPlan` in
+picked zones, when you stand by the boat with the way back ready or the crossing leads to a picked zone. Never when it lies within `C.HOLD_NEAR` of a
+step that holds, and there and back from that one costs no more than coming back (26.53.138): one place isn't split in two. `C.ForPlan` in
 `N:Options` turns that into `deps` for each plan and undoes it after (`C.Undo`), so a pick counts at once. It holds nothing for
 your own pick, or once you've set off (`C.SetOff`). With "Finish the selected zones first" on, `FinishZone.lua` answers for each quest step first (`o.ask`). A held crossing's flight waits too (`FS.First` isn't asked). The card's line
 is `C.WhenWords`. Until then the planner's weight alone held it: that multiplies the way *into* a step, so it said "board from

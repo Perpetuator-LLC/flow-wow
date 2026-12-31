@@ -56,7 +56,7 @@ yards of running (420 yd a minute). "Shortest found" is a search over the same s
 - **The route's order is the one to show.** On the route of today it's within 3% of the shortest and shorter than the plan's.
 - **"Your zones first" costs way on purpose** (5 to 18% here). It's the player's tick; the plan says so under the stop.
 - **One real fault**: a crossing waits for the steps near you, but let go of each one more than 3,400 yd away by itself, so three
-  pick-ups of Desolace were planned for after the crossing and five before it. About 11 minutes. A fix of its own (`Crossings.lua`).
+  pick-ups of Desolace were planned for after the crossing and five before it. About 11 minutes. Fixed in 26.53.138 (`C.Holds`).
 - **For later, a proposal**: ordering by places first came out 6% and 14% shorter than the planner in the two older cases. It could be
   one more order the planner tries before it picks the shortest. That touches every route, so it isn't part of this.
 - What this doesn't know: a step has one place in the export, and the replay leaves out the rules for levels, hubs and keeping the first step.
