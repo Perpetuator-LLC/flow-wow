@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.140
+
+Not checked in game yet:
+
+- **Point at a quest and see all of it, from who gives it to who takes it.** A Craftsman's Writ taken at the Crossroads turned out only afterwards to be for Ash'alari in Ashenvale. Now a small Flow tooltip comes up beside the game's own, in the quest list beside the map and on the objective tracker: where the quest starts, each objective with where to go for it (or what it costs to buy, at the last price Flow saw), and who takes it, in which zone and how far away. What's done says so, the next one is marked, and each has its step's number in the Flow Router.
+- **Before you accept, too.** Over the game's quest window Flow says "Hand in: Ash'alari, Ashenvale, 2100 yd"; point at that line for every step.
+- **The same in Flow Quest Log, in Flow Quest Line and, with Ctrl, in a step's tooltip.**
+- **Far above your level or not on your route, the steps still show,** with why it isn't on the route. A place Flow doesn't know is said to be unknown.
+- **Hold Ctrl for the rest:** map spots, other zones, how to cross the sea, XP and money.
+
 ## 26.53.139
 
 Not checked in game yet:

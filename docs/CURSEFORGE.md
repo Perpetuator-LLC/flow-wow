@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.139.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.140.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Point at a quest, see all of it:** in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far (not checked in game yet).
 - **Quest things stay in the bank until you need them:** the step to take them out comes at the last bank on the way to the hand-in, and says which quest and who takes it. Skip it and nothing asks again (not checked in game yet).
 - **A quest's objectives are the route's steps:** click a quest in Flow Quest Log and see, beside the list, which step of your route each objective is or what it waits for, its quest line and its text. A click on an objective shows it on the map (not checked in game yet).
 - **Flow Plan is your route:** see every step as a few stops in order, each with why it's there. Move, skip or tick what you want, and the arrow follows at once; every change can be undone (not checked in game yet).

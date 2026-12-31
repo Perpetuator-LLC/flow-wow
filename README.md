@@ -24,6 +24,7 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Point at a quest, see all of it** (26.53.140, not checked in game yet): in the game's quest list, on its objective tracker and before you accept, Flow says where the quest starts, where each objective is or what it costs to buy, and who takes it, where and how far. Ctrl has the rest.
 - **A quest's things stay in the bank until you need them** (26.53.137, not checked in game yet): the step to take them out comes at the last bank on the way to the hand-in and says which quest and who takes it.
   Skip it and neither Flow Banker, the tidy list nor Flow Quest Log asks again; click the quest in Flow Quest Log to bring it back.
 - **A quest's objectives are the route's steps** (26.53.134, not checked in game yet): click a quest in Flow Quest Log and it's all beside the list: each objective with the step it is ("step 3") or why
@@ -1109,7 +1110,12 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   (26.53.134, not checked in game yet) A click on the quest itself opens it too. After each objective it says which step of your route it is, with the
   Flow Router's number, or what it waits for; pointing at it says the whole reason and a click shows it on the map. "Only this quest" is at the top,
   and its quest line is there: a click on another quest of the line reads that one. Flow Quest Line opens from the link under it, from a quest's
-  right-click menu and from the badges. Your quests are grouped by
+  right-click menu and from the badges.
+  (26.53.140, not checked in game yet) Pointing at a quest in the game's own quest list or on its objective tracker shows a Flow tooltip beside
+  the game's: start, objectives and hand-in, a line each, with the place or the price, what's done, what's next and the step's number. A
+  quest that's offered has "Hand in: who, where, how far" over the game's quest window; point at it for all its steps. Flow Quest Log's
+  panel, Flow Quest Line and a step's tooltip with Ctrl have the same lines. Quests far above your level have them too.
+  Your quests are grouped by
   where you do each one next (26.52.37, not checked in game yet): the continent, then the zone or the dungeon (with where
   its entrance is), your own first, then in your route's order, each heading with its count. A finished quest stands
   where it's handed in, and one Flow can't place under "Place not known". Click a heading to fold it, kept for this

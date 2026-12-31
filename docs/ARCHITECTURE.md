@@ -2048,6 +2048,11 @@ the call that gave it, lengths, why none; never the words.
 `Modules/Quests/QuestSteps.lua` (`ns.questSteps`, 26.53.134) ties objectives to steps: `QP.Of(id, which)` (which: the objective's number, "done", "pickup") finds the step with that key on the route, among
 what's skipped, held, met in passing (a step's `parts` too) or cut, and says it: "step 3", "waits: ...", with the whole reason (`WO.Of`) as its tip. Flow Quest Text's blocks carry it (`step`, `quest`, `whole`, `click`: a block
 with one of these gets a button over its words), and `QP.Line` puts the quest line there. A click on a quest in Flow Quest Log opens that panel and no Flow Quest Line (`QR.RowClick`, wrapped in QuestText.lua): two windows for one quest were one too many.
+
+`Modules/Quests/QuestTip.lua` (`ns.questTip`, 26.53.140) says every step of a quest, start to hand-in, wherever a quest is pointed at: `T.Lines(id, { more, bare, giver, max, hint })` is the
+one call. `T.Of` gathers (the quest data, your log, `QP.Of`, `ns.writs.Price`; all through `T.env`, which the tests replace), `T.Say` puts it in lines. The game's quest list and objective tracker are only listened to
+(`EventRegistry:RegisterCallback` for "QuestMapLogTitleButton.OnEnter" and "OnQuestBlockHeader.OnEnter", `T.EVENTS`), and the lines are in a tooltip of Flow's own (`FlowQuestTip`) beside the game's: never add lines
+to the game's there, and never call its quest map's functions. The tracker says nothing when the mouse leaves, so Flow's tooltip looks ten times a second, only while it's up. AcceptBar.lua's line has `T.OfferLine` and `T.OfferTip`.
 `Modules/Quests/QuestHeld.lua` (`ns.questHeld`, 26.52.122): a quest's thing in your bank or mail is one you have. Anything that lists
 what's left of your quests asks it, never the log's `complete` alone: `QH.Finished()` (which quests are finished, and where the things
 of those the game doesn't count are), `QH.Of(q)` (one quest, by objective), `QH.WORDS` / `QH.Line` for the words. It counts what the bank

@@ -114,7 +114,12 @@ function B.Build(frame)
     line.text:SetPoint("LEFT", 9, 0)
     line.text:SetWidth(w - 18)
     line.text:SetJustifyH("LEFT")
-    ns.TipOnHover(line, function() return ns.autoTurnIn.LeftTip(ns.autoTurnIn.left) or {} end)
+    ns.TipOnHover(line, function()
+        local out = ns.autoTurnIn.LeftTip(ns.autoTurnIn.left) or {}
+        for _, l in ipairs(ns.questTip.OfferTip()) do out[#out + 1] = l end   -- (26.53.140: the quest's steps, start to hand-in)
+        return out
+    end)
+    line:HookScript("OnEnter", function(self) ns.stepTip.Keep(self) end)
     line:SetScript("OnMouseUp", function(_, button)
         if button == "LeftButton" and ns.autoTurnIn.LeftClick() then hideTip() end
     end)
@@ -125,19 +130,22 @@ function B.Build(frame)
 end
 
 -- The line for what's up (nil: none): that you're doing this visit by hand, when Flow would do something otherwise,
--- a page whose quest starts something at once, and why a quest is left to you.
+-- a page whose quest starts something at once, and why a quest is left to you. Last, where the quest on the page is handed
+-- in (26.53.140: a writ taken at the Crossroads was for someone in Ashenvale, and nothing said so until it was taken).
 function B.Line()
     local AT = ns.autoTurnIn
     local hand = (AT.AcceptOn() or AT.TurnInOn()) and ns.visit.Line() or nil
     local page = ns.startsNow.PageLine(hand ~= nil) or AT.LeftWords(AT.left) or ns.leanLog.PageLine()
-    return hand and page and (hand .. "\n" .. page) or hand or page
+    local out = {}
+    for _, l in ipairs({ hand or false, page or false, ns.questTip.OfferLine() or false }) do if l then out[#out + 1] = l end end
+    return #out > 0 and table.concat(out, "\n") or nil
 end
 function B.SetLine(bar, text)
     if text then
         bar.line.text:SetText(text)
         bar.line:SetHeight((bar.line.text:GetStringHeight() or 12) + 10)
     end
-    bar.line:EnableMouse(ns.autoTurnIn.left ~= nil)   -- (nothing to point at otherwise: the click is the world's)
+    bar.line:EnableMouse(ns.autoTurnIn.left ~= nil or ns.questTip.env.offered() ~= nil)   -- (nothing to point at otherwise: the click is the world's)
     bar.line:SetShown(text ~= nil)
 end
 
@@ -171,5 +179,6 @@ function B.Attach()
     B.Refresh()
 end
 for _, ev in ipairs({ "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE" }) do
-    ns:On(ev, function() pcall(B.Attach) end)
+    -- (Again in a moment: the game may turn its window's page after Flow heard of it.)
+    ns:On(ev, function() pcall(B.Attach); ns.perf.Soon("quest window's line", B.Refresh) end)
 end

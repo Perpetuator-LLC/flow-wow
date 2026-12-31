@@ -586,7 +586,7 @@ QR.DEFAULT_SORT = { log = "place", zones = "what" }
 QR.sortBy = { log = "place", zones = "what" }
 QR.onlyFolds = nil   -- (26.52.37) what's folded while only some quests are shown (GR.Folds)
 QR.WIDTH = 750      -- (26.52.26: 30 more, for the Text link on each row)
-QR.DETAILS_H = 110   -- (0.35.950: a line more, what you hold of the quest; 26.52.37: and its other zones)
+QR.DETAILS_H = 160   -- (0.35.950: a line more, what you hold of the quest; 26.52.37: and its other zones; 26.53.140: its steps)
 QR.onlyWords = nil   -- (0.35.950) the summary line while QR.only is set by another view (Tidy.lua); nil: the quests left behind
 QR.COLS = { "word", "log", "title", "zone", "badge", "level" }
 QR.HEADS = { word = "What", log = "Log", title = "Quest", zone = "Zone", badge = "Line", level = "Lv" }
@@ -947,7 +947,11 @@ function QR.DetailLines(r)
     local about = ns.questGroups.RowWords(r)   -- (26.52.37: its other zones, and a place that isn't known)
     if about then where = about .. (okP and place and (" " .. place) or "") end
     local line = r.badge == "D" and "A dungeon's quest." or (r.line and QR.LineText(r.line, r.lineFirst)) or "On its own: no quest line."
+    -- (26.53.140) Its steps with their places, start to hand-in (QuestTip.lua), where one sentence named two zones.
+    local steps = ns.questTip.Lines(r.id, { max = 3, hint = false })
+    if #steps > 0 then where = about end
     lines[3] = "|cff999999" .. (where and (where .. " ") or "") .. line .. "|r"
+    for _, l in ipairs(steps) do lines[#lines + 1] = l end
     -- (26.53.38) What it has you do first, as its step says it: "Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw."
     local okH, how = pcall(ns.howTo.Say, r.id)
     if okH and how then lines[#lines + 1] = "|cffffffff" .. how .. "|r" end

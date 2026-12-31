@@ -5949,15 +5949,11 @@ function N:FillDetails(tt, goal, footer, head)
     if notesHidden then hidden = true end
     local id = tonumber(goal.key:match("^(%d+):")) or tonumber(goal.key:match("^pickup:(%d+)$"))
     if id then
-        local objs = C_QuestLog and C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)
-        if objs and #objs > 0 then
+        -- (26.53.140) Its quest from start to hand-in, each step with its place, not the objectives' names alone (QuestTip.lua).
+        local steps = ns.questTip.Lines(id, { hint = false })
+        if #steps > 0 then
             tt:AddLine(" ")
-            for _, o in ipairs(objs) do
-                if o.text then
-                    if o.finished then tt:AddLine("  " .. o.text, 0.4, 0.9, 0.4, true)
-                    else tt:AddLine("  " .. o.text, 0.85, 0.85, 0.85, true) end
-                end
-            end
+            for _, l in ipairs(steps) do tt:AddLine("  " .. l, 1, 1, 1, true) end
         end
         local text = questText(id)
         if text then

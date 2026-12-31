@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.139; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.140; unchecked)
+- [ ] (26.53.140) Open the map with its quest list and point at a quest of yours; then the same quest on the objective tracker. **See:** "Flow's steps" beside the game's tooltip (on the tracker alone, Flow's only, under the quest's name): Start, each objective, Hand in with who, zone and distance, "next" on one, the Flow Router's numbers. It goes when the mouse does. Hold Ctrl: map spots, XP. Once in a fight. Then `/reload`: "Blocked actions" is empty, and "quest text" in the diagnostics says both were heard. **(unchecked)**
+- [ ] (26.53.140) Read a Craftsman's Writ, or open any quest at a giver, and don't accept. **See:** "Hand in: who, zone, how far. Point here for all its steps." over the quest window; pointing at it lists them. Close it and talk to a vendor: the line is gone. **(unchecked)**
+- [ ] (26.53.140) Open Flow Quest Log and point at quests, one far above your level among them. **See:** the steps in the panel at its foot, all inside the window, and why one isn't on your route. **(unchecked)**
 - [ ] (26.53.139) With "Special Deliveries" at 1/3 and writs in your bags or log, `/reload` (press x back first if "Only this quest" is on). **See:** no step to Ash'alari, Dokimi or any other customer, nothing to buy for a writ, and no crossing waits; the locked step says "left to you: ...", with each writ's cost and customer. **(unchecked)**
 - [ ] (26.53.139) Right-click that locked step, "Add to my custom route". **See:** within some seconds steps to buy the cheapest writs and what they ask for, each at 1g or less, then their customers; nothing at Dokimi before all are done. Take it off again: they go. **(unchecked)**
 - [ ] (26.53.139) Point at a writ. **See:** one line with its customer, what it asks for and what it sells for; more with Ctrl. Read it with auto accept on. **See:** its quest isn't taken, and the line over the action bars says why. **(unchecked)**

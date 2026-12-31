@@ -684,6 +684,7 @@ ns:On("UI_SCALE_CHANGED", screenChanged)
 -------------------------------------------------------------------------------
 function QT.Lines()
     local function has(v) return v ~= nil and "yes" or "no" end
+
     local out = { string.format("Flow Quest Text: %s; %s", QT.Kept() and "kept open" or "closed",
         panel and string.format("on the log's %s%s, %d wide, text %d high in %d", tostring(panel.side or "?"), panel.room == false and " (no room: the log is held in)" or "",
             panel:GetWidth() or 0, panel.body:GetHeight() or 0, panel.scroll:GetHeight() or 0) or "not opened this session") }
@@ -702,5 +703,6 @@ function QT.Lines()
         end
     end
     if #QT.reads == 0 then out[#out + 1] = "  no quest read this session" end
+    out[#out + 1] = ns.questTip.DumpLine()   -- (26.53.140: pointing at the game's own quest lists)
     return out
 end

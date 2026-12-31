@@ -293,10 +293,10 @@ local function rowTip(self)
     ns.Tip(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(string.format("%d. %s%s", r.n, tostring(r.name), r.level and string.format(" (level %d)", r.level) or ""), 1, 1, 1)
     GameTooltip:AddLine(QL.WORDS[r.state] or "", 0.8, 0.8, 0.8)
-    if r.giver then
-        GameTooltip:AddLine("From " .. r.giver .. (r.zone and (", " .. r.zone) or ""), 0.8, 0.8, 0.8, true)
-    end
-    GameTooltip:AddLine("quest " .. tostring(r.id), 0.5, 0.5, 0.5)
+    local more = ns.nav.MoreHeld()
+    for _, l in ipairs(ns.questTip.Lines(r.id, { more = more })) do GameTooltip:AddLine(l, 1, 1, 1, true) end   -- (26.53.140)
+    ns.stepTip.Keep(self)
+    if more then GameTooltip:AddLine("quest " .. tostring(r.id), 0.5, 0.5, 0.5) end
     GameTooltip:AddLine("Click: what this part asks, and where to go for it.", 0.4, 0.87, 0.4, true)
     GameTooltip:Show()
 end
