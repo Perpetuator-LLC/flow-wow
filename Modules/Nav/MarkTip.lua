@@ -50,7 +50,7 @@ function MK.Why(ctx)
     if ctx.optional then out[#out + 1] = "optional" end
     if ctx.profession == "minimap" then out[#out + 1] = "profession step, on the minimap only"
     elseif ctx.profession then out[#out + 1] = "profession step, beside the route" end
-    if ctx.hidden then out[#out + 1] = ctx.hiddenUntil and ("you hid it for a while: " .. ctx.hiddenUntil) or "you hid it" end
+    if ctx.hidden then out[#out + 1] = ctx.hiddenUntil and ("you skipped it for a while: " .. ctx.hiddenUntil) or "you skipped it" end
     return out
 end
 

@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.111; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.112; unchecked)
+- [ ] (26.53.112) Right-click a step on the map, in the Flow Router, in the Flow Tracker and on the arrow. **See:** one "Skip this step" with a pull-out (Until cleared, For 30 minutes, For 2 levels), its words white like the lines beside it, and no "Hide this step" or "Later: ...". Bank, trainer or repair step: "Not here: use another" right under it. **(unchecked)**
+- [ ] (26.53.112) Click each of the three on a step you don't mind losing. **See:** the route moves on; the first says nothing, the others say in chat when it's back. "Show skipped steps" at the end of the Flow Router's list has all three, a click there clears one, "Clear all skips" in the route menu the rest. `/flow nav skipped` lists them. What you had hidden before the update is still on that list. **(unchecked)**
 - [ ] (26.53.111) Point at something you've seen at both auction houses (Silk Cloth), away from a neutral town, then with Ctrl. **See:** "Auction (Horde): ..." (or Alliance) under the game's Sell Price and nothing of the neutral house; with Ctrl "Auction (Neutral): ..." right under it, and below, every auction line begins with its house. **(unchecked)**
 - [ ] (26.53.111) The same in Booty Bay, on the dock, at the auctioneer with the window open, and again just after closing it; then in Grom'gol. If you pass there, in Gadgetzan and Everlook. **See:** both lines without Ctrl in the town, your own side's always first; one line in Grom'gol. **(unchecked)**
 - [ ] (26.53.111) Alt + click an item seen at both houses, then one seen at only one. **See:** an orange and a violet line, each with its name at its end, nothing over anything else; the words above say whose they are and don't touch the chart; pointing at a dot names the house; your posts have a ring in their house's colour. With one house one line, still named. **(unchecked)**
@@ -199,7 +201,7 @@ master. Parts 1 to 4 are the ones that must pass.
   Leave the list. **See:** the map is as it was. Then `/reload` and read "--- pauses". **See:** no "world map (full redraw)" and no "minimap areas". **(unchecked)**
 - [ ] (26.53.72) With the map open, finish or pick up a quest; then shut the map, do another, and open it. **See:** the list ends on the new route each time, with no row of the old one left under it; opened, the first step is right at once. Scroll
   the list, fold a heading, switch the drawer's tabs, resize the map. **See:** rows, tabs and badges sit where they should. **(unchecked)**
-- [ ] (26.53.72) Hide a step from its menu, hide one for 2 levels, bring one back, and tick a kind of step off and on. **See:** the route follows within a second or two, with no pause at the click. **(unchecked)**
+- [ ] (26.53.72) Skip a step from its menu, skip one for 2 levels, clear a skip, and tick a kind of step off and on. **See:** the route follows within a second or two, with no pause at the click. **(unchecked)**
 - [ ] (26.53.72) When the route says to fly or take a zeppelin, walk toward it until you're within 150 yd, then wander 200 to 400 yd about town for two minutes. **See:** the step stays first (a step beside you may go in between, and it comes back).
   Then pick another step. **See:** it goes. "--- broken promises" has no new "gone". **(unchecked)**
 
@@ -1258,9 +1260,9 @@ master. Parts 1 to 4 are the ones that must pass.
   link in Flow Improvements (its tooltip's heading changes with Ctrl), a dungeon's menu ("Add this dungeon to my
   custom route"), Flow Quest Line's button ("Add what's left ...") and the Flow Router's ^ with Ctrl. **See:** the words
   change as Ctrl goes down and up, a click adds beside what's there (on a custom route), a Ctrl+click leaves only what you clicked.
-- [ ] (26.51.19) Right-click a step: "Later: hide for 2 levels" under "Later: hide for 30 minutes". Click it. **See:**
-  chat says the level it's back at; with "Show hidden steps" in the Flow Router it reads "(back at level N)";
-  `/flow nav hidden` says the same. Level up twice. **See:** the step is back on the route at the level, no `/reload`.
+- [ ] (26.51.19) Right-click a step: "Skip this step", "For 2 levels". Click it. **See:**
+  chat says the level it's back at; with "Show skipped steps" in the Flow Router it reads "(back at level N)";
+  `/flow nav skipped` says the same. Level up twice. **See:** the step is back on the route at the level, no `/reload`.
 - [ ] (26.51.18) As a cat, press button 2's key (Ferocious Bite) with no combo points, then at once button 1's key.
   **See:** `/flow audit` keeps no new "button 2 ... cast Claw" line, and Flow Problems gets no new "press" entry.
 - [ ] (26.51.18) Cast Thorns from button 4's Alt, then `/reload`. **See:** if a lower rank went off, Flow Problems'
@@ -1432,7 +1434,7 @@ master. Parts 1 to 4 are the ones that must pass.
 ## 0o. A bank that's sometimes an auctioneer; "Not here: use another" (0.35.1012; unchecked)
 
 - [ ] At the Crossroads with a "take ... out of your bank" step, the auctioneer standing there. **See:** the step goes to Thunder Bluff or Orgrimmar, not the Crossroads; target the auctioneer there: "The Crossroads' banker is an auctioneer now: next bank ..., N yd".
-- [ ] Right-click a bank step on the arrow (and in Flow Tracker). **See:** "Not here: use another" under "Hide this step"; click: "... isn't here: ... Next bank: ..." and the step points at the next bank. `/reload` puts that NPC back.
+- [ ] Right-click a bank step on the arrow (and in Flow Tracker). **See:** "Not here: use another" under "Skip this step"; click: "... isn't here: ... Next bank: ..." and the step points at the next bank. `/reload` puts that NPC back.
 - [ ] `/reload`, `tools\read-diag.ps1`. **See:** "places with two services" names Uninspected Shipment / Auctioneer Quickcoin, the times seen, "schedule: none..." (or the hours), and where the bank step goes.
 
 ## 0n. Developer mode and gear set marks (0.35.1008; unchecked)
@@ -1746,8 +1748,8 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] 20. **(0.35.807, 0.35.852, 0.35.880, 0.35.909)** Follow a "Fly from A to B" step: walk to
   the flight master, open the map, fly. **See:** the step doesn't change as you arrive at the
   flight master; after landing the step you flew for is first and stays first.
-- [ ] 21. **(0.35.871)** Right-click a step, "Later: hide for 30 minutes". **See:** the route moves
-  on; `/flow nav hidden` lists it; it's back half an hour later (or `/flow nav unhide`).
+- [ ] 21. **(0.35.871)** Right-click a step, "Skip this step", "For 30 minutes". **See:** the route moves
+  on; `/flow nav skipped` lists it; it's back half an hour later (or `/flow nav unskip`).
 - [ ] 22. **(0.35.768, 0.35.773, 0.35.775)** When the route next sends you by zeppelin or boat.
   **See:** a "Zeppelin to ..." step at the tower before the step it's for; after landing that
   step stays first; the way back waits while there's more to do on this side.

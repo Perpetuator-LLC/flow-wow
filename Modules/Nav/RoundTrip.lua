@@ -217,7 +217,7 @@ end
 --   for), here (a step here to come back for), go, back (RT.Leg's answers), done (the last trip made) }
 function RT.WhyNot(trip, i)
     if i.party then return "your party's shared route leads" end
-    if i.hidden then return "you hid it (unhide it in the Flow Router)" end
+    if i.hidden then return "you skipped it (" .. ns.nav.CLEAR_SKIP .. ")" end
     if not i.crossings then return "crossings are unticked (Flow menu, Route)" end
     if i.set then return "you're moving to that continent anyway: it's done once you're there" end
     if not i.here then return "nothing is left to come back to here: the crossing takes you there" end
@@ -440,7 +440,7 @@ function RT.Cut(list)
         if g ~= mine and not taken[g.key] and ns.picks.Is(g.key) and N.AwayCont(g, me.cont) == nil and #(g.points or {}) > 0 then picked = g end
     end
     if picked then RT.End("you picked " .. tostring(picked.text or picked.key)) return list end
-    if (nav().hidden or {})[RT.BACK] then nav().hidden[RT.BACK] = nil; RT.End("you hid the way back") return list end
+    if (nav().hidden or {})[RT.BACK] then nav().hidden[RT.BACK] = nil; RT.End("you skipped the way back") return list end
     if not back then RT.End("no way back is known") return list end
     local out, deps, fresh, far = {}, {}, {}, {}
     for _, g in ipairs(list) do

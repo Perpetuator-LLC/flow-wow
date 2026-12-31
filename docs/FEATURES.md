@@ -119,6 +119,7 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.112** "Skip this step" in place of three "hide" entries, with a pull-out: Until cleared, For 30 minutes, For 2 levels (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **26.53.95** Under "On your way" a left click opens a menu with your custom route first, Ctrl to set it; "Open it" is on the right click (not checked in game yet). *Click a row under "On your way" in the Flow Router or the Flow Tracker*
 - **26.53.91** At a step the arrow says what to do and with whom: "Talk to Nerrist", "Open the mailbox", "At the fire: cook it here", in place of "You're here" (not checked in game yet). *Just happens, at the step.*
 - **26.53.103** What your crafting plan counts on is never sold: Flow Seller, the bank and Flow Auctions keep a material by the plan's own count, and up to two stacks more while you hold too little of the next one (not checked in game yet). *Just happens; "Not now" as a craft's aim keeps nothing*
@@ -174,7 +175,7 @@ list to walk through.
 - **26.51.28** A craft step whose materials lie in your bank gets "Bank: take out ..." before it (Flow Banker's Withdraw, "Not here: use another"), and says where they are; Well Fed food (Get my XP bonuses) is on the route only when the trip is worth the buff, about 315 yd a dish (not checked in game yet). *The route; Flow Router; `/flow diag` "--- craft bank"*
 - **26.51.21** A picked zone with nothing left at your level is "done for now": it leaves the Flow Router's "Finishing ... first" line (the zones you're working, by name, at most three) and is marked in the Zones list; its tick stays and it comes back by itself; all done: the next suggested zone (not checked in game). *Flow Router, Route, Zones; `/flow zones`*
 - **26.51.19** Every "Add to my custom route" says so, and with Ctrl held reads "Set as my custom route (clears it first)": Ctrl+click clears your custom route first (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker); the step card; Flow Improvements' links; a dungeon's menu; Flow Quest Line; Ctrl+click a Flow Router ^*
-- **26.51.19** Later: hide a step for 2 levels; it comes back by itself when you reach the level (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
+- **26.51.19** Skip a step for 2 levels; it comes back by itself when you reach the level (not checked in game yet). *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **26.51.8** The ^ on a step puts it first, nothing left over once it's done (since 26.52.101 the route says Custom route meanwhile); Ctrl+click clears the route down to that step (a Custom route of its quest line). *Flow Router: a step's ^; right-click a step in Flow Router or Flow Tracker: Do this first*
 - **0.35.1049** A profession trainer whose window lists nothing clears "see what you can learn" at once, until your skill rises 25 points or your cap goes up; the step names the recipes it means (not checked in game). *Just happens, at the trainer*
 - **0.35.1043** A spell your class trainer shows red until you take its talent (Insect Swarm, Lacerate) stays out of Flow Improvements and the class trainer step until you take the talent (not checked in game). *Just happens; Flow Talents says it on the talent*
@@ -197,7 +198,7 @@ list to walk through.
 - **0.35.931** Changing your route yourself is never counted against Flow. *Just happens*
 - **0.35.927** The route keeps its word over a logout: the step first when you logged out is first when you log in. *Just happens*
 - **0.35.880** A flight you take, or stand at, keeps the step it was for. *Just happens*
-- **0.35.871** Later: hide a step for 30 minutes. *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
+- **0.35.871** Skip a step for 30 minutes. *Right-click a step (map, Flow Router, Flow Tracker, the arrow)*
 - **0.35.862** A /reload no longer changes where the route sends you. *Just happens*
 - **0.35.852** The route settles before it shows a new first step; it doesn't change its mind at the flight master. *Just happens*
 - **0.35.824** Flow learns the game's flight routes from each flight map you open ("Ratchet via Crossroads"). *Open a flight map*
@@ -232,7 +233,7 @@ list to walk through.
 - **0.35.19** The arrow: points to the next step, with its name, distance and time; Modern, 3D or Flat. *`/flow nav arrow modern|3d|flat`, `/flow nav arrowcolor`; Flow Settings, Finding your way*
 - **0.33.1** Flow Router: the route as a list beside the world map, with the route menu. *The square button by the map's quest log button*
 - **0.26.0** Most XP first, or the shortest path. *`/flow nav xp on|off`, `/flow nav sort <key>`*
-- **0.24.0** Hide a step, and bring hidden ones back. *Right-click a step; `/flow nav hidden`, `/flow nav unhide`*
+- **0.24.0** Skip a step, and clear your skips. *Right-click a step; `/flow nav skipped`, `/flow nav unskip`*
 - **0.22.0** Flow Tracker: your next steps on screen; click a step for its card. *`/flow tracker on|off|dock|undock|flow|fold|here|next`*
 - **0.19.0** Hearthstone steps, and "set your hearthstone here" where your route is. *`/flow hearth on|off`*
 - **0.17.3** The route: your whole trip planned, objectives, hand-ins, pick-ups, trainers, vendors, in one order. *`/flow nav`, `/flow nav why`, `/flow nav on|off`*

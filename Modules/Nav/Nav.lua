@@ -1265,9 +1265,9 @@ function N:Collect(gathered, rest)
     -- Inside a dungeon: only its quests (Dungeons.lua).
     if ns.dungeons then list = ns.dungeons:FilterInside(list) end
     left("inside", list)
-    -- Steps you hid (right-click on the map) stay out of the route; they're
-    -- kept in N.hiddenGoals so the map panel can list and unhide them.
-    -- (0.35.871) A step hidden for a while (Later: N:HideFor) comes back on its own when its time is up.
+    -- Steps you skipped (right-click on the map) stay out of the route; they're
+    -- kept in N.hiddenGoals so the map panel can list them and clear the skip.
+    -- (0.35.871) A step skipped for a while (N:HideFor) comes back on its own when its time is up.
     local hidden = ns.db.nav.hidden or {}
     N.ExpireHidden(hidden, time(), N.LevelNow())   -- (26.51.18: and one hidden for 2 levels at its level)
     local shown, hiddenGoals = {}, {}
@@ -1345,8 +1345,8 @@ function N:Collect(gathered, rest)
         local okL, keptL, heldL = pcall(ns.leanLog.Hold, shown, picked)
         if okL then shown, leanHeld = keptL, heldL else ns:Log("nav", "lean log: " .. tostring(keptL)) end
     end
-    -- A step that waits for one you hid (a quest's hand-in, its objective
-    -- hidden) can't be done yet either: off the route, with the reason
+    -- A step that waits for one you skipped (a quest's hand-in, its objective
+    -- skipped) can't be done yet either: off the route, with the reason
     -- (0.35.240: "Turn in: Centaur Bracers" at 10/15, its collect step hidden).
     local waiting
     shown, waiting = N.HoldForHidden(shown, hiddenGoals)
@@ -1603,13 +1603,13 @@ end
 
 local function stepName(g) return g.text or g.title or g.key end
 
--- Pure: steps that come after a step you hid (goal.deps) leave the route
+-- Pure: steps that come after a step you skipped (goal.deps) leave the route
 -- too, blocked with the reason; and so on down the chain. Returns kept, held.
 function N.HoldForHidden(shown, hiddenGoals)
     local off = {}
     for _, g in ipairs(hiddenGoals or {}) do off[g.key] = g end
     return holdChain(shown, off, function(wait)
-        return "first: " .. stepName(wait) .. " (you hid that step: unhide it in the Flow Router)", "its step is hidden"
+        return "first: " .. stepName(wait) .. " (you skipped that step: " .. N.CLEAR_SKIP .. ")", "its step is skipped"
     end)
 end
 
@@ -2789,7 +2789,7 @@ function N:Hide(key)
     if not key then return end
     ns.db.nav.hidden = ns.db.nav.hidden or {}
     ns.db.nav.hidden[key] = true
-    N.Ticked("a step you hid")   -- (26.53.72: a source a frame, as for a tick; gathered whole in the click it was one frame of 118 ms)
+    N.Ticked("a step you skipped")   -- (26.53.72: a source a frame, as for a tick; gathered whole in the click it was one frame of 118 ms)
 end
 
 -- Pure: a step you can't pay for waits, and says what it needs. -> true when it does
@@ -2868,6 +2868,7 @@ function N.HoldUnpayable(kept, blocked)
     return out
 end
 
+-- The player's word for all of this is "skip" (26.53.112); the code and the saved data (nav.hidden) keep "hidden".
 -- (0.35.871) "Instead of just hide, hide the step for 30 minutes": a step you can't do yet (a giver who
 -- walks a caravan's road and isn't back, a mob that's been killed) comes back by itself.
 N.LATER_SECS = 30 * 60
@@ -2909,9 +2910,9 @@ function N:HideFor(key, secs)
     if ns.db.nav.hidden[key] == true then return end   -- (hidden for good already: that stays)
     local back = time() + secs
     ns.db.nav.hidden[key] = back
-    ns:Print(string.format("hidden for %d minutes: it's back on the route at %s (or unhide it in the Flow Router)", math.floor(secs / 60 + 0.5), date("%H:%M", back)))
-    C_Timer.After(secs + 1, function() N.planDirty = true; N.RequestCollect("a step hidden for a while is back") end)
-    N.Ticked("a step you hid")
+    ns:Print(string.format("skipped for %d minutes: it's back on the route at %s (or %s)", math.floor(secs / 60 + 0.5), date("%H:%M", back), N.CLEAR_SKIP))
+    C_Timer.After(secs + 1, function() N.planDirty = true; N.RequestCollect("a step skipped for a while is back") end)
+    N.Ticked("a step you skipped")
 end
 -- (26.51.18) Hidden until you're N.LATER_LEVELS levels higher. -> the level it's back at, or nil.
 function N:HideLevels(key, levels)
@@ -2921,23 +2922,26 @@ function N:HideLevels(key, levels)
     if ns.db.nav.hidden[key] == true then return nil end   -- (hidden for good already: that stays)
     local at = N.LevelNow() + levels
     ns.db.nav.hidden[key] = { level = at }
-    ns:Print(string.format("hidden for %d levels: it's back on the route at level %d (or unhide it in the Flow Router)", levels, at))
-    N.Ticked("a step you hid")
+    ns:Print(string.format("skipped for %d levels: it's back on the route at level %d (or %s)", levels, at, N.CLEAR_SKIP))
+    N.Ticked("a step you skipped")
     return at
 end
--- The menu entry next to "Hide this step".
-function N.LaterItem(g)
-    return { text = "Later: hide for 30 minutes", func = function() N:HideFor(g and g.key) end }
+-- (26.53.112) "Let's change 'hide this step' to skip this step, and can it have the pull out 'Until cleared', 'For 30
+-- minutes', 'For 2 levels'." One entry of a step's menu (StepMenu.lua), its three ways beside it (Menu.lua: `entry`). Code
+-- that looks for it goes by `skip`, never by its words. Saved as ever: ns.db.nav.hidden.
+N.CLEAR_SKIP = "clear the skip in the Flow Router"   -- (what the player is told, wherever a reason names a skipped step)
+function N.SkipItem(g)
+    local key = g and g.key
+    return { section = true, entry = true, skip = true, text = "Skip this step", sub = {
+        { text = "Until cleared", tip = "It stays off your route until you clear the skip: click it at the end of the Flow Router's list.",
+            func = function() N:Hide(key) end },
+        { text = "For 30 minutes", func = function() N:HideFor(key) end },
+        { text = "For 2 levels", tip = "It comes back on the route by itself when you reach level " .. (N.LevelNow() + N.LATER_LEVELS) .. ".",
+            func = function() N:HideLevels(key) end },
+    } }
 end
--- (26.51.18) The one beside it: every menu with "Later: hide for 30 minutes" has it under it.
-N.LATER_LEVELS_TEXT = "Later: hide for 2 levels"
-function N.LaterLevelsItem(g)
-    return { text = N.LATER_LEVELS_TEXT,
-        tip = "It comes back on the route by itself when you reach level " .. (N.LevelNow() + N.LATER_LEVELS) .. ".",
-        func = function() N:HideLevels(g and g.key) end }
-end
--- Pure but for the clock's words: /flow nav hidden's lines, each step with when it's back ("back at level
--- 37", "back at 21:40"; nothing for one hidden for good).
+-- Pure but for the clock's words: /flow nav skipped's lines, each step with when it's back ("back at level
+-- 37", "back at 21:40"; nothing for one skipped until you clear it).
 function N.HiddenLines(goals, hidden)
     local out = {}
     for _, g in ipairs(goals or {}) do
@@ -2952,7 +2956,7 @@ ns:On("PLAYER_LEVEL_UP", function(level)
     local hidden = ns.db and ns.db.nav and ns.db.nav.hidden
     if hidden and N.ExpireHidden(hidden, time(), N.LevelNow()) > 0 then
         N.planDirty = true
-        if N.RequestCollect then pcall(N.RequestCollect, "a step hidden for 2 levels is back") end
+        if N.RequestCollect then pcall(N.RequestCollect, "a step skipped for 2 levels is back") end
     end
 end)
 
@@ -8320,7 +8324,7 @@ local function buildArrow()
     end)
     f:SetScript("OnClick", function(_, button)
         if button == "RightButton" then
-            -- Menu: this step, then route and order choices, unhide all.
+            -- Menu: this step, then route and order choices, clear all skips.
             local items = {}
             if current and current.follow then
                 -- Following a party member (Follow.lua).
@@ -9666,7 +9670,7 @@ ns:On("PLAYER_MONEY", function()
     end
 end)
 
--- Per character: the steps you hid, money-blocked steps, your Custom route
+-- Per character: the steps you skipped, money-blocked steps, your Custom route
 -- pick. (Trails, cave entrances and settings stay shared: they're the same
 -- for everyone.) Steps hidden before the split stay hidden for everyone.
 ns:PerCharacter("nav.hidden", { adopt = function(old) return old end })
@@ -9881,18 +9885,18 @@ ns.commands.nav = function(arg)
     elseif arg == "xp" or arg == "xp on" or arg == "xp off" or arg == "distance" then
         ns.xpValue:Set(arg ~= "xp off" and arg ~= "distance")
         ns:Print("route sorting: " .. (ns.xpValue:On() and "most XP first" or "shortest path"))
-    elseif arg == "unhide" or arg == "hidden" then
-        -- Bring back every step you hid (right-click), or list them.
+    elseif arg == "skipped" or arg == "hidden" or arg == "unskip" or arg == "unhide" then
+        -- Clear every skip (a step's right-click menu), or list the steps. (hidden, unhide: the words until 26.53.112.)
         local n = 0
         for _ in pairs(cfg.hidden or {}) do n = n + 1 end
-        if arg == "hidden" then
-            ns:Print(n .. " hidden stop(s):")
+        if arg == "skipped" or arg == "hidden" then
+            ns:Print(n .. " skipped step(s):")
             for _, l in ipairs(N.HiddenLines(N.hiddenGoals, cfg.hidden)) do ns:Print(l) end
-            ns:Print("/flow nav unhide brings them all back")
+            ns:Print("/flow nav unskip clears every skip")
         else
             cfg.hidden = {}
             N.Ticked("steps you brought back")
-            ns:Print(n .. " hidden stop(s) back on the route.")
+            ns:Print(n .. " skipped step(s) back on the route.")
         end
     elseif arg == "arrow modern" or arg == "arrow 3d" or arg == "arrow flat" then
         N:SetArrowStyle(arg:match("^arrow (%w+)$"))
@@ -9970,7 +9974,7 @@ ns.commands.nav = function(arg)
         end
         local nHidden = 0
         for _ in pairs(cfg.hidden or {}) do nHidden = nHidden + 1 end
-        if nHidden > 0 then print(string.format("  hidden by you: %d stop(s) (/flow nav unhide)", nHidden)) end
+        if nHidden > 0 then print(string.format("  skipped by you: %d step(s) (/flow nav unskip)", nHidden)) end
         local labels = N:PlanLabels(N.plan or {})
         local noWhy = {}
         for i, s in ipairs(N.plan or {}) do

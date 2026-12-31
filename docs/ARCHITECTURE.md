@@ -588,7 +588,7 @@ hand-in whose next quest is done in the same place.
 - **What opens** (`LA.Open`): `Q.NextOf` and every quest that asks for this one first (`ns.questPurpose.Follows`), one part ahead, judged by
   `LA.Judge` inside `Q:AsIfHandedIn(id, fn)` (done and out of the log while `fn` runs). It asks the rules there are, never copies:
   `Q:WhyNot`, `L.Hold`, `ns.quests.PickupRules(just)` (`Goals.lua`: the pickups' own ticks and limits), `RM.Ask("refuses")`, the custom route, rivals, zones,
-  `N.CityRiders`, hidden steps, and `ns.quests.QuestGoals` for its steps (a blocked one: not counted). `nav.collect` calls `LA.Look(goals)`; the work is done on later
+  `N.CityRiders`, skipped steps, and `ns.quests.QuestGoals` for its steps (a blocked one: not counted). `nav.collect` calls `LA.Look(goals)`; the work is done on later
   frames, a hand-in each, and kept in `LA.books` until `LA.Stamp()` (level, log, ticks, zones, hidden, mode) is another.
 - **Weighing** (`LA.Weigh`, after the route's own plan: `opts.main`): for each hand-in with a counted quest that shares a place with a step of yours
   (`LA.Shares`: half of either's spots within 200 yd), `LA.Trips` builds both trips from the plan, `LA.Costs` prices the legs they don't share with `P._Far`, and
@@ -1132,6 +1132,7 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
 - A step's right-click menu (`Modules/Nav/StepMenu.lua`, `ns.stepMenu`, 26.53.42): `SM.Items(goal, o)` is the one list of a step's own entries, for the
   map's marks and areas, both windows' rows and the arrow; each adds its extras after it. `SM.AddProf` adds the profession's choices and folds the
   others; `N.OpenProfMenu({ goal, point, prof, owner })` opens both for what a profession's tab, line, arrow or mark shows.
+  "Skip this step" is `N.SkipItem(goal)` (26.53.112), one entry with its three ways in `sub`: find it in a list by `skip`, never by its words. The saved table is still `ns.db.nav.hidden`.
 - The camp you leave from (`B.Camp`, same file, pure, 26.52.66): run after the rule above, for the first `B.LEAVES` long ways
   (`B.FAR`) of the plan. Each leaves from a place: a travel step's own spot, else the first flight master or tower of the
   way (`OPT.air`'s fourth answer), else where the step before leaves you. Within `B.CAMP` yards of it, finished hand-ins

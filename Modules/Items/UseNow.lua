@@ -70,7 +70,7 @@ function UN.Now()
     local p
     UN.set = UN.Of({
         current = N.current and N.current.goal,
-        -- (A hidden step isn't in these: you put it away.)
+        -- (A skipped step isn't in these: you put it away.)
         lists = { N:Goals() or {}, N.profGoals or {}, N.blockedGoals or {} },
         learn = X.Learnables(InCombatLockdown() and true or false),
         count = ns.api.Count,

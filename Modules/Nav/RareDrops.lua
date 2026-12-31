@@ -460,7 +460,7 @@ function RD.Fold(list, o)
     local rare, loose = {}, {}
     for _, g in ipairs(list) do
         local is, _, why, say, well = RD.Is(g, o.judge or judge, o.tally or tally)
-        if is and o.hidden[g.key] then is, why = false, "you hid it"
+        if is and o.hidden[g.key] then is, why = false, "you skipped it"
         elseif is and o.own(g.key) then is, why = false, "you put it first by itself" end
         if is then rare[#rare + 1] = g elseif why then loose[#loose + 1] = { g = g, why = why, say = say, well = well } end
     end

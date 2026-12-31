@@ -341,7 +341,7 @@ function PK.There(e)
     local N = ns.nav
     if e.key then
         if find(N:Goals(), e.key) or find(N.profGoals, e.key) then return "on" end
-        if find(N.hiddenGoals, e.key) then return "gone" end   -- (you hid it)
+        if find(N.hiddenGoals, e.key) then return "gone" end   -- (you skipped it)
         if find(N.blockedGoals, e.key) or find(N.allSteps, e.key) or find(N.alongGoals, e.key) then return "waits" end
         return "gone"
     end

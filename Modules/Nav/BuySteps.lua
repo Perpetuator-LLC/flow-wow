@@ -161,7 +161,7 @@ function BS.MailStep(g, f, points)
     }, #pts > 0 and { "cost", "qty", "npcs", "blockedBy", "blockedShort", "anywhere" } or { "cost", "qty", "npcs", "blockedShort", "anywhere" })
 end
 
--- Pure: the list with each auction step set against what you hold by mail. hidden: { [key] = true }: steps you hid
+-- Pure: the list with each auction step set against what you hold by mail. hidden: { [key] = true }: steps you skipped
 -- take nothing. points(): where mailboxes are (asked only when one is needed).
 -- -> { [index] = the step in its place }, how many changed
 function BS.Plan(list, extraOf, hidden, points)
@@ -293,7 +293,7 @@ end
 
 -- The steps the list is made from: the route's, and the professions' own (kept apart while they have an arrow of their
 -- own, N.profGoals: a skill plan's "Buy 8 ..." never reached the list then). An optional step left off the plan for
--- being out of your way is among them: standing at the auctioneer, it isn't any more. Not a step you hid, nor a
+-- being out of your way is among them: standing at the auctioneer, it isn't any more. Not a step you skipped, nor a
 -- locked one (you can't pay it yet): Flow isn't sending you to buy those; the log names the locked ones.
 function BS.Goals()
     local N, out, seen = ns.nav, {}, {}

@@ -118,7 +118,7 @@ function W.Take(z) return z and (z.take or z.quests) or 0 end
 function W.OtherWords(kinds)
     local parts = {}
     local function say(k, one, many) local n = kinds and kinds[k] or 0 if n > 0 then parts[#parts + 1] = n .. " " .. (n == 1 and one or many) end end
-    say("hidden", "you hid", "you hid")
+    say("hidden", "you skipped", "you skipped")
     say("not", "not for you (it leads to a quest you've done, or its other side is yours)", "not for you (they lead to a quest you've done, or their other side is yours)")
     say("dungeon", "for a dungeon that isn't one of your runs", "for dungeons that aren't one of your runs")
     say("found", "you find, not take from someone", "you find, not take from someone")
@@ -694,7 +694,7 @@ function W.Lines()
         if z.kinds then
             local now = {}
             for _, q in ipairs(z.list or {}) do if q.kind == "take" and #now < 6 then now[#now + 1] = tostring(q.name) end end
-            out[#out + 1] = string.format("      now: %s; after another quest %d, a higher level %d, hidden %d, not for you %d, found %d",
+            out[#out + 1] = string.format("      now: %s; after another quest %d, a higher level %d, skipped %d, not for you %d, found %d",
                 #now > 0 and table.concat(now, ", ") or "none", z.kinds.after or 0, z.kinds.level or 0, z.kinds.hidden or 0, z.kinds["not"] or 0, z.kinds.found or 0)
         end
     end

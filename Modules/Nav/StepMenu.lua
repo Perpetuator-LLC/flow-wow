@@ -7,8 +7,8 @@
 -- profession steps show, and the entries of any other step were written out in five places.
 --
 --   SM.Items(g, o)     what any step's menu begins with: Open it, Add to my custom route (Ctrl: Set as ...), Point the
---                      arrow here, later, hide. The world map's marks and areas, the Flow Router's and Flow Tracker's
---                      rows and the arrow add their own after it.
+--                      arrow here, Skip this step (its ways in a pull-out). The world map's marks and areas, the Flow
+--                      Router's and Flow Tracker's rows and the arrow add their own after it.
 --   SM.AddProf(items)  a profession's step also has that profession's ticks (ProfChoice.lua PC.MenuItems: Focus on it,
 --                      level it or keep what you gather), then one entry for your other professions and one for how
 --                      profession steps show.
@@ -44,9 +44,7 @@ function SM.Items(g, o)
         -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
         N.CustomStepItem(g, o.blocked and not (ns.crossings and ns.crossings.CanLead(g)) or false),
         pointItem(g, o.point),
-        N.LaterItem(g),
-        N.LaterLevelsItem(g),   -- (26.51.18)
-        { text = "Hide this step", func = function() N:Hide(g.key) end },
+        N.SkipItem(g),   -- (26.53.112: until cleared, for 30 minutes, for 2 levels, in its pull-out)
     }
     -- (26.53.53) One that waits for gold: what to do for it.
     if g.unpayable then items[#items + 1] = { text = SM.GOLD, tip = "Flow Auctions' Gold view: what to list, what's still up, and what makes you the most gold an hour.", func = function() ns.goldPlan.Show() end } end
@@ -57,7 +55,10 @@ end
 -- (0.35.786) Its quest line to your custom route, under the step's own entry (the Flow Router's and Flow Tracker's rows).
 function SM.AddLine(items, g)
     local line = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-    if line then table.insert(items, items[2].text == "Open it" and 4 or 3, line) end
+    if not line then return end
+    local at = #items + 1
+    for i, it in ipairs(items) do if it.customAdd then at = i + 1 break end end   -- (by its mark, not its words)
+    table.insert(items, at, line)
 end
 
 -- Pure: which profession a step is for, by its key ("train:Herbalism", "skill:Mining:190", "craft:Cooking:Roast"), or nil.

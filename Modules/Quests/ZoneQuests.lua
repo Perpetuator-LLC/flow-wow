@@ -96,7 +96,7 @@ function ZQ.Word(i)
         if i.heldAt then long = long .. string.format(" It comes back at level %d (or in a group).", i.heldAt) end
         return "held", tostring(i.held), long
     end
-    if i.hidden then return "held", "you took it off the route", "You took it off the route (Flow Router: hidden steps bring it back)." end
+    if i.hidden then return "held", "you skipped it", "You skipped it. To clear the skip, click it at the end of the Flow Router's list." end
     local zone = tostring(i.zoneName or "this zone")
     if i.zoneOn == false then
         return "open", zone .. " isn't one of your zones",

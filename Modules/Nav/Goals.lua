@@ -2432,7 +2432,7 @@ ns:Register("routeKind", "repeatables", { order = 61, default = true, withDungeo
     label = "Repeatable hand-ins (when you carry what they take)", short = "repeatable hand-ins",
     -- (0.35.597: says what it never does: "What I don't want it telling me to do is accept repeatable quests".)
     tip = "On: one step at an NPC with repeatable hand-ins (Mangletooth's Blood Shard blessings), only while you carry or bank what they take and it's on your way. "
-        .. "Skip or hide it when you'd rather keep the items. Flow never asks you to accept a repeatable quest, ticked or not: "
+        .. "Skip it when you'd rather keep the items. Flow never asks you to accept a repeatable quest, ticked or not: "
         .. "quests you do once (for their XP) are quests to pick up, as usual. Off: no repeatable hand-ins either.",
     match = function(g) return g.repeatable == true or (type(g.key) == "string" and g.key:find("^repeat:") ~= nil) end })
 

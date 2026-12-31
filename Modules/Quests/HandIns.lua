@@ -32,7 +32,7 @@ H.STAGES = {
     custom = { state = "you", why = "your custom route leaves it out" },
     party = { state = "you", why = "your route is only a party member's quests now" },
     inside = { state = "wait", why = "you're in a dungeon: it's back on your route once you're out" },
-    hidden = { state = "you", why = "you hid its step (unhide it in the Flow Router)" },
+    hidden = { state = "you", why = "you skipped its step (" .. ns.nav.CLEAR_SKIP .. ")" },
     order = { state = "you", why = "what your route is set to go for leaves it out (Flow Router)" },
     round = { state = "wait", why = "you're on a trip there and back: it's on your route again once you're home" },   -- (RoundTrip.lua)
     held = { state = "none", why = "its step is held" },
@@ -111,7 +111,7 @@ function H.Stand(i)
             local name = H.CrossingName(i.crossing)
             return "wait", "waits for your crossing (" .. name .. ")", name
         end
-        if i.crossingHidden then return "you", "you hid the crossing to " .. i.away .. " (unhide it in the Flow Router)" end
+        if i.crossingHidden then return "you", "you skipped the crossing to " .. i.away .. " (" .. ns.nav.CLEAR_SKIP .. ")" end
         if i.crossingsOff then return "none", "it's in " .. i.away .. ", and crossings are unticked (Flow menu, Route)" end
         return "none", "it's in " .. i.away .. ", and Flow knows no way over from here"
     end

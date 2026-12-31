@@ -12,7 +12,7 @@
 --
 --   1. What a hand-in opens (LA.Open): the next in its line and every quest that asks for it first (Purpose.lua),
 --      judged as if it were handed in, by the same rules as any quest: Q:WhyNot, the pickups' ticks and limits
---      (Goals.lua PickupRules), its steps as Flow would make them (QuestGoals), your zones, what you hid, rivals.
+--      (Goals.lua PickupRules), its steps as Flow would make them (QuestGoals), your zones, what you skipped, rivals.
 --      One that would be on your route is "counted". One part ahead, no more. Worked out off the plan, a hand-in at
 --      a time, and kept until your log, level or choices change (LA.Stamp).
 --   2. Is a step of yours in the same place (LA.Shares)? Then two trips are set against each other (LA.Trips): that
@@ -86,7 +86,7 @@ end
 local function stepOff(g)
     if g.blockedBy then return tostring(g.blockedBy) end
     if g.cost and g.cost > ns.mounts.Have() then return "it needs " .. ns.Money(g.cost) end   -- (26.53.17: a lesson to pay for)
-    if (ns.db.nav.hidden or NONE)[g.key] then return "you hid it" end
+    if (ns.db.nav.hidden or NONE)[g.key] then return "you skipped it" end
     local zone = ns.nav.GoalZone(g)
     if zone and not ns.nav.ZoneOn(zone) then return tostring(ns.nav.ZoneNameOf(zone)) .. " isn't one of your zones" end
     return nil
@@ -114,7 +114,7 @@ function LA.Judge(id, from, before)
     if not rules then return no("no quests to pick up, by your ticks") end
     local ok, why = rules.wants(q)
     if not ok then return no(why) end
-    if (ns.db.nav.hidden or NONE)["pickup:" .. id] then return no("you hid it") end
+    if (ns.db.nav.hidden or NONE)["pickup:" .. id] then return no("you skipped it") end
     local planned = ns.flowPlan.Wants(id)
     local refused = not planned and ns.routeMode.Ask("refuses", id)
     if refused then return no(refused) end

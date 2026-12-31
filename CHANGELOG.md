@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.112
+
+Not checked in game yet:
+
+- **"Skip this step" is one entry now, with a pull-out:** "Until cleared", "For 30 minutes" and "For 2 levels". It takes the place of "Hide this step" and the two "Later: hide ..." entries, in every menu a step has: the map, Flow Router, Flow Tracker and the arrow. The three do just what they did.
+- **Flow says "skipped" and "clear the skip" everywhere you read about it:** in chat, in the tooltips, in the Flow Router ("Show skipped steps", "Clear all skips") and where it says why a step is off your route. What you had hidden before is still skipped.
+- **`/flow nav skipped` lists them and `/flow nav unskip` clears them all.** `/flow nav hidden` and `/flow nav unhide` still work.
+
 ## 26.53.111
 
 Not checked in game yet:

@@ -37,7 +37,7 @@ ns:Register("test", "hand-ins: no cut of the route takes a finished quest's hand
     t:ok(keysOf(N.HoldTurnIns({ flown, wait }, { fly }))["987654304:done"], "a flight you can't pay: the finished one stays")
     local on, held = N.HoldForDropped({ flown, wait }, { [fly.key] = fly })
     t:ok(#on == 1 and on[1] == flown and #held == 1, "a flight off the route: the same, and the other waits")
-    t:eq(#N.HoldForHidden({ flown }, { fly }), 1, "a flight you hid: the same")
+    t:eq(#N.HoldForHidden({ flown }, { fly }), 1, "a flight you skipped: the same")
     -- The planner's cut: 40 steps nearer than an old quest's hand-in.
     local me = { cont = 1, wx = 0, wy = 0, map = 1 }
     local goals = {}
@@ -96,7 +96,7 @@ ns:Register("test", "hand-ins: one behind a crossing says so, and only one with 
     t:eq(s({ routed = true }), "wait", "here, not on the plan yet: it comes")
     state, why = s({ routed = true, away = where, crossingsOff = true })
     t:ok(state == "none" and why:find("unticked", 1, true) ~= nil, "crossings unticked: no way, and why: " .. tostring(why))
-    t:eq(s({ routed = true, away = where, crossingHidden = true }), "you", "a crossing you hid: your choice")
+    t:eq(s({ routed = true, away = where, crossingHidden = true }), "you", "a crossing you skipped: your choice")
     state, why = s({ off = { stage = "held", goal = { blockedBy = "Flow doesn't know where it's handed in." } } })
     t:ok(state == "none" and why == "Flow doesn't know where it's handed in", "held: its own reason: " .. tostring(why))
     for _, stage in ipairs({ "kinds", "run", "custom", "party", "hidden" }) do t:eq(s({ off = { stage = stage } }), "you", stage .. ": your choice") end

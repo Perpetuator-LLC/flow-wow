@@ -2,7 +2,7 @@
 -- with counts, turn-ins, quests to accept, trainers...; they drop off as you
 -- finish them), or your next steps as on the map (right-click its title).
 -- Click a step to open it (the quest, or the map at that step); right-click a
--- step for its menu (hide, route, order).
+-- step for its menu (skip, route, order).
 -- Changing the route itself is done on the world map (click a step there).
 --
 -- Open or fold it with its header. It and Questie's tracker are separate:

@@ -4230,10 +4230,10 @@ ns:Register("test", "click: Flow Tracker rows open the menu on right-click", fun
     t:ok(menuShown(), "menu on screen")
     local hideEntry, oldName = false, false
     for _, it in ipairs(ns.menu.items or {}) do
-        if it.text == "Hide this step" then hideEntry = true end
+        if it.skip then hideEntry = it.text == "Skip this step" end
         if it.text and it.text:find("^Move on") then oldName = true end
     end
-    t:ok(hideEntry, "it has \"Hide this step\"")
+    t:ok(hideEntry, "it has \"Skip this step\"")
     t:ok(not oldName, "no \"Move on\" entry")
     closeMenu()
 end)
@@ -10191,7 +10191,7 @@ ns:Register("test", "menu: sections after the first fold into one row each", fun
     local M = ns.menu
     local items = {
         { title = true, text = "This step" },
-        { text = "Open it" }, { text = "Hide this step" },
+        { text = "Open it" }, { text = "Skip this step" },
         { sep = true },
         { title = true, text = "Order" },
         { text = "Most XP", radio = true, checked = false },
@@ -10205,7 +10205,7 @@ ns:Register("test", "menu: sections after the first fold into one row each", fun
     }
     local shown = M.Fold(items)
     t:eq(#shown, 7, "the step's own entries, a line, and one row per later section")
-    t:ok(shown[1].title and shown[2].text == "Open it" and shown[3].text == "Hide this step", "the first section stays open")
+    t:ok(shown[1].title and shown[2].text == "Open it" and shown[3].text == "Skip this step", "the first section stays open")
     t:ok(shown[4].sep, "a line under it")
     t:ok(shown[5].section and shown[5].text == "Order" and #shown[5].sub == 2, "Order: one row, two entries inside")
     t:ok(shown[6].section and shown[6].text == "Route includes" and #shown[6].sub == 3, "Route includes: one row")
@@ -13416,7 +13416,7 @@ end)
 
 -------------------------------------------------------------------------------
 -- 0.35.226: Route includes: the dungeon key's tick, and lines above Select
--- all and Unhide all steps.
+-- all and Clear all skips.
 -------------------------------------------------------------------------------
 
 ns:Register("test", "click: Route includes has the dungeon key's tick and its two lines", function(t)
@@ -13434,11 +13434,11 @@ ns:Register("test", "click: Route includes has the dungeon key's tick and its tw
     local at = {}
     for i, it in ipairs(sec) do
         if it.text == "Select all" then at.select = i end
-        if type(it.text) == "string" and it.text:find("^Unhide all steps") then at.unhide = i end
+        if type(it.text) == "string" and it.text:find("^Clear all skips") then at.unhide = i end
         if type(it.text) == "string" and it.text:find("^Dungeon key above the Flow Tracker") then at.key = i end
     end
     t:ok(at.select and sec[at.select - 1] and sec[at.select - 1].rule == true, "a line above Select all")
-    t:ok(at.unhide and sec[at.unhide - 1] and sec[at.unhide - 1].rule == true, "a line above Unhide all steps")
+    t:ok(at.unhide and sec[at.unhide - 1] and sec[at.unhide - 1].rule == true, "a line above Clear all skips")
     -- A line inside a section doesn't cut the section in two when the menu folds.
     local folded = M.Fold({ { title = true, text = "This step" }, { text = "Open it" }, { sep = true },
         { title = true, text = "Route includes" }, { text = "Quests", checked = true }, { rule = true }, { text = "Select all" } })
@@ -14017,7 +14017,7 @@ end)
 -- button's alone; the self button is docked unless taken off.
 -------------------------------------------------------------------------------
 
-ns:Register("test", "route: a hand-in whose objective you hid leaves the route with it", function(t)
+ns:Register("test", "route: a hand-in whose objective you skipped leaves the route with it", function(t)
     local N = ns.nav
     local collect = { key = "855:1", text = "Centaur Bracers: 10 -> 15 Centaur Bracers" }
     local turnIn = { key = "855:done", text = "Turn in: Centaur Bracers", deps = { "855:1" } }
@@ -14028,8 +14028,8 @@ ns:Register("test", "route: a hand-in whose objective you hid leaves the route w
     t:eq(#kept, 2, "the hand-in and what follows it are off the route")
     t:ok(kept[1] == other and kept[2] == free, "the rest stays, in order (a hand-in whose objective is done or not hidden too)")
     t:eq(#held, 2, "both are listed as waiting")
-    t:ok(held[1].key == "855:done" and held[1].blockedBy:find("Centaur Bracers: 10 %-> 15", 1) ~= nil, "the reason names the hidden step")
-    t:ok(held[1].blockedBy:find("you hid that step", 1, true) ~= nil, "and says you hid it")
+    t:ok(held[1].key == "855:done" and held[1].blockedBy:find("Centaur Bracers: 10 %-> 15", 1) ~= nil, "the reason names the skipped step")
+    t:ok(held[1].blockedBy:find("you skipped that step", 1, true) ~= nil, "and says you skipped it")
     t:ok(held[1] ~= turnIn and turnIn.blockedBy == nil, "the step itself isn't marked (a copy is)")
     t:eq(held[2].key, "x:after", "down the chain")
     kept, held = N.HoldForHidden({ turnIn, free }, {})
@@ -14120,7 +14120,7 @@ ns:Register("test", "route: what waits for a step off the route, in N:Collect's 
     local in2 = { key = "9103:done", text = "Turn in: Wolves", deps = { "9103:1" } }
     s, held = run({ obj2, in2 }, { [in2.key] = true }, { [obj2.key] = true })
     t:eq(s[in2.key], "hidden", "its objective hidden: it waits, for that reason")
-    t:ok(held[in2.key] and held[in2.key].blockedBy:find("you hid that step", 1, true) ~= nil, "and says so")
+    t:ok(held[in2.key] and held[in2.key].blockedBy:find("you skipped that step", 1, true) ~= nil, "and says so")
     -- Both on the route: nothing waits.
     local obj3 = { key = "9104:1", text = "Boars: 1/8" }
     local in3 = { key = "9104:done", text = "Turn in: Boars", deps = { "9104:1" } }
@@ -20440,7 +20440,7 @@ ns:Register("test", "menu: a section's count is of its top-level ticks", functio
         { text = "      on their own faint arrow", checked = false, minor = true },
         { text = "Dungeon key", checked = true, minor = true },
         { text = "Low-level quests (your custom route instead)", checked = false, disabled = true },
-        { text = "Unhide all steps (0)", disabled = true },
+        { text = "Clear all skips (0)", disabled = true },
     }
     t:eq(M.SectionState(sub), "2 of 3", "ticks that hang off another, and greyed ones, aren't counted")
     t:eq(M.SectionState({ { text = "Show only my waypoint", checked = true, minor = true } }), nil, "a section with only a minor tick says nothing")

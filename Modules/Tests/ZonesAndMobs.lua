@@ -16,7 +16,7 @@ ns:Register("test", "zones: \"to pick up\" is what you can take now; the rest is
     t:eq(kind(4, 39), "level", "over your limit for quest levels")
     t:eq(kind(5), "not", "only leads to a quest you've done")
     t:eq(kind(8), "not", "the other side of one of yours")
-    t:eq(kind(6), "hidden", "you hid it")
+    t:eq(kind(6), "hidden", "you skipped it")
     t:eq(kind(1, 35, false), "found", "nobody gives it")
     t:eq(kind(9), nil, "in your log or done: not counted at all")
     o.leadIn = function(id) return id == 1 and { by = 10 } or nil end
@@ -38,7 +38,7 @@ ns:Register("test", "zones: \"to pick up\" is what you can take now; the rest is
         "Desolace 30-40: 1 to pick up, 8 wait for another quest, 3 above your level", "with one to be had")
     local tip = table.concat(W.TipLines(c), "|")
     t:ok(tip:find("Nothing to pick up now", 1, true) and tip:find("Later: 8 after another quest", 1, true) and tip:find("3 from a higher level", 1, true)
-        and tip:find("Not counted: 2 you hid", 1, true), "its tooltip says why: " .. tip)
+        and tip:find("Not counted: 2 you skipped", 1, true), "its tooltip says why: " .. tip)
     -- A zone you picked with nothing to do now is done for now; one with nothing to start on isn't suggested.
     local work = N.ZoneWork({ [1] = true }, {}, { [1] = c }, nil, function() return "Desolace" end)
     t:ok(work[1].done and work[1].pickup == 0, "nothing to do there now: done for now")

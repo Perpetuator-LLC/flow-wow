@@ -112,9 +112,9 @@ ns:Register("test", "route: a broken promise says whether the step was gone, wai
     local P, RW = ns.planner, ns.routeWatch
     local function g(key) return { key = key } end
     local stops = { { key = "b", goal = g("b") } }
-    with(ns.travelPromise, "gone", { key = "a", why = "you hid it" }, function()
+    with(ns.travelPromise, "gone", { key = "a", why = "you skipped it" }, function()
         local k = P.KeepWhy("a", nil, "b", stops, { g("b") }, {})
-        t:ok(k.code == "gone" and k.text:find("you hid it", 1, true) ~= nil, "not made any more, and why: " .. tostring(k.text))
+        t:ok(k.code == "gone" and k.text:find("you skipped it", 1, true) ~= nil, "not made any more, and why: " .. tostring(k.text))
     end)
     t:eq(P.KeepWhy("a", nil, "b", stops, { g("a"), g("b") }, { a = { code = "sea" } }).code, "gone", "all of it overseas")
     t:eq(P.KeepWhy("a", nil, "b", stops, { g("a"), g("b") }, { a = { code = "after", key = "c" } }).code, "after", "waits for one that isn't planned")

@@ -26,7 +26,7 @@ local topics = {
         "Plans your whole trip: objectives, turn-ins (after their objectives), quests to accept,",
         "trainers, and fishing/gathering when it is on the way. Click for the full plan.",
         "Left-click: details. Right-click: next goal. Learns trails as you walk.",
-        "Right-click a step on the map or in the route list to hide it, or Later to hide it for 30 minutes or for 2 levels (it comes back by itself). To undo: tick \"Show hidden steps\" under the map list and click one, or /flow nav unhide (all of them; /flow nav hidden lists them).",
+        "Right-click a step anywhere and point at Skip this step: until cleared, for 30 minutes or for 2 levels (then it comes back by itself). To clear a skip, click the step at the end of the Flow Router's list; /flow nav unskip clears all of them, /flow nav skipped lists them.",
         "World map: numbered checkpoints with levels \"3 [9]\", quest pickups \"!2\". Hover to preview",
         "  (yellow), click to choose. Advice list rows with an arrow do the same. /flow map on|off",
         "Add to my custom route (the ^ in the Flow Router, or right-click a step, a dungeon, Flow Quest Line): it goes to the top and the rest stays; your route is a Custom route until it's done. Hold Ctrl: Set as my custom route (clears it first).",

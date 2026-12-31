@@ -1563,7 +1563,7 @@ Q.AddQuestItems = addItems   -- (tests)
 
 -- (26.53.70) Is a quest coming up one the route will never send you to, as you've set it? The one judgement for what your
 -- bags keep things for, by the route's own rules: the level it takes (Q.LevelFits, a dungeon's by its dungeon), your
--- Low-level quests tick, and what you took off your route for good.
+-- Low-level quests tick, and what you skipped until you clear it.
 -- Only a refusal that lasts lets things go. Not one that passes: a level or two more (it's judged UPCOMING_LEVELS on, as
 -- far as "coming up" looks), a full log, a part before it, professions mode, a custom route, a zone not ticked now, a
 -- dungeon you haven't picked. Nor one you take by hand: an object's quest, a city's.
@@ -1611,7 +1611,7 @@ end
 -- Pure: why, for the reason your things show.
 function Q.ComingWords(code, name, questLevel)
     name = tostring(name or "a quest coming up")
-    if code == "hidden" then return "you took " .. name .. " off your route" end
+    if code == "hidden" then return "you skipped " .. name end
     name = string.format("%s (level %s)", name, tostring(questLevel or "?"))
     if code == "low" then return name .. " is low-level for you, and those are off your route" end
     return name .. " is too high for you to be sent to"
@@ -1710,7 +1710,7 @@ itemsAnew = function() qiDirty = true end
 function Q.ComingLines()
     local n, by = 0, { high = 0, low = 0, hidden = 0 }
     for _, code in pairs(Q.comingOut) do n, by[code] = n + 1, by[code] + 1 end
-    local out = { string.format("Flow: quests coming up that ask for items: %d; %d of them your route won't send you to, and they keep only what can't be had again (%d too high, %d low-level, %d you took off it)%s",
+    local out = { string.format("Flow: quests coming up that ask for items: %d; %d of them your route won't send you to, and they keep only what can't be had again (%d too high, %d low-level, %d you skipped)%s",
         #coming, n, by.high, by.low, by.hidden, qiRunning and "; being looked at now" or "") }
     local list = {}
     for id, need in pairs(questItems) do

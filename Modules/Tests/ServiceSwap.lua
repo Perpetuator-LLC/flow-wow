@@ -84,10 +84,13 @@ ns:Register("test", "click: Not here: use another re-plans a bank step", functio
     ns.nav.RequestCollect = function() collected = collected + 1 end
     local ok, err = pcall(function()
         local g = { key = "9999:bank", fetch = { [1] = 1 }, npcs = { name }, points = { { map = 1454, x = 0.49, y = 0.69 } } }
-        local items = { { text = "Open it" }, { text = "Hide this step" }, { sep = true } }
+        local items = { { text = "Open it" }, ns.nav.SkipItem(g), { sep = true } }
+        items[2].text = "Whatever it's called"   -- (26.53.112: found by its mark, not its words)
         ns.nav.AddNotHere(items, g)
-        t:eq(items[3] and items[3].text, "Not here: use another", "it sits right after Hide this step")
-        t:eq(#ns.nav.AddNotHere({ { text = "Hide this step" } }, { key = "1234:5" }), 1, "not on a quest step")
+        t:eq(items[3] and items[3].text, "Not here: use another", "it sits right after Skip this step")
+        local whole = ns.stepMenu.Items(g)
+        for i, it in ipairs(whole) do if it.skip then t:eq(whole[i + 1] and whole[i + 1].text, "Not here: use another", "in the step's whole menu too") end end
+        t:eq(#ns.nav.AddNotHere({ ns.nav.SkipItem({ key = "1234:5" }) }, { key = "1234:5" }), 1, "not on a quest step")
         local okC = pcall(items[3].func)
         t:ok(okC, "clicking it doesn't error")
         t:eq(ns.places.CanUse(name, "bank"), false, "the bank is marked not here")

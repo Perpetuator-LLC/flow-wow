@@ -58,7 +58,7 @@ function OR.Reason(f)
     local yours = { quiet = true }
     local function tick(kind) return { kind = kind } end
     if f.profs then return r("professions", "professions mode is on, and quests wait", nil, yours) end
-    if f.hidden then return r("hidden", "you took it off your route", nil, { quiet = true, fix = f.key and { unhide = f.key } or nil }) end
+    if f.hidden then return r("hidden", "you skipped it", nil, { quiet = true, fix = f.key and { unhide = f.key } or nil }) end
     if f.mode then return r("mode", tostring(f.mode), nil, yours) end   -- (26.52.51: Flow Plan)
     if f.custom then return r("custom", "you're on a custom route", "clear it in the Flow Router", yours) end
     if f.runOnly then return r("runOnly", "your route is only your dungeon run", "Flow Router, Dungeons", yours) end
@@ -130,7 +130,7 @@ OR.KIND_FIX = { lowQuests = "to put low-level quests on your route", newQuests =
 function OR.FixWords(fix)
     if type(fix) ~= "table" then return nil end
     if fix.zone then return "to make " .. tostring(fix.name or "it") .. " one of your zones" end
-    if fix.unhide then return "to put it back on your route" end
+    if fix.unhide then return "to clear the skip" end
     return OR.KIND_FIX[fix.kind]
 end
 -- Does it, as its own tick or menu would.

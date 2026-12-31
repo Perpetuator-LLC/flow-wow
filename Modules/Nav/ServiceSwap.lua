@@ -20,7 +20,7 @@
 --     within SW.RADIUS, so its bank was never planned, and a cook in Stranglethorn was sent to the Undercity's. When
 --     both windows opened there on one visit (SW.VISIT), by two NPCs, both stand there: a bank like any other.
 --   * A right-click on a bank, trainer or repair step: "Not here: use another" marks that NPC unusable
---     for that service this session and plans the step to the next one. Hiding a step stays as it was.
+--     for that service this session and plans the step to the next one. Skipping a step stays as it was.
 
 local _, ns = ...
 local SW = {}
@@ -361,12 +361,12 @@ function SW.NotHere(g)
     return true
 end
 
--- Put "Not here: use another" after "Hide this step" in a step's menu (only for a step it can re-plan).
+-- Put "Not here: use another" after "Skip this step" in a step's menu (only for a step it can re-plan).
 function SW.AddNotHere(items, g)
     if not SW.ServiceOf(g) then return items end
     local at = #items + 1
     for i, it in ipairs(items) do
-        if type(it) == "table" and it.text == "Hide this step" then at = i + 1 break end
+        if type(it) == "table" and it.skip then at = i + 1 break end
     end
     table.insert(items, at, { text = "Not here: use another", func = function() SW.NotHere(g) end,
         tooltip = "Nobody here does this right now (a bank that's an auctioneer, a trainer who's away): the step goes to the next one. For this session." })

@@ -176,7 +176,7 @@ ns:Register("test", "zones left: each quest is what it is to you, and those neve
     k = kind({ level = 30 }, { why = function() return "needs", 2 end, opener = function() return { name = "X", never = "race" } end }, 30)
     t:eq(k, "never", "waits for one you can never do")
     t:eq(kind({ level = 38 }, { unpicked = function() return true end }, 45), "dungeon", "for a dungeon you haven't ticked")
-    t:eq(kind({ level = 38 }, { hidden = function() return true end }, 45), "hidden", "you hid it")
+    t:eq(kind({ level = 38 }, { hidden = function() return true end }, 45), "hidden", "you skipped it")
 end)
 
 ns:Register("test", "zones left: the row's words, its tooltip and the diagnostics' split", function(t)

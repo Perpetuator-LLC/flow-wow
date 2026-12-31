@@ -30,7 +30,7 @@ local function near(fn)   -- (what the professions' line shows: this step)
         with(N, "profPlan", { { goal = HERB, point = HERB.points[1] } }, fn)
     end)
 end
-local FIRST = { "Open it", "custom route", ns.stepMenu.POINT, "Later: hide for 30", "Later: hide for 2 levels", "Hide this step" }
+local FIRST = { "Open it", "custom route", ns.stepMenu.POINT, "Skip this step" }
 local function stepFirst(t, items, words, where)
     t:ok(items and items[1].title and items[1].text == words, where .. ": the step's name on top: " .. tostring(items and items[1] and items[1].text))
     for i, text in ipairs(FIRST) do
@@ -91,7 +91,7 @@ ns:Register("test", "step menu: a herb that isn't a step has only the arrow to p
     local items = ns.stepMenu.Prof({ goal = ns.markTip.NodeGoal(SPOT), point = { map = 1, x = 0.3, y = 0.6 } })
     t:ok(items[1].title and items[1].text:find("Liferoot", 1, true), "its name: " .. tostring(items[1].text))
     t:eq(items[2].text, ns.stepMenu.POINT, "the arrow can be pointed there")
-    t:ok(not find(items, "Open it") and not find(items, "Hide this step") and not find(items, "my custom route"), "nothing to open, hide or put on a route")
+    t:ok(not find(items, "Open it") and not find(items, "Skip this step") and not find(items, "my custom route"), "nothing to open, skip or put on a route")
     with(ns.waypoint, "Set", function(_, map, x, y, note) set = { map, x, y, note } end, function() t:runs("the click", items[2].func) end)
     t:ok(set and set[1] == 1 and set[2] == 0.3 and set[3] == 0.6, "the waypoint is at the herb")
     t:ok(find(items, "Keep herbs for Alchemy") ~= nil, "and Herbalism's ticks")
@@ -152,7 +152,7 @@ ns:Register("test", "click: under On your way a left click opens the menu with y
         local items = opened(function() M.ProfLineClick(UIParent, "LeftButton") end)
         t:eq(items and items[1].text, HERB.text, "the professions' line: its step's menu")
         t:ok(items and items[2].text:find("custom route", 1, true) and items[2].customAdd, "the custom route first")
-        t:ok(items and not find(items, "Open it") and find(items, "Hide this step") and find(items, "Focus on Herbalism"), "the rest of it, without Open it")
+        t:ok(items and not find(items, "Open it") and find(items, "Skip this step") and find(items, "Focus on Herbalism"), "the rest of it, without Open it")
         t:ok(M.ProfLineWords({ kind = "step" }):find("custom route", 1, true), "its tooltip says so")
     end)
     local held

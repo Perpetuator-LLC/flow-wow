@@ -160,7 +160,7 @@ ns:Register("test", "quests coming up: silk isn't kept for a quest your route wo
         need.later = true
         t:eq(rule(item()).keepCount, nil, "one that counts later: all of it, as before")
     end)
-    t:eq(Q.ComingWords("hidden", "A Donation", 60), "you took A Donation off your route", "hidden, in words")
+    t:eq(Q.ComingWords("hidden", "A Donation", 60), "you skipped A Donation", "skipped, in words")
     t:eq(Q.ComingWords("low", "A Donation", 12), "A Donation (level 12) is low-level for you, and those are off your route", "low, in words")
     t:runs("the diagnostics' lines", Q.ComingLines)
 end)

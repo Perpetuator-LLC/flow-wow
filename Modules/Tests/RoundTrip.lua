@@ -150,7 +150,7 @@ ns:Register("test", "round trip: over there only the trainer, what's beside it a
     end)
 end)
 
-ns:Register("test", "round trip: picking a step over there, or hiding the way home, ends it", function(t)
+ns:Register("test", "round trip: picking a step over there, or skipping the way home, ends it", function(t)
     local function out(at)
         at.me, at.pick = UC, nil
         ns.db.nav.roundDone = nil
@@ -165,7 +165,7 @@ ns:Register("test", "round trip: picking a step over there, or hiding the way ho
         t:ok(#RT.Cut(list) == 2 and RT.Rec() == nil and not find(RT.Cut(list), RT.BACK), "you picked one there: all of them are back")
         list = out(at)
         ns.db.nav.hidden[RT.BACK] = true
-        t:ok(RT.Cut(list) == list and RT.Rec() == nil and ns.db.nav.hidden[RT.BACK] == nil, "the way home hidden: you stay")
+        t:ok(RT.Cut(list) == list and RT.Rec() == nil and ns.db.nav.hidden[RT.BACK] == nil, "the way home skipped: you stay")
         list = out(at)
         at.hearth, at.casts = 3000, { GLADECAST }
         t:ok(RT.Cut(list) == list and RT.Rec() == nil, "no way home known: nothing is set aside")
@@ -251,7 +251,7 @@ ns:Register("test", "round trip: none when it isn't worth one or the crossing go
         t:ok(why({ pick = "cross:1" }):find("moving to that continent", 1, true) ~= nil, "the crossing picked: " .. tostring(RT.why))
         t:ok(why({ untick = "crossings" }):find("unticked", 1, true) ~= nil, "crossings off: " .. tostring(RT.why))
         ns.db.nav.hidden[RT.GO] = true
-        t:ok(why():find("you hid it", 1, true) ~= nil, "hidden: " .. tostring(RT.why))
+        t:ok(why():find("you skipped it", 1, true) ~= nil, "skipped: " .. tostring(RT.why))
         ns.db.nav.hidden[RT.GO] = nil
         with(ns.nav, "plan", {}, function()
             local line, on = RT.Line("train:class")

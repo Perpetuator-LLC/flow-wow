@@ -130,6 +130,8 @@ ns.menu:Open({
 keeps the menu open. A line that can be ticked and opens a menu of its own takes `opens = true`, `func` (its menu) and
 `tick` (on or off): it's drawn with a box to click, and Ctrl + click on the line ticks too (26.52.81). A menu built from several places goes through a safe builder like `ns.menu:RouteItems()`: one failing
 line mustn't stop it opening.
+One entry with a few ways to do it is `{ section = true, entry = true, text = "Skip this step", sub = { ... } }`: one row that pulls out its `sub`, in plain
+words like the lines beside it (26.53.112). A list built elsewhere finds such an entry by a field of its own (`skip`), never by its words.
 
 A bar's right-click menu (Flow Buffs, Flow Cooldowns) is one list, `X.MenuRows()`, which its `editPane` and its `settingsSection`
 draw too. Its choices of a few are `ns.menu.Radio(kind, choice, text, isOn, set, tip)`, the way it grows

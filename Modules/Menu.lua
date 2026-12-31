@@ -2,7 +2,9 @@
 --   ns.menu:Open(items)   at the cursor
 -- items: { text, func, checked = bool|nil, radio = bool, disabled = bool, right = fn (a right-click),
 --          title = bool, sep = true, stay = bool, tip = "...", refresh = fn,
---          opens = true (it opens a menu of its own), tick = fn (with checked: a box of its own, Menu.Tick) }
+--          opens = true (it opens a menu of its own), tick = fn (with checked: a box of its own, Menu.Tick),
+--          section = true, entry = true, sub = { items } (an entry with a pull-out of its choices, among the first
+--          section's entries: "Skip this step", 26.53.112) }
 -- The first section (the thing you clicked) is shown open; every later
 -- section is one row, and its entries pop out beside the menu when you
 -- point at the row or click it (Menu.Fold).
@@ -467,7 +469,7 @@ layout = function(f, list, items, at)
         if r.box then r.box:SetShown(boxed) end
         r.hl:SetShown(not (isLine or it.title or it.disabled or it.label))
         if not isLine then
-            if it.section then
+            if it.section and not it.entry then   -- (entry: words like its neighbours', not a heading's)
                 local state = Menu.SectionState(it.sub)
                 r.text:SetText("|cffffd200" .. (it.text or "") .. "|r" .. (state and ("  |cff999999" .. state .. "|r") or ""))
             elseif it.title then
@@ -777,12 +779,14 @@ function Menu:Open(items, opts)
     self.shown = Menu.Fold(items)   -- the rows on screen: later sections folded
     -- Each pop-out starts with the way back too.
     if okB and #back > 0 then
-        for _, s in ipairs(self.shown) do
+        for i, s in ipairs(self.shown) do
             if s.section and s.sub then
-                local sub = {}
-                for _, it in ipairs(back) do sub[#sub + 1] = it end
-                for _, it in ipairs(s.sub) do sub[#sub + 1] = it end
-                s.sub = sub
+                local own = {}   -- (a copy: an entry's pull-out is the caller's own, and may be opened again)
+                for k, v in pairs(s) do own[k] = v end
+                own.sub = {}
+                for _, it in ipairs(back) do own.sub[#own.sub + 1] = it end
+                for _, it in ipairs(s.sub) do own.sub[#own.sub + 1] = it end
+                self.shown[i] = own
             end
         end
     end
@@ -934,7 +938,7 @@ end
 -- "it needs to be better organized, cleaner sections"):
 --
 --   Order                 how the route is sorted
---   Route includes        which kinds of steps are on it; unhide what you hid
+--   Route includes        which kinds of steps are on it; clear your skips
 --   Professions           professions mode (the route is only them), and how they fit your usual route
 --   Go to the nearest...  repair, vendor, flight master, inn, mailbox, bank
 --   Waypoint              set one, follow someone, clear it
@@ -1187,7 +1191,7 @@ function Menu:RouteItemsRaw()
     section("Order", order)
 
     -- Route includes: the kinds of steps, the dungeon run on its own
-    -- (Dungeons.lua, pull request 20), and the steps you hid.
+    -- (Dungeons.lua, pull request 20), and the steps you skipped.
     local includes = {}
     for i, it in ipairs(Menu.KindItems()) do
         if i > 1 then includes[#includes + 1] = it end   -- (its own title: the section's)
@@ -1217,9 +1221,9 @@ function Menu:RouteItemsRaw()
             "Off: the arrow points straight at the step. Ways in and out of a city (a lift, a gate) are still used." },
         refresh = function(it) it.checked = ns.db.nav.arrowPaths ~= false end,
         func = function() ns.db.nav.arrowPaths = (ns.db.nav.arrowPaths == false) end }
-    includes[#includes + 1] = { rule = true }   -- (and above Unhide all steps)
-    includes[#includes + 1] = { text = string.format("Unhide all steps (%d)", nHidden), disabled = nHidden == 0,
-        func = function() ns.commands.nav("unhide") end }
+    includes[#includes + 1] = { rule = true }   -- (and above Clear all skips)
+    includes[#includes + 1] = { text = string.format("Clear all skips (%d)", nHidden), disabled = nHidden == 0,
+        tip = "Every step you skipped is back on the route.", func = function() ns.commands.nav("unskip") end }
     section("Route", includes)
     section("Professions", safe(Menu.ProfessionItems))
     -- How far above you a quest may be (0.35.379, QuestData.lua).

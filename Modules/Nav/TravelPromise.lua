@@ -12,7 +12,7 @@
 -- Now such a step is a promise like any other once you've gone for it (RouteWatch.lua RW.Went: 300 yd nearer, a
 -- minute and a half on the way, or within 150 yd of it). Its source goes on making it until
 --   * you've taken it, or the step it leads to is done or off the route;
---   * you gave it up: another pick, order or custom route, the step hidden, or you went RW.FAR yards further off;
+--   * you gave it up: another pick, order or custom route, the step skipped, or you went RW.FAR yards further off;
 --   * it can't be done any more (the flight path or the crossing isn't there, or you're on another continent);
 --   * another way there without a cast is clearly quicker, by the planner's margin for a trip (P.COSTLY_FRAC, P.COSTLY_YARDS).
 -- Which of them it was is kept (TP.gone) and said in the record of a broken promise (Planner.lua P.KeepWhy).
@@ -63,7 +63,7 @@ end
 -- w: TP.went; o: { choice, hidden, me = { cont, wx, wy }, onRoute = the step it leads to is still planned }
 function TP.Over(w, o)
     if o.choice ~= w.choice then return "you chose something else for the route" end
-    if o.hidden then return "you hid it" end
+    if o.hidden then return "you skipped it" end
     if not o.onRoute then return "the step it led to is done or off the route" end
     if not (o.me and o.me.wx) or o.me.cont ~= w.cont then return "you're on another continent" end
     if dist(o.me.wx, o.me.wy, w.wx, w.wy) > w.far then return "you went well away from it" end

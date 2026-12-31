@@ -97,7 +97,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **A leaner quest log** (26.53.44, not checked in game yet): with 10 free slots or fewer Flow finishes what you have before it takes new quests, and it fetches the quests of one dungeon at a time, the
   one nearest to ready. It says so in the Flow Router, on the quest window and in Flow Quest Log; you can always accept a quest yourself.
 - **Train before you leave town, and right-click any profession step** (26.53.42, not checked in game yet): training you can do now goes before the zeppelin, boat, flight or long ride, with one trainer named. A
-  right-click on a profession's tab, line, arrow or mark opens that step's menu: point the arrow there or at the trainer, put it on your custom route, hide it, or do only that profession for now.
+  right-click on a profession's tab, line, arrow or mark opens that step's menu: point the arrow there or at the trainer, put it on your custom route, skip it, or do only that profession for now.
 - **A missing buff stays on screen until you cast it** (26.53.41, not checked in game yet): out of a fight, out in the world, the button with Buffs has it on its plain key,
   before a quest's item, loot, a snack or an elixir. Two off: one press each, then what was there before.
 - **A gear set clicked in a fight goes on as soon as it ends** (26.53.40, not checked in game yet): its icon glows gold with a small clock while it waits; click again to cancel. "Wear it" on an
@@ -310,8 +310,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   that adds to your custom route (a step's right-click menu, the step card, Flow Improvements, a dungeon's menu, Flow
   Quest Line) says "Add to my custom route". Hold Ctrl and it reads "Set as my custom
   route (clears it first)": your custom route is cleared, then that's all of it. The same with Ctrl+click on a Flow
-  Router ^. And a step can be hidden for 2 levels ("Later: hide for 2 levels"): it's back on the route by itself at
-  that level.
+  Router ^. And a step can be skipped for 2 levels ("Skip this step", then "For 2 levels"): it's back on the route by
+  itself at that level.
 - **Flow Look targets the rare by its whole name, and sets up its own macro and key** (26.51.11, not checked in game
   yet): type part of a name ("shadowstalker") and Flow puts the whole one ("Hatefury Shadowstalker") into the macro
   the first time it sees one. `/flow look` opens the Flow Look window: pick the mob, the spell and the key, then two
@@ -1268,7 +1268,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   list with an arrow that points the way the quest log button's does): the route list,
   just right of the map (and so of the quest log; either or both can be open),
   with a "Route:" dropdown (what the route includes, and the order). Hover a step for details, click it for its step card, use the
-  `^` handle to route from that step (it stays marked red), right-click to hide it (or "Later": hidden for 30 minutes, then back by itself) or "Point
+  `^` handle to route from that step (it stays marked red), right-click to skip it (until you clear the skip, for 30 minutes or for 2 levels) or "Point
   the arrow here".
 - **One Flow button on the world map** (top left, a round button in the game's ring, as
   Questie's; point at it for Flow's version): click it to hide everything Flow draws on the map, click again to bring it back
@@ -1707,7 +1707,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **An NPC with one line has it picked** (0.35.971; off until you tick it: Flow Settings, Loot and selling, or
   `/flow onechoice on`; not checked in game yet): a banker, trainer, flight master or auctioneer whose window
   holds exactly one line opens at once. Not with Ctrl or Shift held, not with a quest there.
-- **Each character keeps its own**: fights, trainer, recipes, profession plan, role, hidden
+- **Each character keeps its own**: fights, trainer, recipes, profession plan, role, skipped
   steps and the like are saved per character, so "Ways to improve" and the route are about the
   character you're on. Settings, learned trails and NPC places are shared by all of them.
 - **Options > AddOns > Flow**, and under it a sub-page for each subject, On their windows and Suggested WoW settings
@@ -1791,7 +1791,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow seal`, `/flow blessing`, `/flow clicks` (`macros`), `/flow newspell`, `/flow autoplace`,
   `/flow sheen`, `/flow healthfade`, `/flow adapt`, `/flow audit`, `/flow mark`, `/flow choices`.
 - **The route and the arrow:** `/flow nav` (`why`, `on|off`, `include`, `xp|distance`, `sort`,
-  `steps`, `hidden`, `unhide`, `arrow`, `arrowcolor`, `profarrow` (`on`, `off`, `echo`), `markers` (`dots`,
+  `steps`, `skipped`, `unskip`, `arrow`, `arrowcolor`, `profarrow` (`on`, `off`, `echo`), `markers` (`dots`,
   `arrows`), `professions`, `learn`, `forget`),
   `/flow tracker`, `/flow way` (`repair`, `vendor`, `flight`, `inn`, `bank`, `auction`, `mail`,
   `clear`; `/way` too), `/flow zones`, `/flow where`, `/flow hearth`, `/flow nearfirst`, `/flow hop`,

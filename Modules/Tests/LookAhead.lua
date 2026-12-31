@@ -269,8 +269,8 @@ ns:Register("test", "look ahead: what a hand-in opens is judged as any quest is,
     not_({ above = 30 }, "above your level", "too hard for you")
     not_({ new = false }, "", "new quests aren't ticked")
     not_({ blocked = "an elite" }, "an elite", "a step you couldn't do")
-    not_({ hidden = { ["pickup:90000678"] = true } }, "you hid it", "one you hid")
-    not_({ hidden = { ["90000678:1"] = true } }, "you hid it", "one whose step you hid")
+    not_({ hidden = { ["pickup:90000678"] = true } }, "you skipped it", "one you skipped")
+    not_({ hidden = { ["90000678:1"] = true } }, "you skipped it", "one whose step you skipped")
     not_({ next = { exclusiveTo = { 90000677 } } }, "instead", "one the hand-in closes")
 end)
 

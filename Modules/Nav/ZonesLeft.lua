@@ -16,7 +16,7 @@ local _, ns = ...
 --   after  another quest comes first (which one, and where it is)
 --   take   you can take it now          found  no one gives it, but something you find starts it
 --   need   it wants a profession, skill or reputation you haven't   } said in the tooltip,
---   hidden you hid it                  dungeon  for a dungeon you haven't ticked } not counted
+--   hidden you skipped it              dungeon  for a dungeon you haven't ticked } not counted
 --   never  not for you, now or later: L.WHY says why. Never counted, only in the diagnostics
 local L = {}
 ns.zonesLeft = L
@@ -172,7 +172,7 @@ function L.TipLines(s, full)
     end
     local other = {}
     if (s.need or 0) > 0 then other[#other + 1] = string.format("%d you lack something for (%s)", s.need, table.concat(s.needs, ", ", 1, math.min(3, #s.needs)) .. (#s.needs > 3 and "..." or "")) end
-    if (s.hidden or 0) > 0 then other[#other + 1] = s.hidden .. " you hid" end
+    if (s.hidden or 0) > 0 then other[#other + 1] = s.hidden .. " you skipped" end
     if (s.dungeon or 0) > 0 then other[#other + 1] = s.dungeon .. " for a dungeon you haven't ticked" end
     if #other > 0 then out[#out + 1] = "Not counted: " .. table.concat(other, "; ") end
     return out

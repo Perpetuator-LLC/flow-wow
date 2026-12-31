@@ -2298,7 +2298,7 @@ local function buildHelp(f)
     end
     line(-8, "go", "Add to my custom route, at the top (Ctrl+click: clear the rest first)")
     line(-28, "active", "Where you're heading: always the top row")
-    line(-50, nil, "Click a step's name to open it. Right-click to hide it or for more.")
+    line(-50, nil, "Click a step's name to open it. Right-click to skip it or for more.")
     pop:Hide()
     function q:Paint(hot)
         local c = theme().route
@@ -2427,20 +2427,20 @@ local function buildList(rest)
     pc:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.profs = pc
 
-    -- Show hidden steps (greyed out at the end of the list; click to unhide).
+    -- Show skipped steps (greyed out at the end of the list; click to clear the skip).
     local hc = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
     hc:SetSize(20, 20)
     hc:SetPoint("TOPLEFT", 170, -92)
     hc.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hc.label:SetPoint("LEFT", hc, "RIGHT", 2, 0)
-    hc.label:SetText("Show hidden steps")
+    hc.label:SetText("Show skipped steps")
     hc:SetScript("OnClick", function(self)
         ns.db.nav.showHidden = self:GetChecked() and true or false
         M:Redraw()
     end)
     hc:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Right-click any step (here or on the map) to hide it. Tick this to see hidden ones and click one to bring it back.", 1, 1, 1, true)
+        GameTooltip:AddLine("Right-click any step (here or on the map) to skip it. Tick this to see the skipped ones, and click one to clear the skip.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     hc:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2455,7 +2455,7 @@ local function buildList(rest)
     rc.label:SetText("Show route on map")
     rc:SetScript("OnClick", function(self) ns.db.nav.mapLines = self:GetChecked() and true or false; M:Redraw() end)
     f.showLines = rc
-    hc:Hide(); hc.label:Hide()  -- hidden steps are always listed now
+    hc:Hide(); hc.label:Hide()  -- skipped steps are always listed now
 
     -- One dropdown for the route instead of the checkboxes above (which
     -- couldn't reach Completionist, and had professions as an odd sub-box):
@@ -2672,7 +2672,7 @@ local function buildList(rest)
             if not g then return end
             ns.Tip(self, "ANCHOR_RIGHT")
             local footer
-            if self.isHidden then footer = "Hidden. Click to bring it back."
+            if self.isHidden then footer = "Skipped. Click to clear the skip."
             elseif self.blocked then footer = "Joins the route by itself once that's sorted. Right-click: menu."
             elseif self.way then footer = ns.stepMenu.LEFT_WORDS
             else footer = "Click: open it. ^: add it to my custom route, at the top (Ctrl: clear the rest first). Right-click: menu." end
@@ -3071,7 +3071,7 @@ local function updateList(rest)
     M.listHead = head   -- (tests)
     local fit = M.HeadFit(list:GetHeight(), head, MAX_ROWS)
     -- Route steps first, then blocked steps (lock + reason), then (if
-    -- ticked) hidden steps, greyed out.
+    -- ticked) skipped steps, greyed out.
     local blocked = ns.nav.blockedGoals or {}
     local hiddenGoals = ns.nav.hiddenGoals or {}  -- always listed, greyed out
     -- One list of rows: route steps, then blocked, then hidden. Blocked and
@@ -3160,10 +3160,10 @@ local function updateList(rest)
             local h = e.hidden
             r.key, r.isHidden, r.blocked, r.goal = h.key, true, nil, h
             r.go:Hide()
-            -- (0.35.871) A step hidden for a while says when it comes back.
+            -- (0.35.871) A step skipped for a while says when it comes back.
             local until_ = ns.nav.HiddenUntilText and ns.nav.HiddenUntilText(ns.db.nav.hidden and ns.db.nav.hidden[h.key])
-            ns.ui.Say(r.text, "|cff777777(" .. (until_ or "hidden") .. ") " .. (h.text or h.title or "?") .. "|r")
-            M.SayRight(r.leg, "|cff777777click to show|r")
+            ns.ui.Say(r.text, "|cff777777(" .. (until_ or "skipped") .. ") " .. (h.text or h.title or "?") .. "|r")
+            M.SayRight(r.leg, "|cff777777click to clear|r")
             r:Show()
         else
             r:Hide()
