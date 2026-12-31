@@ -207,7 +207,7 @@ function B.Needed()
     local N = ns.nav
     if not N then return {} end
     local all = {}
-    for _, list in ipairs({ N:Goals() or {}, N.blockedGoals or {}, N.hiddenGoals or {} }) do
+    for _, list in ipairs({ N:Goals() or {}, N.blockedGoals or {}, N.hiddenGoals or {}, N.profGoals or {} }) do   -- (26.53.107: beside the route too)
         for _, g in ipairs(list) do all[#all + 1] = g end
     end
     local out = B.NeededBy(all)
@@ -302,7 +302,8 @@ function B.ProfFetchBy(stops)
 end
 function B.ProfFetch()
     local SP = ns.skillPlan
-    return B.ProfFetchBy(SP and SP.lastStops or {})
+    -- (26.53.107: as many as the one bank step says, which knows what your bags have room for.)
+    return ns.craftBank.ForBanker(B.ProfFetchBy(SP and SP.lastStops or {}))
 end
 
 -- A check on Flow itself (0.35.460): steps on your route that take out of the

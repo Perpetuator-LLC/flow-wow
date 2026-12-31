@@ -1460,8 +1460,12 @@ function N:Collect(gathered, rest)
     -- Route) took the main arrow, whatever way you chose to show them. The way you chose holds in every
     -- mode now; a step you picked yourself (its line, the dot, its ^) is the exception.
     -- (26.53.42) Only gathering, making and buying: training goes by the Trainers tick (N.ProfPlace).
+    -- (26.53.107) The one bank visit is for the crafts that are left (CraftBank.lua), and with those beside the route it's
+    -- in both: before them there, and in passing here.
+    ns.craftBank.Settled(shown)
     local keepIt = N.PickedKeep(shown)
     local quest, prof = N.SplitProfessions(shown, N:ProfPointerOn(), keepIt)
+    if #prof > 0 then ns.craftBank.Split(quest, prof, keepIt({ key = ns.craftBank.ALL })) end
     ns.trainStop.Mark(quest, keepIt)
     rest("your professions")
     local before, profsBefore = goals, N.profGoals
@@ -2618,6 +2622,7 @@ function N.SplitProfessions(list, on, keep)
 end
 -- (26.53.42) Where one step goes, and by which rule (the diagnostics say it): "beside" the route or on it.
 function N.ProfPlace(g, on, keep)
+    if g and g.passing then return "route", ns.craftBank.WHY end
     if not N.IsProfessionStop(g) then return "route", ns.trainStop.Is(g) and ns.trainStop.Why(g) or "not a profession step" end
     if not on then return "route", "profession steps show on the route" end
     if keep and keep(g) then return "route", "you picked it yourself" end
@@ -6427,6 +6432,7 @@ function N.NoteRoute(from, ok, made)
     if ok and not shared and ns.partyHelp and ns.partyHelp.Publish then pcall(ns.partyHelp.Publish, ns.partyHelp, plan) end
     if ok and not shared then pcall(ns.roundTrip.Rows, plan) end   -- (26.53.9: a trip's steps across the sea, in their place)
     pcall(ns.trainStop.AfterPlan, plan)   -- (26.53.42: the trainer it goes to, by name)
+    pcall(ns.craftBank.AfterPlan, plan)   -- (26.53.107: the bank, by its town)
     planAt, N.planNone = now, plan == nil or nil
     N.planReadAt = readAt   -- (0.35.826: the plan knows the game as it was then)
     N.planPos = { cont = from.cont, wx = from.wx, wy = from.wy }
@@ -6586,7 +6592,7 @@ local profPlan, profPlanAt = nil, 0
 function N.ProfDone(p, ok, result)
     profPlan = ok and result or nil
     N.profNone = profPlan == nil or nil
-    if not ok then N.lastError = "profession route: " .. tostring(result) end
+    if not ok then N.lastError = "profession route: " .. tostring(result) else pcall(ns.craftBank.AfterPlan, result) end
     profPlanAt = GetTime()
     N.profPos = { cont = p.cont, wx = p.wx, wy = p.wy }
 end
@@ -9064,7 +9070,7 @@ local function updateProf(p)
     -- (0.35.632) On the minimap only: no arrow of their own; the Flow Tracker names the step.
     if N.ProfMode() == "minimap" then holder:Hide(); N.SetOverNeedle(frame, false) return end
     local g, pt = choice.goal, choice.point
-    local name = g.text or g.title or "Profession step"
+    local name = ns.craftFirst.Text(g) or "Profession step"
     local here = choice.d < ARRIVED * 2 or N:InArea(g, p)
     local b = bearing(p, pt.wx, pt.wy)
     local facing = N.ArrowFacing()

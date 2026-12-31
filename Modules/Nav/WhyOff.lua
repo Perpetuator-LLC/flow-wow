@@ -52,6 +52,9 @@ function WO.Words(off, i)
         return string.format("it waits for \"%s\"%s", i.after or tostring(off.key), i.afterWhy and (", which isn't on the route: " .. i.afterWhy) or ", which isn't on the route")
     end
     -- (26.53.42: a profession's training, TrainStop.lua: it isn't far, it's for later.)
+    if c == "detour" and i.bank then
+        return string.format("it waits for the next town you pass with a bank (now more than %d yd out of your way)", math.floor((off.yards or 0) + 0.5))
+    end
     if c == "detour" and i.passing then
         return string.format("it waits for the next town you pass with a trainer (now more than %d yd out of your way)", math.floor((off.yards or 0) + 0.5))
     end
@@ -72,7 +75,8 @@ end
 function WO.Watch(list)
     local on = {}
     for _, g in ipairs(list or {}) do
-        if type(g) == "table" and type(g.key) == "string" and not g.key:find("^pickup:") then on[g.key] = g end
+        -- (26.53.107: nor a plan's own bank step: one visit stands for all of them, CraftBank.lua.)
+        if type(g) == "table" and type(g.key) == "string" and not g.key:find("^pickup:") and not g.craftFetch then on[g.key] = g end
     end
     return { on = on, off = {} }
 end
@@ -134,7 +138,7 @@ function WO.Of(goal, depth)
     local r = WO.Reason(goal)
     if r == false then return nil, nil end
     if not r then return nil, "none" end
-    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone, passing = goal.trainWhen == "passing" }
+    local i = { words = N.awayWords, place = goal.offWhy, zone = goal.awayZone, passing = goal.trainWhen == "passing", bank = goal.passing }
     local D = ns.dungeons
     -- (26.52.85: a route mode cuts where a custom route would, RouteMode.lua. Its own words: "parked: ..." for a quest.)
     local mode = r.stage == "custom" and ns.routeMode.On()

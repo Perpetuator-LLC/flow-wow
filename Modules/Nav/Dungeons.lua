@@ -1474,6 +1474,17 @@ local function innPoints()
     end
     return inns
 end
+-- (26.53.107) The town a spot is in: the nearest one with an inn, within so many yards (nil: none).
+function D.TownNear(cont, wx, wy, yards)
+    local best, bd
+    for _, inn in ipairs(wx and innPoints() or {}) do
+        if inn.cont == cont then
+            local dd = math.sqrt((inn.wx - wx) ^ 2 + (inn.wy - wy) ^ 2)
+            if dd <= yards and (not bd or dd < bd) then best, bd = inn.town, dd end
+        end
+    end
+    return best
+end
 function D.WhereOfRun(run)
     local e = run and run.entrance
     if not e then return nil end

@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.107
+
+Not checked in game yet:
+
+- **Flow never tells you to make something whose materials lie in your bank.** It said "Cook 3 Goblin Deviled Clams" with the clams in the bank. Now it says what comes first: "Bank in Booty Bay: take out 3 Tangy Clam Meat, then cook 3 Goblin Deviled Clams". The same words in the Flow Router, the Flow Tracker, the profession tabs, the arrow, the menus and beside the profession window, for every profession; the Flow buttons offer no campfire for it either. Once the materials are in your bags, it's the cooking again.
+- **One bank visit for all your crafts.** The clams and the omelet's 32 eggs are one step, and Flow Banker's Withdraw lists the same.
+- **A bank you pass is used.** With your profession steps on the minimap or beside the route, the bank visit is also on your route when you go by one anyway, at most 250 yards out of the way there and back. It never leads the route there by itself, and it's gone with Professions unticked or a craft on "Not now".
+- **Only what you can use comes out.** Cloth for a bandage you haven't learned stays in the bank, unless you get the recipe in the same town. Nor more than your bags have room for; the step says what stays.
+- **Booty Bay's bank counts again.** Its banker stands beside an auctioneer, and Flow took the two for one place that changes by the hour, so it sent you to a bank far off. When you've opened both on one visit, both are there.
+- A step that waits for a bank too far away leaves the route with it. It came first before, as if you could do it.
+
 ## 26.53.106
 
 Not checked in game yet:

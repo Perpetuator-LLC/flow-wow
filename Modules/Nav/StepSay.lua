@@ -104,5 +104,10 @@ function SY.At(g, point, first)
         local ok, who = pcall(SY.WhoAt, g, point, spotsOf)
         last.g, last.point, last.who = g, point, ok and who or nil
     end
+    -- (26.53.107: "At the fire: cook it here" with the clams still in the bank: the bank first, or nothing.)
+    if ns.craftFirst.Now(g) == 0 then
+        local words = ns.craftFirst.Text(g)
+        return words ~= first and words or nil
+    end
     return SY.Say(g, ns.nav:StopKind(g), first, last.who, ns.routeSettle.ui.talking)
 end

@@ -431,7 +431,8 @@ local function professionOpen()
 end
 local function craftHere(ctx)
     local g = ctx.goal
-    return g and g.recipe and (g.anywhere or ctx.at) and not g.blockedBy and g
+    -- (26.53.107: and your bags make at least one: no campfire for clams that lie in the bank.)
+    return g and g.recipe and (g.anywhere or ctx.at) and not g.blockedBy and ns.craftFirst.Now(g) ~= 0 and g
 end
 
 ns:Register("action", "craft:fire", { order = 44, get = function(ctx)

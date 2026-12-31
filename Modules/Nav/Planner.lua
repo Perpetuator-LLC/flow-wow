@@ -1027,13 +1027,43 @@ end
 -- (26.51.28) A step there only for another (goal.helps = that step's key: the bank visit that takes a
 -- craft's materials out, CraftBank.lua) is weighed with it, never alone: both stay or both go. One whose
 -- step isn't in the order at all has nothing to help.
+-- (26.53.107) Or for several (goal.serves = { [key] = true }: the one bank visit for all your crafts): while one of them is left.
 local function helped(order, s)
-    local h = s.goal.helps
-    if not h then return nil end
-    for _, o in ipairs(order) do if o.key == h then return true end end
+    local h, all = s.goal.helps, s.goal.serves
+    if not (h or all) then return nil end
+    for _, o in ipairs(order) do if o.key == h or (all and all[o.key]) then return true end end
     return false
 end
-
+-- Is x there for `key` only? (nothing else it serves is in the order)
+local function onlyFor(order, x, key)
+    local all = x.goal.serves
+    if not (all and all[key]) then return x.goal.helps == key end
+    for _, o in ipairs(order) do if o.key ~= key and all[o.key] then return false end end
+    return true
+end
+-- (26.53.107) What waits for a step leaves the route with it. A bank too far for a craft that's only worth a small way was
+-- dropped alone, and the craft that waited for it came first, "Make 3 Goblin Deviled Clams", its clams still in the bank.
+-- -> { [key] = true } of what waits for `key` in the order, and what waits for that; false: one of them has to be done
+--    (it isn't optional, or was asked for), so the step stays; nil: nothing waits
+local function waiters(order, key)
+    local out, changed = nil, true
+    while changed do
+        changed = false
+        for _, x in ipairs(order) do
+            if x.key ~= key and not (out and out[x.key]) then
+                for _, dep in ipairs(x.goal.deps or NONE) do
+                    if (dep == key or (out and out[dep])) and not (x.goal.softDeps and x.goal.softDeps[dep]) then
+                        if not x.goal.optional or forced(x.key) then return false end
+                        out = out or {}
+                        out[x.key], changed = true, true
+                        break
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
 -- Drop optional steps that add more than their limit (limitFor: OPTIONAL_DETOUR as it stood).
 local function prune(p, order)
     local dropped = {}
@@ -1042,29 +1072,39 @@ local function prune(p, order)
         rest()
         local s = order[i]
         local h = helped(order, s)
-        if s.goal.optional and not forced(s.key) and h ~= true then
+        local wait = s.goal.optional and not forced(s.key) and h ~= true and waiters(order, s.key)
+        if s.goal.optional and not forced(s.key) and h ~= true and wait ~= false then
             local o = copy(order)
             table.remove(o, i)
             -- (and the optional steps there only for it, wherever they stand)
             local earlier, gone = 0, {}
             for j = #o, 1, -1 do
                 local x = o[j]
-                if x.goal.helps == s.key and x.goal.optional and not forced(x.key) then
+                if x.goal.optional and not forced(x.key) and onlyFor(order, x, s.key) then
                     table.remove(o, j)
                     gone[#gone + 1] = x.key
                     if j < i then earlier = earlier + 1 end
                 end
             end
-            local _, withLegs = walk(p, order)
-            local _, withoutLegs = walk(p, o)
+            -- What waits for it isn't there to hide its way: a cook at the bank's own fire made a bank 2,700 yd off look free.
+            local base, short = order, o
+            if wait then
+                base, short = {}, {}
+                for _, x in ipairs(order) do if not wait[x.key] then base[#base + 1] = x end end
+                for _, x in ipairs(o) do if not wait[x.key] then short[#short + 1] = x else gone[#gone + 1] = x.key end end
+            end
+            local _, withLegs = walk(p, base)
+            local _, withoutLegs = walk(p, short)
             local with, without = 0, 0
             for _, l in ipairs(withLegs) do with = with + l end
             for _, l in ipairs(withoutLegs) do without = without + l end
-            if (h == false or with - without > limitFor(s)) and valid(o) then
+            local far = h == false or with - without > limitFor(s)
+            -- (What waits for it goes too; each stands after it, so `earlier` is as it was.)
+            if far and valid(short) then
                 dropped[#dropped + 1] = s.goal.text or s.goal.title or s.key
-                leftOff[s.key] = h == false and { code = "after", key = s.goal.helps } or { code = "detour", yards = limitFor(s) }
+                leftOff[s.key] = h == false and { code = "after", key = s.goal.helps or s.goal.before } or { code = "detour", yards = limitFor(s) }
                 for _, k in ipairs(gone) do leftOff[k] = { code = "after", key = s.key } end
-                order = o
+                order = short
                 i = i - earlier
             else
                 i = i + 1

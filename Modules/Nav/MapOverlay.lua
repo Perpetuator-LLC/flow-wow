@@ -1637,7 +1637,7 @@ local function drawProf(c, mapID)
     profPin.hole:SetVertexColor(col[1], col[2], col[3], 1)
     profPin.dot:Hide()
     local g = first[3] or {}
-    profPin.label, profPin.goal, profPin.point = g.text or g.title, first[3], first[4]
+    profPin.label, profPin.goal, profPin.point = ns.craftFirst.Text(g), first[3], first[4]
     if trailOn() then
         profPin.text:SetText("")   -- (the clean-trail look: no words beside the mark; its tooltip still names it)
     else
@@ -2255,7 +2255,7 @@ function M.MakeProfRow(f)
             self.text:SetText(M.ProfLine(PT.Names(near), { [prof] = (rank or 0) > 0 and rank or nil }))
         else
             self.icon:SetTexture(M.ProfStepIcon(g))
-            self.text:SetText(M.ProfLine(nil, nil, g.text or g.title or "Your next profession step"))
+            self.text:SetText(M.ProfLine(nil, nil, ns.craftFirst.Text(g) or "Your next profession step"))
         end
         self.bg:SetColorTexture(c[1], c[2], c[3], 0.12)
         self.leg:SetText(T.kind == "here" and "here" or T.d and string.format("%d yd", math.floor(T.d)) or "")

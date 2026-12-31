@@ -32,7 +32,7 @@ ns:Register("test", "craft bank: a craft whose material is only in your bank get
     local s = added[1]
     if not s then return end
     t:eq(s.key, "bank:xpbonus:cook:Brilliant Smallfish", "its key names the craft it's for")
-    t:eq(s.text, "Bank: take out 1 Raw Brilliant Smallfish (for Brilliant Smallfish)", "what it says")
+    t:eq(s.text, "Bank: take out 1 Raw Brilliant Smallfish, then make 1 Brilliant Smallfish", "what it says")
     t:eq(s.fetch and s.fetch[FISH], 1, "the count Flow Banker's Withdraw reads")
     t:ok(has(g.deps, s.key), "the craft waits for it")
     t:eq(s.before, g.key, "and it's the way to the craft (a promise to the craft is kept by going to the bank first)")
@@ -78,6 +78,14 @@ ns:Register("test", "craft bank: with the material in your bags, no bank step; s
     local other = { key = "bank:Cooking", kind = "merchant", fetch = { [FISH] = 1 } }
     added = CB.Plan({ other, cook() }, CB.Stock(counts({}), counts({ [FISH] = 1 })), BANK, nameOf)
     t:eq(#added, 0, "the bank's one fish is already taken out by another step: nothing to fetch for this one")
+    -- (26.53.107) But a profession plan's own bank step is the same visit, and takes nothing from this craft.
+    other.craftFetch = true
+    added = CB.Plan({ other, cook() }, CB.Stock(counts({}), counts({ [FISH] = 1 })), BANK, nameOf)
+    t:eq(#added, 1, "a profession plan's bank step: this craft waits for the bank too")
+    -- Nothing anywhere: not something to do.
+    local none = cook()
+    t:eq(#CB.Plan({ none }, CB.Stock(counts({}), counts({})), BANK, nameOf), 0, "in neither: no bank step")
+    t:eq(none.blockedBy, "needs 1 more Raw Brilliant Smallfish", "and the craft is locked with what's missing")
     -- No banker known: both wait, and say why.
     local c = cook()
     added = CB.Plan({ c }, CB.Stock(counts({}), counts({ [FISH] = 1 })), { points = {} }, nameOf)

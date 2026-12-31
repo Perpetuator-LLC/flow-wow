@@ -472,7 +472,8 @@ end
 function RW.WayTo(goals, newKey, oldKey)
     if not (newKey and oldKey) then return false end
     for _, g in ipairs(goals or {}) do
-        if type(g) == "table" and g.key == newKey then return g.before == oldKey end
+        -- (26.53.107: the bank visit is the way to each craft that waits for it.)
+        if type(g) == "table" and g.key == newKey then return g.before == oldKey or (g.serves ~= nil and g.serves[oldKey] == true) end
     end
     return false
 end

@@ -242,7 +242,7 @@ end
 function H.NextStop(exceptKey)
     for _, s in ipairs(ns.nav and ns.nav.plan or {}) do
         if s.goal.key ~= exceptKey and not (s.goal.key or ""):find("^craft:") then
-            return s.goal.text or s.goal.title
+            return ns.craftFirst.Text(s.goal)
         end
     end
 end
@@ -271,6 +271,16 @@ end
 
 local function remaining(g)
     return math.max(0, (g.makeCount or 0) - (made[g.recipe] or 0))
+end
+-- (26.53.107) "make 3 x Goblin Deviled Clams", its button dead, the clams in the bank: what comes first is said instead.
+-- Pure but for the names. holds: H.MaterialLines' third answer. town: the bank's
+function H.FirstWords(g, left, holds, town)
+    local rows = {}
+    for _, h in ipairs(holds or {}) do
+        rows[#rows + 1] = { id = h.id, bank = h.take.bank, short = h.take.short + h.take.smelt }
+    end
+    if #rows == 0 then return nil end
+    return ns.craftFirst.FirstWords(g, { rows = rows, want = left }, town, itemName)
 end
 
 -- Hover text sits beside its box, never over it: over it, it hid the Make
@@ -620,7 +630,7 @@ function H:Refresh()
             or string.format(why and "%s %d -> %d." or "%s %d -> %d. More would be wasted (hover for why).", prof, rank or 0, g.target or 0))
         if why then panel.sub:SetText(panel.sub:GetText() .. " " .. why) end
         if now < left and now == 0 then
-            panel.sub:SetText(panel.sub:GetText() .. " Get the materials below first.")
+            panel.text:SetText("Flow: " .. (H.FirstWords(g, left, holds, ns.craftBank.town) or string.format("get the materials for %s first", g.recipe)))
         end
         panel.btn:SetText("Make " .. now)
         panel.btn:SetEnabled(now > 0)

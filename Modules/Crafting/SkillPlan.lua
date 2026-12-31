@@ -1554,6 +1554,24 @@ function SP.BankerPoints()
     return {}, names
 end
 
+-- (26.53.107) Pure but for the map: is this step beside a bank? (One trip then does both.) goal: a step; banks: points
+function SP.SameTrip(goal, banks)
+    if not goal or goal.blockedBy or (goal.cost and goal.cost > (GetMoney and GetMoney() or 0)) then return false end
+    if goal.useItem then return true end   -- (it's in your bags)
+    local function world(pt)
+        if pt.wx then return pt end
+        local cont, wx, wy = ns.nav:ToWorld(pt.map, pt.x, pt.y)
+        return { map = pt.map, cont = cont, wx = wx, wy = wy }
+    end
+    for _, b in ipairs(banks or {}) do
+        local at = world(b)
+        for _, pt in ipairs(goal.points or {}) do
+            if ns.trainStop.Same(at, world(pt)) then return true end   -- (one town: a walled city is one all over)
+        end
+    end
+    return false
+end
+
 -- Buying a material at the auction house (0.35.282). "Get 57 Wool Cloth"
 -- sat in the blocked list ("Flow doesn't know where Wool Cloth comes from
 -- (Auction House?)"). When Flow has seen a price for it there and knows an
@@ -1869,10 +1887,24 @@ local function planProfession(prof, t, out, pause)
             smeltNeeded[id] = smeltNeeded[id] or not optional
             if r.oreBank > 0 then
                 bankPull[r.from] = (bankPull[r.from] or 0) + r.oreBank
-                smeltBankOre[id] = true
+                smeltBankOre[id] = (smeltBankOre[id] or 0) + r.oreBank
                 bankNeeded = bankNeeded or not optional
             end
         end
+    end
+    -- (26.53.107) What a step takes out of the bank: the one bank visit reads it from the step (CraftBank.lua).
+    local function bankTakes(takes)
+        local out
+        for _, tk in ipairs(takes) do
+            if tk.r.bank > 0 then out = out or {}; out[tk.id] = (out[tk.id] or 0) + tk.r.bank end
+        end
+        return out
+    end
+    -- Nothing to cook at and none to make a campfire with: the craft waits, and its materials stay where they are.
+    local function noFire(at)
+        if at ~= "fire" or SP.CanCampfire() then return false end
+        local pts = stationPoints(at)
+        return not pts or #pts == 0
     end
     local bankBlocked = #bankPts == 0 and "no known banker" or nil
     local function smeltBlocked(id)
@@ -1970,7 +2002,7 @@ local function planProfession(prof, t, out, pause)
             for _, id in ipairs(sortedIds(h.reagents)) do
                 watched[id] = true
                 local r = stock:Take(id, h.count * h.reagents[id])
-                pull(r, id)
+                if not (toolMissing or noFire(station)) then pull(r, id) end
                 takes[#takes + 1] = { id = id, r = r }
                 -- (Only what a vendor sells can be short here: it becomes a "Buy" step, with its price.)
                 if r.short > 0 then raw[id] = (raw[id] or 0) + r.short; buys[#buys + 1] = "buy:" .. id end
@@ -2001,7 +2033,7 @@ local function planProfession(prof, t, out, pause)
             end
             heldKeys["craft:" .. prof .. ":" .. h.recipe] = true
             add({ key = "craft:" .. prof .. ":" .. h.recipe, kind = "craft", points = pts, anywhere = anywhere,
-                  weight = 0.5, deps = deps, reagents = h.reagents, held = true,
+                  weight = 0.5, deps = deps, reagents = h.reagents, bankTakes = bankTakes(takes), held = true,
                   icon = profIcon(prof), station = station,
                   prof = prof, recipe = h.recipe, makeCount = h.count, planned = h.count, rank = rank, target = t.target,
                   stepTo = h.to,
@@ -2066,17 +2098,19 @@ local function planProfession(prof, t, out, pause)
     pause()
 
     -- Learn recipes the plan uses that your profession window doesn't list.
+    local lessons = {}   -- { [guide step] = the step that gets you its recipe }
     for _, s in ipairs(order) do
         if s.recipeItem then
             -- Bought, not trained (Recipe: Brilliant Smallfish).
             local r = recipeStop(prof, s, known, rank)
-            if r then add(r) end
+            if r then add(r); lessons[s] = r end
         elseif known and not known[s.recipe] and s.learn <= rank then
             local names, who = SP.StepTrainers(prof, s)
             local pts = npcPoints(names)
             add({ key = "learn:" .. prof .. ":" .. s.recipe, kind = "proftrainer", points = pts, npcs = names,
                   text = string.format("Learn %s (%s)", s.recipe, who), trainText = #pts > 0 and "Learn " .. s.recipe or nil,
                   blockedBy = #pts == 0 and (s.trainer and ("Flow doesn't know where " .. who .. " stands") or ("no known " .. who)) or nil })
+            lessons[s] = out[#out]
             if #pts > 0 then ns.trainStop.Name(out[#out], (ns.places:NearestFirst(names))[1]) end   -- (26.53.42: which of them)
         end
         pause()
@@ -2095,10 +2129,15 @@ local function planProfession(prof, t, out, pause)
             n = math.min(n, math.floor(stock:Avail(id) / s.mats[id]))
         end
         local takes = {}
+        -- (26.53.107) Only what you can use comes out: "Get from your bank: 7 Mageweave Cloth" stood there while the manual
+        -- for the bandage was still to be bought. Unless you get the recipe on that same trip, beside the bank.
+        local toLearn = (known and not known[s.recipe]) and true or false
+        local trip = toLearn and rank >= (s.learn or 0) and SP.SameTrip(lessons[s], bankPts) and lessons[s].key or nil
+        local use = (not toLearn or trip ~= nil) and not toolMissing and not (s.tool and not haveStepTool(s.tool)) and not noFire(s.station)
         if n > 0 then
             for _, id in ipairs(ids) do
                 local r = stock:Take(id, n * s.mats[id])
-                pull(r, id)
+                if use then pull(r, id) end
                 takes[#takes + 1] = { id = id, r = r }
             end
         end
@@ -2191,7 +2230,7 @@ local function planProfession(prof, t, out, pause)
                 end
             end
             add({ key = "craft:" .. prof .. ":" .. s.recipe, kind = "craft", points = pts, anywhere = anywhere,
-                  weight = 0.5, deps = deps, reagents = s.mats,
+                  weight = 0.5, deps = deps, reagents = s.mats, bankTakes = use and bankTakes(takes) or nil, byTrip = trip,
                   -- The arrow shows the profession's icon (bouncing) when you're there.
                   icon = profIcon(prof), station = s.station,
                   -- For the profession window hint (CraftHint.lua).
@@ -2262,6 +2301,7 @@ local function planProfession(prof, t, out, pause)
                 end
                 add({ key = "upgrade:" .. prof .. ":" .. u.recipe, kind = "craft", points = pts or {}, anywhere = anywhere,
                       optional = true, weight = 1.5, upgrade = u.link, extra = "upgrade", deps = deps, reagents = u.reagents,
+                      bankTakes = bankTakes(takes),
                       icon = profIcon(prof), station = u.station,
                       prof = prof, recipe = u.recipe, makeCount = 1, planned = 1, rank = rank,
                       text = string.format("Make |cffffd1001|r x %s: an upgrade for %s (%s)", u.recipe, whom, tag),
@@ -2285,7 +2325,7 @@ local function planProfession(prof, t, out, pause)
               icon = profIcon("Mining"), station = "forge",
               -- Done in the Mining (smelting) window: the hint shows it there.
               prof = "Mining", serves = prof, recipe = "Smelt " .. bar:gsub(" Bar$", ""),
-              makeCount = n, planned = n, reagents = { [sm.from] = sm.n },
+              makeCount = n, planned = n, reagents = { [sm.from] = sm.n }, bankTakes = smeltBankOre[id] and { [sm.from] = smeltBankOre[id] } or nil,
               text = string.format("Smelt |cffffd100%d|r %s at a forge", n, bar),
               details = { string.format("%d %s for your %s crafts, from %d %s%s.", n, bar, prof, n * sm.n,
                               itemName(sm.from), smeltBankOre[id] and " (some from your bank)" or ""),
@@ -2305,7 +2345,7 @@ local function planProfession(prof, t, out, pause)
     if #fromBank > 0 then
         local seen = ns.db.bank and ns.db.bank.seenAt
         add({ key = "bank:" .. prof, kind = "merchant", points = bankPts, npcs = bankNames,   -- (a town errand, not an item drop: near first and the buff steps read "collect" as killing)
-              optional = not bankNeeded or nil, weight = bankNeeded and 0.5 or 1.5, fetch = fetch,
+              optional = not bankNeeded or nil, weight = bankNeeded and 0.5 or 1.5, fetch = fetch, craftFetch = true,
               text = "Get from your bank: " .. table.concat(fromBank, ", "),
               details = { string.format("For your %s crafts. Take them out at the banker.", prof),
                           SP.BankNote(seen) },
@@ -2636,3 +2676,4 @@ function SP:Explain()
 end
 
 SP._simulate = simulate  -- for /flow test
+SP._plan = planProfession

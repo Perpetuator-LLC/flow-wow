@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **The bank first, then the cooking** (26.53.107, not checked in game yet): Flow never tells you to make something whose materials lie in your bank. It names the bank, what to
+  take out and what to make then, one visit for all your crafts, and puts it on your route when you pass a bank anyway.
 - **Sold by hand is just that once** (26.53.106, not checked in game yet): Flow Seller says so, with "Always sell it" if you do want that; a choice that lasts says
   so as you make it, there and in Flow Banker, with "Undo" beside it.
 - **Your potion in time** (26.53.104, not checked in game yet): your healthstone or potion comes before all other advice at the low-health warning, sooner when you're

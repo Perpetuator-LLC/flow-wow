@@ -273,7 +273,7 @@ function MK.Node(tt, spot, opts)
     local N = ns.nav
     local rank = ns.api and ns.api.Skill and ns.api.Skill(spot.prof) or nil
     local pc = N and N.profChoice
-    local step = pc and pc.goal and not pc.goal.nearby and (pc.goal.text or pc.goal.title) or nil
+    local step = pc and pc.goal and not pc.goal.nearby and ns.craftFirst.Text(pc.goal) or nil
     local d = opts.d or (opts.yards and math.floor(opts.yards)) or (spot.wx and MK.Yards(spot)) or nil
     for _, l in ipairs(MK.NodeLines(spot, { rank = rank, d = d and math.floor(d) or nil, look = opts.look, seen = opts.seen,
         merged = opts.merged, mode = N and N.ProfShow and N.ProfShow() or nil, step = step })) do

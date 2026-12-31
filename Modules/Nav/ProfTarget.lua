@@ -93,7 +93,7 @@ function PT.Lines(T, o)
         return out
     end
     local node = T.kind == "node"
-    add(T.goal.text or T.goal.title or "Your next profession step", node and ns.nearby.COLOR[T.spot.prof] or th.profSide)
+    add(ns.craftFirst.Text(T.goal) or "Your next profession step", node and ns.nearby.COLOR[T.spot.prof] or th.profSide)
     -- Where.
     if T.kind == "here" then
         add("Do it where you stand: there's no place to go to, so the map marks none.")
@@ -113,7 +113,7 @@ function PT.Lines(T, o)
             or string.format("%s: it needs %d.", tostring(T.spot.prof), need))
         local g = T.next and T.next.goal
         if g then
-            add(string.format("Your next profession step comes after it: %s%s.", tostring(g.text or g.title or g.key),
+            add(string.format("Your next profession step comes after it: %s%s.", tostring(ns.craftFirst.Text(g) or g.key),
                 (not g.anywhere and T.next.d) and string.format(", %d yd", math.floor(T.next.d + 0.5)) or ""))
         end
     else
@@ -164,7 +164,7 @@ function PT.Stop(T, list)
     local names = {}
     for i, name in ipairs(PT.Names(list)) do if i <= PT.KINDS then names[i] = name end end
     local pts = PT.Points(list, names)
-    return { point = T.point, names = names, goal = { key = T.goal.key, text = T.goal.text, nearby = T.spot, area = #pts > 1 or nil, points = pts } }
+    return { point = T.point, names = names, goal = { key = T.goal.key, text = ns.craftFirst.Text(T.goal), nearby = T.spot, area = #pts > 1 or nil, points = pts } }
 end
 
 -- The name of the zone a spot is in, or nil.

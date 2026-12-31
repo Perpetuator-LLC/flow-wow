@@ -38,7 +38,7 @@ function SM.Items(g, o)
     o = o or {}
     local N = ns.nav
     local items = {
-        { title = true, text = g.text or g.title or "This step" },
+        { title = true, text = ns.craftFirst.Text(g) or "This step" },
         { text = "Open it", func = function() N:OpenStop(g, o.owner) end },
         -- (A step across the sea can't be walked to, but its zeppelin or boat can: Crossings.lua.)
         -- (26.51.18) "Add to my custom route"; Ctrl held: "Set as my custom route (clears it first)".
@@ -103,7 +103,7 @@ function SM.Prof(what)
     if g and not (g.nearby or g.fill) then
         items = SM.Items(g, what)
     else
-        items = { { title = true, text = g and (g.text or g.title) or prof } }
+        items = { { title = true, text = ns.craftFirst.Text(g) or prof } }
         if g then items[2] = pointItem(g, what.point) end
     end
     return SM.AddProf(items, g, prof)

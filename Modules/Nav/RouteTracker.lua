@@ -41,7 +41,7 @@ function RT.ProfLine(choice)
     if not g then return nil end
     local c = ns.theme and ns.theme.profSide or { 0.71, 0.55, 1 }
     return string.format("|cff%02x%02x%02x%s, %d yd|r", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255),
-        tostring(g.text or g.title or "Profession step"), math.floor((choice.d or 0) + 0.5))
+        tostring(ns.craftFirst.Text(g) or "Profession step"), math.floor((choice.d or 0) + 0.5))
 end
 
 -- Questie's own tracker on or off (Flow Settings: "Show Questie's tracker").

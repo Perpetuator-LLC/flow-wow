@@ -16,6 +16,9 @@
 --   * At the spot: the auction house opens, or the NPC you target or talk to is the auctioneer: the bank
 --     there is marked away for this session and a bank step moves to the next bank at once, with a line
 --     saying so.
+--   * (26.53.107) Two NPCs side by side aren't two taking turns: Booty Bay's banker and one of its auctioneers stand
+--     within SW.RADIUS, so its bank was never planned, and a cook in Stranglethorn was sent to the Undercity's. When
+--     both windows opened there on one visit (SW.VISIT), by two NPCs, both stand there: a bank like any other.
 --   * A right-click on a bank, trainer or repair step: "Not here: use another" marks that NPC unusable
 --     for that service this session and plans the step to the next one. Hiding a step stays as it was.
 
@@ -25,6 +28,7 @@ ns.serviceSwap = SW
 
 SW.RADIUS = 0.003    -- share of the map: two NPCs this close stand on one spot (about 15-30 yd on a zone map)
 SW.FRESH = 30 * 60   -- seconds a bank seen open at a "sometimes bank" spot counts as there
+SW.VISIT = 180       -- seconds: a bank and an auction house opened this close together were there at once
 SW.LOG_MAX = 30      -- entries kept per spot
 SW.NEAR = 0.01       -- share of the map: you're at the spot (for the auctioneer you target)
 
@@ -75,6 +79,35 @@ function SW.Usable(name, role, now, mixed, away, bankAt, fresh)
         return false, "sometimes " .. (mixed[name].partner == name and "an auctioneer" or mixed[name].partner) .. " stands there instead, and no bank opened there lately"
     end
     return true
+end
+
+-- (26.53.107) Pure: does an auctioneer stand beside this bank, not in its place? log: what opened round there; bank: its
+-- name. Its window and another NPC's auction house opened on one visit.
+function SW.Together(log, bank)
+    for _, a in ipairs(log or {}) do
+        if a.s == "bank" and a.n == bank then
+            for _, b in ipairs(log) do
+                if b.s == "auction" and b.n ~= bank and math.abs((b.t or 0) - (a.t or 0)) <= SW.VISIT then return true end
+            end
+        end
+    end
+    return false
+end
+-- Pure: what opened round a spot (its own key and the ones beside it: two NPCs' may differ by a hair). store: ns.db.serviceLog
+function SW.LogNear(store, map, x, y)
+    local out = {}
+    local function parts(key)
+        local m, a, b = key:match("^(%d+):(%-?%d+):(%-?%d+)$")
+        return tonumber(m), tonumber(a), tonumber(b)
+    end
+    local km, kx, ky = parts(SW.SpotKey(map, x, y))
+    for key, log in pairs(store or {}) do
+        local m, a, b = parts(key)
+        if m and m == km and math.abs(a - kx) <= 1 and math.abs(b - ky) <= 1 then
+            for _, e in ipairs(log) do out[#out + 1] = e end
+        end
+    end
+    return out
 end
 
 -- log: { { t = time(), s = "bank" | "auction" }, ... }. A schedule only when the times say so: at least 6
@@ -164,6 +197,12 @@ function SW.MixedNow()
         if not seen[name] and s.map then list[#list + 1] = { name = name, map = s.map, x = s.x, y = s.y, roles = s.roles } end
     end
     mixedCache = SW.Mixed(list)
+    -- (Two seen there at once aren't one or the other.)
+    SW.both = {}
+    for bank, m in pairs(mixedCache) do
+        if SW.Together(SW.LogNear(ns.db and ns.db.serviceLog, m.map, m.x, m.y), bank) then SW.both[bank] = m end
+    end
+    for bank in pairs(SW.both) do mixedCache[bank] = nil end
     return mixedCache
 end
 
@@ -268,7 +307,11 @@ ns:On("BANKFRAME_OPENED", function()
 end)
 ns:On("AUCTION_HOUSE_SHOW", function()
     local okR, name = pcall(record, "auction")
-    if okR and name then pcall(auctioneerHere, name, "the auction house opened") end
+    if not (okR and name) then return end
+    pcall(auctioneerHere, name, "the auction house opened")
+    -- (26.53.107: a bank beside it, not in its place, though it was called away as you looked at the auctioneer.)
+    SW.MixedNow()
+    for bank, m in pairs(SW.both) do if near(m, ns.db.places[name] or {}, SW.RADIUS) and SW.away[bank] then SW.away[bank].bank = nil end end
 end)
 -- You look at it: the auctioneer you target or talk to, standing on the spot.
 local function looked(unit)
@@ -357,6 +400,11 @@ function SW.Lines()
         else
             lines[#lines + 1] = "    seen: no window opened there since 0.35.1012 (learned from your places and shared ones)"
         end
+    end
+    for bank, m in pairs(SW.both or {}) do
+        any = true
+        lines[#lines + 1] = string.format("  %s (bank) and %s (auction) at map %s %.1f,%.1f: both opened on one visit, so both stand there: used", bank, m.partner,
+            tostring(m.map), (m.x or 0) * 100, (m.y or 0) * 100)
     end
     if not any then lines[#lines + 1] = "  none: no spot with a bank and an auction house known" end
     for name, roles in pairs(SW.away) do

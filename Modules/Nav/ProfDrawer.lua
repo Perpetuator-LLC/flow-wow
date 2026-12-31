@@ -157,7 +157,7 @@ function PD.Tabs()
     local T = PD.StepTarget()
     if T then
         out[1] = { key = PD.STEP, icon = ns.mapOverlay.ProfStepIcon(T.goal), mark = "!", stretch = true,
-                   name = T.goal.text or T.goal.title or "Your next profession step" }
+                   name = ns.craftFirst.Text(T.goal) or "Your next profession step" }
     end
     for _, m in ipairs(PD.Mine()) do
         out[#out + 1] = { key = m.prof, icon = ns.disposition.PROF_ICON[m.prof], name = m.prof, number = not m.unsure and m.rank or nil,
