@@ -264,13 +264,78 @@ ns:Register("test", "click: What's next? in the arrow's panel answers once, and 
         t:runs("Put away", f.away:GetScript("OnClick"), f.away)
         t:ok(IV.ans == nil and not f.box:IsShown() and f:IsShown(), "the answer goes, the panel stays")
         swaps({ { ns.dungeonMoments, "Facts", function() return nil end } }, function() IV.Refresh() end)
-        t:ok(f.lines[2]:GetText():find("in a moment", 1, true) and f.lines[5]:GetText() == "", "less to say: empty lines")
+        t:ok(f.lines[2]:GetText():find("in a moment", 1, true), "less to say: when it will be")
+        t:eq(f.lines[5]:GetText() or "", "", "and an empty last line")   -- (the game answers nil for a text set to "")
         t:near(f:GetHeight(), tall, 0.5, "and the same size")
+        t:near(tall, IV.Rest(), 0.5, "the lines and nothing under them")
+        t:eq(f.head.text:GetText(), f.lines[1]:GetText(), "the title bar carries the dungeon's name")
         IV.Ask("panel"); finish(IV)
         ns.inside.stand = ns.inside.OUTSIDE
         IV.Refresh()
         t:ok(IV.ans == nil and not f:IsShown(), "out: the arrow has the place back, the answer is gone")
     end)
+end)
+
+-- "This panel lies over the red text": measured on 30 Dec, in the screen's units from its top: Flow Top Bar's strips end at 32.8,
+-- the red text's band starts at 118.9.
+ns:Register("test", "inside view: it ends above the game's red messages where the arrow stands above them", function(t)
+    local IV = ns.insideView
+    local rest = IV.Rest()
+    t:ok(rest <= 118.9 - 32.8, "it fits between the bar and the red text (" .. rest .. ")")
+    local function up(o)
+        local w = { top = 60.6, arrow = 104.6, tall = rest, l = 900, r = 1200, red = 118.9, redL = 811, redR = 1323, bar = 32.8 }
+        for k, v in pairs(o) do w[k] = v end
+        return IV.Above(w)
+    end
+    t:near(60.6 - up({}) + rest, 118.9, 0.01, "at the player's place: just above it")
+    t:eq(up({ top = 36 }), 0, "high enough already: stays")
+    t:near(up({ tall = 100 }), 60.6 - 32.8, 0.01, "too tall for the room (a big arrow): right under the bar, never over it")
+    t:eq(up({ top = 90, arrow = 134 }), 0, "an arrow you keep on the red text or below it: stays with it")
+    t:eq(up({ l = 100, r = 400 }), 0, "beside it: stays")
+    t:eq(up({ red = false }), 0, "the game doesn't say where it is: stays")
+    t:near(60.6 - up({ redL = false }) + rest, 118.9, 0.01, "its sides not said: taken as in the way")
+end)
+
+ns:Register("test", "click: a drag of the arrow's panel moves the arrow's place by the drag, not by what it stands aside for", function(t)
+    local arrow = ns.nav.arrowFrame
+    if not arrow or InCombatLockdown() then t:ok(true, "(no arrow, or a fight)") return end
+    local nav = ns.db.nav
+    local point, size = nav.point, nav.pointSize
+    local a, rel, r, x, y = arrow:GetPoint()
+    local function middle() local _, cy = arrow:GetCenter() return cy end
+    local ok, err = pcall(inside, function(_, IV)
+        local aside = 0
+        swaps({ { IV, "Above", function() return aside end }, { IV, "Aside", function() return 0 end } }, function()
+            arrow:ClearAllPoints()
+            arrow:SetPoint("CENTER", UIParent, "TOP", 0, -200)
+            local f = IV._Frame() or (IV.Refresh() and IV._Frame())
+            local function drop(top)   -- (as a drag leaves it: held by the screen, not by the arrow)
+                f:ClearAllPoints()
+                f:SetPoint("TOP", UIParent, "BOTTOM", 0, top)
+                IV.Moved()
+            end
+            aside = 30
+            IV.Refresh()
+            local was, top = middle(), f:GetTop()
+            IV.Moved()
+            t:near(middle(), was, 0.1, "let go without a drag: nothing moves")
+            drop(top)
+            t:near(middle(), was, 0.1, "a drag of nothing: the arrow's place is where it was")
+            t:near(f:GetTop(), top, 0.1, "and the panel too")
+            drop(top - 10)
+            t:near(middle(), was - 10, 0.1, "10 down: 10 down")
+            aside = 0
+            local put = f:GetTop() - 5
+            drop(put)
+            t:near(f:GetTop(), put, 0.1, "dropped where nothing is in its way: it stays where you put it")
+        end)
+    end)
+    arrow:ClearAllPoints()
+    if a then arrow:SetPoint(a, rel, r, x, y) end
+    nav.point, nav.pointSize = point, size
+    ns.screenChange.AfterDrag(arrow)
+    ns.insideView.Refresh()
+    if not ok then error(err, 0) end
 end)
 
 ns:Register("test", "inside view: a fight holds the question, a failure says so, leaving drops it", function(t)

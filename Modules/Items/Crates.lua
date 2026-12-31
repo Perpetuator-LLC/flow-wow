@@ -159,8 +159,10 @@ CR.wanted = {}
 -- The crate things in your bags: { { id, name, kind, count, family, bundles, pick, spare, forQuest, words } }.
 -- (0.35.908) A crate a quest asks for is filled from everything in your bags (forQuest), not only what's spare
 -- over your professions' keep: the quest is what it's for.
-function CR.Now()
+-- breathe (26.53.89): called between two steps, for work spread over frames (nil: in one go).
+function CR.Now(breathe)
     local out = {}
+    breathe = breathe or function() end
     local D = ns.disposition
     if not (D and D.EachBagItem) then return out end
     local seen = {}
@@ -180,23 +182,29 @@ function CR.Now()
             if #e.bundles == 0 then e.words = CR.Words(lines) end
         end
         out[#out + 1] = e
+        breathe()
     end)
     -- (26.51.10) Which crates to fill at all: sold empty, or filled for a quest or for Favor you'd spend
     -- (CrateValue.lua). Without it (or with the setting "Fill every Waylaid Crate ..."), the old way.
     local CV = ns.crateValue
     if CV and CV.Apply then pcall(CV.Apply, out) end
     for _, e in ipairs(out) do
-        if e.kind == "fill" then CR.PickFor(e) end
+        breathe()
+        if e.kind == "fill" then CR.PickFor(e, breathe) end
     end
     return out
 end
 
 -- The bundle a crate is filled with now, by its plan (CrateValue.lua's e.value.act): a quest's crate from
 -- everything in your bags, a crate for Favor or for the setting from what's spare, a crate to sell not at all.
-function CR.PickFor(e)
+function CR.PickFor(e, breathe)
     local act = e.value and e.value.act
+    local function spare(name)
+        if breathe then breathe() end
+        return CR.SpareOf(name)
+    end
     if act == nil or act == "spare" then
-        e.pick, e.spare = CR.Pick(e.bundles, CR.SpareOf)
+        e.pick, e.spare = CR.Pick(e.bundles, spare)
         if not e.pick and CR.wanted[(e.family or ""):lower()] then
             e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
             e.forQuest = e.pick and true or nil
@@ -205,21 +213,51 @@ function CR.PickFor(e)
         e.pick, e.spare = CR.Pick(e.bundles, CR.HaveOf)
         e.forQuest = e.pick and true or nil
     elseif act == "favor" then
-        e.pick, e.spare = CR.Pick(e.bundles, CR.SpareOf)
+        e.pick, e.spare = CR.Pick(e.bundles, spare)
     else
         e.pick, e.spare = nil, nil
     end
 end
 
-local cache, cacheAt = nil, -10
+-- (26.53.89) Kept until your bags or what Flow decides of them change, CR.KEEP s at most (prices, your bank). It was read
+-- again every 3 s with nothing changed: all your bags, a verdict for each stack of what a crate takes, up to 23 ms in one
+-- frame, and after a fight in the frame everything else begins in.
+CR.KEEP = 20
+local cache, cacheAt, cacheGen, moves = nil, -1000, nil, 0
+local function fresh()
+    local age = GetTime() - cacheAt
+    -- (Verdicts can be forgotten several times in a row: never read again for that within 3 s, as before.)
+    return cache ~= nil and (age < 3 or age < CR.KEEP and cacheGen == ns.disposition.gen)
+end
 local function now()
-    if cache and GetTime() - cacheAt < 3 then return cache end
-    cache, cacheAt = CR.Now(), GetTime()
+    -- (In a dungeon the crates of before stand: which to fill or sell waits until you're out.)
+    if not fresh() and not (cache and ns.Paused()) then cache, cacheAt, cacheGen = CR.Now(), GetTime(), ns.disposition.gen end
     return cache
 end
 CR.Cached = now   -- (CrateSteps.lua: the route's crate steps)
-function CR.Forget() cacheAt = -10 end
-ns:On("BAG_UPDATE_DELAYED", function() cacheAt = -10 end)
+function CR.Forget() cacheAt, moves = -1000, moves + 1 end
+ns:On("BAG_UPDATE_DELAYED", CR.Forget)
+
+-- The same for the Flow key, which asks all the time: never worked out while it waits. A few ms a frame, not in a fight, and
+-- the list of before stands meanwhile. In a dungeon nothing is filled or read: it waits until you're out.
+CR.ROW = "crates: what to fill"
+local job
+local NONE = {}
+function CR.ForKey()
+    if ns.Paused() then return NONE end
+    if not (fresh() or job or ns.InFight()) then
+        local at, gen, was = GetTime(), ns.disposition.gen, moves
+        job = ns.perf.Spread(CR.ROW, CR.Now, function(ok, list)
+            job = nil
+            if ok then cache = list
+            elseif ns.problems then ns.problems.Note("lua", "Crates.lua", tostring(list)) end
+            -- (Your bags changed meanwhile: it serves until the next one is made.)
+            cache, cacheAt, cacheGen = cache or {}, was == moves and at or -1000, gen
+        end)
+    end
+    return cache or NONE
+end
+CR._Job = function() return job end   -- (tests)
 
 -- (0.35.863) A label whose quest you've taken (or done) is read: it stays in your bags (its quest asks
 -- you to carry it), and the key went on offering to read it. Skipped here, so a crate after it in your
@@ -232,13 +270,14 @@ end
 -- The Flow key: read, fill, or read the label.
 ns:Register("action", "crate:use", { order = 2.6, get = function(ctx)
     if ctx.fishing or UnitIsDeadOrGhost("player") then return nil end
-    for _, e in ipairs(now()) do
+    for _, e in ipairs(CR.ForKey()) do
         local icon = ns.api and ns.api.ItemIcon and ns.api.ItemIcon(e.id)
-        if e.kind == "unread" then
+        local have = ns.api.Count(e.id) ~= 0   -- (0: gone since the list was made)
+        if have and e.kind == "unread" then
             return { type = "item", item = "item:" .. e.id, icon = icon, label = "Read the Waylaid Crate's label" }
-        elseif e.kind == "label" and not CR.LabelRead(e.id) then
+        elseif have and e.kind == "label" and not CR.LabelRead(e.id) then
             return { type = "item", item = "item:" .. e.id, icon = icon, label = "Read the Shipping Label (its quest hands the crate in)" }
-        elseif e.kind == "fill" and e.pick then
+        elseif have and e.kind == "fill" and e.pick then
             return { type = "item", item = "item:" .. e.id, icon = icon, questUse = e.forQuest,
                      label = string.format("Fill %s: %d %s", e.name, e.pick.n, e.pick.name) }
         end

@@ -2368,6 +2368,9 @@ can't be opened by an add-on then (`Settings.OpenToCategory` runs the protected 
   and `ns.inside` says outside; both are put back after it, an error too. Use that, never a stand-in of your own.
   The ways are `Modules/Nav/WaysOut.lua` (`ns.waysOut`): each way out is a spot and seconds to it, and `C.OnwardFn` (the crossings' own) times the rest, so there's no second set of travel rules. `WA.Order` sorts and leaves out,
   `WA.Rows` words it; both pure. Where the door isn't known, running out isn't weighed. The setting is `ns.db.nav.insidePanel`.
+  (26.53.89) It's `IV.Rest()` high with no answer open (80; there are 86 between Flow Top Bar and the red text): the place is the title bar's words, "What's next?" stands beside the last line. `IV.Place()` says how far it hangs from
+  the arrow's edge: up by `IV.Above` (pure: it ends above the red text when the arrow stands above it, never over the bar) and by `IV.Aside` (Flow Look's button). `IV.Moved` takes that off again before it saves the arrow's place.
+- **What the key asks of your bags all the time is kept until they move** (26.53.89): `CR.ForKey()` (`Crates.lua`; worked out over frames, never in a fight or a dungeon, the last list standing meanwhile) and `BR.OpensNow()` (`BagRoom.lua`).
 - **What a recipe is short of** is `SP.Stock` (bags, bank, bars from ore), also for Flow Batch's "Almost"
   (`Modules/Crafting/Shortfall.lua`, `S.Short`) and the "Used in" tooltip lines (`S.TipLines`, off).
 - **Aura lists**: `A.Auras(unit, "HELPFUL" | "HARMFUL", into)` in `Modules/Rotation/Compat.lua` (`A.Buffs`, `A.Debuffs`,

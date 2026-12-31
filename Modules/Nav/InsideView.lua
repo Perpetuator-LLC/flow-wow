@@ -14,6 +14,8 @@
 --
 -- The panel has a frame of its own, hung from the arrow's place; the arrow and all that's drawn round it stay hidden in
 -- there. Moving the panel moves the arrow's place.
+-- (26.53.89) It lay over the game's red messages ("Out of range"): it's low now, its title bar carries the dungeon's name and
+-- "What's next?" stands beside the last line, and where the arrow stands above the red text the panel does too (IV.Above).
 -- Flow Dungeon Reminder has the same button and shows the same answer (IV.Box).
 -------------------------------------------------------------------------------
 
@@ -23,7 +25,9 @@ ns.insideView = IV
 
 IV.WIDTH = 300
 IV.PAD = 10
-IV.LINE_H = 16
+IV.HEAD_H = 18    -- the title bar, slimmer than a window's: with the lines the panel is 80 high, and there are 86 between
+IV.LINE_H = 14    -- Flow Top Bar and the red text
+IV.ASK_W, IV.ASK_H = 92, 16
 IV.INDEX_SECS = 20   -- the dungeons are still being read from the quest data: waited for this long
 IV.ROW = "what's next, asked in a dungeon"   -- (/flow perf)
 
@@ -110,6 +114,18 @@ function IV.Aside(at, x, y, half, look)
     if not (look and look.l and look.r > x - half and look.l < x + half) then return 0 end
     if at == "TOP" then return look.t > y - IV.REACH and look.b < y and look.b - 4 - y or 0 end
     return look.b < y + IV.REACH and look.t > y and look.t + 4 - y or 0
+end
+
+-- The panel's height with no answer open.
+function IV.Rest() return IV.HEAD_H + 3 + (IV.LINES - 1) * IV.LINE_H + 3 end
+-- Pure: how much higher it hangs so that it ends above the game's red text. All in the screen's units, from its top down. o:
+-- { top = where it would hang (the arrow's top edge), arrow = the arrow's bottom edge, tall = its height with no answer,
+-- l, r = its sides, red, redL, redR = where the red text starts and its sides (nil: not said), bar = the bottom of Flow Top Bar }
+-- 0: it's clear of it, or the arrow isn't kept above the red text: then it stays where the arrow is.
+function IV.Above(o)
+    if not o.red or o.arrow > o.red or o.top + o.tall <= o.red then return 0 end
+    if o.redL and o.redR and (o.r <= o.redL or o.l >= o.redR) then return 0 end
+    return math.max(0, o.top - math.max(o.red - o.tall, o.bar or 0))
 end
 
 -------------------------------------------------------------------------------
@@ -332,28 +348,53 @@ local panel
 function IV._Frame() return panel end
 
 -- Where the panel hangs: from the arrow's place, away from the nearer edge of the screen, so a longer answer has room.
-function IV.Hang()
+-- -> the edge, how far from the arrow's (in the arrow's units; up is +)
+function IV.Place()
     local arrow = ns.nav.arrowFrame
     local cx, cy = arrow:GetCenter()
     local k = (arrow:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    local at = (cy or 0) * k >= (UIParent:GetHeight() or 0) / 2 and "TOP" or "BOTTOM"
-    local y = at == "TOP" and arrow:GetTop() or arrow:GetBottom()
+    local high = UIParent:GetHeight() or 0
+    local at = (cy or 0) * k >= high / 2 and "TOP" or "BOTTOM"
+    local top, bottom = arrow:GetTop(), arrow:GetBottom()
+    if not (cx and top and bottom) then return at, 0 end
+    local half, up = IV.WIDTH * k / 2, 0
+    if at == "TOP" then
+        local red, redL, redR = ns.errorBand.Starts()
+        up = IV.Above({ top = high - top * k, arrow = high - bottom * k, tall = IV.Rest() * k, l = cx * k - half, r = cx * k + half,
+            red = red, redL = redL, redR = redR, bar = ns.infoBar.Ends() })
+    end
     local look, box = _G.FlowLookButton, nil
     if look and look:IsShown() then box = ns.guides.RectOf(look) end
-    local dy = cx and y and IV.Aside(at, cx * k, y * k, IV.WIDTH * k / 2, box) or 0
+    return at, (up + IV.Aside(at, cx * k, (at == "TOP" and top or bottom) * k + up, half, box)) / k
+end
+local hung = {}   -- the edge it hangs by, and how far from the arrow's
+function IV.Hang()
+    local arrow = ns.nav.arrowFrame
+    hung.at, hung.off = IV.Place()
     panel:SetScale(arrow:GetScale() or 1)
     panel:ClearAllPoints()
-    panel:SetPoint(at, arrow, at, 0, dy / k)
+    panel:SetPoint(hung.at, arrow, hung.at, 0, hung.off)
 end
 -- The panel was dragged: the arrow's place goes with it, and is saved as after a drag of its own.
 function IV.Moved()
     local arrow = ns.nav.arrowFrame
     if InCombatLockdown() then return IV.Hang() end   -- (never moved in a fight, as the arrow)
+    if select(2, panel:GetPoint()) == arrow then return IV.Hang() end   -- (it still hangs from the arrow: nothing was dragged)
     local _, cy = panel:GetCenter()
     local k = (panel:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
     local at = (cy or 0) * k >= (UIParent:GetHeight() or 0) / 2 and "TOP" or "BOTTOM"
-    arrow:ClearAllPoints()
-    arrow:SetPoint(at, panel, at, 0, 0)
+    local function put(off)
+        arrow:ClearAllPoints()
+        arrow:SetPoint(at, panel, at, 0, -off)
+    end
+    -- (26.53.89) What it stands aside by isn't the arrow's: saved with it, the arrow's place went that much further at each
+    -- drag. Dropped where nothing is in its way, the arrow has the very place you gave the panel.
+    local off = hung.at == at and hung.off or 0
+    put(off)
+    if off ~= 0 then
+        local _, still = IV.Place()
+        if still == 0 then put(0) end
+    end
     arrow.savePlace()   -- (from the screen's nearest edge, so it hangs from the panel no more)
     ns.screenChange.AfterDrag(panel)
     IV.Hang()
@@ -366,7 +407,12 @@ local function build()
     f:EnableMouse(true)
     f.bg = f:CreateTexture(nil, "BACKGROUND"); f.bg:SetAllPoints()
     ns.theme:PaintGround(f.bg, 0.85)
-    f.head = ns.theme:TitleBar(f, "Flow Arrow", "Interface\\Icons\\INV_Misc_Map_01")
+    f.head = ns.theme:TitleBar(f, "Flow Arrow", "Interface\\Icons\\INV_Misc_Map_01")   -- (its words: the dungeon's name, IV.Refresh)
+    f.head:SetHeight(IV.HEAD_H)
+    f.head.icon:SetSize(13, 13)
+    f.head.text:SetPoint("RIGHT", -IV.PAD, 0)
+    f.head.text:SetJustifyH("LEFT")
+    f.head.text:SetWordWrap(false)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", function(self)
@@ -386,25 +432,28 @@ local function build()
     end)
     ns.TipOnHover(f, function() return IV.Tip(f.facts) end)
     -- (Each line has its place, said or not: the panel keeps its size, and the button stays under your mouse.)
-    f.lines = {}
-    for i = 1, IV.LINES do
+    f.lines = { f.head.text }
+    for i = 2, IV.LINES do
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        l:SetPoint("TOPLEFT", IV.PAD, -(ns.theme.TITLE_H + 8 + (i - 1) * IV.LINE_H))
-        l:SetPoint("RIGHT", -IV.PAD, 0)
+        l:SetPoint("TOPLEFT", IV.PAD, -(IV.HEAD_H + 3 + (i - 2) * IV.LINE_H))
+        l:SetPoint("RIGHT", i == IV.LINES and -(IV.PAD + IV.ASK_W) or -IV.PAD, 0)
         l:SetJustifyH("LEFT")
         l:SetWordWrap(false)
         f.lines[i] = l
     end
-    f.ask = ns.theme.PanelButton(f, "What's next?", 130, 22)
-    f.ask:SetPoint("TOPLEFT", IV.PAD, -(ns.theme.TITLE_H + 8 + IV.LINES * IV.LINE_H + 6))
+    f.ask = ns.theme.PanelButton(f, "What's next?", IV.ASK_W, IV.ASK_H)
+    f.ask:SetNormalFontObject(GameFontNormalSmall); f.ask:SetHighlightFontObject(GameFontHighlightSmall); f.ask:SetDisabledFontObject(GameFontDisableSmall)
+    f.ask:SetPoint("TOPRIGHT", -4, -(IV.Rest() - 2 - IV.ASK_H))
     f.ask:SetScript("OnClick", function() IV.Ask("panel") end)
     ns.TipOnHover(f.ask, IV.ASK_TIP)
-    f.away = ns.theme.PanelButton(f, "Put away", 90, 22)
-    f.away:SetPoint("LEFT", f.ask, "RIGHT", 8, 0)
+    f.away = ns.theme.PanelButton(f, "Put away", 70, IV.ASK_H)
+    f.away:SetNormalFontObject(GameFontNormalSmall); f.away:SetHighlightFontObject(GameFontHighlightSmall)
+    f.away:SetPoint("TOPRIGHT", -4, -1)
+    f.away:SetFrameLevel(f.head:GetFrameLevel() + 2)
     f.away:SetScript("OnClick", function() IV.PutAway() end)
     ns.TipOnHover(f.away, { "Put away", "Closes the answer. The panel stays." })
     f.box = IV.Box(f)
-    f.box:SetPoint("TOPLEFT", f.ask, "BOTTOMLEFT", -2, -8)
+    f.box:SetPoint("TOPLEFT", IV.PAD - 2, -(IV.Rest() + 6))
     f:Hide()
     return f
 end
@@ -446,7 +495,7 @@ function IV.Refresh()
     if there then panel.box:Hide() else h = IV.Fill(panel.box, IV.WIDTH - 2 * IV.PAD + 4) end
     panel.away:SetShown(h > 0 and not IV.job)
     panel.ask:SetEnabled(IV.job == nil)
-    panel:SetHeight(ns.theme.TITLE_H + 8 + IV.LINES * IV.LINE_H + 6 + 22 + (h > 0 and h + 8 or 0) + IV.PAD)
+    panel:SetHeight(IV.Rest() + (h > 0 and h + 6 + IV.PAD or 0))
     IV.Hang()
     if not panel:IsShown() then panel:Show() end
     return true
@@ -495,7 +544,14 @@ function IV.Lines()
     local a = IV.ans
     local out = { string.format("The arrow's panel in a dungeon (InsideView.lua): %s%s", panel and panel:IsShown() and "shown" or "not shown",
         ns.db.nav.insidePanel == false and " (turned off)" or "") }
-    if IV.job then out[2] = "  what's next: being worked out" .. (IV.job.wait and ", waits for the fight" or "") end
+    local red = panel and panel:IsShown() and ns.errorBand.Starts()
+    local box = red and ns.guides.RectOf(panel)
+    if box then
+        local high = UIParent:GetHeight() or 768
+        out[#out + 1] = string.format("  from the top of the screen: %.1f to %.1f (%.1f with no answer open), moved %.1f from the arrow's edge; the bar ends at %.1f, the red text starts at %.1f",
+            high - box.t, high - box.b, high - box.t + IV.Rest() * (panel:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1), hung.off or 0, ns.infoBar.Ends(), red)
+    end
+    if IV.job then out[#out + 1] = "  what's next: being worked out" .. (IV.job.wait and ", waits for the fight" or "") end
     if a then
         out[#out + 1] = string.format("  what's next, worked out at %s in %d frame(s): %s%s", clock(a.at), a.frames or 0,
             a.step and tostring(a.step.key) or "no step", a.noDoor and "; the door isn't known" or "")

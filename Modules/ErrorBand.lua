@@ -139,7 +139,8 @@ function EB.Starts()
     local top = f and f.GetTop and ns.api.Safe(f:GetTop())
     if type(top) ~= "number" then return nil end
     local k = (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
-    return (UIParent:GetHeight() or 768) - top * k - (EB.On() and EB.PAD_Y or 0)
+    local l, r = ns.api.Safe(f:GetLeft()), ns.api.Safe(f:GetRight())   -- (26.53.89: and how far it reaches to either side)
+    return (UIParent:GetHeight() or 768) - top * k - (EB.On() and EB.PAD_Y or 0), type(l) == "number" and l * k or nil, type(r) == "number" and r * k or nil
 end
 EB._band = function() return band end   -- (tests)
 

@@ -121,3 +121,20 @@ ns:Register("test", "locked box: click: a press that does nothing isn't offered 
         end)
     end)
 end)
+
+ns:Register("test", "locked boxes: what there is to open is read once until something in your bags moves", function(t)
+    local BR = ns.bagRoom
+    local slots, reads = BR.Slots, 0
+    BR.Slots = function() reads = reads + 1 return {} end
+    local ok, err = pcall(function()
+        BR.Forget()
+        for _ = 1, 20 do BR.OpensNow() end
+        t:eq(reads, 1, "asked twenty times: read once")
+        BR.Forget()
+        BR.OpensNow()
+        t:eq(reads, 2, "something moved: read again")
+    end)
+    BR.Slots = slots
+    BR.Forget()
+    if not ok then error(err, 0) end
+end)

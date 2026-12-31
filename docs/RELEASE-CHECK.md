@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.88; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.89; unchecked)
+- [ ] (26.53.89) In a dungeon with the arrow under Flow Top Bar, get a red message ("Out of range"). **See:** the panel stands between the bar and the red text, touching neither: the dungeon's name in its title bar, four lines, "What's next?" at the end of the last one. **(unchecked)**
+- [ ] (26.53.89) Press "What's next?". **See:** the answer opens under the lines, "Put away" in the title bar, no line cut by a button; put away, it's as low as before. **(unchecked)**
+- [ ] (26.53.89) In there, Ctrl + drag the panel a little and back, with Flow Look's button under the arrow if you have it there; go out. **See:** the arrow stands where the panel's place says, no further. **(unchecked)**
+- [ ] (26.53.89) With a Waylaid Crate and enough to fill it, out of a dungeon. **See:** the Flow key offers to fill it a moment after your bags change; press it, and it goes on to the next thing. Open a clam with the key. **See:** the next one is offered at once. **(unchecked)**
+- [ ] (26.53.89) The diagnostics after a few fights. **See:** "flow actions" without crate:use at 23 ms; "--- inside" or the panel's own lines: "from the top of the screen: ..." ending above where the red text starts. **(unchecked)**
 - [ ] (26.53.88) Out of a fight with nothing targeted, wait five seconds, then target an enemy; hold Shift, Ctrl and Alt; change form; drink; loot; move an item in your bags. **See:** the buttons follow each at once, as before, never a second late. **(unchecked)**
 - [ ] (26.53.88) As a healer or druid out of a fight, stand still beside a hurt friend, and wait for a cooldown of yours to end. **See:** the heal comes up within about a second and the cooldown row counts down evenly enough to read; press your key as the icon changes. **See:** it casts what the icon shows. **(unchecked)**
 - [ ] (26.53.88) Several fights in cat, bear and no form, with buffs running out and your target's bleeds. **See:** the advice as quick as before; the cast bar on the icons for each cast, blue in its last stretch, also right after a `/reload` in the middle of one; the glint running smoothly. **(unchecked)**
@@ -68,7 +73,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.82) Point at the boxed one, then at another. **See:** "Worth 7s in all: drop this first if you need the room", and "it can go if you need the room". Nothing you keep, no quest item and no stack worth more than 10 silver has one; your food and drink don't. **(unchecked)**
 - [ ] (26.53.82) Drop or sell until 5 slots are free. **See:** every amber x goes. Loot to 4 free in a fight. **See:** they come after it, not during it. **(unchecked)**
 - [ ] (26.53.82) `/flow bagroom` and Flow Improvements with 4 free or fewer. **See:** the same stacks in the same order as the marks. **(unchecked)**
-- [ ] (26.53.81) Go into a dungeon. **See:** in the arrow's place, after a few seconds, five short lines: the place, "Bosses: none of 8 beaten yet", your quests here done of how many, what's still yours, the next boss; and "What's next?" under them. Point at it.
+- [ ] (26.53.81) Go into a dungeon. **See:** in the arrow's place, after a few seconds, five short lines: the place, "Bosses: none of 8 beaten yet", your quests here done of how many, what's still yours, the next boss; and "What's next?" beside the last. Point at it.
   **See:** everything still yours, each on a line. **(unchecked)**
 - [ ] (26.53.81) Kill things for a quest there. **See:** its count changes in the panel and the Flow Tracker a second or two after each fight, never during one. Beat a boss. **See:** the same way, one more beaten and its name, and the next one. The panel's size and its button
   never move. **(unchecked)**

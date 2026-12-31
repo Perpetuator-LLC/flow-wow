@@ -361,14 +361,17 @@ ns:Register("itemTipPart", "dropFirst", { order = 11, quiet = true, write = BR.T
 -------------------------------------------------------------------------------
 -- The Flow key opens them
 -------------------------------------------------------------------------------
-local cache, cacheAt = nil, -10
+-- (26.53.89: kept until something in your bags moves, BR.KEEP s at most: a thing whose words the game hadn't yet. It was
+-- read again every 2 s with nothing changed, up to 9 ms a time.)
+BR.KEEP = 15
+local cache, cacheAt = nil, -1000
 function BR.OpensNow()
-    if cache and GetTime() - cacheAt < 2 then return cache end
+    if cache and GetTime() - cacheAt < BR.KEEP then return cache end
     cache, cacheAt = BR.Opens(BR.Slots()), GetTime()
     return cache
 end
-function BR.Forget() cacheAt = -10 end
-for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "LOOT_CLOSED" }) do ns:On(ev, BR.Forget) end
+function BR.Forget() cacheAt = -1000 end
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "LOOT_CLOSED", "ITEM_LOCK_CHANGED" }) do ns:On(ev, BR.Forget) end
 
 ns:Register("action", "bag:open", { order = 2.5, get = function(ctx)
     if not BR.On() or ctx.fishing or UnitIsDeadOrGhost("player") then return nil end

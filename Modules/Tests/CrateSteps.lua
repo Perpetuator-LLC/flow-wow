@@ -187,11 +187,28 @@ ns:Register("test", "crates: the Flow key fills a crate a quest wants, with the 
     local c = herbs()
     c.pick, c.forQuest = c.bundles[1], true
     local ok, a
-    with(CR, "Now", function() return { c } end, function()
+    local reads, paused, waited, inside, kept = 0, false, nil, nil, nil
+    with(CR, "Now", function() reads = reads + 1 return { c } end, function()
+    with(ns.api, "Count", function() return 1 end, function()
+    with(ns, "InFight", function() return false end, function()
+    with(ns, "Paused", function() return paused end, function()
         CR.Forget()
+        if CR._Job() then CR._Job().Rush() end   -- (one of your own under way)
+        CR.Forget()
+        pcall(def.get, {})
+        waited = reads
+        if CR._Job() then CR._Job().Rush() end
         ok, a = pcall(def.get, {})
-    end)
+        for _ = 1, 20 do pcall(def.get, {}) end
+        kept = reads
+        CR.Forget()
+        paused = true
+        inside = select(2, pcall(def.get, {}))
+    end) end) end) end)
     CR.Forget()
+    t:eq(waited, 0, "asked for: the key doesn't wait while your bags are read")
+    t:eq(kept, 1, "read once, however often the key asks, until your bags change")
+    t:ok(inside == nil and reads == 1, "in a dungeon: nothing to fill, nothing read")
     t:ok(ok, "the key's action runs: " .. tostring(a))
     if UnitIsDeadOrGhost("player") then return end
     t:eq(a and a.label, "Fill Waylaid Crate: Journeyman Herbs: 10 Kingsblood", "the same words as the route's step")

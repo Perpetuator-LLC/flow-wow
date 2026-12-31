@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.89
+
+Not checked in game yet:
+
+- **The panel in the arrow's place in a dungeon no longer lies over the game's red messages** ("Out of range"). It's low and slim now: the dungeon's name is in its title bar, the lines stand closer, and "What's next?" is beside the last line instead of under it. What a click opens still goes further down.
+- Where the arrow stands above the red text, the panel rises just enough to end above it. If you keep the arrow anywhere else, the panel stays there with it.
+- **Dragging that panel moves the arrow's place by just as much as you dragged.** When the panel stood aside for Flow Look's button, each drag moved the arrow further than that.
+- **A smaller hitch after a fight if you carry a Waylaid Crate.** Flow went through all your bags every three seconds to see what the crate could be filled with, up to 23 milliseconds at once. It does that now only when your bags change, a little each frame, and not in a dungeon. What there is to open in your bags is also read only when something moved.
+
 ## 26.53.88
 
 Not checked in game yet:

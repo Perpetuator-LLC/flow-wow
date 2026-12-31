@@ -325,6 +325,7 @@ list to walk through.
 
 ## Dungeons
 
+- **26.53.89** The panel in the arrow's place in a dungeon is low enough to stand above the game's red messages, with "What's next?" beside its last line (not checked in game yet). *Just happens where the arrow stands at the top; elsewhere it stays with the arrow*
 - **26.53.81** What's done in the dungeon you're in: bosses beaten and the last one, your quests done, what's still yours, the next boss; brought up to date after a boss and when a quest moves on, never in a fight or in between (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid; point at it for all that's still yours*
 - **26.53.47** Where each boss stands on Flow Dungeon Map's picture: numbered skulls, and a circle round the one you point at, wide where the spot is rough (not checked in game yet). *Flow Dungeon Map, "Bosses and loot": point at a boss, a drop or a skull; click to keep it*
 - **26.53.33** "What's next?": your next step outside and the ways to it, the quickest first (run out, hearthstone, travel spells, a mage's portal), with what you can hand in where each lands (not checked in game yet). *The panel in the arrow's place inside a dungeon or a raid, and Flow Dungeon Reminder; Flow Settings, "In a dungeon, a panel in the arrow's place"*
@@ -497,6 +498,7 @@ list to walk through.
 - **26.53.87** Slim threat bars: the tank's threat on each enemy in blue, to one scale, with yours (or while you tank, the closest player's) in front; where the blue ends the enemy turns. Up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat sample` shows each picture*
 - **26.53.87** Combo points as small dots under your target's bar, green when a finisher is ready. *Just happens; `/flow combo on|off`*
 - **26.53.88** With nothing going on (no fight, no enemy targeted) your buttons, cooldown row and advice look once a second, and at once when something happens; in a fight as often as before, with less for the game to clear up (not checked in game yet). *By itself*
+- **26.53.89** What a Waylaid Crate can be filled with, and what there is to open in your bags, is read when your bags change, not every few seconds: a smaller hitch after a fight (not checked in game yet). *By itself*
 - **26.53.85** Your buttons' spells for every form are made ready before a fight, so the frame it begins in is lighter (not checked in game yet). *By itself*
 - **26.53.83** Flow Meters count dispels: who takes off the curses, poisons, diseases and magic, with which spells, in a fight, over all fights or a whole run. *Right-click Flow Meters, tick Dispels; point at the meters for the spells*
 - **26.52.88** A threat bar under each enemy's health bar, or a small badge at its side. *`/flow threat bar|badge`*

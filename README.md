@@ -1284,7 +1284,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   updates so it never adds lag; the rotation and the Flow key run as normal. Inside a dungeon or a raid your route
   waits altogether (26.53.32) and is worked out once when you come out, with the step you were heading for kept.
 - **In a dungeon the arrow is a panel** (26.53.33): bosses beaten, your quests done, what's still yours, the next boss and "What's next?", which weighs running out, the
-  hearthstone, your travel spells and a mage's portal once, when you ask. Flow Dungeon Reminder has the same button.
+  hearthstone, your travel spells and a mage's portal once, when you ask. Flow Dungeon Reminder has the same button. Under Flow Top Bar it ends above the game's red messages (26.53.89).
 - **Light on your computer**: while you play, Flow does as little as it can. The arrow works
   out the route twice a second and only turns between those looks; in a fight the route waits
   until the fight ends and the background jobs pause. Heavy work waits for something you
