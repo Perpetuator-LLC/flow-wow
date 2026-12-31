@@ -21,9 +21,11 @@
 --     then "Fill Waylaid Crate: Journeyman Herbs: 10 Kingsblood" (the Flow key does it);
 --   * the objective waits for those steps (its deps), so it and the quest's turn-in stay off the route,
 --     listed with "first: ...", until the crates are filled. The game's own count still decides when it's done.
--- What a filled crate turns into and is handed in as is learned from the game: at a hand-in, the items it
--- takes (QUEST_PROGRESS's required items) are kept by item number when their name or the quest's shares the
--- family's last word (ns.db.crates.handIn), so a filled crate in your bags counts as ready to deliver.
+-- (26.53.119) With enough filled ones in your bags (FilledCrates.lua knows them) nothing is asked for: the objective says
+-- what to do, "hand in 2 sealed crates to Dokimi", and the quest's own turn-in comes after it at the same visit.
+-- What a hand-in takes is learned from the game: the items it takes (QUEST_PROGRESS's required items) are kept by item
+-- number when their name or the quest's shares the family's last word (ns.db.crates.handIn), once the quest's count went up
+-- after it; one that didn't move the count is kept too (notFor), and no longer taken for a filled crate.
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -44,6 +46,7 @@ CS.GET = ": gather them, or buy them at the auction house"
 -- Pure: an objective's own words from its step text ("You're Hired!: 1 -> 3 Waylaid Crates delivered" with the
 -- title "You're Hired!" -> "1 -> 3 Waylaid Crates delivered"), so a word of the quest's title never counts.
 function CS.Words(g)
+    if type(g) == "table" and g.logWords then return g.logWords end   -- (its text says what to do by now: CS.Apply)
     local text = type(g) == "table" and type(g.text) == "string" and g.text or ""
     local title = type(g) == "table" and g.title
     if type(title) == "string" and title ~= "" then
@@ -220,24 +223,8 @@ function CS.Stock(name)
     return bags or 0, bank, id
 end
 
--- How many of a family you carry ready to deliver: items a hand-in of that family took before.
-local function readyOf(family)
-    local learned = ns.db and ns.db.crates and ns.db.crates.handIn or {}
-    local D = ns.disposition
-    local n = 0
-    if not (D and D.EachBagItem) then return 0 end
-    local noun = lower(family):match("(%w+)%s*$")
-    D:EachBagItem(function(bag, slot, link)
-        local id = idOfLink(link)
-        local rec = id and learned[id]
-        if rec and noun and (lower(rec.name):find(noun, 1, true) or lower(rec.title):find(noun, 1, true)) then
-            local info = C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
-            n = n + ((type(info) == "table" and info.stackCount) or 1)
-        end
-    end)
-    return n
-end
-CS.ReadyOf = readyOf
+-- How many of a family you carry ready to deliver, and which (FilledCrates.lua says what a filled one is).
+function CS.ReadyOf(family) return ns.filledCrates.Ready(family) end
 
 local function here()
     local p = ns.nav and ns.nav.PlayerPos and ns.nav:PlayerPos()
@@ -289,7 +276,9 @@ function CS.Apply(list)
     for f in pairs(known) do
         if not seenFamily[f] then seenFamily[f] = true; families[#families + 1] = f end
     end
-    if #families == 0 then CR.wanted = wanted; CS.last = last return end
+    CS.ConfirmNow()
+    local FC = ns.filledCrates
+    for _, f in ipairs(FC.Families()) do if not seenFamily[f] then seenFamily[f] = true; families[#families + 1] = f end end
     local present = {}
     for _, g in ipairs(list) do if type(g.key) == "string" then present[g.key] = true end end
     local added = {}
@@ -301,8 +290,11 @@ function CS.Apply(list)
             local fams = CS.FamiliesIn(CS.Words(g), families)
             if #fams > 0 then
                 local family = fams[1]
-                wanted[lower(family)] = g.title or true
-                local ready = readyOf(family)
+                local ready, filled = CS.ReadyOf(family)
+                -- (Enough of them filled: the rest are filled for no quest.)
+                if CS.Left(g) > ready then wanted[lower(family)] = g.title or true end
+                local npc = g.npcs and g.npcs[1] or nil
+                FC.NoteNpc(tonumber(g.key:match("^(%d+)")), npc)
                 if CV and CV.SetQuestNeed then
                     needSeen[lower(family)] = true
                     if CV.SetQuestNeed(family, CS.Left(g) - ready, g.title) then
@@ -314,7 +306,6 @@ function CS.Apply(list)
                 local mine = {}
                 for _, e in ipairs(crates) do if e.family == family and (e.kind == "fill" or e.kind == "unread") then mine[#mine + 1] = e end end
                 if CV and CV.QuestCrates then mine = CV.QuestCrates(mine, CS.Left(g) - ready) end
-                CS.Confirm(family, CS.Left(g))
                 local plan = CS.Plan(g, mine, ready, CS.Stock)
                 last[#last + 1] = { text = g.text, title = g.title, family = family, plan = plan }
                 if #plan.deps > 0 then
@@ -327,6 +318,15 @@ function CS.Apply(list)
                     if plan.short > 0 then
                         table.insert(g.details, 2, string.format("You carry %d fewer %ss than it asks for: more turn up as loot.", plan.short, family))
                     end
+                end
+                -- (26.53.119) Something to hand in: the step says so, in place of the log's "1 -> 3 Waylaid Crates delivered".
+                if ready > 0 then
+                    local lines
+                    g.logWords, g.area = CS.Words(g), nil   -- (one person to go to, no area to search)
+                    g.text, lines = FC.Step({ title = g.title, list = filled, n = math.min(ready, plan.left), family = family, npc = npc,
+                        called = CS.CalledOf(filled), auto = ns.autoTurnIn.TurnInOn() })
+                    g.details = g.details or {}
+                    for i, l in ipairs(lines) do table.insert(g.details, i, l) end
                 end
                 for _, s in ipairs(plan.steps) do
                     if not present[s.key] and not added[s.key] then
@@ -341,6 +341,9 @@ function CS.Apply(list)
     CR.wanted, CS.last = wanted, last
     -- (26.51.10) A quest done or dropped wants no crates: they're sold again. The bag marks follow either change.
     if CV and CV.KeepOnly and CV.KeepOnly(needSeen) then needChanged = true end
+    -- (26.53.119) Nor stands the reason a filled one is kept, once the quest's count or who takes it is another.
+    local stamp = FC.Stamp()
+    if CS.stamp ~= stamp then CS.stamp, needChanged = stamp, true end
     if needChanged then
         CR.Forget()
         if ns.disposition and ns.disposition.Invalidate then ns.disposition:Invalidate() end
@@ -378,13 +381,19 @@ end
 local lastSig
 ns:On("BAG_UPDATE_DELAYED", function()
     local CR, D = ns.crates, ns.disposition
-    if not (CR and next(CR.wanted or {}) and D and D.EachBagItem) then return end
+    if not (CR and #CS.last > 0 and D and D.EachBagItem) then return end
     local items = {}
     D:EachBagItem(function(bag, slot, link)
         local info = C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
         items[#items + 1] = { name = link:match("%[(.-)%]"), count = (type(info) == "table" and info.stackCount) or 1 }
     end)
-    local sig = CS.Signature(items, CS.watch, CR.Kind)
+    -- (A filled one may come a moment after the crate went: it counts as a change of its own.)
+    local FC, nouns = ns.filledCrates, {}
+    for _, l in ipairs(CS.last) do nouns[#nouns + 1] = FC.Noun(l.family) end
+    local sig = CS.Signature(items, CS.watch, function(name)
+        for _, noun in ipairs(nouns) do if FC.Named(name, noun) then return true end end
+        return CR.Kind(name)
+    end)
     if sig == lastSig then return end
     local first = lastSig == nil
     lastSig = sig
@@ -396,6 +405,8 @@ end)
 -- For the diagnostics (Crates.lua's section).
 function CS.Lines()
     local out = {}
+    local pend = CS.toConfirm
+    if pend then out[#out + 1] = string.format("  %d hand-in(s) of %s: waiting for the quest's count to go up", pend.n or 1, tostring(pend.title)) end
     for _, l in ipairs(CS.last or {}) do
         local p = l.plan
         out[#out + 1] = string.format("  quest step %s: %d to deliver, %d ready in your bags%s", tostring(l.text), p.left, p.ready,
@@ -405,6 +416,7 @@ function CS.Lines()
         end
         if #p.deps == 0 then out[#out + 1] = "    nothing to fill first: the step stands" end
     end
+    for _, l in ipairs(ns.filledCrates.Lines()) do out[#out + 1] = l end
     local learned = ns.db and ns.db.crates and ns.db.crates.handIn or {}
     local ids = {}
     for id in pairs(learned) do ids[#ids + 1] = id end
@@ -428,7 +440,14 @@ ns:On("QUEST_PROGRESS", function()
         if id and okN and type(name) == "string" then took[#took + 1] = { id = id, name = name } end
     end
     local okT, title = pcall(GetTitleText)
-    pending = #took > 0 and { took = took, title = okT and title or nil, at = GetTime() } or nil
+    if #took == 0 then pending = nil return end
+    -- What your quests want of each family before it, from the log itself: the route may be one without them.
+    local left, q = {}, {}
+    for _, w in ipairs(ns.filledCrates.Wants(true)) do
+        local f = lower(w.family)
+        if w.left > 0 and not left[f] then left[f], q[f] = w.left, w.q end
+    end
+    pending = { took = took, title = okT and title or nil, at = GetTime(), left = left, wants = q }
 end)
 
 ns:On("QUEST_TURNED_IN", function(questID)
@@ -436,44 +455,75 @@ ns:On("QUEST_TURNED_IN", function(questID)
     pending = nil
     if not (p and GetTime() - p.at < 300) then return end
     local CR = ns.crates
-    local families = {}
-    for f in pairs(CR and CR.wanted or {}) do families[#families + 1] = f end
-    for f in pairs(ns.db.crates and ns.db.crates.families or {}) do families[#families + 1] = f end
-    for _, e in ipairs(CR and CR.Cached and CR.Cached() or {}) do if e.family then families[#families + 1] = e.family end end
     local names = {}
     for _, it in ipairs(p.took) do names[#names + 1] = it.name .. " [" .. it.id .. "]" end
     ns:Log("quests", string.format("hand-in %s [%s] took: %s", tostring(p.title), tostring(questID), table.concat(names, ", ")))
-    -- Kept only once the game counts it: the objective's count must go up after this hand-in (CS.Confirm, at
+    -- Kept only once the game counts it: the objective's count must go up after this hand-in (CS.ConfirmNow, at
     -- the next plan), so a hand-in that only shares a word ("Crate With Holes") is never taken for a crate.
-    local items = CS.Belongs(p.took, p.title, families)
-    if #items > 0 then
-        local left = {}
-        for _, l in ipairs(CS.last or {}) do left[lower(l.family)] = l.plan.left end
-        CS.toConfirm = { items = items, title = p.title, q = questID, at = GetTime(), left = left }
-    end
+    local items = CS.Belongs(p.took, p.title, ns.filledCrates.Families())
+    if #items > 0 then CS.toConfirm = CS.Pend(CS.toConfirm, items, p, questID, GetTime()) end
     if CR and CR.Forget then CR.Forget() end
 end)
 
--- Pure: whether a hand-in waiting to be confirmed counted for the family: its objective now has fewer to go.
---   pend: CS.toConfirm; family; leftNow: the objective's count still to deliver. -> true when it did
-function CS.Counted(pend, family, leftNow)
-    local before = type(pend) == "table" and pend.left and pend.left[lower(family)]
-    return before ~= nil and tonumber(leftNow) ~= nil and leftNow < before
+-- Pure: a hand-in waiting to be confirmed, added to those already waiting (two crates handed in before the next plan).
+function CS.Pend(pend, items, p, questID, at)
+    if not (pend and at - pend.at < 120) then pend = { items = {}, n = 0, left = p.left or {}, wants = p.wants or {} } end
+    for _, it in ipairs(items) do pend.items[#pend.items + 1] = { id = it.id, name = it.name, title = p.title, q = questID } end
+    pend.n, pend.title, pend.at = pend.n + 1, p.title, at
+    return pend
 end
 
--- At a plan: a hand-in the game counted toward a family's objective is learned (ns.db.crates.handIn).
-function CS.Confirm(family, leftNow)
+-- Pure: whether the hand-ins waiting to be confirmed counted for the family: its objective now has as many fewer to go.
+--   pend: CS.toConfirm; family; leftNow: the objective's count still to deliver. -> true when they did
+function CS.Counted(pend, family, leftNow)
+    local before = type(pend) == "table" and pend.left and pend.left[lower(family)]
+    return before ~= nil and tonumber(leftNow) ~= nil and leftNow <= before - (pend.n or 1)
+end
+
+-- What the hand-in was called, as learned from one of yours. list: FC.Ready's
+function CS.CalledOf(list)
+    local learned = ns.db.crates and ns.db.crates.handIn or {}
+    for _, e in ipairs(list or {}) do if learned[e.id] and learned[e.id].title then return learned[e.id].title end end
+    return nil
+end
+
+-- At a plan: a hand-in the game counted toward a family's objective is learned (ns.db.crates.handIn), one it didn't is
+-- too (notFor), CS.SETTLE s after it: the count had its time.
+CS.SETTLE = 10
+function CS.ConfirmNow()
     local pend = CS.toConfirm
     if not pend then return end
-    if GetTime() - pend.at > 120 then CS.toConfirm = nil return end
-    if not CS.Counted(pend, family, leftNow) then return end
-    CS.toConfirm = nil
-    local learned = ns.db.crates and ns.db.crates.handIn
-    if not learned then return end
-    for _, it in ipairs(pend.items) do
-        if not learned[it.id] then
-            learned[it.id] = { q = pend.q, name = it.name, title = pend.title }
-            ns:Log("quests", string.format("learned: %s counts for %ss delivered (handed in for %s)", it.name, family, tostring(pend.title)))
-        end
+    for f, q in pairs(pend.wants) do
+        local family
+        for _, name in ipairs(ns.filledCrates.Families()) do if lower(name) == f then family = name end end
+        if family and CS.Confirm(family, ns.filledCrates.LeftFor(q, family)) then return end
     end
+    if GetTime() - pend.at > 120 then CS.toConfirm = nil end
+end
+function CS.Confirm(family, leftNow)
+    local pend, c = CS.toConfirm, ns.db.crates
+    if not (pend and c and c.handIn and tonumber(leftNow)) then return false end
+    local before = pend.left[lower(family)]
+    if CS.Counted(pend, family, leftNow) then
+        for _, it in ipairs(pend.items) do
+            if c.notFor then c.notFor[it.id] = nil end
+            if not c.handIn[it.id] then
+                c.handIn[it.id] = { q = it.q, name = it.name, title = it.title }
+                ns:Log("quests", string.format("learned: %s counts for %ss delivered (handed in for %s)", it.name, family, tostring(it.title)))
+            end
+        end
+    elseif leftNow == before and GetTime() - pend.at >= CS.SETTLE then
+        for _, it in ipairs(pend.items) do
+            if c.notFor and not c.handIn[it.id] and ns.filledCrates.Named(it.name, ns.filledCrates.Noun(family)) then
+                c.notFor[it.id] = it.name
+                ns:Log("quests", string.format("learned: %s doesn't count for %ss delivered", it.name, family))
+            end
+        end
+    else
+        return false   -- (not yet, or some of them did: which can't be told)
+    end
+    CS.toConfirm = nil
+    ns.crates.Forget()
+    ns.disposition:Invalidate()
+    return true
 end

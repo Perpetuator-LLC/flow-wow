@@ -627,10 +627,13 @@ function AT.RepeatNow(id, flagged)
 end
 -- On a quest's own page (offered, "have you finished?", the reward): is it a
 -- repeatable hand-in? Then it's yours to press. say: tell the player once.
+-- (26.53.119) But for one that takes nothing but a crate you filled for a quest in your log, while that quest still wants
+-- it (FilledCrates.lua). takes: what the page asks for (nil: the reward page, which goes by the page before it).
 local toldRepeat
-local function leftRepeat(say)
+local function leftRepeat(say, takes)
     local id = GetQuestID and GetQuestID()
     if not AT.RepeatNow(id) then return false end
+    if ns.filledCrates.Page(id, takes) then return false end
     local title = tostring(GetTitleText and GetTitleText())
     ns:Log("quests", "auto turn-in: left to you (a repeatable hand-in): " .. title)
     if say and toldRepeat ~= title then
@@ -649,7 +652,8 @@ local function gossipTurnIn(G, hand)
     if G and G.GetActiveQuests and G.SelectActiveQuest then
         local list = {}
         for _, q in ipairs(G.GetActiveQuests() or {}) do
-            list[#list + 1] = { id = q.questID, complete = q.isComplete, title = q.title, repeatable = AT.RepeatNow(q.questID, q.repeatable) }
+            list[#list + 1] = { id = q.questID, complete = q.isComplete, title = q.title,
+                repeatable = AT.RepeatNow(q.questID, q.repeatable) and not (q.isComplete and ns.filledCrates.Takes(q.questID)) }
         end
         local i, id = AT.PickFinished(list)
         if hand then if i then leftHandIn(list[i].title) end return end
@@ -699,11 +703,42 @@ local function gossipNew(G, since, hand)
         elseif refused and not openHeld("names", refused, verdict, why, since, function() SelectGossipAvailableQuest(refused.id) end) then settle("gossip", page, verdict, refused.title, why, since, again, nil, left) end
     end
 end
+-- (26.53.119) A filled crate's hand-in in an NPC's list ({ { id, title, repeatable, open() } }): opened, once for each crate
+-- a quest in your log still wants. -> true when one was. The game may have to load what a hand-in takes: looked at once more.
+local function openCrate(kind, list, again)
+    local FC = ns.filledCrates
+    local known = {}
+    for id in pairs(FC.asked) do known[id] = true end
+    local i = FC.Choose(list)
+    if i then
+        note(kind, list[i].title, "opening", "a filled crate your quest wants")
+        log("opening " .. tostring(list[i].title) .. ", for a crate you filled")
+        list[i].open()
+        return true
+    end
+    local page, fresh = AT.page, false
+    for id, words in pairs(FC.asked) do if words == "" and not known[id] then fresh = true end end
+    if fresh and not again then
+        ns.perf.Later(0.7, function()
+            if AT.page == page and AT.Enabled() and AT.StillUp(kind) then openCrate(kind, list, true) end
+        end)
+    end
+    return false
+end
+AT._openCrate = openCrate   -- (tests)
+local function gossipCrate(G)
+    if not (G and G.GetAvailableQuests and G.SelectAvailableQuest) then return false end
+    local list = {}
+    for _, q in ipairs(G.GetAvailableQuests() or {}) do
+        list[#list + 1] = { id = q.questID, title = q.title, repeatable = AT.RepeatNow(q.questID, q.repeatable), open = function() G.SelectAvailableQuest(q.questID) end }
+    end
+    return openCrate("gossip", list)
+end
 ns:On("GOSSIP_SHOW", function()
     AT.Saw("GOSSIP_SHOW")
     local G = C_GossipInfo
     if AT.Paused() then gossipTurnIn(G, true); gossipNew(G, nil, true) return end
-    if AT.Enabled() and gossipTurnIn(G) then return end
+    if AT.Enabled() and (gossipTurnIn(G) or gossipCrate(G)) then return end
     if AT.AcceptEnabled() then gossipNew(G) end   -- (26.53.69: with a full log too: the window says that's why)
 end)
 
@@ -740,6 +775,14 @@ ns:On("QUEST_GREETING", function()
         local i = AT.PickFinished(list)
         if hand then if i then leftHandIn(list[i].title) end
         elseif i then log("opening " .. tostring(list[i].title)); SelectActiveQuest(i); return end
+    end
+    if not hand and AT.Enabled() and GetNumAvailableQuests and GetAvailableQuestInfo and SelectAvailableQuest then
+        local list = {}
+        for i = 1, GetNumAvailableQuests() or 0 do
+            local _, _, repeatable, _, number = GetAvailableQuestInfo(i)
+            list[#list + 1] = { id = number, title = GetAvailableTitle(i), repeatable = AT.RepeatNow(number, repeatable), open = function() SelectAvailableQuest(i) end }
+        end
+        if openCrate("greeting", list) then return end
     end
     if hand then greetingNew(nil, true) elseif AT.AcceptEnabled() then greetingNew() end
 end)
@@ -785,6 +828,12 @@ ns:On("QUEST_DETAIL", function()
     end
     if not AT.ShouldAccept(AT.AcceptEnabled(), fromPlayer) then return end   -- (a player's: QuestShare.lua)
     if QuestGetAutoAccept and QuestGetAutoAccept() then return end   -- the game took it already
+    -- (26.53.119) A filled crate's hand-in that has to be taken first.
+    if AT.Enabled() and AT.RepeatNow(GetQuestID and GetQuestID()) and ns.filledCrates.Takes(GetQuestID()) then
+        note("detail", GetTitleText and GetTitleText(), "accepted", "a filled crate your quest wants")
+        AT.Take()
+        return
+    end
     if leftRepeat() then
         local reason = ns.offRoute.Reason({ repeatable = true })
         AT.Leave({ kind = "detail", page = AT.page, id = GetQuestID and GetQuestID(), list = { { title = GetTitleText and GetTitleText(), words = reason.words, code = reason.code } } })
@@ -799,7 +848,7 @@ ns:On("QUEST_PROGRESS", function()
     if not (IsQuestCompletable and IsQuestCompletable()) then return end
     if AT.Paused() then if not AT.RepeatNow(GetQuestID and GetQuestID()) then leftHandIn(GetTitleText and GetTitleText()) end return end
     if not AT.Enabled() then return end
-    if leftRepeat(true) then return end
+    if leftRepeat(true, ns.filledCrates.PageItems()) then return end
     if GetQuestMoneyToGet and (GetQuestMoneyToGet() or 0) > 0 then
         log("left to you (it takes gold): " .. tostring(GetTitleText and GetTitleText()))
         return
@@ -822,6 +871,7 @@ ns:On("QUEST_COMPLETE", function()
         return
     end
     log("turned in " .. tostring(title))
+    ns.filledCrates.Given(GetQuestID and GetQuestID())
     AT.NoteChange()   -- (0.35.826: before the game's QUEST_TURNED_IN, which may come after its next window)
     GetQuestReward(pick)
 end)

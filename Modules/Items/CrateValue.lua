@@ -27,7 +27,7 @@
 -- recipe's "Requires" lines); none seen yet means none wanted, and the diagnostics say so.
 --
 -- What Flow learns from the game, never written in by hand: a crate's list (its own tooltip, Crates.lua), the
--- Sealed crate a crate becomes when filled (the bags before and after: ns.db.crates.sealedOf), what a hand-in of
+-- Sealed crate a crate becomes when filled (your bags as it goes: FilledCrates.lua, ns.db.crates.sealedOf), what a hand-in of
 -- that Sealed crate paid (the quest window's reward: ns.db.crates.pay), the Favor vendors' lists
 -- (ns.db.crates.shop), and the Favor you hold and your standing with the supply faction (read each time).
 -------------------------------------------------------------------------------
@@ -274,28 +274,6 @@ function CV.Want(rec, held, shopSeen)
     if held == nil then return want, of .. "; the Favor you hold isn't read, so counted as none" end
     if want == 0 then return 0, string.format("the %d you hold covers %s", held, of) end
     return want, string.format("%s, less the %d you hold", of, held)
-end
-
--- Pure: what filling a crate made, from the bags before and after ({ [id] = count }). crateIds: { [id] = true }
--- for the crates to fill. -> sealed id, crate id (nil when it can't be told: no crate went, or not exactly one
--- new thing came)
-function CV.SealedFrom(before, after, crateIds)
-    local went
-    for id in pairs(crateIds or {}) do
-        if (after[id] or 0) < (before[id] or 0) then
-            if went then return nil end
-            went = id
-        end
-    end
-    if not went then return nil end
-    local came
-    for id, n in pairs(after) do
-        if n > (before[id] or 0) and not (crateIds or {})[id] then
-            if came then return nil end
-            came = id
-        end
-    end
-    return came, went
 end
 
 -------------------------------------------------------------------------------
@@ -622,40 +600,6 @@ ns:On("QUEST_TURNED_IN", function(questID)
     end
     wantAt = -10
     if ns.crates and ns.crates.Forget then ns.crates.Forget() end
-end)
-
--- What filling a crate makes: the bags before and after.
-local counts
-local function bagCounts()
-    local D = ns.disposition
-    local out = {}
-    if not (D and D.EachBagItem) then return out end
-    D:EachBagItem(function(bag, slot, link)
-        local id = tonumber(link:match("item:(%d+)"))
-        local info = C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
-        if id then out[id] = (out[id] or 0) + ((type(info) == "table" and tonumber(safe(info.stackCount))) or 1) end
-    end)
-    return out
-end
-ns:On("BAG_UPDATE_DELAYED", function()
-    local CR, D = ns.crates, ns.disposition
-    if not (CR and CR.Kind and D and D.EachBagItem) then return end
-    local now = bagCounts()
-    local before = counts
-    counts = now
-    if not before then return end
-    local ids = {}
-    D:EachBagItem(function(_, _, link)
-        if CR.Kind(link:match("%[(.-)%]")) == "fill" then ids[tonumber(link:match("item:(%d+)"))] = true end
-    end)
-    for id in pairs(ns.db.crates and ns.db.crates.info or {}) do ids[id] = true end
-    local sealed, crate = CV.SealedFrom(before, now, ids)
-    if sealed and crate and before[crate] and ns.db.crates.sealedOf then
-        if ns.db.crates.sealedOf[crate] ~= sealed then
-            ns.db.crates.sealedOf[crate] = sealed
-            ns:Log("crates", string.format("learned: filling [%d] made [%d]", crate, sealed))
-        end
-    end
 end)
 
 -------------------------------------------------------------------------------

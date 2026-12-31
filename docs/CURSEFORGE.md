@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Filled crates count:** with enough sealed crates in your bags for "You're Hired!", the route says "hand in 2 sealed crates to Dokimi" and stops asking you to fill more (not checked in game yet).
 - **Find a quest by anything in it:** Flow Quest Log's search box looks through names, objectives, texts, items, people, mobs and zones, your quests first, then every other one. Your filters step aside while you type (not checked in game yet).
 - **Flow Click Casting:** a tab on your spellbook shows what each click on a unit frame casts and the macros Flow keeps so it's always your best rank. One button brings them up to date, grey when there's nothing to do; take a macro from there to put it on another click (not checked in game yet).
 - **Zoom in on an item's latest prices:** Ctrl + scroll over the price chart, with the newest look kept at the right edge, where the prices now stand (not checked in game yet).

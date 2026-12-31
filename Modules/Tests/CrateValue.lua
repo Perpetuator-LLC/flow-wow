@@ -153,12 +153,33 @@ ns:Register("test", "crate value: the Favor wanted, from your professions, the n
 end)
 
 ns:Register("test", "crate value: what filling a crate made, from the bags before and after", function(t)
-    local CV = ns.crateValue
-    local sealed, crate = CV.SealedFrom({ [JOURNEY] = 1, [5] = 10 }, { [5] = 0, [777] = 1 }, { [JOURNEY] = true })
-    t:eq(sealed, 777, "the new item is the Sealed crate")
-    t:eq(crate, JOURNEY, "made from that crate")
-    t:eq(CV.SealedFrom({ [JOURNEY] = 1 }, { [JOURNEY] = 1, [777] = 1 }, { [JOURNEY] = true }), nil, "no crate went: can't tell")
-    t:eq(CV.SealedFrom({ [JOURNEY] = 1 }, { [777] = 1, [778] = 1 }, { [JOURNEY] = true }), nil, "two new things: can't tell")
+    local FC = ns.filledCrates
+    local names = { [JOURNEY] = "Waylaid Crate: Journeyman Herbs", [FLOWER] = "Waylaid Crate: Flowering Expert Herbs", [5] = "Bruiseweed",
+        [777] = "Sealed Journeyman Crate", [778] = "Shipping Label", [779] = "Sealed Expert Crate", [780] = "Linen Cloth", [781] = "Packed Goods" }
+    local tiers = { journeyman = true, expert = true }
+    -- looks: { { seconds, bags } }, one after the other. -> what the last one taught
+    local function fill(looks)
+        local st, a, b, c = {}, nil, nil, nil
+        for i = 2, #looks do
+            a, b, c = FC.Fill(st, looks[i - 1][2], looks[i][2], { [JOURNEY] = true, [FLOWER] = true }, looks[i][1],
+                function(id) return names[id] or "" end, tiers, function(id) return id == 781 end)
+            if a then break end
+        end
+        return a, b, c
+    end
+    local sealed, crate = fill({ { 0, { [JOURNEY] = 1, [5] = 10 } }, { 1, { [777] = 1 } } })
+    t:ok(sealed == 777 and crate == JOURNEY, "in one bag event: the filled crate, from that one")
+    local s2, c2, after = fill({ { 0, { [JOURNEY] = 1, [5] = 10 } }, { 1, {} }, { 1.4, { [777] = 1 } } })
+    t:ok(s2 == 777 and c2 == JOURNEY, "the crate gone in one event, the filled one there in the next: learned (it wasn't)")
+    t:near(after, 0.4, 0.001, "and how long after")
+    t:eq((fill({ { 0, { [JOURNEY] = 1, [5] = 10 } }, { 1, { [JOURNEY] = 1, [777] = 1 } }, { 1.2, { [777] = 1 } } })), 777, "the other way round too")
+    t:eq((fill({ { 0, { [JOURNEY] = 1, [5] = 10 } }, { 1, { [777] = 1, [778] = 1 } } })), 777, "a Shipping Label with it, as at your first: the crate of the two")
+    t:eq((fill({ { 0, { [JOURNEY] = 1 } }, { 1, {} }, { 2, { [779] = 1 } } })), nil, "a filled one of another tier: not from this crate")
+    t:eq((fill({ { 0, { [JOURNEY] = 1, [5] = 10 } }, { 1, { [780] = 1 } } })), nil, "loot in the same moment: nothing learned from it")
+    t:eq((fill({ { 0, { [JOURNEY] = 1, [5] = 10 } }, { 1, { [781] = 1 } } })), 781, "called something else: the one new thing, soulbound and worth nothing")
+    t:eq((fill({ { 0, { [JOURNEY] = 1 } }, { 1, { [JOURNEY] = 1, [777] = 1 } } })), nil, "no crate went: can't tell")
+    t:eq((fill({ { 0, { [JOURNEY] = 1, [FLOWER] = 1 } }, { 1, { [777] = 1 } } })), nil, "two crates went at once: can't tell")
+    t:eq((fill({ { 0, { [JOURNEY] = 1 } }, { 1, {} }, { 1 + FC.NEAR + 1, { [777] = 1 } } })), nil, "long after: not from that one")
 end)
 
 ns:Register("test", "crate value: the bag verdict keeps quest and Favor crates, lists the rest", function(t)

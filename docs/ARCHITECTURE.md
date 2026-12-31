@@ -1697,7 +1697,7 @@ the screen is judged by itself, at once** (26.53.69, `OR.Judge` in OffRoute.lua)
 later. `AT.Decide` gets `judged` (true, false with `off`, or nil: the quest data is still being read) and waits for nil alone, up to
 `AT.ROUTE_WAIT`. What is left is `AT.left` (`AT.Leave`): its line over the bar (`AT.LeftWords`), tooltip (`AT.LeftTip`) and click (`AT.LeftClick`,
 the reason's `fix`). While the window is up it's judged again when `AT.Stamp` changed. A list with names only asks `AT.IdByTitle`. Repeatable hand-ins are never
-taken; a visit the player does by hand (`AT.Paused`, below) leaves it all to them. The ticks stand on the game's gossip and quest
+taken, but for one that takes a crate you filled for a quest in your log (`ns.filledCrates`, 26.53.119); a visit the player does by hand (`AT.Paused`, below) leaves it all to them. The ticks stand on the game's gossip and quest
 windows (`Modules/Quests/AcceptBar.lua`, `ns.acceptBar`: a child frame on each window's top edge, like
 GameButtons.lua's tabs, off with "Flow buttons on WoW's windows"), in Flow Settings (Quests) and in
 `/flow accept route | all | off`.
@@ -2124,9 +2124,18 @@ label; `Bank: take out` its materials; or `Get 10 Kingsblood for ...`, blocked w
 Kingsblood`, the Flow key's crate:use) and adds their keys to the objective's `deps`, so `N.HoldForDropped` holds the
 objective and its turn-in with "first: ..." until the crates are filled. The game's count still decides when it's done.
 What a hand-in of the family takes (QUEST_PROGRESS's required items) is kept by item number once the objective's count goes
-down after it (`CS.Confirm`; `ns.db.crates.handIn`, account), and such items in your bags count as ready. A crate a quest
-wants is filled from everything in your bags (`CR.wanted`, `e.forQuest`), not only what's spare. The crate's list is read
-from its bag slot (`C_TooltipInfo.GetBagItem`); what can't be read is printed word for word in the diagnostics' "--- crates".
+down after it (`CS.ConfirmNow`, `CS.Confirm`; `ns.db.crates.handIn`, account; `.notFor` when the count stood still for `CS.SETTLE`
+seconds). A crate a quest wants is filled from everything in your bags (`CR.wanted`, `e.forQuest`), not only what's spare. The crate's
+list is read from its bag slot (`C_TooltipInfo.GetBagItem`); what can't be read is printed word for word in the diagnostics' "--- crates".
+`Modules/Items/FilledCrates.lua` (`ns.filledCrates`, 26.53.119) answers "is this a crate I've filled?" for all of it. `FC.Judge` (pure), surest
+first: a hand-in took one and it counted, or didn't; filling a crate made it (`sealedOf`); else inferred from the item: soulbound, no
+vendor price, no quest item, nothing to open, its name ending in the family's noun and saying "Sealed" or a tier crates come in. `FC.Ready` is
+what `CS.Apply` sets against what's left: with enough ready there are no crate steps, no `need` and no `CR.wanted`, and the objective's
+text becomes the delivery (`FC.Step`; the log's own words stay in `g.logWords`). `FC.Wants` reads what your quests want from the log itself, not
+from the route, which may be a custom one without them. The disposition rule `filledCrate` (order 1.25) keeps one, with the quest's name in
+the reason. `FC.Fill` (pure) learns what a fill made over several bag events, up to `FC.NEAR` seconds apart. For auto turn-in
+`FC.Choose` picks a hand-in from an NPC's list only when a hand-in of yours or the game's words for it say which crate it takes, and `FC.Page`
+lets a page through only when it takes nothing but filled crates and the quest still wants them.
 `Modules/Crafting/CraftBank.lua` (`ns.craftBank`, 26.51.28): a craft step whose materials lie in your bank. `CB.Apply` (Nav.lua's
 Collect, after the crate steps) sets every craft step's materials (`kind = "craft"`, `reagents`, `makeCount`) against your
 bags, then your bank (`CB.Stock`, shared by the list, less what another step's `fetch` already takes out), and makes a
@@ -2157,7 +2166,7 @@ cheapest crates for what a quest still wants, `ns.db.crateValue.need`, per chara
 `ns.db.crates.fillSpare`). `CR.PickFor` fills only quest, Favor and spare crates. The disposition rule `waylaidCrate` (order
 1.95) keeps or lists a crate with `CV.Reason`'s words; Flow Auctions' Sell rows carry it for `P.WHY_RULES`. Learned from the
 game (account): `ns.db.crates.shop` (MERCHANT_SHOW, what costs Merchant's Favor and its "Requires" lines), `.pay` (the
-quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (the bags before and after a fill), `.info`,
+quest window's reward at QUEST_TURNED_IN, by the item it took), `.sealedOf` (what a fill made: FilledCrates.lua), `.info`,
 `.favorId`. `Modules/Items/KeptWorth.lua` (`ns.keptWorth`) is the advisor `keptWorthSelling`: kept-for-what-it-is items
 (`KW.RULES`) the auction house pays at least `KW.TIMES` a vendor for; never a sale.
 `Modules/Items/SpellReagents.lua` (`ns.spellReagents`, 26.52.79) reads the "Reagents:" line of each class spell you know from its tooltip, a few a

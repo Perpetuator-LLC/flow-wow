@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Filled crates count** (26.53.119, not checked in game yet): with enough sealed crates in your bags for "You're Hired!", the route says
+  "hand in 2 sealed crates to Dokimi" and stops asking you to fill more.
 - **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
   and zones, your quests first, then every other one, with your filters set aside while you type. Flow Plan's box does the same. `/flow findquest <words>`.
 - **Flow Click Casting** (26.53.116, not checked in game yet): a tab on your spellbook shows what each click on a unit frame casts, and the macros Flow keeps so it's always your best rank. One button
@@ -1419,7 +1421,10 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
 - **Kept things worth selling**: Flow Improvements names food, potions and things vendors won't buy that Flow keeps
   but the auction house pays well for, with what they'd fetch. Flow never sells them for you.
   A quest that asks for crates delivered ("You're Hired!") gets steps to get the materials and fill each crate
-  first; delivering it and handing the quest in wait until they're filled.
+  first; delivering it and handing the quest in wait until they're filled. A crate you've filled is known in your bags
+  (26.53.119, not checked in game yet): with enough of them the step says "hand in 2 sealed crates to Dokimi" and no more are
+  asked for, they're kept with the quest's name in the reason, and with auto turn-in on each hand-in is pressed through until
+  the quest has enough.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
   is free for what comes out; with four slots free or fewer, an amber x marks the
   stacks that cost least to throw away (10 silver a stack at most, of what Flow would part with anyway: outgrown food, other

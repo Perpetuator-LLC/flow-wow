@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.119
+
+Not checked in game yet:
+
+- **A crate you've filled counts as ready.** With two sealed crates in the bags and "You're Hired!" wanting two, Flow said "0 ready" and asked for 40 Mageweave Cloth to fill another. It now knows a sealed crate when it's in your bags. With enough of them the step says "hand in 2 sealed crates to Dokimi", nothing more is asked for, and the quest's own turn-in comes right after. With one of two ready, it asks for one more.
+- **How it knows:** from a hand-in or a fill of yours when there was one, else from the crate itself (soulbound, no vendor buys it, its name). Your next hand-in confirms it, or Flow stops counting that crate.
+- **Your bags say what a sealed crate is for:** "Hand it in to Dokimi for You're Hired!", where it said only "vendors won't buy it". It's never sold, banked or thrown out for you. Empty crates no quest needs any more are weighed for the auction house again.
+- **Each crate is a hand-in of its own.** With auto turn-in on, Flow presses it through once for each crate until your quest has enough, and touches no other repeatable hand-in. The first time you may have to open it from the list yourself. Hold Ctrl or Shift to do the visit by hand, as always.
+- **Filling a crate teaches Flow what it made,** also when the game takes the empty one away first and brings the full one a moment later.
+
 ## 26.53.118
 
 Not checked in game yet:
