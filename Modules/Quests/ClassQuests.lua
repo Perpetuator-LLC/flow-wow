@@ -103,11 +103,13 @@ function CQ.Scan()
 end
 
 -- The list with what you've done and what's in your log, now.
-function CQ.Now()
+-- rest (26.53.127; nil: in one go): called between two quests, by who asks over frames.
+function CQ.Now(rest)
     local Q = ns.quests
     local log = Q and Q.LogIds and Q:LogIds() or {}
     local out = {}
     for _, q in ipairs(CQ.list) do
+        if rest then rest() end
         out[#out + 1] = { id = q.id, name = q.name, level = q.level, minLevel = q.minLevel, starter = q.starter, pre = q.pre,
                           done = Q.IsCompleted and Q:IsCompleted(q.id) and true or false, inLog = log[q.id] == true,
                           teaches = CQ.Teaches(q.id) }
@@ -165,11 +167,11 @@ function CQ.Leaves(quests, level)
     return ids
 end
 -- Writes the chain's ends onto each spell the trainer lacks. -> how many.
-function CQ.Wire()
+function CQ.Wire(rest)
     if not CQ.scanned then return 0 end
     local okO, orphans = pcall(CQ.Orphans)
     if not okO or #orphans == 0 then return 0 end
-    local now = CQ.Now()
+    local now = CQ.Now(rest)
     local n = 0
     for _, s in ipairs(orphans) do
         local ids = CQ.Leaves(now, s.level)
@@ -267,15 +269,17 @@ function CQ.TalentText(spell)
 end
 
 ns:Register("advisor", "classQuests", {
-    check = function()
+    check = function(rest)
         local out = {}
-        pcall(CQ.Wire)
+        if rest then ns.perf.Try(CQ.Wire, rest); rest() else pcall(CQ.Wire) end
         local ok, orphans = pcall(CQ.Orphans)
         if not ok or #orphans == 0 then return out end
         if not CQ.scanned then pcall(CQ.Scan) return out end
-        local now, level = CQ.Now(), UnitLevel("player")
+        local now, level = CQ.Now(rest), UnitLevel("player")
+        if rest then rest() end
         local talents = CQ.TalentNames()
         for _, s in ipairs(orphans) do
+            if rest then rest() end
             local near = CQ.Near(now, s.level, level, s.spell)
             local where = CQ.Where(s.spell, near, talents)
             if where == "talent" then

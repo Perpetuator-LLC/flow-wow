@@ -138,7 +138,7 @@ function RT.Frames()
     local first = 0
     for _, ev in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD" }) do
         local st = ns.perf.stats["event " .. ev]
-        first = first + (st and st.max or 0)
+        first = first + ns.perf.Longest(st)
     end
     e.events = e.events or first > 0 and math.floor(first + 0.5) or nil
 end

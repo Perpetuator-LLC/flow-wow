@@ -577,11 +577,11 @@ function H.KeptForText(prof, n, worth, money)
 end
 H.KEPT_MIN = 20
 ns:Register("advisor", "keptForUnlearned", {
-    check = function()
+    check = function(rest)
         local out = {}
         local PR, A, MT = ns.professions, ns.api, ns.materials
         if not (PR and PR.KeepForSet and A and MT and MT.Holdings) then return out end
-        local okH, holdings = pcall(MT.Shared or MT.Holdings)
+        local okH, holdings = (rest and ns.perf.Try or pcall)(MT.Shared or MT.Holdings, rest)
         if not okH then return out end
         for prof, on in pairs(PR.KeepForSet()) do
             if on and not A.Skill(prof) then

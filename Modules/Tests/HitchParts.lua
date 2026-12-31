@@ -170,3 +170,86 @@ ns:Register("test", "hitches: a slow plan is kept with what it was (0.35.949)", 
     end)
     t:ok(P.SLOW_MS >= 30 and P.SLOW_MS <= 50, "under the 50 ms that counts as a hitch, so the plans around it are seen too: " .. tostring(P.SLOW_MS))
 end)
+
+ns:Register("test", "hitches: a long run in a self-test, behind a loading screen or as you leave is no hitch, and is said apart (26.53.127)", function(t)
+    local P, PR = ns.perf, ns.problems
+    -- Whose a run is.
+    with(ns, "loggingOut", nil, function() with(P, "covered", false, function()
+        t:eq(P.Unfelt(), "a self-test", "now: a self-test runs")
+        local running = ns.tests.running
+        ns.tests.running = nil
+        local play = P.Unfelt()
+        P.covered = true
+        local behind = P.Unfelt()
+        ns.loggingOut = true
+        local leaving = P.Unfelt()
+        ns.tests.running = running
+        t:eq(play, nil, "while you play: felt")
+        t:eq(behind, "loading", "behind a loading screen: not")
+        t:eq(leaving, "leaving", "nor as you leave")
+    end) end)
+    -- A row keeps the two apart, and counts those you'd have seen.
+    local row = "zz a made-up row"
+    local st = { name = row, calls = 4, total = 220, max = 0, kb = 0 }
+    P.Ran(st, 80, "a self-test"); P.Ran(st, 9, nil)
+    t:ok(st.max == 9 and st.hid == 80 and st.hidWhy == "a self-test" and not st.hits, "80 ms in a self-test, 9 while you played")
+    t:eq(P.Longest(st), 80, "the longest of all is still known")
+    local kept = ns.db.diag.problems
+    ns.db.diag.problems = {}
+    t:runs("the watch", function()
+        with(P, "stats", { [row] = st }, function()
+            P.Watch()
+            t:eq(#ns.db.diag.problems, 0, "nothing on your list of problems")
+            local text = table.concat(P:Report(true), "\n")
+            t:ok(text:find("longer, but not while you played: " .. row .. " 80 ms (a self-test)", 1, true) ~= nil, "/flow perf says it apart: " .. text)
+            t:ok(not text:find("visible hitch", 1, true), "and not as a hitch")
+            P.Ran(st, 55, nil); P.Ran(st, 60, nil)
+            P.Watch()
+            local e = ns.db.diag.problems[1]
+            t:ok(e and e.text == "one run took 50 ms or more while you played (a hitch you can see)" and e.felt == 2, "two you'd have seen: noted, and how many")
+            P.Ran(st, 52, nil)
+            P.Watch()
+            t:ok(#ns.db.diag.problems == 1 and e.count == 1 and e.felt == 3, "another of the same size: only counted")
+            text = table.concat(PR.LinesOf(ns.db.diag.problems), "\n")
+            t:ok(text:find("3 such runs, all while you played", 1, true) ~= nil and not text:find("noted before", 1, true), "said in the diagnostics: " .. text)
+            text = table.concat(P:Report(true), "\n")
+            t:ok(text:find("! " .. row .. " once took 60 ms (a visible hitch", 1, true) ~= nil, "and a hitch in /flow perf")
+        end)
+    end)
+    ns.db.diag.problems = kept
+    -- One from before, which counted them all.
+    local old = table.concat(PR.LinesOf({ { kind = "perf", where = "x", text = "one run took 50 ms or more (a hitch you can see)" } }), "\n")
+    t:ok(old:find("maybe none you felt", 1, true) ~= nil, "an old one says it can't tell")
+end)
+
+ns:Register("test", "hitches: Flow Improvements' materials and class quests made over frames are the same as in one go (26.53.127)", function(t)
+    local MT, CQ = ns.materials, ns.classQuests
+    local rests = 0
+    local function rest() rests = rests + 1 end
+    local function same(a, b)
+        if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+        for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+        for k in pairs(b) do if a[k] == nil then return false end end
+        return true
+    end
+    with(ns.db, "bank", { items = { [765] = 3, [2447] = 40 } }, function()
+        local whole = MT.Holdings()
+        local n = 0
+        ns.disposition:EachBagItem(function() n = n + 1 end)
+        local over = MT.Holdings(rest)
+        t:ok(same(whole, over), "the same materials, kept for the same")
+        t:ok(rests >= n + 2, string.format("with a rest at each thing: %d for %d in the bags and 2 in the bank", rests, n))
+        -- The bank changes while it rests: no error.
+        t:runs("the bank changes on the way", MT.Holdings, function() ns.db.bank.items[2449], ns.db.bank.items[765] = 1, nil end)
+    end)
+    with(CQ, "list", { { id = 987601, name = "Made up", level = 10, minLevel = 10 }, { id = 987602, name = "Made up too", level = 12, minLevel = 12 } }, function()
+        rests = 0
+        t:ok(same(CQ.Now(), CQ.Now(rest)) and rests == 2, "the class quests too, a rest at each")
+    end)
+    for _, key in ipairs({ "materials", "classQuests", "keptForUnlearned" }) do
+        local a = ns:Get("advisor", key)
+        local ok, one = pcall(a.check)
+        local ok2, two = pcall(a.check, rest)
+        t:ok(ok and ok2 and same(one, two), key .. ": the same advice both ways")
+    end
+end)

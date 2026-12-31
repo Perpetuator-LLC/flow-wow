@@ -115,6 +115,31 @@ end
 function P.LastFrame() P.FrameMs() return fr.last end
 -- (What isn't timed by a row of its own: never counted twice.)
 function P.FrameAtLeast(ms) if ms > P.FrameMs() then fr.ms = ms end end
+-- (26.53.127) Was it you who'd have felt it? A self-test runs with the work in one go (PlanJob.lua), you leave with the screen
+-- already still, and nothing moves behind a loading screen: "Flow Improvements: one run took 50 ms or more (a hitch you can
+-- see)" stood seven times on the list, and the last one was a self-test's. st.max is the longest while you played; st.hid the
+-- longest of the others, st.hidWhy whose. -> nil: you'd have felt it; else why not
+P.covered = true   -- (a loading screen is up)
+function P.Unfelt()
+    if ns.tests and ns.tests.running then return "a self-test" end
+    if ns.loggingOut then return "leaving" end
+    if P.covered then return "loading" end
+    return nil
+end
+-- Pure: a run of ms into a row, or a part of one. why: P.Unfelt's. st.hits: how many you'd have seen
+function P.Ran(st, ms, why)
+    if why then
+        if ms > (st.hid or 0) then st.hid, st.hidWhy = ms, why end
+        return
+    end
+    if ms > st.max then st.max = ms end
+    if ms >= P.HITCH[1] then st.hits = (st.hits or 0) + 1 end
+end
+-- Pure: the longest run of a row or a part of one, felt or not.
+function P.Longest(st) return math.max(st and st.max or 0, st and st.hid or 0) end
+ns:On("LOADING_SCREEN_ENABLED", function() P.covered = true end)
+ns:On("LOADING_SCREEN_DISABLED", function() P.covered = false end)
+ns:On("PLAYER_ENTERING_WORLD", function() P.Later(10, function() P.covered = false end) end)   -- (should the game not say the screen is gone)
 function P.Wrap(name, fn)
     if not clock then return fn end
     local st = P.stats[name] or { calls = 0, total = 0, max = 0, kb = 0 }
@@ -137,7 +162,7 @@ function P.Wrap(name, fn)
         end
         local own, ownKb = ms - childMs[lvl], made - childKb[lvl]
         st.calls, st.total = st.calls + 1, st.total + own
-        if own > st.max then st.max = own end
+        P.Ran(st, own, P.Unfelt())
         tick.ms = tick.ms + own
         if own > tick.top then tick.top, tick.name = own, name end
         if st.tickMs then st.tickMs, st.tickN = st.tickMs + own, st.tickN + 1
@@ -257,7 +282,7 @@ function P.AddPart(name, part, ms, kb)
     local pt = parts[part] or { total = 0, max = 0, n = 0 }
     parts[part] = pt
     pt.total, pt.n = pt.total + ms, pt.n + 1
-    if ms > pt.max then pt.max = ms end
+    P.Ran(pt, ms, P.Unfelt())
     if kb and kb > 0 then pt.kb = (pt.kb or 0) + kb end
 end
 
@@ -479,9 +504,9 @@ if C_Timer and C_Timer.NewTicker then
 end
 
 -- Catches a slowdown by itself (Problems.lua). A hitch (one run of anything
--- timed taking HITCH ms or more) goes on the problems list, once per size
--- (50, 100, 200, 500, 1000 ms), and so does a job that keeps running without
--- changing anything (P.Idle).
+-- timed taking HITCH ms or more while you played: P.Unfelt) goes on the problems
+-- list, once per size (50, 100, 200, 500, 1000 ms) with how many such runs there
+-- were, and so does a job that keeps running without changing anything (P.Idle).
 P.HITCH = { 50, 100, 200, 500, 1000 }
 -- Pure: the largest HITCH step `ms` reaches, or nil.
 function P.HitchStep(ms)
@@ -511,17 +536,24 @@ end
 -- the evidence that its time is one call into the game (P.Once(name, why)).
 P.ONCE = {}
 function P.Once(name, why) P.ONCE[name] = why end
+P.HITCH_SAID = "one run took %d ms or more while you played (a hitch you can see)"
 function P.Watch(stats)
     if not (ns.problems and ns.problems.Note) then return end
     for name, st in pairs(stats or P.stats) do
         local step = P.HitchStep(st.max)
+        local more = (st.hits or 0) - (st.told or 0)
         if step and (st.noted or 0) < step and not name:find("^test") and not P.ONCE[name] then
-            st.noted = step
-            local ok, e = pcall(ns.problems.Note, "perf", name, "one run took " .. step .. " ms or more (a hitch you can see)")
+            st.noted, st.told = step, st.hits
+            local ok, e = pcall(ns.problems.Note, "perf", name, string.format(P.HITCH_SAID, step))
             -- (26.52.38) And its slowest part, on the entry: "gather: skillplan" x18 outlived the session whose
             -- /flow perf could still say which profession it was.
             local part, ms = P.WorstPart(st)
-            if ok and e then e.slow = part and string.format("%s, %.0f ms of %.0f", part, ms, st.max or 0) or nil end
+            if ok and e then
+                e.slow = part and string.format("%s, %.0f ms of %.0f", part, ms, st.max or 0) or nil
+                e.felt, st.entry = (e.felt or 0) + math.max(more, 1), e
+            end
+        elseif more > 0 and st.entry then
+            st.told, st.entry.felt = st.hits, (st.entry.felt or 0) + more
         end
     end
 end
@@ -560,14 +592,17 @@ function P.PartsLine(st, secs, n)
     local bits = {}
     for i = 1, math.min(n or st.partsShown or 4, #list) do
         local e = list[i]
-        bits[#bits + 1] = string.format("%s %.2f ms/s (%dx, worst %.1f ms%s)", e.part, e.pt.total / secs, e.pt.n or 0, e.pt.max,
+        bits[#bits + 1] = string.format("%s %.2f ms/s (%dx, worst %.1f ms%s)", e.part, e.pt.total / secs, e.pt.n or 0, P.Longest(e.pt),
             (e.pt.kb and e.pt.kb > 0) and string.format(", %.0f KB/s", e.pt.kb / secs) or "")
     end
     return "      " .. (st.partsLabel or "most in") .. ": " .. table.concat(bits, ", ")
 end
 
 function P:Reset()
-    for _, st in pairs(self.stats) do st.calls, st.total, st.max, st.kb, st.parts, st.test, st.fms, st.fkb = 0, 0, 0, 0, nil, nil, nil, nil end
+    for _, st in pairs(self.stats) do
+        st.calls, st.total, st.max, st.kb, st.parts, st.test, st.fms, st.fkb = 0, 0, 0, 0, nil, nil, nil, nil
+        st.hid, st.hidWhy, st.hits, st.told = nil, nil, nil, nil
+    end
     self.since = GetTime()
     P.mem = { made = 0, cleaned = 0, last = nil, peak = 0, n = 0 }
 end
@@ -615,9 +650,10 @@ function P:Report(quick)
     local rest, restMs = 0, 0
     for i, r in ipairs(rows) do
         local st = r.st
-        if i <= P.SHOWN or st.max > 16 then
-            out[#out + 1] = string.format("  %-32s %6.2f ms/s  avg %5.2f ms  worst %6.1f ms  makes %6.1f KB/s  (%d calls)",
-                r.name, st.total / secs, st.total / st.calls, st.max, (st.kb or 0) / secs, st.calls)
+        if i <= P.SHOWN or P.Longest(st) > 16 then
+            out[#out + 1] = string.format("  %-32s %6.2f ms/s  avg %5.2f ms  worst %6.1f ms  makes %6.1f KB/s  (%d calls%s)",
+                r.name, st.total / secs, st.total / st.calls, st.max, (st.kb or 0) / secs, st.calls,
+                (st.hid or 0) > math.max(st.max, 1) and string.format("; %.1f ms in %s", st.hid, st.hidWhy) or "")
             local parts = P.PartsLine(st, secs)
             if parts then out[#out + 1] = parts end
         else
@@ -626,7 +662,9 @@ function P:Report(quick)
     end
     if rest > 0 then out[#out + 1] = string.format("  (and %d more, %.2f ms/s together)", rest, restMs / secs) end
     -- One frame at 60 fps is ~16 ms: anything near that is a hitch you'd feel.
+    local hidden = {}
     for _, r in ipairs(rows) do
+        if (r.st.hid or 0) > math.max(r.st.max, 16) then hidden[#hidden + 1] = r end
         if r.st.max > 16 then
             -- (0.35.949) With the part that was slowest at its worst: the "most in" line goes by time in all,
             -- and a part that is quick but for one run (the 50 ms of "the way there") wasn't on it.
@@ -636,12 +674,20 @@ function P:Report(quick)
                 P.ONCE[r.name] and (": " .. P.ONCE[r.name]) or "")
         end
     end
+    -- (26.53.127) Longer, but not while you played: no hitch.
+    if #hidden > 0 then
+        table.sort(hidden, function(a, b) return a.st.hid > b.st.hid end)
+        for i = 1, math.min(#hidden, P.HIDDEN) do hidden[i] = string.format("%s %.0f ms (%s)", hidden[i].name, hidden[i].st.hid, hidden[i].st.hidWhy) end
+        out[#out + 1] = "  longer, but not while you played: " .. table.concat(hidden, ", ", 1, math.min(#hidden, P.HIDDEN))
+            .. (#hidden > P.HIDDEN and string.format(", and %d more", #hidden - P.HIDDEN) or "")
+    end
     return out
 end
 
 ns:On("PLAYER_LOGIN", function() P.since = GetTime() end)
 
 P.SHOWN = 40   -- rows in the report (and any row with a hitch)
+P.HIDDEN = 8   -- of those long only where you'd not feel it
 
 ns.commands.perf = function(arg)
     arg = (arg or ""):lower()

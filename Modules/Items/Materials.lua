@@ -35,11 +35,12 @@ function MT.Row(m, coin)
 end
 
 -- What you hold: { [id] = { name, bags, bank, keep, why, action, each } }, materials only (trade goods).
-function MT.Holdings()
+-- rest (26.53.127; nil: in one go): called between two things, by who makes it over frames.
+function MT.Holdings(rest)
     local D = ns.disposition
     local out = {}
     if not (D and D.EachBagItem) then return out end
-    D:EachBagItem(function(bag, slot, link)
+    local function add(bag, slot, link)
         local id = tonumber(link:match("item:(%d+)"))
         local ok, v = pcall(D.Decide, D, bag, slot, link)
         if id and ok and v and v.item and v.item.classID == 7 then
@@ -56,11 +57,26 @@ function MT.Holdings()
             m.why = m.why or D.ShortReason(v.reason)
             m.each = m.each or (D.AuctionPrice and D:AuctionPrice(link)) or (v.item.sellPrice or 0)
         end
-    end)
+    end
+    if rest then
+        local held = {}
+        D:EachBagItem(function(bag, slot, link) held[#held + 1] = { bag, slot, link } end)
+        for _, h in ipairs(held) do
+            rest()
+            -- (What has left its place meanwhile isn't there any more.)
+            if not (C_Container and C_Container.GetContainerItemLink) or C_Container.GetContainerItemLink(h[1], h[2]) == h[3] then add(h[1], h[2], h[3]) end
+        end
+    else D:EachBagItem(add) end
     -- The bank's, from what Flow saw there (the bank's contents are only known while it's open).
     local bank = ns.db.bank and ns.db.bank.items or {}
+    if rest then   -- (it may change while this rests)
+        local now = {}
+        for id, n in pairs(bank) do now[id] = n end
+        bank = now
+    end
     for id, n in pairs(bank) do
         if type(n) == "number" and n > 0 then
+            if rest then rest() end
             local m = out[id]
             if m then m.bank = n
             else
@@ -80,7 +96,8 @@ function MT.Holdings()
     -- What a crate in your bags would take.
     local CR = ns.crates
     if CR and CR.Now then
-        local okC, crates = pcall(CR.Now)
+        local okC, crates
+        if rest then okC, crates = ns.perf.Try(CR.Now, rest) else okC, crates = pcall(CR.Now) end
         for _, e in ipairs(okC and crates or {}) do
             for _, b in ipairs(e.bundles or {}) do
                 for _, m in pairs(out) do if m.name == b.name then m.crate = m.crate or e.name end end
@@ -91,17 +108,20 @@ function MT.Holdings()
 end
 
 -- (26.53.66) The same, once for all the advisors of one list (Adv:Collect), while the verdicts stand.
-function MT.Shared()
+function MT.Shared(rest)
     local s, D = ns.advisor and ns.advisor.shared, ns.disposition
-    if not s then return MT.Holdings() end
-    if not s.holdings or s.holdingsGen ~= D.gen then s.holdings, s.holdingsGen = MT.Holdings(), D.gen end
+    if not s then return MT.Holdings(rest) end
+    if not s.holdings or s.holdingsGen ~= D.gen then
+        local gen = D.gen   -- (your bags changed while it rested: the next to ask has it made again)
+        s.holdings, s.holdingsGen = MT.Holdings(rest), gen
+    end
     return s.holdings
 end
 
-function MT.Lines()
+function MT.Lines(rest)
     local coin = ns.auction and ns.auction.Money or ns.Money
     local list = {}
-    for _, m in pairs(MT.Shared()) do list[#list + 1] = m end
+    for _, m in pairs(MT.Shared(rest)) do list[#list + 1] = m end
     table.sort(list, function(a, b) return ((a.bags or 0) + (a.bank or 0)) > ((b.bags or 0) + (b.bank or 0)) end)
     local out = { string.format("Flow: your materials (bags and bank): %d kind(s)", #list) }
     local spareTotal, spareValue = 0, 0
@@ -121,8 +141,8 @@ end
 
 -- Flow Improvements: a lot spare is worth a look.
 ns:Register("advisor", "materials", {
-    check = function()
-        local ok, _, spare, value = pcall(MT.Lines)
+    check = function(rest)
+        local ok, _, spare, value = (rest and ns.perf.Try or pcall)(MT.Lines, rest)
         if not ok or (spare or 0) < 40 then return nil end
         local coin = ns.auction and ns.auction.Money or ns.Money
         return { { importance = 40, improves = { "Bags" },

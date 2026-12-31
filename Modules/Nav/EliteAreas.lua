@@ -693,7 +693,7 @@ function EA.Lines()
         string.format("  the quest data's mobs in %d zone(s); %d zone(s) laid out and %d spot(s) counted in %d frame(s), %.1f ms in all, the longest %.1f ms; %d spot(s) waiting",
             n, c.zones, c.spots, c.frames, c.ms, c.worst, w) }
     local st = ns.perf.stats and ns.perf.stats["route: elites round your steps"]
-    if st and st.calls > 0 then out[#out + 1] = string.format("  in the route's build: %d time(s), %.2f ms each, %.1f ms at most", st.calls, st.total / st.calls, st.max) end
+    if st and st.calls > 0 then out[#out + 1] = string.format("  in the route's build: %d time(s), %.2f ms each, %.1f ms at most", st.calls, st.total / st.calls, ns.perf.Longest(st)) end
     for _, j in ipairs(EA.judged) do
         if j.s.state == "clear" and not j.died and not (j.s.v and j.s.v.elite > 0) then clear = clear + 1
         elseif #out < 45 then out[#out + 1] = EA.Line(j) end

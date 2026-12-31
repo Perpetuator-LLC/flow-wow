@@ -27,7 +27,8 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.126; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.127; unchecked)
+- [ ] (26.53.127) `/flow test`, whole, then play for a quarter of an hour, open Flow Improvements a few times and `/reload`. **See:** in the diagnostics "--- problems" has no new "Flow Improvements: one run took ... while you played"; "--- perf" has it under "longer, but not while you played" with "(a self-test)"; "Flow Improvements, the longest piece of a frame each" has nothing over about 8 ms. **(unchecked)**
 - [ ] (26.53.126) With "Finish selected zones" on (Flow menu, Order), several zones ticked and quests started in more than one, `/reload` and open the Flow Router. **See:** "Finishing <zone>: N quests to go, M too hard for now, then <zone>", N as Flow Quest Log has it for that zone; no quest to pick up in a zone where you have nothing started: those are under "new quests for later". **(unchecked)**
 - [ ] (26.53.126) The same with that zone over the sea and new quests near you. **See:** the hearthstone, boat or zeppelin comes after what you started on this side that isn't far, and before every new quest; its card says why. **(unchecked)**
 - [ ] (26.53.126) In that zone start casting your hearthstone, break it off, start again. **See:** one line in chat, "Leaving <zone> with N quests you can do now.", only the first time. Then a long flight to sell or train, the route's own next step. **See:** "on an errand", and after it the route leads back. **(unchecked)**

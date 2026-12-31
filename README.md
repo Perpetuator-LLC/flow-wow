@@ -1772,7 +1772,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   only, nothing about you ([docs/SHARE-PLACES.md](docs/SHARE-PLACES.md)).
 - **Starting up**: the buttons, their keys and the nameplates' threat bars in the first frame, from what they last held; then the Flow Tracker and the arrow, the route, advice and prices, and the rest, one at a time when there's no fight and
   the game runs smoothly (in a long fight a small one now and then). Opening a window that needs one runs it at once. A `/reload` in a fight, or in a group inside a dungeon, skips the self-tests and most of the diagnostics.
-- **Performance**: `/flow perf` shows Flow's CPU and memory per part; it's saved with the
+- **Performance**: `/flow perf` shows Flow's CPU and memory per part, and which long runs you could have seen (26.53.127); it's saved with the
   diagnostics so slow spots get noticed.
 - **Key binding mode** with save/undo/cancel (`/flow bind`). Spells you learn go into one
   **Flow Spells** list: drag each to a bar, or Bar / Key / Skip per row, or **Place all on

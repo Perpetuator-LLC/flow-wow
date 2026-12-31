@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.127
+
+Not checked in game yet:
+
+- **A hitch on Flow's list of problems is now one you could have seen.** "Flow Improvements: one run took 50 ms or more (a hitch you can see)" stood there seven times. The longest run behind the last one, 80 ms, was a self-test, which does the work in one go; while you played, the same work took 14 ms of a frame at most. Runs inside a self-test, behind a loading screen or as you leave are no longer noted.
+- **It says how many you'd have seen:** "3 such runs, all while you played". A hitch noted by an older version says that it can't tell.
+- **`/flow perf` tells the two apart:** hitches first, then one line "longer, but not while you played" with each one's reason.
+- **Flow Improvements does its two longest pieces in smaller ones,** your materials and your class quests, so no frame has more than a few ms of it. The list and its order are the same.
+
 ## 26.53.126
 
 Not checked in game yet:

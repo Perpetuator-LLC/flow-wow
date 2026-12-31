@@ -275,6 +275,11 @@ function P.LinesOf(l)
             date("%d %b %H:%M", e.last or 0))
         if e.chain then out[#out + 1] = "      called through: " .. tostring(e.chain) end
         if e.slow then out[#out + 1] = "      its slowest part, the last time: " .. tostring(e.slow) end
+        if e.felt then out[#out + 1] = string.format("      %d such run%s, all while you played", e.felt, e.felt == 1 and "" or "s") end
+        -- (26.53.127: until then a self-test's run and one behind a loading screen counted too.)
+        if e.kind == "perf" and not e.felt and tostring(e.text):find("a hitch you can see", 1, true) then
+            out[#out + 1] = "      noted before 26.53.127, which counted self-tests, loading and leaving too: maybe none you felt"
+        end
     end
     return out
 end

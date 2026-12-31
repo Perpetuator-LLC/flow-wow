@@ -634,6 +634,7 @@ list to walk through.
 
 ## Diagnostics (for a report, and for developers)
 
+- **26.53.127** A hitch on the list of problems is one you could have seen, with how many there were; long runs in a self-test, behind a loading screen or as you leave are said apart (not checked in game yet). *`/flow problems`, `/flow perf`*
 - **26.53.120** Flow Self-Tests: "Copy" and "View" at the end of every run; the results say the version, when the run ended and whether another has begun since (not checked in game yet). *`/flow test`*
 - **26.53.85** What Flow cost in each dungeon stay, in fights and out of them apart, also after a reload in a group in there; long frames name the handlers behind them (not checked in game yet). *`/flow perf`; "--- inside" and "--- turns" in the diagnostics*
 - **26.53.66** How many frames had more than 8, 16 and 33 ms of Flow's work, what was in the worst, and who was the dearest how often. *"--- turns", `tools\read-diag.ps1`.*

@@ -29009,6 +29009,7 @@ ns:Register("test", "perf: a hitch, or a job that changes nothing, goes on the p
         for _, n in ipairs(notes) do if n:find("zz perf test row", 1, true) then mine[#mine + 1] = n end end
         t:eq(#mine, 2, "once at 100 ms, once at 500, not again in between")
         t:ok((mine[1] or ""):find("^perf|zz perf test row|one run took 100 ms") ~= nil, "said as a perf problem: " .. tostring(mine[1]))
+        t:ok((mine[1] or ""):find("while you played", 1, true) ~= nil, "and that it was while you played (26.53.127)")
         notes = {}
         P.idle["zz perf test job"] = nil
         for _ = 1, 4 do P.Idle("zz perf test job", false) end
