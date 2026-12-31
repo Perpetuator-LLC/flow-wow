@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **A quest's objectives are the route's steps** (26.53.134, not checked in game yet): click a quest in Flow Quest Log and it's all beside the list: each objective with the step it is ("step 3") or why
+  it waits, a click on one shows it on the map, then its quest line and its text. Flow Quest Line no longer opens as a window more.
 - **A quest that can't go on says so** (26.53.130, not checked in game yet): with "Only this quest" on a quest that waits, one step stays on top of the arrow, the Flow Router and the Flow Tracker:
   "Needs 40 Mageweave Cloth, you have 9: gather them, or buy them at the auction house", at the nearest auctioneer. Your usual route comes back only when you press x back.
 - **A vendor or the auction house, with the way counted** (26.53.129, not checked in game yet): Flow no longer sends you across a continent to save 2 silver on a recipe. Each thing your professions need is one step, where it costs least in all, and its tooltip says the other place and price.
@@ -1101,7 +1103,11 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   yet; in a fight it says which key to press). **Text** on a quest's row opens Flow Quest Text beside the list: the
   quest's title and level, what to do with your progress, the giver's whole text and the rewards, long ones scrolling
   (26.52.26, not checked in game yet). The step card's link opens it too, it follows the row you click, and it stays as
-  you left it, open or closed. For a quest you don't have it shows what Questie says it asks. Your quests are grouped by
+  you left it, open or closed. For a quest you don't have it shows what Questie says it asks.
+  (26.53.134, not checked in game yet) A click on the quest itself opens it too. After each objective it says which step of your route it is, with the
+  Flow Router's number, or what it waits for; pointing at it says the whole reason and a click shows it on the map. "Only this quest" is at the top,
+  and its quest line is there: a click on another quest of the line reads that one. Flow Quest Line opens from the link under it, from a quest's
+  right-click menu and from the badges. Your quests are grouped by
   where you do each one next (26.52.37, not checked in game yet): the continent, then the zone or the dungeon (with where
   its entrance is), your own first, then in your route's order, each heading with its count. A finished quest stands
   where it's handed in, and one Flow can't place under "Place not known". Click a heading to fold it, kept for this

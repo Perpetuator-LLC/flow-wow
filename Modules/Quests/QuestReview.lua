@@ -954,7 +954,7 @@ function QR.DetailLines(r)
     -- (0.35.950) What you hold of it, bags and bank, and what dropping it frees (Tidy.lua).
     local okT, held = pcall(function() return ns.tidy and ns.tidy.RowLine and ns.tidy.RowLine(r) end)
     if okT and held then lines[#lines + 1] = "|cffd0c080" .. held .. "|r" end
-    lines[#lines + 1] = "|cff777777Click: Flow Quest Line.  Right-click: only this quest, and more.  Text: read the quest." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
+    lines[#lines + 1] = "|cff777777Click: its steps, its quest line and its text.  Right-click: only this quest, and more." .. (r.map and "  Map: open the map on its zone; with the map open, pointing at a quest marks its places." or "") .. "|r"
     return lines
 end
 function QR.ShowDetails(lines)
@@ -1019,7 +1019,7 @@ function QR.RowItems(row)
         if not (WorldMapFrame and WorldMapFrame:IsShown()) then ns:Print("press M: Flow marks the quest's places on your map.") end
         pcall(ns.questPlaces.Show, row.id)
     end }
-    items[#items + 1] = { text = "Its quest line (Flow Quest Line)", func = function() QR.RowClick(row) end }
+    items[#items + 1] = { text = "Its quest line (Flow Quest Line)", func = function() ns.questLine:Show(row.id) end }
     if row.inLog then items[#items + 1] = { text = "Drop it...", opens = true, tip = "Asks first.", func = function() QR.AskDrop(row) end } end
     return items
 end
@@ -1033,7 +1033,7 @@ local function rowEnter(self)
     if ns.questPlaces and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.questPlaces.Show, r.id) end
 end
 
--- A row clicked: Flow Quest Line on its quest. (QuestText.lua adds: the text panel, while it's open, follows.)
+-- A row clicked: Flow Quest Line on its quest. (QuestText.lua: with this window open, the quest beside the list instead.)
 function QR.RowClick(row)
     if row and ns.questLine then ns.questLine:Show(row.id) end
 end

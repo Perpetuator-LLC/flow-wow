@@ -2023,7 +2023,7 @@ answers from what's in so far. The game's and Questie's calls are `QF.env`'s, wh
 written to the filters; the other quests' rows are the Zones view's (`ZQ.Row`), worked out over frames (`QS.Fill`).
 `Modules/Quests/QuestText.lua` (`ns.questText`, Flow Quest Text, 26.52.26) is a quest's text beside Flow Quest Log: a child
 of its window (it stacks, moves and closes with it), opened by a row's Text link (`QR.TextLink`, `QR.TextClick`), by
-`QR.Select`, and followed by `QR.RowClick`; `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s
+`QR.Select` and by a row's click (`QR.RowClick`, 26.53.134); `ns.db.questReview.text` keeps it open. The game's calls are `QT.env`'s
 functions, which the tests replace. As Blizzard's own code for this client has it, `GetQuestLogQuestText` takes the
 quest's place in the log and `GetQuestLogRewardInfo` / `GetQuestLogChoiceInfo` its number, so nothing is selected;
 `QT.Read` selects the quest (and puts yours back) only when that gives nothing, once each time a quest is opened, never
@@ -2031,6 +2031,9 @@ on an update. `QT.View` gathers, `QT.Blocks` (pure) says what's shown, `QT.Paint
 `QT.SideFor` picks the side with room, clear of Flow Quest Line; with none, the log's clamp insets hold both on the
 screen. A quest not in your log: Questie's words, read as shown and never kept. Diagnostics "quest text" (`QT.Lines`):
 the call that gave it, lengths, why none; never the words.
+`Modules/Quests/QuestSteps.lua` (`ns.questSteps`, 26.53.134) ties objectives to steps: `QP.Of(id, which)` (which: the objective's number, "done", "pickup") finds the step with that key on the route, among
+what's skipped, held, met in passing (a step's `parts` too) or cut, and says it: "step 3", "waits: ...", with the whole reason (`WO.Of`) as its tip. Flow Quest Text's blocks carry it (`step`, `quest`, `whole`, `click`: a block
+with one of these gets a button over its words), and `QP.Line` puts the quest line there. A click on a quest in Flow Quest Log opens that panel and no Flow Quest Line (`QR.RowClick`, wrapped in QuestText.lua): two windows for one quest were one too many.
 `Modules/Quests/QuestHeld.lua` (`ns.questHeld`, 26.52.122): a quest's thing in your bank or mail is one you have. Anything that lists
 what's left of your quests asks it, never the log's `complete` alone: `QH.Finished()` (which quests are finished, and where the things
 of those the game doesn't count are), `QH.Of(q)` (one quest, by objective), `QH.WORDS` / `QH.Line` for the words. It counts what the bank

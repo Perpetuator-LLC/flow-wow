@@ -242,8 +242,8 @@ ns:Register("test", "click: Flow Quest Log's headings fold and open, the rows un
         t:ok(rowOf(f, 8) and #f.lines == before and next(ns.db.questReview.folded) == nil, "opened too: as it was")
         -- A row's click and its Drop.
         local asked, line
-        with(ns.questLine, "Show", function(_, id) line = id end, function() one:GetScript("OnClick")(one) end)
-        t:eq(line, 9, "a quest under a heading: Flow Quest Line on it")
+        with(QR, "ShowText", function(id) line = id end, function() with(ns.questLine, "Show", function() end, function() one:GetScript("OnClick")(one) end) end)
+        t:eq(line, 9, "a quest under a heading: that quest beside the list")
         QR.offset = 8
         QR.Paint()
         local drop = rowOf(f, 5)

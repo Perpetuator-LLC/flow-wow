@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.134
+
+Not checked in game yet:
+
+- **Click a quest in Flow Quest Log and all of it is in one place, beside the list:** its objectives, its quest line, its text and rewards. Flow Quest Line no longer opens as one window more; a link under the line opens it, and so do the badges, as before.
+- **Each objective says which step of your route it is:** "4 -> 10 Raptor Eye  step 3", with the Flow Router's number. One that isn't a step says why: what it waits for, that you skipped it, or that it comes as you go. Point at it for the whole reason.
+- **Click an objective and the map shows it.** The hand-in, once it's ready, and the pickup of a quest you don't have work the same way.
+- **"Only this quest" is at the top there too,** and says where to go first or what the quest waits for.
+
 ## 26.53.133
 
 Not checked in game yet:

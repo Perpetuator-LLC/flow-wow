@@ -284,6 +284,7 @@ list to walk through.
 - **26.53.65** A mob's tooltip no longer has Questie's line for a quest that starts from a drop too rare to kill for ("Crystal in the Mountains" on 287 kinds of mob); likely ones, your quests, givers and the item itself keep theirs (not checked in game yet). *Just happens with "Questie: ! at every mob that drops a quest item" off, in the suggested WoW settings*
 - **26.53.56** A quest that needs a thing first (a key, a bait, five bracers) has a step that says whom it's from and what it's for; the moment you have it the step and the arrow go on to what it opens or is used at, and never back (not checked in game yet). *Just happens*
 - **26.53.38** A step says what has to be done first ("Use Fresh Carcass at the Flame of Uzel, then kill Frostmaw"), the arrow goes there before the mob, and its tooltip says whether you have the item or where it is; the thing itself says which quest of yours uses it (not checked in game yet). *Just happens; point at the step, or at the thing*
+- **26.53.134** A quest's objectives and the route's steps, tied together: click a quest in Flow Quest Log, and each objective says which step it is ("step 3") or what it waits for; a click on it shows it on the map. Its quest line and "Only this quest" are in the same place, and no second window opens (not checked in game yet). *Click a quest in Flow Quest Log*
 - **26.53.117** Find a quest by anything in it: name, objective, text, item, person, mob or zone, your quests first, then every other one; your filters step aside while you type (not checked in game yet). *The box at the top of Flow Quest Log, and Flow Plan's; `/flow findquest <words>`*
 - **26.53.35** Hold Ctrl as you click an NPC and the whole visit is yours: nothing is accepted, handed in or picked for you until you close it and click again; the tooltip and the quest window say so (not checked in game yet). *Hold Ctrl and right-click an NPC*
 - **26.53.35** An escort someone in your group starts is joined for you at once, and when you start one a line names who isn't on it (not checked in game yet). *Just happens, in a group*
@@ -681,7 +682,7 @@ Every Flow window, with the quickest way to open it.
 | Flow Tracker | on screen; `/flow tracker on` | 0.22.0 |
 | Flow Router | the square button by the world map's quest log button | 0.33.1 |
 | Flow Quest Log | its tab on the world map; `/flow questlog` | 0.35.790 |
-| Flow Quest Text | Text on a quest's row in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
+| Flow Quest Text | a quest, or Text on its row, in Flow Quest Log; a step card's "Open in Flow Quest Log" | 26.52.26 |
 | Flow Plan | `/flow plan`; the Flow menu; Plan in Flow Router; the button in Flow Quest Log | 26.52.49 |
 | Flow Quest Line | a 2/10 badge in Flow Router; `/flow questline <quest number>` | 0.35.786 |
 | Flow Dungeon Quests (part of Flow Dungeon Map) | `/flow dungeonwindow` | 0.35.850 |

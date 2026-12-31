@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.133; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.134; unchecked)
+- [ ] (26.53.134) Click a quest of yours with two or more objectives in Flow Quest Log. **See:** Flow Quest Text beside the list and no Flow Quest Line; after each open objective "step N", the number that step has in the Flow Router, or "waits: ..."; point at one: the step's words and the whole reason. **(unchecked)**
+- [ ] (26.53.134) With the map closed click an objective that is a step. **See:** the map opens on its zone with the step lit. With the map open on another zone: it turns there. In a fight: it says to press M. **(unchecked)**
+- [ ] (26.53.134) Under the objectives, click another quest of the quest line, then "Open its quest line in a window of its own". **See:** that quest in the same place; then Flow Quest Line. Scroll a long quest: no line over another, and the lit bar stays inside the panel. **(unchecked)**
 - [ ] (26.53.133) With "Special Deliveries" at 1/3, two sealed writs and the Tranquil Mechanical Yeti one in your bags, `/reload`. **See:** no step at Dokimi for it; among the locked steps it says "no writ you can fulfil: open the 2 sealed ones to see what they ask; Tranquil Mechanical Yeti costs about ...", and the hearthstone or zeppelin step doesn't wait for it. Nothing to buy for the Yeti. "--- writs" in the diagnostics lists each writ, with how many it asks for or that the game hasn't said. **(unchecked)**
 - [ ] (26.53.133) Open one sealed writ yourself. **See:** within a second or two the reason has the new writ, or, if you have, can make or can cheaply buy what it asks for, a step "Read Craftsman's Writ: ..." that the Flow key doesn't press. Read it. **See:** its own quest's steps lead to the customer, and after the hand-in Special Deliveries is at 2/3. **(unchecked)**
 - [ ] (26.53.130) After an evening with bag changes and a post at the auction house, `/reload` and read "--- problems". **See:** no new "bags: the route's keep list ... while you played"; if there is one, its slowest part is most of the time it took, "in N pieces". **(unchecked)**

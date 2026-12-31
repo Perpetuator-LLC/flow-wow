@@ -112,7 +112,7 @@ ns:Register("test", "quest text: the title, what to do with its progress, the wh
     t:eq(find(b, "item", "Cloak").link, "item:1", "each with its item, for the tooltip")
     -- Ready to hand in; no text; no rewards.
     b = QT.Blocks({ inLog = true, title = "X", complete = true, desc = "D" })
-    t:ok(find(b, "text", "Ready to hand in.") and not find(b, "head", "Rewards") and not find(b, "head", "What to do"), "finished, nothing else known: only what there is")
+    t:ok(find(b, "obj", "Ready to hand in.") and not find(b, "head", "Rewards") and not find(b, "head", "What to do"), "finished, nothing else known: only what there is")
     b = QT.Blocks({ inLog = true, title = "X" })
     t:ok(find(b, "small", "gave no text"), "no text: it says so")
     -- Not in your log: Questie's words when it's there, and never the reason twice.
@@ -193,9 +193,9 @@ ns:Register("test", "click: Text on a quest's row opens its text, follows the ro
         t:eq(#lines, 0, "and no Flow Quest Line")
         t:ok(one.textLink.on and not two.textLink.on, "its link is lit")
         t:ok(QT.Kept(), "kept open for next time")
-        -- A row's click: Flow Quest Line as before, and the text follows.
+        -- A row's click: that quest, here. (26.53.134: Flow Quest Line opened too, a window more.)
         two:GetScript("OnClick")(two)
-        t:eq(lines[1], 987002, "a row clicked: Flow Quest Line, as before")
+        t:ok(#lines == 0 or (QL._Frame() and QL._Frame():IsShown()), "a row clicked: no window more")
         t:ok(QT.id == 987002 and said("The second story.") and not said("The first story."), "and the text follows")
         t:ok(two.textLink.on and not one.textLink.on, "and the lit link")
         three:GetScript("OnClick")(three)
@@ -216,7 +216,7 @@ ns:Register("test", "click: Text on a quest's row opens its text, follows the ro
         QT._Panel().close:GetScript("OnClick")(QT._Panel().close)
         t:ok(not QT.IsOpen() and not QT.Kept() and not one.textLink.on, "its X closes it, and it stays closed")
         one:GetScript("OnClick")(one)
-        t:ok(not QT.IsOpen(), "a row clicked while it's closed: only Flow Quest Line")
+        t:ok(QT.IsOpen() and QT.id == 987001, "a row clicked while it's closed: opened on that quest")
         two.textLink:GetScript("OnClick")(two.textLink)
         two.textLink:GetScript("OnClick")(two.textLink)
         t:ok(not QT.IsOpen(), "Text again on the quest shown closes it")

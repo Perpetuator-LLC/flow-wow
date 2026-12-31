@@ -30,9 +30,9 @@ QT.BAR = 28           -- room right of them, for the scroll bar
 QT.ITEM_H = 20
 QT.LINK_WORDS = "Text"
 QT.HINT = "Click a quest, or Text on its row, to read it here."
-QT.GAPS = { title = 0, small = 3, head = 12, text = 4, obj = 3, item = 3 }   -- above each kind of block
+QT.GAPS = { title = 0, small = 3, head = 12, text = 4, obj = 3, item = 3, link = 6 }   -- above each kind of block
 QT.FONTS = { title = "GameFontNormalLarge", small = "GameFontDisableSmall", head = "GameFontNormal",
-    text = "GameFontHighlight", obj = "GameFontHighlight", item = "GameFontHighlightSmall" }
+    text = "GameFontHighlight", obj = "GameFontHighlight", item = "GameFontHighlightSmall", link = "GameFontNormal" }
 
 QT.id = nil           -- the quest shown
 QT.name = nil         -- its title from the row it was opened from (for one not in your log)
@@ -86,6 +86,11 @@ function E.why(id)
     if step then reasons, f = ns.whyHere.Of(step) end
     return #reasons > 0 and ns.whyHere.Text(reasons, f) or nil
 end
+-- (26.53.134) The route's step for an objective (its number), the hand-in ("done") or the pickup; its quest line; and
+-- "Only this quest" (QuestSteps.lua, OnlyQuest.lua).
+function E.step(id, which) return ns.questSteps.Of(id, which) end
+function E.line(id) return ns.questSteps.Line(id) end
+function E.only(id, title) return ns.onlyQuest.Item(id, title, function() QT.Soon() end), ns.onlyQuest.Said(id) end
 -- What Questie says it asks, or nil (read as it's shown; never kept).
 function E.asks(id) return ns.dungeons and ns.dungeons.QuestText and ns.dungeons.QuestText(id) or nil end
 
@@ -158,14 +163,25 @@ function QT.View(id, env)
     env = env or QT.env
     local e = env.entry(id)
     local v = { id = id, inLog = e ~= nil, route = env.why and env.why(id) or nil }
+    v.line = env.line and env.line(id) or nil
     if not e then
         v.title, v.level = env.name(id) or QT.name, QT.level
         v.done, v.asks = env.done(id) and true or false, words(env.asks(id))
         v.why = "not in your log"
+        if not v.done then
+            v.pickup = env.step and env.step(id, "pickup") or nil
+            if env.only then v.only, v.onlySaid = env.only(id, v.title) end
+        end
         return v
     end
     v.title, v.level, v.header = e.title, e.level, e.header
     v.complete, v.failed, v.objectives = e.complete and true or false, e.failed and true or false, e.objectives
+    if env.only then v.only, v.onlySaid = env.only(id, v.title) end
+    if env.step then
+        v.steps = {}
+        if v.complete then v.handIn = env.step(id, "done")
+        else for i, o in ipairs(v.objectives or {}) do if ns.api.Safe(o.finished) ~= true then v.steps[i] = env.step(id, i) end end end
+    end
     local fresh = kept.id ~= id
     if fresh then kept = { id = id } end
     local r = QT.Read(id, env, fresh)
@@ -194,14 +210,39 @@ function QT.Blocks(v)
     if v.level then sub[#sub + 1] = "Level " .. tostring(v.level) end
     if v.header then sub[#sub + 1] = tostring(v.header) end
     if #sub > 0 then add("small", table.concat(sub, ", ")) end
+    -- (26.53.134) What an objective is on the route, after its words; a click shows it on the map.
+    local QP = ns.questSteps
+    local function tied(text, step, done)
+        if not step then return add("obj", text, { done = done }) end
+        add("obj", string.format("%s  |cff%s%s|r", text, step.map and QP.LINK or "999999", step.words), { done = done, step = step, tip = step.tip })
+    end
+    if v.only then add("link", v.only.text, { click = v.only.func, tip = { v.only.text, v.only.tip } }) end
+    if v.onlySaid then add("text", th:ModeText("custom", v.onlySaid)) end
     if v.route then add("head", "Why it's on your route"); add("text", v.route) end
+    -- The line it's part of: a click on another of its quests shows that one here.
+    local function line()
+        local l = v.line
+        if not l then return end
+        add("head", string.format("Quest line: %d of %d", l.at, l.n))
+        if l.before > 0 then add("small", l.before .. " before these") end
+        for _, r in ipairs(l.rows) do
+            local text = string.format("%d. %s", r.n, tostring(r.name))
+            local say = ns.questLine.WORDS[r.state] or ""
+            text = r.on and ("|cff" .. th.arrow.hex .. text .. "|r") or r.state == "done" and ("|cff999999" .. text .. "|r") or text
+            add("obj", text .. "  |cff999999" .. say .. "|r", { quest = not r.on and r.id or nil, name = r.name, tip = not r.on and { tostring(r.name), "Click: read this one here." } or nil })
+        end
+        if l.after > 0 then add("small", l.after .. " after these") end
+        add("link", QP.WHOLE, { whole = v.id, tip = { "Flow Quest Line", "The whole line, who gives each quest and where, and a button that puts what's left on your custom route." } })
+    end
     if not v.inLog then
         if v.asks then add("head", "What it asks"); add("text", v.asks) end
+        if v.pickup then tied("- Pick it up", v.pickup) end
         add("small", v.done and "You've done this quest. The game keeps the text only of quests in your log."
             or "Its text shows here once you have the quest.")
+        line()
         return out
     end
-    if v.complete then add("text", "|cff" .. th.good.hex .. "Ready to hand in.|r")
+    if v.complete then tied("|cff" .. th.good.hex .. "Ready to hand in.|r", v.handIn, true)
     elseif v.hadAll then add("text", "|cff" .. th.good.hex .. ns.questHeld.Line(v.hadAll) .. "|r")
     elseif v.failed then add("text", "|cff" .. th.arrow.hex .. "Failed: drop it and take it again.|r") end
     local lines = {}
@@ -209,11 +250,12 @@ function QT.Blocks(v)
         local had = v.had and v.had[i]
         local text = words(ns.api.Safe(o.text))
         if text then lines[#lines + 1] = { text = "- " .. ns.ProgressText(text) .. (had and (" (" .. ns.questHeld.WORDS[had] .. ")") or ""),
-            done = had ~= nil or ns.api.Safe(o.finished) == true } end
+            done = had ~= nil or ns.api.Safe(o.finished) == true, step = v.steps and v.steps[i] or nil } end
     end
     if v.obj or #lines > 0 then add("head", "What to do") end
     if v.obj then add("text", v.obj) end
-    for _, l in ipairs(lines) do add("obj", l.done and ("|cff" .. th.good.hex .. l.text .. "|r") or l.text, { done = l.done }) end
+    for _, l in ipairs(lines) do tied(l.done and ("|cff" .. th.good.hex .. l.text .. "|r") or l.text, l.step, l.done) end
+    line()
     if v.desc then add("head", "Description"); add("text", v.desc)
     elseif not v.obj then add("small", "The game gave no text for this quest.") end
     -- The rewards.
@@ -337,7 +379,13 @@ local function build(log)
     p.body = CreateFrame("Frame", nil, p.scroll)
     p.body:SetSize(QT.WIDTH - QT.SIDE - QT.BAR, 1)
     p.scroll:SetScrollChild(p.body)
-    p.texts, p.items = {}, {}
+    p.texts, p.items, p.hits = {}, {}, {}
+    -- (The route changed: which step an objective is may have. A string compared, twice a second, while it's on screen.)
+    ns.perf.SetOnUpdate(p, function()
+        local sig = ns.questSteps.Sig()
+        if p.routeSig ~= sig then p.routeSig = sig; QT.Soon() end
+    end, 0.5)
+    p:SetScript("OnHide", function() ns.mapOpen.Disarm(true) end)
     p:SetScript("OnSizeChanged", function(self, w)
         if self.laidFor and math.abs((w or 0) - self.laidFor) > 0.5 then QT.Layout() end   -- (a narrower screen: wrapped again)
     end)
@@ -375,6 +423,39 @@ local function itemAt(p, n)
     return b
 end
 
+-- (26.53.134) A line you can click: a button over its words, in the panel's own words' place.
+local function hitEnter(self)
+    local b = self.block
+    if not b then return end
+    if b.tip and b.tip[1] then
+        ns.Tip(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(tostring(b.tip[1]), 1, 1, 1, true)
+        for i = 2, #b.tip do GameTooltip:AddLine(tostring(b.tip[i]), 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end
+    ns.questSteps.Arm(self, b.step)
+end
+local function hitClick(self)
+    local b = self.block
+    if not b then return end
+    if b.click then b.click(); QT.Paint()
+    elseif b.quest then QR.ShowText(b.quest, { title = b.name })
+    elseif b.whole then ns.questLine:Show(b.whole)
+    elseif b.step then ns.questSteps.Click(b.step) end
+end
+local function hitAt(p, n)
+    local h = p.hits[n]
+    if not h then
+        h = CreateFrame("Button", nil, p.body)
+        h.hl = h:CreateTexture(nil, "HIGHLIGHT"); h.hl:SetAllPoints(); h.hl:SetColorTexture(1, 1, 1, 0.08)
+        h:SetScript("OnEnter", hitEnter)
+        h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        h:SetScript("OnClick", hitClick)
+        p.hits[n] = h
+    end
+    return h
+end
+
 -- Lays panel.blocks out, one under the other. Each text's width is set before its height is asked for.
 function QT.Layout()
     local p = panel
@@ -382,7 +463,7 @@ function QT.Layout()
     p.laidFor = p:GetWidth()
     local w = math.max(50, p.laidFor - QT.SIDE - QT.BAR)
     p.body:SetWidth(w)
-    local y, nText, nItem = 0, 0, 0
+    local y, nText, nItem, nHit = 0, 0, 0, 0
     for i, b in ipairs(p.blocks) do
         y = y + (i > 1 and QT.GAPS[b.kind] or 0)
         if b.kind == "item" then
@@ -407,11 +488,20 @@ function QT.Layout()
             fs:ClearAllPoints()
             fs:SetPoint("TOPLEFT", 0, -y)
             fs:SetWidth(w)
-            fs:SetText(b.text)
+            fs:SetText(b.kind == "link" and ("|cff" .. ns.questSteps.LINK .. b.text .. "|r") or b.text)
             fs:Show()
-            y = y + math.ceil(fs:GetStringHeight() or 0)
+            local high = math.ceil(fs:GetStringHeight() or 0)
+            if b.click or b.quest or b.whole or b.step then
+                nHit = nHit + 1
+                local h = hitAt(p, nHit)
+                h.block = b
+                h:ClearAllPoints(); h:SetPoint("TOPLEFT", 0, -y); h:SetSize(w, math.max(1, high))
+                h:Show()
+            end
+            y = y + high
         end
     end
+    for i = nHit + 1, #p.hits do p.hits[i].block = nil; p.hits[i]:Hide() end
     for i = nText + 1, #p.texts do p.texts[i]:SetText(""); p.texts[i]:Hide() end
     for i = nItem + 1, #p.items do p.items[i].link = nil; p.items[i]:Hide() end
     p.body:SetHeight(math.max(1, y))
@@ -449,7 +539,9 @@ function QT.Paint()
     end
     local blocks = v and QT.Blocks(v) or { { kind = "small", text = QT.HINT } }
     local sig = {}
-    for i, b in ipairs(blocks) do sig[i] = b.kind .. b.text .. tostring(b.icon) .. tostring(b.link) .. tostring(b.quality) .. tostring(b.usable) end
+    for i, b in ipairs(blocks) do
+        sig[i] = b.kind .. b.text .. tostring(b.icon) .. tostring(b.link) .. tostring(b.quality) .. tostring(b.usable) .. (b.tip and table.concat(b.tip, "|") or "")
+    end
     sig = table.concat(sig, "\n")
     if p.sig ~= sig then
         p.sig, p.blocks = sig, blocks
@@ -529,12 +621,15 @@ function QR.TextLink(parent)
     return b
 end
 
--- While it's open, the text follows the row you click. Flow Quest Line opens as before; the panel steps to
--- the log's other side if that window stands on it.
+-- (26.53.134) A click on a quest in Flow Quest Log shows all of it in one place, here: its steps, its quest line, its text. It
+-- opened Flow Quest Line too, a window more for the same quest. That one follows only while it's up already; asked for with no
+-- log open (Flow Plan's rows), it's the one that opens.
 local click = QR.RowClick
 function QR.RowClick(row, ...)
-    click(row, ...)
-    if row and QT.IsOpen() then QR.ShowText(row.id, row) end
+    local log, QL = QR._Frame(), ns.questLine._Frame()
+    if not (row and log and log:IsShown()) then return click(row, ...) end
+    if QL and QL:IsShown() then click(row, ...) end
+    QR.ShowText(row.id, row)
 end
 local paint = QR.Paint
 function QR.Paint(...)
