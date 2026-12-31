@@ -61,6 +61,7 @@ end
 -- Suggestion icon
 -------------------------------------------------------------------------------
 
+ns.FIGHT_MARK = 25   -- the crossed swords on the icon in a fight
 local function buildIcon(cfg)
     local f = CreateFrame("Frame", "FlowRotationIcon", UIParent)
     f:SetSize(52, 52)
@@ -141,8 +142,7 @@ local function buildIcon(cfg)
     f.swing:SetScript("OnEnter", function(self)
         ns.Tip(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine("Auto-Attack", 1, 0.82, 0)
-        GameTooltip:AddLine(A.Swinging() and "On: you're swinging at your target." or "Off.", 1, 1, 1, true)
-        GameTooltip:AddLine("Click to turn it on or off.", 0.6, 0.6, 0.6, true)
+        for _, line in ipairs(ns.SwingWords(A.Swinging(), ns.clickSlots.On(), ns.swingEdge.On())) do GameTooltip:AddLine(line, 1, 1, 1, true) end
         GameTooltip:Show()
     end)
     f.swing:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -173,13 +173,23 @@ local function buildIcon(cfg)
         self.mini:SetAlpha(a)
     end)
     f.queued:Hide()
-    -- In a fight: a small crossed-swords mark at the icon's top left corner
-    -- ("it should show a small in-combat icon", 0.35.227).
-    f.combat = f.timerLayer:CreateTexture(nil, "OVERLAY")
-    f.combat:SetSize(16, 16)
-    f.combat:SetPoint("CENTER", f, "TOPLEFT", 1, -1)
-    f.combat:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
-    f.combat:SetTexCoord(0.5, 1.0, 0, 0.484375)
+    -- In a fight: crossed swords on the icon's top left corner ("it should show a small in-combat icon", 0.35.227;
+    -- "that needs to be made bigger so I can see it", 26.53.100), as the marks sit on your bags: over the corner, above
+    -- all else there, with a dark edge of their own shape for bright ground.
+    f.combat = CreateFrame("Frame", nil, f)
+    f.combat:SetSize(ns.FIGHT_MARK, ns.FIGHT_MARK)
+    f.combat:SetFrameLevel(f:GetFrameLevel() + 32)
+    for i, part in ipairs({ "edge", "tex" }) do
+        local t = f.combat:CreateTexture(nil, "OVERLAY", nil, i)
+        local out = part == "edge" and 2 or 0
+        t:SetPoint("TOPLEFT", -out, out)
+        t:SetPoint("BOTTOMRIGHT", out, -out)
+        t:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
+        t:SetTexCoord(0.5, 1.0, 0, 0.484375)
+        f.combat[part] = t
+    end
+    f.combat.edge:SetVertexColor(0, 0, 0, 0.9)
+    ns.PlaceFightMark(f, "left")
     f.combat:Hide()
     -- The queue (left of the button since 0.35.188; it ran off to the right
     -- before): what your key casts with Ctrl, Shift
@@ -842,6 +852,34 @@ function ns.ModTag(name, joined)
     return (name:gsub(" ", "")) .. "+"
 end
 
+-- (26.53.100) The badge's tooltip: what it is, what a click does, and what the thin line is ("a line that goes from left to
+-- right ... I'm not really sure exactly what it's supposed to be showing"). Pure. click, line: your settings for both.
+function ns.SwingWords(on, click, line)
+    local out = { (on and "On." or "Off.") .. (click and (on and " Click to stop." or " Click to start.") or "") }
+    if line then out[2] = "The thin line on your buttons fills until your next swing." end
+    return out
+end
+-- The mark of a fight on the icon's top left corner: where its middle is, from that corner. Clear of the words beside the
+-- icon: the small icons' names when they run left, the key's and the held modifier's when they run right.
+function ns.FightMarkPlace(side) return side == "right" and 9 or 3, -1 end
+function ns.PlaceFightMark(icon, side)
+    icon.combat:ClearAllPoints()
+    icon.combat:SetPoint("CENTER", icon, "TOPLEFT", ns.FightMarkPlace(side))
+end
+-- The spell's name: under the icon, or above it when the self button is docked under it; there it makes room for the mark
+-- while it shows. (0.35.583: it runs away from the middle of the screen, from the button's edge on that side.)
+function ns.NamePlace(joined, side, fighting)
+    local edge, justify = ns.TextAway(side)
+    if joined then return "BOTTOM" .. edge, "TOP" .. edge, fighting and math.ceil(ns.FIGHT_MARK / 2) or 2, justify end
+    return "TOP" .. edge, "BOTTOM" .. edge, -4, justify
+end
+function ns.PlaceName(icon, joined, side, fighting)
+    local p, rel, y, justify = ns.NamePlace(joined, side, fighting)
+    icon.text:ClearAllPoints()
+    icon.text:SetPoint(p, icon, rel, 0, y)
+    icon.text:SetJustifyH(justify)
+end
+
 -- The auto-attack badge: how far its pulsing ring stands out past the badge
 -- (past the weapon-coloured edge, which is 2), and how dim the badge is when
 -- auto attack is off.
@@ -1057,7 +1095,7 @@ local function tick()
     poked = false
     local cfg = ns.db.rotation
     if not cfg.enabled then
-        E.shown = nil
+        E.shown, E.stays = nil, nil
         if icon:IsShown() then icon:Hide(); clearGlows(); current = nil end
         return
     end
@@ -1100,7 +1138,15 @@ local function tick()
         local okP, mine = pcall(ns.buttonPins.KeyStep, false)
         if okP and mine then mine.yourKey = true; s = mine end
     end
-    E.keyFrom = s and (s.yourKey and "the spell you gave button 1's key for this situation (Flow Buttons)" or s.restKey and "rest (nothing to fight)" or s.fightOrder and "your fight order (FightOrder.lua)" or "your rotation or Flow Actions") or "nothing"
+    -- (26.53.100) Nothing suggested, or a key with no spell on it in this fight, and there's something to fight: the button
+    -- stays, with what a press really does (KeyStays.lua). E.stays: shown only, the key does nothing or has it already.
+    local okStay, stays, sets = pcall(ns.keyStays.Now, s, InCombatLockdown())
+    if not okStay then
+        if ns.problems then ns.problems.Note("lua", "KeyStays.lua", tostring(stays)) end
+        stays = nil
+    elseif sets then s, stays = stays, nil end
+    E.stays = stays
+    E.keyFrom = s and (s.stays and "what the pull puts on it (an enemy is targeted, nothing else to suggest: KeyStays.lua)" or s.yourKey and "the spell you gave button 1's key for this situation (Flow Buttons)" or s.restKey and "rest (nothing to fight)" or s.fightOrder and "your fight order (FightOrder.lua)" or "your rotation or Flow Actions") or "nothing"
     E.shown = s   -- what the key does out of a fight (Cast.lua sets it)
     -- The icon shows what a press of your key casts now (ns.KeyView): in a
     -- fight, what it was set to at the pull, with the advice it can't do in
@@ -1109,6 +1155,7 @@ local function tick()
     local inCombat = InCombatLockdown()
     local held = inCombat and ns.cast and ns.cast.Held and ns.cast:Held() or nil
     local view, advice = ns.KeyView(s, held, inCombat)
+    if stays then view, advice = stays, inCombat and s or nil end
     E.advice = advice
     -- Eating Well Fed food the key gave you: count down to the buff (shown
     -- only; the key keeps doing what it does).
@@ -1187,7 +1234,10 @@ local function tick()
         elseif badge == "off" then icon.swing:SetAlpha(ns.SWING_OFF_ALPHA) end
     end
     local fighting = icon:IsShown() and inCombat and true or false
-    if fighting ~= icon.combat:IsShown() then icon.combat:SetShown(fighting) end
+    if fighting ~= icon.combat:IsShown() then
+        icon.combat:SetShown(fighting)
+        ns.PlaceName(icon, icon.joined, icon.side or "left", fighting)
+    end
     -- The badge wears the weapon in your main hand ("can the auto-attack icon
     -- show the currently equipped weapon", 0.35.228).
     -- The game's own picture for Attack comes first (0.35.338): on your
@@ -1228,16 +1278,8 @@ local function tick()
     if joined ~= icon.joined or side ~= icon.side then
         icon.joined, icon.side = joined, side
         ns.PlaceDeck(icon, side)
-        icon.text:ClearAllPoints()
-        -- (0.35.583: its name runs away from the middle of the screen, from the button's edge on
-        -- that side: above it when joined, below it on its own.)
-        local edge, justify = ns.TextAway(side)
-        if joined then
-            icon.text:SetPoint("BOTTOM" .. edge, icon, "TOP" .. edge, 0, 2)
-        else
-            icon.text:SetPoint("TOP" .. edge, icon, "BOTTOM" .. edge, 0, -4)
-        end
-        icon.text:SetJustifyH(justify)
+        ns.PlaceFightMark(icon, side)
+        ns.PlaceName(icon, joined, side, fighting)
         if ns.cast and ns.cast.LayoutLabels then ns.cast.LayoutLabels(joined, side) end
         if icon.swing then ns.PlaceSwing(icon.swing, icon, joined, side) end
     end
@@ -1381,6 +1423,8 @@ ns:OnLoad(function(saved)
     ns:On("PLAYER_REGEN_DISABLED", function() lookNow() end)
     ns:On("PLAYER_REGEN_ENABLED", function() lookNow() end)
 end)
+
+E._Tick = tick   -- (tests)
 
 local function rescan()
     scanButtons()

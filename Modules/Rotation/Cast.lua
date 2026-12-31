@@ -313,7 +313,7 @@ end
 -- (0.35.617) The same tooltip as every Flow button (ButtonTip.lua): the spell, why, and with Ctrl
 -- every press, what's coming up and why the key may hold another spell this fight.
 function C.TipInfo()
-    local s = E.shown
+    local s = E.stays or E.shown
     local more = {}
     local ctx = E.lastCtx
     if ctx and (ctx.inCombat or ctx.hostile) then
@@ -842,6 +842,11 @@ end
 -- Wiring
 -------------------------------------------------------------------------------
 
+-- Out of a fight: is the button up? (0.35.584: also while you hold Ctrl.)
+function C.WantsUp()
+    return E.shown ~= nil or E.stays ~= nil or not ns.db.rotation.locked or (ns.buttonPreview and ns.buttonPreview.active) or false
+end
+
 -- In-game key binding menu entry (Bindings.xml).
 BINDING_HEADER_FLOW = "Flow"
 _G["BINDING_NAME_CLICK FlowCastButton:LeftButton"] = "Cast Flow's suggestion"
@@ -883,8 +888,8 @@ ns:OnLoad(function(saved)
             end
             -- Hidden when there's nothing to press, so it never blocks clicks
             -- on the world. (Can only change out of combat.)
-            local want = s ~= nil or not ns.db.rotation.locked
-                or (ns.buttonPreview and ns.buttonPreview.active) or false   -- (0.35.584: shown while you hold Ctrl)
+            -- (26.53.100: up while there's something to fight, too: the badge's own button is a part of it, KeyStays.lua.)
+            local want = C.WantsUp()
             if want ~= btn:IsShown() then btn:SetShown(want) end
         end
         refreshLabels()

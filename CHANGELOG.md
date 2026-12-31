@@ -1,5 +1,16 @@
 # Changelog
 
+## 26.53.100
+
+Not checked in game yet:
+
+- **Button 1 stays while there's something to fight.** With an enemy targeted, with auto attack on or in a fight it no longer goes away, whatever your class, form or mount. In Travel Form it went as soon as auto attack was on, and took the auto-attack badge with it, so you couldn't click it off.
+- With nothing else to suggest it shows the spell your key opens the fight with, and the key casts that. Where a press can do nothing it's grey and says why: "Leave Travel Form to cast".
+- **The auto-attack badge stays beside it:** lit while auto attack is on, dim while it's off. Click it to stop, click again to start; point at it and it says which.
+- **The thin line that fills from left to right is your next swing.** The badge's tooltip says so now. It shows only in a fight with your target in reach, and starts as you come into reach. It used to run from the click on, at any distance.
+- **The crossed swords on the button in a fight are bigger,** with a dark edge, so you see them on bright ground too.
+- **A buff that's off keeps its button on the screen.** Mark of the Wild was off for six minutes while button 4 showed it for one second in four: with nothing going on Flow looks once a second, and its last look counted as too old by then. For every buff, cure and meal, on every button. While you ride or run in Travel Form a buff still waits until you stand still.
+
 ## 26.53.99
 
 Not checked in game yet:

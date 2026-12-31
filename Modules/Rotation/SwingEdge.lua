@@ -12,6 +12,11 @@
 -- client lets add-ons read it (A.CombatLogAllowed). Otherwise it's counted from when you started attacking, one
 -- swing each weapon speed (UnitAttackSpeed): right on a dummy, off after a parry or a stun. The diagnostics say
 -- which it used ("swing timer:" under fight order).
+--
+-- (26.53.100) Only while a swing can happen: in a fight, with an enemy in your weapon's reach (Reach.lua; not said: as if it
+-- were). It ran from the moment auto attack was on, at any distance and before any fight, so it told of swings that never
+-- came. The count starts as you come into reach, for that's when the first one lands; a step out and back keeps it, since
+-- the next swing is due when it was, and one that came due meanwhile lands as you're back.
 -------------------------------------------------------------------------------
 local _, ns = ...
 local SW = {}
@@ -39,6 +44,15 @@ function SW.Progress(last, speed, now, counted)
         if counted then since = since % speed else return 1 end
     end
     return math.max(0, math.min(1, since / speed))
+end
+
+-- Pure: can a swing come? o: { swinging (auto attack is on), fight, enemy, reach = true | false | nil (not said) }
+function SW.Can(o) return o.swinging and o.fight and o.enemy and o.reach ~= false and true or false end
+-- Pure: the last swing's time after a look. was, is: in reach the last time, and now.
+function SW.Moved(last, was, is, now, speed, counted)
+    if is and not was then return (last and speed and now - last < speed) and last or now end
+    if was and not is and counted and last and speed then return last + math.floor((now - last) / speed) * speed end
+    return last
 end
 
 -- Your main hand's speed (nil: hidden or unknown).
@@ -98,24 +112,38 @@ local function listen()
     pcall(logFrame.RegisterEvent, logFrame, "COMBAT_LOG_EVENT_UNFILTERED")
 end
 ns:On("PLAYER_LOGIN", function() pcall(listen) end)
--- Started attacking: the first swing lands at once, then one each weapon speed.
-ns:On("PLAYER_ENTER_COMBAT", function()
+-- Auto attack goes on: the first swing lands as you're in reach (SW.Look), then one each weapon speed.
+function SW.Start()
     pcall(listen)
+    SW.on = true
     if SW.from ~= "seen" or not SW.last or GetTime() - SW.last > 5 then
-        SW.last, SW.from = GetTime(), "counted"
+        SW.last, SW.from, SW.near = nil, "counted", false
         SW.counted = SW.counted + 1
     end
-end)
-ns:On("PLAYER_LEAVE_COMBAT", function() SW.last = nil; SW.Paint(nil) end)
-ns:On("PLAYER_REGEN_ENABLED", function() SW.last = nil; SW.Paint(nil) end)
+end
+local function forget() SW.last, SW.near = nil, false; SW.Paint(nil) end
+ns:On("PLAYER_ENTER_COMBAT", SW.Start)
+ns:On("PLAYER_LEAVE_COMBAT", function() SW.on = false; forget() end)
+ns:On("PLAYER_REGEN_ENABLED", forget)
+ns:On("PLAYER_REGEN_DISABLED", function() if not SW.on and A.Swinging() then SW.Start() end end)   -- (on since before a reload)
 
+-- One look. o: as SW.Can's. -> how far along the line is, or nil: none
+function SW.Look(o, now, speed)
+    local counted, is = SW.from == "counted", o.swinging and o.enemy and o.reach ~= false and true or false
+    SW.last = SW.Moved(SW.last, SW.near, is, now, speed, counted)
+    SW.near = is
+    return SW.Can(o) and SW.Progress(SW.last, speed, now, counted) or nil
+end
+local look = {}
 local ticker = CreateFrame("Frame")
 ns.perf.SetOnUpdate(ticker, function()
-    if not SW.last then return end
-    local okS, swinging = pcall(function() return A.Swinging() end)
-    if not (okS and swinging) then SW.Paint(nil) return end
-    SW.Paint(SW.Progress(SW.last, SW.Speed(), GetTime(), SW.from == "counted"))
-end, function() return SW.last and SW.EVERY or math.huge end)   -- (you aren't swinging: nothing to draw)
+    if not (SW.on and SW.On()) then return end
+    look.swinging, look.fight, look.enemy = A.Swinging(), ns.InFight(), ns.fightOrder.Enemy()
+    look.reach = nil
+    if look.swinging and look.enemy then look.reach = ns.reach.Now() end
+    SW.Paint(SW.Look(look, GetTime(), SW.Speed()))
+end, function() return not SW.on and math.huge or ns.InFight() and SW.EVERY or 0.25 end)   -- (auto attack is off: nothing to draw)
+ns:Register("testAside", "swing timer", { of = function() return SW end, keep = { "last", "from", "near", "on", "counted" } })
 
 function SW.Lines()
     local n = 0
@@ -123,7 +151,7 @@ function SW.Lines()
     local allowed = A and A.CombatLogAllowed and A.CombatLogAllowed() or false
     return { string.format("swing timer: %s on %d faces; source %s (combat log %s); swings seen %d, attacks started %d; speed %s",
         SW.On() and "on" or "off", n, tostring(SW.from or "none yet"), allowed and "readable" or "not readable",
-        SW.seen, SW.counted, tostring(SW.Speed())) }
+        SW.seen, SW.counted, tostring(SW.Speed())), ns.reach.Line() }
 end
 
 if ns.settings and ns.settings.AddCheck then
@@ -131,7 +159,7 @@ if ns.settings and ns.settings.AddCheck then
         group = "key", topic = "combat",
         window = "buttons", part = "fight", label = "Swing timer on every press",
         note = "(a thin line along the top of each, filling until your next swing)",
-        tip = "While you auto-attack in a fight, a thin line along the top of every Flow button and small icon fills until your weapon's next swing, so you can time a spell that waits for it. Untick: no line.",
+        tip = "In a fight, with your target in your weapon's reach and auto attack on, a thin line along the top of every Flow button and small icon fills until your next swing, so you can time a spell that waits for it. Untick: no line.",
         get = function() return SW.On() end,
         set = function(on)
             ns.db.rotation = ns.db.rotation or {}

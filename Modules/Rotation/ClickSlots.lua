@@ -96,6 +96,11 @@ function S.AttackVia(slot, spell)
     return nil
 end
 
+-- Pure: a click on the badge, for the log.
+function S.ClickWords(w, before, after)
+    return string.format("auto-attack badge clicked (set as %s, listening for %s): swinging %s -> %s", tostring(w.set), tostring(w.clicks), tostring(before), tostring(after))
+end
+
 local function order() return (ns.queue and ns.queue.ORDER) or { "shift", "ctrl", "alt", "more" } end
 
 local function build(btn, icon)
@@ -148,12 +153,14 @@ local function build(btn, icon)
     w:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- What a click did, for the log (the first few a session): how it's set,
     -- and whether your swing changed.
+    -- (26.53.100: "before" read before it: in PostClick the click has worked already, and every line said "true -> true".)
+    w:HookScript("PreClick", function(self) self.before = A.Swinging() and true or false end)
     w:HookScript("PostClick", function(self)
         S.swingClicks = (S.swingClicks or 0) + 1
         if S.swingClicks > 5 or not C_Timer then return end
-        local before = A.Swinging() and true or false
+        local before = self.before
         C_Timer.After(0.4, function()
-            ns:Log("cast", string.format("auto-attack badge clicked (set as %s, listening for %s): swinging %s -> %s", tostring(self.set), tostring(self.clicks), tostring(before), tostring(A.Swinging() and true or false)))
+            ns:Log("cast", S.ClickWords(self, before, A.Swinging() and true or false))
         end)
     end)
     w:Hide()

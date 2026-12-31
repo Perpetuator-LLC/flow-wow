@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Button 1 stays while there's something to fight** (26.53.100, not checked in game yet): with an enemy targeted, auto attack on or in a fight, in every form. The auto-attack badge
+  beside it can be clicked off and on, the swing line shows only when you're in reach, and the crossed swords in a fight are bigger.
 - **Flow's own slim nameplates** (26.53.99, not checked in game yet; off until you tick them): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.
   Try the sizes and looks in `/flow threat sample`, then "Use these nameplates".
 - **What am I aiming at?** (26.53.98, not checked in game yet): each craft has one aim, "Use what I carry", "Keep pace with my level", "Push to the cap" or "Not now", in every profession menu, on the buttons in
@@ -395,7 +397,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   waits for your next swing (a druid's Maul), the button blinks red, as the action bar does.
 - **The auto-attack badge** beside the target button shows the game's own Attack picture for
   your form, edged in your weapon's quality colour, and glows inside while you're swinging.
-  Click it to turn auto attack off: it stays off until your next attack.
+  Click it to turn auto attack off: it stays off until your next attack. It's there as long as an enemy is targeted,
+  auto attack is on or you fight, and so is button 1 (26.53.100).
 - **Flow Meters** also count damage taken, interrupts, dispels (curses, poisons, diseases and magic taken off, and with which spells) and deaths (right-click the meters). **Flow
   Deaths** shows who died and, for each, the game's own record of the death as a table (what hit
   them, who, how much, the health left) and a health graph; hovering one lights up the other
@@ -485,7 +488,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   Prowl or Stealth is its own) and in a fight or out of one. A press casts your choice for that situation, else
   Flow's default, nothing else (0.35.990; docs/BUTTONS.md); right-click for Flow's default again (per character;
   /flow buttons pins, /flow buttons situations). A change of form in a fight swaps button 1's presses to yours, and since 0.35.1044 buttons 2 to 4's too ("Change the key with your form in a fight"; before, they kept what they
-  had at the pull, 0.35.910). A **swing timer** runs along the top of every press (Flow Settings, Your easy key: "Swing timer on every press", 0.35.1044). The thin **cast bar** along a press's bottom turns blue when the
+  had at the pull, 0.35.910). A **swing timer** runs along the top of every press while you fight in reach of your target (Flow Settings, Your easy key: "Swing timer on every press", 0.35.1044). The thin **cast bar** along a press's bottom turns blue when the
   game will keep a press and cast it next, also at the end of the global cooldown, and the kept spell's small icon
   stands beside it; in grey, the press came too early ("Show what's queued to cast next", 26.53.62). In a fight no press holds
   a spell the game won't cast there (Prowl, Stealth, and any it answers "You are in combat"; NoFight.lua). In a form

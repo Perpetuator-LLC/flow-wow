@@ -362,6 +362,12 @@ end
 -------------------------------------------------------------------------------
 
 local liveBuff, liveAt = nil, 0   -- the rotation's buff suggestion, and when it was worked out
+-- Pure: does what was worked out at `at` still hold? (26.53.100) It held for one second, and since 26.53.88 it's worked out once
+-- a second while nothing goes on: a button that looked just before the new one, on the same beat, found the last too old, so
+-- nothing was due on it and it went. Mark of the Wild was off for six minutes, on a button seen one second in four.
+-- Two beats and a bit: gone only when nobody works it out any more.
+function BB.Holds(at, now) return now - at < 2.5 * ns.calm.STILL end
+local function holds() return BB.Holds(liveAt, GetTime()) end
 local liveBuffs = {}               -- (0.35.956) your other buffs that are off, after that one
 local liveHeld, liveFight          -- (26.53.41) one that's off and waits a moment ("Thorns: you're hidden ..."); was it read in a fight?
 local liveRecover                 -- hurt after a fight: the bandage or food to use (same moment)
@@ -430,7 +436,7 @@ function BB.ItemsWaitFor(held, inFight)
     return nil
 end
 function BB.ItemsWait()
-    if GetTime() - liveAt >= 1 then return nil end
+    if not holds() then return nil end
     return BB.ItemsWaitFor(liveHeld, liveFight and not InCombatLockdown())
 end
 -- Pure: the due buffs after the one the button already has (first: the step shown, or nil).
@@ -1046,7 +1052,7 @@ function BB.Current() return current end
 -- (0.35.837) Button 1's key after a kill: the first thing due about you, or nil (Display.lua asks
 -- when your rotation and Flow Actions have nothing for it).
 function BB.RestKey()
-    if not BB.On() or not BB.restAt or GetTime() - BB.restAt > 1 then return nil end
+    if not BB.On() or not BB.restAt or not BB.Holds(BB.restAt, GetTime()) then return nil end
     local ctx = E.lastCtx
     local J = ns.buttons
     -- (0.35.843: only while button 1 has the Rest job: the jobs on its menu are what it casts. 26.53.4: or the Buffs job.)
@@ -1273,7 +1279,7 @@ ns:On("PLAYER_REGEN_DISABLED", function()
     setKeyCommand(nil)
 end)
 
-local function fresh() return liveBuff and GetTime() - liveAt < 1 and liveBuff or nil end
+local function fresh() return liveBuff and holds() and liveBuff or nil end
 
 -- Pure: a buff item, unless it would be wasted now (BI.ItemStep's soon: no fight ahead, a city).
 function BB.NotSoon(s) return s and not s.soon and s or nil end
@@ -1289,7 +1295,7 @@ end
 -- (ExtraButton.lua): { buffs, items, recover, cure, camp } (each a step or nil).
 function BB.JobSteps()
     local ctx = actionCtx()
-    local now = GetTime() - liveAt < 1
+    local now = holds()
     local buffs, more = BB.Uncast(fresh(), now and liveBuffs or nil, ns.buffCycle.JustMine)
     return {
         buffs = buffs,
@@ -1369,7 +1375,7 @@ local function tick()
         edge:SetColorTexture(0.1, 0.6, 1, 0.9)
     end
     -- (0.35.567: each part only when it's this button's job.)
-    local recover = GetTime() - liveAt < 1 and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and BI.Offer(liveRecover) or nil) or nil
+    local recover = holds() and BB.MineFirst(jobHere("cure") and liveCure or nil, jobHere("recover") and BI.Offer(liveRecover) or nil) or nil
     local camp = pickCamp(ctx)
     if camp and camp.to ~= 2 then camp = nil end
     local itemBuff = jobHere("buffs") and pickItem(ctx) or nil
@@ -1393,7 +1399,7 @@ local function tick()
     local planned = ns.buttonPlan ~= nil and J ~= nil and J.Has ~= nil
     if itemBuff and itemBuff.soon and planned then itemBuff = nil end   -- (26.53.4: it would be wasted now)
     local okL, list = pcall(BB.RestList, BB.RestOptions(planned and function(job) return J.Has(1, job) end or nil, {
-        pick = s, cure = liveCure, rest = GetTime() - liveAt < 1 and liveRest or nil, buff = live,
+        pick = s, cure = liveCure, rest = holds() and liveRest or nil, buff = live,
         item = itemBuff or ((planned and J.Has(1, "buffs")) and BB.NotSoon(pickItem(ctx)) or nil) }))
     BB.restList, BB.restAt = okL and list or nil, GetTime()
     -- (Without the plan: when button 1 took this button's pick, the next one is this button's. With it,
@@ -1444,7 +1450,7 @@ local function tick()
             s.standby, s.dim = true, true
             s.reason = "Nothing due: what this key casts now (this button is set to always show)."
         elseif what == "next" then
-            s = pickUpcoming(GetTime() - liveAt < 1 and liveNext or nil)
+            s = pickUpcoming(holds() and liveNext or nil)
         elseif what == "heal" then
             s = { spell = heal.spell, unit = ns.buttons and ns.buttons.HealUnit(2) or "player", kind = "heal", standby = true,
                   dim = not hostile or nil,

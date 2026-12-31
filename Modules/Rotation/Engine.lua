@@ -1058,7 +1058,8 @@ function E:EngageStep(ctx)
     if not ctx.hostile or ctx.inCombat then return nil end
     local name = A.Safe(UnitName("target"))
     local id = A.Safe(UnitGUID and UnitGUID("target")) or name
-    if id ~= engage.unit then engage.unit, engage.presses, engage.gaveUp = id, 0, false end
+    -- (26.53.100: also once it's on: stopped by a click on the badge, the next press starts it again.)
+    if id ~= engage.unit or A.Swinging() then engage.unit, engage.presses, engage.gaveUp = id, 0, false end
     if engage.gaveUp then return nil end
     local spell = (known["Auto Attack"] and "Auto Attack") or (known["Attack"] and "Attack") or nil
     if not spell then return nil end

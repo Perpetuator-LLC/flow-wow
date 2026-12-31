@@ -349,7 +349,7 @@ beside it (`Modules/Rotation/PressFace.lua`, `ns.pressFace`; `PF.PARTS`):
 | power | the bar of what it's waiting for: mana, rage, energy against its cost | `ns.PaintPower` (`PowerBar.lua`) |
 | cast | your cast's progress along the bottom edge, on the faces holding the spell being cast | `CastEdge.lua` (`CE.FacesFor`) |
 | sparks | **press this now, it will cast**: the fight spell to use next, when it's ready | `FightMark.lua` (`FM.Paint`), `Fuse.lua` |
-| swing | a line along the top that fills to your next swing | `SwingEdge.lua` |
+| swing | a line along the top that fills to your next swing: in a fight, with your target in reach | `SwingEdge.lua`, `Reach.lua` |
 | queue | the spell the game has kept to cast next, at the right end of the cast bar (grey: pressed too early) | `SpellQueue.lua` (`SQ.Paint`) |
 
 The faces are still built by four files (`Display.lua`, `BuffButton.lua`, `CareKeys.lua`, `ExtraButton.lua`);
@@ -368,7 +368,7 @@ What went round the buttons before, and what each meant:
 | Orange pulsing edge | `Pulse.lua` | button 2 wants a heal now; out of a fight a missing buff (or cure, buff item, your form again) is on the key, any button (26.53.4) | kept |
 | Faded, greyed picture with the blue edge through it | `BuffButton.lua` (button 2, in a fight) | the buff rotation doesn't want the spell the key holds: wrong for a fight spell | 0.35.995: a fight spell is bright; grey only means "can't be cast yet" |
 
-The swing timer is not on a face: it's the weapon's, the same for every press, and stays one icon beside button 1.
+The auto-attack badge is not on a face: it's the weapon's, the same for every press, and stays one icon beside button 1.
 
 ## What went (0.35.989 and 0.35.990)
 
@@ -428,6 +428,15 @@ Travel Form come through the form; the game greys out what it refuses.
 A seventh part of every face (`PF.PARTS`): a line along the top that fills to the next swing (`SwingEdge.lua`).
 Swings come from the combat log where the client lets add-ons read it, else they're counted from the start of
 the attack at the weapon's speed. "Swing timer on every press" turns it off. The diagnostics say which source.
+Since 26.53.100 it shows only while a swing can come: in a fight, with the enemy in your weapon's reach as far as the game
+says (`Reach.lua`: Attack or a melee spell of yours in range; nothing said: as if in reach), and it counts from when you came into reach.
+
+### Button 1 stays (26.53.100)
+
+With an enemy targeted, auto attack on or a fight going on, button 1 never goes away (`KeyStays.lua`), whatever the class,
+form or mount; its badge and the badge's click button are parts of it. It shows only what a press does: out of a fight the
+spell the pull would put on the key, and the key is set to it; in a form that keeps the key empty, or in a fight whose key
+is empty, a grey picture and the reason. Hidden by a choice of the player's own (the rotation helper off, `Reveal.lua`) it stays hidden.
 
 ### What's cast next (26.53.62)
 

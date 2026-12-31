@@ -239,6 +239,13 @@ under "--- pull".
 `FF.Entry`, `FF.Cond`, `FF.Lines`; `Modules/Rotation/SwingEdge.lua`, `ns.swingEdge`: `SW.Progress`, `SW.LineFor`, `SW.Paint`, the setting
 `ns.db.rotation.swingEdge`; `ButtonsSituations.lua` `V.Overflow`, `V.MeasureFit`, `V.FitLines`).
 
+(26.53.100) **Button 1 stays while there's something to fight** (`Modules/Rotation/KeyStays.lua`, `ns.keyStays`): `Display.lua`'s look asks
+`KS.Now(step, fight)` when nothing is suggested, or when the key holds no spell in this fight. It gives a step the key is then set to
+(`E.shown`, as any other) or one that's only shown (`E.stays`: the key does nothing, or has it already); `C.WantsUp` keeps the secure button up
+for both. `Modules/Rotation/Reach.lua`, `ns.reach`: `R.Now()` = is the enemy you target in your weapon's reach: true, false, or nil when the game
+won't say (`A.InRange` counts that as yes); `R.stand` in a test. The swing line goes by it (`SW.Can`, `SW.Look`).
+What the spell choice worked out for buttons 2 to 4 holds for two and a half beats of `ns.calm` (`BB.Holds`): ask that, never "less than a second old".
+
 (26.53.88) **How often what follows you looks** (`Modules/Calm.lua`, `ns.calm`): the spell choice, the buttons' plan and pictures, the cooldown row, the fight ring, the presses' keys and `Cast.lua`'s look take their pace from `ns.calm.Gap(pace, still)`, handed to
 `ns.perf.SetOnUpdate` as `every`. Busy (`CA.BusyAt`: a fight, an enemy targeted, a cast of yours, the buttons being set up, or `CA.LINGER` s after an event in `CA.STIRS` / `CA.MINE`, a click on a window, or button 1 coming to show another step; `CA.AFTER` s after a
 fight) each keeps its own pace; else all run once a second on one beat, so that they share one plan. A new job that follows the player takes a pace there; something new that changes what the buttons show without an event calls `ns.calm.Stir()`. Every other job that

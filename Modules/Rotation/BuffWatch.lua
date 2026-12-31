@@ -104,6 +104,9 @@ function W.KeyWhy(o)
     local p = o.press
     if p and p.slot == "key" then
         if p.up then return nil end
+        -- (26.53.100) The button is hidden because the buff waits, not the other way round: a buff that isn't due still has its
+        -- place on the key, and "that button isn't on screen" was said of one that waited until you stood still.
+        if o.held then return o.held end
         return string.format("it's on button %d's key, and that button isn't on screen%s", p.b, o.quiet and " (you left it alone, so it went)" or "")
     end
     if o.held then return o.held end
