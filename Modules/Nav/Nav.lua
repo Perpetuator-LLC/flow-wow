@@ -1185,6 +1185,12 @@ function N:Collect(gathered, rest)
         local okC, errC = pcall(ns.crateSteps.Apply, list)
         if not okC then ns:Log("nav", "crate steps: " .. tostring(errC)) end
     end
+    -- (26.53.133) An objective that counts other quests, begun by things in your bags (Writs.lua): off the route, saying
+    -- why, until one of them can be done; then the step is to read that one.
+    do
+        local okW, errW = pcall(ns.writs.Apply, list)
+        if not okW then ns:Log("nav", "writs: " .. tostring(errW)) end
+    end
     rest("crates")
     -- (26.51.28) A craft step whose materials lie in your bank (CraftBank.lua): a step at a banker to take
     -- them out comes before it, and the craft waits for it.

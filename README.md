@@ -1435,6 +1435,9 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   (26.53.119, not checked in game yet): with enough of them the step says "hand in 2 sealed crates to Dokimi" and no more are
   asked for, they're kept with the quest's name in the reason, and with auto turn-in on each hand-in is pressed through until
   the quest has enough.
+- **Quests that count Craftsman's Writs** ("Special Deliveries", 26.53.133, not checked in game yet): a step only while you have a writ you can
+  fulfil with what you have, can make or can buy for a gold at most: "Read Craftsman's Writ: Mana Potion". Otherwise it's off the route and
+  says why, no trip to another continent waits for it, and nothing dear is bought for it. Sealed writs are yours to open.
 - **Room in your bags before you need it**: the Flow key opens clams, crates and boxes early, while a slot
   is free for what comes out; with four slots free or fewer, an amber x marks the
   stacks that cost least to throw away (10 silver a stack at most, of what Flow would part with anyway: outgrown food, other

@@ -329,6 +329,8 @@ if ($unplaced.Count -gt 0) {
             elseif ($b -match "^Its quest isn't finished yet, and what's left is waiting") { 'turn-in waiting for its quest (expected)' }
             # (0.35.915) A crate's materials you don't have yet (CrateSteps.lua, CS.GET): yours to gather or buy.
             elseif ($b -match '^you have \d+ of \d+ .*: gather them, or buy them at the auction house') { 'materials to gather or buy (expected: no place to send you)' }
+            # (26.53.133) A quest that counts other quests (Writs.lua): none of them can be done with what you have.
+            elseif ($b -match '^no \w+ you can fulfil: |: more than Flow sends you to spend on it$') { 'nothing you have can be done for it now (expected: the reason says what would)' }
             else { 'CHECK: other reason' }
         Write-Output ("{0}: {1} [{2}] - {3}" -f $class, $g.text, $g.key, $b)
     }

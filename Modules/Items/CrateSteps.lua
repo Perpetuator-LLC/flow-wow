@@ -261,6 +261,8 @@ local function placed(step)
     return step
 end
 
+CS.Placed = placed   -- (Quests/Writs.lua's steps are placed the same way)
+
 CS.last = {}   -- the last plan's objectives, for the diagnostics
 
 -- Before each plan (Nav.lua N:Collect): the crate steps, and the objectives wait for them.

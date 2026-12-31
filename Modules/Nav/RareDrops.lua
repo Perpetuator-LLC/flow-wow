@@ -318,8 +318,15 @@ RD._pay, RD._toSave = pay, toSave   -- (tests stand in for these: RD._pay, RD._t
 
 local function budgetNow()
     local okN, need = pcall(RD._toSave)
-    return RD.Budget(GetMoney() or 0, okN and need or nil)
+    return RD.Budget(GetMoney and GetMoney() or 0, okN and need or nil)
 end
+
+-- Is one thing for a quest within the same limit: no more than the quest gives (when that's known), nor than you can spare?
+function RD.Fits(cost, quest)
+    local worth = quest and RD._pay(quest)
+    return cost <= budgetNow() and (not worth or cost <= worth)
+end
+function RD.BudgetWords() return string.format("what its quest gives, or the %s you can spare", ns.Money(budgetNow())) end
 
 -- The auction house's steps for a group's things as one. steps: QuestBuy.lua's; -> the step or nil, how many are too dear
 function RD.BuyStep(steps, name, key)

@@ -21,6 +21,7 @@ SS.QUIET = {
     ["bank changed"] = true, ["quests to pick up worked out"] = true, ["an item's info loaded (skill plan)"] = true,
     ["what lives round your steps"] = true, ["an escort's attackers"] = true, ["Flow Banker looked at your bags"] = true,
     ["the trip to your class trainer was weighed"] = true, ["a change while gathering"] = true,
+    ["writs or what they ask for in your bags"] = true,
 }
 -- What's only said to you.
 SS.WORDS = { text = true, details = true, because = true, more = true, trainText = true, awayZone = true, icon = true,

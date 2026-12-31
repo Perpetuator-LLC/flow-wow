@@ -277,6 +277,7 @@ list to walk through.
 
 ## Quests
 
+- **26.53.133** A quest that counts Craftsman's Writs ("Special Deliveries") is a step only while you have a writ you can fulfil, with what you have, can make or can cheaply buy; else it's off the route with the reason, and no crossing waits for it (not checked in game yet). *Just happens; diagnostics "writs"*
 - **26.53.122** A quest's crate is filled only with what your crafting plan can spare, and its step says how many more you have and what they're for; the cheapest crate is asked for first (not checked in game yet). *Just happens*
 - **26.53.119** A crate you've filled counts for "You're Hired!" and quests like it: with enough of them the step is the delivery, no more are asked for, your bags name the quest, and auto turn-in hands in one for each until it has enough (not checked in game yet). *Just happens; auto turn-in in Flow Settings, Quests; diagnostics "crates"*
 - **26.53.69** The quest that follows a hand-in is accepted at once, and a quest Flow leaves to you says why on the quest window; a click on that line changes it where one tick or zone is enough (not checked in game yet). *Just happens; the line over the Flow bar on the quest window*

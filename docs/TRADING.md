@@ -1039,9 +1039,11 @@ listing can make it low, so treat a single number as a hint and the ledger's sal
   656 at level 33) [game, web]; **You're Hired!** (3 more crates) 3,000 reputation, 25 Favor, a Sealed Journeyman Writ;
   **Special Deliveries** (3 writs) 4,000 reputation, 30 Favor, a Sealed writ of your choice. [web: Wowhead 9 Dec] The
   player has done the label and 1 of 3 for You're Hired!. [game: crates section]
+  A writ begins a quest of its own that asks for the writ and one made thing, handed in to a customer (174 of them, asking for level 10, 20, 35 or 55).
+  [quest data] It doesn't say how many. Flow sends you to one only when it can be done cheaply (26.53.133, `Modules/Quests/Writs.lua`).
 - **The filled crates** seen so far: Sealed Journeyman Crate [248766] and Sealed Expert Crate [248767], white, soulbound, class Junk, no
   vendor price. [game: bags, 31 Dec] The hand-in is a repeatable quest, "A Sealed Crate"; the quest data has nine of that name at the same
-  NPC and none says which crate it takes. [quest data] That these two count for You're Hired! is inferred until the next hand-in: "--- crates" says which.
+  NPC and none says which crate it takes. [quest data] Both counted for You're Hired! when handed in on 31 Dec. [game]
 - **Reputation** comes from writs (175 / 225 / 300 since 8 Dec; one-time per writ per character now, they were daily),
   the two quests, and from Friendly a Forged Delivery Receipt (15 Favor) stuck on any empty crate: 50 reputation.
   [web: Wowhead 9 Dec; forum 16 Nov] One player's route to Honored cost 40-60g. [web: Wowhead comment, 17 Nov]

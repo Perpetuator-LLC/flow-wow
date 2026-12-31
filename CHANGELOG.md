@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.133
+
+Not checked in game yet:
+
+- **"Special Deliveries" no longer sends you to stand at Dokimi with nothing to hand in.** It counts Craftsman's Writs, and each writ begins a quest of its own, for a customer somewhere else. With no writ you can fulfil, the delivery is off the route and says why: "no writ you can fulfil: open the 2 sealed ones to see what they ask; Tranquil Mechanical Yeti costs about 22g". Neither its hand-in nor the hearthstone or boat to another continent waits for it.
+- **A writ you can fulfil is a step: "Read Craftsman's Writ: Mana Potion".** That's one that asks for something you have, can make from what you have, or can buy for a gold at most (and never more than its quest gives or you can spare). Its own quest leads you from there. Things your crafting plan counts on aren't used for it.
+- **Nothing dear is bought for a writ.** One already in your quest log that asks for something dear waits, and its "buy it" step is gone.
+- Flow doesn't open a sealed writ or read one for you, and the Flow key doesn't either. The same goes for any quest that counts other quests begun by things in your bags.
+
 ## 26.53.132
 
 Not checked in game yet:

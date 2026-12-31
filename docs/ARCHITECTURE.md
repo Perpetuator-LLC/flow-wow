@@ -2201,6 +2201,14 @@ town of the bank the plan chose. The planner's `prune` takes what waits for a dr
 maker of its words (`CF.Text(goal)`, `CF.BankWords`). Anything that names a craft step uses `CF.Text`, never `goal.text`. A bank beside an auctioneer
 (ServiceSwap.lua) is a bank like any other once both windows opened there within `SW.VISIT` seconds (`SW.Together`, `SW.both`). The XP-bonus
 food steps (`XB.Worth`) are optional with `detour` = `XB.WorthYards` (a dish's buff minutes x its percent, as running yards).
+`Modules/Quests/Writs.lua` (`ns.writs`, 26.53.133) is for an objective that counts other quests, begun by things in your bags ("1/3 Craftsman's
+Writs fulfilled"): right after the crate steps in N:Collect, `WR.Apply` finds it by its words (`WR.KNOWN`, and families learned from what begins a
+quest: `ns.db.writs.families`, account; one that collects an item is left alone) and judges each writ in your bags, bank and log by its own quest
+(`WR.Judge`, pure): done, too low, or for what it asks "held", "make", "buy" (these can be done), "short", "dear", "none". The objective itself is
+always off the route (`blockedBy`), since the game counts it when a writ's own quest is handed in: "first: read ..." beside a `writ:read:<item>` step
+(after `writ:bank:<item>`), or "no writ you can fulfil: ...". What's blocked is in no crossing's list (`C.Holds` sees only the route's steps).
+Cheap is `WR.CHEAP` and `ns.rareDrops.Fits(cost, quest)`. For one in the log, too dear blocks its steps and takes out its `qbuy:` (`WR.Block`), and one
+yours to make gets `writ:make:<quest>:<item>`. None of these steps has a `useItem`: the Flow key opens and reads no writ.
 `Modules/Items/CrateValue.lua` (`ns.crateValue`, 26.51.10) weighs each crate to fill: `CV.Apply` (inside `CR.Now`) gives each entry
 its sale empty (`CV.SaleOf`: Flow Auctions' `P.Check`), its cheapest bundle (`CV.FillCost`, materials valued by `CV.ValueOf`),
 what a hand-in pays (`CV.PayOf`: learned, or a crate of the same tier, quality and kind) and `CV.Plan`'s act: "quest" (the
