@@ -751,6 +751,13 @@ many zones a continent's map marks (`nav.zonesShown`, MapOverlay.lua) and how ma
 
 ### Flow Plan
 
+Your route, stop by stop (26.53.121; the design: `docs/proposals/FLOW-PLAN.md`): `Modules/Nav/PlanList.lua` (`ns.planList`) reads the route's plan (`N.plan`)
+and changes nothing. `PL.Stops` (pure) gathers steps that follow each other in one place, `PL.Words`, `PL.Why` and `PL.Order` (pure) say what's to do, why it comes there and
+whose order it is, `PL.Lines` makes the rows. `PL.Look` works out Flow Quest Log's verdicts and the way in all over frames, for an open window only;
+`V.Look4New` (PlanView.lua) draws again when `PL.Seen` is another string, and does nothing in a dungeon.
+
+The stops of your ticks:
+
 What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-PLAN.md`). Three files:
 
 - `Modules/Nav/PlanStops.lua` (`ns.planStops`) thinks, and is pure. `PS.Read` turns the route's steps (`N.allSteps`: every step

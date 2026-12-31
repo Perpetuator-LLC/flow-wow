@@ -342,6 +342,8 @@ ns:Register("test", "click: plan route: the bar's menu, Start, Done, Skip, Pause
     follow(function(st)
         with(FP, "Dungeons", function() return {} end, function() with(FP, "Zones", function() return {} end, function()
             local f = V.Show()
+            V.asPlan = true   -- (the stops of the ticks, not the route: PlanList.lua)
+            V.Paint()
             local function click(b, what)
                 local ok, err = pcall(b:GetScript("OnClick"), b, "LeftButton")
                 t:ok(ok, what .. (ok and " answers" or (": " .. tostring(err))))

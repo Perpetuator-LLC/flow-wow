@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.121
+
+Not checked in game yet:
+
+- **Flow Plan opens on the route you have.** The right side has the Flow Router's steps, all of them and in the same order, gathered by place: "2. Desolace: 2 hand-ins, 3 to pick up". The stop you're on is marked, and its first step is the arrow's. Until now the window worked out another order from its ticks, so there were two answers to one question.
+- **Each stop says why it comes there** (you put it first, a dungeon needs it, before you leave the continent, your own zones first) and about how long the way is. Over the list stands whose order it is: Flow's, yours, a custom route, Focus or professions mode. Under it, about how long the travelling takes in all, when Flow knows every leg.
+- **What isn't on the route is there too, with why:** steps you skipped and when they're back (Bring back is one click), steps that wait, quests for later and quests you could drop.
+- **Opening the window changes nothing.** Click a stop for its steps, and a step for its usual menu. The stops your ticks on the left would make are one click away at the end of the list, with Start this plan as before; a plan that's running still shows as it did.
+
 ## 26.53.120
 
 Not checked in game yet:

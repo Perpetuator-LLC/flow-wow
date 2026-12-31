@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------
 -- Flow - Nav/PlanView.lua
--- Flow Plan's window (26.52.49): on the left what you want to do, on the right the stops it makes.
+-- Flow Plan's window (26.52.49): on the left what you want to do, on the right your route, stop by stop (26.53.121, PlanList.lua).
 --
 -- "Allow the user to state their intent clearly and easily": ticks, not sentences (nothing in the game can understand
 -- those), each saying how many quests it covers. The plan is worked out again at every tick, so you see what it does.
@@ -10,7 +10,7 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local PS, FP, PR = ns.planStops, ns.flowPlan, ns.planRoute
+local PS, FP, PR, PL = ns.planStops, ns.flowPlan, ns.planRoute, ns.planList
 local V = {}
 ns.planView = V
 
@@ -20,8 +20,9 @@ V.TOP = 74            -- where the lists start
 V.DETAILS_H = 62
 V.offset = { left = 0, right = 0 }
 V.open = {}           -- [a stop's key] = true: its quests are shown
-V.openKind = {}       -- later, drop
-V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see its quests; drag it to another place in the list.|r"
+V.openKind = {}       -- later, drop, skipped, waits
+V.asPlan = nil        -- true: the stops your ticks make, instead of your route (while a plan runs: always)
+V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see what's in it.|r"
 V.GREY, V.GOLD = "|cff999999", "|cffffd200"
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
@@ -91,7 +92,7 @@ function V.Found(found)
         for _, r in ipairs(rows) do
             if r.no then add({ say = r.name .. ": " .. r.no, tip = { r.name, "Can't be added: " .. r.no .. "." .. (r.where and (" Found by its " .. r.where .. ".") or "") } })
             else
-                -- (26.53.117: a quest found by something else than its name says by what)
+                -- (26.53.121: a quest found by something else than its name says by what)
                 add({ text = r.name .. (r.where and ("  |cff999999" .. r.where .. "|r") or ""), right = r.words, on = r.on, stale = r.stale, run = r.key,
                     zone = r.zone, quest = r.id, set = function() set(r) end,
                     tip = { r.name, words .. " " .. tostring(r.words) .. "." .. (r.where and (" Found by its " .. r.where .. ".") or ""), r.on and "Click: out of the plan." or "Click: into the plan." } })
@@ -234,10 +235,19 @@ function V.ClearFind()
     V.Paint()
 end
 
-function V.Click(line)
+-- Your route, or the stops your ticks make: what the right list shows.
+function V.Shows() return (FP.State().on == true or V.asPlan) and "plan" or "route" end
+
+function V.Click(line, _, row)
     if not line then return end
     V.note = nil
-    if line.set then line.set()
+    if line.set then
+        if not line.link then V.asPlan = true; V.offset.right = 0 end   -- (a tick is about those stops: seen at once)
+        line.set()
+    elseif line.step or line.skipped or line.waits then
+        local g = line.step and line.step.goal or line.skipped or line.waits
+        ns.menu:Open(ns.stepMenu.Items(g, { owner = row, point = line.step and line.step.point, blocked = line.waits ~= nil or nil }))
+        return
     elseif line.kind then V.openKind[line.kind] = not V.openKind[line.kind] or nil
     elseif line.row or line.rest then
         local id = line.row and line.row.quest or line.rest and line.rest.id
@@ -334,11 +344,11 @@ local function build()
                     a:SetScript("OnLeave", function() V.ShowDetails() end)
                     b.moves[way] = a
                 end
-                b.back = ns.theme.PanelButton(b, "Put back", 70, V.ROW_H - 1)
+                b.back = ns.theme.PanelButton(b, "Bring back", 78, V.ROW_H - 1)
                 b.back:SetPoint("RIGHT", 0, 0)
                 b.back:SetScript("OnClick", function(self)
                     local e = self:GetParent().line
-                    if e and e.rest then FP.BringBack(e.rest.id) end
+                    if e and e.skipped then ns.nav:Unhide(e.skipped.key) elseif e and e.rest then FP.BringBack(e.rest.id) end
                 end)
             end
             l.rows[i] = b
@@ -350,12 +360,13 @@ local function build()
         f.lists[side] = l
     end
     ns.ui.DragRows(f.lists.right, { rows = f.lists.right.rows,
-        item = function(row) return row.line and row.line.at end,
+        item = function(row) return V.Shows() == "plan" and row.line and row.line.at or nil end,
         name = function(i) local s = FP.result and FP.result.stops[i] return s and s.name or "?" end,
         onMove = V.MoveStop,
         onScroll = function(way) V.offset.right = V.offset.right + way; V.Paint() end })
+    f:Hide()   -- (before what closing it does: that isn't for a window just made)
     f:HookScript("OnHide", function()
-        V.note, V.typed = nil, nil
+        V.note, V.typed, V.asPlan = nil, nil, nil
         ns.ui.Put(f.find, "")
         ns.planFind.Forget()
     end)
@@ -377,8 +388,19 @@ local function build()
     f.stop:SetScript("OnClick", function() PR.Stop() end)
     f.foot:SetPoint("BOTTOMLEFT", 14, 14); f.foot:SetPoint("RIGHT", f.stop, "LEFT", -8, 0)
     f.foot:SetJustifyH("LEFT"); f.foot:SetWordWrap(false)
-    f:Hide()
+    V.lookNow = ns.perf.SetOnUpdate(f, function() V.Look4New() end, 0.5)
     return f
+end
+-- While it's open: drawn again when the route is another one, looked through again when your quests are. In a dungeon nothing.
+function V.Look4New()
+    if V.Shows() ~= "route" or ns.inside.Where() then return end
+    local seen, sig = PL.Seen(), PL.Sig()
+    if V.stale or sig ~= V.sig then V.stale, V.sig = nil, sig; PL.Look(V.Drawn) end
+    if seen ~= V.seen then V.seen = seen; V.Drawn() end
+end
+function V.Drawn() V.Paint("right") end
+for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP" }) do
+    ns:On(ev, function() V.stale = true end)
 end
 
 local function paintRow(b, line)
@@ -386,7 +408,7 @@ local function paintRow(b, line)
     if not line then b:Hide() return end
     b:Show()
     local tick = line.set ~= nil and not line.link
-    b.bg:SetShown(line.head ~= nil or line.kind ~= nil or line.cur ~= nil)
+    b.bg:SetShown(line.head ~= nil or line.kind ~= nil or line.cur ~= nil or line.first ~= nil)
     b.box:SetShown(tick); b.check:SetShown(tick and line.on and not line.radio or false)
     local x = line.head and 6 or line.kind and 6 or 8
     if tick then
@@ -400,15 +422,15 @@ local function paintRow(b, line)
         end
         x = 26
     elseif line.why then x = 26
-    elseif line.row or (line.say and line.stop) then x = 40
-    elseif line.rest then x = 26 end
+    elseif line.row or line.step or (line.say and line.stop) then x = 40
+    elseif line.rest or line.skipped or line.waits then x = 26 end
     local right = line.right
     b.right:SetText(right or "")
     local wide = right and right ~= "" and (b.right:GetStringWidth() + 10) or 4
     if b.drop then
         b.drop:SetShown(line.rest ~= nil and line.rest.kind == "drop")
-        b.back:SetShown(line.rest ~= nil and line.rest.skipped == true)
-        if b.drop:IsShown() or b.back:IsShown() then wide = (b.drop:IsShown() and 52 or 70) + 6; b.right:SetText("") end
+        b.back:SetShown(line.skipped ~= nil or line.rest ~= nil and line.rest.skipped == true)
+        if b.drop:IsShown() or b.back:IsShown() then wide = (b.drop:IsShown() and 52 or 78) + 6; b.right:SetText("") end
         b.skip:SetShown(line.i ~= nil)
         b.mark:SetShown(line.cur ~= nil)
         if line.i then wide = line.cur and 101 or 52 end
@@ -426,34 +448,52 @@ local function paintRow(b, line)
     b.text:SetText(text)
 end
 
-function V.Paint()
+-- What the right list says now.
+function V.Right(dungeons, zones, quests)
+    if V.Shows() == "route" then
+        local out = PL.Lines(PL.Now(), { open = V.open, openKind = V.openKind, text = PL.StepText })
+        out[#out + 1] = { text = "The stops your ticks on the left would make", link = true, set = function() V.asPlan = true; V.offset.right = 0 end,
+            tip = { "The stops of your ticks", "Another order than your route's: nothing of it counts until you start it." } }
+        return out
+    end
+    local look = V.Look()
+    look.stale = FP.StaleLine(dungeons, zones, quests)
+    local out = V.Lines(FP.failed and { stops = {}, notes = { FP.failed }, quests = 1 } or FP.result, look)
+    if FP.State().on ~= true then
+        table.insert(out, 1, { text = "Back to your route", link = true, set = function() V.asPlan = nil; V.offset.right = 0 end, tip = { "Back to your route", "These stops are only looked at: your route is as it was." } })
+    end
+    return out
+end
+-- side: only that list (nil: all of it)
+function V.Paint(side)
     local f = frame
     if not (f and f:IsShown()) then return end
-    local w = FP.Want()
-    local dungeons, why = FP.Dungeons()
-    local zones, quests, look = FP.Zones(), FP.Quests(), V.Look()
-    look.stale = FP.StaleLine(dungeons, zones, quests)
-    local found = V.typed and ns.planFind.Find(V.typed, V.Paint)
-    if found and found.wait and not V.asked then V.asked = true; C_Timer.After(1, function() V.asked = nil; V.Paint() end) end
-    local lines = {
-        left = found and V.Found(found) or V.Wishes(w, { dungeons = dungeons, why = why, zones = zones, quests = quests, clean = FP.CleanWords(), all = V.allDungeons }),
-        right = V.Lines(FP.failed and { stops = {}, notes = { FP.failed }, quests = 1 } or FP.result, look),
-    }
-    for side, l in pairs(f.lists) do
-        local list = lines[side]
+    local route = V.Shows() == "route"
+    local lines = {}
+    if side ~= "right" or not route then
+        local dungeons, why = FP.Dungeons()
+        local zones, quests = FP.Zones(), FP.Quests()
+        local found = V.typed and ns.planFind.Find(V.typed, V.Paint)
+        if found and found.wait and not V.asked then V.asked = true; C_Timer.After(1, function() V.asked = nil; V.Paint() end) end
+        lines.left = found and V.Found(found) or V.Wishes(FP.Want(), { dungeons = dungeons, why = why, zones = zones, quests = quests, clean = FP.CleanWords(), all = V.allDungeons })
+        lines.right = V.Right(dungeons, zones, quests)
+    else lines.right = V.Right() end
+    for name, list in pairs(lines) do
+        local l = f.lists[name]
         l.lines = list
-        V.offset[side] = math.max(0, math.min(V.offset[side], #list - V.ROWS))
-        for i = 1, V.ROWS do paintRow(l.rows[i], list[i + V.offset[side]]) end
-        l.more:SetText(#list > V.ROWS and string.format("%d-%d of %d: scroll for more", V.offset[side] + 1, math.min(#list, V.offset[side] + V.ROWS), #list) or "")
+        V.offset[name] = math.max(0, math.min(V.offset[name], #list - V.ROWS))
+        for i = 1, V.ROWS do paintRow(l.rows[i], list[i + V.offset[name]]) end
+        l.more:SetText(#list > V.ROWS and string.format("%d-%d of %d: scroll for more", V.offset[name] + 1, math.min(#list, V.offset[name] + V.ROWS), #list) or "")
     end
     f.rightTitle:SetText(V.Heading())
     f.foot:SetText(V.Foot())
     local st = FP.State()
     local n = FP.result and #FP.result.stops or 0
     f.sub:SetText(V.Sub(n))
-    f.flows:SetShown(st.order ~= nil)
+    f.flows:SetShown(not route and st.order ~= nil)
     f.start:SetText(not st.on and "Start this plan" or st.paused and "Go on" or "Pause")
     f.start:SetEnabled(st.on == true or n > 0)
+    f.start:SetShown(not route)
     f.stop:SetShown(st.on == true)
 end
 V.MOVES = { Up = { "Up", "Puts this stop before the one above it. You can drag a stop too." }, Down = { "Down", "Puts this stop after the one under it. You can drag a stop too." } }
@@ -461,6 +501,7 @@ V.FLOWS = { "Flow's order", "Puts the stops in the order with the shortest way r
 -- The line under "Your plan". n: how many stops.
 function V.Sub(n)
     if V.note then return "|cffff9933" .. V.note .. "|r" end
+    if V.Shows() == "route" then return V.GREY .. "Order: " .. PL.OrderWords() .. ".|r" end
     if FP.State().order then return V.GREY .. "In your own order, as far as what comes first lets it.|r" end
     return n > 1 and (V.GREY .. "Drag a stop, or use its arrows, to change the order.|r") or ""
 end
@@ -471,12 +512,18 @@ function V.Look()
     return { open = V.open, openKind = V.openKind, cur = st.on and not st.wait and st.cur and st.cur.key or nil, done = st.on and st.done or nil }
 end
 function V.Heading()
+    if V.Shows() == "route" then
+        local plan = ns.nav.plan or {}
+        local _, n = PL.Stops(plan, PL.PlaceOf)
+        return "Your route: " .. plural(n, "stop", "stops") .. ", " .. plural(#plan, "step", "steps")
+    end
     local st = FP.State()
-    local words = "Your plan"
+    local words = "The stops of your ticks"
     if st.on and st.cur then words = st.paused and "Your plan, paused" or PR.Title() end
     return words .. (FP.Busy() and FP.result and (V.GREY .. "  working it out...|r") or "")
 end
 function V.Foot()
+    if V.Shows() == "route" then return "The Flow Router has the same steps, in the same order." end
     local st = FP.State()
     if st.on then
         if st.paused then return "Your usual route is back until you go on." end
@@ -500,7 +547,8 @@ function V.Show()
     frame = frame or build()
     if frame:IsShown() then ns.windows.Refilled(frame) else frame:Show() end
     if ns.whereNext and ns.whereNext.ByZone then pcall(ns.whereNext.ByZone) end   -- (the zones' counts, looked up when they're old)
-    FP.Soon(0)
+    V.sig, V.seen, V.stale = nil, nil, nil
+    if not ns.inside.Where() then FP.Soon(0) end
     V.Paint()
     return frame
 end
@@ -514,10 +562,10 @@ FP.watchers[#FP.watchers + 1] = function() V.Paint() end
 -------------------------------------------------------------------------------
 -- Opening it
 -------------------------------------------------------------------------------
-V.TIP = "Flow Plan: tick what you want to do (dungeons, zones, tidying up your quests), and see it as a few stops in order, each with why it's there."
+V.TIP = "Flow Plan: your route as a few stops in order, each with why it comes there, and what isn't on it."
 -- The Flow menu's section (Menu.lua).
 function V.MenuItems()
-    return { { text = "Flow Plan: say what you want to do...", tip = V.TIP, plan = true, func = function() V.Show() end } }
+    return { { text = "Flow Plan: your route, stop by stop...", tip = V.TIP, plan = true, func = function() V.Show() end } }
 end
 ns.commands = ns.commands or {}
 ns.commands.plan = function(arg)
@@ -539,7 +587,7 @@ ns.commands.plan = function(arg)
     V.Toggle()
 end
 ns:Register("help", "plan", { order = 8, title = "Flow Plan", lines = {
-    "/flow plan - tick what you want to do; Flow shows it as a few stops in order (the Flow menu, the Flow Router and Flow Quest Log open it too)",
+    "/flow plan - your route, stop by stop, with why each comes there and what isn't on it (the Flow menu, the Flow Router and Flow Quest Log open it too)",
     "/flow plan start - the route follows the plan, stop by stop; skip or done go on to the next stop, pause and go, stop",
     "/flow plan why - the plan in chat: each stop, its quests, and why every other quest is left out",
 } })

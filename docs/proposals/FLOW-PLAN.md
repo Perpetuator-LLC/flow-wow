@@ -1,4 +1,73 @@
-# Flow Plan: say what you want to do, see it as a few stops, and the route follows
+# Flow Plan: the route you have, and where you change it
+
+Rewritten 2026-12-31. "I click plan. What I would expect it to do is to show me all of the stuff that I already have in my
+route. And then I can just adjust it ... it should be the same route I already have ... why do I have a different route? Like,
+which one's optimal?" Until now the window worked out stops of its own from its ticks, in another order than the Flow Router's,
+and none of it counted until "Start this plan". Two answers to one question. Now there is one route, and Flow Plan is the
+window where you see all of it and change it. (What it was, and why it was built so, is under "Until 26.53.120" below.)
+
+## What you see on opening
+
+- **On the right, your route**: the Flow Router's steps (`N.plan`), in its order, none left out and none added. Steps that come
+  after each other in one place are one **stop** (`PL.Stops`): "2. Desolace  hand in 2, pick up 3". A place the route comes back to
+  is there twice. The stop you're on is marked, and its first step is the arrow's. A stop opens to its steps.
+- **Under each stop, one line: why it comes here** (`PL.Why`): you put it first; something later needs it; it has to be done
+  before you leave the continent; your picked zones go first; or it's next on the shortest way. Why a step is on the route at
+  all is the step's own card, as everywhere (`WhyHere.lua`).
+- **Over the list, whose order it is**, in a few words: "Shortest path", "Your own order", "Custom route: only ...", "Focus: ...",
+  "professions mode", "your party's shared route". And the way: "about 25 min of travel", by Flow's own costs, only when each leg is known.
+- **Under it, what isn't on the route**: steps you skipped, with when they're back; steps that wait, with what for; the quests in
+  your log for later, and those you could drop, each with Flow Quest Log's reason.
+- **Opening it changes nothing**, and closing it neither. It's looked at while the window is open, when the route has changed; in a
+  dungeon not at all.
+
+## What each control does
+
+| Control | What it does to the route |
+|---|---|
+| Up, down, drag a stop | It goes there. From the top down to what you moved, the order is yours (`Picks.lua`, what the Flow Router's ^ writes); after that Flow's order goes on. What needs something first can't be put before it, and it says what. |
+| Skip (a stop or a step) | The three ways "Skip this step" has: until cleared, for 30 minutes, for 2 levels. |
+| Bring back | A skipped step is on the route again. |
+| A tick on the left | The route's own choices, the same as in the Flow menu: which quests, which dungeon runs, which zones. A quest you find by name is on the route while it's ticked. |
+| Undo | The last change made here, and the one before it. |
+| Flow's order | Your own order goes. Ticks and skips stay. |
+
+So there is no state "only what I ticked" beside "everything": the ticks are what the route is made of, and unticking takes off.
+
+## What goes away
+
+"Start this plan", Pause, Stop, Done and "Go on", the separate stops, "Only for this plan", "Clean up my quest log" (the tick for the
+quests in your log) and "Level as fast as I can" (that's Focus). Nothing ticked is lost: ticks of a plan that was never started
+aren't put on the route behind your back, they're offered in one line ("From your earlier plan: ..."). A plan that was running
+becomes the same ticks on your route and an own order of the steps it had left; your own zones and runs stay ticked too.
+
+## Which order is better? Measured on 2026-12-31
+
+Four routes from saves, each order costed the same way (`FP.Cost`: running, flights, boats and zeppelins, travel spells), in
+yards of running (420 yd a minute). "Shortest found" is a search over the same steps, with what must come first kept.
+
+| Route | The route's order | Flow Plan's stops | Shortest found | The planner now, no zone rule | ... your zones first |
+|---|---|---|---|---|---|
+| Level 43 druid, 31 December, 13 steps | 26,941 | 27,610 | 26,259 | 26,990 | 28,461 |
+| The same, if a zone weren't split by the crossing | - | 22,961 | 22,127 | 22,430 | 23,812 |
+| Druid, 12 December, 27 steps (that version's order) | 43,026 | 24,320 | 22,658 | 25,863 | 30,489 |
+| Warlock, level 1, 13 December, 25 steps, one zone | 8,408 | 7,537 | 6,267 | 8,799 | 8,799 |
+
+- **The route's order is the one to show.** On the route of today it's within 3% of the shortest and shorter than the plan's.
+- **"Your zones first" costs way on purpose** (5 to 18% here). It's the player's tick; the plan says so under the stop.
+- **One real fault**: a crossing waits for the steps near you, but let go of each one more than 3,400 yd away by itself, so three
+  pick-ups of Desolace were planned for after the crossing and five before it. About 11 minutes. A fix of its own (`Crossings.lua`).
+- **For later, a proposal**: ordering by places first came out 6% and 14% shorter than the planner in the two older cases. It could be
+  one more order the planner tries before it picks the shortest. That touches every route, so it isn't part of this.
+- What this doesn't know: a step has one place in the export, and the replay leaves out the rules for levels, hubs and keeping the first step.
+
+## The versions
+
+1. The window shows the route on opening. The stops made from your ticks are still there, one click away.
+2. Moving, skipping, bringing back, Undo and Flow's order change the route.
+3. The ticks are the route's own; starting, pausing and stopping go; what was ticked or running comes over.
+
+# Until 26.53.120: say what you want to do, see it as a few stops, and the route follows
 
 Written 2026-12-24, before the code. The player had 28 quests, 22 of them next done across the sea, and
 wanted to tidy them up, start no new chains elsewhere, and run two dungeons. A guide written by hand (six

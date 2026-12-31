@@ -282,11 +282,14 @@ end)
 -------------------------------------------------------------------------------
 -- fn(state) with a plan of the test's own; yours is put back.
 local function withPlan(res, fn)
+    local as = V.asPlan
+    V.asPlan = true   -- (the stops of the ticks, not the route: PlanList.lua's tests)
     local db, result, open, kinds, offL, offR = ns.db.plan, FP.result, V.open, V.openKind, V.offset.left, V.offset.right
     ns.db.plan = { want = { clean = true, new = "plan", runs = {}, zones = {}, quests = {} } }
     FP.result, V.open, V.openKind, V.offset.left, V.offset.right = res, {}, {}, 0, 0
     local ok, err = pcall(with, FP, "Soon", function() end, function() fn(ns.db.plan) end)
     ns.db.plan, FP.result, V.open, V.openKind, V.offset.left, V.offset.right = db, result, open, kinds, offL, offR
+    V.asPlan = as
     return ok, err
 end
 FP._withPlan = withPlan

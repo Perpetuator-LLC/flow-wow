@@ -30,6 +30,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
   "hand in 2 sealed crates to Dokimi" and stops asking you to fill more.
 - **Find a quest by anything in it** (26.53.117, not checked in game yet): Flow Quest Log has a search box that looks through names, objectives, texts, items, people, mobs
   and zones, your quests first, then every other one, with your filters set aside while you type. Flow Plan's box does the same. `/flow findquest <words>`.
+- **Flow Plan is your route** (26.53.121, not checked in game yet): it opens on the steps the Flow Router has, in the same order, gathered by place, each stop with why it comes there; then what you
+  skipped, what waits, and the quests for later or to drop, with why. `/flow plan`.
 - **Flow Click Casting** (26.53.116, not checked in game yet): a tab on your spellbook shows what each click on a unit frame casts, and the macros Flow keeps so it's always your best rank. One button
   brings them all up to date: grey when there's nothing to do, red when there is. Take a macro from there and put it on a click in the game's Click Casting. `/flow clicking` opens it too.
 - **Zoom in on an item's latest prices** (26.53.118, not checked in game yet): Ctrl + scroll over the chart in Flow Prices. The newest look stays at the right edge, where the prices are now too.
@@ -790,7 +792,7 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   profession or a quest at your level needs it; the step says which. Hand-ins and errands elsewhere are done when they're on the way.
   Flow Quest Log says what's parked and why, and what nothing needs. Click its line for another zone, to stay in this one, or to turn it
   off; your own zones, runs and custom route are never changed. The Flow menu, Order; `/flow focusmode`.
-- **Flow Plan**: tick what you want to do: dungeons at your level, zones to finish, "Clean up my quest log", "Level as fast as
+- **Flow Plan**: your route as a few stops, a place each, in the route's own order, with why each comes there and what isn't on it. To plan something else, tick what you want to do: dungeons at your level, zones to finish, "Clean up my quest log", "Level as fast as
   I can", and whether new quests are only for this plan or anything on the way. Flow shows it as a short list of stops, a
   place with a few things to do at each, in an order that keeps the travelling short: what's needed for a dungeon comes before
   it, and what's near is finished before you cross the sea. Each stop says why it's there and opens to its quests. A trip
