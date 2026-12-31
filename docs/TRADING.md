@@ -606,6 +606,17 @@ What that changes for selling, worked out on that evening's save outside the gam
   against a vendor's 1.5s doesn't pass the strict tenth after the cut and deposit.
 - Held stock of this kind never showed in "What your bags would bring", so that sum can grow by an update alone.
 
+## The seller sold what the plan wanted (30 Dec 2026, 26.53.103)
+
+"Flow Seller learned that I'm going to sell them, and so it's been selling them all." It hadn't learned anything: no choice was saved, and a sale by hand makes
+none (`SellEvidence.lua` weighs only what the auction house paid). It sold 19 Silk Cloth by its own rule, "more than your professions need (23 kept)", while the crafting plan wanted 32.
+
+- **Two sums.** The seller counted points and a quarter over; the plan counts a yellow craft as 0.6 of a point and a green one as 0.2. Now one (`ns.planKeeps`).
+- **And more after its stretch** of the guide while you hold too little of what comes next: a vendor's few silver don't buy the points back. Two stacks at most.
+- On that save (First Aid 201/225, Cooking 144/225): Silk Cloth 23 to 72 (32 for the plan, 40 to go on with; 31 held, none spare), Raptor Egg 39 to 47 (44 held, all
+  in the bank), Mageweave Cloth 88 to 119 (9 held), Thunder Lizard Tail 0 to 15 (none held), Raptor Flesh 63 to 57 (45 held). Cost: 1 bag slot and 1 bank slot.
+- The strict tenth (`P.Pays`) is as it was: it says where a spare goes, not what is spare.
+
 ## What your bags would bring (29 Dec 2026, 26.53.60)
 
 `Modules/Items/BagWorth.lua` (`ns.bagWorth`) keeps one sum of what Flow would part with now, for the gold on Flow Top Bar, its tooltip and the

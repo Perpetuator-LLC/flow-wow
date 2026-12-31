@@ -1139,7 +1139,7 @@ end)
 -- every step that takes the item, that profession no longer wants it.
 -- Pure: is this step behind you? (No range given: when it goes grey.)
 function D.StepPast(step, rank)
-    local to = (step.use and step.use[2]) or step.grey
+    local to = ns.keepAmount.EndOf(step) or step.grey   -- (26.53.103: a step with several stretches gave an error)
     return to ~= nil and (rank or 0) >= to
 end
 -- Pure: the recipe that used to take the item, when every step of the guide
@@ -1166,7 +1166,8 @@ local function professionMaterial(i)
     local HM = ns.heldMats
     -- Every profession you have that uses it (recipes you've seen in a
     -- profession window, Flow's levelling guides, then by kind of material).
-    local found, order, planned = {}, {}, {}
+    -- counted (26.53.103, PlanKeeps.lua): what the skill plan counts on, by profession.
+    local found, order, planned, counted = {}, {}, {}, {}
     for _, p in ipairs(ns:ProfessionPlan() or {}) do planned[p.name] = true end
     -- (0.35.447, Professions.lua: a profession you gather with to sell keeps
     -- nothing; one you mean to take up later keeps its materials.)
@@ -1186,6 +1187,11 @@ local function professionMaterial(i)
             if not PR.Keeps(ns.api.Skill(prof) ~= nil, planned[prof] == true, PR.KeptFor and PR.KeptFor(prof) or false, PR.ForGold(prof)) then return end
         elseif not (ns.api.Skill(prof) or planned[prof]) then return end
         local past = D.OutgrownBy(i.id, ns.api.Skill(prof) or 0, ns:Get("profGuide", prof))
+        local plan = ns.planKeeps.Of(prof, i.id)
+        counted[prof] = plan
+        if past and plan and plan.beside > 0 then
+            past, what, fromGuide = nil, plan.recipe or past, true   -- (past its stretch, and still made)
+        end
         if past then
             i.outgrown = i.outgrown or {}
             i.outgrown[prof] = past
@@ -1227,6 +1233,7 @@ local function professionMaterial(i)
             local okB, better, why = pcall(ns.betterRecipe.For, prof, i.id)
             if okB and better then what, notes[prof] = better, why end
         end
+        if plan and plan.why then notes[prof] = (notes[prof] and (notes[prof] .. ", and ") or "") .. plan.why end
         found[prof] = what or true
         if i.notKept then i.notKept[prof] = nil end
         order[#order + 1] = prof
@@ -1271,7 +1278,7 @@ local function professionMaterial(i)
             -- (0.35.654) Not learned, only kept for: its first stretch (KA.LATER_TO), not all of it.
             local upTo = (rank == nil) and KA.LATER_TO or nil
             local n = KA.Need(i.id, rank or 0, unsure, ns:Get("profGuide", prof), known[prof], D.IsMaterial, KA.ODD[prof],
-                UnitFactionGroup and UnitFactionGroup("player") or nil, upTo, more[prof])
+                UnitFactionGroup and UnitFactionGroup("player") or nil, upTo, more[prof], counted[prof])
             if n == nil then cap = nil break end
             cap = cap + n
         end

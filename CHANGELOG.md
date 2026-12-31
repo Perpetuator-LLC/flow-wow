@@ -1,5 +1,13 @@
 # Changelog
 
+## 26.53.103
+
+Not checked in game yet:
+
+- **What your crafting plan counts on is never sold.** The plan wanted 32 Silk Cloth for Heavy Silk Bandage while Flow Seller kept 23 and sold the rest. Now the seller, the bank and Flow Auctions keep a material by the plan's own count, for every profession, also while you still have to buy the recipe. A yellow or green recipe doesn't give a point every time; both count that the same way.
+- **A little more is kept while you have too little of what comes next.** With 9 Mageweave Cloth, silk goes on giving points after 210, so Flow keeps up to two stacks more. Once you hold enough of the next material, it's sold as before. The reason says it: "40 more while you have only 9 Mageweave Cloth for what comes after".
+- With First Aid at 201 that makes 72 Silk Cloth, where it was 23. "Keep pace with my level" keeps no more than your level asks for, and "Not now" keeps nothing, as before.
+
 ## 26.53.102
 
 Not checked in game yet:

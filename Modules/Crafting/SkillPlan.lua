@@ -421,6 +421,7 @@ local function chance(prof, step, rank)
     if rank < step.grey then return 0.2 end
     return 0
 end
+SP.Chance = chance   -- (26.53.103: how much of a material is kept is counted with it too, PlanKeeps.lua)
 
 -- What one of an item costs (copper): the auction house price Flow last saw,
 -- else a vendor's price, else what a vendor pays you for it (a low guess,
@@ -1956,7 +1957,9 @@ local function planProfession(prof, t, out, pause)
                 -- (26.53.11) "Make 8 Silk Bandage (First Aid 202 to about 203)": not while the guide's better recipe
                 -- for the same material only wants learning (BetterRecipe.lua).
                 and not ns.betterRecipe.Waits(kr, c, steps, rank, max, known) then
-                cands[#cands + 1] = { recipe = name, reagents = kr.reagents, chance = c, diff = kr.diff, cap = HM.CAP[kr.diff] }
+                -- (26.53.103) As many as their materials are kept for.
+                local most = ns.planKeeps.Most(prof, name, kr, rank)
+                if most > 0 then cands[#cands + 1] = { recipe = name, reagents = kr.reagents, chance = c, diff = kr.diff, cap = most } end
             end
         end
         pause()

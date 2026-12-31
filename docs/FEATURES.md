@@ -120,6 +120,7 @@ list to walk through.
 
 - **26.53.95** Under "On your way" a left click opens a menu with your custom route first, Ctrl to set it; "Open it" is on the right click (not checked in game yet). *Click a row under "On your way" in the Flow Router or the Flow Tracker*
 - **26.53.91** At a step the arrow says what to do and with whom: "Talk to Nerrist", "Open the mailbox", "At the fire: cook it here", in place of "You're here" (not checked in game yet). *Just happens, at the step.*
+- **26.53.103** What your crafting plan counts on is never sold: Flow Seller, the bank and Flow Auctions keep a material by the plan's own count, and up to two stacks more while you hold too little of the next one (not checked in game yet). *Just happens; "Not now" as a craft's aim keeps nothing*
 - **26.53.91** "Add to my custom route" for your profession step, with Ctrl "Set as ..."; a step you pick brings what it waits for, the bank and the spices before the cooking (not checked in game yet). *Click the profession step's tab in the Flow Router; the step card; right-click any step*
 - **26.53.86** The arrow with its two lines and the line under it fits between Flow Top Bar and the game's red messages: a fifth smaller, its words as they were (not checked in game yet). *Just happens.*
 - **26.53.68** Upgrades in your bags, zones and quests for your level are looked for in small pieces too: the longest stops that were left (not checked in game yet). *Just happens.*

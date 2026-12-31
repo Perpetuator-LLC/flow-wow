@@ -1792,6 +1792,12 @@ extras; nil where it can't tell). The `professionMaterial` rule puts it on its v
 and `B.TakeOutRows` takes what's over it out of the bank (`row.take`, `K.TakeSlots`). It also registers
 the `craftNow` advisor (what you can craft for skill with what you've saved).
 
+`Modules/Crafting/PlanKeeps.lua` (`ns.planKeeps`, 26.53.103): one count for the skill plan and what's kept. `PK.Of(prof, id)` gives `K.Need` the
+plan's own chances (`SP.Chance`), what the plan's walk takes to your training cap (`PK.Plan`, `SP._simulate`, once a skill) and `beside`: the guide's recipes
+made off its path (`K.OffPath`) or a material after its last stretch (`K.Onward`: the points you hold too little of the next material for, `K.ONWARD_STACKS` stacks
+at most, looking as far as the craft's aim, `PK.Top`). The plan's held pass makes no more of a recipe than `PK.Most`, so the two can't disagree: the test
+"nothing the skill plan counts on is over" goes through every craft's guide.
+
 `Modules/Crafting/ProfChoice.lua` (`ns.profChoice`, 0.35.1025): one choice per profession, saved per character in
 `prof.choice`: `asgo` (keep, gather, never buy), `fast` (buy at the auction house: `craftbuy` steps and the skill
 plan's auction step only for these) or `notnow` (`P.ForGold` true, so nothing is kept; `ns:ActiveProfessionPlan()`

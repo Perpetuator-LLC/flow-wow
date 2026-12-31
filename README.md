@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **What your crafting plan counts on is never sold** (26.53.103, not checked in game yet): Flow Seller, the bank and Flow Auctions keep each material by the plan's own count,
+  and up to two stacks more while you hold too little of the next one.
 - **Button 1 stays while there's something to fight** (26.53.100, not checked in game yet): with an enemy targeted, auto attack on or in a fight, in every form. The auto-attack badge
   beside it can be clicked off and on, the swing line shows only when you're in reach, and the crossed swords in a fight are bigger.
 - **Flow's own slim nameplates** (26.53.99, numbers 26.53.101, not checked in game yet; off until you tick them): name, health, threat and combo points as thin lines without borders; a cast takes the name's line, with the seconds left.

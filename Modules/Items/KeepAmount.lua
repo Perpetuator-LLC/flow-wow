@@ -21,6 +21,13 @@
 -- gives skill and isn't on the guide, a recipe that makes another material
 -- such as a bar, a skill the game isn't reporting) there is no amount, and
 -- all of it is kept, as before.
+--
+-- (26.53.103) One count for the seller and the skill plan. "Keep with what Flow is trying to do, which is
+-- trying to use it for my professions." The plan wanted 32 Silk Cloth for 16 Heavy Silk Bandages (a yellow
+-- recipe gives a point six times in ten); the seller kept 23 (nine points, a quarter over) and sold the rest.
+-- Now both count crafts by the same chances (K.Crafts, SP.Chance), the seller never keeps less than the plan's
+-- own sum (Crafting/PlanKeeps.lua), and a material is kept past its stretch of the guide while what comes next
+-- isn't at hand (K.Onward), two stacks at most.
 
 local _, ns = ...
 local K = {}
@@ -36,9 +43,11 @@ K.ODD_KEEP = 20      -- for an extra you haven't learned (its amount isn't known
 -- (0.35.654) upTo: no further than this skill (a profession you keep materials for but haven't learned:
 -- K.LATER_TO). "I have 98 of the [Mageroyal], 127 Peacebloom ... and I have no clue if I'm actually going
 -- to need those amounts": its whole levelling guide was kept, 1 to 300, a quarter over.
+--   chance (26.53.103): (step, skill) -> how often a craft gives a point there (SP.Chance); nil: the points and
+--   a quarter over (K.MARGIN), as for a step the guide has no path for
 K.LATER_TO = 75
-function K.GuideNeed(itemId, rank, guide, faction, upTo)
-    local need, found = 0, false
+function K.GuideNeed(itemId, rank, guide, faction, upTo, chance)
+    local need, exact, found = 0, 0, false
     for _, step in ipairs((guide and guide.steps) or {}) do
         local q = step.mats and step.mats[itemId]
         if q and step.faction and faction and step.faction ~= faction then
@@ -54,12 +63,115 @@ function K.GuideNeed(itemId, rank, guide, faction, upTo)
             for _, u in ipairs(ranges) do
                 local top = u[2] or 0
                 if upTo then top = math.min(top, upTo) end
-                need = need + math.max(0, top - math.max(rank or 0, u[1] or 0)) * q
+                local from = math.max(rank or 0, u[1] or 0)
+                if chance and step.use then exact = exact + K.Crafts(step, from, top, chance) * q
+                else need = need + math.max(0, top - from) * q end
             end
         end
     end
     if not found then return nil end
-    return math.ceil(need * K.MARGIN)
+    return math.ceil(need * K.MARGIN) + exact
+end
+
+-- Pure: how many crafts of a guide's step take you from one skill to another, counted as the skill plan does.
+-- (Where it gives nothing the plan makes something else: a point counts as one craft.)
+function K.Crafts(step, from, to, chance)
+    local n, r = 0, from
+    while r < to and n < 2000 do
+        local c = chance(step, r) or 0
+        n = n + 1
+        r = r + (c > 0 and c or 1)
+    end
+    return n
+end
+
+-- Pure: a guide's step's stretches of skill (nil: it has no path of its own), and where the last one ends.
+local function stretches(step)
+    local use = step and step.use
+    return use and (type(use[1]) == "table" and use or { use }) or nil
+end
+function K.EndOf(step)
+    local to
+    for _, u in ipairs(stretches(step) or {}) do to = math.max(to or 0, u[2] or 0) end
+    return to
+end
+function K.OnPath(step, rank)
+    for _, u in ipairs(stretches(step) or {}) do
+        if rank >= (u[1] or 0) and rank < (u[2] or 0) then return true end
+    end
+    return false
+end
+
+-- Pure: how many more of a material to keep for after its last stretch of the guide, while you hold too little of
+-- what comes next: that recipe still gives a point now and then, and a vendor's few silver don't.
+--   o: { chance (as K.GuideNeed), top (as far as you can climb now), side, most (the limit), have(id) -> bags and
+--        bank, sold(id) -> a vendor sells it, known = { [recipe] } or nil (never read) }
+-- -> how many, the item that's short (nil: none), the recipe
+K.ONWARD_STACKS = 2
+function K.Onward(itemId, rank, guide, o)
+    if o.sold(itemId) then return 0 end
+    local steps = guide and guide.steps or {}
+    local function mine(s) return not (s.faction and o.side and s.faction ~= o.side) end
+    local last, stop
+    for _, s in ipairs(steps) do
+        local e = s.mats and s.mats[itemId] and mine(s) and K.EndOf(s)
+        if e and (not stop or e > stop) then last, stop = s, e end
+    end
+    if not last or stop >= o.top then return 0 end
+    if rank >= stop and o.known and not o.known[last.recipe] then return 0 end   -- (past it, and never learned)
+    local left = {}
+    local function has(id)
+        if left[id] == nil then left[id] = o.have(id) or 0 end
+        return left[id]
+    end
+    -- The points what comes next can't give from what you hold ...
+    local q, from, short = last.mats[itemId], math.max(rank, stop), nil
+    local r, open, guard = from, 0, 0
+    while r < o.top - 1e-6 and guard < 2000 do
+        guard = guard + 1
+        local use, gives = nil, 0
+        for _, s in ipairs(steps) do
+            if s.mats and mine(s) and K.OnPath(s, r) then
+                local ok = true
+                for id, need in pairs(s.mats) do
+                    if not o.sold(id) and has(id) < need then
+                        ok = false
+                        if not short or id < short then short = id end
+                    end
+                end
+                local c = ok and o.chance(s, r) or 0
+                if c > gives then use, gives = s, c end
+            end
+        end
+        if use then
+            for id, need in pairs(use.mats) do if not o.sold(id) then left[id] = has(id) - need end end
+            r = r + gives
+        else
+            open, r = open + 1, r + 1
+        end
+    end
+    -- ... made with this one, while it still gives some.
+    local n, to = 0, from + open
+    r = from
+    while r < to and (n + 1) * q <= o.most do
+        local c = o.chance(last, r) or 0
+        if c <= 0 then break end
+        n = n + 1
+        r = r + c
+    end
+    if n == 0 then return 0 end
+    return n * q, short, last.recipe
+end
+
+-- Pure: how many of a guide's recipe the skill plan makes from what you hold while the guide is elsewhere
+-- (HeldMats.lua H.HeldFirst): what its colour has left in it. A green one past its stretch only as far as its
+-- material is kept (onward: how many of it, K.Onward; q: how many a craft takes).
+function K.OffPath(step, rank, diff, q, onward)
+    if K.OnPath(step, rank) then return 0 end
+    local n = K.CRAFTS_LEFT[diff or ""] or 0
+    local stop = K.EndOf(step)
+    if diff == "easy" and stop and rank >= stop then return math.min(n, math.floor((onward or 0) / q)) end
+    return n
 end
 
 -- Pure: what the recipes you know (off the guide) take of it.
@@ -94,12 +206,15 @@ end
 --   odd: the profession levels by gathering (K.ODD)
 --   more (0.35.952, HeldMats.lua): how many are kept for recipes you haven't learned yet (nil: nobody
 --   judged them). With one, a material only such recipes take has that amount instead of "all".
-function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction, upTo, more)
+--   counted (26.53.103, PlanKeeps.lua PK.Of): { chance, plan = what the skill plan's crafts take, beside = for the
+--   guide's recipes off its path or after it }
+function K.Need(itemId, rank, unsure, guide, recipes, isMaterial, odd, faction, upTo, more, counted)
     local onGuide = {}
     for _, step in ipairs((guide and guide.steps) or {}) do
         if step.recipe then onGuide[step.recipe] = true end
     end
-    local g = K.GuideNeed(itemId, rank, guide, faction, upTo)
+    local g = K.GuideNeed(itemId, rank, guide, faction, upTo, counted and counted.chance)
+    if g and counted then g = math.max(g, counted.plan or 0) + (counted.beside or 0) end
     local r, used = K.RecipeNeed(itemId, recipes, onGuide, isMaterial, odd)
     if odd then
         return (g or 0) + (used and r or K.ODD_KEEP)
