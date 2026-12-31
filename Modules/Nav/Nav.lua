@@ -6351,6 +6351,13 @@ N.AWAIT = 10
 -- Pure: does the plan wait for that gathering? since: GetTime() you came out (nil: it's in).
 function N.Awaits(since, now) return since ~= nil and now - since < N.AWAIT and now >= since end
 
+-- (26.53.97) Pure: the step first until now: the plan's; no plan just now (an error in one, or nothing to plan for a moment):
+-- the last one that led. The next plan began from nothing then, and whatever was shortest went first. -> key or nil
+function N.StepToKeep(route, last)
+    local g = route and route[1] and route[1].goal
+    return g and g.key or last and last.key or nil
+end
+
 -- (26.53.55) Everything a plan of the route reads: what goes first, what's kept, and the order. Made over frames when it
 -- can be (N.StartRoute; rests: PlanJob.lua), all at once when the answer is needed on the next line. What you see isn't
 -- touched here: N.NoteRoute below puts it up. from: the spot planned from. -> { result, shared, readAt, goals }
@@ -6375,7 +6382,7 @@ function N.PlanRoute(from, rests)
         local okL, k, c = pcall(LPm.KeepNow, goals, time())
         if okL then loginKey, loginCostly = k, c end
     end
-    local keepKey = loginKey or (plan and plan[1] and plan[1].goal and plan[1].goal.key) or nil
+    local keepKey = loginKey or N.StepToKeep(plan, lastFirst)
     -- (26.52.101) What you put first was undone: the step that led before it is the one to keep, never the pick (Picks.lua).
     local back = N.keepBack
     N.keepBack = nil
@@ -6385,8 +6392,9 @@ function N.PlanRoute(from, rests)
         local there = keysOf(goals)
         keepKey, owedCostly = ns.beside.KeepKey(keepKey, there)   -- (26.52.17: the trip put off for a step on its way)
     end
-    if opts and not opts.first and keepKey and not (opts.picks and not opts.picks[keepKey]) then
-        opts.keep = keepKey
+    if opts and keepKey and not (opts.picks and not opts.picks[keepKey]) then
+        -- (26.53.97: another step asked first: this one is kept if that one turns out not to be able to.)
+        if opts.first then opts.keepElse = keepKey else opts.keep = keepKey end
         -- (0.35.852) A costly first step (a flight, your hearthstone, a long walk out of the zone) needs a
         -- bigger margin to be replaced, and a new first step shows only once it has settled (RouteSettle.lua).
         if ns.routeSettle and ns.routeSettle.CostlyNow and plan and plan[1] and plan[1].goal and plan[1].goal.key == keepKey then
@@ -10091,7 +10099,8 @@ if ns.settings and ns.settings.AddCheck then
         note = "(steps within 300 yd)",
         tip = "Off (default): the arrow follows the shortest whole trip. On: the route clears the steps "
             .. "around you before it sends you the other way, unless going the other way first saves a lot "
-            .. "of walking. Quests to pick up nearby count as part of the area.",
+            .. "of walking. Quests to pick up nearby count as part of the area. The step you're already "
+            .. "walking to stays first.",
         get = function() return ns.db.nav.areaFirst == true end,
         set = function(on) ns.db.nav.areaFirst = on and true or false; N.ByHand() end,
     })

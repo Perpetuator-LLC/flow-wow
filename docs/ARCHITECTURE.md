@@ -1133,6 +1133,12 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   pick, urgent, an open flight map and talking to its NPC do. The trip is owed its place whether begun or not (`owed.going`),
   and `FS.Target` asks `B.TripFor`, so its flight step stays on the route behind them. The diagnostics' "camp:" lines
   (`B.CampLines`, also logged when they change) name each hand-in there and why it was or wasn't put first; `B.CardLine` is the card's.
+- After the keep-first rule (26.53.97): whoever leads once `P.KeepFirst` has answered (`P.keepWhy` `first` or `weighed`) is planned as
+  asked first (`OPT.first`, `keptFirst`), so the passes after it keep it: the area rule builds the order anew. Those that may still put
+  another first ask whether you're on your way (`onYourWay`): an optional step's drop, the quest log's room, the steps beside you. Each
+  says so in `P.led` (`P.PASSES`; theme `pass`); a new pass calls `passed(name)` and has its words there. `OPT.keepElse` is the step
+  to keep when another is asked first: it's weighed as ever if that one can't go first. `N.StepToKeep` has the last one that led when there's no plan.
+  `P.KeepWords` is the rule's answer in words, on every change of first step (`e.kept`, "keep-first rule: ...") and broken promise.
 - Settling and costly steps (`Modules/Nav/RouteSettle.lua`, `ns.routeSettle`, 0.35.852): a travel step first
   (`P.LeadsTo`: a flight or zeppelin step with `before`) has the step it leads to straight after it (`OPT.after`
   in `valid` and `greedy`, exempt from the zone, area and hub-pickup rules) and `FS.Target` reads that step,

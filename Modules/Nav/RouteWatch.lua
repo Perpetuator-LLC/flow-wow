@@ -347,6 +347,7 @@ function RW.MoreLine(e)
     local function list(t) return #t > 3 and (table.concat({ t[1], t[2], t[3] }, "; ") .. string.format(" and %d more", #t - 3)) or table.concat(t, "; ") end
     if e.added and #e.added > 0 then parts[#parts + 1] = "came in: " .. list(e.added) end
     if e.removed and #e.removed > 0 then parts[#parts + 1] = "went: " .. list(e.removed) end
+    if e.kept then parts[#parts + 1] = "keep-first rule: " .. e.kept end   -- (26.53.97: P.KeepWords, always there)
     if e.took then parts[#parts + 1] = "a quicker way, taken by " .. (e.took == "countdown" and "the countdown" or "your click") end
     if e.forced then
         parts[#parts + 1] = (e.ignored and "ASKED FOR ANOTHER FIRST: " or "asked first: ") .. tostring(e.forced) .. " (" .. tostring(e.forcedBy) .. ")"
@@ -408,6 +409,7 @@ RW.THEMES = {
     waits = "the step was made to wait for another (an escort, a pickup or a hand-in put before it)",   -- (0.35.863)
     cut = "the step fell out of the steps planned (the cut to the nearest)",                -- (0.35.863)
     gone = "the step itself wasn't there any more: what makes it had let it go (the record says why)",   -- (26.53.72)
+    pass = "a later part of the plan put another step first, after the keep-first rule (the record says which)",   -- (26.53.97)
     login = "the step first when you logged out (or reloaded) wasn't first after it",       -- (0.35.927)
     countdown = "a quicker way was taken by the countdown, not by your click (Flow Settings: Take a quicker way by itself)",   -- (0.35.945)
     other = "reordered, cause not known",
@@ -435,6 +437,7 @@ function RW.Theme(c)
     if c.keep == "cut" then return "cut" end
     if c.keep == "gone" then return "gone" end   -- (26.53.72: a travel step not made again; it was counted as "cut")
     if c.travel and not c.steadyWon then return "travel" end   -- (0.35.852)
+    if c.led then return "pass" end   -- (26.53.97: P.led)
     if key:find("^cross:") or key:find("^ride:") or key:find("^tour:") then return "crossing" end
     local holds = { arrived = true, settling = true, trip = true, hearthstone = true, flight = true, zeppelin = true, crossing = true,
                     ["flight step"] = true,    -- (0.35.807: N:Options put a flight step first, FlightStep.lua)
@@ -511,14 +514,15 @@ function RW.CheckPromise(old, new, e)
     if kw and kw.key ~= old.key then kw = nil end
     local steadyWon = steady and steady.newKey == new.key and not steady.kept and not (kw and kw.code ~= "weighed")
     local theme = RW.Theme({ newKey = new.key, newText = new.text, added = e.added, forcedBy = e.forcedBy or e.why,
+                             led = PL and PL.led and PL.led.from == old.key and PL.led.by or nil,
                              oldAway = old.away, steadyWon = steadyWon, travel = old.travel, keep = kw and kw.code, login = old.login,
                              took = e.took })
     local more = {}
     if e.took == "countdown" then more[#more + 1] = "a quicker way, taken by the countdown (nobody clicked)" end
     if old.login then more[#more + 1] = "first at logout" .. (old.loginWhy and (" (held: " .. tostring(old.loginWhy) .. ")") or "") end
     if old.travel then more[#more + 1] = string.format("you were %d yd from it", math.floor(old.yards + 0.5)) end
-    if kw and kw.text then more[#more + 1] = "kept first? no: " .. kw.text
-    elseif not kw then more[#more + 1] = "the keep-first rule wasn't asked (no step to keep)" end
+    -- (26.53.97) Whatever it answered: "first" and "weighed" said nothing here, and a broken promise of theme "other" was bare.
+    if PL then more[#more + 1] = "kept first? " .. PL.KeepWords(old.key, kw, steady, PL.led) end
     -- (0.35.863) How near the new step was, and over how many spots: a step spread along a road (a giver
     -- who walks a path) is near wherever you are on that road.
     if new.yards then
@@ -530,7 +534,7 @@ function RW.CheckPromise(old, new, e)
     if tour and tour[new.key] then more[#more + 1] = "a quest to pick up here before you leave" end
     if e.forcedBy then more[#more + 1] = "asked first: " .. tostring(e.forcedBy) end
     if old.away then more[#more + 1] = "it now waits " .. tostring(old.away) end
-    if steadyWon and PL.SteadyWords then more[#more + 1] = PL.SteadyWords(steady) end
+    if steadyWon and not kw and PL.SteadyWords then more[#more + 1] = PL.SteadyWords(steady) end
     if e.added and #e.added > 0 then more[#more + 1] = "came in: " .. table.concat(e.added, "; ", 1, math.min(3, #e.added)) end
     local p = { t = e.t, theme = theme, fromText = old.text, toText = new.text, progress = c.progress, elapsed = c.elapsed,
                 left = old.yards, zone = e.zone, more = #more > 0 and table.concat(more, " | ") or nil }
@@ -601,6 +605,8 @@ function RW.Changed(old, new, steps, why, now)
         ns:Log("nav", string.format("better route: the route now starts with %s, not %s: taken by %s", tostring(new.text or new.key),
             tostring(old.text or old.key), took == "countdown" and "the countdown" or "your click"))
     end
+    -- (26.53.97) What the keep-first rule said of the step that led: every change carries it, a broken promise or not.
+    if old and old.key and ns.planner then e.kept = ns.planner.KeepWords(old.key, ns.planner.keepWhy, ns.planner.steady, ns.planner.led) end
     -- What came and went since the plan before, and what Flow asked to put first.
     if RW.lastDiff then e.added, e.removed, RW.lastDiff = RW.lastDiff.added, RW.lastDiff.removed, nil end
     if RW.forced then

@@ -230,7 +230,10 @@ by its 5-second countdown, a setting doing what it says: counted, not a problem)
    (a logout doesn't use it up), and the step first at logout, with why it was held, is the one kept first at
    login by the same rules, its loss a broken promise of theme `login` (`Modules/Nav/LoginPromise.lua`, 0.35.927),
    unless you changed the route yourself since (a pick, the order, your custom route: 0.35.931); a flight or zeppelin step
-   you've gone for goes on being made until it's taken, given up or clearly beaten (`Modules/Nav/TravelPromise.lua`, 26.53.72).
+   you've gone for goes on being made until it's taken, given up or clearly beaten (`Modules/Nav/TravelPromise.lua`, 26.53.72);
+   once the keep-first rule has answered, whoever leads keeps the place through the rest of the plan ("finish this area first" made the
+   order anew after it), and every change of first step carries the rule's answer (`P.KeepWords`, 26.53.97).
+   Theme `pass`: a later part of the plan put another step first (`P.led`, `P.PASSES`): that part's own "are you on your way to it?" is the rule to look at.
    Theme `gone`: the step wasn't there any more, and the record says why; its source has to keep it, not the planner.
 2. Theme `other` means the record can't tell the cause: add what would tell it (a field in
    `RW.CheckPromise`, a line in the log), the same change, so the next one is sorted.

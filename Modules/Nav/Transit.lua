@@ -70,7 +70,8 @@ end
 -- Pure: the quickest way from one place to another (Dijkstra).
 --   ways: { { a = place, b = place, sec = seconds, kind = "walk" | "fly" | "hearth" | "cast" } }, one direction each
 --   -> seconds, { the ways taken, in order }; nil when there's no way.
-function T.Shortest(ways, from, to)
+-- ban: { [place] = true }, places not to pass through (nil: none)
+function T.Shortest(ways, from, to, ban)
     local out = {}
     for _, w in ipairs(ways or {}) do
         if type(w.sec) == "number" and w.sec >= 0 and w.a ~= nil and w.b ~= nil then
@@ -90,7 +91,7 @@ function T.Shortest(ways, from, to)
         done[at] = true
         for _, w in ipairs(out[at] or {}) do
             local s = sec + w.sec
-            if not done[w.b] and (best[w.b] == nil or s < best[w.b]) then best[w.b], by[w.b] = s, w end
+            if not done[w.b] and (best[w.b] == nil or s < best[w.b]) and not (ban and ban[w.b]) then best[w.b], by[w.b] = s, w end
         end
     end
     local path, at = {}, to
@@ -221,7 +222,22 @@ end
 -- came out quickest, so the flight to Sun Rock was never weighed ("nothing else comes close"). The walk
 -- is walkSec, measured as you'd really walk it; the legs here only count as part of another way.
 -- Each place is there twice: before anything but walking ("@you"), and after ("@you+").
-function T.ShortestNotOnFoot(ways)
+-- (26.53.97) So a flight out and straight back was a way too, the cheapest one where you and the step both have the same
+-- flight master nearest: "quickest other way: fly Grom'gol to Grom'gol, 5m 27s", two flights to end where you began. A
+-- way passes no place twice: such a one is left out, and the quickest that doesn't is looked for.
+-- worth: seconds (nil: any): when even the one that comes back takes this long, no other is worth looking for.
+-- Pure: the first place a way comes back to, or nil.
+function T.Twice(path)
+    local seen = {}
+    for i, w in ipairs(path) do
+        if i == 1 then seen[w.a] = true end
+        if seen[w.b] then return w.b end
+        seen[w.b] = true
+    end
+    return nil
+end
+T.BACK_TRIES = 4   -- places left out one after another at most
+function T.ShortestNotOnFoot(ways, worth)
     local layered = {}
     for _, w in ipairs(ways or {}) do
         if w.kind == "walk" then
@@ -232,11 +248,25 @@ function T.ShortestNotOnFoot(ways)
             layered[#layered + 1] = { a = w.a .. "+", b = w.b .. "+", sec = w.sec, orig = w }
         end
     end
-    local total, path = T.Shortest(layered, T.YOU, T.STEP .. "+")
-    if not total then return nil end
-    local out = {}
-    for i, w in ipairs(path) do out[i] = w.orig end
-    return total, out
+    local function find(ban, tries)
+        local total, path = T.Shortest(layered, T.YOU, T.STEP .. "+", ban)
+        if not total then return nil end
+        local out = {}
+        for i, w in ipairs(path) do out[i] = w.orig end
+        local twice = T.Twice(out)
+        if not twice then return total, out end
+        if tries >= T.BACK_TRIES or (worth and total >= worth) then return nil end
+        -- (Any way that passes it once does so either before its first flight or after it.)
+        local best, by
+        for _, place in ipairs({ twice, twice .. "+" }) do
+            local b = { [place] = true }
+            for k in pairs(ban or {}) do b[k] = true end
+            local sec, p2 = find(b, tries + 1)
+            if sec and (not best or sec < best) then best, by = sec, p2 end
+        end
+        return best, by
+    end
+    return find(nil, 0)
 end
 
 -- Pure (26.53.25): the same way with another flight from the same flight master, on foot from where it lands: the quickest
@@ -291,7 +321,7 @@ function T.Plan(p, pt, places, speed, flightSec, walkYd, saves, extra, onFoot, s
     T.lastBest, T.lastWalkSec = nil, walkSec
     for _ = 1, 2 do
         -- (0.35.788) Only ways with something other than walking in them: the walk is walkSec.
-        local total, path = T.ShortestNotOnFoot(ways)
+        local total, path = T.ShortestNotOnFoot(ways, walkSec * (saves or T.SAVES))
         if not total then return nil end
         local first, from, to, hearth
         for _, w in ipairs(path) do

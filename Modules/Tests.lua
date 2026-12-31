@@ -15193,7 +15193,6 @@ ns:Register("test", "bags: a leftover with no quest known is kept, not destroyed
     local ids = L.MergeIds({ 905, 881 }, { [905] = true, [3261] = true })
     t:eq(table.concat(ids, ","), "881,905,3261", "the quest data's list and the look through every quest, once each")
     t:eq(#L.MergeIds(nil, nil), 0, "neither: none")
-    t:ok(L.SCAN_CHUNK >= 50, "a few hundred quests a frame")
     -- "Classes: Mage" on something that isn't gear.
     local classes = D.ClassesOf({ { left = "Scroll: CWAL" }, { left = "Classes: Mage" }, { left = "Requires Comprehension (1)" } })
     t:ok(classes and #classes == 1 and classes[1] == "Mage", "the tooltip names the class")

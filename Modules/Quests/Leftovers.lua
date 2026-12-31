@@ -324,10 +324,10 @@ end
 -- The quests the quest data ties an item to.
 -- The quest data's own list for an item is often empty, so Flow also looks
 -- through every quest for the item (as something it gives you, needs or has
--- as an objective): 150 quests a frame, once per item, kept for
+-- as an objective): a few ms a frame, once per item, kept for
 -- the session. L.scan[itemId] = { [questId] = true } when done.
 local needsAt, needsIds, needsTexts = -100, nil, nil   -- (L.LogNeeds, below)
-L.SCAN_CHUNK = 150   -- (as many as the other looks through every quest, QuestData.lua)
+L.SCAN_PERF = "leftovers: quests that use an item"
 -- (26.52.15) An item asked for while a scan runs waits for a scan of its own (L.scanQueue), started when that one
 -- ends. It used to join the running scan part way round and saw only the quests after that point: a Blood Shard found
 -- one of Mangletooth's hand-ins, or none ("no quest Flow knows of does: sell it"), and so did the Sapphire of Aku'Mai,
@@ -354,18 +354,23 @@ function L.StartScan(itemId, more)
     for id in pairs(more or {}) do if not L.scan[id] then wants[id] = {} end end
     local sc = { ids = ids, i = 1, want = wants }
     L.scanning = sc
-    local function step()
-        if L.scanning ~= sc then return end   -- (over, or another one's turn)
-        local last = math.min(#sc.ids, sc.i + L.SCAN_CHUNK - 1)
-        for k = sc.i, last do
-            local qid = sc.ids[k]
+    -- (26.53.97) As many quests as fit in its share of a frame, one after another: it was 150 a frame whatever they took, and
+    -- just after a loading screen, with none of them read yet, that was one frame of 53 ms.
+    local function look(breathe)
+        while sc.i <= #sc.ids do
+            local qid = sc.ids[sc.i]
             local uses = L.AddQuest({}, Q:QuestieGet("GetQuest", qid))
             for want, found in pairs(sc.want) do
                 if uses[want] then found[qid] = true end
             end
+            sc.i = sc.i + 1
+            breathe()
         end
-        sc.i = last + 1
-        if sc.i <= #sc.ids then ns.perf.Later(0, step) return end
+    end
+    local function over(ok, err)
+        if L.scanning ~= sc then return end   -- (another one's turn)
+        -- (An error in it: no answer kept, and none looked for again, or the bags' marks would start it over and over.)
+        if not ok then ns:Log("error", L.SCAN_PERF .. ": " .. tostring(err)) return end
         for want, found in pairs(sc.want) do L.scan[want] = found end
         L.scanning = nil
         needsAt = -100
@@ -380,8 +385,7 @@ function L.StartScan(itemId, more)
             L.StartScan(first, more)
         end
     end
-    sc.step = step   -- (tests)
-    ns.perf.Later(0, step)
+    sc.job = ns.perf.Spread(L.SCAN_PERF, look, over)
 end
 -- Pure: one list of quest ids from the quest data's own and the scan's.
 function L.MergeIds(own, scanned)

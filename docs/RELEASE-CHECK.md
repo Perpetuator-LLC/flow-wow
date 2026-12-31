@@ -27,7 +27,9 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.96; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.97; unchecked)
+- [ ] (26.53.97) Tick "Finish the area you're in first" and walk to a step 1000 yards off, past quests to pick up. **See:** the arrow stays on that step all the way; once it's done, the quests around you come first. **(unchecked)**
+- [ ] (26.53.97) After an evening's play, `/reload` and the diagnostics. **See:** each change of first step has a line "keep-first rule: ..."; no way "from" and "to" the same place; "--- broken promises" has nothing of theme "other". **(unchecked)**
 - [ ] (26.53.96) Focus on Fishing (or tick it in Professions mode) and open its step's card. **See:** "Best to level", "Best catch" and "Also to level", each with how far and why; the arrow leads to the first (after the training step, if that's nearer). No Shiny Bauble step when the card says nothing should get away. **(unchecked)**
 - [ ] (26.53.96) The Fishing tab at the top of the Flow Router. **See:** the same places above the zone's fish. Click another one. **See:** its name turns green and the Fishing step goes there; click it again: back. Stop professions mode. **See:** they're gone. **(unchecked)**
 - [ ] (26.53.96) Fish about 25 casts in one place, let one bobber go, click one too early, then `/reload`. **See:** in the diagnostics, "professions mode", a line "casts in zone ..." with those numbers; "got away" above 0 if the game said a fish did, and few "broken off". The card then says "none of 25 fish got away there" (or how many did). **(unchecked)**

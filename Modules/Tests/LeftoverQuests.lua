@@ -201,7 +201,7 @@ ns:Register("test", "leftovers: an item asked about before the quest data is in 
     local questie = ns:Get("questSource", "questie")
     local ready, ids, asked = false, {}, 0
     local quests = { [-1] = { ObjectiveData = { { Type = "item", Id = IID } } }, [-2] = { requiredSourceItems = { IID } }, [-3] = { sourceItemId = IID + 1 } }
-    local function done() while L.scanning do L.scanning.step() end end
+    local function done() for _ = 1, 9 do if L.scanning then L.scanning.job.Rush() end end end
     with(L, "scan", {}, function() with(L, "scanning", nil, function() with(L, "scanQueue", {}, function()
     with(questie, "available", function() return ready end, function()
     with(questie, "allIds", function() asked = asked + 1 return ids end, function()
@@ -217,7 +217,7 @@ ns:Register("test", "leftovers: an item asked about before the quest data is in 
         t:ok(L.scanning ~= nil and L.scan[IID] == nil, "the quests are in: looked through, no answer until it's done")
         L.StartScan(IID + 1)
         t:ok(L.scanQueue[IID + 1], "another item asked for meanwhile waits")
-        local first = L.scanning.step
+        local first = L.scanning.job
         done()
         local found = L.scan[IID] or {}
         t:ok(found[-1] and found[-2] and not found[-3], "both quests that use it")
@@ -227,7 +227,7 @@ ns:Register("test", "leftovers: an item asked about before the quest data is in 
         t:eq(asked, was, "looked through once a session")
         L.StartScan(IID + 2)
         local i = L.scanning.i
-        first()
+        first.Rush()
         t:eq(L.scanning.i, i, "a look that's over doesn't move the next one along")
         done()
         t:ok(L.scan[IID + 2] and next(L.scan[IID + 2]) == nil, "an item no quest uses: none, and that is kept")

@@ -1,5 +1,14 @@
 # Changelog
 
+## 26.53.97
+
+Not checked in game yet:
+
+- **The arrow stays with the step you're walking to when "Finish the area you're in first" is ticked.** On the way to a boss, a quest to pick up came within reach of the area and took his place, though he was nearer. Now the area's steps wait their turn behind the step you're on. Once it's done, the area comes first as before.
+- The same when a step Flow wanted first turns out not to be possible yet, when there was no route for a moment, and for an optional step you're already walking to: the step that led still leads, unless another is clearly quicker.
+- **"Fly from Grom'gol to Grom'gol" is gone.** Where the same flight master is nearest to you and to your step, Flow could name a flight out and straight back as the quickest other way. It now names a flight that gets you somewhere, or none.
+- Looking up which quests use an item no longer holds the game up for a moment after a loading screen.
+
 ## 26.53.96
 
 Not checked in game yet:

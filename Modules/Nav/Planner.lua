@@ -79,6 +79,7 @@ end
 --           quicker (P.KeepFirst); keepCostly = true: it's a costly one to start (a flight, a
 --           crossing, your hearthstone, a dungeon, a long walk out of the zone), so the margin is
 --           P.COSTLY_FRAC and P.COSTLY_YARDS (0.35.852, RouteSettle.lua)
+--   keepElse = key: the same step when another is asked first ("first"): the one to keep if that one can't go first
 --   release = true: a travel step asked first (by Flow, not your pick) may be let go when the
 --           route without it is clearly quicker (the costly margin) and that has settled
 --   by    = why "first" was asked (N:Options); a hold can't put a spread-out step first, your own pick can (Spread.lua)
@@ -243,7 +244,8 @@ end
 local function forced(key) return OPT.first == key or (OPT.after ~= nil and OPT.after == key) or (OPT.tour and OPT.tour[key]) end
 -- (0.35.852) A step that always makes the cut: forced, or the step first in the last plan and the
 -- step it leads to (else the step shown first could fall out of the 30 nearest and be dropped unweighed).
-local function inCut(key) return forced(key) or (OPT.keep ~= nil and key == OPT.keep) or (OPT.keepAfter ~= nil and key == OPT.keepAfter) end
+local function inCut(key) return forced(key) or (OPT.keep ~= nil and key == OPT.keep) or (OPT.keepAfter ~= nil and key == OPT.keepAfter)
+    or (OPT.keepElse ~= nil and key == OPT.keepElse) end
 
 -- Finish the area first: a step outside it waits while an area step is left
 -- (your own pick and milestones like class training never wait).
@@ -397,7 +399,7 @@ local leftOff, heldIn = {}, nil
 -------------------------------------------------------------------------------
 local fromAt, costAt = {}, {}   -- (prefix, below)
 local planT0, doing, planMark = nil, nil, nil
-local WORDS = { "steady", "keepWhy", "room", "travelHold", "firstRefused", "firstAt", "hubMoves", "beside" }   -- (P's own, a plan's answers)
+local WORDS = { "steady", "keepWhy", "room", "travelHold", "firstRefused", "firstAt", "hubMoves", "beside", "led" }   -- (P's own, a plan's answers)
 local asides = {}
 -- Another file's state while a plan is made: take() -> it, leaving it as between plans; back(it).
 function P.Aside(take, back) asides[#asides + 1] = { take = take, back = back } end
@@ -1366,6 +1368,34 @@ function P.KeepWhy(keep, asked, firstKey, stops, goals, left)
     return { key = keep, code = "weighed" }
 end
 
+-- (26.53.97) The first step is settled once the keep-first rule has answered, and what the plan does after that keeps it.
+-- "Finish this area first" made the whole order again after the rule: with Nezzliok first anyway (nothing to weigh), 430
+-- yards walked towards him and 584 to go, a quest to pick up came within its 600 yards and went first, unweighed and
+-- unsaid (30 Dec, 23:15). Three passes may still put another step first, each by a rule of its own that asks whether
+-- you're on your way: an optional step that's no longer worth it, room in your quest log, the steps beside you.
+-- Which one did is in P.led: { by, from, to } (the last to do it), for the route record.
+P.PASSES = {
+    area = "finishing this area first", drop = "an optional step that costs too much now left the route",
+    together = "an area's steps were put together", room = "a hand-in that makes room in your quest log went first",
+    beside = "the steps beside you went first", along = "a step done on the way went first",
+}
+-- Pure: what the keep-first rule answered about the step first until now, in words: never nothing. kw: P.keepWhy; steady:
+-- P.steady; led: P.led; key: that step.
+function P.KeepWords(key, kw, steady, led)
+    if type(kw) ~= "table" or kw.key ~= key then return "not asked: no step to keep (the first plan, or an order you chose yourself)" end
+    local said
+    if kw.code == "first" then said = "it was first by itself, nothing to weigh"
+    elseif kw.code == "weighed" then
+        said = type(steady) == "table" and steady.key == key and P.SteadyWords(steady) or "weighed, the answer not kept"
+    else said = "no: " .. tostring(kw.text or kw.code) end
+    if type(led) == "table" and led.from == key then
+        said = said .. "; then " .. tostring(P.PASSES[led.by] or led.by)
+    elseif kw.code == "first" or (kw.code == "weighed" and type(steady) == "table" and steady.key == key and steady.kept) then
+        said = said .. "; the plan was changed after it was made"
+    end
+    return said
+end
+
 -- (0.35.763) The step first now stays first unless another order is clearly quicker.
 -- "The map arrow keeps showing us where we're going, and then when we get close to it, it changes
 -- it ... it was telling us to go there and then do a flight ... before we even got into the town, it
@@ -1505,6 +1535,7 @@ local function makePlan(p, goals, opts)
     P.firstRefused = nil   -- (this plan's own, below)
     P.keepWhy = nil        -- (the same)
     P.room = nil           -- (the same: LogRoom.lua)
+    P.led = nil            -- (the same: which later pass put another step first)
     OPT = {}   -- (a copy: the area rule adds to it)
     for k, v in pairs(opts or {}) do OPT[k] = v end
     OPT.near = nil
@@ -1518,6 +1549,12 @@ local function makePlan(p, goals, opts)
     end
     OPT.after = leadsTo(OPT.first)
     OPT.keepAfter = (not OPT.first) and leadsTo(OPT.keep) or nil
+    -- (26.53.97) The step asked first can't go first: the one first until now is kept by its own rule, as if nothing was asked.
+    -- It wasn't weighed at all then, and any step could take its place.
+    local function keepInstead()
+        OPT.keep, OPT.keepElse = OPT.keepElse, nil
+        OPT.keepAfter = leadsTo(OPT.keep)
+    end
     local challenged   -- (the settling window was asked this plan)
     local stops = candidates(p, goals)
     part(PARTS.visits)
@@ -1532,6 +1569,7 @@ local function makePlan(p, goals, opts)
             if OPT.first and along[OPT.first] then
                 P.firstRefused = { key = OPT.first, along = true, at = GetTime and GetTime() or 0 }
                 OPT.first, OPT.after = nil, nil
+                keepInstead()
             end
             if OPT.after and along[OPT.after] then OPT.after = nil end
             if OPT.keep and along[OPT.keep] then keptAlong, OPT.keep, OPT.keepAfter = OPT.keep, nil, nil end
@@ -1564,6 +1602,10 @@ local function makePlan(p, goals, opts)
         P.firstRefused = { key = OPT.first, via = via, at = GetTime and GetTime() or 0 }
         OPT.first = via
         OPT.after = via and leadsTo(via) or nil
+        if not via and OPT.keepElse then
+            keepInstead()
+            if along and along[OPT.keep] then keptAlong, OPT.keep, OPT.keepAfter = OPT.keep, nil, nil end
+        end
     end
     if OPT.after and not (OPT.first and P.AfterReady(OPT.after, OPT.first, stops)) then OPT.after = nil end
     local order = build(p, stops)
@@ -1614,7 +1656,8 @@ local function makePlan(p, goals, opts)
     end
     -- (0.35.763) The step first in the last plan stays first unless this order is clearly quicker
     -- (P.KeepFirst). It's then planned as asked-for, so the rest of the plan keeps it first too.
-    P.keepWhy = P.KeepWhy(OPT.keep, OPT.first, order[1] and order[1].key, stops, goals, leftOff)   -- (0.35.863, for RouteWatch)
+    P.keepWhy = P.KeepWhy(OPT.keep or OPT.keepElse, OPT.first, order[1] and order[1].key, stops, goals, leftOff)   -- (0.35.863, for RouteWatch)
+    if P.travelHold and P.travelHold.released then P.keepWhy = { key = P.travelHold.key, code = "weighed" } end   -- (by the costly margin, above)
     if keptAlong then P.keepWhy = { key = keptAlong, code = "along", text = "it's done on the way to the steps that have one place" } end
     local keptFirst
     if OPT.keep and not OPT.first and order[1] and order[1].key ~= OPT.keep and P.FirstReady(OPT.keep, stops) then
@@ -1644,6 +1687,7 @@ local function makePlan(p, goals, opts)
             ns:Log("nav", "steady: " .. tostring(P.SteadyWords(steady)))
         end
         P.steady = steady
+        if not fits then P.keepWhy = { key = OPT.keep, code = "unfit", text = "no order that starts with it keeps the other rules" } end
         if keep then order, keptFirst = alt, true
         else OPT.first, OPT.after = nil, nil end
     elseif OPT.keep and not OPT.first and order[1] and order[1].key == OPT.keep and OPT.keepAfter
@@ -1655,6 +1699,25 @@ local function makePlan(p, goals, opts)
         else OPT.first, OPT.after = nil, nil end
     end
     if OPT.challenger and not challenged then pcall(OPT.challenger, nil) end   -- (the step shown won: settling starts again)
+    -- (26.53.97) The rule has answered: whoever is first now stays it for what comes after (P.PASSES).
+    local own   -- (it's first by itself: an optional one is dropped by its own rule, unless you're on your way to it)
+    local lead = order[1] and order[1].key
+    if lead and P.keepWhy and not OPT.first and (P.keepWhy.code == "first" or P.keepWhy.code == "weighed") then
+        own = true
+        OPT.first, keptFirst = lead, true
+        if lead == OPT.keep and OPT.keepAfter and order[2] and order[2].key == OPT.keepAfter then OPT.after = OPT.keepAfter end
+    end
+    local function passed(by)
+        local key = order[1] and order[1].key
+        if key == lead then return end
+        if P.led then P.led.to = key else P.led = { by = by, from = lead, to = key } end
+        lead = key
+    end
+    local function onYourWay(s)
+        if not OPT.beside then return false end
+        local pt = nearest(p, s)
+        return OPT.beside.going(s.key, dist(p.wx, p.wy, pt.wx, pt.wy)) and true or false
+    end
     part(PARTS.area)
     -- Finish this area: if the best trip leaves the area before it's done,
     -- plan one that doesn't, and keep that unless it costs a lot more.
@@ -1670,9 +1733,16 @@ local function makePlan(p, goals, opts)
             else order = inArea end
         end
     end
+    passed("area")
     local dropped
     part(PARTS.drop)
-    order, dropped = prune(p, order)
+    if own and order[1].goal.optional and not onYourWay(order[1]) then
+        local first, after = OPT.first, OPT.after
+        OPT.first, OPT.after = nil, nil
+        order, dropped = prune(p, order)
+        if order[1] and order[1].key == first then OPT.first, OPT.after = first, after else keptFirst = nil end
+    else order, dropped = prune(p, order) end
+    passed("drop")
     part(PARTS.last)
     -- The steps of an area are done together (Areas.lua, 0.35.431): kept only
     -- when the order still obeys every rule it obeyed before.
@@ -1681,6 +1751,7 @@ local function makePlan(p, goals, opts)
             function(s) return s.goal and s.goal.deps end)
         if okT and together ~= order and valid(together) then order = together end
     end
+    passed("together")
     -- Your quest log's room: hand-ins that make some come earlier while it's short, and no accept without a slot (LogRoom.lua).
     -- The step first until now gives way unless it was asked for, it's a costly one, or you're on your way to it.
     local function try(fn, ...)   -- (rest, above: no pcall in a plan that may stand still)
@@ -1691,14 +1762,11 @@ local function makePlan(p, goals, opts)
         part(PARTS.room)
         local o, first = OPT.room, OPT.first
         local key = first or OPT.keep
-        local lead = key and order[1] and order[1].key == key and order[1] or nil
-        local after = OPT.after or not first and OPT.keepAfter or nil
-        local hold = lead and (first and not keptFirst or after or OPT.keepCostly) and true or false
-        if lead and not hold and OPT.beside then
-            local pt = nearest(p, lead)
-            hold = OPT.beside.going(key, dist(p.wx, p.wy, pt.wx, pt.wy)) and true or false
-        end
-        if lead and not hold then OPT.first = nil end
+        local ahead = key and order[1] and order[1].key == key and order[1] or nil
+        local after = OPT.after or key == OPT.keep and OPT.keepAfter or nil
+        local hold = ahead and (first and not keptFirst or after or key == OPT.keep and OPT.keepCostly) and true or false
+        if ahead and not hold then hold = onYourWay(ahead) end
+        if ahead and not hold then OPT.first = nil end
         local okR, new, info = try(ns.logRoom.Order, order, { have = o.have, max = o.max, short = o.short, own = o.own, on = o.on, opens = o.opens,
             me = p, leg = nearest, rest = rest, valid = valid, from = hold and (after and order[2] and order[2].key == after and 3 or 2) or 1 })
         if okR then
@@ -1709,6 +1777,7 @@ local function makePlan(p, goals, opts)
             ns:Log("nav", "log room: " .. tostring(new))
             OPT.first = first
         end
+        passed("room")
         part(PARTS.last)
     end
     -- (26.52.17) A long way off first, and steps beside you the plan would come back for: those first (Beside.lua).
@@ -1732,6 +1801,7 @@ local function makePlan(p, goals, opts)
         if OPT.picks and before ~= order and not valid(before) then before, info, camp = order, nil, nil end   -- (what you put first keeps its place)
         order, P.beside, ns.beside.camp = before, info, okB and camp or nil
         if info and info.at == 1 then OPT.first, OPT.after = nil, nil end   -- (what was asked first comes after them)
+        passed("beside")
         part(PARTS.last)
     end
     local _, legs, pts = walk(p, order)
@@ -1739,6 +1809,7 @@ local function makePlan(p, goals, opts)
     if along then
         part(PARTS.along)
         order, onWay = SP.Place(order, pts, p, along, { here = OPT.here, detour = OPTIONAL_DETOUR, rest = rest })
+        passed("along")
         _, legs, pts = walk(p, order)
         for key, a in pairs(onWay) do if a.off then leftOff[key] = { code = "along" } end end
         SP.Undo()
