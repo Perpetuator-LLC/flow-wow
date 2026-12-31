@@ -377,6 +377,11 @@ function CC.ReadLines(st, stamp)
             tostring(r.why), r.leaving and ", as you left" or "")
     end
     if #out > 0 then table.insert(out, 1, "readings of the game's click bindings, where they changed:") end
+    local w = st.window
+    if w then
+        out[#out + 1] = string.format("the game's Click Casting window, opened %s: %s", stamp(w.at),
+            w.by and ("marked by " .. w.by .. ", so its Save may be refused") or "clean, its Save is the game's own")
+    end
     local m = st.moves
     out[#out + 1] = string.format("macros on your clicks, after the macro list changed: %d went along with their macro, %d stayed at their place and run another",
         m and m.followed or 0, m and m.astray or 0)
@@ -557,10 +562,16 @@ end
 --   gone: [name] = true for ones Flow made before (one missing now was deleted by you: left alone);
 --   iconOf(spell) -> the spell's icon (nil: not known);
 --   named: [spell] = the name of its macro when it isn't the usual one, false when it can't be made now (CC.SafeName).
--- -> { make, edit, keep, full, gone, wait = lists of { name, spell, kind, body, icon }, room = places left }
+-- -> { make, edit, keep, full, gone, wait = lists of { name, spell, kind, body, icon, state = the list it's on }, all = every one
+--      of them in the order of `spells` (Flow Click Casting's list), room = places left }
 function CC.MacroPlan(spells, kindOf, have, room, gone, iconOf, named)
-    local plan = { make = {}, edit = {}, keep = {}, full = {}, gone = {}, wait = {} }
+    local plan = { make = {}, edit = {}, keep = {}, full = {}, gone = {}, wait = {}, all = {} }
     local names = CC.MacroNames(spells)
+    local function put(state, e)
+        e.state = state
+        table.insert(plan[state], e)
+        table.insert(plan.all, e)
+    end
     room = tonumber(room) or 0
     for _, spell in ipairs(spells or {}) do
         local kind = kindOf and kindOf[spell] or "heal"
@@ -571,13 +582,13 @@ function CC.MacroPlan(spells, kindOf, have, room, gone, iconOf, named)
         if h then
             -- Icons are compared only as numbers: a client that gives back a path never gets a rewrite for it.
             local iconSame = not (type(h.icon) == "number" and type(e.icon) == "number") or h.icon == e.icon
-            if CC.SameBody(h.body, e.body) and iconSame then table.insert(plan.keep, e) else table.insert(plan.edit, e) end
-        elseif gone and gone[e.name] then table.insert(plan.gone, e)
-        elseif own == false then table.insert(plan.wait, e)
+            put(CC.SameBody(h.body, e.body) and iconSame and "keep" or "edit", e)
+        elseif gone and gone[e.name] then put("gone", e)
+        elseif own == false then put("wait", e)
         elseif room > 0 then
             room = room - 1
-            table.insert(plan.make, e)
-        else table.insert(plan.full, e) end
+            put("make", e)
+        else put("full", e) end
     end
     plan.room = room
     return plan
@@ -642,7 +653,8 @@ end
 
 -- Makes the macros you lack and brings the others up to date.
 -- opts: { manual (/flow clicks macros: brings back ones you deleted, and runs with the macro window
--- open), dry (only says what it would do), io, store (this character's saved list), def, class,
+-- open), dry (only says what it would do), asked (26.53.116, a press in Flow Click Casting: one the game refused is tried
+-- again, and no macros at all means you deleted them, not that they're still loading), only ({ [spell] = true }: just these), io, store (this character's saved list), def, class,
 -- knows, rez, extra ({ spell, ... }: spells on your clicks at an old rank, 26.53.71; each gets a macro too), want ({ [spell] =
 -- true }: made even if you deleted its macro) }.  -> plan (nil when nothing was done), why (the reason, then)
 function CC.Sync(opts)
@@ -672,7 +684,7 @@ function CC.Sync(opts)
     end
     local perChar = io.count()
     -- Just logged in: none listed where Flow made some before means the game hasn't loaded them yet.
-    if perChar == nil or (perChar == 0 and next(store.made) ~= nil and not opts.manual and not opts.dry) then
+    if perChar == nil or (perChar == 0 and next(store.made) ~= nil and not opts.manual and not opts.dry and not opts.asked) then
         CC.pending = true
         return nil, "your macros aren't loaded yet"
     end
@@ -708,27 +720,40 @@ function CC.Sync(opts)
     end
     local plan = CC.MacroPlan(spells, kindOf, have, room, gone, io.icon, named)
     plan.max, plan.failed = max, {}
-    if opts.dry then return plan, nil end
     CC.written = CC.written or {}
     -- What Flow wrote this session, and what the game gave back right after: when the game keeps it a little
     -- differently, the same thing isn't written again at every look (one you changed since is).
     local function state(h) return h and (tostring(h.body) .. "|" .. tostring(h.icon)) or nil end
-    local function wrote(e, key) CC.written[e.name] = { want = key, back = state(io.find(e.name)) } end
-    -- Edits first: making one may move the others' places in the list.
+    local function keyOf(e) return e.body .. "|" .. tostring(e.icon) end
+    -- (26.53.116) Its words are still what they were before Flow wrote: the game took nothing. That one isn't right, so Flow
+    -- Click Casting goes on saying so, and only a press of yours tries it again. -> true when it's there and was taken
+    local function wrote(e, was)
+        local h = io.find(e.name)
+        local refused = h ~= nil and was ~= nil and CC.SameBody(h.body, was.body) and not CC.SameBody(h.body, e.body)
+        CC.written[e.name] = { want = keyOf(e), back = state(h), refused = refused or nil }
+        return h ~= nil and not refused
+    end
     for _, e in ipairs(plan.edit) do
-        local key = e.body .. "|" .. tostring(e.icon)
-        local h, w = found[e.name], CC.written[e.name]
-        if w and w.want == key and w.back ~= nil and w.back == state(h) then
-            e.odd = true
-        elseif h and h.idx and io.edit(h.idx, e.name, e.icon or CC.ICON, e.body) then
-            wrote(e, key)
-        else
-            table.insert(plan.failed, e)
+        local w = CC.written[e.name]
+        if w and w.want == keyOf(e) and w.back ~= nil and w.back == state(found[e.name]) then
+            if w.refused then e.refused = true else e.odd = true end
         end
     end
+    if opts.dry then return plan, nil end
+    if opts.only then
+        for _, list in ipairs({ plan.edit, plan.make }) do
+            for i = #list, 1, -1 do if not opts.only[list[i].spell] then table.remove(list, i) end end
+        end
+    end
+    -- Edits first: making one may move the others' places in the list.
+    for _, e in ipairs(plan.edit) do
+        local h = found[e.name]
+        local skip = e.odd or (e.refused and not opts.asked)
+        local taken = e.odd or (not skip and h and h.idx and io.edit(h.idx, e.name, e.icon or CC.ICON, e.body) and wrote(e, h))
+        if not taken then table.insert(plan.failed, e) end
+    end
     for i, e in ipairs(plan.make) do
-        if io.create(e.name, e.icon or CC.ICON, e.body) then
-            wrote(e, e.body .. "|" .. tostring(e.icon))
+        if io.create(e.name, e.icon or CC.ICON, e.body) and wrote(e) then
             store.made[e.name] = true
             store.names[e.spell] = e.name
             -- (26.53.71) And if a click runs another macro for it all the same, it's taken back at once.
@@ -748,13 +773,13 @@ function CC.Sync(opts)
         for _, e in ipairs(list) do store.made[e.name] = true end
     end
     CC.pending = nil
-    CC.last, CC.lastAt = plan, time()
+    if not opts.only then CC.last, CC.lastAt = plan, time() end   -- (one of them isn't what the diagnostics are to say)
     if #plan.make > 0 and not opts.io then CC.Look("after making a macro") end
     return plan, nil
 end
 
 CC.MACRO_HOW = "Open the game's Key Bindings, Click Casting, and put each \"F ...\" macro (the macro window's character tab, /macro) "
-    .. "on the click it replaces, then Save there. They cast your best rank, on whoever your mouse is over. /flow ranks fix lists the clicks that need it."
+    .. "on the click it replaces, then Save there. They cast your best rank, on whoever your mouse is over. /flow clicking has them all in a window."
 
 -- Pure: the one chat line about macros not told of before (told: [name] = true, and "full:"..name). -> text or nil
 function CC.TellWords(plan, told)
@@ -821,6 +846,7 @@ end)
 -- window closes, when a macro is made or deleted, and as you leave (only to note what it had then).
 local function changed(why)
     CC.Look(why)
+    ns.clickCasting.Dirty()
     if ns.oldRanks then ns.oldRanks.Dirty() end
     if ns.advisor and ns.advisor.Schedule then ns.advisor.Schedule() end
 end
@@ -843,9 +869,27 @@ function CC.Watch()
     if CC.watch or type(f) ~= "table" or not f.IsShown then return CC.watch end
     local w = CreateFrame("Frame", nil, f)
     CC.watch = w
-    w:SetScript("OnShow", function() if ns.oldRanks and ns.oldRanks.Repaint then ns.oldRanks.Repaint() end end)
+    w:SetScript("OnShow", function()
+        ns.clickCasting.Dirty()
+        ns.perf.Later(0.2, function() CC.NoteWindow(f) end)
+    end)
     w:SetScript("OnHide", function() CC.WindowClosed() end)
     return w
+end
+-- (26.53.116) Whose mark the game's window carries, if any: its Save hands its own list to a call the game keeps from add-ons.
+-- Only looked at, for the diagnostics: opened by your own hand (typed, or in Options) it should be clean, and this shows it.
+function CC.NoteWindow(f)
+    if not issecurevariable then return end
+    local ok, clean, by = pcall(issecurevariable, f, "dataProvider")
+    if ok then saved().window = { at = time(), by = not clean and tostring(by) or nil } end
+end
+-- The same of the macro window: with it open Flow writes no macro, and Flow Click Casting's button says so.
+function CC.WatchMacros()
+    local f = _G.MacroFrame
+    if CC.macroWatch or type(f) ~= "table" or not f.IsShown then return end
+    CC.macroWatch = CreateFrame("Frame", nil, f)
+    CC.macroWatch:SetScript("OnShow", function() ns.clickCasting.Dirty() end)
+    CC.macroWatch:SetScript("OnHide", function() ns.clickCasting.Dirty() end)
 end
 function CC.WindowClosed()
     CC.closedAt = time()
@@ -854,11 +898,13 @@ function CC.WindowClosed()
         CC.Schedule()
     end)
 end
-ns:On("ADDON_LOADED", function() CC.Watch() end)
+ns:On("ADDON_LOADED", function() CC.Watch(); CC.WatchMacros() end)
 
 ns:On("SPELLS_CHANGED", function() if CC.started then CC.Schedule() end end)
 ns:On("LEARNED_SPELL_IN_TAB", function() if CC.started then CC.Schedule() end end)
 ns:On("PLAYER_REGEN_ENABLED", function() if CC.pending then CC.Schedule() end end)
+
+CC.MacroIndex = macroIndex
 
 -- The name of the macro for a spell (the one Flow keeps, else the one it would make).
 function CC.NameFor(spell)
@@ -1013,6 +1059,7 @@ ns:Register("advisor", "clickBindings", {
 })
 
 ns:Register("help", "clicks", { order = 49, title = "Clicks on unit frames", lines = {
+    "/flow clicking: Flow Click Casting, what each click casts, the macros Flow keeps for them, and a macro to take for a click. Also a tab on your spellbook.",
     "/flow clicks: what each mouse button does on a party or player frame (the game's Click Bindings), and whether a plain click still targets.",
     "/flow clicks macros: make your click-cast macros now (\"F Thorns\": one per heal, cure, buff for others and resurrection, cast by name so always your best rank), and bring back any you deleted. Flow keeps them up to date by itself out of a fight (Flow Settings, In a group: Keep click-cast macros up to date); drag each onto its click in Key Bindings > Click Casting, once.",
     "/flow under: what is under the mouse right now (hover a frame that ignores your clicks first).",

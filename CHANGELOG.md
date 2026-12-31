@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.116
+
+Not checked in game yet:
+
+- **Flow Click Casting: what each of your clicks casts, in one window.** A tab on your spellbook beside Flow Key Bindings opens it, and so do `/flow clicking` and Windows in the Flow menu. It has a line a click (Left, Middle and Right click, then with Shift, Ctrl and Alt) with the spell it casts, and a line for each macro Flow keeps for you, with the click it's on or "on no click".
+- **One button for your macros.** It's grey and says "Up to date" when every macro is right. When one is missing or out of date it's red and says how many ("Update 3 macros"); one press puts them all right, and a second press changes nothing. A line that's wrong has a small button of its own, and one you deleted has "Bring back".
+- **It says why when it can't:** no macro place left, the macro window is open, a fight, or the game refused one. It stays red until the macros really are right.
+- **To change a click,** open the game's own Click Casting: type `/clickcasting`, or Escape, Options, Key Bindings, Click Casting. Flow's window moves beside it. Press Take on a macro (or drag its line), click the line it goes on in the game's window, then Save there. To move one to another click, point at its line there and press the new click.
+- **Flow Spell Ranks is part of it now.** A click that still casts an old rank is red on its own line; bar buttons and macros that do come at the end. `/flow ranks fix` and the row in Flow Improvements open it there.
+
 ## 26.53.115
 
 Not checked in game yet:

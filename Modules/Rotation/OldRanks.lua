@@ -16,7 +16,7 @@
 --
 -- Worked out when it's asked for after something it goes by changed (O.Dirty): your spells, bars, macros, clicks. No timer.
 -- Flow Improvements shows a row a spell, heals first; a click on it does what can be done at once (a bar slot), else opens
--- Flow Spell Ranks (OldRanksCard.lua).
+-- Flow Click Casting at its line (Modules/ClickCasting.lua; it was a window of its own, Flow Spell Ranks, until 26.53.116).
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -182,7 +182,7 @@ function O.Advice(list, put, open)
         if O.OnlyBars(e) then
             item.act, item.actLabel = function() put(e) end, string.format("put Rank %d there", e.best)
         else
-            item.onClick, item.openLabel = open, "Flow Spell Ranks, to put it right"
+            item.onClick, item.openLabel = open, "Flow Click Casting, to put it right"
         end
         out[#out + 1] = item
     end

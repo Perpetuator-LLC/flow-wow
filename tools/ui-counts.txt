@@ -46,6 +46,7 @@ tooltip Modules\UnitFrames.lua 1
 close Modules\Advisor\Advisor.lua 1
 close Modules\AskClaude.lua 1
 close Modules\ButtonsView.lua 1
+close Modules\ClickCasting.lua 1
 close Modules\CopyBox.lua 1
 close Modules\Crafting\Batch.lua 1
 close Modules\Crafting\CraftPlan.lua 1
@@ -66,7 +67,6 @@ close Modules\PlateThreatSample.lua 1
 close Modules\Professions.lua 1
 close Modules\Quests\QuestReview.lua 1
 close Modules\Quests\QuestText.lua 1
-close Modules\Rotation\OldRanksCard.lua 1
 close Modules\SettingsShare.lua 1
 close Modules\SettingsWindow.lua 1
 close Modules\Setup.lua 1

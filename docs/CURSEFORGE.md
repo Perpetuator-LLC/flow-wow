@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Flow Click Casting:** a tab on your spellbook shows what each click on a unit frame casts and the macros Flow keeps so it's always your best rank. One button brings them up to date, grey when there's nothing to do; take a macro from there to put it on another click (not checked in game yet).
 - **Both auction houses' prices, each by name:** an item's tooltip says "Auction (Horde)" or "Auction (Alliance)", with the neutral house's price under it in Booty Bay, Gadgetzan and Everlook, or anywhere with Ctrl. The price chart draws a line for each (not checked in game yet).
 - **Selling by hand never makes a rule:** Flow Seller says "Just this once.", with a button to always sell it. Any choice that lasts says so as you make it, with Undo beside it (not checked in game yet).
 - **What your crafting needs is never sold:** Flow Seller, the bank and Flow Auctions keep each material by your crafting plan's own count, and a little more while you hold too little of the next one (not checked in game yet).

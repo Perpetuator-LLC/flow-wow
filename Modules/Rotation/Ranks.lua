@@ -223,7 +223,7 @@ end
 
 ns:Register("help", "ranks", { order = 7, title = "Spell ranks", lines = {
     "/flow ranks - which rank of a spell Flow's buttons cast: what each name stands for, and lower ranks that went off",
-    "/flow ranks fix - Flow Spell Ranks: your clicks and buttons that still cast an old rank, and what to do about each",
+    "/flow ranks fix - Flow Click Casting, at the first click or button of yours that still casts an old rank",
 } })
 
 ns.commands = ns.commands or {}

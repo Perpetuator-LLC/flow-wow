@@ -1,5 +1,5 @@
--- Self-tests for what still casts an old rank (26.53.71): Modules/Rotation/OldRanks.lua, its card (OldRanksCard.lua), and
--- the reading of the game's click bindings (Modules/ClickCheck.lua). The game's side is passed in: no game function is
+-- Self-tests for what still casts an old rank (26.53.71): Modules/Rotation/OldRanks.lua, and
+-- the reading of the game's click bindings (Modules/ClickCheck.lua). Its lines in Flow Click Casting: Tests/ClickCasting.lua. The game's side is passed in: no game function is
 -- stood in for, no macro is made and no bar is touched.
 
 local _, ns = ...
@@ -31,14 +31,12 @@ end
 -- What Flow keeps of the clicks and the list, put back after.
 local function keep(fn)
     local CC, O, db = ns.clickCheck, ns.oldRanks, ns.db
-    local was = { CC.seen, CC.closedAt, O.list, O.stamp, db.clickMacros, CC.InCombat, O.List, O.WindowOpen, CC.last, CC.written, CC.pending }
+    local was = { CC.seen, CC.closedAt, O.list, O.stamp, db.clickMacros, CC.InCombat, O.List, CC.last, CC.written, CC.pending }
     db.clickMacros = {}
     CC.InCombat = function() return false end
-    local open = O.IsOpen()
     local ok, err = pcall(fn, CC, O)
-    CC.seen, CC.closedAt, O.list, O.stamp, db.clickMacros, CC.InCombat, O.List, O.WindowOpen = was[1], was[2], was[3], was[4], was[5], was[6], was[7], was[8]
-    CC.last, CC.written, CC.pending = was[9], was[10], was[11]
-    if O._Card() then O._Card():SetShown(open) end
+    CC.seen, CC.closedAt, O.list, O.stamp, db.clickMacros, CC.InCombat, O.List = was[1], was[2], was[3], was[4], was[5], was[6], was[7]
+    CC.last, CC.written, CC.pending = was[8], was[9], was[10]
     if not ok then error(err, 0) end
 end
 
@@ -124,14 +122,14 @@ ns:Register("test", "old ranks: Flow Improvements' rows, heals over buffs, hidde
     Adv.Open(rows[1])
     t:ok(put == "Healing Touch" and not opened, "a click puts the best rank there")
     t:eq(Adv.LinkTip(Adv.LinkOf(rows[1], function() end))[1], "put Rank 7 there", "and its tooltip says so")
-    t:eq(Adv.LinkOf(rows[2], function() end), "open", "a click binding: the card")
+    t:eq(Adv.LinkOf(rows[2], function() end), "open", "a click binding: Flow Click Casting")
     Adv.Open(rows[2])
     t:ok(opened, "a click opens it")
     t:ok(Adv.KeyOf(rows[2]) ~= Adv.KeyOf(rows[3]), "each is hidden by itself")
     t:ok(rows[4].tips[2] ~= nil, "two places: both in the tooltip")
     local only = O.Advice(O.Find(src({ bindings = {}, macros = { { index = 9, name = "Little Thorns", body = "/cast Thorns(Rank 1)" } } })))
     t:ok(only[1].importance < 15 and Adv.Urgency(only[1]) == "later", "a rank you wrote yourself: at the bottom, white")
-    t:ok(ns:Get("advisor", "oldRanks") ~= nil and ns:Get("gameButton", "spellRanks") ~= nil, "registered")
+    t:ok(ns:Get("advisor", "oldRanks") ~= nil, "registered")
 end)
 
 ns:Register("test", "old ranks: a bar slot gets the best rank only while it holds the old one, never in a fight", function(t)
@@ -153,69 +151,6 @@ ns:Register("test", "old ranks: a bar slot gets the best rank only while it hold
         t:eq(O.SlotWords(146), "Action Bar 6, slot 2", "a bar past the old ones")
         t:eq(O.SlotWords(5, nil, ns.newSpell.SlotName), "Action Bar 1, slot 5", "the first bar")
     end)
-end)
-
-ns:Register("test", "click: Flow Spell Ranks: each row's button and icon, in and out of a fight", function(t)
-    keep(function(CC, O)
-        local macros, taken, made = { Thorns = 129 }, nil, nil
-        local list = O.Find(src({ slots = { [5] = 5188 }, macros = { { index = 9, name = "Small", body = "/cast Healing Touch(Rank 1)" } } }))
-        O.List = function() return list end
-        O.WindowOpen = function() return true end
-        with(CC, "MacroFor", function(spell) return "F " .. spell, macros[spell] end, function()
-            O.Open()
-            local card = O._Card()
-            t:ok(card:IsShown(), "it opens")
-            local rows = {}
-            for _, r in ipairs(card.rows) do if r:IsShown() then rows[#rows + 1] = r end end
-            t:eq(#rows, 5, "a row a place")
-            t:ok(rows[1].row.kind == "bar" and rows[1].go:GetText() == "Put Rank 7", "the bar slot: " .. tostring(rows[1].go:GetText()))
-            t:ok(rows[2].row.kind == "macro" and not rows[2].go:IsShown(), "your own macro: only said, nothing to press")
-            t:eq(rows[4].go:GetText(), "Make macro", "Rebirth has no macro yet")
-            t:eq(rows[5].go:GetText(), "Take macro", "Thorns has one")
-            t:eq(card.top:GetText(), O.Head(true, true), "what to do there")
-            local real, realMake = O.Take, O.Make
-            with(O, "Take", function(row) return real(row, { pickup = function(i) taken = i end }) end, function()
-            with(O, "Make", function(row) return realMake(row, function(o) made = next(o.want) return { make = { { spell = "Rebirth", name = "Flow Rebirth" } }, full = {}, wait = {} } end) end, function()
-                t:runs("Take", rows[5].go:GetScript("OnClick"), rows[5].go)
-                t:eq(taken, 129, "the button puts the macro on your cursor")
-                t:ok(tostring(card.status:GetText()):find("Now click the Alt + Right click line", 1, true), "and says the next step: " .. tostring(card.status:GetText()))
-                taken = nil
-                t:runs("drag", rows[5].icon:GetScript("OnDragStart"), rows[5].icon)
-                t:eq(taken, 129, "so does dragging the icon")
-                taken = nil
-                t:runs("icon", rows[5].icon:GetScript("OnClick"), rows[5].icon)
-                t:eq(taken, 129, "and a click on it")
-                t:runs("Make", rows[4].go:GetScript("OnClick"), rows[4].go)
-                t:eq(made, "Rebirth", "Make macro makes that one")
-                CC.InCombat = function() return true end
-                taken, made = nil, nil
-                rows[5].go:GetScript("OnClick")(rows[5].go); rows[4].go:GetScript("OnClick")(rows[4].go)
-                t:ok(taken == nil and made == nil and tostring(card.status:GetText()):find("in a fight", 1, true), "in a fight: neither, and it says so")
-                CC.InCombat = function() return false end
-            end) end)
-            with(O, "PutOnBars", function(e) made = e.spell return 1, "done" end, function() t:runs("Put", rows[1].go:GetScript("OnClick"), rows[1].go) end)
-            t:eq(made, "Healing Touch", "Put Rank 7 puts it there")
-            O.Paint()
-            t:ok(card.status:GetText() == "done", "and what was said stays when the list is drawn again")
-            t:runs("tooltip", rows[5].go:GetScript("OnEnter"), rows[5].go)
-            rows[5].go:GetScript("OnLeave")(rows[5].go)
-            list = {}
-            O.Paint()
-            t:ok(tostring(card.top:GetText()):find("Everything of yours casts your best rank", 1, true), "all done: said")
-            t:runs("X", card.close:GetScript("OnClick"), card.close)
-            t:ok(not card:IsShown(), "the X closes it")
-        end)
-    end)
-end)
-
-ns:Register("test", "old ranks: the card says how to open Click Casting and stands beside it", function(t)
-    local O = ns.oldRanks
-    t:ok(O.Head(true, false, "/clickcasting"):find("Options, Key Bindings, Click Casting, or type /clickcasting.", 1, true), "closed: the way there")
-    t:ok(not O.Head(true, false, nil):find("type", 1, true), "no command on this client: none said")
-    t:eq(O.Head(false, false), nil, "only bar slots: no line about clicks")
-    local left, top = O.Beside({ { right = 460, top = 900 }, { right = 1260, top = 880 } }, 430, 2133)
-    t:ok(left == 1268 and top == 900, "right of the last window open")
-    t:eq(O.Beside({ { right = 1900, top = 900 } }, 430, 2133), nil, "no room there: it stays where it is")
 end)
 
 ns:Register("test", "clicks: the game's list is bare as you leave: the last whole one is gone by", function(t)

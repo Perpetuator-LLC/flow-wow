@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Flow Click Casting** (26.53.116, not checked in game yet): a tab on your spellbook shows what each click on a unit frame casts, and the macros Flow keeps so it's always your best rank. One button
+  brings them all up to date: grey when there's nothing to do, red when there is. Take a macro from there and put it on a click in the game's Click Casting. `/flow clicking` opens it too.
 - **Both auction houses' prices, each by name** (26.53.111, not checked in game yet): an item's tooltip says "Auction (Horde): ...", with
   "Auction (Neutral): ..." under it in Booty Bay, Gadgetzan and Everlook, and both anywhere with Ctrl. Flow Prices draws a line for each.
 - **The (o) on every book and recipe you can read now** (26.53.109, not checked in game yet): in your bags, whichever step is first; its tooltip says why, and
@@ -69,7 +71,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Your professions on Flow Top Bar** (26.53.75, not checked in game yet): each with its icon and level, and what your gear, food or a lure adds beside it ("+8"). Click one to open that very profession, again to close it.
   Orange means there's a next rank to train, and pointing at it says where. Right-click the bar and tick Professions.
 - **What still casts an old rank** (26.53.71, not checked in game yet): the game keeps a spell by its rank where you put it. Flow Improvements now has a row for each click, bar button and macro
-  that still casts a lower one than you know. Click it: a bar button gets your best rank, and for a click Flow Spell Ranks hands you the macro to put there in the game's Click Casting.
+  that still casts a lower one than you know. Click it: a bar button gets your best rank, and for a click Flow Click Casting hands you the macro to put there in the game's Click Casting.
 - **See what's cast next** (26.53.62, not checked in game yet): press just before a cast ends and the game keeps it; its small icon now stands by the cast bar on your button until it goes off, with a name when the heal is for someone else.
   The cast bar turns blue when a press will be kept, and a press that came too early shows in grey for a moment.
 - **Too low to fish here? How to do it now** (26.53.61, not checked in game yet): the Fishing tab of the Flow Router says what in your bags, or at a vendor near you, makes up the points this zone's
@@ -305,7 +307,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Click-cast macros kept up to date** (26.51.20, not checked in game yet): Flow makes one character macro per heal,
   cure, buff you give others and resurrection ("F Thorns"), cast by name so it always casts your best rank, and keeps
   them right by itself out of a fight. Put each on its click in Key Bindings > Click Casting once; Flow tells you
-  of each new one, and `/flow ranks fix` lists the clicks that still hold an old rank (26.53.71). Flow Settings, In a group: "Keep click-cast macros up to date".
+  of each new one, and Flow Click Casting (`/flow clicking`, a tab on your spellbook, 26.53.116) shows every click and macro, with what isn't right in red. Flow Settings, In a group: "Keep click-cast macros up to date".
 - **"Add to my custom route" everywhere, and Ctrl to start over** (26.51.19, not checked in game yet): every place
   that adds to your custom route (a step's right-click menu, the step card, Flow Improvements, a dungeon's menu, Flow
   Quest Line) says "Add to my custom route". Hold Ctrl and it reads "Set as my custom
@@ -684,7 +686,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   the rank it was given, so Flow keeps a macro for each heal, cure, buff for others and resurrection ("F Healing Touch")
   that always casts your best rank, to put there once (made and kept up to date by itself out of a fight; `/flow clicks
   macros` makes them now). What still casts an old rank has a row in Flow Improvements: a click on it puts it right, or opens
-  Flow Spell Ranks (`/flow ranks fix`) with the macro to put there.
+  Flow Click Casting at that click, with the macro to put there. Flow Click Casting (`/flow clicking`, or its tab on your spellbook) has
+  every click with what it casts, every macro Flow keeps with the click it's on, and one button that brings them up to date.
   Crafting: campfire, open the profession, make exactly enough; by an anvil, forge or cooking
   fire with something to make, it opens Blacksmithing, Smelting or Cooking. Things to learn in your bags
   (recipes, scrolls): it learns them. About to fight (a kill step, or just
@@ -1788,7 +1791,7 @@ Most have a place to click as well; [docs/FEATURES.md](docs/FEATURES.md) says wh
   `/flow bind`, `/flow keys`, `/flow key test`, `/flow rot` (`why`, `guide`, `on|off`, `lock|unlock`),
   `/flow action`, `/flow buffbutton` and `/flow buffkey`, `/flow buffkey2` (also `/flow selfbutton`,
   `/flow selfkey`, `/flow selfkey2`), `/flow carekeys`, `/flow cooldowns`, `/flow ranks`, `/flow spec`,
-  `/flow seal`, `/flow blessing`, `/flow clicks` (`macros`), `/flow newspell`, `/flow autoplace`,
+  `/flow seal`, `/flow blessing`, `/flow clicking`, `/flow clicks` (`macros`), `/flow newspell`, `/flow autoplace`,
   `/flow sheen`, `/flow healthfade`, `/flow adapt`, `/flow audit`, `/flow mark`, `/flow choices`.
 - **The route and the arrow:** `/flow nav` (`why`, `on|off`, `include`, `xp|distance`, `sort`,
   `steps`, `skipped`, `unskip`, `arrow`, `arrowcolor`, `profarrow` (`on`, `off`, `echo`), `markers` (`dots`,

@@ -1046,8 +1046,19 @@ yet: [UI.md](UI.md). A new shared part goes in `Modules/UI/`; `tools/lint.ps1` c
   places that hold it (`click`, `bar`, `macro`, `seen`), for every class, from Ranks.lua's book of best ranks. A click on a macro counts by what the macro casts. Only a macro
   that names a rank: likely meant, so last; one that names the best rank too is left out. Bars are left out while `spellbar.upgradeRanks` is off. `seen` is a lower rank that went
   off with no place found, only while the clicks can't be read whole. `O.List(rest)` keeps the list until `O.Dirty()` (spells, a bar slot, macros, clicks, that setting): no timer.
-  The advisor `oldRanks` shows a row a spell; a click puts the best rank on a bar slot (`O.PutOnBars`, `NS.PutOn`, never in a fight) or opens **Flow Spell Ranks**
-  (`OldRanksCard.lua`, `/flow ranks fix`, a tab on Click Casting): Flow's macro for each click, on the cursor from a press of yours (`O.Take`), or made first (`O.Make`).
+  The advisor `oldRanks` shows a row a spell; a click puts the best rank on a bar slot (`O.PutOnBars`, `NS.PutOn`, never in a fight) or opens
+  **Flow Click Casting** (next) at the first line that holds one (`O.Open`, also `/flow ranks fix`).
+- **Flow Click Casting** (26.53.116, `Modules/ClickCasting.lua`, `ns.clickCasting`): a window over ClickCheck.lua, which still does all the reading and writing. `C.Rows(src)` (pure) makes its lines: the clicks
+  in the order of their keys, then of the mouse (`C.Sort`), what's free in one line (`C.Free`), every macro of the plan with the clicks it's on, and old ranks on bars and in macros. What a press would do is
+  `CC.Sync({ dry = true })`, kept by `C.Look()` until `C.Dirty()` (spells, macros, clicks, either of the game's windows opened or closed): no timer. `C.UpdateLook` turns it into the button's words and whether it can
+  be pressed. A press is `CC.Sync({ asked = true })`, then the dry look again, so grey means looked at and right. One line's button adds `only` and `want`. `asked` also tries again what the game refused: `CC.Sync` reads
+  each macro back, and words still as they were before the write are `refused` (red), while words the game keeps a little differently are `odd` (right, never written again).
+  Flow Spell Ranks (26.53.71) was a second window with the same macros and the same way to put one on a click, so it was folded in: a player who asks "what do my clicks cast" and one who asks "which are old" look at one list.
+- **Why Flow doesn't open the game's Click Casting** (26.53.116, read in the client's own interface code, 1.60.1): its Save hands the window's list to `C_ClickBindings.SetProfileByInfo`, which is marked `HasRestrictions`.
+  That list is built as the window is shown, so shown from add-on code it carries the add-on's mark, and the Save may be refused after you've changed everything. Only two things open the window: the Click Casting button on
+  Options, Key Bindings (a row made anew each time that page is drawn, so there's none for a secure button of ours to press) and the typed command `/clickcasting` (Forever ignores secure buttons of the macro type).
+  Filling in the chat line for you would mark that too. `Settings.OpenToCategory` might reach the page clean, but that isn't shown, so it isn't used. So the window says the way, names the command only when the client has it, and
+  stands beside the game's once that's open. `CC.NoteWindow` only looks: the diagnostics ("--- clicks") say whether the game's window was clean or marked, and by whom, the last time it was open.
 - **Reading the click bindings** (26.53.71, ClickCheck.lua): `C_ClickBindings.GetProfileInfo` gives every binding while you play and only Target and Open menu as you log out or
   reload, when the diagnostics are written (the game keeps one list a specialization and a bare one for none). `CC.Now(why)` -> list, whole: the last whole list of the session
   when the game's is bare, unless the Click Casting window was closed since (`CC.Watch`, a frame of Flow's inside it). `CC.ReadLines` puts each reading that differed in "--- clicks".

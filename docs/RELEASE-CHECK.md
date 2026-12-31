@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.115; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.116; unchecked)
+- [ ] (26.53.116) Open your spellbook. **See:** a tab "Flow Click Casting" beside "Flow Key Bindings", with a pointing hand, neither over the other. Click it. **See:** a line for each of your clicks with the right spell, every "F ..." macro with its click or "on no click", nothing cut short that matters, and the button at the bottom grey, "Up to date". The tab again closes it; so does Escape. **(unchecked)**
+- [ ] (26.53.116) Close the macro window after changing a word in one "F ..." macro and deleting another, with "Keep click-cast macros up to date" off (Flow Settings, In a group). **See:** the first line red, "needs an update"; the other "you deleted it" with "Bring back"; the button red, "Update 1 macro". Press it: grey at once. Press Bring back: the macro is there again. Tick the setting again. **(unchecked)**
+- [ ] (26.53.116) With the window open, type `/clickcasting`. **See:** the game's window opens and Flow's stands beside it, over nothing. Press Take on F Cure Poison, click a line there, Save. **See:** the game takes the Save with no "blocked" message, and Flow's lines follow when you close it. Point at another line there, press a free click, Save. **See:** the same. **(unchecked)**
+- [ ] (26.53.116) `/reload`, then "--- clicks" in the diagnostics. **See:** "the game's Click Casting window, opened ...: clean, its Save is the game's own". If it says "marked by", open an issue. **(unchecked)**
+- [ ] (26.53.116) Open Flow Click Casting in a fight. **See:** it opens and shows everything, its buttons grey; with something to update, "After this fight". When the fight ends they come back by themselves. **(unchecked)**
 - [ ] (26.53.115) Put a craft on "Push to the cap" with "Buy what's missing at the auction house" ticked, then `/flow test`, whole. **See:** 0 failed; afterwards Flow Professions still has your choices, and your bags' icons and profession steps are what they were. **(unchecked)**
 - [ ] (26.53.114) Type `/flow copy`, open Flow Key Bindings (its tab on the spellbook), hover a button and press a free key. Then click in Flow Copy's text: Ctrl+A, Ctrl+C, and paste it outside the game. **See:** the text is there; Flow Key Bindings says "You're typing in a text box ..." and has no change for A or C. Escape: Flow Copy closes, Flow Key Bindings stays with your change. Hover a button and press a key: it's listed. Escape again closes it. **(unchecked)**
 - [ ] (26.53.114) With Flow Key Bindings open, click in the spellbook's search box (or the chat's text box), put the mouse over an action button and type a few letters, then Escape. **See:** the letters in the box, none bound; Flow Key Bindings is still there. **(unchecked)**
@@ -211,9 +216,7 @@ master. Parts 1 to 4 are the ones that must pass.
   Then pick another step. **See:** it goes. "--- broken promises" has no new "gone". **(unchecked)**
 
 - [ ] (26.53.71) With a spell on a click at an old rank (Escape, Options, Key Bindings, Click Casting), `/reload`, wait 10 seconds, open Flow Improvements. **See:** a row with the spell's icon,
-  "Alt + Left click casts Mark of the Wild Rank 4: you know Rank 5". Click it. **See:** Flow Spell Ranks with that click and "Take macro". **(unchecked)**
-- [ ] (26.53.71) Open Click Casting. **See:** the card moves beside it, and a tab on the window opens and closes the card. Press Take macro, click that line in Click Casting, press Save.
-  **See:** no "blocked" message, the row and the card's line are gone, and the click casts your best rank. Try once with the card opened before the window, once after. **(unchecked)**
+  "Alt + Left click casts Mark of the Wild Rank 4: you know Rank 5". Click it. **See:** Flow Click Casting with that click in red, its two ranks and "Take". **(unchecked)**
 - [ ] (26.53.71) Put an old rank of a spell on a bar from the spellbook, out of a fight. **See:** a row for that slot; a click on it puts the best rank there. In a fight. **See:** it says the game
   locks your bars, and does it as the fight ends; no "blocked" message. **(unchecked)**
 - [ ] (26.53.71) With Rebirth (or another spell Flow has no macro for) on a click at an old rank, `/reload`. **See:** a macro for it after the "F ..." ones in `/macro`, and every other click casts
