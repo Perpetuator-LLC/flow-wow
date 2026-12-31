@@ -3603,6 +3603,12 @@ local function zoneNameOf(zone)
     local info = zone and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(zone)
     return (info and info.name) or "Elsewhere"
 end
+-- What a mark says. clean: the clean-trail look, where it's a numbered disc and its zone and steps are in its tooltip only.
+function M.WriteMark(p, order, name, texts, clean)
+    p.num:SetText(order)
+    p.text:SetText(clean and "" or M.GroupLabel(name, #texts))
+    p.lines = M.GroupLines(order, name, texts)
+end
 local function groupPin(c, x, y, order, g, plan, color)
     nGroups = nGroups + 1
     local p = groupPins[nGroups]
@@ -3651,14 +3657,12 @@ local function groupPin(c, x, y, order, g, plan, color)
     p:SetPoint("CENTER", c, "TOPLEFT", x * c:GetWidth() / sc, -y * c:GetHeight() / sc)
     p.bg:SetVertexColor(color[1], color[2], color[3], 1)
     local name = zoneNameOf(g.zone)
-    p.num:SetText(order)
-    if trailOn() then p.text:SetText("") else p.text:SetText(M.GroupLabel(name, g.n)) end   -- (the clean-trail look: the zone's name is in the mark's tooltip)
     local texts = {}
     for _, i in ipairs(g.steps) do
         local goal = plan[i] and plan[i].goal
         texts[#texts + 1] = goal and (goal.text or goal.title) or "?"
     end
-    p.lines = M.GroupLines(order, name, texts)
+    M.WriteMark(p, order, name, texts, trailOn())
     p.group, p.order = g, order
     p:Show()
     return p

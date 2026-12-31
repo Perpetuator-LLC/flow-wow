@@ -25986,17 +25986,37 @@ ns:Register("test", "click: zoomed out, the world map shows one mark a zone", fu
     -- The setting, and a draw either way (the map may be closed: then nothing is drawn).
     with(ns.db.nav, "mapOverview", ns.db.nav.mapOverview, function()
         t:ok(pcall(M.SetOverview, false) and not M.OverviewOn(), "the setting switches it off")
-        t:ok(pcall(M.SetOverview, true) and M.OverviewOn(), "and on")
-        t:ok(pcall(M.Redraw, M), "the map draws with it")
-        local pins, n = M._GroupPins()
-        for i = 1, n do
-            local p = pins[i]
-            t:ok(type(p.text:GetText()) == "string" and p.text:GetText():find("step", 1, true) ~= nil, "a mark says its zone and how many steps")
-            t:ok(pcall(p:GetScript("OnEnter"), p), "pointing at a mark lists its steps")
-            GameTooltip:Hide()
+        t:ok(pcall(M.SetOverview, true) and M.OverviewOn(), "and on, which draws the map with it")
+        -- (26.53.123) In both looks, whichever is yours. This asked for words beside every mark, which the clean trail never has:
+        -- it failed whenever the map was open on a continent as it ran, and passed with the map shut.
+        local yours = ns.mapTrail.On()
+        for _, clean in ipairs({ yours, not yours }) do
+            local look = clean and "the clean trail: " or "the plain look: "
+            with(ns.db.nav, "cleanTrail", clean, function()
+                if clean ~= yours then t:ok(pcall(M.Redraw, M), look .. "the map draws with it") end   -- (yours was drawn just now)
+                local pins, n = M._GroupPins()
+                for i = 1, n do
+                    local p = pins[i]
+                    local words = p.text:GetText() or ""
+                    t:ok(p.lines[1]:find("^%d+%. .+: %d+ steps?$") ~= nil, look .. "pointing at a mark says its zone and how many steps: " .. p.lines[1])
+                    t:eq(words, clean and "" or p.lines[1]:gsub("^%d+%. ", ""), look .. "beside the mark")
+                    t:ok(pcall(p:GetScript("OnEnter"), p), look .. "pointing at a mark lists its steps")
+                    GameTooltip:Hide()
+                end
+            end)
         end
     end)
     pcall(M.Redraw, M)
+    -- What a mark says, with the map shut too.
+    local said = {}
+    local function part(key) return { SetText = function(_, s) said[key] = s end } end
+    local mark = { num = part("num"), text = part("text") }
+    M.WriteMark(mark, 2, "The Barrens", { "a", "b", "c" }, true)
+    t:ok(said.num == 2 and said.text == "", "the clean trail: a numbered disc, no words beside it")
+    t:eq(mark.lines[1], "2. The Barrens: 3 steps", "its zone and steps when you point at it")
+    M.WriteMark(mark, 2, "The Barrens", { "a", "b", "c" }, false)
+    t:eq(said.text, "The Barrens: 3 steps", "the plain look: both beside it")
+    t:eq(mark.lines[2], "- a", "and its steps when you point at it")
 end)
 
 -- 0.35.503: how many zones' marks show; the trail in and out of what you

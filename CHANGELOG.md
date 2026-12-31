@@ -1,5 +1,11 @@
 # Changelog
 
+## 26.53.123
+
+Not checked in game yet:
+
+- **The self-test about the marks on a continent's map no longer fails when that map is open.** The map was right: with "Clean trail on the world map" on, a zone's mark is a numbered disc, and its zone and steps are said when you point at it. The self-test wanted those words beside the mark, so it failed only if the map stood open on a continent as it ran. It now checks both looks, with the map open or shut.
+
 ## 26.53.122
 
 Not checked in game yet:
