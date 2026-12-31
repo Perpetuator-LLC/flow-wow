@@ -59,6 +59,7 @@ local function route(keepKey)
 end
 local NATAKAS, OTHER, GIZELTON = goal("test:up-a", 100, "Natakas Longhorn"), goal("test:up-c", 300, "Another"), goal("test:up-b", 600, "Cork Gizelton")
 local function three() return { NATAKAS, OTHER, GIZELTON } end
+ns.picks._case = { choices = choices, route = route, goal = goal, me = ME }   -- (PlanMoves.lua's tests)
 
 -- A click on a Router row's ^ as the game makes it (the row stood in for by the test's step).
 local function clickUp(t, g)

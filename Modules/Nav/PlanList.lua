@@ -102,7 +102,7 @@ function PL.NeededFor(stops, i)
     return nil
 end
 
--- o: { picked = fn(key), zoneOn = fn(place) -> true, false or nil (nil: the zones don't decide), sea = fn(goal) -> a
+-- o: { picked = fn(key) -> "own" (in an order made here), true (put first by a click), zoneOn = fn(place) -> true, false or nil (nil: the zones don't decide), sea = fn(goal) -> a
 -- continent's name, secs = { [stop key] = the way there } }
 function PL.Why(stops, i, o)
     local st = stops[i]
@@ -111,7 +111,8 @@ function PL.Why(stops, i, o)
         return nxt and ("The way to " .. nxt.name .. ".") or "The way on."
     end
     local words
-    if o.picked and o.picked(st.steps[1].goal.key) then words = "You put it here."
+    local yours = o.picked and o.picked(st.steps[1].goal.key)
+    if yours then words = yours == "own" and "In your own order." or "You put it first."
     else
         local g = PL.NeededFor(stops, i)
         if g and PL.Travels(g) then
@@ -153,15 +154,19 @@ function PL.Lines(route, o)
     local out = {}
     local function add(l) out[#out + 1] = l end
     local GOLD, GREY = PL.GOLD, PL.GREY
+    local moves, singles, at = ns.planMoves, {}, {}   -- (the steps one by one: what a step's arrows move it among)
+    for _, st in ipairs(route.stops) do for _, s in ipairs(st.steps) do singles[#singles + 1] = { steps = { s } }; at[s] = #singles end end
     for i, st in ipairs(route.stops) do
         local words, why = PL.Words(st), route.why[i]
         local first = i == 1 or nil
         local head = st.travel and (GOLD .. st.name .. "|r") or string.format("%d.  %s%s|r", st.n, GOLD, st.name)
-        add({ stop = st, at = i, first = first, text = head .. "  " .. (first and "|cff66dd66now|r  " or "") .. words,
+        add({ stop = st, at = i, first = first, blocks = route.stops, block = i, up = moves.Next(route.stops, i, -1), down = moves.Next(route.stops, i, 1), text = head .. "  " .. (first and "|cff66dd66now|r  " or "") .. words,
             tip = { GOLD .. st.name .. "|r" .. (words ~= "" and (": " .. words) or ""), why, GREY .. "Click: " .. (o.open[st.key] and "fold it." or "its steps.") .. "|r" } })
         add({ why = why, stop = st, at = i, tip = { GOLD .. st.name .. "|r" .. (words ~= "" and (": " .. words) or ""), why } })
         if o.open[st.key] then
-            for _, s in ipairs(st.steps) do add({ step = s, stop = st, at = i, text = o.text(s) }) end
+            for _, s in ipairs(st.steps) do
+                add({ step = s, stop = st, at = i, blocks = singles, block = at[s], up = moves.Next(singles, at[s], -1), down = moves.Next(singles, at[s], 1), text = o.text(s) })
+            end
         end
     end
     if #route.stops == 0 then add({ say = route.none or "Nothing is on your route now." }) end
@@ -245,15 +250,19 @@ local function whyNone()
     if ns.nav.planNone == nil and not ns.nav.plan then return "Your route is being worked out..." end
     return "Nothing is on your route now. Tick more on the left, or look at what waits below."
 end
+-- The route's steps; for a moment the order you just asked for (PlanMoves.lua).
+function PL.Plan() return ns.planMoves.Ahead() or ns.nav.plan or NONE end
 PL.extra = {}   -- what PL.Look worked out: { rest, secs, by, sig }
 -- The route now, as PL.Lines wants it.
 function PL.Now()
     local N, F = ns.nav, ns.focus
-    local stops, n = PL.Stops(N.plan, PL.PlaceOf)
+    local stops, n = PL.Stops(PL.Plan(), PL.PlaceOf)
     local sel = N.ZonesFirstOn() and N.ZonesSel() ~= nil and F.State() ~= "lines"
     local x = PL.extra
     local ways = x.order == PL.Sig() and x or NONE
-    local o = { picked = ns.picks.Is, secs = ways.by, sea = function(g) return ns.crossings.NAMES[g.toCont] end,
+    local own = {}
+    for _, e in ipairs(ns.picks.List()) do if e.key and e.own then own[e.key] = "own" end end
+    local o = { picked = function(key) return own[key] or ns.picks.Is(key) end, secs = ways.by, sea = function(g) return ns.crossings.NAMES[g.toCont] end,
         zoneOn = sel and function(place)
             local zone = tonumber(tostring(place):match("^z:(%d+)$"))
             if not zone or N.IsCity(zone) then return nil end
@@ -269,7 +278,7 @@ function PL.Now()
 end
 local labels, labelsFor
 function PL.StepText(s)   -- (numbered as in the Flow Router)
-    local plan = ns.nav.plan or NONE
+    local plan = PL.Plan()
     if labelsFor ~= plan then labels, labelsFor = ns.nav:PlanLabels(plan), plan end
     for i, e in ipairs(plan) do if e == s then return (ns.nav:FormatStop(i, s.goal, labels[i])) end end
     return tostring(s.goal.text or s.goal.title or s.goal.key)
@@ -278,7 +287,7 @@ end
 -- The route's steps as one string: it changed, or not.
 function PL.Sig()
     local out = {}
-    for i, s in ipairs(ns.nav.plan or NONE) do out[i] = tostring(s.goal.key) end
+    for i, s in ipairs(PL.Plan()) do out[i] = tostring(s.goal.key) end
     return table.concat(out, ">")
 end
 -- Everything the window shows, as one string: nothing new, nothing drawn.
@@ -297,7 +306,7 @@ function PL.Look(after)
     local step = N.Sliced(function(pause)
         local res = { order = PL.Sig(), rest = PL.Rest(ns.questReview.Rows(pause)) }
         local me, spots = FP.Me(), {}
-        for _, st in ipairs((PL.Stops(N.plan, PL.PlaceOf))) do
+        for _, st in ipairs((PL.Stops(PL.Plan(), PL.PlaceOf))) do
             if not st.travel then
                 for _, s in ipairs(st.steps) do spots[#spots + 1] = { key = st.key, spot = FP.SpotOf(s.point or s.goal.points and s.goal.points[1]) or false } end
             end

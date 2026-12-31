@@ -10,7 +10,7 @@
 -------------------------------------------------------------------------------
 
 local _, ns = ...
-local PS, FP, PR, PL = ns.planStops, ns.flowPlan, ns.planRoute, ns.planList
+local PS, FP, PR, PL, PM = ns.planStops, ns.flowPlan, ns.planRoute, ns.planList, ns.planMoves
 local V = {}
 ns.planView = V
 
@@ -22,7 +22,7 @@ V.offset = { left = 0, right = 0 }
 V.open = {}           -- [a stop's key] = true: its quests are shown
 V.openKind = {}       -- later, drop, skipped, waits
 V.asPlan = nil        -- true: the stops your ticks make, instead of your route (while a plan runs: always)
-V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see what's in it.|r"
+V.HINT = "|cff888888Point at a line to read all of it here. Click a stop to see what's in it; drag it to another place in the list.|r"
 V.GREY, V.GOLD = "|cff999999", "|cffffd200"
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
@@ -221,12 +221,17 @@ function V.Point(line)
     else V.ShowDetails(line.say or line.head) end
 end
 
--- A stop to another place in the list, by its arrows or dragged.
+-- A stop to another place in the list, by its arrows or dragged. (On your route it's the route that changes: PlanMoves.lua.)
 function V.MoveStop(from, to)
+    if V.Shows() == "route" then return V.Move((PL.Stops(PL.Plan(), PL.PlaceOf)), from, to) end
     local at, why = FP.Move(from, to)
     if not at then return end
     V.note = why
     V.Paint()
+end
+function V.Move(blocks, from, to)
+    V.note = select(2, PM.Move(blocks, from, to))
+    V.Paint("right")
 end
 function V.ClearFind()
     if frame and frame.find then ns.ui.Put(frame.find, "") end
@@ -292,11 +297,19 @@ local function build()
     f.rightTitle:SetJustifyH("LEFT"); f.rightTitle:SetWordWrap(false)
     f.flows = ns.theme.PanelButton(f, "Flow's order", 96, 18)
     f.flows:SetPoint("TOPRIGHT", -8, -51)
-    f.flows:SetScript("OnClick", function() V.note = nil; FP.FlowsOrder() end)
+    f.flows:SetScript("OnClick", function()
+        V.note = nil
+        if V.Shows() == "route" then PM.FlowsOrder(); V.Paint("right") else FP.FlowsOrder() end
+    end)
     f.flows:HookScript("OnEnter", function() V.ShowDetails(V.FLOWS) end)
     f.flows:HookScript("OnLeave", function() V.ShowDetails() end)
+    f.undo = ns.theme.PanelButton(f, "Undo", 52, 18)
+    f.undo:SetPoint("RIGHT", f.flows, "LEFT", -4, 0)
+    f.undo:SetScript("OnClick", function() V.note = nil; PM.Undo(); V.Paint() end)
+    f.undo:HookScript("OnEnter", function() V.ShowDetails({ "|cffffffffUndo|r", "Takes back the last change you made here: " .. tostring(PM.CanUndo() or "none") .. "." }) end)
+    f.undo:HookScript("OnLeave", function() V.ShowDetails() end)
     f.sub = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.sub:SetPoint("TOPLEFT", V.LEFT_W + 22, -54); f.sub:SetPoint("RIGHT", f.flows, "LEFT", -6, 0)
+    f.sub:SetPoint("TOPLEFT", V.LEFT_W + 22, -54); f.sub:SetPoint("RIGHT", f.undo, "LEFT", -6, 0)
     f.sub:SetJustifyH("LEFT"); f.sub:SetWordWrap(false)
     -- The two lists, each with its own wheel.
     f.lists = {}
@@ -321,9 +334,9 @@ local function build()
                 b.skip:SetPoint("RIGHT", 0, 0)
                 b.skip:SetScript("OnClick", function(self)
                     local e = self:GetParent().line
-                    if e and e.stop then PR.Skip(e.stop) end
+                    if e and e.block then V.SkipClick(e) elseif e and e.stop then PR.Skip(e.stop) end
                 end)
-                b.skip:HookScript("OnEnter", function() V.ShowDetails(V.SKIP) end)
+                b.skip:HookScript("OnEnter", function(self) V.ShowDetails(self:GetParent().line.block and V.SKIPS or V.SKIP) end)
                 b.mark = ns.theme.PanelButton(b, "Done", 46, V.ROW_H - 1)
                 b.mark:SetPoint("RIGHT", b.skip, "LEFT", -3, 0)
                 b.mark:SetScript("OnClick", function() PR.Next("mark") end)
@@ -338,7 +351,8 @@ local function build()
                     a:SetHighlightTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. way .. "Button-Highlight")
                     a:SetScript("OnClick", function(self)
                         local e = self:GetParent().line
-                        if e and e.at then V.MoveStop(e.at, e.at + (way == "Up" and -1 or 1)) end
+                        if e and e.block then V.Move(e.blocks, e.block, way == "Up" and e.up or e.down)
+                        elseif e and e.at then V.MoveStop(e.at, e.at + (way == "Up" and -1 or 1)) end
                     end)
                     a:SetScript("OnEnter", function() V.ShowDetails(V.MOVES[way]) end)
                     a:SetScript("OnLeave", function() V.ShowDetails() end)
@@ -348,7 +362,7 @@ local function build()
                 b.back:SetPoint("RIGHT", 0, 0)
                 b.back:SetScript("OnClick", function(self)
                     local e = self:GetParent().line
-                    if e and e.skipped then ns.nav:Unhide(e.skipped.key) elseif e and e.rest then FP.BringBack(e.rest.id) end
+                    if e and e.skipped then PM.Back(e.skipped) elseif e and e.rest then FP.BringBack(e.rest.id) end
                 end)
             end
             l.rows[i] = b
@@ -360,8 +374,15 @@ local function build()
         f.lists[side] = l
     end
     ns.ui.DragRows(f.lists.right, { rows = f.lists.right.rows,
-        item = function(row) return V.Shows() == "plan" and row.line and row.line.at or nil end,
-        name = function(i) local s = FP.result and FP.result.stops[i] return s and s.name or "?" end,
+        item = function(row)
+            local l = row.line
+            if l and l.at and V.Shows() == "route" and PM.Fixed(l.stop) then return nil end   -- (a flight's own step goes where the route needs it)
+            return l and l.at
+        end,
+        name = function(i)
+            if V.Shows() == "route" then local s = PL.Stops(PL.Plan(), PL.PlaceOf)[i] return s and s.name or "?" end
+            local s = FP.result and FP.result.stops[i] return s and s.name or "?"
+        end,
         onMove = V.MoveStop,
         onScroll = function(way) V.offset.right = V.offset.right + way; V.Paint() end })
     f:Hide()   -- (before what closing it does: that isn't for a window just made)
@@ -369,6 +390,7 @@ local function build()
         V.note, V.typed, V.asPlan = nil, nil, nil
         ns.ui.Put(f.find, "")
         ns.planFind.Forget()
+        PM.Forget()
     end)
     local d = CreateFrame("Frame", nil, f)
     d:SetPoint("BOTTOMLEFT", 8, 36); d:SetPoint("BOTTOMRIGHT", -8, 36)
@@ -393,7 +415,7 @@ local function build()
 end
 -- While it's open: drawn again when the route is another one, looked through again when your quests are. In a dungeon nothing.
 function V.Look4New()
-    if V.Shows() ~= "route" or ns.inside.Where() then return end
+    if V.Shows() ~= "route" or ns.inside.Where() or frame.lists.right.flowDrag.from then return end   -- (nor under a stop you're dragging)
     local seen, sig = PL.Seen(), PL.Sig()
     if V.stale or sig ~= V.sig then V.stale, V.sig = nil, sig; PL.Look(V.Drawn) end
     if seen ~= V.seen then V.seen = seen; V.Drawn() end
@@ -431,11 +453,14 @@ local function paintRow(b, line)
         b.drop:SetShown(line.rest ~= nil and line.rest.kind == "drop")
         b.back:SetShown(line.skipped ~= nil or line.rest ~= nil and line.rest.skipped == true)
         if b.drop:IsShown() or b.back:IsShown() then wide = (b.drop:IsShown() and 52 or 78) + 6; b.right:SetText("") end
-        b.skip:SetShown(line.i ~= nil)
+        b.skip:SetShown(line.i ~= nil or line.block ~= nil)
         b.mark:SetShown(line.cur ~= nil)
         if line.i then wide = line.cur and 101 or 52 end
-        b.moves.Up:SetShown(line.up == true)
-        b.moves.Down:SetShown(line.down == true)
+        if line.block then wide = 90 end
+        b.moves.Up:SetShown(line.up ~= nil)
+        b.moves.Down:SetShown(line.down ~= nil)
+        b.moves.Down:ClearAllPoints(); b.moves.Down:SetPoint("RIGHT", line.block and -49 or 0, 0)
+        b.moves.Up:ClearAllPoints(); b.moves.Up:SetPoint("RIGHT", line.block and -67 or -18, 0)
         if line.why then wide = 42 end
     end
     b.text:ClearAllPoints()
@@ -490,7 +515,8 @@ function V.Paint(side)
     local st = FP.State()
     local n = FP.result and #FP.result.stops or 0
     f.sub:SetText(V.Sub(n))
-    f.flows:SetShown(not route and st.order ~= nil)
+    if route then f.flows:SetShown(ns.picks.Any()) else f.flows:SetShown(st.order ~= nil) end
+    f.undo:SetShown(route and PM.CanUndo() ~= nil)
     f.start:SetText(not st.on and "Start this plan" or st.paused and "Go on" or "Pause")
     f.start:SetEnabled(st.on == true or n > 0)
     f.start:SetShown(not route)
@@ -505,6 +531,12 @@ function V.Sub(n)
     if FP.State().order then return V.GREY .. "In your own order, as far as what comes first lets it.|r" end
     return n > 1 and (V.GREY .. "Drag a stop, or use its arrows, to change the order.|r") or ""
 end
+V.SKIPS = { "Skip", "Leaves it off your route: until you bring it back, for 30 minutes or for 2 levels. It stands under Skipped steps." }
+function V.SkipClick(line)
+    local goals = {}
+    for i, s in ipairs(line.blocks[line.block].steps) do goals[i] = s.goal end
+    ns.menu:Open(PM.SkipItems(goals, line.step and "this step" or line.stop.name))
+end
 V.SKIP = { "Skip", "Leaves this stop out. Its quests go under Later, where you can put them back." }
 V.MARK = { "Done", "You're done here: on to the next stop. What's left goes under Later." }
 function V.Look()
@@ -513,7 +545,7 @@ function V.Look()
 end
 function V.Heading()
     if V.Shows() == "route" then
-        local plan = ns.nav.plan or {}
+        local plan = PL.Plan()
         local _, n = PL.Stops(plan, PL.PlaceOf)
         return "Your route: " .. plural(n, "stop", "stops") .. ", " .. plural(#plan, "step", "steps")
     end

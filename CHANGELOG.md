@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.124
+
+Not checked in game yet:
+
+- **Change your route in Flow Plan, and it's changed.** Move a stop or a single step with its arrows, or drag a stop: the arrow, the Flow Router and the map follow at once. From the top down to what you moved the order is yours, until those steps are done; Flow's own order goes on after them. It's the same list the ^ in the Flow Router writes, so the route says Custom route, and it's still there after a `/reload`.
+- **What needs something first stays after it,** and the window says what: a dungeon after the quest you take for it, a step across the sea after the boat. When to take the boat is yours to say.
+- **Skip has the usual three ways** (until cleared, for 30 minutes, for 2 levels), for one step or a whole stop. Bring back puts a skipped step on the route again.
+- **Undo takes back the last change you made there,** and the one before it, until you close the window. **Flow's order** drops your order in one press; your ticks and skips stay.
+- **Full bags or broken gear still come first** when a vendor is near, also with an order of your own. A step you put first with a click goes before that, as ever.
+
 ## 26.53.123
 
 Not checked in game yet:

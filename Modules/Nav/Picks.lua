@@ -20,7 +20,7 @@
 -- The list: N.selection = { first = the step that leads now (nil: a whole quest line or dungeon run does), tour, queue },
 -- queue = { entry, ... }, the last clicked first and the earlier ones after it in their order. An entry is
 --   { key = a step's key, title }, { quest = a quest of the line, title } or { dungeon = a run's key, title, ran },
--- (ran: adding it turned the run on, so undoing it turns it off). The rest of the route is planned from where they
+-- (ran: adding it turned the run on, so undoing it turns it off; own: part of an order you made in Flow Plan, PlanMoves.lua). The rest of the route is planned from where they
 -- leave you (Planner.lua OPT.lead). An entry goes when its step is done or gone; one that waits (locked, across the
 -- sea) stays, and the next one leads meanwhile. The last gone: your usual order again, said once.
 -------------------------------------------------------------------------------
@@ -64,7 +64,7 @@ function PK.Read(saved)
     local out = {}
     for _, e in ipairs(type(saved) == "table" and saved or NONE) do
         if type(e) == "table" and (type(e.key) == "string" or type(e.quest) == "number" or type(e.dungeon) == "string") then
-            out[#out + 1] = { key = e.key, quest = e.quest, dungeon = e.dungeon, title = e.title, ran = e.ran }
+            out[#out + 1] = { key = e.key, quest = e.quest, dungeon = e.dungeon, title = e.title, ran = e.ran, own = e.own }
         end
     end
     return out
@@ -121,7 +121,8 @@ function PK.Set(list, tour)
     N.selection = top and { first = top.key, tour = tour, queue = list, keys = PK.Keys(N:Goals(), list) } or nil
     nav.selectedKey = top and top.key or nil   -- (kept across a reload; the whole list is written at logout, below)
 end
-function PK.Put(entry)
+-- The step that led before you changed anything, remembered once.
+local function before()
     local N = ns.nav
     if not PK.before then
         -- The step that led until now: undone soon, it leads again (PK.LetGo).
@@ -129,8 +130,12 @@ function PK.Put(entry)
         local back = N.keepBack
         PK.before = { key = back and back.key or (not back and s and s.goal and s.goal.key) or nil, at = time() }
     end
+end
+function PK.Put(entry)
+    local N, now = ns.nav, #PK.List()
+    before()
     local tour = entry.key and entry.key:find("^pickup:") and N:PickupKeys() or nil
-    PK.Set(PK.With(PK.List(), entry), tour)
+    PK.Set(PK.With(PK.List(), entry, now > PK.MOST and now + 1 or PK.MOST), tour)   -- (an order made in Flow Plan can be longer: it stays whole)
 end
 function PK.Titles()
     local out = {}
@@ -201,6 +206,14 @@ local function changed(why)
     ns.startUp.Need("route")
     N.RequestCollect(why)
     ns.focus.UpdateBar()
+end
+-- (26.53.124) The whole list at once, in the order given and as long as it is: Flow Plan (PlanMoves.lua). None: Flow's order.
+function PK.Arrange(list, why)
+    if not list[1] then return PK.Undo(why) end
+    before()
+    PK.Set(list)
+    changed(why)
+    return true
 end
 -- Puts an entry on top of the route you're on; everything else stays. -> its title
 function PK.Lead(entry)

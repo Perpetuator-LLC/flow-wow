@@ -57,7 +57,8 @@ ns:Register("test", "plan list: what there is to do at a stop, and why it comes 
     t:eq(PL.Why(stops, 3, o), "Needed first for: dungeon:t.", "the dungeon needs it")
     t:eq(PL.Why(stops, 4, o), "The way to Far Test.", "a way says where to")
     t:eq(PL.Why(stops, 6, o), "Next on the way.", "nothing special")
-    t:eq(PL.Why(stops, 6, { picked = function(k) return k == "dungeon:t" end }), "You put it here.", "yours")
+    t:eq(PL.Why(stops, 6, { picked = function(k) return k == "dungeon:t" end }), "You put it first.", "one you clicked")
+    t:eq(PL.Why(stops, 6, { picked = function() return "own" end }), "In your own order.", "one of an order you made")
     local zones = { ["z:990001"] = true, ["z:990002"] = false, ["z:990003"] = false }
     local two = PL.Stops({ step("a", 990001), step("b", 990002) }, placeOf)
     t:eq(PL.Why(two, 1, { zoneOn = function(p) return zones[p] end }), "One of your zones: those go first.", "your zones first")

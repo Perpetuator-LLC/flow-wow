@@ -27,7 +27,10 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.123; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.124; unchecked)
+- [ ] (26.53.124) In Flow Plan move the third stop to the top with its arrow, then drag another. **See:** the list, the arrow, the Flow Router and the map change within a second; the route says Custom route; the rest is in Flow's order. Press Undo twice. **See:** the route as it was. **(unchecked)**
+- [ ] (26.53.124) Try to move a dungeon over the quest you take for it, and a step across the sea over its boat. **See:** it stops there, and the orange line says why. Skip a stop for 30 minutes, then Bring back its steps. `/reload` with an order of your own. **See:** it's still there. **(unchecked)**
+- [ ] (26.53.124) With an order of your own, fill your bags near a vendor. **See:** the vendor comes first, then your order goes on. **(unchecked)**
 - [ ] (26.53.123) Open the world map on Kalimdor, leave it open and type `/flow test zoomed out`. **See:** 0 failed; with "Clean trail on the world map" on, each zone's mark is a number, and pointing at one says its zone and how many steps. The same with it off: the words stand beside the marks. **(unchecked)**
 ## 00. Landed last (0.35.1041 to 26.53.121; unchecked)
 - [ ] (26.53.122) With a quest that still wants a crate filled, and cloth or herbs your crafting plan counts on, `/reload`. **See:** the crate's step says "... to spare, N more are for First Aid" (or your craft), the Flow key doesn't fill it with those, and a crate herbs fill has a price in its reason, not "no price is known". **(unchecked)**

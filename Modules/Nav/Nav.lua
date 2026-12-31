@@ -6051,7 +6051,9 @@ function N:Options(sel, rests)
     -- Any urgent step (goal.urgentYards: full bags, broken gear) comes first once you're within its reach,
     -- the nearest of them: "It's suggesting that my bags are full so that I go sell one item ... and that I
     -- use my Hearthstone to get there." Further off it's planned where it fits. A step you picked still wins.
-    if not first and not picks then
+    -- (26.53.124: before an order you made in Flow Plan too, which can be the whole route: PlanMoves.lua.)
+    local ordered = picks and queue[1].own and picks.top == queue[1]
+    if (not first and not picks) or ordered then
         local p = self:PlayerPos()
         local best, bestD
         for _, g in ipairs(goals) do
@@ -6065,7 +6067,11 @@ function N:Options(sel, rests)
                 end
             end
         end
-        first = best
+        if ordered and best then
+            tour, lead = tour or { [picks.first] = true }, lead or { [picks.first] = 1 }
+            tour[best], lead[best] = true, 0
+        end
+        first = best or first
         if best then by = "urgent" end
     end
     -- (0.35.704) Arrived at the step you were heading to: it stays first until it's done, so a ding
@@ -6108,7 +6114,7 @@ function N:Options(sel, rests)
         if okX then first, by, crossLater, crossHeld = f, b, l, h
         else ns:Log("nav", "crossings: " .. tostring(f)) end
     end
-    local asked = picks and "you picked it" or by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
+    local asked = picks and by ~= "urgent" and "you picked it" or by   -- (26.52.17: why it goes first, whether or not a flight step takes its place)
     local spent = first and N.trip and N.trip.key == first and first or nil
     -- (0.35.807) The flight to that step, when the route flies you there: the walk to the flight master
     -- goes first (FlightStep.lua). Also when nothing else is first but the flight's step was first before.

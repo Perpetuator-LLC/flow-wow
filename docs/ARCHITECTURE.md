@@ -756,6 +756,11 @@ and changes nothing. `PL.Stops` (pure) gathers steps that follow each other in o
 whose order it is, `PL.Lines` makes the rows. `PL.Look` works out Flow Quest Log's verdicts and the way in all over frames, for an open window only;
 `V.Look4New` (PlanView.lua) draws again when `PL.Seen` is another string, and does nothing in a dungeon.
 
+`Modules/Nav/PlanMoves.lua` (`ns.planMoves`, 26.53.124) changes it. `PM.MoveTo` (pure) moves a block past the others until `PM.Must` says one has to come first;
+`PM.Entries` (pure) makes the list for `ns.picks.Arrange`: every step from the top to the last that changed places, marked `own`. The planner holds them by rank (`OPT.lead`), crossings
+too; a flight's own step is left out. An urgent step (`goal.urgentYards`) goes before an `own` order, not before a click's pick (`N:Options`). Each change notes how to take it back
+(`PM.Note`), until the window closes. `PM.Ahead` shows the new order for the moment the plan takes.
+
 The stops of your ticks:
 
 What you want to do, as a few stops (26.52.49; the design: `docs/proposals/FLOW-PLAN.md`). Three files:

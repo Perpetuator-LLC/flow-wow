@@ -25,7 +25,7 @@ window where you see all of it and change it. (What it was, and why it was built
 
 | Control | What it does to the route |
 |---|---|
-| Up, down, drag a stop | It goes there. From the top down to what you moved, the order is yours (`Picks.lua`, what the Flow Router's ^ writes); after that Flow's order goes on. What needs something first can't be put before it, and it says what. |
+| Up, down (a stop or a step), drag a stop | It goes there. From the top down to what you moved, the order is yours (`Picks.lua`, what the Flow Router's ^ writes); after that Flow's order goes on. What needs something first can't be put before it, and it says what. When to cross the sea is yours to say too: a boat moves like a stop. Full bags or broken gear near a vendor still come first. |
 | Skip (a stop or a step) | The three ways "Skip this step" has: until cleared, for 30 minutes, for 2 levels. |
 | Bring back | A skipped step is on the route again. |
 | A tick on the left | The route's own choices, the same as in the Flow menu: which quests, which dungeon runs, which zones. A quest you find by name is on the route while it's ticked. |
