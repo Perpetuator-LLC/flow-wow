@@ -347,15 +347,15 @@ function PF.Only(prof)
     for name in pairs(s.picks) do if name ~= prof then return false end end
     return true
 end
+-- (26.53.95) "When I go under other professions, I'd like to just be like, go focus on fishing": a tick by that name, on
+-- every profession of yours, with a step or without (ProfChoice.lua, PC.MenuItems).
 function PF.OnlyItem(prof)
-    if PF.Only(prof) then
-        return { text = "Stop doing only " .. prof, tip = "Back to your usual route.", func = PF.Stop }
-    end
     local can = ns.api.Skill(prof) ~= nil or PF.SECONDARY[prof] == true
-    return { text = "Do only " .. prof .. " for now", disabled = not can,
-        tip = can and "Professions mode with " .. prof .. " alone: your route is its training, gathering and making, no quests, until you stop it here or with the x under the Flow Tracker."
+    return { text = "Focus on " .. prof, stay = true, minor = true, checked = PF.Only(prof), disabled = not can,
+        tip = can and "Your route becomes " .. prof .. " and nothing else, until you stop it."
             or "You haven't learned " .. prof .. " yet: a trainer teaches it first.",
-        func = function() PF.Start({ prof }) end }
+        refresh = function(it) it.checked = PF.Only(prof) end,
+        func = function() if PF.Only(prof) then PF.Stop() else PF.Start({ prof }) end end }
 end
 function PF.ToggleAll()
     local s = state()
@@ -391,8 +391,8 @@ function PF.MenuItems()
             refresh = function(it) it.checked = PF.Picked(p.name) end,
             func = function() PF.Toggle(p.name) end }
     end
-    items[#items + 1] = { text = "Buy what it needs", stay = true, profFocus = "buy", checked = PF.Buying(),
-        tip = "On: materials Flow can price at the auction house are bought there, as steps with their price (the route waits until you can pay). Off: you gather or loot them. In professions mode only.",
+    items[#items + 1] = { text = ns.profChoice.BUY, stay = true, profFocus = "buy", checked = PF.Buying(),
+        tip = ns.profChoice.BUY_TIP .. " In professions mode only.",
         refresh = function(it) it.checked = PF.Buying() end,
         func = function() PF.SetBuy(not PF.Buying()) end }
     return items

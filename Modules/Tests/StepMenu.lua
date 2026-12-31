@@ -49,15 +49,20 @@ ns:Register("test", "step menu: a profession's step has its own entries first, t
     with(ns.nav, "Goals", function() return {} end, function()
         local items = SM.Prof({ goal = HERB })
         stepFirst(t, items, HERB.text, "a herb step")
-        local _, what = find(items, "What to do with Herbalism")
-        local _, only = find(items, "Do only Herbalism for now")
-        local others, at = find(items, SM.OTHERS)
-        t:ok(what and only and at and what > #FIRST and only > what and at > only, "then Herbalism's choices, doing only it, and the rest last")
-        t:ok(others and others.title, "the rest folds")
+        local _, focus = find(items, "Focus on Herbalism")
+        local _, keep = find(items, "Keep herbs for Alchemy")
+        local how, at = find(items, ns.nav.PROF_HOW)
+        t:ok(focus and keep and at and focus > #FIRST and keep > focus and at > keep, "then focusing on Herbalism, its ticks, and how steps show last")
+        t:ok(how and how.title, "that folds")
         local shown = ns.menu.Fold(items)
-        t:ok(shown[#shown].section and shown[#shown].text == SM.OTHERS, "one entry at the end: " .. table.concat(texts(shown), " | "))
+        local last = shown[#shown]
+        t:ok(last.section and last.text == ns.nav.PROF_HOW, "one entry at the end: " .. table.concat(texts(shown), " | "))
+        with(ns.nav, "ProfShow", function() return "minimap" end, function()
+            for _, it in ipairs(last.sub) do if it.refresh then it.refresh(it) end end
+            t:eq(ns.menu.SectionState(last.sub), "on the minimap only", "it names the way in use")
+        end)
         local n = 0
-        for _, it in ipairs(items) do if it.text == "What to do with Herbalism" then n = n + 1 end end
+        for _, it in ipairs(items) do if it.text == "Focus on Herbalism" then n = n + 1 end end
         t:eq(n, 1, "Herbalism is said once")
         t:ok(find(items, "On the minimap only") ~= nil, "how profession steps show is in it")
     end)
@@ -89,7 +94,73 @@ ns:Register("test", "step menu: a herb that isn't a step has only the arrow to p
     t:ok(not find(items, "Open it") and not find(items, "Hide this step") and not find(items, "my custom route"), "nothing to open, hide or put on a route")
     with(ns.waypoint, "Set", function(_, map, x, y, note) set = { map, x, y, note } end, function() t:runs("the click", items[2].func) end)
     t:ok(set and set[1] == 1 and set[2] == 0.3 and set[3] == 0.6, "the waypoint is at the herb")
-    t:ok(find(items, "What to do with Herbalism") ~= nil, "and Herbalism's choices")
+    t:ok(find(items, "Keep herbs for Alchemy") ~= nil, "and Herbalism's ticks")
+end)
+
+ns:Register("test", "step menu: your other professions are one entry, each with Focus and its ticks, step or no step", function(t)
+    local SM, N = ns.stepMenu, ns.nav
+    local five = { { name = "Herbalism" }, { name = "Skinning" }, { name = "First Aid" }, { name = "Fishing" }, { name = "Cooking" } }
+    with(N, "Goals", function() return {} end, function() with(ns.api, "Professions", function() return five end, function()
+        local shown = ns.menu.Fold(SM.Prof({ prof = "Fishing" }))
+        t:eq(shown[1].text .. "," .. shown[2].text .. "," .. shown[3].text, "Fishing,Focus on Fishing,Keep fish for Cooking" .. (ns.api.Skill("Cooking") and "" or " (for later)"),
+            "Fishing's tab, with no step: focusing on it first")
+        local others
+        for _, s in ipairs(shown) do if s.section and s.text == SM.OTHERS then others = s end end
+        t:ok(others ~= nil, "one entry for the others")
+        local names = {}
+        for _, it in ipairs(others and others.sub or {}) do
+            if it.caption then names[#names + 1] = it.text; t:ok(not it.text:find("What to do", 1, true), "only its name") end
+        end
+        t:eq(table.concat(names, ","), "Herbalism,Skinning,First Aid,Cooking", "the ones you have, not Alchemy or Leatherworking")
+        for _, name in ipairs(names) do t:ok(find(others.sub, "Focus on " .. name) ~= nil, "Focus on " .. name) end
+        t:eq(ns.menu.SectionState(others and others.sub or {}), nil, "and no \"3 of 9\" beside it")
+        t:eq(N.ProfMenuItems()[3].text, SM.MINE, "with none clicked: My professions")
+    end) end)
+end)
+
+ns:Register("test", "click: the small arrow's rows are there only while it's the way in use, and come as you choose it", function(t)
+    local N, M = ns.nav, ns.menu
+    local way = "minimap"
+    with(N, "ProfShow", function() return way end, function() with(N, "SetProfShow", function(_, mode) way = mode end, function()
+        local items = N.ProfShowItems()
+        local function there(text) return find(M.Here(items), text) ~= nil end
+        t:ok(there("On the route") and not there("Docked") and not there("The name") and not there("small profession arrow"), "on the minimap only: nothing of the small arrow")
+        local function choose(text)
+            t:runs(text, find(items, text).func)
+            for _, it in ipairs(items) do if it.refresh then it.refresh(it) end end
+        end
+        choose("A small arrow of their own")
+        t:ok(there("Docked: beside") and there("The name above it") and there("Show its step's name"), "chosen: they're there")
+        choose("A faint needle")
+        t:ok(not there("Docked: beside") and there("Show its step's name"), "the needle has only its name")
+        choose("On the route")
+        t:ok(M.Here(items)[#M.Here(items)].text:find("^Off") ~= nil, "and away again")
+        local plain = { { text = "a" }, { text = "b" } }
+        t:ok(M.Here(plain) == plain, "a menu with nothing hidden is drawn as it is")
+    end) end)
+end)
+
+ns:Register("test", "click: under On your way a left click opens the menu with your custom route first, and no Open it", function(t)
+    local N, M, SM = ns.nav, ns.mapOverlay, ns.stepMenu
+    near(function()
+        local items = opened(function() M.ProfLineClick(UIParent, "LeftButton") end)
+        t:eq(items and items[1].text, HERB.text, "the professions' line: its step's menu")
+        t:ok(items and items[2].text:find("custom route", 1, true) and items[2].customAdd, "the custom route first")
+        t:ok(items and not find(items, "Open it") and find(items, "Hide this step") and find(items, "Focus on Herbalism"), "the rest of it, without Open it")
+        t:ok(M.ProfLineWords({ kind = "step" }):find("custom route", 1, true), "its tooltip says so")
+    end)
+    local held
+    with(N, "profChoice", nil, function() with(M, "HoldProf", function() held = true end, function() M.ProfLineClick(UIParent, "LeftButton") end) end)
+    t:ok(held, "no step: the nearest herb stays on the map, as before")
+    local line = { text = "Its quest line" }
+    with(ns.focus, "AddLineItem", function() return line end, function()
+        for _, left in ipairs({ true, false }) do
+            local items = SM.Items(HERB, { left = left })
+            SM.AddLine(items, HERB)
+            local _, at = find(items, "Its quest line")
+            t:ok(at and items[at - 1].customAdd, "its quest line is right under the step's own entry")
+        end
+    end)
 end)
 
 ns:Register("test", "step menu: from any of a profession's steps the arrow can be sent to its trainer", function(t)
@@ -113,9 +184,6 @@ ns:Register("test", "click: a right-click on a profession's tab, drawer line, li
         stepFirst(t, items, TRAIN.text, "the drawer's step")
         items = opened(function() M.ProfLineClick(UIParent, "RightButton") end)
         stepFirst(t, items, HERB.text, "the professions' line")
-        local open
-        with(N, "OpenStop", function(_, g) open = g end, function() M.ProfLineClick(UIParent, "LeftButton") end)
-        t:eq(open, HERB, "a click on it opens the step")
         items = opened(function() M.NodeClick({ key = "nearby:Liferoot", text = "Pick Liferoot", nearby = SPOT }, "RightButton", SPOT) end)
         t:eq(items and items[2] and items[2].text, ns.stepMenu.POINT, "a herb's mark on the map: the arrow can go there")
         local f = N.arrowFrame
@@ -142,14 +210,14 @@ ns:Register("test", "click: doing only one profession for now, and stopping it",
     with(ns.api, "Skill", function(p) if p == "Herbalism" then return 210, 225 end end, function()
         local started, stopped
         local it = PF.OnlyItem("Herbalism")
-        t:eq(it.text, "Do only Herbalism for now", "offered")
-        t:ok(not it.disabled, "Herbalism is known: it can")
+        t:eq(it.text, "Focus on Herbalism", "offered")
+        t:ok(not it.disabled and not it.checked, "Herbalism is known: it can")
         with(PF, "Start", function(names) started = names end, function() t:runs("the click", it.func) end)
         t:ok(started and #started == 1 and started[1] == "Herbalism", "professions mode with Herbalism alone")
         with(PF, "Only", function(p) return p == "Herbalism" end, function()
             with(PF, "Stop", function() stopped = true end, function()
                 it = PF.OnlyItem("Herbalism")
-                t:eq(it.text, "Stop doing only Herbalism", "while it's on it reads as stopping")
+                t:ok(it.text == "Focus on Herbalism" and it.checked, "ticked while it's on")
                 t:runs("the click", it.func)
             end)
         end)
@@ -158,21 +226,6 @@ ns:Register("test", "click: doing only one profession for now, and stopping it",
         t:ok(it.disabled and it.tip:find("haven't learned Alchemy", 1, true), "one you don't have says why: " .. tostring(it.tip))
         t:ok(not PF.OnlyItem("Fishing").disabled, "Fishing anyone can learn")
     end)
-end)
-
-ns:Register("test", "profchoice: a gathering profession's choices are in its own words", function(t)
-    local PC = ns.profChoice
-    for _, prof in ipairs({ "Herbalism", "Mining", "Skinning", "Fishing" }) do
-        local items = PC.MenuItems(prof)
-        t:eq(#items, 2, prof .. ": two")
-        t:eq(items[1].text, "Level it as I go", prof .. ": level it")
-        t:eq(items[2].text, "Don't level it: sell what I gather", prof .. ": or sell what you gather")
-        t:ok(items[2].tip == PC.GATHER_TIP.notnow, prof .. ": with its own tip")
-    end
-    local craft = PC.MenuItems("Alchemy")
-    t:eq(craft[3].text, "Not now: sell its materials", "a craft keeps its words")
-    t:eq(PC.Short("Alchemy", "notnow"), "Not now", "on its button too")
-    for _, it in ipairs(PC.RouteMenuItems("Herbalism")) do t:ok(it.text ~= "What to do with Herbalism", "the one the menu is about isn't said again") end
 end)
 
 ns:Register("test", "training: the diagnostics say which rule put each profession step where it is", function(t)

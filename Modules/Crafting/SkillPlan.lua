@@ -1585,10 +1585,10 @@ function SP.AuctionCost(n, price)
     return math.ceil(n * price)
 end
 -- Pure (0.35.1025): why a material with no known source isn't a step to buy it.
---   cost: what it would cost there (nil: no price seen); auctioneer: one known; fast: the profession is on "Level it fast"
+--   cost: what it would cost there (nil: no price seen); auctioneer: one known; fast: "Buy what's missing" is ticked for the profession
 function SP.NeedWhy(name, cost, auctioneer, fast)
     if cost and auctioneer and not fast then
-        return "Flow doesn't know where " .. name .. " comes from. To buy it at the auction house, choose \"Level it fast\" for this profession in Flow Professions"
+        return "Flow doesn't know where " .. name .. " comes from. To buy it at the auction house, tick \"Buy what's missing at the auction house\" for this profession (right-click one of its steps, or Flow Professions)"
     end
     if cost then return "Flow doesn't know where " .. name .. " comes from, and knows no auctioneer yet: talk to one once" end
     return "Flow doesn't know where " .. name .. " comes from, and has seen no price for it at an auction house"
@@ -2334,6 +2334,7 @@ local function planProfession(prof, t, out, pause)
             -- Fish you'll catch levelling Fishing anyway cook just as well:
             -- they come off the meat to farm (and the recipe goes on the route).
             local fishStep, fishSrc, fishId = SP.FishAlternative(steps, id)
+            if fishStep and ns.profChoice.SoldFrom(prof, { id = fishId }) then fishStep = nil end   -- (26.53.95: you sell your fish)
             local fromFish = 0
             if fishStep then
                 fromFish = math.min(n, math.floor(SP.PlannedCatch(SP.lastTargets) * (fishSrc.share or 0.7)))

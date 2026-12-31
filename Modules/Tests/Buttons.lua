@@ -1310,8 +1310,7 @@ ns:Register("test", "arrow menus: the profession arrow's options are Docked or F
         if it.text == "Free: Ctrl + drag it anywhere" then free = it end
         if it.title then heads = heads + 1 end
     end
-    t:ok(docked and free and heads == 1, "Docked and Free, under one title: no sections in a small menu")
-    t:ok(#N.ProfMenuItems(false) == #items + 1, "for the main arrow's menu: a line and a grey heading instead of the title (0.35.626)")
+    t:ok(docked and free and heads >= 2, "Docked and Free, in the entry for how profession steps show")
     local was, at = ns.db.nav.profFree, ns.db.nav.profFreeAt
     ns.db.nav.profFreeAt = { "CENTER", "CENTER", 10, 10 }
     N.SetProfFree(false)
@@ -1500,8 +1499,8 @@ end)
 -- maybe it's a profession arrow on the minimap too, showing where the next one is"
 ns:Register("test", "professions: on the minimap only first of four; the herbs near you marked there, a pointer to the nearest", function(t)
     local N, NB = ns.nav, ns.nearby
-    local items = N.ProfMenuItems()
-    t:eq(items[2] and items[2].text, "On the minimap only", "on the minimap only: the first choice")
+    local items = N.ProfShowItems()
+    t:eq(items[1] and items[1].text, "On the minimap only", "on the minimap only: the first choice")
     local modes = 0
     for _, it in ipairs(items) do if it.radio and (it.text or ""):find("^On ") or (it.text or ""):find("^A ") then modes = modes + 1 end end
     t:ok(modes >= 4, "four choices")

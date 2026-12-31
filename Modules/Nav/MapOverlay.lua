@@ -2674,6 +2674,7 @@ local function buildList(rest)
             local footer
             if self.isHidden then footer = "Hidden. Click to bring it back."
             elseif self.blocked then footer = "Joins the route by itself once that's sorted. Right-click: menu."
+            elseif self.way then footer = ns.stepMenu.LEFT_WORDS
             else footer = "Click: open it. ^: add it to my custom route, at the top (Ctrl: clear the rest first). Right-click: menu." end
             if not self.blocked then ns.nav:ClickCursor(true) end
             ns.stepTip.Keep(self)
@@ -2703,17 +2704,20 @@ local function buildList(rest)
                 return
             end
             local g = self.blocked or self.goal
+            local left = self.way and button ~= "RightButton"   -- (26.53.95: under "On your way" a left click has the menu too)
             if self.isHidden then
                 ns.nav:Unhide(self.key)        -- either click brings it back
-            elseif button == "RightButton" and g then
+            elseif (left or button == "RightButton") and g then
                 local SM = ns.stepMenu   -- (26.53.42: one list for every step's menu)
-                local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil })
+                local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil, left = left })
                 SM.AddLine(items, g)
                 for _, it in ipairs(ns.lookEye and ns.lookEye.MenuItems(g, self.members) or {}) do items[#items + 1] = it end   -- (26.52.93: Flow Look)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 SM.AddProf(items, g)
-                items[#items + 1] = { sep = true }
-                for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
+                if not left then
+                    items[#items + 1] = { sep = true }
+                    for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
+                end
                 ns.menu:Open(items)
             elseif self.blocked then
                 ns:Print((g.text or "that step") .. ": " .. (g.blockedBy or "blocked"))
@@ -2907,6 +2911,7 @@ end
 -- One row of "On your way". e: M.WayRows'
 function M.FillWayRow(r, e)
     r.fold, r.foldSteps, r.members, r.isHidden, r.blocked = nil, nil, nil, false, nil
+    r.way = true
     r.more = e.more and e.tip or nil
     M.SayRight(r.leg, "")
     if e.more then
@@ -3379,17 +3384,20 @@ function M.OffShownMap(pt)
     return toMap(pt, WorldMapFrame:GetMapID()) == nil
 end
 
--- (26.53.42) A click on the line your professions have, the Flow Router's and the Flow Tracker's: the step's menu, or its
--- step opened; with none, the nearest herb or vein stays on the map a while.
+-- (26.53.42) A click on the line your professions have, the Flow Router's and the Flow Tracker's: the step's menu (26.53.95:
+-- a left click too, your custom route first); with no step, the nearest herb or vein stays on the map a while.
 function M.ProfLineClick(self, button)
     local N = ns.nav
-    if button == "RightButton" then N.OpenProfMenu(ns.stepMenu.Now(self))
-    elseif N.profChoice and N.profChoice.goal then N:OpenStop(N.profChoice.goal)
-    else M.HoldProf() end
+    local left = button ~= "RightButton"
+    if left and not (N.profChoice and N.profChoice.goal) then M.HoldProf() return end
+    local what = ns.stepMenu.Now(self)
+    if what then what.left = left end
+    N.OpenProfMenu(what)
 end
 function M.ProfLineWords(T)
     local step = T and (T.next or T.kind ~= "node")
-    return (step and "Click: open your profession step. " or T and "Click: keep it on the map a while. " or "") .. "Right-click: menu."
+    if step then return ns.stepMenu.LEFT_WORDS end
+    return (T and "Click: keep it on the map a while. " or "") .. "Right-click: menu."
 end
 
 -- The step you point at: under the mouse, opened from the tracker, or previewed.

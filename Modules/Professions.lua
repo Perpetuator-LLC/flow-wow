@@ -140,23 +140,19 @@ local function build()
         b.prof = name
         b:SetScript("OnClick", function(self)
             if not PC then return end
-            ns.menu:Open(PC.MenuItems(self.prof, function(prof)
+            local items = PC.MenuItems(self.prof, function(prof)
                 P:FillChoices()
                 f.status:SetText(PC.Effect(prof))
-                if ns.nav and ns.nav.Ticked then ns.nav.Ticked("a profession chosen") end
-            end))
+            end)
+            table.insert(items, 1, { title = true, text = self.prof })
+            ns.menu:Open(items)
         end)
         b:SetScript("OnEnter", function(self)
             if not PC then return end
             ns.Tip(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine("What to do with " .. self.prof, 1, 0.82, 0)
-            for _, m in ipairs(PC.Choices(self.prof)) do
-                local on = PC.Of(self.prof) == m
-                GameTooltip:AddLine((on and "> " or "   ") .. PC.Label(self.prof, m), on and 0.2 or 0.8, on and 0.9 or 0.8, on and 0.3 or 0.8)
-                GameTooltip:AddLine("      " .. PC.Tip(self.prof, m), 0.6, 0.6, 0.6, true)
-            end
-            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(self.prof, 1, 0.82, 0)
             GameTooltip:AddLine(PC.Effect(self.prof), 1, 1, 1, true)
+            GameTooltip:AddLine("Click: change it.", 0.6, 0.6, 0.6)
             -- (26.53.11) "We're just not cooking. Like, what's going on there?": what waits for a recipe (BetterRecipe.lua).
             if PC.Of(self.prof) ~= PC.NOTNOW then
                 for _, r in ipairs(ns.betterRecipe.HeldFor(self.prof)) do GameTooltip:AddLine(ns.betterRecipe.HeldText({ r }), 1, 0.82, 0.4, true) end
@@ -165,6 +161,8 @@ local function build()
             if PC.Of(self.prof) == PC.FAST then
                 local okP, plan = pcall(PC.FastPlan, self.prof)
                 local lines = okP and PC.FastLines(plan, nil, GetMoney and GetMoney() or nil) or {}
+                local all = ns.hands.Ctrl()   -- (26.53.95: the plan's first line; every step of it with Ctrl)
+                if #lines > 1 and not all then lines = { lines[1], "Hold Ctrl as you point: every step of it." } end
                 for i, l in ipairs(lines) do
                     if i > 14 then GameTooltip:AddLine(string.format("... and %d more (/flow profchoice %s plan)", #lines - 14, self.prof:lower()), 0.6, 0.6, 0.6) break end
                     GameTooltip:AddLine(l, i == 1 and 1 or 0.85, i == 1 and 0.82 or 0.85, i == 1 and 0 or 0.85, true)
@@ -178,7 +176,7 @@ local function build()
     end
     local XR = P.W / 2 - 4
     heading("Gathering", 4, 0)
-    small("what to do with it", 4 + P.LABEL_W + 22, -2)
+    small("kept or sold", 4 + P.LABEL_W + 22, -2)
     for i, name in ipairs(GATHER_ORDER) do
         local y = -16 - (i - 1) * P.ROW
         profCheck(name, 4, y)
@@ -245,8 +243,9 @@ function P:FillChoices()
     local PC = ns.profChoice
     if not (frame and PC) then return end
     for _, b in ipairs(frame.choices or {}) do
-        local m = PC.Of(b.prof)
-        b:SetText((m == PC.FAST and "|cff33e64d" or m == PC.NOTNOW and "|cff999999" or "") .. PC.Short(b.prof, m) .. ((m ~= PC.ASGO) and "|r" or ""))
+        local words = PC.Short(b.prof)
+        local color = PC.Of(b.prof) == PC.FAST and "|cff33e64d" or (words == "Not now" or words == "Sold") and "|cff999999" or nil
+        b:SetText(color and (color .. words .. "|r") or words)
     end
 end
 P.FillKeeps = P.FillChoices   -- (its name before 0.35.1025)
@@ -256,7 +255,9 @@ function P:Fill(plan)
     for _, p in ipairs(plan) do on[p.name] = true end
     for _, c in ipairs(frame.checks) do
         local have, _, unsure = ns.api.Skill(c.name)
-        c:SetChecked(on[c.name] or false)
+        -- (26.53.95) A gathering profession that has no steps ("Not now", from before) shows so here, where you tick it back.
+        local PC = ns.profChoice
+        c:SetChecked(on[c.name] and not (PC.GATHER[c.name] and PC.IsNotNow(c.name)) or false)
         -- (A profession you have whose skill the game doesn't report here: "(yours)", not "(0)".)
         c.label:SetText(c.name .. (unsure and " |cff888888(yours)|r" or (have and string.format(" |cff888888(%d)|r", have) or "")))
     end
@@ -388,10 +389,10 @@ ns.commands.gather = function(arg)
     end
     local parts = {}
     for _, name in ipairs({ "Mining", "Herbalism", "Skinning" }) do
-        if ns.api.Skill(name) then parts[#parts + 1] = name .. ": " .. (P.ForGold(name) and "all sold" or "kept for your professions") end
+        if ns.api.Skill(name) then parts[#parts + 1] = (ns.profChoice.Effect(name):gsub("%.$", "")) end
     end
     local keep = P.KeepForText(P.KeepForSet())
-    ns:Print("what you gather: " .. (#parts > 0 and table.concat(parts, "; ") or "no gathering profession") .. ". Kept for: " .. (keep or "nothing else")
+    ns:Print((#parts > 0 and table.concat(parts, "; ") or "no gathering profession") .. ". Kept for professions you don't have: " .. (keep or "none")
         .. ". (/flow gather skinning sell | keep; /flow gather for alchemy | none; or the Flow Professions window)")
 end
 

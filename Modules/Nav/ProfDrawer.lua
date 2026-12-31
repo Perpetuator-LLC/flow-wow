@@ -263,10 +263,9 @@ end
 local function lightKind(line)
     local k = line.kind
     if line.step or line.rest then
-        if line.step then light(PD.STEP) end
-        if line.custom then PD.TipOfCustom(line) return end
+        if line.step then light(PD.STEP); PD.TipOfCustom(line) return end
         ns.Tip(line, "ANCHOR_RIGHT")
-        if line.step then PD.FillStep(GameTooltip, line.step, "Click: open your profession step.") else PD.FillRest(GameTooltip, line.rest) end
+        PD.FillRest(GameTooltip, line.rest)
         GameTooltip:Show()
         return
     end
@@ -280,9 +279,9 @@ function PD.TipOfKind(line)
     PD.FillKind(GameTooltip, line.kind, true)
     GameTooltip:Show()
 end
--- (26.53.91) "It'd be really nice if ... you click on buy the recipe, and it has open the step, and then just under it is
--- add to my custom route, and if I hold control, it says set as custom route": the drawer's second line for a step. Its
--- words, its click and its tooltip are every such entry's (Nav.lua N.CustomLink).
+-- (26.53.91) "It'd be really nice if ... you click on buy the recipe, and ... add to my custom route, and if I hold control,
+-- it says set as custom route": the drawer's line for a step (26.53.95: in place of "Open this step", which is on its
+-- right-click). Its words, its click and its tooltip are every such entry's (Nav.lua N.CustomLink).
 function PD.TipOfCustom(line)
     local it = ns.nav.CustomLink(line.step.goal)
     ns.Tip(line, "ANCHOR_RIGHT")
@@ -400,12 +399,12 @@ function PD.ClickKind(line, button)
             or line.kind and { prof = line.kind.prof } or nil)
         return
     end
-    if line.custom then
+    if line.step then
         local it = ns.nav.CustomLink(line.step.goal)
         if not it.disabled then GameTooltip:Hide(); it.func(); PD.Again() end
         return
     end
-    if line.step then ns.nav:OpenStop(line.step.goal) return end
+    if line.rest then return end
     local stop = line.kind and PD.KindStop(line.kind)
     if stop then ns.mapOverlay.HoldProf(stop) end
 end
@@ -567,7 +566,7 @@ end
 local function lineAt(d, i, top, text, right)
     local w = d.lines[i] or makeKind(d)
     d.lines[i] = w
-    w.kind, w.rest, w.step, w.custom = nil, nil, nil, nil
+    w.kind, w.rest, w.step = nil, nil, nil
     ns.ui.Across(w, -top, 0)
     ns.ui.Say(w.text, text); ns.ui.Say(w.leg, right or "")
     w:Show()
@@ -600,11 +599,10 @@ local function fillStep(d, T, list, room, keep)
     local tall = math.min(d.body:GetStringHeight() or 0, math.max(PD.LEAST, room - 3 - (keep and PD.KEEP_ROWS or 0)) * H)
     d.body:SetHeight(tall)
     d.body:Show()
-    lineAt(d, 1, H + tall + 4, "|cffffd200Open this step|r").step = T
-    local w = lineAt(d, 2, H * 2 + tall + 4, "")
-    w.step, w.custom = T, true
+    local w = lineAt(d, 1, H + tall + 4, "")
+    w.step = T
     PD.CustomWords(w)
-    return 2, H * 3 + tall + 8
+    return 1, H * 2 + tall + 8
 end
 -- The drawer's contents, for this much room (in lines). -> the height it takes from the steps (0: it lies over them).
 -- One pointed at lies over the one that's kept open, at least as tall, so no step moves meanwhile.
@@ -624,7 +622,7 @@ function PD.FillDrawer(list, room)
     local keep = key == pinned()
     local n, tall
     if T then n, tall = fillStep(d, T, list, room, keep) else n, tall = fillKinds(d, m, room, keep) end
-    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step, w.custom = nil, nil, nil, nil; w:Hide() end
+    for i = n + 1, #d.lines do local w = d.lines[i]; w.kind, w.rest, w.step = nil, nil, nil; w:Hide() end
     if keep then st.tall = tall
     elseif not PD.Has(pinned()) then st.tall = nil end
     d:SetHeight(math.max(tall, st.tall or 0))
@@ -644,8 +642,8 @@ end
 
 -- Its words follow Ctrl while the drawer is open, wherever the mouse is.
 ns.nav.OnCtrl(function(ctrl)
-    local w = drawer and drawer:IsShown() and drawer.lines[2]
-    if not (w and w.custom and w:IsShown()) then return end
+    local w = drawer and drawer:IsShown() and drawer.lines[1]
+    if not (w and w.step and w:IsShown()) then return end
     PD.CustomWords(w, ctrl)
     if GameTooltip:IsOwned(w) then PD.TipOfCustom(w) end
 end)

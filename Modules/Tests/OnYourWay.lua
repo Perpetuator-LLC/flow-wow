@@ -301,6 +301,7 @@ ns:Register("test", "click: on your way: a row of the Flow Tracker lights its re
         for i = 1, 10 do if f.rows[i]:IsShown() then rows[f.rows[i].key] = f.rows[i] end end
         for _, key in ipairs({ "test:step1", "77:1", "77:2", "rare:x" }) do
             local lit, opened, menu
+            local way = key ~= "test:step1"
             local r = rows[key]
             t:ok(r ~= nil, "a row for " .. key)
             if r then
@@ -310,7 +311,8 @@ ns:Register("test", "click: on your way: a row of the Flow Tracker lights its re
                     t:runs(key .. " right-clicked", r:GetScript("OnClick"), r, "RightButton")
                     t:runs(key .. " left", r:GetScript("OnLeave"), r)
                 end) end) end)
-                t:ok(lit and opened == r.goal and menu and #menu > 3, key .. ": lit, opened, its menu")
+                t:ok(lit and menu and #menu > 3, key .. ": lit, its menu")
+                t:eq(opened, not way and r.goal or nil, key .. (way and ": in passing: a click opens the menu, not its card (26.53.95)" or ": a step: a click opens it"))
             end
         end
     end)
@@ -385,7 +387,7 @@ ns:Register("test", "click: on your way: the Flow Router lists it over the steps
         end) end) end)
         t:ok(lit, "its region lights")
         t:ok(menu and #menu > 3, "its menu")
-        t:ok(opened == ways[1].goal or M._PreviewKey() ~= nil or M._PointedKey() ~= nil, "a click does what a step's row does")
+        t:ok(opened == nil and menu and menu[2].customAdd, "a click opens the menu too, your custom route first (26.53.95)")
         -- The rest, opened and closed.
         t:runs("more, pointed at", ways[4]:GetScript("OnEnter"), ways[4])
         t:runs("more, clicked", ways[4]:GetScript("OnClick"), ways[4], "LeftButton")

@@ -401,7 +401,7 @@ ns:Register("test", "click: a kind in a profession's drawer stays on the map, an
     end)
 end)
 
-ns:Register("test", "click: your profession step's tab says what, where and why, and its drawer opens the step", function(t)
+ns:Register("test", "click: your profession step's tab says what, where and why, and its drawer puts the step on your custom route", function(t)
     local M, PD = ns.mapOverlay, ns.profDrawer
     local goal = { key = "skill:Cooking", prof = "Cooking", text = "Buy 18 Hot Spices" }
     router(t, function(q, tabs, drawer)
@@ -423,11 +423,9 @@ ns:Register("test", "click: your profession step's tab says what, where and why,
             has(t, d.body:GetText(), "Click the tab: close this.")
             script(t, d.lines[1], "OnEnter")
             t:eq(M._HoverKey(), goal.key, "its line keeps the place lit")
-            script(t, d.lines[1], "OnClick", "LeftButton")
-            t:eq(opened, goal, "and opens the step, as a click on its line did")
-            -- (26.53.91) Right under it: the custom route's entry, a click or a Ctrl+click.
-            local N, line, held, got = ns.nav, d.lines[2], false, nil
-            t:ok(line and line:IsShown() and line.custom, "a second line under it")
+            -- (26.53.95) One line: the custom route's entry, a click or a Ctrl+click. "Open it" is on its right-click.
+            local N, line, held, got = ns.nav, d.lines[1], false, nil
+            t:ok(line.step and not (d.lines[2] and d.lines[2]:IsShown()), "one line")
             with(N, "CtrlHeld", function() return held end, function()
             with(ns.focus, "OffItem", function() return nil end, function()
             with(N, "CustomAdd", function(clear, add) got = { clear, add } end, function()
@@ -435,7 +433,7 @@ ns:Register("test", "click: your profession step's tab says what, where and why,
                 has(t, line.text:GetText(), N.CUSTOM_ADD)
                 script(t, line, "OnEnter")
                 script(t, line, "OnClick", "LeftButton")
-                t:ok(got and got[1] == false and type(got[2]) == "function", "a click adds it")
+                t:ok(got and got[1] == false and type(got[2]) == "function" and opened == nil, "a click adds it, and opens nothing")
                 held = true
                 N.CtrlChanged(true)
                 has(t, line.text:GetText(), N.CUSTOM_SET)
@@ -457,7 +455,7 @@ ns:Register("test", "click: your profession step's tab says what, where and why,
         end)
         script(t, d.lines[1], "OnLeave"); q.Run()
         script(t, tabs.Skinning, "OnEnter"); rest(q)
-        t:ok(not d.body:IsShown() and d.lines[1].step == nil and not d.lines[1].custom and d.lines[1].kind ~= nil, "another tab: nothing of the step's left in it")
+        t:ok(not d.body:IsShown() and d.lines[1].step == nil and d.lines[1].kind ~= nil, "another tab: nothing of the step's left in it")
         script(t, tabs.Skinning, "OnLeave"); q.Run()
         ns.nav.profChoice = nil
         M._updateList()

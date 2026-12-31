@@ -2677,16 +2677,16 @@ end
 -- (26.53.42) What they're about: not training, which has a tick of its own.
 N.PROF_WHAT = "Gathering, making and buying for your professions; training stays on your route (its tick is Trainers). "
 N.PROF_WAYS = {
-    { mode = "minimap", text = "On the minimap only",
+    { mode = "minimap", text = "On the minimap only", state = "on the minimap only",
       tip = N.PROF_WHAT .. "Off the route and no arrow: the minimap points to the next profession step (or the nearest herb or ore that raises your skill), and the Flow Tracker names it above your top step." },
-    { mode = "route", text = "On the route",
+    { mode = "route", text = "On the route", state = "on the route",
       tip = N.PROF_WHAT .. "They're steps on the one route, where the Flow key does their steps." },
-    { mode = "under", text = "A faint needle under the main arrow",
+    { mode = "under", text = "A faint needle under the main arrow", state = "a faint needle",
       tip = N.PROF_WHAT .. "They get a route of their own and a long faint needle under the main arrow, which then only takes you to the rest." },
-    { mode = "beside", text = "A small arrow of their own",
+    { mode = "beside", text = "A small arrow of their own", state = "a small arrow",
       tip = N.PROF_WHAT .. "They get a route of their own and a small violet arrow, down and to the right of the main one to start with. Ctrl + drag moves both arrows; Ctrl + right-drag pulls it away on its own; right-click it for its words above or under it. The main arrow keeps its size." },
     -- (0.35.975, a contributor's, pull request 64) One more way, off unless you choose it.
-    { mode = "echo", text = "Echo of the main arrow (not checked in game yet)",
+    { mode = "echo", text = "Echo of the main arrow (not checked in game yet)", state = "an echo",
       tip = "Not checked in game yet. " .. N.PROF_WHAT .. "They get a route of their own and a violet see-through copy of the main arrow behind it, pointing to the profession step. "
           .. "While the two point within about 30 degrees of each other it sits tucked under the main arrow; past that it slides out below it, "
           .. "where you can click it, right-click it for its options, or Ctrl + drag it. The main arrow then only takes you to the rest." },
@@ -8588,62 +8588,68 @@ function N.SetProfFree(on)
     local f = N.arrowFrame
     if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
 end
--- Its options, flat ("I wouldn't even make it that complicated. Just show their options"): what the
--- profession steps are on, Docked or Free, the step's name and where it goes. head: a title first.
--- (0.35.626) In the main arrow's menu (head = false) the four choices come after a line and a grey
--- "Profession steps", and the small arrow's own options after another line and "The small profession
--- arrow": "the horizontal rule above the on the minimap only will make it clear that those 4 are
--- grouped, and then the top ones are for the arrow."
--- skip: a profession whose choice is said already (26.53.42).
-function N.ProfMenuItems(head, skip)
+-- (26.53.95) "It has on the minimap only, on the route, a faint needle ... and under that it says what to do with herbalism":
+-- two questions. How the steps show is one entry of its own, named after the way in use; your professions are another.
+--   skip: the profession the menu is about, whose rows are said already (StepMenu.lua).
+N.PROF_HOW = "How profession steps show"
+function N.ProfMenuItems(skip)
+    local items = { { title = true, text = "Professions" } }
+    local okC, mine = pcall(ns.profChoice.RouteMenuItems, skip)
+    if okC and #mine > 0 then
+        items[#items + 1] = { sep = true }
+        items[#items + 1] = { title = true, text = skip and ns.stepMenu.OTHERS or ns.stepMenu.MINE }
+        for _, it in ipairs(mine) do items[#items + 1] = it end
+    end
+    items[#items + 1] = { sep = true }
+    items[#items + 1] = { title = true, text = N.PROF_HOW }
+    for _, it in ipairs(N.ProfShowItems()) do items[#items + 1] = it end
+    return items
+end
+-- The ways and Off, then the small arrow's own rows (Docked or Free, the step's name and where it goes), which are there
+-- only while they do something.
+function N.ProfShowItems()
     local cfg = ns.db.nav
     local items = {}
-    if head ~= false then items[1] = { title = true, text = "Profession steps" }
-    else
-        items[#items + 1] = { rule = true }
-        items[#items + 1] = { text = "Profession steps", disabled = true, caption = true }
-    end
     for _, w in ipairs(N.PROF_WAYS) do
         local m = { w.mode, w.text }
-        items[#items + 1] = { text = m[2], tip = w.tip, radio = true, stay = true, checked = N.ProfShow() == m[1],
+        items[#items + 1] = { text = m[2], state = w.state, tip = w.tip, radio = true, stay = true, checked = N.ProfShow() == m[1],
             refresh = function(it) it.checked = N.ProfShow() == m[1] end,
             func = function() N:SetProfShow(m[1]) end }
     end
     -- (0.35.635) And off: none of the four ("there should be the off").
-    items[#items + 1] = { text = "Off: no profession steps anywhere", radio = true, stay = true, checked = N.ProfShow() == "off",
+    items[#items + 1] = { text = "Off: no profession steps anywhere", state = "off", radio = true, stay = true, checked = N.ProfShow() == "off",
         tip = "They aren't on the route, the minimap or the map; training stays on your route (its tick is Trainers). Choose one of the ways above to have them back.",
         refresh = function(it) it.checked = N.ProfShow() == "off" end,
         func = function() if N:Includes("professions") then N:SetKind("professions", false) end end }
-    -- (0.35.1025) What to do with each profession (ProfChoice.lua): the same choice as on its row in Flow Professions.
-    local PC = ns.profChoice
-    local okC, choices = pcall(function() return PC and PC.RouteMenuItems(skip) or {} end)
-    if okC and #choices > 0 then
-        items[#items + 1] = { rule = true }
-        for _, it in ipairs(choices) do items[#items + 1] = it end
-    end
     -- (0.35.975: the echo has the small arrow's options: Docked or Free, its name.)
     local small = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "echo" end
     local noName = function() local s = N.ProfShow(); return s ~= "beside" and s ~= "under" and s ~= "echo" end
-    items[#items + 1] = { rule = true }   -- (0.35.612: a line above and below Docked and Free)
-    items[#items + 1] = { text = "The small profession arrow", disabled = true, caption = true }
-    for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
-        items[#items + 1] = { text = d[2], radio = true, stay = true, checked = N.ProfFree() == d[1], disabled = small(),
-            refresh = function(it) it.checked = N.ProfFree() == d[1]; it.disabled = small() end,
-            func = function() N.SetProfFree(d[1]) end }
+    local function hideWhen(gone, it)   -- (there only while the way in use has it)
+        local own = it.refresh
+        function it.refresh(row) row.gone = gone(); if own then own(row) end end
+        it.refresh(it)
+        items[#items + 1] = it
     end
-    items[#items + 1] = { rule = true }
+    hideWhen(noName, { rule = true })   -- (0.35.612: a line above and below Docked and Free)
+    hideWhen(noName, { text = "The small profession arrow", disabled = true, caption = true })
+    for _, d in ipairs({ { false, "Docked: beside the main arrow" }, { true, "Free: Ctrl + drag it anywhere" } }) do
+        hideWhen(small, { text = d[2], radio = true, stay = true,
+            refresh = function(it) it.checked = N.ProfFree() == d[1] end,
+            func = function() N.SetProfFree(d[1]) end })
+    end
+    hideWhen(small, { rule = true })
     -- (The needle's words too: the same switch, "Text under the faint profession arrow" before 0.35.626.)
-    items[#items + 1] = { text = "Show its step's name", stay = true, checked = cfg.profArrowText ~= false, disabled = noName(),
-        refresh = function(it) it.checked = cfg.profArrowText ~= false; it.disabled = noName() end,
-        func = function() cfg.profArrowText = (cfg.profArrowText == false) end }
+    hideWhen(noName, { text = "Show its step's name", stay = true,
+        refresh = function(it) it.checked = cfg.profArrowText ~= false end,
+        func = function() cfg.profArrowText = (cfg.profArrowText == false) end })
     for _, w in ipairs({ { false, "The name under it" }, { true, "The name above it" } }) do
-        items[#items + 1] = { text = w[2], radio = true, stay = true, checked = N.ProfWordsAbove() == w[1], disabled = small(),
-            refresh = function(it) it.checked = N.ProfWordsAbove() == w[1]; it.disabled = small() end,
+        hideWhen(small, { text = w[2], radio = true, stay = true,
+            refresh = function(it) it.checked = N.ProfWordsAbove() == w[1] end,
             func = function()
                 cfg.profTextAbove = w[1] or nil
                 local f = N.arrowFrame
                 if f and f.prof then N.PlaceProf(f, f.prof.side); f.stackSig = nil end
-            end }
+            end })
     end
     return items
 end
@@ -8654,7 +8660,7 @@ function N.EchoMenuItems()
     local out = {}
     if N.ProfShow() ~= "echo" then return out end
     local on = false
-    for _, it in ipairs(N.ProfMenuItems()) do
+    for _, it in ipairs(N.ProfShowItems()) do
         if it.caption and it.text == "The small profession arrow" then
             on = true
             out[#out + 1] = { rule = true }

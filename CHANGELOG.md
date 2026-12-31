@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.95
+
+Not checked in game yet:
+
+- **The professions menu is cleaned up: ticks in place of "What to do with ...".** A gathering profession has no levelling choice any more, it levels as you gather. It has a tick for each craft that uses what you bring home: "Keep herbs for Alchemy", "Keep ore for Blacksmithing", "Keep ore for Engineering", "Keep leather for Leatherworking", "Keep fish for Cooking". What isn't kept, Flow Seller sells or lists.
+- **A craft has two ticks:** "Level it", and "Buy what's missing at the auction house". If you don't have the profession that gathers for it, a line says so ("You don't gather herbs, so its materials are bought.").
+- **Your choices stay as they were.** "Level it as I go" is Level it, "Level it fast" is both ticks, "Not now" is neither. Nothing starts being bought or sold because of the update: a craft that was on "as I go" without its gathering profession shows the buying tick off, and the line beside it.
+- A craft you don't have shows only as a tick on its gathering profession, "(for later)". New: fish can be sold while Cooking goes on with meat, and leather while you level Blacksmithing. Putting a craft away no longer takes its gathering profession's steps away.
+- **"Focus on Fishing"** is the first entry of each profession you have, with a step or without one: your route becomes that until you click it again. It was "Do only Fishing for now", and only for the profession you clicked.
+- The other professions stand in one entry, "My other professions", and the ways to show the steps in another, "How profession steps show", which names the one you use. The small arrow's own rows are there only while you use it.
+- **Under "On your way" a left click opens a menu with "Add to my custom route" first** (hold Ctrl: "Set as my custom route (clears it first)"), in the Flow Router and the Flow Tracker. "Open it" is on the right click. In a profession step's tab the same line stands where "Open this step" was.
+- The same ticks and words are on the buttons in Flow Professions, and `/flow profchoice alchemy level | buy | off` sets them (the old words work too).
+
 ## 26.53.94
 
 Not checked in game yet:

@@ -9,10 +9,14 @@
 --   SM.Items(g, o)     what any step's menu begins with: Open it, Add to my custom route (Ctrl: Set as ...), Point the
 --                      arrow here, later, hide. The world map's marks and areas, the Flow Router's and Flow Tracker's
 --                      rows and the arrow add their own after it.
---   SM.AddProf(items)  a profession's step also has what to do with that profession, and under one entry the others and
---                      how profession steps show.
+--   SM.AddProf(items)  a profession's step also has that profession's ticks (ProfChoice.lua PC.MenuItems: Focus on it,
+--                      level it or keep what you gather), then one entry for your other professions and one for how
+--                      profession steps show.
 --   SM.Prof(what)      both, for what the professions' own line, tabs, drawer, small arrow and marks show. A herb, vein,
 --                      beast or fishing spot isn't a step: only the arrow can be pointed there.
+--
+-- (26.53.95) A left click under "On your way" opens the same menu (left = true) without "Open it", so your custom route
+-- comes first: "I would much prefer that over the open the step. The user could right-click and say open it."
 -------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -21,12 +25,15 @@ ns.stepMenu = SM
 
 SM.POINT = "Point the arrow here (your waypoint)"
 SM.GOLD = "A plan for the gold (Flow Auctions)"
-SM.OTHERS = "Other professions, and how they show"
+SM.OTHERS = "My other professions"
+SM.MINE = "My professions"
+SM.LEFT_WORDS = "Click: add it to your custom route, and more. Right-click: the same, and open it."
 
 local function pointItem(g, point)
     return { text = SM.POINT, func = function() ns.mapOverlay.PointHere(g, point) end }
 end
--- o: owner (the frame clicked), point (the spot shown, else the step's nearest), blocked (it waits: can't be picked)
+-- o: owner (the frame clicked), point (the spot shown, else the step's nearest), blocked (it waits: can't be picked),
+--    left (a left click: without "Open it")
 function SM.Items(g, o)
     o = o or {}
     local N = ns.nav
@@ -44,12 +51,13 @@ function SM.Items(g, o)
     -- (26.53.53) One that waits for gold: what to do for it.
     if g.unpayable then items[#items + 1] = { text = SM.GOLD, tip = "Flow Auctions' Gold view: what to list, what's still up, and what makes you the most gold an hour.", func = function() ns.goldPlan.Show() end } end
     if N.AddNotHere then N.AddNotHere(items, g) end   -- (0.35.1012: "Not here: use another", Nav/ServiceSwap.lua)
+    if o.left then table.remove(items, 2) end
     return items
 end
 -- (0.35.786) Its quest line to your custom route, under the step's own entry (the Flow Router's and Flow Tracker's rows).
 function SM.AddLine(items, g)
     local line = ns.focus and ns.focus.AddLineItem and ns.focus.AddLineItem(g)
-    if line then table.insert(items, 4, line) end
+    if line then table.insert(items, items[2].text == "Open it" and 4 or 3, line) end
 end
 
 -- Pure: which profession a step is for, by its key ("train:Herbalism", "skill:Mining:190", "craft:Cooking:Roast"), or nil.
@@ -63,7 +71,7 @@ end
 local function trainerItem(prof, g)
     for _, x in ipairs(ns.nav:Goals() or {}) do
         if x ~= g and not x.blockedBy and x.points and x.points[1] and ns.trainStop.Key(x.key) and SM.ProfOf(x) == prof then
-            return { text = "Point the arrow at the trainer", tip = x.text, func = function() ns.mapOverlay.PointHere(x) end }
+            return { text = "Point the arrow at the trainer", indent = true, tip = x.text, func = function() ns.mapOverlay.PointHere(x) end }
         end
     end
 end
@@ -71,21 +79,22 @@ function SM.AddProf(items, g, prof)
     prof = prof or SM.ProfOf(g)
     if not prof and not (g and ns.nav.IsProfessionStop(g)) then return items end
     if prof then
-        items[#items + 1] = { rule = true }
+        if not (#items == 1 and items[1].text == prof) then   -- (a tab with no step: its title says it)
+            items[#items + 1] = { rule = true }
+            items[#items + 1] = { text = prof, disabled = true, caption = true }
+        end
+        local rows = ns.profChoice.MenuItems(prof)
+        items[#items + 1] = rows[1]
         items[#items + 1] = trainerItem(prof, g)
-        items[#items + 1] = { text = "What to do with " .. prof, disabled = true, caption = true }
-        for _, it in ipairs(ns.profChoice.MenuItems(prof)) do items[#items + 1] = it end
-        items[#items + 1] = ns.profFocus.OnlyItem(prof)
+        for i = 2, #rows do items[#items + 1] = rows[i] end
     end
-    items[#items + 1] = { sep = true }
-    items[#items + 1] = { title = true, text = SM.OTHERS }
-    local rest = ns.nav.ProfMenuItems(nil, prof)
-    for i = 2, #rest do items[#items + 1] = rest[i] end   -- (its own title: the entry's)
+    local rest = ns.nav.ProfMenuItems(prof)
+    for i = 2, #rest do items[#items + 1] = rest[i] end   -- (without its title: they're entries of this menu)
     return items
 end
 
 -- The menu for something your professions show. what: nil (no one thing: how profession steps show), or
---   goal (a step, or a herb's or beast's mark), point (its spot), prof (a profession's tab), owner
+--   goal (a step, or a herb's or beast's mark), point (its spot), prof (a profession's tab), owner, left (SM.Items)
 function SM.Prof(what)
     local g = what and what.goal
     local prof = what and what.prof or SM.ProfOf(g)

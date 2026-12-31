@@ -1175,6 +1175,13 @@ local function professionMaterial(i)
     local function add(prof, what, fromGuide)
         -- Professions you have, and ones in your plan you haven't learned yet.
         if found[prof] then return end
+        -- (26.53.95) Fish you sell while Cooking goes on with meat (ProfChoice.lua, PC.SIDE).
+        local from = ns.profChoice and ns.profChoice.SoldFrom(prof, i)
+        if from then
+            i.notKept = i.notKept or {}
+            i.notKept[prof] = ns.profChoice.SoldWhy(from, prof)
+            return
+        end
         if PR and PR.Keeps then
             if not PR.Keeps(ns.api.Skill(prof) ~= nil, planned[prof] == true, PR.KeptFor and PR.KeptFor(prof) or false, PR.ForGold(prof)) then return end
         elseif not (ns.api.Skill(prof) or planned[prof]) then return end
@@ -1251,7 +1258,7 @@ local function professionMaterial(i)
     local parts = {}
     for _, prof in ipairs(order) do
         local what = found[prof]
-        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you don't have %s: kept because %s is on \"Level it as I go\" in Flow Professions, enough to skill %d)", prof, prof, KA and KA.LATER_TO or 75) or "")
+        parts[#parts + 1] = "for " .. prof .. (type(what) == "string" and (": " .. what) or "") .. ((PR and PR.KeptFor and PR.KeptFor(prof) and not ns.api.Skill(prof)) and string.format(" (you don't have %s: kept for later, by its tick in Flow Professions, enough to skill %d)", prof, KA and KA.LATER_TO or 75) or "")
             .. (notes[prof] and (" (" .. notes[prof] .. ")") or "")
     end
     -- How many those professions need, where Flow can tell (0.35.457,

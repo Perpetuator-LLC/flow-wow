@@ -479,9 +479,10 @@ local function build()
             if not self.goal then return end
             RT.Light(self)
             local g = self.goal
-            if button == "RightButton" then
+            local left = self.way and button ~= "RightButton"   -- (26.53.95: under "On your way" a left click has the menu too)
+            if left or button == "RightButton" then
                 local SM = ns.stepMenu   -- (26.53.42: one list for every step's menu)
-                local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil })
+                local items = SM.Items(g, { owner = self, blocked = self.blocked ~= nil, left = left })
                 -- (0.35.786) Its quest line to your custom route, and Flow Quest Line.
                 SM.AddLine(items, g)
                 local badge = ns.questLine and ns.questLine.Badge(g)
@@ -492,8 +493,10 @@ local function build()
                 for _, it in ipairs(ns.lookEye and ns.lookEye.MenuItems(g, self.members) or {}) do items[#items + 1] = it end   -- (26.52.93: a common mob too)
                 for _, it in ipairs(ns.focus and ns.focus.MenuItems(g) or {}) do items[#items + 1] = it end
                 SM.AddProf(items, g)
-                items[#items + 1] = { sep = true }
-                for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
+                if not left then
+                    items[#items + 1] = { sep = true }
+                    for _, it in ipairs(ns.menu:RouteItems()) do items[#items + 1] = it end
+                end
                 ns.menu:Open(items, { fightOK = true })
             elseif self.blocked then
                 ns:Print((g.text or "that step") .. ": " .. (self.blocked.blockedBy or "blocked"))
@@ -520,7 +523,7 @@ local function build()
             ns.stepTip.Keep(self)
             ns.nav:FillTooltip(GameTooltip, self.goal, self.blocked
                 and "Joins the route by itself once that's sorted. Right-click: menu."
-                or "Click: open it. Right-click: menu. (Change the route on the world map.)")
+                or self.way and ns.stepMenu.LEFT_WORDS or "Click: open it. Right-click: menu. (Change the route on the world map.)")
             if ns.nav.MoreHeld() then RT.AddFightNote(GameTooltip) end   -- (with the rest of what clicks do)
             GameTooltip:Show()
         end)
@@ -862,7 +865,8 @@ function RT:Refresh()
             local pi = row and row.i or nil
             local s = pi and not row.way and plan[pi] or nil
             local bl = row and row.blocked or nil
-            r.entry = nil
+            r.entry, r.way = nil, row and row.way or nil
+            ns.ui.Say(r.open, r.way and "menu" or "open")
             RT.SetButton(r.btn, nil)
             if s then
                 -- (row colour comes from FormatStop)

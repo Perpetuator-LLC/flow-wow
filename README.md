@@ -24,10 +24,12 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Your professions as ticks** (26.53.95, not checked in game yet): "Keep herbs for Alchemy", "Level it", "Buy what's missing at the auction house", and "Focus on Fishing" to make your route
+  one profession. Your choices from before stay as they were. Under "On your way" a left click has your custom route first.
 - **Who sent me this?** (26.53.94, not checked in game yet): an item's tooltip says who sent it, that it came back from the auction house unsold, whom you looted, or the quest, vendor or trade it's from, and how long ago.
   By itself for what a person sent, what the auction house gave back and gear that binds when equipped; hold Ctrl for the rest.
 - **What to do at a step, and your custom route in one click** (26.53.91, not checked in game yet): at a step the arrow says "Talk to Nerrist" or "Open the mailbox" where it said "You're here". Your profession step's tab in the Flow Router
-  has "Add to my custom route" right under "Open this step"; hold Ctrl to clear your route and set it. What the step waits for (the bank, the spices) comes with it, first.
+  has "Add to my custom route"; hold Ctrl to clear your route and set it. What the step waits for (the bank, the spices) comes with it, first.
 - **Buy 32 of something in one click** (26.53.92, not checked in game yet): at a vendor who sells what a step wants, a button in the vendor's window names the number and the price, and buys 20, then 12.
   Shift-click an item there for any other number. It says before the click when your bags, your money or the vendor's stock allow only part.
 - **Which enemy can I hit?** (26.53.87, not checked in game yet): a thin bar under each enemy's health bar shows how much threat the tank has on it, in blue, to one scale: the longest is
@@ -328,8 +330,8 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **Get my XP bonuses** (0.35.1030, not checked in game yet): one tick in the route menu puts the Cozy Sleeping Bag's
   quest chain, Well Fed food to cook or buy, and a quiet reminder to lie in the bag on your route. What it has you cook
   or buy is kept from Flow Seller, as is anything a route step makes or buys for you (26.52.4).
-- **One choice per profession, and Level it fast** (0.35.1025, 0.35.1026, not checked in game yet): Level it as I go,
-  Level it fast (Flow plans what to learn, buy and make, and the cost) or Not now (sell its materials), on each row
+- **Two ticks a profession** (0.35.1025, 0.35.1026, ticks since 26.53.95, not checked in game yet): Level it, and Buy what's
+  missing at the auction house (Flow plans what to learn, buy and make, and the cost), on each row
   of Flow Professions. Button 1 opens your Cooking window when the route asks (0.35.1029).
 - **Flow Price Ladder** (0.35.1027, not checked in game yet): post a herb in stacks at stepped prices, one press a
   rung, and Flow learns the price it sells at. Bind-on-equip greens go to the auction house when it pays (0.35.1015).
@@ -1166,14 +1168,15 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   tank there a druid isn't told to turn bear (26.53.84). A class adds its own with `overwhelmed` in its rotation.
 - **Training is on your route** (26.53.42): the Trainers tick decides, not how profession steps show. In a town with a trainer it
   comes before you leave; elsewhere it waits until the route passes one, unless the profession is at its cap.
-- **What to do with each profession** (0.35.1025): one choice on each profession's row in Flow
-  Professions (and in the profession arrow's right-click menu). **Level it as I go**: its materials
-  are kept and gathered on your route, and Flow never sends you to buy for it. **Level it fast**:
-  what it needs is bought at the auction house, as steps on your route with their price. **Not now**:
-  its materials are sold or listed, no steps for it; a gathering profession whose craft is Not now
-  sells what it gathers. A line says what your choice does ("Alchemy: not now: 38 materials will be
-  sold, worth about 4g"). It replaced "sell all" and "keep for", which could both be ticked.
-  `/flow profchoice alchemy notnow`. On Level it fast, pointing at its button (or `/flow profchoice alchemy plan`)
+- **Your professions, as ticks** (0.35.1025, ticks since 26.53.95): in the menu of a profession's step or tab and on its row's
+  button in Flow Professions. A craft has two: **Level it** (its materials are kept, its steps are on your route; off:
+  they're sold and it has no steps) and **Buy what's missing at the auction house** (steps with their price; off: only
+  what you gather or loot). Without the profession that gathers for it, a line says that its materials are bought. A
+  gathering profession has one for each craft that uses what it brings: **Keep herbs for Alchemy**, Keep ore for
+  Engineering; the rest is sold, also for a craft you don't have yet ("for later": what its first points take). Fish can
+  be sold while Cooking goes on with meat. **Focus on Fishing** makes your route that profession alone until you click it
+  again. A line says what a tick does ("Alchemy: not now: 38 materials will be sold, worth about 4g").
+  `/flow profchoice alchemy level | buy | off`. With buying on, pointing at its button with Ctrl held (or `/flow profchoice alchemy plan`)
   shows the plan from your skill, in order: the recipes to learn and where, what to buy and where it's cheaper, what to
   make, and the total (0.35.1026).
 - **The game's own marker on your next step**: Flow hands the game your step as its map pin, so the

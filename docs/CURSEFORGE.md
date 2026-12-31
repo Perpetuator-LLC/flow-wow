@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.94.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.95.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **A shorter professions menu:** ticks that say what they do, "Keep herbs for Alchemy", "Level it", "Buy what's missing at the auction house", and "Focus on Fishing" to make your route one profession (not checked in game yet).
 - **Who sent me this?** An item's tooltip says how you got it: sent by a friend, back from the auction house unsold, looted from what, a quest's, a vendor's or a trade, and how long ago. Hold Ctrl for cloth, herbs and the like (not checked in game yet).
 - **What to do when you get there:** at a step the arrow says who to talk to ("Talk to Nerrist"), or "Open the mailbox", where it said "You're here". And your profession step goes on your custom route with one click in the Flow Router; what it needs from the bank or a vendor comes first (not checked in game yet).
 - **Buy 32 of something in one click:** at a vendor who sells what your route wants, a button names the number and the price and buys 20, then 12. Shift-click an item for any other number (not checked in game yet).

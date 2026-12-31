@@ -27,7 +27,14 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.94; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.95; unchecked)
+- [ ] (26.53.95) `/flow profchoice` before the update if you can, then `/reload` and again. **See:** each profession does what it did: nothing newly bought, nothing newly sold at a vendor. **(unchecked)**
+- [ ] (26.53.95) Right-click Herbalism's tab in the Flow Router. **See:** "Focus on Herbalism", "Keep herbs for Alchemy" ("(for later)" without Alchemy), one grey line, then "My other professions" and "How profession steps show" with the way in use beside it; nothing says "What to do with". Tick and untick the herbs. **See:** the tick stays where you put it, the menu stays open, and herbs in your bags turn kept, then for sale. **(unchecked)**
+- [ ] (26.53.95) Under "My other professions", Fishing: untick "Keep fish for Cooking". **See:** the Flow Seller offers raw fish; meat is still kept. Tick it again. **(unchecked)**
+- [ ] (26.53.95) There, click "Focus on Fishing". **See:** the route is fishing only and the entry is ticked; click it again. **See:** your usual route. **(unchecked)**
+- [ ] (26.53.95) In "How profession steps show" choose "A small arrow of their own", then "On the minimap only". **See:** Docked, Free and the name's rows appear, then go, the menu growing and shrinking with no gap or overlap. **(unchecked)**
+- [ ] (26.53.95) With a craft whose gathering profession you don't have: its button in Flow Professions. **See:** "Level it" and the line that its materials are bought; if it was on "as I go", the buying tick is there and off. **(unchecked)**
+- [ ] (26.53.95) Left-click a row under "On your way", in the Flow Router and in the Flow Tracker, and the professions' line. **See:** a menu, "Add to my custom route" first ("Set as my custom route (clears it first)" with Ctrl held), no "Open it"; the right click has it. A numbered step still opens its card. **(unchecked)**
 - [ ] (26.53.94) Have a friend send you a piece of gear and a stack of something; leave an unsold auction in the mail too. Take all of it at once, wait two seconds, and point at each in your bags. **See:** "Sent by" and the name, "Came back from the auction house unsold, today", without Ctrl; the letter's other things right too. **(unchecked)**
 - [ ] (26.53.94) Take one letter's item and shut the mailbox at once. **See:** its line is there all the same. **(unchecked)**
 - [ ] (26.53.94) Loot a green that binds when equipped, some cloth and a herb. **See:** the green says whom you looted without Ctrl; the cloth and the herb only with Ctrl. The same after a dungeon, for what you looted in it. **(unchecked)**
@@ -39,7 +46,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.92) Shift-click another item there, type 25 in Flow's box and press the button beside it. **See:** 25 come; the game's own box opened too, and Escape closes it. Try something sold five at a time. **See:** the number it says is the number you get. **(unchecked)**
 - [ ] (26.53.92) The same with one free bag slot. **See:** "Buy 20 of 32 (bags full)" before you click, and 20 come. Close the vendor right after a click for 32. **See:** it stops, and says how many came. **(unchecked)**
 - [ ] (26.53.92) "--- vendor buying" in the diagnostics after that. **See:** one line: what was asked, what came, how it ended. **(unchecked)**
-- [ ] (26.53.91) Flow Router open, click your profession step's tab. **See:** "Open this step", and right under it "Add to my custom route"; press and let go of Ctrl: "Set as my custom route (clears it first)" and back, at once. Ctrl+click it.
+- [ ] (26.53.91) Flow Router open, click your profession step's tab. **See:** "Add to my custom route"; press and let go of Ctrl: "Set as my custom route (clears it first)" and back, at once. Ctrl+click it.
   **See:** "Custom route cleared first.", the arrow leads to that step, and the line now reads "Take it off my custom route". Click that. **See:** your usual route again. **(unchecked)**
 - [ ] (26.53.91) The same with a step to make something whose materials are in your bank or at a vendor. **See:** the arrow goes to the bank, then the vendor, then the fire or forge; all of them stand on the route, not beside it. **(unchecked)**
 - [ ] (26.53.91) Go to a step to buy a recipe where several vendors stand together. **See:** the arrow's second line reads "Talk to" and the one who sells it, no longer than before and at the same height; with their window open "Buy it now". **(unchecked)**
@@ -263,8 +270,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.53.42) Right-click, one after the other: a profession's tab in the Flow Router, a line of its drawer, the professions' line in the Flow Tracker, the small profession arrow, its mark on the map and on the minimap. **See:** each opens a
   menu at once: the step's name, Open it, Point the arrow here, Add to my custom route (hold Ctrl: Set as), Later, Hide; then that profession's choices; the others under one entry at the end. On a herb's mark: only Point the arrow here, and the arrow
   goes to that herb. **(unchecked)**
-- [ ] (26.53.42) In that menu click "Point the arrow at the trainer", then "Do only Herbalism for now". **See:** the arrow goes to the trainer; then the route is only Herbalism, and the same entry reads "Stop doing only Herbalism" and brings your route back. **(unchecked)**
-- [ ] (26.53.42) `/flow professions`, Herbalism's button. **See:** "Level it as I go" and "Don't level it: sell what I gather"; the button's own words fit. Alchemy's: the three as before. **(unchecked)**
+- [ ] (26.53.42) In that menu click "Point the arrow at the trainer", then "Focus on Herbalism". **See:** the arrow goes to the trainer; then the route is only Herbalism, and the entry is ticked, and a click on it brings your route back. **(unchecked)**
 - [ ] (26.53.41) Out in the world, let a buff of yours run out or right-click it off, and don't press anything for two minutes. **See:** the button with Buffs shows
   that buff on its plain key all the time, its edge pulsing; its tooltip is the spell's. Target a mob near you without attacking. **See:** still the buff (with Buffs on button 1: your opener). **(unchecked)**
 - [ ] (26.53.41) Two buffs off, standing where a quest's item is used. **See:** press, press: the two buffs, then the item, and it stays there while you read the quest. **(unchecked)**
@@ -419,7 +425,7 @@ master. Parts 1 to 4 are the ones that must pass.
   its skill and what's here. Go along to the next tab: at once. Go down slantwise into the drawer past a neighbour. **See:** it doesn't switch. Leave. **See:** gone in a moment.
 - [ ] (26.52.125) Click a tab. **See:** a gold line under it, the steps move down. Rest on another. **See:** that one over it, no step moves; leave, the first is back. `/reload`, open the map. **See:** still open.
   Click it again. **See:** closed, and it stays closed under the mouse. Open one and press the - at the row's right end. **See:** closed.
-- [ ] (26.52.125) Rest on the step's tab. **See:** what, how far, which zone and why, all words inside the drawer; its place on the map. Click "Open this step". **See:** its card. In a zone with no herb for you: Herbalism is grey
+- [ ] (26.52.125) Rest on the step's tab. **See:** what, how far, which zone and why, all words inside the drawer; its place on the map. Its line puts it on your custom route. In a zone with no herb for you: Herbalism is grey
   and says so. In a fight: the same, "Blocked actions" empty after a `/reload`.
 - [ ] (26.52.124) Point at gear in your bags. **See:** "vs your gear" and each spec's icon with a green plus, a red minus or a yellow 0, the same way as the arrows on the item's icon. Hold Ctrl. **See:** what each is held against, and "Its score" in white.
 - [ ] (26.52.124) Point at something you're wearing, then at a quest reward, a vendor's gear, and an item linked in chat. **See:** worn: the score in white and "You're wearing this"; the others as in your bags. No number in a spec's colour.
@@ -1076,7 +1082,7 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] (26.52.3) Do that in a zone whose water is too hard for you (Thousand Needles asks for 130). **See:** the arrow leads to
   water you can fish, and the step's details say what the water here asks for. Fish anywhere and catch one thing:
   `/reload`, and the diagnostics' "professions mode" says 1 fishing spot learned.
-- [ ] (26.52.3) Tick Cooking too, then All, then untick one. **See:** the bar follows. Tick Buy what it needs: auction house
+- [ ] (26.52.3) Tick Cooking too, then All, then untick one. **See:** the bar follows. Tick "Buy what's missing at the auction house": auction house
   steps for a craft's materials appear, with prices. Right-click the bar: the same ticks.
 - [ ] (26.52.3) With a profession at its cap and your level too low for the next tier. **See:** one chat line saying it can't
   go higher until which level, and the same on the bar; not again after a `/reload`.
@@ -1335,19 +1341,19 @@ master. Parts 1 to 4 are the ones that must pass.
 - [ ] A Well Fed food Flow sells (0.35.1031), hold Ctrl. **See:** the reason ends "its Well Fed buff (+N ...) doesn't keep it on its own".
 - [ ] Point at kept gear and hold Ctrl. **See:** "Flow Seller: keep", "Kept: ..." then "Also: ..." for each other reason.
 
-## 0u. Level it fast: the plan (0.35.1026; unchecked)
+## 0u. Level it, with "Buy what's missing": the plan (0.35.1026; unchecked)
 
-- [ ] (0.35.1040) Alchemy on Level it fast with less gold than the plan's cost. **See:** the line says "you have ...: ... short". After `/reload`, `tools\read-diag.ps1` has "--- profession choices" with each profession's choice and "(chosen)" or "from the old ticks".
-- [ ] Flow Professions, Alchemy (or any craft you have): Level it fast. **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button lists Learn / Buy / Make in order.
+- [ ] (0.35.1040) Alchemy with "Buy what's missing" ticked, with less gold than the plan's cost. **See:** the line says "you have ...: ... short". After `/reload`, `tools\read-diag.ps1` has "--- profession choices" with each profession's choice and "(chosen)" or "from the old ticks".
+- [ ] Flow Professions, Alchemy (or any craft you have): tick "Buy what's missing". **See:** the line under says "about ... at the auction house to reach ..."; pointing at its button with Ctrl held lists Learn / Buy / Make in order.
 - [ ] `/flow profchoice alchemy plan`. **See:** the same steps in chat, numbered.
-- [ ] **See:** the route has "Buy N X at the auction house (about ...)" steps for the whole path, and Flow Auctions' Buy view lists them. Back to As I go: they're gone.
+- [ ] **See:** the route has "Buy N X at the auction house (about ...)" steps for the whole path, and Flow Auctions' Buy view lists them. Untick it: they're gone.
 
 ## 0t. One choice per profession (0.35.1025; unchecked)
 
-- [ ] `/flow professions`. **See:** a button beside every profession (As I go, Fast (buy), Not now); no "sell all" or "keep for" ticks. A character that had Alchemy unticked and Herbalism on sell all shows both as Not now.
-- [ ] Click Alchemy's button, choose Not now. **See:** the line under says "Alchemy: not now: N materials will be sold, worth about ...", Herbalism's button says Not now too; at a vendor the Flow Seller offers the herbs.
-- [ ] Choose Level it as I go. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
-- [ ] Right-click the arrow (profession steps on). **See:** "What to do with Alchemy" and its choices, ticked as in Flow Professions.
+- [ ] `/flow professions`. **See:** a button beside every profession (Level it, Level, buy or Not now; Kept, Part kept or Sold for a gathering one); no "sell all" or "keep for" ticks. A character that had Alchemy unticked and Herbalism on sell all shows Not now and Sold, and Herbalism unticked (no steps).
+- [ ] Click Alchemy's button, untick "Level it". **See:** the line under says "Alchemy: not now: N materials will be sold, worth about ...", Herbalism's button says Sold and it keeps its steps; at a vendor the Flow Seller offers the herbs.
+- [ ] Tick "Level it" again. **See:** herbs marked kept again; no "Buy ... at the auction house" step for Alchemy on the route.
+- [ ] Right-click the arrow (profession steps on). **See:** "My other professions" with Alchemy's ticks, the same as in Flow Professions.
 
 ## 0t. Get my XP bonuses (0.35.1030, 0.35.1036; unchecked)
 

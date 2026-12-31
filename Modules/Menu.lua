@@ -414,9 +414,23 @@ local function strip(f, up)
     return b
 end
 
+-- Pure: the rows without those that aren't shown now (gone = true, set by a row's own refresh): the same table when there
+-- are none (26.53.95: the small arrow's rows, only while it's the way in use).
+function Menu.Here(items)
+    local out
+    for i, it in ipairs(items) do
+        if it.gone and not out then
+            out = {}
+            for k = 1, i - 1 do out[k] = items[k] end
+        elseif out and not it.gone then out[#out + 1] = it end
+    end
+    return out or items
+end
+
 -- Draws `items` into a panel's rows (no positioning: Open does that once). at: the row to start from
 -- when they don't all fit (nil: where it was).
 layout = function(f, list, items, at)
+    items = Menu.Here(items)
     local n = 0
     local widest = 0
     local heights = {}
@@ -784,7 +798,7 @@ function Menu:Open(items, opts)
     frame:Show()
     -- Back to a section: popped out again, as it was when you left it.
     if opts.section then
-        for i, it in ipairs(self.shown) do
+        for i, it in ipairs(Menu.Here(self.shown)) do
             if it.section and it.text == opts.section then
                 if not rows[i]:IsShown() then   -- (scrolled out of sight: on to it)
                     layout(frame, rows, self.shown, Menu.ViewFor(frame.heights, Menu.Room() - 2 * PAD, frame.at, i))

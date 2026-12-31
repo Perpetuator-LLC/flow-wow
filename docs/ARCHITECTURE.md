@@ -1764,8 +1764,13 @@ the `craftNow` advisor (what you can craft for skill with what you've saved).
 `prof.choice`: `asgo` (keep, gather, never buy), `fast` (buy at the auction house: `craftbuy` steps and the skill
 plan's auction step only for these) or `notnow` (`P.ForGold` true, so nothing is kept; `ns:ActiveProfessionPlan()`
 leaves it out of the route's profession steps). `PC.Migrate` reads the old `prof.gold` / `prof.keepFor` ticks until a
-choice is saved; `PC.Partners` moves a gathering profession and its crafts together. Chosen on Flow Professions' rows,
-a profession step's menu (`PC.MenuItems`, `PC.RouteMenuItems`) and `/flow profchoice`; a gathering profession has words of its own (`PC.Label`, `PC.Short`, `PC.Tip`: 26.53.42). The diagnostics' "profession choices"
+choice is saved; `PC.Partners` moves a gathering profession and its crafts together (26.53.95: a craft on `notnow` leaves its
+gatherer alone). Shown as ticks since 26.53.95, all from one pure maker, `PC.Ticks(prof, q)`: a craft's `level` and `buy`, a gathering
+profession's `keep:<craft>`, which is the craft's own choice (`PC.Tied`) or, for a craft that lives on something else too
+(`PC.SIDE`: fish and Cooking), `prof.sellFrom[gatherer][craft]`, asked by `professionMaterial` through `PC.SoldFrom`. `prof.mustBuy[prof]`: buying
+came with "Level it" because nothing gathers for it, so it isn't a tick. `PC.MenuItems` wraps them ("Focus on ...", `PF.OnlyItem`, first) for a
+profession step's menu, `PC.RouteMenuItems` (your other professions) and Flow Professions' buttons; `/flow profchoice` sets the same. A menu row with
+`gone = true` (set in its `refresh`) isn't drawn (`Menu.Here`). `SM.Items(g, { left = true })` is a left click's menu: no "Open it". The diagnostics' "profession choices"
 (`PC.DiagLines`, 0.35.1040) say each choice and where it came from; `PC.GoldNote` is the Fast plan's gold check.
 
 `Modules/Crafting/ProfFocus.lua` (`ns.profFocus`, 26.52.3): **professions mode**, the route as a professions plan and

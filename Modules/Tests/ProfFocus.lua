@@ -170,7 +170,7 @@ ns:Register("test", "professions mode: aims at 300, keeps their materials, buys 
             t:eq(SP.PlannedCatch({ Fishing = targets.Fishing }), 63, "catches to come: up to your cap (150), not 300")
             t:eq(PC.Of("Alchemy"), "asgo", "not Not now while it's raised: its materials are kept")
             PF.SetBuy(true)
-            t:ok(PC.IsFast("Alchemy") and PC.AnyFast() and not PC.IsFast("Fishing"), "Buy what it needs: bought for the craft; fish aren't")
+            t:ok(PC.IsFast("Alchemy") and PC.AnyFast() and not PC.IsFast("Fishing"), "buying ticked: bought for the craft; fish aren't")
             PF.SetBuy(false)
             t:ok(not PC.IsFast("Alchemy") and not PC.AnyFast(), "unticked: nothing bought")
             PF.Stop()
@@ -179,7 +179,7 @@ ns:Register("test", "professions mode: aims at 300, keeps their materials, buys 
         with(ns.db.prof, "choice", { Alchemy = "fast" }, function()
             PF.State().buy = nil
             PF.Start({ "Alchemy" })
-            t:ok(PF.Buying(), "never chosen here: Level it fast means buying")
+            t:ok(PF.Buying(), "never chosen here: buying ticked for one of them means buying")
         end)
     end)
 end)

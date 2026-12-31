@@ -1,4 +1,13 @@
--- What to do with each profession: one choice, not ticks that can contradict (0.35.1025).
+-- What to do with each profession (0.35.1025; as ticks since 26.53.95).
+--
+-- (26.53.95) "Herbalism just levels as I go. I mean, I'm just gathering, right? That's why this menu item doesn't make
+-- sense ... it's almost like this should just be a check mark ... should we buy the mats or just gather the mats? And if
+-- the user doesn't have the gathering thing, then it's not even really an option." So the menus have ticks (PC.Ticks):
+--   a gathering profession   one tick a craft that uses what it brings: "Keep herbs for Alchemy". Nothing else.
+--   a craft                  "Level it" and "Buy what's missing at the auction house"
+-- They're another way to say the same saved choice, asgo, fast or notnow, below. What's kept always went by the craft's
+-- choice, so "Keep herbs for Alchemy" IS Alchemy's choice (PC.Tied); only a craft that lives on something else too has a
+-- note of its own (PC.SIDE, ns.db.prof.sellFrom: fish sold while Cooking goes on with meat).
 --
 -- "I toggled off alchemy and checked 'sell all' in Flow Settings: those shouldn't be two check
 -- marks: a user could check both, or none. You either sell everything or keep it for alchemy: it's
@@ -12,8 +21,7 @@
 --                       path's materials (and recipes), each with its price so the route waits
 --                       until you can pay; Flow Auctions' Buy view lists them. Crafting only.
 --   Not now             sell its materials: nothing kept for it, no steps for it, its skill plan
---                       paused. A gathering profession whose crafting partner is "Not now" sells
---                       what it gathers.
+--                       paused. (Its gathering partner's steps stay since 26.53.95: what's gathered is sold.)
 --
 -- Saved per character in ns.db.prof.choice[profession]. Until you choose, it's read from the old
 -- ticks (PC.Migrate): Flow Professions' "sell all" beside a gathering profession and "keep for"
@@ -26,28 +34,15 @@ local PC = {}
 ns.profChoice = PC
 
 PC.ASGO, PC.FAST, PC.NOTNOW = "asgo", "fast", "notnow"
-PC.LABEL = {
-    asgo = "Level it as I go",
-    fast = "Level it fast: buy what's needed at the auction house",
-    notnow = "Not now: sell its materials",
-}
-PC.SHORT = { asgo = "As I go", fast = "Fast (buy)", notnow = "Not now" }
-PC.TIP = {
-    asgo = "Its materials are kept, and you gather or loot them on your route. Flow never sends you to the auction house to buy for it.",
-    fast = "The cheapest way up from your skill: what to buy at the auction house and which recipes to get, as steps on your route, each with its price (the route waits until you can pay). Flow Auctions' Buy view lists what to buy.",
-    notnow = "Nothing is kept for it: the Flow Seller sells or lists its materials. No steps for it on the route, and its skill plan waits until you choose again.",
-}
 PC.GATHER = { Mining = true, Herbalism = true, Skinning = true, Fishing = true }
--- (26.53.42) "Level it as you go, not now, sell its materials. That doesn't really make sense for herbalism": a gathering
--- profession has no materials of its own, it is them. The same two choices, in its words.
-PC.GATHER_LABEL = { asgo = "Level it as I go", notnow = "Don't level it: sell what I gather" }
-PC.GATHER_SHORT = { asgo = "As I go", notnow = "Sell it all" }
-PC.GATHER_TIP = {
-    asgo = "You gather on your way while it can still rise, and what you gather is kept for the crafts of yours that use it.",
-    notnow = "No steps for it on the route. What you gather anyway isn't kept: the Flow Seller sells or lists it.",
-}
-local function wordsOf(craft, gather) return function(prof, m) return PC.GATHER[prof] and gather[m] or craft[m] end end
-PC.Label, PC.Short, PC.Tip = wordsOf(PC.LABEL, PC.GATHER_LABEL), wordsOf(PC.SHORT, PC.GATHER_SHORT), wordsOf(PC.TIP, PC.GATHER_TIP)
+-- The ticks' words, the same wherever they show (menus, Flow Professions' buttons, professions mode).
+PC.LEVEL = "Level it"
+PC.BUY = "Buy what's missing at the auction house"
+PC.SOLD = "Not kept: Flow Seller sells it or lists it."
+PC.NO_STEPS = "No steps for it: tick it in Flow Professions"
+PC.WHAT = { Mining = "ore", Herbalism = "herbs", Skinning = "leather", Fishing = "fish" }
+PC.LEVEL_TIP = "On: its materials are kept, and its steps are on your route. Off: they're sold, and it has no steps."
+PC.BUY_TIP = "On: what you're short of is bought there, as steps with their price (each waits until you can pay). Off: only what you gather or loot."
 -- Crafting partners of each gathering profession (Professions.lua's CRAFTS_FOR itself, 26.51.37), and back.
 PC.CRAFTS_FOR = ns.professions.CRAFTS_FOR
 PC.GATHER_FOR = {}
@@ -56,6 +51,29 @@ for g, list in pairs(PC.CRAFTS_FOR) do
         PC.GATHER_FOR[c] = PC.GATHER_FOR[c] or {}
         table.insert(PC.GATHER_FOR[c], g)
     end
+end
+-- (26.53.95) Crafts that take much of what's gathered and live on something else as well, offered once you have the
+-- craft. Counted in Learned/Recipes.lua on 30 Dec 2026: leather is in 87 recipes of Blacksmithing (544 of
+-- Leatherworking), fish in 28 of Cooking and 4 of Alchemy (the oils). None of Alchemy's takes anything skinned. Not
+-- offered, a handful of recipes each: herbs for Enchanting (13), Blacksmithing (8), Cooking (8) and First Aid (6), ore for
+-- Alchemy (6) and Enchanting (5). Those are kept with the craft, as they were.
+PC.SIDE = { Skinning = { "Blacksmithing" }, Fishing = { "Cooking", "Alchemy" } }
+-- One you can keep for before you have the craft: its first points take it (a craft you don't have keeps only that much).
+PC.LATER = { Fishing = { Cooking = true } }
+-- Is a gathering profession's tick for a craft the craft's own choice?
+function PC.Tied(gatherer, craft)
+    for _, c in ipairs(PC.CRAFTS_FOR[gatherer] or {}) do if c == craft then return true end end
+    return false
+end
+-- Every raw fish a recipe takes: their item class is only "cooking", as meat's is.
+PC.FISH = {}
+for _, id in ipairs({ 4603, 6289, 6291, 6303, 6308, 6317, 6358, 6359, 6361, 6362, 6522, 8365, 13422, 13754, 13755, 13756, 13757,
+    13758, 13759, 13760, 13888, 13889, 13890, 13893, 21071, 21153 }) do PC.FISH[id] = true end
+local BY_KIND = { [6] = "Skinning", [7] = "Mining", [9] = "Herbalism" }   -- (trade goods' kinds: leather, metal and stone, herbs)
+-- Pure: which gathering profession brings an item ({ id, classID, subclassID }), or nil.
+function PC.GatheredBy(i)
+    if PC.FISH[i.id] then return "Fishing" end
+    return i.classID == 7 and BY_KIND[i.subclassID] or nil
 end
 
 -- Pure: the choices a profession has. Gathering can't be bought up: two.
@@ -130,9 +148,11 @@ function PC.AnyFast(names)
 end
 
 -- Pure: who else a choice moves, so the two can't contradict.
---   prof, mode; inPlay(name) -> do you have it, plan it or keep for it
+--   prof, mode; inPlay(name) -> do you have it, plan it or keep for it; mine(name) -> do you have it
 --   -> { [name] = mode } for the partners to change
-function PC.Partners(prof, mode, inPlay, current)
+-- (26.53.95) A craft on Not now no longer takes its gathering profession's steps away ("for herbalism, I'm just leveling
+-- as I go no matter what"), and keeping herbs for a craft you don't have doesn't bring back steps you had off.
+function PC.Partners(prof, mode, inPlay, current, mine)
     local out = {}
     if PC.GATHER[prof] then
         -- Selling all you gather leaves nothing for its crafts: they're Not now too.
@@ -143,18 +163,9 @@ function PC.Partners(prof, mode, inPlay, current)
         end
         return out
     end
-    for _, g in ipairs(PC.GATHER_FOR[prof] or {}) do
-        if mode ~= PC.NOTNOW then
-            -- A craft you level keeps what its gathering partner brings in.
-            if current(g) == PC.NOTNOW then out[g] = PC.ASGO end
-        else
-            -- Not now: its partner sells what it gathers, unless another of its crafts still wants it.
-            local wanted = false
-            for _, c in ipairs(PC.CRAFTS_FOR[g] or {}) do
-                if c ~= prof and inPlay(c) and current(c) ~= PC.NOTNOW then wanted = true end
-            end
-            if not wanted and current(g) ~= PC.NOTNOW then out[g] = PC.NOTNOW end
-        end
+    if mode ~= PC.NOTNOW and mine(prof) then
+        -- A craft you level gathers for itself.
+        for _, g in ipairs(PC.GATHER_FOR[prof] or {}) do if current(g) == PC.NOTNOW then out[g] = PC.ASGO end end
     end
     return out
 end
@@ -207,8 +218,9 @@ function PC.Set(prof, mode)
         end
     end
     local moves = PC.Partners(prof, mode,
-        function(n) return has(n) or planned(n) or PC.Of(n) ~= PC.NOTNOW end, PC.Of)
+        function(n) return has(n) or planned(n) or PC.Of(n) ~= PC.NOTNOW end, PC.Of, has)
     apply(prof, mode)
+    if pr.mustBuy then pr.mustBuy[prof] = nil end
     for name, m in pairs(moves) do apply(name, m) end
     -- Fast puts its steps on the route ("I want professions on my route").
     if mode == PC.FAST and ns.nav and ns.nav.Includes and not ns.nav:Includes("professions") then
@@ -231,22 +243,26 @@ end
 function PC.EffectText(prof, mode, n, worth, money, plan, have)
     money = money or ns.Money
     if mode == PC.NOTNOW then
-        if PC.GATHER[prof] then return string.format("%s: not levelled: everything you gather with it is sold.", prof) end
         if (n or 0) > 0 then
-            return string.format("%s: not now: %d material%s will be sold%s. No steps for it until you choose again.", prof, n, n == 1 and "" or "s",
+            return string.format("%s: not now: %d material%s will be sold%s. No steps for it until you tick it again.", prof, n, n == 1 and "" or "s",
                 (worth or 0) > 0 and (", worth about " .. tostring(money(worth))) or "")
         end
-        return string.format("%s: not now: nothing is kept for it, and no steps for it until you choose again.", prof)
+        return string.format("%s: not now: nothing is kept for it, and no steps for it until you tick it again.", prof)
     elseif mode == PC.FAST then
         if plan and (plan.total or 0) > 0 then
-            return string.format("%s: fast: about %s at the auction house to reach %d (%d thing%s to buy), on your route%s.", prof,
+            return string.format("%s: levelled, buying what's missing: about %s at the auction house to reach %d (%d thing%s to buy), on your route%s.", prof,
                 tostring(money(plan.total)), plan.target or 0, plan.buys or 0, (plan.buys or 0) == 1 and "" or "s",
                 PC.GoldNote(plan.total, have, money))
         end
-        return string.format("%s: fast: what it needs is bought at the auction house, as steps on your route.", prof)
+        return string.format("%s: levelled: what it's missing is bought at the auction house, as steps on your route.", prof)
     end
-    if PC.GATHER[prof] then return string.format("%s: as you go: what you gather is kept for your crafts.", prof) end
-    return string.format("%s: as you go: its materials are kept and gathered on your route; nothing is bought for it.", prof)
+    return string.format("%s: levelled: its materials are kept; nothing is bought for it.", prof)
+end
+-- Pure: the same for a gathering profession. kept: the crafts it's kept for; off: it has no steps
+function PC.GatherText(prof, kept, off)
+    local what = PC.WHAT[prof] or "what you gather"
+    return prof .. ": " .. (#kept > 0 and string.format("%s kept for %s; the rest is sold.", what, table.concat(kept, " and "))
+        or string.format("%s not kept: Flow Seller sells it or lists it.", what)) .. (off and " No steps for it." or "")
 end
 
 -- Pure (0.35.1040): the gold check, after a plan's cost. "" when your gold isn't known.
@@ -287,6 +303,7 @@ end
 -- The line for a profession now.
 function PC.Effect(prof)
     local mode = PC.Of(prof)
+    if PC.GATHER[prof] then return PC.GatherText(prof, PC.KeptFor(prof), mode == PC.NOTNOW) end
     local n, worth = 0, 0
     if mode == PC.NOTNOW then
         local s = PC.sold[prof]
@@ -310,22 +327,151 @@ function PC.Active(plan, of)
     return out
 end
 
--- Menu entries: the choice for one profession, as radio rows (the route's menu, Flow Professions' button).
+-------------------------------------------------------------------------------
+-- The ticks (26.53.95): one maker for every place that asks
+-------------------------------------------------------------------------------
+-- Is there a way to gather for a craft? Cloth and meat are looted, and dust comes from what you disenchant yourself: always.
+--   q.has(name): do you have it
+function PC.Gathers(craft, q)
+    local list = PC.GATHER_FOR[craft]
+    if not list then return true end
+    for _, g in ipairs(list) do if q.has(g) then return true end end
+    return false
+end
+-- What the ticks go by, as it is now.
+local function picked(prof) local PF = ns.profFocus; return PF ~= nil and PF.Picked(prof) end
+local NOW = { of = PC.Of, has = has, mode = picked,
+    sold = function(g, craft) local s = db() and db().sellFrom; return s ~= nil and s[g] ~= nil and s[g][craft] == true end,
+    must = function(prof) local m = db() and db().mustBuy; return m ~= nil and m[prof] == true end }
+
+-- Pure: a profession's rows, always the same ones in the same order.
+--   q: { of(prof) -> the choice, has(prof), sold(gatherer, craft), must(prof), mode(prof): professions mode is raising it }
+--   -> { { id, text, on (nil: only words), off = greyed, gone = not shown now, tip, craft } }
+-- must: "Level it" itself started the buying, because there's no gathering profession for it. Then buying isn't a tick,
+-- only a line. A choice made before keeps its tick, with the line beside it: nobody's gold is spent without them seeing it.
+function PC.Ticks(prof, q)
+    q = q or NOW
+    local out = {}
+    if PC.GATHER[prof] then
+        local what = PC.WHAT[prof]
+        local function add(craft, side)
+            local mine = q.has(craft)
+            if side and not mine and not (PC.LATER[prof] and PC.LATER[prof][craft]) then return end
+            local kept, own = q.of(craft) ~= PC.NOTNOW, side and mine
+            local tip
+            if not mine then tip = string.format("You don't have %s yet: only what its first points take is kept, the rest is sold.", craft)
+            elseif own then tip = string.format("Off: %s is sold, and %s goes on with the rest of its materials.", what, craft)
+            else tip = string.format("The same as %s's \"%s\": off, it isn't levelled either.", craft, PC.LEVEL) end
+            if own and not kept then tip = string.format("%s isn't levelled now, so nothing is kept for it.", craft) end
+            if q.mode(craft) then tip = "Professions mode is raising " .. craft .. " now: its materials are kept." end
+            out[#out + 1] = { id = "keep:" .. craft, craft = craft, side = own, tip = tip, off = q.mode(craft) or own and not kept or false,
+                on = kept and not (own and not q.mode(craft) and q.sold(prof, craft)),
+                text = string.format("Keep %s for %s%s", what, craft, mine and "" or " (for later)") }
+        end
+        for _, craft in ipairs(PC.CRAFTS_FOR[prof] or {}) do add(craft, false) end
+        for _, craft in ipairs(PC.SIDE[prof] or {}) do add(craft, true) end
+        out[#out + 1] = { id = "sold", text = PC.SOLD }
+        out[#out + 1] = { id = "nosteps", text = PC.NO_STEPS, gone = q.of(prof) ~= PC.NOTNOW, tip = "It has no steps on your route. Click: Flow Professions." }
+        return out
+    end
+    local m, mode = q.of(prof), q.mode(prof)
+    local level, buy = m ~= PC.NOTNOW, m == PC.FAST
+    local none = q.has(prof) and not PC.Gathers(prof, q)
+    local words = none and PC.WHAT[PC.GATHER_FOR[prof][1]] or nil
+    out[1] = { id = "level", text = PC.LEVEL, on = level, off = mode, tip = mode and "Professions mode is raising it now." or PC.LEVEL_TIP }
+    out[2] = { id = "buy", text = PC.BUY, on = buy, off = not level, tip = PC.BUY_TIP, gone = none and not mode and (not level or buy and q.must(prof)) }
+    out[3] = { id = "nogather", gone = not none, text = not none and "" or (level and not buy)
+        and string.format("You don't gather %s: without buying, only what you loot is used.", words)
+        or string.format("You don't gather %s, so its materials are bought.", words) }
+    return out
+end
+local function tick(prof, id)
+    for _, r in ipairs(PC.Ticks(prof)) do if r.id == id then return r end end
+end
+-- The crafts what you gather is kept for now.
+function PC.KeptFor(prof)
+    local out = {}
+    for _, r in ipairs(PC.Ticks(prof)) do if r.craft and r.on then out[#out + 1] = r.craft end end
+    return out
+end
+
+-- Fish sold while Cooking goes on: which gathering profession's things aren't kept for this craft (Disposition.lua).
+-- -> the gathering profession that brings this item and whose tick for the craft is off, or nil
+function PC.SoldFrom(craft, i)
+    local s = db() and db().sellFrom
+    if not s then return nil end
+    local g = PC.GatheredBy(i)
+    return g and s[g] and s[g][craft] and not picked(craft) and g or nil
+end
+function PC.SoldWhy(g, craft) return string.format("%s takes it, but \"Keep %s for %s\" is off", craft, PC.WHAT[g], craft) end
+function PC.SetSoldFrom(g, craft, on)
+    local pr = db()
+    if not pr then return end
+    pr.sellFrom = pr.sellFrom or {}
+    pr.sellFrom[g] = pr.sellFrom[g] or {}
+    pr.sellFrom[g][craft] = on and true or nil
+    if not next(pr.sellFrom[g]) then pr.sellFrom[g] = nil end
+    if not next(pr.sellFrom) then pr.sellFrom = nil end
+    if ns.professions and ns.professions.Changed then ns.professions.Changed() end
+    PC.Refresh()
+end
+-- "Level it", ticked: gathered for; with no gathering profession for a craft of yours, bought for.
+function PC.LevelOn(prof)
+    if not (has(prof) and not PC.Gathers(prof, NOW)) then return PC.Set(prof, PC.ASGO) end
+    if not PC.Set(prof, PC.FAST) then return false end
+    db().mustBuy = db().mustBuy or {}
+    db().mustBuy[prof] = true
+    return true
+end
+-- A click on a row.
+function PC.Toggle(prof, id)
+    local r = tick(prof, id)
+    if not r then return end
+    if id == "nosteps" then ns.professions:Open() return end
+    if r.on == nil or r.off then return end
+    if r.side then PC.SetSoldFrom(prof, r.craft, r.on)
+    elseif r.craft or id == "level" then
+        if r.on then PC.Set(r.craft or prof, PC.NOTNOW) else PC.LevelOn(r.craft or prof) end
+    elseif id == "buy" then
+        if picked(prof) then ns.profFocus.SetBuy(not r.on) else PC.Set(prof, r.on and PC.ASGO or PC.FAST) end
+    end
+end
+
+-- A profession's rows for a menu: "Focus on ..." (ProfFocus.lua), then its ticks. after(prof): a row was clicked.
 function PC.MenuItems(prof, after)
-    local items = {}
-    for _, m in ipairs(PC.Choices(prof)) do
-        items[#items + 1] = { text = PC.Label(prof, m), tip = PC.Tip(prof, m), radio = true, stay = true, indent = true,
-            checked = PC.Of(prof) == m,
-            refresh = function(it) it.checked = PC.Of(prof) == m end,
-            func = function()
-                PC.Set(prof, m)
-                if after then after(prof, m) end
-            end }
+    local focus = ns.profFocus.OnlyItem(prof)
+    focus.indent = true
+    local items = { focus }
+    for i, first in ipairs(PC.Ticks(prof)) do
+        local link = first.id == "nosteps"
+        local it = { tick = first.id, stay = not link, minor = true, indent = true }
+        function it.refresh(row)
+            local r = PC.Ticks(prof)[i]
+            row.text, row.tip, row.checked, row.gone = r.text, r.tip, r.on, r.gone or false
+            row.disabled = r.off or r.on == nil and not link or nil
+        end
+        function it.func()
+            PC.Toggle(prof, first.id)
+            if after and not link then after(prof) end
+        end
+        it.refresh(it)
+        items[#items + 1] = it
     end
     return items
 end
+-- The choice in a word or two, for a button.
+function PC.Short(prof)
+    if not PC.GATHER[prof] then
+        local m = PC.Of(prof)
+        return m == PC.NOTNOW and "Not now" or m == PC.FAST and "Level, buy" or PC.LEVEL
+    end
+    local n, on = 0, #PC.KeptFor(prof)
+    for _, r in ipairs(PC.Ticks(prof)) do if r.craft then n = n + 1 end end
+    return on == 0 and "Sold" or on == n and "Kept" or "Part kept"
+end
 
--- The professions to offer a choice for: yours and your plan's, then the crafts your gathering feeds.
+-- The professions with a choice, for the diagnostics and /flow profchoice: yours and your plan's, then the crafts your
+-- gathering feeds. (The menus offer only the ones you have: a craft you don't is a tick on its gathering profession.)
 function PC.Names()
     local seen, out = {}, {}
     local function add(n) if n and not seen[n] then seen[n] = true; out[#out + 1] = n end end
@@ -336,26 +482,27 @@ function PC.Names()
     return out
 end
 
--- The route's profession menu: "What to do with ..." for each (but `skip`, the one the menu is about: StepMenu.lua).
+-- Each profession you have under its name (but `skip`, the one the menu is about: StepMenu.lua).
 function PC.RouteMenuItems(skip)
     local items = {}
-    for _, prof in ipairs(PC.Names()) do
-        if prof ~= skip then
-            items[#items + 1] = { text = "What to do with " .. prof, disabled = true, caption = true }
-            for _, it in ipairs(PC.MenuItems(prof)) do items[#items + 1] = it end
+    for _, p in ipairs(ns.api.Professions()) do
+        if p.name ~= skip then
+            items[#items + 1] = { text = p.name, disabled = true, caption = true }
+            for _, it in ipairs(PC.MenuItems(p.name)) do items[#items + 1] = it end
         end
     end
     return items
 end
 
--- /flow profchoice <name> asgo | fast | notnow | plan
+-- /flow profchoice <name> level | buy | off | plan (and their words of before: asgo, fast, notnow)
 ns.commands.profchoice = function(arg)
     local a = (arg or ""):lower()
     for _, name in ipairs({ "Mining", "Herbalism", "Skinning", "Fishing", "Blacksmithing", "Engineering", "Alchemy",
                             "Leatherworking", "Tailoring", "Enchanting", "First Aid", "Cooking" }) do
         if a:find(name:lower(), 1, true) then
-            local mode = a:find("fast", 1, true) and PC.FAST or a:find("not", 1, true) and PC.NOTNOW
-                or (a:find("go", 1, true) or a:find("asgo", 1, true)) and PC.ASGO or nil
+            local mode = (a:find("fast", 1, true) or a:find("buy", 1, true)) and PC.FAST
+                or (a:find("not", 1, true) or a:find("off", 1, true)) and PC.NOTNOW
+                or (a:find("go", 1, true) or a:find("level", 1, true)) and PC.ASGO or nil
             if mode then PC.Set(name, mode) end
             if a:find("plan", 1, true) then
                 local okP, plan = pcall(PC.FastPlan, name)
@@ -369,7 +516,7 @@ ns.commands.profchoice = function(arg)
         end
     end
     for _, n in ipairs(PC.Names()) do ns:Print(PC.Effect(n)) end
-    ns:Print("/flow profchoice <profession> asgo | fast | notnow | plan")
+    ns:Print("/flow profchoice <profession> level | buy | off | plan")
 end
 
 -------------------------------------------------------------------------------
@@ -509,6 +656,8 @@ function PC.DiagLines()
             how = string.format("from the old ticks: has %s, planned %s, keep for %s, sell all %s", tostring(o.has), tostring(o.planned),
                 tostring(o.keepFor), #gold > 0 and table.concat(gold, "+") or "none")
         end
+        for g, crafts in pairs(pr.sellFrom or {}) do if crafts[prof] then how = how .. ", what " .. g .. " brings sold" end end
+        if pr.mustBuy and pr.mustBuy[prof] then how = how .. ", buying came with Level it" end
         local okE, effect = pcall(PC.Effect, prof)
         out[#out + 1] = string.format("  %s: %s (%s); sold, not kept: %s; %s", prof, PC.Of(prof), how,
             tostring(PC.IsNotNow(prof)), okE and tostring(effect) or ("effect failed: " .. tostring(effect)))

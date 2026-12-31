@@ -217,7 +217,7 @@ ns:Register("test", "click: the echo is one more way, off until chosen: its menu
         -- Everyone's default: on the minimap only.
         cfg.profArrow, cfg.profMinimap, cfg.profArrowSide, cfg.profArrowEcho = true, true, false, nil
         local echo, under
-        for _, it in ipairs(N.ProfMenuItems()) do
+        for _, it in ipairs(N.ProfShowItems()) do
             if it.text == LABEL then echo = it end
             if it.text == "A faint needle under the main arrow" then under = it end
         end

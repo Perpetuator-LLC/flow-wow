@@ -117,8 +117,9 @@ list to walk through.
 
 ## The route and the arrow
 
+- **26.53.95** Under "On your way" a left click opens a menu with your custom route first, Ctrl to set it; "Open it" is on the right click (not checked in game yet). *Click a row under "On your way" in the Flow Router or the Flow Tracker*
 - **26.53.91** At a step the arrow says what to do and with whom: "Talk to Nerrist", "Open the mailbox", "At the fire: cook it here", in place of "You're here" (not checked in game yet). *Just happens, at the step.*
-- **26.53.91** "Add to my custom route" right under "Open this step" for your profession step, with Ctrl "Set as ..."; a step you pick brings what it waits for, the bank and the spices before the cooking (not checked in game yet). *Click the profession step's tab in the Flow Router; the step card; right-click any step*
+- **26.53.91** "Add to my custom route" for your profession step, with Ctrl "Set as ..."; a step you pick brings what it waits for, the bank and the spices before the cooking (not checked in game yet). *Click the profession step's tab in the Flow Router; the step card; right-click any step*
 - **26.53.86** The arrow with its two lines and the line under it fits between Flow Top Bar and the game's red messages: a fifth smaller, its words as they were (not checked in game yet). *Just happens.*
 - **26.53.68** Upgrades in your bags, zones and quests for your level are looked for in small pieces too: the longest stops that were left (not checked in game yet). *Just happens.*
 - **26.53.66** All of Flow's background work takes turns within one small share of each frame: hand-ins, loots, a vendor's window and the world map no longer stop the game for a moment (not checked in game yet). *Just happens.*
@@ -430,6 +431,7 @@ list to walk through.
 
 ## Professions
 
+- **26.53.95** Your professions as ticks: "Level it" and "Buy what's missing at the auction house" for a craft, "Keep herbs for Alchemy" for what you gather (fish sold while Cooking goes on), "Focus on Fishing" on each, and how the steps show in an entry of its own; it replaced the choice of three (not checked in game yet). *Right-click a profession's tab, line or arrow; Flow Professions, the button on a row; `/flow profchoice alchemy level | buy | off`*
 - **26.53.90** Make in a form that forbids crafting: the click takes you out of it first, then makes the thing; and the line under "make 7" says why the button says 4 (not checked in game yet). *Make beside the profession window; Make in Flow Batch; the Flow key*
 - **26.53.61** Fishing too low for a zone's water: what gets you there now, from your bags (a food, a lure) or a vendor near you, with how much and for how long; the fishing button offers the food before the first cast, and the Fishing step stays in this zone (not checked in game). *The Flow Router, the Fishing tab; Ctrl for the other ways*
 - **26.53.42** Right-click a profession step wherever it shows and act on it: open it, point the arrow there or at its trainer, your custom route, later, hide; then that profession's choices and "Do only Herbalism for now" (not checked in game yet). *Right-click a profession's tab or line, the small arrow, a mark on the map or the minimap*
