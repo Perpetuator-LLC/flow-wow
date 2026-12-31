@@ -23,6 +23,7 @@ list to walk through.
 
 ## The easy buttons (what to press)
 
+- **26.53.84** A cat's advice in a group: Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower when your target turns on you though someone tanks, Shred only where it gives more for the energy than Claw. For every class, "several on you" in a group counts the enemies on you, not all your tank holds (not checked in game yet). *Just happens; `/flow rot why` says how many are on you*
 - **26.53.62** What the game has queued to cast next: the cast bar on your buttons turns blue when a press will be kept, and the kept spell's small icon stands beside it (with a name when it's a heal for someone else); grey means you pressed too early. Every class, all four buttons, your own bars when the game says so (not checked in game yet). *Just happens; Flow Settings, Your easy key, "Show what's queued to cast next"; how early a press counts: Suggested WoW settings, "Queue a spell this early"*
 - **26.53.54** After a login or a `/reload` the Flow buttons, their keys, the spells of each form, your clicks and the threat bars come up in the first frame as they were, in a fight too when the game allows it; if it doesn't, one line says so and they're ready as it ends (not checked in game yet). *Just happens*
 - **26.53.50** A spell that takes another's place (Dire Bear Form for Bear Form) counts as having the old one: no advice, class quest or training price for it, nothing waits for it, and your button choices for it go to the new one (not checked in game yet). *Just happens*

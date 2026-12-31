@@ -727,6 +727,17 @@ function A.DebuffFromMemory(name, guid, now)
     return true, e.ends - now
 end
 A._debuffMemory = debuffs  -- (tests)
+-- (26.53.84) Another target, and the game won't say which one: what Flow remembers is about the last one, so it goes. In a
+-- dungeon the game hides the target's effects and its ID, and without an ID the memory above fits any enemy: Faerie Fire on
+-- one that died 3 s later counted as on the next three, for its whole 40 s, and Rake for 9 (The Drowned City, 30 Dec).
+-- With both IDs known it stays: turn back to the first and its Rake still counts. A roar lands on all of them round you.
+local ROUND_YOU = { ["Demoralizing Roar"] = true }
+function A.ForgetLastTarget(guid)
+    for name, e in pairs(debuffs) do
+        if not (e.guid and guid) and not ROUND_YOU[name] then debuffs[name] = nil end
+    end
+end
+ns:On("PLAYER_TARGET_CHANGED", function() A.ForgetLastTarget(Safe(UnitGUID("target"))) end)
 
 function A.Debuff(unit, name)
     local guid = Safe(UnitGUID(unit))

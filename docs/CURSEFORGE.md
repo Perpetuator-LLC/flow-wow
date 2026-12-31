@@ -3,7 +3,7 @@ The CurseForge project description for Flow (unfettered), project 1790624. Every
 line of dashes is pasted into the site by the maintainer: authors.curseforge.com, the project,
 Description, editor set to Markdown (docs/PUBLISHING.md). Keep it short enough to read on the
 page: a new feature goes at the top of "New lately" and an old line drops off its end;
-docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.83.
+docs/FEATURES.md is the full index and README.md tells each at length. Last matched to 26.53.84.
 -->
 
 ----------------------------------------------------------------------------------------------
@@ -26,6 +26,7 @@ each marked "not checked in game yet": reports are very welcome.
 
 ## New lately
 
+- **Better advice for a cat in a group:** Rake whenever its bleed is missing, Faerie Fire while your energy comes back, Cower if your target turns on you, and no more "turn bear" because your tank has several enemies. For every class, "several on you" in a group now means on you (not checked in game yet).
 - **Who takes care of the curses and poisons?** Tick Dispels in Flow Meters' right-click menu: how many each person took off, and with which spells (not checked in game yet).
 - **What to drop when your bags are nearly full:** with four slots free or fewer, a small amber x marks each stack worth 10 silver or less that Flow would sell anyway, and an X in an amber box the cheapest. Point at one for its worth. Flow throws nothing away by itself (not checked in game yet).
 - **Withdraw is your bank, as a grid:** in Flow Banker, green comes out and grey stays; click a thing to switch it, and the button says how many stacks it takes. What you take out isn't put back by the next Deposit. What you chose to sell or keep has a page of its own, behind the Flow Seller's Overrides button (not checked in game yet).
@@ -107,7 +108,6 @@ each marked "not checked in game yet": reports are very welcome.
 - **Read a quest in Flow Quest Log:** Text on a quest's row, or a step card's link, shows the giver's whole text, what to do with your progress and the rewards beside the list; it follows the row you click (not checked in game yet).
 - **Quests beside you first, and why one isn't on your route:** quests right where you stand go before a step a long way off when leaving them would mean walking back; open a quest Flow left off and one line says why and what changes it; a zone you tick has its quests on the route within seconds (not checked in game yet).
 - **Professions mode:** tick Fishing, any other professions or all of them, and your whole route is raising them, with no quests until you stop it: the nearest water your skill can fish, the trainer when you can train, what to gather and make (not checked in game yet).
-- **What a buff does, when you point at it:** Flow Buffs and the buffs and debuffs on Flow Unit Frames show the game's own tooltip, with the time left counting down (not checked in game yet).
 
 The full list, with where to click: [every feature](https://github.com/Perpetuator-LLC/flow-wow/blob/main/docs/FEATURES.md).
 

@@ -10,34 +10,41 @@ local _, ns = ...
 local F = {}
 ns.fight = F
 
--- Enemies near you that are in combat, counted from nameplates.
+-- Enemies near you that are in combat, counted from nameplates: how many you're fighting (you're on their threat list),
+-- and how many of those are on you (threat 2 or 3). In a group the first counts what your tank holds too (26.53.84).
 local function enemyPlatesInCombat()
-    if not C_NamePlate or not C_NamePlate.GetNamePlates then return 0 end
-    local n = 0
+    if not C_NamePlate or not C_NamePlate.GetNamePlates then return 0, 0 end
+    local n, onYou = 0, 0
     for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
         local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
         -- Count only enemies fighting YOU, not ones fighting other players.
         if unit and UnitCanAttack("player", unit) and UnitAffectingCombat(unit) then
-            local mine
+            local mine, on
             if UnitThreatSituation then
-                mine = ns.api.Safe(UnitThreatSituation("player", unit)) ~= nil
+                local status = ns.api.Safe(UnitThreatSituation("player", unit))
+                mine, on = status ~= nil, ns.groupFight.IsOn(status)
             else
                 mine = UnitIsUnit(unit .. "target", "player")
+                on = mine
             end
             if mine then n = n + 1 end
+            if on then onYou = onYou + 1 end
         end
     end
-    return n
+    return n, onYou
 end
 
 function F:Info()
     local hasTarget = UnitExists("target") and UnitCanAttack("player", "target")
+    local hitYou = ns.tracker and ns.tracker:AttackerCount() or 0
+    local fighting, onYou = enemyPlatesInCombat()
     return {
         classification = hasTarget and UnitClassification("target") or nil,
         targetLevel = hasTarget and UnitLevel("target") or nil,
         playerLevel = UnitLevel("player"),
         bossFrame = UnitExists("boss1"),
-        attackers = math.max(ns.tracker and ns.tracker:AttackerCount() or 0, enemyPlatesInCombat()),
+        attackers = math.max(hitYou, fighting),
+        onYou = math.max(hitYou, onYou),
         inGroup = IsInGroup and IsInGroup() or (GetNumPartyMembers and GetNumPartyMembers() > 0),
         inInstance = select(2, ns.inside.Where()) ~= "none",
     }

@@ -24,6 +24,8 @@ told in full under Features below. [docs/FEATURES.md](docs/FEATURES.md) is the w
 where to click and the version it came in; [docs/RELEASE-NOTES.md](docs/RELEASE-NOTES.md) is the summary of each
 release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 
+- **Better advice for a cat in a group** (26.53.84, not checked in game yet): Rake comes up whenever its bleed is missing, Faerie Fire while your energy comes back, and Flow no longer tells
+  you to turn bear because your tank has several enemies on them. If your target turns on you, it says Cower. For every class, "several on you" in a group now means on you.
 - **Who takes care of the curses and poisons?** (26.53.83, not checked in game yet): right-click Flow Meters and tick Dispels for how many curses, poisons, diseases and magic effects each person took off, in a fight,
   over all fights or a whole run. Point at the meters for the spells.
 - **What to drop when your bags are nearly full** (26.53.82, not checked in game yet): with four slots free or fewer, a small amber x marks each stack worth 10 silver or less in all that
@@ -1153,7 +1155,8 @@ Older news (Flow Quest Log and Flow Quest Line, escorts, rival quests, the recip
   they read over any ground (`/flow errorband`).
 - **Several enemies on you**: with three or more on you the target button's icon shows your class's
   way out before more heals (a druid: War Stomp, Rejuvenation, Bear Form, then Demoralizing Roar and
-  Swipe). A class adds its own with `overwhelmed` in its rotation.
+  Swipe). In a group, unless you tank, only the enemies on you count, not all your tank holds, and with a
+  tank there a druid isn't told to turn bear (26.53.84). A class adds its own with `overwhelmed` in its rotation.
 - **Training is on your route** (26.53.42): the Trainers tick decides, not how profession steps show. In a town with a trainer it
   comes before you leave; elsewhere it waits until the route passes one, unless the profession is at its cap.
 - **What to do with each profession** (0.35.1025): one choice on each profession's row in Flow

@@ -18,12 +18,7 @@ local function caster()
     return f == nil or f == "Moonkin Form"
 end
 local function inAnimal() return inCat() or inBear() end
--- Prowling (stealthed). The game may hide the answer: then "no".
-local function stealthed()
-    if not IsStealthed then return false end
-    local ok, hidden = pcall(IsStealthed)
-    return ok and A.Safe(hidden) == true
-end
+local function stealthed() return ns.rotation.Stealthed() end   -- (prowling)
 -- What to open with from stealth, the best you know first. Ravage and Shred
 -- only land from behind the mob; Pounce stuns from anywhere. Below those
 -- levels it's Rake: the bleed starts ticking while you Claw.
@@ -101,15 +96,43 @@ local melee = {
 }
 
 -- Pure: is Faerie Fire asked for? s = { cat (in Cat Form), inCombat, stealthed,
--- missing (not on the target), usable (the game will cast it now) }.
+-- missing (not on the target), usable (the game will cast it now), ttd (seconds it has left to live, nil: not known) }.
+ns.DRUID_FF_LIVES = 5     -- one with less left isn't worth the press
 function ns.DruidFaerieFire(s)
-    return (s.cat and s.inCombat and not s.stealthed and s.missing and s.usable) and true or false
+    return (s.cat and s.inCombat and not s.stealthed and s.missing and s.usable and (s.ttd or math.huge) >= ns.DRUID_FF_LIVES) and true or false
+end
+-- Pure: Rake? missing: yours isn't on it; ttd: seconds it has left (nil: not known). Its hit alone is less for the energy
+-- than Claw's; with one tick (3 s) it's more.
+ns.DRUID_RAKE_TICK = 3
+function ns.DruidRake(missing, ttd) return (missing and (ttd or math.huge) >= ns.DRUID_RAKE_TICK) and true or false end
+-- Pure: give your target back to the tank? s = { inCombat, onYou (true: it's on you), hurt (E.hurt: seconds of being hit),
+-- low (the low-health warning) }. Not for one that only looked round: it has to be hurting you.
+ns.DRUID_COWER_HURT = 3
+function ns.DruidCower(s)
+    return (s.inCombat and s.onYou == true and (s.low == true or (s.hurt or 0) >= ns.DRUID_COWER_HURT)) and true or false
+end
+-- Pure: Shred instead of Claw, outside stealth? It lands only from behind, and no add-on can tell which way an enemy faces:
+-- in a group, one that's on somebody else mostly has its back to you. And only where it gives more for the energy. Measured
+-- 27 to 30 Dec 2026: Shred hits 1.13 times as hard as Claw (138 against 122) and costs 60 against 45, so it doesn't; with
+-- the talent that makes it cheaper it does (50 or less). The costs are the game's own, read now.
+-- s = { group, onYou (false: on somebody else; nil: not said), notBehind (it just failed on this one), shred, claw (costs) }
+ns.DRUID_SHRED_HIT = 1.13
+function ns.DruidShred(s)
+    if not (s.group and s.onYou == false) or s.notBehind then return false end
+    if not (s.shred and s.claw) or s.shred <= 0 or s.claw <= 0 then return false end   -- (0: the next one is free)
+    return s.shred <= s.claw * ns.DRUID_SHRED_HIT
+end
+local function shredNow(c)
+    local GF = ns.groupFight
+    local function cost(spell) local p = ns.powerBar.CostOf(spell); return p and p.known or nil end
+    if not (c.inCombat and c.inGroup) or GF.notBehind then return false end
+    return ns.DruidShred({ group = true, onYou = GF.TargetOnYou(), notBehind = GF.notBehind, shred = cost("Shred"), claw = cost("Claw") })
 end
 local function faerieFire(c, spell)
     if not inCat() then return false end
     local usable = A.Usable(spell)
     return ns.DruidFaerieFire({ cat = true, inCombat = c.inCombat, stealthed = stealthed(),
-        missing = missingOnTarget("Faerie Fire") and missingOnTarget("Faerie Fire (Feral)"), usable = usable == true })
+        missing = missingOnTarget("Faerie Fire") and missingOnTarget("Faerie Fire (Feral)"), usable = usable == true, ttd = c.targetTTD })
 end
 
 local cat = {
@@ -122,23 +145,34 @@ local cat = {
       when = function(c) return c.hostile and inCat() and stealthed() end },
     { spell = "Shred", target = true, reason = "Open from stealth (from behind the mob)",
       when = function(c) return c.hostile and inCat() and stealthed() end },
+    -- (26.53.84) It turned on you though somebody tanks: give it back. Cheap (20 energy), and you hit on.
+    { spell = "Cower", target = true, patience = true, reason = "It's on you, not on your tank: Cower sends it back",
+      when = function(c)
+          return c.hostile and inCat() and not stealthed() and ns.DruidCower({ inCombat = c.inCombat, onYou = ns.groupFight.TargetOnYou(),
+              hurt = c.engine.hurt, low = c.lowHealth }) and ns.groupFight.Tanked(c)
+      end },
     { spell = "Ferocious Bite", target = true, reason = "Spend 4+ combo points",
       when = function(c) return c.hostile and inCat() and A.ComboPoints() >= 4 end },
-    -- Faerie Fire right after the opener (0.35.462): "I hit them from behind,
-    -- and then I almost always immediately want Faerie Fire on ... that'll
-    -- lower their armor", then Rake, Claw to 4 points, Ferocious Bite. Only
-    -- when the game will cast it in this form (ns.DruidFaerieFire).
-    { spell = "Faerie Fire (Feral)", target = true, reason = "Faerie Fire: its armour down for every hit that follows",
-      when = function(c) return c.hostile and faerieFire(c, "Faerie Fire (Feral)") end },
-    { spell = "Faerie Fire", target = true, reason = "Faerie Fire: its armour down for every hit that follows",
-      when = function(c) return c.hostile and not c.engine:Knows("Faerie Fire (Feral)") and faerieFire(c, "Faerie Fire") end },
     { spell = "Rip", target = true, reason = "Spend combo points (bleed)",
       when = function(c)
           return c.hostile and inCat() and A.ComboPoints() >= 4 and not c.engine:Knows("Ferocious Bite")
               and missingOnTarget("Rip")
       end },
+    -- Rake, then Faerie Fire (26.53.84). Faerie Fire stood first (0.35.462: "I hit them from behind, and then I almost
+    -- always immediately want Faerie Fire on ... that'll lower their armor"). It costs no energy, so it was always ready,
+    -- and one not pressed hid Rake for the rest of the fight: 38% of all that was shown, Rake 5% (The Drowned City, 30 Dec).
+    -- Rake is the most damage for its energy a cat has (about 376 for 40, Claw 153 for 45), and after an opener you have the
+    -- energy for just that; Faerie Fire then goes on while your energy comes back, so it costs you nothing. It's still
+    -- worth a press: 7 to 9% more from everyone's weapons. Not on one about to die, and only when the game will cast it in
+    -- this form (ns.DruidFaerieFire).
     { spell = "Rake", target = true, reason = "Rake bleed missing",
-      when = function(c) return c.hostile and inCat() and missingOnTarget("Rake") end },
+      when = function(c) return c.hostile and inCat() and ns.DruidRake(missingOnTarget("Rake"), c.targetTTD) end },
+    { spell = "Faerie Fire (Feral)", target = true, patience = true, reason = "Faerie Fire: its armour down for every hit that follows",
+      when = function(c) return c.hostile and faerieFire(c, "Faerie Fire (Feral)") end },
+    { spell = "Faerie Fire", target = true, patience = true, reason = "Faerie Fire: its armour down for every hit that follows",
+      when = function(c) return c.hostile and not c.engine:Knows("Faerie Fire (Feral)") and faerieFire(c, "Faerie Fire") end },
+    { spell = "Shred", target = true, reason = "Behind it: more for your energy than Claw",
+      when = function(c) return c.hostile and inCat() and not stealthed() and shredNow(c) end },
     { spell = "Claw", target = true, reason = "Build combo points",
       when = function(c) return c.hostile and inCat() end },
 }
@@ -222,6 +256,9 @@ local roots = {
 -- shown: no heal in Bear Form with the low-health warning on for 53 s. The
 -- engine now moves on from advice that isn't taken, and the badly-hurt
 -- steps come first.)
+-- (26.53.84) "On you" is what it says now: in a group, what your tank holds isn't counted (Fight/GroupFight.lua). With a
+-- tank there nobody who isn't one is told to turn bear, however many are on them: a cat gives them back (Cower, in the cat
+-- list) and hits on, a healer heals. The stun, the roots and the heals stay: they're only asked for with three on you.
 -- The parts are pure, so they can be checked without a fight.
 ns.DRUID_BAD_HURT = 40   -- Flow's estimate of how hurt you are (Engine E.hurt), from here "badly"
 local function formName()
@@ -239,7 +276,7 @@ local function badlyHurt(c) return not c.healer and badly(c) end
 function ns.DruidStomp(form) return form == "caster" end
 function ns.DruidGrasp(form, hasGrasp) return form == "caster" and not hasGrasp end
 function ns.DruidPreHot(form, bad, hasRejuv) return form == "caster" and not bad and not hasRejuv end
-function ns.DruidToBear(form, bad) return (form == "caster" or form == "cat") and not bad end
+function ns.DruidToBear(form, bad, tanked) return (form == "caster" or form == "cat") and not bad and not tanked end
 function ns.DruidBash(form, bad) return form == "bear" and bad == true end
 function ns.DruidShiftHeal(form, bad) return (form == "bear" or form == "cat") and bad == true end
 function ns.DruidRoar(form, bad, missing) return form == "bear" and not bad and missing == true end
@@ -256,12 +293,12 @@ local overwhelmed = {
       when = function(c) return ns.DruidShiftHeal(formName(), badly(c)) and needBuff("Regrowth", 3) end },
     { spell = "Healing Touch", kind = "heal", shift = true, reason = "Badly hurt: heal now (casting it takes you out of the form)",
       when = function(c) return ns.DruidShiftHeal(formName(), badly(c)) end },
-    { spell = "Rejuvenation", kind = "heal", reason = "Several on you: a heal that keeps ticking in Bear Form",
+    { spell = "Rejuvenation", kind = "heal", reason = "Several on you: a heal that keeps ticking",
       when = function(c) return ns.DruidPreHot(formName(), badlyHurt(c), not needBuff("Rejuvenation", 2)) end },
     { spell = "Dire Bear Form", kind = "buff", reason = "Several on you: Bear Form takes far less damage",
-      when = function(c) return ns.DruidToBear(formName(), badlyHurt(c)) end },
+      when = function(c) return ns.DruidToBear(formName(), badlyHurt(c), ns.groupFight.Tanked(c)) end },
     { spell = "Bear Form", kind = "buff", reason = "Several on you: Bear Form takes far less damage",
-      when = function(c) return ns.DruidToBear(formName(), badlyHurt(c)) and not c.engine:Knows("Dire Bear Form") end },
+      when = function(c) return ns.DruidToBear(formName(), badlyHurt(c), ns.groupFight.Tanked(c)) and not c.engine:Knows("Dire Bear Form") end },
     { spell = "Demoralizing Roar", reason = "Several on you: weaken all of them",
       when = function(c) return c.hostile and ns.DruidRoar(formName(), badlyHurt(c), missingOnTarget("Demoralizing Roar")) end },
     { spell = "Swipe", target = true, reason = "Several on you: hit them all",
@@ -307,11 +344,14 @@ local function guide(e)
     if k("Cat Form") then
         add("Cat Form (fastest kills, no mana):")
         if k("Prowl") and k("Shred") then add("  - Prowl, get behind it, Shred (the key holds it while you prowl; it never turns auto attack on).") end
-        if k("Faerie Fire") then add("  1. Faerie Fire (Alt + key): its armour down.") end
-        if k("Rake") then add("  2. Rake.") end
+        if k("Rake") then add("  1. Rake first, and again when it runs out (9 s): the most damage for your energy.") end
+        if k("Faerie Fire") then add("  2. Faerie Fire while your energy comes back (it costs none): its armour down.") end
         if k("Claw") then add("  3. Claw to build combo points (the cast key stays on Claw).") end
         if k("Ferocious Bite") then add("  4. Ferocious Bite at 4-5 combo points.")
         elseif k("Rip") then add("  4. Rip at 4-5 combo points.") end
+        if k("Rake") then add("  - Several enemies: Rake each one you turn to, they bleed on while you hit the next.") end
+        if k("Shred") then add("  - Shred in a fight only when it costs little more than Claw (the talent that makes it cheaper): Flow says so.") end
+        if k("Cower") then add("  - In a group, your target turns on you: Cower, and the tank has it back.") end
     end
     add("Healing (caster form):")
     if k("Rejuvenation") then add("  - Rejuvenation after a fight (instant, heals over time).") end

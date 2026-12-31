@@ -22942,6 +22942,7 @@ ns:Register("test", "rotation: with several enemies on you a druid is told War S
     t:ok(ns.DruidToBear("caster", false) and ns.DruidToBear("cat", false), "then Bear Form, from caster or cat")
     t:ok(not ns.DruidToBear("caster", true), "badly hurt in caster form: heal first, bear after")
     t:ok(not ns.DruidToBear("bear", false), "in Bear Form already: no")
+    t:ok(not ns.DruidToBear("cat", false, true) and not ns.DruidToBear("caster", false, true), "somebody tanks for you: no (26.53.84)")
     t:ok(ns.DruidBash("bear", true) and not ns.DruidBash("bear", false), "Bash: a bear that's badly hurt")
     t:ok(ns.DruidGrasp("caster", false) and not ns.DruidGrasp("caster", true) and not ns.DruidGrasp("bear", false), "Nature's Grasp: in caster form, when it isn't up")
     t:ok(ns.DruidShiftHeal("bear", true) and ns.DruidShiftHeal("cat", true), "badly hurt in a form: a heal, which leaves the form")
@@ -23881,13 +23882,13 @@ ns:Register("test", "rotation: prowling, the first press is the opener, never au
     t:eq(type(E.Stealthed()), "boolean", "whether you're stealthed can be asked")
     local druid = ns:Get("rotation", "DRUID")
     if not druid then return end
-    -- The cat's order: opener, finisher at 4, Faerie Fire, Rake, Claw.
+    -- The cat's order: opener, finisher at 4, Rake, Faerie Fire, Claw (26.53.84: Rake first).
     local at = {}
     for i, r in ipairs(druid.priority) do at[r.spell] = at[r.spell] or i end
     t:ok(at["Shred"] and at["Faerie Fire"] and at["Rake"] and at["Claw"], "Shred, Faerie Fire, Rake and Claw are all in the list")
     t:ok(at["Shred"] < at["Faerie Fire"], "the opener before Faerie Fire")
     t:ok(at["Faerie Fire (Feral)"] < at["Faerie Fire"], "the feral one first when you know it")
-    t:ok(at["Faerie Fire"] < at["Rake"] and at["Rake"] < at["Claw"], "then Faerie Fire, Rake, Claw")
+    t:ok(at["Rake"] < at["Faerie Fire (Feral)"] and at["Faerie Fire"] < at["Claw"], "then Rake, Faerie Fire, Claw")
     t:ok(at["Ferocious Bite"] < at["Claw"], "and the bite ahead of another Claw at 4 points")
     -- Pure: when Faerie Fire is asked for.
     local F = ns.DruidFaerieFire

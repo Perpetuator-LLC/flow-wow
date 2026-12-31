@@ -125,6 +125,8 @@ function E:Context()
     if hostile and not inCombat then near = ns.buffCycle.EnemyNear() end   -- (26.53.4: true, false, nil = not said)
     return {
         attackers = info and tonumber(info.attackers) or 0,
+        onYou = info and tonumber(info.onYou) or nil,   -- (26.53.84: those of them that are on you, GroupFight.lua)
+        inGroup = info and info.inGroup and true or false,
         hp = hp,
         maxHp = maxHp,
         hpPct = maxHp > 0 and hp / maxHp or 1,
@@ -1160,7 +1162,9 @@ end
 -- now: the time (nil: the game's; tests give their own).
 function E:Overwhelmed(ctx, def, now)
     local list = def and def.overwhelmed
-    if not (list and E.IsOverwhelmed(ctx.inCombat and true or false, ctx.attackers, def.overwhelmedAt, E.OverwhelmedOn())) then
+    -- (26.53.84) In a group, for anyone who isn't tanking: how many are on you, not how many your tank holds.
+    local many = list and ns.groupFight.OnYou(ctx, def) or 0
+    if not (list and E.IsOverwhelmed(ctx.inCombat and true or false, many, def.overwhelmedAt, E.OverwhelmedOn())) then
         E.overwhelmedSaid = nil
         owForget()
         return nil
@@ -1182,9 +1186,9 @@ function E:Overwhelmed(ctx, def, now)
                 ow.last, ow.at = spell, now
                 if E.overwhelmedSaid ~= spell then
                     E.overwhelmedSaid = spell
-                    ns:Log("rotation", string.format("several on you (%d): advising %s", ctx.attackers or 0, tostring(spell)))
+                    ns:Log("rotation", string.format("several on you (%d): advising %s", many, tostring(spell)))
                 end
-                return suggest(rule, ctx, string.format(" (%d on you)", ctx.attackers or 0))
+                return suggest(rule, ctx, string.format(" (%d on you)", many))
             end
             -- Shown and not pressed: the next piece of advice gets its turn.
             ow.rest[spell], ow.shown[spell] = now + E.OW_REST, nil
@@ -1194,6 +1198,47 @@ function E:Overwhelmed(ctx, def, now)
     end
     ow.last = nil
     return nil
+end
+
+-- (26.53.84) The same for a rule of the usual list that says `patience`: a spell that costs nothing of what you fight with
+-- (a cat's Faerie Fire costs no energy) is always ready, so one you don't press would hide all that comes after it: 25 of
+-- 39 s of a fight. Shown E.OW_PATIENCE seconds in all and not cast, it steps aside for E.OW_REST. Your cast of it, another
+-- target and a new fight start it over.
+E.turns = {}   -- [spell] = { shown, at, rest }
+-- Pure: may this one be shown now? (Asked each time it would be, and counts that as shown.)
+function E.TakeTurn(turns, spell, now)
+    local t = turns[spell]
+    if not t then t = { shown = 0 }; turns[spell] = t end
+    if t.rest and t.rest > now then return false end
+    if t.at and now - t.at <= E.OW_GAP then t.shown = t.shown + (now - t.at) end
+    t.at = now
+    if not E.OutOfPatience(t.shown) then return true end
+    t.shown, t.at, t.rest = 0, nil, now + E.OW_REST
+    return false
+end
+ns:On("PLAYER_TARGET_CHANGED", function() wipe(E.turns) end)
+ns:On("PLAYER_REGEN_DISABLED", function() wipe(E.turns) end)
+ns:Register("testAside", "rotation turns", { of = function() return E end, empty = { "turns" } })
+
+-- (26.53.84) Nothing ready, only because your energy isn't back yet: what comes next, before you have it. The key's own
+-- spell is on the icon already then, greyed; so this speaks up only for another one (Rake, while you press Claw: pressed
+-- on, Claw takes the energy Rake was waiting for). Energy comes back by itself in a second or two; mana and rage don't.
+E.ENERGY = 3
+function E.OnEnergy() return A.Safe(UnitPowerType("player")) == E.ENERGY end
+function E:WaitingFor(list, ctx, held)
+    for _, rule in ipairs(list or {}) do
+        if rule.target and rule.kind ~= "buff" and self:Knows(rule.spell) then
+            local okW, w = true, true
+            if rule.when then okW, w = pcall(rule.when, ctx) end
+            local _, short = A.Usable(rule.spell)
+            if okW and w and short == true and A.Cooldown(rule.spell) <= A.Latency() and A.InRange(rule.spell, "target") then
+                if rule.spell == held then return nil end
+                local s = suggest(rule, ctx, " (next, as soon as you have the energy)")
+                s.waiting = true
+                return s
+            end
+        end
+    end
 end
 
 -- (0.35.805) By part in /flow perf: choosing the spell was 3.3 ms/s and 204 KB/s of garbage, the most
@@ -1285,7 +1330,8 @@ function E:Choose()
             end
             i = j
         else
-            if ruleReady(self, rule, ctx) then return suggest(rule, ctx) end
+            if ruleReady(self, rule, ctx)
+                and (not (rule.patience and ctx.inCombat) or E.TakeTurn(E.turns, rule.spell, GetTime())) then return suggest(rule, ctx) end
             i = i + 1
         end
     end
@@ -1299,6 +1345,11 @@ function E:Choose()
     if ctx.hostile then
         local far = self:FarOpener(list, ctx)
         if far then return far end
+        if ctx.inCombat and E.OnEnergy() then
+            local key = ns.cast and ns.cast.Held and ns.cast:Held() or nil
+            local soon = self:WaitingFor(list, ctx, key and key.spell)
+            if soon then return soon end
+        end
     end
     -- Nothing for you to press. A friendly player targeted: your buffs for
     -- them, then a heal.
@@ -2013,6 +2064,8 @@ function E:Explain()
     end
     out[#out + 1] = string.format("Fight type %s, hostile target %s, in combat %s, health %s/%s",
         ctx.fightType, tostring(ctx.hostile), tostring(ctx.inCombat), tostring(ctx.hp), tostring(ctx.maxHp))
+    out[#out + 1] = string.format("Enemies: %d in your fight, %s on you; in a group %s, someone else tanks %s; not behind your target: %s", ctx.attackers,
+        tostring(ctx.onYou or "?"), tostring(ctx.inGroup), tostring(ns.groupFight.Tanked(ctx)), tostring(ns.groupFight.notBehind))
     local H = E.HURT
     out[#out + 1] = string.format("Hurt estimate: %.0f s of hits (heals out of a fight at %d+, big heal at %d+; in a fight HoT at %d+, heal at %d+); an enemy on you now: %s",
         E.hurt, H.outStart, H.outBig, H.inHot, H.inHeal, tostring(E.BeingHit()))
@@ -2283,6 +2336,7 @@ function E.OnOwnCast(unit, _, spellID)
     local name = A.SpellInfo(A.Safe(spellID) or 0)   -- (the name: the same for every rank)
     if not name then return end
     E.OverwhelmedCast(name)
+    E.turns[name] = nil
     if known[name] and E.CostsMana(name) then E.spent = math.min(E.SPENT.max, E.spent + 1) end
 end
 ns:On("UNIT_SPELLCAST_SUCCEEDED", E.OnOwnCast)

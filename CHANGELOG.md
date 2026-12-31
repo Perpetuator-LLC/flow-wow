@@ -1,5 +1,18 @@
 # Changelog
 
+## 26.53.84
+
+Not checked in game yet:
+
+- **Cat Form in a group: Rake comes up whenever its bleed is missing.** The order in a fight is now Ferocious Bite (or Rip) at 4 combo points, Rake, Faerie Fire, Claw. Faerie Fire stood before Rake. It costs no energy, so it was always ready, and one you didn't press hid Rake for the rest of the fight: Faerie Fire was 38% of all that was shown in a dungeon, Rake 5%.
+- **Faerie Fire goes on while your energy comes back.** It's worth a press on an enemy that lives (7 to 9% more from everyone's weapons), so it's still advised, but not on one with less than 5 seconds left, and it steps aside for a while when you don't press it.
+- **A new target counts as new in a dungeon.** The game hides there which enemy you're on and what's on it, so the Rake or Faerie Fire you put on the last one counted for the next ones too. Turn back to an enemy in a dungeon and Flow no longer knows about your Rake on it.
+- **No Dire Bear Form because your tank has several enemies.** In a group "several on you" now counts the ones that are on you, not the whole pull, for every class; War Stomp, Nature's Grasp and Rejuvenation went by the same count. With someone else tanking, a druid is never told to turn bear. Alone, while you tank, or in a group without a tank, all is as it was.
+- **It turned on you? Cower.** In a group with a tank, when your target is on you and has been hurting you for 3 seconds, or your health is low, Cower comes first, so the tank has it back.
+- **Rake is named while you wait for it.** With too little energy for anything, the icon shows Rake if that's next, so Claw doesn't take the energy.
+- **Shred in a fight only where it gives more for your energy than Claw.** At its usual price it doesn't, from behind either. With the talent that makes it cheaper Flow shows it in a group while your target is on someone else, and goes back to Claw on that target once the game says you must be behind it.
+- `/flow rot why` says how many enemies are in your fight, how many are on you, and whether someone else tanks. `/flow rot guide` has the new order.
+
 ## 26.53.83
 
 Not checked in game yet:

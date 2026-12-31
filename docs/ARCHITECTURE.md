@@ -136,6 +136,15 @@ Events: `ns:On(event, fn)`. Saved data ready: `ns:OnLoad(fn(db))`. Slash subcomm
 
 A rotation may carry `overwhelmed`: rules like its priority list, tried (ahead of the heals) while
 `E.OVERWHELMED` or more enemies are on you (`overwhelmedAt` for its own number). See the druid's.
+(26.53.84) In a group, for anyone who isn't tanking, "on you" is what the game's threat status says (2 or 3), not every enemy
+you're in a fight with: `Modules/Fight/GroupFight.lua`, `ns.groupFight`. A rule may also ask it `Tanked(c)` (someone else in the
+group tanks, by role or Bear Form), `TargetOnYou()` (true, false, or nil when the game doesn't say) and read `notBehind` (the game
+said "You must be behind your target" to your last try on this one). It has no timer: it's asked while a spell is chosen.
+A rule of the priority list may say `patience = true`: shown 3 s in a fight and not pressed, it steps aside for 12 s
+(`E.TakeTurn`). Give it to a spell that costs nothing of what the class fights with: it's always ready, so not pressed it
+would hide every rule after it (a cat's Faerie Fire hid Rake). With too little energy for anything, `E:WaitingFor` names the first
+rule that waits only for energy, unless the key holds that one. In a dungeon the game hides the target's ID and effects, so
+what Flow remembers casting on a target (`A.DebuffFromMemory`) is dropped when you change target (`A.ForgetLastTarget`).
 A rule shown 3 s since you last cast its spell steps aside for 12 s (`E.OW_PATIENCE`, `E.OW_REST`; 26.53.34). One whose spell leaves
 something behind has only its first cast counted while that's missing: the engine knows it by `hots`, `lingers`, `kind = "buff"` or
 `A.DebuffLasts` (Compat.lua), so add a new class's debuffs there.

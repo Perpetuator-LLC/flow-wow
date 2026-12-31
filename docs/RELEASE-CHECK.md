@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.83; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.84; unchecked)
+- [ ] (26.53.84) In Cat Form in a dungeon with a tank, several enemies in the fight. **See:** Rake soon after you turn to each enemy, Faerie Fire after it and not for more than a few seconds, then Claw, Ferocious Bite at 4 points. Never Dire Bear Form or War Stomp while they're all on the tank. **(unchecked)**
+- [ ] (26.53.84) There, let your target turn on you for a few seconds. **See:** Cower, "It's on you, not on your tank". Press it, or leave it. **See:** it goes after a few seconds either way. **(unchecked)**
+- [ ] (26.53.84) Out of energy with no Rake on your target. **See:** Rake on the icon with "next, as soon as you have the energy", not Claw. **(unchecked)**
+- [ ] (26.53.84) Alone, pull three. **See:** Dire Bear Form and the rest are advised as before. **(unchecked)**
+- [ ] (26.53.84) `/flow rot why` in one of those fights. **See:** the line "Enemies:" has how many are on you, and "someone else tanks true". **(unchecked)**
 - [ ] (26.53.83) In a group with someone who can cure, right-click Flow Meters and tick Dispels. **See:** one more meter, "no dispels yet"; after a fight where a poison or curse was taken off, who did it and how many. Point at the meters. **See:** under Dispels
   each person with their spells. Are they the spells cast (Purify) or what was taken off (Poisonous Stab)? The diagnostics' "meters" section has the same with spell numbers. **(unchecked)**
 - [ ] (26.53.83) In a group with a shaman or a priest, take a good effect off an enemy (Purge, Dispel Magic). **See:** whether the count goes up; the tooltip only says it may. **(unchecked)**
