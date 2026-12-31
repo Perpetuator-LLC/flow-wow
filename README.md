@@ -87,7 +87,7 @@ release, and [CHANGELOG.md](CHANGELOG.md) has every version.
 - **"What's next?" inside a dungeon** (26.53.33, not checked in game yet): on the small panel in the arrow's place. One press names your next step outside and
   the ways to it, the quickest first: run out, your hearthstone, a travel spell, a portal to ask your group's mage for, with the quests you can hand in where each one lands.
 - **Next to nothing runs in a dungeon but what you use there** (26.53.32, not checked in game yet): your route, trails, profession plans and improvements wait until you're out, and your bags are judged only for
-  what you loot. Buttons, heals, threat bars and meters are as they were.
+  what you loot. Buttons, heals, threat bars and meters are as they were. Out of a fight with no enemy targeted, there and everywhere, the buttons look once a second and at once when something happens (26.53.88).
 - **Escorts wait for you** (26.53.31, not checked in game yet): a quest that starts an escort or a fight the moment it's accepted is never accepted for you. Its page stays open,
   with a line saying why, until you press Accept. The NPC's other quests are taken first, as before.
 - **Tanks keep tanking** (26.53.30, not checked in game yet): in a fight with a healer of your group near, Flow suggests your tanking spells, not a heal of yours that

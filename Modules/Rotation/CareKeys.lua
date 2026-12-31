@@ -670,7 +670,7 @@ end
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function()
     if not InCombatLockdown() and not ns.firstUp.Holds() then pcall(K.Apply) end
-end, 0.5)
+end, ns.calm.Gap(0.5))
 -- (FirstUp.lua) What each press casts, as plain values, and put back as at a pull: every press bound, empty ones too.
 function K.Keep()
     local casts, out = K.Active() and K.Casts(), {}
@@ -769,6 +769,4 @@ function K.PaintStatus(now)
     return n
 end
 K._icons = icons   -- (tests)
-if C_Timer and C_Timer.NewTicker then
-    ns.perf.NewTicker(K.STATUS_EVERY, function() pcall(K.PaintStatus) end)
-end
+ns.perf.SetOnUpdate(CreateFrame("Frame"), function() pcall(K.PaintStatus) end, ns.calm.Gap(K.STATUS_EVERY))

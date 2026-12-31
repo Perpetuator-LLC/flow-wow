@@ -184,14 +184,10 @@ end)
 ns:On("PLAYER_REGEN_DISABLED", function() CB.Stop("a fight started") end)
 -- And whatever else ends it without a word: nothing cast for a while. Also
 -- keeps the time left counting down.
-local watch, acc = CreateFrame("Frame"), 0
-ns.perf.SetOnUpdate(watch, function(_, dt)
+ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
     if not batch then return end
-    acc = acc + dt
-    if acc < 0.25 then return end
-    acc = 0
     local casting = ns.api.Casting and ns.api.Casting() or nil
     if casting then batch.lastAt = GetTime() end
     if CB.Stalled(batch, GetTime(), casting ~= nil) then CB.Stop("nothing made for " .. CB.IDLE .. " s") return end
     if bar and bar:IsShown() and not batch.stopped and batch.done < batch.total then CB.SetText(bar, CB.Text(batch, GetTime())) end
-end)
+end, 0.25)

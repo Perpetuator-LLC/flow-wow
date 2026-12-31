@@ -361,14 +361,9 @@ function MB.Tick()
     if b.ck ~= ck then b.ck = ck; pcall(b.Draw, b) end
 end
 ns:OnLoad(function()
-    local acc = 0
-    local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        acc = acc + dt
-        if acc < 0.5 then return end
-        acc = 0
+    ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
         if WorldMapFrame and WorldMapFrame:IsShown() then pcall(MB.Tick) end
-    end)
+    end, 0.5)
     -- the minimap button, if you ticked it, is there from login (the tick above only runs with the map open)
     C_Timer.After(2, function()
         if MB.DungeonMinimapOn() then pcall(function() MB.DungeonMinimap():Show() end) end

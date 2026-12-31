@@ -106,7 +106,13 @@ function CE.Draw(p, name, blue, faces, visible, fallback)
     for b in pairs(up) do if not want[b] then b:Hide() end end
     up = want
 end
-ns.perf.SetOnUpdate(driver, function()
+-- (26.53.88) It looks every frame only while you cast or a cooldown runs, and a moment after either began: with nothing
+-- to draw its frame is hidden, so it doesn't run at all.
+CE.AWAKE = 0.5
+local awakeTill = 0
+function CE.Wake() awakeTill = GetTime() + CE.AWAKE; driver:Show() end
+function CE.Awake() return driver:IsShown() end
+function CE.Look()
     local SQ, now = ns.spellQueue, GetTime()
     local s, e, channel, name = CE.Now()
     local p = CE.Progress(s, e, now * 1000, channel)
@@ -119,4 +125,10 @@ ns.perf.SetOnUpdate(driver, function()
         blue = p ~= nil
     end
     CE.Draw(p, name, blue)
-end)
+    if not p and not s and not SQ.busy and now >= awakeTill then driver:Hide() end
+end
+ns.perf.SetOnUpdate(driver, function() CE.Look() end)
+for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_SUCCEEDED" }) do
+    ns:On(ev, function(unit) if unit == "player" then CE.Wake() end end)
+end
+ns:On("PLAYER_ENTERING_WORLD", function() CE.Wake() end)

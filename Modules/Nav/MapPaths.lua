@@ -498,7 +498,8 @@ ns:OnLoad(function(saved)
         if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
         acc = 0
         if WorldMapFrame and WorldMapFrame:IsShown() then ns.turns.Due(function() pcall(P.Tick) end, tickCost) end
-    end)
+    -- (26.53.88: every frame only with the map open)
+    end, function() return (job or WorldMapFrame and WorldMapFrame:IsShown()) and 0 or 0.5 end)
 end)
 
 -------------------------------------------------------------------------------

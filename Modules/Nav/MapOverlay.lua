@@ -4010,12 +4010,9 @@ function M:Preview(key)
 end
 
 ns:OnLoad(function()
-    local acc, open = 0, false
+    local open = false
     local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        acc = acc + dt
-        if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
-        acc = 0
+    ns.perf.SetOnUpdate(driver, function()
         if WorldMapFrame and WorldMapFrame:IsShown() then
             -- Just opened: draw it all; open: keep up (cheap unless it changed).
             local ok, err
@@ -4028,7 +4025,7 @@ ns:OnLoad(function()
             if open then pcall(M.StopDots) end   -- (the dots stop drifting while it's closed)
             open = false
         end
-    end)
+    end, function() return ns.Lite() and 2 or 0.5 end)   -- lite: every 2 s
 end)
 
 -- Everything the route drew on the map taken away at once (the Flow button switched off, or

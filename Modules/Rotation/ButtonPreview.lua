@@ -118,8 +118,7 @@ function PV.SetFresh(on) PV.freshUntil = on and (GetTime() + PV.FRESH_SECS) or n
 ns:On("PLAYER_REGEN_ENABLED", function() PV.freshUntil = nil end)
 -- (26.53.49) The self-test that clicks through that guide left all your buttons up for the ten minutes after a run.
 ns:Register("testAside", "buttons just set up", { of = function() return PV end, none = { "freshUntil" } })
-local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function(_, dt)
+local lookNow = ns.perf.SetOnUpdate(CreateFrame("Frame"), function(_, dt)
     if InCombatLockdown() then
         if PV.active then finish() end
         return
@@ -129,7 +128,8 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     -- (0.35.877) And for a while after a fight, while you heal (AfterFight.lua: "keep them up for 5 to 10
     -- seconds after combat; each heal restarts that timer").
     PV.Step(PV.setup or PV.Fresh() or PV.AfterFight() or (PV.On() and PV.AnyHeld(IsControlKeyDown(), IsShiftKeyDown(), IsAltKeyDown(), PV.Typing())), dt)
-end)
+end, function() return PV.active and 0 or 0.2 end)   -- (26.53.88: every frame only while they show; a key held is told of)
+ns:On("MODIFIER_STATE_CHANGED", function() lookNow() end)
 PV._Begin, PV._Finish = begin, finish   -- (tests)
 
 -------------------------------------------------------------------------------

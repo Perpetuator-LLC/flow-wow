@@ -27,7 +27,12 @@ master. Parts 1 to 4 are the ones that must pass.
   naming a Flow file, all evening.
 - [ ] 3. `/flow help`. **See:** topics by title, ending with "More commands"; no error.
 
-## 00. Landed last (0.35.1041 to 26.53.87; unchecked)
+## 00. Landed last (0.35.1041 to 26.53.88; unchecked)
+- [ ] (26.53.88) Out of a fight with nothing targeted, wait five seconds, then target an enemy; hold Shift, Ctrl and Alt; change form; drink; loot; move an item in your bags. **See:** the buttons follow each at once, as before, never a second late. **(unchecked)**
+- [ ] (26.53.88) As a healer or druid out of a fight, stand still beside a hurt friend, and wait for a cooldown of yours to end. **See:** the heal comes up within about a second and the cooldown row counts down evenly enough to read; press your key as the icon changes. **See:** it casts what the icon shows. **(unchecked)**
+- [ ] (26.53.88) Several fights in cat, bear and no form, with buffs running out and your target's bleeds. **See:** the advice as quick as before; the cast bar on the icons for each cast, blue in its last stretch, also right after a `/reload` in the middle of one; the glint running smoothly. **(unchecked)**
+- [ ] (26.53.88) Open and close the world map, change its zone, hover a zone on the continent, open your bags, hold Shift over a party frame. **See:** each draws as promptly as before. **(unchecked)**
+- [ ] (26.53.88) A dungeon run, then `/reload` and "--- inside" in the diagnostics. **See:** about 35 to 40 ms of every second and 1.2 to 1.5 MB a second (52 and 2.6 on 30 December); out of fights much less than in them. **(unchecked)**
 - [ ] (26.53.87) `/flow threat sample`. **See:** twelve sample enemies, six tanking at the left, six not at the right, each a thin bar without words: blue behind and green, orange or red-orange in front; red behind with a red edge when it's on someone it
   shouldn't be on; the last one flashing. Two have round combo dots under them, one row green. The text at the bottom fits the window. **(unchecked)**
 - [ ] (26.53.87) A dungeon as a cat, with a tank in the group. **See:** as the tank pulls, a blue bar on each enemy the tank has touched, an empty one on those nobody but a healer or you has. They grow over the fight and differ from enemy to enemy; hit

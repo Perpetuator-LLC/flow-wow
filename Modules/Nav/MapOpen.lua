@@ -656,11 +656,7 @@ local function mouseName()
 end
 local wasShown, shownMap = false, nil
 local watch = CreateFrame("Frame")
-local acc = 0
-ns.perf.SetOnUpdate(watch, function(_, dt)
-    acc = acc + dt
-    if acc < 0.2 then return end
-    acc = 0
+ns.perf.SetOnUpdate(watch, function()
     local shown = WorldMapFrame and WorldMapFrame:IsShown() or false
     local okS, map = false, nil
     if shown then okS, map = pcall(function() return WorldMapFrame:GetMapID() end) end
@@ -677,4 +673,4 @@ ns.perf.SetOnUpdate(watch, function(_, dt)
     end
     shownMap = shown and map or nil
     wasShown = shown
-end)
+end, 0.2)

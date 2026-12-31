@@ -888,7 +888,7 @@ ns:OnLoad(function(saved)
             if want ~= btn:IsShown() then btn:SetShown(want) end
         end
         refreshLabels()
-    end, 0.1)
+    end, ns.calm.Gap(0.1))
 end)
 
 -------------------------------------------------------------------------------
@@ -1525,18 +1525,14 @@ function C.HookPresses()
     end)
 end
 ns:OnLoad(function()
-    local acc = 0
     local sampler = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(sampler, function(_, dt)
+    ns.perf.SetOnUpdate(sampler, function()
         if not fight then return end
-        acc = acc + dt
-        if acc < 0.5 then return end
-        acc = 0
         fight.ticks = fight.ticks + 1
         local s = E.current
         local what = s and (s.spell or s.item or s.label or "?")
         if what then fight.seen[what] = (fight.seen[what] or 0) + 1 else fight.empty = fight.empty + 1 end
-    end)
+    end, 0.5)
 end)
 
 -- During a fight, the game's own complaints (out of range, not ready, no

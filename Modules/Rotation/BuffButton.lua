@@ -1536,7 +1536,8 @@ end
 ns:OnLoad(function()
     ns.firstUp.Early("button 2", BB.Build)
     local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, function() if BB.built then tick() end end, function() return BB.pokeNow and 0 or 0.25 end)
+    local gap = ns.calm.Gap(0.25)
+    ns.perf.SetOnUpdate(driver, function() if BB.built then tick() end end, function() return BB.pokeNow and 0 or gap() end)
 end)
 -- (FirstUp.lua) What its key casts, as plain values: the step Flow set, or what the game's form handler put there since.
 function BB.Keep()

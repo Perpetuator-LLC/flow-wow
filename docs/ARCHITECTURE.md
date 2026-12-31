@@ -237,6 +237,12 @@ under "--- pull".
 `FF.Entry`, `FF.Cond`, `FF.Lines`; `Modules/Rotation/SwingEdge.lua`, `ns.swingEdge`: `SW.Progress`, `SW.LineFor`, `SW.Paint`, the setting
 `ns.db.rotation.swingEdge`; `ButtonsSituations.lua` `V.Overflow`, `V.MeasureFit`, `V.FitLines`).
 
+(26.53.88) **How often what follows you looks** (`Modules/Calm.lua`, `ns.calm`): the spell choice, the buttons' plan and pictures, the cooldown row, the fight ring, the presses' keys and `Cast.lua`'s look take their pace from `ns.calm.Gap(pace, still)`, handed to
+`ns.perf.SetOnUpdate` as `every`. Busy (`CA.BusyAt`: a fight, an enemy targeted, a cast of yours, the buttons being set up, or `CA.LINGER` s after an event in `CA.STIRS` / `CA.MINE`, a click on a window, or button 1 coming to show another step; `CA.AFTER` s after a
+fight) each keeps its own pace; else all run once a second on one beat, so that they share one plan. A new job that follows the player takes a pace there; something new that changes what the buttons show without an event calls `ns.calm.Stir()`. Every other job that
+only waits for something gives `SetOnUpdate` a pace too, never a count of its own inside an every-frame function.
+(26.53.88) **One frame, one answer** (`Compat.lua`): `A.AuraAt(unit, i, filter)` (behind `A.Buff`, `A.Debuff` and the engine's `auraOn`) and `A.CooldownRaw` keep the game's answer until the frame is over or an event says it moved; `A.Form` makes no tables.
+
 (26.53.85) **Ready before the pull** (`Modules/Rotation/PullReady.lua`, `ns.pullReady`): the layouts of the forms you aren't in (`S.FightDefault`, `FO.FormKeys`) are kept with everything they go by (`PY.Inputs`: known spells, the class's lists, Fight buttons,
 presses taken by emergency heals, kept presses; and the spell the key locks to), and used at the pull only while all of it is the same, compared there by what it holds (`PY.Good`); else worked out on the spot (`S.WorkOut`). `PY.Make` readies them a form a
 frame, out of fights: after a fight, a change of form, a new enemy targeted. Something new that a layout goes by belongs in `PY.Inputs`; every five minutes a fresh one is held against the kept one, and a difference is a Flow Problem ("ready for the pull").

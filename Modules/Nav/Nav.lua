@@ -9719,7 +9719,7 @@ ns:OnLoad(function(saved)
             N.lastError = err
             if ns.db.rotation.debug then ns:Print("nav: " .. tostring(err)) end
         end
-    end)
+    end, function() return resting and 0.25 or 0 end)   -- (26.53.88: in a dungeon it only looks whether you're out)
 end)
 
 for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "QUEST_ACCEPTED",

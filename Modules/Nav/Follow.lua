@@ -212,7 +212,7 @@ ns.perf.SetOnUpdate(ticker, function(_, dt)
         askAcc = 0
         if target then F.Ask() end
     end
-end)
+end, 0.5)
 
 -------------------------------------------------------------------------------
 -- UI: menu items, the line under the arrow

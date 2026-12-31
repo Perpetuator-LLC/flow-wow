@@ -254,7 +254,7 @@ ns:On("PLAYER_LOGIN", function()
         acc = 0
         pcall(U.RoleCheck)
         pcall(U.Fresh)
-    end)
+    end, function() return U.job and 0 or 0.5 end)
 end)
 
 function U.Lines()

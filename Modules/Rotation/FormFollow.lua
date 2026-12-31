@@ -289,7 +289,7 @@ local lookNow = ns.perf.SetOnUpdate(watcher, function()
         local ok, err = pcall(FF.Follow)
         if not ok and err ~= FF.lastError then FF.lastError = err; ns:Log("buttons", "form follow, icons: " .. tostring(err)) end
     end
-end, FF.TICK)
+end, ns.calm.Gap(FF.TICK))
 -- (The game's handler runs a moment after the event: looked at on the next frame.)
 ns:On("UPDATE_SHAPESHIFT_FORM", function() lookNow() end)
 ns:On("PLAYER_REGEN_ENABLED", function()

@@ -3840,12 +3840,7 @@ do
         return b
     end
 
-    local elapsed = 1
-    local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        elapsed = elapsed + dt
-        if elapsed < 1 then return end
-        elapsed = 0
+    ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
         -- (26.53.32: a run worth doing next waits until you're out of this one.)
         local ok, st = true, nil
         if not ns.Paused() then ok, st = pcall(status) end
@@ -3861,7 +3856,7 @@ do
         badge.text:SetText(st.text or "")
         badge.text:SetTextColor(c[1], c[2], c[3])
         badge:Show()
-    end)
+    end, 1)
 end
 
 -------------------------------------------------------------------------------

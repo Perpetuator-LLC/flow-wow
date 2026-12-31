@@ -183,7 +183,7 @@ ns.perf.SetOnUpdate(driver, function()
         cell = nil
     end
     pcall(FM.Paint, cell)
-end, FM.TICK)
+end, ns.calm.Gap(FM.TICK))
 
 function FM.Lines()
     local c = FM.shown

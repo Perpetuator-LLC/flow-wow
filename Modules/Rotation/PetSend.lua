@@ -139,7 +139,7 @@ ns.perf.SetOnUpdate(ticker, function(_, dt)
     if acc < 0.5 then return end
     acc = 0
     if PS.On() then pcall(PS.Prepare) end
-end)
+end, 0.1)
 ns:On("PLAYER_TARGET_CHANGED", function() acc = 0.4 end)
 ns:On("UNIT_PET", function(unit) if unit == "player" then PS.dirty = true; acc = 0.4 end end)
 

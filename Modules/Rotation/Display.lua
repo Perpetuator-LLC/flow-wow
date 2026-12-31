@@ -1040,7 +1040,7 @@ end
 local timedEvaluate = ns.perf.Wrap("rotation: choosing the spell", function() return E:Evaluate() end)
 local timedActions = ns.perf.Wrap("flow actions", function() return ns.actions:Current() end)
 
-local elapsed = 0
+local poked = false
 -- Ten times a second in a fight (the frame-by-frame wait is outside the
 -- timing, so /flow perf counts real ticks). (0.35.796) Out of a fight four
 -- times a second: choosing the spell was 6 ms of every second and half a MB
@@ -1048,12 +1048,13 @@ local elapsed = 0
 -- (a new target, a modifier held, the fight starting) asks at once (E.Poke).
 E.TICK_FIGHT, E.TICK_CALM = 0.1, 0.25
 function E.TickGap(inCombat) return inCombat and E.TICK_FIGHT or E.TICK_CALM end
-function E.Poke() elapsed = 10 end
+function E.Poke() poked = true end
 for _, ev in ipairs({ "PLAYER_TARGET_CHANGED", "MODIFIER_STATE_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
                       "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_SOFT_ENEMY_CHANGED" }) do
     ns:On(ev, function(unit) if ev ~= "UNIT_SPELLCAST_SUCCEEDED" or unit == "player" then E.Poke() end end)
 end
 local function tick()
+    poked = false
     local cfg = ns.db.rotation
     if not cfg.enabled then
         E.shown = nil
@@ -1362,12 +1363,15 @@ ns:OnLoad(function(saved)
     E.icon = icon  -- for the cast button (Cast.lua)
     local driver = CreateFrame("Frame")
     local timedTick = ns.perf.Wrap("rotation: showing it (10/s)", tick)
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        elapsed = elapsed + dt
-        if elapsed < E.TickGap(InCombatLockdown()) then return end
-        elapsed = 0
+    -- (26.53.88) With nothing going on, once a second (Calm.lua). What it then finds new is news for the rest: the key
+    -- must cast what the icon shows, and Cast.lua sets it at its own look.
+    local calm = ns.calm.Gap(function() return E.TickGap(InCombatLockdown()) end)
+    local shownWas = false
+    ns.perf.SetOnUpdate(driver, function()
         timedTick()
-    end)
+        local id = E.shown and ns.buttonPlan.Id(E.shown) or false
+        if id ~= shownWas then shownWas = id; ns.calm.Stir() end
+    end, function() return poked and 0 or calm() end)
     local status = CreateFrame("Frame")
     local lookNow = ns.perf.SetOnUpdate(status, function()
         local ok, err = pcall(timedStatus)

@@ -274,15 +274,10 @@ end
 ns:OnLoad(function(saved)
     saved.nav = saved.nav or {}
     saved.nav.drops = saved.nav.drops or {}
-    local acc = 0
-    local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        acc = acc + dt
-        if acc < D.TICK then return end
-        acc = 0
+    ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
         if ns.Paused() then return end   -- (a fall in a dungeon isn't on any trail)
         pcall(D.Tick)
-    end)
+    end, function() return ns.Paused() and 1 or D.TICK end)
 end)
 
 -------------------------------------------------------------------------------

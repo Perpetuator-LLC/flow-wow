@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.53.88
+
+Not checked in game yet:
+
+- **Flow does far less while nothing is going on.** Out of a fight, with no enemy targeted and nothing changing, your buttons, your cooldown row and the spell advice look around once a second instead of four to ten times. The moment something happens (you target an enemy, a fight begins, you cast, change form, move, loot, hold a modifier, click a window or a buff of yours changes) they look at once, and as often as before. In a fight nothing is slower.
+- What the game doesn't announce, such as your mana coming back or a hurt friend out of a fight, can show up to a second later.
+- **Less for the game to clear up in a fight.** Flow asks for your form, your buffs, your target's debuffs and your cooldowns once a frame at most, instead of dozens of times.
+- The glint round the buttons and the cast bar on them take nothing while there is none to draw, and about twenty small looks that ran every frame run only when they have something to do.
+- In a test outside the game, a second of standing around went from 58 to 18 milliseconds of work. **Expected, not measured:** about 35 to 40 milliseconds a second over a whole dungeon run, where 52 were measured on 30 December, and about half the memory thrown away.
+
 ## 26.53.87
 
 Not checked in game yet:

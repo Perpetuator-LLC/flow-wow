@@ -619,7 +619,7 @@ ns:OnLoad(function(saved)
         -- (0.35.644: only while the map draws them: off as it comes, no work in the background.)
         local MP = ns.mapPaths
         if p and MP and MP.CleanOn and MP.CleanOn() then pcall(PC.Check, p.cont) end
-    end)
+    end, function() return PC.job and 0 or 1 end)
 end)
 
 function PC.Lines()

@@ -756,7 +756,7 @@ ns:OnLoad(function(saved)
             -- Decisions are remembered, so this is cheap.)
             ns.turns.Due(refreshBankSlots, reBank)
         end
-    end)
+    end, function() return (qN >= qNext or acc >= 0.3) and 0 or 0.1 end)   -- (26.53.88: every frame only with something waiting)
 end)
 
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",

@@ -587,7 +587,7 @@ ns.perf.SetOnUpdate(follower, function()
     end
     local ok, p = pcall(ns.nav.PlayerPos, ns.nav)
     if ok and p then pcall(P.FollowNodes, p) end
-end)
+end, function() return (P.nodesShown or 0) > 0 and 0 or 0.2 end)
 
 -- Are the areas on the minimap at all?
 function P.AreasOn()

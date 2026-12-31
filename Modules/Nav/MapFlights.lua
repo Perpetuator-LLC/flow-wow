@@ -704,13 +704,9 @@ function MF.HoverTick()
     pcall(MF.DrawLinks, c, ctx.where, ctx.base)
 end
 do
-    local watcher, acc = CreateFrame("Frame"), 0
-    ns.perf.SetOnUpdate(watcher, function(_, dt)
-        acc = acc + dt
-        if acc < 0.08 then return end
-        acc = 0
+    ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
         if MF.sel.from then pcall(MF.HoverTick) end
-    end)
+    end, function() return MF.sel.from and 0.08 or 1 end)
 end
 
 -- A click on a flight master (left: MF.Click). Drawn again at once (the map's
@@ -785,15 +781,11 @@ function MF.Set(on)
 end
 
 ns:OnLoad(function()
-    local acc = 0
     local driver = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(driver, function(_, dt)
-        acc = acc + dt
-        if acc < ((ns.Lite and ns.Lite()) and 2 or 0.5) then return end   -- lite: every 2 s
-        acc = 0
+    ns.perf.SetOnUpdate(driver, function()
         if WorldMapFrame and WorldMapFrame:IsShown() then pcall(MF.Tick)
         elseif MF.sel.from then MF.sel = {} end   -- (the map closed: the pick goes)
-    end)
+    end, function() return ns.Lite() and 2 or 0.5 end)   -- lite: every 2 s
 end)
 
 MF.TIP = "Green: flight paths you have. Light blue: ones you don't have yet (free: talk to them once). "

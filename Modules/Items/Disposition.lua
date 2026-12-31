@@ -820,7 +820,7 @@ do
         local RK = ns.routeKeep
         if RK and RK.FirstWait and RK.FirstWait() then return end   -- (26.52.36: the route's first keep list is on its way)
         work()
-    end)
+    end, function() return (warm.pending or warm.i <= warm.n or warm.waiting[1]) and 0 or 0.1 end)
 end
 
 ns:OnLoad(function(saved)

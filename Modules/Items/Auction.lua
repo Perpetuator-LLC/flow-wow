@@ -1977,12 +1977,8 @@ function AH.CheckBarSoon()
     end)
 end
 do
-    local acc = 0
     local d = CreateFrame("Frame")
-    ns.perf.SetOnUpdate(d, function(_, dt)
-        acc = acc + dt
-        if acc < 0.25 then return end
-        acc = 0
+    ns.perf.SetOnUpdate(d, function()
         if open or (bar and bar:IsShown()) then
             if open then pcall(ns.wholeList.Tick) end
             pcall(AH.UpdateBar)
@@ -1990,5 +1986,5 @@ do
             if P and P.PaintRead then pcall(P.PaintRead) end
             if P and P.AgeCheck then pcall(P.AgeCheck) end   -- (26.53.36: a price shown as ready goes stale in front of you)
         end
-    end)
+    end, 0.25)
 end

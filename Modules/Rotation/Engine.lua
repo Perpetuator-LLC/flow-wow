@@ -1483,13 +1483,11 @@ local function auraOn(unit, names)
         return false, 0
     end
     for i = 1, 40 do
-        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
-        if not ok then return nil end
-        if not a then return false, 0 end
-        local n = A.Safe(a.name)
+        local how, n, e = A.AuraAt(unit, i, "HELPFUL")
+        if how == "refused" then return nil end
+        if how == "over" then return false, 0 end
         if n == nil then return nil end
         if names[n] then
-            local e = A.Safe(a.expirationTime)
             return true, (e and e > 0) and (e - GetTime()) or math.huge, n
         end
     end

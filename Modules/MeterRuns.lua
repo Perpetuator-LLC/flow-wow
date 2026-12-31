@@ -490,19 +490,17 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     end
 end)
 
-local acc, seenAcc = 0, 0
+local seenAcc = 0
 local driver = CreateFrame("Frame")
 ns.perf.SetOnUpdate(driver, function(_, dt)
     if not R.cur then return end
-    acc, seenAcc = acc + dt, seenAcc + dt
+    seenAcc = seenAcc + dt
     if seenAcc >= 30 then seenAcc = 0; R.cur.seen = clock() end
-    if acc < R.SAMPLE then return end
-    acc = 0
     local fight = R.fight
     if not fight or fight.stop then return end
     local ok, r = pcall(R.Read, true)
     if ok and not R.Stale(r, R.prev) then R.Sample(fight, r, now(), true) end
-end)
+end, R.SAMPLE)
 
 local enteredAt = 0
 ns:On("PLAYER_ENTERING_WORLD", function()

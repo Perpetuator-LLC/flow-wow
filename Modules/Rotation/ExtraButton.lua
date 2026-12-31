@@ -1065,11 +1065,12 @@ function X.Glow(b, on)
 end
 refresh = ns.perf.Wrap(X.PERF, refresh)
 local ticker = CreateFrame("Frame")
+local gap = ns.calm.Gap(X.TICK)
 ns.perf.SetOnUpdate(ticker, function()
     X.pokeNow = nil
     if InCombatLockdown() or not J() or ns.firstUp.Holds() then return end
     refresh()
-end, function() return X.pokeNow and 0 or X.TICK end)
+end, function() return X.pokeNow and 0 or gap() end)
 
 -- (26.52.54) Your line went out or came in: buttons 2 to 4 look again at the next frame, as button 1 does (E.Poke).
 -- A press in the quarter second between would cast again and lose the line.
@@ -1243,7 +1244,7 @@ ns.perf.SetOnUpdate(heldDriver, function()
             X.PaintPresses(btn, now)
         end
     end
-end, 0.25)
+end, ns.calm.Gap(0.25))
 
 -- Pure: what a button keeps at the pull: its heals (they still matter in a fight), in order;
 -- buffs, food and cures wait for the end of it.

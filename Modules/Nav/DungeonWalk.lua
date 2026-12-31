@@ -149,13 +149,7 @@ function DM.WalkTick()
 end
 
 local ticker = CreateFrame("Frame")
-local acc = 0
-ns.perf.SetOnUpdate(ticker, function(_, dt)
-    acc = acc + dt
-    if acc < DM.TICK then return end
-    acc = 0
-    pcall(DM.WalkTick)
-end)
+ns.perf.SetOnUpdate(ticker, function() pcall(DM.WalkTick) end, DM.TICK)
 -- A boss beaten: marked where you stand. (The event may not exist here.)
 pcall(ticker.RegisterEvent, ticker, "ENCOUNTER_END")
 function DM.OnEncounterEnd(encName, success)

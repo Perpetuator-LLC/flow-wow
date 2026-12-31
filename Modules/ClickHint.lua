@@ -207,14 +207,11 @@ end
 
 -- Bindings are read again only when the game says they changed (or once a while: they're few).
 local bindings, readAt = nil, 0
-local acc = 0
-local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function(_, dt)
-    acc = acc + dt
-    if acc < CH.TICK then return end
-    acc = 0
+-- (26.53.88) Nothing held: the game says when something is, and a look twice a second is only in case it didn't.
+local held = {}
+local lookNow = ns.perf.SetOnUpdate(CreateFrame("Frame"), function()
     if not CH.On() then if card and card:IsShown() then card:Hide() end return end
-    local held = {}
+    wipe(held)
     if ns.hands.Shift() then held.SHIFT = true end
     if ns.hands.Ctrl() then held.CTRL = true end
     if ns.hands.Alt() then held.ALT = true end
@@ -225,7 +222,8 @@ ns.perf.SetOnUpdate(driver, function(_, dt)
     end
     local ok, rows = pcall(CH.Rows, bindings, held, modsOf, spellName, spellIcon, CH.MacroOf)
     CH.Paint(ok and rows or nil)
-end)
+end, function() return next(held) and CH.TICK or 0.5 end)
+ns:On("MODIFIER_STATE_CHANGED", function() lookNow() end)
 ns:On("CLICKBINDINGS_SET_HIGHLIGHTS_SHOWN", function() bindings = nil end)
 ns:On("PLAYER_ENTERING_WORLD", function() bindings = nil end)
 

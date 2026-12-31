@@ -606,7 +606,7 @@ ns:OnLoad(function()
     ns.perf.SetOnUpdate(driver, function()
         if WorldMapFrame and WorldMapFrame:IsShown() then pcall(ZL.Tick)
         elseif shownFor then hideCard() end
-    end)
+    end, function() return (shownFor or WorldMapFrame and WorldMapFrame:IsShown()) and 0 or 0.5 end)
 end)
 
 -- (0.35.810) Ticks in the Flow button's right-click menu on the world map (MapButton.lua).

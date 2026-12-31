@@ -496,6 +496,7 @@ list to walk through.
 
 - **26.53.87** Slim threat bars: the tank's threat on each enemy in blue, to one scale, with yours (or while you tank, the closest player's) in front; where the blue ends the enemy turns. Up as soon as anyone in the group fights it. *Just happens in a group; `/flow threat sample` shows each picture*
 - **26.53.87** Combo points as small dots under your target's bar, green when a finisher is ready. *Just happens; `/flow combo on|off`*
+- **26.53.88** With nothing going on (no fight, no enemy targeted) your buttons, cooldown row and advice look once a second, and at once when something happens; in a fight as often as before, with less for the game to clear up (not checked in game yet). *By itself*
 - **26.53.85** Your buttons' spells for every form are made ready before a fight, so the frame it begins in is lighter (not checked in game yet). *By itself*
 - **26.53.83** Flow Meters count dispels: who takes off the curses, poisons, diseases and magic, with which spells, in a fight, over all fights or a whole run. *Right-click Flow Meters, tick Dispels; point at the meters for the spells*
 - **26.52.88** A threat bar under each enemy's health bar, or a small badge at its side. *`/flow threat bar|badge`*

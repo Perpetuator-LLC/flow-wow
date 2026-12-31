@@ -456,7 +456,7 @@ ns:OnLoad(function()
         -- (With the countdown on, that answers it; "left alone" only counts with it off.)
         if BR.offer and held() and not BR.Auto() and BR.Age(BR.EVERY) then return end
         if held() and BR.On() then pcall(BR.Look) elseif BR.offer then BR.Set(nil) end
-    end)
+    end, function() return BR.offer and BR.STEP or 1 end)
 end)
 
 if ns.settings and ns.settings.AddCheck then

@@ -136,9 +136,16 @@ local function place(f, side, off, strength)
 end
 
 local driver = CreateFrame("Frame")
-ns.perf.SetOnUpdate(driver, function()
+-- (26.53.88) How soon to look again: smoothly while a glint runs, ten times a second between two trips, and with no
+-- button of these on the screen only whether one came.
+S.PACE, S.BETWEEN, S.NONE = 0.03, 0.1, 0.3
+S.gap = S.NONE
+function S.Look()
     local on = S.On()
     local now = GetTime()
+    local gap = S.NONE
+    local BB, FU = ns.buffButton, ns.fuse
+    local docked = BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false
     for _, name in ipairs(S.HOSTS) do
         local host = _G[name]
         if host then
@@ -153,17 +160,18 @@ ns.perf.SetOnUpdate(driver, function()
                     if f.level ~= level then f.level = level; f:SetFrameLevel(level) end
                     -- (The same lanes as the sparks: docked, the target button's goes the
                     -- other way and the two start together; else the self button's is behind.)
-                    local BB, FU = ns.buffButton, ns.fuse
-                    local docked = BB ~= nil and BB.Docked ~= nil and BB.Docked() and true or false
                     local back, shift, run = S.LaneFor(name, docked, FU and FU.Lane)
                     f.back = back
                     local side, off, strength = S.At(now - S.epoch + shift * run, f:GetWidth(), f:GetHeight(), run)
                     if side then place(f, side, off, strength) else f.streak:Hide() end
+                    gap = math.min(gap, side and S.PACE or S.BETWEEN)
                 end
             end
         end
     end
-end, 0.03)
+    S.gap = gap
+end
+ns.perf.SetOnUpdate(driver, S.Look, function() return S.gap end)
 S._frames = frames   -- (tests)
 
 ns.commands.sheen = function(arg)

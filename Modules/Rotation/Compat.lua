@@ -113,17 +113,75 @@ function A.SpellInfo(spell)
     if name then return name, icon, castTime or 0, id end
 end
 
+-------------------------------------------------------------------------------
+-- (26.53.88) The same thing asked twice in one frame
+-------------------------------------------------------------------------------
+-- The spell choice asks for your effects, the target's and the cooldowns dozens of times in one look, and the game makes a
+-- new table for every answer: most of what Flow threw away in a fight (0.6 MB a second in The Drowned City, 30 Dec), which the
+-- game then stops to clear up. Nothing of it changes within a frame but by an event, so an answer is kept until the frame is
+-- over or an event says otherwise (these handlers are the first to hear of it: this file loads before all that ask).
+local cools = { at = -1, start = {}, dur = {} }
+local function coolsMoved() cools.at = -1 end
+for _, ev in ipairs({ "SPELL_UPDATE_COOLDOWN", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_STOP",
+    "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    ns:On(ev, coolsMoved)
+end
+
 -- start, duration of the spell's cooldown (including GCD)
 function A.CooldownRaw(spell)
+    local now = GetTime()
+    if cools.at ~= now then
+        cools.at = now
+        wipe(cools.start)
+    elseif spell and cools.start[spell] then
+        return cools.start[spell], cools.dur[spell]
+    end
     local start, dur
     if C_Spell and C_Spell.GetSpellCooldown then
         local c = C_Spell.GetSpellCooldown(spell)
-        if not c then return 0, 0 end
-        start, dur = c.startTime, c.duration
+        if c then start, dur = c.startTime, c.duration end
     else
         start, dur = GetSpellCooldown(spell)
     end
-    return Safe(start) or 0, Safe(dur) or 0
+    start, dur = Safe(start) or 0, Safe(dur) or 0
+    if spell then cools.start[spell], cools.dur[spell] = start, dur end
+    return start, dur
+end
+
+-- Effects: read one by one as they're asked for, each once. reads[filter][unit] = { at, n, names, ends, over, refused }
+local reads = {}
+local function auraMoved(unit)
+    for _, byUnit in pairs(reads) do
+        if byUnit[unit] then byUnit[unit].at = -1 end
+    end
+end
+local function aurasMoved()
+    for _, byUnit in pairs(reads) do
+        for _, l in pairs(byUnit) do l.at = -1 end
+    end
+end
+ns:On("UNIT_AURA", auraMoved)
+ns:On("UPDATE_MOUSEOVER_UNIT", function() auraMoved("mouseover") end)
+for _, ev in ipairs({ "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do ns:On(ev, aurasMoved) end
+-- Effect i of a unit. -> "on", its name, when it ends (each nil when the game hides it); "over": no more; "refused"
+function A.AuraAt(unit, i, filter)
+    local byUnit = reads[filter]
+    if not byUnit then byUnit = {}; reads[filter] = byUnit end
+    local l = byUnit[unit]
+    if not l then l = { at = -1, names = {}, ends = {} }; byUnit[unit] = l end
+    local now = GetTime()
+    if l.at ~= now then l.at, l.n, l.over, l.refused = now, 0, false, false end
+    while l.n < i and not l.over and not l.refused do
+        local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, l.n + 1, filter)
+        if not ok then l.refused = true
+        elseif not a then l.over = true
+        else
+            l.n = l.n + 1
+            l.names[l.n], l.ends[l.n] = Safe(a.name), Safe(a.expirationTime)
+        end
+    end
+    if i <= l.n then return "on", l.names[i], l.ends[i] end
+    return l.over and "over" or "refused"
 end
 
 -- Seconds until the spell's own cooldown is up, ignoring the GCD.
@@ -237,13 +295,13 @@ function A.Buff(unit, match)
     for i = 1, 40 do
         local name, expires
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
-            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HELPFUL")
-            if not ok then
+            local how
+            how, name, expires = A.AuraAt(unit, i, "HELPFUL")
+            if how == "refused" then
                 if unit == "player" then return fromMemory(match) end
                 return false, 0
             end
-            if not a then break end
-            name, expires = Safe(a.name), Safe(a.expirationTime)
+            if how == "over" then break end
             if name == nil and unit == "player" then return fromMemory(match) end
         else
             local n, _, _, _, _, e = UnitBuff(unit, i)
@@ -743,10 +801,9 @@ function A.Debuff(unit, name)
     local guid = Safe(UnitGUID(unit))
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
         for i = 1, 40 do
-            local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, "HARMFUL|PLAYER")
-            if not ok then return A.DebuffFromMemory(name, guid) end
-            if not a then return false, 0 end
-            local n, expires = Safe(a.name), Safe(a.expirationTime)
+            local how, n, expires = A.AuraAt(unit, i, "HARMFUL|PLAYER")
+            if how == "refused" then return A.DebuffFromMemory(name, guid) end
+            if how == "over" then return false, 0 end
             if n == nil then return A.DebuffFromMemory(name, guid) end
             if n == name then
                 if expires and expires > 0 then return true, expires - GetTime() end
@@ -779,9 +836,17 @@ function A.ComboPoints()
 end
 
 -- The shapeshift form you're in (its spell name), or nil.
+-- (26.53.88) Asked by nearly every rule of a druid's, so it makes nothing: a spell's name by its ID doesn't change.
+local formName = {}
 function A.Form()
-    for _, s in ipairs(A.StanceSpells()) do
-        if s.active then return s.name end
+    if not GetNumShapeshiftForms then return nil end
+    for i = 1, GetNumShapeshiftForms() or 0 do
+        local _, active, _, id = GetShapeshiftFormInfo(i)
+        if id and Safe(active) then
+            local name = formName[id]
+            if not name then name = A.SpellInfo(id); formName[id] = name end
+            if name then return name end
+        end
     end
 end
 

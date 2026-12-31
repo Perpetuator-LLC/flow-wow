@@ -388,7 +388,7 @@ do
         if last and (build or lastKey ~= keyNow()) and D.WarmHolds(ns.Paused(), ns.InFight()) then return end
         if build then work()
         elseif last and RK.Due(GetTime()) then RK.Start() end
-    end)
+    end, function() return build and 0 or 0.2 end)   -- (26.53.88: every frame only while it's being made)
 end
 -- (26.53.66) A sale waits for this instead of having the list made whole in one frame (RK.Settle, still there for who can't
 -- wait): is it whole, and of now? If not, one of now is on its way, before the rest of Flow's work.

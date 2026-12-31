@@ -709,7 +709,8 @@ ns:OnLoad(function()
     ns.perf.SetOnUpdate(driver, function()
         local ok, err = pcall(tick)
         if not ok then CD.lastError = tostring(err) end
-    end, CD.TICK)
+    -- (26.53.88: with nothing going on once a second, twice while times are running on it.)
+    end, ns.calm.Gap(CD.TICK, function() return (CD.standing or 0) > 0 and 0.5 or nil end))
     tick()
 end)
 

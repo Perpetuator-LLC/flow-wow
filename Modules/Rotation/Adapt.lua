@@ -191,17 +191,14 @@ ns:On("PLAYER_REGEN_ENABLED", function()
     fight = nil
 end)
 local sampler = CreateFrame("Frame")
-local acc = 0
-ns.perf.SetOnUpdate(sampler, function(_, dt)
-    acc = acc + dt
-    if acc < 0.5 or not fight then return end
-    acc = 0
+ns.perf.SetOnUpdate(sampler, function()
+    if not fight then return end
     local ctx = E.lastCtx
     if ctx then
         fight.most = math.max(fight.most, tonumber(ctx.attackers) or 1)
         if ctx.lowHealth then fight.danger = true end
     end
-end)
+end, 0.5)
 ns:On("UNIT_SPELLCAST_START", function(unit, _, id)
     if unit ~= "player" or not (fight and AD.On()) then return end
     local name = spellName(id)

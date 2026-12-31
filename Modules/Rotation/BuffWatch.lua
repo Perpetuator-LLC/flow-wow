@@ -350,6 +350,8 @@ end
 W.MS = 1   -- (a piece a frame: the plan of the buttons is one of them)
 local job
 function W.Safely()
+    -- (26.53.88: for the diagnostics alone, so in a dungeon only as often as a look still counts the time since the last)
+    if ns.Paused() and lookedAt and GetTime() - lookedAt < 2.5 * W.EVERY then return end
     if not ns.planJob.On() then looked(pcall(W.Look)) return end
     if job then
         if not job.over then return end
